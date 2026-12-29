@@ -181,7 +181,7 @@ namespace Parsek
         private static bool HasTableModule(Part p)
         {
             for (int m = 0; p.Modules != null && m < p.Modules.Count; m++)
-                if (p.Modules[m] != null && ModPartModuleTable.Covers(p.Modules[m].moduleName))
+                if (p.Modules[m] != null && ModPartModuleTable.Covers(p.Modules[m].moduleName, p.partInfo?.name))
                     return true;
             return false;
         }

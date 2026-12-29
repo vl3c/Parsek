@@ -757,7 +757,8 @@ Done:
   Expansion), the looks picked with B9PartSwitch, Firespitter or Interstellar Fuel Switch, and the
   shapes made with Procedural Parts, Procedural Fairings and B9 Procedural Wings (from 1.0.7 also
   the shrouds and the sized decoupler of Decoupler Shroud, and the tiles of Procedural Tiled
-  Heatshield with their reentry glow and soot). Since 2026-12-25
+  Heatshield with their reentry glow and soot, and the workshops, variants and lamps of
+  MOLE, Pathfinder and Mk-33). Since 2026-12-25
   also Kerbal Atomics, Cryo Engines, Cryo Tanks, Far Future Technologies, B9 Aerospace, SXT
   Continued, Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration
   Technologies, Universal Storage 2, USI Exploration Pack, Freight Transport Technologies,

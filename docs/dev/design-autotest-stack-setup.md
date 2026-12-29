@@ -674,8 +674,9 @@ dev install's Waterfall.
 `modded-lights.toml` (2026-12-28, todo MOD-LIGHTS-ON-REPLAYS) is `stock-minimal` plus three pinned light
 mods: Aviation Lights 4.2.1.2, Surface Mounted Lights 1.19 and Engine Lighting Relit 1.6.4.1. It is a
 profile of its own because Surface Mounted Lights replaces the module of every stock lamp and Engine
-Lighting Relit lights every engine. `test_provlib.ModdedLightsProfileTests` asserts every other key equal
-to stock-minimal's. kRPC port base 50600. Lane PP-123.
+Lighting Relit lights every engine. Mk-33 1.3.2 is on it too, because no Wild Blue plugin is there and
+its landing light is then a stock animation. `test_provlib.ModdedLightsProfileTests` asserts every other
+key equal to stock-minimal's. kRPC port base 50600. Lanes PP-123 and PP-154.
 
 `modded-background.toml` (2026-12-28, todo BACKGROUND-RESOURCE-PROCESSING) is `stock-minimal` plus
 Background Resource Processing 0.3.4 and the KSPBurst 1.7.4.15 and Burst compiler 1.7.4 of
@@ -707,11 +708,11 @@ Seamless 1.4.0.0. It is a profile of its own because the mod holds back and repe
 load. `test_provlib.ModdedSeamlessProfileTests` asserts every other key equal to stock-minimal's. kRPC
 port base 50840. Lanes SML-1 to SML-3.
 
-`modded-wildblue.toml` (2026-12-28, todo WILD-BLUE-LAB-SCIENCE-TWICE) is `stock-minimal` plus MOLE
-1.31.2 and Pathfinder 1.45.1 of Wild Blue Industries, each pinned: the install for the Wild Blue
-lanes. Both zips carry the same shared `0WBI*` folders, so the `mole` pin owns those.
+`modded-wildblue.toml` (2026-12-28, todos WILD-BLUE-LAB-SCIENCE-TWICE and WILD-BLUE-LOOKS-ON-REPLAYS) is
+`stock-minimal` plus MOLE 1.31.2, Pathfinder 1.45.1 and Mk-33 1.3.2 of Wild Blue Industries, each pinned:
+the install for the Wild Blue lanes. The first two zips carry the same shared `0WBI*` folders, so the `mole` pin owns those.
 `test_provlib.ModdedWildBlueProfileTests` asserts every other key equal to stock-minimal's. kRPC port
-base 50800. Lane WBI-1.
+base 50800. Lanes WBI-1, PP-152, PP-153 and PP-155.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder

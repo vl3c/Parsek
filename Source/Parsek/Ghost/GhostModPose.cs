@@ -64,6 +64,8 @@ namespace Parsek
         public List<Transform>[] groups;
         /// <summary>Label: what the target moves.</summary>
         public List<ModPoseLabel> labels;
+        /// <summary>Emit: the emitters that run while the target is not 0.</summary>
+        public List<KspEmitterRef> emitters;
         /// <summary>Clip: the clip the target poses.</summary>
         public ModClipGhostInfo heldClip;
         /// <summary>Clip: where it stands until the part first deploys, and whether the start snapshot is
@@ -108,11 +110,11 @@ namespace Parsek
 
     internal static partial class GhostPlaybackLogic
     {
-        /// <summary>Pure: a pose's angle or share of the way at <paramref name="ut"/>. A shown group and a label
-        /// change at once.</summary>
+        /// <summary>Pure: a pose's angle or share of the way at <paramref name="ut"/>. A shown group, a label
+        /// and smoke change at once.</summary>
         internal static double ModPoseValueAt(ModPoseGhostInfo p, double ut)
         {
-            if (p.groups != null || p.labels != null) return p.target;
+            if (p.groups != null || p.labels != null || p.emitters != null) return p.target;
             double elapsed = ut - p.segmentStartUT;
             if (double.IsNaN(elapsed) || double.IsInfinity(elapsed) || elapsed < 0.0) elapsed = 0.0;
             double travel = p.target - p.segmentStartValue;
@@ -432,7 +434,7 @@ namespace Parsek
                 WriteModClip(p.limitClip, value / p.clipFull);
                 return;
             }
-            if (p.groups != null || p.labels != null || p.heldClip != null)
+            if (p.groups != null || p.labels != null || p.emitters != null || p.heldClip != null)
             {
                 WriteModPoseChoice(p, value);
                 return;
@@ -465,6 +467,7 @@ namespace Parsek
                 Material material = p.labels[i].renderer != null ? p.labels[i].renderer.sharedMaterial : null;
                 if (material != null) material.SetTextureOffset(p.labels[i].property, p.labels[i].OffsetOf(value));
             }
+            SetKspEmittersEnabled(p.emitters, value != 0.0);
             // Positions only: the deploy clip scales a transform this one moves.
             for (int i = 0; p.heldClip != null && i < p.heldClip.transforms.Count; i++)
             {

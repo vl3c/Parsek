@@ -7,7 +7,8 @@ instanceDir = "automation/modded-lights" # created by CLONE
 # Engine Lighting Relit, all PINNED in pins.toml (todo MOD-LIGHTS-ON-REPLAYS; owner go 2026-12-28 "yes
 # to all, separate PRs"). It is a profile of its own because Surface Mounted Lights replaces the module
 # of every stock lamp and Engine Lighting Relit lights every engine, which the part parity lanes on the
-# other installs would show as changes.
+# other installs would show as changes. Mk-33 is here because no Wild Blue plugin is: its landing light
+# is then a stock animation (todo WILD-BLUE-LOOKS-ON-REPLAYS, lane PP-154).
 #
 # EVERY other key is stock-minimal's: test_provlib.ModdedLightsProfileTests asserts it.
 devSourcedMods = [
@@ -36,6 +37,12 @@ name = "SurfaceLights"
 required = true
 pin = "surfacelights"
 reason = "Owner go 2026-12-28: Surface Mounted Lights 1.19, pinned in pins.toml; lane PP-123."
+
+[[optionalMods]]
+name = "Mk-33"
+required = true
+pin = "mk33"
+reason = "Owner go 2026-12-28: Mk-33 1.3.2, pinned in pins.toml; lane PP-154."
 
 # Same settings as stock-minimal; see that profile for the reasons.
 [settings]

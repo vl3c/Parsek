@@ -74,6 +74,8 @@ Not released yet.
   rotors turn at their speed. (INFERNAL-ROBOTICS-CONNECTION-PACKS)
 - **Supply routes accept docks made with its latching arm ends and berthing rings.**
   (INFERNAL-ROBOTICS-CONNECTION-PACKS)
+- **MOLE, Pathfinder and Mk-33 look right on replays:** workshops, variants, logo panels, lamps,
+  the landing and brake lights, and the smoke pipe. (WILD-BLUE-LOOKS-ON-REPLAYS)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 - **Starship Expansion Project and its launch tower move on replays:** flaps, tower arms, the whole

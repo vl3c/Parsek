@@ -43,6 +43,9 @@ namespace Parsek
         /// <summary>A ModuleLight's fade (<see cref="GhostPlaybackLogic.ResolveLightFade"/>); 0 for a lamp that snaps.</summary>
         public float brightenSpeed, dimSpeed;
         public bool animationDim;
+        /// <summary>How long a clip takes to light the lamp evenly, and to darken it; 0 for a lamp lit without
+        /// one.</summary>
+        public float clipSeconds;
 
         /// <summary>The start snapshot's state, which a restarted event walk goes back to.</summary>
         public bool spawnOn;
@@ -105,11 +108,25 @@ namespace Parsek
         /// <summary>Pure: what a lamp shows at <paramref name="ut"/>.</summary>
         internal static LightFadeFrame ModLampFrameAt(ModLampGhostInfo l, double ut, float warpRate)
         {
+            if (l.clipSeconds > 0f) return ResolveClipFade(l.on, ut - l.sinceUT, l.fromLevel, l.clipSeconds);
             if (!l.flashes)
                 return ResolveLightFade(l.on, ut - l.sinceUT, l.fromLevel, l.brightenSpeed, l.dimSpeed, l.animationDim);
             bool lit = l.on && (warpRate > ModLampMaxFlashWarp
                 || NavLampLit(l.value, ut - l.sinceUT, l.flashOn, l.flashOff, l.interval));
             return new LightFadeFrame { level = lit ? 1f : 0f, lightsEnabled = lit, lensFraction = 1f, settled = true };
+        }
+
+        /// <summary>Pure: the light and the lens of a lamp a clip lights: both go evenly from where they stood
+        /// to lit or dark. An unknown time is the end.</summary>
+        internal static LightFadeFrame ResolveClipFade(bool on, double elapsed, float fromLevel, float clipSeconds)
+        {
+            double share = elapsed >= 0.0 ? elapsed / clipSeconds : 1.0;
+            double level = on ? Math.Min(fromLevel + share, 1.0) : Math.Max(fromLevel - share, 0.0);
+            return new LightFadeFrame
+            {
+                level = (float)level, lightsEnabled = level > 0.0, lensFraction = (float)(on ? level : 1.0 - level),
+                settled = level == (on ? 1.0 : 0.0),
+            };
         }
 
         /// <summary>Pure: switches a lamp, from what it shows now. <paramref name="snap"/>: it is a state,

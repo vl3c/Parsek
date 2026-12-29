@@ -364,8 +364,8 @@ namespace Parsek
                 // concrete subclasses (ModuleDeployableSolarPanel / Antenna / Radiator,
                 // plus any mod subclass). Match on the KEY rather than the class name so
                 // a differently-named subclass still resolves. A covered mod module that saves the
-                // same key is read by its own row.
-                if (ModPartModuleTable.Covers(moduleName)) continue;
+                // same key is read by its own row, but a row for poses alone reads another field.
+                if (ModPartModuleTable.CoversMoreThanPoses(moduleName)) continue;
                 if (firstDeployable < 0)
                 {
                     string deployState = module.GetValue("deployState");
@@ -526,7 +526,7 @@ namespace Parsek
         private static void ReadSnapshotModPartModules(
             ConfigNode[] modules, string partName, bool stockDeployFamily, bool readsGenerics, SnapshotPartBaseline baseline)
         {
-            if (!HasTableModule(modules)) return;
+            if (!HasTableModule(modules, partName)) return;
             List<string> names = SnapshotModuleNames(modules);
             bool deploys = false;
             for (int i = 0; i < modules.Length; i++)
@@ -654,10 +654,10 @@ namespace Parsek
             if (modeClip && second) baseline.animateGenericDeployed = true;
         }
 
-        private static bool HasTableModule(ConfigNode[] modules)
+        private static bool HasTableModule(ConfigNode[] modules, string partName = null)
         {
             for (int i = 0; i < modules.Length; i++)
-                if (ModPartModuleTable.Covers(modules[i]?.GetValue("name"))) return true;
+                if (ModPartModuleTable.Covers(modules[i]?.GetValue("name"), partName)) return true;
             return false;
         }
 

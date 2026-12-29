@@ -1548,6 +1548,17 @@ downloadUrl = "https://github.com/Angel-125/Pathfinder/releases/download/v1.45.1
 sha256 = "708862312214f97dbe27ea3d91fb245baf495803663b0172c3a2ae561335b456"
 gamedataFolders = ["WildBlueIndustries/001KerbalActuators", "WildBlueIndustries/Pathfinder"]
 
+[mk33]
+# Mk-33 1.3.2 (Angel-125), parts only, GPL-3.0: on modded-wildblue beside the Wild Blue plugins and on
+# modded-lights without them (2026-12-28, todo WILD-BLUE-LOOKS-ON-REPLAYS). It needs only
+# ModuleManager; the zip holds no DLL. 100328851 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.3.2"
+downloadUrl = "https://github.com/Angel-125/Mk-33/releases/download/v1.3.2/Mk33.zip"
+sha256 = "b4f4e72b291a41c3d51856f5755d1744df92b45859429bbcc89be8a28871eb30"
+gamedataFolders = ["WildBlueIndustries/Mk-33"]
+
 [kopernicus]
 # Kopernicus release 257; the dev install's 247 is too old for BurstPQS. LGPL-3.0. 1055059 bytes.
 mode = "release"

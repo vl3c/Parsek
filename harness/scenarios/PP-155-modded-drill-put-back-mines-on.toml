@@ -1,0 +1,182 @@
+schema = 1
+id = "PP-155-modded-drill-put-back-mines-on"
+tier = "operator"
+# A MODDED DRILL PUT BACK AFTER A REPLAY KEEPS DIGGING (todo RENAMED-DRILL-STOPS-AFTER-A-REPLAY), on
+# modded-wildblue. `WBIResources` (with MOLE and Pathfinder) renames the harvester module of the stock
+# drills to its own subclass `WBIGoldStrikeDrill`. Parsek used to know a harvester by its exact stock
+# name, so such a drill, running when its recording ended, came back switched off (PR 4001).
+#
+# HOST AND STORY: MINE-7's, step for step (`miner-rover-watched`, the Mining Rover RC with four
+# MiniDrills and a MiniISRU, beside a watcher 120 m away): record half an hour of mining, commit,
+# Rewind-to-Launch, spawn the miner with Real Spawn Control, 15 s at 1x, half an hour of rails warp.
+# MINE-7 flies it with the stock drills.
+#
+# WHAT THE MOD CHANGES HERE. The save was written without the mod, so the drills load with fresh
+# module data, and the lane itself deploys and starts them. The converter keeps the name `Surface
+# Harvester`; the MiniISRU is not patched. The mod's drill also digs the biome's other resources, and
+# Ore a second time, once the biome is scanned or unlocked (`WBIOmniHarvester.rebuildResourceRatios`).
+# So the amounts may differ from MINE-7's +0.22 LF / +0.27 Ox and only
+# the lower bound is pinned: at least 0.05 of each more than at the put-back.
+#
+# THE PROOF. `[WBIOmniHarvester] - OnStart called.` is the mod's own line: its drill is on the rover.
+# `Spawned harvester restore: ... missing=0` with four drills counts them running after the put-back,
+# and the tanks fill afterwards.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) MINE-7's flight, on the install with the mod. (2) every
+# wait is an explicit-UT WarpToUT. (3) 15 s of 1x, two half hours at 100x. (4)/(5) no burns, no coasts.
+# (6) retry once. (7) count pinned 1. (8) operator, 220 s expected (MINE-9). (9) flight_efficiency.py
+# after the first green flight.
+#
+# NEVER FLOWN (authored 2026-12-28).
+description = "AUTHORED 2026-12-28, never flown (todo RENAMED-DRILL-STOPS-AFTER-A-REPLAY): a mining rover whose drills are Wild Blue's renamed ones is recorded for half an hour, committed, rewound and put back by Real Spawn Control beside a second rover; its four drills run again and its tanks fill over another half hour of warp."
+instanceProfile = "modded-wildblue"
+tags = ["mining", "isru", "rewind", "real-spawn-control", "warp-rails", "mod-support", "wild-blue", "modded-wildblue", "PP-155"]
+
+[fixture]
+saveTemplate = "fixtures/saves/miner-rover-watched"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- MINE-9's first half: record half an hour of mining, commit, rewind, reload, spawn.
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "PartAction",          args = { button = "deploy", part = "MiniDrill", all = "true" },   expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "60", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "PartAction",          args = { button = "startconverter", part = "MiniDrill", converter = "Surface Harvester", all = "true" }, expect = "OK" },
+  { cmd = "PartAction",          args = { button = "startconverter", part = "MiniISRU", converter = "Lf+Ox" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "75", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "1830", maxRate = "100" },                 expect = "OK", budget = 300 },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore,LiquidFuel,Oxidizer,MonoPropellant,ElectricCharge" }, label = "r1", expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active miner; stop it (RC-6).
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "pp155-committed-${c0.count}-${c0.rec0}" }, expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                             expect = "OK", budget = 300 },
+  { cmd = "SaveGame",            args = { name = "pp155-rewound" },                       expect = "OK", budget = 120 },
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "pp155-rewound" },  expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # The recording starts near UT 31 (the proximity notice prints there); at UT 42 its ghost stands 120 m from the watcher.
+  { cmd = "WarpToUT",            args = { ut = "42", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "RealSpawn",           args = { rec = "${c0.rec0}" },                           expect = "OK", budget = 180 },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c2",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "pp155-rsc-spawned-${c2.rec0spawned}-${c2.rec0spawnedPid}" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore,LiquidFuel,Oxidizer,MonoPropellant", expectSnapshot = "true", tolerance = "0.01" }, label = "rs", expect = "OK" },
+  { cmd = "PartAction",          args = { button = "inspect", part = "MiniISRU", pid = "${c2.rec0spawnedPid}" }, expect = "OK" },
+  # ---- real time with the spawned miner loaded, converters on, nothing recording.
+  # RealSpawn lands the clock on the recording's end (UT 1829.9); 15 s at 1x.
+  { cmd = "WarpToUT",            args = { ut = "1845", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "pp155-after-1x" },                     expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore,LiquidFuel,Oxidizer,MonoPropellant", expectSnapshot = "true", tolerance = "0.01" }, label = "r1x", expect = "OK" },
+  # Half an hour of rails warp at no more than 100x (about 18 s of wall time).
+  { cmd = "WarpToUT",            args = { ut = "3645", maxRate = "100" },                 expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "pp155-after-warp" },                   expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore,LiquidFuel,Oxidizer,MonoPropellant,ElectricCharge", expectSnapshot = "true", tolerance = "0.01" }, label = "rw", expect = "OK" },
+  { cmd = "PartAction",          args = { button = "inspect", part = "MiniISRU", pid = "${c2.rec0spawnedPid}" }, expect = "OK" },
+  { cmd = "PartAction",          args = { button = "inspect", part = "MiniDrill", all = "true", pid = "${c2.rec0spawnedPid}" }, expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c3",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "pp155-end-committed-${c3.count}" },    expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+# fast-forward: RealSpawn is Real Spawn Control's warp to the recording's end (MINE-9's claim).
+D9  = ["rewind-to-launch", "fast-forward"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # The mod's own drill is on the rover.
+  "\\[WBIOmniHarvester\\] - OnStart called\\.",
+  # Stock may switch the spawned drills off while the spawn waits for ground contact;
+  # Parsek turns back on whichever are off once it has settled (SpawnedHarvesterRestore.cs).
+  # Whether stock got there first is a frame race, so pin the outcome: all four drills
+  # end up on (restored + alreadyOn = 4), none missing. The drills-active resource
+  # assertions below are the proof that they mine.
+  "Spawned harvester restore: vessel=Mining Rover RC pid=[0-9]+ restored=(?:4 alreadyOn=0|3 alreadyOn=1|2 alreadyOn=2|1 alreadyOn=3|0 alreadyOn=4) missing=0",
+  # MINE-9's prefix (its live-proven tokens).
+  "partaction applied button=deploy pid=110406740 part='MiniDrill' [^\\r\\n]*count=4",
+  "partaction applied button=startconverter pid=110406740 part='MiniISRU' [^\\r\\n]*converter='Lf\\+Ox' state='[^'\\r\\n]*Lf\\+Ox:active=1",
+  "committree committed=true",
+  "MISSIONMARK label=pp155-committed-1-[0-9a-f]{32} ",
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  "realspawn complete rec=[0-9a-f]{32} pid=[0-9]+ vessel=Mining Rover RC loaded=(?:true|false) ",
+  "MISSIONMARK label=pp155-rsc-spawned-true-[0-9]+ ",
+  # rs: the spawn holds exactly its end snapshot, all 27 parts, loaded beside the watcher.
+  "(?s)MISSIONMARK label=pp155-rsc-spawned-(?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=true pid=[0-9]+ name='Mining Rover RC' loaded=true parts=27 ",
+  "(?s)MISSIONMARK label=pp155-rsc-spawned-(?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*snapshotMatch=true",
+  # The spawn came back with the ISRU running (the premise of everything below).
+  "(?s)MISSIONMARK label=pp155-rsc-spawned-(?:(?!cmd=PartAction start).)*?cmd=PartAction start(?:(?!cmd=PartAction start).)*?partaction applied button=inspect pid=[0-9]+ part='MiniISRU' [^\\r\\n]*Lf\\+Ox:active=1",
+  # r1x: 15 s of 1x later, LF and Ox within 0.01 of the snapshot and never below it (a
+  # negative catch-up at the spawn UT would print a minus sign; -0.0000 is float noise).
+  "(?s)MISSIONMARK label=pp155-after-1x (?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources snapshot rec=[0-9a-f]{32} pid=[0-9]+ resource=LiquidFuel live=[0-9]+\\.[0-9]{4} snapshot=[0-9]+\\.[0-9]{4} diff=(?:-0\\.0000|0\\.00[0-9]{2}) match=true",
+  "(?s)MISSIONMARK label=pp155-after-1x (?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources snapshot rec=[0-9a-f]{32} pid=[0-9]+ resource=Oxidizer live=[0-9]+\\.[0-9]{4} snapshot=[0-9]+\\.[0-9]{4} diff=(?:-0\\.0000|0\\.00[0-9]{2}) match=true",
+  "(?s)MISSIONMARK label=pp155-after-1x (?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*snapshotMatch=true",
+  # rw: THE CLAIM. After half an hour of real warp, LF and Ox rose by at least 0.05 each.
+  "(?s)MISSIONMARK label=pp155-after-warp (?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=true pid=[0-9]+ name='Mining Rover RC' loaded=true parts=27 ",
+  "(?s)MISSIONMARK label=pp155-after-warp (?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources snapshot rec=[0-9a-f]{32} pid=[0-9]+ resource=LiquidFuel live=[0-9]+\\.[0-9]{4} snapshot=[0-9]+\\.[0-9]{4} diff=(?:0\\.(?:0[5-9]|[1-9][0-9])[0-9]{2}|[1-9][0-9]*\\.[0-9]{4}) match=false",
+  "(?s)MISSIONMARK label=pp155-after-warp (?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources snapshot rec=[0-9a-f]{32} pid=[0-9]+ resource=Oxidizer live=[0-9]+\\.[0-9]{4} snapshot=[0-9]+\\.[0-9]{4} diff=(?:0\\.(?:0[5-9]|[1-9][0-9])[0-9]{2}|[1-9][0-9]*\\.[0-9]{4}) match=false",
+  "(?s)MISSIONMARK label=pp155-after-warp (?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources snapshot rec=[0-9a-f]{32} pid=[0-9]+ resource=MonoPropellant live=0\\.0000 snapshot=0\\.0000 diff=-?0\\.0000 match=true",
+  "(?s)MISSIONMARK label=pp155-after-warp (?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*snapshotMatch=false",
+  # The converters still ran at the end of the warp.
+  "(?s)MISSIONMARK label=pp155-after-warp (?:(?!cmd=PartAction start).)*?cmd=PartAction start(?:(?!cmd=PartAction start).)*?partaction applied button=inspect pid=[0-9]+ part='MiniISRU' [^\\r\\n]*Lf\\+Ox:active=1",
+  "(?s)MISSIONMARK label=pp155-after-warp [^\\r\\n]*(?:(?!MISSIONMARK label=).)*?partaction applied button=inspect pid=[0-9]+ part='MiniDrill' [^\\r\\n]*Surface Harvester:active=1",
+  "MISSIONMARK label=pp155-end-committed-1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "invokerewindtolaunch refused",
+  "realspawn rejected",
+  "readvesselresources rejected",
+  "Spawn RETIRED",
+  "Spawn ABANDONED",
+  "Spawn FAILED",
+  "uidCollisions=[1-9]",
+  "Within-segment breakage",
+  # NOTHING RECORDS THE SPAWNED MINER. After the spawn completes: no recorder starts
+  # (FlightRecorder.cs:6704 "Recording started: vessel=..."), no committed-tree restore
+  # takes it (ParsekFlight.TryTakeCommittedTreeForSpawnedVesselRestore, ParsekFlight.cs
+  # ~16006 / ~16019, split at the tree-name hole), no part event of any kind (every
+  # "Part event: <PartEventType> '<part>'" line is a recorder's: FlightRecorder.cs, e.g. the
+  # converter one at ~2304, and BackgroundRecorder.PartEventPolling.cs:146-297), no
+  # harvest-window / funnel / poll line (FlightRecorder.cs ~7751-12069, all recorder-side
+  # behind IsRecording), and no Parsek jump touches a converter clock (ConverterJumpPolicy.cs
+  # ~187 / ~313, "Converter jump policy (<kind>)").
+  "(?s)realspawn complete rec=.*?Recording started: vessel=",
+  "(?s)realspawn complete rec=.*?TryTakeCommittedTreeForSpawnedVesselRestore: matched tree '",
+  "(?s)realspawn complete rec=.*?Part event: [A-Za-z]+ '",
+  "(?s)realspawn complete rec=.*?Harvest (?:window|funnel|poll)",
+  "(?s)realspawn complete rec=.*?Converter jump policy \\(",
+]
+
+[runtime]
+# Two LoadGame steps and the rewind (up to 300 s each), two half hours of rails warp at
+# 100x (about 18 s each), a Real Spawn Control jump and 15 s at 1x. MINE-9, with three
+# loads, measured 220 s of wall.
+budgetSeconds = 1500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

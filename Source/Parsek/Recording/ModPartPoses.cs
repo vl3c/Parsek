@@ -35,6 +35,8 @@ namespace Parsek
         Label,
         /// <summary>A clip held at the target, 0 to 1, while the part's own deploy clip is out.</summary>
         Clip,
+        /// <summary>The model's particle emitters run while the target is not 0.</summary>
+        Emit,
     }
 
     /// <summary>
@@ -150,12 +152,20 @@ namespace Parsek
         /// <summary>Show: <see cref="transformField"/> lists one group, which a set target shows. Else each name
         /// of the list is a group and the target counts them from 0; a target past the last shows none.</summary>
         internal bool oneGroup;
+        /// <summary>Show: ';' stands between two groups, ',' between two names of one.</summary>
+        internal bool semicolonGroups;
+        /// <summary>Show: the module takes the first object of each name, and a group it finds no object of
+        /// does not count.</summary>
+        internal bool firstMatch;
+        /// <summary>Show of one group: the config fields naming what shows while the target is 0, and more
+        /// that shows with a set one.</summary>
+        internal string restObjectsField, moreObjectsField;
         /// <summary>Label: the config field whose value the part's label modules repeat.</summary>
         internal string groupField;
         /// <summary>Clip: the config field with the place the clip stands at until the part first deploys.</summary>
         internal string foldedField;
 
-        /// <summary>A Show, Label or Clip: its target is a choice of the player's that is not a turn or a
+        /// <summary>A Show, Label, Clip or Emit: its target is a choice of the player's that is not a turn or a
         /// slide of one transform.</summary>
         internal bool IsChoice => kind >= ModPoseKind.Show;
 
@@ -302,12 +312,28 @@ namespace Parsek
             return entries;
         }
 
-        /// <summary>Pure: a Show's groups by the target that shows them.</summary>
+        /// <summary>Pure over the module: a Show's groups by the target that shows them.</summary>
+        internal static List<List<string>> ModuleGroups(ModPoseRow pose, object module)
+        {
+            List<List<string>> groups = GroupNames(pose, ModPartMember.ReadText(module, pose.transformField));
+            if (pose.restObjectsField != null)
+                groups[0].AddRange(SplitNames(ModPartMember.ReadText(module, pose.restObjectsField)));
+            if (pose.moreObjectsField != null)
+                groups[1].AddRange(SplitNames(ModPartMember.ReadText(module, pose.moreObjectsField)));
+            return groups;
+        }
+
+        /// <summary>Pure: the groups of one list.</summary>
         internal static List<List<string>> GroupNames(ModPoseRow pose, string list)
         {
-            List<string> names = SplitNames(list);
-            return pose.oneGroup ? new List<List<string>> { new List<string>(), names }
-                : names.ConvertAll(name => new List<string> { name });
+            if (pose.oneGroup)
+                return new List<List<string>>
+                {
+                    new List<string>(), SplitNames(pose.semicolonGroups ? list?.Replace(';', ',') : list),
+                };
+            if (pose.semicolonGroups)
+                return new List<string>((list ?? string.Empty).Split(';')).ConvertAll(SplitNames);
+            return SplitNames(list).ConvertAll(name => new List<string> { name });
         }
 
         // The mod trims each name and keeps an empty one's place.

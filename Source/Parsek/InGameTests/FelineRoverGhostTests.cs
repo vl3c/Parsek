@@ -34,7 +34,7 @@ namespace Parsek.InGameTests
             { GhostMeshSwitches.KerbetrotterEditorMesh, "transformNames" },
         };
 
-        private static List<Part> PartsWith(params string[] modules)
+        internal static List<Part> PartsWith(params string[] modules)
         {
             List<Part> found = PartLoader.LoadedPartsList
                 .Select(ap => ap?.partPrefab)
@@ -47,7 +47,7 @@ namespace Parsek.InGameTests
 
         // ------------------------------------------------------------- what is drawn
 
-        private static List<Transform> Named(Transform root, string name)
+        internal static List<Transform> Named(Transform root, string name)
             => root.GetComponentsInChildren<Transform>(true).Where(t => t.name == name).ToList();
 
         private static bool ActiveUpTo(Transform t, Transform root)
@@ -57,7 +57,7 @@ namespace Parsek.InGameTests
             return true;
         }
 
-        private static int DrawnUnder(Transform root, string name)
+        internal static int DrawnUnder(Transform root, string name)
             => Named(root, name).SelectMany(t => t.GetComponentsInChildren<MeshRenderer>(true)).Distinct()
                 .Count(r => r.enabled && ActiveUpTo(r.transform, root));
 
@@ -101,7 +101,7 @@ namespace Parsek.InGameTests
         // ------------------------------------------------------------- the real part
 
         /// <summary>Spawns each part beside the ship, hands it to the check and takes it away again.</summary>
-        private static IEnumerator OnEveryRealPart(List<Part> prefabs, Func<Part, Part, IEnumerator> check)
+        internal static IEnumerator OnEveryRealPart(List<Part> prefabs, Func<Part, Part, IEnumerator> check)
         {
             IEnumerator unpack = LogisticsOriginDebitRuntimeTests.WaitForActiveVesselUnpack();
             while (unpack.MoveNext()) yield return unpack.Current;
@@ -128,12 +128,12 @@ namespace Parsek.InGameTests
             }
         }
 
-        private static IEnumerator Seconds(float seconds)
+        internal static IEnumerator Seconds(float seconds)
         {
             for (float end = Time.time + seconds; Time.time < end;) yield return null;
         }
 
-        private static Recording RecordingOf(Part prefab, Part real, double t0)
+        internal static Recording RecordingOf(Part prefab, Part real, double t0)
         {
             ConfigNode snapshot = FlightRecorder.TryBackupSnapshot(real.vessel);
             InGameAssert.IsNotNull(snapshot, prefab.partInfo.name + ": no snapshot");
@@ -144,14 +144,14 @@ namespace Parsek.InGameTests
             return rec;
         }
 
-        private static void AddPoseEvent(Recording rec, Part real, double ut, int ordinal, float target)
+        internal static void AddPoseEvent(Recording rec, Part real, double ut, int ordinal, float target)
             => rec.PartEvents.Add(new PartEvent
             {
                 ut = ut, partPersistentId = real.persistentId, partName = real.partInfo.name,
                 eventType = PartEventType.ModulePoseSet, moduleIndex = ordinal, value = target,
             });
 
-        private static void SetField(PartModule module, string name, object value)
+        internal static void SetField(PartModule module, string name, object value)
         {
             FieldInfo field = module.GetType().GetField(name, Any);
             InGameAssert.IsNotNull(field, module.moduleName + " has no " + name);
@@ -239,13 +239,13 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>The recorder's poses of a part, each with its module.</summary>
-        private static List<KeyValuePair<PartModule, ModPartPoseEntry>> RecordedPoses(Part real)
+        internal static List<KeyValuePair<PartModule, ModPartPoseEntry>> RecordedPoses(Part real)
             => (ModPartModulePoll.Cache(real.vessel, "TestRunner") ?? new List<ModPartModuleEntry>())
                 .Where(e => e.poses != null)
                 .SelectMany(e => e.poses.Select(p => new KeyValuePair<PartModule, ModPartPoseEntry>(e.module, p))).ToList();
 
-        private static float? Target(KeyValuePair<PartModule, ModPartPoseEntry> pose)
-            => pose.Value.row.ReadTarget(pose.Value.target.ReadText(pose.Key));
+        internal static float? Target(KeyValuePair<PartModule, ModPartPoseEntry> pose)
+            => ModPartPoses.Read(pose.Value, pose.Key);
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "Every field the rover rows name is on its module, so none is dropped in silence")]
@@ -549,14 +549,14 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>The Unity lights that shine under a part, by name and strength.</summary>
-        private static List<string> LitLights(Transform root)
+        internal static List<string> LitLights(Transform root)
             => root.GetComponentsInChildren<Light>(false).Where(l => l.enabled && l.intensity > 0.001f)
                 .Select(l => string.Format(IC, "{0} {1} {2:F2} {3:F1}", l.name, l.type, l.intensity, l.range))
                 .OrderBy(l => l, StringComparer.Ordinal).ToList();
 
         /// <summary>The surfaces of the real part that glow now. Logged, not judged: stock's part highlight
         /// writes a lamp's colour onto the part's other surfaces too.</summary>
-        private static string RealGlows(Part real)
+        internal static string RealGlows(Part real)
         {
             var block = new MaterialPropertyBlock();
             return string.Join("; ", real.GetComponentsInChildren<MeshRenderer>(false).Where(r =>

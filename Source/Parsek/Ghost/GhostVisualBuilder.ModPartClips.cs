@@ -30,6 +30,8 @@ namespace Parsek
             public bool loops;
             public List<ModClipTrack> transforms = new List<ModClipTrack>();
             public List<ModClipTrack> colors = new List<ModClipTrack>();
+            /// <summary>The model's lights the clip brightens or dims, by index, with the strength at its end.</summary>
+            public Dictionary<int, float> lights = new Dictionary<int, float>();
         }
 
         // partKey|clip -> its samples; null for a clip the model lacks. Prefab-derived, dropped with
@@ -361,6 +363,8 @@ namespace Parsek
                 int count = ResolveModClipSampleCount(result.seconds);
                 Transform[] transforms = copy.GetComponentsInChildren<Transform>(true);
                 Renderer[] renderers = copy.GetComponentsInChildren<Renderer>(true);
+                Light[] lights = copy.GetComponentsInChildren<Light>(true);
+                float[] dim = null;
                 var poses = new (Vector3 pos, Quaternion rot, Vector3 scale)[count][];
                 var colors = new Dictionary<string, (Color block, Color material, int r, int slot, string prop)>[count];
                 for (int s = 0; s < count; s++)
@@ -368,7 +372,11 @@ namespace Parsek
                     SampleAt(animations, states, s / (float)(count - 1));
                     poses[s] = CaptureLocalPoses(transforms);
                     colors[s] = ReadRendererColors(renderers);
+                    if (s == 0) dim = Array.ConvertAll(lights, light => light.intensity);
                 }
+
+                for (int l = 0; l < lights.Length; l++)
+                    if (Math.Abs(lights[l].intensity - dim[l]) > 1e-3f) result.lights[l] = lights[l].intensity;
 
                 for (int t = 0; t < transforms.Length; t++)
                 {
@@ -406,8 +414,9 @@ namespace Parsek
                     result.colors.Add(track);
                 }
                 ParsekLog.Verbose("GhostVisual", string.Format(CultureInfo.InvariantCulture,
-                    "  ModClip '{0}': clip '{1}' {2:F2}s, {3} samples, moves {4} transform(s), {5} colour(s)",
-                    partKey, clipName, result.seconds, count, result.transforms.Count, result.colors.Count));
+                    "  ModClip '{0}': clip '{1}' {2:F2}s, {3} samples, moves {4} transform(s), {5} colour(s), {6} light(s)",
+                    partKey, clipName, result.seconds, count, result.transforms.Count, result.colors.Count,
+                    result.lights.Count));
                 return result;
             }
             finally

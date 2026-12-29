@@ -3,9 +3,9 @@ name = "modded-wildblue"
 baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
 instanceDir = "automation/modded-wildblue"   # created by CLONE
 
-# modded-wildblue = stock-minimal PLUS the Mark One Laboratory Extensions (MOLE) and Pathfinder of
-# Wild Blue Industries, the install of the Wild Blue lanes (todo WILD-BLUE-LAB-SCIENCE-TWICE, owner
-# go 2026-12-28). Both zips carry the same shared 0WBI* folders, byte for byte, so the [mole] pin
+# modded-wildblue = stock-minimal PLUS the Mark One Laboratory Extensions (MOLE), Pathfinder and Mk-33
+# of Wild Blue Industries, the install of the Wild Blue lanes (todos WILD-BLUE-LAB-SCIENCE-TWICE and
+# WILD-BLUE-LOOKS-ON-REPLAYS, owner go 2026-12-28). The first two zips carry the same shared 0WBI* folders, byte for byte, so the [mole] pin
 # owns those. Pathfinder's WBIPlayMode.cfg is left out: only the older WildBlueTools reads it.
 # EVERY other key is stock-minimal's: test_provlib.ModdedWildBlueProfileTests asserts it.
 devSourcedMods = [
@@ -21,13 +21,19 @@ stackComponents = ["krpc", "testingtools", "mechjeb2", "krpc_mechjeb", "parsek"]
 name = "MOLE"
 required = true
 pin = "mole"
-reason = "Owner go 2026-12-28: MOLE 1.31.2 with the Wild Blue plugins, pinned in pins.toml; lane WBI-1."
+reason = "Owner go 2026-12-28: MOLE 1.31.2 with the Wild Blue plugins, pinned in pins.toml; lanes WBI-1, PP-152, PP-153 and PP-155."
 
 [[optionalMods]]
 name = "Pathfinder"
 required = true
 pin = "pathfinder"
-reason = "Owner go 2026-12-28: Pathfinder 1.45.1, pinned in pins.toml; lane WBI-1."
+reason = "Owner go 2026-12-28: Pathfinder 1.45.1, pinned in pins.toml; lanes WBI-1, PP-152 and PP-153."
+
+[[optionalMods]]
+name = "Mk-33"
+required = true
+pin = "mk33"
+reason = "Owner go 2026-12-28: Mk-33 1.3.2, pinned in pins.toml; lanes PP-152 and PP-153."
 
 # Same settings as stock-minimal; see that profile for the reasons.
 [settings]

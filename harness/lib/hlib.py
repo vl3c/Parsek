@@ -182,8 +182,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
 # modded-starship is modded-restock plus Starship Expansion Project and its launch tower, the host
 # of the part parity lanes PP-121, PP-122 and PP-163 (todo STARSHIP-EXPANSION-REPLAY).
-# modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights and Engine Lighting
-# Relit, the host of the lane PP-123 (todo MOD-LIGHTS-ON-REPLAYS).
+# modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights, Engine Lighting Relit
+# and Mk-33, the host of the lanes PP-123 (todo MOD-LIGHTS-ON-REPLAYS) and PP-154 (todo
+# WILD-BLUE-LOOKS-ON-REPLAYS).
 # modded-range is stock-minimal plus Physics Range Extender, the host of the lanes PP-98 and PP-99
 # (todo PHYSICS-RANGE-EXTENDER-SUPPORT).
 # modded-ferram is modded-restock plus Ferram Aerospace Research and what it needs, the host of
@@ -197,8 +198,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
 # modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-3 (todo
 # SEAMLESS-HELD-SCENE-LOADS).
-# modded-wildblue is stock-minimal plus MOLE and Pathfinder, the host of the lane WBI-1 (todo
-# WILD-BLUE-LAB-SCIENCE-TWICE).
+# modded-wildblue is stock-minimal plus MOLE, Pathfinder and Mk-33, the host of the lanes WBI-1 (todo
+# WILD-BLUE-LAB-SCIENCE-TWICE), PP-152, PP-153 (todo WILD-BLUE-LOOKS-ON-REPLAYS) and PP-155 (todo
+# RENAMED-DRILL-STOPS-AFTER-A-REPLAY).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",

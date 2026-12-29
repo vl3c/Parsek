@@ -159,12 +159,12 @@ icons. No GameEvent announces a change.
 
 ## Mk-33, MOLE, Pathfinder and the Wild Blue plugins (read on 2026-12-28)
 
-Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their public source after the owner's question, with the plugins they use. Psi Wedge 0.9.6 (JadeOfMaar) is sized here too, because it uses the same plugin code. Support is built in two steps (owner, 2026-12-28): the career part is in (below, lane WBI-1), the looks on replays follow.
+Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their public source after the owner's question, with the plugins they use. Psi Wedge 0.9.6 (JadeOfMaar) is sized here too, because it uses the same plugin code. Support is built in two steps (owner, 2026-12-28): the career part (lane WBI-1) and the looks on replays ("How the looks replay" below, lanes PP-152 to PP-154).
 
 **Mk-33** (configs GPL-3, art all rights reserved)
 - Safe: parts and configs only, no code of its own. The release holds the same files as the repository. It needs only ModuleManager.
 - No clash found. Doors, ramps, elevators, cranes, control surfaces, thrusters, the engine in both modes, robotic arms and wheels are stock modules that replays already show.
-- Dark on replays: the landing light on the nose and main gear, and the brake light (todo GEAR-LANDING-LIGHT-DARK-ON-REPLAYS).
+- The landing light on the nose and main gear and the brake light shine on replays, with and without WBIResources (todo GEAR-LANDING-LIGHT-DARK-ON-REPLAYS).
 - Optional extras add plugins. With Angel-125's Decals, a replay shows every decal and tile set at once, in the default picture. With DockRotate (state not recorded; not read beyond its saved fields), the strongback's turn does not replay.
 
 **MOLE** (needs ModuleManager, WBIResources, WBIScience, WBIProps, WBIWidgets, KerbalActuators)
@@ -174,14 +174,14 @@ Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their publ
 - **Laboratory science is counted once after a rewind** (`WildBlueCompat`, todo WILD-BLUE-LAB-SCIENCE-TWICE): the "Science!" work (Hitchhiker and the station modules, 0.5 science every 6 hours) and the bonus science of the experiment laboratory, which WBIScience also adds to the stock Mobile Processing Lab (about 1 every 6 hours with an average result). Each laboratory counts by itself, by its part, also after Parsek put the ship back. Of what a laboratory earned before the rewind and what it earns after it, the larger counts, never the sum.
 - **A Parsek time jump is no working time** for laboratories, greenhouses and converters, near or far (todo WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP). Except: for ships out of range the older WildBlueTools (Psi Wedge) keeps a second clock in memory only, so one batch of resources, never science, can still cover the jump.
 - A miner with the renamed drills goes on mining when Parsek puts it back at the end of its recording (todo RENAMED-DRILL-STOPS-AFTER-A-REPLAY, fixed).
-- Replays draw the tank and the workshop of a wet workshop part at once, leave the station and drydock lights dark, and draw both sides of the Skylab solar panel (todo WILD-BLUE-LOOKS-ON-REPLAYS).
+- Converting a wet workshop in flight replays. The way back to a tank is an editor button, unless a part sets `allowTankConversionInFlight`.
 - When a gold strike is found the mod writes the save named `quicksave`, so the player's own F9 save is replaced. That is the mod's doing.
 
 **Pathfinder** (code GPL-3, art all rights reserved; the same five plugins as MOLE plus its own; Classic Stock Resources, KAS, KIS and Buffalo 2 only recommended)
 - Safe by source: no network, no other programs, no Harmony. It reads and renames only its own play mode files. Its DLL matches a build of the source, and the four Wild Blue DLLs in its zip are the same files as in MOLE's. Install by CKAN, for the same reason as MOLE.
 - **Bases on replays.** Unfolding is stock's own animation module, extended (`WBIManagedAnimation`, with WildBlueCore `WBIModuleAnimateGenericExtended`), so a base that is set up or packed during a recording should do so on the replay. The same holds for its solar panels and for window lights made with `ModuleColorChanger`.
 - **Switching a module's role** changes tanks, converters and the cabin inside, not the outside. The ship's snapshot holds the choice.
-- **Wrong on replays** (todo WILD-BLUE-LOOKS-ON-REPLAYS): logo panels that are off by default are drawn, lamps (`WBILight`: Gaslight, Conestoga, the Rangeland launch pad) stay dark, the smoke pipe does not rise, and tracking dishes do not turn.
+- **Not on replays:** tracking dishes do not turn (KerbalActuators).
 - **Science:** as with MOLE, and two payments of the same kind: the geology lab's bonus for analysing a biome, counted once for each biome, and the survey satellite T.E.R.R.A.I.N. No funds or reputation are paid by any part.
 - **Mass drivers** send cargo to another ship without docking, and the shipment waits in the mod's own save data. A supply route needs a dock, so it cannot be made from one. After a rewind to before the shot, the cargo is back in the save and the replay does not send it again.
 - **Airpark** (KerbalActuators) holds a ship still in the air and calls it landed. What Parsek makes of a recording that ends that way was not traced.
@@ -191,7 +191,26 @@ Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their publ
 
 **Optional WildBlueCore:** its DLL was not compared with the source. Its fuel pump can fill landed ships nearby without docking; supply routes need a dock, so such a transfer makes no route.
 
-**What the looks still take:** mesh rules in `GhostMeshSwitches`, light rows and the smoke pipe in `ModPartModuleTable`, an event for the workshop conversion, and parity lanes on the install `modded-wildblue`. DockRotate would be a job of its own, and so would turning dishes and the other KerbalActuators motions.
+**How the looks replay** (todo WILD-BLUE-LOOKS-ON-REPLAYS). Rows of `ModPartModuleTable`, each read by reflection on the live part and in the snapshot; no new event type.
+
+| Module | Recorded as | On the ghost |
+| --- | --- | --- |
+| `WBIMeshHelper` (variants) | `selectedObject`: ModulePoseSet with the number | only the chosen group of `objects` |
+| `WBIMeshToggle` (crew tubes, a depot's dome, logo panels) | `meshesVisible`: ModulePoseSet 0 or 1 | the listed objects shown or hidden together |
+| `WBIConvertibleStorage`, `WBIResourceSwitcher` | their logo panels, the same way | the same |
+| `WBIWetWorkshop` | `isDeployed`: ModulePoseSet 0 or 1 | the tank's objects or the workshop's |
+| `WBIModuleMirroredSolarPanel` | the mirrored choice: ModulePoseSet | the left or the right handed panel |
+| `WBICoolingTower` (smoke pipe) | its unfolding, and ModulePoseSet for the smoke | the pipe rises; its own emitters smoke while the real one did |
+| `WBILight`, `WBIGaslight`, `MOLEModuleLight` | `isDeployed`: LightOn / LightOff with the lamp's number | the clip `animationName` faded to its end: lights and glowing lens; colour and brightness the player picked, from the snapshot |
+| `ModuleAnimateGeneric` on Mk-33's two gears | `animSwitch`: the same | the same |
+| `ModuleStatusLight` on the same gears (brake light) | `IsOn`: the same | the lens in the module's on or off colour |
+| `WBITextureSwitcher` | nothing | the objects it lists are left out as the mod leaves them |
+
+- `WBIMeshHelper` and `WBIMeshToggle` take the first object of each listed name, so a second one of the same name stays as the model has it (`firstMatch`). The other modules take every one.
+- A lamp's colour or brightness that changes in flight is not recorded; the replay keeps the one at the start of the recording. An older recording has no events of these modules and shows the part as it was at its start.
+- Known gaps: the pictures on logo panels are the default ones; the lamps of Pathfinder's sample arm (`WBILightController`) are not followed; with Angel-125's Decals, Mk-33 shows every decal and tile set. DockRotate would be a job of its own, and so would turning dishes and the other KerbalActuators motions.
+
+**Status:** xUnit-proven (`WildBlueLookTests`, over stand-in modules). In-game cells `WildBlueParts` (4, FLIGHT) and the lanes PP-152 to PP-155 are not flown yet.
 
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods, what is done and what is left, and the per-mod
