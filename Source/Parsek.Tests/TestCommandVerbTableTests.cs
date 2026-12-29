@@ -67,6 +67,7 @@ namespace Parsek.Tests
         [InlineData("CleanVessel")]
         [InlineData("CheatTeleport")]
         [InlineData("KrashPractice")]
+        [InlineData("Alarms")]
         [InlineData("MenusKey")]
         [InlineData("SetVesselOrbit")]
         [InlineData("TrackingStationTerminate")]
@@ -277,7 +278,9 @@ namespace Parsek.Tests
             // ghost's popup in the Tracking Station and its Warp to Spawn button (lane TSW-1).
             // KrashPractice is ADDITIVE (79 -> 80; reserved unchanged at 4): a KRASH practice
             // flight started, restarted and ended (lane KRASH-1).
-            Assert.Equal(80, TestCommandVerbs.ImplementedVerbNames.Count);
+            // Alarms is ADDITIVE (80 -> 81; reserved unchanged at 4): stock alarms added, deleted
+            // and read (lanes RF-34 to RF-36).
+            Assert.Equal(81, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 

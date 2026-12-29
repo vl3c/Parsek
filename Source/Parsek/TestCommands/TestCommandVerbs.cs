@@ -549,6 +549,10 @@ namespace Parsek.TestCommands
             // lane KRASH-1). Contract on TestCommandKrashPractice; TWO-PHASE, RequiresGameLoaded
             // (the executor refuses the wrong scene), 240 s, world-mutating.
             "KrashPractice",
+            // Alarms. ADDITIVE (80 -> 81 implemented, reserved unchanged at 4): alarms of the
+            // stock Alarm Clock added, deleted and read (lanes RF-34 to RF-36). Contract on
+            // TestCommandAlarms; SINGLE-PHASE, RequiresVesselListScene, world-mutating.
+            "Alarms",
         };
 
         // Reserved (recognized, not implemented in v1): 4 verbs.
