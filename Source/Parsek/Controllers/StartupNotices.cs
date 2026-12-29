@@ -60,6 +60,7 @@ namespace Parsek
             (new[] { "Strategia" }, "Strategia payments"),
             (new[] { "PayingMod", "StateFunding", "Bureaucracy", "MissionController" }, "payments of State Funding, Bureaucracy and Mission Controller"),
             (new[] { "KerbalKonstructs" }, "Kerbal Konstructs launch site prices and repairs"),
+            (new[] { "Krash" }, "the price of KRASH practice flights"),
             (new[] { "DMagic" }, "DMagic asteroid science corrections"),
             (new[] { "KerbinInstitute" }, "Kerbin Environmental Institute science"),
             (new[] { "CanAffordLaunchTest", "EditorLaunchButton", "VesselSpawnDialogLaunch", "LaunchSiteFlyout" }, "launch cost reservations"),
