@@ -138,8 +138,14 @@ namespace Parsek.TestCommands
                     true, out reFlyRefusal))
             {
                 string refusedMsg = "refly-switch-refused:" + reFlyRefusal;
+                // The entry the player would press, read the way stock's menu reads it each frame.
+                var entry = new KSP.UI.Screens.Mapview.MapContextMenuOptions.FocusObject(target.orbitDriver);
+                bool entryEnabled = entry.OptionInteractableCondition == null || entry.OptionInteractableCondition();
+                bool entryReason = string.Equals(
+                    entry.tooltipText, ReFlySwitchGate.GreyedHoverText, StringComparison.Ordinal);
                 ParsekLog.Warn(Tag,
-                    $"switchclick refused reason={refusedMsg} targetPid={target.persistentId}");
+                    $"switchclick refused reason={refusedMsg} targetPid={target.persistentId} " +
+                    $"mapEntryEnabled={Bool(entryEnabled)} mapEntryReason={Bool(entryReason)}");
                 SetExecResult("REJECTED", null, refusedMsg);
                 return;
             }

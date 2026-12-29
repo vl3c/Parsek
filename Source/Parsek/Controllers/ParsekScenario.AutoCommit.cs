@@ -485,7 +485,7 @@ namespace Parsek
                     {
                         LedgerOrchestrator.NotifyLedgerTreeCommitted(
                             TreeCommitService.ResolveCommittedTreeAfterCommit(pt, "ghost-only-auto-commit"));
-                        ScreenMessages.PostScreenMessage("[Parsek] Tree recording merged to timeline", 5f);
+                        ScreenMessages.PostScreenMessage("[Parsek] " + TreeCommitService.FlightSavedMessage, 5f);
                         CommittedListOptimizer.RunOptimizationPass();
                         // snapshotsNulled is the fidelity fact this line exists to carry: it
                         // is the number of full-fidelity VesselSnapshots this branch DESTROYED

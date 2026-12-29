@@ -250,7 +250,8 @@ namespace Parsek
         /// terminal here would show "Unknown" (or a stale pre-switch terminal) in the
         /// one dialog that asks the player to approve a permanent, undoable action.
         /// </summary>
-        internal static string BuildConfirmationBody(Recording rec)
+        /// <param name="formatDate">Writes a game time as a calendar date.</param>
+        internal static string BuildConfirmationBody(Recording rec, Func<double, string> formatDate)
         {
             if (rec == null) return null;
 
@@ -259,18 +260,47 @@ namespace Parsek
                 : rec.VesselName;
             Recording tip = EffectiveState.ResolveTerminalRecordingAcrossSwitchContinuations(
                 rec, null);
-            string terminal = tip?.TerminalStateValue.HasValue == true
-                ? tip.TerminalStateValue.Value.ToString()
-                : "Unknown";
-            string ut = rec.EndUT.ToString("F1", CultureInfo.InvariantCulture);
+            string ending = FormatEnding(tip?.TerminalStateValue,
+                formatDate?.Invoke((tip ?? rec).EndUT));
 
             return
-                $"Seal \"{vesselName}\" ({terminal} at UT {ut})?\n\n" +
-                "This cannot be undone. After sealing, this entry is permanently merged to timeline in its current state.\n\n" +
-                "If you might want to re-fly this later, click Cancel.";
+                $"Seal \"{vesselName}\"{ending}?\n\n" +
+                "This cannot be undone. After sealing, this flight is permanently merged to timeline in its current state.\n\n" +
+                "If you might want to re-fly this flight later, click Cancel.";
         }
 
-        internal static void ShowConfirmation(Recording rec)
+        /// <summary>
+        /// The seal question's parenthesis: how the flight ended in a plain word, and the game
+        /// date of that same ending (owner, 2026-12-29). Empty when neither is known. Pure.
+        /// </summary>
+        internal static string FormatEnding(TerminalState? terminal, string dateText)
+        {
+            string word = EndingWord(terminal);
+            bool dated = !string.IsNullOrEmpty(dateText);
+            if (word == null && !dated)
+                return "";
+            return " (" + (word ?? "ended") + (dated ? " on " + dateText : "") + ")";
+        }
+
+        /// <summary>The player's word for an ending, or null when the ending is not known. Pure.</summary>
+        internal static string EndingWord(TerminalState? terminal)
+        {
+            switch (terminal)
+            {
+                case TerminalState.Orbiting: return "in orbit";
+                case TerminalState.Landed: return "landed";
+                case TerminalState.Splashed: return "splashed down";
+                case TerminalState.SubOrbital: return "still in flight";
+                case TerminalState.Destroyed: return "crashed";
+                case TerminalState.Recovered: return "recovered";
+                case TerminalState.Docked: return "docked";
+                case TerminalState.Boarded: return "boarded";
+                case TerminalState.Disassembled: return "dismantled";
+                default: return null;
+            }
+        }
+
+        internal static void ShowConfirmation(Recording rec, Func<double, string> formatDate)
         {
             if (rec == null)
             {
@@ -278,7 +308,7 @@ namespace Parsek
                 return;
             }
 
-            string body = BuildConfirmationBody(rec);
+            string body = BuildConfirmationBody(rec, formatDate);
 
             var captured = rec;
 

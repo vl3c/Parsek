@@ -205,6 +205,52 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a Revert to Launch off the timeline staying silent (the next flight looks like a
+        // real one and is not recorded; owner, 2026-12-29), saying it again on the next scene, or
+        // a revert to the editor saying it too.
+        [Fact]
+        public void ARevertToLaunch_OffTheTimeline_SaysOnceThatParsekIsOff()
+        {
+            using (var fixture = new OffTimelineFixture(this))
+            {
+                fixture.WriteReturnSaveFile();
+                try
+                {
+                    Scenario Load(RevertKind revert) => new Scenario
+                    {
+                        Kind = "Marked", Scene = GameScenes.FLIGHT, LastOnSaveScene = GameScenes.FLIGHT,
+                        PrimeWithColdLoad = false,
+                        Arm = () =>
+                        {
+                            OffTimelineMode.Enter(fixture.SaveFolder, OffTimelineMode.ReturnSaveName, 500.0, "test");
+                            RevertDetector.SetPendingForTesting(revert);
+                        },
+                        SaveNode = () => MarkedSaveNode(),
+                    };
+
+                    List<string> rows = RunScenario(Load(RevertKind.Launch));
+
+                    Assert.Equal("classified <none>", rows[0]);
+                    Assert.Equal(1, rows.Count(r => r == NoticeSeamRow));
+                    Assert.Equal(new[] { OffTimelineMode.FormatOffSaveNotice(OffTimelineMode.ReturnSaveName, true) },
+                        fixture.Notices);
+                    Assert.Contains(logLines, l => l.Contains("[INFO][OffTimeline]")
+                        && l.Contains("Revert to Launch stays off the timeline"));
+                    // Taken by its own load, so no later load sees it.
+                    Assert.Equal(RevertKind.None, RevertDetector.PendingKind);
+
+                    Assert.DoesNotContain(NoticeSeamRow, RunScenario(Load(RevertKind.None)));
+                    Assert.DoesNotContain(NoticeSeamRow, RunScenario(Load(RevertKind.Prelaunch)));
+                    Assert.Single(fixture.Notices);
+                    Assert.True(OffTimelineMode.IsActiveFor(fixture.SaveFolder));
+                }
+                finally
+                {
+                    RevertDetector.ResetForTesting();
+                }
+            }
+        }
+
         // catches: a dropped entry intent (this load is not the return save's flight) leaving the
         // player with no word that the teleport they confirmed never ran.
         [Fact]

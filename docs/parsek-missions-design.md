@@ -44,7 +44,7 @@ It deliberately does NOT cover logistics (the supply-run / supply-route layer ab
 | Loops a celestial mission | The relaunch is phase-locked to the next launch window so the orbit / transfer lines up with the live sky |
 | Loops an interplanetary mission | The heliocentric transfer is regenerated per launch window (re-aim) so it always intercepts the target; the arrival is held so the landing site recurs |
 | Presses `Rewatch` (the mission's Watch button at the Space Center) | After a confirm, the mission's launch save loads in flight and the mission replays from its launch as ghosts, watch-only; leaving through the pause menu puts the save back exactly as it was (`docs/dev/design-mission-rewatch.md`). While a rewatch runs, every per-save edit in this window (Loop, period, include checkboxes, renames) is greyed, "Not available while rewatching" |
-| Reads the period cell (Advanced) | A read-only value (`~6.4d`, or a range `~13d-19d` for a zero-drift schedule) when phase-locked or re-aimed, its basis (`Mun window`, `varies`, `Duna transfer`) in the hover; an editable interval plus a unit button otherwise |
+| Reads the period cell (Advanced) | A read-only value (`~6.4d`, or a range `~13d-19d` for a zero-drift schedule) when phase-locked or re-aimed, its basis (`Mun window`, `varies`, `Duna transfer`) in the hover; an editable interval plus a unit button otherwise. While the mission loops the value is the time between two launches, the one the countdown counts (owner, 2026-12-29) |
 
 ### 1.2 Worked example (the drop-pod mission)
 
@@ -584,6 +584,19 @@ is `docs/dev/design-ui-basic-advanced.md` section 4.5. In short:
   button cycling `sec` / `min` / `hr` / `auto` when not locked; a read-only value (`~6.4d`, a
   range for a zero-drift schedule) when phase-locked or re-aimed, with the basis (`Mun window`,
   `varies`, `<target> transfer`) and the locked-state sentence in the hover.
+  **The cell shows the real time between two launches, whichever way it is drawn** (owner, 2026-12-29).
+  Period and countdown are read off the same launches of the built loop (`LaunchIntervalSeconds` and
+  `ComputeNextRelaunchUT`): a 10 minute hop on `auto` reads `10m`, a 10 day orbit flight that waits for
+  the pad to turn under it `~10d`. Before, the cell worked out its own: the shortest period that keeps
+  20 copies in the air (`30`), or one turn of the planet (`~6h`). What the editable cell says
+  (`MissionPresentation.LoopPeriodState`, the hover on the unit button explains it):
+  - Loop off: the period the player set, for later; `-` on `auto`.
+  - Nobody set a period (`auto`, or the 10 seconds a mission starts with): the flown time with its unit,
+    `10m`, not tinted. One ship flies after the other; `Settings > Looping` counts only for loops of
+    single recordings.
+  - The player's period is flown: his own number.
+  - It cannot be flown: the flown time in amber, because at most 20 ships of a loop fly at once, or
+    because each launch waits until the flight lines up again.
 - Include checkboxes (Advanced): per vessel, per interval and per chapter, bound to
   `Mission.ExcludedIntervalKeys` (start / end trim, no cascade); the partner-journey link
   toggle binds `Mission.IncludedForeignDockLinkIds`.

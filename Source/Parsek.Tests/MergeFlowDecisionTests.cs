@@ -16,6 +16,7 @@ namespace Parsek.Tests
         internal readonly List<string> Calls = new List<string>();
         internal bool CanPreTransition = true;
         internal bool VesselSwitchPendingFresh;
+        internal bool RevertOnOffer;
         internal double UniversalTime = 500.0;
         internal uint ActiveVesselPid;
         internal RecordingFinalizationCache CacheToResolve;
@@ -133,6 +134,12 @@ namespace Parsek.Tests
         {
             Calls.Add("ActiveVesselPersistentIdOrZero");
             return ActiveVesselPid;
+        }
+
+        public bool IsRevertOnOffer()
+        {
+            Calls.Add("IsRevertOnOffer");
+            return RevertOnOffer;
         }
 
         internal bool Called(string prefix) => Calls.Exists(c => c.StartsWith(prefix, StringComparison.Ordinal));
@@ -617,8 +624,12 @@ namespace Parsek.Tests
             host.backgroundRecorder = new BackgroundRecorder(tree);
             host.lastPlaybackIndex = 9;
             host.UniversalTime = 300;
+            string shown = null;
+            ParsekLog.ScreenMessageSinkForTesting = (m, d) => shown = m;
 
             flow.CommitTreeFlight();
+
+            Assert.Equal("Flight saved to the timeline.", shown);
 
             Assert.True(active.VesselSpawned);
             Assert.Equal(4242u, active.SpawnedVesselPersistentId);
@@ -659,6 +670,40 @@ namespace Parsek.Tests
             Assert.Same(committedTree, RecordingStore.FindCommittedTreeById("tree-d"));
             Assert.Same(committedTree, host.SpawnedLeavesTree);
             Assert.True(Logged("RecordingStore", "ResolveCommittedTreeAfterCommit (in-flight-commit)"));
+        }
+
+        // catches: a switch that saves the flight for good without saying that Revert no longer
+        // takes it back, or saying it where no revert is offered (owner, 2026-12-29).
+        [Theory]
+        [InlineData(true, false, "Flight saved to the timeline. Revert will no longer remove it.")]
+        [InlineData(false, false, "Flight saved to the timeline.")]
+        [InlineData(true, true, "Flight saved to the timeline.")]
+        public void CommitTreeFlight_SavedMessage_NamesRevertOnlyWhileItIsOnOffer(
+            bool revertOnOffer, bool leavesFlightScene, string expected)
+        {
+            var (host, flow) = Flow(Tree(Rec("a", TerminalState.Orbiting)));
+            host.RevertOnOffer = revertOnOffer;
+            string shown = null;
+            ParsekLog.ScreenMessageSinkForTesting = (m, d) => shown = m;
+
+            flow.CommitTreeFlight(abandonActiveVessel: true, leavesFlightScene: leavesFlightScene);
+
+            Assert.Equal(expected, shown);
+        }
+
+        [Theory]
+        [InlineData(true, true, true, true, true)]
+        [InlineData(true, false, true, false, true)]
+        [InlineData(false, true, false, true, true)]
+        // Hard difficulty: neither revert is allowed, whatever the flight could do.
+        [InlineData(false, false, true, true, false)]
+        // A resumed flight: nothing to revert to.
+        [InlineData(true, true, false, false, false)]
+        [InlineData(false, true, true, false, false)]
+        public void IsRevertOffered_IsStocksOwnTwoOptions(bool canRestart, bool canLeaveToEditor,
+            bool postInit, bool prelaunch, bool expected)
+        {
+            Assert.Equal(expected, ParsekFlight.IsRevertOffered(canRestart, canLeaveToEditor, postInit, prelaunch));
         }
 
         [Fact]

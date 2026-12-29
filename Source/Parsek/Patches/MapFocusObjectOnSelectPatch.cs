@@ -1784,4 +1784,39 @@ namespace Parsek.Patches
             return PreSwitchDialogDecision.NoPriorSession;
         }
     }
+
+    /// <summary>
+    /// The mark paired with the Re-Fly click-block of <see cref="MapFocusObjectOnSelectPatch"/>
+    /// (rewind design 6.11, "Switching during a session"): the map menu's Switch To on a ship the
+    /// live Re-Fly refuses is greyed through stock's own enabled condition
+    /// (<c>MapContextMenuOption.OnCheckEnabled</c>) with the reason on the entry's own tooltip,
+    /// from the gate the block reads. The re-flown ship and its own kerbals stay live. So does
+    /// the entry of an unowned object: it opens the Tracking Station and switches nothing.
+    /// </summary>
+    [HarmonyPatch(typeof(FocusObject), "OnCheckEnabled")]
+    internal static class MapFocusObjectReFlyMarkPatch
+    {
+        private static readonly AccessTools.FieldRef<FocusObject, Vessel> FocusVesselRef =
+            AccessTools.FieldRefAccess<FocusObject, Vessel>("vessel");
+
+        static void Postfix(FocusObject __instance, ref bool __result)
+        {
+            if (ParsekGameModeGate.CheckInert("MapFocusObjectReFlyMarkPatch.Postfix")) return; // S9 game-mode gate
+            if (__instance == null)
+                return;
+            Vessel v = FocusVesselRef(__instance);
+            string why = v != null && v.DiscoveryInfo.Level == DiscoveryLevels.Owned
+                ? ReFlySwitchGate.GreyReason(v.persistentId, ReFlySwitchGate.PathMapSwitchTo)
+                : null;
+            if (why != null)
+            {
+                __result = false;
+                __instance.tooltipText = why;
+            }
+            else if (string.Equals(__instance.tooltipText, ReFlySwitchGate.GreyedHoverText, StringComparison.Ordinal))
+            {
+                __instance.tooltipText = string.Empty;
+            }
+        }
+    }
 }

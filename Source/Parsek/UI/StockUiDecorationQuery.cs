@@ -1064,7 +1064,7 @@ namespace Parsek
                 {
                     // Not reserved or retired but refused dismissal: an active stand-in (a
                     // per-member fact, Kerbals window ruling 10), a displaced chain member, or
-                    // a returned owner a committed flight names. The why is the refusal the
+                    // a kerbal who flew and is aboard a ship. The why is the refusal the
                     // dismiss button's tooltip draws; only the active stand-in gets a label.
                     if (!string.IsNullOrEmpty(standInFor))
                     {

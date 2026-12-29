@@ -18,8 +18,8 @@ Not released yet.
   ones did, also in flights you recorded earlier with it. (LOSKET-MARKS-ON-REPLAYS)
 - **Procedural Tiled Heatshield is supported:** replayed ships wear their heat shield tiles, which
   glow and darken in reentry and open with doors and flaps. (TILED-HEAT-SHIELDS)
-- **KSP Tethers is supported:** kerbals' safety lines and cables between ships are drawn on replays
-  of new flights. On EVA the Y key is the mod's. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **KSP Tethers is supported:** kerbals' safety lines and ship cables show on replays of new
+  flights, and a kerbal put back keeps the line. Y is the mod's on EVA. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **KAS links are drawn on replays:** pipes, winch cables and hoses between two ships, or to the
   kerbal who carries the connector. New flights only. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **With Kerbal OverEngineering, replayed ships keep the paint of their stock parts.** The mod
@@ -35,7 +35,7 @@ Not released yet.
 - **In looped missions a part a kerbal places stands there at once,** not a minute or two later.
   (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
-  the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
+  the mod Dock Rotate, whose motors move and welds close up as well. (DOCKING-PORT-TURNS)
 - **Looped and supply ships dock at a turned port where it is now,** not where it was when you
   recorded the flight. (TURNED-PORT-VISITS)
 - **Ships welded with Konstruction stay whole on the replay,** and the welded half moves up as it
@@ -74,6 +74,8 @@ Not released yet.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
 - **Replays show the skins and paint of Textures Unlimited,** also in recordings you made before;
   paint you change in flight, as with Lazy Painter, in new ones. (TEXTURES-UNLIMITED-SUPPORT)
+- **ReStockPBR (alpha) is supported:** replayed ships wear the paint you gave them with Technicolor,
+  also in recordings you made before. (TECHNICOLOR-PAINT-ON-REPLAYS)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
   and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
 - **MOLE, Pathfinder and Psi Wedge laboratories no longer pay twice after a rewind,** nor for the
@@ -130,8 +132,22 @@ Not released yet.
   (REWATCH-SWITCH-TO-COASTING-PROBE-FAILS)
 - **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
   after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
-- **A supply route that was running switches itself back on after a Re-Fly** to before you made it,
-  and its flight is not offered a second time meanwhile. (ROUTE-PAUSED-AFTER-A-REFLY)
+- **A supply route that was running switches itself back on after a rewind or Re-Fly** to before
+  you made it, and its flight is not offered a second time. (ROUTE-PAUSED-AFTER-A-REFLY)
+- **A flight that only took cargo is no longer offered as a supply route.** One that ends by loading
+  is offered up to its last delivery. Routes you already have keep running.
+- **A kerbal who has flown can be dismissed** once they are home and no later saved flight needs
+  them. The Kerbals window shows the date of a dismissal that is still ahead.
+- **During a Re-Fly, Switch To and Fly are greyed** for ships you may not switch to, and say why.
+- **A looped mission that docks no longer posts "joined by"** on every run.
+- **The Rewind, Re-Fly and Seal questions say more:** today's date, that your purchases stay, and
+  how and when the flight ended.
+- **A flight saved while you fly on is announced,** and the message says when Revert can no longer
+  remove it. A message on load says when a mission's files could not be read.
+- **A greyed Watch button says what stops you:** a maneuver, an alarm, a docking, another ship.
+- **A waiting supply route names the closed tank,** or says how far off its station or base is.
+- **The period of a looped mission shows the real time between two launches.** Many hovers in the
+  Missions, Profile, Settings and main windows are clearer.
 - **A looped mission near one planet flies one ship at a time:** the next leaves when the last has
   ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
 - **A looped trip to another planet and back sends a ship at every window** also when you set no
@@ -222,6 +238,15 @@ Not released yet.
   tab does. (MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY)
 - **A stage left just as its parachutes open to full now lands** where Parsek recorded a crash.
   (CHUTE-LANDING-ESTIMATE-WHILE-OPENING)
+- **In looped flights the map draws a burn where the ship makes it,** not up to 1,100 km beside it,
+  and leaves out a burn the launch does not make. (MAP-BURN-LINE-BESIDE-THE-SHIP-ON-A-TOUR)
+- **A ship left in space or on the ground no longer keeps a second icon on the map** once a flight
+  of another mission docked with it. (MAP-VESSEL-STAYS-WHEN-ONLY-A-GHOST-CHAIN-HOLDS-THE-END)
+- **A replayed ship's orbit line and icon no longer blink on the map** as its recording ends.
+- **The map shows the way down after a last burn towards the ground,** not only the ship's icon.
+  (MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP)
+- **The map icon stays on the ship on a fast low pass,** where it could stand half a km aside.
+  (MAP-ICON-CURVES-BETWEEN-SPARSE-SAMPLES)
 - **The map shows a ship's burn right after it leaves a station,** also when the station's own
   recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
 - **Ghosts keep to their path where a recording goes over to an orbit:** no step aside, no stop,
@@ -258,8 +283,8 @@ Not released yet.
   (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **A landed ghost near you stays on the ground until its flight goes on,** however long the pause
   between two of its recordings. (SHIP-GONE-IN-A-CHAIN-PAUSE)
-- **A replayed ship left on the ground or in orbit stays there until its next flight starts,** where
-  it could vanish at the end of the first one. (LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT)
+- **A replayed ship left on the ground or in orbit stays there until its next flight starts,** also
+  when you come back to it from elsewhere. (LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT)
 - **The windows of a replayed mod pod no longer shine white** while it burns through the air.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
@@ -338,6 +363,8 @@ Not released yet.
   Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
 - **Orbital Material Science is supported:** the platform and robot arm of its MEP-825 lab move on
   replays, jams and repairs too. (NEOS-PLATFORM-NOT-ON-REPLAYS)
+- **Time jumps stop at alarms, as time warp does:** Fast-Forward, every Warp to and Real Spawn
+  Control end just before one; press again to go on. (DESIGN-REVIEW-2026-12-23)
 
 ## 1.0.6
 

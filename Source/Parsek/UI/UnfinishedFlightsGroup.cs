@@ -36,7 +36,7 @@ namespace Parsek
         public const string GroupName = "Unfinished Flights";
 
         public const string Tooltip =
-            "Crashed or stranded flights to re-fly from their separation. Only flights that earned nothing after it are listed. Fly takes control at the separation; Seal closes the slot for good.";
+            "Crashed or stranded flights to re-fly from their separation. Only flights that earned nothing after it are listed. Fly takes control at the separation; Seal closes the flight for good.";
 
         /// <summary>
         /// True iff <paramref name="name"/> equals the virtual group name.

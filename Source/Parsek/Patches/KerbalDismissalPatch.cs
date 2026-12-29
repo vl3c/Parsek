@@ -7,7 +7,8 @@ namespace Parsek.Patches
 {
     /// <summary>
     /// Prevents dismissal of Parsek-managed kerbals (reserved, stand-ins) from the
-    /// Astronaut Complex; a retired stand-in whose flights are over may go. Uses TargetMethod to resolve the ambiguous
+    /// Astronaut Complex; a kerbal who is home and a retired stand-in whose flights are over may
+    /// go. Uses TargetMethod to resolve the ambiguous
     /// KerbalRoster.Remove overloads (same pattern as GhostVesselSwitchPatch).
     /// </summary>
     [HarmonyPatch]
@@ -275,19 +276,18 @@ namespace Parsek.Patches
         /// flight holds him; normally <see cref="DescribeHeldKerbal"/> answers first), a
         /// RETIRED stand-in one of whose committed flights still lies ahead, whose ship has
         /// still to appear (his owner is lost, so his seat is closed), or who is aboard one,
-        /// a chain STAND-IN (active, or displaced by an earlier one), and a returned owner a
-        /// committed flight still names.
+        /// a chain STAND-IN (active, or displaced by an earlier one), and a kerbal a committed
+        /// flight names whom no flight holds now but who is aboard a ship.
         /// </summary>
         internal static string DescribeDismissalBlock(
             KerbalReservationKind kind, bool namedByCommittedFlight, DismissalFacts facts,
             System.Func<double, string> formatDate)
         {
-            // A returned owner (his hold ended with his recovery) is no longer reserved,
-            // retired or a stand-in, but a flight on timeline still names him.
+            // Not reserved, retired or a stand-in: only the ship he is aboard refuses it.
             // The active stand-in is not one: the seat he covers answers, also when he flew.
             if (kind == KerbalReservationKind.NotManaged && namedByCommittedFlight
                 && string.IsNullOrEmpty(facts.StandInOwner))
-                return ReservationExplanation.FlownDismissal(facts.FlightName, facts.FlightEndUT, formatDate);
+                return ReservationExplanation.AboardShipDismissal;
             switch (kind)
             {
                 case KerbalReservationKind.ReservedActive:

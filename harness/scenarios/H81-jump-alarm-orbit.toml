@@ -1,0 +1,82 @@
+schema = 1
+id = "H81-jump-alarm-orbit"
+# =====================================================================================
+# H81: REAL SPAWN CONTROL'S WARP IN ORBIT STOPS AT AN ALARM, AND THE NEXT WARP GOES ON.
+# LIVE-PROVEN 2026-12-29 (2026-12-29_1927 PASS, its first flight; design review 2026-12-23, X1-G4; flight recorder design 14.6.1).
+#
+# THE HOST. RSC-3's: `eva2-lko-crewed` plus `spawn-room`, one replay ship about 6 m ahead of the flown
+# Kerbal X whose recording ends 60 s after the load (UT 481.19).
+#
+# THE CELL, category `JumpAlarmOrbit`: an alarm 15 s ahead, the row's Warp. The clock stops 1 s before the
+# alarm; the Kerbal X and its Probe are placed beside the replay ship at that moment (the distance is the
+# one of the click within 5 m) and the replay ship is not real. Stock rings the alarm. The second Warp
+# reaches UT 481.19 and the ship becomes real, as in RSC-3.
+#
+# THE TRUTH IS STOCK'S OWN ALARM CLOCK: the cell adds real alarms, runs the entry a player's button
+# runs, and waits for stock to ring the alarm by itself. On the code before the rule the jump goes
+# past the alarm: the `Jump end` lines do not exist and the cell fails on its first clock check.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: no host presses a jump
+# with an alarm in the list, and the jump moves the clock, so it cannot ride in another batch. 2 no
+# WarpToUT. 3 dwells: the second before each alarm. 4/5 no burns, no coasts. 6 the cell fails at once
+# when it starts too late for its clock. 7 exact count 1. 8 tier operator until its first green
+# flights. 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "Real Spawn Control Warp in orbit with a stock alarm before the recording's end, on eva2-lko-crewed plus the spawn-room preset: the jump ends one second before the alarm beside the replay ship, which stays a replay; stock rings the alarm; the next Warp reaches the end and makes the ship real."
+instanceProfile = "stock-minimal"
+tags = ["H81", "ingame-batch", "time-jump", "real-spawn-control", "alarm-clock", "injected-recordings", "kerbin", "sandbox", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "spawn-room"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "JumpAlarmOrbit" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+# The injected recording only: nothing records.
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=JumpAlarmOrbit scene=FLIGHT",
+  "\\[Parsek\\]\\[INFO\\]\\[JumpAlarm\\] Jump end \\(WarpToRecordingEnd\\): now=[0-9.]+ requested=481\\.2 alarms=1 stop=alarm end=[0-9.]+ alarmUT=[0-9.]+ alarmId=[0-9]+ title='orbit stop'",
+  "WarpToRecordingEnd: jumping to UT=4[0-9]{2}\\.[0-9] for 'SRM Target' \\(delta=1[34]\\.[0-9]s, mode=placement\\), stopped at an alarm before UT=481\\.2",
+  "\\[TimeJump\\] Placement jump: ref=srm-target-rec kind=AlarmStop T0=4[0-9]{2}\\.[0-9] T1=4[0-9]{2}\\.[0-9] placeUT=4[0-9]{2}\\.[0-9]{2} group=2 moved=3620499050,2614652043 ",
+  "\\[TimeJump\\] Placement jump: ref=srm-target-rec kind=Ready T0=4[0-9]{2}\\.[0-9] T1=481\\.2 ",
+  "\\[JumpAlarmTest\\] cell=orbit from=[0-9.]+ alarm=[0-9.]+ stoppedAt=[0-9.]+ distanceBefore=[0-9.]+m distanceAtAlarm=[0-9.]+m spawnedAtStop=False secondWarpTo=481\\.[0-9] end=481\\.2 spawned=True",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Placement jump refused",
+  "Placement jump dropped",
+  "Epoch-shifted vessel",
+  "Spawn ABANDONED for #[0-9]+ \\(SRM Target\\)",
+]
+
+[runtime]
+# LoadGame 660, RunTests 300 + 60, the other four steps at 60.
+budgetSeconds = 1260
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
