@@ -3810,6 +3810,10 @@ SPIN_TRANSFORMS: Dict[str, Tuple[str, ...]] = {
     "lfka.jet.radial.01": ("intakeBlades", "intakeBlades2", "exhaustBlades", "exhaustBlades2"),
     "minisub.engine": ("Blades",),
     "minisub.engine125": ("Propeller",),
+    # Two USI parts that turn while they are out (PP-67): Karbonite's scanner, and the MKS habitat
+    # ring, whole. Which way and how fast the ring turns is PP-148's to prove.
+    "ka.scanner.01": ("scannerBoom06",),
+    "tundra.habring": ("HabRing/HabRing",),
     # Kerbal Aircraft Expansion's propellers and rotors, blades and blur discs (PP-127), from its
     # configs' propellerName and rotorDiscName and the models.
     "kaxelectricprop": ("Prop", "Spinner", "geo_propBlur"),

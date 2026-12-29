@@ -275,6 +275,8 @@ namespace Parsek
         Supplement,
         /// <summary>The module's Waterfall plume, with no particle system beside it.</summary>
         Waterfall,
+        /// <summary>The emitters in the part's own model, which its pulse module switches (<see cref="PulseChargePlan"/>).</summary>
+        ModelEmitters,
     }
 
     internal class EngineGhostInfo
@@ -301,6 +303,9 @@ namespace Parsek
         public FloatCurve emissionCurve;
         public FloatCurve speedCurve;
         public float currentPower;
+        /// <summary>The emitters are the pulse engine's to switch (<see cref="PulseChargePlan"/>): the power
+        /// neither starts nor sizes them, and what they left fades out by itself after a cutoff.</summary>
+        public bool pulsed;
         /// <summary>The engine's last recorded start or stop, and what was known of it when the
         /// recording starts (kept only for a Waterfall ignition or flameout curve).</summary>
         public GhostEngineEdge edge = GhostEngineEdge.Unknown;
@@ -1320,6 +1325,9 @@ namespace Parsek
         /// part itself is one of <see cref="followers"/>.
         /// </summary>
         public InfernalJointGhostInfo infernalJoint;
+        /// <summary>Konstruction servos only (null for every other): the transforms the servo moves,
+        /// of which <see cref="servoTransform"/> is the first.</summary>
+        public KonstructionServoGhostInfo konstructionServo;
         /// <summary>Docked parts that turn (JointTurn): the still frame at the node, whose child
         /// <see cref="servoTransform"/> is; null for every other servo and for a port's ring.</summary>
         public Transform turnPivot;

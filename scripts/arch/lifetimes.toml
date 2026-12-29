@@ -94,6 +94,17 @@ default = "save"
 reason = "the orbits of the stations looped ships are on their way from, for a loop that is built anew meanwhile; StationsLeft.Forget in ResetSaveScopedSessionState"
 
 [[type]]
+name = "Parsek.ShipyardBuilds"
+default = "save"
+reason = "the ships bases built; ShipyardBuilds.Forget in ResetSaveScopedSessionState, then LoadFrom installs the save's on a cold load"
+
+[[type]]
+name = "Parsek.Patches.KonstructionShipyardPatch"
+reason = "the base while Konstruction's build method runs"
+[type.fields]
+building = "scoped: set by Prefix, cleared by Finalizer in the same call"
+
+[[type]]
 name = "Parsek.LoopTails"
 default = "save"
 reason = "the views looped and route ships are drawn from past the end of their recordings; LoopTails.Forget in ResetSaveScopedSessionState"
@@ -1490,6 +1501,11 @@ default = "scoped"
 reason = "the depth one draw of the mod's site window opened at, closed by the patch's Finalizer"
 
 [[type]]
+name = "Parsek.Patches.KonstructionWeldPatch"
+default = "process"
+reason = "the installed mod's property lookups, set once when its patch is applied"
+
+[[type]]
 name = "Parsek.AddedBuildings"
 default = "process"
 reason = "the installed mod's name lookup, set once when its patches are applied"
@@ -1636,7 +1652,7 @@ reason = "opened around one ModuleGrappleNode.Grapple call by ClawGrabScopePatch
 [[type]]
 name = "Parsek.JointWeld"
 default = "scoped"
-reason = "opened around one call of Dock Rotate's JointWelder (staticizeJoints, destroy) by the DockRotateWeld patches' Prefix, closed by their Finalizer"
+reason = "opened around one call of Dock Rotate's JointWelder (staticizeJoints, destroy) or of Konstruction's PerformWeld by the DockRotateWeld / KonstructionWeld patches' Prefix, closed by their Finalizer"
 
 [[type]]
 name = "Parsek.EvaConstructionPickupScope"
@@ -1815,3 +1831,9 @@ reason = "the answer for the ship Haystack's Go button shows, keyed on the ship 
 name = "Parsek.Patches.HaystackTerminate"
 default = "process"
 reason = "the answer for the ship Haystack's Terminate button shows, keyed as HaystackGo's"
+
+[[type]]
+name = "Parsek.EmptiedPartTextures"
+reason = "which texture belongs in which slot of the part prefabs, for a mod that unloads them"
+[type.fields]
+slotsByPrefab = "process: read once at the first main menu; the prefabs are loaded once with the game"

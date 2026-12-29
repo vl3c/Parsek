@@ -313,6 +313,9 @@ broken host never turns into a refused step or a run of setup faults. The manife
    nothing, and `PartParityDepthMaskEventGateTests` reds on any capture-path file (the sweep, its
    rig, the ghost builder; comments stripped) that names either event, `SetVariant` or
    `ApplyVariant`.
+   Konstruction's orbital shipyards get the same help for the same reason (`RepairRootFrames`): their
+   modules look a frame up in `OnAwake`, before stock has copied the root part's fields across, so a root
+   shipyard shows every frame. The lookup and the shipyard's `SetMeshVisibility` run once more.
 1. Collect the REAL renderer records (4.6) BEFORE any ghost exists, each with its part-local
    bounds (a `MeshRenderer`'s mesh bounds corners into part space; a `SkinnedMeshRenderer` from its
    world `bounds`, since its local bounds are often stale). Only rendered `MeshRenderer` /
@@ -1286,7 +1289,9 @@ reading (`ModPartModuleEntry.ReadState`) AND the deploy clip at its end, and the
 `ModPartModulePoll.Poll`, the recorders' own poll, which every state and motion case now runs. A row
 whose button sits on another module names both (`pressModules`), one that folds without a clip names
 the state text that ends its motion (`pressDoneValue`), and one that a lone part starts deployed names
-the saved values that stow it (`pressStowedValues`): the KSPWheel legs and landing gears. Neither
+the saved values that stow it (`pressStowedValues`): the KSPWheel legs and landing gears, and a
+`USIAnimation` whose price is saved as paid. An `animate-generic` module whose own deploy limit keeps its
+button from moving anything (`DeployLimitHoldsShut`: MKS's cradle legs) is saved at a limit of 50%. Neither
 committed part list has such a part, so the counts below stay.
 
 The counts were measured by S1 (2026-11-22) and are pinned by xUnit
@@ -1984,7 +1989,8 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
     part in `SPIN_TRANSFORMS` (by the sidecar's `part`, lower case: `orbitalscanner` ->
     `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`; B9's two jet pods -> `fan_holder`; `sxtvtolturbofan` ->
     `spinJETVTOL3`; `sxtnk12m` -> `propHub`, `propHub1`; the USI and Karbonite fans and
-    propellers, 15 parts, and Kerbal Aircraft Expansion's eleven, in the table itself), on a route whose ghost outcome is
+    propellers, 15 parts, Karbonite's scanner, the MKS habitat ring and Kerbal Aircraft Expansion's
+    eleven, in the table itself), on a route whose ghost outcome is
     `applied` (the ghost runs the loop; `no-info` is the flag's finding) or that an engine without
     exhaust names (below), the rule applies when the route
     has at least one transform entry and every entry is a renderer under a spinning transform
@@ -2509,7 +2515,8 @@ Engines (orbit, the PP-1 host `eva2-lko-crewed`):
   Technologies): its two engine modules shut the engine down in the tick it ignites unless the
   capacitor is full (`ModuleChargeableEngine`) or the reactor runs (`ModuleFusionEngine`). The
   first is authored charged, the second running with its fuels aboard (the cheat covers only what
-  `ModuleEngines` asks for), and the heat limits of a part without radiators are lifted.
+  `ModuleEngines` asks for), and the heat limits of a part without radiators are lifted. A USITools
+  pulse engine (`USI_PulseDrive`) burns without charges but blasts none: it carries the first of its list and is staged (the mod throws them on a staged part alone).
 - Press: KSPEvent `Activate` (P6's `BaseEvent.Invoke`). Real done: the recorder's ignition
   predicate holds, `currentThrottle` is within 0.01 of the request (jets spool,
   `useEngineResponseTime`), and the event route has recorded `EngineIgnited`. After it, an engine
@@ -3547,7 +3554,8 @@ SUPERSEDED 2026-12-23 for the engine and RCS cases (owner go 2026-12-22, todo GH
 a ghost now draws the part's own Waterfall plume, so the sweep writes `fx.reference = null` and those
 cases are judged like any other. The analyzer still reads `reference` in older sweeps. During the
 warm-up and the samples the driver runs the plume pass on the case's ghosts every frame
-(`PartParityFxDriver.AdvanceWaterfallPlumes`), as playback does. The profile and the rest of this
+(`PartParityFxDriver.AdvanceWaterfallPlumes`), as playback does; since 2026-12-29 also while the wave's
+other cases are pictured, or a pulse engine's ghost stands still and runs out of particles. The profile and the rest of this
 section stand. What follows is the rule as it was:
 
 Owner ruling 2026-11-21 (todo RESTOCK-GHOST-SKIRT-AND-CHUTE): no Waterfall on ghosts. On

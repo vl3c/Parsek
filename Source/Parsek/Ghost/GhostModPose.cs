@@ -30,6 +30,8 @@ namespace Parsek
         public List<LookAtConstraintGhostInfo> lookAtConstraints;
         /// <summary>Slide: the two ends are used and the angles are not.</summary>
         public bool slides;
+        /// <summary>ShowFrom: each object with the value from which on it is in sight; null for the others.</summary>
+        public List<KeyValuePair<GameObject, float>> shownFrom;
         /// <summary>The rotation the angle is added to: the rest of a Turn, else none.</summary>
         public Quaternion before = Quaternion.identity;
         /// <summary>The rotation applied before the angle: the rest of a TurnInParent, else none.</summary>
@@ -360,6 +362,9 @@ namespace Parsek
         internal static Vector3 ModPosePosition(ModPoseGhostInfo p, double value)
             => p.fromPosition + (p.toPosition - p.fromPosition) * (float)Math.Min(Math.Max(value, 0.0), 1.0);
 
+        /// <summary>Pure: whether an object that comes into sight at one value is in sight at another.</summary>
+        internal static bool ModPoseShows(float from, double value) => value >= from - 1e-4;
+
         /// <summary>Pure: where a clip pair holds its own clip, 0 to 1. The module keeps a hundredth off both ends.</summary>
         internal static double ModPoseClipPosition(ModPoseGhostInfo p, double value)
             => Math.Min(Math.Max(p.clipRest + p.clipPerUnit * value, 0.01), 0.99);
@@ -427,6 +432,12 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static void PoseModPart(ModPoseGhostInfo p, double value)
         {
+            if (p.shownFrom != null)
+            {
+                foreach (KeyValuePair<GameObject, float> o in p.shownFrom)
+                    if (o.Key != null) o.Key.SetActive(ModPoseShows(o.Value, value));
+                return;
+            }
             if (p.limitClip != null)
             {
                 WriteModClip(p.limitClip, value / p.clipFull);

@@ -13,7 +13,8 @@ namespace Parsek
     // Which clip poses a transform that several of them carry, per channel (position, rotation,
     // scale), out of the clips that change that channel:
     //   1. a clip that holds its pose beats one that has released it; of two that hold it the
-    //      higher animation layer wins, then the one that started moving last;
+    //      higher animation layer wins, then the one that started moving last, and of two that
+    //      stand still the one that is out;
     //   2. when none holds, the one that released last left its pose on the transform.
     // A clip holds from a load on, and while it moves. It releases when its motion ends, and when
     // another clip of its layer starts.
@@ -22,8 +23,10 @@ namespace Parsek
     // Animation.Play(name), which stops the other clips of that layer; at the end the module
     // never enables the state again. Assumed from Unity's documentation of the legacy Animation:
     // a weight-1 state covers the lower layers, and a clip that reached its end stops writing and
-    // leaves the last pose. Two resting clips of ONE layer would blend in Unity; the later module
-    // stands for the blend here.
+    // leaves the last pose. Two resting clips of ONE layer would blend in Unity after a load; here the
+    // one that is out stands for the blend, and the later module when both are out or both in. A
+    // recording begun after the press, with no load between, finds the pressed clip alone on the
+    // transform (MKS's wide leg turns one way by one button and the other way by a second).
     // The one-shot modules (StagedAnimation, the animated decouplers; sources read) only set their
     // clip's layer and time at OnStart, so nothing holds that clip until it is played: a launch
     // tower's staged copy of an arm leaves the arm where the arm's own button put it.
@@ -193,6 +196,8 @@ namespace Parsek
                 return later.poseReleasedUT > earlier.poseReleasedUT;
             if (later.clipLayer != earlier.clipLayer) return later.clipLayer > earlier.clipLayer;
             if (!laterHolds) return true;
+            if (!later.transitionActive && !earlier.transitionActive && later.currentDeployed != earlier.currentDeployed)
+                return later.currentDeployed;
             return MovingSinceUT(later) >= MovingSinceUT(earlier);
         }
 

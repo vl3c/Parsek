@@ -134,6 +134,10 @@ namespace Parsek
             StationsLeft.Forget();
             storesReset++;
 
+            // The ships bases built; the save's own are read later in this load (LoadShipyardBuilds).
+            ShipyardBuilds.Forget();
+            storesReset++;
+
             coldLoadsThisProcess++;
             ParsekLog.Info("Scenario",
                 "Save-scoped session state reset: reason=" + (reason ?? "unspecified")
@@ -142,6 +146,13 @@ namespace Parsek
                 + " droppedEvents=" + droppedEvents.ToString(CultureInfo.InvariantCulture)
                 + " droppedMilestones=" + droppedMilestones.ToString(CultureInfo.InvariantCulture)
                 + " droppedPendingScience=" + droppedPendingScience.ToString(CultureInfo.InvariantCulture));
+        }
+
+        private static void LoadShipyardBuilds(ConfigNode node, EarlyLoadKind earlyLoadKind)
+        {
+            if (LoadReconcilePolicy.DecideEarly(earlyLoadKind, LoadStateCategory.ShipyardBuilds).Action
+                == LoadReconcileAction.Save)
+                ShipyardBuilds.LoadFrom(node, "load " + earlyLoadKind);
         }
 
         private static void ResetScenarioSessionStatics()
