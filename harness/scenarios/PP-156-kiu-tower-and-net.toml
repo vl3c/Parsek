@@ -19,7 +19,7 @@ tier = "operator"
 # (4)/(5) No burns, no coasts. (6) Retry none: the cells are deterministic. (7) Recording count 0.
 # (8) Tier: operator, a mod install. (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-28, NOT FLOWN YET.
+# AUTHORED 2026-12-28. First flight 2026-12-29_1134 red (todo KIU-PACK-SUPPORT), to be flown again.
 description = "The KIU Pack's launch tower and a booster in the recovery ship's net on modded-kiu (todo KIU-PACK-SUPPORT): a real tower through its launch and a real catch through its sinking, every mesh and cable beside the ghost's, and a booster on a ship Parsek spawned is let go."
 instanceProfile = "modded-kiu"
 tags = ["mod-support", "ghost-visual", "modded-kiu", "PP-156"]
@@ -57,7 +57,7 @@ required = [
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=KiuPack scene=FLIGHT",
   # The tower's height and the net's were built on the ghost, not only cloned.
   "Extensible mast 'KCLV\\.CZ-10B\\.Launch\\.Erector' pid=[0-9]+: segments=15 rise=6\\.50 sections=3",
-  "Recovery net '[^']+': plane=66\\.5 rails=[-0-9.,]+ carriages=[1-9][0-9]* hooks=4 caughtParts=5",
+  "Recovery net '[^']+': plane=66\\.5 rails=[-0-9.,]+ carriages=[1-9][0-9]* hooks=4 caughtParts=5 sink=11\\.[56]",
   # The spawn carried the net's ids over.
   " netRecoveryRemapped=[1-9][0-9]*",
   "\\[TestRunner\\] KIU Pack tower replayed, released: real=[1-9][0-9]* ghost=[1-9][0-9]* worst=[0-9.]+ m misses=0",

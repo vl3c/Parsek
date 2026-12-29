@@ -24,6 +24,8 @@ namespace Parsek
             internal Vector3 mouth;
             internal int cable;
             internal float foldedAt;
+            /// <summary>How far the mouth climbs along the ship's up as the hook folds.</summary>
+            internal float mouthRise;
         }
 
         internal sealed class CaughtPart
@@ -171,7 +173,7 @@ namespace Parsek
 
             foreach (KeyValuePair<int, int> hook in plan.Hooks)
             {
-                RecoveryNetGhost.Hook bound = BindCaughtHook(build, hook.Key, hook.Value, plan.FoldDegrees);
+                RecoveryNetGhost.Hook bound = BindCaughtHook(build, ship, hook.Key, hook.Value, plan.FoldDegrees);
                 if (bound == null)
                 {
                     LogModPartMiss(partName, 0, ModPartModuleTable.RecoveryNetModuleName,
@@ -181,6 +183,7 @@ namespace Parsek
                     break;
                 }
                 net.hooks.Add(bound);
+                plan.Sink = GhostRecoveryNet.SinkFor(plan.Sink, plan.CableDrop, bound.mouthRise);
             }
             foreach (int index in plan.CaughtParts)
             {
@@ -190,15 +193,15 @@ namespace Parsek
             }
             ParsekLog.VerboseRateLimited("GhostVisual", $"recovery-net-{partName}-{plan.Holds}",
                 string.Format(CultureInfo.InvariantCulture,
-                    "    Recovery net '{0}': plane={1:F1} rails={2:F2},{3:F2},{4:F2},{5:F2} carriages={6} hooks={7} caughtParts={8}",
+                    "    Recovery net '{0}': plane={1:F1} rails={2:F2},{3:F2},{4:F2},{5:F2} carriages={6} hooks={7} caughtParts={8} sink={9:F2}",
                     partName, plan.Plane, plan.Rails[0], plan.Rails[1], plan.Rails[2], plan.Rails[3],
-                    net.carriages.Count, net.hooks.Count, net.caught.Count), 60.0);
+                    net.carriages.Count, net.hooks.Count, net.caught.Count, plan.Holds ? plan.Sink : 0f), 60.0);
             return net;
         }
 
         /// <summary>One caught hook, measured out as it was when it caught; null when the ghost lacks a piece of it.</summary>
         private static RecoveryNetGhost.Hook BindCaughtHook(
-            PendingGhostVisualBuild build, int index, int cable, float foldDegrees)
+            PendingGhostVisualBuild build, Transform ship, int index, int cable, float foldDegrees)
         {
             Transform part = GhostPartOf(build, index);
             uint.TryParse(build.partNodes[index].GetValue("persistentId"), NumberStyles.Integer,
@@ -215,10 +218,14 @@ namespace Parsek
             GhostPlaybackLogic.WriteModClip(clip, 1.0);
             Vector3 mouth = part.TransformPoint(
                 part.InverseTransformPoint(tip.position) + GhostRecoveryNet.MouthOffset);
+            Vector3 onHinge = hinge.t.InverseTransformPoint(mouth);
+            GhostPlaybackLogic.WriteModClip(clip, foldedAt.Value);
+            float rise = Vector3.Dot(hinge.t.TransformPoint(onHinge) - mouth, ship.up);
+            GhostPlaybackLogic.WriteModClip(clip, 1.0);
             return new RecoveryNetGhost.Hook
             {
-                fold = at => GhostPlaybackLogic.WriteModClip(clip, at), hinge = hinge.t, mouth = hinge.t.InverseTransformPoint(mouth), cable = cable,
-                foldedAt = foldedAt.Value,
+                fold = at => GhostPlaybackLogic.WriteModClip(clip, at), hinge = hinge.t, mouth = onHinge, cable = cable,
+                foldedAt = foldedAt.Value, mouthRise = rise,
             };
         }
 

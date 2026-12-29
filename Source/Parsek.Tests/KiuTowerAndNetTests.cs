@@ -296,6 +296,20 @@ namespace Parsek.Tests
         public void TheBooster_YieldsReboundsOnce_AndHangs(float seconds, float depth)
             => Assert.Equal((double)depth, GhostRecoveryNet.SinkAt(seconds, 8f), 3);
 
+        // The pack's hook, measured on its model: folded by 50 degrees its mouth stands 3.56 m higher.
+        [Fact]
+        public void TheBooster_SinksByTheCablesDropAndTheRiseOfItsHooks()
+        {
+            RecoveryNetPlan plan = Plan(Caught(Pairs));
+            Assert.Equal(8f, plan.CableDrop);
+            Assert.Equal(8f, plan.Sink);
+            float sink = GhostRecoveryNet.SinkFor(plan.Sink, plan.CableDrop, 3.25f);
+            sink = GhostRecoveryNet.SinkFor(sink, plan.CableDrop, 3.5f);
+            Assert.Equal(11.5f, sink);
+            Assert.Equal(11.5f, GhostRecoveryNet.SinkFor(sink, plan.CableDrop, 1f));
+            Assert.Equal(8f, GhostRecoveryNet.SinkFor(8f, 8f, -2f));
+        }
+
         [Fact]
         public void ALoadedCable_RunsFromEndToEndThroughItsHook()
         {

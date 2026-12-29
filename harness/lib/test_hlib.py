@@ -23297,7 +23297,7 @@ class KiuTowerAndNetLaneShapeTests(unittest.TestCase):
         "[Parsek][VERBOSE][GhostVisual]     Extensible mast 'KCLV.CZ-10B.Launch.Erector' pid=3051: "
         "segments=15 rise=6.50 sections=3",
         "[Parsek][VERBOSE][GhostVisual]     Recovery net 'KIU.LHZ': plane=66.5 rails=-2.80,2.80,-2.80,2.80 "
-        "carriages=8 hooks=4 caughtParts=5",
+        "carriages=8 hooks=4 caughtParts=5 sink=11.56",
         "[Parsek][VERBOSE][Spawner] Regenerated vessel identity: pid=1, 6 part(s) regenerated, "
         "0 old PID(s) cleaned from registry scienceDataRemapped=0 netRecoveryRemapped=9 x",
         "[Parsek][INFO][TestRunner] KIU Pack tower replayed, released: real=210 ghost=210 worst=0.001 m misses=0",

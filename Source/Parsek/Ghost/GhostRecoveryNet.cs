@@ -16,7 +16,10 @@ namespace Parsek
         internal List<int> CaughtParts = new List<int>();
         /// <summary>The hooks that fold: part index and cable, -1 for one that holds none.</summary>
         internal List<KeyValuePair<int, int>> Hooks = new List<KeyValuePair<int, int>>();
-        internal float FoldDegrees, Sink, GuideDrop;
+        internal float FoldDegrees, GuideDrop;
+        /// <summary>How far the cables come down at the hooks, and how deep the booster hangs for that:
+        /// deeper, because folding lifts a hook's mouth (<see cref="GhostRecoveryNet.SinkFor"/>).</summary>
+        internal float CableDrop, Sink;
 
         internal bool Holds => CaughtParts.Count > 0;
     }
@@ -60,9 +63,10 @@ namespace Parsek
                 Rails = ParseRails(saved?.GetValue("railPositions"),
                     GhostConfigurableTank.Number(module.GetValue("minimumAperture"), 5.6f)),
                 FoldDegrees = GhostConfigurableTank.Number(module.GetValue("hookRetractionDegrees"), 50f),
-                Sink = GhostConfigurableTank.Number(module.GetValue("cableCenterDrop"), 8f),
+                CableDrop = GhostConfigurableTank.Number(module.GetValue("cableCenterDrop"), 8f),
                 GuideDrop = GhostConfigurableTank.Number(module.GetValue("guideDropDistance"), 0.5f),
             };
+            plan.Sink = plan.CableDrop;
             Dictionary<uint, int> pairs = ParsePairs(saved?.GetValue("hookRopePairs"));
             if (pairs == null) return plan;
             string[] extra = (saved.GetValue("animatedExtraHookIds") ?? "").Split(',');
@@ -156,6 +160,11 @@ namespace Parsek
             share = Math.Min(Math.Max(share, 0f), 1f);
             return share * share * (3f - 2f * share);
         }
+
+        /// <summary>The sinking that brings the mouth of every hook down by the cables' drop: the mouth that
+        /// rises most as its hook folds sets it, and none makes it less.</summary>
+        internal static float SinkFor(float sink, float cableDrop, float mouthRise)
+            => Math.Max(sink, cableDrop + mouthRise);
 
         /// <summary>How deep the booster hangs: a yield, one rebound, then still.</summary>
         internal static float SinkAt(float seconds, float hold)

@@ -374,7 +374,7 @@ A mod's Add and transfer methods are refused at their entry instead (`ShouldAllo
 
 ---
 
-## KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything"; BUILT 2026-12-28 in two parts, not flown yet]
+## KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything"; BUILT 2026-12-28 in two parts; first flight of PP-156 red on 2026-12-29, fixed, to be flown again]
 
 What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". Smallest first:
 
@@ -383,6 +383,7 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". Smalle
 - ~~**Zhuque-3 cluster, and plumes that follow the speed.**~~ Built: `EngineModeClusterPlan` and the `Speed` input of `WaterfallPlumePlan`. Lane PP-146, which flies in orbit, so how a plume changes with the speed on the way up has unit tests only.
 - ~~**CZ-10B launch tower.**~~ Built: five clip rows (`ModPartModuleTable`) for its arms, back and hold clamps, `GhostExtensibleMast` for its height. Lane PP-156.
 - ~~**The look of a catch.**~~ Built: `GhostRecoveryNet` and `RecoveryNetGhost` for the sunk booster, the folded hooks and the cables, `GhostExtensibleMast` for the mast. Lane PP-156, which also lets the booster go. Not recorded: how the cables follow a booster before the catch. Known limit: a recording cut in two inside the few seconds of such a motion plays it again from where it was first seen at the start of the second piece, until its recorded end.
+- **First flight of PP-156 (`2026-12-29_1134`, commit e3a546aa): PARSEK-FAIL, both cells.** The net was a fault of the replay: the booster hung 3.56 m too high. The mod adds to its 8 m of cable drop the height the mouths of the hooks gain as they fold, and the ghost sank by the 8 m alone. Fix: `GhostRecoveryNet.SinkFor`, measured on the ghost's own hooks (`BindCaughtHook`), 11.56 m for the pack's hook. The tower was a fault of the test: it built the ghost of a half-open tower without the recorder's start events, so the top arms (14 meshes) had already ended their run; the locked tower matched mesh for mesh. The test now passes those events, names each mesh that is off, and reports all states before it fails.
 - Test install `modded-kiu`, from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).
 
 ---

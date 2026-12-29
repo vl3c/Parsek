@@ -38,10 +38,12 @@ namespace Parsek.InGameTests
         private struct Drawn
         {
             public string mesh;
+            /// <summary>Its part and object, for the reader: most meshes of the pack have no name.</summary>
+            public string label;
             public Vector3 a, b, c;
         }
 
-        private static void AddDrawn(List<Drawn> into, Transform seenFrom, MeshRenderer renderer)
+        private static void AddDrawn(List<Drawn> into, Transform seenFrom, MeshRenderer renderer, string part)
         {
             Mesh mesh = renderer.GetComponent<MeshFilter>()?.sharedMesh;
             if (mesh == null) return;
@@ -49,7 +51,7 @@ namespace Parsek.InGameTests
             Matrix4x4 to = seenFrom.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
             into.Add(new Drawn
             {
-                mesh = mesh.name,
+                mesh = mesh.name, label = part + "/" + renderer.name,
                 a = to.MultiplyPoint3x4(bounds.min), b = to.MultiplyPoint3x4(bounds.max),
                 c = to.MultiplyPoint3x4(new Vector3(bounds.min.x, bounds.max.y, bounds.max.z)),
             });
@@ -61,7 +63,7 @@ namespace Parsek.InGameTests
             foreach (Part part in parts)
                 foreach (MeshRenderer r in part.GetComponentsInChildren<MeshRenderer>(false))
                     // A child part hangs below its parent part.
-                    if (r.enabled && r.GetComponentInParent<Part>() == part) AddDrawn(drawn, seenFrom, r);
+                    if (r.enabled && r.GetComponentInParent<Part>() == part) AddDrawn(drawn, seenFrom, r, part.partInfo.name);
             return drawn;
         }
 
@@ -70,7 +72,7 @@ namespace Parsek.InGameTests
             var drawn = new List<Drawn>();
             foreach (uint pid in pids)
                 foreach (MeshRenderer r in GhostPart(ghost, pid).GetComponentsInChildren<MeshRenderer>(false))
-                    if (r.enabled) AddDrawn(drawn, seenFrom, r);
+                    if (r.enabled) AddDrawn(drawn, seenFrom, r, "ghost " + pid.ToString(IC));
             return drawn;
         }
 
@@ -84,8 +86,9 @@ namespace Parsek.InGameTests
         private static float Off(Drawn x, Drawn y)
             => Mathf.Max((x.a - y.a).magnitude, Mathf.Max((x.b - y.b).magnitude, (x.c - y.c).magnitude));
 
-        /// <summary>Pairs every real mesh with a ghost mesh of its name at its place; nothing may be left over.</summary>
-        private static void Compare(List<Drawn> real, List<Drawn> ghost, string what, float metres)
+        /// <summary>Pairs every real mesh with a ghost mesh of its name at its place; nothing may be left
+        /// over. A difference goes to <paramref name="faults"/>, so one flight tells about every state.</summary>
+        private static void Compare(List<Drawn> real, List<Drawn> ghost, string what, float metres, List<string> faults)
         {
             InGameAssert.IsTrue(real.Count > 0, what + ": the real ship draws something");
             var free = new List<Drawn>(ghost);
@@ -108,13 +111,16 @@ namespace Parsek.InGameTests
                     worst = Mathf.Max(worst, off);
                     free.RemoveAt(nearest);
                 }
-                else misses.Add(mesh.mesh + (nearest < 0 ? " missing" : " off " + off.ToString("F3", IC) + " m"));
+                else misses.Add(mesh.label + (nearest < 0 ? " missing" : " off " + off.ToString("F3", IC) + " m"));
             }
-            foreach (Drawn mesh in free) misses.Add(mesh.mesh + " only on the ghost");
+            foreach (Drawn mesh in free) misses.Add(mesh.label + " only on the ghost");
             ParsekLog.Info(LogTag, string.Format(IC, "KIU Pack {0}: real={1} ghost={2} worst={3:F3} m misses={4}",
                 what, real.Count, ghost.Count, worst, misses.Count));
-            InGameAssert.IsTrue(misses.Count == 0, string.Format(IC, "{0}: {1} of {2} meshes differ: {3}",
-                what, misses.Count, real.Count, string.Join("; ", misses.Take(6).ToArray())));
+            if (misses.Count == 0) return;
+            string fault = string.Format(IC, "{0}: {1} differences in {2} meshes: {3}",
+                what, misses.Count, real.Count, string.Join("; ", misses.Take(12).ToArray()));
+            ParsekLog.Warn(LogTag, "KIU Pack " + fault);
+            faults.Add(fault);
         }
 
         // ----- the pack's modules -----
@@ -176,6 +182,12 @@ namespace Parsek.InGameTests
 
         // ----- the launch tower -----
 
+        private static PartEvent ClipEvent(double ut, uint pid, int slot, float level) => new PartEvent
+        {
+            ut = ut, partPersistentId = pid, partName = TowerPart,
+            eventType = PartEventType.ModuleClipPlayed, moduleIndex = slot, value = level,
+        };
+
         private static void SetTower(PartModule tower, float bottom, float top, float prepare, float release, bool released)
         {
             FieldOf(tower, "bottomProgress").SetValue(tower, bottom);
@@ -197,6 +209,7 @@ namespace Parsek.InGameTests
 
             Vessel real = null;
             GhostCoOrbitalRig.LiveGhost ghost = null;
+            var faults = new List<string>();
             try
             {
                 List<uint> ids = GhostCoOrbitalRig.UniqueFlightIds(2);
@@ -249,11 +262,16 @@ namespace Parsek.InGameTests
                     for (int slot = 0; slot < expected.Length; slot++)
                         InGameAssert.ApproxEqual(expected[slot], levels.TryGetValue(slot, out float level) ? level : 0f, 0.001f,
                             s.what + ": the recorder reads slot " + slot.ToString(IC));
+                    // The recorder's start seeds say when a clip on its way was read; without them the
+                    // snapshot's level belongs to long ago and the clip has ended.
+                    List<PartEvent> seeds = levels.Select(l => ClipEvent(
+                        Planetarium.GetUniversalTime(), pids[0], l.Key, l.Value)).ToList();
                     InGameAssert.IsTrue(GhostCoOrbitalRig.TryBuildGhostFromLiveVessel(
-                        real, "parsektest-kiu-tower", "ParsekTest_KiuTower", out ghost, out string fail), s.what + ": no ghost: " + fail);
+                        real, "parsektest-kiu-tower", "ParsekTest_KiuTower", seeds, null, out ghost, out string fail),
+                        s.what + ": no ghost: " + fail);
                     ModPartModuleGhostTests.Play(ghost.Recording, ghost.State, ghost.Recording.StartUT);
                     Compare(DrawnBy(new[] { part }, part.transform),
-                        DrawnBy(ghost, pids, GhostPart(ghost, pids[0])), "tower " + s.what, TowerTolerance);
+                        DrawnBy(ghost, pids, GhostPart(ghost, pids[0])), "tower " + s.what, TowerTolerance, faults);
                     if (locked == null) locked = ghost.Snapshot;
                     GhostCoOrbitalRig.DestroyLiveGhost(ghost);
                     ghost = null;
@@ -262,11 +280,8 @@ namespace Parsek.InGameTests
                 // The same by events: a launch as the recorder writes it, from the locked tower on.
                 double t0 = Planetarium.GetUniversalTime();
                 var events = new List<PartEvent>();
-                Action<double, int, float> add = (after, slot, level) => events.Add(new PartEvent
-                {
-                    ut = t0 + after, partPersistentId = pids[0], partName = TowerPart,
-                    eventType = PartEventType.ModuleClipPlayed, moduleIndex = slot, value = level,
-                });
+                Action<double, int, float> add = (after, slot, level)
+                    => events.Add(ClipEvent(t0 + after, pids[0], slot, level));
                 add(10.0, 0, 0.01f); add(12.0, 0, 1f); add(12.0, 1, 0.01f); add(14.0, 1, 1f); add(14.0, 2, 0.01f);
                 add(16.0, 2, 1f); add(20.0, 3, 0.01f); add(20.0, 4, 0.01f); add(24.0, 3, 1f); add(24.0, 4, 1f);
                 InGameAssert.IsTrue(GhostCoOrbitalRig.TryBuildGhostFromSnapshot(locked, "parsektest-kiu-launch",
@@ -277,13 +292,14 @@ namespace Parsek.InGameTests
                 yield return null;
                 yield return new WaitForEndOfFrame();
                 Compare(DrawnBy(new[] { part }, part.transform),
-                    DrawnBy(ghost, pids, GhostPart(ghost, pids[0])), "tower replayed, leaning back", TowerTolerance);
+                    DrawnBy(ghost, pids, GhostPart(ghost, pids[0])), "tower replayed, leaning back", TowerTolerance, faults);
                 ModPartModuleGhostTests.Play(ghost.Recording, ghost.State, t0 + 30.0);
                 SetTower(tower, 1f, 1f, 1f, 1f, true);
                 yield return null;
                 yield return new WaitForEndOfFrame();
                 Compare(DrawnBy(new[] { part }, part.transform),
-                    DrawnBy(ghost, pids, GhostPart(ghost, pids[0])), "tower replayed, released", TowerTolerance);
+                    DrawnBy(ghost, pids, GhostPart(ghost, pids[0])), "tower replayed, released", TowerTolerance, faults);
+                InGameAssert.IsTrue(faults.Count == 0, string.Join(" | ", faults.ToArray()));
             }
             finally
             {
@@ -369,10 +385,10 @@ namespace Parsek.InGameTests
             return cables;
         }
 
-        private static void CompareNet(NetSample real, GhostCoOrbitalRig.LiveGhost ghost, uint[] pids, string what)
+        private static void CompareNet(NetSample real, GhostCoOrbitalRig.LiveGhost ghost, uint[] pids, string what, List<string> faults)
         {
             Transform ship = GhostPart(ghost, pids[0]);
-            Compare(real.meshes, DrawnBy(ghost, pids, ship), what, NetTolerance);
+            Compare(real.meshes, DrawnBy(ghost, pids, ship), what, NetTolerance, faults);
             Vector3[][] cables = CablesOf(ship, "ParsekNetCable_");
             float worst = 0f;
             for (int c = 0; c < cables.Length; c++)
@@ -382,7 +398,7 @@ namespace Parsek.InGameTests
                     worst = Mathf.Max(worst, (cables[c][i] - real.cables[c][i]).magnitude);
             }
             ParsekLog.Info(LogTag, string.Format(IC, "KIU Pack {0}: cables worst={1:F3} m elapsed={2:F2} s", what, worst, real.elapsed));
-            InGameAssert.IsTrue(worst <= NetTolerance, string.Format(IC, "{0}: a cable is {1:F3} m off", what, worst));
+            if (worst > NetTolerance) faults.Add(string.Format(IC, "{0}: a cable is {1:F3} m off", what, worst));
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
@@ -397,6 +413,7 @@ namespace Parsek.InGameTests
 
             Vessel real = null, booster = null;
             GhostCoOrbitalRig.LiveGhost ghost = null;
+            var faults = new List<string>();
             try
             {
                 // The ship is long along X: across the flight path, its deck up.
@@ -439,13 +456,13 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(GhostCoOrbitalRig.TryBuildGhostFromLiveVessel(
                     real, "parsektest-kiu-catch", "ParsekTest_KiuCatch", out ghost, out string fail), "no ghost: " + fail);
                 ModPartModuleGhostTests.Play(ghost.Recording, ghost.State, ghost.Recording.StartUT);
-                CompareNet(samples[samples.Count - 1], ghost, pids, "catch as saved");
+                CompareNet(samples[samples.Count - 1], ghost, pids, "catch as saved", faults);
                 ModClipGhostInfo clip = ghost.State.synthesizedMotionInfos?.modClips?.Find(c => c.write != null);
                 InGameAssert.IsNotNull(clip, "the ghost's booster can sink");
                 foreach (NetSample sample in samples)
                 {
                     GhostPlaybackLogic.WriteModClip(clip, sample.elapsed / ModPartModuleTable.RecoveryNetSeconds);
-                    CompareNet(sample, ghost, pids, "catch after " + sample.elapsed.ToString("F2", IC) + " s");
+                    CompareNet(sample, ghost, pids, "catch after " + sample.elapsed.ToString("F2", IC) + " s", faults);
                 }
 
                 Part hook = real.parts[1];
@@ -456,6 +473,7 @@ namespace Parsek.InGameTests
                 InGameAssert.AreEqual(5, booster.parts.Count, "the booster leaves whole");
                 InGameAssert.IsTrue(locked.GetValue(net) as PartModule == null, "the net is free again");
                 ParsekLog.Info(LogTag, "KIU Pack: a put-back booster was let go, parts=" + booster.parts.Count.ToString(IC));
+                InGameAssert.IsTrue(faults.Count == 0, string.Join(" | ", faults.ToArray()));
             }
             finally
             {
