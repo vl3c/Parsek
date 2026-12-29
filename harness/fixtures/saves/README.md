@@ -2164,6 +2164,15 @@ as a launch with 40 Ore aboard, mines for half an hour, docks with the Ore depot
 undocks. 4 recordings in one committed tree; the route the lane made is not in it. Harvested with
 `--keep-parsek`.
 
+### rover-two-flights-unmarked (GAME Mode = SANDBOX, recorded, one line edited)
+
+The host of `FW-44-landed-ship-stands-with-no-mark`: a mining rover recorded on the ground (UT 31.5 to 54.9),
+left there, and taken again from the Tracking Station (300.2 to 340.0), with a second rover 120 m north to
+look on from. It is `fw43-rewound.sfs` of lane `FW-43-landed-ship-stands-until-its-next-flight` (run
+`2026-12-29_0535`) without the line `terminalSpawnSupersededBy` of the first recording. A save of 1.0.4 can
+hold two flights like this, with the switch link and no mark. The rewind save is pruned and its name cleared,
+as every harvest does. Gated by `harness/lib/test_rover_two_flights_unmarked.py`.
+
 ### depot-route-ground-stop-derived (GAME Mode = SANDBOX, derived from depot-route-recorded)
 
 The host of `LSD-15-route-ground-stop-then-station`: a flight that docks at a depot on the ground and
