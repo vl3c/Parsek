@@ -18,8 +18,8 @@ Not released yet.
   ones did, also in flights you recorded earlier with it. (LOSKET-MARKS-ON-REPLAYS)
 - **Procedural Tiled Heatshield is supported:** replayed ships wear their heat shield tiles, which
   glow and darken in reentry and open with doors and flaps. (TILED-HEAT-SHIELDS)
-- **KSP Tethers is supported:** kerbals' safety lines and cables between ships are drawn on replays
-  of new flights. On EVA the Y key is the mod's. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **KSP Tethers is supported:** kerbals' safety lines and ship cables show on replays of new
+  flights, and a kerbal put back keeps the line. Y is the mod's on EVA. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **KAS links are drawn on replays:** pipes, winch cables and hoses between two ships, or to the
   kerbal who carries the connector. New flights only. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **With Kerbal OverEngineering, replayed ships keep the paint of their stock parts.** The mod
@@ -35,7 +35,7 @@ Not released yet.
 - **In looped missions a part a kerbal places stands there at once,** not a minute or two later.
   (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
-  the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
+  the mod Dock Rotate, whose motors move and welds close up as well. (DOCKING-PORT-TURNS)
 - **Looped and supply ships dock at a turned port where it is now,** not where it was when you
   recorded the flight. (TURNED-PORT-VISITS)
 - **Ships welded with Konstruction stay whole on the replay,** and the welded half moves up as it

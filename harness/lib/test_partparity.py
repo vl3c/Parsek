@@ -19,6 +19,7 @@ pixel-by-pixel transcription of ``PartParityMetrics.Measure``.
 Run: ``cd harness && python -m unittest discover -s lib -q``.
 """
 
+import copy
 import contextlib
 import gzip
 import json
@@ -5880,6 +5881,11 @@ class MotionControlJudgeTests(unittest.TestCase):
             matched=False)[0]}
         self.assertTrue(pp.motion_end_frames_within_allowance(pp.motion_block(shifted[cid])))
         self.assertEqual(pp.CONTROLS_OK, pp.judge_motion_control(cid, shifted)[0])
+        # Colour noise: single pixels pass, a patch or too many of them do not.
+        for over, blob, ok in ((18, 8, True), (18, 9, False), (65, 1, False)):
+            block = copy.deepcopy(pp.motion_block(shifted[cid]))
+            block["frames"][-1]["views"][0]["same"].update(colorOverPx=over, colorBlobPx=blob)
+            self.assertEqual(ok, pp.motion_end_frames_within_allowance(block), (over, blob))
         rate = {cid: _motion_case(cid, ghost=_ramp(0.5, 2.2), matched=False)[0]}
         self.assertIn("durationRatio=1.1", pp.judge_motion_control(cid, rate)[1])
 
@@ -6362,7 +6368,9 @@ class MotionSourceSyncTests(unittest.TestCase):
     def test_the_real_vs_real_colour_allowance(self):
         text = self._source("PartParitySweepPlan.cs")
         self.assertIn("internal const int RealVsRealColorNoisePx = %d;" % pp.REAL_VS_REAL_COLOR_NOISE_PX, text)
-        self.assertIn("m.RealOnlyPx == 0 && m.GhostOnlyPx == 0 && m.ColorOverPx <= RealVsRealColorNoisePx", text)
+        self.assertIn("internal const int RealVsRealColorTotalPx = %d;" % pp.REAL_VS_REAL_COLOR_TOTAL_PX, text)
+        self.assertIn("m.ColorBlobPx <= RealVsRealColorNoisePx && m.ColorOverPx <= RealVsRealColorTotalPx", text)
+        self.assertIn("m.RealOnlyPx == 0 && m.GhostOnlyPx == 0 && RealVsRealColorOk(m)", text)
 
     def test_the_control_judges_are_the_csharp_ones(self):
         text = self._source("PartParityMotionRules.cs")
