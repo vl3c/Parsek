@@ -504,15 +504,8 @@ namespace Parsek
                 if (glow == null) continue;
                 // Writers without materials of their own: the event walk moves their level, the
                 // glow on top reads it. In the list before it, so they have moved when it does.
-                var under = new List<NozzleGlowInfo>();
-                for (int u = 0; info.throttleGlowUnder != null && u < info.throttleGlowUnder.Count; u++)
-                {
-                    NozzleGlowInfo writer = BuildThrottleGlow(drivers, partNode, info.throttleGlowUnder[u], persistentId);
-                    if (writer == null) continue;
-                    under.Add(writer);
-                    AddNozzleGlow(ref heatInfo, writer, persistentId);
-                }
-                if (under.Count > 0) glow.under = under.ToArray();
+                glow.under = BuildOtherWriters(drivers, partNode, ref heatInfo, info.throttleGlowUnder, persistentId);
+                glow.carriers = BuildOtherWriters(drivers, partNode, ref heatInfo, info.throttleGlowCarriers, persistentId);
                 for (int i = 0; i < info.materials.Count; i++)
                     glow.colors.Add(new NozzleGlowColor
                     {
@@ -524,6 +517,21 @@ namespace Parsek
                 built++;
             }
             return built;
+        }
+
+        private static NozzleGlowInfo[] BuildOtherWriters(
+            List<ThrottleGlowDriver> drivers, ConfigNode partNode, ref HeatGhostInfo heatInfo,
+            List<ThrottleGlowCurve> curves, uint persistentId)
+        {
+            var writers = new List<NozzleGlowInfo>();
+            for (int i = 0; curves != null && i < curves.Count; i++)
+            {
+                NozzleGlowInfo writer = BuildThrottleGlow(drivers, partNode, curves[i], persistentId);
+                if (writer == null) continue;
+                writers.Add(writer);
+                AddNozzleGlow(ref heatInfo, writer, persistentId);
+            }
+            return writers.Count > 0 ? writers.ToArray() : null;
         }
 
         private static NozzleGlowInfo BuildThrottleGlow(
@@ -753,6 +761,7 @@ namespace Parsek
                 if (g.spin != null) sb.Append(" spin=").Append(g.spin.clipSeconds.ToString("0.##", CultureInfo.InvariantCulture)).Append('s');
                 if (g.vesselThrottleUnrecorded) sb.Append(" vesselThrottle=snapshot");
                 if (g.under != null) sb.Append(" writersUnder=").Append(g.under.Length.ToString(CultureInfo.InvariantCulture));
+                if (g.carriers != null) sb.Append(" carriedBy=").Append(g.carriers[0].animationName);
                 if (g.ramps)
                     sb.Append(" ramp=").Append(g.initialRamp.ToString("0.###", CultureInfo.InvariantCulture))
                         .Append('@').Append(g.rampRate.ToString("0.####", CultureInfo.InvariantCulture));
