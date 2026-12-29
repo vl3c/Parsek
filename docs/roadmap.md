@@ -764,8 +764,7 @@ Done:
   Plus, Munar Industries, Rational Resources Parts, Asteroid Recycling Technologies, Malemute, USI
   Nuclear and Sounding Rockets, HabTech Robotics, Kerbal Aircraft Expansion, ReStock's ore converters
   and RealPlume's engine plumes. The parts were compared with their ghosts; no whole flight with these
-  packs is recorded
-  yet.
+  packs is recorded yet.
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod and Minor Planets Expansion, with looped
   missions and supply routes at their bodies, Kronometer's calendar, Kerbal Konstructs launch sites,
   KSC Switcher; KSC Enhanced since 1.0.7.

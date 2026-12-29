@@ -47,8 +47,8 @@ works out of the box when it uses KSP's own modules. `PartStatePoller` records e
 `ModuleAnimateGeneric` deploys, `ModuleDeployablePart` (solar panels, radiators, antennas),
 wheels, cargo bays, chutes, stock robotics, and the ghost applies B9PartSwitch `TRANSFORM`
 subtypes; the polls cast to the stock type, so a mod's subclass counts too. Supply routes move
-any resource by name, so Community Resource Pack resources need nothing (but for its intake
-gases, todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO).
+any resource by name, so Community Resource Pack resources need nothing (its free intake
+gases are no cargo, ~~ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO~~).
 
 What a mod's own code changes after the part loads is not in the loaded model, so it replays as
 the default. Four kinds of gap:
