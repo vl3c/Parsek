@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-154-kerbin-probe-duna-probe-loop"
 # =====================================================================================
 # A LOOPED FLIGHT TO DUNA THAT LETS ONE PROBE GO ROUND KERBIN AND ONE ROUND DUNA: IT COMES TO DUNA WITHOUT THE JUMP IT USED TO
-# MAKE AT THE EDGE OF DUNA'S SPACE, ON TWO LAUNCHES RUNNING. AUTHORED 2026-12-29, never flown.
+# MAKE AT THE EDGE OF DUNA'S SPACE, ON TWO LAUNCHES RUNNING. AUTHORED 2026-12-29, flown green `2026-12-29_1924`.
 #
 # RULES (docs/dev/route-and-loop-rules.md): the way in is turned to each window, and every ship of the mission that is at the
 # target turns with it, also when the arrival stays in orbit. A ship left in orbit round Kerbin goes on round its own orbit by

@@ -10,4 +10,4 @@ probe against each other: under 1 m from the recording, at Duna, Eve and Dres, o
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FFL-154-kerbin-probe-duna-probe-loop | operator by the calibration discipline (stock-minimal) | Not flown yet. Two launches: no step at the edge of Kerbin or Duna, and a far watch over the moment the probe leaves the ship at Duna with no camera jump | D9 fast-forward, D11 reaim-lambert, D14 kerbin, duna |
+| FFL-154-kerbin-probe-duna-probe-loop | operator by the calibration discipline (stock-minimal) | FLOWN GREEN 2026-12-29: `2026-12-29_1924` PASS (232 s, c8751fa7b0). Two launches: no step at the edge of Kerbin or Duna, and a far watch over the moment the probe leaves the ship at Duna with no camera jump | D9 fast-forward, D11 reaim-lambert, D14 kerbin, duna |

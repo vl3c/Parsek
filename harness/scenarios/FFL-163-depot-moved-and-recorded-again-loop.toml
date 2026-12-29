@@ -2,7 +2,8 @@ schema = 1
 id = "FFL-163-depot-moved-and-recorded-again-loop"
 # =====================================================================================
 # A DEPOT ON THE MUN THAT THE PLAYER MOVED IS DRAWN AT ITS OLD PLACE BETWEEN THE TWO TIMES THE FLIGHT RECORDED IT.
-# AUTHORED 2026-12-29, never flown. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-29. First flight `2026-12-29_1922` stopped at its first watch: 0.4 s after the jump the ship on the pad
+# still settled (`NOT_WHILE_MOVING_OVER_SURFACE`). Not flown to the end yet. Flown dry by `ReplayLaneSpecTests`.
 #
 # THE FLIGHT IS MADE UP: `mun-depot-moved-recorded-again` of `RetouchedFlights`: pad, dock with a depot on the ground of the Mun,
 # undock, three laps 50 km up. The depot is recorded until the ship is away and once more for 20 s, 1,800 s after the undock.
@@ -16,7 +17,7 @@ id = "FFL-163-depot-moved-and-recorded-again-loop"
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FFL-148 is the same with a station that is gone; one boot, one launch.   2 waits: explicit-UT.
-#   3 dwells at 1x: 30 s and 53 s.                                 4/5 the rest by TimeJump.
+#   3 dwells at 1x: 35 s and 58 s.                                 4/5 the rest by TimeJump.
 #   6 fail fast: retry "none", deterministic.   7 windows: exact recording count.   8 tier: operator; expected wall about 240 s.
 #   9 flight_efficiency.py owed.
 # =====================================================================================
@@ -41,15 +42,18 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "d7ec936201148d17318396637c9bf3fe", loop = "true" }, label = "mc", expect = "OK" },
   # "Warp to...": the first launch.
   { cmd = "StartLoopPlayback", args = { tree = "d7ec936201148d17318396637c9bf3fe" }, label = "s0", expect = "OK", budget = 300 },
+  # Each jump lands 5 s before its watch: the ship on the pad settles first, and a watch is refused while it moves.
   # Undock at +32702.1; the depot's own recording ends as the ship climbs away: it is followed after that.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+32800}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+32795}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+32800}", maxRate = "1" }, expect = "OK", budget = 90 },
   { cmd = "FarWatch", args = { op = "start", mode = "follow", rec = "3a47d7a088fdd21f729cafd89fe3abb2" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+32830}", maxRate = "1" }, expect = "OK", budget = 90 },
   { cmd = "CaptureScreenshot", args = { label = "ffl163-depot-after-its-recording" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl163-in-between" }, expect = "OK" },
   # Recorded again from +34502 to +34522: followed over the start of it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+34462}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+34457}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+34462}", maxRate = "1" }, expect = "OK", budget = 90 },
   { cmd = "FarWatch", args = { op = "start", mode = "follow", rec = "3a47d7a088fdd21f729cafd89fe3abb2" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+34515}", maxRate = "1" }, expect = "OK", budget = 90 },
   { cmd = "CaptureScreenshot", args = { label = "ffl163-depot-recorded-again" }, expect = "OK" },
