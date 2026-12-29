@@ -2,7 +2,7 @@ schema = 1
 id = "H83-jump-alarm-tracking-station"
 # =====================================================================================
 # H83: WARP TO SPAWN IN THE TRACKING STATION STOPS AT AN ALARM BEFORE THE SPAWN.
-# AUTHORED 2026-12-29, never flown (design review 2026-12-23, X1-G4; flight recorder design 14.6.1).
+# LIVE-PROVEN 2026-12-29 (2026-12-29_1929 PASS, its first flight; design review 2026-12-23, X1-G4; flight recorder design 14.6.1).
 #
 # THE HOST. RSC-2's save and preset (`eva2-lko-crewed` plus `leaves-departure`, a replay ship in orbit from
 # the save's UT 421.19 to 1321.19), loaded in the Tracking Station.
@@ -23,9 +23,9 @@ id = "H83-jump-alarm-tracking-station"
 # flights. 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "Never flown. Warp to Spawn in the Tracking Station with a stock alarm before the spawn, on eva2-lko-crewed plus the leaves-departure preset: the jump ends one second before the alarm with no ship made and the replay still selected; stock rings the alarm; the next press reaches the recording's end and makes the ship real."
+description = "Warp to Spawn in the Tracking Station with a stock alarm before the spawn, on eva2-lko-crewed plus the leaves-departure preset: the jump ends one second before the alarm with no ship made and the replay still selected; stock rings the alarm; the next press reaches the recording's end and makes the ship real."
 instanceProfile = "stock-minimal"
-tags = ["H83", "ingame-batch", "time-jump", "tracking-station", "alarm-clock", "injected-recordings", "kerbin", "sandbox", "pending-flight"]
+tags = ["H83", "ingame-batch", "time-jump", "tracking-station", "alarm-clock", "injected-recordings", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"

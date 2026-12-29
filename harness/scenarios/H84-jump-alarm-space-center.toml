@@ -2,7 +2,7 @@ schema = 1
 id = "H84-jump-alarm-space-center"
 # =====================================================================================
 # H84: A WARP TO TIME AT THE SPACE CENTER STOPS AT AN ALARM, AND GOES ON WHEN ASKED AGAIN.
-# AUTHORED 2026-12-29, never flown (design review 2026-12-23, X1-G4; flight recorder design 14.6.1).
+# LIVE-PROVEN 2026-12-29 (2026-12-29_1930 PASS, its first flight; design review 2026-12-23, X1-G4; flight recorder design 14.6.1).
 #
 # THE HOST. H83's save and preset, loaded at the Space Center; the replay is there so that the cell knows
 # its lane.
@@ -22,9 +22,9 @@ id = "H84-jump-alarm-space-center"
 # flights. 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "Never flown. Warp to Time at the Space Center, on eva2-lko-crewed plus the leaves-departure preset: the jump runs past a stock alarm set to do nothing, ends one second before one that stops warp, and reaches its time when asked again after stock rang the alarm."
+description = "Warp to Time at the Space Center, on eva2-lko-crewed plus the leaves-departure preset: the jump runs past a stock alarm set to do nothing, ends one second before one that stops warp, and reaches its time when asked again after stock rang the alarm."
 instanceProfile = "stock-minimal"
-tags = ["H84", "ingame-batch", "time-jump", "alarm-clock", "injected-recordings", "kerbin", "sandbox", "pending-flight"]
+tags = ["H84", "ingame-batch", "time-jump", "alarm-clock", "injected-recordings", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"

@@ -2,7 +2,7 @@ schema = 1
 id = "H82-jump-alarm-landed"
 # =====================================================================================
 # H82: ON THE GROUND A WARP AND A FAST-FORWARD STOP AT THE ALARMS THAT WOULD STOP A TIME WARP.
-# AUTHORED 2026-12-29, never flown (design review 2026-12-23, X1-G4; flight recorder design 14.6.1).
+# LIVE-PROVEN 2026-12-29 (2026-12-29_1928 PASS, its first flight; design review 2026-12-23, X1-G4; flight recorder design 14.6.1).
 #
 # THE HOST. RSC-1's: `gloops-airshow` plus `spawn-control-target`, a ship on the pad and one landed
 # replay 130 m away whose recording ends at UT 82.2; the save is at UT 21.5.
@@ -26,9 +26,9 @@ id = "H82-jump-alarm-landed"
 # flights. 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "Never flown. On gloops-airshow plus the spawn-control-target preset: Real Spawn Control's Warp runs past a stock alarm set to do nothing and ends one second before one that stops warp, a Fast-Forward ends one second before one that pauses the game, and the last Warp reaches the recording's end and makes the ship real."
+description = "On gloops-airshow plus the spawn-control-target preset: Real Spawn Control's Warp runs past a stock alarm set to do nothing and ends one second before one that stops warp, a Fast-Forward ends one second before one that pauses the game, and the last Warp reaches the recording's end and makes the ship real."
 instanceProfile = "stock-minimal"
-tags = ["H82", "ingame-batch", "time-jump", "real-spawn-control", "alarm-clock", "injected-recordings", "kerbin", "sandbox", "pending-flight"]
+tags = ["H82", "ingame-batch", "time-jump", "real-spawn-control", "alarm-clock", "injected-recordings", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"

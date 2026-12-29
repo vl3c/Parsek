@@ -2,7 +2,7 @@ schema = 1
 id = "H81-jump-alarm-orbit"
 # =====================================================================================
 # H81: REAL SPAWN CONTROL'S WARP IN ORBIT STOPS AT AN ALARM, AND THE NEXT WARP GOES ON.
-# AUTHORED 2026-12-29, never flown (design review 2026-12-23, X1-G4; flight recorder design 14.6.1).
+# LIVE-PROVEN 2026-12-29 (2026-12-29_1927 PASS, its first flight; design review 2026-12-23, X1-G4; flight recorder design 14.6.1).
 #
 # THE HOST. RSC-3's: `eva2-lko-crewed` plus `spawn-room`, one replay ship about 6 m ahead of the flown
 # Kerbal X whose recording ends 60 s after the load (UT 481.19).
@@ -23,9 +23,9 @@ id = "H81-jump-alarm-orbit"
 # flights. 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "Never flown. Real Spawn Control Warp in orbit with a stock alarm before the recording's end, on eva2-lko-crewed plus the spawn-room preset: the jump ends one second before the alarm beside the replay ship, which stays a replay; stock rings the alarm; the next Warp reaches the end and makes the ship real."
+description = "Real Spawn Control Warp in orbit with a stock alarm before the recording's end, on eva2-lko-crewed plus the spawn-room preset: the jump ends one second before the alarm beside the replay ship, which stays a replay; stock rings the alarm; the next Warp reaches the end and makes the ship real."
 instanceProfile = "stock-minimal"
-tags = ["H81", "ingame-batch", "time-jump", "real-spawn-control", "alarm-clock", "injected-recordings", "kerbin", "sandbox", "pending-flight"]
+tags = ["H81", "ingame-batch", "time-jump", "real-spawn-control", "alarm-clock", "injected-recordings", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
