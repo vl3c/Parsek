@@ -124,7 +124,7 @@ namespace Parsek.Tests
             left = RecordingStore.CommittedRecordings.ToList().FindIndex(r => r.RecordingId.StartsWith("ed76396d", StringComparison.Ordinal));
             stage = RecordingStore.CommittedRecordings[left];
             Assert.True(all.TryGetUnitForMember(left, out _));
-            Assert.True(parked.ReaimPlan.Value.GoOnAtHome.Remove(stage.RecordingId));
+            Assert.True(parked.ReaimPlan.Value.GoOnAtHome.Ids.Remove(stage.RecordingId));
             double stand = parked.ArrivalHoldAtUT - GhostPlaybackLogic.AimedArrivalStandSeconds;
             Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(parked, parked.PhaseAnchorUT + 1.0, stand, out live));
             live += parked.ArrivalTurnSource.ArrivesLaterSeconds(0) - 50.0;
@@ -142,7 +142,7 @@ namespace Parsek.Tests
         {
             StageStandingInTheWait(out Recording stage, out int left, out GhostPlaybackLogic.LoopUnitSet all, out double live, out _);
             GhostPlaybackLogic.LoopUnit parked = all.UnitsByOwner.Values.Single();
-            parked.ReaimPlan.Value.GoOnAtHome.Add(stage.RecordingId);
+            parked.ReaimPlan.Value.GoOnAtHome.Ids.Add(stage.RecordingId);
             double Shift(double at)
             {
                 Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(parked, at, out double loopUT, out _));

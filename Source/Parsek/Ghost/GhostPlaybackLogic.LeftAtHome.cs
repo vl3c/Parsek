@@ -16,21 +16,38 @@ namespace Parsek
         /// <summary>True when a recording is a ship left at the launch planet that goes on by the live time at
         /// <paramref name="loopUT"/>. Pure.</summary>
         internal static bool GoesOnAtHome(in LoopUnit unit, string recordingId, double loopUT)
-            => recordingId != null && unit.ReaimPlan?.GoOnAtHome?.Contains(recordingId) == true
+            => recordingId != null && unit.ReaimPlan?.GoOnAtHome?.Ids.Contains(recordingId) == true
                 && loopUT >= unit.ReaimPlan.Value.RecordedSoiExitUT;
 
-        /// <summary>How far ahead of the loop clock such a ship reads its orbit: the live time since the launch, less
-        /// what the clock has run. Laps the traveller leaves out later on are none of it. 0 when the clock does not read
-        /// <paramref name="loopUT"/> now. Pure.</summary>
+        /// <summary>How far ahead of the loop clock such a ship reads its orbit: the live time since the clock of this launch
+        /// came to the exit, less what the clock has run since. Whatever a launch waits or leaves out before the exit is none
+        /// of it: the ship stood or jumped with the clock there. 0 when the clock does not read
+        /// <paramref name="loopUT"/> now. Pure apart from the remembered exit.</summary>
         internal static double LeftAtHomeLeadSeconds(in LoopUnit unit, double currentUT, double loopUT)
         {
+            Parsek.Reaim.LeftAtHome left = unit.ReaimPlan?.GoOnAtHome;
             SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
-            if (!frame.Resolved || Math.Abs(frame.LoopUT - loopUT) > CoastLeadAgreeSeconds)
+            if (left == null || !frame.Resolved || Math.Abs(frame.LoopUT - loopUT) > CoastLeadAgreeSeconds)
                 return 0.0;
-            double exitUT = unit.ReaimPlan?.RecordedSoiExitUT ?? loopUT;
-            double cutBefore = exitUT - CompressSpanUT(exitUT, unit.LoiterCuts);
-            double lead = currentUT - unit.LaunchUTForCycle(frame.CycleIndex) - (loopUT - cutBefore - unit.SpanStartUT);
+            double exitUT = unit.ReaimPlan.Value.RecordedSoiExitUT, launchUT = unit.LaunchUTForCycle(frame.CycleIndex);
+            if (!left.TryGetExit(frame.CycleIndex, launchUT, out double exitLiveUT))
+            {
+                exitLiveUT = ExitLiveUT(unit, frame.CycleIndex, exitUT);
+                left.RememberExit(frame.CycleIndex, launchUT, exitLiveUT);
+            }
+            double lead = currentUT - exitLiveUT - (loopUT - exitUT);
             return Math.Abs(lead) > CoastLeadAgreeSeconds ? lead : 0.0;
+        }
+
+        // When the clock of launch `cycle` comes to the exit, NaN when it never does. The search ends within a millisecond after
+        // it, and the clock runs there unless it stands on the exit itself.
+        private static double ExitLiveUT(in LoopUnit unit, long cycle, double exitUT)
+        {
+            if (!TryResolveLiveUTOfLaunch(unit, cycle, exitUT, out double liveUT))
+                return double.NaN;
+            SpanLoopFrame at = ComputeUnitLoopFrame(unit, liveUT);
+            double past = at.Resolved && at.CycleIndex == cycle ? at.LoopUT - exitUT : 0.0;
+            return past > 0.0 && past < 0.01 ? liveUT - past : liveUT;
         }
 
         // On its recorded orbit, or past the end of its recording on the one it was left on (LoopTails): the orbits behind the

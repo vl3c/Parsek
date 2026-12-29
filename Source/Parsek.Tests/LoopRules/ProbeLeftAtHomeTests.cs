@@ -228,6 +228,50 @@ namespace Parsek.Tests.LoopRules
                 Assert.InRange(OffItsOwnLaps(l, probe, k), 0.0, 10.0);
         }
 
+        // catches: what a launch waits or leaves out before the exit taken for time the probe has flown since (an early launch
+        // that waits just before the exit, a wait docked at a station at home): it steps along its orbit as the ship leaves.
+        [Theory]
+        [InlineData("kerbin-duna-orbit", false, true, false)]
+        [InlineData("kerbin-dres-orbit", false, true, false)]
+        [InlineData("kerbin-eeloo-orbit", false, true, true)]
+        [InlineData("kerbin-ground-station-duna-station", false, false, false)]
+        [InlineData("kerbin-ground-station-duna-station", true, false, false)]
+        public void AsTheShipLeaves_TheProbeTakesNoStep(string name, bool beforeTheDock, bool atTheMun, bool launchesEarly)
+        {
+            ForgedFlight f = ForgedFlights.Make(world, name);
+            FlightForge.Piece park = f.Pieces.Where(p => p.Kind == FlightForge.PieceKind.Coast && p.Body == "Kerbin" && p.EndUT - p.StartUT > 200.0)
+                .Where(p => p.Conic.Ecc < 0.5).ElementAt(0);
+            if (!beforeTheDock)
+                park = f.Pieces.Last(p => p.Kind == FlightForge.PieceKind.Coast && p.Body == "Kerbin" && p.Conic.Ecc < 0.5 && p.EndUT - p.StartUT > 100.0);
+            double ut = 0.5 * (park.StartUT + park.EndUT);
+            List<Recording> line = LandingCompanionTests.LetGo(f, ut);
+            LandingCompanionTests.StayInOrbit(f, line, ut + 10.0);
+            if (atTheMun)
+                PutAtTheMun(line[0]);
+            LoopFlight l = Played(f, false);
+            GhostPlaybackLogic.LoopUnit unit = l.Unit;
+            double exitUT = unit.ReaimPlan.Value.RecordedSoiExitUT;
+            Recording probe = l.Committed.Single(r => r.RecordingId == line[0].RecordingId);
+            bool early = false;
+            for (long k = 0; k < 6; k++)
+            {
+                double leaves = LandingCompanionTests.LiveAt(l, k, exitUT), last = double.NaN;
+                early |= unit.PathClock != null && unit.LaunchHoldEngaged && unit.LaunchUTForCycle(k) < unit.PhaseAnchorUT + k * unit.CadenceSeconds - 1.0;
+                for (double at = -3.0; at <= 60.0; at += 1.0)
+                {
+                    Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, leaves + at, out double loopUT, out _));
+                    double reads = loopUT + GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(unit, leaves + at, loopUT, probe);
+                    if (at > -3.0)
+                        Assert.True(reads - last > -0.01 && reads - last < 1.01, FormattableString.Invariant($"launch {k} at {at}: steps {reads - last}"));
+                    last = reads;
+                }
+            }
+            Assert.Equal(launchesEarly, early);
+            Assert.Equal(beforeTheDock, unit.MoonLaunch?.Climb != null);
+            // What was flown before a wait docked at a station at home reads its orbits by the live time already.
+            Assert.Equal(!beforeTheDock, unit.ReaimPlan.Value.GoOnAtHome != null);
+        }
+
         // catches: one that burns, comes down or meets something after the ship has left taken off the loop clock, its own
         // recorded times with it; and a map line that goes before its window is over.
         [Fact]

@@ -24,6 +24,8 @@ namespace Parsek
             if (!(launch.Reaim is ReaimMissionPlan plan) || launch.RelaunchSchedule != null || launch.Parted != null
                 || !(plan.RecordedArrivalUT > plan.RecordedSoiExitUT))
                 return launch.Reaim;
+            // What was flown before the wait at a station at home reads its orbits by the live time already (ClimbLeadSeconds).
+            ClimbToStation climb = launch.ReaimSchedule?.MoonLaunch?.Climb;
             IReadOnlyList<Recording> committed = request.Committed;
             double exitUT = plan.RecordedSoiExitUT;
             IBodyInfo bodies = request.Bodies;
@@ -33,7 +35,7 @@ namespace Parsek
             for (int i = 0; i < committed.Count; i++)
             {
                 Recording rec = committed[i];
-                if (rec?.RecordingId == null)
+                if (rec?.RecordingId == null || climb?.IsFlownBefore(rec.StartUT) == true)
                     continue;
                 if (!(rec.EndUT > exitUT + 1.0))
                 {
@@ -65,7 +67,7 @@ namespace Parsek
             }
             if (left.Count == 0)
                 return launch.Reaim;
-            plan.GoOnAtHome = left;
+            plan.GoOnAtHome = new LeftAtHome(left);
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim", $"MissionLoopUnit: mission='{request.Mission.Name}' left in orbit at {plan.LaunchBody}, " +
                     $"goes on by itself: {left.Count} [{string.Join(", ", left)}]");
