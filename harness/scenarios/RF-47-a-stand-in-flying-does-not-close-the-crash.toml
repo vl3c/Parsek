@@ -1,0 +1,140 @@
+schema = 1
+id = "RF-47-a-stand-in-flying-does-not-close-the-crash"
+# =============================================================================
+# RF-47: A STAND-IN WHO FLIES DOES NOT CLOSE THE CRASH OF THE KERBAL HE STANDS IN FOR.
+#
+# THE RULE (owner, 2026-12-29, rewind design 1.8 rule 10): a crash is closed once a kerbal who was in it
+# has flown again. RF-46 has that half. Who flew is the kerbal who really sat there. A stand-in's flight
+# is saved under the name of the seat's owner, so a rule read off the names would close the crash here.
+#
+# THE STORY. RF-46's crash. Then back to its launch: Jebediah is at home and booked for it, so a stand-in
+# takes the next ship, which goes to orbit and is saved while the crash is still running. Jebediah has
+# not flown again, so the Re-Fly of his crash starts. It is thrown away right after: its merge is not
+# this lane's subject.
+#
+# WHAT IT REDS ON. A rule that reads the crew names of the save instead of who sat there.
+#
+# HOST: RF-46's, craft and hop included; the stand-in's flight is RF-41's.
+#
+# NUMBERS. The crash holds still for 25 s after the separation, so the stand-in's flight (rolled out at
+# about 185795, in orbit 8 s later) starts recording between the separation and the crash, while he still
+# stands in: his part ends with the crash.
+#
+# FAST-LANE CHECKLIST: (1) RF-41 has no crash to re-fly. (2) explicit-UT waits. (3) 25 s for the reason
+# above. (4)(5) no burn to steer, no coast. (6) seam steps, each budgeted, retry once. (7) the wreck leaves one
+# piece of debris. (8) operator, stock-tree. (9) owed.
+#
+# STATUS: FLOWN GREEN on its first flight, 2026-12-29_2209.
+# =============================================================================
+tier = "operator"
+description = "A stand-in who flies does not close the crash of the kerbal he stands in for: on cs-career-mun4 Jebediah dies after a separation, a rewind to that launch gives him a stand-in, whose own flight is saved after the separation, and the Re-Fly of Jebediah's crash still starts."
+instanceProfile = "stock-tree"
+tags = ["RF-47", "career", "kerbals", "kerbal-death", "stand-in", "rewind", "rewind-to-launch", "refly",
+        "editor-route", "timeline-ops", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+  # ---- the crash: the capsule and the stand let go on the pad, the capsule lost a few hundred metres up (KD-2's hop) ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "ListHandles",    args = { kind = "active" },                      label = "ar", expect = "OK" },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" }, label = "dec", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${dec.ut+25}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2", pid = "${a.pid}" }, label = "lift", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${lift.ut+6}", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "explode", part = "mk1pod.v2", pid = "${a.pid}" }, label = "d", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${d.ut+10}", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "h1",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf47-crashed-${h1.count}-${h1.rp0slot0open}-end" }, expect = "OK" },
+  # ---- back to its launch: Jebediah is at home and booked, so a stand-in takes the next ship ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ar.tree}" },                          expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rf47-rewound" },                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "c",             expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "rf47-rolled-out" },          label = "cp",   expect = "OK" },
+  # The ship settles first: a teleport inside the post-load physics hold gives it a NaN orbit.
+  { cmd = "WarpToUT",       args = { ut = "${cp.ut+6}", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",  args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  # After the separation, or his flight could not close anything; before the crash, or he is done.
+  { cmd = "WarpToUT",       args = { ut = "${dec.ut+4}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "${dec.ut+14}", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "h2",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf47-flown" },                               expect = "OK" },
+  # ---- THE SUBJECT: Jebediah's crash still starts ----
+  { cmd = "InvokeRewind",   args = { rp = "${h2.rp0}", slot = "0" },                       expect = "OK", budget = 300 },
+  { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf47-started" },                             expect = "OK" },
+  { cmd = "ReFlyRevert",    args = { choice = "discard", target = "launch" },              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rf47-discarded" },                           expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D8  = ["kerbals"]
+D9  = ["rewind-to-launch", "rewind-to-separation"]
+D12 = ["crew-death-in-flight", "stand-ins"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 34, the two ships, the stand-in's flight, and what the lost capsule leaves (one piece;
+# RW-7 too): 38 on the first flight, the discarded Re-Fly adds none.
+count = { min = 37, max = 39 }
+
+[expectations.logContracts]
+required = [
+  # ---- the crash: Jebediah aboard, a rewind point with two ships, the capsule lost, saved with the slot open ----
+  "launchfromeditor start ship=CS Flea Probe parts=[0-9]+ site=LaunchPad crew=1 ",
+  "RewindPoint begin: rp=rp_[0-9a-f]{32} bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ",
+  "MISSIONMARK label=rf47-crashed-1-true-end ut=",
+  # ---- the stand-in flies in Jebediah's seat, after the separation: the flight is saved under the seat's owner ----
+  "MISSIONMARK label=rf47-rewound ut=(?:(?!MISSIONMARK label=rf47-flown )[\\s\\S])*?Swapped reserved 'Jebediah Kerman' -> stand-in '([^'\\r\\n]+)' in part 'Mk1 Command Pod' seat 0(?:(?!MISSIONMARK label=rf47-flown )[\\s\\S])*?Crew row: '\\1' flew recording '[0-9a-f]{32}' in the seat of 'Jebediah Kerman'",
+  # He has not flown since, so his crash stays open.
+  "MISSIONMARK label=rf47-flown ut=[\\s\\S]*?Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=\\S+ rp=rp_[0-9a-f]{32} slot=0[\\s\\S]*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=0 activePid=[0-9]+[\\s\\S]*?MISSIONMARK label=rf47-started ut=",
+  "MISSIONMARK label=rf47-started ut=[\\s\\S]*?reflyrevert complete choice=discard target=launch ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The rule read off the names in the ship's save would close it: they are the seat's owner.
+  "sealed by crew=",
+  "invokerewind refused",
+  "invokerewindtolaunch refused",
+  "partaction (?:rejected|error)",
+  "warptout refused reason=",
+  "launchfromeditor refused",
+]
+
+[runtime]
+budgetSeconds = 3900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

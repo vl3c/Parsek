@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A flight can no longer be re-flown once one of its kerbals has flown again,** so nobody is in
+  two places. The crew list says it before you seat them. (DESIGN-REVIEW-2026-12-23)
 - **Ships come back exactly where they stood, base modules close together too,** and on the nearest
   level spot beside it when something stands there, never left out. (DESIGN-REVIEW-2026-12-23)
 - **The boxes for a loop period and a route's interval refuse "NaN", "Infinity" and numbers too

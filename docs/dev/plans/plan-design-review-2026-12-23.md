@@ -70,7 +70,7 @@ tests, M several files with a lane, L a design of its own.
 | 3 | | Does a new loop fly one copy at a time? | S9-G1 | | | DECIDED 2026-12-25, built 2026-12-27 |
 | 4 | 4, new 1 | Is a stand-in given only when a rewind makes him needed? | S4-G2, X1-G5 | Only for a kerbal who is at home and booked, until he is real again; he stays a rookie | M | **YES, 2026-12-29** (his own model; three boxes, all A), built |
 | 5 | 9 | Does free route cargo stay in a ship that a rewind brings back? | X1-G2 | (was: yes) | S | **NO, 2026-12-29**: what a route brought is taken out, as today; stored parts too, built |
-| 6 | 5, new 2 | Is a crash closed for Re-Fly once one of its kerbals has flown again? | X2-G1 | Yes, with a note on the kerbal's row first | S to M | **YES, 2026-12-29** ("A. He comes back") |
+| 6 | 5, new 2 | Is a crash closed for Re-Fly once one of its kerbals has flown again? | X2-G1 | Yes, with a note on the kerbal's row first | S to M | **YES, 2026-12-29** ("A. He comes back"), built |
 | 7 | 2 | Is a lander whose spot is taken put down beside it instead of left out? | S2-G2 (second half) | Yes, with 8 | M | **YES, 2026-12-29** (replaces 2026-09-23); BUILT 2026-12-29 |
 | 8 | 2 | Do base modules come back exactly where they stood? | S2-G2 | Yes, if nothing stands in that exact place | S to M | **YES, 2026-12-29**; BUILT 2026-12-29 |
 | 9 | later | A looped mission grows when its ship flies again | S9-G2 | Build the ruled short wait first, then look again | M | POSTPONED, no question now |
@@ -202,8 +202,8 @@ loads at). The text below is the proposal he turned down.
 
 **YES, A: HE COMES BACK** (owner, 2026-12-29 18:33, "A. He comes back", with "good idea"): he respawns as the game's
 setting says, his row in the crew list says beforehand that flying him closes the crash, and Parsek does not seat him by
-itself while another is free. It completes his ruling of 2026-11-30 (rewind design 1.8). To be built, with the crew words
-of S5-G5.
+itself while another is free. It completes his ruling of 2026-11-30 (rewind design 1.8). BUILT 2026-12-29 with the
+crew words of S5-G5 (rewind design 1.8, "A kerbal who has flown since"; lanes RF-46 and RF-47).
 
 - His idea, 2026-12-29 17:30: "analyze if we can block the respawn until that re-fly is sealed - and if this solves the
   problem". Checked by a second reader: it works. The catch: a lost kerbal has no stand-in and still counts toward the
@@ -524,9 +524,8 @@ which was done in the review document.
 
 ### 33. Wrong or unclear texts
 
-BUILT 2026-12-29, all rows but one part ("Spawn blocked" of S2-G6 came with item 7): the crew words of S5-G5 wait for item
-6. The final words are in the code and the GUI inventory; where the real cause or the space asked for it they differ a
-little from the table.
+BUILT 2026-12-29, all rows. The final words are in the code and the GUI inventory; where the real cause or the space asked
+for it they differ a little from the table.
 
 | Id | Where | Today | Better |
 | --- | --- | --- | --- |
@@ -536,7 +535,7 @@ little from the table.
 | S4-G6 | Kerbals window, a kerbal who will be dismissed later (also a retired stand-in) | "Available", under the closed fold when he never flew (a retired stand-in: "Retired") | "Dismissed on (date)", listed above the fold; reuse the words of `ReservationExplanation.cs` |
 | S10-G2 | Greyed Watch button | "Your ship must be landed, on the pad, or in an orbit clear of the atmosphere to follow this far", also when the orbit is not the cause | The ruled sentence stays for a ship that is really unsafe. Else the real cause, one sentence each: a manoeuvre or an alarm is too close, a docking, another ship of yours near by is in the air (crewed or not), the path is unknown. The hover is marked "(ruled)" in design-far-watch.md, so his yes covers the split |
 | S7-G4 | Route with a moved station or base | "Put it back", without saying how far off it is (a base says "within 100 m of it") | Add how far off it is, and the recorded orbit when it fits |
-| S5-G5 | Re-Fly column | Says only flights that ended badly (a ship that ended well shows Fly too), and not why a crashed stage that earned something is missing | "Fly a separated ship again from the moment it separated. A flight that earned something after that, or whose crew has flown again, stays as flown." (the crew part with item 6) |
+| S5-G5 | Re-Fly column | Says only flights that ended badly (a ship that ended well shows Fly too), and not why a crashed stage that earned something is missing | "Fly a separated ship again from the moment it separated. A flight that earned something after that, or whose crew has flown again, stays as flown." |
 | S5-G8 | Re-Fly questions, the Seal question, the message after a seal, the folder hover | Slot, line, entry and flight all mean the same; the Seal question shows a raw UT and an internal state name | "Flight" in the body texts, a date and a plain word in the Seal question. No button is renamed |
 | S6-G3 | Teleport question in a Hard career | Points to a save the game will not let you load | Add, only when the setting is off, that quickloading must be allowed first |
 | S6-G2 (item 17) | Revert to Launch after a cheat teleport | Parsek stays off without a word; the next real flight is not recorded | The notice the test mode has ("Parsek is off in this save ..."), once on that revert |

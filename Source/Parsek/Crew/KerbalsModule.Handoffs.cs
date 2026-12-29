@@ -125,16 +125,6 @@ namespace Parsek
             return best;
         }
 
-        /// <summary>The branch point types that SPLIT a vessel (a child carries part of it, and
-        /// any crew aboard that part, away from its parent).</summary>
-        internal static bool IsSplitBranchPointType(BranchPointType type)
-        {
-            return type == BranchPointType.Undock
-                || type == BranchPointType.EVA
-                || type == BranchPointType.JointBreak
-                || type == BranchPointType.Breakup;
-        }
-
         /// <summary>
         /// True when a recording whose parent branch point is <paramref name="parentBranchPointId"/>
         /// (type <paramref name="parentBranchPointType"/>, null when the tree does not list it)
@@ -415,7 +405,7 @@ namespace Parsek
                     if (bp != null && !string.IsNullOrEmpty(bp.Id)
                         && (bp.Type == BranchPointType.Dock || bp.Type == BranchPointType.Board))
                         mergeBranchPointKeys.Add(MergeBranchPointKey(tree.Id, bp.Id));
-                    if (bp == null || string.IsNullOrEmpty(bp.Id) || !IsSplitBranchPointType(bp.Type)
+                    if (bp == null || string.IsNullOrEmpty(bp.Id) || !BranchPoint.IsSplit(bp.Type)
                         || bp.ParentRecordingIds == null)
                         continue;
                     for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
@@ -450,7 +440,7 @@ namespace Parsek
                     foreach (Recording earlier in tree.Recordings.Values)
                     {
                         if (earlier == null || ReferenceEquals(earlier, later)
-                            || !IsEarlierChainSegment(earlier, later))
+                            || !Recording.IsEarlierChainSegment(earlier, later))
                             continue;
                         List<string> earlierBps;
                         if (!splitBranchPointsByParent.TryGetValue(earlier.RecordingId, out earlierBps))
@@ -483,21 +473,6 @@ namespace Parsek
                     "point(s) inherited by later chain segments of their parent");
             }
             return splitBranchPointsByParent.Count;
-        }
-
-        /// <summary>
-        /// True when <paramref name="earlier"/> is an earlier segment of the same chain and
-        /// branch as <paramref name="later"/> (same non-empty <c>ChainId</c> and
-        /// <c>ChainBranch</c>, lower <c>ChainIndex</c>). Pure.
-        /// </summary>
-        internal static bool IsEarlierChainSegment(Recording earlier, Recording later)
-        {
-            return earlier != null && later != null
-                && !string.IsNullOrEmpty(later.ChainId)
-                && string.Equals(earlier.ChainId, later.ChainId, StringComparison.Ordinal)
-                && earlier.ChainBranch == later.ChainBranch
-                && earlier.ChainIndex >= 0
-                && earlier.ChainIndex < later.ChainIndex;
         }
 
         /// <summary>

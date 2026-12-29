@@ -1292,6 +1292,17 @@ cacheTombstoneVersion = "process: the cache's tombstone state version key"
 cacheLinkVersion = "process: the cache's VesselLaunchIdentity.LinkRowsVersion key"
 
 [[type]]
+name = "Parsek.ReFlyClosingCrew"
+default = "process"
+reason = "the kerbals whose next flight closes a Re-Fly, worked out anew whenever a crew list is built or a crew is picked; TryGet answers only while the scenario it was worked out for is loaded"
+
+[[type]]
+name = "Parsek.StockUiCrewDialogDecoration"
+reason = "the marks on stock's crew dialog"
+[type.fields]
+tooltipField = "process: the reflection handle of a stock field"
+
+[[type]]
 name = "Parsek.TreeDiscardPurge"
 reason = "the discarded-tree purge"
 [type.fields]
