@@ -1333,9 +1333,11 @@ namespace Parsek
                 // `Atan2(pivot.InverseTransformPoint(sun).x, ....z)` applied as
                 // `pivot.rotation * Euler(0, y, 0)` — the pivot's own local +Y as the axis and its
                 // own local +Z as the zero-angle reference.
+                // MirroredTurn: on a model with a negative scale above the pivot the neutral pose and the
+                // sense of the turn are seen through it.
                 Quaternion parentRotation =
                     pivot.parent != null ? pivot.parent.rotation : Quaternion.identity;
-                Quaternion neutralWorld = parentRotation * s.neutralRotation;
+                Quaternion neutralWorld = parentRotation * MirroredTurn(s.neutralRotation, s.parentSigns);
                 Vector3 axisWorld = neutralWorld * ResolveSunTrackingAxisLocal(s.axisLocal);
                 Vector3 referenceForward = neutralWorld * ResolveSunTrackingReferenceLocal(s.axisLocal);
                 Vector3 toSun = (Vector3)(target.position - (Vector3d)pivot.position);
@@ -1365,11 +1367,10 @@ namespace Parsek
                 }
 
                 s.currentAngleDegrees = SlewTowardDegrees(
-                    s.currentAngleDegrees, WithAlignmentOffset(aim, StockTrackingOffset(s)),
-                    SunTrackingSlewDegPerSec, deltaSeconds);
+                    s.currentAngleDegrees, SunTrackingTurn(s, aim), SunTrackingSlewDegPerSec, deltaSeconds);
                 s.hasAimed = true;
                 ApplySunTrackingAngle(s);
-                DriveSunPitch(s, toSun, aim - s.currentAngleDegrees, deltaSeconds);
+                DriveSunPitch(s, toSun, aim - TurnSense(s.parentSigns) * s.currentAngleDegrees, deltaSeconds);
             }
         }
 
@@ -1409,6 +1410,22 @@ namespace Parsek
         /// </summary>
         internal static float StockTrackingOffset(SunTrackingGhostInfo s)
             => s.alignmentOffsetDegrees + (s.mirrored ? 180f : 0f);
+
+        /// <summary>
+        /// Pure: how a local turn stands in its parent's <c>Transform.rotation</c> when the scales above it
+        /// turn some axes around. Unity keeps those signs apart from the rotation, so the turn is seen
+        /// through them (KIU's left solar panels are the right ones with one axis scaled by -1).
+        /// </summary>
+        internal static Quaternion MirroredTurn(Quaternion local, Vector3 signs)
+            => new Quaternion(local.x * signs.y * signs.z, local.y * signs.x * signs.z,
+                local.z * signs.x * signs.y, local.w);
+
+        /// <summary>Pure: 1, or -1 where a local turn about the pivot's up runs the other way round.</summary>
+        internal static float TurnSense(Vector3 signs) => signs.x * signs.z < 0f ? -1f : 1f;
+
+        /// <summary>Pure: the local angle a tracker turns to for an aim measured in the world.</summary>
+        internal static float SunTrackingTurn(SunTrackingGhostInfo s, float aimDegrees)
+            => TurnSense(s.parentSigns) * WithAlignmentOffset(aimDegrees, StockTrackingOffset(s));
 
         private static void ApplySunTrackingAngle(SunTrackingGhostInfo s)
         {
@@ -1492,7 +1509,7 @@ namespace Parsek
 
             Quaternion parentRotation =
                 pivot.parent != null ? pivot.parent.rotation : Quaternion.identity;
-            Quaternion neutralWorld = parentRotation * s.neutralRotation;
+            Quaternion neutralWorld = parentRotation * MirroredTurn(s.neutralRotation, s.parentSigns);
             Vector3 axisWorld = neutralWorld * ResolveSunTrackingAxisLocal(s.axisLocal);
             Vector3 referenceForward = neutralWorld * ResolveSunTrackingReferenceLocal(s.axisLocal);
             Vector3 toSun = (Vector3)(target.position - (Vector3d)pivot.position);

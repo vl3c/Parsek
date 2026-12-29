@@ -749,6 +749,9 @@ namespace Parsek
         /// <summary>The model turns the pivot's local x around by a negative scale
         /// (<see cref="GhostPlaybackLogic.StockTrackingOffset"/>).</summary>
         public bool mirrored;
+        /// <summary>Which axes the scales above the pivot turn around, 1 or -1 each
+        /// (<see cref="GhostPlaybackLogic.MirroredTurn"/>).</summary>
+        public Vector3 parentSigns = Vector3.one;
         /// <summary>The pivot's rotation axis, in the pivot's own local frame.</summary>
         public Vector3 axisLocal = Vector3.up;
         /// <summary>The second pivot of a mod's two-way tracker, tilted by the target's height; null on

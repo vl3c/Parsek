@@ -804,9 +804,21 @@ namespace Parsek
                 target = deployable.trackingMode,
                 alignmentOffsetDegrees = deployable.TrackingAlignmentOffset,
                 mirrored = ghostPivot.InverseTransformVector(ghostPivot.rotation * Vector3.right).x < 0f,
+                parentSigns = ScaleSigns(ghostPivot.parent),
                 // Stock ModuleDeployableSolarPanel rotates its pivot about the pivot's local up.
                 axisLocal = Vector3.up
             };
+        }
+
+        /// <summary>The axes the scales of a transform and all above it turn around, 1 or -1 each.</summary>
+        private static Vector3 ScaleSigns(Transform t)
+        {
+            if (t == null) return Vector3.one;
+            Quaternion rotation = t.rotation;
+            return new Vector3(
+                t.InverseTransformVector(rotation * Vector3.right).x < 0f ? -1f : 1f,
+                t.InverseTransformVector(rotation * Vector3.up).y < 0f ? -1f : 1f,
+                t.InverseTransformVector(rotation * Vector3.forward).z < 0f ? -1f : 1f);
         }
 
         private static bool TryGetModuleBoolField(PartModule module, string fieldName, out bool value)

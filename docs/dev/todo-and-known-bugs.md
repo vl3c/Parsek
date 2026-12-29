@@ -913,7 +913,7 @@ A mod's Add and transfer methods are refused at their entry instead (`ShouldAllo
 
 ---
 
-## KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything"; BUILT 2026-12-28 in two parts; PP-156 green on 2026-12-29; PP-144 and PP-146 red, fixed, to be flown again; PP-145 not read yet]
+## KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything"; BUILT 2026-12-28 in two parts; PP-156 green on 2026-12-29; PP-144, PP-145 and PP-146 with faults found the same day, fixed, to be flown again]
 
 What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". Smallest first:
 
@@ -932,6 +932,7 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". Smalle
   - Faults of the test: 17 fairings and adapters whose only effect is the hidden puff of their decoupler (the judge now knows it), six cases of nozzles the models lack (the pack's own slip), one of picture noise.
   - Known limit: the Shenzhou service module has 36 nozzles on one thruster module and the recorder tells nozzles apart up to 24, so its replay fires all of them.
 - **First flight of PP-144, everything stowed (`2026-12-29_1358`, commit af02ee25): all five longer tanks match; 103 cases of the "Matte" paint choice red, one lamp.** The choice is a colour and a number on the material (`MATERIAL` of a B9 subtype); the branch did not read a `COLOR` yet, so the ghost kept the shiny paint. PR 3945 on main reads it and came in with the merge of main. The lamp is the Shenzhou floodlight above.
+- **First flight of PP-145, opened and moving (`2026-12-29_1405`, commit af02ee25): 140 cases, 8 not clean.** One fault of the replay, fixed: the left solar panels of Lanyue and Tianhe turned to the wrong side (58 degrees one way for 58 the other, 54 for 126). They are the right panels with one axis scaled by -1 above the pivot, and the ghost measured and applied its turn as if there were no such scale (`MirroredTurn`, `TurnSense`; any mod's mirrored model). The rest is no fault: the cabin's second panel stands 0.06 degrees off, which its fine pattern shows as red; the lit orbital module is the floodlight above; the cabin's large panel needs 54 s to open and the test waits 45; one ion engine clip is too short for the test's frames.
 - Test install `modded-kiu`, from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).
 
 ---
