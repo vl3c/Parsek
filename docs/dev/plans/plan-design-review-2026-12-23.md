@@ -502,6 +502,10 @@ He was told so on 2026-12-29.
   it. Work left, no question: write the rule into section 2 of the flight recorder design with its named exceptions, and
   widen the compare to tank contents, stored parts, routes and alarms, each together with its fix (items 5, 14, 15). It
   reads only situation, crew, part count and place of a ship today.
+  Two more breaks of it, found on 2026-12-29 while career and crew faults were fixed: when the clock passes the date
+  again after a rewind, a tourist whose tour is over stays in the save (the first time the game takes him off the
+  roster), and the crew of a ship terminated in the Tracking Station is free at once (the first time they are missing
+  for the respawn time, or dead with respawn off). No question: the first outcome is the rule.
 
 A short "because" next to each ruling in the design docs shows when its reason is gone; items 5 and 26 are rulings that
 outlived theirs.
