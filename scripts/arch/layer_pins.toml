@@ -9,15 +9,17 @@
 # reds nothing. A count may fall without a re-pin; the slack is not enforced until
 # someone re-pins, so re-pin in the PR that lowers a count, and raise one only for a
 # deliberate change the PR explains.
-# 51 backward module pairs, 445 type pairs.
-# Pinned from Parsek.dll 2026-12-28
+# 51 backward module pairs, 447 type pairs.
+# Pinned from Parsek.dll 2026-12-29
 
 [[backward]]
 edge = "Rewind -> Controllers"
 layers = "features -> entry"
-count = 52
+count = 54
 pairs = [
     "EffectiveState -> ParsekScenario",
+    "HighLogic_LoadScene_Outcome_Patch -> NoSaveSceneExit",
+    "HighLogic_LoadScene_Patch -> NoSaveSceneExit",
     "HighLogic_LoadScene_Patch -> ParsekFlight",
     "HighLogic_LoadScene_Patch -> ParsekFlightMergeFlow",
     "HighLogic_LoadScene_Patch -> ParsekScenario",
@@ -114,8 +116,8 @@ pairs = [
     "Recording -> RouteProofMetadata",
     "Recording -> RouteRunCargoManifest",
     "RecordingManifestCodec -> ResourceAmount",
+    "RecordingOptimizer -> EnergyResources",
     "RecordingOptimizer -> ResourceManifest",
-    "RecordingOptimizer -> ResourceTransferability",
     "RecordingOptimizer -> RouteHarvestWindow",
     "RecordingOptimizer -> RouteProofMetadata",
     "RecordingOptimizer -> RouteRunCargoManifest",

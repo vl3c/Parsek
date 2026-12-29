@@ -544,6 +544,8 @@ reason = "only the dropped-flight capture is tagged; the confirm-exit and arm fi
 droppedRecordings = "load-transition: captured by the cold reset before the drop, reaped once the save's lists are loaded"
 droppedTreeId = "load-transition: captured by the cold reset before the drop, reaped once the save's lists are loaded"
 droppedTreeName = "load-transition: captured by the cold reset before the drop, reaped once the save's lists are loaded"
+held = "scoped: set when another mod refuses the exit's load, ended by the next load that runs"
+heldDestination = "scoped: the scene of the refused load, read only while held is set"
 
 # --- Load intents and carries consumed by the next OnLoad ----------------------------
 
@@ -816,6 +818,13 @@ reason = "the EvaMove seam verb's input drive (automation only, Prepare-gated): 
 name = "Parsek.TestCommands.AutomationHeldLoadPatch"
 default = "scoped"
 reason = "the Rewatch seam's hold= mode (automation only, Prepare-gated): armed by one op=start, disarmed when it has held its one load and set again by the next start"
+
+[[type]]
+name = "Parsek.Patches.Seamless"
+reason = "the frame of the last switch to a far ship, compared with the frame of the load it causes"
+[type.fields]
+FrameForTesting = "test-hook: the current frame"
+reloadSwitchFrame = "scoped: counts only in the frame it was set"
 
 [[type]]
 name = "Parsek.GhostSmokeScreenThinning"

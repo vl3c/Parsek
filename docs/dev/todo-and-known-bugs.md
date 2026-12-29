@@ -50,12 +50,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 - Seamless 1.4 turns loading screens into camera moves. It takes over `HighLogic.LoadScene` (Harmony prefix), keeps the old scene open while its camera flies, and asks KSP for the scene later. It also hides the interface meanwhile, reads the next scene in the background, and switches to a craft in space without a reload (`inSceneSwitch`).
 - To check, because each loads a save or a scene: Rewind to launch, Re-Fly start and discard, Mission Rewatch in and out (its entry curtain and Seamless's card at once), the far watch, and the switch dialogs of the map. What Parsek has set up before a load now stands for seconds in the old scene.
-- Faults found by reading both sources: REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS (PR 4040). This entry is the flights.
+- Faults found by reading both sources: REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS, both fixed. This entry is the flights: SML-1 to SML-3 on `modded-seamless` fly the Mission Rewatch in and out, a Re-Fly's start and its Merge / Discard exit, a switch to a far ship, a quit without saving and a Fly click. No lane yet for Rewind to launch, Discard Re-Fly, the far watch and the switch dialogs of the map.
 - Nothing wrong has been seen: the only flights with it on ended at their first load, by a fault of the test command (LOADGAME-READS-THE-MENU-IT-LEAVES).
 
 ---
 
-## ~~REWATCH-HELD-SCENE-LOAD: a Mission Rewatch does not start when another mod holds its scene load back~~ [FILED 2026-12-29 from reading Seamless 1.4; rewatch, mod compatibility, high; FIXED 2026-12-29, MRW-33 and MRW-34 fly again after the order fix below]
+## ~~REWATCH-HELD-SCENE-LOAD: a Mission Rewatch does not start when another mod holds its scene load back~~ [FILED 2026-12-29 from reading Seamless 1.4; rewatch, mod compatibility, high; FIXED 2026-12-29 (PR 4040), flown green in MRW-33 and MRW-34 with the order fix below]
 
 - What the player saw: the Space Center stood still after Rewatch, and about five minutes later the save was put back. Any mod that refuses the first `HighLogic.LoadScene` and repeats it later does this; Parsek refused the repeat as a foreign load.
 - Fixed: the flight start waits for the repeat, survives a save made meanwhile, and gives up only after the 300 s it already had. The return asks for its load again until it goes through. `design-mission-rewatch.md` 6.1 and 11.23.
@@ -64,14 +64,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## SEAMLESS-HELD-SCENE-LOADS: four more things go wrong with the mod Seamless [FILED 2026-12-29 from reading Seamless 1.4 (github.com/S4mpsa/ksp-seamless); mod compatibility, medium; owner go 2026-12-29, in work after REWATCH-HELD-SCENE-LOAD]
+## ~~SEAMLESS-HELD-SCENE-LOADS: four more things go wrong with the mod Seamless~~ [FILED 2026-12-29 from reading Seamless 1.4 (github.com/S4mpsa/ksp-seamless); mod compatibility, medium; owner go 2026-12-29; FIXED 2026-12-29, waits for the flights of SML-1 to SML-3 and of MRW-11 on steam-mirror]
 
-Seamless holds nearly every scene load for seconds and repeats it, so whatever Parsek ties to the frame of the click misses. Read in both sources, nothing flown.
+Seamless holds nearly every scene load for seconds and repeats it, so whatever Parsek ties to the frame of the click missed. Read in both sources.
 
-1. Leaving a flight without saving keeps the flight: `NoSaveSceneExit` matches the frame of the click only.
-2. The Merge / Discard question after a Re-Fly stands behind the mod's transition for up to 120 s.
-3. Seamless switches to a far ship in place, without a scene load; the recorder may go on with the old ship (inferred).
-4. A Fly click loses its link to the ship's recording when the load comes late.
+1. Leaving a flight without saving kept the flight. Fixed for any such mod: `NoSaveSceneExit` waits for the repeat of the held load; a save made in between ends the wait.
+2. The Merge / Discard question after a Re-Fly stood behind the mod's picture for up to 120 s. Fixed: a load Parsek asks about, and the load after the answer, go through at once.
+3. Seamless switches to a far ship in place, without a scene load, after Parsek closed the recording for that load; the recorder may go on with the ship that was left (inferred). Fixed: a far switch reloads the flight, as in stock, with no camera move.
+4. A Fly click lost its link to the ship's recording when the load came late. Fixed for any such mod: a FLIGHT load refused in the frame of the click counts as the click's load.
+
+The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. What is patched and why: `docs/dev/mod-compatibility-notes.md`, "Seamless".
 
 ---
 

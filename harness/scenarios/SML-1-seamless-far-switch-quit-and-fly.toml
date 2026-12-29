@@ -1,0 +1,115 @@
+schema = 1
+id = "SML-1-seamless-far-switch-quit-and-fly"
+# =====================================================================================
+# THE MOD SEAMLESS HOLDS SCENE LOADS BACK (todo SEAMLESS-HELD-SCENE-LOADS). NOT FLOWN YET.
+# Seamless refuses a scene load, flies the camera with the clock stopped and repeats the
+# load seconds later; a switch to a far ship it does in place, without the reload.
+#
+# HOST: S0.14's `jool-park-nerv` (its header): the crewed Duna Rocket (pid 807470910) orbits
+# Jool, a Duna Rocket Debris (pid 4267147709) orbits Kerbin, 769 km up, so Seamless would
+# take that switch over in place. Nothing committed at the start.
+#
+#   switch  the Duna Rocket is recorded, then a stock alarm's Jump goes to the debris: the
+#           recording is committed and the flight reloads at once, as without the mod.
+#   quit    the debris is recorded, then stock's Quit without saving: Seamless holds the load,
+#           Parsek keeps the note, and the repeated load drops that recording.
+#   fly     the Tracking Station's Fly on the committed Duna Rocket: Seamless holds the flight
+#           load, the click waits for the repeat and the mission goes on under its recording.
+#
+# WAITS. Seamless answers "already busy" while it still shows an arrival, and then holds
+# nothing; 20 s of game time in the Tracking Station let the arrival end first.
+# READ A RED: no `[Seamless] to the ...` or `[Seamless] Tracking Station -> ` line means the
+# mod held nothing (its settings, or an arrival still on), a fault of the lane.
+#
+# FAST LANE: one boot for the three; no burn, no warp; tier operator (own install).
+# =====================================================================================
+tier = "operator"
+description = "Seamless installed: a jump to a far ship commits the recording and reloads at once; Quit without saving held back by the mod still drops the flight; a held Tracking Station Fly still continues the committed ship's mission. Not flown yet."
+instanceProfile = "modded-seamless"
+tags = ["SML-1", "seamless", "scene-load", "far-switch", "quit-without-saving", "tracking-station-fly", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/jool-park-nerv"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # S0.14's two dwells: past the load, then points to commit.
+  { cmd = "WarpToUT",          args = { ut = "27787324", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                             expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "27787328", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "MissionMark",       args = { label = "sml1-switch" },                        expect = "OK" },
+  { cmd = "AlarmJump",         args = { pid = "4267147709", jump = "shown" },           expect = "OK", budget = 120 },
+  { cmd = "ListHandles",       args = { kind = "chains" },                              expect = "OK", budget = 240 },
+  { cmd = "MissionMark",       args = { label = "sml1-quit" }, label = "q",             expect = "OK" },
+  { cmd = "StartRecording",                                                             expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${q.ut+6}", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter", args = { quitWithoutSaving = "true" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "sml1-quit-out" },                      expect = "OK" },
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "sml1-ts" }, label = "ts",              expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ts.ut+20}", maxRate = "1" },            expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "sml1-fly" },                           expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "807470910" },        expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                             expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "sml1-fly-out" },                       expect = "OK" },
+  { cmd = "StopRecording",                                                              expect = "OK" },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["commit-far-switch", "discard-rollback", "switch-segment"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The Duna Rocket's mission and the part flown after the Fly (FLY-1 reads 2 the same way). A
+# third one is the recording that Quit without saving should have dropped.
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "\\[Seamless\\] Seamless found: version=1\\.4\\.",
+  # ---- switch: committed, then the reload at once; the mod neither switches in place nor holds it ----
+  "MISSIONMARK label=sml1-switch ut=(?:(?!MISSIONMARK label=sml1-quit )[\\s\\S])*?pre-switch auto-resolve: resolution=Merge case=B-unloaded (?:(?!MISSIONMARK label=sml1-quit )[\\s\\S])*?CommitTreeFlight: starting tree commit at UT=(?:(?!MISSIONMARK label=sml1-quit )[\\s\\S])*?\\[Seamless\\] Ship switch reloads the flight, as without Seamless: targetPid=4267147709(?:(?!MISSIONMARK label=sml1-quit )[\\s\\S])*?\\[Seamless\\] Scene load goes through at once, without Seamless's camera move: dest=FLIGHT reason=ship-switch(?:(?!MISSIONMARK label=sml1-quit )[\\s\\S])*?Load classified: early=InSession refined=InSessionOther scene=FLIGHT (?:(?!MISSIONMARK label=sml1-quit )[\\s\\S])*?listhandles kind=chains count=",
+  # ---- quit: held by the mod, the repeat follows the save, the recording is gone ----
+  "MISSIONMARK label=sml1-quit ut=(?:(?!MISSIONMARK label=sml1-quit-out )[\\s\\S])*?exittospacecenter driving quit-without-saving dest=SPACECENTER(?:(?!MISSIONMARK label=sml1-quit-out )[\\s\\S])*?\\[Seamless\\] to the [^\\r\\n]*Space Center: flying to (?:(?!MISSIONMARK label=sml1-quit-out )[\\s\\S])*?Quit without saving held: another mod held the load back dest=SPACECENTER(?:(?!MISSIONMARK label=sml1-quit-out )[\\s\\S])*?LoadScene prefix: quit without saving dest=SPACECENTER - following the save(?:(?!MISSIONMARK label=sml1-quit-out )[\\s\\S])*?Load classified: early=Cold refined=Cold scene=SPACECENTER [^\\r\\n]*\\bcoldReason=save-file\\b(?:(?!MISSIONMARK label=sml1-quit-out )[\\s\\S])*?Quit-without-saving flight dropped by the reload: tree=(?:(?!MISSIONMARK label=sml1-quit-out )[\\s\\S])*?exittospacecenter complete scene=SPACECENTER",
+  # ---- fly: held by the mod, the click waits and continues the committed ship ----
+  "MISSIONMARK label=sml1-fly ut=(?:(?!MISSIONMARK label=sml1-fly-out )[\\s\\S])*?TS Fly intent armed: intentId=\\S+ action=TrackingStationFly targetPid=807470910(?:(?!MISSIONMARK label=sml1-fly-out )[\\s\\S])*?\\[Seamless\\] Tracking Station -> Duna Rocket (?:(?!MISSIONMARK label=sml1-fly-out )[\\s\\S])*?held scene-load frame=(?:(?!MISSIONMARK label=sml1-fly-out )[\\s\\S])*?intent kept-armed on OnLoad: intentId=\\S+ action=TrackingStationFly targetPid=807470910(?:(?!MISSIONMARK label=sml1-fly-out )[\\s\\S])*?cleared: intentId=\\S+ action=TrackingStationFly targetPid=807470910 reason=consumed-into-segment(?:(?!MISSIONMARK label=sml1-fly-out )[\\s\\S])*?\\[SwitchSegment\\] route=committed-spawned-clone [^\\r\\n]*focusedPid=807470910(?:(?!MISSIONMARK label=sml1-fly-out )[\\s\\S])*?switchclick complete site=ts targetPid=807470910 [^\\r\\n]*switched=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Seamless\\] in-place switch to ",
+  "\\[Seamless\\] Seamless has another shape",
+  "\\[Seamless\\] deciding on a scene load threw",
+  "pre-switch-dialog opening",
+  "showing pre-transition dialog",
+  "CommitTreeSceneExit",
+  "action=TrackingStationFly targetPid=807470910 reason=stale",
+  "alarmjump rejected",
+  "alarmjump failed",
+  "switchclick refused",
+  "switchclick failed",
+]
+
+[runtime]
+# 300 LoadGame + 120 + 60 WarpToUT + 120 AlarmJump + 240 ListHandles + 120 + 120 exit + 300
+# LoadGame + 120 + 300 Fly + the fast verbs + boot and margin.
+budgetSeconds = 2700
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

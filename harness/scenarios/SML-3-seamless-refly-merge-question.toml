@@ -1,0 +1,82 @@
+schema = 1
+id = "SML-3-seamless-refly-merge-question"
+# =====================================================================================
+# A RE-FLY WITH THE MOD SEAMLESS INSTALLED (todo SEAMLESS-HELD-SCENE-LOADS). NOT FLOWN YET.
+#
+# S4.1's flight (its header): the B9 split's crashed booster is flown again and left for the
+# Space Center, where Parsek asks Merge / Discard. Without the fix Seamless held that load, and
+# the question stood behind its picture for up to two minutes. Now three loads go through at
+# once: the Re-Fly's own flight load (`refly-start`), the exit that asks (`merge-question`) and
+# the load after the answer (`merge-question-answered`).
+#
+# FAST LANE: S4.1's steps without its refused first rewind (about 60 s); no wait but its
+# TimeJump past the rewind point; tier operator (own install).
+# =====================================================================================
+tier = "operator"
+description = "Seamless installed: a Re-Fly starts at once, the Merge / Discard question comes up before any camera move, and the answered load leaves at once with the Re-Fly merged. Not flown yet."
+instanceProfile = "modded-seamless"
+tags = ["SML-3", "seamless", "rewind", "refly", "merge", "scene-load"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "rewind-b9"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 240 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging",     value = "true" },        expect = "OK" },
+  { cmd = "TimeJump",          args = { deltaSeconds = "61.0" },                              expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "sml3-refly" },                               expect = "OK" },
+  { cmd = "InvokeRewind",      args = { rp = "rp_b9_root", slot = "1" },                      expect = "OK", budget = 300 },
+  { cmd = "RecordingState",    args = { awaitRecorderLive = "refly" },                        expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "sml3-exit" },                                expect = "OK" },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "sml3-exit-out" },                            expect = "OK" },
+  { cmd = "RecordingState",                                                                   expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-separation", "refly-gate"]
+D14 = ["sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# S4.1's and RFQ-1's reading for the same merge.
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "\\[Seamless\\] Seamless found: version=1\\.4\\.",
+  # The mod has hooked the scene loads; SML-1 and SML-2 show it holding them.
+  "\\[Seamless\\] loading-screen transitions ready",
+  "MISSIONMARK label=sml3-refly ut=(?:(?!MISSIONMARK label=sml3-exit )[\\s\\S])*?Re-Fly \\(Rewind-to-Separation\\) StartInvoke(?:(?!MISSIONMARK label=sml3-exit )[\\s\\S])*?\\[Seamless\\] Scene load goes through at once, without Seamless's camera move: dest=FLIGHT reason=refly-start(?:(?!MISSIONMARK label=sml3-exit )[\\s\\S])*?Invocation complete",
+  "MISSIONMARK label=sml3-exit ut=(?:(?!MISSIONMARK label=sml3-exit-out )[\\s\\S])*?\\[Seamless\\] Scene load goes through at once, without Seamless's camera move: dest=SPACECENTER reason=merge-question[\\r\\n](?:(?!MISSIONMARK label=sml3-exit-out )[\\s\\S])*?Pre-transition tree merge dialog: [^\\r\\n]*labels=ReFlyAttempt(?:(?!MISSIONMARK label=sml3-exit-out )[\\s\\S])*?\\[Seamless\\] Scene load goes through at once, without Seamless's camera move: dest=SPACECENTER reason=merge-question-answered(?:(?!MISSIONMARK label=sml3-exit-out )[\\s\\S])*?answermergedialog choice=merge result=committed",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Seamless\\] Seamless has another shape",
+  "\\[Seamless\\] deciding on a scene load threw",
+  # The mod's own camera move on either load.
+  "\\[Seamless\\] (?:to the |loading )",
+  "answermergedialog failed",
+]
+
+[expectations.rewind]
+# Report-only until the first green flight; S4.1 arms the same windows.
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
