@@ -20,7 +20,7 @@ namespace Parsek
     {
         // The flight start whose load was held: set after the refused call, cleared when a FLIGHT
         // scene loads, when the prepared start is disarmed, or with the visit.
-        private static bool flightStartHeld;
+        internal static bool IsFlightStartHeld { get; private set; }
         private static Game heldStartGame;
         private static FlightState heldStartFlightState;
 
@@ -40,8 +40,6 @@ namespace Parsek
         /// </summary>
         internal static double EnteringOuterTimeoutForTesting = double.NaN;
 
-        internal static bool IsFlightStartHeld => flightStartHeld;
-
         /// <summary>
         /// Right after the flight start was asked for: the gate takes the one-shot permission when
         /// the load goes through, so a permission still there means the load was held.
@@ -50,7 +48,7 @@ namespace Parsek
         {
             if (ownSceneLoadExpected == null)
                 return;
-            flightStartHeld = true;
+            IsFlightStartHeld = true;
             heldStartGame = game;
             heldStartFlightState = flightState;
             ParsekLog.Info(Tag, "Flight start held: another mod held the FLIGHT load back; it passes once when it is repeated"
@@ -70,7 +68,7 @@ namespace Parsek
         /// </summary>
         private static void ReassertHeldFlightStart()
         {
-            if (!flightStartHeld)
+            if (!IsFlightStartHeld)
                 return;
             bool replaced = false;
             if (ReassertFlightStartForTesting != null)
@@ -100,7 +98,7 @@ namespace Parsek
         /// </summary>
         private static void RevokeHeldFlightStart()
         {
-            if (!flightStartHeld || ownSceneLoadExpected == null)
+            if (!IsFlightStartHeld || ownSceneLoadExpected == null)
                 return;
             ownSceneLoadExpected = null;
             ParsekLog.Info(Tag, "Flight start permission taken back: the held FLIGHT load is not waited for any longer");
@@ -113,7 +111,7 @@ namespace Parsek
         /// </summary>
         private static void DisarmHeldFlightStart()
         {
-            if (!flightStartHeld)
+            if (!IsFlightStartHeld)
                 return;
             ForgetHeldFlightStart();
             if (DisarmFlightStartForTesting != null)
@@ -134,7 +132,7 @@ namespace Parsek
 
         private static void ForgetHeldFlightStart()
         {
-            flightStartHeld = false;
+            IsFlightStartHeld = false;
             heldStartGame = null;
             heldStartFlightState = null;
         }
