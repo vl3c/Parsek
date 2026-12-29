@@ -518,10 +518,9 @@ namespace Parsek
             // The ship in the air by both, which left the station before now and comes to the same stations.
             bool FliesIt(StationLaunchCommitment.LoopRun run)
                 => run?.Unit.MoonLaunch?.Station != null
-                    && TryGetRunUnderWay(run.Unit, nowUT, out launchUT, out untilUT)
+                    && TryGetRunUnderWay(run.Unit, nowUT, out launchUT, out untilUT, out double recordedUT)
                     && TryGetRunUnderWay(read, nowUT, out double readUT, out _)
                     && Math.Abs(launchUT - readUT) < 0.5 * windowSeconds
-                    && GhostPlaybackLogic.TryComputeUnitLoopUT(run.Unit, nowUT, out double recordedUT, out _)
                     && recordedUT > run.Unit.MoonLaunch.Station.UndockUT
                     && SameArrivalStation(run.Unit, read);
             // What an earlier ship left by is over with.
@@ -746,7 +745,11 @@ namespace Parsek
         // The builder's one question to the ghost clock about a run in the air.
         private static bool TryGetRunUnderWay(
             in GhostPlaybackLogic.LoopUnit unit, double atUT, out double launchUT, out double endUT)
-            => GhostPlaybackLogic.TryGetRunUnderWay(unit, atUT, out launchUT, out endUT);
+            => TryGetRunUnderWay(unit, atUT, out launchUT, out endUT, out _);
+
+        private static bool TryGetRunUnderWay(
+            in GhostPlaybackLogic.LoopUnit unit, double atUT, out double launchUT, out double endUT, out double recordedUT)
+            => GhostPlaybackLogic.TryGetRunUnderWay(unit, atUT, out launchUT, out endUT, out recordedUT);
 
         // The game's clock as the unit's destination station is read with it (a build is handed none); NaN when
         // that station cannot be read.
