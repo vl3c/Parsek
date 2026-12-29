@@ -20,6 +20,8 @@ Not released yet.
   itself is not tested with Parsek. (KOE-STRIPS-GHOST-PART-TEXTURES)
 - **With FreeIva, Y in the cabin view no longer opens the Parsek windows** as well as leaving the
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **On replays an engine's flame and smoke fade out when it stops,** as on the real ship, instead of
+  vanishing at once. RCS puffs too. (GHOST-FLAME-GONE-AT-ENGINE-STOP)
 - **After high warp or a load every looped and supply ship on its way is drawn again,** not only the
   one that left last. (LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP)
 - **Struts and fuel lines keep their base on replays** when the ship at their other end leaves.

@@ -247,6 +247,11 @@ namespace Parsek
         /// thrust starts consumed in one walk puff once (GhostPlaybackLogic.TryClaimEvaJetpackPuffBurst).
         /// </summary>
         internal double evaJetpackPuffBurstWalkUT = double.NaN;
+        /// <summary>
+        /// Playback UT of the last part-event walk since an engine or thruster stopped and left its
+        /// particles to fade (GhostPlaybackLogic.KeepOrClearStoppedFx); NaN when nothing was left.
+        /// </summary>
+        internal double stoppedFxFadeUT = double.NaN;
         public Dictionary<uint, HeatGhostInfo> heatInfos;
         // Every heat info's nozzle glows, flat; null when the ghost has none.
         internal List<NozzleGlowInfo> nozzleGlows;
@@ -473,6 +478,7 @@ namespace Parsek
             evaJetpackPlumeInfo = null;
             evaJetpackPlumeUnavailable = false;
             evaJetpackPuffBurstWalkUT = double.NaN;
+            stoppedFxFadeUT = double.NaN;
             evaJetpackDeployed = false;
             evaJetpackThrusting = false;
             evaRagdoll = false;

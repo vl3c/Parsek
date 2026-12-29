@@ -21,14 +21,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## GHOST-FLAME-GONE-AT-ENGINE-STOP: on a replay an engine's flame and smoke vanish the moment it stops, on the real ship they fade out [FOUND 2026-12-29 in the log of lane GEN-5 (run 2026-12-29_1531), by reading both sides, not measured; ghosts, visual, OPEN]
+## ~~GHOST-FLAME-GONE-AT-ENGINE-STOP: on a replay an engine's flame and smoke vanished the moment it stopped, on the real ship they fade out~~ [FOUND 2026-12-29 in the log of lane GEN-5 (run 2026-12-29_1531); ghosts, visual; FIXED 2026-12-29, unit tests, lane PP-173 not flown yet]
 
-- Real engine (stock, decompiled): at power 0 `ModelMultiParticleFX.OnEvent` only sets `emit = false`, `PrefabParticleFX.OnEvent` and `FXGroup.setActive(false)` call `ParticleSystem.Stop()`. The particles already in the air live out their time.
-- Replay: `GhostPlaybackLogic.SetEngineEmissionWithOutcome` stops with `StopEmittingAndClear`, clears again and switches the renderers off, so all of the engine's flame and smoke is gone in one frame. The RCS branch does the same. A ghost that is removed already keeps its trail (`DetachAndLingerParticleSystems`, old entry 107); a mere engine stop does not.
-- Worst where the throttle pulses. Near its target apoapsis MechJeb cuts and opens the throttle for single physics ticks: GEN-5's four booster engines have 11 starts and 11 stops each in about 6 s, most of them in one second, and GEN-2's upper engine does the same. The real flame thins out through that; on a replay at 1x every stop wipes it, so it should blink. At 5x most pairs fall into one frame.
-- The recorder is right: the real engines did stop and start, and a pulse costs two events.
-- Fix idea: on a recorded stop call `Stop(true, StopEmitting)` and leave the renderers on. The paths that must leave nothing behind keep their own clear: a decoupled or destroyed part (`StopEngineFxForPart`), a restart of the loop, a hidden ghost, a time jump. A smoke trail hidden in vacuum stays hidden.
-- Proof: an in-game test that lights a ghost engine, stops it and finds live particles in the next frame and none after their lifetime, then a look at a booster burnout in air at 1x.
+- Real part (stock, decompiled): at power 0 `ModelMultiParticleFX.OnEvent` only sets `emit = false`, `PrefabParticleFX.OnEvent` and `FXGroup.setActive(false)` call `ParticleSystem.Stop()`. The particles already in the air live out their time. RCS thrusters use the same effect classes.
+- The replay stopped emitting, cleared every particle and switched the renderers off, all in one frame. Worst where the throttle pulses: MechJeb cuts and opens it for single physics ticks near its target height, so GEN-5's booster engines stop 11 times each in about 6 s, and the replayed flame blinked.
+- Why it cleared: against stop artifacts of Unity's own emission (d5a8887f5 for RCS, 9fb995a46 for engines, bug 18). Since bug 105 only `KSPParticleEmitter` makes particles, so nothing is left to cure.
+- Fix: a recorded stop, or a nozzle a new mask leaves out, stops emitting and leaves the rest alone (`GhostPlaybackLogic.ResolveStoppedFxFadeUT`, `StopParticles`). A start in the middle of a fade plays on (`ResumeParticles`).
+- These still clear at once: a jump of the clock (`KeepOrClearStoppedFx`), a stop more than 1 s old when it is applied, a loop restart, hidden or distant effects, a part that is gone, and the hand-over to the next recording of the same ship.
+- Rule: `design-part-ghost-parity.md`, "After a stop". Tests: `StoppedFxFadeTests`, in-game `StoppedFxGhostTests`.
 
 ## ~~SEAM-CHECK-READS-PLUMES-IN-MOTION: the in-game check of the ghost hand-over calls every burning Waterfall engine a difference~~ [FOUND 2026-12-29 by lane SGH-2, red on 45 of 209 seams; test code, low; FIXED 2026-12-29, unit tests, lane SGH-2 green (`2026-12-29_1215`, 209 of 209 alike)]
 

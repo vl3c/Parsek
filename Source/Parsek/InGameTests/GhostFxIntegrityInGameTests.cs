@@ -217,7 +217,8 @@ namespace Parsek.InGameTests
                 ParticleSystem ps = info.particleSystems[i];
                 if (ps == null || !ps.gameObject.activeInHierarchy) continue;
                 systems++;
-                if (ps.isPlaying) playing++;
+                // A stopped flame that fades out still plays, but emits nothing.
+                if (ps.isPlaying && (info.currentPower > 0f || ps.isEmitting)) playing++;
             }
             for (int i = 0; info.kspEmitters != null && i < info.kspEmitters.Count; i++)
             {
