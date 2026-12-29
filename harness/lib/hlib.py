@@ -199,6 +199,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
 # modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-3 (todo
 # SEAMLESS-HELD-SCENE-LOADS).
+# modded-wildblue is stock-minimal plus MOLE and Pathfinder, the host of the lane WBI-1 (todo
+# WILD-BLUE-LAB-SCIENCE-TWICE).
 # modded-krash is stock-minimal plus KRASH, the host of the lane KRASH-1 (todo
 # KRASH-PRACTICE-JOINS-THE-TIMELINE).
 # modded-paint is modded-restock plus Textures Unlimited and ReStock Recolour, the host of the part
@@ -213,7 +215,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-minor-planets", "modded-sterling",
                                       "modded-raidernick", "modded-realplume", "modded-terrain",
                                       "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
-                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
+                                      "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
                                       "modded-avalanche", "modded-seamless", "modded-krash",
                                       "modded-funding", "modded-paint")
 
@@ -1185,7 +1187,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     CollectDataExternalEvent, everything the part holds in one press; OK adds
     #     `dataBefore= dataAfter=`, ERROR science-not-moved when the receiver did not grow;
     #     refusals takedata-not-eva / takedata-needs-confirm / container-not-found /
-    #     collect-not-active-vessel)|menu event=<event name> (a mod's own menu button)
+    #     collect-not-active-vessel)|wildbluetransmit (a Wild Blue laboratory's own
+    #     TransmitResults(), the Transmit button of its results window)|menu event=<event name> (a mod's own menu button)
     #     [part=<part name>]
     #     [converter=<ConverterName>] [all=true] [pid=<pid>] [partPid=<part persistentId>]
     #     [resource=<R>] (transfer only: moves R from every other part of the vessel into
@@ -5019,7 +5022,7 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-    "collectall", "takeall", "jettison", "menu", "repaint",
+    "collectall", "takeall", "jettison", "wildbluetransmit", "menu", "repaint",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")
