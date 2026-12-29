@@ -333,6 +333,30 @@ namespace Parsek.Reaim
             return drawn;
         }
 
+        /// <summary>
+        /// The orbit round the root that a ship of this launch is on from <paramref name="leavesUT"/>, where its predicted orbit
+        /// <paramref name="way"/>, turned already, leads out of the space of a planet, to <paramref name="untilUT"/>. False for a
+        /// ship that is at no planet of the flight there, and for one the flight left there before: past that its clock takes on
+        /// the waits and cuts of the way to the next planet. Pure.
+        /// </summary>
+        internal bool TryFlyOut(TourPlan plan, ITourBodies bodies, in OrbitSegment way, double leavesUT, double untilUT, out OrbitSegment round)
+        {
+            round = default(OrbitSegment);
+            int at = plan.PieceAt(way.startUT);
+            TourBody planet = bodies.Find(way.bodyName);
+            if (at < 0 || plan.PieceAt(leavesUT) != at || plan.Pieces[at].Station != null || planet == null || !string.Equals(planet.Parent, plan.Root, StringComparison.Ordinal)
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(way, planet.Mu, out TwoBodyOrbit orbit))
+                return false;
+            double liveUT = Aim.AnchorUT[at] + plan.Pieces[at].PlayedSinceAnchor(leavesUT);
+            orbit.GetStateAtUT(leavesUT, out Vector3d position, out Vector3d velocity);
+            planet.StateAt(liveUT, out Vector3d planetAt, out Vector3d planetVelocity);
+            if (!TwoBodyOrbit.TryCreate(planetAt + position, planetVelocity + velocity, plan.RootMu, liveUT, out orbit))
+                return false;
+            round = InRecordedTime(orbit, plan.Root, liveUT - leavesUT, leavesUT, untilUT);
+            round.isPredicted = true;
+            return true;
+        }
+
         // Out of the last piece for good: on along the orbit the turned way out leads to, each later burn as strong and as
         // late as flown, turned by as much as the ship is further round than it was.
         private static void AddFreeEnd(TourPlan plan, TourAim aim, ITourBodies bodies, List<OrbitSegment> drawn)

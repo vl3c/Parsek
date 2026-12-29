@@ -159,8 +159,23 @@ namespace Parsek.Tests
             g.clamp = 2f;
             Assert.Equal(2f, g.Step(1.999f, 0f, 1f, 1f, g.clamp));
             g = new GhostSmokeScreenGrowth { logGrow = -0.9f, logGrowScale = 1f, clamp = 50f };
-            Assert.Equal(0f, g.Step(0.1f, 0f, 1f, 1f, g.clamp));
+            Assert.Equal(-0.8f, g.Step(0.1f, 0f, 1f, 1f, g.clamp), 1e-4f);
             Assert.False(new GhostSmokeScreenGrowth { clamp = 50f }.Any);
+        }
+
+        // RealPlume's Kerolox-Upper plume boundary at sea level: linGrow -5, logGrow 1, grow -0.99.
+        [Fact]
+        public void Growth_GoesOnBelowZero_AsTheModsDoes()
+        {
+            var g = new GhostSmokeScreenGrowth { grow = -0.99f, linGrow = -5f, logGrow = 1f, logGrowScale = 1f, clamp = 50f };
+            float size = 1f, age = 0f;
+            const float dt = 0.02f;
+            for (int i = 0; i < 50; i++) { size = g.Step(size, age, 1f, dt, g.clamp); age += dt; }
+            Assert.InRange(size, -2f, -0.5f);
+
+            // The log term's pole is no size.
+            var pole = new GhostSmokeScreenGrowth { logGrow = -1f, logGrowScale = 1f, clamp = 50f };
+            Assert.Equal(0f, pole.Step(1f, 1f, 1f, dt, pole.clamp));
         }
 
         [Fact]

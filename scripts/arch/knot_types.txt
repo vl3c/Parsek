@@ -10,7 +10,7 @@ ApplyDeliveryContext                    core
 ArcClipPlan                             core
 ArcLogState                             core
 ArrivalHoldPlanner                      cut 1
-ArrivalTurnSource                       with ArrivalTurnSource
+ArrivalTurnSource                       cut 1
 AttemptDiscardSummary                   core
 AwayDriveInsert                         core
 BackgroundPartPollSink                  core
@@ -69,6 +69,7 @@ CrewTakenOutTracker                     cut 2
 CrossMemberSeamStitcher                 core
 DebrisParentStateGate                   core
 DeferredContractPatch                   core
+DepartureTurnSolution                   cut 1
 DescentMemberEngineRender               cut 1
 DescentRenderTrace                      cut 1
 DescentTrigger                          cut 1
@@ -180,6 +181,7 @@ KscActionExpectationClassifier          core
 KscActionReconciler                     core
 KspStatePatcher                         core
 LadderLaunch                            cut 1
+LandingAim                              cut 1
 LapsBesideOtherShips                    cut 1
 LaunchIndex                             core
 LaunchPlan                              cut 1
@@ -197,6 +199,8 @@ LedgerHeldWindow                        cut 3
 LedgerOrchestrator                      core
 LedgerRecoveryFundsPairing              core
 LedgerRolloutAdoption                   core
+LevelOrbit                              cut 1
+LevelOrbitLaps                          cut 1
 ListedLaunches                          cut 1
 LiveClaimedVesselRemovalTarget          core
 LiveDeliveryCapacityProbe               core
@@ -279,11 +283,13 @@ MissionTripStop                         cut 1
 MissionVesselNaming                     core
 MissionVesselRowBuilder                 core
 MissionsWindowUI                        core
+ModPartLamps                            core
 ModPartModulePoll                       core
 ModPartPoses                            core
 ModProgressKeeper                       cut 3
 MoonArrivalAim                          cut 1
 MoonCarriedLeg                          cut 1
+MoonLaunchShape                         cut 1
 MoonMeeting                             cut 1
 MoonOfAMoonArrivalAim                   cut 1
 MoonRoundTrip                           cut 1
@@ -291,9 +297,11 @@ MoonStationLock                         core
 MoonTripPieces                          cut 1
 MoonTurn                                cut 1
 MoonWay                                 cut 1
+MoonsArrivalAim                         cut 1
 NoSaveSceneExit                         cut 3
 OneLaunch                               cut 1
 OrbitArrivalTurn                        with ClimbToStation
+OrbitDepartureTurn                      cut 1
 OrbitReseed                             with OrbitReseed
 OrbitSegmentCheckpointBridge            core
 OrbitWaitArrivalAim                     core
@@ -366,8 +374,12 @@ ReFlySuppressionSearchTreeCache         core
 ReFlySwitchGate                         core
 ReaimClassifier                         cut 1
 ReaimLoiterCompressor                   cut 1
+ReaimMemberKey                          cut 1
+ReaimMemberVerdict                      cut 1
+ReaimMissionPlan                        cut 1
 ReaimPlaybackResolver                   core
 ReaimSplitSiblingDiag                   cut 1
+ReaimWindowDigest                       cut 1
 RecalculationEngine                     core
 ReconciliationBundle                    core
 RecordThresholdBook                     core
@@ -523,7 +535,7 @@ ScienceModule                           core
 SeamCarryTable                          core
 SeamCrossingTracker                     core
 SeamMarkerEvent                         cut 1
-SecondWaitAtTarget                      with ArrivalTurnSource
+SecondWaitAtTarget                      cut 1
 SegmentBoundaryLogic                    core
 SegmentPhaseClassifier                  core
 SessionMerger                           core

@@ -1058,6 +1058,11 @@ reason = "flight render tracing"
 ExpectedAttitudeSource = "scene: ParsekFlight.Start sets it and ParsekFlight.OnDestroy clears it"
 
 [[type]]
+name = "Parsek.EngineLightBudget"
+default = "process"
+reason = "the engine lights the ghosts of one frame wish for and the distance worked out from the frame before; keyed on Time.frameCount, and a frame that does not follow the last one starts over, so no load or scene change needs to clear it"
+
+[[type]]
 name = "Parsek.GhostTransientFxRecord"
 reason = "the record of the explosions and part puffs Parsek starts (part parity P9 X2)"
 [type.fields]
@@ -1740,3 +1745,13 @@ reason = "the types and members of the mod Background Resource Processing; the l
 [type.fields]
 resolved = "process: whether the mod was looked for"
 members = "process: the reflection handles of the mod's three types, null without the mod"
+
+[[type]]
+name = "Parsek.Patches.HaystackGo"
+default = "process"
+reason = "the answer for the ship Haystack's Go button shows, keyed on the ship and RecordingStore.StateVersion and asked again after a second"
+
+[[type]]
+name = "Parsek.Patches.HaystackTerminate"
+default = "process"
+reason = "the answer for the ship Haystack's Terminate button shows, keyed as HaystackGo's"

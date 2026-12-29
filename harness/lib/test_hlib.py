@@ -8286,6 +8286,10 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "GhostCommNetLive": 3,
             "Watch": 3,
         }),
+        "PP-123-mod-lights-beside-real": ("FLIGHT", {
+            "LightMods": 4,
+            "LightModsCost": 1,
+        }),
         "PP-47-part-parity-kas-ir-states": ("FLIGHT", {
             "InfernalRobotics": 1,
             "KasLinks": 4,
@@ -11634,6 +11638,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
         "IVA-1-cabin-view-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the cabin view of a watched ship on stock-minimal (todo IVA-VIEW-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1345); owed: the ordinary promotion call",
         "KER-1-kerbal-engineer-switch-to-target.toml": "tier=operator by the calibration discipline, NOT debt: Kerbal Engineer's Switch to Target button on modded-parts takes the switch rules (todo KER-SWITCH-TO-TARGET-SKIPS-GATES). LIVE-PROVEN 2026-12-25 (run 2026-12-25_1452)",
+        "PP-132-haystack-go-and-terminate.toml": "tier=operator by the calibration discipline, NOT debt: Haystack's list, Go and Terminate on modded-parts follow the rules (todo HAYSTACK-LIST-SKIPS-THE-RULES). PASS 2026-12-28_2315",
+        "PP-133-tracking-station-evolved-list.toml": "tier=operator by the calibration discipline, NOT debt: Tracking Station Evolved's list on modded-parts shows replays and ships as stock's does. PASS 2026-12-28_2318",
         "TRJ-1-trajectories-off-in-watch.toml": "tier=operator by the calibration discipline, NOT debt: the Trajectories mod on modded-parts is off in a Mission Rewatch and in a near watch and back after each (todo TRAJECTORIES-OFF-IN-WATCH, owner request 2026-12-24). AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (run 2026-12-25_0137); owed: the ordinary promotion call",
         "HUL-1-hull-cameras-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the HullcamVDS cameras of a watched ship on modded-parts (todo HULLCAM-CAMERAS-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1258); owed: the ordinary promotion call",
         "SCN-1-scansat-map-across-rewind.toml": "tier=operator by PURPOSE, NOT debt: a SCANsat map across a Rewind-to-Launch (todo SCANSAT-SCANNERS-AND-MAPS, owner request 2026-12-22) on modded-parts: a strip of the Mun scanned in a pad flight is off the map at the rewind point and back on the date it was scanned at. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0138)",
@@ -22827,7 +22833,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
 
 
 class PartParityPartModLanesShapeTests(unittest.TestCase):
-    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105 and PP-126 (todo PART-MOD-SUPPORT-PRIORITY): eleven groups of the pinned part mods on
+    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105 and PP-124 to PP-126 (todo PART-MOD-SUPPORT-PRIORITY): twelve groups of the pinned part mods on
     modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
     narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
 
@@ -22845,6 +22851,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         "canadarm": "IRCanadarm",
         "impact": "Impact",
         "flexible-docking": "FlexoDocking",
+        "feline": "KerbetrotterLtd",
     }
     # Group -> (stowed lane number, states lane number). SCANsat has no part a states sweep plans;
     # of KerBalloons only two plain service bays, and BLN-1 flies the balloon.
@@ -22852,7 +22859,8 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
     NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
                "kpbs": (28, 29), "scansat": (46, None), "kas-ir": (48, 47),
                "hullcam": (51, 52), "canadarm": (100, 101), "impact": (91, 92),
-               "flexible-docking": (None, 126), "kerballoons": (105, None)}
+               "flexible-docking": (None, 126), "kerballoons": (105, None),
+               "feline": (124, 125)}
     # Authored, first flight owed: the lane leaves this set when it is marked LIVE-PROVEN.
     UNFLOWN: set = set()
 
@@ -22905,7 +22913,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                     "IRConnectionSystem", "DockingFunctions", "IRKinematics", "Trajectories", "CameraTools",
                     # Two still parts (Engineer7500, EngineerChip), read, not swept.
                     "KerbalEngineer",
-                    "EasyVesselSwitch",
+                    "EasyVesselSwitch", "HaystackContinued", "TrackingStationEvolved",
                     # Its motors turn beside their ghosts in PP-120's cells.
                     "DockRotate",
                     # A decal alone in space explodes; the PartOverlays cells put them on a tank.
@@ -23360,6 +23368,30 @@ class PartParityUsiAirSeaLaneShapeTests(unittest.TestCase):
         self.assertEqual(len(lines), len(required))
         self.assertNotRegex(lines[0].replace("crashed=0", "crashed=1"), required[0])
         self.assertNotRegex(lines[4].replace("the sea", "the air"), required[4])
+
+
+class ModLightsLaneShapeTests(unittest.TestCase):
+    """PP-123 (todo MOD-LIGHTS-ON-REPLAYS): the lane on the one install with the three light mods."""
+
+    LANE = "PP-123-mod-lights-beside-real.toml"
+
+    def test_the_cells_lines_match_their_pins(self):
+        required = load_spec(self.LANE)["expectations"]["logContracts"]["required"]
+        lamp = ("[Parsek][INFO][LightMods] lamp part='%s' flashes=%s frames=610 lit=204 apart=0.3 %% "
+                "realAfter=0 ghostAfter=0")
+        cost = ("[Parsek][INFO][LightMods] Engine light cost: replays=%d engines=%d lights=%d apart=%d offMs=4.10 "
+                "onMs=5.00 lightMs=0.90 p95=(5.00,6.10) pixelLights=8")
+        good = [lamp % ("lightnav.red", "True"), lamp % ("W485.Surface4WayLight", "False"),
+                "[Parsek][INFO][LightMods] engine part='liquidEngine3.v2' throttle=0.60 frames=180 thrusting=180 lit=(180,180) "
+                "real=[Point at (0.00,-1.00,0.00) i=0.80 r=13.8] ghost=[..] after=(real 0.00, ghost 0.00) stockFlame=180 [..]",
+                cost % (1, 9, 8, 4), cost % (6, 54, 24, 4), cost % (6, 54, 24, 40)]
+        for line in good:
+            with self.subTest(line=line):
+                self.assertEqual(1, sum(bool(re.search(p, line)) for p in required))
+        # A lamp that never shone, and more lights than the budget allows, match nothing.
+        for line in (good[0].replace("lit=204", "lit=0"), cost % (6, 54, 48, 4)):
+            with self.subTest(line=line):
+                self.assertEqual(0, sum(bool(re.search(p, line)) for p in required))
 
 
 class PartParityKaxLaneShapeTests(unittest.TestCase):

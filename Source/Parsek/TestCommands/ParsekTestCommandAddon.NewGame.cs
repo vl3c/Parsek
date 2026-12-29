@@ -202,7 +202,8 @@ namespace Parsek.TestCommands
 
             NewGamePollOutcome outcome = TestCommandNewGame.DecidePoll(
                 p.Phase, scene, mainMenuUp, p.MenuPolls, game != null, scenarioPresent, saveMatches,
-                modeMatches, presetMatches, poolsReady, p.ReadyPolls, expired);
+                modeMatches, presetMatches, poolsReady, p.ReadyPolls, expired,
+                loadSceneChangeSeen);
 
             switch (outcome)
             {
@@ -293,6 +294,7 @@ namespace Parsek.TestCommands
                     "onGameNewStart=fired - starting the game (Game.Start -> SPACECENTER)");
                 p.Phase = NewGamePhase.Starting;
                 p.ReadyPolls = 0;
+                loadSceneChangeSeen = false;
                 HighLogic.CurrentGame.Start();
             }
             catch (Exception ex)

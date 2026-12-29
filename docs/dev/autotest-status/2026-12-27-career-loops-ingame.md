@@ -51,8 +51,8 @@ All eight flown runs were compared on 2026-12-28 with the part counts and the be
   not have the fix of GHOST-STAGE-STEPS-ASIDE-AT-ITS-LAST-POINT: the turn of Kerbin in the 2.8, 3.0 and 9.2 s since their last point gives
   these distances. The four faults of the CLG-1 rewatches are the same. The same two stages also rush ahead at 600 m/s there, as calculated:
   GHOST-STAGE-RUSHES-TO-ITS-PREDICTED-PATH. In run `2026-12-28_1553`, whose game has the fix, both are on their place within 0.01 m.
-- **Not seen in those runs:** the last 3 s before the end, so no dock of CLG-4. A lane written since 2026-12-28 leaves 0.5 s before the end; the three
-  committed lanes are as they were flown and get that with their next flight.
+- **Not seen in those runs:** the last 3 s before the end, so no dock of CLG-4. A lane written since 2026-12-29 is watched to 1.5 s after the end; the three
+  committed lanes are as they were flown and get that when they are written anew. No lane written that way has flown yet.
 - **Burns round the Sun** were called carried whatever their shape. In CLG-3 and mission 44 the calculated flight coasts on an aimed arc at the time of
   every one of them (1.9 km/s in mission 44), and the ghost of CLG-3 did so too. A planted swing of 100 m off that arc is a fault now.
 - **A sample between two ways of a burn** was not looked at (2026-12-28): one 10 km off read planned. Every sample begins or ends a way now; all 23 saved

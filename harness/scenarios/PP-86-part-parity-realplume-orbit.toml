@@ -24,8 +24,8 @@ tier = "operator"
 # Tier: operator, like every parity lane of a mod install. (9) flight_efficiency.py check owed
 # after the first green flight.
 #
-# AUTHORED 2026-12-28. Flown once, 2026-12-29_0002: red by a fault of one cell, since fixed.
-description = "AUTHORED 2026-12-28, flown once, not green yet (todo REALPLUME-SUPPORT): part ghost parity of RealPlume on modded-realplume: every rocket engine of KSP and Making History burning full and low beside its Parsek ghost in LKO over 3 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), then the four SmokeScreenPlumes cells."
+# AUTHORED 2026-12-28. PASS 2026-12-29_0208, 849 s, 64 of 74 cases match, 10 warn.
+description = "PASS 2026-12-29_0208 (todo REALPLUME-SUPPORT): part ghost parity of RealPlume on modded-realplume: every rocket engine of KSP and Making History burning full and low beside its Parsek ghost in LKO over 3 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), then the four SmokeScreenPlumes cells."
 instanceProfile = "modded-realplume"
 tags = ["part-parity", "ghost-visual", "modded-realplume", "PP-86"]
 
@@ -77,8 +77,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp86 op=run ok=true label=pp86 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp86 elapsed=[0-9.]+s label=pp86 done=(true|false) ",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=plume contexts=none install=[1-9][0-9]* \\(",
-  # The split is regexed until the first flight.
-  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=0 category=SmokeScreenPlumes scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=SmokeScreenPlumes scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

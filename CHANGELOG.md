@@ -38,6 +38,8 @@ Not released yet.
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **New flights in larger systems and planet packs are cut into recordings at the right places,** as
   in stock. (RESCALED-SYSTEMS-SUPPORT)
+- **Feline Utility Rovers look right on replays:** covers, mounts, tank labels, rotors, and each
+  lamp on its own switch. A hitch with a trailer still stays straight. (FELINE-ROVER-PARTS)
 - **Physics Range Extender is supported:** your recording stays on your ship, and its long range is
   off while you watch a ship far away. (PHYSICS-RANGE-EXTENDER-SUPPORT)
 - **Infernal Robotics Next: arms that walk from fixture to fixture replay as flown,** and spinning
@@ -64,6 +66,8 @@ Not released yet.
   ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
 - **A looped trip to another planet and back sends a ship at every window** also when you set no
   interval. (LOOP-UNTOUCHED-INTERVAL-MISSES-WINDOWS)
+- **A looped flight past several planets flies on after the last one.** The ship stood still
+  where it left that planet's space. (LOOP-SHIP-STANDS-PAST-LAST-PLANET)
 - **In a looped mission a depot you left and came back to stays in view in between,** unless the
   real one is there. (LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK)
 - **A looped ship no longer jumps a few hundred metres** where a wait of thousands of laps is
@@ -94,6 +98,8 @@ Not released yet.
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **Light mods shine on replays:** Aviation Lights flash as they did, Surface Mounted Lights switch
+  as they did, and Engine Lighting Relit's engines light their surroundings. (MOD-LIGHTS-ON-REPLAYS)
 - **Orbit decay mods leave replays on the map alone,** such as Space Weather and Atmospheric Orbital
   Decay. They lowered or removed them. (ORBIT-DECAY-MODS-MOVE-REPLAYS)
 - **A kerbal a crew mod takes out of a ship is free to fly again,** not counted as lost, for example
@@ -192,8 +198,8 @@ Not released yet.
   that fuel. (ROUTE-REFINED-CARGO-FRAME-RESIDUE)
 - **A looped landing that passes a moon on its way in no longer goes through the planet,** also when
   it let go a probe or a stage. (LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET)
-- **A looped mission that starts in a level orbit lands within one lap,** on its recorded place.
-  (LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS)
+- **A looped or route ship lands from a level orbit within one lap,** on its recorded place, also on
+  another planet past its moon. (LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS)
 - **A replayed kerbal who leaves an outside seat is no longer shown twice for a moment,** in the
   seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
 - **A looped trip past other planets now makes the big burn you made far from any planet.** Its
@@ -230,6 +236,8 @@ Not released yet.
   flight,** and no longer holds the station for it. (ANIMATED-LIGHT-COUNTS-AS-AN-ACTION)
 - **After a rewind, Station Science no longer offers a second first-time contract** for a result
   your timeline brings home later. (STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE)
+- **The Go and Terminate buttons of Haystack follow the rules of the Tracking Station's,** and its
+  list leaves out the same replays. (HAYSTACK-LIST-SKIPS-THE-RULES)
 - **Orbital Material Science labs on a ship you left no longer gain work from a Parsek time jump.**
   (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 - **A ship that came back after one rewind and was then lost outside flight stays lost** after the
