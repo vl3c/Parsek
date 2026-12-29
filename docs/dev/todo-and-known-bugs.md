@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~SEAM-CHECK-READS-PLUMES-IN-MOTION: the in-game check of the ghost hand-over calls every burning Waterfall engine a difference~~ [FOUND 2026-12-29 by lane SGH-2, red on 45 of 209 seams; test code, low; FIXED 2026-12-29, unit tests, lane SGH-2 to be flown again]
+## ~~SEAM-CHECK-READS-PLUMES-IN-MOTION: the in-game check of the ghost hand-over calls every burning Waterfall engine a difference~~ [FOUND 2026-12-29 by lane SGH-2, red on 45 of 209 seams; test code, low; FIXED 2026-12-29, unit tests, lane SGH-2 green (`2026-12-29_1215`, 209 of 209 alike)]
 
 - Seen: where one recording of a ship ends and the next begins, the handed-over ghost differed from one built anew, only in Waterfall plumes. In the made-up flight the Swivel's plume and light were still on where the new ghost's were off, or brighter; in the career the tails of the Pug and Terrier plumes had another size.
 - The game is right. A plume goes on where it was and dies down or spools up at its engine's rate, as on the real engine; a new ghost has no flame before and starts at the recorded power (`docs/dev/mod-compatibility-notes.md`, Waterfall; `GhostPlaybackLogic.ResetHandedOverNumbers`). The tail sizes are the flicker: each ghost draws it from its own row of random numbers.
