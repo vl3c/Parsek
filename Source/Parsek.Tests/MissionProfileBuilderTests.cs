@@ -1145,6 +1145,16 @@ namespace Parsek.Tests
                 && l.Contains("reason=orbit unknown"));
         }
 
+        // catches: the hover of an In space row saying why no rule named it twice.
+        [Fact]
+        public void InSpaceHover_GivesItsReasonOnce()
+        {
+            Recording r = Leg(new ProfilePiece("lost").Sec(SegmentEnvironment.ExoBallistic, 0, 500, alt0: 200000, alt1: 300000),
+                0, 500, 1);
+            MissionProfileRow row = Assert.Single(Build(Tree("lost", new[] { r }, new BranchPoint[0])).Rows, x => x.IsUnclassified);
+            Assert.EndsWith("In space: 8m 20s, " + MissionPhaseAnalyzer.ReasonOrbitUnknown + ".", row.Hover);
+        }
+
         // catches (S11-G3): the vessel row and the phase row showing what the readable burns spent
         // as the whole (a flight half flown before the readings existed): both read `-`, a coast
         // beside them stays empty, and the log names the phase that has the hole.

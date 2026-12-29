@@ -183,6 +183,8 @@ hover does the same. Examples (date prefix left out):
 - SOI change, touchdown: `Entered Mun SOI: Pe 140 km.`, `Touchdown: landed 3,854 m.`
 - inferred: `Capture burn: 23 s at periapsis. Orbit after inferred from the altitude holding at 140 km; no orbit sample, so no delta-v.` (the last half only when the hover shows no delta-v figure; owner, 2026-12-29)
 - data gap: `Orbit after the burn is unknown: the vessel stayed in physics range and no orbit sample was recorded.`
+- unknown span: `In space: 8m 20s, orbit unknown.` Why no phase rule could name it is said once (owner, 2026-12-29);
+  it used to stand there twice.
 - vessel header: `Kerbal X Probe: separated (decoupled) at T+0:05:01; 1 phase; ends Orbiting Kerbin. Aboard: probe x1.`
   (the line's final composition, the Missions tab's `Aboard:` label of the vessel row's last interval;
   a re-flown line reads the fork's row; an EVA line has none)

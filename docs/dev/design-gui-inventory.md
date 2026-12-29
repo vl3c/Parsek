@@ -42,6 +42,10 @@ Astronaut Complex the refusal `Flown in 'X' until <date>, blocked by timeline.` 
 is home has a live dismiss button. One who is aboard a ship reads `Aboard a ship, blocked by
 timeline.` No new window, dialog, message or control.
 
+SURFACE CHANGE 2026-12-29, an unknown span in the Mission Profile (owner, todo DESIGN-REVIEW-2026-12-23,
+`docs/dev/design-mission-profile.md` 2.4): wording only. The hover of an `In space` row gives its reason
+once: `In space: 8m 20s, orbit unknown.`, without the sentence `No rule named this span: orbit unknown.`
+
 SURFACE CHANGE 2026-12-29, no message when a loop docks (owner, todo DESIGN-REVIEW-2026-12-23 S10-G3,
 `docs/dev/design-dock-event-graph.md` 7.3): one screen message producer leaves (3.14, **107** producers,
 was 108). A looped mission's ship that docks with a ship of another mission no longer posts

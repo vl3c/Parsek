@@ -119,8 +119,6 @@ namespace Parsek
             if (evas > 0) sb.Append(", ").Append(evas.ToString(Ic)).Append(evas == 1 ? " EVA" : " EVAs");
             if (flags > 0) sb.Append(", ").Append(flags.ToString(Ic)).Append(flags == 1 ? " flag planted" : " flags planted");
             sb.Append('.');
-            if (p.Kind == ProfilePhaseKind.Unclassified)
-                sb.Append(" No rule named this span: ").Append(p.UnclassifiedReason ?? "unknown").Append('.');
             if (p.PredictedSeconds > 0)
                 sb.Append(' ').Append(p.PredictedSeconds >= p.Duration - 1e-6 ? PredictedSentence
                     : PredictedTailSentence(p.PredictedSeconds, ctx.Request.Calendar));
