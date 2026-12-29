@@ -180,6 +180,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # with the orbit decay mod of lane PP-134.
 # modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
+# modded-funding is stock-minimal plus State Funding, Bureaucracy, Mission Controller 3 and what they
+# need, the host of the lane FMP-1 (todo CALENDAR-MODS-MONEY).
 # modded-starship is modded-restock plus Starship Expansion Project and its launch tower, the host
 # of the part parity lanes PP-121, PP-122 and PP-163 (todo STARSHIP-EXPANSION-REPLAY).
 # modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights and Engine Lighting
@@ -208,7 +210,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-raidernick", "modded-realplume", "modded-terrain",
                                       "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
                                       "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
-                                      "modded-avalanche", "modded-seamless")
+                                      "modded-avalanche", "modded-seamless", "modded-funding")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture

@@ -538,7 +538,7 @@ Point release maturing the re-aim / looping engine and expanding Supply Routes i
 - **Looped missions** - launches at the true transfer windows, gravity assists, starts and landings on moons, docks with the real station, and landers that rejoin their mother ship.
 - **Several ships on their way at once, and tours of several moons.**
 - **IVA camera and hull cameras** - V in a watch shows the cabin with the kerbals in their recorded seats, and HullcamVDS Continued's cameras.
-- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Ferram Aerospace Research's parachutes, flaps and spoilers, Infernal Robotics Next with its arm packs, Flexible Docking, KerBalloons Reinflated, Feline Utility Rovers, Starship Expansion with its launch tower, SCANsat, ResearchBodies, Strategia, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
+- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Ferram Aerospace Research's parachutes, flaps and spoilers, Infernal Robotics Next with its arm packs, Flexible Docking, KerBalloons Reinflated, Feline Utility Rovers, Starship Expansion with its launch tower, SCANsat, ResearchBodies, Strategia, State Funding, Bureaucracy, Mission Controller 3, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
 - **Install in a running career** - contracts, buildings, tech and science are taken over at the install date.
 - **Recording** - parts dropped on purpose are recorded whatever their size, and replayed ships move without jumps during long coasts.
 - **Performance** - fewer freezes in large careers, in flight, at the end of a time warp and with Parsek's windows open.
@@ -802,13 +802,15 @@ Done:
   replays find none, and the mod's money is counted once (1.0.6).
 - **Strategia / ReStrategia and contract packs** - after a rewind a strategy or a contract you take
   later on the timeline keeps its place, and what the mods pay is counted once (1.0.7).
+- **State Funding, Bureaucracy and Mission Controller 3** - what they pay and charge for one budget
+  period or one event is counted once after a rewind (1.0.7).
 - **Orbit decay** - Space Weather and Atmospheric Orbital Decay, Orbital Keeper and Orbital Decay -
   Next leave replays on the map alone (1.0.7; flown with the first of them).
 - **DeepFreeze, and the CryoTank of USI Life Support** - a frozen kerbal counts as aboard and is still
   frozen in his ship when it comes back (1.0.7).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-lights`, `modded-background`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-lights`, `modded-background`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless`, `modded-funding`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
 Picked by the owner on 2026-12-28, not built yet: 12 more jobs from a sorting of all CKAN mods for KSP 1.12

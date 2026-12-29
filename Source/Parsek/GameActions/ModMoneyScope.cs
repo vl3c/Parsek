@@ -36,6 +36,7 @@ namespace Parsek
         private const int MaxDepth = 8;
         private static readonly string[] reasons = new string[MaxDepth];
         private static readonly bool[] takesCheats = new bool[MaxDepth];
+        private static readonly bool[] costsOnly = new bool[MaxDepth];
         private static int depth;
 
         /// <summary>The innermost open scope's reason, or null when none is open.</summary>
@@ -44,11 +45,13 @@ namespace Parsek
         /// <summary>
         /// The scope's reason for a change under <paramref name="stockReason"/>, or null when it is
         /// not the mod's. A change under stock's <c>Cheating</c> reason is the mod's only when the
-        /// scope was opened for it: Kerbal Konstructs charges for a launch site that way.
+        /// scope was opened for it: Kerbal Konstructs charges for a launch site that way. A change
+        /// that is no loss (<paramref name="delta"/>) is not the mod's in a scope opened for
+        /// costs alone.
         /// </summary>
-        internal static string ReasonFor(TransactionReasons stockReason)
+        internal static string ReasonFor(TransactionReasons stockReason, double delta)
         {
-            if (depth == 0)
+            if (depth == 0 || (costsOnly[depth - 1] && !(delta < 0.0)))
                 return null;
             return stockReason != TransactionReasons.Cheating || takesCheats[depth - 1]
                 ? reasons[depth - 1]
@@ -99,9 +102,11 @@ namespace Parsek
         /// Opens a scope and returns the depth to hand back to <see cref="CloseTo"/>. A null or
         /// empty reason, or a nesting deeper than any mod method makes, opens nothing.
         /// <paramref name="takesCheatReason"/>: the mod books this money under stock's
-        /// <c>Cheating</c> reason (<see cref="ReasonFor"/>).
+        /// <c>Cheating</c> reason (<see cref="ReasonFor"/>). <paramref name="costsAlone"/>: what the
+        /// mod pays here is stock's own kind of money and keeps its stock channel (Mission
+        /// Controller 3 pays for a recovered stage as a vessel recovery).
         /// </summary>
-        internal static int Open(string reason, bool takesCheatReason = false)
+        internal static int Open(string reason, bool takesCheatReason = false, bool costsAlone = false)
         {
             int before = depth;
             if (string.IsNullOrEmpty(reason))
@@ -113,6 +118,7 @@ namespace Parsek
                 return before;
             }
             takesCheats[depth] = takesCheatReason;
+            costsOnly[depth] = costsAlone;
             reasons[depth++] = reason;
             return before;
         }

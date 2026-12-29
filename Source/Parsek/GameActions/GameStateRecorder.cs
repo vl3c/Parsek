@@ -1455,7 +1455,7 @@ namespace Parsek
         /// </summary>
         private static bool IsModMoneyChange(TransactionReasons reason, StockPool pool, double delta)
         {
-            string modReason = ModMoneyScope.ReasonFor(reason);
+            string modReason = ModMoneyScope.ReasonFor(reason, delta);
             if (modReason == null || IsReplayingActions)
                 return false;
             ParsekLog.Verbose("GameStateRecorder",
@@ -1472,7 +1472,7 @@ namespace Parsek
         /// </summary>
         private static bool FileModReputationChange(TransactionReasons reason, float delta)
         {
-            string modReason = ModMoneyScope.ReasonFor(reason);
+            string modReason = ModMoneyScope.ReasonFor(reason, delta);
             if (modReason == null || IsReplayingActions)
                 return false;
             bool filed = LiveOnlyIncome.CaptureModReputation(delta, Planetarium.GetUniversalTime(), modReason);
@@ -1565,15 +1565,30 @@ namespace Parsek
             }
 
             // Income no ledger channel converts (design 3.15 step 9): filed at its own UT,
-            // live-only. Independent of the strategy legs below, which carry any diversion.
+            // live-only. Independent of the strategy legs below, which carry any diversion. A
+            // mod's rows hold a strategy's share themselves, so no leg is written beside them.
             double ut = Planetarium.GetUniversalTime();
-            string modReason = ModMoneyScope.ReasonFor(qry.reason);
+            string modReason = ModMoneyScope.ReasonFor(qry.reason, LiveOnlyIncome.QueryDelta(snapshot));
             if (modReason != null)
-                LiveOnlyIncome.CaptureModQuery(snapshot, ut, modReason);
-            else
-                LiveOnlyIncome.Capture(qry.reason, snapshot, ut);
+            {
+                LiveOnlyIncome.CaptureModQuery(LiveOnlyIncome.CapFundsCost(LiveOnlyIncome.NetOfStrategies(snapshot),
+                    ReadFundsBeforeClamp(), StockCurrencyClamp.ReadAllowNegativeCurrency()), ut, modReason);
+                return;
+            }
+            LiveOnlyIncome.Capture(qry.reason, snapshot, ut);
 
             CaptureConversionLegs(snapshot, ut);
+        }
+
+        /// <summary>
+        /// The funds stock holds while it fires a query: <c>Funding.AddFunds</c> has added the
+        /// amount and clamps a negative total to 0 only after the query (decompiled), so below 0
+        /// is what the player could not pay. NaN without a career's funds.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static double ReadFundsBeforeClamp()
+        {
+            return Funding.Instance != null ? Funding.Instance.Funds : double.NaN;
         }
 
         /// <summary>
@@ -1584,10 +1599,6 @@ namespace Parsek
         internal static void CaptureConversionLegs(StrategyConversionQuery snapshot, double ut)
         {
             var legs = StrategyConversionCapture.EvaluateLegs(snapshot);
-            // Inside a mod's money scope the reputation row holds everything stock applied, a
-            // strategy's share too (FileModReputationChange).
-            if (ModMoneyScope.CurrentReason != null)
-                legs = StrategyConversionCapture.WithoutReputation(legs);
             bool correction = ConversionCauseScope.IsCorrection(snapshot.Reason);
             if (correction)
                 legs = StrategyConversionCapture.WithAwardCorrection(legs, snapshot);

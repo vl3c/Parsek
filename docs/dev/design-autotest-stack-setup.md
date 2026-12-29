@@ -245,7 +245,7 @@ on drift or partial failure.
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
   `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes`,
-  `modded-minor-planets`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-ferram`, `modded-lights`, `modded-background`, `modded-rescale`, `modded-cryo`, `modded-avalanche` and `modded-seamless`.
+  `modded-minor-planets`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-ferram`, `modded-lights`, `modded-background`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless` and `modded-funding`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -661,6 +661,13 @@ ReStrategia 2.0.0 and the CustomBarnKit 1.1.23.1 and Contract Configurator 2.14.
 profile of its own because the mod removes stock's strategies, which the strategy lanes on
 `stock-minimal` use. `test_provlib.ModdedStrategiaProfileTests` asserts every other key equal to
 stock-minimal's. kRPC port base 50520. Lanes SGA-1 and SGA-2.
+
+`modded-funding.toml` (2026-12-28, todo CALENDAR-MODS-MONEY) is `stock-minimal` plus seven pinned
+mods: State Funding Continued 0.6.19.1, Bureaucracy 1.8.14 and Mission Controller 3.4.1, and the
+KerbalChangelog 1.4.2, FlightTracker 3.0.0.3, CustomBarnKit 1.1.23.1 and SpaceTuxLibrary 0.0.9 they
+need. It is a profile of its own because the mods pay and charge in every career.
+`test_provlib.ModdedFundingProfileTests` asserts every other key equal to stock-minimal's. kRPC port
+base 50660. Lane FMP-1.
 
 `modded-starship.toml` (2026-12-28, todo STARSHIP-EXPANSION-REPLAY) is `modded-restock` plus Starship
 Expansion Project 3.4.0 (about 1.8 GB unpacked) and Starship Launch Expansion 0.5, the launch tower. The
@@ -1131,7 +1138,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-realplume 50640, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-seamless 50840) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-realplume 50640, modded-funding 50660, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-seamless 50840) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

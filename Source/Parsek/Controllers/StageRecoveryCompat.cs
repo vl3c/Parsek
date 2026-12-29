@@ -34,6 +34,10 @@ namespace Parsek
         /// <summary>The StageRecovery plugin's assembly name (its csproj AssemblyName).</summary>
         internal const string AssemblyName = "StageRecovery";
 
+        /// <summary>Mission Controller 3, whose own stage recovery pays the same way without the
+        /// event; <see cref="ParsekScenario.OnStageRecoveredByMod"/> reports it.</summary>
+        internal const string MissionControllerAssembly = "MissionControllerEC";
+
         /// <summary>
         /// The recovery and the destruction happen in one frame (StageRecovery runs inside
         /// <c>Vessel.Die</c>, or calls it right after its pre-recovery); a note further from the
@@ -153,9 +157,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when the StageRecovery plugin assembly is loaded. Read only when a live-tree
+        /// True when a mod that recovers dropped stages is loaded. Read only when a live-tree
         /// background vessel is recovered in FLIGHT, so it is not cached.
         /// </summary>
-        internal static bool IsStageRecoveryLoaded() => LoadedMods.IsLoaded(AssemblyName);
+        internal static bool IsStageRecoveryLoaded() => LoadedMods.IsLoaded(AssemblyName, MissionControllerAssembly);
     }
 }

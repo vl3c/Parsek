@@ -227,10 +227,11 @@ namespace Parsek.Tests
                 .Select(SourceScanText.ReadCode));
             var literals = new HashSet<string>(Regex.Matches(code, "\"([A-Za-z_][A-Za-z0-9_.+]*)\"").Cast<Match>()
                 .Select(m => m.Groups[1].Value));
-            // The property B9 Part Switch saves as "currentSubtype", and the class of a RealChute canopy, which
-            // is reached through the module's list.
+            // The property B9 Part Switch saves as "currentSubtype", and the classes of a RealChute canopy and
+            // of a Bureaucracy kerbal, which are reached through a list and an argument.
             literals.Add("CurrentSubtypeName");
             literals.Add("RealChute.Parachute");
+            literals.Add("Bureaucracy.CrewMember");
             // Strategia's classes have one name in two namespaces, so the code joins the two.
             foreach (string space in Patches.StrategiaCompat.Namespaces)
                 foreach (string name in literals.Where(l => !l.Contains(".")).ToArray())
