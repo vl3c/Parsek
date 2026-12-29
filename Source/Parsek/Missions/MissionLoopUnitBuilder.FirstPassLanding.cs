@@ -42,7 +42,8 @@ namespace Parsek
                 first.startUT = startUT;
                 line[0] = first;
             }
-            List<ReaimLoiterCompressor.LoiterRun> runs = ReaimLoiterCompressor.DetectRuns(line, request.Bodies.GravParameter);
+            List<ReaimLoiterCompressor.LoiterRun> runs = ReaimLoiterCompressor.DetectRuns(
+                line, request.Bodies.GravParameter, lapsAsFlown: request.Settings.CountsLapsAsFlown);
             if (runs.Count == 0 || runs[0].BodyName != extraction.LaunchBodyName)
                 return double.NaN;
             ReaimLoiterCompressor.LoiterRun laps = runs[0];
@@ -86,6 +87,8 @@ namespace Parsek
         /// laps last longer than the time to the next launch, the earlier clock leaves out more and more of them on the way
         /// (<see cref="BehindTheLastShip"/>).</para>
         ///
+        /// <para>The ships taken over fly on by the speed limits they left by (<see cref="UnitTiming.WithStockLimits"/>).</para>
+        ///
         /// <para>Where the two clocks do not fit like that the loop keeps the earlier one until it is switched on again: a
         /// ship is never dropped.</para>
         /// </summary>
@@ -106,7 +109,7 @@ namespace Parsek
                 double firstUT = earlier.PhaseAnchorUT + laps;
                 fits = Build(
                         UnitTiming.From(firstUT - SameClockSeconds, new GhostPlaybackLogic.EarlierLoopRun(
-                            flying, untilUT, untilUT, keepsItsShips: Math.Round(stepsPerStep) == 1.0)),
+                            flying, untilUT, untilUT, keepsItsShips: Math.Round(stepsPerStep) == 1.0)).WithStockLimits(),
                         out unit, out memberArray)
                     && Math.Abs(unit.PhaseAnchorUT - firstUT) <= SameLaunchSeconds;
             }

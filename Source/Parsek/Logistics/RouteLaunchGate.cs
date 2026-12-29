@@ -31,6 +31,7 @@ namespace Parsek.Logistics
         internal static void HoldsBack(Route route, Mission mission, double ut)
         {
             mission.HeldLaunchUTs = null;
+            mission.LaunchesAtHome = route?.LaunchesAtHome;
             mission.HeldFromUT = route != null && route.NextLaunchHeld && ut >= route.NextLaunchUT
                 ? route.NextLaunchUT + route.NextLaunchWaitSeconds : double.NaN;
             if (route?.HeldLaunches == null || route.HeldLaunches.Count == 0)

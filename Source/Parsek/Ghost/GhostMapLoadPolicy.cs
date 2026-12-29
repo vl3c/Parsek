@@ -135,6 +135,15 @@ namespace Parsek
             ParsekLog.Verbose(Tag, FormatNeverLoadRanges(v.persistentId, v.vesselName, written, logContext));
         }
 
+        /// <summary>
+        /// Zeroes the load ranges again when something replaced them. Physics Range Extender writes
+        /// new ranges on every vessel whenever one is created, loaded, unpacked or switched to.
+        /// </summary>
+        internal static bool RestoreNeverLoadRanges(VesselRanges ranges)
+        {
+            return !IsNeverInLoadRange(ranges) && ApplyNeverLoadRanges(ranges) > 0;
+        }
+
         internal static string FormatNeverLoadRanges(uint pid, string vesselName, int situations, string logContext)
         {
             return string.Format(ic,

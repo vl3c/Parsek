@@ -1123,21 +1123,31 @@ def free_space_margin_bytes(copy: int) -> int:
 @dataclass(frozen=True)
 class CopyRemovalDecision:
     ok: bool
-    reason: str  # "ok" | "copy-1-never-removed" | "instance-aliases-dev-install"
+    reason: str  # "ok" | "copy-1-never-removed" | "profile-always-kept" | "instance-aliases-dev-install"
                  # | "instance-is-a-link" | "slot-locked" | "ksp-running"
 
 
+# Profiles whose own instance no option removes: every tier flies the first, the second
+# is kept for good (owner, 2026-12-03), and the third hosts the part mod lanes.
+ALWAYS_KEPT_PROFILES = frozenset({"stock-minimal", "steam-mirror", "modded-parts"})
+
+
 def decide_copy_removal(copy: int, alias_ok: bool, instance_is_link: bool,
-                        slot_lock_live: bool, ksp_running: bool) -> CopyRemovalDecision:
+                        slot_lock_live: bool, ksp_running: bool,
+                        finished_profile: Optional[str] = None) -> CopyRemovalDecision:
     """May ``provision.py --copy <k> --remove`` delete the copy's directory?
 
     Copy 1 is the profile's own instance (every serial run and tier flies it)
-    and is never removed this way. The remaining guards, in order: the dir must
+    and is never removed this way. ``finished_profile`` is the profile name of a
+    ``--remove-finished-profile`` run, the one that may remove copy 1, except
+    for ``ALWAYS_KEPT_PROFILES``. The remaining guards, in order: the dir must
     not alias the dev install (EC-16), must not itself be a link (deleting
     through it would reach the target), its slot lock must not be live, and no
     KSP may run from it (an unreadable process path counts as running)."""
-    if copy <= 1:
+    if copy <= 1 and finished_profile is None:
         return CopyRemovalDecision(False, "copy-1-never-removed")
+    if (finished_profile or "").lower() in ALWAYS_KEPT_PROFILES:  # Windows ignores case in folder names
+        return CopyRemovalDecision(False, "profile-always-kept")
     if not alias_ok:
         return CopyRemovalDecision(False, "instance-aliases-dev-install")
     if instance_is_link:
@@ -1356,7 +1366,7 @@ def pinned_release_artifacts(pins: Dict) -> List[PinnedArtifact]:
 # plus the name of a bare ``.dll`` that sits directly in GameData
 # (``999_Scale_Redist.dll``). An entry may also be ONE level deeper
 # (``SpaceY/SpaceYExpanded``), for two releases that share a GameData folder: each pin then
-# owns its own subfolder. A zip whose GameData folder is not at its root, or is spelled
+# owns its own subfolder, or its own files (``000_KSPBurst/KSPBurst.cfg``). A zip whose GameData folder is not at its root, or is spelled
 # another way, names it in the optional ``gamedataRoot``
 # (``Mk2Expansion-1.9.1.4/GameData``, ``Gamedata``). A zip's other content (a bundled copy
 # of a mod the profile gets elsewhere) stays in the zip.
@@ -1427,9 +1437,9 @@ def validate_pinned_mod_pin(key: str, pin: Optional[Dict]) -> Optional[str]:
         return "[%s] kind=%r, expected %r" % (key, pin.get("kind"), PINNED_MOD_KIND)
     folders = pin.get("gamedataFolders")
     if not isinstance(folders, list) or not folders or not all(
-            _is_plain_relative_path(f, 2) for f in folders):
+            _is_plain_relative_path(f, 3) for f in folders):
         return ("[%s] gamedataFolders must be a non-empty list of plain folder names "
-                "(or Folder/Subfolder)" % key)
+                "(or up to two folders deeper)" % key)
     if "gamedataRoot" in pin and not _is_plain_relative_path(pin["gamedataRoot"], None):
         return "[%s] gamedataRoot must be a plain relative path inside the zip" % key
     return None
@@ -1446,11 +1456,17 @@ def _is_plain_relative_path(value: object, max_segments: Optional[int]) -> bool:
     return not any(seg in ("", ".", "..") for seg in segments)
 
 
+# The files a pin may own one by one in a folder it shares with another pin.
+SHARED_FOLDER_FILE_SUFFIXES: Tuple[str, ...] = (".zip", ".cfg", ".version")
+
+
 def is_bare_gamedata_file(name: str) -> bool:
-    """True when a ``gamedataFolders`` entry names a file directly in GameData, not a
-    folder. Only a ``.dll`` qualifies: KSP loads a loose assembly there, and that is the
-    one loose file a mod release ships at that level."""
-    return (name or "").lower().endswith(".dll")
+    """True when a ``gamedataFolders`` entry names a file, not a folder. Directly in
+    GameData only a ``.dll`` qualifies: KSP loads a loose assembly there, and that is the
+    one loose file a mod release ships at that level. One level deeper, where two pins may
+    share a folder, the file kinds in ``SHARED_FOLDER_FILE_SUFFIXES`` qualify too."""
+    low = (name or "").lower()
+    return low.endswith(".dll") or ("/" in low and low.endswith(SHARED_FOLDER_FILE_SUFFIXES))
 
 
 def pinned_mod_conflicts(pins: Dict, profile: Dict) -> List[str]:
@@ -1553,7 +1569,7 @@ def plan_pinned_mod_install(names: Sequence[str], gamedata_folders: Sequence[str
 
 def pinned_mod_entry_stays_in_folder(rel: str, gamedata_folders: Sequence[str]) -> bool:
     """True when ``rel`` (a zip entry relative to GameData, forward slashes) IS a declared
-    bare DLL, or names a file INSIDE one of the declared folders: no ``..`` / ``.`` / empty segment anywhere, no
+    entry (a bare DLL, or one file of a shared folder), or names a file INSIDE one of the declared folders: no ``..`` / ``.`` / empty segment anywhere, no
     absolute or drive path, and the normalized path still starts with ``<folder>/``. So
     ``PersistentRotation/../kRPC/x`` is refused even though it starts with a declared
     folder, which is what keeps a pinned zip from writing into another mod's folder."""

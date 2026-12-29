@@ -235,6 +235,10 @@ namespace Parsek
         /// when none does (the hold then includes its end instant).</summary>
         internal int DockedHoldNextIndex = -1;
 
+        /// <summary>The station's port the ship docks at, which the player may have turned since; null when the
+        /// recording has no place beside the live station.</summary>
+        internal StationDockPort Port;
+
         internal bool IsHiddenAfterDock(int committedIndex)
         {
             int[] hidden = HiddenAfterDockMembers;
@@ -423,6 +427,8 @@ namespace Parsek
         internal bool FramesAlongOrbit;
         /// <summary>The plan's <see cref="LoopStationApproachPlan.BesideFrames"/>.</summary>
         internal List<TrajectoryPoint> BesideFrames;
+        /// <summary>The plan's <see cref="LoopStationApproachPlan.Port"/>.</summary>
+        internal StationDockPort Port;
 
         internal bool IsActive => Stretch != StationApproachStretch.None;
 
@@ -847,6 +853,7 @@ namespace Parsek
             frame.IsTurnedRound = plan.IsTurnedRound;
             frame.FramesAlongOrbit = plan.FramesAlongOrbit;
             frame.BesideFrames = plan.BesideFrames;
+            frame.Port = plan.Port;
 
             double lead = e - a;
             double l = 0.0;

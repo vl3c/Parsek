@@ -33,7 +33,7 @@ const HOW = {
   "own-ship":
     "The two ships of the mission stay together as recorded. Laps are added or left out for both at once.",
   "past-a-far-moon":
-    "Launches when the planet and the moon it passes are both in place. The path near the moon keeps its shape, then the ship circles until the station or the landing place is in place.",
+    "Launches when the planet and the moon it passes are both in place. The path near the moon keeps its shape, then the ship circles until the station is in place.",
   "fits-no-rule":
     "Keeps every pass as recorded and aims new arcs between them. Flies every launch with corners of at most 10 degrees and speeds within 1,000 m/s, or the best one of 20 years.",
   "moons-of-jool":
@@ -62,8 +62,11 @@ const LOOP = {
   "moon-to-far-moon":
     "Leaves when the first moon is back in place, on a new path aimed so that the second moon and the stations are in place on arrival.",
   "past-a-far-moon":
-    "Launches when the planet and the moon it passes are both in place, at the moment from which the way down ends at the station or on the landing place.",
+    "Launches when the planet and the moon it passes are both in place, at the moment from which the way down ends at the station.",
 };
+// the same for a way straight down to the ground, for routes and loops
+const PASS_DOWN =
+  "Launches when the planet and the moon it passes are both in place, at the moment from which the way down ends on the landing place. The path near the moon keeps its shape, turned as a whole, and the ship does not circle before it lands.";
 const TILTED = {
   back: "Leaves when the station and the moon stand as in the flight. The whole path is turned to where the moon is now, with a change of plane on the way.",
 };
@@ -86,8 +89,8 @@ const SWITCHED = {
   dep: [" Flown without a loiter orbit before leaving: leaves straight from its start when that is in the right place.", " Flown with a loiter orbit before leaving: sets off at once and circles until it can leave, for any part of a lap."],
   arr: [" Flown without a loiter orbit on arrival: goes straight to its target, on a path aimed so that the target is in place.", " Flown with a loiter orbit on arrival: circles its target first."],
   // straight from the ground of a planet to another one, or straight down to it
-  out: " Where that costs more than 100 m/s, the recorded way out is turned with the launch site instead, with a corner of at most 90 degrees at the edge of its planet's space.",
-  bend: " Where that costs more than 100 m/s, the recorded way in is turned to the landing place, with a corner at the edge of its planet's space.",
+  out: () => ` Where that costs more than ${nf(AIM())} m/s, the recorded way out is turned with the launch site instead, with a corner of at most 90 degrees at the edge of its planet's space.`,
+  bend: () => ` Where that costs more than ${nf(AIM())} m/s, the recorded way in is turned to the landing place, with a corner at the edge of its planet's space.`,
   via: " Flown by a low orbit round the planet: circles there until the moon is in place.",
 };
 const switched = (l) =>
@@ -95,7 +98,7 @@ const switched = (l) =>
     .map((k) => {
       if (on(l, k) == ends(l)[k][0]) return "";
       const s = k == "dep" ? l.X : l.Y;
-      return SWITCHED[k][+on(l, k)] + (!on(l, k) && s.g && l.c.turn ? SWITCHED[k == "dep" ? "out" : "bend"] : "");
+      return SWITCHED[k][+on(l, k)] + (!on(l, k) && s.g && l.c.turn ? SWITCHED[k == "dep" ? "out" : "bend"]() : "");
     })
     .join("") + (l.via ? SWITCHED.via : "");
 // what holds for more than one situation
@@ -103,7 +106,7 @@ function besides(R, l, i) {
   const { c } = l;
   return [
     l.kind == "cross" && c.turn && tilt(l) ? " The change of plane between the two moons is flown on the way and counted as fuel." : "",
-    l.kind == "cross" && !l.tour && c.P > RARE ? ` Its launch window comes every ${Math.round(c.P / KY)} years. A ship that would wait for it longer than 30 years takes the cheapest path of those 30.` : "",
+    l.kind == "cross" && !l.tour && c.P > RARE() ? ` Its launch window comes every ${Math.round(c.P / HY)} years${larger() ? " of Kerbin" : ""}. A ship that would wait for it longer than 30 years takes the cheapest path of those 30.` : "",
     !i && R.legs.some((q) => q.kind != "hop") && (R.legs.length > 1 || l.kind == "cross") ? " The start moves later as long as the delivery stays the same (proposed)." : "",
     !i && loops() && R.legs.some((q) => (!q.X.g && !q.X.own) || (!q.Y.g && !q.Y.own)) ? " When a station was moved or is gone, the loop goes on with a ghost of it and does not wait for it (not shown here)." : "",
     !i && R.nth > 1 ? ` At most ${MOST} ships are under way at the same time, so only every ${R.nth == 2 ? "second" : R.nth == 3 ? "third" : R.nth + "th"} launch is used.` : "",
@@ -115,7 +118,7 @@ function methods(R) {
     return {
       l,
       id,
-      plan: (own(l) && tilt(l) && l.c.k1 ? TILTED.back : (loops() && LOOP[id]) || HOW[id]) + switched(l) + besides(R, l, i),
+      plan: (own(l) && tilt(l) && l.c.k1 ? TILTED.back : id == "past-a-far-moon" && l.Y.g ? PASS_DOWN : (loops() && LOOP[id]) || HOW[id]) + switched(l) + besides(R, l, i),
       ...game(R, l, i, id),
     };
   });

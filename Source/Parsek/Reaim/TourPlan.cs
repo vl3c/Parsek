@@ -546,7 +546,7 @@ namespace Parsek.Reaim
             IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers = null,
             IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = null, Func<double, double, bool, bool> alone = null,
             Func<string, double, bool> leftThere = null, IReadOnlyList<TourTie> stations = null, TourShipPlaces ship = null, bool parted = false,
-            TourPartings partings = null, bool keepsFarBurns = true)
+            TourPartings partings = null, bool keepsFarBurns = true, bool lapsAsFlown = false, SpeedLimits limits = default)
         {
             partings = partings ?? new TourPartings();
             var segments = new List<OrbitSegment>();
@@ -569,8 +569,8 @@ namespace Parsek.Reaim
             List<string> leftOut = LeaveOutWeakPasses(segments, root, groundTouches, leftThere, bodies);
             var plan = new TourPlan
             {
-                LeftOut = leftOut,
-                Root = root, RootMu = bodies.Find(root).Mu, StartUT = spanStartUT, EndUT = spanEndUT, Recorded = segments,
+                LeftOut = leftOut, Limits = limits,
+                Root = root, RootMu = bodies.Find(root).Mu, StartUT = spanStartUT, EndUT = spanEndUT, Recorded = segments, lapsAsFlown = lapsAsFlown,
             };
             // Round a planet the start may be its ground, and the wait of a moon before the ship leaves another method's.
             if (segments[0].bodyName == root && bodies.Find(root).Parent != null)
@@ -620,12 +620,12 @@ namespace Parsek.Reaim
                     if (left.Station == null)
                     {
                         // What turns with the piece goes out with the speed after the burn too.
-                        if (TourLeadOut.TryTake(left, bodies.Find(left.Planet), run, OneOrbitEach(run), plan.RootMu))
+                        if (TourLeadOut.TryTake(left, bodies.Find(left.Planet), run, OneOrbitEach(run), plan.RootMu, limits))
                             for (int i = pieces.Count - 2; i >= 0 && arcs[i].Stay != null && arcs[i].Stay.IsLaps && !arcs[i].Stay.Round.HasValue; i--)
                                 pieces[i].ExitVel = left.ExitVel;
                     }
                     else if (parted && pieces.Count == 1)
-                        TourParting.TakeTheBurn(left, run, OneOrbitEach(run), plan.RootMu);
+                        TourParting.TakeTheBurn(left, run, OneOrbitEach(run), plan.RootMu, limits);
                     TourArc arc = ReadArc(run, segments[end].startUT, plan.RootMu);
                     KeepTheBurn(ref arc, OneOrbitEach(run), plan, keepsFarBurns);
                     arcs.Add(arc);
@@ -663,7 +663,7 @@ namespace Parsek.Reaim
                     bool leadsOn = segments.FindIndex(end, s => PlanetOf(s.bodyName, root, bodies) != null) >= 0;
                     // To the first piece a ship comes whenever the way on suits, so no stay in it needs another length.
                     // What was flown before a parting is another ship's, so the first piece after one is only where that one is.
-                    TourStay stay = !leadsOn || pieces.Count == 0 && (at > 0 || parted) ? null : piece.Station != null ? piece.Station.LongestDocked(alone) : StayIn(piece, run, groundTouches, stations, stands, alone, bodies, partings);
+                    TourStay stay = !leadsOn || pieces.Count == 0 && (at > 0 || parted) ? null : piece.Station != null ? piece.Station.LongestDocked(alone) : StayIn(plan, piece, run, groundTouches, stations, stands, alone, bodies, partings);
                     IReadOnlyList<KeyValuePair<string, double>> grounds = groundTouches;
                     if (at == 0 && !parted && piece.HasExit && segments[0].bodyName == planet && run.Exists(s => s.bodyName != planet))
                     {
@@ -685,7 +685,7 @@ namespace Parsek.Reaim
                         if (part.Station != null || parted && pieces.Count == 1)
                             continue;
                         double lapsFromUT = stay != null && !stay.OnTheGround && part.FromUT == stay.AtUT ? stay.UntilUT : part.FromUT;
-                        reason = ReadTiesAndCuts(part, Between(run, part), lapsFromUT, grounds, moonsMetByOthers, stations, bodies, partings);
+                        reason = ReadTiesAndCuts(plan, part, Between(run, part), lapsFromUT, grounds, moonsMetByOthers, stations, bodies, partings);
                         if (reason != null)
                             return null;
                         // The clock cannot stand at a time a launch leaves out.
@@ -881,7 +881,7 @@ namespace Parsek.Reaim
 
         private static void KeepTheBurn(ref TourArc arc, List<OrbitSegment> orbits, TourPlan plan, bool keepsFarBurns)
         {
-            TourKeptBurn burn = TourKeptBurn.Read(orbits, arc.EndUT, plan.RootMu, (some, until) => ReadArc(some, until, plan.RootMu), plan.BurnsNotKept);
+            TourKeptBurn burn = TourKeptBurn.Read(orbits, arc.EndUT, plan.RootMu, (some, until) => ReadArc(some, until, plan.RootMu), plan.BurnsNotKept, plan.Limits);
             if (burn != null && !keepsFarBurns)
                 plan.BurnsNotKept.Add(burn + ": the launches keep the timing they had");
             else if (burn != null)
@@ -890,6 +890,22 @@ namespace Parsek.Reaim
                 plan.FarBurns.Add(burn);
                 arc.PartTurnSeconds = burn.PartTurnSeconds;
             }
+        }
+
+        /// <summary>The speeds a launch may differ by.</summary>
+        internal SpeedLimits Limits { get; private set; }
+
+        // Laps are counted on the orbits they were flown on (ReaimLoiterCompressor.DetectRuns).
+        private bool lapsAsFlown;
+
+        /// <summary>True when that counts laps of it another way than by the first orbit of their wait, as 1.0.6 did.</summary>
+        internal bool CountsLapsAnew { get; private set; }
+
+        private List<ReaimLoiterCompressor.LoiterRun> LapsIn(List<OrbitSegment> run, ITourBodies bodies)
+        {
+            List<ReaimLoiterCompressor.LoiterRun> laps = ReaimLoiterCompressor.DetectRuns(run, n => bodies.Find(n)?.Mu ?? double.NaN, lapsAsFlown: lapsAsFlown);
+            CountsLapsAnew |= laps.Exists(some => some.CountedAsFlown);
+            return laps;
         }
 
         /// <summary>The big burns far from any planet that every launch makes.</summary>
@@ -951,7 +967,7 @@ namespace Parsek.Reaim
         // the way in: another ship is flown meanwhile, or there is ground or a station to be met on both sides of the laps. Laps
         // docked with the station bring it back to where the ship leaves it, so they may be such a stay. Other laps round a
         // moon stay as recorded: the moon would carry the ship off to another place to leave it from.
-        private static TourStay StayIn(TourPiece piece, List<OrbitSegment> run,
+        private static TourStay StayIn(TourPlan plan, TourPiece piece, List<OrbitSegment> run,
             IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<TourTie> stations,
             IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands, Func<double, double, bool, bool> alone, ITourBodies bodies, TourPartings partings)
         {
@@ -967,7 +983,7 @@ namespace Parsek.Reaim
                 }
             if (stay != null || alone == null)
                 return stay;
-            foreach (ReaimLoiterCompressor.LoiterRun laps in ReaimLoiterCompressor.DetectRuns(run, n => bodies.Find(n)?.Mu ?? double.NaN))
+            foreach (ReaimLoiterCompressor.LoiterRun laps in plan.LapsIn(run, bodies))
             {
                 if (!(laps.StartUT > piece.EntryUT))
                     continue;
@@ -1207,7 +1223,7 @@ namespace Parsek.Reaim
 
         private const double AloneSeconds = 1.0;
 
-        private static string ReadTiesAndCuts(TourPiece piece, List<OrbitSegment> run, double lapsFromUT,
+        private static string ReadTiesAndCuts(TourPlan plan, TourPiece piece, List<OrbitSegment> run, double lapsFromUT,
             IReadOnlyList<KeyValuePair<string, double>> groundTouches,
             IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers, IReadOnlyList<TourTie> stations, ITourBodies bodies, TourPartings partings)
         {
@@ -1257,7 +1273,7 @@ namespace Parsek.Reaim
             piece.Ties.Sort((a, b) => a.RecordedUT.CompareTo(b.RecordedUT));
 
             foreach (List<OrbitSegment> part in CutAt(run, partings))
-                foreach (GhostPlaybackLogic.LoopCut cut in ReaimLoiterCompressor.ComputeCuts(part, n => bodies.Find(n)?.Mu ?? double.NaN))
+                foreach (GhostPlaybackLogic.LoopCut cut in ReaimLoiterCompressor.CutsOf(plan.LapsIn(part, bodies)))
                     if (cut.StartUT >= lapsFromUT && MayCut(piece, run, cut))
                         piece.Cuts.Add(cut);
             return null;

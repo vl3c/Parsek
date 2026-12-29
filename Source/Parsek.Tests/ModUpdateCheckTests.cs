@@ -179,7 +179,7 @@ namespace Parsek.Tests
         {
             var checkedModules = new HashSet<string>(
                 SupportedMods.All.SelectMany(m => m.types).Where(t => t.isPartModule).Select(t => t.name));
-            IEnumerable<string> known = ModPartModuleTable.Rows.Select(r => r.moduleName)
+            IEnumerable<string> known = ModPartModuleTable.Rows.Where(r => r.lampPartName == null).Select(r => r.moduleName)
                 .Concat(ModPartModuleTable.Rows.Where(r => r.requiresModule != null).SelectMany(r => r.requiresModule.Split('|')))
                 .Concat(ModPartModuleTable.EngineClipRows.Select(r => r.moduleName))
                 .Concat(ModPartModuleTable.FillClipModuleNames).Concat(GhostMeshSwitches.ModuleNames);
@@ -225,12 +225,16 @@ namespace Parsek.Tests
                 .Where(f => !f.Contains("InGameTests") && !f.Contains("TestCommands")
                     && Path.GetFileName(f) != "SupportedMods.cs")
                 .Select(SourceScanText.ReadCode));
-            var literals = new HashSet<string>(Regex.Matches(code, "\"([A-Za-z_][A-Za-z0-9_.]*)\"").Cast<Match>()
+            var literals = new HashSet<string>(Regex.Matches(code, "\"([A-Za-z_][A-Za-z0-9_.+]*)\"").Cast<Match>()
                 .Select(m => m.Groups[1].Value));
             // The property B9 Part Switch saves as "currentSubtype", and the class of a RealChute canopy, which
             // is reached through the module's list.
             literals.Add("CurrentSubtypeName");
             literals.Add("RealChute.Parachute");
+            // Strategia's classes have one name in two namespaces, so the code joins the two.
+            foreach (string space in Patches.StrategiaCompat.Namespaces)
+                foreach (string name in literals.Where(l => !l.Contains(".")).ToArray())
+                    literals.Add(space + "." + name);
             var unread = new List<string>();
             foreach (SupportedModType type in SupportedMods.All.SelectMany(m => m.types))
             {

@@ -11,6 +11,11 @@
     animateHeatLevels=count=0
     blinkingLights=count=0
     brokenDeployables=count=0
+    cableRecorder=
+      looked=False
+      now=count=0
+      open=count=0
+      seenRead=-1
     cachedEngines=null
     cachedModPartModules=null
     cachedRcsModules=null
@@ -61,6 +66,7 @@
     deployedRobotArmScannerModules=count=0
     engineThrottleStill=count=0
     environmentHysteresis=null
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -70,6 +76,12 @@
     jetpackDeployedParts=count=0
     jettisonNameRawCache=count=0
     jettisonedShrouds=count=0
+    jointTurns=
+      partCount=0
+      sources=null
+      tracks=count=0
+      turningChildren=count=0
+      vessel=null
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -96,6 +108,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modLamps=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
@@ -163,6 +176,11 @@
     animateHeatLevels=count=0
     blinkingLights=count=0
     brokenDeployables=count=0
+    cableRecorder=
+      looked=False
+      now=count=0
+      open=count=0
+      seenRead=-1
     cachedEngines=null
     cachedModPartModules=null
     cachedRcsModules=null
@@ -213,6 +231,7 @@
     deployedRobotArmScannerModules=count=0
     engineThrottleStill=count=0
     environmentHysteresis=null
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -222,6 +241,12 @@
     jetpackDeployedParts=count=0
     jettisonNameRawCache=count=0
     jettisonedShrouds=count=0
+    jointTurns=
+      partCount=0
+      sources=null
+      tracks=count=0
+      turningChildren=count=0
+      vessel=null
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -248,6 +273,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modLamps=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
@@ -293,6 +319,11 @@
     animateHeatLevels=count=0
     blinkingLights=count=0
     brokenDeployables=count=0
+    cableRecorder=
+      looked=False
+      now=count=0
+      open=count=0
+      seenRead=-1
     cachedEngines=null
     cachedModPartModules=null
     cachedRcsModules=null
@@ -343,6 +374,7 @@
     deployedRobotArmScannerModules=count=0
     engineThrottleStill=count=0
     environmentHysteresis=null
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -352,6 +384,12 @@
     jetpackDeployedParts=count=0
     jettisonNameRawCache=count=0
     jettisonedShrouds=count=0
+    jointTurns=
+      partCount=0
+      sources=null
+      tracks=count=0
+      turningChildren=count=0
+      vessel=null
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -378,6 +416,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modLamps=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
@@ -422,6 +461,11 @@
     animateHeatLevels=count=0
     blinkingLights=count=0
     brokenDeployables=count=0
+    cableRecorder=
+      looked=False
+      now=count=0
+      open=count=0
+      seenRead=-1
     cachedEngines=null
     cachedModPartModules=null
     cachedRcsModules=null
@@ -472,6 +516,7 @@
     deployedRobotArmScannerModules=count=0
     engineThrottleStill=count=0
     environmentHysteresis=null
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -481,6 +526,12 @@
     jetpackDeployedParts=count=0
     jettisonNameRawCache=count=0
     jettisonedShrouds=count=0
+    jointTurns=
+      partCount=0
+      sources=null
+      tracks=count=0
+      turningChildren=count=0
+      vessel=null
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -507,6 +558,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modLamps=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
@@ -552,6 +604,11 @@
     animateHeatLevels=count=0
     blinkingLights=count=0
     brokenDeployables=count=0
+    cableRecorder=
+      looked=False
+      now=count=0
+      open=count=0
+      seenRead=-1
     cachedEngines=null
     cachedModPartModules=null
     cachedRcsModules=null
@@ -602,6 +659,7 @@
     deployedRobotArmScannerModules=count=0
     engineThrottleStill=count=0
     environmentHysteresis=null
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -611,6 +669,12 @@
     jetpackDeployedParts=count=0
     jettisonNameRawCache=count=0
     jettisonedShrouds=count=0
+    jointTurns=
+      partCount=0
+      sources=null
+      tracks=count=0
+      turningChildren=count=0
+      vessel=null
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -637,6 +701,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modLamps=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
@@ -704,6 +769,11 @@
     animateHeatLevels=count=0
     blinkingLights=count=0
     brokenDeployables=count=0
+    cableRecorder=
+      looked=False
+      now=count=0
+      open=count=0
+      seenRead=-1
     cachedEngines=null
     cachedModPartModules=null
     cachedRcsModules=null
@@ -754,6 +824,7 @@
     deployedRobotArmScannerModules=count=0
     engineThrottleStill=count=0
     environmentHysteresis=null
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -763,6 +834,12 @@
     jetpackDeployedParts=count=0
     jettisonNameRawCache=count=0
     jettisonedShrouds=count=0
+    jointTurns=
+      partCount=0
+      sources=null
+      tracks=count=0
+      turningChildren=count=0
+      vessel=null
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -789,6 +866,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modLamps=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0

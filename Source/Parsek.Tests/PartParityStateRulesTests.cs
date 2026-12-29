@@ -711,7 +711,7 @@ namespace Parsek.Tests
             Assert.Equal(20.0, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), 15.0, -1.0));
             // A clip that runs longer than the 20 s gets its own length (Skylab's wing, 21.67 s).
             Assert.Equal(23.67, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), 21.67, 1.0), 9);
-            Assert.Equal(45.0, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), 90.0, 1.0));
+            Assert.Equal(55.0, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), 90.0, 1.0));
             Assert.Equal(5.0, PartParityStateRules.StateTimeoutSeconds(Opt("light", "lit"), 3.0, 1.0));
             Assert.Equal(5.0, PartParityStateRules.StateTimeoutSeconds(Opt("airbrake"), 3.0, 1.0));
             Assert.Equal(10.0, PartParityStateRules.StateTimeoutSeconds(Opt("parachute", "semi"), 3.0, 1.0));
@@ -1027,6 +1027,16 @@ namespace Parsek.Tests
             Assert.All(r.Cases, k => Assert.Equal(k.StateOption.State,
                 k.State.Split(new[] { PartParityStateRules.ModuleTiebreakPrefix }, StringSplitOptions.None)[0]));
             Assert.Equal(4, r.Cases.Select(TestCommandPartParitySweep.CaseId).Distinct().Count());
+        }
+
+        [Fact]
+        public void FerramChute_IsOneCanopy_SemiAndFull_InTheAir()
+        {
+            var r = Enumerate(Part("parachuteSingle", "", Mod(2, "RealChuteFAR")));
+            Assert.Equal(new[] { "semi/air", "full/air" }, r.Cases.Select(Pair));
+            Assert.All(r.Cases, k => Assert.Equal("PreDeploy", k.StateOption.Action));
+            Assert.All(r.Cases, k => Assert.Equal(0, k.StateOption.Canopy));
+            Assert.All(r.Cases, k => Assert.Equal(2, k.StateOption.ModuleIndex));
         }
 
         [Fact]

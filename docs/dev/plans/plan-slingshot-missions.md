@@ -177,7 +177,7 @@ flies up to that burn with Kerbin's piece, turned with it, and the arc begins af
 
 **A big burn far from any planet** (`TourKeptBurn`, `TourAimer.SolveOverTheBurn`; rules file section 13, "The burn stays, once, between the
 same two arcs"): from 700 m/s up it is no correction that the aim of an arc makes up for (the corrections of recorded flights go up to 484 m/s,
-their big burns begin at 840). The arc is then two arcs that meet at a place each launch chooses.
+their big burns begin at 840). In a system with a larger home planet the 700 and the 1,000 m/s below grow with it (rules file, G9). The arc is then two arcs that meet at a place each launch chooses.
 
 - **What is free**: the place of the burn, three numbers in a frame of the planet the arc leaves (`BurnPlace`), and the share of the arc's time before
   it. The burn itself is what the two arcs differ by there, and may point any way, as on a flight between two planets (`KeptFirstLeg`).

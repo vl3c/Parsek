@@ -212,6 +212,7 @@ namespace Parsek
                 return false;
             }
 
+            anchorPose = RelativeAnchorResolver.SettleOnOwnSamples(context, focusSection, targetUT, anchorPose);
             pose.worldPos = anchorPose.WorldPos;
             pose.worldRotation = anchorPose.WorldRotation;
             TurnRecordedAnchorPoseBack(turnBack, anchorPose, recordingId,
@@ -308,9 +309,24 @@ namespace Parsek
         {
             if (sections == null || sectionIndex < 0 || sectionIndex >= sections.Count)
                 return true;
+            bool beside = SettleBesideStationHull(recordings, recordingId, station, sections, sectionIndex, targetUT, turnBack,
+                ref worldPos, ref worldRotation, out double liveWeight);
+            if (beside)
+                TurnWithLeftPort(recordingId, station, sections, sectionIndex, targetUT, liveWeight,
+                    ref worldPos, ref worldRotation);
+            return beside;
+        }
+
+        // The same with the station as one body, whatever was turned on it since. liveWeight: how far beside it the ship is.
+        private bool SettleBesideStationHull(
+            IReadOnlyDictionary<string, Recording> recordings, string recordingId, Recording station,
+            List<TrackSection> sections, int sectionIndex, double targetUT, LoopTurnBack turnBack,
+            ref Vector3d worldPos, ref Quaternion worldRotation, out double liveWeight)
+        {
             double weight = StationLeaveBlend.TryFindHandOver(sections, sectionIndex, recordings,
                     out double startUT, out double endUT, PlaybackRows.FliesOnPastItsEnd(recordingId))
                 ? StationLeaveBlend.LiveWeight(targetUT, startUT, endUT) : 1.0;
+            liveWeight = weight;
             double gap = double.NaN;
             bool beside = true;
             string outcome;

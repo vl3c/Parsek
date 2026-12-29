@@ -29,6 +29,15 @@ namespace Parsek
             if (variantModuleConfig == null)
                 return false;
 
+            List<SelectedVariantNode> several = ResolveSeveralVariantModules(prefab.partInfo.partConfig, partNode);
+            if (several != null)
+            {
+                selectedVariantNode = several[0].node;
+                selectedVariantName = several[0].name;
+                resolutionPath = several[0].path;
+                return selectedVariantNode != null;
+            }
+
             string requestedVariantName = null;
             bool variantFromSnapshot = false;
 
@@ -63,6 +72,58 @@ namespace Parsek
                     "(stock flight load: the baseVariant index, or index 0 for an unknown selectedVariant)", 60.0);
             }
             return matched;
+        }
+
+        /// <summary>What one <c>ModulePartVariants</c> module of a part shows: the VARIANT node whose
+        /// rules apply (null when the prefab's own look stays), its name and how it was found.</summary>
+        internal struct SelectedVariantNode
+        {
+            public ConfigNode node;
+            public string name;
+            public string path;
+        }
+
+        /// <summary>
+        /// Pure: the choice of every <c>ModulePartVariants</c> module of a part that has more than
+        /// one, in config order; null for a part with one or none. Each such module saves its own
+        /// <c>selectedVariant</c>, and only above index 0 (<c>ModulePartVariants.OnSave</c>), so an
+        /// absent one is index 0: the first VARIANT when the module has a <c>baseVariant</c> key, else
+        /// the implicit base (<c>OnLoad</c> inserts it at 0). The PART-level <c>moduleVariantName</c>
+        /// is not read: it is the LAST module's choice (<c>PartLoader</c> assigns
+        /// <c>Part.variants</c> per module, <c>ProtoPartSnapshot</c> saves that one's name), KSP
+        /// 1.12.5 decompiled. With no part node at all, each module's base.
+        /// </summary>
+        internal static List<SelectedVariantNode> ResolveSeveralVariantModules(ConfigNode partConfig, ConfigNode partNode)
+        {
+            if (FindModuleNode(partConfig, "ModulePartVariants", 1) == null)
+                return null;
+            var found = new List<SelectedVariantNode>();
+            for (int k = 0; ; k++)
+            {
+                ConfigNode config = FindModuleNode(partConfig, "ModulePartVariants", k);
+                if (config == null)
+                    return found;
+                var chosen = new SelectedVariantNode();
+                string saved = FirstNonEmptyConfigValue(
+                    FindModuleNode(partNode, "ModulePartVariants", k), "selectedVariant");
+                if (partNode == null || !string.IsNullOrEmpty(saved))
+                {
+                    MatchVariantNode(config, saved, partNode != null, true,
+                        out chosen.node, out chosen.name, out chosen.path);
+                }
+                else if (!string.IsNullOrEmpty(FirstNonEmptyConfigValue(config, "baseVariant")))
+                {
+                    chosen.node = config.GetNode("VARIANT");
+                    chosen.name = FirstNonEmptyConfigValue(chosen.node, "name");
+                    chosen.path = "index-zero";
+                }
+                else
+                {
+                    chosen.name = FirstNonEmptyConfigValue(config, "baseName");
+                    chosen.path = "base-implicit";
+                }
+                found.Add(chosen);
+            }
         }
 
         /// <summary>
@@ -203,22 +264,22 @@ namespace Parsek
             ConfigNode partNode,
             out string selectedVariantName,
             out Dictionary<string, bool> gameObjectStates,
-            out string variantResolutionPath)
+            out string variantResolutionPath,
+            out List<SelectedVariantNode> several)
         {
             selectedVariantName = null;
             gameObjectStates = null;
             variantResolutionPath = null;
 
-            if (!TryFindSelectedVariantNode(prefab, partNode,
-                out ConfigNode selectedVariantNode, out selectedVariantName, out variantResolutionPath))
-                return false;
-
-            ConfigNode gameObjectsNode = selectedVariantNode.GetNode("GAMEOBJECTS");
-            if (gameObjectsNode == null || gameObjectsNode.values == null || gameObjectsNode.values.Count == 0)
-                return false;
-
-            Dictionary<string, bool> states = ParseVariantGameObjectRules(gameObjectsNode);
-            if (states.Count == 0)
+            bool found = TryFindSelectedVariantNode(prefab, partNode,
+                out ConfigNode selectedVariantNode, out selectedVariantName, out variantResolutionPath);
+            several = ResolveSeveralVariantModules(prefab?.partInfo?.partConfig, partNode);
+            Dictionary<string, bool> states = null;
+            if (several != null)
+                states = MergeVariantGameObjectRules(several);
+            else if (found)
+                states = ParseVariantGameObjectRules(selectedVariantNode.GetNode("GAMEOBJECTS"));
+            if (states == null || states.Count == 0)
                 return false;
 
             gameObjectStates = states;
@@ -233,6 +294,8 @@ namespace Parsek
         internal static Dictionary<string, bool> ParseVariantGameObjectRules(ConfigNode gameObjectsNode)
         {
             var states = new Dictionary<string, bool>(System.StringComparer.Ordinal);
+            if (gameObjectsNode == null || gameObjectsNode.values == null)
+                return states;
             for (int i = 0; i < gameObjectsNode.values.Count; i++)
             {
                 var valueNode = gameObjectsNode.values[i];
@@ -251,6 +314,17 @@ namespace Parsek
             return states;
         }
 
+        /// <summary>Pure: the GAMEOBJECTS rules of every variant module of a part, a later module's
+        /// over an earlier one's, the order stock applies them in (each module's own OnStart).</summary>
+        internal static Dictionary<string, bool> MergeVariantGameObjectRules(List<SelectedVariantNode> several)
+        {
+            var states = new Dictionary<string, bool>(System.StringComparer.Ordinal);
+            foreach (SelectedVariantNode chosen in several)
+                foreach (KeyValuePair<string, bool> rule in ParseVariantGameObjectRules(chosen.node?.GetNode("GAMEOBJECTS")))
+                    states[rule.Key] = rule.Value;
+            return states;
+        }
+
         internal static bool TryGetSelectedVariantTextureRules(
             Part prefab, ConfigNode partNode,
             out string selectedVariantName, out List<VariantTextureRule> textureRules)
@@ -258,10 +332,16 @@ namespace Parsek
             selectedVariantName = null;
             textureRules = null;
 
-            if (!TryFindSelectedVariantNode(prefab, partNode, out ConfigNode selectedVariantNode, out selectedVariantName))
-                return false;
-
-            List<VariantTextureRule> rules = ParseVariantTextureRules(selectedVariantNode);
+            bool found = TryFindSelectedVariantNode(prefab, partNode, out ConfigNode selectedVariantNode, out selectedVariantName);
+            List<SelectedVariantNode> several = ResolveSeveralVariantModules(prefab?.partInfo?.partConfig, partNode);
+            List<VariantTextureRule> rules = found ? ParseVariantTextureRules(selectedVariantNode) : null;
+            for (int k = 1; several != null && k < several.Count; k++)
+            {
+                List<VariantTextureRule> more = ParseVariantTextureRules(several[k].node);
+                if (more == null) continue;
+                if (rules == null) rules = more;
+                else rules.AddRange(more);
+            }
             if (rules == null)
                 return false;
 
@@ -454,6 +534,8 @@ namespace Parsek
 
                 string rendererTransformName = renderer.transform.name;
                 bool anySlotChanged = false;
+                // Not in the list stock takes when the part awakes: the shroud is made after that.
+                if (IsDecouplerShroud(renderer.transform)) continue;
 
                 for (int mi = 0; mi < mats.Length; mi++)
                 {
@@ -565,6 +647,11 @@ namespace Parsek
 
             return totalApplied;
         }
+
+        /// <summary>Whether this is a shell of a Decoupler Shroud (<see cref="ProceduralPartCopy"/>). It has
+        /// no colliders on the live part.</summary>
+        internal static bool IsDecouplerShroud(Transform segment)
+            => segment.parent != null && segment.parent.name == ProceduralPartShape.ShroudObjectName;
 
         /// <summary>
         /// Stock <c>ModulePartVariants.OnAwake</c> (KSP 1.12.5, decompiled) leaves out of the

@@ -58,11 +58,11 @@ namespace Parsek.Tests
         {
             Assert.Equal(new[] { "plume", "rcs", "heat", "light" }, PartParityFxRules.Families);
             Assert.Equal(new[] { "plume", "rcs", "heat", "plate" }, PartParityFxRules.ArgWords);
-            Assert.Equal(new[] { "plume", "rcs", "heat", "plate", "plume-main" }, PartParityFxRules.ArgKnownWords);
+            Assert.Equal(new[] { "plume", "rcs", "heat", "plate", "plume-main", "plume-air" }, PartParityFxRules.ArgKnownWords);
             Assert.Equal(new[] { "burn-full", "burn-low", "main-full", "main-low", "rcs-fire", "heat-medium", "heat-hot", "lit" },
                 PartParityFxRules.States);
             Assert.Equal("plume", PartParityFxRules.FamilyForArg("plume-main"));
-            Assert.Equal(new[] { "fx-reentry-camera", "fx-blackbody", "fx-ablator-char", "fx-needs-air", "fx-throttle-locked", "fx-no-light", "fx-needs-water" },
+            Assert.Equal(new[] { "fx-reentry-camera", "fx-blackbody", "fx-ablator-char", "fx-needs-air", "fx-throttle-locked", "fx-no-light", "fx-needs-water", "fx-engine-cannot-start" },
                 PartParityFxRules.ExclusionReasons);
             Assert.Equal(new[] { "fx-side-a", "fx-side-b", "fx-bottom", "fx-far" }, PartParityFxRules.Views);
             Assert.Equal("light", PartParityFxRules.FamilyForArg("plate"));
@@ -235,6 +235,31 @@ namespace Parsek.Tests
                 Mod(1, "FSplanePropellerSpinner", "FSplanePropellerSpinner,PartModule", spinner));
 
         [Fact]
+        public void AnIgnitionPlume_IsPhotographedAtOnce_AndTheLogSaysWhetherItStillShowed()
+        {
+            // PP-141 2026-12-29: a separation motor's 4 s flame was over before its photos.
+            PartParityStatePart part = Fan();
+            part.IgnitionPlumeSeconds = 4.0;
+            Assert.All(Enumerate(part).Cases.Where(k => k.FxOption?.Family == PartParityFxRules.FamilyPlume),
+                k => Assert.Equal(4.0, k.FxOption.IgnitionPlumeSeconds));
+            Assert.True(PartParityFxRules.WarmUpOver(new PartParityFxOption { IgnitionPlumeSeconds = 4.0 }, 0.0, 0.0));
+            Assert.False(PartParityFxRules.WarmUpOver(new PartParityFxOption(), 7.9, 0.0));
+            Assert.True(PartParityFxRules.WarmUpOver(new PartParityFxOption(), 8.0, 0.0));
+            Assert.True(PartParityFxRules.WarmUpOver(null, 8.0, 0.0));
+            var events = new List<PartEvent>
+            {
+                new PartEvent { ut = 10.0, eventType = PartEventType.EngineShutdown, partPersistentId = 5u },
+                new PartEvent { ut = 11.0, eventType = PartEventType.EngineIgnited, partPersistentId = 5u, moduleIndex = 1 },
+                new PartEvent { ut = 12.0, eventType = PartEventType.EngineIgnited, partPersistentId = 5u },
+            };
+            Assert.Equal(2.5, PartParityFxRules.SecondsSinceIgnition(events, 5u, 0, 14.5), 6);
+            Assert.True(double.IsNaN(PartParityFxRules.SecondsSinceIgnition(events, 6u, 0, 14.5)));
+            Assert.Equal("ignition plume: curveS=4.00 lastSampleS=2.50 inside=true", PartParityFxRules.FormatIgnitionPlume(4.0, 2.5));
+            Assert.EndsWith("inside=false", PartParityFxRules.FormatIgnitionPlume(4.0, 4.5));
+            Assert.EndsWith("inside=false", PartParityFxRules.FormatIgnitionPlume(4.0, double.NaN));
+        }
+
+        [Fact]
         public void APropellersDisc_IsWaitedFor_BeforeTheGhostsAreBuilt()
         {
             // PP-77 2026-12-25: the ducted fan's ring stood on one side and its blades on the other.
@@ -282,7 +307,33 @@ namespace Parsek.Tests
             Assert.Equal(all, words);
             Assert.True(TestCommandPartParitySweep.TryParseFx("plume-main,plume", out words, out isAll));
             Assert.Equal(new[] { "plume", "plume-main" }, words);
+            Assert.True(TestCommandPartParitySweep.TryParseFx("plume-air", out words, out isAll));
+            Assert.Equal(new[] { "plume-air" }, words);
             Assert.False(TestCommandPartParitySweep.TryParseFx("main", out _, out _));
+        }
+
+        // A plume that reads the air's density looks nothing alike at the pad and in orbit, and an
+        // air run plans only the engines that need air: `plume-air` holds the rockets' burns there.
+        [Fact]
+        public void PlumeAir_HoldsTheRocketsOrbitBurnsInTheAir_AndNothingElse()
+        {
+            PartParityCaseKey[] Planned(PartParityStatePart part, string[] words, bool air)
+                => Enumerate(part).Cases.Select(k => PartParityFxRules.PlannedKey(k, words, air)).Where(k => k != null).ToArray();
+            var plumeAir = new[] { "plume-air" };
+            PartParityCaseKey[] rocket = Planned(Part("liquidEngine2.v2", Engine(0)), plumeAir, true);
+            Assert.Equal(new[] { "burn-full", "burn-low" }, rocket.Select(k => k.State));
+            Assert.All(rocket, k => Assert.True(k.Context == "air" && k.FxOption.Context == "air"));
+            // A jet already has its air cases, and an orbit run plans none.
+            Assert.Empty(Planned(Whiplash(), plumeAir, true));
+            Assert.Empty(Planned(Part("liquidEngine2.v2", Engine(0)), plumeAir, false));
+            Assert.Empty(Planned(Part("liquidEngine2.v2", Engine(0)), new[] { "plume" }, true));
+
+            bool Valid(string fx, params string[] contexts) => TestCommandPartParitySweep.FxCombinationValid(
+                new PartParitySweepArgs { Contexts = contexts.Length > 0 ? contexts.ToList() : null }, fx.Split(','));
+            Assert.True(Valid("plume-air", "air"));
+            Assert.False(Valid("plume-air"));
+            Assert.False(Valid("plume,plume-air", "air"));
+            Assert.True(Valid("plume,plume-main", "air"));
         }
 
         [Fact]
@@ -753,8 +804,12 @@ namespace Parsek.Tests
         {
             Assert.True(PartParityFxRules.PlateLit(0.02));
             Assert.False(PartParityFxRules.PlateLit(0.019));
-            Assert.Equal(3.0, PartParityFxRules.PlateDistanceM("Spot"));
-            Assert.Equal(1.0, PartParityFxRules.PlateDistanceM("Point"));
+            Assert.Equal(3.0, PartParityFxRules.PlateDistanceM("Spot", 20.0));
+            Assert.Equal(3.0, PartParityFxRules.PlateDistanceM("Spot", 4.5));
+            // Surface Mounted Lights' lamps reach 3 and 4 m.
+            Assert.Equal(1.2, PartParityFxRules.PlateDistanceM("Spot", 3.0), 6);
+            Assert.Equal(1.6, PartParityFxRules.PlateDistanceM("Spot", 4.0), 6);
+            Assert.Equal(1.0, PartParityFxRules.PlateDistanceM("Point", 10.0));
             // A cone inside the range: the footprint is the cone's (spotLight1, gearLarge, spotLight3).
             Assert.Equal(4.32, PartParityFxRules.PlateSizeM("Spot", 58.0, 400.0, 3.0), 2);
             Assert.Equal(4.50, PartParityFxRules.PlateSizeM("Spot", 60.0, 1200.0, 3.0), 2);
@@ -829,6 +884,24 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AnEngineStockCannotStart_HasNoPlumeCases()
+        {
+            // KAX's jump jet: a light on the power effect, an air-breathing ModuleEngines and a heat glow.
+            PartParityStatePart part = Part("KAXjumpJet",
+                Mod(0, "ModuleEngines", "ModuleEngines", "PROPELLANT.name=IntakeAir"), Mod(1, "ModuleAnimateHeat"));
+            Assert.Contains("burn-full/air", Words(Enumerate(part)));
+            part.PowerEffectLights = 1;
+            PartParityFxEnumeration r = Enumerate(part);
+            Assert.Equal(new[] { "heat-medium/alone", "heat-hot/alone" }, Words(r));
+            PartParityFxExclusion e = Assert.Single(r.Exclusions);
+            Assert.Equal("fx-engine-cannot-start", e.Reason);
+            Assert.True(PartParityFxRules.ExclusionApplies(e, true));
+            // ModuleEnginesFX has no such groups.
+            part.Modules[0] = Mod(0, "ModuleEnginesFX", "ModuleEnginesFX,ModuleEngines", "PROPELLANT.name=IntakeAir");
+            Assert.Contains("burn-full/air", Words(Enumerate(part)));
+        }
+
+        [Fact]
         public void ALampWithNoLight_IsExcluded()
         {
             PartParityStatePart part = Part("telescopicLadderBay", Mod(0, "RetractableLadder"), Mod(1, "ModuleLight"));
@@ -878,6 +951,17 @@ namespace Parsek.Tests
             Assert.Equal("solidBooster.sm.v2", PartParityFxRules.ChooseControlSubject("ctl-fx-real-vs-real", false, null, noSep).Subject);
             // The air controls run on the solid booster held in the air.
             Assert.Equal("solidBooster.sm.v2", PartParityFxRules.ChooseControlSubject("ctl-fx-real-vs-real-air", true, null, stock).Subject);
+            // Avalanche gives every solid booster Waterfall: the air controls take the LV-T45.
+            var avalanche = Install(new Dictionary<string, PartParityFxSubjectFacts>
+                { ["liquidEngine2.v2"] = F(), ["liquidEngine"] = F(), ["sepMotor1"] = F(true), ["solidBooster.sm.v2"] = F(true) });
+            foreach (string id in TestCommandPartParitySweep.FxAirControlIds)
+            {
+                c = PartParityFxRules.ChooseControlSubject(id, true, null, avalanche);
+                Assert.Equal("liquidEngine2.v2", c.Subject);
+                Assert.Null(c.Outcome);
+                Assert.Equal("subject=liquidEngine2.v2 skipped=solidBooster.sm.v2:waterfall", c.Detail);
+                Assert.Contains("liquidEngine2.v2", PartParityFxRules.ControlSubjectWords(id, true));
+            }
             // No eligible subject: a required control is bad.
             c = PartParityFxRules.ChooseControlSubject("ctl-fx-smoke-dropped", false, null, Install(new Dictionary<string, PartParityFxSubjectFacts>()));
             Assert.Null(c.Subject);
@@ -931,8 +1015,12 @@ namespace Parsek.Tests
             c = PartParityFxRules.ChooseControlSubject("ctl-plate-light-off-point", false, facts.Keys, Install(facts));
             Assert.Equal("aaPointLamp", c.Subject);
             // Ven's Stock Revamp darkens the stock lamps (range 0); B9's lamp stands in.
-            Assert.False(PartParityFxRules.CanLightThePlate(0f));
-            Assert.True(PartParityFxRules.CanLightThePlate(3f));
+            Assert.False(PartParityFxRules.CanLightThePlate(0f, "Spot"));
+            Assert.True(PartParityFxRules.CanLightThePlate(3f, "Spot"));
+            // FASA: a point lamp's range must reach well past the plate 1 m in front of it.
+            Assert.False(PartParityFxRules.CanLightThePlate(0.23f, "Point"));
+            Assert.False(PartParityFxRules.CanLightThePlate(1.3f, "Point"));
+            Assert.True(PartParityFxRules.CanLightThePlate(10f, "Point"));
             var ven = new Dictionary<string, PartParityFxSubjectFacts>
                 { ["spotLight1"] = F(false), ["B9.Utility.Light.A1.White"] = F(false, "Spot") };
             Assert.Equal("B9.Utility.Light.A1.White",

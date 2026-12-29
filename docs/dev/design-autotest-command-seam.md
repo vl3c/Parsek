@@ -420,7 +420,8 @@ the updates below record how each verb arrived.
 > framing set: index=... distance=... pitchDeg=... headingDeg=...` read back from the camera
 > before stock's own pitch clamp runs. The framing is not stored in the watch controller's
 > per-mode camera state, so a later automatic camera-mode change can restore that mode's
-> remembered distance.
+> remembered distance. In a Mission Rewatch the verb frames the ghost already watched and refuses
+> any other `REJECTED far-watch-active` (EVA-27, 2026-12-28); a plain far watch refuses it outright.
 
 > Update (ships at every window, 2026-12-24): `EnterWatchMode` also takes `rec=<recording id>`,
 > as `FarWatch op=start` / `op=markermenu` / `op=iconmenu` do, and on all of them `rec=` and
@@ -5560,16 +5561,21 @@ way a player clicks them, and read the part's module state back.
 
 **Grammar.** `cmd=PartAction button=<undock|decouple|controlfrom|deploy|retract|startconverter|
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
-transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall>
-[part=<part name>]
-[converter=<ConverterName>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
+transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall|
+jettison|menu>
+[part=<part name>] [event=<event name>]
+[converter=<ConverterName>] [experiment=<experimentID>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
 case-sensitive (`partaction-button-arg-missing` / `-arg-invalid`); `part=` is the part's runtime
 name (dot form, `Decoupler.1`), REQUIRED for every button but `undock`
 (`partaction-part-arg-missing`), OPTIONAL for `undock`; `converter=` OPTIONAL and only for
 `startconverter` / `stopconverter` (on any other button `partaction-converter-arg-unexpected`):
 it keeps the converter modules whose `BaseConverter.ConverterName` equals it (exact, ordinal), so
-a part with several converters (the Convert-O-Tron's four) names one; `all=` OPTIONAL, closed to
+a part with several converters (the Convert-O-Tron's four) names one; `experiment=` OPTIONAL and only
+for `experiment` (on any other button `partaction-experiment-arg-unexpected`): it keeps the
+`ModuleScienceExperiment` whose `experimentID` equals it, so an EVA kerbal, whose part carries the
+surface sample and every EVA kit experiment, names one, and an id no module on the named part
+carries is `partaction-experiment-not-found`; `all=` OPTIONAL, closed to
 the string `true` (any other value, a TOML bool included since step args are sent with
 `str(value)`, is `partaction-all-arg-invalid`), allowed on every button but `undock`,
 `decouple` and `controlfrom`, whose one press reshapes or re-points the vessel
@@ -5658,6 +5664,8 @@ stock offers it on the active vessel only (`partaction-collect-not-active-vessel
 refuse `partaction-container-not-found` (driver-arg). `all=` is refused on both (one receiver). The receiving container is
 counted around the press: the applied line and payload add `dataBefore=<n> dataAfter=<m>`, and a press after which the
 receiver holds no more than before answers ERROR `partaction-science-not-moved` (KSP.log `partaction error reason=`).
+`button=jettison part=<name>` (2026-12-28, lane PP-93) presses the `Jettison` event of a shroud, the same name on stock's
+`ModuleJettison` and on Decoupler Shroud's `ModuleDecouplerShroud`; a shroud already thrown is `partaction-event-unavailable`.
 `button=takeall part=<name>` (2026-12-27, lane SDM-2) is the EVA kerbal's "Take Data (n)" on a pod or a science
 container of the vessel `pid=` names: the `ModuleScienceContainer`'s own `CollectDataExternalEvent`, the same event name
 as the experiment's. One press takes the data of EVERY `IScienceDataContainer` module on that part (KSP 1.12.5
@@ -5669,6 +5677,13 @@ tail are `takedata`'s (`partaction-takedata-not-eva`, `dataBefore= dataAfter=`, 
 without a container is `partaction-container-not-found`, one holding nothing `partaction-event-unavailable`. Stock asks
 no confirmation on this route, so `takedata-needs-confirm` never applies. No distance check, as on `takedata`: stock
 shows the button within the container's `storageRange` only, so a lane presses it from the ladder.
+
+**Menu (2026-12-28, the frozen kerbal lane).** `button=menu part=<name> event=<event name>` presses the
+live part-menu event whose `BaseEvent.name` is exactly that, on the part's own event list or on one of its
+modules: the buttons mods add (DeepFreeze puts `Freeze <kerbal>` and `Thaw <kerbal>` on the part, USI's
+`CryoFreeze` is a module event). `event=` is REQUIRED on `menu` (`partaction-event-arg-missing`) and
+refused elsewhere (`partaction-event-arg-unexpected`); an event that is not there or not live is
+`partaction-event-unavailable`. Stock buttons keep their own tokens, whose gates this one does not have.
 
 **Behavior.** Resolves a LOADED, non-ghost vessel (`-no-active-vessel`, `-vessel-not-found`,
 `-target-is-ghost`, `-vessel-unloaded`), then collects the candidate buttons: every module on the
@@ -5859,7 +5874,10 @@ Atmospheric branch), and `SpinVessel` only rotates.
 **Grammar.** `cmd=DriveVessel wheelThrottle=<f> seconds=<s>`, issued in FLIGHT. `wheelThrottle`
 is a finite invariant-culture float in [-1, 1] and not 0 (`drivevessel-throttle-arg-missing` /
 `-invalid`); `seconds` is GAME seconds in (0, 30] (`drivevessel-seconds-arg-missing` /
-`-invalid`). All four arg refusals are deterministic.
+`-invalid`). All four arg refusals are deterministic. An optional `maxSpeed=<m/s>` in (0, 10]
+(`drivevessel-maxspeed-arg-invalid`; 2026-12-28, lane RVR-36) holds the throttle only below that
+speed: a rover at 28 m/s spins round when the brakes go on, one at 6 m/s keeps its line, so it
+can be driven back to its place.
 
 **Behavior.** Refuses with no active vessel (`drivevessel-no-active-vessel`), a packed or unloaded
 one (`drivevessel-vessel-packed`), one not LANDED / SPLASHED / PRELAUNCH
@@ -5899,8 +5917,8 @@ hysteresis initializes SurfaceStationary.
 wheelThrottle=<t> seconds=<s> untilDocked=true [maxSpeed=<m/s>]` drives into a docking port on
 the surface. `untilDocked` is closed to the string `true` (`drivevessel-dock-arg-invalid`) and
 cannot pair with `settleBelow` (`drivevessel-dock-arg-conflict`); `maxSpeed` is a finite
-invariant-culture float in (0, 1], default 0.25 (`drivevessel-maxspeed-arg-invalid`), only with
-`untilDocked` (`drivevessel-maxspeed-arg-unexpected`); all deterministic. The gate adds
+invariant-culture float in (0, 1], default 0.25 (`drivevessel-maxspeed-arg-invalid`); a settle
+and a crash drive take none (`drivevessel-maxspeed-arg-unexpected`); all deterministic. The gate adds
 `drivevessel-no-docking-port` (no `ModuleDockingNode` on the vessel whose FSM state is `Ready`,
 gate-class). The callback holds the throttle at 0 while srfSpeed is above `maxSpeed` (stock's
 capture refuses a relative speed above `captureMaxRvel`, 0.3 m/s for the stock ports), and a
@@ -6250,7 +6268,8 @@ stored=<P/S or ->`; line `menuskey status key= menus= scene= stored=`.
 Center, the scenes whose host reads the key; no scene requirement kind names exactly those two,
 so the dispatcher row is `RequiresGameLoaded` and the executor refuses), `menuskey-not-windows`,
 `menuskey-window-not-found` (`driver-gate`); ERROR `menuskey-post-failed` when the key-down post
-failed. Pure half `TestCommandMenusKey`, applier `ParsekTestCommandAddon.MenusKey.cs`, natives
+failed. A far watch refuses the verb (`far-watch-active`); a Mission Rewatch lets it through
+(`IsAllowedDuringRewatch`), so F2 can clear the screen for a picture there. Pure half `TestCommandMenusKey`, applier `ParsekTestCommandAddon.MenusKey.cs`, natives
 `MenusKeyNative`, xUnit `TestCommandMenusKeyTests`, mirrored by `MenusKeySourceSyncTests`
 (`MENUSKEY_REASONS`, `MENUSKEY_PRESS_KEYS`, `validate_menus_key_step`).
 
@@ -6511,7 +6530,8 @@ menu's `DefaultFlagURL` (fallback `Squad/Flags/default`), runs stock's calls (th
 skipped, it is internal) and moves to Starting. Starting: OK once the Space Center is loaded with a
 game whose save folder, mode and preset match, ParsekScenario present and the mode's pools up
 (Funding, R&D and Reputation in CAREER, R&D in SCIENCE_SANDBOX), held 3 consecutive polls. A
-return to the main menu is ERROR `newgame-returned-to-menu`, a game of another mode or preset
+return to the main menu, read only once KSP has left the one it starts from (`LoadGame`'s rule), is
+ERROR `newgame-returned-to-menu`, a game of another mode or preset
 `newgame-mismatch`; other failures are `newgame-delete-failed`, `newgame-create-failed`,
 `newgame-exit-timeout` and `newgame-start-timeout`. `ParsekScenario.OnMainMenuTransition` resets the
 save-folder tracking on the way out, so the next OnLoad is Cold and the first-contact backup skips
@@ -6691,9 +6711,11 @@ is the one the FSM reads that frame. `ToggleJetpack()` is a silent no-op outside
 `JetpackIsThrusting` is recomputed every frame.
 
 **Grammar.** `cmd=EvaMove mode=jetpack|walk dir=forward|back|left|right|up|down
-seconds=<0.1..30> [stow=true|false]`, issued in FLIGHT. `walk` takes no `up` / `down`.
+seconds=<0.1..30> [stow=true|false] [lamp=on|off]`, issued in FLIGHT. `walk` takes no `up` / `down`.
+`lamp` switches the helmet lamp as he sets off, by the lights key's own call (`KerbalEVA.ToggleLamp()`),
+unless it already is as asked.
 Arg-class refusals: `evamove-mode-invalid`, `evamove-dir-invalid`, `evamove-seconds-invalid`,
-`evamove-stow-invalid`.
+`evamove-stow-invalid`, `evamove-lamp-invalid`.
 
 **Behavior.** Dispatch defers `not-eva` until the active vessel is an EVA kerbal. REJECTED
 (gate-class, nothing moved): `evamove-not-eva`, `evamove-no-jetpack`, `evamove-no-fuel`,
@@ -6825,7 +6847,7 @@ parity tool spawns every part as a real one-part vessel beside its Parsek ghost,
 pair and measures the difference. Full contract (cases, capture, files, measures, lanes):
 `docs/dev/design-part-ghost-parity.md`, section 7 for the verb.
 
-**Grammar.** `cmd=PartParitySweep label=<label> [op=reset|run] [filter=<glob>] [source=<csv>]
+**Grammar.** `cmd=PartParitySweep label=<label> [op=reset|run] [filter=<csv of globs>] [source=<csv>]
 [skins=default|all] [states=none|all|<csv>] [contexts=none|<csv>] [fx=none|all|<csv>]
 [views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false] [maxSeconds=60..480]
 [settleProbe=true|false]`. `label`
@@ -7315,7 +7337,11 @@ Exhaustive. Each: scenario -> expected behavior -> v1 or deferred.
     settles back at MAINMENU with no flight -> terminal `ERROR msg=load-failed-returned-to-menu`;
     a load that never settles anywhere -> terminal `ERROR msg=load-timeout` once the LoadGame
     budget (300 s) expires, rather than the completion polling PENDING to the harness run
-    budget. Either terminal ERROR lets the harness classify a driver-INVALID (fixture). The
+    budget. The scene says nothing before KSP has left the old one (the scene request or the
+    level load, seen since the command began): a mod can hold the request back and keep the
+    main menu open meanwhile (Seamless), and a reload into the same kind of scene would be
+    answered by the scene it leaves. A load that never requests one ends `load-timeout`.
+    Either terminal ERROR lets the harness classify a driver-INVALID (fixture). The
     instance stays at the menu; the orchestrator reconciles. v1.
     (c) The FLIGHT scene settles but never becomes flight-ready: `ParsekFlight`'s
     `onFlightReady` never fires for this load, or the active vessel never unpacks. The

@@ -139,6 +139,15 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Another loaded ship is kept in physics by the player's ship alone: it is within its own
+        /// pack range, the one in force now, which a range mod may have made much longer than stock's.
+        /// </summary>
+        internal static bool IsExposed(double distanceMeters, float ownPackRange)
+        {
+            return !(distanceMeters > ownPackRange);
+        }
+
+        /// <summary>
         /// The first UT at or after <paramref name="now"/> on the path where the altitude is under
         /// h_safe of the body that holds it; +inf only for a Final ending whose every conic keeps
         /// its periapsis at or above h_safe. An Impact ends at the latest at its end, a Truncated

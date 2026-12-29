@@ -417,7 +417,7 @@ namespace Parsek
 
                 try
                 {
-                    PostPhysicsPoseCache.Capture(FlightGlobals.ActiveVessel);
+                    PostPhysicsPoseCache.Capture(BorrowedFocus.FlownVessel());
                 }
                 catch (Exception ex)
                 {
@@ -486,7 +486,7 @@ namespace Parsek
                     TimeJumpManager.TimeJumpLaunchAutoRecordSuppressUntilFrame);
 
             // Track when the active vessel enters LANDED/SPLASHED for the settle timer
-            if (data.host == FlightGlobals.ActiveVessel &&
+            if (data.host == BorrowedFocus.FlownVessel() &&
                 (data.to == Vessel.Situations.LANDED || data.to == Vessel.Situations.SPLASHED))
             {
                 lastLandedUT = currentUT;
@@ -494,7 +494,7 @@ namespace Parsek
 
             var launchDecision = ParsekFlightPostSwitchAutoRecord.EvaluateAutoRecordLaunchDecision(
                 isRecording: IsRecording,
-                isActiveVessel: data.host == FlightGlobals.ActiveVessel,
+                isActiveVessel: data.host == BorrowedFocus.FlownVessel(),
                 fromSituation: data.from,
                 autoRecordOnLaunchEnabled: ParsekSettings.Current?.autoRecordOnLaunch != false,
                 lastLandedUt: lastLandedUT,
@@ -575,7 +575,7 @@ namespace Parsek
         // and is dropped by the decouple capture gate.
         void OnStageActivate(int stage)
         {
-            Vessel av = FlightGlobals.ActiveVessel;
+            Vessel av = BorrowedFocus.FlownVessel();
             // The drone first, so its skip is logged (as in OnVesselSituationChange).
             if (av != null && CameraDrone.Is(av))
             {
@@ -584,6 +584,12 @@ namespace Parsek
                 return;
             }
             if (av != null && GhostMapPresence.IsGhostOrDroneVessel(av.persistentId)) return;
+            if (BorrowedFocus.IsLent)
+            {
+                // Stock stages the active vessel, which is the ship the mod chose and not the flown one.
+                ParsekLog.Info("Flight", "OnStageActivate: skipped stage=" + stage + " while a mod has the focus");
+                return;
+            }
 
             // Staging changes what the vessel can still do; the recorder reads the settled
             // delta-v after stock recalculates. A split that follows writes its own snapshots.
@@ -785,6 +791,7 @@ namespace Parsek
         {
             if (v == null) return;
             if (GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) return;
+            BackgroundResourceBridge.NoteUnloaded(v);
             uint pid = v.persistentId;
             loadedAnchorVessels.Remove(pid);
 
@@ -1202,7 +1209,7 @@ namespace Parsek
             FlightDriver.StartupBehaviours startup = FlightDriver.StartupBehaviour;
             if (!IsFreshLaunchStartupBehaviour(startup))
                 return;
-            Vessel v = FlightGlobals.ActiveVessel;
+            Vessel v = BorrowedFocus.FlownVessel();
             if (v == null)
             {
                 ParsekLog.Warn("Flight",
@@ -1247,7 +1254,7 @@ namespace Parsek
             if (ShouldSuppressBoundarySplit(activeTree))
             {
                 string skipPhase = recorder.EnteredAtmosphere ? "atmo" : "exo";
-                string skipBody = FlightGlobals.ActiveVessel?.mainBody?.name ?? "Unknown";
+                string skipBody = BorrowedFocus.FlownVessel()?.mainBody?.name ?? "Unknown";
                 ParsekLog.Info("Flight", $"Atmosphere boundary suppressed in tree mode: " +
                     $"{skipBody} entering {skipPhase} (tree={activeTree.Id}, " +
                     $"activeRec={activeTree.ActiveRecordingId})");
@@ -1274,7 +1281,7 @@ namespace Parsek
             if (ShouldSuppressBoundarySplit(activeTree))
             {
                 string skipFrom = recorder.SoiChangeFromBody ?? "Unknown";
-                string skipTo = FlightGlobals.ActiveVessel?.mainBody?.name ?? "Unknown";
+                string skipTo = BorrowedFocus.FlownVessel()?.mainBody?.name ?? "Unknown";
                 ParsekLog.Info("Flight", $"SOI change boundary suppressed in tree mode: " +
                     $"{skipFrom} to {skipTo} (tree={activeTree.Id}, " +
                     $"activeRec={activeTree.ActiveRecordingId})");
@@ -1299,7 +1306,7 @@ namespace Parsek
             if (ShouldSuppressBoundarySplit(activeTree))
             {
                 string skipPhase = recorder.DescendedBelowThreshold ? "approach" : "exo";
-                string skipBody = FlightGlobals.ActiveVessel?.mainBody?.name ?? "Unknown";
+                string skipBody = BorrowedFocus.FlownVessel()?.mainBody?.name ?? "Unknown";
                 ParsekLog.Info("Flight", $"Altitude boundary suppressed in tree mode: " +
                     $"{skipBody} entering {skipPhase} (tree={activeTree.Id}, " +
                     $"activeRec={activeTree.ActiveRecordingId})");
@@ -1366,7 +1373,7 @@ namespace Parsek
                 ParsekLog.Info("Flight", "Resolved orphaned recorder capture before starting new one");
             }
 
-            uint activePid = FlightGlobals.ActiveVessel?.persistentId ?? 0u;
+            uint activePid = BorrowedFocus.FlownVessel()?.persistentId ?? 0u;
             if (CameraDroneIdentity.IsDrone(activePid))
             {
                 // H3 (design-far-watch.md 7.4): nothing records the far-watch camera drone.
@@ -1399,13 +1406,13 @@ namespace Parsek
             {
                 string treeId = Guid.NewGuid().ToString("N");
                 string rootRecId = Guid.NewGuid().ToString("N");
-                uint vesselPid = FlightGlobals.ActiveVessel?.persistentId ?? 0;
+                uint vesselPid = BorrowedFocus.FlownVessel()?.persistentId ?? 0;
 
                 activeTree = new RecordingTree
                 {
                     Id = treeId,
                     TreeName = Recording.ResolveLocalizedName(
-                        FlightGlobals.ActiveVessel?.vesselName) ?? "Unknown",
+                        BorrowedFocus.FlownVessel()?.vesselName) ?? "Unknown",
                     RootRecordingId = rootRecId,
                     ActiveRecordingId = rootRecId
                 };
@@ -1428,15 +1435,15 @@ namespace Parsek
                     // runs would leave Controllers=null on the BG-tracked record and
                     // the identity-loss override at OnBackgroundVesselGoOnRails would
                     // never fire.
-                    Controllers = ControllerInfo.CaptureFromVessel(FlightGlobals.ActiveVessel)
+                    Controllers = ControllerInfo.CaptureFromVessel(BorrowedFocus.FlownVessel())
                 };
                 // Capture GhostVisualSnapshot at recording start — the FULL vessel
                 // before any staging or breakup events. This is the snapshot used for
                 // ghost mesh rendering. VesselSnapshot is captured later at stop/split
                 // time and may reflect a reduced part count.
-                if (FlightGlobals.ActiveVessel != null)
+                if (BorrowedFocus.FlownVessel() != null)
                 {
-                    var startSnap = FlightRecorder.TryBackupSnapshot(FlightGlobals.ActiveVessel);
+                    var startSnap = FlightRecorder.TryBackupSnapshot(BorrowedFocus.FlownVessel());
                     if (startSnap != null)
                         rootRec.GhostVisualSnapshot = startSnap;
                 }
@@ -1486,7 +1493,7 @@ namespace Parsek
 
             PrepareSessionStateForRecorderStart("StartRecording");
 
-            uint pid = FlightGlobals.ActiveVessel != null ? FlightGlobals.ActiveVessel.persistentId : 0;
+            uint pid = BorrowedFocus.FlownVessel() != null ? BorrowedFocus.FlownVessel().persistentId : 0;
             ParsekLog.Info("Flight", $"StartRecording succeeded: pid={pid}, tree={activeTree != null}");
             RecorderStateLog.RecState("StartRecording:post", CaptureRecorderState());
         }
@@ -1602,7 +1609,7 @@ namespace Parsek
             if (recorder?.CaptureAtStop != null
                 && string.IsNullOrEmpty(recorder.CaptureAtStop.SegmentPhase)
                 && SegmentPhaseClassifier.TryClassify(
-                    FlightGlobals.ActiveVessel,
+                    BorrowedFocus.FlownVessel(),
                     out string phase,
                     out string bodyName))
             {

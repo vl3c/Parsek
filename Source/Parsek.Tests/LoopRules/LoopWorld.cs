@@ -19,6 +19,9 @@ namespace Parsek.Tests.LoopRules
         internal string Name, Parent;
         internal double Sma, Ecc, IncDeg, LanDeg, ArgPeDeg, MeanAnomalyAtEpoch, Epoch;
         internal double Radius, Mu, RotationPeriod, InitialRotationDeg, Soi, AtmosphereDepth;
+        /// <summary>Stock <c>inverseRotThresholdAltitude</c>: below it the game turns the world with the body, and a recorded speed
+        /// is one over the ground. 0 where nobody has read it from the game.</summary>
+        internal double TurnsBelow;
         internal bool TidallyLocked;
 
         internal LoopWorldBody Copy() => (LoopWorldBody)MemberwiseClone();
@@ -176,7 +179,7 @@ namespace Parsek.Tests.LoopRules
                 LiveVesselSnapshot.BodyNameResolverForTesting = (int i, out string n) => { n = i >= 0 && i < all.Count ? all[i].bodyName : null; return n != null; };
                 GhostMapPresence.FindBodyByNameForTesting = n => Has(n) ? bodies[n] : null;
                 LetGhostsSeeIt();
-                LoopTails.BridgeBodiesForTesting = BridgeBodyOf;
+                CoastBridgePlayback.BridgeBodiesForTesting = BridgeBodyOf;
                 LoopTails.BodiesForTesting = ExtrapolationBodies;
                 // A route reads a body here to cut its docked stays; without it every stay is kept (body-lookup-failed).
                 RouteOrchestrator.LoopUnitBodyInfoForTesting = source;
@@ -196,6 +199,7 @@ namespace Parsek.Tests.LoopRules
             CelestialBody b = Alive(TestBodyRegistry.CreateBody(row.Name, row.Radius, row.Mu));
             b.sphereOfInfluence = row.Parent == null ? double.PositiveInfinity : row.Soi;
             b.rotationPeriod = row.RotationPeriod;
+            b.inverseRotThresholdAltitude = (float)row.TurnsBelow;
             b.initialRotation = row.InitialRotationDeg;
             b.rotates = row.TidallyLocked || row.RotationPeriod != 0.0; // a locked body turns once per orbit
             b.tidallyLocked = row.TidallyLocked;
@@ -234,7 +238,8 @@ namespace Parsek.Tests.LoopRules
             LiveVesselSnapshot.BodyNameResolverForTesting = priorNameByIndex;
             LiveVesselSnapshot.BodyIndexResolverForTesting = priorIndex;
             GhostPlaybackLogic.CirclingBodyForTesting = priorCircling;
-            LoopTails.BridgeBodiesForTesting = null;
+            CoastBridgePlayback.BridgeBodiesForTesting = null;
+            OrbitPointJoin.BodiesForTesting = null;
             LoopTails.BodiesForTesting = null;
             LoopTails.Forget();
             PlaybackRows.Clear();
@@ -301,8 +306,12 @@ namespace Parsek.Tests.LoopRules
         internal UnrecordedCoastBridge.BridgeBody? BridgeBodyOf(string name)
         {
             BodyRotation? r = source.BodyRotationOf(name);
-            return r == null ? (UnrecordedCoastBridge.BridgeBody?)null : new UnrecordedCoastBridge.BridgeBody { Rotation = r.Value };
+            return r == null ? (UnrecordedCoastBridge.BridgeBody?)null : new UnrecordedCoastBridge.BridgeBody { Rotation = r.Value, InverseRotThresholdAltitude = rowOf[name].TurnsBelow };
         }
+
+        /// <summary>Draws every orbit joined to the points recorded beside it, as the game does (<see cref="OrbitPointJoin"/>).
+        /// The other checks of a loop hold a ghost to the bare orbit.</summary>
+        internal void JoinOrbits() => OrbitPointJoin.BodiesForTesting = BridgeBodyOf;
 
         /// <summary>The bodies as the trajectory finalizer reads them, every ground at sea level.</summary>
         internal Dictionary<string, ExtrapolationBody> ExtrapolationBodies()

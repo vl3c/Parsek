@@ -2108,10 +2108,13 @@ namespace Parsek.Tests
         // ElectricCharge case - both are IsAlwaysIgnored environmental noise and
         // must be skipped on every term even when a spurious delta would read as
         // over-delivery. A residual-only IntakeAir spike must still close.
-        [Fact]
-        public void ComputeFlowClosure_IntakeAirNoise_Ignored()
+        [Theory]
+        [InlineData("IntakeAir")]
+        [InlineData("IntakeAtm")]
+        public void ComputeFlowClosure_IntakeGasNoise_Ignored(string gas)
         {
-            var residual = new Dictionary<string, double> { ["IntakeAir"] = 999.0 };
+            EnergyResources.LookupOverrideForTesting = name => name == "IntakeAtm";
+            var residual = new Dictionary<string, double> { [gas] = 999.0 };
             FlowClosureResult closure = RouteAnalysisEngine.ComputeFlowClosure(
                 null,
                 new List<Dictionary<string, double>> { null },

@@ -93,6 +93,8 @@ namespace Parsek
         // Set only around the carrier's (6) render call: the frame the relative-section dispatch
         // routes to the station approach positioner, and what that positioner measured.
         private bool stationApproachDrawActive;
+        // What the engine was given to draw, before a launch borrows its recording's samples.
+        private IPlaybackTrajectory stationApproachDrawFlown;
         private int stationApproachDrawIndex = -1;
         private LoopStationApproachFrame stationApproachDrawFrame;
         private bool stationApproachDrawMeasured;
@@ -129,6 +131,7 @@ namespace Parsek
         private void ResetStationApproachDrawState()
         {
             stationApproachDrawActive = false;
+            stationApproachDrawFlown = null;
             stationApproachDrawIndex = -1;
             stationApproachDrawMeasured = false;
             stationApproachDrawStationLost = false;
@@ -335,8 +338,8 @@ namespace Parsek
         /// dock hides as docked), the dock line when the carrier's window closes, the docked hold
         /// after it (<see cref="TryHoldOnStation"/>: the carrier renders on at its dock instant, which
         /// <paramref name="spanLoopUT"/> then reads), and the after-dock hide of the members that
-        /// descend from the dock while the live station exists. Leaves
-        /// <paramref name="decision"/> untouched on a unit with no plan.
+        /// descend from the dock while the live station exists, and of a station of another mission past the
+        /// end of its recording. Leaves <paramref name="decision"/> untouched on a unit with neither.
         /// </summary>
         private LoopStationApproachFrame ApplyStationApproachBeforeHide(
             int i, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit, FrameContext ctx,
@@ -357,6 +360,14 @@ namespace Parsek
                 && GhostPlaybackLogic.IsStartStationPieceHiddenByCircling(unit, i, ctx.currentUT, spanLoopUT))
             {
                 decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
+                return frame;
+            }
+            // Another mission's station past the end of its recording, while the real one is there.
+            if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render
+                && GhostPlaybackLogic.IsStationTailHidden(unit, i, ctx.currentUT, spanLoopUT, this, out LoopStationApproachPlan standing))
+            {
+                decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
+                LogAfterDockHide(i, traj, standing, unitCycle, spanLoopUT);
                 return frame;
             }
             if (unit.StationApproach == null)
@@ -406,19 +417,25 @@ namespace Parsek
             if (GhostPlaybackLogic.IsAfterDockMemberHiddenByStation(plan, i, ctx.currentUT, this))
             {
                 decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
-                if (ParsekLog.IsVerboseEnabled)
-                    ParsekLog.VerboseRateLimitedComposed(LoopStationAnchor.Tag, AfterDockHideLogKey(i),
-                        new AfterDockHideLine
-                        {
-                            Index = i,
-                            VesselName = traj?.VesselName,
-                            Cycle = unitCycle,
-                            LoopUT = spanLoopUT,
-                            StationPid = plan.StationPid,
-                        },
-                        AfterDockHideLine.Format, 5.0);
+                LogAfterDockHide(i, traj, plan, unitCycle, spanLoopUT);
             }
             return frame;
+        }
+
+        private void LogAfterDockHide(
+            int i, IPlaybackTrajectory traj, LoopStationApproachPlan plan, long unitCycle, double spanLoopUT)
+        {
+            if (ParsekLog.IsVerboseEnabled)
+                ParsekLog.VerboseRateLimitedComposed(LoopStationAnchor.Tag, AfterDockHideLogKey(i),
+                    new AfterDockHideLine
+                    {
+                        Index = i,
+                        VesselName = traj?.VesselName,
+                        Cycle = unitCycle,
+                        LoopUT = spanLoopUT,
+                        StationPid = plan.StationPid,
+                    },
+                    AfterDockHideLine.Format, 5.0);
         }
 
         private struct AfterDockHideLine
@@ -475,9 +492,10 @@ namespace Parsek
         }
 
         /// <summary>Arms the relative-section dispatch for the carrier's render call.</summary>
-        private void BeginStationApproachDraw(int i, string runtimeKey, in LoopStationApproachFrame frame)
+        private void BeginStationApproachDraw(int i, IPlaybackTrajectory flown, string runtimeKey, in LoopStationApproachFrame frame)
         {
             stationApproachDrawActive = true;
+            stationApproachDrawFlown = flown;
             stationApproachDrawIndex = i;
             stationApproachDrawFrame = frame;
             stationApproachDrawMeasured = false;
@@ -491,6 +509,7 @@ namespace Parsek
         private void EndStationApproachDraw()
         {
             stationApproachDrawActive = false;
+            stationApproachDrawFlown = null;
             stationApproachDrawIndex = -1;
             stationApproachDrawStationLost = false;
         }
@@ -602,7 +621,8 @@ namespace Parsek
             }
             if (!drawn && stationApproachDrawFrame.IsTurnedRound && traj.Points != null && traj.Points.Count >= 2)
             {
-                positioner.InterpolateAndPosition(index, traj, state, playbackUT, suppressFx);
+                if (!TryPositionAcrossShortHole(index, stationApproachDrawFlown, state, playbackUT))
+                    positioner.InterpolateAndPosition(index, traj, state, playbackUT, suppressFx);
                 drawn = true;
             }
             var sap = positioner as IStationApproachPositioner;
@@ -859,7 +879,7 @@ namespace Parsek
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render || !frame.IsActive)
                 return false;
             bool drawn;
-            BeginStationApproachDraw(i, StationApproachKey(traj, unit.StationApproachOf(i)), frame);
+            BeginStationApproachDraw(i, traj, StationApproachKey(traj, unit.StationApproachOf(i)), frame);
             try
             {
                 drawn = TryPositionRelativeSectionAtPlaybackUT(i, traj, state, frame.PositionUT, true, out _);

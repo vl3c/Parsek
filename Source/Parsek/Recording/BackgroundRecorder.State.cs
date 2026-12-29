@@ -76,6 +76,10 @@ namespace Parsek
             public HashSet<uint> jetpackDeployedParts = new HashSet<uint>();
             /// <summary>S4: pids whose KerbalEVA is ragdolled.</summary>
             public HashSet<uint> ragdollParts = new HashSet<uint>();
+            /// <summary>The motion last recorded per kerbal pid (see FlightRecorder.evaMotionTracks).</summary>
+            public readonly Dictionary<uint, EvaMotionTrack> evaMotionTracks = new Dictionary<uint, EvaMotionTrack>();
+            /// <summary>The lines and cables this vessel's recording has as hanging (see FlightRecorder.cableRecorder).</summary>
+            public readonly CableRecorder cableRecorder = new CableRecorder();
             public HashSet<uint> lightsOn = new HashSet<uint>();
             public HashSet<uint> blinkingLights = new HashSet<uint>();
             public Dictionary<uint, float> lightBlinkRates = new Dictionary<uint, float>();
@@ -91,6 +95,7 @@ namespace Parsek
             public HashSet<uint> spinningParts = new HashSet<uint>();
             public Dictionary<ulong, float> modClipLevels = new Dictionary<ulong, float>();
             public Dictionary<ulong, float> modPoseTargets = new Dictionary<ulong, float>();
+            public Dictionary<ulong, float> modLamps = new Dictionary<ulong, float>();
             public Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
 
             // Engine/RCS/robotic caches
@@ -118,6 +123,7 @@ namespace Parsek
             public Dictionary<ulong, FlightRecorder.RoboticMotionWindow> roboticMotionWindows =
                 new Dictionary<ulong, FlightRecorder.RoboticMotionWindow>();
             public HashSet<ulong> loggedRoboticModuleKeys = new HashSet<ulong>();
+            public readonly JointTurnState jointTurns = new JointTurnState();
             /// <summary>One-shot log guard for the M5 cached-module ownership guard: a cached
             /// engine / RCS / robotic entry whose part has left this BG vessel is reported once
             /// per key, not once per physics frame.</summary>

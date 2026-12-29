@@ -660,6 +660,13 @@ namespace Parsek
         // optional CREW_SEATS metadata node (CrewSeatingCodec).
         internal List<CrewSeating> CrewSeatings;
 
+        // The kerbals a crew mod took out of the ship alive and put nowhere else, in UT order;
+        // null = none. Read by the crew end states and holds (KerbalsModule): such a kerbal is not
+        // lost, and free once the recording is over. The idle-visit check keeps a visit that has one.
+        // CrewTakenOutTracker writes it straight into the tree recording; saved as the optional
+        // CREW_TAKEN_OUT metadata node (CrewTakenOutCodec).
+        internal List<CrewTakenOut> CrewTakenOutAlive;
+
         // Full-run transport-scoped cargo manifest (M2 / plan D3). null = no
         // data (pre-M2 recording, BG-voided leg, or optimizer-split half) -
         // the analysis presence gate degrades such trees to legacy behavior.
@@ -1557,6 +1564,7 @@ namespace Parsek
                 : null;
             ScienceDataMoves = ScienceDataMoveList.Copy(source.ScienceDataMoves);
             CrewSeatings = CrewSeatingList.Copy(source.CrewSeatings);
+            CrewTakenOutAlive = CrewTakenOutList.Copy(source.CrewTakenOutAlive);
             // The foreign anchors name the pids the copied track sections carry.
             // Value-type entries: a new list is an independent copy (empty -> null, as the codec reads it).
             ForeignAnchors = source.ForeignAnchors != null && source.ForeignAnchors.Count > 0
@@ -1810,20 +1818,25 @@ namespace Parsek
         /// whoever keeps something made from the samples can tell two views apart.</summary>
         [NonSerialized] internal long ViewPathKey;
 
+        /// <summary>On such a view of a launch whose ways down begin beside their recorded places, the orbits they begin on
+        /// (<see cref="OrbitAcrossShortHole.LeftOnOf"/>).</summary>
+        [NonSerialized] internal List<OrbitSegment> ViewLeftOn;
+
         /// <summary>
         /// <see cref="CreateReadViewWithTrackSections"/> with the samples and orbits of another path as well: what a
         /// launch flies that is aimed again (<see cref="IAimedLaunch"/>). <paramref name="bridges"/> is kept
-        /// by the owner of the path, which outlives the view.
+        /// by the owner of the path, which outlives the view; <paramref name="leftOn"/> is <see cref="ViewLeftOn"/>.
         /// </summary>
         internal Recording CreateReadViewWithPath(
             List<TrajectoryPoint> points, List<OrbitSegment> segments, List<TrackSection> trackSections,
-            UnrecordedCoastBridgeCache bridges, long pathKey)
+            UnrecordedCoastBridgeCache bridges, long pathKey, List<OrbitSegment> leftOn = null)
         {
             Recording view = CreateReadViewWithTrackSections(trackSections);
             view.Points = points;
             view.OrbitSegments = segments;
             view.CoastBridgeCache = bridges;
             view.ViewPathKey = pathKey;
+            view.ViewLeftOn = leftOn;
             return view;
         }
 

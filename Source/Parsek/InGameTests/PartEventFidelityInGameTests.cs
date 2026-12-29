@@ -862,6 +862,94 @@ namespace Parsek.InGameTests
         }
 
         // ──────────────────────────────────────────────────────────────────────
+        //  A lamp whose light module is taken off the part in flight
+        // ──────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// A failed lamp of Dang It! goes dark and loses its ModuleLight in the same call. The
+        /// recorder's own poll over a real one-lamp vessel must write the LightOff that no module
+        /// can be read for any more, and write it once.
+        /// </summary>
+        [InGameTest(Category = "PartEventFidelity", Scene = GameScenes.FLIGHT,
+            Description = "A lit lamp that loses its light module in flight (a Dang It! failure) is recorded as switched off, once")]
+        public IEnumerator LampThatLosesItsModuleIsRecordedAsOff()
+        {
+            AvailablePart lampInfo = null;
+            foreach (string name in DiscoverParts(prefab =>
+                prefab.FindModuleImplementing<ModuleLight>() != null
+                && prefab.FindModuleImplementing<ModuleColorChanger>() == null
+                && prefab.FindModuleImplementing<ModuleCommand>() == null))
+            {
+                lampInfo = PartLoader.getPartInfoByName(name);
+                break;
+            }
+            Vessel anchor = FlightGlobals.ActiveVessel;
+            if (lampInfo == null || anchor == null || anchor.mainBody == null)
+            {
+                InGameAssert.Skip("needs a part with a ModuleLight and an active vessel to spawn it above");
+                yield break;
+            }
+
+            Vessel real = null;
+            uint pid = 0;
+            try
+            {
+                ConfigNode node = ProtoVessel.CreateVesselNode("parsektest-lamp", VesselType.Probe,
+                    new Orbit(0, 0, anchor.mainBody.Radius + 100000.0, 0, 0, 0, 0, anchor.mainBody), 0,
+                    new[]
+                    {
+                        GhostCoOrbitalRig.AuthorPartNode(lampInfo, GhostCoOrbitalRig.UniqueFlightIds(1)[0], 0,
+                            Vector3.zero, null, null, null),
+                    });
+                pid = GhostCoOrbitalRig.SpawnInAir(node, anchor.mainBody, anchor.latitude, anchor.longitude,
+                    anchor.altitude + LampSpawnMetersAbove, 0.0, "lamp", "InGameTest");
+                InGameAssert.IsTrue(pid != 0, "the lamp could not be spawned");
+                IEnumerator live = GrappleCaptureInGameTest.WaitForSpawnedVesselLive(pid, "lamp", v => real = v);
+                while (live.MoveNext()) yield return live.Current;
+                InGameAssert.IsNotNull(real, "the lamp never loaded");
+
+                Part part = real.rootPart;
+                ModuleLight lamp = part.FindModuleImplementing<ModuleLight>();
+                InGameAssert.IsNotNull(lamp, "the spawned lamp has its light module");
+                var sink = new TestCommands.PartParityPollSink();
+                var lightsOn = new HashSet<uint>();
+                var blinking = new HashSet<uint>();
+                var rates = new Dictionary<uint, float>();
+                var buffer = new List<PartEvent>();
+                System.Action poll = () => PartStatePoller.PollLights(real, lightsOn, blinking, rates, buffer,
+                    Planetarium.GetUniversalTime(), sink);
+
+                // No frame passes between switching and polling: with no battery aboard, stock turns
+                // the lamp off by itself on its next update.
+                lamp.LightsOn();
+                poll();
+                poll();
+                InGameAssert.AreEqual(1, sink.Events.Count, "a lit lamp writes one event");
+                InGameAssert.AreEqual(PartEventType.LightOn, sink.Events[0].eventType, "the lamp is recorded as on");
+
+                lamp.LightsOff();
+                part.Modules.Remove(lamp);
+                InGameAssert.IsTrue(part.FindModuleImplementing<ModuleLight>() == null,
+                    "the part still answers with the removed module, so this cell tests nothing");
+                poll();
+                poll();
+                InGameAssert.AreEqual(2, sink.Events.Count, "the lost lamp writes one more event");
+                InGameAssert.AreEqual(PartEventType.LightOff, sink.Events[1].eventType, "the lost lamp is recorded as off");
+                InGameAssert.AreEqual(part.persistentId, sink.Events[1].partPersistentId, "the event names the lamp");
+
+                ParsekLog.Info("InGameTest", "lamp without its module recorded as off on '" + lampInfo.name + "'");
+            }
+            finally
+            {
+                // Also a lamp that spawned and never went live.
+                if (real == null && pid != 0) real = FlightRecorder.FindVesselByPid(pid);
+                if (real != null && real.state != Vessel.State.DEAD) real.Die();
+            }
+        }
+
+        private const double LampSpawnMetersAbove = 150.0;
+
+        // ──────────────────────────────────────────────────────────────────────
         //  Fixture helpers (shape lifted from PlaybackFidelityInGameTests)
         // ──────────────────────────────────────────────────────────────────────
 
@@ -1112,6 +1200,71 @@ namespace Parsek.InGameTests
             return DiscoverParts(prefab =>
                 prefab.FindModuleImplementing<ModuleScienceExperiment>() != null
                 && prefab.FindModuleImplementing<ModuleAnimateGeneric>() != null);
+        }
+
+        [InGameTest(Category = "PartEventFidelity", Scene = GameScenes.FLIGHT,
+            Description = "A strut whose far end leaves keeps its base and loses its line and far anchor, as in stock, and a loop's next pass has them again")]
+        public void StrutKeepsItsBaseWhenItsFarEndLeaves()
+        {
+            Part strut = DiscoverParts(p => p is CompoundPart && p.FindModuleImplementing<CompoundParts.CModuleLinkedMesh>() != null
+                && p.FindModuleImplementing<CompoundParts.CModuleStrut>() != null).ConvertAll(ResolvePrefab).Find(p => p != null);
+            Part tank = DiscoverParts(p => p.Resources != null && p.Resources.Contains("LiquidFuel") && p.Resources.Contains("Oxidizer")
+                && p.FindModuleImplementing<ModuleEngines>() == null).ConvertAll(ResolvePrefab).Find(p => p != null);
+            if (strut == null || tank == null)
+                InGameAssert.Skip("needs a loaded strut and a loaded fuel tank");
+
+            const uint strutPid = 101111u, farPid = 102222u;
+            double t0 = Planetarium.GetUniversalTime();
+            Recording rec = ModPartModuleGhostTests.Fixture(tank, t0);
+            ConfigNode snapshot = rec.GhostVisualSnapshot;
+            ConfigNode AddPart(Part prefab, uint pid, string pos)
+            {
+                ConfigNode part = snapshot.AddNode("PART");
+                part.AddValue("name", prefab.partInfo.name);
+                part.AddValue("persistentId", pid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                part.AddValue("parent", "0");
+                part.AddValue("position", pos);
+                part.AddValue("rotation", "0,0,0,1");
+                return part;
+            }
+            ConfigNode data = AddPart(strut, strutPid, "1,0,0").AddNode("PARTDATA");
+            data.AddValue("pos", "2,0,0");
+            data.AddValue("rot", "0,0,0,1");
+            data.AddValue("tpersID", farPid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AddPart(tank, farPid, "4,0,0");
+            rec.PartEvents.Add(new PartEvent
+            {
+                ut = t0 + 100.0, partPersistentId = farPid, eventType = PartEventType.Decoupled, partName = tank.partInfo.name,
+            });
+
+            ModPartModuleGhostTests.WithGhost(rec, state =>
+            {
+                state.partTree = GhostVisualBuilder.BuildPartSubtreeMap(snapshot);
+                state.SetDecoupleSnapshot(snapshot);
+                state.logicalPartIds = GhostVisualBuilder.BuildSnapshotPartIdSet(snapshot);
+                // A ghost is built switched off; the engine switches it on where it places it.
+                state.ghost.SetActive(true);
+                GhostPlaybackLogic.RefreshCompoundPartVisibility(state);
+                InGameAssert.IsTrue(state.compoundPartInfos != null && state.compoundPartInfos.Count == 1, "one strut on the ghost");
+                CompoundPartGhostInfo info = state.compoundPartInfos[0];
+                InGameAssert.IsTrue(info.linkPieces.Count >= 2, "the line and the far anchor are found: " + info.linkPieces.Count);
+                string Shown() => (info.partTransform.gameObject.activeInHierarchy ? "base" : "no base")
+                    + " " + info.linkPieces.FindAll(x => x.activeSelf).Count + " of " + info.linkPieces.Count;
+                void Expect(string expected, string when)
+                    => InGameAssert.AreEqual(expected, Shown(), when + ": expected " + expected + ", drawn " + Shown());
+                string whole = "base " + info.linkPieces.Count + " of " + info.linkPieces.Count;
+
+                ModPartModuleGhostTests.Play(rec, state, t0 + 50.0);
+                Expect(whole, "while both ends are there");
+                ModPartModuleGhostTests.Play(rec, state, t0 + 101.0);
+                Expect("base 0 of " + info.linkPieces.Count, "after its far end left");
+
+                // A loop's next pass: the same steps the engine takes for a ghost it uses again.
+                GhostPlaybackLogic.ReactivateGhostPartHierarchyForLoopRewind(state);
+                state.logicalPartIds = GhostVisualBuilder.BuildSnapshotPartIdSet(snapshot);
+                GhostPlaybackLogic.RefreshCompoundPartVisibility(state);
+                Expect(whole, "at the start of the next pass");
+            });
         }
 
         /// <summary>Reads a string field off a live PartModule through its KSPField collection,

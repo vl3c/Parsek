@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Parsek.Reaim;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
@@ -23,6 +24,8 @@ namespace Parsek
         private const double SameShapeMeters = 5.0;
         private const double SameShapeMetersPerSecond = 0.05;
         private const double SameShapeRadians = 1e-4;
+        // Pieces of one orbit differ by rounding alone, half a millimetre at most: then the first one counts.
+        private const double AsGoodAMatch = 1e-4;
         // A launch that is aimed on this very coast already starts it where it was recorded.
         private const double SamePlaceMeters = 2000.0;
 
@@ -43,6 +46,7 @@ namespace Parsek
             /// <summary>The station now and as the recording had it, at recorded times.</summary>
             internal TwoBodyOrbit Now, Then;
             internal double OffsetSeconds;
+            internal SpeedLimits Limits;
         }
 
         // One aimed coast, of the recorded path.
@@ -102,9 +106,11 @@ namespace Parsek
                 ShipCoast.ReadCoasts(ask.Orbits, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
             if (recorded.Count == 0 || coasts.Count == 0)
                 return Refuse("no coast after the undock", out reason);
-            if (!TryTurnBetween(recorded[0], coasts[0], out TrajectoryMath.AxisTurn turn))
+            if (!TryTurnBetween(ask, recorded[0], coasts[0], out TrajectoryMath.AxisTurn turn, out bool ofLaterPiece))
                 return Refuse("the first coast is not the recorded one", out reason);
             TrajectoryMath.AxisTurn back = turn.Inverse();
+            // Drawn on a later piece of the coast: only the first one starts where the ship left the station.
+            TwoBodyOrbit? leaves = ofLaterPiece ? recorded[0].First : (TwoBodyOrbit?)null;
 
             List<LeaveLeg> best = null;
             double cost = double.NaN;
@@ -118,7 +124,7 @@ namespace Parsek
                         + (coasts[last].EndUT - coasts[last].StartUT) * k / StationApproachCoast.StartsPerCoast;
                     if (!ends && end - coasts[last].StartUT < StationApproachCoast.ShortestCoastSeconds)
                         break;
-                    if (TrySolveTo(ask, coasts, back, last, end, ends, out List<LeaveLeg> legs, out double costs) && !(costs >= cost))
+                    if (TrySolveTo(ask, coasts, back, leaves, last, end, ends, out List<LeaveLeg> legs, out double costs) && !(costs >= cost))
                     {
                         best = legs;
                         cost = costs;
@@ -141,8 +147,8 @@ namespace Parsek
         }
 
         private static bool TrySolveTo(
-            in LeaveAsk ask, List<ShipCoast> coasts, in TrajectoryMath.AxisTurn back, int last, double endUT,
-            bool free, out List<LeaveLeg> legs, out double costs)
+            in LeaveAsk ask, List<ShipCoast> coasts, in TrajectoryMath.AxisTurn back, TwoBodyOrbit? leaves, int last,
+            double endUT, bool free, out List<LeaveLeg> legs, out double costs)
         {
             legs = new List<LeaveLeg>();
             costs = 0.0;
@@ -152,8 +158,12 @@ namespace Parsek
                 ShipCoast coast = coasts[i];
                 double start = coast.StartUT, end = i == last ? endUT : coast.EndUT;
                 coast.First.GetStateAtUT(start, out Vector3d p0, out Vector3d v0);
-                p0 = back.Rotate(p0) + Shift(ask, start);
-                v0 = back.Rotate(v0) + ShiftRate(ask, start);
+                p0 = back.Rotate(p0);
+                v0 = back.Rotate(v0);
+                if (i == 0 && leaves.HasValue)
+                    leaves.Value.GetStateAtUT(start, out p0, out v0);
+                p0 += Shift(ask, start);
+                v0 += ShiftRate(ask, start);
                 TwoBodyOrbit orbit;
                 if (i == last && free)
                 {
@@ -170,7 +180,7 @@ namespace Parsek
                         p1 += Shift(ask, end);
                         v1 += ShiftRate(ask, end);
                     }
-                    if (!ShipCoast.TryAim(p0, v0, start, p1, end, mu, out orbit))
+                    if (!ShipCoast.TryAim(p0, v0, start, p1, end, mu, ask.Limits.Aiming, out orbit))
                         return false;
                     orbit.GetStateAtUT(start, out _, out Vector3d from);
                     orbit.GetStateAtUT(end, out _, out Vector3d to);
@@ -178,7 +188,7 @@ namespace Parsek
                 }
                 // One that flies on goes round as often as it likes.
                 double seen = i == last && free && orbit.IsElliptic ? Math.Max(end, start + orbit.Period) : end;
-                if (!(costs <= StationApproachCoast.MaxCostMetersPerSecond)
+                if (!(costs <= ask.Limits.Aiming)
                     || !StationApproachCoast.StaysUp(coast.First, orbit, start, seen, ask.LowestRadius))
                     return false;
                 legs.Add(new LeaveLeg { StartUT = start, EndUT = end, Orbit = orbit });
@@ -186,26 +196,53 @@ namespace Parsek
             return legs.Count > 0;
         }
 
-        // The turn a list of orbits has against the recorded one, read off the coast both start with.
+        // The turn a list of orbits has against the recorded one, read off the coast both start with. A joined coast is
+        // drawn on the piece flown longest (TrajectoryMath.CoalesceSameOrbitFragments), which need not be the first.
         private static bool TryTurnBetween(
-            in ShipCoast recorded, in ShipCoast drawn, out TrajectoryMath.AxisTurn turn)
+            in LeaveAsk ask, in ShipCoast recorded, in ShipCoast drawn, out TrajectoryMath.AxisTurn turn, out bool ofLaterPiece)
         {
             turn = NoTurn;
+            ofLaterPiece = false;
             double at = Math.Max(recorded.StartUT, drawn.StartUT);
             if (!(at < Math.Min(recorded.EndUT, drawn.EndUT)))
                 return false;
             recorded.First.GetStateAtUT(at, out Vector3d p, out Vector3d v);
             drawn.First.GetStateAtUT(at, out Vector3d q, out Vector3d w);
-            if ((p - q).magnitude < SameShapeMeters && (v - w).magnitude < SameShapeMetersPerSecond)
-                return true;
-            if (Math.Abs(p.magnitude - q.magnitude) < SameShapeMeters && Math.Abs(v.magnitude - w.magnitude) < SameShapeMetersPerSecond
-                && Math.Abs(Vector3d.Dot(p, v) - Vector3d.Dot(q, w)) < SameShapeRadians * p.magnitude * v.magnitude)
-            {
-                turn = TrajectoryMath.AxisTurn.Onto(p, v, q, w);
-                return true;
-            }
-            return (p - q).magnitude < SamePlaceMeters;
+            double best = Mismatch(p, v, q, w);
+            Vector3d from = p, going = v;
+            foreach (OrbitSegment piece in ask.Ship.OrbitSegments)
+                if (piece.startUT < recorded.EndUT && piece.endUT > recorded.StartUT
+                    && string.Equals(piece.bodyName, ask.Body.BodyName, StringComparison.Ordinal)
+                    && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(piece, ask.Body.GravParameter, out TwoBodyOrbit orbit))
+                {
+                    orbit.GetStateAtUT(at, out Vector3d r, out Vector3d s);
+                    double miss = Mismatch(r, s, q, w);
+                    if (!(miss < best - AsGoodAMatch))
+                        continue;
+                    best = miss;
+                    from = r;
+                    going = s;
+                    ofLaterPiece = true;
+                }
+            if (!(best < 1.0))
+                return (p - q).magnitude < SamePlaceMeters;
+            if (!IsSamePlace(from, going, q, w))
+                turn = TrajectoryMath.AxisTurn.Onto(from, going, q, w);
+            return true;
         }
+
+        // How far q, w is from being p, v turned, as a part of what is allowed; 1 where it is not. A piece a metre higher
+        // is within the limits too, but turned onto it the ship would start as far ahead or behind as its laps left it.
+        private static double Mismatch(Vector3d p, Vector3d v, Vector3d q, Vector3d w)
+        {
+            double miss = Math.Max(Math.Abs(p.magnitude - q.magnitude) / SameShapeMeters, Math.Abs(v.magnitude - w.magnitude) / SameShapeMetersPerSecond);
+            if (!IsSamePlace(p, v, q, w))
+                miss = Math.Max(miss, Math.Abs(Vector3d.Dot(p, v) - Vector3d.Dot(q, w)) / (SameShapeRadians * p.magnitude * v.magnitude));
+            return miss < 1.0 ? miss : 1.0;
+        }
+
+        private static bool IsSamePlace(Vector3d p, Vector3d v, Vector3d q, Vector3d w)
+            => (p - q).magnitude < SameShapeMeters && (v - w).magnitude < SameShapeMetersPerSecond;
 
         private static readonly TrajectoryMath.AxisTurn NoTurn = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), 0.0);
 
@@ -247,7 +284,7 @@ namespace Parsek
                 ShipCoast.ReadCoasts(drawn, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
             List<ShipCoast> own =
                 ShipCoast.ReadCoasts(ask.Ship.OrbitSegments, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
-            return theirs.Count > 0 && own.Count > 0 && TryTurnBetween(own[0], theirs[0], out turn);
+            return theirs.Count > 0 && own.Count > 0 && TryTurnBetween(ask, own[0], theirs[0], out turn, out _);
         }
 
         // The aimed coasts as segments of a path turned by turn; the last one to the end of the drawn list when it flies free.
@@ -320,7 +357,7 @@ namespace Parsek
                 Segments = orbits, Sections = sections, Points = points, TerminalTurn = NoTurn,
             }, 0.0, Reaim.ReaimedPieceTrajectory.TurnedConicBodiesOf(flown))
             {
-                CoastBridges = CoastBridgePlayback.Bridges(flown), WithoutLeave = flown,
+                CoastBridges = CoastBridgePlayback.Bridges(flown), WithoutLeave = flown, LeftOn = OrbitAcrossShortHole.LeftOnOf(flown),
             };
         }
 
@@ -347,7 +384,7 @@ namespace Parsek
                 viewPointsOf = flown.Points;
             }
             return recorded.CreateReadViewWithPath(viewPoints ?? flown.Points, orbits, viewSections ?? flown.TrackSections, bridges,
-                unchecked(flown.ViewPathKey * 1000003L ^ pathKey) | 1L);
+                unchecked(flown.ViewPathKey * 1000003L ^ pathKey) | 1L, flown.ViewLeftOn);
         }
 
         // ------------------------------------------------------------------ the samples

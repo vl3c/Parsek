@@ -6,7 +6,7 @@
     <title>Supply route simulator</title>
     <meta
       name="description"
-      content="Builds supply routes in the stock Kerbal system, or with Outer Planets Mod, and shows every flight phase, every wait and the time between deliveries."
+      content="Builds supply routes in the stock Kerbal system, with Outer Planets Mod or with larger planets, and shows every flight phase, every wait and the time between deliveries."
     />
     <style>
       /*STYLE*/
@@ -29,6 +29,7 @@
           <div class="seg" id="rep"></div>
         </fieldset>
       </div>
+      <p class="note" id="sysn" hidden></p>
     </section>
     <div id="vR">
       <section class="band sea cfg">
@@ -147,7 +148,7 @@
               <li>Docked stops last 10 seconds, unless the ship has to wait.</li>
               <li>
                 Real orbits are tilted, so even a perfectly timed flight bends a little where the space of a planet begins
-                or ends. From Kerbin to Eve that corner is 13 degrees in the middle window of many and 53 at most, to Dres
+                or ends. With the stock planets, from Kerbin to Eve that corner is 13 degrees in the middle window of many and 53 at most, to Dres
                 17 and 45, to Eeloo 12 and 32, to Jool 8 and 12, to Duna 0 and 3. Leaving Kerbin for Dres it is 30 and 73.
                 This flat picture does not show it.
               </li>
@@ -201,7 +202,7 @@
         </div>
         <p class="note" style="margin-top: 14px">
           Today's game is not calculated here: the game's own code played a test flight of every trip between the stock planets, as a route and as a
-          loop. A trip to the Space Center ends at a depot there. For trips to the bodies of Outer Planets Mod it is an estimate.
+          loop. A trip to the Space Center ends at a depot there. For trips to the bodies of Outer Planets Mod it is an estimate, and among larger planets it is not worked out.
         </p>
       </section>
       <section class="band" id="tall">

@@ -1027,6 +1027,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.CursorSeedFromUT):
                 case nameof(Route.LaunchesCheckedUT):
                 case nameof(Route.HeldLaunches):
+                case nameof(Route.LaunchesAtHome):
                 case nameof(Route.NextLaunchUT):
                 case nameof(Route.NextLaunchWaitSeconds):
                 case nameof(Route.NextLaunchHeld):
@@ -1038,6 +1039,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.CountedDock):
                 case nameof(Route.CountedUntilUT):
                 case nameof(Route.TrueWindowsFromUT):
+                case nameof(Route.LoopRules107FromUT):
                 case nameof(Route.ShipsFromUT):
                 case nameof(Route.OpenRuns):
                 case nameof(Route.DroppedRunIds):
@@ -1106,6 +1108,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.LoopUnitTopologySignature):
                 case nameof(Route.LoopUnitStationReadingsEpoch):
                 case nameof(Route.LoopUnitInputsInPlace):
+                case nameof(Route.BaseReadings):
                 case nameof(Route.PendingCirclingFuel):
                 case nameof(Route.PendingRoomClaims):
                 case nameof(Route.JudgesLaunch):
@@ -1186,6 +1189,7 @@ namespace Parsek.Tests.Logistics
             route.StayCutPlanMissingBody = "Kerbin";
             route.StayLoopCuts = new List<GhostPlaybackLogic.LoopCut>();
             route.StaySwitch = new RouteStaySwitchState();
+            route.BaseReadings = new RouteBaseReadings();
             route.Name = "Kept";
             route.DispatchPriority = 7;
             route.RecordHold(RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, "Ore", 12.5, 4000.0);

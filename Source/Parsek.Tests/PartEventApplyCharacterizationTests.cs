@@ -429,7 +429,28 @@ namespace Parsek.Tests
             {
                 PartEventType.RCSNozzles, PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped,
                 PartEventType.ModuleClipPlayed, PartEventType.ModulePoseSet,
+                PartEventType.RoboticSpinRate, PartEventType.DockedEndSwitched,
+                PartEventType.EvaMotionChanged,
             };
+
+        /// <summary>The rotor speed (54) and the arm that changes ends (55) go to the robotic surface.</summary>
+        [UnityEntryFact]
+        public void InfernalRobotics_OneEventOnAGhostWithoutItsParts_TalliesTheRoboticSurface()
+        {
+            var tally = new GhostPartEventApplyTally();
+            var state = new GhostPlaybackState();
+            bool visibilityChanged = false, needsReentryMeshRebuild = false, audioPowerTouched = false;
+            foreach (PartEventType type in new[] { PartEventType.RoboticSpinRate, PartEventType.DockedEndSwitched })
+                GhostPlaybackLogic.ApplyOnePartEvent(
+                    tally, state, null, null, null, Evt(10.0, type, 100000u, 1f), 10.0, true,
+                    ref visibilityChanged, ref needsReentryMeshRebuild, ref audioPowerTouched);
+
+            List<string> lines = Rendered(tally, 9);
+            Assert.Equal(2, lines.Count);
+            Assert.All(lines, l => Assert.Contains("surface=" + "robotic", l));
+            Assert.All(lines, l => Assert.Contains("reason=no-family-state", l));
+            Assert.False(visibilityChanged);
+        }
 
         /// <summary>
         /// RCSNozzles (48): the RCS arm, on a ghost with no RCS state, reports no-family-state on
@@ -462,7 +483,8 @@ namespace Parsek.Tests
         }
 
         /// <summary>The mod spin pair (49, 50), the mod clip (51) and the mod pose (52), on a ghost with
-        /// nothing to move, report no-family-state on their own surfaces.</summary>
+        /// nothing to move, report no-family-state on their own surfaces; a kerbal's motion (53) is left
+        /// to the animator that draws it every frame.</summary>
         [UnityEntryFact]
         public void ModuleMotion_OneEventOnAnEmptyLiveGhost_TalliesItsOwnArm()
         {
@@ -470,10 +492,11 @@ namespace Parsek.Tests
             foreach (PartEventType type in new[]
             {
                 PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped, PartEventType.ModuleClipPlayed,
-                PartEventType.ModulePoseSet,
+                PartEventType.ModulePoseSet, PartEventType.EvaMotionChanged,
             })
             {
-                string surface = type == PartEventType.ModulePoseSet ? "module-pose"
+                string surface = type == PartEventType.EvaMotionChanged ? "eva"
+                    : type == PartEventType.ModulePoseSet ? "module-pose"
                     : type == PartEventType.ModuleClipPlayed ? "module-clip" : "module-spin";
                 var state = new GhostPlaybackState
                 {
@@ -484,7 +507,8 @@ namespace Parsek.Tests
                 expected.Add("CALL " + type + " #9 ut=100 transient=True cursor=0 transitions=null logical=2");
                 expected.Add("LOG [Parsek][VERBOSE][Flight] Applied 1 part events for ghost #9 (evtIdx now 1)");
                 expected.Add("LOG [Parsek][VERBOSE][GhostPartEvents] apply family=" + type
-                    + " surface=" + surface + " rec=9 pid=100000 applied=0 skipped=1 reason=no-family-state");
+                    + " surface=" + surface + " rec=9 pid=100000 applied=0 skipped=1 reason="
+                    + (type == PartEventType.EvaMotionChanged ? "deferred-to-driver" : "no-family-state"));
                 expected.Add("RET cursor=1 transitions=null logical=2");
                 expected.Add("KEYS Flight|part-events-9");
             }
@@ -508,19 +532,17 @@ namespace Parsek.Tests
             var tally = new GhostPartEventApplyTally();
             var state = new GhostPlaybackState();
             bool visibilityChanged = true, needsReentryMeshRebuild = false, audioPowerTouched = false;
-            HashSet<uint> placed = null;
 
             foreach (PartEventType type in new[] { PartEventType.Docked, PartEventType.Undocked, (PartEventType)9977 })
             {
                 GhostPlaybackLogic.ApplyOnePartEvent(
                     tally, state, null, null, null, Evt(10.0, type, 100000u), 10.0, true,
-                    ref visibilityChanged, ref needsReentryMeshRebuild, ref audioPowerTouched, ref placed);
+                    ref visibilityChanged, ref needsReentryMeshRebuild, ref audioPowerTouched);
             }
 
             Assert.True(visibilityChanged);
             Assert.False(needsReentryMeshRebuild);
             Assert.False(audioPowerTouched);
-            Assert.Null(placed);
             Assert.Equal(new List<string>
             {
                 "apply family=9977 surface=visibility rec=4 pid=100000 applied=0 skipped=1 reason=unhandled-event-type",
@@ -531,24 +553,20 @@ namespace Parsek.Tests
         }
 
         [UnityEntryFact]
-        public void ApplyOnePartEvent_InventoryPlaced_AllocatesThePlacedSetOnce_AndMarksVisibility()
+        public void ApplyOnePartEvent_InventoryPlaced_AddsToTheLogicalParts_AndMarksVisibility()
         {
             var tally = new GhostPartEventApplyTally();
             var state = new GhostPlaybackState();
             var logical = new HashSet<uint>();
             bool visibilityChanged = false, needsReentryMeshRebuild = false, audioPowerTouched = false;
-            HashSet<uint> placed = null;
 
             GhostPlaybackLogic.ApplyOnePartEvent(
                 tally, state, null, logical, null, Evt(10.0, PartEventType.InventoryPartPlaced, 101111u),
-                10.0, true, ref visibilityChanged, ref needsReentryMeshRebuild, ref audioPowerTouched, ref placed);
-            HashSet<uint> first = placed;
+                10.0, true, ref visibilityChanged, ref needsReentryMeshRebuild, ref audioPowerTouched);
             GhostPlaybackLogic.ApplyOnePartEvent(
                 tally, state, null, logical, null, Evt(11.0, PartEventType.InventoryPartPlaced, 102222u),
-                11.0, true, ref visibilityChanged, ref needsReentryMeshRebuild, ref audioPowerTouched, ref placed);
+                11.0, true, ref visibilityChanged, ref needsReentryMeshRebuild, ref audioPowerTouched);
 
-            Assert.Same(first, placed);
-            Assert.Equal(new[] { 101111u, 102222u }, new List<uint>(placed));
             Assert.Equal(new[] { 101111u, 102222u }, new List<uint>(logical));
             Assert.True(visibilityChanged);
             Assert.False(needsReentryMeshRebuild);
@@ -573,11 +591,10 @@ namespace Parsek.Tests
                 },
             };
             bool visibilityChanged = false, needsReentryMeshRebuild = false, audioPowerTouched = false;
-            HashSet<uint> placed = null;
 
             GhostPlaybackLogic.ApplyOnePartEvent(
                 tally, state, null, null, null, Evt(10.0, PartEventType.EngineIgnited, pid, 0.75f),
-                10.0, true, ref visibilityChanged, ref needsReentryMeshRebuild, ref audioPowerTouched, ref placed);
+                10.0, true, ref visibilityChanged, ref needsReentryMeshRebuild, ref audioPowerTouched);
 
             Assert.True(audioPowerTouched);
             Assert.False(visibilityChanged);
@@ -627,14 +644,13 @@ namespace Parsek.Tests
             // No compound parts and no live ghost: neither compound pass reports a change, so the
             // request comes only from the walk, and the pivot pass returns on the null ghost.
             var state = new GhostPlaybackState();
-            var placed = new HashSet<uint> { 100000u };
 
             bool rebuild = false;
-            GhostPlaybackLogic.RefreshGhostAfterPartVisibilityChange(state, null, placed, ref rebuild);
+            GhostPlaybackLogic.RefreshGhostAfterPartVisibilityChange(state, null, ref rebuild);
             Assert.False(rebuild);
 
             rebuild = true;
-            GhostPlaybackLogic.RefreshGhostAfterPartVisibilityChange(state, null, null, ref rebuild);
+            GhostPlaybackLogic.RefreshGhostAfterPartVisibilityChange(state, null, ref rebuild);
             Assert.True(rebuild);
             Assert.Empty(transcript);
         }

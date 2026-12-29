@@ -63,7 +63,15 @@ namespace Parsek
                     return evt.value <= 0f;
                 // Which nozzles fire: the power events carry the activity.
                 case PartEventType.RCSNozzles:
+                // A kerbal standing about fidgets every few seconds; what he achieves (a step, a flag,
+                // an experiment) is in the surface motion, the flag event and the science run.
+                case PartEventType.EvaMotionChanged:
                     return true;
+                // A trailer hitch settles by itself; a drive is in the surface motion.
+                case PartEventType.RoboticMotionStarted:
+                case PartEventType.RoboticPositionSample:
+                case PartEventType.RoboticMotionStopped:
+                    return HitchBend.IsChannel(evt.moduleIndex);
                 default:
                     return false;
             }
@@ -990,6 +998,7 @@ namespace Parsek
             // Dropped, not moved onto the end: a kerbal who changed seats in the cut-off part never
             // sat there while the replay shows the ship.
             CrewSeatingList.TrimPastUT(rec.CrewSeatings, newEndUT);
+            CrewTakenOutList.ClampPastUT(rec.CrewTakenOutAlive, newEndUT);
 
             // Invalidate cached stats
             rec.CachedStats = null;

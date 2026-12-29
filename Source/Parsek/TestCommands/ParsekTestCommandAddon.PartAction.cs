@@ -28,6 +28,13 @@ namespace Parsek.TestCommands
             internal ModuleWheels.ModuleWheelDamage WheelDamage;
         }
 
+        private static void AddMenuCandidate(List<PartActionCandidate> found, Part part, BaseEventList events, string name)
+        {
+            BaseEvent ev = events != null ? events[name] : null;
+            if (ev != null && ev.active && ev.guiActive)
+                found.Add(new PartActionCandidate { Part = part, Event = ev, EventName = name });
+        }
+
         private void PartActionImpl(ParsedCommand cmd)
         {
             string actArg = ArgOrNull(cmd, TestCommandPartAction.ButtonKey);
@@ -49,6 +56,20 @@ namespace Parsek.TestCommands
             if (reason != null)
             {
                 RejectPartAction(reason, $"button={actArg} converter={converterArg ?? string.Empty}");
+                return;
+            }
+            string experimentArg = ArgOrNull(cmd, TestCommandPartAction.ExperimentKey);
+            reason = TestCommandPartAction.ParseExperiment(experimentArg, kind, out string experimentId);
+            if (reason != null)
+            {
+                RejectPartAction(reason, $"button={actArg} experiment={experimentArg ?? string.Empty}");
+                return;
+            }
+            string eventArg = ArgOrNull(cmd, TestCommandPartAction.EventKey);
+            reason = TestCommandPartAction.ParseEvent(eventArg, kind, out string menuEventName);
+            if (reason != null)
+            {
+                RejectPartAction(reason, $"button={actArg} event={eventArg ?? string.Empty}");
                 return;
             }
             string allArg = ArgOrNull(cmd, TestCommandPartAction.AllKey);
@@ -126,7 +147,7 @@ namespace Parsek.TestCommands
             }
 
             int namedParts = 0;
-            int matchingConverters = 0;
+            int matchingConverters = 0, matchingExperiments = 0;
             int experimentModules = 0;
             int radiatorModules = 0;
             int engineModules = 0;
@@ -176,6 +197,15 @@ namespace Parsek.TestCommands
                         EventName = kind == PartActionKind.Explode
                             ? TestCommandPartAction.ExplodeEventName : string.Empty,
                     });
+                    continue;
+                }
+                if (kind == PartActionKind.Menu)
+                {
+                    // A mod may add its button to the part's own list rather than a module's.
+                    AddMenuCandidate(found, p, p.Events, menuEventName);
+                    for (int m = 0; m < p.Modules.Count; m++)
+                        if (p.Modules[m] != null)
+                            AddMenuCandidate(found, p, p.Modules[m].Events, menuEventName);
                     continue;
                 }
                 for (int m = 0; m < p.Modules.Count; m++)
@@ -340,6 +370,13 @@ namespace Parsek.TestCommands
                             continue;
                         matchingConverters++;
                     }
+                    if (experimentId != null)
+                    {
+                        if (!(module is ModuleScienceExperiment named)
+                            || !string.Equals(named.experimentID, experimentId, StringComparison.Ordinal))
+                            continue;
+                        matchingExperiments++;
+                    }
                     if (module.Events == null) continue;
                     for (int e = 0; e < eventNames.Length; e++)
                     {
@@ -369,7 +406,8 @@ namespace Parsek.TestCommands
             }
 
             int typedModules = radiatorKind ? radiatorModules : engineKind ? engineModules : parachuteKind ? parachuteModules : transferKind ? resourceParts : servoKind ? servoModules : rotorKind ? rotorModules : breakKind ? breakModules : collectKind || takeAllKind ? containerModules : -1;
-            reason = TestCommandPartAction.DecideCandidates(kind, partName, namedParts, converterName,
+            reason = TestCommandPartAction.DecideExperiment(experimentId, namedParts, matchingExperiments)
+                ?? TestCommandPartAction.DecideCandidates(kind, partName, namedParts, converterName,
                 matchingConverters, experimentModules, typedModules,
                 candidates.Count, all);
             if (reason != null)
@@ -941,6 +979,8 @@ namespace Parsek.TestCommands
                 return TestCommandPartAction.DeployButtonFamily.AnimationGroup;
             if (string.Equals(module.moduleName, "RetractableLadder", StringComparison.Ordinal))
                 return TestCommandPartAction.DeployButtonFamily.RetractableLadder;
+            if (string.Equals(module.moduleName, KerBalloonModule.ModuleName, StringComparison.Ordinal))
+                return TestCommandPartAction.DeployButtonFamily.KerBalloon;
             if (module is ModuleDeployablePart)
                 return TestCommandPartAction.DeployButtonFamily.DeployablePart;
             if (module is ModuleWheels.ModuleWheelDeployment wheel)

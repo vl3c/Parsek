@@ -1043,13 +1043,13 @@ namespace Parsek.Tests
         }
 
         /// <summary>Every live <c>Die()</c> a Parsek timeline removal issues (the claimed-vessel
-        /// hold and the three Re-Fly strips) notes the vessel with the contract guard first and
+        /// hold, which the disabled-slot strip goes through, and two Re-Fly strips) notes the vessel with the contract guard first and
         /// forgets it when <c>Die()</c> throws. Source gate: a new Die() in these files without
         /// the guard reds here.</summary>
         [Theory]
         [InlineData("Controllers/ClaimedVesselRemoval.cs", 1)]
         [InlineData("Rewind/PostLoadStripper.cs", 1)]
-        [InlineData("Rewind/RewindInvoker.SlotStrip.cs", 1)]
+        [InlineData("Rewind/RewindInvoker.SlotStrip.cs", 0)] // removes through ClaimedVesselRemoval
         [InlineData("Rewind/RewindInvoker.InPlaceDebris.cs", 1)]
         public void ParsekRemovalDieSites_AreGuardedForStockContracts(string relPath, int expectedSites)
         {

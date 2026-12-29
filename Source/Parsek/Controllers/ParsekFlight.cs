@@ -467,6 +467,9 @@ namespace Parsek
 
             // Orbit fields
             public long orbitCacheKey;
+            // The orbit the ghost was placed on. The re-apply reads this one, never the kept orbits: another
+            // launch of the same row can stand on the same leg with an orbit of its own.
+            public Orbit orbit;
             public double orbitUT;
             // The coast lead the orbit was read with (LoopTurnBack.CoastLeadSeconds): the re-apply
             // reads the orbit at OrbitDrawUT, and orbitUT stays the recorded UT.
@@ -584,6 +587,10 @@ namespace Parsek
         // Auto-record: EVA from pad triggers recording after vessel switch completes
         internal bool pendingAutoRecord = false;
         internal PostSwitchAutoRecordState postSwitchAutoRecord;
+
+        // The ship the last vessel change (or this scene's flight-ready) named, to tell a change that
+        // names it again from a switch (IsRepeatedVesselChangeOnThePad).
+        internal uint lastVesselChangePid;
 
         // Boarding confirmation via onCrewBoardVessel
         internal uint pendingBoardingTargetPid; // vessel PID from onCrewBoardVessel, 0 = none
@@ -820,6 +827,9 @@ namespace Parsek
         // Who sits in which seat of the loaded tree vessels, for the cabin view alone.
         internal CrewSeatingTracker crewSeating;
 
+        // Which kerbals a crew mod took out of a loaded tree vessel alive, for the crew end states.
+        internal CrewTakenOutTracker crewTakenOut;
+
         // #267: reentrancy guard for RestoreActiveTreeFromPending / ForVesselSwitch.
         // Set at coroutine entry, cleared in finally. Guards OnVesselSwitchComplete,
         // OnVesselWillDestroy, and FinalizeTreeOnSceneChange from mutating activeTree /
@@ -1015,6 +1025,7 @@ namespace Parsek
         internal FarWatchController farWatch;
         // The ghost sampler of an automation run (GhostSampleLog.EnvVarName), null in every other game.
         private readonly GhostSampler ghostSampler = GhostSampler.Create();
+        private readonly GhostCables ghostCables = new GhostCables(GhostVisualBuilder.FindGhostPartTransform);
         internal WatchModeController WatchModeForSampler => watchMode;
         // The watch warp cap (design-far-watch.md 8.6): near and far watch alike.
         private WatchWarpCapController watchWarpCap;
@@ -1130,6 +1141,7 @@ namespace Parsek
         void OnPartUndock(Part undockedPart) => SplitBrancher.OnPartUndock(undockedPart);
         void OnVesselsUndocking(Vessel oldVessel, Vessel newVessel) =>
             SplitBrancher.OnVesselsUndocking(oldVessel, newVessel);
+        private void OnVesselCreateForGunShot(Vessel created) => SplitBrancher.OnVesselCreate(created);
         // Always subscribed: a decouple of the post-switch watched vessel while nothing records.
         // And a piece off any ship: a recorded ship is not lost while a piece of it stands.
         private void OnDecoupleNewVesselForPostSwitchWatch(Vessel originalVessel, Vessel newVessel)
@@ -1392,6 +1404,7 @@ namespace Parsek
             GameEvents.onVesselChange.Add(OnVesselSwitchComplete);
             GameEvents.onVesselSwitchingToUnloaded.Add(OnVesselSwitchingToUnloaded);
             GameEvents.onVesselWasModified.Add(OnVesselWasModified);
+            GameEvents.onVesselCreate.Add(OnVesselCreateForGunShot);
             GameEvents.onTimeWarpRateChanged.Add(OnTimeWarpRateChanged);
             MergeDialog.OnTreeCommitted += OnTreeCommittedFromMergeDialog;
             GameEvents.afterFlagPlanted.Add(OnAfterFlagPlanted);
@@ -1403,6 +1416,8 @@ namespace Parsek
             scienceHoldings.Subscribe();
             crewSeating = new CrewSeatingTracker();
             crewSeating.Subscribe();
+            crewTakenOut = new CrewTakenOutTracker();
+            crewTakenOut.Subscribe();
 
             CaptureFreshRolloutVesselPidIfApplicable();
 
@@ -1566,6 +1581,7 @@ namespace Parsek
             HandleAltitudeBoundarySplit();
             HandleSoiChangeSplit();
             HandleTreeBackgroundFlush();
+            SplitBrancher.RecordFiredShots("update");
 
             // Background recorder: update on-rails background vessels, split checks, TTL
             if (backgroundRecorder != null)
@@ -1603,6 +1619,7 @@ namespace Parsek
             // a split is being processed, so the vessel -> recording map is settled).
             scienceHoldings?.Tick(activeTree, recorder, Time.realtimeSinceStartup, Time.frameCount);
             crewSeating?.Tick(activeTree, recorder, Time.realtimeSinceStartup, Time.frameCount);
+            crewTakenOut?.Tick(activeTree, recorder, Time.realtimeSinceStartup, Time.frameCount);
 
             HandleInput();
 
@@ -1683,6 +1700,7 @@ namespace Parsek
             }
             if (action != GhostCameraPreCullAction.RunAndConsume)
             {
+                DrawGhostCables(frame);
                 watchMode.PlaceMountedCameraForPicture(camera);
                 return;
             }
@@ -1691,7 +1709,17 @@ namespace Parsek
             PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.CameraPreCull);
             PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.CameraPreCull);
             ghostPosEntries.Clear();
+            DrawGhostCables(frame);
             watchMode.PlaceMountedCameraForPicture(camera);
+        }
+
+        /// <summary>Once a frame, with the ghosts where this frame's picture shows them.</summary>
+        private void DrawGhostCables(int frame)
+        {
+            // Not the camera being culled: the first one is a sky camera, which stands near the scene's origin.
+            Camera camera = FlightCamera.fetch != null ? FlightCamera.fetch.mainCamera : null;
+            if (engine != null && frame == ghostLateUpdateReapplyFrame)
+                ghostCables.Draw(engine.ghostStates, engine.overlapGhosts, PlaybackRows.All, camera, frame);
         }
 
         /// <summary>
@@ -1841,6 +1869,7 @@ namespace Parsek
             if (inertForGameMode)
                 return; // never subscribed, never became Instance (S9 game-mode gate)
             Instance = null;
+            BorrowedFocus.Reset("flight-destroy");
             PostPhysicsPoseCache.Clear();
             TimeJumpManager.DropPendingPlacement("scene-change");
             // #267: clear the static restore-reentrancy guard. The restore coroutines
@@ -1856,9 +1885,11 @@ namespace Parsek
             restoringActiveTree = false;
             ParsekLog.Info("Flight", "OnDestroy: cleaning up ParsekFlight");
             Camera.onPreCull -= OnCameraPreCull;
+            ghostCables.Clear();
             GhostRenderTrace.ExpectedAttitudeSource = null;
             scienceHoldings?.Unsubscribe();
             crewSeating?.Unsubscribe();
+            crewTakenOut?.Unsubscribe();
             // First, before anything below can throw: a dead instance left on these static
             // events would run ahead of the next scene's ParsekFlight and abort its reindex.
             RecordingStore.CommittedRecordingRemoving -= OnCommittedRecordingRemoving;
@@ -1994,6 +2025,7 @@ namespace Parsek
             GameEvents.onVesselChange.Remove(OnVesselSwitchComplete);
             GameEvents.onVesselSwitchingToUnloaded.Remove(OnVesselSwitchingToUnloaded);
             GameEvents.onVesselWasModified.Remove(OnVesselWasModified);
+            GameEvents.onVesselCreate.Remove(OnVesselCreateForGunShot);
             GameEvents.onTimeWarpRateChanged.Remove(OnTimeWarpRateChanged);
             MergeDialog.OnTreeCommitted -= OnTreeCommittedFromMergeDialog;
             GameEvents.afterFlagPlanted.Remove(OnAfterFlagPlanted);
@@ -2115,6 +2147,9 @@ namespace Parsek
             farWatch?.Tick();
         }
 
+        /// <summary>A mod lifted this ship and set it down again: its recording goes on from here.</summary>
+        internal void OnShipReleasedByMod(uint pid) => backgroundRecorder?.ResumeAfterModHold(pid);
+
         void OnVesselSwitchingForFarWatch(Vessel from, Vessel to)
         {
             // First: the hand-over reads stock's own camera.
@@ -2126,7 +2161,7 @@ namespace Parsek
         /// <summary>The far-watch entry inputs (design 8.3 pending windows, scene and vessel).</summary>
         internal FarWatchEntryInputs BuildFarWatchEntryInputs(int recordingIndex, bool alreadyActive, bool follow)
         {
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             IReadOnlyList<Recording> committed = PlaybackRows.All;
             bool ghostResolvable = recordingIndex >= 0 && recordingIndex < committed.Count
                 && committed[recordingIndex] != null
@@ -2151,6 +2186,7 @@ namespace Parsek
                 TimeJumpPlacementArmed = TimeJumpManager.HasPendingPlacement,
                 TimeJumpPlacementWatched = TimeJumpManager.HasWatchedPlacement,
                 RestoringActiveTree = restoringActiveTree,
+                FocusBorrowed = BorrowedFocus.IsLent || BorrowedFocus.HoldsShips,
                 ShipPhysicsHold = active != null && active.HoldPhysics,
                 ReFlyActive = ParsekScenario.Instance != null && ParsekScenario.Instance.ActiveReFlySessionMarker != null,
                 GhostResolvable = ghostResolvable,
@@ -2374,6 +2410,9 @@ namespace Parsek
 
         // Watch mode reads the far watch through the host only (it names no far-watch type).
         internal bool IsFarWatchRunningForWatch => farWatch != null && farWatch.IsRunning;
+
+        /// <summary>A far watch runs, or the hand-back after it still has work on the player's ship.</summary>
+        internal bool FarWatchHoldsPlayerShip => farWatch != null && (farWatch.IsRunning || farWatch.HandbackIsUnfinished);
         /// <summary>A near or far watch drives the flight camera: no other mod may take it.</summary>
         internal bool HoldsFlightCameraForWatch => (watchMode != null && watchMode.IsWatchingGhost) || IsFarWatchRunningForWatch;
         internal void ReleaseShipHullCameraForFarWatch() => watchMode.ReleaseShipHullCamera("far-watch-start");
@@ -2387,7 +2426,7 @@ namespace Parsek
         internal void OnCameraToolsReverted() { if (!sceneChangeInProgress) watchMode.OnCameraToolsReverted(); }
         /// <summary>The watched ship's chosen mounted camera, for the seam's vkey probe.</summary>
         internal void ReadMountedCameraForSeam(out string name, out int index, out int count) => watchMode.ReadMountedCameraForSeam(out name, out index, out count);
-        internal bool TryTurnCabinHeadForSeam(string direction, out float pitch, out float yaw) => watchMode.TryTurnCabinHeadForSeam(direction, out pitch, out yaw);
+        internal bool TryTurnHeadForSeam(string direction, out float pitch, out float yaw) => watchMode.TryTurnHeadForSeam(direction, out pitch, out yaw);
         internal bool IsFarWatchSoiTurnActive => farWatch != null && farWatch.IsRunning && farWatch.IsSoiTurnActive;
         internal bool IsRewatchCurtainDrawnForWatch => farWatch != null && farWatch.IsRewatchCurtainDrawn;
 
@@ -2427,6 +2466,8 @@ namespace Parsek
         internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;
         internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride, bool suppressAutoMode)
             => watchMode.ApplyCarriedWatchCameraModeForFarWatch(mode, userOverride, suppressAutoMode);
+        internal WatchMountedCamera ReadMountedCameraForFarWatch(out float fov) => watchMode.ReadMountedCameraForFarWatch(out fov);
+        internal void ResumeMountedCameraForFarWatch(WatchMountedCamera camera, float fov) => watchMode.ResumeMountedCameraForFarWatch(camera, fov);
 
         internal float ReadShipZoomForFarWatch(FlightCamera cam, Vessel ship)
             => watchMode.ReadShipZoom(cam, ship, "far-watch");
@@ -2495,7 +2536,7 @@ namespace Parsek
 
             // Also propagate to pending split recorder — joint break may have already
             // moved recorder to pendingSplitRecorder (making recorder null)
-            if (pendingSplitRecorder != null && v == FlightGlobals.ActiveVessel
+            if (pendingSplitRecorder != null && v == BorrowedFocus.FlownVessel()
                 && !pendingSplitRecorder.VesselDestroyedDuringRecording)
             {
                 pendingSplitRecorder.VesselDestroyedDuringRecording = true;
@@ -2514,7 +2555,7 @@ namespace Parsek
                 hasActiveTree: activeTree != null,
                 isRecording: recorder != null && recorder.IsRecording,
                 vesselDestroyedDuringRecording: recorder != null && recorder.VesselDestroyedDuringRecording,
-                isActiveVessel: v == FlightGlobals.ActiveVessel,
+                isActiveVessel: v == BorrowedFocus.FlownVessel(),
                 shouldDeferForTree: shouldDefer,
                 treeDestructionDialogPending: treeDestructionDialogPending);
 
@@ -3424,7 +3465,8 @@ namespace Parsek
             switch (FarWatchShipLiveness.ChooseDistanceSource(running, ship != null))
             {
                 case FarWatchShipDistanceSource.EngineDistance:
-                    return gs.lastDistance > 0 ? gs.lastDistance : double.NaN;
+                    return gs.lastDistance > 0 && !FarWatchDecisions.IsUnknownDistance(gs.lastDistance)
+                        ? gs.lastDistance : double.NaN;
                 case FarWatchShipDistanceSource.NoShip:
                     ParsekLog.VerboseRateLimited("FarWatch", "ghost-ship-distance-no-ship",
                         string.Format(System.Globalization.CultureInfo.InvariantCulture,
@@ -3830,11 +3872,7 @@ namespace Parsek
         internal static Func<DateTime> NowProviderForTesting;
 
         // Cache to avoid reconstructing Orbit objects every frame
-        internal Dictionary<long, Orbit> orbitCache = new Dictionary<long, Orbit>();
-        // The elements each orbitCache entry was built from (same keys); a key whose segment
-        // changed under it (a re-aimed loop window) rebuilds instead of reusing the old conic.
-        internal readonly Dictionary<long, OrbitCacheElements> orbitCacheSources =
-            new Dictionary<long, OrbitCacheElements>();
+        internal FlightOrbitCache orbitCache = new FlightOrbitCache();
 
         // Tracks which (recording index, anchor PID) combos have been logged for loop-relative playback start.
         internal readonly HashSet<long> loggedRelativeStart = new HashSet<long>();
@@ -3970,6 +4008,9 @@ namespace Parsek
         internal string WatchedIdentityGuidForPolicy => watchMode != null
             ? watchMode.WatchedIdentityGuid
             : null;
+        internal int KerbalRowForWarpForPolicy(int watchedIndex, double currentUT) => watchMode != null
+            ? watchMode.KerbalRowForWarp(watchedIndex, currentUT)
+            : -1;
         internal string DescribeWatchFocusForLogs() => watchMode != null
             ? watchMode.DescribeWatchFocusForLogs()
             : "watch=uninitialized";

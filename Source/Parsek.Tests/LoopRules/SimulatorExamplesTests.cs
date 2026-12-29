@@ -131,7 +131,7 @@ namespace Parsek.Tests.LoopRules
             int thunks = Regex.Matches(list, @"\(\)\s*=>").Count;
             Assert.True(thunks == found.Count, "read " + found.Count + " of " + thunks + " examples");
             // Those of another planet system stand between them: their numbers are not counted here.
-            return found.Cast<Match>().Where(m => m.Groups["planets"].Value != "\"opm\"").Select(m => new KeyValuePair<string, string>(m.Groups["name"].Value, m.Groups["stops"].Value)).ToList();
+            return found.Cast<Match>().Where(m => !m.Groups["planets"].Value.StartsWith("\"", StringComparison.Ordinal)).Select(m => new KeyValuePair<string, string>(m.Groups["name"].Value, m.Groups["stops"].Value)).ToList();
         }
 
         // catches: an example added to the simulator, renamed or moved without a flight or a reason here.

@@ -38,24 +38,50 @@ namespace Parsek.Tests.LoopRules
             string save = Var("SAVE");
             if (string.IsNullOrEmpty(save))
                 return;
-            if (Var("DRY") is string dry && dry.Length > 0)
-            {
-                using (LoopWorld world = LoopWorld.Stock())
-                using (var samples = new StreamWriter(Var("SAMPLES")))
-                {
-                    Dictionary<string, Mission> missions = CareerLoopSweepTests.Load(save, world, out double now);
-                    RecordingTree flown = RecordingStore.CommittedTrees.Single(t => t.Id.StartsWith(Var("TREE"), StringComparison.Ordinal));
-                    UndockStationHalfTests.LoadSnapshots(save, flown);
-                    string tree = flown.Id;
-                    LoopFlight looped = Var("ROUTE") == "1" ? Route(world, tree, now) : CareerLoopSweepTests.Looped(world, tree, missions, now);
-                    Assert.Null(looped.Refusal);
-                    LoopCheck.WithUnitysTurns(world, () => new DryGhostSamples(world, looped, samples).Replay().Loop(int.Parse(dry)));
-                }
-                LoopFlight.ResetProduct();
-            }
             using (var to = new StreamWriter(Var("OUT")))
-                GhostExpectations.Write(save, Var("SAMPLES"), Var("TREE"), to);
+                if (Var("DRY") is string dry && dry.Length > 0)
+                    using (var samples = new StreamWriter(Var("SAMPLES")))
+                        samples.Write(Dry(save, Var("TREE"), int.Parse(dry), Var("ROUTE") == "1", to));
+                else
+                    GhostExpectations.Write(save, Var("SAMPLES"), Var("TREE"), to);
         }
+
+        // The samples the calculated flight of a save would give, and what is expected of them, from one load: the next one names the
+        // halves of a recording it cuts in two anew.
+        private static string Dry(string save, string treePrefix, int launches, bool route, TextWriter expected)
+        {
+            var samples = new StringWriter();
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                Dictionary<string, Mission> missions = CareerLoopSweepTests.Load(save, world, out double now, treePrefix);
+                string tree = RecordingStore.CommittedTrees.Single(t => t.Id.StartsWith(treePrefix, StringComparison.Ordinal)).Id;
+                LoopFlight looped = route ? Route(world, tree, now) : CareerLoopSweepTests.Looped(world, tree, missions, now);
+                Assert.Null(looped.Refusal);
+                LoopCheck.WithUnitysTurns(world, () => new DryGhostSamples(world, looped, samples).Replay().Loop(launches));
+                GhostExpectations.WriteFromStore(world, Rows(samples), tree, expected);
+            }
+            return samples.ToString();
+        }
+
+        // catches: the halves of a recording that the pass of a load cuts in two (this save has three such cuts) known by one id in
+        // the samples and by another in what is expected of them, and halves whose parts nothing is said of.
+        [Fact]
+        public void TheDrySamples_OfASaveTheLoadCutsAnew_AreTheRecordingsTheExpectationsName()
+        {
+            string save = Path.Combine(FixtureCorpus.HarnessSavesRoot(), MunLanding);
+            var said = new StringWriter();
+            List<Dictionary<string, object>> samples = Rows(new StringWriter(new System.Text.StringBuilder(Dry(save, "0da2", 1, false, said)))), expected = Rows(said);
+            HashSet<string> onFile = new HashSet<string>(RecordingIdsOf(save));
+            List<string> drawn = samples.Where(r => Text(r, "k") == "g").Select(r => Text(r, "id")).Distinct().ToList();
+            Assert.Contains(drawn, id => !onFile.Contains(id));
+            HashSet<string> named = new HashSet<string>(expected.Where(r => Text(r, "k") == "x").Select(r => Text(r, "id")));
+            Assert.All(drawn, id => Assert.Contains(id, named));
+            Assert.All(RecordingStore.CommittedRecordings.Where(r => drawn.Contains(r.RecordingId)), r => Assert.NotNull(GhostExpectations.PartsLeft(r, r.StartUT)));
+            Assert.Equal(drawn.Count, RecordingStore.CommittedRecordings.Count(r => drawn.Contains(r.RecordingId)));
+        }
+
+        private static IEnumerable<string> RecordingIdsOf(string save)
+            => FixtureCorpus.ScenarioNode(save).GetNodes("RECORDING_TREE").SelectMany(t => t.GetNodes("RECORDING")).Select(r => r.GetValue("recordingId"));
 
         // As the lane makes it: created and started at the save's own time.
         private static LoopFlight Route(LoopWorld world, string tree, double now)
@@ -144,6 +170,89 @@ namespace Parsek.Tests.LoopRules
             Assert.True(read > 200 && onJoint * 4 < read, "ghosts read: " + read + ", on a joint: " + onJoint);
             Assert.True(onRecording > 50, "held to the recorded points and orbits: " + onRecording);
             Assert.Equal(stations > 0.0, said.Any(r => Number(r, "beside") > 0.0));
+        }
+
+        // catches: a place expected on the bare orbit, the way of the ship's centre of mass, where the game draws the ghost at the place
+        // of its root part (OrbitPointJoin): metres off on every coast of a ship that is longer on one side of its root.
+        [Theory]
+        [InlineData(MunLanding)]
+        [InlineData(EvaFlight)]
+        public void OnAnOrbit_TheExpectedPlace_IsJoinedToThePointsBesideIt(string fixture)
+        {
+            (List<Dictionary<string, object>> samples, List<Dictionary<string, object>> said) = Both(fixture);
+            Dictionary<string, double> radius = samples.Where(r => Text(r, "k") == "body").ToDictionary(r => Text(r, "name"), r => Number(r, "radius"));
+            var drawn = samples.Where(r => Text(r, "k") == "g" && !(Number(r, "c") >= 0.0)).ToLookup(r => (Number(r, "n"), Text(r, "id")));
+            double farthest = 0.0;
+            int read = 0;
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight.Fixture(world, fixture);
+                world.SpinBodies();
+                foreach (Dictionary<string, object> x in said.Where(r => Text(r, "k") == "x" && !(Number(r, "c") >= 0.0) && Text(r, "rsrc") == "orbit" && Number(r, "j") > 0.01))
+                {
+                    double ut = Number(x, "rut");
+                    Recording rec = RecordingStore.CommittedRecordings.First(r => r.RecordingId == Text(x, "id"));
+                    OrbitSegment? on = TrajectoryMath.FindOrbitSegment(rec.OrbitSegments, ut);
+                    Dictionary<string, object> g = drawn[(Number(x, "n"), Text(x, "id"))].SingleOrDefault();
+                    if (!on.HasValue || on.Value.isPredicted || g == null || on.Value.bodyName != Text(x, "rbody"))
+                        continue;
+                    Vector3d bare = GhostExpectations.Ground(world, on.Value.bodyName, world.OrbitPos(on.Value, ut), ut);
+                    var stored = new Dictionary<string, object> { ["lat"] = bare.x, ["lon"] = bare.y, ["alt"] = bare.z };
+                    double r0 = radius[on.Value.bodyName];
+                    // The game's own drawing and the recording read by hand, each with the join. After 80 years of the save's clock the turn of a planet is exact to 1e-7 degrees.
+                    double off = Apart(g, "", x, "r", r0);
+                    Assert.True(off <= 0.1 + 2e-9 * (r0 + Number(x, "ralt")), string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "{0:F3} m apart at {1:F6} (drawn {2:F6}), {3:F0} m from {4}: lat {5:E2} lon {6:E2} alt {7:F3}", off, ut, Number(g, "rut"),
+                        r0 + Number(x, "ralt"), on.Value.bodyName, Number(g, "lat") - Number(x, "rlat"), Number(g, "lon") - Number(x, "rlon"), Number(g, "alt") - Number(x, "ralt")));
+                    // What the join may move, by how far out the ship is: 1700 m round the Sun, about the ship's own reach near a planet.
+                    double moved = Apart(stored, "", x, "r", r0);
+                    Assert.InRange(moved, 0.0, OrbitPointJoin.ShipReachMeters + 1.01 * OrbitPointJoin.MaxAngleRad * (r0 + Number(x, "ralt")));
+                    farthest = Math.Max(farthest, moved);
+                    read++;
+                }
+            }
+            Assert.True(read > 20, "read on an orbit: " + read);
+            Assert.True(farthest > 0.5, "the join moved nothing: " + farthest);
+        }
+
+        private static Recording Flight(string id, double from, double to, TerminalState ends, uint ship = 7) => new Recording
+        {
+            RecordingId = id, VesselName = id, VesselPersistentId = ship, TerminalStateValue = ends, ExplicitStartUT = from, ExplicitEndUT = to,
+        };
+
+        // catches: a ship that vanishes between two of its flights and is not asked for, and one asked for that crashed, that nothing takes
+        // on, or that was flown again.
+        [Fact]
+        public void AShipWaits_BetweenTwoOfItsRecordings()
+        {
+            string Of(params Recording[] all) => string.Join(" ", GhostExpectations.WaitsOf(all).Select(w => w.Rec.RecordingId + ">" + w.Next.RecordingId));
+            Recording later = Flight("later", 500, 600, TerminalState.Destroyed);
+            foreach (TerminalState ends in new[] { TerminalState.Landed, TerminalState.Splashed, TerminalState.Orbiting })
+                Assert.Equal("first>later", Of(later, Flight("first", 100, 200, ends)));
+            Assert.Equal("", Of(Flight("first", 100, 200, TerminalState.Destroyed), later));
+            Assert.Equal("", Of(Flight("first", 100, 200, TerminalState.Landed)));
+            Assert.Equal("", Of(Flight("first", 100, 200, TerminalState.Landed, ship: 8), later));
+            Assert.Equal("", Of(Flight("first", 100, 499.5, TerminalState.Landed), later));
+            Assert.Equal("first>second second>later", Of(Flight("first", 100, 200, TerminalState.Landed), Flight("second", 300, 400, TerminalState.Landed), later));
+            Assert.Equal("", Of(Flight("first", 100, 200, TerminalState.Landed), Flight("again", 150, 300, TerminalState.Destroyed), later));
+            Recording taken = Flight("first", 100, 200, TerminalState.Landed, ship: 8);
+            taken.TerminalSpawnSupersededByRecordingId = "later";
+            Assert.Equal("first>later", Of(taken, later));
+        }
+
+        // catches: a rover that another mission's rover docks with later, called wrongly drawn while it waits, and not missed when it is gone.
+        [Fact]
+        public void AShipWaits_ForARecordingOfAnotherMission()
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight.Fixture(world, "rover-relay-recorded");
+                List<Recording> all = RecordingStore.CommittedRecordings.ToList();
+                (Recording rec, Recording next) = GhostExpectations.WaitsOf(all).Single(w => w.Rec.RecordingId.StartsWith("073a1e", StringComparison.Ordinal));
+                Assert.StartsWith("e17577", next.RecordingId);
+                Assert.NotEqual(rec.TreeId, next.TreeId);
+                Assert.DoesNotContain(GhostExpectations.WaitsOf(all.Where(r => r.TreeId == rec.TreeId)), w => w.Rec == rec);
+            }
         }
 
         // catches: a place read in between along the ground, 34 m above the straight line the ship is drawn on low over a small moon.

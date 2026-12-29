@@ -35,8 +35,9 @@ namespace Parsek
         internal const double PhysicsBubbleMeters = 2300.0;
 
         /// <summary>
-        /// Flight-scene ghost visual range boundary. Beyond this, the mesh is hidden
-        /// and only logical playback / map presence remains.
+        /// Flight-scene ghost visual range boundary: beyond this only logical playback / map
+        /// presence remains. The mesh of a ghost nobody watches is hidden much nearer, from
+        /// <see cref="GhostFlight.LoopSimplifiedMeters"/> on.
         /// </summary>
         internal const double GhostVisualRangeMeters = 120000.0;
 
@@ -112,6 +113,23 @@ namespace Parsek
             /// least this far above the PQS terrain height.
             /// </summary>
             internal const double InBubbleTerrainClearanceMeters = 0.5;
+
+            /// <summary>Below this altitude a ghost is always held to the ground, whatever the body's terrain is
+            /// said to reach.</summary>
+            internal const double TerrainClampLeastCeilingMeters = 10000.0;
+
+            /// <summary>
+            /// The altitude above which a ghost is not held to the ground: nothing it could stand on or sink into
+            /// is that high. <paramref name="maxTerrainAltitudeMeters"/> is the body's own highest terrain
+            /// (<c>OrbitClearance.ResolveMaxTerrainAltitude</c>), 0 when unknown: Bop's peaks pass 20 km in the
+            /// stock system, and a rescaled Kerbin's pass 10. The room above it is for a ghost whose origin stands
+            /// high over the ground it was recorded on.
+            /// </summary>
+            internal static double ResolveTerrainClampCeiling(double maxTerrainAltitudeMeters)
+                => double.IsNaN(maxTerrainAltitudeMeters) || double.IsInfinity(maxTerrainAltitudeMeters)
+                    ? TerrainClampLeastCeilingMeters
+                    : System.Math.Max(TerrainClampLeastCeilingMeters,
+                        maxTerrainAltitudeMeters + GroundedGhostMaxSnapClearanceMeters);
 
             internal static double ComputeTerrainClearance(double distanceToVesselMeters)
             {

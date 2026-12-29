@@ -89,6 +89,8 @@ namespace Parsek
             List<OrbitSegment> flown = ResolveFlownMapOrbitSegments(
                 committedIndex, recordingId, recorded, liveCurrentUT, unit, copyCycle, out windowIndex);
             List<OrbitSegment> leaving = GhostPlaybackLogic.LeaveOf(loopUnits, committedIndex, liveCurrentUT, copyCycle)?.OrbitsOf(flown);
+            long launch = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
+            leaving = GhostPlaybackLogic.WayOutOf(loopUnits, unit, recordingId, leaving ?? flown, launch)?.Orbits ?? leaving;
             if (leaving == null || ReferenceEquals(leaving, flown))
                 return flown;
             if (windowIndex < 0 && !GhostPlaybackLogic.TryResolveCycle(unit, liveCurrentUT, copyCycle, out windowIndex))
@@ -143,6 +145,10 @@ namespace Parsek
             return recorded; // no heliocentric leg / window miss / pre-first-window -> faithful (windowIndex = -1)
         }
 
+        /// <summary>The answer of <see cref="AimedOrbitAt"/> for a launch on orbits of its own that has none at a time where
+        /// the recorded one would place the marker, far from it: the marker keeps to the samples. It names no body.</summary>
+        internal static readonly OrbitSegment NoOrbitOfItsOwn = default(OrbitSegment);
+
         /// <summary>
         /// The orbit the drawn launch of member <paramref name="committedIndex"/> flies at recorded time
         /// <paramref name="sampleUT"/> when that launch is aimed again and has an orbit there: the one the map
@@ -151,7 +157,8 @@ namespace Parsek
         /// <paramref name="copyCycle"/> is an overlapping copy's own launch. Null for every launch drawn as
         /// recorded, and where the aimed one has no orbit (a climb, a burn, a landing), which is drawn from the
         /// samples. A ship that circles between burns answers null: its marker is carried round that orbit
-        /// by the loop turn-back (<see cref="LoopTurnBack.Circling"/>).
+        /// by the loop turn-back (<see cref="LoopTurnBack.Circling"/>). Where only the recorded flight has an orbit over a
+        /// moment its samples left out, the answer is <see cref="NoOrbitOfItsOwn"/>.
         /// </summary>
         internal static OrbitSegment? AimedOrbitAt(
             int committedIndex, Recording rec, double sampleUT, double liveUT,
@@ -166,8 +173,21 @@ namespace Parsek
                 || (copyCycle == GhostPlaybackLogic.PrimaryCopyCycle
                     && GhostPlaybackLogic.TryGetCirclingOrbit(committedIndex, rec, liveUT, sampleUT, loopUnits, out LoopCircling _)))
                 return null;
+            return AimedOrbitAmong(rec, drawn, sampleUT, GhostPlaybackLogic.OrbitsLeftOnOf(loopUnits, committedIndex, rec, liveUT, copyCycle));
+        }
+
+        /// <summary><see cref="AimedOrbitAt"/> of a launch of <paramref name="rec"/> on the orbits <paramref name="drawn"/>, which
+        /// begins its ways down on <paramref name="leftOn"/> (<see cref="OrbitAcrossShortHole.LeftOnOf"/>). Pure.</summary>
+        internal static OrbitSegment? AimedOrbitAmong(Recording rec, List<OrbitSegment> drawn, double sampleUT, List<OrbitSegment> leftOn = null)
+        {
             int i = TrajectoryMath.FindOrbitSegmentIndex(drawn, sampleUT);
-            return i >= 0 && TrajectoryMath.HasUsableOrbitSegmentElements(drawn[i]) ? drawn[i] : (OrbitSegment?)null;
+            if (i >= 0)
+                return TrajectoryMath.HasUsableOrbitSegmentElements(drawn[i]) ? drawn[i] : (OrbitSegment?)null;
+            // Over a moment the recording left out beside that orbit too.
+            if (OrbitAcrossShortHole.TryFind(rec.TrackSections, drawn, sampleUT, out OrbitSegment acrossHole, out _, out int beside, leftOn)
+                && !ShortCheckpointBridge.IsShortCheckpointBridge(rec.TrackSections, beside))
+                return OrbitAcrossShortHole.OnTheMap(acrossHole, rec.TrackSections, beside, sampleUT);
+            return OrbitAcrossShortHole.TryFind(rec, sampleUT, out _, out _, out _) ? NoOrbitOfItsOwn : (OrbitSegment?)null;
         }
 
         /// <summary>
@@ -1311,7 +1331,10 @@ namespace Parsek
         {
             ulong flown = ResolveFlownWindowDigest(committedIndex, recordingId, recorded, loopUnits, windowIndex);
             StationLeaveCoast leave = windowIndex < 0 ? null : GhostPlaybackLogic.LeaveOf(loopUnits, committedIndex, liveUT, copyCycle);
-            return leave == null ? flown : unchecked(flown * 1099511628211UL ^ leave.Digest) | 1UL;
+            flown = leave == null ? flown : unchecked(flown * 1099511628211UL ^ leave.Digest) | 1UL;
+            ulong wayOut = windowIndex >= 0 && loopUnits?.WaysOut != null && loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
+                ? GhostPlaybackLogic.WayOutDigest(loopUnits, unit, recorded, windowIndex) : 0UL;
+            return wayOut == 0UL ? flown : unchecked(flown * 1099511628211UL ^ wayOut) | 1UL;
         }
 
         private static ulong ResolveFlownWindowDigest(

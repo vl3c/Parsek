@@ -224,6 +224,11 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>Where a surface stands with no deflection: a flap where its pose last put it.</summary>
+        internal static Quaternion ControlSurfaceRest(ControlSurfaceGhostInfo c, int index)
+            => c.flap == null || double.IsNaN(c.flap.writtenValue)
+                ? c.neutralRotations[index] : ModPoseRotation(c.flap, c.flap.writtenValue);
+
         /// <summary>
         /// Restores every synthesized transform to the neutral pose captured at build time. Called
         /// on a loop cycle (step 3g) — <see cref="ResetForLoopCycle"/> can zero the numbers but not
@@ -263,7 +268,7 @@ namespace Parsek
                     for (int t = 0; t < c.surfaceTransforms.Count && t < c.neutralRotations.Count; t++)
                     {
                         if (c.surfaceTransforms[t] == null) continue;
-                        c.surfaceTransforms[t].localRotation = c.neutralRotations[t];
+                        c.surfaceTransforms[t].localRotation = ControlSurfaceRest(c, t);
                         restored++;
                     }
                 }
@@ -278,6 +283,7 @@ namespace Parsek
                     s.currentAngleDegrees = 0f;
                     s.hasAimed = false;
                     s.pivotTransform.localRotation = s.neutralRotation;
+                    RestoreSunPitch(s.pitch);
                     restored++;
                 }
             }
@@ -294,6 +300,11 @@ namespace Parsek
                     if (loop == null) continue;
                     loop.active = false;
                     loop.activeSinceUT = 0.0;
+                    if (loop.colorClip != null && loop.colorClip.writtenPosition != 0.0)
+                    {
+                        WriteModClip(loop.colorClip, 0.0);
+                        restored++;
+                    }
                     if (loop.transforms == null) continue;
                     for (int t = 0; t < loop.transforms.Count; t++)
                     {
@@ -307,9 +318,11 @@ namespace Parsek
                 }
             }
 
+            restored += RestoreConverterClips(synth);
             restored += RestoreModSpins(synth);
+            ForgetSpawnModLamps(state);
             restored += RestoreModClips(synth);
-            restored += RestoreModPoses(synth);
+            restored += RestoreModPoses(state, synth);
 
             if (restored > 0)
                 ParsekLog.VerboseRateLimited("GhostVisual", "loop-synth-restore",
@@ -337,6 +350,7 @@ namespace Parsek
             // the re-seed guard would freeze every drill in the scene for the whole of a sustained
             // time warp — precisely the situation a mining base is usually watched in.
             DriveConverterLoops(state, synth, currentUT);
+            DriveConverterClips(state, synth, currentUT);
             // The same shape: a pure function of the UT.
             DriveModSpins(state, synth, currentUT);
             DriveModClips(state, synth, currentUT);
@@ -385,6 +399,7 @@ namespace Parsek
 
             DriveSynthesizedGimbals(state, synth, rate, deltaSeconds);
             DriveSynthesizedControlSurfaces(state, synth, rate, deltaSeconds);
+            if (synth.modPoses != null) SteerModPoses(synth, rate, IsGhostInAtmosphere(state), deltaSeconds);
             DriveSunTracking(state, synth, deltaSeconds);
         }
 
@@ -452,10 +467,11 @@ namespace Parsek
                 if (loop == null || !loop.active) continue;
                 // The part is still folding out, and that clip owns the pieces.
                 if (loop.followsDeploy && currentUT < loop.activeSinceUT) continue;
-                if (loop.transforms == null || loop.transforms.Count == 0) continue;
+                if (loop.transforms == null || (loop.transforms.Count == 0 && loop.colorClip == null)) continue;
 
                 float phase = ComputeConverterLoopPhase(
                     currentUT, loop.activeSinceUT, loop.clipLengthSeconds);
+                if (loop.colorClip != null) WriteModClip(loop.colorClip, phase);
 
                 for (int t = 0; t < loop.transforms.Count; t++)
                 {
@@ -1227,7 +1243,7 @@ namespace Parsek
                 {
                     Transform tr = c.surfaceTransforms[t];
                     if (tr == null) continue;
-                    tr.localRotation = c.neutralRotations[t] * offset;
+                    tr.localRotation = ControlSurfaceRest(c, t) * offset;
                 }
             }
         }
@@ -1267,6 +1283,7 @@ namespace Parsek
                     // the same frame and make the retract judder. Drop the bookkeeping and let S2
                     // own the transform; the ease-back below is only for a panel that is stowed
                     // and static, where nothing else is writing it.
+                    ReleaseSunPitch(s.pitch);
                     if (IsDeployableTransitionRunningForTracker(state, s))
                     {
                         s.currentAngleDegrees = 0f;
@@ -1343,6 +1360,7 @@ namespace Parsek
                             "the pivot axis (a legitimate hold); a near-zero referencePerp is a " +
                             "frame bug", 30.0);
                     }
+                    DriveSunPitch(s, toSun, 0f, deltaSeconds);
                     continue;
                 }
 
@@ -1351,6 +1369,7 @@ namespace Parsek
                     SunTrackingSlewDegPerSec, deltaSeconds);
                 s.hasAimed = true;
                 ApplySunTrackingAngle(s);
+                DriveSunPitch(s, toSun, aim - s.currentAngleDegrees, deltaSeconds);
             }
         }
 

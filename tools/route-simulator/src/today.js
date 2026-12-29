@@ -875,7 +875,7 @@ const GAME = {
   },
   "next-station": {
     old: "Waits docked, then circles until the next station is in place, with up to 2% extra fuel. When the path turned with the station it leaves gets there sooner and the ship stays docked no longer, it waits docked for that instead, at least 10 seconds.",
-    st: "Built for a route round one body. A looped mission waits docked at every station for the next one, and never circles; of a stay longer than a lap it leaves out all but one lap first. While docked the ship stands on the real station's port and leaves from there, for routes and looped missions (not in flights recorded without a place beside the station).",
+    st: "Built for a route round one body. A looped mission waits docked at every station for the next one, and never circles; of a stay longer than a lap it leaves out all but one lap first. While docked the ship stands on the real station's port and leaves from there, for routes and looped missions (not in flights recorded without a place beside the station). When you turned that port since the recording, the ship docks where it is now.",
   },
   "orbit-to-landing": {
     old: "Waits until the station and the ground below are both back near their recorded places. Read from the code, not flown.",
@@ -898,7 +898,7 @@ const GAME = {
   },
   "planet-to-planet": {
     old: "A new path for every launch window, the cheapest one within 20% of the recorded flight time. Waits far out from the target until the place there fits. A flight that lands after a dock at a tilted or stretched station (level here) stays docked there until the landing place has come round.",
-    st: "The launch windows and the flight time are built, and the arrival at a station or a landing place without a wait, or docked at a tilted station until the landing place fits. Waiting in a flown orbit is not.",
+    st: "The launch windows and the flight time are built, and the arrival at a station or a landing place without a wait, or docked at a tilted station until the landing place fits. A flight that circled in a level orbit before it landed comes down within one lap. Waiting in a flown orbit for a station is not built.",
   },
   "station-to-planet": {
     old: "A new path for every launch window, the cheapest one within 20% of the recorded flight time. Waits far out from the target until the place there fits.",

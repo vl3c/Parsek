@@ -1422,11 +1422,13 @@ every install, changes nothing the lane judges, and keeps the lane out of a shar
 ```bash
 dotnet build ../Source/Parsek.Tests -m:2 -p:SkipKspDeploy=true
 python tools/compare_ghost_samples.py --samples results/<runId>_shots/parsek-ghost-samples.jsonl \
-    --log results/<runId>_shots/KSP.log --save <the save folder the run was staged from> --tree <start of the tree id> \
+    --log results/<runId>_shots/KSP.log --save results/<runId>_save --tree <start of the tree id> \
     --out ../../logs/investigations/<topic>
 ```
 
-It works for a loop, a supply route's flight, a rewatch and a flight replayed after a rewind, on any save. The C# test
+Give the save the run left behind: a load can cut a recording in two, and the second half then has a new id every time, which
+only that save shares with the samples (a run stopped before it saved left the staged one). A slim save ("Flights on a local
+fixture are kept slim") is refused until `rebuild_local_save.py` has put it together. It works for a loop, a supply route's flight, a rewatch and a flight replayed after a rewind, on any save. The C# test
 project first writes, for exactly the sampled frames, where the calculated flight and the recording have each ship
 (`GhostExpectationsTests`, about half a minute; the save is only read). A replay is held to the recording. A loop or
 route is held to the calculated flight, and a difference of that one from the recording counts as planned only when it is
@@ -1457,9 +1459,10 @@ calculated flight has. Beside the live station of a dock the place is `not measu
 was. **Parts:** as many must be drawn as the game counts on the ghost, that count is held to the recording (what the ship began with, less
 what its events drop or destroy; a recording without that count in the expectation file is `not measured`), and a loop draws as many as the rewatch did when both are in the samples; samples without
 the counts are `not measured`. **Hidden as too far away** is a fault for the watched ship and for one that should stand inside the range of
-a mesh (120 km) from the scene, else `not measured`; a ghost whose mesh is off has no place. A gap counts from the last frame a ghost was seen in to the
+a mesh (50 km, read from `ParsekConfig.cs`) from the scene, else `not measured`; a ghost whose mesh is off has no place. The first line of a ghost whose mesh comes on, or is said to be hidden, within a second is
+`not measured`. A gap counts from the last frame a ghost was seen in to the
 next one. A replay whose expected place the test project could only take from the product's own positioner (beside a real
-station) says so in a note. A note is also the end of a flight when it was watched to 16 s before it or nearer: a watch counts
+station) says so in a note. A note is also a ship that is still drawn at its end while the watch holds it there, and the end of a flight when it was watched to 16 s before it or nearer: a watch counts
 down to the end, so a lane leaves some seconds before, and the report says how many seconds nobody saw. Each launch needs good
 samples on both sides of its own liftoffs, landings, docks, undocks and edges of space; a burn, or a whole recording, that
 only another launch of the same samples was watched for is a note (`seen in another pass only`). The rewatch speaks for no
@@ -1478,6 +1481,13 @@ time that launch has it. `--plan` says what each pass stops for:
 | `short` (default, 2 launches) | every event but the burns; warped | every event; a coast that would fly above 50x is jumped, with one look at its middle when it is over 3000 s | liftoff, landing, dock, undock, edges of space and the end; every coast over 25 s is jumped |
 | `pilot` (3) | every event; warped | every event; warped | as `short`'s launch 1 |
 | `warp` (3) | every event; warped | the same | the same |
+| `ends` (2) | none | the end; the way there is jumped | the same |
+| `bodies` (2) | none | into and out of a body's space, landings and the end; the way there is jumped | the same |
+
+Behind an undock the watch is started again on the ship the lane goes on with, because the game stays with the vessel the watch
+was started on. No plan turns `ghostRenderTracing` on: its lines for every ghost and frame were nine tenths of a log of 1.6 GB, and
+the comparison reads none of them. The live check `loop-seam-teleport` needs that trace, so in these lanes the comparison alone
+looks for jumps.
 
 A jump loses nothing the comparison could read, because ghosts are hidden above 50x. It is not possible in a rewatch, and
 not while a watch runs, so the lane leaves the watch, jumps to 6 s before the stop, waits 5 s at 1x until the ship in focus stands still on its legs (a watch
@@ -1485,10 +1495,15 @@ is refused while it moves over the ground) and watches again (about 6 s, 8 s mor
 a mission that docks: a real station that is still loaded would stay where it stands). A watch names the recording its ship
 has at that moment; the dry check finds one that is asked for before it begins. Several `--mission` numbers make one lane
 that flies them in one boot, each from the save as it was; `--boot-minutes 45` shares all missions out that way.
-A pass is left 0.5 s before its end (a rewatch 1.5 s, because it leaves by itself), so a dock or a landing
-that is the end is seen too.
+Every pass is watched at 1x from 8 s before its end to after it. When the watched flight ends the watch holds for 3 s of game
+time, also while other ships of the flight are under way or the next launch leaves, so a launch is left 1.5 s after its end; then the lane waits at 1x to
+5 s after it without a watch. A rewatch counts down and leaves by itself at its end: the lane waits across that and never asks it to stop (that would be
+refused), so nothing of it is seen after its end. The end is the last one the rows give a time for. Past a planet it can lie months after the last recorded
+moment and after the next launch of the same ship: the last jump then goes to a minute before that launch (before the last recorded moment, where the rows hold no later
+launch) and the rest is warped under one watch, because a watch started later would be of the new launch, and the lane goes on with the first launch after that end. Where the rows have no time for it the tool
+says "the end has no time" and writes no lane.
 `--estimate` prints the time of every mission in the rows. The tool checks a lane before it writes it (every event a pass is
-flown for in a 1x stretch, a watch on before and after every landing, dock, undock and edge of space, waits in order, a valid spec, the save of the launch there for a rewatch). A committed fixture cut
+flown for in a 1x stretch, every end watched at 1x just before and just after it, a watch on before and after every landing, dock, undock and edge of space, waits in order, a valid spec, the save of the launch there for a rewatch). A committed fixture cut
 from a flight has no such save: `--no-rewatch`. A flight a supply route was made from cannot be looped by hand, so stage a career with
 `stage_local_fixture.py --drop-routes` and give that staged copy as `--save-dir`. `--resumes` is for a ship in focus whose recording goes on after a load. Lanes go to
 `scenarios/local/`, which git ignores: a lane of a private save is not committed. `--focus-pid` names the ship the loop is
@@ -1891,14 +1906,16 @@ eat the owner's working space. `--remove` deletes copy K >= 2 under the
 machine lock: it refuses copy 1, a dir that aliases the dev install or is
 itself a link, a live slot lock, or a KSP running from the dir, and it unlinks
 every junction first, so the delete never follows one into the dev install.
-Provisioning refuses `EC-10` while any slot lock is live. Contract:
+Provisioning refuses `EC-10` while any slot lock is live. A profile's own copy goes
+only with `--remove-finished-profile`, which the owner's cleanup command passes for a
+profile whose lanes are done; a test session never uses it. Contract:
 `docs/dev/design-autotest-stack-setup.md`, "Provisioning slot copies".
 
 **kRPC ports.** Each profile owns a block of 20 ports: stock-minimal 50000,
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440; copy k uses
+modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-realplume 50640, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-seamless 50840; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2235,13 +2252,28 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-bluedog` (modded-restock plus the part packs, operator part parity lanes only), then
   `modded-discovery` (stock-minimal plus ResearchBodies, operator lane RBD-1 only), then
   `modded-procedural` (modded-restock plus the procedural part mods, operator lanes PP-49 /
-  PP-50 only), then `modded-nertea` (modded-compat plus Nertea's engine and tank packs, operator
+  PP-50 / PP-93 / PP-94 / PP-139 only), then `modded-nertea` (modded-compat plus Nertea's engine and tank packs, operator
   lanes PP-53 to PP-56 only), then `modded-b9aero` (B9 Aerospace, SXT Continued and Ven's Stock Revamp,
   operator lanes PP-58 to PP-61 only), then `modded-stations` (modded-restock plus the station, shuttle and surface part
   packs, operator lanes PP-62 to PP-65 only), then `modded-usi` (modded-restock plus the USI packs and
-  Kerbal Foundries, operator lanes PP-66 to PP-69 and PP-77 only), then `stock-nofixes` (stock-minimal without
-  KSPCommunityFixes, operator lanes NCF-1 to NCF-3 only), then `modded-minor-planets` (modded-planets plus
-  Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only); inside that, spec file order. A test pins that every
+  Kerbal Foundries, operator lanes PP-66 to PP-69, PP-77 and PP-140 only), then `stock-nofixes` (stock-minimal without
+  KSPCommunityFixes, operator lanes NCF-1 to NCF-4 only), then `modded-minor-planets` (modded-planets plus
+  Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-sterling` (modded-compat plus
+  Sterling Systems, Modular Launch Pads and smaller packs, operator lanes PP-78 to PP-81 and PP-109 to PP-111 only), then
+  `modded-raidernick` (modded-restock plus the Raidernick packs and FASA, operator lanes PP-82 to PP-85 only), then
+  `modded-realplume` (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only), then
+  `modded-terrain` (stock-minimal plus BurstPQS and an orbit decay mod, operator lanes BPQ-1, BPQ-2 and PP-134
+  only), then `modded-strategia` (stock-minimal plus ReStrategia, operator lanes SGA-1 / SGA-2 only), then
+  `modded-starship` (modded-restock plus Starship Expansion Project and its launch tower, operator lanes
+  PP-121 / PP-122 / PP-163 only), then `modded-range` (stock-minimal plus Physics Range Extender,
+  operator lanes PP-98 and PP-99 only), then `modded-ferram` (modded-restock plus Ferram Aerospace Research,
+  operator lanes FERR-1, FERR-2, PP-88 and PP-90 only), then `modded-lights` (stock-minimal plus three light mods, operator
+  lane PP-123 only), then `modded-background` (stock-minimal plus Background Resource
+  Processing and BonVoyage, operator lanes PP-130 / PP-131 only), then `modded-rescale` (stock-minimal with the stock planets 2.5 times
+  larger, operator lanes PP-135 / PP-136 only), then `modded-cryo` (stock-minimal plus
+  DeepFreeze and USI Life Support, operator lane FRZ-1 only), then `modded-avalanche` (stock-minimal plus Avalanche and
+  Pasiphae Launch Systems, operator lane PP-141 only), then `modded-seamless` (stock-minimal plus
+  Seamless, operator lanes SML-1 to SML-3 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
@@ -3550,8 +3582,11 @@ an entry to `fixtures/saves/README.md` in the same commit.
 
 A preset of this family writes a computed flight into the host save, so a shape no save holds can be looped, run as a
 route and looked at. `forged-NAME` is the flight NAME of `Source/Parsek.Tests/LoopRules/ForgedFlights.cs` (stock
-bodies); `forged-opm-NAME` one of `OuterPlanetsFlights.cs`, for `instanceProfile = "modded-planets"` only;
-`forged-mpe-NAME` one of `MinorPlanetsFlights.cs`, for `instanceProfile = "modded-minor-planets"` only. A new entry
+bodies), or one of `RetouchedFlights.cs`, whose record holds one thing more than the forge writes (a flight for a lane alone,
+in no matrix); `forged-opm-NAME` one of `OuterPlanetsFlights.cs`, for `instanceProfile = "modded-planets"` only;
+`forged-mpe-NAME` one of `MinorPlanetsFlights.cs`, for `instanceProfile = "modded-minor-planets"` only;
+`forged-x25-NAME` one of `ForgedFlights.cs` again, computed with the stock planets 2.5 times larger
+(`RescaledFlights.cs`), for `instanceProfile = "modded-rescale"` only. A new entry
 in any list is a preset by its name alone: no table here, in `hlib` or in `inject-recordings.ps1` names flights.
 
 - What the save gets: the tree, its sidecars and its mission entry (loop off), written by the product; the clock 100 s
@@ -3824,6 +3859,7 @@ trusting the declaration. The CSV must be part names separated by bare commas.
 |---|---|---|---|---|
 | `[[fixture.crewInventory]]` | `kerbal`, `inventory` | `GAME / ROSTER / KERBAL / INVENTORY` of the named roster kerbal (a sibling of FLIGHTSTATE, loaded into the EVA kerbal when it leaves the vessel) | not exactly one ROSTER; the kerbal named zero or several times; not exactly one INVENTORY on the kerbal; an INVENTORY with no `inventory` key to rewrite | `crewInventory patched kerbal=... inventory <old>-><new> storedPartsDropped=N` |
 | `[[fixture.partInventory]]` | `pid`, `part`, `inventory` | the one `ModuleInventoryPart` MODULE on the FLIGHTSTATE vessel with that `persistentId`, on the part with that save name (the key is inserted beside `name = ModuleInventoryPart` when absent) | not exactly one FLIGHTSTATE vessel with the pid; not exactly one PART of that name on it; not exactly one `ModuleInventoryPart` on that part | `partInventory patched pid=... name=... part=... inventory <old, or ->-><new> storedPartsDropped=N` |
+| `[[fixture.partPose]]` | `pid`, `part`, `position`, `rotation` | `position` and `rotation` of the one PART of that save name on the FLIGHTSTATE vessel with that `persistentId`: a part that was turned or moved on its vessel since (a station's port, LSD-28) | not exactly one vessel with the pid; not exactly one PART of that name; the root, or a part others hang on; no `position` or `rotation` on it | `partPose patched pid=... name=... part=... position <old>-><new>`, and one for `rotation` |
 
 `partInventory` exists because a stock kerbal carries one Breaking Ground deployable at
 a time (2 slots, 40 L against 25-35 L per part): a cluster lane seeds a container (EVA-8
@@ -3831,7 +3867,7 @@ seeds the Mk1-3 pod) and the kerbal takes each part out with `EvaGroundScience
 action=take`. The container's slot count and volume are part-config properties the
 save does not carry, so the patch does not check them. A duplicate `kerbal`, or a
 duplicate (`pid`, `part`) pair, is INVALID-SPEC. `run.py::stage_fixture` applies the
-patches in the order `liveState`, `career`, `crewInventory`, `partInventory`, all on
+patches in the order `liveState`, `career`, `crewInventory`, `partInventory`, `partPose`, all on
 the staged copy. Contract and decompiled rationale: `harness/lib/savepatch.py`.
 
 ### The Tracking Station intro (`[fixture] trackingStationIntroDone = true`)
@@ -4051,6 +4087,8 @@ the repo tree.
 A C# rename or a reworded log line can red `harness/lib` through one of these cells. The short list is
 in `.claude/CLAUDE.md`; the text below was moved from it on 2026-12-21. A new cell of this kind is
 added here in the same commit.
+
+`ghostcompare.py` reads `LoopSimplifiedMeters` from `Source/Parsek/Config/ParsekConfig.cs` when it is imported; `test_ghostcompare.test_the_range_of_a_mesh_is_the_games_own` pins it at 50 km (flight recorder design 11.4).
 
 `test_saveparse.StockLoadabilityTests` reads `Source/Parsek/Ghost/GhostMapPresence.cs` / `GhostMapPresence.ProtoVesselLifecycle.cs` so the ghost ProtoVessel signature the stock-load scan keys on stays the `Ghost: ` prefix + lone `sensorBarometer` part, and walks `Source/Parsek` (line-comment-stripped) so a new `PartModule` / `VesselModule` subclass reds until the scan covers its name.
 

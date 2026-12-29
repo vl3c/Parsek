@@ -1111,6 +1111,40 @@ namespace Parsek.Tests
             Assert.Contains("=> watchMode.ApplyCarriedWatchCameraModeForFarWatch(mode, userOverride, suppressAutoMode);", pf);
         }
 
+        // catches (EVA-30 PARSEK-FAIL 2026-12-29_0828): the hand-back ended the watch, which drops the
+        // view chosen with V, and the near watch that resumed showed the normal view.
+        [Fact]
+        public void TheViewChosenWithV_GoesOnInTheWatchThatStartsAgain()
+        {
+            string carry = Squash(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs")));
+            string capture = FarWatchSource.Body(carry, "private void CaptureHandbackCamera()");
+            int clear = capture.IndexOf("carriedMountedCamera = null;", StringComparison.Ordinal);
+            int read = capture.IndexOf("if (endReason == FarWatchEndReason.GhostNearShip) carriedMountedCamera = "
+                + "host.ReadMountedCameraForFarWatch(out carriedMountedFov);", StringComparison.Ordinal);
+            int camera = capture.IndexOf("FlightCamera.fetch", StringComparison.Ordinal);
+            Assert.True(clear >= 0 && read > clear && camera > read, "read before any return that is about the camera's pose");
+            Assert.Contains("carriedMountedCamera = null;", FarWatchSource.Body(carry, "private void DropCameraCarry(string why)"));
+
+            string ctl = Squash(Ctl());
+            string back = FarWatchSource.Body(ctl, "private void BeginHandoverBack()");
+            Assert.True(back.IndexOf("CaptureHandbackCamera();", StringComparison.Ordinal)
+                < back.IndexOf("host.ExitWatchMode(", StringComparison.Ordinal), "read before the watch exits");
+            string post = FarWatchSource.Body(Squash(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.Warp.cs"))),
+                "private void RunPostTeardown()");
+            int enter = post.IndexOf("host.EnterNearWatch(idx);", StringComparison.Ordinal);
+            int mode = post.IndexOf("ApplyHandbackCameraToResumedWatch(idx, postTeardownShip);", StringComparison.Ordinal);
+            int resume = post.IndexOf("ResumeCarriedMountedCamera(idx);", StringComparison.Ordinal);
+            Assert.True(enter >= 0 && mode > enter && resume > mode, "the watch mode, then the view over it");
+
+            string gaps = Squash(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.Gaps.cs")));
+            int copy = gaps.IndexOf("carriedMountedCamera = host.ReadMountedCameraForFarWatch(out carriedMountedFov); "
+                + "if (host.IsWatchingGhost) host.ExitWatchMode(skipCameraRestore: true);", StringComparison.Ordinal);
+            Assert.True(copy >= 0, "the mission's next copy keeps the view too");
+            string entry = FarWatchSource.Body(ctl, "private void UpdateFollowingEntry()");
+            Assert.True(entry.IndexOf("ResumeCarriedMountedCamera(idx);", StringComparison.Ordinal)
+                > entry.IndexOf("host.EnterWatchModeForFarWatch(idx);", StringComparison.Ordinal));
+        }
+
         private static int CountOf(string text, string needle)
         {
             int n = 0;

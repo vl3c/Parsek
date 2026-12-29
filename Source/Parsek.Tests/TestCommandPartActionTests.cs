@@ -82,6 +82,7 @@ namespace Parsek.Tests
         [InlineData("chute", "ChuteDeploy")]
         [InlineData("runtest", "RunTest")]
         [InlineData("transfer", "Transfer")]
+        [InlineData("jettison", "Jettison")]
         public void ParseButton_AcceptsTheClosedVocabulary(string raw, string expected)
         {
             Assert.Null(TestCommandPartAction.ParseButton(raw, out PartActionKind kind));
@@ -117,7 +118,7 @@ namespace Parsek.Tests
                 "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
                 "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
                 "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-                "collectall", "takeall" },
+                "collectall", "takeall", "jettison", "menu" },
                 TestCommandPartAction.ButtonValues);
             foreach (string v in TestCommandPartAction.ButtonValues)
                 Assert.Null(TestCommandPartAction.ParseButton(v, out _));
@@ -1429,11 +1430,13 @@ namespace Parsek.Tests
         [Fact]
         public void Reasons_AreTheGateOrder_AndDisjointFromTheErrors()
         {
-            Assert.Equal(44, TestCommandPartAction.Reasons.Length);
+            Assert.Equal(48, TestCommandPartAction.Reasons.Length);
             Assert.Equal("partaction-container-not-found", TestCommandPartAction.Reasons[40]);
             Assert.Equal("partaction-takedata-not-eva", TestCommandPartAction.Reasons[41]);
             Assert.Equal("partaction-takedata-needs-confirm", TestCommandPartAction.Reasons[42]);
             Assert.Equal("partaction-collect-not-active-vessel", TestCommandPartAction.Reasons[43]);
+            Assert.Equal("partaction-experiment-arg-unexpected", TestCommandPartAction.Reasons[44]);
+            Assert.Equal("partaction-experiment-not-found", TestCommandPartAction.Reasons[45]);
             Assert.Contains("partaction-science-not-moved", TestCommandPartAction.ErrorReasons);
             Assert.Equal("partaction-servo-not-found", TestCommandPartAction.Reasons[36]);
             Assert.Equal("partaction-rotor-not-found", TestCommandPartAction.Reasons[37]);
@@ -1480,6 +1483,41 @@ namespace Parsek.Tests
         }
     
         [Fact]
+        public void Menu_NeedsAnEventName_AndNoOtherButtonTakesOne()
+        {
+            Assert.Null(TestCommandPartAction.ParseButton("menu", out PartActionKind kind));
+            Assert.Equal(PartActionKind.Menu, kind);
+            Assert.Equal("menu", TestCommandPartAction.Token(kind));
+            Assert.Null(TestCommandPartAction.ParseEvent("Freeze Bob Kerman", kind, out string name));
+            Assert.Equal("Freeze Bob Kerman", name);
+            Assert.Equal("partaction-event-arg-missing", TestCommandPartAction.ParseEvent("", kind, out _));
+            Assert.Equal("partaction-event-arg-unexpected",
+                TestCommandPartAction.ParseEvent("Freeze Bob Kerman", PartActionKind.Deploy, out name));
+            Assert.Null(name);
+            Assert.Null(TestCommandPartAction.ParseEvent(null, PartActionKind.Deploy, out _));
+            Assert.Equal("partaction-event-unavailable",
+                TestCommandPartAction.DecideCandidates(kind, "CRY-1300Freezer", 1, null, 0, 0, 0));
+        }
+
+        [Fact]
+        public void Experiment_NamesOneModuleOfAKerbal()
+        {
+            Assert.Null(TestCommandPartAction.ParseExperiment(null, PartActionKind.Deploy, out string id));
+            Assert.Null(id);
+            Assert.Null(TestCommandPartAction.ParseExperiment("evaScience", PartActionKind.Experiment, out id));
+            Assert.Equal("evaScience", id);
+            Assert.Equal("partaction-experiment-arg-unexpected",
+                TestCommandPartAction.ParseExperiment("evaScience", PartActionKind.Deploy, out id));
+            Assert.Null(id);
+
+            Assert.Null(TestCommandPartAction.DecideExperiment(null, 1, 0));
+            Assert.Null(TestCommandPartAction.DecideExperiment("evaScience", 1, 1));
+            Assert.Null(TestCommandPartAction.DecideExperiment("evaScience", 0, 0)); // part-not-found answers
+            Assert.Equal("partaction-experiment-not-found",
+                TestCommandPartAction.DecideExperiment("evaScience", 1, 0));
+        }
+
+        [Fact]
         public void DeployButtons_PressEachDeployFamilysOwnEvent()
         {
             var deploy = PartActionKind.Deploy;
@@ -1502,6 +1540,9 @@ namespace Parsek.Tests
             Assert.Equal("Toggle", TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.AnimateGeneric, true));
             Assert.Null(TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.AnimateGeneric, false));
             Assert.Null(TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.AnimateGeneric, null));
+            // KerBalloons: one event each way, shown only when it applies.
+            Assert.Equal("inflateBalloon", TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.KerBalloon, null));
+            Assert.Equal("deflateBalloon", TestCommandPartAction.DeployButtonEventName(retract, TestCommandPartAction.DeployButtonFamily.KerBalloon, null));
             Assert.Null(TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.None, true));
             Assert.Null(TestCommandPartAction.DeployButtonEventName(PartActionKind.ChuteDeploy, TestCommandPartAction.DeployButtonFamily.DeployablePart, true));
         }

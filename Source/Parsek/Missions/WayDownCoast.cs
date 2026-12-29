@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Parsek.Reaim;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
@@ -44,6 +45,7 @@ namespace Parsek
         private readonly ShipCoast? coast;
         private readonly double endUT;
         private readonly double lowestRadius;
+        private readonly double mostMetersPerSecond;
         private readonly Dictionary<long, WayDown> launches = new Dictionary<long, WayDown>();
 
         public double WaitUT { get; }
@@ -53,8 +55,10 @@ namespace Parsek
 
         private WayDownCoast(
             in BodyRotation body, in TwoBodyOrbit last, double waitUT, string recordingId, HashSet<string> rows, List<Recording> pieces,
-            double airRadius, ShipCoast? coast, double endUT, double lowestRadius)
+            double airRadius, ShipCoast? coast, double endUT, double lowestRadius,
+            double mostMetersPerSecond)
         {
+            this.mostMetersPerSecond = mostMetersPerSecond;
             this.body = body;
             this.last = last;
             this.rows = rows;
@@ -76,7 +80,7 @@ namespace Parsek
         /// </summary>
         internal static WayDownCoast TryBuild(
             double waitUT, uint ship, in BodyRotation body, double airRadius, IReadOnlyList<Recording> flown,
-            IReadOnlyList<BranchPoint> splits, IEnumerable<Recording> all, out string reason)
+            IReadOnlyList<BranchPoint> splits, IEnumerable<Recording> all, out string reason, SpeedLimits limits = default)
         {
             if (!TrajectoryMath.BoundaryFrame.IsUsable(body) || !body.Rotates)
                 return Refuse("the body is not known", out reason);
@@ -140,7 +144,7 @@ namespace Parsek
             if (double.IsInfinity(lowest))
                 return Refuse("nothing was recorded on the way down", out reason);
             reason = null;
-            return new WayDownCoast(body, last, waitUT, first, rows, pieces, airRadius, found, end, lowest);
+            return new WayDownCoast(body, last, waitUT, first, rows, pieces, airRadius, found, end, lowest, limits.Aiming);
         }
 
         private static WayDownCoast Refuse(string why, out string reason)
@@ -287,7 +291,7 @@ namespace Parsek
                 if (owner.coast == null)
                 {
                     cost = FastestOfTheSpread();
-                    IsMoved = cost <= ShipCoast.MaxCostMetersPerSecond;
+                    IsMoved = cost <= owner.mostMetersPerSecond;
                     return;
                 }
                 ShipCoast coast = AimedBefore(owner.coast.Value);
@@ -297,13 +301,13 @@ namespace Parsek
                 p0 += off;
                 v0 += offRate;
                 if (!ShipCoast.TryAim(
-                        p0, v0, coast.StartUT, p1, coast.EndUT, owner.body.GravParameter, out aimedOrbit))
+                        p0, v0, coast.StartUT, p1, coast.EndUT, owner.body.GravParameter, owner.mostMetersPerSecond, out aimedOrbit))
                     return;
                 aimedOrbit.GetStateAtUT(coast.StartUT, out _, out Vector3d from);
                 aimedOrbit.GetStateAtUT(coast.EndUT, out _, out Vector3d to);
                 cost = (from - v0).magnitude + (to - v1).magnitude;
                 aimed = BallisticExtrapolator.CreateSegmentStoredFrame(aimedOrbit, owner.BodyName, coast.StartUT, coast.EndUT);
-                IsMoved = cost <= ShipCoast.MaxCostMetersPerSecond && StaysUp(coast);
+                IsMoved = cost <= owner.mostMetersPerSecond && StaysUp(coast);
             }
 
             // The coast as the launch flies it without this: to where its station is now, when that is what it leads to.
@@ -504,9 +508,18 @@ namespace Parsek
                         Sections = Place(flown.TrackSections),
                         Points = Place(flown.Points, flown.TrackSections),
                     }, 0.0, new TurnedBodies { Tilts = Reaim.ReaimedPieceTrajectory.TurnedConicBodiesOf(flown).Tilts })
-                    { CoastBridges = before?.CoastBridges };
+                    { CoastBridges = before?.CoastBridges, LeftOn = LeftOn(before) };
                 }
                 return one.Trajectory;
+            }
+
+            // Those of the ways down before it, and its own.
+            private List<OrbitSegment> LeftOn(Reaim.ReaimedPieceTrajectory before)
+            {
+                var leftOn = new List<OrbitSegment> { BallisticExtrapolator.CreateSegmentStoredFrame(ship, owner.BodyName, owner.WaitUT, owner.EndUT) };
+                if (before?.LeftOn != null)
+                    leftOn.InsertRange(0, before.LeftOn);
+                return leftOn;
             }
 
             public Recording DrawnRecording(Recording recorded, double offsetSeconds)
@@ -520,7 +533,8 @@ namespace Parsek
                 IPlaybackTrajectory now = AimedTrajectory(recorded, offsetSeconds);
                 return recorded.CreateReadViewWithPath(
                     now.Points, now.OrbitSegments, now.TrackSections, one.Bridges,
-                    (BitConverter.DoubleToInt64Bits(offset) * 31L ^ BitConverter.DoubleToInt64Bits(wait)) * 31L ^ before.ViewPathKey | 1L);
+                    (BitConverter.DoubleToInt64Bits(offset) * 31L ^ BitConverter.DoubleToInt64Bits(wait)) * 31L ^ before.ViewPathKey | 1L,
+                    OrbitAcrossShortHole.LeftOnOf(now));
             }
 
             public TrajectoryMath.AxisTurn? TiltAt(string bodyName) => first?.TiltAt(bodyName);
