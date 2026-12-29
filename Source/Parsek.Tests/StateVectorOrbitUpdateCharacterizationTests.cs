@@ -541,10 +541,12 @@ namespace Parsek.Tests
             return "(no Parsek frame)";
         }
 
+        // A method another test patched earlier in this process stays detoured after its unpatch, and mono
+        // names no method for such a frame; Harmony maps it back to the original.
         private static string TopFrame(Exception e)
         {
             StackFrame[] frames = new StackTrace(e, false).GetFrames() ?? new StackFrame[0];
-            MethodBase m = frames.Length > 0 ? frames[0].GetMethod() : null;
+            MethodBase m = frames.Length > 0 ? HarmonyLib.Harmony.GetOriginalMethodFromStackframe(frames[0]) : null;
             return m?.DeclaringType == null ? "(none)" : m.DeclaringType.FullName + "." + m.Name;
         }
 
