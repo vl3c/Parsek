@@ -38,11 +38,9 @@ schema = 1
 #
 # THE TOURIST AFTER THE CROSSING. Stock removes a toured tourist from the roster at the
 # recovery; the lane pins that before the rewind. After the crossing Parsek closes the contract
-# without stock's end-of-contract code, so nothing removes him again: by the code he stays in
-# the roster, a Tourist marked Assigned, aboard nothing (todo TOURIST-LEFT-AFTER-REWOUND-TOUR).
-# The lane pins what holds in both cases, that he can not be seated, and accepts either refusal
-# (`kerbal-already-assigned` today, `unknown-kerbal` once he is removed). The saves tour2-03
-# and persistent answer it by hand.
+# without stock's end-of-contract code and sends him home itself (todo
+# TOURIST-LEFT-AFTER-REWOUND-TOUR): the lane asks for that line between the two marks and for
+# the seat refused because nobody of that name is on the roster.
 #
 # GUESSES THE FIRST FLIGHT CONFIRMS:
 #   - the pod falls shield first with 0.11 t more on its nose, and the ascent holds as CS-4's;
@@ -59,7 +57,8 @@ schema = 1
 # window; (8) wall about 1150 s (CS-4 860 s, plus a rewind, one more editor visit and about
 # 1900 s of rails time), so operator; (9) run tools/flight_efficiency.py after the first green.
 #
-# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1142`, 982 s).
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_1142`, 982 s); the departure at the crossing, added
+# 2026-12-29, owes its flight.
 # =====================================================================================
 id = "TOUR-2-tour-flown-home-then-rewound"
 tier = "operator"
@@ -200,8 +199,9 @@ required = [
   # --- the crossing closes the contract and gives every reward back once ---
   "MISSIONMARK label=tour2-before-crossing (?:(?!MISSIONMARK label=tour2-crossed )[\\s\\S])*?filed ended contract 416f0fad-aba6-46d1-9bc5-115ce30c0809 [^\\r\\n]* as Completed ",
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tour2-before-rewind [\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tour2-crossed ",
-  # --- he is still not for hire or for seating ---
-  "MISSIONMARK label=tour2-crossed [\\s\\S]*?kscaction refused action=assign-crew reason=(?:kerbal-already-assigned|unknown-kerbal) target=Jebbro Kerman",
+  # --- he goes home for good, as the first time ---
+  "MISSIONMARK label=tour2-before-crossing (?:(?!MISSIONMARK label=tour2-crossed )[\\s\\S])*?Tourist 'Jebbro Kerman' went home for good ",
+  "MISSIONMARK label=tour2-crossed [\\s\\S]*?kscaction refused action=assign-crew reason=unknown-kerbal target=Jebbro Kerman",
   # --- the career against KSP's own save ---
   "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
   "result: hardFailures=0 ",
@@ -217,6 +217,7 @@ forbidden = [
   "Game state: ContractFailed ",
   # The tourist as hired crew, with a slot or a stand-in, or lost.
   "Created missing (?:crew|tourist) 'Jebbro Kerman'",
+  "MISSIONMARK label=tour2-rewound (?:(?!MISSIONMARK label=tour2-before-crossing )[\\s\\S])*?Tourist 'Jebbro Kerman' went home for good ",
   "Created slot for 'Jebbro Kerman'",
   "for slot 'Jebbro Kerman' depth",
   "Game state: CrewHired 'Jebbro Kerman'",
