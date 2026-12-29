@@ -779,7 +779,8 @@ namespace Parsek
 
             // === Warp suppression: hide moving ghosts during high warp ===
             if (suppressGhosts && GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(
-                    ctx.warpRate, traj, ctx.currentUT))
+                    ctx.warpRate, traj, ctx.currentUT)
+                && !StandsPastItsEnd(i, traj, ctx.currentUT) && !IsGroundEndDue(i, traj, f, state, ctx.currentUT))
             {
                 HideEntryAtWarp(i, traj, f, ctx, state, ghostActive);
                 return;
