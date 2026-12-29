@@ -14,12 +14,11 @@ const CASES = [
     ["raise", "Raised"],
     ["sink", "Sank"],
   ],
-  WAYS = ["half", "300", "120", "0"], // the last coast, s
-  NEAR_W = 560,
-  NEAR_H = 520;
+  WAYS = ["half", "300", "120", "0"]; // the last coast, s
 let W = { b: "Kerbin", h: 100, k: "push", v: 5, way: "half" }, // what is shown
   F, // the recorded flight
   G, // what the rule says about it
+  S, // where the two pictures draw it (push-pictures.js)
   at = 0, // the moment shown, s from the dock
   from = -1,
   till = 1,
@@ -27,7 +26,8 @@ let W = { b: "Kerbin", h: 100, k: "push", v: 5, way: "half" }, // what is shown
   was = 0;
 const by = (k = W.k, v = W.v) => (k == "push" ? { push: v } : { raise: k == "raise" ? v : -v }),
   lasts = (w) => (w == "half" ? Infinity : +w),
-  most = (k) => (k == "push" ? 20 : k == "raise" ? 200 : Math.max(0, W.h - hmin(W.b))),
+  // a push along its way of more than 0.41 times its speed would send the station off for good
+  most = (k) => (k == "push" ? Math.min(20, Math.floor(0.7 * Math.sqrt(O[W.b].mu / (O[W.b].R + W.h * 1e3))) / 2) : k == "raise" ? 200 : Math.max(0, W.h - hmin(W.b))),
   far1 = (m) => (m < 950 ? nf(m) + " m" : nf(m / 1e3, m < 9950 && Math.abs(m / 1e3 - Math.round(m / 1e3)) > 0.05 ? 1 : 0) + " km"),
   ms1 = (v) => nf(v, v < 9.95 && Math.abs(v - Math.round(v)) > 0.05 ? 1 : 0) + " m/s",
   isLoop = () => REP == "loop",
@@ -44,32 +44,6 @@ function heights(b) {
   const still = (Math.cbrt(O[b].mu * (rot(b) / TAU) ** 2) - O[b].R) / 1e3,
     fit = (h) => Math.round(Math.min(hmax(b), Math.max(hmin(b), h)));
   return [...new Set([fit(Math.max(O[b].lo, 1.3 * O[b].min)), fit(O[b].mid), fit(still < hmax(b) ? still : 0.5 * hmax(b))])].sort((x, y) => x - y);
-}
-// ---- where everything is at second s
-const local = ([p]) => {
-  // seen from the recorded place of the station: how far ahead of it along the orbit, and how much higher
-  const a = Math.atan2(p[1], p[0]);
-  return [F.rs * a, len(p) - F.rs];
-};
-function places(s) {
-  const now = fly(F.mu, G.now, s),
-    then = fly(F.mu, F.then, s),
-    turn = (q) => {
-      const a = -Math.atan2(then[0][1], then[0][0]);
-      return [[q[0][0] * Math.cos(a) - q[0][1] * Math.sin(a), q[0][0] * Math.sin(a) + q[0][1] * Math.cos(a)]];
-    },
-    rec = s > 0 ? then : fly(F.mu, F.end, s);
-  let ship = null;
-  if (s >= from) {
-    if (G.how == "far") ship = isLoop() ? rec : null;
-    else if (s > 0) ship = G.how == "same" ? rec : now;
-    else if (G.how == "aim") ship = s < G.aimed.from ? rec : fly(F.mu, [G.aimed.p, G.aimed.v], s - G.aimed.from);
-    else if (G.how == "slide") {
-      const w = smooth((s + G.lead) / G.lead);
-      ship = [add2(rec[0], add2(now[0], then[0], -1), w), rec[1]];
-    } else ship = rec;
-  }
-  return { now, then, rec, ship, near: { now: local(turn(now)), rec: local(turn(rec)), ship: ship && local(turn(ship)) } };
 }
 // ---- what is said
 const what = () => (W.k == "push" ? `pushed by ${nf(W.v, W.v % 1 ? 1 : 0)} m/s` : W.k == "raise" ? `raised by ${nf(W.v)} km` : `sank by ${nf(W.v)} km`);
@@ -115,7 +89,6 @@ function saying(s) {
   return `The ship flies the recorded path. ${left} to the dock.`;
 }
 // ---- the two pictures
-let toMap, toNear;
 const line = (n, f) => {
     let d = "",
       pen = "M";
@@ -130,70 +103,60 @@ const line = (n, f) => {
     }
     return d;
   },
-  mark = (id, col, l, up, open) =>
-    `<g id="${id}" style="display:none"><circle r="${open ? 11 : 7}" ${open ? `fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="4 3"` : `fill="${col}" stroke="var(--bg)" stroke-width="2"`}/><text y="${up ? -15 : 24}" text-anchor="middle" class="tg">${l}</text></g>`,
+  // side: where the name stands: -1 left, 0 above, 1 right, 2 below
+  mark = (id, col, l, side, open) =>
+    `<g id="${id}" style="display:none"><circle r="${open ? 11 : 7}" ${open ? `fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="4 3"` : `fill="${col}" stroke="var(--bg)" stroke-width="2"`}/><text x="${side == 2 ? 0 : 16 * side}" y="${side == 2 ? 30 : side ? 5 : -15}" text-anchor="${["end", "middle", "start", "middle"][side + 1]}" class="tg">${l}</text></g>`,
   ghost = () => G.how == "far" && ghosts();
 function pictures() {
   // the whole orbits
-  const T = per(F.mu, 1 / (2 / len(G.now[0]) - (G.now[1][0] ** 2 + G.now[1][1] ** 2) / F.mu)),
-    ring = (s0, T) => line(180, (u) => toMap(fly(F.mu, s0, T * u)[0])),
-    R = Math.max(F.rs, ...[0, 0.25, 0.5, 0.75].map((u) => len(fly(F.mu, G.now, T * u)[0]))),
-    k = 228 / R;
-  // the dock is at the top and everything flies to the left there, in both pictures
-  toMap = (p) => [280 - k * p[1], 262 - k * p[0]];
-  const way = (a, b, w) => (b > a ? line(90, (u) => ((q) => q && toMap(q[0]))(places(a + (b - a) * u)[w])) : "");
+  const ring = (s0, T) => line(180, (u) => S.map(fly(F.mu, s0, T * u)[0])),
+    way = (to, n, a, b, w) => (b > a ? line(n, (u) => ((q) => q && to(q[0]))(S.places(a + (b - a) * u)[w])) : ""),
+    noShip = G.how == "far" && !isLoop(),
+    rec = ghost() ? "Ghost" : "Recorded place";
   E("pmap").innerHTML =
-    `<circle cx="280" cy="262" r="${Math.max(3, k * F.R)}" fill="${O[W.b].col}"/>` +
+    `<circle cx="280" cy="262" r="${Math.max(3, S.k * F.R)}" fill="${O[W.b].col}"/>` +
     `<path d="${ring(F.then, F.TA)}" fill="none" stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="4 4"/>` +
-    `<path d="${ring(G.now, T)}" class="ob"/><path d="${way(from, 0, "rec")}" class="plan"/>` +
-    (G.how == "far" && !isLoop() ? "" : `<path d="${way(from, 0, "ship")}" class="cir"/>`) +
-    (G.gap * k < 5 ? `<text x="280" y="514" text-anchor="middle">At true scale the two orbits fall on almost one line</text>` : "") +
-    mark("pm0", "var(--soft)", "", 1, 1).replace("<text", ghost() ? '<text x="-16" y="4" text-anchor="end" class="tg">Ghost</text><text' : "<text") +
-    mark("pm1", "var(--b)", "Station", 1) +
-    mark("pm2", "var(--ship)", "Ship");
-  // the last part, seen from the recorded place of the station
-  const half = Math.max(1200, 1.5 * G.gap),
-    mid = local(G.now)[1] / 2,
-    z = (NEAR_W / 2 - 20) / (half * 1.08);
-  toNear = ([x, y]) => {
-    const q = [NEAR_W / 2 - z * x, NEAR_H / 2 + 6 - z * (y - mid)];
-    return Math.abs(q[0] - 280) < 900 && Math.abs(q[1] - 260) < 900 ? q : null;
-  };
-  const near1 = (a, b, w) => line(900, (u) => ((q) => q && toNear(q))(places(a + (b - a) * u).near[w])),
-    unit = [100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5].find((m) => m * z > 70) || 1e6,
-    o = toNear([0, 0]);
+    `<path d="${ring(G.now, S.T)}" class="ob"/><path d="${way(S.map, 90, from, 0, "rec")}" class="plan"/>` +
+    (noShip ? "" : `<path d="${way(S.map, 90, from, 0, "ship")}" class="cir"/>`) +
+    (G.gap * S.k < 5 ? `<text x="280" y="514" text-anchor="middle">At true scale the two orbits fall on almost one line</text>` : "") +
+    mark("pm0", "var(--soft)", ghost() ? rec : "", -1, 1) +
+    mark("pm1", "var(--b)", "Station", 0) +
+    mark("pm2", "var(--ship)", "Ship", 1);
+  // the last part of it, larger
+  const a = -Math.min(1.6 * S.back, 0.24 * F.TA),
+    b = 0.24 * F.TA,
+    unit = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4].map((k) => k * 1e3).find((m) => m * S.scale > 60) || 1e8;
   E("pnear").innerHTML =
-    `<path d="M20 ${o[1]}H${NEAR_W - 20}" stroke="var(--line)" stroke-width="1.5"/>` +
-    `<path d="${near1(Math.max(from, -F.half), till, "now")}" class="ob"/><path d="${near1(from, 0, "rec")}" class="plan"/>` +
-    (G.how == "far" && !isLoop() ? "" : `<path d="${near1(from, 0, "ship")}" class="cir"/>`) +
-    `<g transform="translate(${o[0].toFixed(1)} ${o[1].toFixed(1)})"><circle r="11" fill="none" stroke="${ghost() ? "var(--ink)" : "var(--soft)"}" stroke-width="2" stroke-dasharray="4 3"/><text y="${ghost() ? -18 : 30}" text-anchor="middle" class="tg">${ghost() ? "Ghost of the station" : "Recorded place"}</text></g>` +
-    `<path d="M24 492v8h${unit * z}v-8" fill="none" stroke="var(--ink)" stroke-width="1.5"/><text x="${34 + unit * z}" y="502">${far1(unit)}</text>` +
-    `<text x="${NEAR_W - 20}" y="502" text-anchor="end">\u2190 Ahead on the orbit</text>` +
-    mark("pn1", "var(--b)", "Station", 1) +
-    mark("pn2", "var(--ship)", "Ship");
+    `<path d="${way(S.near, 300, a, b, "then")}" fill="none" stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="4 4"/>` +
+    `<path d="${way(S.near, 300, a, b, "now")}" class="ob"/><path d="${way(S.near, 300, Math.max(a, from), 0, "rec")}" class="plan"/>` +
+    (noShip ? "" : `<path d="${way(S.near, 300, Math.max(a, from), 0, "ship")}" class="cir"/>`) +
+    `<path d="M24 492v8h${unit * S.scale}v-8" fill="none" stroke="var(--ink)" stroke-width="1.5"/><text x="${34 + unit * S.scale}" y="502">${far1(unit)} along the orbit</text>` +
+    mark("pn0", ghost() ? "var(--ink)" : "var(--soft)", rec, 2, 1) +
+    mark("pn1", "var(--b)", "Station", 0) +
+    mark("pn2", "var(--ship)", "Ship", 1);
+  E("pcap").textContent = "Near the dock" + (S.larger > 1.5 ? `, heights enlarged ${nf(S.larger)} times` : "");
 }
 function frame1() {
-  const P = places(at),
+  const P = S.places(at),
     set = (id, q) => {
       const e = E(id);
       e.style.display = q ? "" : "none";
       if (q) e.setAttribute("transform", `translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})`);
     };
-  set("pm0", toMap(P.then[0]));
-  set("pm1", toMap(P.now[0]));
-  set("pm2", P.ship && toMap(P.ship[0]));
-  set("pn1", toNear(P.near.now));
-  set("pn2", P.ship && toNear(P.near.ship));
+  for (const [i, w] of ["then", "now", "ship"].entries()) {
+    set("pm" + i, P[w] && S.map(P[w][0]));
+    set("pn" + i, P[w] && S.near(P[w][0]));
+  }
   E("pt").value = (1000 * (at - from)) / (till - from);
   E("pto").textContent = at <= 0 ? `${dur(-at)} before the dock` : `${dur(at)} after the dock`;
   E("psay").textContent = saying(at);
 }
-// Play goes fast on the long way and slowly near the dock, where the paths part.
+// Play goes fast on the long way and slowly through the second picture, where the paths part.
 function step1(n) {
   if (!runs) return;
   const dt = Math.min(0.1, (n - was) / 1e3);
   was = n;
-  at = Math.min(till, at + dt * Math.max((till - from) / 60, Math.abs(at) / 4.5));
+  at = Math.min(till, at + dt * Math.max(S.back / 9, Math.abs(at) / 4.5));
   if (at >= till) halt();
   frame1();
   if (runs) requestAnimationFrame(step1);
@@ -262,7 +225,7 @@ function cell(g, old) {
 }
 function table() {
   const ways = WAYS.filter((w) => w == "half" || +w < F.half),
-    list = CASES.filter(([k, v]) => k != "sink" || v <= most("sink")),
+    list = CASES.filter(([k, v]) => k == "raise" || v <= most(k)),
     // for the coast that is chosen: where today's game goes on, the coast decides how
     today = (k, v) => cell(follow(F, by(k, v), "game"), 1);
   E("ptab").innerHTML =
@@ -288,7 +251,8 @@ function work() {
   G = follow(F, by(), rule());
   const T = W.way == "0" ? F.half : F.way;
   from = -Math.min(F.half, G.how == "slide" ? Math.max(T, G.lead) : T);
-  till = Math.min(600, 0.15 * F.half);
+  S = sights(F, G, isLoop(), from, Math.min(600, 0.15 * F.half));
+  till = S.after;
   at = Math.min(till, Math.max(from, at));
   E("pttl").textContent = verdict();
   E("pwhy").textContent = `The station, ${km(W.h)} over ${the(W.b)}, was ${what()}`.replace("was sank", "sank") + `. ${because()}`;

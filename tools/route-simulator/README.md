@@ -87,6 +87,7 @@ for routes and loops (`rare`, `sinceRare`).
 | `src/trips.json` | "Today's game" of the trips of "All trips", in the form of `game.json`: 5 launches and the way the first one flies, one line per trip, and a line per place with where it is. Written by `SimulatorTripsTests` |
 | `src/trips-view.js` | The tab "All trips": its places and trips, the small graphs, the order, and what a click opens |
 | `src/push.js` | The sums of "Pushed station": the last coast of the ship, aimed at where the station is now as the game's `StationApproachCoast` does it, and the limits of the rule, with those of today's game beside them |
+| `src/push-pictures.js` | The two pictures of "Pushed station": where each of them draws the station, the ship and the recorded place at a second. Both stand still and turn counterclockwise |
 | `src/push-view.js` | The tab "Pushed station". Its address: `#pushed&at=Kerbin,100&raise=20&coast=300` (`push` in m/s, `raise` or `sink` in km; `coast` in seconds, `half` for half a lap, 0 for none), with `&loop` and `&today` |
 | `src/today.js` | "Today's game" of any other route, an estimate: its launches, the words about them, and the routes it is not worked out for |
 | `src/methods.js` | How each trip is timed in the ideal view, under the names of `docs/dev/route-and-loop-rules.md` |
@@ -107,7 +108,7 @@ for routes and loops (`rare`, `sinceRare`).
 | `check/flown-lanes.js` | Today's rules against launch and dock times read from KSP.log of green lanes |
 | `check/game.js` | Every way in `src/game.json` and `src/trips.json`: each part begins where the one before ends, docks are at their places, and what the game does wrong is told on the page |
 | `check/kinds.js` | What the ship does in every flight of the examples and of "All trips", both rows: no gaps, the engine on only for climbs and landings, circling only for whole laps |
-| `check/push.js` | The pushed station: seven costs that `SimulatorPushTests` holds the game's own coast to (change both), a push within the limit never stops a route, and an aimed ship ends at the station |
+| `check/push.js` | The pushed station: seven costs that `SimulatorPushTests` holds the game's own coast to (change both), a push within the limit never stops a route, an aimed ship ends at the station, and both pictures show the same flight: every mark in the same direction from the planet, counterclockwise, the dock at the top |
 | `check/ground.js` | Ground launches: where the station really is at every dock |
 | `check/random-routes.js` | `node check/random-routes.js 300 [stock, opm, x25 or jnsq] [seed]`: random routes, flown as a route and as a looped mission. Every place is checked at every launch and dock, that no ship starts earlier than its delivery needs, that ships of a route overlap only on a trip from one planet to another that lasts longer than the window (worked out in the check itself, from the laps of the bodies), and that a rare window is used once. The same seed gives the same routes; exit code 1 when one is wrong |
 
