@@ -822,7 +822,7 @@ namespace Parsek
             if (newAllHidden)
             {
                 foreach (int idx in descendants)
-                    if (EffectiveState.IsUnfinishedFlight(committed[idx]))
+                    if (EffectiveState.IsListedUnfinishedFlight(committed[idx]))
                         unfinishedCount++;
             }
 
