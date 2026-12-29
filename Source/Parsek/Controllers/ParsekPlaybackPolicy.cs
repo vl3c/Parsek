@@ -32,7 +32,7 @@ namespace Parsek
         private const float DeferredWatchTransferHoldSeconds = 30f;
 
         private readonly GhostPlaybackEngine engine;
-        private readonly ParsekFlight host;
+        internal readonly ParsekFlight host;
         internal Func<bool> IsWarpActiveOverrideForTesting;
         internal Func<double> CurrentUTOverrideForTesting;
         internal Func<float> CurrentRealTimeOverrideForTesting;
@@ -1596,6 +1596,11 @@ namespace Parsek
                     return;
 
                 engine.DestroyGhost(evt.Index, evt.Trajectory, evt.Flags, reason: "playback completed");
+            }
+            else if (!spawned && !evt.Flags.needsSpawn)
+            {
+                // The scene began past the end, or the ghost was too far away to have a model there.
+                TryStartContinuationCoast(evt, isWatched);
             }
         }
 
