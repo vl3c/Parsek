@@ -119,8 +119,6 @@ namespace Parsek
             if (evas > 0) sb.Append(", ").Append(evas.ToString(Ic)).Append(evas == 1 ? " EVA" : " EVAs");
             if (flags > 0) sb.Append(", ").Append(flags.ToString(Ic)).Append(flags == 1 ? " flag planted" : " flags planted");
             sb.Append('.');
-            if (p.Kind == ProfilePhaseKind.Unclassified)
-                sb.Append(" No rule named this span: ").Append(p.UnclassifiedReason ?? "unknown").Append('.');
             if (p.PredictedSeconds > 0)
                 sb.Append(' ').Append(p.PredictedSeconds >= p.Duration - 1e-6 ? PredictedSentence
                     : PredictedTailSentence(p.PredictedSeconds, ctx.Request.Calendar));
@@ -143,12 +141,12 @@ namespace Parsek
         }
 
         // What MissionProfileRow.Result says of a phase whose hover shows its orbits and those
-        // orbit texts do not: where a transfer arrives, which ship a dock kept, that the last
-        // orbit escapes, falls or meets a body.
+        // orbit texts do not: where a transfer arrives, that the last orbit escapes, falls or
+        // meets a body. A dock's label names its partner already.
         private static string PhaseEndWords(ProfilePhase p, string result)
         {
-            if (!ShowsOrbitInHover(p.Kind) || p.Kind == ProfilePhaseKind.Rendezvous) return "";
-            if (p.Kind == ProfilePhaseKind.Docked) return result;
+            if (!ShowsOrbitInHover(p.Kind) || p.Kind == ProfilePhaseKind.Rendezvous
+                || p.Kind == ProfilePhaseKind.Docked) return "";
             if (p.Kind == ProfilePhaseKind.Transfer)
                 // A transfer no orbit follows results in its last orbit's periapsis, said already.
                 return string.IsNullOrEmpty(result) || result.StartsWith("Pe ", StringComparison.Ordinal) ? "" : "into " + result;
@@ -228,14 +226,23 @@ namespace Parsek
             return sb.ToString();
         }
 
+        /// <summary>
+        /// The orbit-after sentence of a burn whose orbit only the held altitude shows. The
+        /// missing delta-v is explained only when the hover shows no delta-v figure: beside
+        /// "120 m/s spent" it is wrong (owner, 2026-12-29). Pure.
+        /// </summary>
+        internal static string InferredOrbitSentence(double heldAltitude, bool deltaVShown)
+            => " Orbit after inferred from the altitude holding at " + ProfileLabels.Distance(heldAltitude)
+               + (deltaVShown ? "." : "; no orbit sample, so no delta-v.");
+
         private static void AppendOrbitAfter(StringBuilder sb, MissionProfileLine line, ProfileEvent e)
         {
             if (e.FloorBurn) return;
             ProfileOrbit o = e.After;
             if (o.Tier == ProfileEvidenceTier.Inferred)
             {
-                sb.Append(" Orbit after inferred from the altitude holding at ").Append(ProfileLabels.Distance(o.HeldAltitude))
-                    .Append("; no orbit sample, so no delta-v.");
+                sb.Append(InferredOrbitSentence(o.HeldAltitude,
+                    !double.IsNaN(e.SpentRecorded) || !double.IsNaN(e.SpentEstimate)));
                 return;
             }
             if (!o.IsKnown)

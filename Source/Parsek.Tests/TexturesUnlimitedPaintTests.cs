@@ -104,6 +104,12 @@ namespace Parsek.Tests
             // Without a set that follows the variant, the variant does not matter to the paint.
             Assert.Equal(keys[0], Key("Dark", C("A"), C(null)));
             Assert.Null(Key("White", C(null), C(null)));
+
+            // With one, the meshes the paint leaves alone take its materials.
+            string Worn(string variant, TexturesUnlimitedChoice s)
+                => TexturesUnlimitedPaint.KeyOf(new[] { s }, new TexturesUnlimitedChoice[0], variant, true);
+            Assert.NotEqual(Worn("White", C("A")), Worn("Dark", C("A")));
+            Assert.Null(Worn("White", C(null)));
             Assert.NotEqual(GhostPaintStore.StoreKey("tank", 1, keys[0]), GhostPaintStore.StoreKey("tank", 2, keys[0]));
         }
 
@@ -121,6 +127,36 @@ namespace Parsek.Tests
             Assert.Equal(skins, TexturesUnlimitedPaint.JoinLooks(skins, null));
             Assert.Equal(byVariant, TexturesUnlimitedPaint.JoinLooks(null, byVariant));
             Assert.Null(TexturesUnlimitedPaint.JoinLooks(null, null));
+        }
+
+        // ModulePartVariants.ApplyVariant: every held material whose name the part's starts with, in order.
+        [Theory]
+        [InlineData("boar (Instance)", 1)]
+        [InlineData("boar (Instance) (Instance)", 1)]
+        [InlineData("shroud (Instance)", 3)] // two match, the last one is written last
+        [InlineData("Shroud (Instance)", -1)]
+        [InlineData("other (Instance)", -1)]
+        [InlineData("flagDecal (Instance)", -1)]
+        [InlineData("Auto Truss (Instance)", -1)]
+        public void AnUnpaintedMeshTakesTheVariantsOwnMaterial(string material, int held)
+        {
+            string[] variant = { null, "boar (Instance)", "shroud", "shroud (Instance)", "flagDecal (Instance)", "Auto Truss (Instance)" };
+            Assert.Equal(held, GhostPaintCopy.VariantMaterialFor(material, variant));
+        }
+
+        // Wiring, for the calls that need a running game: after the skins and before the sets that follow the
+        // variant, and never on a hidden copy, whose painted meshes the paint copy cannot tell from plain ones.
+        [Fact]
+        public void TheVariantsMaterialsGoOnBetweenTheSkinsAndTheSetsThatFollowIt()
+        {
+            string code = SourceScanText.ReadCode(System.IO.Path.Combine(
+                System.AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", "TexturesUnlimitedPaint.cs"));
+            string paint = code.Substring(code.IndexOf("public void Paint(", System.StringComparison.Ordinal));
+            int skins = paint.IndexOf("in switches", System.StringComparison.Ordinal);
+            int worn = paint.IndexOf("if (wearsStockVariant) copy.WearVariantMaterials(", System.StringComparison.Ordinal);
+            Assert.InRange(worn, skins, paint.IndexOf("in variants", System.StringComparison.Ordinal));
+            string shaped = code.Substring(code.IndexOf("private bool KeepVariantsOnly()", System.StringComparison.Ordinal), 200);
+            Assert.Contains("wearsStockVariant = false;", shaped);
         }
 
         // Stock starts a part's modules in order: the fairing spawns its panels, the variant is applied, and

@@ -29,6 +29,7 @@ CareerSlotSummary                       core
 CatchUpRuns                             core
 ChainAssembler                          core
 ChainSampler                            core
+ChainTipCargoAdjustment                 core
 ChainTipRouteCargo                      core
 ChainTipStaleVessel                     core
 ChangeClaim                             core
@@ -429,6 +430,7 @@ ReservedFloorWalkState                  core
 ResourceTransferability                 core
 RetiredRouteCargoRow                    core
 RetiredRouteCargoStore                  core
+RetiredRouteParts                       core
 RevertInterceptor                       core
 RewatchSession                          cut 3
 RewindCarry                             core
@@ -595,6 +597,7 @@ StationOriginLock                       core
 StationOverhead                         cut 1
 StationPhaseLock                        core
 StationStretch                          cut 1
+StationTailPlace                        cut 1
 StationTurn                             cut 1
 StationUndock                           cut 1
 StationsAsFlown                         core

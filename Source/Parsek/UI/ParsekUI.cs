@@ -886,14 +886,13 @@ namespace Parsek
 
             // --- Settings ---
             // The tooltip names only what the window ALWAYS draws: Interface (the
-            // Basic / Advanced toggle), Ghosts, and Data Management. The Recording section
-            // it used to advertise was retired by the 2026-08-27 simplification, and
-            // Looping / Diagnostics / Sample Density are Advanced-only, so three of the
-            // four topics the old wording promised could be absent (finding P18).
+            // Basic / Advanced toggle) and Ghosts. Looping, Diagnostics and Sample Density are
+            // Advanced-only, and there is no Data section any more (finding P18; owner,
+            // 2026-12-29).
             if (UiSurfaceVisibility.IsVisible(UiSurface.MainButtonSettings, complexity)
                 && GUILayout.Button(new GUIContent(
                     "Settings",
-                    "Interface, ghosts and data - plus more in Advanced.")))
+                    "Interface and ghosts - plus more in Advanced.")))
                 ToggleSettingsWindow();
 
             // --- Version footer (version on the left, Close button fills the rest) ---

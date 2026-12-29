@@ -1,0 +1,48 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-avalanche",
+  "labels": {
+    "pp141": {
+      "runs": ["2026-12-29_1629_PP-141-part-parity-pasiphae"],
+      "writtenUtc": "2026-12-29T16:39:55Z",
+      "cases": 7,
+      "notRun": [],
+      "judged": {
+        "pasiphae.225.booster.long--default--burn-full--air--6f7914aa": ["event:flame", "event:smoke", "start:flame", "start:smoke"],
+        "pasiphae.225.booster.short--default--burn-full--air--5148e2dc": ["event:flame", "event:smoke", "start:flame", "start:smoke"],
+        "pasiphae.sepmotor.dual--default--burn-full--air--aae23076": ["event:flame", "start:flame"],
+        "pasiphae.sepmotor.single--default--burn-full--air--0f5c21d8": ["event:flame", "start:flame"],
+        "pasiphae.vinci--default--burn-full--air--43c9e4c0": ["event:flame", "start:flame"],
+        "pasiphae.vinci--default--burn-low--air--4669ad6f": ["event:flame", "start:flame"]
+      },
+      "why": {
+        "pasiphae.225.booster.long*": "Avalanche's smoke billows stand differently in every picture: seen from below the offset read 0.21, 0.03 and 0.28 over three flights, with the real smoke's own centre moving as far (PASIPHAE-AVALANCHE)"
+      },
+      "fails": {
+        "pasiphae.225.booster.long--default--burn-full--air--6f7914aa": {"fx:cross-section": 1.8}
+      }
+    },
+    "pp141sq": {
+      "runs": ["2026-12-29_1629_PP-141-part-parity-pasiphae"],
+      "writtenUtc": "2026-12-29T16:39:55Z",
+      "cases": 3,
+      "notRun": [],
+      "judged": {
+        "solidbooster.sm.v2--basic--burn-full--air--cdf8017c": ["event:flame", "event:smoke", "start:flame", "start:smoke"],
+        "solidbooster.v2--basic--burn-full--air--3fe4bdd6": ["event:flame", "event:smoke", "start:flame", "start:smoke"],
+        "solidbooster1-1--default--burn-full--air--697c5e56": ["event:flame", "event:smoke", "start:flame", "start:smoke"]
+      },
+      "why": {},
+      "fails": {}
+    },
+    "pp141st": {
+      "runs": ["2026-12-29_1629_PP-141-part-parity-pasiphae"],
+      "writtenUtc": "2026-12-29T16:39:55Z",
+      "cases": 87,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    }
+  }
+}

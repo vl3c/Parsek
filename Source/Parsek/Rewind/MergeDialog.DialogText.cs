@@ -99,9 +99,9 @@ namespace Parsek
                 return headline +
                     "<align=\"left\">Do you want to commit this Re-Fly attempt " +
                     "to timeline?\n\n" +
-                    "Commit (don't seal) keeps this Re-Fly slot open. " +
-                    "Merge & Seal permanently closes it — you cannot Re-Fly " +
-                    "this line again.</align>";
+                    "Commit (don't seal) keeps this flight open for another Re-Fly. " +
+                    "Merge & Seal closes it for good: you cannot Re-Fly " +
+                    "this flight again.</align>";
             }
 
             string reasons = BuildReFlyAutoSealReasonLines(preview);
@@ -119,7 +119,7 @@ namespace Parsek
                 "<align=\"left\"><b>If not discarded, this Re-Fly attempt " +
                 $"will be merged AND auto-sealed</b> for the following " +
                 $"reason(s):\n{reasons}\n\n" +
-                "Auto-seal makes the slot permanent and you cannot Re-Fly this line again.</align>";
+                "Auto-seal closes this flight for good: you cannot Re-Fly it again.</align>";
         }
 
         internal static string BuildReFlyAutoSealReasonLines(

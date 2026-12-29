@@ -1219,6 +1219,22 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The recordings after the launch of <paramref name="launch"/> when another flight starts
+        /// after it, else 0: the later pieces of its own flight (stages, legs) are no later
+        /// flights, so the rewind question must not speak of any.
+        /// </summary>
+        internal static int CountRecordingsWithLaterFlights(Recording launch)
+        {
+            for (int i = 0; i < committedRecordings.Count; i++)
+            {
+                Recording row = committedRecordings[i];
+                if (row.StartUT > launch.StartUT && !string.Equals(row.TreeId, launch.TreeId, StringComparison.Ordinal))
+                    return CountFutureRecordings(launch.StartUT);
+            }
+            return 0;
+        }
+
+        /// <summary>
         /// Returns the recording that owns the rewind save for the given recording.
         /// For standalone recordings this is the recording itself; for tree branches
         /// it is the tree root (which captured the quicksave at launch).

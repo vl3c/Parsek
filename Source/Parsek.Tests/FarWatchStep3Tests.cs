@@ -318,6 +318,41 @@ namespace Parsek.Tests
             Assert.Equal(FarWatchShipSafety.SafetyHoverText, FarWatchShipSafety.HoverText(FarWatchRefusal.NotInAtmosphere, null));
         }
 
+        private static string HoverOf(FarWatchSafetyInputs i)
+        {
+            FarWatchSafetyVerdict v = FarWatchShipSafety.Evaluate(i);
+            Assert.False(v.IsAllowed);
+            return FarWatchController.DescribeRefusalForHover(v);
+        }
+
+        // catches: a greyed Watch button asking for an orbit the ship already has (S10-G2). The
+        // ship here is in a safe orbit; each sentence comes from the verdict that greys the button.
+        [Fact]
+        public void HoverText_NamesTheCauseThatGreysTheButton()
+        {
+            FarWatchSafetyInputs node = Inputs(SafeOrbit());
+            node.ShipNodeUTs.Add(node.NowUT + 200.0);
+            Assert.Equal("Your ship's next maneuver is too close, so you cannot follow this far", HoverOf(node));
+
+            FarWatchSafetyInputs alarm = Inputs(SafeOrbit());
+            alarm.ShipAlarmUTs.Add(alarm.NowUT + 100.0);
+            Assert.Equal("An alarm of your ship is too close, so you cannot follow this far", HoverOf(alarm));
+
+            FarWatchSafetyInputs docking = Inputs(SafeOrbit());
+            docking.Ship.DockingCaptureActive = true;
+            Assert.Equal("Your ship, or one beside it, is docking, so you cannot follow this far", HoverOf(docking));
+
+            FarWatchSafetyInputs other = Inputs(SafeOrbit());
+            other.Exposed.Add(new FarWatchSafetyVessel { Pid = 9u, Crewed = true, Path = Path(FarWatchPathEnding.Impact, 50.0) });
+            Assert.Equal("Another ship of yours near by is not in a safe orbit, so you cannot follow this far", HoverOf(other));
+
+            Assert.Equal("Your ship's path is not known, so you cannot follow this far",
+                HoverOf(Inputs(Path(FarWatchPathEnding.Failed, double.NaN))));
+
+            Assert.Equal(FarWatchShipSafety.SafetyHoverText,
+                HoverOf(Inputs(Path(FarWatchPathEnding.Impact, 300.0))));
+        }
+
         [Fact]
         public void PendingWindowRefusals_AreTheBusyOnes()
         {
@@ -792,6 +827,9 @@ namespace Parsek.Tests
                 FarWatchShipSafety.SafetyHoverText, FarWatchShipSafety.BusyHoverText,
                 FarWatchShipSafety.ReFlyHoverText, FarWatchShipSafety.StopWatchingFirstHoverText,
                 FarWatchShipSafety.NotWhileWatchingFarHoverText,
+                FarWatchShipSafety.ManeuverTooCloseHoverText, FarWatchShipSafety.AlarmTooCloseHoverText,
+                FarWatchShipSafety.DockingHoverText, FarWatchShipSafety.OtherShipInAirHoverText,
+                FarWatchShipSafety.PathUnknownHoverText,
             })
             {
                 Assert.DoesNotContain("\n", tip);

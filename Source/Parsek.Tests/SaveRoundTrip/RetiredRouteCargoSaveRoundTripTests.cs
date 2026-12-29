@@ -44,6 +44,7 @@ namespace Parsek.Tests.SaveRoundTrip
         {
             new FieldSpec(typeof(RetiredRouteCargoRow))
                 .Fill("Type", () => RouteEventType.RouteCargoDelivered),
+            RecordingMetadataSpecs.InventoryPayloadItem(),
         };
 
         public static IEnumerable<object[]> CargoTypes() =>
@@ -60,6 +61,7 @@ namespace Parsek.Tests.SaveRoundTrip
             {
                 var row = rt.Build<RetiredRouteCargoRow>();
                 row.Type = type;
+                RecordingMetadataSpecs.CanonicalizeInventory(row.Parts);
                 ((List<RetiredRouteCargoRow>)lists["rows"]).Add(row);
                 ((List<RetiredRouteCargoWatermark>)lists["watermarks"]).Add(rt.Build<RetiredRouteCargoWatermark>());
                 ((List<RetiredRouteCargoSnapshotCapture>)lists["captures"]).Add(rt.Build<RetiredRouteCargoSnapshotCapture>());
@@ -73,7 +75,7 @@ namespace Parsek.Tests.SaveRoundTrip
         }
 
         [Fact]
-        public void CargoTypes_AreTheKindsThatChangeTanks()
+        public void CargoTypes_AreTheKindsThatChangeCargo()
         {
             Assert.Equal(4, CargoTypes().Count());
         }
@@ -97,6 +99,7 @@ namespace Parsek.Tests.SaveRoundTrip
                 Assert.Equal(0, malformed);
                 Assert.NotEmpty(RetiredRouteCargoStore.Rows[0].Tips);
                 Assert.NotEmpty(RetiredRouteCargoStore.Rows[0].Resources);
+                Assert.NotEmpty(RetiredRouteCargoStore.Rows[0].Parts);
                 var problems = StaticFieldRule.Diff(rt, typeof(RetiredRouteCargoStore), Statics, written, read);
                 Assert.True(problems.Count == 0, FieldRoundTrip.Report("RetiredRouteCargoStore", problems));
             });

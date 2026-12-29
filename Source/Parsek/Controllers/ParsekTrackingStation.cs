@@ -355,6 +355,8 @@ namespace Parsek
             // Vessel name decisions re-applied when the committed set moved (vessel names
             // design 7.4). Inert with no decision.
             VesselNameStore.SelfHealTick(inFlight: false, realtime: Time.realtimeSinceStartup);
+            // Alarms kept across a rewind follow their ships (flight recorder design 14.1).
+            AlarmShipLinks.Tick(Time.realtimeSinceStartup, GhostMapPresence.IsGhostOrDroneVessel);
 
             // Detect live recording commits (merge dialog, approval dialog) and force
             // an immediate lifecycle tick so proto-vessel ghosts appear without waiting
@@ -2342,7 +2344,11 @@ namespace Parsek
                     return;
                 }
 
-                double jumpDelta = recording.EndUT - currentUT;
+                JumpEnd end = JumpAlarmStop.ForJump("Warp to Spawn", currentUT, recording.EndUT);
+                // The ghost stays selected: the ship is not real yet, and the next press goes on.
+                if (end.AlarmDueNow)
+                    return;
+                double jumpDelta = end.UT - currentUT;
                 ParsekLog.Info(Tag,
                     string.Format(
                         CultureInfo.InvariantCulture,
@@ -2351,7 +2357,12 @@ namespace Parsek
                         currentUT,
                         recording.EndUT,
                         jumpDelta));
-                TimeJumpManager.ExecuteForwardJump(recording.EndUT);
+                TimeJumpManager.ExecuteForwardJump(end.UT);
+                if (end.StopsAtAlarm)
+                {
+                    JumpAlarmStop.AnnounceStop(end, currentUT);
+                    return;
+                }
                 ParsekLog.ScreenMessage(
                     string.Format(
                         CultureInfo.InvariantCulture,

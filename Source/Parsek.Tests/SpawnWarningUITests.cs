@@ -20,10 +20,12 @@ namespace Parsek.Tests
             ParsekLog.SuppressLogging = false;
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekTimeFormat.FormatterOverrideForTesting = new ModdedCalendarTests.FakeFormatter();
         }
 
         public void Dispose()
         {
+            ParsekTimeFormat.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -33,7 +35,7 @@ namespace Parsek.Tests
         // ────────────────────────────────────────────────────────────
 
         [Fact]
-        public void FormatChainStatus_ActiveChain_ShowsSpawnUT()
+        public void FormatChainStatus_ActiveChain_ShowsTheDateTheRealShipAppears()
         {
             var chain = new GhostChain
             {
@@ -44,17 +46,15 @@ namespace Parsek.Tests
                 SpawnBlocked = false
             };
 
-            string status = SpawnWarningUI.FormatChainStatus(chain, "Station Alpha");
+            string status = SpawnWarningUI.FormatChainStatus(chain, "Station Alpha", ParsekTimeFormat.PrintGameDate);
 
-            Assert.Contains("Ghosted", status);
-            Assert.Contains("spawns at UT=18500", status);
-            Assert.DoesNotContain("terminated", status);
-            Assert.DoesNotContain("blocked", status);
+            // A calendar date, never a raw UT (owner, 2026-12-29).
+            Assert.Equal("Ghost until Y1, D01, 5:08, then the real ship appears.", status);
             Assert.Contains(logLines, l => l.Contains("[SpawnWarning]") && l.Contains("FormatChainStatus"));
         }
 
         [Fact]
-        public void FormatChainStatus_TerminatedChain_ShowsTerminated()
+        public void FormatChainStatus_TerminatedChain_SaysTheShipDoesNotComeBack()
         {
             var chain = new GhostChain
             {
@@ -65,10 +65,9 @@ namespace Parsek.Tests
                 SpawnBlocked = false
             };
 
-            string status = SpawnWarningUI.FormatChainStatus(chain, "Station Alpha");
+            string status = SpawnWarningUI.FormatChainStatus(chain, "Station Alpha", ParsekTimeFormat.PrintGameDate);
 
-            Assert.Contains("terminated", status);
-            Assert.DoesNotContain("spawns at UT", status);
+            Assert.Equal("Ghost: this ship was lost, recovered or dismantled later, so it does not come back.", status);
             Assert.Contains(logLines, l => l.Contains("[SpawnWarning]") && l.Contains("FormatChainStatus"));
         }
 
@@ -84,17 +83,29 @@ namespace Parsek.Tests
                 SpawnBlocked = true
             };
 
-            string status = SpawnWarningUI.FormatChainStatus(chain, "Station Alpha");
+            string status = SpawnWarningUI.FormatChainStatus(chain, "Station Alpha", ParsekTimeFormat.PrintGameDate);
 
             Assert.Contains("blocked", status.ToLowerInvariant());
             Assert.Contains("appears when the spot is clear", status);
             Assert.Contains(logLines, l => l.Contains("[SpawnWarning]") && l.Contains("FormatChainStatus"));
         }
 
+        // catches: a game whose calendar cannot be read leaving a hole in the sentence.
+        [Fact]
+        public void FormatChainStatus_ActiveChain_NoCalendar_LeavesTheDateOut()
+        {
+            ParsekTimeFormat.FormatterOverrideForTesting = new ModdedCalendarTests.FakeFormatter
+            {
+                DateText = _ => throw new InvalidOperationException("no calendar"),
+            };
+            Assert.Equal("Ghost until the real ship appears.",
+                SpawnWarningUI.FormatChainStatus(new GhostChain { SpawnUT = 18500.0 }, "Station Alpha", ParsekTimeFormat.PrintGameDate));
+        }
+
         [Fact]
         public void FormatChainStatus_NullChain_ReturnsNull()
         {
-            string status = SpawnWarningUI.FormatChainStatus(null, "Station Alpha");
+            string status = SpawnWarningUI.FormatChainStatus(null, "Station Alpha", ParsekTimeFormat.PrintGameDate);
             Assert.Null(status);
         }
 
@@ -112,7 +123,7 @@ namespace Parsek.Tests
                 SpawnBlocked = true
             };
 
-            string status = SpawnWarningUI.FormatChainStatus(chain, "Station");
+            string status = SpawnWarningUI.FormatChainStatus(chain, "Station", ParsekTimeFormat.PrintGameDate);
 
             Assert.Contains("blocked", status.ToLowerInvariant());
         }

@@ -17,9 +17,10 @@ tier = "operator"
 # the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator. (9)
 # flight_efficiency.py check owed.
 #
-# LIVE-PROVEN 2026-12-29_1629 (PASS, 1442 s): 277 of 280 judged cases alike. The three fails are two
-# known faults with their own todo entries (PAINTED-ENGINE-CORE-GLOW-SLOW, PAINTED-BOAR-SHROUD-DARKER);
-# pin again once they are fixed. The petals of the two Procedural Fairings sides are not judged: their
+# LIVE-PROVEN 2026-12-29_1629 (PASS, 1442 s), with two small faults that are fixed since
+# (PAINTED-ENGINE-CORE-GLOW-SLOW, PAINTED-BOAR-SHROUD-DARKER). 2026-12-29_1828 flew the fixes (1429 s): all
+# 280 judged cases alike. Its own verdict is INVALID, because the read list then asked for smoke in orbit
+# that no view may catch; judged again from its files with that repaired, both labels pass. The petals of the two Procedural Fairings sides are not judged: their
 # hinge is off on a part as it comes, so nothing opens (state-timeout).
 description = "Todo TEXTURES-UNLIMITED-SUPPORT: part ghost parity of painted parts at work on modded-paint: deployed, lit and jettisoned states, plumes and heat glow of ReStock parts in loud colours beside their Parsek ghosts in LKO over two skins=painted PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-paint"

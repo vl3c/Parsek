@@ -57,8 +57,9 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.GroundToStation, Loop, "rover-relay-c-recorded", "88c012a6").Meets(),
             Row(Situations.GroundToStation, Loop, "miner-launch-recorded").Meets(),
             Row(Situations.GroundToStation, Route, "depot-route-recorded").Meets(),
-            Row(Situations.GroundToStation, Route, "bdock-recorded").Meets(),
-            Row(Situations.GroundToStation, Route, "bdock-second-dock-recorded").Meets(),
+            // It only took cargo at its one stop: no route is made of it (owner, 2026-12-29).
+            Row(Situations.GroundToStation, Route, "bdock-recorded").Refused("LastStopOnlyLoads"),
+            Row(Situations.GroundToStation, Route, "bdock-second-dock-recorded").Refused("LastStopOnlyLoads"),
             Row(Situations.GroundToStation, Route, "depot-route-ground-stop-derived").Meets(),
             Row(Situations.GroundToStation, Route, "rover-route-recorded").Meets(),
             Row(Situations.GroundToStation, Route, "rover-relay-recorded").Meets(),

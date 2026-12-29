@@ -187,6 +187,22 @@ namespace Parsek.InGameTests
                         "A kept loop ghost placed again must sit on its new leg at the recorded phase; it is " +
                         "{0:F1} deg off. The first drive read the orbit on the wrong clock or drew the last " +
                         "frame's leg.", againOffDeg));
+
+                // The timer of the map's orbit refresh can run out in the frame of the placement, which has
+                // just dropped the Director's seed (lane V24W, 2026-12-29).
+                GhostMapPresence.UpdateGhostOrbitForRecording(
+                    recordingIndex, next, loopEpochShiftSeconds: LoopShiftSeconds);
+                double refreshedOffDeg = Vector3d.Angle(
+                    again.GetWorldPos3D() - kerbin.position, PlaceOnSegment(next, kerbin, effUT));
+                ParsekLog.Info("TestRunner",
+                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "LoopGhostRefreshedInItsPlacementFrame: pid={0} shift={1:F0}s angleToRecorded={2:F2}deg",
+                        pid, LoopShiftSeconds, refreshedOffDeg));
+                InGameAssert.IsLessThan(refreshedOffDeg, MaxOffOrbitDeg,
+                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "A kept loop ghost refreshed in the frame it was placed again must stay on its leg; it is " +
+                        "{0:F1} deg off. The refresh left the recorded epoch to a drive at loop time.",
+                        refreshedOffDeg));
             }
             finally
             {

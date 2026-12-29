@@ -348,6 +348,7 @@ namespace Parsek.Tests
             "Parsek.Patches.LaunchpadsBuildPatch.Postfix",
             "Parsek.Patches.LaunchpadsReleasePatch.Postfix",
             "Parsek.Patches.MapFocusObjectOnSelectPatch.Prefix",
+            "Parsek.Patches.MapFocusObjectReFlyMarkPatch.Postfix",
             "Parsek.Patches.MissionControlAcceptPatch.Prefix",
             "Parsek.Patches.MissionControlAddItemLabelPatch.Prefix",
             "Parsek.Patches.MissionControlInfoPanelPatch.Postfix",

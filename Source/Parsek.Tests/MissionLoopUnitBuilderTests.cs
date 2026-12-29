@@ -300,6 +300,27 @@ namespace Parsek.Tests
             Assert.True(unit.OverlapCadenceSeconds < span);
         }
 
+        // catches: the period beside a 10 minute hop saying anything but the time from one countdown to the next:
+        // the 30 s the 20 copies cap allows, or the flight's length while copies of it leave every 100 s.
+        [Theory]
+        [InlineData(LoopTimeUnit.Auto, 0.0, 600.0)]
+        [InlineData(LoopTimeUnit.Sec, LoopTiming.UntouchedLoopIntervalSentinel, 600.0)]
+        [InlineData(LoopTimeUnit.Sec, 900.0, 900.0)]
+        [InlineData(LoopTimeUnit.Sec, 100.0, 100.0)]
+        [InlineData(LoopTimeUnit.Sec, 12.0, 30.0)]
+        public void TheShownPeriod_OfAFreeLoop_IsTheTimeBetweenTwoLaunches(LoopTimeUnit unitOfMission, double interval, double every)
+        {
+            var tree = Tree("t1", new[] { Leg("hop", "C", 0, 100, 700) });
+            var set = Build(new List<Mission> { LoopMission("t1", unitOfMission, interval) }, new[] { tree },
+                new List<Recording>(tree.Recordings.Values));
+
+            Assert.True(set.TryGetUnitForMember(0, out var unit));
+            double first = MissionsWindowUI.ComputeNextRelaunchUT(set, unit, unit.PhaseAnchorUT + 1.0);
+            double second = MissionsWindowUI.ComputeNextRelaunchUT(set, unit, first + 1.0);
+            Assert.Equal(every, second - first, 6);
+            Assert.Equal(every, MissionsWindowUI.LaunchIntervalSeconds(set, unit), 6);
+        }
+
         [Fact]
         public void Build_AutoInterval_AtOrAboveSpan_NoOverlap()
         {
@@ -489,7 +510,7 @@ namespace Parsek.Tests
             Assert.Equal(120.0, trimmed[2].StartUT);  // cont keeps its full range
             Assert.Equal(200.0, trimmed[2].EndUT);
 
-            // Span MissionSpanSeconds would show = max end - min start over the trimmed windows.
+            // Their span = max end - min start over the trimmed windows.
             double min = double.PositiveInfinity, max = double.NegativeInfinity;
             foreach (var w in trimmed.Values)
             {

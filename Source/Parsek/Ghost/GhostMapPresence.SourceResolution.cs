@@ -2008,7 +2008,8 @@ namespace Parsek
         /// The one live question every map-presence site asks past a recording's end (the
         /// terminal-orbit fallback gate, the Tracking Station create and its refresh removal):
         /// is the vessel no longer where the recording left it? True once a later recording
-        /// carries it (<see cref="TryDecideSuccessorTookOverPastEnd"/> over the committed store)
+        /// carries it (<see cref="TryDecideSuccessorTookOverPastEnd"/> over the committed store, and
+        /// <see cref="TryDecideGhostChainTookOverPastEnd"/> over the ghost chains)
         /// or once the player removed it
         /// (<see cref="TryDecideVesselRemovedPastEnd"/> over the effective ledger).
         /// </summary>
@@ -2021,8 +2022,37 @@ namespace Parsek
                 return true;
             if (rec == null || sampleUT < rec.EndUT)
                 return false;
+            if (TryDecideGhostChainTookOverPastEnd(rec, sampleUT, RecordingStore.CommittedRecordings,
+                    GhostChainWalker.LiveChainHoldingTheEndOf(rec), out reason, out detail))
+                return true;
             return TryDecideVesselRemovedPastEnd(
                 rec, sampleUT, EffectiveState.EarliestVesselRemovalRowUTLive(rec), out reason, out detail);
+        }
+
+        /// <summary>
+        /// The same end for a ship whose later flight neither a mark nor a link names, only the ghost chain
+        /// <paramref name="chain"/> that refuses its end spawn: a docking recorded in another mission, or a flight of
+        /// it flown before the marks. The ship waits where the recording left it until the first moment the chain
+        /// claims it or a later recording carries it, and from then on that flight draws it (todo
+        /// MAP-VESSEL-STAYS-WHEN-ONLY-A-GHOST-CHAIN-HOLDS-THE-END). Pure.
+        /// </summary>
+        internal static bool TryDecideGhostChainTookOverPastEnd(Recording rec, double sampleUT,
+            IReadOnlyList<Recording> committed, GhostChain chain, out string reason, out string detail)
+        {
+            reason = null;
+            detail = null;
+            if (rec == null || committed == null || chain == null || sampleUT < rec.EndUT)
+                return false;
+            ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
+                rec, committed, chain, out Recording carrier);
+            if (takeover.Kind != ContinuationTakeoverKind.CarriedAtEnd
+                && !(takeover.Kind == ContinuationTakeoverKind.HoldUntil && sampleUT >= takeover.TakeoverUT))
+                return false;
+            reason = TrackingStationGhostSkipChainContinued;
+            detail = string.Format(ic, "endUT={0:F1} takeover={1} chainTip={2} successor={3} successorStartUT={4:F1}",
+                rec.EndUT, takeover.Kind, chain.TipRecordingId ?? "(null)",
+                carrier != null ? carrier.RecordingId ?? "(null)" : "(claim)", takeover.TakeoverUT);
+            return true;
         }
 
         /// <summary>
