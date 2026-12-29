@@ -19,7 +19,20 @@ import bisect
 import collections
 import json
 import math
+import os
 import re
+
+_CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Source", "Parsek", "Config", "ParsekConfig.cs")
+
+
+def game_meters(name, path=_CONFIG):
+    """A distance the game itself uses, read where it is defined, so that the two cannot part."""
+    with open(path, encoding="utf-8-sig") as f:
+        found = re.findall(r"^\s*internal const double %s = ([0-9.]+);" % re.escape(name), f.read(), re.M)
+    if len(found) != 1:
+        raise ValueError("ParsekConfig.cs defines %s %d times as a plain number" % (name, len(found)))
+    return float(found[0])
+
 
 OK, NOTE, PLANNED, NOT_MEASURED, FAULT = "ok", "note", "planned", "not measured", "fault"
 # A note is about single frames that say nothing: it changes no verdict, the count of good samples does.
@@ -31,7 +44,8 @@ _WORSE = {OK: 0, NOTE: 0, PLANNED: 1, NOT_MEASURED: 2, FAULT: 3}
 PLACE_METERS = 5.0
 BEND_METERS = 40.0                         # a way that bends, or may bend, by more than this between two points proves no place on it
 STANDS_SPEED = 1.0                         # a ship slower than this over the ground stands: nothing happens between its points
-MESH_RANGE = 50000.0                       # LoopSimplifiedMeters: a ghost nobody watches has no mesh from here on (GhostPlaybackLogic.ApplyDistanceLodPolicy)
+# A ghost nobody watches has no mesh from here on (docs/parsek-flight-recorder-design.md 11.4; GhostPlaybackLogic.ApplyDistanceLodPolicy).
+MESH_RANGE = game_meters("LoopSimplifiedMeters")
 TURN_METERS = 30.0                         # a second squared: more than a ship under way bends off a straight line
 JUMP_METERS = 100.0                        # GhostSampleLog.JumpMeters
 DOCK_GAP_METERS = 15.0                     # two reference points on the station are not the same point

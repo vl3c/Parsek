@@ -770,10 +770,16 @@ class GhostCompareTests(unittest.TestCase):
         for rec, scene, far, verdict in ((SHIP, 0.0, "Following", gc.FAULT), (SHIP, 5e5, "Following", gc.FAULT), (SHIP, None, "Following", gc.FAULT),     # the watched one
                                          (POD, 200.0, "Following", gc.FAULT), (POD, None, "Following", gc.FAULT), (POD, 5e5, "Following", gc.NOT_MEASURED),
                                          (POD, 200.0, "Idle", gc.FAULT), (POD, 5e5, "Idle", gc.NOT_MEASURED),
-                                         (POD, 4.9e4, "Following", gc.FAULT), (POD, 5.1e4, "Following", gc.NOT_MEASURED)):     # no mesh from 50 km on
+                                         (POD, gc.MESH_RANGE - 1000.0, "Following", gc.FAULT), (POD, gc.MESH_RANGE + 1000.0, "Following", gc.NOT_MEASURED)):
             self.run_ = Run()
             self.hide(rec, 35, 44, scene, far)
             self.assertEqual(verdict, self.ship(self.run_.compare(), rec)["verdict"], (rec[:1], scene, far))
+
+    def test_the_range_of_a_mesh_is_the_games_own(self):
+        self.assertEqual(50000.0, gc.game_meters("LoopSimplifiedMeters"))
+        self.assertEqual(gc.MESH_RANGE, gc.game_meters("LoopSimplifiedMeters"))
+        with self.assertRaises(ValueError):
+            gc.game_meters("NoSuchMeters")
 
     def test_nobody_watches_between_two_watches(self):
         self.hide(POD, 35, 39, None, "Idle")
