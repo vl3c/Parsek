@@ -53,6 +53,7 @@ namespace Parsek.InGameTests
                 ParsekLog.Info("TestRunner", "GhostSeamHandover: synthetic next=" + next
                     + " parts=" + parts + " untouched=" + result.untouched
                     + " handedOver=" + result.handedOver + " differences=" + result.differences.Count
+                    + " drawnBehind=" + result.drawnBehind.ToString("F3", CultureInfo.InvariantCulture)
                     + " ownedAssets=" + result.assetsAtSeam + "->" + result.assetsAfterSeam + " freed=" + result.assetsChecked);
                 foreach (string difference in result.differences)
                     ParsekLog.Info("TestRunner", "GhostSeamHandover difference next=" + next + ": " + difference);
@@ -132,6 +133,8 @@ namespace Parsek.InGameTests
             }
 
             int handed = 0, built = 0, notDrawn = 0, different = 0, notReached = 0;
+            int timed = 0;
+            double worstBehind = 0.0;
             var firstDifferences = new List<string>();
             float startedAt = Time.realtimeSinceStartup;
             foreach (KeyValuePair<Recording, Recording> pair in pairs)
@@ -143,6 +146,8 @@ namespace Parsek.InGameTests
                 if (!result.drawn) { notDrawn++; continue; }
                 if (!result.handedOver) { built++; continue; }
                 handed++;
+                if (!double.IsNaN(result.drawnBehind)) timed++;
+                if (Math.Abs(result.drawnBehind) > Math.Abs(worstBehind)) worstBehind = result.drawnBehind;
                 if (result.differences.Count == 0) continue;
                 different++;
                 string id = GhostPlaybackEngine.FormatRecordingIdShort(pair.Value.RecordingId);
@@ -154,7 +159,7 @@ namespace Parsek.InGameTests
             ParsekLog.Info("TestRunner", "GhostSeamHandover: save pairs=" + pairs.Count + " handedOver=" + handed
                 + " built=" + built + " notDrawn=" + notDrawn + " refused=" + refused + " notReached=" + notReached
                 + " seconds=" + (Time.realtimeSinceStartup - startedAt).ToString("F0", CultureInfo.InvariantCulture)
-                + " different=" + different);
+                + " different=" + different + " timed=" + timed + " worstBehind=" + worstBehind.ToString("F3", CultureInfo.InvariantCulture));
             InGameAssert.IsTrue(handed > 0, "no qualifying seam of the save handed its ghost over");
             InGameAssert.AreEqual(0, different, different + " of " + handed
                 + " handed-over ghosts differ from a fresh build:\n" + string.Join("\n", firstDifferences));
@@ -171,6 +176,9 @@ namespace Parsek.InGameTests
             public bool samePivot;
             public double pivotMoved;
             public int blinks;
+            /// <summary>Seconds the handed-over ghost's first frame was drawn before the clock; NaN for a ship that
+            /// stands at one recorded point.</summary>
+            public double drawnBehind;
             public int assetsAtSeam;
             public int assetsAfterSeam;
             public int assetsChecked;
@@ -188,7 +196,8 @@ namespace Parsek.InGameTests
             double seam = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(b);
             double before = Math.Max(a.StartUT, seam - 1.0);
             double after = Math.Max(Math.Min(b.EndUT, seam + 0.02), Math.Min(b.EndUT - 0.05, seam + 1.0));
-            double first = Math.Min(after, seam + 0.02);
+            // Inside the 0.02 s in which a new ghost is drawn at its first sample (InitialVisibleFrameClampWindowSeconds).
+            double first = Math.Min(after, seam + 0.01);
             Rig handed = null, built = null;
             var owned = new List<UnityEngine.Object>();
             try
@@ -219,6 +228,10 @@ namespace Parsek.InGameTests
                 SeamFrame(handed, built, first, committed);
                 result.handedOver = handed.Second != null && ReferenceEquals(handed.Second.ghost, old);
                 if (!result.handedOver) yield break;
+                result.drawnBehind = first - handed.SecondDrawnUT;
+                if (Math.Abs(result.drawnBehind) >= 1e-6)
+                    result.differences.Add("the ship stepped back: its first frame past the seam was drawn "
+                        + result.drawnBehind.ToString("F4", CultureInfo.InvariantCulture) + " s before the clock");
                 result.samePivot = ReferenceEquals(handed.Second.cameraPivot, pivot);
                 result.pivotMoved = pivot != null ? (pivot.localPosition - pivotAt).magnitude : 0.0;
                 // An object destroyed this frame is still in the hierarchy until the next.
@@ -300,6 +313,7 @@ namespace Parsek.InGameTests
             private readonly Recording a, b;
             private readonly IPlaybackTrajectory[] trajectories;
             private readonly double seam;
+            private readonly FixedPositioner positioner = new FixedPositioner();
 
             public Rig(Recording a, Recording b, bool handOver)
             {
@@ -307,7 +321,7 @@ namespace Parsek.InGameTests
                 this.b = b;
                 trajectories = new IPlaybackTrajectory[] { a, b };
                 seam = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(b);
-                Engine = new GhostPlaybackEngine(new FixedPositioner()) { ResolveChainNextIndex = i => i == 0 ? 1 : -1 };
+                Engine = new GhostPlaybackEngine(positioner) { ResolveChainNextIndex = i => i == 0 ? 1 : -1 };
                 if (handOver)
                     Engine.ResolveSeamHandoverPair = i => i == 1
                         ? new GhostSeamPair { predecessorIndex = 0, predecessorSnapshot = GhostVisualBuilder.GetGhostSnapshot(a) }
@@ -316,6 +330,8 @@ namespace Parsek.InGameTests
 
             public GhostPlaybackState First => Engine.ghostStates.TryGetValue(0, out GhostPlaybackState s) ? s : null;
             public GhostPlaybackState Second => Engine.ghostStates.TryGetValue(1, out GhostPlaybackState s) ? s : null;
+            /// <summary>The moment the second piece's ghost was last placed at.</summary>
+            public double SecondDrawnUT => positioner.SecondDrawnUT;
             public bool FirstIsBuilt => First != null && First.ghost != null && First.ghost.activeSelf;
 
             public void Frame(double ut)
@@ -356,8 +372,11 @@ namespace Parsek.InGameTests
 
         private sealed class FixedPositioner : IGhostPositioner
         {
-            private static void Place(GhostPlaybackState state)
+            public double SecondDrawnUT = double.NaN;
+
+            private void Place(int index, GhostPlaybackState state, double ut)
             {
+                if (index == 1) SecondDrawnUT = ut;
                 if (state?.ghost == null) return;
                 Vessel active = FlightGlobals.ActiveVessel;
                 Vector3 at = active != null
@@ -370,11 +389,11 @@ namespace Parsek.InGameTests
             }
 
             public void InterpolateAndPosition(int index, IPlaybackTrajectory traj,
-                GhostPlaybackState state, double ut, bool suppressFx) => Place(state);
+                GhostPlaybackState state, double ut, bool suppressFx) => Place(index, state, ut);
 
             public void InterpolateAndPositionRelative(int index, IPlaybackTrajectory traj,
                 GhostPlaybackState state, double ut, bool suppressFx,
-                RelativeSectionPlaybackTarget target) => Place(state);
+                RelativeSectionPlaybackTarget target) => Place(index, state, ut);
 
             public bool TryPositionFromBodyFixedPrimary(int index, IPlaybackTrajectory traj,
                 GhostPlaybackState state, double playbackUT, RelativeSectionPlaybackTarget target,
@@ -382,21 +401,21 @@ namespace Parsek.InGameTests
             {
                 bracketBeforeUT = double.NaN;
                 bracketAfterUT = double.NaN;
-                Place(state);
+                Place(index, state, playbackUT);
                 return true;
             }
 
             public void PositionAtPoint(int index, IPlaybackTrajectory traj,
-                GhostPlaybackState state, TrajectoryPoint point) => Place(state);
+                GhostPlaybackState state, TrajectoryPoint point) => Place(index, state, double.NaN);
 
             public void PositionAtSurface(int index, IPlaybackTrajectory traj,
-                GhostPlaybackState state) => Place(state);
+                GhostPlaybackState state) => Place(index, state, double.NaN);
 
             public void PositionFromOrbit(int index, IPlaybackTrajectory traj,
-                GhostPlaybackState state, double ut) => Place(state);
+                GhostPlaybackState state, double ut) => Place(index, state, ut);
 
             public void PositionLoop(int index, IPlaybackTrajectory traj,
-                GhostPlaybackState state, double ut, bool suppressFx) => Place(state);
+                GhostPlaybackState state, double ut, bool suppressFx) => Place(index, state, ut);
 
             public bool TryResolveExplosionAnchorPosition(int index,
                 IPlaybackTrajectory traj, GhostPlaybackState state, out Vector3 worldPosition)
