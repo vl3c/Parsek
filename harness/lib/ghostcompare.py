@@ -732,7 +732,8 @@ class _Comparison(object):
                 else:
                     waits = best[0] == OK and self._waits_at_its_start(fl, drawn[ship])
                     held = best[0] == OK and frame.get("wc") == HOLDS_END and all(g["id"] == frame.get("watch") for g in drawn[ship] if g.get("on"))
-                    state = ("waits", "") if waits else ("held", "") if held else ("extra", "") if best[0] == OK else ("gone", "")
+                    parked = best[0] == OK and self._parked_between_recordings(fl, frame, ship, drawn[ship], key[1])
+                    state = ("waits", "") if waits else ("held", "") if held else ("parked", "") if parked else ("extra", "") if best[0] == OK else ("gone", "")
                 tracks[ship].append((key[1], frame["rt"], state[0], state[1], rut))
             for ship in tracks:
                 if ship not in wanted[key] and ship not in drawn:
@@ -765,6 +766,8 @@ class _Comparison(object):
                     rep.say(NOTE, "stands at its start before the replay begins", "", seconds, LEAD_SECONDS, "s", track[i][0], track[i][4])
                 elif state == "held":
                     rep.say(NOTE, "held at its end while it is watched", "", seconds, None, "s", track[i][0], track[i][4])
+                elif state == "parked":
+                    rep.say(NOTE, "stands where its recording ended until the next one begins", "", seconds, None, "s", track[i][0], track[i][4])
                 elif state == "placeless":
                     rep.say(NOT_MEASURED, "drawn where the calculated flight has no place for it", "", seconds, None, "s", track[i][0], track[i][4])
                 elif state in ("missing", "extra"):
@@ -789,6 +792,25 @@ class _Comparison(object):
     def _real(at, a, b):
         """The real time of a line that has no frame of its own, between two that have one."""
         return a[1] + (b[1] - a[1]) * ((at[0] - a[0]) / (b[0] - a[0]) if b[0] > a[0] else 0.0)
+
+    def _parked_between_recordings(self, fl, frame, ship, drawn, ut):
+        """The watched ship of a replay stands on its landing place while nothing records it, until its next recording begins
+        (WatchModeController's hold at an end with a recording to come)."""
+        if self.mode[fl] != "replay":
+            return False
+        if (fl, "ends") not in self._starts:
+            rows = collections.defaultdict(list)
+            for (n, at, rid, c), x in self.x.items():
+                if self.flight_of.get((n, at)) == fl and x.get("lat") is not None:
+                    rows[self._key(fl, rid, c)].append(x)
+            self._starts[(fl, "ends")] = {k: sorted(v, key=lambda x: x["rut"]) for k, v in rows.items()}
+        rows = self._starts[(fl, "ends")].get(ship, [])
+        before = [x for x in rows if x["rut"] < ut]
+        if not before or not any(x["rut"] > ut and x["id"] != before[-1]["id"] for x in rows):
+            return False
+        end, there = before[-1], self.bodies.place(before[-1])
+        return all(g["id"] == end["id"] == frame.get("watch") and g["body"] == end["body"]
+                   and _apart(self.bodies.place(g), there) <= PLACE_METERS + self._bend(end)[0] for g in drawn if g.get("on"))
 
     def _waits_at_its_start(self, fl, drawn):
         """A rewatch begins some seconds before the recording: the first ship stands where it will start."""

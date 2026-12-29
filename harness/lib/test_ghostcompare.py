@@ -367,6 +367,33 @@ class GhostCompareTests(unittest.TestCase):
     def test_a_ship_the_watch_does_not_hold_may_not_be_drawn_after_its_end(self):
         self.assertEqual(gc.FAULT, self.ship(self.held(POD))["verdict"])
 
+    def parked(self, off=0.0, watched=SHIP, onward=True):
+        """The replay's ship lands at 50, nothing records it from 52 to 56, and its next recording goes on from there."""
+        after = "e" * 32
+        next(e for e in self.run_.e if e.get("kind") == "ship" and e["ship"] == SHIP)["recordings"].append(after)
+        gap = self.run_.expected(1, SHIP, 52, 56 if onward else 1e9)
+        gone = {id(x) for x in gap}
+        self.run_.e = [e for e in self.run_.e if id(e) not in gone]
+        for row in self.run_.expected(1, SHIP, 56) + self.run_.ghosts(1, SHIP, 56 if onward else 1e9):
+            row["id"] = after
+        for f in self.run_.s:
+            if f["k"] == "f" and f["rewatch"] and T0 + 52 <= f["ut"] < T0 + 56:
+                f["watch"] = watched
+        east(self.run_.ghosts(1, SHIP, 52), off)
+        return self.ship(self.run_.compare(), SHIP, "replay")
+
+    def test_a_watched_ship_stands_on_its_place_between_two_of_its_recordings(self):
+        said = self.parked()
+        self.assertEqual(gc.OK, said["verdict"], said["said"])
+        self.assertIn("stands where its recording ended until the next one begins", [a["what"] for a in said["said"]])
+
+    def test_a_ship_between_two_recordings_that_moves_is_not_watched_or_has_no_next_one_may_not_be_drawn(self):
+        for case in ({"off": 50.0}, {"watched": POD}, {"onward": False}):
+            self.run_ = Run()
+            said = self.parked(**case)
+            self.assertEqual(gc.FAULT, said["verdict"], case)
+            self.assertIn("drawn when nothing of it may be", [a["what"] for a in said["said"]], case)
+
     def early(self, fl, off):
         """The ship is drawn in the 3 s before the first recorded moment, ``off`` metres from its start."""
         of = {r["n"]: r["fl"] for r in self.run_.e if r.get("k") == "at"}
