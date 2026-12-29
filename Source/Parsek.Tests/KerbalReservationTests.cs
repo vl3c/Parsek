@@ -38,6 +38,7 @@ namespace Parsek.Tests
             RecordingStore.SuppressLogging = false;
             RecordingStore.ResetForTesting();
             GameStateStore.ResetForTesting();
+            KerbalsModule.LiveClockUTProviderForTesting = null;
             LedgerOrchestrator.SetKerbalsForTesting(priorKerbalsModule);
         }
 
@@ -75,6 +76,15 @@ namespace Parsek.Tests
             }
 
             return rec;
+        }
+
+        /// <summary>The walk's clock before the flights: their crew is at home and booked, the
+        /// only time a stand-in is given (design 9.4.1).</summary>
+        private static void BeforeTheLaunch(params Recording[] flights)
+        {
+            foreach (Recording rec in flights)
+                rec.ExplicitStartUT = 1000;
+            KerbalsModule.LiveClockUTProviderForTesting = () => 500;
         }
 
         // ── Reservation basics ──
@@ -320,6 +330,7 @@ namespace Parsek.Tests
             var rec = MakeRecording("Ship", new[] { "Jeb" },
                 TerminalState.Recovered, 2000);
             RecordingStore.AddRecordingWithTreeForTesting(rec);
+            BeforeTheLaunch(rec);
 
             var kerbals = KerbalsTestHelper.RecalculateFromStore();
 
@@ -333,6 +344,7 @@ namespace Parsek.Tests
             var rec = MakeRecording("Ship", new[] { "Jeb" },
                 TerminalState.Recovered, 2000);
             RecordingStore.AddRecordingWithTreeForTesting(rec);
+            BeforeTheLaunch(rec);
 
             var kerbals = KerbalsTestHelper.RecalculateFromStore();
 
@@ -446,6 +458,7 @@ namespace Parsek.Tests
                 TerminalState.Recovered, 3000);
             RecordingStore.AddRecordingWithTreeForTesting(recA);
             RecordingStore.AddRecordingWithTreeForTesting(recB);
+            BeforeTheLaunch(recA, recB);
 
             var kerbals = KerbalsTestHelper.RecalculateModule(module);
 
@@ -897,6 +910,7 @@ namespace Parsek.Tests
             var rec = MakeRecording("Tour Bus", new[] { "Jeb", "Tourist Kerman" },
                 TerminalState.Orbiting, 2000);
             RecordingStore.AddRecordingWithTreeForTesting(rec);
+            BeforeTheLaunch(rec);
 
             var kerbals = KerbalsTestHelper.RecalculateFromStore();
 
@@ -1290,6 +1304,7 @@ namespace Parsek.Tests
             var rec = MakeRecording("Ship", new[] { "Jeb" },
                 TerminalState.Recovered, 2000);
             RecordingStore.AddRecordingWithTreeForTesting(rec);
+            BeforeTheLaunch(rec);
 
             KerbalsTestHelper.RecalculateFromStore();
 
@@ -1594,6 +1609,7 @@ namespace Parsek.Tests
             var rec = MakeRecording("Ship", new[] { "Jeb" },
                 TerminalState.Recovered, 2000);
             RecordingStore.AddRecordingWithTreeForTesting(rec);
+            BeforeTheLaunch(rec);
             var kerbals = KerbalsTestHelper.RecalculateFromStore();
 
             // Verify state exists

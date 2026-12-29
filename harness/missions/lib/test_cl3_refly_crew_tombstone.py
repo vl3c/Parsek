@@ -2034,7 +2034,10 @@ class Cl3SpecCoverageClaimTests(unittest.TestCase):
                         "the D12 token must pin `permanent=0 `, not the bare count")
 
     def test_the_dead_crew_strip_claim_does_not_ride_an_inverted_stand_in_gate(self):
-        # THE INVERSION, pinned so nobody re-adds the candidate that was wrong.
+        # THE INVERSION, pinned so nobody re-adds the candidate that was wrong. (Since
+        # 2026-12-29 the stand-in is given at the first load instead, game actions 9.4.1
+        # rule 3; the row would still forbid correct behaviour. The text below is the
+        # state it was measured in.)
         # A pre-tombstone Dead row MERGES into the reservation entry and sets
         # `IsPermanent`; `PostWalk` `continue`s permanent reservations BEFORE slot
         # creation, so a corpse never gets a slot or a stand-in. STRIPPING the row

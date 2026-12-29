@@ -1438,7 +1438,8 @@ Give the save the run left behind: a load can cut a recording in two, and the se
 only that save shares with the samples (a run stopped before it saved left the staged one). A slim save ("Flights on a local
 fixture are kept slim") is refused until `rebuild_local_save.py` has put it together. It works for a loop, a supply route's flight, a rewatch and a flight replayed after a rewind, on any save. The C# test
 project first writes, for exactly the sampled frames, where the calculated flight and the recording have each ship
-(`GhostExpectationsTests`, about half a minute; the save is only read). A replay is held to the recording. A loop or
+(`GhostExpectationsTests`, about half a minute; the save is only read). A replay is held to the recording. Where a recording holds
+nothing for its first seconds (30 at most) and then a coast, it is held to the orbit of that coast. A loop or
 route is held to the calculated flight, and a difference of that one from the recording counts as planned only when it is
 of a kind the rules know (turned with its body, an aimed arc, a burn carried
 on that arc, an aimed arc in place of a burn, circling, beside the live station) and the calculated check
@@ -2614,8 +2615,10 @@ Applicant and Unowned kerbals are random and only counted), `kerbals.careerLog`
 `vessels` (FLIGHTSTATE vessels matched by name and type, duplicates paired by
 best orbit match; sit, crew, part count, then lat / lon / alt on the surface or
 REF / SMA / ECC / INC / LAN / LPE in flight, never MNA / EPH; ghost map vessels
-and SpaceObjects excluded) and `ghostVessels` (the count of ghost map vessels
-saved). The other tolerance keys are `kerbals.experience`, `facilities`,
+and SpaceObjects excluded), `ghostVessels` (the count of ghost map vessels
+saved) and `alarms` (the stock Alarm Clock by alarm id: type, title, description,
+whether it rang, its UT, 1 s, and the NAME of the ship it points at, `<none>` for
+no ship and `<missing>` for one the save does not hold). The other tolerance keys are `kerbals.experience`, `facilities`,
 `vessels.smaRel`, `vessels.ecc`, `vessels.angleDeg`, `vessels.latLonDeg` and
 `vessels.altM`.
 

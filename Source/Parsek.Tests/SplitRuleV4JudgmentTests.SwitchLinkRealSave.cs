@@ -262,13 +262,16 @@ namespace Parsek.Tests
         {
             RsRun(() =>
             {
-                Func<bool> listed = () => UnfinishedFlightsGroup.ComputeMembers().Any(m => m.RecordingId == RsProbe);
-                Assert.True(listed());
+                // The probe is in orbit: offered on its own row, not listed (rewind design 1.9).
+                Func<bool> offered = () => EffectiveState.ComputeERS().Any(
+                    m => m.RecordingId == RsProbe && EffectiveState.IsUnfinishedFlight(m));
+                Assert.True(offered());
+                Assert.DoesNotContain(UnfinishedFlightsGroup.ComputeMembers(), m => m.RecordingId == RsProbe);
                 Assert.Equal(RsProbe, RsFlyProbe("probe-on"));
                 Assert.Equal("bp-probe-on", RsLink(RsProbeTree, RsProbe));
                 if (linkLost) SwSet(Stored(RsProbeTree), RsProbe, null);
                 rsScenario.BumpSupersedeStateVersion();
-                Assert.Equal(linkLost, listed());
+                Assert.Equal(linkLost, offered());
                 // What a Re-Fly of the probe would replace: the landed flight as well, which is why
                 // the offer must not stand.
                 RewindPoint rp = rsScenario.RewindPoints.Single(p => p.RewindPointId == RsProbeRp);

@@ -396,6 +396,7 @@ namespace Parsek.Tests
         [InlineData(TerminalState.Landed, "This ship ended safely: it landed.")]
         [InlineData(TerminalState.Splashed, "This ship ended safely: it splashed down.")]
         [InlineData(TerminalState.Orbiting, "This ship ended safely: it stayed in orbit.")]
+        [InlineData(TerminalState.SubOrbital, "This ship ended safely: it was on an escape path.")]
         public void ComposeAdvisoryBody_SafeEnding_OpensWithWhatAMergeReplaces(
             TerminalState ending, string opening)
         {
@@ -409,7 +410,6 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(null)]
         [InlineData(TerminalState.Destroyed)]
-        [InlineData(TerminalState.SubOrbital)]
         public void ComposeAdvisoryBody_NoSafeEnding_SaysNothingAboutReplacing(TerminalState? ending)
         {
             Assert.StartsWith("The world goes back",

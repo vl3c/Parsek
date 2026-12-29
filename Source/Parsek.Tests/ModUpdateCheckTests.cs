@@ -232,6 +232,8 @@ namespace Parsek.Tests
             literals.Add("CurrentSubtypeName");
             literals.Add("RealChute.Parachute");
             literals.Add("Bureaucracy.CrewMember");
+            // The base class of the Orbital Material Science labs, whose two fields are read on the lab's own class.
+            literals.Add("NE_Science.Lab");
             // Strategia's classes have one name in two namespaces, so the code joins the two.
             foreach (string space in Patches.StrategiaCompat.Namespaces)
                 foreach (string name in literals.Where(l => !l.Contains(".")).ToArray())

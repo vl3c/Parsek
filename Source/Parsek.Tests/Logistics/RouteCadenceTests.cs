@@ -351,6 +351,8 @@ namespace Parsek.Tests.Logistics
         [InlineData("abc")]
         [InlineData("NaN")]
         [InlineData("Infinity")]
+        [InlineData("1e15")]     // more runs than an int holds: was read as 1x
+        [InlineData("1e300y")]
         [InlineData("-100")]
         [InlineData("0")]
         public void ParseAndSnapInterval_Garbage_Rejects(string text)

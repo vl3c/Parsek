@@ -291,7 +291,7 @@ namespace Parsek
             IReadOnlyList<RecordingSupersedeRelation> supersedes = null)
         {
             var rec = committed[ri];
-            if (ShouldSkipRecordingRow(rec, supersedes)) return false;
+            if (ShouldSkipRecordingRow(rec, supersedes, unfinishedFlightRowDepth > 0)) return false;
 
             // Cross-link: detect target row during draw pass
             TrackCrossLinkRow(rec);
@@ -558,16 +558,18 @@ namespace Parsek
         /// <summary>
         /// True when a leaf row draws nothing: the recording is inactive for display
         /// (superseded by the given relations, else the scenario's, or rewind-retired), or it
-        /// is archived while the Archive filter is on.
+        /// is archived while the Archive filter is on. A row of the Unfinished Flights folder is
+        /// never filtered: a safe ship may be archived, and once it crashes it is listed
+        /// (rewind design 1.9), so the folder must not count a row it does not draw.
         /// </summary>
         internal static bool ShouldSkipRecordingRow(Recording rec,
-            IReadOnlyList<RecordingSupersedeRelation> supersedes)
+            IReadOnlyList<RecordingSupersedeRelation> supersedes, bool inUnfinishedFlights = false)
         {
             if (IsInactiveForDisplay(
                     rec,
                     supersedes ?? CurrentRecordingSupersedesForDisplay(),
                     CurrentRecordingRewindRetirementsForDisplay())) return true;
-            if (rec.Hidden && GroupHierarchyStore.HideActive) return true;
+            if (rec.Hidden && GroupHierarchyStore.HideActive && !inUnfinishedFlights) return true;
             return false;
         }
 
@@ -733,7 +735,8 @@ namespace Parsek
             // warning. The recording's Hidden flag stays unchanged.
             // The gate is the classifier alone (no depth check) so normal-
             // list RP-backed rows refuse hide just like the virtual group
-            // rows. IsUnfinishedFlight is cheap (single RewindPoints scan)
+            // rows. A safe ship with an open slot is not listed and may be
+            // archived (design 1.9). The answer is cheap (single RewindPoints scan)
             // so the accept-side branch tolerates this per-row call.
             //
             // The direction is now part of the gate (finding P17, mirror
@@ -743,7 +746,7 @@ namespace Parsek
             // visible", and it is the only way back for a row an older build's
             // ungated group hide-all wrote Hidden over.
             if (IsArchiveRefusedForUnfinishedFlight(
-                    hidden, EffectiveState.IsUnfinishedFlight(rec)))
+                    hidden, EffectiveState.IsListedUnfinishedFlight(rec)))
             {
                 ParsekLog.Warn("UnfinishedFlights",
                     $"Hide refused for Unfinished Flight rec={rec.RecordingId ?? "<no-id>"} " +

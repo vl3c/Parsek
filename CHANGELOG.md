@@ -8,12 +8,20 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **The boxes for a loop period and a route's interval refuse "NaN", "Infinity" and numbers too
+  big to store,** and keep the period you had. (TYPED-PERIOD-NOT-FINITE)
+- **A free stand-in comes only for a kerbal who is at home but booked for a later flight,** until
+  that kerbal is real again. For one who is away you hire. (DESIGN-REVIEW-2026-12-23)
+- **Unfinished Flights lists only ships that crashed or are still falling.** A ship left safely in
+  orbit keeps Fly and Seal on its own row. (DESIGN-REVIEW-2026-12-23)
 - **After a rewind a ship comes back without the stored parts a supply route brought later,** and
   with those it took, like its fuel. (DESIGN-REVIEW-2026-12-23)
 - **After a rewind a tourist goes home for good when his tour ends again,** instead of staying in
   the save. (TOURIST-LEFT-AFTER-REWOUND-TOUR)
 - **After a rewind the crew of a ship you terminated stays away as long as the first time,** or for
   good with crew respawn off. (TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND)
+- **A rewind, a warp back or a Re-Fly keeps all your alarms,** and an alarm for a ship that is not
+  back yet points at it again when it returns. (DESIGN-REVIEW-2026-12-23)
 - **KRASH is supported:** a practice flight stays off your timeline, and only what KRASH charges
   for it stays in your career. (KRASH-PRACTICE-JOINS-THE-TIMELINE)
 - **Losket is supported:** replayed ships get scorched, sooty and dusty along the flight as the real
@@ -88,12 +96,12 @@ Not released yet.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
 - **Replays show the skins and paint of Textures Unlimited,** also in recordings you made before;
   paint you change in flight, as with Lazy Painter, in new ones. (TEXTURES-UNLIMITED-SUPPORT)
+- **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now.
+  (BACKGROUND-RESOURCE-PROCESSING)
+- **MOLE, Pathfinder and Psi Wedge laboratories no longer pay twice after a rewind.**
+  (WILD-BLUE-LAB-SCIENCE-TWICE)
 - **ReStockPBR (alpha) is supported:** replayed ships wear the paint you gave them with Technicolor,
   also in recordings you made before. (TECHNICOLOR-PAINT-ON-REPLAYS)
-- **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
-  and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
-- **MOLE, Pathfinder and Psi Wedge laboratories no longer pay twice after a rewind,** nor for the
-  time a Parsek time jump skips. (WILD-BLUE-LAB-SCIENCE-TWICE)
 - **Buffalo 2, DSEV and Airships move on replays:** tilting engines, turning rings, cranes and the
   cargo lift, with the doors and flags you picked. (WILD-BLUE-MOTIONS)
 - **V shows a replay through the eyes of each kerbal**, in Watch and Rewatch. The view stays with
@@ -367,8 +375,6 @@ Not released yet.
   your timeline brings home later. (STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE)
 - **The Go and Terminate buttons of Haystack follow the rules of the Tracking Station's,** and its
   list leaves out the same replays. (HAYSTACK-LIST-SKIPS-THE-RULES)
-- **Orbital Material Science labs on a ship you left no longer gain work from a Parsek time jump.**
-  (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 - **A ship that came back after one rewind and was then lost outside flight stays lost** after the
   next. (PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN)
 - **Mission Rewatch starts and returns when another mod delays the loading screen,** as camera
@@ -377,6 +383,8 @@ Not released yet.
   Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
 - **Orbital Material Science is supported:** the platform and robot arm of its MEP-825 lab move on
   replays, jams and repairs too. (NEOS-PLATFORM-NOT-ON-REPLAYS)
+- **Drills, refineries and labs work through a Parsek time jump,** as they do in time warp, on every
+  ship that was there before it. (DESIGN-REVIEW-2026-12-23)
 - **Time jumps stop at alarms, as time warp does:** Fast-Forward, every Warp to and Real Spawn
   Control end just before one; press again to go on. (DESIGN-REVIEW-2026-12-23)
 

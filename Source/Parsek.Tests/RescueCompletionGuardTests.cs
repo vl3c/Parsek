@@ -78,6 +78,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            KerbalsModule.LiveClockUTProviderForTesting = null;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = priorParsekLogSuppress;
             RecordingStore.SuppressLogging = priorStoreSuppress;
@@ -161,6 +162,13 @@ namespace Parsek.Tests
             slot.AddValue("trait", trait);
             var entry = slot.AddNode("CHAIN_ENTRY");
             entry.AddValue("name", standInName);
+        }
+
+        /// <summary>A clock before the flights that start at 50: their crew is at home and
+        /// booked, the only time a stand-in is given (design 9.4.1).</summary>
+        private static void BeforeTheLaunch()
+        {
+            KerbalsModule.LiveClockUTProviderForTesting = () => 10.0;
         }
 
         private static GameAction MakeAssignmentAction(string kerbalName, string trait,
@@ -300,6 +308,7 @@ namespace Parsek.Tests
         [Fact]
         public void ApplyToRoster_OnLiveVesselButNotRescuePlaced_GuardDeclines_StandInGenerated()
         {
+            BeforeTheLaunch();
             // Pre-loaded slot for Jeb with NO chain entry (fresh slot — depth 0
             // will be a null pending-generation placeholder after PostWalk).
             var module = new KerbalsModule();
@@ -316,7 +325,7 @@ namespace Parsek.Tests
                 RecordingId = "rec-fresh",
                 VesselName = "Kerbal X",
                 MergeState = MergeState.Immutable,
-                ExplicitStartUT = 0,
+                ExplicitStartUT = 50,
                 ExplicitEndUT = 100,
                 CrewEndStates = new Dictionary<string, KerbalEndState>
                 {
@@ -704,6 +713,7 @@ namespace Parsek.Tests
         [Fact]
         public void ApplyToRoster_PendingGeneration_RescueComplete_GuardSkipsCreate()
         {
+            BeforeTheLaunch();
             var module = new KerbalsModule();
             var parent = new ConfigNode("TEST");
             var slotsNode = parent.AddNode("KERBAL_SLOTS");
@@ -722,7 +732,7 @@ namespace Parsek.Tests
                 RecordingId = "rec-fresh",
                 VesselName = "Kerbal X",
                 MergeState = MergeState.Immutable,
-                ExplicitStartUT = 0,
+                ExplicitStartUT = 50,
                 ExplicitEndUT = 100,
                 CrewEndStates = new Dictionary<string, KerbalEndState>
                 {
@@ -1440,6 +1450,7 @@ namespace Parsek.Tests
         [Fact]
         public void StaleNameMarker_KerbalOnUnrelatedActiveVessel_GuardDeclines_StandInGenerated()
         {
+            BeforeTheLaunch();
             // Pre-loaded slot for Jeb with NO chain entry (fresh reservation
             // where the slot is being filled for the first time).
             var module = new KerbalsModule();
@@ -1456,7 +1467,7 @@ namespace Parsek.Tests
                 RecordingId = "rec-fresh-2",
                 VesselName = "Kerbal Y",
                 MergeState = MergeState.Immutable,
-                ExplicitStartUT = 0,
+                ExplicitStartUT = 50,
                 ExplicitEndUT = 100,
                 CrewEndStates = new Dictionary<string, KerbalEndState>
                 {
