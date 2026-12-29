@@ -1056,7 +1056,7 @@ Four parts: Kemini (experiments in the Mk1 pod), OMS (the MPL-600, MSL-1000 and 
 - Replays, what does not move: the light that turns while the arm is jammed (`MEP_Animations`), the picture on an experiment container and the lid of a KEES case. The racks are inside the ship.
 - By design of the mod: the MEP-825's arm jams at random until an Engineer repairs it on EVA. A rewind rolls the dice again.
 
-**Status:** read from the source; the time jump is xUnit-proven (`ConverterJumpPolicyTests`), the lab's motion too (`MepLabTests`). The in-game cells `MepLab` (2, FLIGHT, skip without the mod) and every part beside its ghost are lane PP-116 on `modded-parts`, not flown yet. The pin leaves out `KEES` (KIS) and `Kemini` (it patches the stock Mk1 pod).
+**Status:** read from the source; the time jump is xUnit-proven (`ConverterJumpPolicyTests`), the lab's motion too (`MepLabTests`). The in-game cells `MepLab` (2, FLIGHT, skip without the mod) and every part beside its ghost are lane PP-116 on `modded-parts`, green 2026-12-29. The pin leaves out `KEES` (KIS) and `Kemini` (it patches the stock Mk1 pod).
 
 ## Infernal Robotics Next - hinges, rotators and pistons
 Todo INFERNAL-ROBOTICS-REPLAY, version 3.1.22, read 2026-12-23 from its source. It needs IR-ConnectionSystem and DockingFunctions (next section). All names and rules are in `Recording/InfernalRoboticsServo.cs`.

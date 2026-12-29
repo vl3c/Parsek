@@ -100,7 +100,7 @@ Not ranked, built 2026-12-28 on the owner's go: KerBalloons Reinflated (todo KER
 Lanes BLN-1 and PP-105, both green.
 
 Not ranked, built 2026-12-29 on the owner's go: Orbital Material Science (todo NEOS-PLATFORM-NOT-ON-REPLAYS),
-the platform and robot arm of its MEP-825 lab. Lane PP-116, not flown yet.
+the platform and robot arm of its MEP-825 lab. Lane PP-116, green.
 
 Not ranked, asked for by the owner on 2026-12-28: Decoupler Shroud (todo DECOUPLER-SHROUD-SUPPORT). Built
 the way of row 12: replays draw the shroud and the mod's own decoupler in the size the player gave

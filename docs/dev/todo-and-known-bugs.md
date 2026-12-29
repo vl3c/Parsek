@@ -1088,7 +1088,7 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 ---
 
-## NEOS-PLATFORM-NOT-ON-REPLAYS: the MEP-825 lab of Orbital Material Science stands still on a replay [FOUND 2026-12-28 by reading the mod's source; owner go 2026-12-29; BUILT 2026-12-29, unit tested; lane PP-116 not flown yet; OPEN]
+## ~~NEOS-PLATFORM-NOT-ON-REPLAYS~~: the MEP-825 lab of Orbital Material Science stands still on a replay [FOUND 2026-12-28 by reading the mod's source; owner go 2026-12-29; FIXED 2026-12-29, PR #4073; LIVE-PROVEN by lane PP-116]
 
 - `MEP_Module` plays the clips itself: `Deploy` for the exposure platform, `StartExperiment`, `ErrorOnStart` and `ErrorOnStop` for the robot arm. Parsek recorded none of them, so the platform kept its model pose.
 - The state is live in the field `MEPlabState` and saved as `Mep_State`, and it flips only when a clip has ENDED. So the platform is a Deploy row that reads the way its clip was sent, and the arm a pose of its own kind (`ModPoseKind.LabArm`, `Recording/MepLabArm.cs`) that reads which clip runs: jammed on the way out (-1), at rest (0), at work (1), jammed on the way back (2). No new event type; older recordings take the lab's state from their snapshot and stand still in it.
@@ -1096,7 +1096,7 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 - A recording that starts while a clip runs begins with the state, as its start snapshot does, and the first poll writes where the clip goes (`stateLagsClip`); found in review, an arm on its way home would else have stayed out.
 - A side effect: a visit in which the platform or the arm moves now counts as a visit and is kept.
 - Not on replays: the warning light that turns while the arm is jammed (`MEP_Animations`), the picture a container takes from its experiment, and the opening of a KEES case (needs KIS, not supported).
-- Owed: the first flight of PP-116 (`MepLab` cells: a real lab beside ghosts started in each of its five states; then every part of the mod beside its ghost).
+- Proof: PP-116 `2026-12-29_1616` PASS (`MepLab` cells: a real lab beside ghosts started in each of its five states; then every part of the mod beside its ghost, 26 of 26).
 
 ---
 

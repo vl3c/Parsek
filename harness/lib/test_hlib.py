@@ -22917,7 +22917,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                "flexible-docking": (None, 126), "kerballoons": (105, None),
                "feline": (124, 125), "neos": (116, None)}
     # Authored, first flight owed: the lane leaves this set when it is marked LIVE-PROVEN.
-    UNFLOWN: set = {116}
+    UNFLOWN: set = set()
 
     def _lanes(self):
         for group, source in self.GROUPS.items():
