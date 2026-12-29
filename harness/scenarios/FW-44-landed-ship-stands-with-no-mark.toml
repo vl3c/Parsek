@@ -1,0 +1,121 @@
+schema = 1
+id = "FW-44-landed-ship-stands-with-no-mark"
+# =====================================================================================
+# FW-44: A LANDED SHIP STANDS UNTIL ITS NEXT FLIGHT ALSO WHEN ITS RECORDING LACKS THE MARK.
+#
+# FW-43's two acts on a committed save, with no recording and no rewind. There the game had
+# marked the first recording's end spawn as the second one's (`terminalSpawnSupersededBy`).
+# A save of 1.0.4 can hold the same two flights with the switch link alone, and there the
+# rover was gone for the whole pause (todo SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT-UNMARKED).
+#
+# HOST `rover-two-flights-unmarked`: FW-43's save after its rewind, without that one line.
+# `Miner Watcher` (pid 3179797026) 120 m north of where the rover stood, clock UT 16.8, and
+# one committed tree: A 31.5 to 54.9 (landed), B 300.2 to 340.0, A's switch-link child.
+# ACT 1, NOT WATCHED: over A's end at 1x, the pause in warp, over B's start at 1x.
+# ACT 2, WATCHED: the same in one warp leg, from a save made right after the first load.
+#
+# GATED: in both acts the line that starts the hold and names B, the census drawing A past
+# its end (`extra`) at UT 28x to 30x, the hand-over to B, and B drawn after it (act 1).
+# Forbidden: the mark written by anything, a second rover, the coast or the watch giving up.
+#
+# FAST-LANE CHECKLIST: (1) FW-43 marks A itself, so no act of it shows this. (2) explicit-UT
+# waits. (3) 1x: 26 s, 28 s and 27 s in act 1, the first and the last in act 2. (4)(5) none.
+# (6) retry none. (7) exact counts. (8) operator until measured. (9) owed. No mouse, no focus.
+# =====================================================================================
+tier = "operator"
+description = "A landed ship stands where its recording ended until its next flight starts, in a save whose first recording names that flight only by the switch link: a rover's two flights are replayed beside a second rover, first unwatched and then watched, and the ghost stays drawn through the pause between them."
+instanceProfile = "stock-minimal"
+tags = ["FW-44", "watch-mode", "continuation", "switch-segment", "landed", "older-saves", "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-two-flights-unmarked"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- ACT 1: nobody watching, from the second rover ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", focusPid = "3179797026" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },  expect = "OK" },
+  # LOAD-BEARING: the census writes nothing without it.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw44-count-${ca.count}-end" },    expect = "OK" },
+  { cmd = "SaveGame",   args = { name = "fw44-start" },                      expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "42", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw44-un-start" },                 expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "70", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "285", maxRate = "100" },              expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "fw44-un-pause" },                 expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "312", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw44-un-done" },                  expect = "OK" },
+  # ---- ACT 2: the same, watched ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "fw44-start", focusPid = "3179797026" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },  expect = "OK" },
+  # LOAD-BEARING: the census writes nothing without it.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "42", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "2cfa5a7c8f024f0d9b26a6c0fe334ede" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw44-watch-start" },              expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "285", maxRate = "50" },               expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "fw44-watch-pause" },              expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "312", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw44-watch-done" },               expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=fw44-count-2-end ",
+  "loadgame focus pid=3179797026 idx=[0-9]+ name='Miner Watcher' ",
+  # ---- act 1: it stands there, seen by the census, until B starts ----
+  "(?s)MISSIONMARK label=fw44-un-start .*?\\[Policy\\] Ghost stands where it ended for the later recording: #[0-9]+ \"Mining Rover RC\" id=019042c3b8f347fd8c030a274e3372f3 endUT=5[45]\\.[0-9] until=30[0-9]\\.[0-9] takeover=#[0-9]+ id=c0438749-c126-40aa-be93-f0c49b842508 orbit=none:Landed .*?MISSIONMARK label=fw44-un-pause .*?Continuation coast HandOver: #[0-9]+ \"Mining Rover RC\" id=019042c3b8f347fd8c030a274e3372f3 takeover=#[0-9]+ id=c0438749-c126-40aa-be93-f0c49b842508 [^\\r\\n]*watched=False.*?MISSIONMARK label=fw44-un-done ",
+  "(?s)MISSIONMARK label=fw44-un-pause (?:(?!MISSIONMARK label=fw44-un-done )[\\s\\S])*?\\[GhostCensus\\] ut=(?:28|29|30)[0-9]\\.[0-9] warp=1 [^\\r\\n]*(?:rows=|;)[0-9]+:019042c3:extra:[1-9]",
+  "(?s)MISSIONMARK label=fw44-un-pause (?:(?!MISSIONMARK label=fw44-un-done )[\\s\\S])*?\\[GhostCensus\\] ut=3[01][0-9]\\.[0-9] [^\\r\\n]*(?:rows=|;)[0-9]+:c0438749:drawn:[1-9]",
+  # ---- act 2: the watch stays with it and goes on to B ----
+  "(?s)MISSIONMARK label=fw44-watch-start .*?Watch hold extended: the watched ghost stands where it ended for the later recording: #[0-9]+ \"Mining Rover RC\" id=019042c3b8f347fd8c030a274e3372f3 [^\\r\\n]*takeover=#[0-9]+ id=c0438749-c126-40aa-be93-f0c49b842508 orbit=none:Landed .*?MISSIONMARK label=fw44-watch-pause .*?Continuation coast HandOver: #[0-9]+ \"Mining Rover RC\" id=019042c3b8f347fd8c030a274e3372f3 takeover=#[0-9]+ id=c0438749-c126-40aa-be93-f0c49b842508 [^\\r\\n]*watched=True - watch handed to the later recording.*?MISSIONMARK label=fw44-watch-done ",
+  "(?s)MISSIONMARK label=fw44-watch-pause (?:(?!MISSIONMARK label=fw44-watch-done )[\\s\\S])*?\\[GhostCensus\\] ut=(?:28|29|30)[0-9]\\.[0-9] warp=1 [^\\r\\n]*(?:rows=|;)[0-9]+:019042c3:extra:[1-9]",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The mark this lane is about not having.
+  "terminal spawn for recording '019042c3b8f347fd8c030a274e3372f3' [^\\r\\n]*superseded by continuation",
+  "enterwatchmode rejected",
+  "No continuation coast for #[0-9]+ \"Mining Rover RC\"",
+  "Standing ghost hidden by ",
+  "Watch hold started for #",
+  "Watch hold expired for #",
+  "Continuation coast Release",
+  "fallback to the end hold",
+  "watch transfer refused",
+  # The first flight's end spawn is the second one's, whose end (after 315) no act reaches.
+  "essel spawn for #[0-9]+ \\(Mining Rover RC\\)",
+  "MISSIONMARK label=fw44-watch-start (?:(?!MISSIONMARK label=fw44-watch-done )[\\s\\S])*?Exiting watch mode for recording",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

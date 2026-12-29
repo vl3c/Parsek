@@ -34,6 +34,7 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
             RecordingStore.ResetForTesting();
             GhostPlaybackLogic.ResetForTesting();
+            GhostPlaybackLogic.ResetVesselExistsOverride();
             RewindContext.ResetForTesting();
             ParsekScenario.SetInstanceForTesting(null);
             EffectiveState.ResetCachesForTesting();
@@ -209,6 +210,48 @@ namespace Parsek.Tests
             double? until = StandsUntil(first, later, leftToChain,
                 new Dictionary<uint, GhostChain> { { first.VesselPersistentId, chain } });
             Assert.Equal(stands ? 5000.0 : (double?)null, until);
+        }
+
+        // The same docking, and the joined ship flies on as the OTHER one: only the docking says who it is. Builds
+        // before 1.0.6 left the mark out for some of these.
+        [Theory]
+        [InlineData("MERGE", "bp-dock", true, true)]
+        [InlineData("MERGE", "bp-dock", false, false)]    // the joined ship is not drawn: nobody to wait for
+        [InlineData("MERGE", "bp-other", true, false)]
+        [InlineData("SPLIT", "bp-dock", true, false)]
+        public void UnmarkedShip_JoinedToAnother_StandsUntilTheJoinedShipFlies(string claim, string startsAt, bool drawn, bool stands)
+        {
+            TwoFlights(false, TerminalState.Landed, out Recording first, out Recording later, marked: false);
+            later.VesselPersistentId = 777;
+            later.RecordedVesselGuid = "dddddddd-0000-0000-0000-00000000000d";
+            later.ParentBranchPointId = startsAt;
+            later.PlaybackEnabled = drawn;
+            var chain = new GhostChain
+            {
+                OriginalVesselPid = first.VesselPersistentId, LaunchGuid = Guid, SpawnUT = 5500, TipRecordingId = "later",
+            };
+            chain.Links.Add(new ChainLink { recordingId = "approach", branchPointId = "bp-dock", ut = 5000, interactionType = claim });
+            double? until = StandsUntil(first, later, true,
+                new Dictionary<uint, GhostChain> { { first.VesselPersistentId, chain } });
+            Assert.Equal(stands ? 5000.0 : (double?)null, until);
+        }
+
+        // catches: the map showing the ship twice, where it stands and on the orbit of its last flight.
+        [Fact]
+        public void StandingShip_ItsMapStandInYields()
+        {
+            TwoFlights(true, TerminalState.Landed, out Recording first, out Recording later, marked: false);
+            GhostPlaybackEngine engine = Engine(new ChainPauseCoastTests.StandingWorld(), first);
+            var flight = (ParsekFlight)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
+            flight.policy = ContinuationCoastSwitchChildTests.MakePolicy(
+                engine, () => 1000, () => 10f, () => -1, calls, () => false);
+            string ShownBy(uint pid) => flight.SpawnHost.ResolveChainShipShown(
+                new GhostChain { OriginalVesselPid = pid, LaunchGuid = Guid }, null,
+                RecordingStore.CommittedRecordings, 1000, null, out _);
+            Assert.NotNull(ShownBy(first.VesselPersistentId));
+            Assert.Null(ShownBy(4243));
+            engine.ghostStates.Clear();
+            Assert.Null(ShownBy(first.VesselPersistentId));
         }
 
         [Fact]

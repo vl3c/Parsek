@@ -936,6 +936,8 @@ namespace Parsek
             }
             HashSet<string> effectiveIds = CurrentCoastEffectiveIds();
             var inactive = CurrentTimelineInactiveRecordingReasons(committed);
+            GhostChain chain = endSpawnLeftToGhostChain
+                ? GhostChainWalker.FindIntermediateLinkChain(host.activeGhostChains, rec) : null;
             coastCandidateScratch.Clear();
             int excluded = 0;
             for (int i = 0; i < committed.Count; i++)
@@ -945,14 +947,12 @@ namespace Parsek
                     continue;
                 if (ReferenceEquals(other, rec) || IsCoastTakeoverCandidate(other, effectiveIds, inactive))
                     coastCandidateScratch.Add(other);
-                if (!ReferenceEquals(other, rec) && IsPotentialCoastCarrier(rec, other)
+                if (!ReferenceEquals(other, rec) && IsPotentialCoastCarrier(rec, other, chain)
                     && !IsCoastTakeoverCandidate(other, effectiveIds, inactive))
                     excluded++;
             }
             ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
-                rec, coastCandidateScratch,
-                endSpawnLeftToGhostChain ? GhostChainWalker.FindIntermediateLinkChain(host.activeGhostChains, rec) : null,
-                inactive, out Recording carrier);
+                rec, coastCandidateScratch, chain, inactive, out Recording carrier);
             if (takeover.Kind != ContinuationTakeoverKind.HoldUntil || carrier == null)
             {
                 reason = excluded > 0
@@ -978,13 +978,14 @@ namespace Parsek
         /// <summary>
         /// A recording the core would consider as a carrier of <paramref name="rec"/>'s vessel
         /// before its candidacy filter: the recording its terminal spawn is superseded by, or
-        /// another recording of the same launch. Used only to count what the filters left out.
+        /// another recording of the same launch, or the joined ship of a docking the ghost chain claims.
+        /// Used only to count what the filters left out.
         /// </summary>
-        private static bool IsPotentialCoastCarrier(Recording rec, Recording other)
+        private static bool IsPotentialCoastCarrier(Recording rec, Recording other, GhostChain chain)
         {
             if (other == null || string.Equals(other.RecordingId, rec.RecordingId, StringComparison.Ordinal))
                 return false;
-            return GhostCommNetMath.CarriesTheVesselOn(rec, other);
+            return GhostCommNetMath.CarriesTheVesselOn(rec, other) || GhostCommNetMath.IsJoinedShipOfAClaim(chain, other);
         }
 
         /// <summary>

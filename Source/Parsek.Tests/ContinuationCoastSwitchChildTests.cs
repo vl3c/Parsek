@@ -37,6 +37,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            GhostPlaybackLogic.ResetVesselExistsOverride();
             ParsekLog.ResetTestOverrides();
             RecordingStore.ResetForTesting();
             GhostPlaybackLogic.ResetForTesting();

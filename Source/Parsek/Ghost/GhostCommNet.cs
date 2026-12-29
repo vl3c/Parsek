@@ -1092,7 +1092,8 @@ namespace Parsek
         /// <summary>
         /// The takeover UTs of <paramref name="rec"/>, into cleared lists: <paramref name="claims"/>
         /// gets every link UT of <paramref name="chain"/> (none when null), <paramref name="carriers"/>
-        /// every other committed recording of the same launch and the superseding recording as
+        /// every other committed recording of the same launch, the superseding recording and the joined
+        /// ship of a docking the chain claims (<see cref="IsJoinedShipOfAClaim"/>) as
         /// (activation start, EndUT), with the recording itself in <paramref name="carrierRecordings"/>
         /// at the same index when that list is given. Only carrier candidates
         /// (<see cref="IsContinuationCarrierCandidate"/>) are collected.
@@ -1145,7 +1146,7 @@ namespace Parsek
                 if (!string.IsNullOrEmpty(rec.RecordingId)
                     && string.Equals(other.RecordingId, rec.RecordingId, StringComparison.Ordinal))
                     continue;
-                if (!CarriesTheVesselOn(rec, other))
+                if (!CarriesTheVesselOn(rec, other) && !IsJoinedShipOfAClaim(chain, other))
                     continue;
                 if (!IsContinuationCarrierCandidate(other, timelineInactiveIds))
                 {
@@ -1175,6 +1176,26 @@ namespace Parsek
             // The same PID says nothing when the launch differs: a relaunch of the craft reuses it.
             return VesselLaunchIdentity.RecordingsShareLaunch(rec, other)
                 || (other.VesselPersistentId != rec.VesselPersistentId && RecordingTree.ChildFliesVesselOn(rec, other));
+        }
+
+        /// <summary>
+        /// Is <paramref name="other"/> the recording of the joined ship that starts at a docking or boarding of
+        /// <paramref name="chain"/>'s claims? The joined ship may fly on as the OTHER ship, so neither the launch nor
+        /// a switch link names it; the mark does, but a build before 1.0.6 left it out for a docking in the
+        /// background and for a ship Parsek had put back. Pure.
+        /// </summary>
+        internal static bool IsJoinedShipOfAClaim(GhostChain chain, Recording other)
+        {
+            if (chain == null || chain.Links == null || other == null || string.IsNullOrEmpty(other.ParentBranchPointId))
+                return false;
+            for (int i = 0; i < chain.Links.Count; i++)
+            {
+                ChainLink link = chain.Links[i];
+                if (link.interactionType == "MERGE"
+                    && string.Equals(link.branchPointId, other.ParentBranchPointId, StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>
