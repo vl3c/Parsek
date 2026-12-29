@@ -139,7 +139,8 @@ function pictures() {
     ring = (s0, T) => line(180, (u) => toMap(fly(F.mu, s0, T * u)[0])),
     R = Math.max(F.rs, ...[0, 0.25, 0.5, 0.75].map((u) => len(fly(F.mu, G.now, T * u)[0]))),
     k = 228 / R;
-  toMap = (p) => [280 + k * p[0], 262 - k * p[1]];
+  // the dock is at the top and everything flies to the left there, in both pictures
+  toMap = (p) => [280 - k * p[1], 262 - k * p[0]];
   const way = (a, b, w) => (b > a ? line(90, (u) => ((q) => q && toMap(q[0]))(places(a + (b - a) * u)[w])) : "");
   E("pmap").innerHTML =
     `<circle cx="280" cy="262" r="${Math.max(3, k * F.R)}" fill="${O[W.b].col}"/>` +
@@ -155,7 +156,7 @@ function pictures() {
     mid = local(G.now)[1] / 2,
     z = (NEAR_W / 2 - 20) / (half * 1.08);
   toNear = ([x, y]) => {
-    const q = [NEAR_W / 2 + z * x, NEAR_H / 2 + 6 - z * (y - mid)];
+    const q = [NEAR_W / 2 - z * x, NEAR_H / 2 + 6 - z * (y - mid)];
     return Math.abs(q[0] - 280) < 900 && Math.abs(q[1] - 260) < 900 ? q : null;
   };
   const near1 = (a, b, w) => line(900, (u) => ((q) => q && toNear(q))(places(a + (b - a) * u).near[w])),
@@ -167,7 +168,7 @@ function pictures() {
     (G.how == "far" && !isLoop() ? "" : `<path d="${near1(from, 0, "ship")}" class="cir"/>`) +
     `<g transform="translate(${o[0].toFixed(1)} ${o[1].toFixed(1)})"><circle r="11" fill="none" stroke="${ghost() ? "var(--ink)" : "var(--soft)"}" stroke-width="2" stroke-dasharray="4 3"/><text y="${ghost() ? -18 : 30}" text-anchor="middle" class="tg">${ghost() ? "Ghost of the station" : "Recorded place"}</text></g>` +
     `<path d="M24 492v8h${unit * z}v-8" fill="none" stroke="var(--ink)" stroke-width="1.5"/><text x="${34 + unit * z}" y="502">${far1(unit)}</text>` +
-    `<text x="${NEAR_W - 20}" y="502" text-anchor="end">Direction of flight \u2192</text>` +
+    `<text x="${NEAR_W - 20}" y="502" text-anchor="end">\u2190 Ahead on the orbit</text>` +
     mark("pn1", "var(--b)", "Station", 1) +
     mark("pn2", "var(--ship)", "Ship");
 }
