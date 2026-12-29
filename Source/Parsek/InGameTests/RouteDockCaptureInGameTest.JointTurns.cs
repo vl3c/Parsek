@@ -134,11 +134,13 @@ namespace Parsek.InGameTests
                 int branches = ctx.Tree.BranchPoints.Count;
 
                 Vessel flownShip = parts[0].vessel;
-                var kept = new List<Part> { parts[0], parts[3] };
+                // Seen from the near ship's core: the joint to the flown ship is 90 m long and gives.
+                Part core = parts[0];
+                var kept = new List<Part> { core, parts[3] };
                 ConfigNode before = FlightRecorder.TryBackupSnapshot(flownShip);
                 InGameAssert.IsNotNull(before, "no snapshot of the docked ships");
                 double startUT = Planetarium.GetUniversalTime();
-                Dictionary<string, JointTurnGhostTests.Pose> startPoses = JointTurnGhostTests.LivePoses(flownShip, kept);
+                Dictionary<string, JointTurnGhostTests.Pose> startPoses = JointTurnGhostTests.LivePoses(flownShip, kept, core);
 
                 PartModule module = parts[2].Modules.Cast<PartModule>()
                     .First(m => m.moduleName == JointTurnPoll.DockRotateModuleName);
@@ -153,10 +155,9 @@ namespace Parsek.InGameTests
                     && ctx.Tree.BranchPoints.Count == branches, "a weld is no split of the recording");
 
                 double endUT = Planetarium.GetUniversalTime();
-                Dictionary<string, JointTurnGhostTests.Pose> endPoses = JointTurnGhostTests.LivePoses(flownShip, kept);
-                string far = JointTurnGhostTests.Key(parts[3], null), near = JointTurnGhostTests.Key(parts[0], null);
-                float closed = ((endPoses[far].position - endPoses[near].position)
-                    - (startPoses[far].position - startPoses[near].position)).magnitude;
+                Dictionary<string, JointTurnGhostTests.Pose> endPoses = JointTurnGhostTests.LivePoses(flownShip, kept, core);
+                string far = JointTurnGhostTests.Key(parts[3], null);
+                float closed = (endPoses[far].position - startPoses[far].position).magnitude;
                 InGameAssert.IsTrue(closed > 3f * JointTurnGhostTests.RestMeters,
                     "the weld closed the gap of the ports, " + closed.ToString("F2", IC) + " m");
                 List<PartEvent> weldEvents = ctx.Flight.ActiveRecorderForSerialization.PartEvents.ToList();
@@ -166,13 +167,13 @@ namespace Parsek.InGameTests
                     "ParsekTest_Weld", weldEvents, flownShip.vesselName, flownShip.persistentId, startUT,
                     out ghost, out string fail), "no ghost of the docked ships: " + fail);
                 JointTurnGhostTests.CompareAt(ghost, startUT, startPoses, kept, "weld, start",
-                    JointTurnGhostTests.RestMeters, JointTurnGhostTests.RestDegrees);
+                    JointTurnGhostTests.RestMeters, JointTurnGhostTests.RestDegrees, core);
                 JointTurnGhostTests.CompareAt(ghost, endUT, endPoses, kept, "weld, end",
-                    JointTurnGhostTests.RestMeters, JointTurnGhostTests.RestDegrees);
+                    JointTurnGhostTests.RestMeters, JointTurnGhostTests.RestDegrees, core);
                 GhostPlaybackLogic.ResetForLoopCycle(ghost.State, ghost.State.loopCycleIndex + 1);
                 GhostPlaybackLogic.ReapplySpawnTimeModuleBaselinesForLoopCycle(ghost.State, ghost.Recording);
                 JointTurnGhostTests.CompareAt(ghost, startUT, startPoses, kept, "weld, next pass of a loop",
-                    JointTurnGhostTests.RestMeters, JointTurnGhostTests.RestDegrees);
+                    JointTurnGhostTests.RestMeters, JointTurnGhostTests.RestDegrees, core);
 
                 IEnumerator leave = ctx.LetGo(parts[0]);
                 while (leave.MoveNext()) yield return leave.Current;
