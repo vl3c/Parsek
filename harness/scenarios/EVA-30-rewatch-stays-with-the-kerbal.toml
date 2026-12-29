@@ -27,7 +27,7 @@
 # as far, so the far watch took over beside the ship, and its hand-back forgot the view. Both fixed
 # 2026-12-29 (todo KERBAL-EYES-OUTSIDE); FW-2 covers the hand-back. Second flight `2026-12-29_0940`: the
 # view right in both acts, red on the forbidden takeover alone, now as Bob boarded (his ghost has no
-# distance for about ten frames there too). Fixed the same day, not flown since.
+# distance for about ten frames there too). LIVE-PROVEN on the third, `2026-12-29_1046` (PASS, 249 s wall).
 # =============================================================================
 schema = 1
 id = "EVA-30-rewatch-stays-with-the-kerbal"
