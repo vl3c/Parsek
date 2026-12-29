@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **After a rewind the crew of a ship you terminated stays away as long as the first time,** or for
+  good with crew respawn off. (TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND)
 - **Losket is supported:** replayed ships get scorched, sooty and dusty along the flight as the real
   ones did, also in flights you recorded earlier with it. (LOSKET-MARKS-ON-REPLAYS)
 - **Procedural Tiled Heatshield is supported:** replayed ships wear their heat shield tiles, which

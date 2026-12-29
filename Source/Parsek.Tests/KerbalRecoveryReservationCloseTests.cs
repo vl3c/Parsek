@@ -69,6 +69,7 @@ namespace Parsek.Tests
             CrewReservationManager.ResetReplacementsForTesting();
             KerbalsModule.LiveClockUTProviderForTesting = null;
             KerbalsModule.LoadedSaveUTProviderForTesting = null;
+            KerbalsModule.CrewRespawnPolicyProviderForTesting = null;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -472,6 +473,55 @@ namespace Parsek.Tests
             foreach (var a in withoutRow) module.ProcessAction(a);
             module.PostWalk();
             Assert.True(double.IsPositiveInfinity(module.Reservations[Jeb].ReservedUntilUT));
+        }
+
+        private static void SetCrewRespawn(bool respawns, double seconds)
+        {
+            KerbalsModule.CrewRespawnPolicyProviderForTesting = (out bool r, out double s) =>
+            {
+                r = respawns;
+                s = seconds;
+                return true;
+            };
+        }
+
+        // catches TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND: stock makes the crew of a
+        // terminated ship Missing for the respawn time; after a rewind nothing did.
+        [Fact]
+        public void TerminatedCrew_IsLostUntilTheRespawnTimeOfThatMoment()
+        {
+            CommitL3Flight();
+            SetCrewRespawn(true, 7200.0);
+            LedgerOrchestrator.OnRealVesselTerminated(TerminateUT, CraftPid, LaunchGuid, "Jumping Flea", new[] { Jeb });
+            // The slider moved afterwards: the policy of the termination stands.
+            SetCrewRespawn(false, 10.0);
+
+            LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineUT(200.0, "rewind-test");
+            Assert.True(Kerbals.IsReservedNow(Jeb));
+            LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineUT(400.0, "rewind-test");
+            Assert.True(Kerbals.IsReservedNow(Jeb));
+            KerbalsModule.KerbalReservation hold = Kerbals.Reservations[Jeb];
+            Assert.True(KerbalsModule.IsLossHold(hold));
+            Assert.False(hold.IsPermanent);
+            Assert.Equal(TerminateUT + 7200.0, hold.ReservedUntilUT, 6);
+            Assert.Equal(hold.ReservedUntilUT, KerbalsModule.LossRespawnUT(hold), 6);
+            Assert.Contains(logLines, l => l.Contains("[KerbalsModule]") && l.Contains("Termination hold: 'Jebediah Kerman'")
+                && l.Contains("respawnUT="));
+
+            LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineUT(TerminateUT + 7200.0, "rewind-test");
+            Assert.False(Kerbals.IsReservedNow(Jeb));
+        }
+
+        [Fact]
+        public void TerminatedCrew_WithRespawnOff_IsLostForGood()
+        {
+            CommitL3Flight();
+            SetCrewRespawn(false, 7200.0);
+            LedgerOrchestrator.OnRealVesselTerminated(TerminateUT, CraftPid, LaunchGuid, "Jumping Flea", new[] { Jeb });
+
+            LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineUT(1.0e7, "rewind-test");
+            Assert.True(Kerbals.Reservations[Jeb].IsPermanent);
+            Assert.True(KerbalsModule.IsLossHold(Kerbals.Reservations[Jeb]));
         }
 
         // catches: the termination closure reaching crew the terminated vessel did not

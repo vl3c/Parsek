@@ -1928,12 +1928,19 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND: the kerbals of a terminated ship are free the moment the clock passes the terminate again [FILED 2026-12-27 while writing lane TSD-1; crew, low, rare; read from the code, not seen in a flight; the owner's choice, OPEN]
+## ~~TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND: the kerbals of a terminated ship are free the moment the clock passes the terminate again~~ [FILED 2026-12-27 while writing lane TSD-1; crew, low, rare; FIXED 2026-12-29, the owner agreed the same day ("sounds right"); unit tests, lane TSD-1 owes its flight with the new checks]
 
 - The first time: stock's Terminate (`SpaceTracking.OnVesselDeleteConfirm`, decompiled) calls `ProtoCrewMember.StartRespawnPeriod()` for each kerbal aboard: Missing, back after the career's respawn time (7200 s), or dead at that moment when crew respawn is off (`CheckRespawnTimer`).
 - After a rewind to before the terminate: the ship's crew is reserved until the terminate's date, where `KerbalsModule.CollectTerminationClosures` ends the hold. No stock Terminate runs again, and nothing in Parsek sets a kerbal Missing, so he is available at once. With respawn off he lives, though the first time he died two hours later.
-- To decide: hold him for the respawn time he had, as a recorded death does (`Death hold: ... respawn scheduled`), and for good with respawn off; or leave it, in the player's favour.
-- If it is built, the `VesselTerminated` row needs the respawn setting and time of its moment, as a recorded death's stamp has them (owner ruling S8). Lane TSD-1 reads the first half only.
+- Fix: the `VesselTerminated` row carries who was aboard and the respawn setting and time of its moment, as a recorded death's stamp does (owner ruling S8), and `KerbalsModule` holds each kerbal it names as lost until the terminate plus that time, or for good with respawn off (`Termination hold:`). A row written before keeps the old end. Design: game actions 9.3. Tests: `KerbalRecoveryReservationCloseTests.TerminatedCrew_*`, `CrewedCommandlessSplitTests.TerminatedPod_*`, `StandInOwnFlightHoldTests`.
+
+---
+
+## TERMINATED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN: terminating a ship ends the hold of a kerbal still flying in a cabin that came off it [FILED 2026-12-29 from the review of TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND; crew, low, rare; older than that fix; shown by a unit test's setup, not seen in a flight; OPEN]
+
+- What should happen: a kerbal who left a ship in a crewed cabin is held until that cabin is recovered or terminated.
+- Today: both recordings carry a crew row for him, and terminating the parent closes his hold on the parent and on the earlier legs of its tree (`KerbalsModule.CollectTerminationClosures`, `RecoveryClosesHold`), whether he was aboard or not. With the cabin still flying he is free from the parent's terminate on. Once the cabin itself is recovered or terminated the hold ends there instead, when the parent's row says he was not aboard (`KerbalsModule.ResolveRecoveryClosureUT`, 2026-12-29).
+- A fix for the cabin still flying can not just drop the closure of a kerbal the row's `lostCrew` does not name: the owner of a seat a stand-in flew in (a flight saved by an old build) would then be held for good.
 
 ---
 
