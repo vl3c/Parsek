@@ -19,7 +19,8 @@ tier = "operator"
 # and are pressed on the module that folds them. No sweep drives over ground, so the closing
 # UsiParts batch checks that wheels and tracks roll, one ghost of every loaded part that
 # carries one, and logs what a dozen of each cost per frame beside KSP's own wheels
-# (`UsiParts wheel cost`).
+# (`UsiParts wheel cost`). A fifth cell (2026-12-28, not yet flown) burns the Orion and the Medusa
+# (todo USI-PULSE-ENGINES-NO-BLASTS).
 #
 # CONTROLS. Their stock parts (fuelTank, spotLight1, longAntenna) are changed by none of the
 # four mods: read in the configs and patches of the pinned versions.
@@ -100,7 +101,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp67 elapsed=[0-9.]+s label=pp67 done=(true|false) ",
   # Proof that the step planned a run of this kind.
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
-  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=UsiParts scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=UsiParts scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

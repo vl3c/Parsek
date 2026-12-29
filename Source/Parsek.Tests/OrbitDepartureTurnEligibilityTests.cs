@@ -279,6 +279,13 @@ namespace Parsek.Tests
                 sec.anchorVesselId = 99u;
                 c.Transfer.TrackSections.Add(sec);
             }, "tm");
+            // The base that built the ship is where its flight starts.
+            Row(null, c =>
+            {
+                BranchPoint build = Bp(BranchPointType.InventoryTransfer, 300.0, "tm");
+                build.SplitCause = BranchPoint.ShipyardSplitCause;
+                c.Branches.Add(build);
+            });
             // Not stations: a dock at the target, a stage separation, a kerbal back aboard, a dock of
             // another vessel or before the replayed span.
             Row(null, c => c.Branches.Add(Bp(BranchPointType.Dock, 5500.0, "tm")));

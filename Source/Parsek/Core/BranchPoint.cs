@@ -63,7 +63,11 @@ namespace Parsek
         // elsewhere (an EVA reads by its type). An Undock branch point also names the undocked
         // port in DecouplerPartId. A background undock of a docked pair recorded before 1.0.6
         // reads JointBreak + "UNDOCK" with DecouplerPartId 0.
+        // SHIPYARD on an InventoryTransfer: its child is the base that built the parent's ship.
         public string SplitCause;
+        internal const string ShipyardSplitCause = "SHIPYARD";
+        internal bool IsShipyardBuild => Type == BranchPointType.InventoryTransfer
+            && string.Equals(SplitCause, ShipyardSplitCause, System.StringComparison.Ordinal);
         public uint DecouplerPartId;           // Part that triggered separation (0 if not applicable)
 
         // BREAKUP metadata (for Breakup type)

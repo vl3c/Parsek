@@ -473,6 +473,12 @@ namespace Parsek.TestCommands
                 PartParityPoseDriver.AuthorRest(subject, info.partPrefab, opt);
                 return;
             }
+            if (opt.Family == PartParityStateRules.FamilyAnimateGeneric)
+            {
+                string limit = PartParityCaseAuthoring.AuthorDeployLimit(subject, info.partPrefab, opt.ModuleIndex);
+                if (limit != null) ParsekLog.Verbose(Tag, $"authored deploy limit {info.name}: {limit}");
+                return;
+            }
             if (opt.Family != PartParityStateRules.FamilyGear && opt.Family != PartParityStateRules.FamilyCargoBay) return;
             foreach (string d in PartParityCaseAuthoring.AuthorStowedPose(subject, info.partPrefab, opt.ModuleIndex))
                 ParsekLog.Verbose(Tag, $"authored stowed pose {info.name}: {d}");
