@@ -138,6 +138,7 @@ namespace Parsek.InGameTests
             {
                 Transform real = GhostVisualBuilder.FindTransformRecursive(twin, config[i]);
                 if (real != null) joints.Add((config[i], real));
+                else if (servo.part.partInfo?.name != "PAL.Gripper") return $"servo {ordinal}: the model lacks '{config[i]}'";
             }
             int drawn = info?.konstructionServo?.ways.Count ?? 0;
             if (drawn != joints.Count) return $"servo {ordinal} moves {drawn} of {joints.Count} transforms";

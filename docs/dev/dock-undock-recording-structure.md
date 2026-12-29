@@ -89,7 +89,7 @@ A servo's number is its place among the servos of its part, so no part comes nea
 **A weld by Konstruction** (`ModuleWeldablePort.PerformWeld`, one call; `KonstructionWeldPatch`) does the same at once and also moves the part behind the second port, with everything beyond it, up into the ports' place. Its ports really explode, with a small blast, and are recorded so.
 
 - Rule: a welded ship stays whole on the replay, its two ports blow, and its far half stands where the weld put it, from the moment of the weld; a loop's next pass starts it as two docked ships again.
-- The move is written by whichever recorder has the ship when the second port dies (`JointWeld.RecordSlide`): the mod has moved the half by then. A `RoboticMotionStarted` at 0 and a `RoboticMotionStopped` at the full way, both at the time of the weld, on number 208.
+- The move is written by whichever recorder has the ship when the second port dies (`JointWeld.RecordSlide`): the mod has moved the half by then. A `RoboticMotionStarted` at 0 and a `RoboticMotionStopped` at the full way, both at the time of the weld, on number 211.
 - The ghost moves that half along the line from the second port to the first, as the mod does (`TryBuildWeldSlide`). A ghost built from a snapshot taken after the weld has no two docked ports there and needs no move.
 - Not shown: "Compress Parts (Rotate)" also turns the one part behind the second port on the spot. The replay shows that from the ship's next recording on. The small struts the mod adds at a weld are not drawn.
 

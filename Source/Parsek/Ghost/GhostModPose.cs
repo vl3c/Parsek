@@ -20,7 +20,7 @@ namespace Parsek
         public Transform transform;
         /// <summary>Slide: the two ends are used and the angles are not.</summary>
         public bool slides;
-        /// <summary>Show: each object with the value from which on it is in sight; null for the others.</summary>
+        /// <summary>ShowFrom: each object with the value from which on it is in sight; null for the others.</summary>
         public List<KeyValuePair<GameObject, float>> shownFrom;
         /// <summary>The rotation the angle is added to: the rest of a Turn, else none.</summary>
         public Quaternion before = Quaternion.identity;
