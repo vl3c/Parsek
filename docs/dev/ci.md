@@ -65,4 +65,4 @@ gh api -X PUT repos/vl3c/Parsek/pulls/<n>/ccr/auto_merge -f merge_method=squash 
 gh api repos/vl3c/Parsek/pulls/<n> --jq '.auto_merge | .commit_title, .commit_message'   # must not print null
 ```
 
-On the PC the same is `gh pr merge <n> --squash --auto --subject '<title> (#<n>)' --body-file <file>`. A later push keeps the message; write it again when the push changes what it says. A pull request that is already set to merge by itself without a message is turned off (`-X DELETE` on the same path) and on again.
+On the PC the same is `gh pr merge <n> --squash --auto --subject '<title> (#<n>)' --body-file <file>`. A pull request that is already set to merge keeps the message it has, or has none: setting it again changes nothing (tried 2026-12-29), so turn it off first (`-X DELETE` on the same path) and on again.
