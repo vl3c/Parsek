@@ -13,7 +13,7 @@ tier = "operator"
 #        [ReplayMarks] marks cost: ghosts=5 marks= drawn= grown= build plain= first= later= frame off= still= growing= own ...
 # NO MILLISECOND GATE: the numbers are the machine's, read by a person.
 #
-# The install must be provisioned again: Losket is a new pin of modded-realchute.
+# Losket is a pin of modded-realchute since 2026-12-28.
 #
 # FAST-LANE CHECKLIST (harness/README.md): 1 its own lane, because the parity lanes of the install
 # carry recordings of other parts and this one is re-flown for its cost alone. 2 one explicit-UT wait,
@@ -21,11 +21,11 @@ tier = "operator"
 # 7 three cells. 8 tier operator (a measurement and a picture a person looks at). 9
 # flight_efficiency.py after the first green flight.
 #
-# NEVER FLOWN: `total=` is pinned, the rest until the first flight as numbers.
+# FLOWN GREEN 2026-12-29_1215 (113 s), after two red flights the same day. The passed count is whole since.
 # =====================================================================================
-description = "Losket's scorch, soot and dust on ghosts (todo LOSKET-MARKS-ON-REPLAYS): a marked ship beside its ghost, marks that grow along an entry and leave with their stage, and what they cost a frame."
+description = "LIVE-PROVEN 2026-12-29 (2026-12-29_1215; todo LOSKET-MARKS-ON-REPLAYS): Losket's scorch, soot and dust on ghosts: a marked ship beside its ghost, marks that grow along an entry and leave with their stage, and what they cost a frame."
 instanceProfile = "modded-realchute"
-tags = ["ingame-batch", "ghost-visual", "performance", "modded-realchute", "PP-151"]
+tags = ["ingame-batch", "ghost-visual", "performance", "modded-realchute", "PP-151", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -56,9 +56,9 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=0 category=ReplayMarks scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=ReplayMarks scene=FLIGHT",
   "\\[Parsek\\]\\[INFO\\]\\[GhostMarks\\] Losket found: replays show its scorch, soot and dust",
-  "\\[Parsek\\]\\[INFO\\]\\[ReplayMarks\\] real and ghost marks: compared=[1-9][0-9]* different=0 ",
+  "\\[Parsek\\]\\[INFO\\]\\[ReplayMarks\\] real and ghost marks: compared=6 different=0 ",
   "\\[Parsek\\]\\[INFO\\]\\[ReplayMarks\\] marks picture [a-z-]+: markedPx=[1-9][0-9]{3,} ",
   "\\[Parsek\\]\\[INFO\\]\\[ReplayMarks\\] scorch along the replay: early=",
   "\\[Parsek\\]\\[INFO\\]\\[ReplayMarks\\] marks cost: ghosts=5 marks=[1-9][0-9]{2} drawn=[1-9][0-9]* grown=[1-9][0-9]{2} ",

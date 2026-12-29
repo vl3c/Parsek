@@ -1481,7 +1481,7 @@ Read from its public source (Wylgrif/Losket, MIT, version 1.2.4 of 2026-12-25) a
 - **Career, by reading.** Rewind and Re-Fly load a save, and the marks are in it. A ship Parsek puts back at the end of a recording comes from the end snapshot, with its marks. The mod itself cleans a ship on the pad (except scorch painted in the editor), and says recovery cleans too.
 - **Recordings get bigger with the mod installed, supported or not.** Estimated with made-up values in the snapshots of two test ships: about 40 bytes for a clean part and 300 for a part with all three marks. A snapshot of 68 parts went from 17 KB to 20 KB clean and 38 KB fully marked.
 
-**Status:** built 2026-12-28 on version 1.2.4, unit tests (`GhostMarkTests`); lane PP-151 (`modded-realchute`): first flight 2026-12-29 red (saved vectors in brackets were not read; fixed), frame cost of five ghosts with 300 marks under 0.4 ms while they grow; second flight the same day: pictures alike, one number without effect missing (fixed); third flight owed.
+**Status:** built 2026-12-28 on version 1.2.4, unit tests (`GhostMarkTests`); LIVE-PROVEN 2026-12-29 by lane PP-151 (`modded-realchute`, `2026-12-29_1215`): ship and ghost have the same marks to the pixel, and 300 growing marks on five ghosts cost under 0.4 ms a frame.
 
 ## Crew Light (read on 2026-12-28)
 Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after the owner's question. The code in the GitHub release is the code in the repository (decompiled and compared with a build of the source). Not flown with Parsek. Nothing to build for the mod itself.

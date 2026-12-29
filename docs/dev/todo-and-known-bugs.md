@@ -904,12 +904,12 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". What t
 
 ---
 
-## LOSKET-MARKS-ON-REPLAYS: with the mod Losket, a replayed ship stays clean where the real one was scorched, sooty or dusty [FOUND 2026-12-28 by reading the mod's source after the owner's question; mod support, visual; owner go 2026-12-28 "Yes, all three marks"; BUILT 2026-12-28, unit tests; two flights of lane PP-151 red 2026-12-29, fixed; third flight owed]
+## ~~LOSKET-MARKS-ON-REPLAYS: with the mod Losket, a replayed ship stays clean where the real one was scorched, sooty or dusty~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question; mod support, visual; owner go 2026-12-28 "Yes, all three marks"; DONE, LIVE-PROVEN 2026-12-29 by lane PP-151 (`2026-12-29_1215`)]
 
 What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing new is recorded and no save changes.
 
 - Code: `GhostMarkState` (what a saved part holds), `GhostMarkPath` (when along the flight), `GhostMarkPlan` and `GhostMarkSource` (each part's marks at any moment, kept per recording until the store changes), `GhostMarkLook` (the mod's shader parameters), `LosketBinding` (the mod's drawing by name), `GhostMarkBuilder` (when the ghost is built) and `GhostMarks` (on the ghost).
-- Cost, by design: one more drawn copy of a mesh for each kind of mark it ever wears; a still mark is not touched again, a growing one is written in steps of 1 % of cover, and at most 24 marks a frame are set up anew. Measured 2026-12-29 (PP-151, five ghosts with 300 marks): a frame is 16.86 ms without marks, 16.82 with still and 16.95 with growing ones, the marks' own share 0.007 and 0.361 ms; the first ghost takes 40 ms to build, the later ones 17. So `GhostMarks.MaxDistanceMeters` stays 2.5 km.
+- Cost, by design: one more drawn copy of a mesh for each kind of mark it ever wears; a still mark is not touched again, a growing one is written in steps of 1 % of cover, and at most 24 marks a frame are set up anew. Measured 2026-12-29 (PP-151, five ghosts with 300 marks): a frame is 16.78 ms without marks, 16.82 with still and 16.81 with growing ones, the marks' own share 0.007 and 0.330 ms; the first ghost takes 41 ms to build, a later one 19. So `GhostMarks.MaxDistanceMeters` stays 2.5 km.
 - First flight 2026-12-29_1121: a ghost's marks had no direction, spot, flow or dust colour. Stock writes a part module's vectors and rotations as `(x, y, z)` (`BaseField.GetStringValue`) and `GhostMarkPart` read only `x,y,z`; it reads both now.
 - Second flight 2026-12-29_1142: ship and ghost look the same in the pictures; soot lacked the part's tile settings (`_TileSeed`), which the mod hands over and its shader does not use for soot. `GhostMarkLook.Fill` sets them now.
 - The mod wants a `Part`. One stands on the hidden ghost part for the length of the call and never wakes; the first cell checks that the game's list of parts stays as it was.
