@@ -350,6 +350,131 @@ namespace Parsek.InGameTests
                     Category, what, port.heldClip.transforms.Count, worst));
             });
 
+        // ------------------------------------------------------------- the trailer hitch
+
+        private static JointTurnGhostTests.Link On(string part, string own, string parent, float aside = 0f)
+            => new JointTurnGhostTests.Link { part = part, ownNode = own, parentNode = parent, aside = aside };
+
+        private const string Hitch = "Lynx.Hitch.Active";
+        private const string Bellows = "Lynx.BellowedJoint";
+
+        // A hitch hangs on the rover by either of its ends; the last rig is a rover with two trailers.
+        private static readonly Dictionary<string, JointTurnGhostTests.Link[]> HitchRigs =
+            new Dictionary<string, JointTurnGhostTests.Link[]>
+            {
+                { "hitch-top", new[] { On(JointTurnGhostTests.CorePart, null, null), On(Hitch, "top", "top"),
+                    On(JointTurnGhostTests.FarPart, "bottom", "bottom", 0.8f) } },
+                { "hitch-bottom", new[] { On(JointTurnGhostTests.CorePart, null, null), On(Hitch, "bottom", "top"),
+                    On(JointTurnGhostTests.FarPart, "bottom", "top", 0.8f) } },
+                { "two-trailers", new[] { On(JointTurnGhostTests.CorePart, null, null), On(Bellows, "front", "top"),
+                    On("fuelTankSmallFlat", "bottom", "back"), On(Hitch, "top", "top"),
+                    On(JointTurnGhostTests.FarPart, "bottom", "bottom", 0.8f) } },
+            };
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            Description = "A real hitch and bellowed joint are bent on all three axes: the trailer, the hitch's own meshes and the bellows of the ghost stand like the real ones before, on the way, bent, on a loop's next pass and in a ghost built bent")]
+        public IEnumerator AHitchBendsWithItsTrailer()
+        {
+            if (PartLoader.getPartInfoByName(Hitch) == null || PartLoader.getPartInfoByName(Bellows) == null)
+                InGameAssert.Skip("no trailer hitch is installed");
+            foreach (KeyValuePair<string, JointTurnGhostTests.Link[]> rig in HitchRigs)
+            {
+                Vessel ship = null;
+                try
+                {
+                    IEnumerator run = JointTurnGhostTests.Spawn(rig.Value, rig.Key, v => ship = v);
+                    while (run.MoveNext()) yield return run.Current;
+                    run = BendAndCompare(ship, rig.Key);
+                    while (run.MoveNext()) yield return run.Current;
+                }
+                finally
+                {
+                    if (ship != null && ship.state != Vessel.State.DEAD) ship.Die();
+                }
+                yield return null;
+            }
+        }
+
+        private static IEnumerator BendAndCompare(Vessel ship, string what)
+        {
+            const float spring = 10f, rampSeconds = 4f;
+            // Degrees about the hitch's own axes, within the limits of both parts.
+            var wanted = new Vector3(12f, -6f, 15f);
+            List<Part> parts = ship.parts.ToList();
+            List<PartModule> hitches = parts.SelectMany(p => p.Modules.Cast<PartModule>())
+                .Where(m => m.moduleName == HitchBend.ModuleName).ToList();
+            foreach (PartModule hitch in hitches)
+            {
+                SetField(hitch, "jointSpringValue", spring);
+                MethodInfo unlock = hitch.GetType().GetMethod("SetJointLock", new[] { typeof(bool) });
+                InGameAssert.IsNotNull(unlock, "the hitch module has no SetJointLock");
+                unlock.Invoke(hitch, new object[] { false });
+            }
+            IEnumerator wait = Seconds(1f);
+            while (wait.MoveNext()) yield return wait.Current;
+
+            ConfigNode before = FlightRecorder.TryBackupSnapshot(ship);
+            InGameAssert.IsNotNull(before, what + ": no snapshot");
+            double startUT = Planetarium.GetUniversalTime(), midUT = double.NaN, ut = startUT;
+            Dictionary<string, JointTurnGhostTests.Pose> startPoses = JointTurnGhostTests.LivePoses(ship, parts), midPoses = null;
+            var poll = new JointTurnGhostTests.Poller(ship);
+            // The hitch and its parent are pushed against each other, so the ship itself does not spin up;
+            // the spring holds the hitch where the push is as strong as it is.
+            while (ut < startUT + rampSeconds + 2.5)
+            {
+                yield return new WaitForFixedUpdate();
+                float share = Mathf.SmoothStep(0f, 1f, (float)(ut - startUT) / rampSeconds);
+                foreach (PartModule hitch in hitches)
+                {
+                    Vector3 push = hitch.part.transform.rotation * (wanted * (Mathf.Deg2Rad * spring * share));
+                    hitch.part.Rigidbody.AddTorque(push);
+                    hitch.part.parent.Rigidbody.AddTorque(-push);
+                }
+                poll.Read();
+                ut = Planetarium.GetUniversalTime();
+                if (midPoses != null || ut < startUT + rampSeconds * 0.5) continue;
+                midPoses = JointTurnGhostTests.LivePoses(ship, parts);
+                midUT = ut;
+            }
+            Dictionary<string, JointTurnGhostTests.Pose> endPoses = JointTurnGhostTests.LivePoses(ship, parts);
+            List<PartEvent> events = poll.Sink.Events;
+            for (int h = 0; h < hitches.Count; h++)
+            {
+                Part part = hitches[h].part;
+                float bent = Quaternion.Angle(startPoses[JointTurnGhostTests.Key(part, null)].rotation,
+                    endPoses[JointTurnGhostTests.Key(part, null)].rotation);
+                int recorded = events.Count(e => e.partPersistentId == part.persistentId);
+                ParsekLog.Info("TestRunner", string.Format(IC, "{0} hitch {1}: '{2}' bent {3:F1} deg, events={4}",
+                    Category, what, part.partInfo.name, bent, recorded));
+                InGameAssert.IsTrue(bent > 6f, string.Format(IC, "{0}: the hitch bent only {1:F1} degrees", what, bent));
+                InGameAssert.IsTrue(recorded >= 6 && recorded <= 60, what + ": the bend took " + recorded + " events");
+            }
+            JointTurnGhostTests.CompareGhosts(
+                ship, parts, before, events, startUT, startPoses, midUT, midPoses, ut, endPoses, what);
+
+            // The same bend run backwards, from the ship saved while bent.
+            ConfigNode bentShip = FlightRecorder.TryBackupSnapshot(ship);
+            InGameAssert.IsNotNull(bentShip, what + ": no snapshot of the bent ship");
+            JointTurnGhostTests.CompareGhosts(ship, parts, bentShip, Backwards(events, startUT + ut), startUT, endPoses,
+                startUT + ut - midUT, midPoses, ut, startPoses, what + " backwards", asItStandsNow: false);
+        }
+
+        /// <summary>The events in the opposite order: one at t comes at <paramref name="sum"/> - t.</summary>
+        private static List<PartEvent> Backwards(List<PartEvent> events, double sum)
+        {
+            var turned = new List<PartEvent>();
+            for (int i = events.Count - 1; i >= 0; i--)
+            {
+                PartEvent e = events[i];
+                e.ut = sum - e.ut;
+                if (e.eventType == PartEventType.RoboticMotionStarted) e.eventType = PartEventType.RoboticMotionStopped;
+                else if (e.eventType == PartEventType.RoboticMotionStopped) e.eventType = PartEventType.RoboticMotionStarted;
+                turned.Add(e);
+            }
+            return turned;
+        }
+
         // ------------------------------------------------------------- lamps
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,

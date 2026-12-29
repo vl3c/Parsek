@@ -462,6 +462,8 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("1,2,3", true, 1f, 2f, 3f)]
         [InlineData(" 1.5 , -2 , 3 ", true, 1.5f, -2f, 3f)]
+        [InlineData("(1.5, -2, 3E-05)", true, 1.5f, -2f, 3E-05f)]
+        [InlineData("(1, 2", false, 0f, 0f, 0f)]
         [InlineData("1,2", false, 0f, 0f, 0f)]
         [InlineData("x,2,3", false, 0f, 0f, 0f)]
         public void TryParseVector3_Works(string value, bool expected, float x, float y, float z)
@@ -480,6 +482,9 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("0,0,0,1", true, 0f, 0f, 0f, 1f)]
         [InlineData(" 0.1 , 0.2 , 0.3 , 0.4 ", true, 0.1f, 0.2f, 0.3f, 0.4f)]
+        // A persistent field of a part module (BaseField.GetStringValue).
+        [InlineData("(-0.1, 0.2, 0.3, 0.92736185)", true, -0.1f, 0.2f, 0.3f, 0.92736185f)]
+        [InlineData("()", false, 0f, 0f, 0f, 1f)]
         [InlineData("0,0,1", false, 0f, 0f, 0f, 1f)]
         [InlineData("0,0,0,w", false, 0f, 0f, 0f, 1f)]
         public void TryParseQuaternion_Works(string value, bool expected, float x, float y, float z, float w)

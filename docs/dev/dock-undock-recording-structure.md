@@ -70,6 +70,7 @@ What is recorded. The servo events `RoboticMotionStarted`, `RoboticPositionSampl
 | 160 to 175 | the child part of a docked pair, k-th docking port | the angle of the joint |
 | 176 to 191 | the part with the k-th `ModuleNodeRotate` (Dock Rotate) | the angle of the joint at that node |
 | 192 to 207 | a docking port's part, k-th port | the angle of its ring against the part, 0 at rest |
+| 208 to 210 | a trailer hitch of Feline Utility Rovers (`HitchBend`; `mod-compatibility-notes.md`) | the x, y and z part of its bend against the parent |
 
 A servo's number is its place among the servos of its part, so no part comes near 160. A build without this code looks for a servo with such a number, finds none and skips the event: its ghost keeps the shape of the snapshot.
 
