@@ -703,6 +703,7 @@ namespace Parsek.TestCommands
                 return;
             }
             AnimateUnseen(wc, part);
+            WaiveDeployCosts(wc, part);
             if (run.Option.Family == PartParityStateRules.FamilyDeployable) run.RealRest = LocalPoses(part);
             run.Pressed = true;
             string result = PartParityStateRules.ActionInvoked;
@@ -765,6 +766,25 @@ namespace Parsek.TestCommands
             }
             if (changed > 0)
                 ParsekLog.Verbose(Tag, $"case {wc.CaseId}: {changed.ToString(Ic)} animation(s) that stop out of view set to always run");
+        }
+
+        private static readonly string[] DeployCostFields = { "startEventRequiresResources", "startEventRequiresSkillCheck" };
+
+        /// <summary>
+        /// Lets Pathfinder's bases unfold on a case vessel with no crew and no Equipment:
+        /// <c>WBIManagedAnimation.Toggle</c> answers a press with a message alone while these two are on
+        /// (<c>canToggleAnimation</c>; its OnStart takes them from the mod's settings).
+        /// </summary>
+        private static void WaiveDeployCosts(WaveCase wc, Part part)
+        {
+            foreach (PartModule m in part.Modules)
+                foreach (string name in DeployCostFields)
+                {
+                    BaseField field = m.Fields[name];
+                    if (field == null || !(field.GetValue(m) is bool on) || !on) continue;
+                    field.SetValue(false, m);
+                    ParsekLog.Verbose(Tag, $"case {wc.CaseId}: {m.moduleName}.{name} set to false, the case vessel can't pay");
+                }
         }
 
         private static Dictionary<Transform, Vector3[]> LocalPoses(Part part)

@@ -1461,6 +1461,7 @@ namespace Parsek
 
             if (hasPartVariants)
             {
+                ApplyVariantNamesakeMaterials(modelRoot, cloneMap, partName, persistentId);
                 if (TryGetSelectedVariantTextureRules(prefab, partNode,
                     out string texVariantName, out List<VariantTextureRule> texRules))
                 {

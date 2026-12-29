@@ -26,8 +26,8 @@ tier = "operator"
 # burns, no coasts. (6) No retry, whose `op=reset` would clear the files. (7) Recording count pinned
 # at 0. (8) Tier: operator. (9) flight_efficiency.py after the first green flight.
 #
-# NEVER FLOWN (authored 2026-12-28).
-description = "AUTHORED 2026-12-28, never flown (todo WILD-BLUE-LOOKS-ON-REPLAYS): part ghost parity of MOLE, Pathfinder and Mk-33 on modded-wildblue: every part stowed, in every skin, beside its Parsek ghost in LKO, over five resumable PartParitySweep steps (instrument gates gating, part verdicts report-only)."
+# FLOWN: 2026-12-29_1609 PASS attempt 1, 261 s, aa45ee0939: 242 of 254 cases pass, 3 warn, 9 fail, judged in the status doc.
+description = "LIVE-PROVEN 2026-12-29 (todo WILD-BLUE-LOOKS-ON-REPLAYS): part ghost parity of MOLE, Pathfinder and Mk-33 on modded-wildblue: every part stowed, in every skin, beside its Parsek ghost in LKO, over five resumable PartParitySweep steps (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-wildblue"
 tags = ["part-parity", "ghost-visual", "wild-blue", "modded-wildblue", "PP-152"]
 
