@@ -407,6 +407,7 @@ namespace Parsek
                     branchPointId = bp.Id,
                     ut = bp.UT,
                     interactionType = interactionType,
+                    claimedVesselPid = pid,
                     // The launch the claim pertains to, so two launches of the same craft
                     // (same baked pid, different trees) do not pool into one chain: the
                     // branch point's stamped partner guid first (the only source when the
@@ -502,6 +503,7 @@ namespace Parsek
                     branchPointId = null,
                     ut = rec.StartUT,
                     interactionType = "BACKGROUND_EVENT",
+                    claimedVesselPid = rec.VesselPersistentId,
                     recordedVesselGuid = rec.RecordedVesselGuid
                 };
 

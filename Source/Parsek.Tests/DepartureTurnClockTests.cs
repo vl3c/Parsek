@@ -740,7 +740,8 @@ namespace Parsek.Tests
             // 160 since ike-station-recorded (pad-snapped, turns).
             // 161 since jool-fast-trip-recorded (it starts in orbit and turns where it stands: neither).
             // 164 since rover-relay-c-parts-only (three drives and hops at home: neither).
-            Assert.Equal("164 units, 19 pad-snapped (uniform 2), 10 held",
+            // 165 since rover-two-flights-unmarked (a rover that stands at home: neither).
+            Assert.Equal("165 units, 19 pad-snapped (uniform 2), 10 held",
                 string.Format(IC, "{0} units, {1} pad-snapped (uniform {3}), {2} held", units, snapped, held, uniform));
             Assert.Equal(InPlaceFixture, string.Join(", ", inPlace));
             // The units that launch early and may not turn: DepartureHoldSeamTests flies each.

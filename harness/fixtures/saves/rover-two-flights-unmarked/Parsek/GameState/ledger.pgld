@@ -1,0 +1,77 @@
+version = 0
+recordingSchemaGeneration = 4
+takeBackFromCseq = 1
+timelineBreak = 4 31.519999999999968 PlainRewind 0
+timelineBreak = 6 31.519999999999968 QuickloadFlight 1
+allowNegativeLocked = 1
+GAME_ACTION
+{
+	ut = 30.02
+	type = 44
+	actionId = act_38d505b3f02a43cf92584c9c98e6c315
+	seq = 1
+	cseq = 1
+	milestoneId = RecordsAltitude
+	milestoneRecordReach = 65.844324277946725
+}
+GAME_ACTION
+{
+	ut = 30.02
+	type = 4
+	actionId = act_e92ee0d5c4cb409785415c73ddb66bf6
+	seq = 2
+	cseq = 2
+	insideRepSeed = True
+	milestoneId = RecordsDistance
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordBand = 1:0:0:0
+}
+GAME_ACTION
+{
+	ut = 31.499999999999968
+	type = 44
+	actionId = act_578004484c574ade81e4ae3e589a8596
+	seq = 3
+	cseq = 3
+	milestoneId = RecordsSpeed
+	milestoneRecordReach = 0.31880136441683177
+}
+GAME_ACTION
+{
+	ut = 31.639999999999965
+	type = 44
+	actionId = act_f688b4ee6fdc4282a1f534086e9486e4
+	recordingId = 019042c3b8f347fd8c030a274e3372f3
+	seq = 1
+	cseq = 4
+	milestoneId = RecordsSpeed
+	milestoneRecordReach = 0.66204546097904293
+}
+GAME_ACTION
+{
+	ut = 31.519999999999968
+	type = 44
+	actionId = act_8694d2efc3084d44919bab4da5ce8cfc
+	seq = 4
+	cseq = 5
+	capturedUT = 16.839999999999961
+	milestoneId = RecordsAltitude
+	milestoneRecordReach = 66.139753944822587
+}
+GAME_ACTION
+{
+	ut = 31.519999999999968
+	type = 44
+	actionId = act_29266eb23254413693218f67de65a47b
+	seq = 5
+	cseq = 6
+	capturedUT = 18.399999999999928
+	milestoneId = RecordsSpeed
+	milestoneRecordReach = 0.7499074086354971
+}
+PROGRESS_SEED
+{
+	captured = True
+}

@@ -2481,6 +2481,21 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
             "schemaGeneration": 4,
         },
+        # --- TWO FLIGHTS OF ONE LANDED ROVER, NOT MARKED -------------------
+        # PROVENANCE: rover-two-flights-unmarked <- FW-43-landed-ship-stands-until-its-next-flight,
+        # run 2026-12-29_0535, its save after the rewind, minus one line (test_rover_two_flights_unmarked).
+        "rover-two-flights-unmarked": {
+            "trees": 1, "committedTrees": 1, "recordings": 2,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Landed": 2},
+            "branchPoints": {"VesselSwitchContinuation": 1},
+            "minAuthoritativeSidecars": 6,
+            "recordingIds": ["019042c3b8f347fd8c030a274e3372f3",
+                             "c0438749-c126-40aa-be93-f0c49b842508"],
+            "routes": NO_ROUTES_FACET,
+            "schemaGeneration": 4,
+        },
         # --- THE EVE (INWARD-TRANSFER) LOOP-VALIDATION FIXTURE ------------
         # PROVENANCE: eve-orbit-recorded <- B16-eve-orbit, run
         # 2026-08-11_0718, PASS attempt 1, wall 1843 s / mission 1769 s

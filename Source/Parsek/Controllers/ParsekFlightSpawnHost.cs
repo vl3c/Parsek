@@ -623,6 +623,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// <see cref="ResolveChainOwnRecordingShown"/>, and between two flights the ghost that stands or coasts on
+        /// where the first one left the ship: its marker is the ship, and the stand-in on the tip's final orbit
+        /// would show it twice.
+        /// </summary>
+        internal string ResolveChainShipShown(
+            GhostChain chain, Recording tip, IReadOnlyList<Recording> recordings, double currentUT,
+            ICollection<string> mapVesselRecordingIds, out bool byMapVessel)
+        {
+            return ResolveChainOwnRecordingShown(chain, tip, recordings, currentUT, mapVesselRecordingIds, out byMapVessel)
+                ?? (chain != null && host.policy != null
+                    && host.policy.DrawsShipPastItsEnd(chain.OriginalVesselPid, chain.LaunchGuid, currentUT)
+                    ? "(kept-past-its-end)" : null);
+        }
+
+        /// <summary>
         /// Per flight frame from the timeline playback, before the engine's spawns; a no-op when
         /// no chain has a stand-in built or waiting. First hides every built stand-in whose
         /// vessel a recording of it now shows, then builds each waiting stand-in that is due: the
@@ -670,7 +685,7 @@ namespace Parsek
                 Recording tipRecording = string.IsNullOrEmpty(chain.TipRecordingId)
                     ? null
                     : ParsekFlightPlaybackHost.FindTipRecordingById(chain.TipRecordingId);
-                string shownBy = ResolveChainOwnRecordingShown(
+                string shownBy = ResolveChainShipShown(
                     chain, tipRecording, recordings, currentUT, mapVesselRecordingIds, out bool byMapVessel);
                 if (shownBy == null)
                     continue;
@@ -713,7 +728,7 @@ namespace Parsek
                 // stand-in its own recording held existed already.
                 if (ResolveChainMapStandInDeferReason(chain, currentUT, heldByOwnRecording) != null)
                     continue;
-                string shownBy = ResolveChainOwnRecordingShown(
+                string shownBy = ResolveChainShipShown(
                     chain, tipRecording, recordings, currentUT, mapVesselRecordingIds, out bool byMapVessel);
                 if (shownBy != null)
                 {
