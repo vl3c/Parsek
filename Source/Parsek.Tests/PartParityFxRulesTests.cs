@@ -58,7 +58,7 @@ namespace Parsek.Tests
         {
             Assert.Equal(new[] { "plume", "rcs", "heat", "light" }, PartParityFxRules.Families);
             Assert.Equal(new[] { "plume", "rcs", "heat", "plate" }, PartParityFxRules.ArgWords);
-            Assert.Equal(new[] { "plume", "rcs", "heat", "plate", "plume-main" }, PartParityFxRules.ArgKnownWords);
+            Assert.Equal(new[] { "plume", "rcs", "heat", "plate", "plume-main", "plume-air" }, PartParityFxRules.ArgKnownWords);
             Assert.Equal(new[] { "burn-full", "burn-low", "main-full", "main-low", "rcs-fire", "heat-medium", "heat-hot", "lit" },
                 PartParityFxRules.States);
             Assert.Equal("plume", PartParityFxRules.FamilyForArg("plume-main"));
@@ -282,7 +282,33 @@ namespace Parsek.Tests
             Assert.Equal(all, words);
             Assert.True(TestCommandPartParitySweep.TryParseFx("plume-main,plume", out words, out isAll));
             Assert.Equal(new[] { "plume", "plume-main" }, words);
+            Assert.True(TestCommandPartParitySweep.TryParseFx("plume-air", out words, out isAll));
+            Assert.Equal(new[] { "plume-air" }, words);
             Assert.False(TestCommandPartParitySweep.TryParseFx("main", out _, out _));
+        }
+
+        // A plume that reads the air's density looks nothing alike at the pad and in orbit, and an
+        // air run plans only the engines that need air: `plume-air` holds the rockets' burns there.
+        [Fact]
+        public void PlumeAir_HoldsTheRocketsOrbitBurnsInTheAir_AndNothingElse()
+        {
+            PartParityCaseKey[] Planned(PartParityStatePart part, string[] words, bool air)
+                => Enumerate(part).Cases.Select(k => PartParityFxRules.PlannedKey(k, words, air)).Where(k => k != null).ToArray();
+            var plumeAir = new[] { "plume-air" };
+            PartParityCaseKey[] rocket = Planned(Part("liquidEngine2.v2", Engine(0)), plumeAir, true);
+            Assert.Equal(new[] { "burn-full", "burn-low" }, rocket.Select(k => k.State));
+            Assert.All(rocket, k => Assert.True(k.Context == "air" && k.FxOption.Context == "air"));
+            // A jet already has its air cases, and an orbit run plans none.
+            Assert.Empty(Planned(Whiplash(), plumeAir, true));
+            Assert.Empty(Planned(Part("liquidEngine2.v2", Engine(0)), plumeAir, false));
+            Assert.Empty(Planned(Part("liquidEngine2.v2", Engine(0)), new[] { "plume" }, true));
+
+            bool Valid(string fx, params string[] contexts) => TestCommandPartParitySweep.FxCombinationValid(
+                new PartParitySweepArgs { Contexts = contexts.Length > 0 ? contexts.ToList() : null }, fx.Split(','));
+            Assert.True(Valid("plume-air", "air"));
+            Assert.False(Valid("plume-air"));
+            Assert.False(Valid("plume,plume-air", "air"));
+            Assert.True(Valid("plume,plume-main", "air"));
         }
 
         [Fact]

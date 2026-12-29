@@ -22,6 +22,8 @@ namespace Parsek.InGameTests
         private const double LastStretchMetres = 300.0;
         private const float BuildSeconds = 8f;
         private const int Looks = 40;
+        private const int StandLooks = 5;
+        private const double StandLimitMetres = 2.0;
         private const double HeightLimitMetres = 1.5;
         private const double NoseLimitDegrees = 15.0;
         private const double ArrivalLimitMetres = 50.0;
@@ -89,7 +91,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = "AwayDriveReplay", Scene = GameScenes.FLIGHT,
-            Description = "BonVoyage: the replay of a recorded drive rolls over the ground with its nose forward and ends where the rover stands")]
+            Description = "BonVoyage: the replay of a recorded drive rolls over the ground with its nose forward, ends where the rover stands and stays there until the visit")]
         public IEnumerator TheReplayOfADrive_RollsOverTheGround()
         {
             ParsekFlight flight = ParsekFlight.Instance;
@@ -155,12 +157,31 @@ namespace Parsek.InGameTests
                     looks++;
                     yield return null;
                 }
+                // It stands there until the visit: no time in which the rover is gone.
+                double standsUntil = StandsUntil(rec, drive);
+                double moved = 0.0;
+                for (int i = 1; i <= StandLooks; i++)
+                {
+                    Frame(engine, rows, Math.Min(standsUntil - 1e-3, drive.endUT + (standsUntil - drive.endUT) * i / StandLooks));
+                    yield return new WaitForEndOfFrame();
+                    InGameAssert.IsTrue(Shown(engine), "the replay is gone between the drive and the visit");
+                    ghost = engine.ghostStates[0].ghost;
+                    Vector3d at = ghost.transform.position;
+                    moved = Math.Max(moved, Vector3d.Distance(
+                        body.GetRelSurfacePosition(body.GetLatitude(at), body.GetLongitude(at), 0.0),
+                        body.GetRelSurfacePosition(end.latitude, end.longitude, 0.0)));
+                    yield return null;
+                }
+                ParsekLog.Info("TestRunner", string.Format(IC, "Drive stand: rec={0} fromUT={1:F1} untilUT={2:F1} stoodS={3:F0} looks={4} movedM={5:F2}",
+                    rec.RecordingId, drive.endUT, standsUntil, standsUntil - drive.endUT, StandLooks, moved));
                 ParsekLog.Info("TestRunner", string.Format(IC,
                     "Drive replay: rec={0} points={1} looks={2} rolledM={3:F0} clearanceM={4:F2} worstHeightErrorM={5:F2} worstNoseErrorDeg={6:F1} arrivalOffM={7:F1}",
                     rec.RecordingId, drive.frames.Count, looks, rolled, end.recordedGroundClearance, worstHeight, worstNose, arrival));
                 InGameAssert.IsTrue(rolled > stretch / 2.0, "the replay did not move");
                 InGameAssert.IsLessThan(worstHeight, HeightLimitMetres, "the replay does not stay on the ground");
                 InGameAssert.IsLessThan(worstNose, NoseLimitDegrees, "the replay does not drive nose first");
+                InGameAssert.IsTrue(standsUntil - drive.endUT > 0.0, "nothing shows the rover between the drive and the visit");
+                InGameAssert.IsLessThan(moved, StandLimitMetres, "the replay does not stand still after the drive");
                 InGameAssert.IsLessThan(arrival, ArrivalLimitMetres, "the drive does not end where the rover stands");
             }
             finally
@@ -189,6 +210,15 @@ namespace Parsek.InGameTests
                     drive = section;
                 }
             return rec != null;
+        }
+
+        // Where the time after the drive ends: at the first section the visit sampled, or with the recording.
+        private static double StandsUntil(Recording rec, TrackSection drive)
+        {
+            foreach (TrackSection section in rec.TrackSections)
+                if (section.startUT >= drive.endUT && section.source != TrackSectionSource.Background)
+                    return section.startUT;
+            return rec.EndUT;
         }
 
         // The last LastStretchMetres of the drive, or its last leg when that is shorter: one direction. Its length.

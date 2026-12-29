@@ -673,8 +673,9 @@ namespace Parsek
             GameObject fxInstance, EngineGhostInfo info, ModuleEngines engine,
             string groupName, GhostEngineFxCurves curves, float partScale)
         {
+            GhostSmokeScreenSettings settings = GhostSmokeScreenSettings.Loaded();
             GhostSmokeScreenEmitter emitter = GhostSmokeScreenEmitter.Attach(
-                fxInstance, curves.smokeScreen, partScale);
+                fxInstance, curves.smokeScreen, partScale, settings);
             if (emitter == null) return false;
             GhostEngineFxRule rule = NewEffectsRule(GhostEngineFxRuleKind.SmokeScreen, info, engine, groupName, curves);
             rule.emitter = emitter.emitter;
@@ -682,7 +683,9 @@ namespace Parsek
             info.fxRules.Add(rule);
             LogHotPathVerbose($"smokescreen-{info.partName}-{info.moduleIndex}-{fxInstance.name}",
                 $"SmokeScreen plume: '{info.partName}' midx={info.moduleIndex} group='{groupName}' " +
-                $"fx='{fxInstance.name}' channel={rule.channel} worldSpace={emitter.emitter.useWorldSpace}" +
+                $"fx='{fxInstance.name}' channel={rule.channel} worldSpace={emitter.emitter.useWorldSpace} " +
+                $"recolours={curves.smokeScreen.recolours} decluster={curves.smokeScreen.decluster || settings.forceDecluster} " +
+                $"densityExp={settings.densityExponent.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)}" +
                 (curves.smokeScreen.undrawn.Count > 0
                     ? " notDrawn=" + string.Join(",", curves.smokeScreen.undrawn) : ""));
             return true;

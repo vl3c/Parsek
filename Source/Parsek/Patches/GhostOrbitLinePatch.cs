@@ -991,7 +991,8 @@ namespace Parsek.Patches
             if (MapRenderTrace.IsEnabled)
             {
                 MapRenderTrace.RecordLineIntent(
-                    vesselPid, lineActive, drawIcons.ToString(), reason, windowCoverage, handoff);
+                    vesselPid, lineActive, drawIcons.ToString(), reason, windowCoverage, handoff,
+                    coveredFromUT: startUT);
 
                 // Unified LineVisibilityChange EVENT: pair the decision/reason side (recordingId + WHY the
                 // proto orbit line / icon appeared / disappeared / was suppressed) with the probe's pid-only

@@ -350,6 +350,7 @@ PreLedgerProgressSeed                   core
 PreRewindCarveOutFilter                 core
 PreconditionCache                       core
 PredictedTakeoverLeaf                   cut 2
+PredictedWaysOut                        cut 1
 ProducerSliceBook                       core
 ProductionAnchorWorldFrameResolver      core
 ProfileLabels                           core
@@ -574,6 +575,7 @@ StationLaunchCommitment                 cut 1
 StationLeaveBlend                       cut 1
 StationLeaveCoast                       core
 StationLeaveInversion                   core
+StationLeavePort                        cut 2
 StationLeftOrbit                        core
 StationLegOn                            cut 1
 StationLockMemo                         core

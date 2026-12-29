@@ -1920,6 +1920,27 @@ downloadUrl = "https://github.com/Starwaster/AnimatedDecouplers/releases/downloa
 sha256 = "41feed4ae9628a2170adf0185383417370d9828f915a3be34c4feb4e21805493"
 gamedataFolders = ["AnimatedDecouplers"]
 
+[realplume]
+# RealPlume 13.3.2 (KSP-RO), the particle plumes SmokeScreen draws: configs, models, textures and
+# sounds, no plugin. CC-BY-NC-SA-4.0. 20225113 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "13.3.2"
+downloadUrl = "https://github.com/KSP-RO/RealPlume/releases/download/v13.3.2/RealPlume_v13.3.2.zip"
+sha256 = "1b30da749575f8d8e010d3aa0d985f32da197e0941f562dad07606c47f679e1a"
+gamedataFolders = ["RealPlume"]
+
+[realplumestockconfigs]
+# RealPlume Stock Configs 4.0.8 (KSP-RO), which gives the engines of KSP and of many part packs those
+# plumes. CC-BY-NC-SA-4.0. The zip has no GameData folder and bundles older copies of RealPlume,
+# SmokeScreen and ModuleManager, which have pins of their own here. 20624745 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "4.0.8"
+downloadUrl = "https://github.com/KSP-RO/RealPlume-StockConfigs/releases/download/v4.0.8/RealPlume-Stock_v4.0.8.zip"
+sha256 = "e4a6ac1771c9d20efc0a0a8e430d33ea1d2794892f30386946499bae9257b469"
+gamedataFolders = ["RealPlume-Stock"]
+
 [deepfreeze]
 # DeepFreeze Updated 1.33.0.3 (linuxgurugamer): kerbals frozen in cryo parts (todo
 # DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD). CC-BY-NC-SA-4.0, so its files are never committed here.

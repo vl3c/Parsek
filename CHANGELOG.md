@@ -16,6 +16,8 @@ Not released yet.
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
   the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
+- **Looped and supply ships dock at a turned port where it is now,** not where it was when you
+  recorded the flight. (TURNED-PORT-VISITS)
 - **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
   upright, and is let out or bursts where yours did. (KERBALLOONS-SUPPORT)
 - **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
@@ -24,10 +26,12 @@ Not released yet.
   (GHOST-B9-COLOUR-BY-NAME)
 - **Impulse Party's engines burn in the colour you chose on replays,** and its scoops glow blue or
   red, not both. (PARTS-WITH-TWO-VARIANT-CHOICES)
+- **RealPlume's engine plumes look right on replays:** wide and thin in space, short and bright at
+  the pad, also in flights you recorded before. (REALPLUME-SUPPORT)
 - **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
   (STERLING-AND-SMALL-PACKS)
-- **Supply routes no longer count a mod's heat or stored charge as cargo,** just like electricity.
-  (STERLING-AND-SMALL-PACKS)
+- **Supply routes no longer count a mod's heat, stored charge or intake gas as cargo,** just like
+  electricity. (STERLING-AND-SMALL-PACKS)
 - **Flexible Docking's tubes move on replays:** out, bent to the other port while docked, and back.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
@@ -68,8 +72,8 @@ Not released yet.
   ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
 - **A looped trip to another planet and back sends a ship at every window** also when you set no
   interval. (LOOP-UNTOUCHED-INTERVAL-MISSES-WINDOWS)
-- **A looped flight past several planets flies on after the last one.** The ship stood still
-  where it left that planet's space. (LOOP-SHIP-STANDS-PAST-LAST-PLANET)
+- **A looped flight that ends on the way out of a planet flies on round the Sun.** The ship stood
+  still or jumped far away at the edge of its space. (LOOP-SHIP-STANDS-PAST-LAST-PLANET)
 - **In a looped mission a depot you left and came back to stays in view in between,** unless the
   real one is there. (LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK)
 - **A looped ship no longer jumps a few hundred metres** where a wait of thousands of laps is
@@ -176,6 +180,8 @@ Not released yet.
   (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **A landed ghost near you stays on the ground until its flight goes on,** however long the pause
   between two of its recordings. (SHIP-GONE-IN-A-CHAIN-PAUSE)
+- **A replayed ship that landed stays there until its next flight starts,** where it used to vanish
+  at the end of the first one. (LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT)
 - **The windows of a replayed mod pod no longer shine white** while it burns through the air.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
@@ -244,6 +250,8 @@ Not released yet.
   (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 - **A ship that came back after one rewind and was then lost outside flight stays lost** after the
   next. (PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN)
+- **Mission Rewatch starts and returns when another mod delays the loading screen,** as camera
+  transition mods do. (REWATCH-HELD-SCENE-LOAD)
 
 ## 1.0.6
 

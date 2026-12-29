@@ -205,7 +205,7 @@ floating-origin / zero-velocity carve-outs):
 - `line-blink`: `line.active` toggled within N frames. Detectable from the truth read
   alone (no decision needed), so it is in the MVP.
 
-  FOUR PRINCIPLED EXEMPTIONS, each a POSITIVE fact about a real transition rather
+  FIVE PRINCIPLED EXEMPTIONS, each a POSITIVE fact about a real transition rather
   than a widened threshold, and each added only after its own measured pass:
   `bodyChanged` (the toggle pair straddles a reference-body / segment seam),
   `offWindowCovered` (every frame of the dark window had an actual trajectory-polyline
@@ -298,9 +298,20 @@ floating-origin / zero-velocity carve-outs):
   exemptions constrain each other, since the suppress site must never ALSO become a fifth
   coverage stamp.
 
-  All three decision/coverage suppressions log a `line-blink-suppressed` line carrying
+  THE TRACEDPATH-RETURN EXEMPTION (`tracedPathReturnExempt`, LINE-BLINK-ON-A-LEG-SHORTER-THAN-A-FRAME).
+  The other way round: the line went dark on a leg the trajectory line draws, and one frame at high
+  warp was longer than the whole leg, so the next frame is already on the conic behind it (a 26 s
+  climb, a frame of 40 s). `TracedPathDarkUT` keeps the clock of the dark frame, only from a definitively
+  dark edge with a fresh decision that carries the `TracedPathOwned` stamp. `ResolveTracedPathReturnExempt`
+  needs three facts: the ON edge is a proven `InsideWindowOn`; the window it came on in STARTS after
+  the clock of the dark frame (`LineRenderIntent.LitFromUT`), so the leg is over and the line did not
+  come back into the window it left; and the map was closed on every frame since, so no trajectory line
+  could have been on screen. With the map open the trajectory line must be painted on each dark frame,
+  which is `offWindowCovered` and stays as strict as it was.
+
+  All four decision/coverage suppressions log a `line-blink-suppressed` line carrying
   every guard flag (`offWindowCovered=` / `windowTransitionExempt=` /
-  `tracedPathHandoffExempt=` / `bodyChanged=`), the two toggle
+  `tracedPathHandoffExempt=` / `tracedPathReturnExempt=` / `bodyChanged=`), the two toggle
   verdicts (`toggleVerdict=` / `priorToggleVerdict=`, so a reader sees WHICH proof was
   missing), the decision's `intentReason=`, and — since the handoff exemption landed —
   `intentHandoff=` / `publishSurfaceRan=` / `mapWasOpen=` (the last two together separate
@@ -787,14 +798,16 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   dict is not cleared on scene switch and would drop the first post-re-entry transition).
   Tier-C anomalies (`EmitAnomaly`; pure Unity-ECall-free predicates `IsIconJump` /
   `IsLineBlink`).
-- `IsLineBlink` carries FOUR principled exemptions, each a POSITIVE fact about a real
+- `IsLineBlink` carries FIVE principled exemptions, each a POSITIVE fact about a real
   transition and never a widened window:
   1. `bodyChanged` (SOI / segment seam);
   2. `offWindowCovered` (the dark window was polyline-painted end to end);
   3. `windowTransitionExempt` (the pair left the recording's rendered body-frame window and
      came back onto a clock it COVERS - `ClassifyLineToggle` + `ResolveWindowTransitionExempt`);
   4. `tracedPathHandoffExempt` (the OFF was the Director's DESIGNED StockConic -> TracedPath
-     descent handoff - `ResolveTracedPathHandoffExempt`).
+     descent handoff - `ResolveTracedPathHandoffExempt`);
+  5. `tracedPathReturnExempt` (one frame passed the whole traced leg with the map closed, and the
+     line came on in the window behind it - `ResolveTracedPathReturnExempt`).
 - The THIRD exemption reads a 3-state `RenderWindowCoverage` stamped by `GhostOrbitLinePatch`
   at EXACTLY four sites whose branch condition IS the measurement (`Outside`:
   `past-body-frame-end` / `before-body-frame-start`, `parking-conic-loiter-hold`; `Inside`:

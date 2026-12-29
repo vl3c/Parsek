@@ -218,6 +218,7 @@ namespace Parsek
 
             // Tell the engine which ghosts fly on past their end, so a watch can be moved to one.
             engine.IsGhostKeptPastEnd = idx => heldGhosts.ContainsKey(idx) || IsContinuationCoastIndex(idx);
+            engine.IsGhostStandingPastEnd = IsStandingCoastIndex;
 
             // Tell the engine how to resolve the chain continuation for a
             // given slot. Used by ChainHandoffLogic to shadow the head when

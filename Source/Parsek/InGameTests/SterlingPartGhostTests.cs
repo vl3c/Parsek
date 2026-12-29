@@ -274,7 +274,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "A mod's heat and stored charge are no supply cargo; what weighs something or can be pumped is")]
+            Description = "A mod's heat, stored charge and free intake gas are no supply cargo; fuel, ore and sea water are")]
         public void EnergiesAreNoCargo()
         {
             if (PartResourceLibrary.Instance?.GetDefinition("ThermalPower") == null)
@@ -287,6 +287,11 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(energies.Contains(name), name + " counts as cargo");
             foreach (string name in new[] { "LiquidFuel", "Oxidizer", "MonoPropellant", "XenonGas", "Ore", "SolidFuel", "Ablator", "FissileFuel" })
                 InGameAssert.IsFalse(energies.Contains(name), name + " is no longer cargo");
+            // Community Resource Pack with Rational Resources: every scoop holds the free gas and the priced sea water.
+            if (PartResourceLibrary.Instance.GetDefinition("IntakeAtm") != null)
+                InGameAssert.IsTrue(energies.Contains("IntakeAtm"), "the free gas an intake scoops counts as cargo");
+            if (PartResourceLibrary.Instance.GetDefinition("IntakeLqd") != null)
+                InGameAssert.IsFalse(energies.Contains("IntakeLqd"), "sea water, which has a price, is no longer cargo");
         }
     }
 }
