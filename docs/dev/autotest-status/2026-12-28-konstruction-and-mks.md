@@ -8,10 +8,10 @@ holds `ExtraplanetaryLaunchpads-6.99.3-from-source.zip`. The sweeps do not cover
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| PP-147-konstruction-weld | operator by the calibration discipline (modded-usi, `eva2-lko-crewed`) | AUTHORED 2026-12-28, FIRST FLIGHT RED 2026-12-29, not flown since (todo KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP). Two docked ships welded at their construction ports: the ghost stands as they do before and after the weld and at a loop's next pass, its ports gone; a weld on the flown ship and one on a ship in the background are recorded with the ports' end and the far half's move, without a separation or a split | D14 kerbin, sandbox, scene-flight |
-| PP-148-usi-motion | operator by the calibration discipline (modded-usi, `eva2-lko-crewed`) | AUTHORED 2026-12-28, FIRST FLIGHT RED 2026-12-29, not flown since (todo USI-KONSTRUCTION-AND-MKS). On ghosts: every Konstruction arm stands where the mod's own turns and slides put it, every orbital shipyard shows the frames its material pays for, the MKS habitat ring turns while it is out. A real ship with a crane, a shipyard being paid for and an inflating tank, read by the recorder's polls, stands like its ghost at the start, on the way and at the end | D14 kerbin, sandbox, scene-flight |
-| PP-149-konstruction-shipyard | operator by the calibration discipline (modded-usi, `eva2-lko-crewed`) | AUTHORED 2026-12-28, FIRST FLIGHT RED 2026-12-29, not flown since (todo USI-KONSTRUCTION-AND-MKS). A base in orbit builds a ship with Konstruction's orbital shipyard, through the reload of the flight scene the mod causes: from an idle base the ship's recording starts by itself and the base joins its tree as the builder; from a base being recorded the ship joins the base's tree | D14 kerbin, sandbox, scene-flight |
-| PP-150-launchpads-dock | operator by the calibration discipline (modded-usi, `eva2-lko-crewed`) | AUTHORED 2026-12-28, FIRST FLIGHT RED 2026-12-29, not flown since (todo USI-KONSTRUCTION-AND-MKS). A craft built at an Extraplanetary Launchpads dock in orbit joins the dock without a flight of its own; let go, it is recorded in one tree with the base | D14 kerbin, sandbox, scene-flight |
+| PP-147-konstruction-weld | operator by the calibration discipline (modded-usi, `eva2-lko-crewed`) | AUTHORED 2026-12-28, FIRST FLIGHT RED, GREEN 2026-12-29 on 08f435dacb (todo KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP). Two docked ships welded at their construction ports: the ghost stands as they do before and after the weld and at a loop's next pass, its ports gone; a weld on the flown ship and one on a ship in the background are recorded with the ports' end and the far half's move, without a separation or a split | D14 kerbin, sandbox, scene-flight |
+| PP-148-usi-motion | operator by the calibration discipline (modded-usi, `eva2-lko-crewed`) | AUTHORED 2026-12-28, FIRST FLIGHT RED, GREEN 2026-12-29 on 08f435dacb (todo USI-KONSTRUCTION-AND-MKS). On ghosts: every Konstruction arm stands where the mod's own turns and slides put it, every orbital shipyard shows the frames its material pays for, the MKS habitat ring turns while it is out. A real ship with a crane, a shipyard being paid for and an inflating tank, read by the recorder's polls, stands like its ghost at the start, on the way and at the end | D14 kerbin, sandbox, scene-flight |
+| PP-149-konstruction-shipyard | operator by the calibration discipline (modded-usi, `eva2-lko-crewed`) | AUTHORED 2026-12-28, TWO FLIGHTS RED 2026-12-29, not flown since (todo USI-KONSTRUCTION-AND-MKS). A base in orbit builds a ship with Konstruction's orbital shipyard, through the reload of the flight scene the mod causes: from an idle base the ship's recording starts by itself and the base joins its tree as the builder; from a base being recorded the ship joins the base's tree | D14 kerbin, sandbox, scene-flight |
+| PP-150-launchpads-dock | operator by the calibration discipline (modded-usi, `eva2-lko-crewed`) | AUTHORED 2026-12-28, FIRST FLIGHT RED, GREEN 2026-12-29 on 08f435dacb (todo USI-KONSTRUCTION-AND-MKS). A craft built at an Extraplanetary Launchpads dock in orbit joins the dock without a flight of its own; let go, it is recorded in one tree with the base | D14 kerbin, sandbox, scene-flight |
 
 First flights, 2026-12-29 (one each, build c428132a49):
 
@@ -25,3 +25,12 @@ PP-66, PP-67 and PP-69 on the same build, all PASS: 456 of 469, 139 of 166 and 1
 fault of the replay (MKS's wide leg, fixed), the rest known or the test's own; sorted in the todo
 USI-KONSTRUCTION-AND-MKS. Four gaps of the test closed with it: root shipyards look their frames up, habitats are paid
 for, cradle legs have a limit that opens, the Orion carries charges. The three fly again.
+
+Second flights, 2026-12-29 (build 08f435dacb):
+
+- PP-147, PP-148 and PP-150 PASS (2, 4 and 1 tests), PP-68 PASS: 77 of 93 match, 2 warn, none fail, 14 not set up (the
+  habitats, the ring and the cradles, as in PP-67; prepared since).
+- PP-149 `PARSEK-FAIL(results)`: the test asked stock for the switch to the base right after a scene load, and stock refuses
+  one while its G reading of the ship in focus is above 0.1. That reading is the mean of 20 physics steps
+  (`Vessel.accelSmoothingLength`, decompiled), so it lags a load. The test now waits for `FlightGlobals.ClearToSave`. The fix
+  for a recorded base is not flown yet.

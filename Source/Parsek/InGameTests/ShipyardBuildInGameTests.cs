@@ -142,8 +142,13 @@ namespace Parsek.InGameTests
             IEnumerator load = Until(() => (yard = FlightRecorder.FindVesselByPid(pid)) != null && yard.loaded,
                 "the base loads");
             while (load.MoveNext()) yield return load.Current;
-            FlightGlobals.SetActiveVessel(yard);
-            InGameAssert.IsTrue(FlightGlobals.ActiveVessel == yard, "the base has the focus");
+            // Stock refuses a switch while it would not save, and its smoothed G reading of the host is not
+            // back at zero for a moment after a scene load.
+            IEnumerator calm = Until(() => FlightGlobals.ClearToSave(logMsg: false) == ClearToSaveStatus.CLEAR,
+                "stock allows leaving the host");
+            while (calm.MoveNext()) yield return calm.Current;
+            bool switched = FlightGlobals.SetActiveVessel(yard);
+            InGameAssert.IsTrue(switched && FlightGlobals.ActiveVessel == yard, "the base has the focus");
             IEnumerator live = Until(() => FlightGlobals.ready && !yard.packed, "the base leaves rails");
             while (live.MoveNext()) yield return live.Current;
             yield return new WaitForSeconds(3f);

@@ -524,7 +524,7 @@ The mod keeps each unloaded ship's tanks as an amount, a rate and a clock in its
 
 ---
 
-## KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP: welding two docked ships with USI Konstruction reads as a separation, so the replay loses one half [FOUND 2026-12-28 by reading the mod's source and decompiled KSP, never seen in the game; mod support, low; owner go 2026-12-28; FIX BUILT 2026-12-28, lane PP-147 red once 2026-12-29 by a fault of its test, waits for the next flight]
+## ~~KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP: welding two docked ships with USI Konstruction reads as a separation, so the replay loses one half~~ [FOUND 2026-12-28 by reading the mod's source and decompiled KSP, never seen in the game; mod support, low; owner go 2026-12-28; FIXED 2026-12-28, lane PP-147 green 2026-12-29]
 
 - Why: `NodeUtilities.SwapLinks` gives the part behind the second port its new parent, then calls `PartJoint.DestroyJoint`, which fires `onPartJointBreak` before anything else. The recorder found a parent and the part's own attach joint, and wrote a Decoupled event, which hides the part and everything behind it.
 - Fix: the mod's weld is one call, so both recorders know a break inside it is no separation (`JointWeld`, as for Dock Rotate), and they write how far the weld moved the far half. The rule and its limits: `dock-undock-recording-structure.md` 2.3.
@@ -532,7 +532,7 @@ The mod keeps each unloaded ship's tanks as an amount, a rate and a clock in its
 
 ---
 
-## USI-KONSTRUCTION-AND-MKS: what replays miss of USI Konstruction and MKS [READ 2026-12-28 from their source; mod support, low; owner go 2026-12-28 ("The same, plus shipyard-built ships"); motions and the shipyard link BUILT 2026-12-28; lanes PP-148, PP-149 and PP-150 red on their first flights 2026-12-29, causes fixed the same day, wait for the next flights]
+## USI-KONSTRUCTION-AND-MKS: what replays miss of USI Konstruction and MKS [READ 2026-12-28 from their source; mod support, low; owner go 2026-12-28 ("The same, plus shipyard-built ships"); motions and the shipyard link BUILT 2026-12-28; PP-148 and PP-150 green 2026-12-29 (08f435dacb); PP-149 red twice, the second time the test's own fault, waits for the next flight]
 
 Details: `mod-compatibility-notes.md`, "Umbra Space Industries".
 
