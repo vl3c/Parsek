@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Parsek.Reaim;
+using static Parsek.BallisticExtrapolator;
 
 namespace Parsek.Tests.LoopRules
 {
@@ -18,13 +20,19 @@ namespace Parsek.Tests.LoopRules
         internal const string DepotAgain = "kerbin-depot-recorded-again";
         internal const double AgainAfterSeconds = 1800.0;
 
-        internal static readonly string[] Names = { LongWait, DepotAgain };
+        /// <summary>Past Eve to an orbit of Moho, and committed on the way out of it: the ship's record goes on along predicted orbits.</summary>
+        internal const string OutOfMoho = "kerbin-past-eve-out-of-moho";
+        /// <summary>How long the predicted orbit round the Sun is.</summary>
+        internal const double GoesOnSeconds = 3e6;
+
+        internal static readonly string[] Names = { LongWait, DepotAgain, OutOfMoho };
 
         internal static ForgedFlights.Entry Get(string name) => new ForgedFlights.Entry
         {
             Name = name,
             Stops = name == LongWait ? (Func<Stop[]>)(() => new[] { Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Orbit("Kerbin", 100e3, 400), Stop.Orbit("Jool", 2000e3, 2) })
                 : name == DepotAgain ? (Func<Stop[]>)(() => new[] { Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Station("A", "Kerbin", 150e3), Stop.Orbit("Kerbin", 320e3, 3) })
+                : name == OutOfMoho ? ForgedFlights.Get("kerbin-past-eve-moho").Stops
                 : throw new ArgumentException("no such flight: " + name),
         };
 
@@ -37,8 +45,54 @@ namespace Parsek.Tests.LoopRules
             finally { ForgeWriter.StationAgainAfter = 0.0; }
             f.Name = name;
             if (name == LongWait) LeaveTheFirstOrbitAtOnce(f);
+            else if (name == OutOfMoho) f.OtherShipsEndUT = LeaveTheLastPlanet(f.Committed, (ITourBodies)world.Bodies, "Moho", out _).ExplicitEndUT;
             else foreach (ForgedStation s in f.Stations) s.Gone = true;
             return f;
+        }
+
+        /// <summary>The ship that flew longest burns out of its last orbit, round <paramref name="planetName"/>, as its recording ends.
+        /// It goes on along predicted orbits, 700 m/s faster than it has to be: out of the planet's space at <paramref name="edge"/>
+        /// and <see cref="GoesOnSeconds"/> round the Sun, as a scene left on the way writes them.</summary>
+        internal static Recording LeaveTheLastPlanet(IEnumerable<Recording> committed, ITourBodies bodies, string planetName, out double edge)
+        {
+            TourBody planet = bodies.Find(planetName), sun = bodies.Find("Sun");
+            Recording ship = committed.Where(r => r.OrbitSegments.Count > 0).OrderBy(r => r.EndUT).Last();
+            OrbitSegment last = ship.OrbitSegments[ship.OrbitSegments.Count - 1];
+            double from = ship.EndUT;
+            bool Made(bool made) => made ? true : throw new InvalidOperationException("no way out of " + planetName);
+            Made(last.bodyName == planetName);
+            Made(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(last, planet.Mu, out TwoBodyOrbit low));
+            low.GetStateAtUT(from, out Vector3d at, out Vector3d v);
+            Made(TwoBodyOrbit.TryCreate(at, v.normalized * Math.Sqrt(2.0 * planet.Mu / at.magnitude + 700.0 * 700.0), planet.Mu, from, out TwoBodyOrbit away));
+            edge = from;
+            do
+                away.GetStateAtUT(edge += 1.0, out at, out v);
+            while (at.magnitude < planet.SoiRadius);
+            planet.StateAt(edge, out Vector3d planetPos, out Vector3d planetVel);
+            Made(TwoBodyOrbit.TryCreate(planetPos + at, planetVel + v, sun.Mu, edge, out TwoBodyOrbit round));
+            foreach (OrbitSegment s in new[] { BallisticExtrapolator.CreateSegmentStoredFrame(away, planetName, from, edge),
+                BallisticExtrapolator.CreateSegmentStoredFrame(round, "Sun", edge, edge + GoesOnSeconds) })
+            {
+                OrbitSegment predicted = s;
+                predicted.isPredicted = true;
+                ship.OrbitSegments.Add(predicted);
+            }
+            ship.ExplicitEndUT = edge + GoesOnSeconds;
+            return ship;
+        }
+
+        /// <summary>The last third of the predicted orbit round the Sun is one past <paramref name="planet"/> instead.</summary>
+        internal static void MeetAnotherPlanet(Recording ship, TourBody planet)
+        {
+            OrbitSegment round = ship.OrbitSegments[ship.OrbitSegments.Count - 1];
+            double untilUT = round.endUT, meets = round.endUT = untilUT - GoesOnSeconds / 3.0;
+            ship.OrbitSegments[ship.OrbitSegments.Count - 1] = round;
+            var at = new Vector3d(0.5 * planet.SoiRadius, 0.0, 0.0);
+            if (!TwoBodyOrbit.TryCreate(at, new Vector3d(0.0, 1.2 * Math.Sqrt(2.0 * planet.Mu / at.magnitude), 0.0), planet.Mu, meets, out TwoBodyOrbit past))
+                throw new InvalidOperationException("no way past " + planet.Name);
+            OrbitSegment there = BallisticExtrapolator.CreateSegmentStoredFrame(past, planet.Name, meets, untilUT);
+            there.isPredicted = true;
+            ship.OrbitSegments.Add(there);
         }
 
         /// <summary>The first wait of over 100 laps round Kerbin begins with 0.76 s on an orbit 20 cm higher, as in mission 20 of

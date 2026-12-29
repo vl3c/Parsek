@@ -33,7 +33,7 @@ namespace Parsek
         // switch-intent Fly patch is "vessel switch recording", not "ghost vessels".
         private static readonly (string[] prefixes, string feature)[] FeatureRules =
         {
-            (new[] { "SwitchIntent", "MapFocusObject", "KscVesselMarkerFly", "AlarmJump", "AlarmAppSwitchTo", "ConsoleSwitch", "KerbalEngineerSwitch", "EasyVesselSwitchClick" }, "vessel switch recording"),
+            (new[] { "SwitchIntent", "MapFocusObject", "KscVesselMarkerFly", "AlarmJump", "AlarmAppSwitchTo", "ConsoleSwitch", "KerbalEngineerSwitch", "EasyVesselSwitchClick", "Haystack" }, "vessel switch recording"),
             (new[] { "KerbalEngineerWatch" }, "Kerbal Engineer's numbers while watching"),
             (new[] { "Ghost", "MapNodeRefreshHide", "FlightStateGhostBudget", "SunLateUpdateGuard", "ClaimedVesselDisposal", "ClaimedVesselLaunchSite", "CheatRendezvousTarget", "CheatCometKill" }, "ghost vessels"),
             (new[] { "Tech", "RnD", "RDTech", "PartListTooltip" }, "tech tree reservations"),
@@ -51,7 +51,7 @@ namespace Parsek
             (new[] { "RecoveryPayoutScope", "RecoveryFundsEffectScope" }, "vessel recovery funds"),
             (new[] { "FxMongerGhostVolume" }, "the volume of explosions on ghosts"),
             (new[] { "HackGravity" }, "the Hack Gravity cheat block"),
-            (new[] { "PhysicsFrame", "PartMassivePartCheck", "CheatTeleport", "DockingNodeUndockIntent", "DockingHelperUndock", "FlagPickUp", "EvaConstructionPickup", "ClawGrab" }, "flight recording"),
+            (new[] { "PhysicsFrame", "PartMassivePartCheck", "CheatTeleport", "DockingNodeUndockIntent", "DockingHelperUndock", "FlagPickUp", "EvaConstructionPickup", "ClawGrab", "DockRotateWeld" }, "flight recording"),
             (new[] { "Revert", "HighLogic_LoadScene", "FloatingOrigin", "VesselCycleReFly", "ParsekRemoval" }, "revert, rewind and scene changes"),
             (new[] { "FlightResultsDialogLog" }, "diagnostic logging"),
             (new[] { "VesselRenameAccept", "PartVesselNamingAccept", "VesselRenameDialog" }, "vessel names"),

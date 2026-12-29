@@ -213,9 +213,10 @@ namespace Parsek.Tests.LoopRules
                 int launches = 1;
                 while (launches < MostLaunches && LaunchTable.First(looped.Unit, launches + 1).Skip(launches).Any(l => l.UT < last))
                     launches++;
-                LoopCheck.Run(looped, launches).WriteJson(to, flight);
+                // Counted here for the first ship alone, there over all that are under way at once.
+                LoopCheck.Run(looped, launches * looped.Ships).WriteJson(to, flight);
                 List<(LoopFlight F, ReplayProbe Probe)> ships = Enumerable.Range(0, looped.Ships)
-                    .Select(s => s == 0 ? looped : looped.FurtherShip(s)).Select(f => (f, new ReplayProbe(f))).ToList();
+                    .Select(s => s == 0 ? looped : looped.FurtherShip(s)).Select(f => (f, new ReplayProbe(f) { FollowsPredictedEndings = true })).ToList();
                 foreach (Moment m in of)
                 {
                     Frame(m, flight);

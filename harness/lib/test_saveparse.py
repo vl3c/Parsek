@@ -928,6 +928,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # the MINE-11 hosts). Both inherit the node.
         "miner-rover-full": True,
         "miner-rover-starved": True,
+        # `miner-rover-landed` with BonVoyage's autopilot part on the miner (same builder, the
+        # PP-131 host). Inherits the node.
+        "miner-rover-autopilot": True,
         # `miner-rover-landed` with a docking port on the miner's front and an Ore Depot
         # (the miner without drills, ports facing) 1.5 m ahead of it
         # (harness/tools/build_miner_rover_depot.py, the MINE-5b host). Inherits the node.

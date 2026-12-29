@@ -23,10 +23,10 @@ namespace Parsek
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
-            TurnsPastMoons = MeetsMoonsBesideTheGround = LandsWithItsProbes = RidesPastMoons = !timing.IsOf106
+            TurnsPastMoons = MeetsMoonsBesideTheGround = LandsWithItsProbes = RidesPastMoons = KeepsFarBurns = !timing.IsOf106
                 && !(mission.IsRouteOwned && double.IsNaN(mission.LoopRules107FromUT));
-            KeepsFarBurns = !timing.IsOf106 && !mission.IsRouteOwned;
-            UntouchedFliesOneShip = LeavesOutOwnShips = KeepsEarlyBurns = KnowsLoneStands = CountsLapsAsFlown = !route && !timing.EarlierRules && !timing.IsOf106;
+            KeepsEarlyBurns = KnowsLoneStands = CountsLapsAsFlown = LandsWithinALap = TurnsPastMoons && !timing.EarlierRules;
+            UntouchedFliesOneShip = LeavesOutOwnShips = !route && !timing.EarlierRules && !timing.IsOf106;
             FinishesOneShip = UntouchedFliesOneShip && timing.FinishesOneShip;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
@@ -83,14 +83,12 @@ namespace Parsek
         internal readonly bool FollowsTimingOf106;
 
         /// <summary>A flight past other planets makes a big burn it made far from all of them (<see cref="Reaim.TourKeptBurn"/>).
-        /// Off for the launches of 1.0.6, and for a supply route still
-        /// (todo ROUTES-KEEP-RULES-OF-1-0-6).</summary>
+        /// Off for the launches of 1.0.6.</summary>
         internal readonly bool KeepsFarBurns;
 
         /// <summary>A landing on another planet past a moon of it turns, with the orbits round the moon. Off for the launches of
-        /// 1.0.6, and, as the three below, for a supply route without a date of its own
-        /// (<see cref="Mission.LoopRules107FromUT"/>): one saved by 1.0.6 with several ships, which flies as it did until it is
-        /// started again (todo ROUTES-KEEP-RULES-OF-1-0-6).</summary>
+        /// 1.0.6, and, as every rule of 1.0.7 a route shares with a loop, for a supply route without a date of its own
+        /// (<see cref="Mission.LoopRules107FromUT"/>): a load gives every route one, so only a clock no save can have leaves it out.</summary>
         internal readonly bool TurnsPastMoons;
 
         /// <summary>A flight past other planets that touches the ground of one of them is aimed at the moon there that comes round
@@ -122,17 +120,22 @@ namespace Parsek
         internal readonly bool LeavesOutOwnShips;
 
         /// <summary>A flight home from a moon with a big burn soon after it left is aimed on the coast after that burn
-        /// (<see cref="MoonBend.Burn"/>). Off for a route and before 1.0.7: such a flight waits for the moon to come back.</summary>
+        /// (<see cref="MoonBend.Burn"/>). Off before 1.0.7: such a flight waits for the moon to come back.</summary>
         internal readonly bool KeepsEarlyBurns;
 
-        /// <summary>A landed vessel left alone, on record with its place alone, is known to stand there. Off for a route and
+        /// <summary>A landed vessel left alone, on record with its place alone, is known to stand there. Off
         /// before 1.0.7: it counts as one that flies on beside the ship.</summary>
         internal readonly bool KnowsLoneStands;
 
         /// <summary>The laps a launch may leave out are counted on the orbits they were flown on, not on the first one alone
-        /// (<see cref="Parsek.Reaim.ReaimLoiterCompressor.DetectRuns"/>). Off for a route and before 1.0.7: their launches and
+        /// (<see cref="Parsek.Reaim.ReaimLoiterCompressor.DetectRuns"/>). Off before 1.0.7: those launches and
         /// the ship under way are worked out again from the laps they left with.</summary>
         internal readonly bool CountsLapsAsFlown;
+
+        /// <summary>A landing on another planet from a level orbit comes down within one lap
+        /// (<see cref="Parsek.Reaim.DestinationLoiterTrim.LevelOrbit"/>). Off before 1.0.7: the ship then stays for as many laps
+        /// as make its wait at the edge shortest.</summary>
+        internal readonly bool LandsWithinALap;
 
         /// <summary>Launches skip windows until a landing's wait at the target fits between them.</summary>
         internal readonly bool ReservesLandingRoom;

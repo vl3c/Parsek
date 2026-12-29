@@ -19,7 +19,20 @@ import bisect
 import collections
 import json
 import math
+import os
 import re
+
+_CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Source", "Parsek", "Config", "ParsekConfig.cs")
+
+
+def game_meters(name, path=_CONFIG):
+    """A distance the game itself uses, read where it is defined, so that the two cannot part."""
+    with open(path, encoding="utf-8-sig") as f:
+        found = re.findall(r"^\s*internal const double %s = ([0-9.]+);" % re.escape(name), f.read(), re.M)
+    if len(found) != 1:
+        raise ValueError("ParsekConfig.cs defines %s %d times as a plain number" % (name, len(found)))
+    return float(found[0])
+
 
 OK, NOTE, PLANNED, NOT_MEASURED, FAULT = "ok", "note", "planned", "not measured", "fault"
 # A note is about single frames that say nothing: it changes no verdict, the count of good samples does.
@@ -31,7 +44,8 @@ _WORSE = {OK: 0, NOTE: 0, PLANNED: 1, NOT_MEASURED: 2, FAULT: 3}
 PLACE_METERS = 5.0
 BEND_METERS = 40.0                         # a way that bends, or may bend, by more than this between two points proves no place on it
 STANDS_SPEED = 1.0                         # a ship slower than this over the ground stands: nothing happens between its points
-VISUAL_RANGE = 120000.0                    # ParsekConfig.GhostVisualRangeMeters: farther from the scene a ghost has no mesh
+# A ghost nobody watches has no mesh from here on (docs/parsek-flight-recorder-design.md 11.4; GhostPlaybackLogic.ApplyDistanceLodPolicy).
+MESH_RANGE = game_meters("LoopSimplifiedMeters")
 TURN_METERS = 30.0                         # a second squared: more than a ship under way bends off a straight line
 JUMP_METERS = 100.0                        # GhostSampleLog.JumpMeters
 DOCK_GAP_METERS = 15.0                     # two reference points on the station are not the same point
@@ -54,6 +68,7 @@ CHORD_SECONDS = 5.0                        # the speeds of a burn are read over 
 # station or another body is decided anew for every launch, and is never excused.
 REPEATED = ("BurnStart", "BurnEnd", "Start", "End")
 WATCH_STARTS = 5.0                         # a watch can start only when the ghost of the launch exists, some seconds after it
+HOLDS_END = -2                             # the launch a watch is on ("wc") while it holds the ship at its end, 3 s (WatchModeController)
 LEAD_SECONDS = 15.0                        # a rewatch begins up to this long before the recording
 
 # The checks of the calculated flight that have to have passed for a kind of difference to be a planned one.
@@ -335,19 +350,19 @@ class _Comparison(object):
     def _away(self, g, frame, x, key):
         """``near`` when a ghost hidden as too far away is the watched one, or should stand inside the range of a mesh from where the
         scene is; ``alone`` when nothing says where that is and nothing is watched; else ``far``."""
-        following = frame.get("far") == "Following" and frame.get("watch") is not None
-        if following and g["id"] == frame["watch"] and (g.get("c") in (None, -1) or g["c"] == frame.get("wc")):
+        watching = frame.get("watch") is not None          # near or far: the game writes the watched ghost only while one is watched
+        if watching and g["id"] == frame["watch"] and (g.get("c") in (None, -1) or g["c"] == frame.get("wc")):
             return "near"
         at = x and self.bodies.place(x)
         if at is not None and frame.get("sbody") is not None:
-            return "near" if frame["sbody"] == x["body"] and _apart(at, self.bodies.place(frame, "s")) <= VISUAL_RANGE - PLACE_METERS else "far"
+            return "near" if frame["sbody"] == x["body"] and _apart(at, self.bodies.place(frame, "s")) <= MESH_RANGE - PLACE_METERS else "far"
         # A file that does not say where the scene is: it is where the watched ship is.
-        if following and at is not None and key is not None:
+        if watching and at is not None and key is not None:
             for (rid, _), other in self.g.get(key, {}).items():
                 there = self.bodies.place(other)
-                if rid == frame["watch"] and there is not None and other["body"] == x["body"] and _apart(at, there) <= VISUAL_RANGE - PLACE_METERS:
+                if rid == frame["watch"] and there is not None and other["body"] == x["body"] and _apart(at, there) <= MESH_RANGE - PLACE_METERS:
                     return "near"
-        return "far" if following else "alone"
+        return "far" if watching else "alone"
 
     def _speeds(self):
         """Metres a second of the expected place over the ground, from the frames beside it: (the slower side, the faster one).
@@ -695,7 +710,8 @@ class _Comparison(object):
                     state = ("placeless" if best[0] == OK else "gone", "")
                 else:
                     waits = best[0] == OK and self._waits_at_its_start(fl, drawn[ship])
-                    state = ("waits", "") if waits else ("extra", "") if best[0] == OK else ("gone", "")
+                    held = best[0] == OK and frame.get("wc") == HOLDS_END and all(g["id"] == frame.get("watch") for g in drawn[ship] if g.get("on"))
+                    state = ("waits", "") if waits else ("held", "") if held else ("extra", "") if best[0] == OK else ("gone", "")
                 tracks[ship].append((key[1], frame["rt"], state[0], state[1], rut))
             for ship in tracks:
                 if ship not in wanted[key] and ship not in drawn:
@@ -726,6 +742,8 @@ class _Comparison(object):
                     rep.say(NOT_MEASURED if away else NOTE, "stretches with no mesh to see", track[i][3], seconds, None, "s", track[i][0], track[i][4])
                 elif state == "waits":
                     rep.say(NOTE, "stands at its start before the replay begins", "", seconds, LEAD_SECONDS, "s", track[i][0], track[i][4])
+                elif state == "held":
+                    rep.say(NOTE, "held at its end while it is watched", "", seconds, None, "s", track[i][0], track[i][4])
                 elif state == "placeless":
                     rep.say(NOT_MEASURED, "drawn where the calculated flight has no place for it", "", seconds, None, "s", track[i][0], track[i][4])
                 elif state in ("missing", "extra"):
@@ -781,7 +799,7 @@ class _Comparison(object):
             if f is None:
                 continue
             why = None
-            if f.get("far") == "Following":
+            if f.get("far") == "Following" and f.get("wc") != HOLDS_END:
                 g = None
                 if f.get("watch") is None:
                     why = "the watch is on no ship"

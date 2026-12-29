@@ -71,7 +71,10 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-84 | modded-raidernick | `pp84` (PP-82's mods, motion) | no |
 | PP-85 | modded-raidernick | `pp85` (PP-82's mods, effects) | no |
 | PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | no |
+| PP-105 | modded-parts | `pp105` (KerBalloons Continued, stowed, every skin) | no |
 | PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | no |
+| PP-124 | modded-parts | `pp124` (Feline Utility Rovers, stowed, every skin) | no |
+| PP-125 | modded-parts | `pp125` (Feline Utility Rovers, deployed states) | no |
 | PP-53 | modded-nertea | `pp53` (Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies, SpaceDust, stowed, every skin) | no |
 | PP-54 | modded-nertea | `pp54` (the same mods, deployed states) | no |
 | PP-55 | modded-nertea | `pp55` (the same mods, visual effects) | no |
@@ -86,6 +89,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-65 | modded-stations | `pp65` (PP-62's packs, plumes, thrusters, heat glow, lamps) | no |
 | PP-70 | modded-planes | `pp70` (Firespitter, motion: flap, slat, air brake, tilting engines, control surfaces) | no |
 | PP-71 | modded-planes | `pp71` (Firespitter, deployed states of the same parts) | no |
+| PP-127 | modded-planes | `pp127` (Kerbal Aircraft Expansion: propellers and rotors in air), `pp127st` (the whole mod, stowed, every skin), `pp127fx` (its electric propeller and heat glow in orbit) | no |
 | PP-90 | modded-ferram | `pp90` (Ferram Aerospace Research, every stock control surface as a flap and as a spoiler, motion) | no |
 | PP-73 | modded-bluedog | screenshots only (Firefly's flames, a real ship beside its ghost) | yes, 2026-12-25 |
 | PP-74 | modded-bluedog | screenshots only (FXC-1's reentry with Firefly) | yes, 2026-12-25 |

@@ -84,7 +84,7 @@ delivers the plan's daily cadence.
   `modded-discovery`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`,
   `stock-nofixes`, `modded-minor-planets`, `modded-sterling`, `modded-raidernick`,
   `modded-terrain`, `modded-strategia`, `modded-range`,
-  `modded-ferram`, `modded-background`, `modded-cryo`), carrying a
+  `modded-ferram`, `modded-lights`, `modded-background`, `modded-rescale`, `modded-cryo`), carrying a
   `provision-manifest.json` the harness admits against.
 - **Admission**: the pre-launch gate that compares the instance's provision
   manifest against the pins the harness expects (reusing the M-A6 pure
@@ -1188,7 +1188,7 @@ ours stops the selection `INVALID(slot-locked)`.
 
 **kRPC ports, stamped.** Ports are derived, never parsed: profile base
 (stock-minimal 50000, stock-tree 50020, modded-compat 50040, modded-restock
-50060, c1-career 50080, steam-mirror 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180, modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-background 50620, modded-cryo 50700) + `2*(k-1)` for RPC, + 1 for the stream. Before EVERY launch, serial or slot, run.py writes the
+50060, c1-career 50080, steam-mirror 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180, modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-rescale 50680, modded-cryo 50700) + `2*(k-1)` for RPC, + 1 for the stream. Before EVERY launch, serial or slot, run.py writes the
 golden kRPC settings with the instance's slot ports (`provlib.stamp_krpc_settings`,
 the bytes provisioning stamps; written only when they differ) and passes the
 same ports to the mission. It then refuses `INVALID(port-busy)` when either

@@ -844,13 +844,16 @@ namespace Parsek.TestCommands
             AdvanceWaterfallPlumes(wc);
         }
 
-        /// <summary>The per-frame plume pass playback runs on every drawn ghost, on the case's
-        /// ghosts: a Waterfall plume flickers and ramps frame by frame, as the real one does.</summary>
+        /// <summary>The per-frame plume and engine light pass playback runs on every drawn ghost, on the
+        /// case's ghosts: a Waterfall plume flickers and ramps frame by frame, as the real one does.</summary>
         private static void AdvanceWaterfallPlumes(WaveCase wc)
         {
             GhostPlaybackLogic.UpdateWaterfallPlumes(wc.Ghost?.State);
             GhostPlaybackLogic.UpdateWaterfallPlumes(wc.State?.StartGhost?.State);
             GhostPlaybackLogic.UpdateWaterfallPlumes(wc.Fx?.BrokenGhost?.State);
+            GhostPlaybackLogic.UpdateEngineLights(wc.Ghost?.State);
+            GhostPlaybackLogic.UpdateEngineLights(wc.State?.StartGhost?.State);
+            GhostPlaybackLogic.UpdateEngineLights(wc.Fx?.BrokenGhost?.State);
         }
 
         /// <summary>One line on an engine case's glow at its first body view: how far each of the real

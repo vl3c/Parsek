@@ -56,7 +56,7 @@ class LoopLaneTests(unittest.TestCase):
         w = waits(ll.pass_steps(ln.mission, "b", "x", "p")[0])
         self.assertIn((3000.0 - ll.BEFORE, 100), w)
         self.assertIn((3060.0 + ll.AFTER, 1), w)
-        self.assertEqual(60000.0 - ll.REWATCH_ENDS, w[-1][0])
+        self.assertEqual([60000.0 - ll.REWATCH_ENDS, 60000.0 + ll.REWATCH_OVER], [t for t, _ in w[-2:]])
         self.assertEqual([t for t, _ in w], sorted({t for t, _ in w}))
 
     def test_a_launch_is_flown_at_its_own_times(self):
@@ -121,7 +121,7 @@ class LoopLaneTests(unittest.TestCase):
                 r["recordedTo"] = T0 + 45000
         self.assertEqual([LANDER], [s["args"]["rec"] for s in ll.pass_steps(ll.Mission(own, 3), "b", "x", "p")[0] if s["cmd"] == "FarWatch"])
 
-    def test_a_watch_starts_after_the_ghost_exists_and_ends_before_the_flight_does(self):
+    def test_a_watch_starts_after_the_ghost_exists_and_ends_before_the_next_jump(self):
         steps = [s for s in ll.lane_steps(lane())[0] if isinstance(s, dict)]
         at = [i for i, s in enumerate(steps) if s["cmd"] == "StartLoopPlayback"]
         self.assertEqual(2, len(at))
@@ -325,8 +325,8 @@ class LoopLaneTests(unittest.TestCase):
                             liveUT=at + 60000 - before, lastLiveUT=at + 60000 - before))
         return own
 
-    def test_a_dock_that_is_the_end_of_the_flight_is_seen_until_just_before_it(self):
-        # CLG-4 left its watch 3 s before its docks.
+    def test_a_dock_that_is_the_end_of_the_flight_is_seen_until_just_after_it(self):
+        # CLG-4 left its watch 3 s before its docks, the lanes after it 0.5 s before.
         for kind, before in (("Dock", 0.0), ("Landing", 4.5)):
             ln = lane(self.ends_with(kind, before), plan="pilot")
             self.assertEqual([], ll.uncovered(ln))
@@ -335,7 +335,185 @@ class LoopLaneTests(unittest.TestCase):
             self.assertEqual(len(ln.mission.launches), len(stops))
             for i, launch in zip(stops, ln.mission.launches):
                 self.assertEqual(("WarpToUT", "1"), (steps[i - 1]["cmd"], steps[i - 1]["args"]["maxRate"]))
-                self.assertRegex(steps[i - 1]["args"]["ut"], r"\+%g\}$" % (ln.mission.length(launch) - ll.WATCH_ENDS))
+                self.assertRegex(steps[i - 1]["args"]["ut"], r"\+%g\}$" % (ln.mission.length(launch) + ll.WATCH_OVER))
+
+    @staticmethod
+    def around(steps, length):
+        """Whether a watched 1x stretch of these steps goes from 5 s before ``length`` to 1 s after it."""
+        now, on, held = 0.0, True, []
+        for s in steps:
+            if s["cmd"] == "FarWatch" and s["args"]["op"] in ("start", "stop"):
+                on = s["args"]["op"] == "start"
+            elif s["cmd"] in ("WarpToUT", "TimeJump"):
+                to = float(re.search(r"([0-9.]+)\}$", s["args"]["ut"]).group(1))
+                if on and s["cmd"] == "WarpToUT" and s["args"]["maxRate"] == "1":
+                    held = held[:-1] + [(held[-1][0], to)] if held and held[-1][1] == now else held + [(now, to)]
+                now = to
+        return any(a <= length - 5.0 and length + 1.0 <= b for a, b in held)
+
+    def test_every_pass_is_watched_at_1x_from_before_its_end_to_after_it(self):
+        for plan in sorted(ll.PLANS):
+            ln = lane(plan=plan)
+            for launch, style in ll.passes(ln):
+                steps = ll.pass_steps(ln.mission, "b", "x", "p", launch, style, TREE)[0]
+                self.assertTrue(self.around(steps, ln.mission.length(launch)), (plan, launch))
+            self.assertEqual([], ll.uncovered(ln))
+
+    def test_a_launch_is_left_while_the_watch_still_holds_its_end(self):
+        # 3 s of game time (GhostPlayback.OverlapExplosionHoldSeconds); a stop after that is refused.
+        self.assertTrue(0.5 < ll.WATCH_OVER < 3.0 - 1.0)
+        steps = [s for s in ll.lane_steps(lane())[0] if isinstance(s, dict)]
+        for i, s in enumerate(steps):
+            if s["cmd"] == "MissionMark":
+                self.assertEqual(["WarpToUT", "FarWatch", "FarWatch"], [b["cmd"] for b in steps[i - 3:i]])
+                self.assertEqual(["stop", "status"], [b["args"]["op"] for b in steps[i - 2:i]])
+                # And what is drawn after it is sampled without a watch.
+                self.assertEqual(("WarpToUT", "1"), (steps[i + 1]["cmd"], steps[i + 1]["args"]["maxRate"]))
+
+    def test_a_rewatch_ends_by_itself_and_is_not_asked_to_stop(self):
+        # Its clock is the one of the Space Center afterwards, so only one wait may lie behind the end.
+        steps = [s for s in ll.lane_steps(lane())[0] if isinstance(s, dict)]
+        at = [s["args"].get("op") for s in steps if s["cmd"] == "Rewatch"]
+        self.assertEqual(["start", "status"], at)
+        i = next(i for i, s in enumerate(steps) if s["cmd"] == "Rewatch" and s["args"]["op"] == "status")
+        self.assertEqual(["${rw.startUT+60020}", "LoadGame"], [steps[i - 1]["args"]["ut"], steps[i + 1]["cmd"]])
+        self.assertLess(waits([steps[i - 2]])[0][0], 60000.0)
+
+    def several_ships(self):
+        """A flight with another ship under way: that one's launches lie between those of the recorded ship and overlap them."""
+        own = rows()
+        for r in [r for r in own if r["kind"] in ("launch", "event") and r["launch"] == 2]:
+            r["launch"] = 3
+        for r in [r for r in own if r["kind"] in ("launch", "event") and r["launch"] == 1]:
+            other = dict(r, launch=2)
+            for key in ("launchUT", "endUT", "liveUT", "lastLiveUT"):
+                if key in other:
+                    other[key] += 30000.0
+            if other["kind"] == "launch":
+                other["shipOfFlight"] = 1
+            own.append(other)
+        return own
+
+    def test_the_end_is_seen_while_other_ships_of_the_flight_are_under_way(self):
+        ln = lane(self.several_ships(), plan="pilot")
+        self.assertEqual([1, 3], [la["launch"] for la in ln.mission.launches])
+        self.assertEqual([], ll.uncovered(ln))
+        for launch, style in ll.passes(ln)[1:]:
+            self.assertTrue(self.around(ll.pass_steps(ln.mission, "b", "x", "p", launch, style, TREE)[0], ln.mission.length(launch)))
+
+    def test_the_ends_plan_flies_the_last_seconds_of_each_launch_only(self):
+        ln = lane(plan="ends", rewatch=False)
+        self.assertEqual([], tool.check(ll.build(ln), ln))
+        steps = [s for s in ll.lane_steps(ln)[0] if isinstance(s, dict)]
+        self.assertEqual([], [s for s in steps if s["cmd"] == "Rewatch"])
+        self.assertEqual({"1"}, {s["args"]["maxRate"] for s in steps if s["cmd"] == "WarpToUT"})
+        jumps = [s["args"]["ut"] for s in steps if s["cmd"] == "TimeJump"]
+        self.assertEqual(["${s%d.relaunchUt+%.0f}" % (i, ln.mission.length(la) - ll.LAST - ll.LEAD - ll.SETTLE) for i, la in enumerate(ln.mission.launches)], jumps)
+        self.assertLess(ll.lane_steps(ln)[2], 180.0)
+
+    def past_a_planet(self, end):
+        """The flight goes on past its last recorded moment, along its predicted orbit: ``end`` seconds after its launch, or None."""
+        own = rows()
+        for r in own:
+            if r["kind"] == "event" and r["event"] == "End":
+                r["liveUT"] = r["lastLiveUT"] = None if end is None else (1e6 if r["launch"] == 1 else 2e6) + end
+        return own
+
+    def test_the_dry_check_tells_an_end_without_a_time(self):
+        said = ll.uncovered(lane(self.past_a_planet(None)))
+        self.assertEqual(["lane3: launch 1: the end has no time", "lane3: launch 2: the end has no time"], said)
+
+    def test_an_end_long_after_the_last_recorded_moment_is_the_end_of_the_pass(self):
+        ln = lane(self.past_a_planet(700000.0), plan="ends", rewatch=False)
+        self.assertEqual([700000.0] * 2, [ln.mission.length(la) for la, _ in ll.passes(ln)])
+        self.assertEqual([], ll.uncovered(ln))
+        # No row says when the ship leaves after its last launch here, only that it does not before the last recorded moment.
+        jumps = [s["args"]["ut"] for s in ll.lane_steps(ln)[0] if isinstance(s, dict) and s["cmd"] == "TimeJump"]
+        self.assertEqual(["${s0.relaunchUt+%.0f}" % (700000 - ll.LAST - ll.LEAD - ll.SETTLE), "${s1.relaunchUt+%.0f}" % (65000 - ll.AGAIN - ll.LEAD - ll.SETTLE)], jumps)
+
+    def test_an_end_after_the_next_launch_of_the_ship_is_warped_to_under_the_same_watch(self):
+        # A watch started then would be of the new launch, and the lane goes on with the first launch after that end.
+        ln = lane(self.past_a_planet(1100000.0), plan="ends", rewatch=False)
+        self.assertEqual([1], [la["launch"] for la, _ in ll.passes(ln)])
+        self.assertEqual([], ll.uncovered(ln))
+        # The next launch leaves 1000000 s after this one; the only jump goes to shortly before it.
+        self.assertEqual(["${s0.relaunchUt+%.0f}" % (1e6 - ll.AGAIN - ll.LEAD - ll.SETTLE)],
+                         [s["args"]["ut"] for s in ll.lane_steps(ln)[0] if isinstance(s, dict) and s["cmd"] == "TimeJump"])
+        had = ll.Mission.relaunch
+        try:
+            ll.Mission.relaunch = lambda self, launch: float("inf")
+            made = ll.pass_steps(ln.mission, "x", "x", "x", ln.mission.launches[0], ll.ENDS, TREE)
+        finally:
+            ll.Mission.relaunch = had
+        steps = ll.pass_steps
+        try:
+            ll.pass_steps = lambda *a, **kw: made
+            self.assertTrue(any("is of the next launch" in s for s in ll.uncovered(ln)))
+        finally:
+            ll.pass_steps = steps
+
+    def test_the_dry_check_finds_an_end_nobody_watches(self):
+        steps = ll.pass_steps
+        def said(change):
+            try:
+                ll.pass_steps = lambda *a, **kw: (change(steps(*a, **kw)[0]), 0.0, 0.0)
+                return [s.split(": ", 2)[2] for s in ll.uncovered(lane())]
+            finally:
+                ll.pass_steps = steps
+        def cut(made):
+            last = max(i for i, s in enumerate(made) if s["cmd"] == "WarpToUT")
+            return made[:last]
+        def warped(made):
+            return [dict(s, args=dict(s["args"], maxRate="50")) if s["cmd"] == "WarpToUT" and waits([s])[0][0] > 59990.0 else s for s in made]
+        self.assertTrue(any(s.startswith("no watched stop at 1x just after its end") for s in said(cut)))
+        self.assertEqual({"before", "after"}, {s.split("just ")[1].split()[0] for s in said(warped) if "no watched stop" in s})
+        self.assertEqual([], said(lambda made: made))
+
+    def test_the_dry_check_finds_an_event_that_is_jumped_over(self):
+        steps = ll.pass_steps
+        def jumped(*a, **kw):
+            made = steps(*a, **kw)[0]
+            i = next(i for i, s in enumerate(made) if s["cmd"] == "WarpToUT" and waits([s])[0][0] > 40000.0)
+            made[i] = {"cmd": "TimeJump", "args": {"ut": made[i]["args"]["ut"]}}
+            return made, 0.0, 0.0
+        try:
+            ll.pass_steps = jumped
+            said = ll.uncovered(lane())
+        finally:
+            ll.pass_steps = steps
+        self.assertTrue(any("Into Mun at 40000.0 is not in a 1x stretch" in s for s in said), said)
+
+    def test_a_landing_whose_stop_ends_with_the_pass_gets_no_wait_of_nothing(self):
+        # Its stop ended 0.04 s before the pass did: both waits were written with the same tenth of a second.
+        ln = lane(self.ends_with("Landing", ll.REWATCH_ENDS + ll.AFTER + 0.04))
+        w = [t for t, _ in waits(ll.pass_steps(ln.mission, "b", "x", "p")[0])]
+        self.assertEqual(sorted(set(w)), w)
+        self.assertEqual([], ll.uncovered(ln))
+
+    def test_the_tenths_a_wait_is_written_in_do_not_refuse_a_lane(self):
+        # The pass ends at 60000.03, its last wait is written as 60001.5.
+        own = self.ends_with("Landing", 1.7)
+        for r in own:
+            if r["kind"] == "launch":
+                r["endUT"] += 0.03
+        self.assertEqual([], ll.uncovered(lane(own, plan="pilot")))
+
+    def test_a_ship_that_lands_and_ends_soon_after_is_left_only_when_the_landing_was_seen(self):
+        own = rows()
+        for r in own:
+            if r["kind"] in ("part", "ship") and r[{"part": "recording", "ship": "ship"}[r["kind"]]] == LANDER:
+                r["recordedTo"] = T0 + 70000
+            if r["kind"] == "launch":
+                r["endUT"] += 10000
+        for n, at in ((1, 1e6), (2, 2e6 + 5000)):
+            like = next(r for r in own if r["kind"] == "event" and r["launch"] == n)
+            for kind, ship, t in (("Landing", SHIP, 59990.3), ("End", LANDER, 70000)):
+                own.append(dict(like, event=kind, ship=ship, recordedUT=T0 + t, liveUT=at + t, lastLiveUT=at + t))
+        ln = lane(own, plan="pilot")
+        self.assertEqual([], ll.uncovered(ln))
+        steps = [s for s in ll.pass_steps(ln.mission, "b", "x", "p", ln.mission.launches[0], ll.PLANS["pilot"][1], TREE)[0] if isinstance(s, dict)]
+        left = [waits([steps[i - 1]])[0][0] for i, s in enumerate(steps) if s["cmd"] == "FarWatch" and s["args"]["op"] == "stop" and steps[i - 1]["cmd"] == "WarpToUT"]
+        self.assertTrue([t for t in left if 59990.3 + ll.SEEN_AFTER <= t <= 60000 - ll.LEAVE_BEFORE], left)
 
     def test_the_dry_check_finds_a_dock_nobody_watches(self):
         ln, steps = lane(self.ends_with("Dock"), plan="pilot"), ll.pass_steps
@@ -359,6 +537,7 @@ class LoopLaneTests(unittest.TestCase):
         log = "\n".join([
             "[LOG 17:42:22.553] [Parsek][INFO][GhostSamples] sampling follow=%s file=parsek-ghost-samples.jsonl" % TREE,
             "[LOG 17:42:22.283] [Parsek][INFO][Rewatch] Adopted drone=2590335455 member=" + SHIP,
+            "[LOG 07:53:40.957] [Parsek][INFO][Rewatch] Leave reason=MissionEnded",
             "[LOG 17:50:17.501] [Parsek][INFO][Rewatch] Return restore folder=x restored=41 deleted=0 unchanged=5757 verified=True statOnly=5755 hashed=0",
             "[LOG 17:50:58.052] [Parsek][INFO][TestCommands] missionconfig applied: mission='Small' tree=%s loop=True intervalSeconds=10 anchorUt=1.5 unitBuilt=True phaseAnchorUt=2" % TREE,
             "MISSIONMARK label=lane3-loop-0-followed", "MISSIONMARK label=lane3-loop-1-followed"])
@@ -407,6 +586,20 @@ class LoopLaneTests(unittest.TestCase):
         self.assertIsNone(rate(1e6 + 30000))                      # jumped over
         self.assertIsNone(rate(1e6 + 1.0))                        # before the watch starts
         self.assertEqual([], ll.watched(spec, "another", T0, [1e6]))
+
+    def test_the_stretches_are_of_the_launches_the_lane_follows(self):
+        # catches: the second pass read with the times of a launch that left while the first was still followed.
+        own = rows()
+        for r in own:
+            if r["kind"] == "event" and r["event"] == "End" and r["launch"] == 1:
+                r["liveUT"] = r["lastLiveUT"] = 2.1e6
+        third = [dict(r, launch=3, **{k: r[k] + 1e6 for k in ("launchUT", "endUT", "liveUT", "lastLiveUT") if k in r}) for r in own if r.get("launch") == 2]
+        ln = lane(own + third, rewatch=False)
+        self.assertEqual([1e6, 3e6], [la["launchUT"] for la in ln.mission.flown(3)])
+        seen = ll.watched(tomllib.loads(ll.build(ln)), TREE, T0, [la["launchUT"] for la in ln.mission.launches])
+        self.assertEqual(seen, sorted(seen))
+        self.assertGreater(seen[-1][1], 3e6)
+        self.assertFalse([s for s in seen if 2.11e6 < s[0] < 3e6])
 
     def test_dry_samples_are_cut_to_what_the_lane_sees(self):
         samples = [{"k": "tree", "id": TREE}] + [dict(r, n=n, ut=ut) for n, ut, w in ((1, 5.0, 1), (2, 15.0, 1), (3, 5.0, 0), (4, 25.0, 1))

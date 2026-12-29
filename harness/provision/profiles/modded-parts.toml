@@ -19,8 +19,16 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # and IR-Canadarm with IR-Kinematics (2026-12-28, todo INFERNAL-ROBOTICS-CONNECTION-PACKS),
 # Easy Vessel Switch (2026-12-28, todo EASY-VESSEL-SWITCH-SKIPS-GATES; no parts, idle until a key is held),
 # Impact! (2026-12-28, todo IMPACT-GUN-SHOTS; a gun, its shots and a large spectrometer),
-# and Flexible Docking (2026-12-28, todo FLEXIBLE-DOCKING-TUBE).
-# The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101 and PP-126
+# Flexible Docking (2026-12-28, todo FLEXIBLE-DOCKING-TUBE),
+# Dock Rotate (2026-12-28, todo DOCK-ROTATE-TURNS; it adds its module to every docking port, which
+# turns nothing until asked, and has motor parts of its own),
+# KerBalloons Continued (2026-12-28, todo KERBALLOONS-SUPPORT),
+# KSP Tethers (2026-12-28, todo KSP-TETHERS-NOT-ON-REPLAYS; no parts; it gives
+# every kerbal a line to clip on with Y, and adds a cable socket module to parts),
+# Feline Utility Rovers (2026-12-28, todo FELINE-ROVER-PARTS),
+# and Haystack Continued and Tracking Station Evolved (2026-12-28, todo HAYSTACK-LIST-SKIPS-THE-RULES;
+# no parts; the first is idle until its window is opened, the second acts in the Tracking Station only).
+# The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101 and PP-124 to PP-126
 # photograph their parts beside their ghosts; SCN-1 flies a SCANsat map across a rewind.
 #
 # DMAGIC AND KSPCOMMUNITYFIXES. The dev install supplies KSPCommunityFixes 1.41.1, and the
@@ -298,6 +306,42 @@ name = "FlexibleDocking"
 required = true
 pin = "flexibledocking"
 reason = "Owner request 2026-12-28: Flexible Docking 8.0.1.1, its docking tubes on replays; lane PP-126."
+
+[[optionalMods]]
+name = "DockRotate"
+required = true
+pin = "dockrotate"
+reason = "Owner request 2026-12-28: Dock Rotate 1.12.1.57, docked ships and motors turned by the mod; lane PP-120."
+
+[[optionalMods]]
+name = "KerBalloons"
+required = true
+pin = "kerballoons"
+reason = "Owner go 2026-12-28 (todo KERBALLOONS-SUPPORT): KerBalloons Continued 0.6.0.1, its balloons on replays; lane BLN-1."
+
+[[optionalMods]]
+name = "KSPTethers"
+required = true
+pin = "ksptethers"
+reason = "Owner go 2026-12-28: KSP Tethers 1.1.0, its lines and cables on replays; lane PP-117."
+
+[[optionalMods]]
+name = "FelineUtilityRovers"
+required = true
+pin = "felineutilityrovers"
+reason = "Owner request 2026-12-28: Feline Utility Rovers 1.3.6; lanes PP-124 / PP-125."
+
+[[optionalMods]]
+name = "HaystackContinued"
+required = true
+pin = "haystack"
+reason = "Todo HAYSTACK-LIST-SKIPS-THE-RULES 2026-12-28: Haystack Continued 0.5.7.7, its ship list, Go and Terminate; lane PP-132."
+
+[[optionalMods]]
+name = "TrackingStationEvolved"
+required = true
+pin = "trackingstationevolved"
+reason = "2026-12-28: Tracking Station Evolved 1.0.9.2, its list in place of the Tracking Station's; lane PP-133."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]
