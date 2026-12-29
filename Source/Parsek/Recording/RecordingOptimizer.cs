@@ -1818,6 +1818,92 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The sample on a cut between two neighbouring samples of the same kind
+        /// (<see cref="CanBlendSamplesAcrossCut"/>). A Relative offset is in metres, so its
+        /// longitude field does not wrap.
+        /// </summary>
+        private static TrajectoryPoint BlendSamplesAtCut(
+            TrajectoryPoint before, TrajectoryPoint after, double cutUT, bool relativeOffsets)
+        {
+            double t = (cutUT - before.ut) / (after.ut - before.ut);
+            float tf = (float)t;
+            return new TrajectoryPoint
+            {
+                ut = cutUT,
+                latitude = before.latitude + (after.latitude - before.latitude) * t,
+                longitude = relativeOffsets
+                    ? before.longitude + (after.longitude - before.longitude) * t
+                    : TrajectoryMath.LerpLongitudeDegrees(before.longitude, after.longitude, t),
+                altitude = before.altitude + (after.altitude - before.altitude) * t,
+                rotation = TrajectoryMath.PureSlerp(before.rotation, after.rotation, tf),
+                velocity = UnityEngine.Vector3.Lerp(before.velocity, after.velocity, tf),
+                bodyName = after.bodyName,
+                funds = before.funds + (after.funds - before.funds) * t,
+                science = before.science + (after.science - before.science) * tf,
+                reputation = before.reputation + (after.reputation - before.reputation) * tf,
+                // NaN on either side (legacy or not on the surface) stays NaN, and playback
+                // then takes the altitude path.
+                recordedGroundClearance = before.recordedGroundClearance
+                    + (after.recordedGroundClearance - before.recordedGroundClearance) * t
+            };
+        }
+
+        /// <summary>
+        /// Closes a half's sample list at the cut with the sample blended from its two
+        /// neighbours there: the last one of the head list and the first one of the tail list.
+        /// Playback draws a parent-anchored piece from two body-fixed samples, and a Re-Fly's
+        /// rewind point is saved about half a second after the separation, so the piece kept
+        /// before it may hold only one. False (nothing added) when either neighbour is missing,
+        /// they belong to two bodies, or the half already has a sample on the cut.
+        /// </summary>
+        internal static bool TryAddSampleAtCut(
+            List<TrajectoryPoint> head, List<TrajectoryPoint> tail, double cutUT,
+            bool relativeOffsets, bool toHead)
+        {
+            if (head == null || head.Count == 0 || tail == null || tail.Count == 0)
+                return false;
+            TrajectoryPoint before = head[head.Count - 1];
+            TrajectoryPoint after = tail[0];
+            if (!(before.ut < after.ut) || before.ut > cutUT || after.ut < cutUT
+                || !string.Equals(before.bodyName, after.bodyName, StringComparison.Ordinal))
+                return false;
+            if (toHead ? !(before.ut < cutUT) : !(after.ut > cutUT))
+                return false;
+            TrajectoryPoint atCut = BlendSamplesAtCut(before, after, cutUT, relativeOffsets);
+            if (toHead)
+                head.Add(atCut);
+            else
+                tail.Insert(0, atCut);
+            return true;
+        }
+
+        // The same at a section's edge: a parent-anchored piece that ends there with one
+        // body-fixed sample is closed at the cut from the next section's first one, whose
+        // place on the body is in bodyFixedFrames (Relative) or frames (Absolute).
+        private static void CloseHeadAtSectionEdge(Recording original, int sectionIndex, double cutUT)
+        {
+            if (sectionIndex <= 0 || sectionIndex >= original.TrackSections.Count)
+                return;
+            TrackSection head = original.TrackSections[sectionIndex - 1];
+            TrackSection next = original.TrackSections[sectionIndex];
+            if (head.referenceFrame != ReferenceFrame.Relative || head.bodyFixedFrames == null
+                || head.bodyFixedFrames.Count != 1 || Math.Abs(head.endUT - cutUT) > EffectiveState.PidPeerStartUtEpsilonSeconds)
+                return;
+            List<TrajectoryPoint> nextOnBody = next.referenceFrame == ReferenceFrame.Relative ? next.bodyFixedFrames
+                : next.referenceFrame == ReferenceFrame.Absolute ? next.frames : null;
+            if (!TryAddSampleAtCut(head.bodyFixedFrames, nextOnBody, cutUT, relativeOffsets: false, toHead: true))
+                return;
+            bool sameAnchor = next.referenceFrame == ReferenceFrame.Relative
+                && next.anchorVesselId == head.anchorVesselId
+                && string.Equals(next.anchorRecordingId, head.anchorRecordingId, StringComparison.Ordinal);
+            bool offsetToo = sameAnchor
+                && TryAddSampleAtCut(head.frames, next.frames, cutUT, relativeOffsets: true, toHead: true);
+            ParsekLog.Verbose("Optimizer",
+                $"SplitAtUT: closed the one-sample head of {original.RecordingId} at the section edge " +
+                $"UT={cutUT.ToString("F2", CultureInfo.InvariantCulture)} (offsetToo={(offsetToo ? "true" : "false")})");
+        }
+
+        /// <summary>
         /// Splits a recording at the given TrackSection boundary index.
         /// Returns the new Recording (second half). The original is mutated to keep the first half.
         /// Caller must assign chain linkage, save files, and add to store.
@@ -1880,31 +1966,11 @@ namespace Parsek
                 else if (before.ut < splitUT && after.ut > splitUT)
                 {
                     double t = (splitUT - before.ut) / (after.ut - before.ut);
-                    float tf = (float)t;
                     // A Relative section's flat point holds metres, not degrees: no wrap there.
                     bool relative = original.TrackSections[sectionIndex].referenceFrame == ReferenceFrame.Relative
                         || (sectionIndex > 0
                             && original.TrackSections[sectionIndex - 1].referenceFrame == ReferenceFrame.Relative);
-                    boundaryPoint = new TrajectoryPoint
-                    {
-                        ut = splitUT,
-                        latitude = before.latitude + (after.latitude - before.latitude) * t,
-                        longitude = relative
-                            ? before.longitude + (after.longitude - before.longitude) * t
-                            : TrajectoryMath.LerpLongitudeDegrees(before.longitude, after.longitude, t),
-                        altitude = before.altitude + (after.altitude - before.altitude) * t,
-                        rotation = UnityEngine.Quaternion.Slerp(before.rotation, after.rotation, tf),
-                        velocity = UnityEngine.Vector3.Lerp(before.velocity, after.velocity, tf),
-                        bodyName = after.bodyName,
-                        funds = before.funds + (after.funds - before.funds) * t,
-                        science = before.science + (after.science - before.science) * tf,
-                        reputation = before.reputation + (after.reputation - before.reputation) * tf,
-                        // Phase 7: lerp clearance between adjacent points; if either
-                        // is NaN (legacy / non-surface) the result is NaN and
-                        // playback falls through to the legacy altitude path.
-                        recordedGroundClearance = before.recordedGroundClearance
-                            + (after.recordedGroundClearance - before.recordedGroundClearance) * t
-                    };
+                    boundaryPoint = BlendSamplesAtCut(before, after, splitUT, relative);
                     // Insert as last point of first half (at splitPointIdx, before the second half starts)
                     original.Points.Insert(splitPointIdx, boundaryPoint.Value);
                     splitPointIdx++; // Advance so second half still starts at the original after-point
@@ -2473,7 +2539,7 @@ namespace Parsek
         /// Returns null (without mutating <paramref name="original"/>) on any guard
         /// failure: bad pre-conditions (null input, NaN splitUT, recording's UT bounds
         /// don't strictly span splitUT) or a debris contract violation (post-split
-        /// half ends up with fewer than 2 bodyFixedFrames samples). Straddling
+        /// half ends up with fewer than 2 bodyFixedFrames samples even with the one blended on the cut). Straddling
         /// OrbitSegments are safe — <see cref="SplitAtSection"/>'s OrbitSegments
         /// partition tail-clones them into TIP at startUT=splitUT (the Kepler
         /// elements describe the whole conic, so a value-copy plus startUT update
@@ -2693,6 +2759,9 @@ namespace Parsek
                 }
             }
 
+            if (!syntheticBoundaryInserted)
+                CloseHeadAtSectionEdge(original, sectionIndex, original.TrackSections[sectionIndex].startUT);
+
             // 5. Delegate to SplitAtSection. The interpolated-boundary-point branch
             //    (lines 797-848) handles flat point-list partitioning across the cut.
             Recording tip = SplitAtSection(original, sectionIndex);
@@ -2865,10 +2934,30 @@ namespace Parsek
                 }
             }
 
-            // Debris frame contract guard: each half must retain at least 2
-            // bodyFixedFrames samples when the straddling section had them.
+            // Debris frame contract: each half needs at least 2 bodyFixedFrames samples when the
+            // straddling section had them. A half that is one short gets the sample on the cut;
+            // one with no sample of its own has no neighbour to blend from and refuses the cut.
             if (hadBodyFixedFrames)
             {
+                bool headShort = headSection.bodyFixedFrames.Count == 1;
+                bool tailShort = tailSection.bodyFixedFrames.Count == 1;
+                bool headClosed = headShort && TryAddSampleAtCut(headSection.bodyFixedFrames,
+                    tailSection.bodyFixedFrames, splitUT, relativeOffsets: false, toHead: true);
+                bool tailOpened = tailShort && TryAddSampleAtCut(headSection.bodyFixedFrames,
+                    tailSection.bodyFixedFrames, splitUT, relativeOffsets: false, toHead: false);
+                bool offsets = straddle.referenceFrame == ReferenceFrame.Relative;
+                if (headClosed)
+                    TryAddSampleAtCut(headSection.frames, tailSection.frames, splitUT, offsets, toHead: true);
+                if (tailOpened)
+                    TryAddSampleAtCut(headSection.frames, tailSection.frames, splitUT, offsets, toHead: false);
+                if (headClosed || tailOpened)
+                {
+                    ParsekLog.Verbose("Optimizer",
+                        $"SplitAtUT: added the sample on the cut at UT=" +
+                        $"{splitUT.ToString("F2", CultureInfo.InvariantCulture)} to section {straddleIndex} of " +
+                        $"{original.RecordingId} (head={(headClosed ? "true" : "false")}, " +
+                        $"tail={(tailOpened ? "true" : "false")})");
+                }
                 if (headSection.bodyFixedFrames.Count < 2)
                 {
                     ParsekLog.Warn("Optimizer",

@@ -1041,144 +1041,166 @@ namespace Parsek.Tests
 
         #endregion
 
-        #region v13 debris bodyFixedFrames guard
+        #region Two body-fixed samples per half
 
-        [Fact]
-        public void SplitAtUT_V13TailBodyFixedFramesUnderMinimum_ReturnsNull()
+        private static TrajectoryPoint PlaceAt(double ut, double lat, double lon, double alt)
         {
-            // Section straddling splitUT with bodyFixedFrames such that the
-            // post-split tail ends up with only 1 sample (under the v13 minimum
-            // of 2). SplitAtUT must return null AND leave original untouched.
-            var rec = new Recording
+            TrajectoryPoint p = PointAt(ut, alt);
+            p.latitude = lat;
+            p.longitude = lon;
+            return p;
+        }
+
+        // A parent-anchored piece in one Relative section, offsets and body-fixed samples at the
+        // same moments: 0.02 deg of longitude and 100 m of offset a second.
+        private static Recording ParentAnchoredPiece(string id, double endUT, params double[] sampleUTs)
+        {
+            var rec = new Recording { RecordingId = id, ParentAnchorRecordingId = "parent-rec" };
+            var offsets = new List<TrajectoryPoint>();
+            var places = new List<TrajectoryPoint>();
+            foreach (double ut in sampleUTs)
             {
-                RecordingId = "rec-bf-undermin",
-                IsDebris = true,
-                ParentAnchorRecordingId = "parent-rec",
-            };
-            rec.Points.Add(PointAt(8.0));
-            rec.Points.Add(PointAt(53.0));
-            var sectionFrames = new List<TrajectoryPoint>
-            {
-                PointAt(8.0),
-                PointAt(20.0),
-                PointAt(53.0),
-            };
-            // bodyFixedFrames: 3 samples pre-rewind, 1 sample post-rewind -> tail
-            // would have 1 sample, head would have 3. Tail fails the minimum.
-            var bodyFixedFrames = new List<TrajectoryPoint>
-            {
-                PointAt(10.0),
-                PointAt(20.0),
-                PointAt(30.0),
-                PointAt(40.0), // only this one lands on tail (UT >= 34)
-            };
+                offsets.Add(PlaceAt(ut, 0.0, 170.0 + 100.0 * (ut - 100.0), -5.0));
+                places.Add(PlaceAt(ut, 1.0, 179.99 + 0.02 * (ut - 100.0) - (ut >= 100.5 ? 360.0 : 0.0),
+                    1000.0 + 10.0 * (ut - 100.0)));
+            }
+            rec.Points.AddRange(offsets);
             rec.TrackSections.Add(new TrackSection
             {
                 environment = SegmentEnvironment.Atmospheric,
                 referenceFrame = ReferenceFrame.Relative,
                 anchorRecordingId = "parent-rec",
-                startUT = 8.0,
-                endUT = 53.0,
+                startUT = sampleUTs[0],
+                endUT = endUT,
                 sampleRateHz = 1f,
                 minAltitude = float.NaN,
                 maxAltitude = float.NaN,
-                frames = sectionFrames,
-                bodyFixedFrames = bodyFixedFrames,
+                frames = offsets,
+                bodyFixedFrames = places,
             });
+            return rec;
+        }
 
-            // Capture pre-call structural snapshot for byte-identical assertion.
-            int sectionCountBefore = rec.TrackSections.Count;
-            double sectionEndUtBefore = rec.TrackSections[0].endUT;
-            int framesCountBefore = rec.TrackSections[0].frames.Count;
-            int bodyFixedCountBefore = rec.TrackSections[0].bodyFixedFrames.Count;
-            int pointsCountBefore = rec.Points.Count;
+        // A Re-Fly's rewind point is saved about half a second after the separation, so the kept
+        // piece can hold one sample. It is closed on the cut from its neighbours; before, the cut
+        // was refused and a later replay lost that half second.
+        [Fact]
+        public void SplitAtUT_OneSampleBeforeTheCut_ClosesTheHeadOnTheCut()
+        {
+            Recording rec = ParentAnchoredPiece("rec-short-head", 103.0, 100.0, 101.0, 102.0, 103.0);
 
-            // splitUT = 41 -> tail bodyFixedFrames would have 0 samples (all are <41);
-            // use splitUT=35 to keep 40 on tail (1 sample, below 2-sample minimum).
-            var tip = RecordingOptimizer.SplitAtUT(rec, 35.0);
+            Recording tip = RecordingOptimizer.SplitAtUT(rec, 100.25);
 
-            Assert.Null(tip);
+            Assert.NotNull(tip);
+            TrackSection head = Assert.Single(rec.TrackSections);
+            Assert.Equal(100.25, head.endUT);
+            Assert.Equal(new[] { 100.0, 100.25 }, head.bodyFixedFrames.ConvertAll(f => f.ut));
+            // Across the 180 degree line, the short way.
+            Assert.Equal(179.995, head.bodyFixedFrames[1].longitude, 9);
+            Assert.Equal(1002.5, head.bodyFixedFrames[1].altitude, 9);
+            // The offset is in metres: no wrap at 180.
+            Assert.Equal(new[] { 100.0, 100.25 }, head.frames.ConvertAll(f => f.ut));
+            Assert.Equal(195.0, head.frames[1].longitude, 9);
+            Assert.Equal(new[] { 101.0, 102.0, 103.0 }, tip.TrackSections[0].bodyFixedFrames.ConvertAll(f => f.ut));
             Assert.Contains(logLines, l => l.Contains("[Optimizer]")
-                && l.Contains("v13 debris contract")
-                && l.Contains("bodyFixedFrames")
-                && l.Contains("rec-bf-undermin"));
-
-            // Mutation-ordering invariant: original.TrackSections must be
-            // structurally identical to its pre-call state.
-            Assert.Equal(sectionCountBefore, rec.TrackSections.Count);
-            Assert.Equal(sectionEndUtBefore, rec.TrackSections[0].endUT);
-            Assert.Equal(framesCountBefore, rec.TrackSections[0].frames.Count);
-            Assert.Equal(bodyFixedCountBefore, rec.TrackSections[0].bodyFixedFrames.Count);
-            Assert.Equal(pointsCountBefore, rec.Points.Count);
+                && l.Contains("added the sample on the cut") && l.Contains("rec-short-head")
+                && l.Contains("head=true, tail=false"));
         }
 
         [Fact]
-        public void SplitAtUT_V13HeadBodyFixedFramesUnderMinimum_ReturnsNull()
+        public void SplitAtUT_OneSampleAfterTheCut_OpensTheTailOnTheCut()
         {
-            // Mirror of the tail-half cell above: the HEAD half of the same
-            // two-branch v13 debris minimum-sample guard. Only the tail branch
-            // had a cell, so a broken head branch would ship debris whose head
-            // carries a one-sample bodyFixedFrames surface - below the two-sample
-            // floor body-fixed primary playback needs.
-            var rec = new Recording
-            {
-                RecordingId = "rec-bf-head-undermin",
-                IsDebris = true,
-                ParentAnchorRecordingId = "parent-rec",
-            };
-            rec.Points.Add(PointAt(8.0));
-            rec.Points.Add(PointAt(42.0));
-            rec.Points.Add(PointAt(53.0));
-            var sectionFrames = new List<TrajectoryPoint>
-            {
-                PointAt(8.0),
-                PointAt(42.0),
-                PointAt(53.0),
-            };
-            // bodyFixedFrames: 1 sample pre-splitUT (40), 3 post (45, 50, 53).
-            // The head half fails the minimum; the tail half would pass.
-            var bodyFixedFrames = new List<TrajectoryPoint>
-            {
-                PointAt(40.0),
-                PointAt(45.0),
-                PointAt(50.0),
-                PointAt(53.0),
-            };
-            rec.TrackSections.Add(new TrackSection
-            {
-                environment = SegmentEnvironment.Atmospheric,
-                referenceFrame = ReferenceFrame.Relative,
-                anchorRecordingId = "parent-rec",
-                startUT = 8.0,
-                endUT = 53.0,
-                sampleRateHz = 1f,
-                minAltitude = float.NaN,
-                maxAltitude = float.NaN,
-                frames = sectionFrames,
-                bodyFixedFrames = bodyFixedFrames,
-            });
+            Recording rec = ParentAnchoredPiece("rec-short-tail", 103.0, 100.0, 101.0, 102.0, 103.0);
 
-            int sectionCountBefore = rec.TrackSections.Count;
-            double sectionEndUtBefore = rec.TrackSections[0].endUT;
-            int framesCountBefore = rec.TrackSections[0].frames.Count;
-            int bodyFixedCountBefore = rec.TrackSections[0].bodyFixedFrames.Count;
-            int pointsCountBefore = rec.Points.Count;
+            Recording tip = RecordingOptimizer.SplitAtUT(rec, 102.5);
 
-            var tip = RecordingOptimizer.SplitAtUT(rec, 42.0);
+            Assert.NotNull(tip);
+            Assert.Equal(new[] { 100.0, 101.0, 102.0 }, rec.TrackSections[0].bodyFixedFrames.ConvertAll(f => f.ut));
+            Assert.Equal(new[] { 102.5, 103.0 }, tip.TrackSections[0].bodyFixedFrames.ConvertAll(f => f.ut));
+            Assert.Equal(1025.0, tip.TrackSections[0].bodyFixedFrames[0].altitude, 9);
+        }
+
+        [Fact]
+        public void SplitAtUT_TwoSamplesInAll_BothHalvesGetTheOneOnTheCut()
+        {
+            Recording rec = ParentAnchoredPiece("rec-two-samples", 101.0, 100.0, 101.0);
+
+            Recording tip = RecordingOptimizer.SplitAtUT(rec, 100.5);
+
+            Assert.NotNull(tip);
+            Assert.Equal(new[] { 100.0, 100.5 }, rec.TrackSections[0].bodyFixedFrames.ConvertAll(f => f.ut));
+            Assert.Equal(new[] { 100.5, 101.0 }, tip.TrackSections[0].bodyFixedFrames.ConvertAll(f => f.ut));
+        }
+
+        // Two samples or more on both sides: nothing is added.
+        [Fact]
+        public void SplitAtUT_EnoughSamplesOnBothSides_AddsNone()
+        {
+            Recording rec = ParentAnchoredPiece("rec-long", 103.0, 100.0, 101.0, 102.0, 103.0);
+
+            Recording tip = RecordingOptimizer.SplitAtUT(rec, 101.5);
+
+            Assert.NotNull(tip);
+            Assert.Equal(new[] { 100.0, 101.0 }, rec.TrackSections[0].bodyFixedFrames.ConvertAll(f => f.ut));
+            Assert.Equal(new[] { 102.0, 103.0 }, tip.TrackSections[0].bodyFixedFrames.ConvertAll(f => f.ut));
+        }
+
+        // Which side of a section's edge the rewind point falls on hangs on one physics frame, so
+        // the piece that ends at the edge is closed the same way, from the next section's first
+        // place on the body. Its offset is only blended with offsets from the same vessel.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void SplitAtUT_AtASectionEdge_ClosesAOneSampleHead(bool nextIsRelative)
+        {
+            Recording rec = ParentAnchoredPiece("rec-edge", 100.25, 100.0);
+            Recording rest = ParentAnchoredPiece("rest", 103.0, 101.0, 102.0, 103.0);
+            TrackSection next = rest.TrackSections[0];
+            next.startUT = 100.25;
+            if (!nextIsRelative)
+            {
+                next.referenceFrame = ReferenceFrame.Absolute;
+                next.anchorRecordingId = null;
+                next.frames = next.bodyFixedFrames;
+                next.bodyFixedFrames = null;
+            }
+            rec.TrackSections.Add(next);
+            rec.Points.AddRange(next.frames);
+
+            Recording tip = RecordingOptimizer.SplitAtUT(rec, 100.25);
+
+            Assert.NotNull(tip);
+            TrackSection head = Assert.Single(rec.TrackSections);
+            Assert.Equal(new[] { 100.0, 100.25 }, head.bodyFixedFrames.ConvertAll(f => f.ut));
+            Assert.Equal(179.995, head.bodyFixedFrames[1].longitude, 9);
+            Assert.Equal(nextIsRelative ? 2 : 1, head.frames.Count);
+            Assert.Contains(logLines, l => l.Contains("[Optimizer]")
+                && l.Contains("closed the one-sample head of rec-edge")
+                && l.Contains(nextIsRelative ? "offsetToo=true" : "offsetToo=false"));
+        }
+
+        // No body-fixed sample at all on one side: there is no neighbour to blend from, the cut is
+        // refused and the recording stays as it was.
+        [Theory]
+        [InlineData(100.25, "head-half bodyFixedFrames")]
+        [InlineData(102.75, "tail-half bodyFixedFrames")]
+        public void SplitAtUT_NoBodyFixedSampleOnOneSide_ReturnsNullAndChangesNothing(double cutUT, string half)
+        {
+            Recording rec = ParentAnchoredPiece("rec-no-neighbour", 103.0, 100.0, 101.0, 102.0, 103.0);
+            TrackSection section = rec.TrackSections[0];
+            section.bodyFixedFrames = section.bodyFixedFrames.GetRange(1, 2);
+            rec.TrackSections[0] = section;
+
+            Recording tip = RecordingOptimizer.SplitAtUT(rec, cutUT);
 
             Assert.Null(tip);
             Assert.Contains(logLines, l => l.Contains("[Optimizer]")
-                && l.Contains("v13 debris contract")
-                && l.Contains("head-half bodyFixedFrames")
-                && l.Contains("rec-bf-head-undermin"));
-
-            // Mutation-ordering invariant: original.TrackSections must be
-            // structurally identical to its pre-call state.
-            Assert.Equal(sectionCountBefore, rec.TrackSections.Count);
-            Assert.Equal(sectionEndUtBefore, rec.TrackSections[0].endUT);
-            Assert.Equal(framesCountBefore, rec.TrackSections[0].frames.Count);
-            Assert.Equal(bodyFixedCountBefore, rec.TrackSections[0].bodyFixedFrames.Count);
-            Assert.Equal(pointsCountBefore, rec.Points.Count);
+                && l.Contains("v13 debris contract") && l.Contains(half) && l.Contains("rec-no-neighbour"));
+            TrackSection kept = Assert.Single(rec.TrackSections);
+            Assert.Equal(103.0, kept.endUT);
+            Assert.Equal(new[] { 100.0, 101.0, 102.0, 103.0 }, kept.frames.ConvertAll(f => f.ut));
+            Assert.Equal(new[] { 101.0, 102.0 }, kept.bodyFixedFrames.ConvertAll(f => f.ut));
+            Assert.Equal(4, rec.Points.Count);
         }
 
         #endregion
