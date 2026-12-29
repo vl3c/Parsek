@@ -576,6 +576,93 @@ namespace Parsek.Tests
 
         #endregion
 
+        #region ResolveSeveralVariantModules
+
+        private static ConfigNode VariantModule(ConfigNode part, string baseVariant, params (string name, string rules)[] variants)
+        {
+            ConfigNode m = part.AddNode("MODULE");
+            m.AddValue("name", "ModulePartVariants");
+            if (baseVariant != null) m.AddValue("baseVariant", baseVariant);
+            foreach ((string name, string rules) in variants)
+            {
+                ConfigNode v = m.AddNode("VARIANT");
+                v.AddValue("name", name);
+                ConfigNode objects = v.AddNode("GAMEOBJECTS");
+                foreach (string rule in rules.Split(' '))
+                    objects.AddValue(rule.Split('=')[0], rule.Split('=')[1]);
+            }
+            return m;
+        }
+
+        /// <summary>Impulse Party's scoops: one module for the glass, a second for the glow's colour.</summary>
+        private static ConfigNode ScoopConfig()
+        {
+            var part = new ConfigNode("PART");
+            VariantModule(part, "On", ("On", "Glasses=True"), ("Off", "Glasses=False"));
+            part.AddNode("MODULE").AddValue("name", "ModuleAnimationGroup");
+            VariantModule(part, "Blue", ("Blue", "Glass_B=True Glass_R=False"), ("Red", "Glass_B=False Glass_R=True"));
+            return part;
+        }
+
+        /// <summary>A saved scoop: a choice only above index 0, and the part's own name the last module's.</summary>
+        private static ConfigNode ScoopSnapshot(string glass, string glow, string partName)
+        {
+            var part = new ConfigNode("PART");
+            part.AddValue("moduleVariantName", partName);
+            foreach (string choice in new[] { glass, glow })
+            {
+                ConfigNode m = part.AddNode("MODULE");
+                m.AddValue("name", "ModulePartVariants");
+                if (choice != null) m.AddValue("selectedVariant", choice);
+            }
+            return part;
+        }
+
+        [Theory]
+        [InlineData(null, null, "Blue", "On/index-zero Blue/index-zero", "Glass_B=True Glass_R=False Glasses=True")]
+        [InlineData("Off", null, "Blue", "Off/snapshot Blue/index-zero", "Glass_B=True Glass_R=False Glasses=False")]
+        [InlineData(null, "Red", "Red", "On/index-zero Red/snapshot", "Glass_B=False Glass_R=True Glasses=True")]
+        [InlineData("Off", "Red", "Red", "Off/snapshot Red/snapshot", "Glass_B=False Glass_R=True Glasses=False")]
+        public void ResolveSeveralVariantModules_EachModuleShowsItsOwnChoice(
+            string glass, string glow, string partName, string expected, string objects)
+        {
+            var chosen = GhostVisualBuilder.ResolveSeveralVariantModules(ScoopConfig(), ScoopSnapshot(glass, glow, partName));
+            Assert.Equal(expected, string.Join(" ", chosen.ConvertAll(c => c.name + "/" + c.path)));
+            var states = new List<string>();
+            foreach (var s in GhostVisualBuilder.MergeVariantGameObjectRules(chosen)) states.Add(s.Key + "=" + s.Value);
+            states.Sort(System.StringComparer.Ordinal);
+            Assert.Equal(objects, string.Join(" ", states));
+        }
+
+        [Fact]
+        public void ResolveSeveralVariantModules_WithoutASnapshot_ShowsEachModulesBase()
+        {
+            var part = new ConfigNode("PART");
+            VariantModule(part, "B", ("A", "a=True"), ("B", "a=False"));
+            VariantModule(part, null, ("C", "a=True"));
+            var chosen = GhostVisualBuilder.ResolveSeveralVariantModules(part, null);
+            Assert.Equal("B/base C/first-fallback", string.Join(" ", chosen.ConvertAll(c => c.name + "/" + c.path)));
+            // The later module's rule for the same object stands.
+            Assert.True(GhostVisualBuilder.MergeVariantGameObjectRules(chosen)["a"]);
+
+            // Without a baseVariant key index 0 is the implicit base: the prefab's own look.
+            chosen = GhostVisualBuilder.ResolveSeveralVariantModules(part, ScoopSnapshot("B", null, "C"));
+            Assert.Null(chosen[1].node);
+            Assert.False(GhostVisualBuilder.MergeVariantGameObjectRules(chosen)["a"]);
+        }
+
+        [Fact]
+        public void ResolveSeveralVariantModules_IsNullForOneModuleOrNone()
+        {
+            var part = new ConfigNode("PART");
+            Assert.Null(GhostVisualBuilder.ResolveSeveralVariantModules(null, null));
+            Assert.Null(GhostVisualBuilder.ResolveSeveralVariantModules(part, null));
+            VariantModule(part, "On", ("On", "Glasses=True"));
+            Assert.Null(GhostVisualBuilder.ResolveSeveralVariantModules(part, null));
+        }
+
+        #endregion
+
         #region ResolveVariantNameFromSnapshot
 
         [Fact]

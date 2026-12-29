@@ -143,7 +143,7 @@ Read from the source of all four mods and their library DockingFunctions, checke
 - Proven on main b17da599. `ComputeFullRunGains_EnvironmentalResourcesSkipped_UndefinedNamesKept` with `IntakeAtm` in place of `IntakeAir` fails: the air stays in the gains. A delivery window of 50 LiquidFuel with 3 units of the air drained from the ship and gained by the base: with `IntakeAir` the delivery is the fuel alone and `ComputeFlowClosure` closes, with `IntakeAtm` the 3 units are delivered cargo and the flow does not close. `AnalyzeRecording_IntakeAirDrift_StillEligible` passes with either name, so its twin proves nothing.
 - Fix idea: `IntakeAtm` and `IntakeLqd` join `IntakeAir` by name. Not by "what an intake gathers", since a mod's water intake can fill a tank the player delivers, and not by the rule for mod energies of PR 3945 (weightless and not transferable), which these two do not meet. That PR moves the rule to `EnergyResources`, so build it after it merges. Tests: the two cases above.
 
-## ~~GHOST-B9-COLOUR-BY-NAME: a part colour that B9PartSwitch takes by name shows as the default on replays~~ [FOUND 2026-12-28 by reading Moldavite Machines, not seen in the game; mod parts, visual, small; FIXED 2026-12-28, unit tests; picture check owed by PP-109]
+## ~~GHOST-B9-COLOUR-BY-NAME: a part colour that B9PartSwitch takes by name shows as the default on replays~~ [FOUND 2026-12-28 by reading Moldavite Machines, not seen in the game; mod parts, visual, small; FIXED 2026-12-28, unit tests; picture check green 2026-12-29, PP-109]
 
 - A B9PartSwitch choice can colour a material (`MATERIAL` with a `COLOR`). PR 3945 taught the ghost colours written as hex digits or numbers; a colour's name was left out, and the sweeps flagged the part `skin-not-modelled:b9`.
 - Moldavite Machines' supply tanks mark their contents with three bands coloured that way (`Avocado`, `Ocean`, `BabyBlue` and others from `MMGH_COLORS`).
@@ -151,10 +151,25 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## JADEOFMAAR-PACKS: Mk2 Lobes, Moldavite Machines, Tea Kettle RCS and Impulse Party on replays [owner's go 2026-12-28; BUILT 2026-12-28, flights owed]
+## ~~PARTS-WITH-TWO-VARIANT-CHOICES: a part with two variant choices shows only the first one on replays~~ [FOUND 2026-12-29 by PP-109 on Impulse Party's scoops; mod parts, visual, small; FIXED 2026-12-29, unit tests; picture check owed by PP-109]
+
+- What should happen: each `ModulePartVariants` of a part shows its own choice, as stock does (each module's `OnStart` applies its own).
+- What happened: the ghost read the first module only, so everything the second one hides was drawn, and the part's own `moduleVariantName`, which stock takes from the LAST module (`PartLoader`), was looked up in the first.
+- Fix: `GhostVisualBuilder.ResolveSeveralVariantModules` reads every module's own `selectedVariant` (absent means the first choice) and the object and texture rules are applied in module order. A part with one module goes the old way. The sweep gets a case per choice of a further module (`variant2=Red`) and proves it against that module.
+- Not followed: a stored part in an inventory slot keeps the first name found (`VesselSnapshotOps.ResolveStoredPartVariantName`), which only tells stacks apart.
+
+---
+
+## JADEOFMAAR-PACKS: Mk2 Lobes, Moldavite Machines, Tea Kettle RCS and Impulse Party on replays [owner's go 2026-12-28; flown 2026-12-29, two faults fixed, PP-109 and PP-110 owed again]
 
 - Asked by the owner 2026-12-28 ("All four, plus the rim colours", part plan section 11). By reading, their parts need nothing but colours by name (entry above); verdicts in the compatibility notes, "JadeOfMaar's part packs".
-- Owed: the first flights of PP-109 (stowed, deployed, moving), PP-110 (effects in orbit) and PP-111 (the Mk2 Lobes turbofan, which needs air) on `modded-sterling`, provisioned again with the four new pins. Look first at the rims of the greenhouses and the bands of the supply tanks.
+- First flights 2026-12-29 (runs `2026-12-29_0334`, `_0339`, `_0346` at c0ff5776): the greenhouses, tanks, thruster blocks of Tea Kettle and the parts of Mk2 Lobes match, rims and bands too. What differed:
+  - Impulse Party's scoops showed the blue and the red glow at once. They have two `ModulePartVariants` (glass on or off, glow blue or red) and the ghost read the first only. Entry PARTS-WITH-TWO-VARIANT-CHOICES.
+  - Impulse Party's engines in any colour but red burned on replays with the red effects alone: the B9PartSwitch choice loads a `runningEffectName` into the engine, which the ghost did not read. Fixed (`GhostEngineEffectNames.WithSubtypeRules`); the `SterlingParts` cell `EveryChosenFlameIsOnTheGhost` builds each choice.
+  - The same engines in the game also show the colours that are not chosen, engine off too: no module names those effect groups, and stock switches an effect off only through the module that plays it (`ModelMultiParticleFX.OnEvent`, decompiled; every effect model starts with `emit` on). A fault of the mod; a replay shows the effects the engine plays. PP-110 reads it as `missing-fx`.
+  - Mk2 Lobes' thruster block has no puffs in the game or on replays: its config names `Mk2Lobes/FX/RCS/soyuzShock` and `soyuzWide`, which the zip does not hold.
+  - No fault: Tea Kettle's second and third heat option warn `skin-not-modelled:b9` for a System Heat number that changes no look; the opening of three dish shields reads 0.157 where 0.150 is the limit and looks the same in the pictures.
+- Owed: PP-109 and PP-110 again on this build.
 - With ReStock, Impulse Party's scoops, power cores and dishes (14 parts) use ReStock's converter animation, which replays follow (`GhostConverterClips`) but the state and motion sweeps do not plan; PP-109 runs the `SterlingParts` cells for them. The strutjet's air mode of Mk2 Lobes is judged by no lane: it gives no thrust below Mach 1, and the test holds the part still.
 - When green: the four in README's Supported Mods and in the roadmap's list.
 - Impulse Party gives every part titled as a nose or a cockpit a `ModuleAblator` that changes nothing visible, so the other packs of the install stay comparable.

@@ -220,10 +220,13 @@ namespace Parsek
             GhostDecalPlan.TextModuleName,
         };
 
-        /// <summary>Modules a MODULE rule changes no look of, unless it names an effect or a transform.</summary>
+        internal const string EngineFxModuleName = "ModuleEnginesFX";
+
+        /// <summary>Modules a MODULE rule changes no look of, unless it names an effect or a transform.
+        /// The effect groups an engine plays are read (<see cref="GhostEngineEffectNames"/>).</summary>
         internal static readonly string[] LooklessModules =
         {
-            "ModuleEngines", "ModuleEnginesFX", "ModuleRCSFX", "ModuleGimbal", "ModuleResourceConverter",
+            "ModuleEngines", EngineFxModuleName, "ModuleRCSFX", "ModuleGimbal", "ModuleResourceConverter",
             "ModuleScienceExperiment", "ModuleResourceScanner", "ModuleEngineIgnitor", "ModuleDecouple", "ModuleCargoBay",
             "ModuleReactionWheel", "ModuleResourceIntake", "ModuleCommand", "ModuleGenerator", "ModuleCrossFeed", "ModuleToggleCrossfeed",
         };
@@ -474,7 +477,8 @@ namespace Parsek
             if (Array.IndexOf(LooklessModules, name) < 0) return false;
             ConfigNode data = rule.GetNode("DATA");
             for (int i = 0; data != null && i < data.values.Count; i++)
-                if (NamesALook(data.values[i].name)) return false;
+                if (NamesALook(data.values[i].name)
+                    && !(name == EngineFxModuleName && GhostEngineEffectNames.IsKey(data.values[i].name))) return false;
             return true;
         }
 

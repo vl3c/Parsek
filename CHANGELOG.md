@@ -12,6 +12,8 @@ Not released yet.
   doors, panels, paint. Ten smaller part packs work too. (STERLING-AND-SMALL-PACKS)
 - **Moldavite Machines' supply tanks show their coloured bands on replays.**
   (GHOST-B9-COLOUR-BY-NAME)
+- **Impulse Party's engines burn in the colour you chose on replays,** and its scoops glow blue or
+  red, not both. (PARTS-WITH-TWO-VARIANT-CHOICES)
 - **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
   (STERLING-AND-SMALL-PACKS)
 - **Supply routes no longer count a mod's heat or stored charge as cargo,** just like electricity.

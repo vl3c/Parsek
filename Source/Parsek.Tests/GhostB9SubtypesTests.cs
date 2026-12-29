@@ -649,5 +649,49 @@ namespace Parsek.Tests
             Assert.Null(GhostB9Subtypes.FindModuleData(shown, plume, out active));
             Assert.True(active);
         }
+
+        // Impulse Party's engines: every colour but red loads its own running effect into the engine,
+        // whose power effect stays the red one.
+        [Fact]
+        public void ASubtypesEffectName_IsTheEnginesAndCountsAsModelled()
+        {
+            var part = new ConfigNode("PART");
+            ConfigNode m = B9Module(part, "emm");
+            Subtype(m, "STRed");
+            ConfigNode rule = Subtype(m, "STYellow").AddNode("MODULE");
+            ConfigNode id = rule.AddNode("IDENTIFIER");
+            id.AddValue("name", "ModuleEnginesFX");
+            id.AddValue("engineID", "ImpulseDrive");
+            ConfigNode data = rule.AddNode("DATA");
+            data.AddValue("runningEffectName", "running_STYellow");
+            var engine = new ConfigNode("MODULE");
+            engine.AddValue("name", "ModuleEnginesFX");
+            engine.AddValue("engineID", "ImpulseDrive");
+            var prefab = new GhostEngineEffectNames { power = "running_STRed", spool = "spool" };
+
+            List<B9ModuleSelection> shown = GhostB9Subtypes.Resolve(part, SnapshotPart(("emm", "STYellow")));
+            Assert.True(shown[0].Modelled);
+            GhostEngineEffectNames names = prefab.WithSubtypeRules(shown, engine);
+            Assert.Equal("running_STYellow", names.running);
+            Assert.Equal("running_STRed", names.power);
+            Assert.Equal("spool", names.spool);
+            Assert.Null(names.directThrottle);
+            Assert.Equal(new[] { "running_STRed", "running_STYellow", "spool" },
+                System.Linq.Enumerable.OrderBy(EngineFxBuilder.GetModuleEffectGroupNames(names), n => n, System.StringComparer.Ordinal));
+
+            Assert.Null(prefab.WithSubtypeRules(shown, null).running);
+            engine.SetValue("engineID", "Other");
+            Assert.Null(prefab.WithSubtypeRules(shown, engine).running);
+            engine.SetValue("engineID", "ImpulseDrive");
+            Assert.Null(prefab.WithSubtypeRules(
+                GhostB9Subtypes.Resolve(part, SnapshotPart(("emm", "STRed"))), engine).running);
+
+            // Another effect name, or an engine module that plays none, is still not drawn.
+            data.AddValue("flameoutEffectName", "x");
+            Assert.False(GhostB9Subtypes.Resolve(part, SnapshotPart(("emm", "STYellow")))[0].Modelled);
+            data.RemoveValue("flameoutEffectName");
+            id.SetValue("name", "ModuleRCSFX");
+            Assert.False(GhostB9Subtypes.Resolve(part, SnapshotPart(("emm", "STYellow")))[0].Modelled);
+        }
     }
 }

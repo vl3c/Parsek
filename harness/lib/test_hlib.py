@@ -23102,7 +23102,7 @@ class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
     # Install -> first lane number, (label suffix, source), run steps per kind and label, batch.
     INSTALLS = {
         "sterling": (78, (("", STERLING), ("pad", "ModularLaunchPads")),
-                     ((3, 2), (3, 4), (4, 3), (4,)), ("SterlingParts", 7)),
+                     ((3, 2), (3, 4), (4, 3), (4,)), ("SterlingParts", 8)),
         "raidernick": (82, (("", RAIDERNICK),), ((2,), (3,), (4,), (4,)), ("RaidernickParts", 4)),
     }
 
@@ -23165,7 +23165,7 @@ class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
                                 sum(int(s.get("budget", 0) or 0) for s in steps))
 
     def test_the_batches_have_the_pinned_number_of_cells(self):
-        for category, cells, name in (("SterlingParts", 7, "SterlingPartGhostTests.cs"),
+        for category, cells, name in (("SterlingParts", 8, "SterlingPartGhostTests.cs"),
                                       ("RaidernickParts", 4, "RaidernickPartGhostTests.cs")):
             with open(os.path.join(REPO_ROOT, "Source", "Parsek", "InGameTests", name),
                       encoding="utf-8") as fh:
@@ -23233,7 +23233,7 @@ class PartParityJadeLanesShapeTests(unittest.TestCase):
         batch = [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"]
         self.assertEqual(["SterlingParts"] if "looks" in name else [], batch)
         if batch:
-            lines.append("BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 "
+            lines.append("BATCH_COMPLETE v1 total=8 passed=8 failed=0 skipped=0 "
                          "category=SterlingParts scene=FLIGHT")
         required = spec["expectations"]["logContracts"]["required"]
         self.assertEqual(len(lines), len(required))

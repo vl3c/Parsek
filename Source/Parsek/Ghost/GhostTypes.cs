@@ -283,6 +283,8 @@ namespace Parsek
         public int moduleIndex;
         /// <summary>Runtime part name (dot form), carried for the ignition witness line.</summary>
         public string partName;
+        /// <summary>The effect groups the module plays, the part's B9 choices applied.</summary>
+        public GhostEngineEffectNames effectNames;
         public EngineFxSource fxSource;
         /// <summary>
         /// Systems cloned from EFFECTS-node entries. They are appended FIRST, so they are the
@@ -1624,6 +1626,10 @@ namespace Parsek
         /// <c>snapshot-unknown-first</c>,
         /// <c>base-implicit</c>, or null when no variant was resolved.</summary>
         public string variantResolutionPath;
+
+        /// <summary>The variant name of each <c>ModulePartVariants</c> module of a part with more than
+        /// one, in config order (null for a module at its implicit base); null for any other part.</summary>
+        public List<string> variantNames;
 
         /// <summary>The subtype the builder applied for each <c>ModuleB9PartSwitch</c> module of the
         /// part, in config order; null when the part has no B9 module.</summary>

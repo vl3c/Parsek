@@ -28,8 +28,8 @@ tier = "operator"
 # keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-28, never flown.
-description = "AUTHORED 2026-12-28, never flown (todo JADEOFMAAR-PACKS): part ghost parity of the Mk2 Lobes VTOL turbofan, which burns intake air, on modded-sterling, held over the KSC showcase band beside its Parsek ghost, over one resumable source-filtered contexts=air PartParitySweep step, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# AUTHORED 2026-12-28, flown 2026-12-29.
+description = "Flown 2026-12-29 (todo JADEOFMAAR-PACKS): part ghost parity of the Mk2 Lobes VTOL turbofan, which burns intake air, on modded-sterling, held over the KSC showcase band beside its Parsek ghost, over one resumable source-filtered contexts=air PartParitySweep step, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-sterling"
 tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-111"]
 
