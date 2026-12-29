@@ -116,6 +116,50 @@ namespace Parsek.Tests
             Assert.False(OrbitAcrossShortHole.TryFind(rec, CoastUT - 0.7, out _, out _, out _), what);
         }
 
+        // catches: the map vessel seeded on the ship's last orbit, round another planet, in its first seconds.
+        [Theory]
+        [InlineData(TerminalState.Orbiting, "Minmus")]
+        [InlineData(TerminalState.Orbiting, "Kerbin")]
+        [InlineData(TerminalState.Docked, "Kerbin")]
+        [InlineData(null, "Kerbin")]
+        public void OnTheMap_ItHasNoOrbitOfItsLastOnes_BeforeItsFirst(TerminalState? ending, string lastBody)
+        {
+            Recording rec = Lander();
+            rec.TerminalStateValue = ending;
+            rec.OrbitSegments.Add(new OrbitSegment
+            {
+                startUT = 1520.0, endUT = 3000.0, epoch = 1520.0, bodyName = lastBody,
+                semiMajorAxis = 250000.0, eccentricity = 0.3,
+            });
+            rec.TerminalOrbitBody = lastBody;
+            rec.TerminalOrbitSemiMajorAxis = 250000.0;
+            rec.TerminalOrbitEccentricity = 0.3;
+            rec.TerminalOrbitEpoch = 1520.0;
+            rec.ExplicitEndUT = 3000.0;
+
+            foreach (double ut in new[] { UndockUT, 1008.0, 1016.0999 })
+            {
+                Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None, MapSource(rec, ut, out _, out string reason));
+                Assert.Equal("before-first-orbit", reason);
+                // The plain icon shows it meanwhile, in the Tracking Station too.
+                Assert.True(GhostMapPlacementResolver.IsInsidePlacementSpan(rec, ut));
+            }
+            Assert.False(GhostMapPlacementResolver.IsInsidePlacementSpan(rec, UndockUT - 0.02));
+            if (lastBody == "Minmus")
+                return; // from the first orbit on the resolver reads the live body for an end round the same planet
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.Segment, MapSource(rec, 1100.0, out OrbitSegment first, out _));
+            Assert.Equal("Minmus", first.bodyName);
+            Assert.Equal(80000.0, first.semiMajorAxis);
+        }
+
+        private static GhostMapPresence.TrackingStationGhostSource MapSource(
+            Recording rec, double ut, out OrbitSegment segment, out string reason)
+        {
+            int cached = -1;
+            return GhostMapPresence.ResolveMapPresenceGhostSource(
+                rec, false, false, ut, true, "test", ref cached, out segment, out _, out reason, allowPlacedSource: true);
+        }
+
         private sealed class HandedTo : IGhostPositioner
         {
             public readonly List<string> Calls = new List<string>();
