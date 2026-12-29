@@ -813,6 +813,11 @@ default = "scoped"
 reason = "the EvaMove seam verb's input drive (automation only, Prepare-gated): armed by one EvaMove step's applier, disarmed by its completion, its reset and the addon's two-phase clear"
 
 [[type]]
+name = "Parsek.TestCommands.AutomationHeldLoadPatch"
+default = "scoped"
+reason = "the Rewatch seam's hold= mode (automation only, Prepare-gated): armed by one op=start, disarmed when it has held its one load and set again by the next start"
+
+[[type]]
 name = "Parsek.GhostSmokeScreenThinning"
 default = "process"
 reason = "the particle count of the replays' SmokeScreen plumes, keyed by Unity's frame number: a count from any but the frame before is ignored"
@@ -1336,6 +1341,9 @@ WatchedLineEndForTesting = "test-hook"
 PhysicsWarpRatesForTesting = "test-hook"
 FrameBoundRealSForTesting = "test-hook"
 EndingWarpLockForTesting = "test-hook"
+ReassertFlightStartForTesting = "test-hook"
+DisarmFlightStartForTesting = "test-hook"
+EnteringOuterTimeoutForTesting = "test-hook"
 NextShipRowsForTesting = "test-hook"
 NextShipTransferForTesting = "test-hook"
 WatchedBodyForTesting = "test-hook"

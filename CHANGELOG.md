@@ -72,6 +72,8 @@ Not released yet.
   interval. (LOOP-UNTOUCHED-INTERVAL-MISSES-WINDOWS)
 - **A looped flight that ends on the way out of a planet flies on round the Sun.** The ship stood
   still or jumped far away at the edge of its space. (LOOP-SHIP-STANDS-PAST-LAST-PLANET)
+- **With several looped or supply ships under way, each keeps to its own path.** An older one could
+  stand on the path of the one launched after it. (LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT)
 - **In a looped mission a depot you left and came back to stays in view in between,** unless the
   real one is there. (LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK)
 - **A looped ship no longer jumps a few hundred metres** where a wait of thousands of laps is
@@ -178,6 +180,8 @@ Not released yet.
   (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **A landed ghost near you stays on the ground until its flight goes on,** however long the pause
   between two of its recordings. (SHIP-GONE-IN-A-CHAIN-PAUSE)
+- **A replayed ship that landed stays there until its next flight starts,** where it used to vanish
+  at the end of the first one. (LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT)
 - **The windows of a replayed mod pod no longer shine white** while it burns through the air.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
@@ -246,6 +250,8 @@ Not released yet.
   (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 - **A ship that came back after one rewind and was then lost outside flight stays lost** after the
   next. (PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN)
+- **Mission Rewatch starts and returns when another mod delays the loading screen,** as camera
+  transition mods do. (REWATCH-HELD-SCENE-LOAD)
 
 ## 1.0.6
 

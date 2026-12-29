@@ -39,6 +39,7 @@ namespace Parsek.Tests
         private static readonly Dictionary<string, string> NewFlightLines = new Dictionary<string, string>
         {
             { "Map orbit reseed forced by a head at the start of its next conic: ", "Ghost/GhostMapPresence.FlightMapLifecycle.cs" },
+            { @"Orbit of another launch kept for the leg: cache=\S+ body=Moho [^\r\n]*orbitsOfLeg=2", "Controllers/ParsekFlightGhostPositioner.Orbit.cs" },
         };
         private static readonly string[] FlownLanes =
         {
@@ -543,7 +544,7 @@ namespace Parsek.Tests
             foreach (string p in want)
                 if (NewFlightLines.TryGetValue(p, out string source))
                 {
-                    if (!SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine("..", "..", "..", "..", "Parsek", source))).Contains(p))
+                    if (!SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine("..", "..", "..", "..", "Parsek", source))).Contains(p.Split('\\')[0]))
                         missing.Add("the game does not write " + p);
                 }
                 else if (FlightOnly.Any(p.StartsWith) && !p.Contains("seam-crossing"))

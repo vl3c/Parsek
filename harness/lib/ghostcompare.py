@@ -49,6 +49,7 @@ MESH_RANGE = game_meters("LoopSimplifiedMeters")
 TURN_METERS = 30.0                         # a second squared: more than a ship under way bends off a straight line
 JUMP_METERS = 100.0                        # GhostSampleLog.JumpMeters
 DOCK_GAP_METERS = 15.0                     # two reference points on the station are not the same point
+JUST_BUILT = "just built, its mesh comes on in a moment"
 BLINK_SECONDS = 1.0                        # Situations.SameMomentSeconds
 EYE_SECONDS = 0.4                          # shorter on the screen than this is not told apart from a loading ghost
 MESH_WARP = 50.0                           # above it the flight view hides ghosts (GhostPlaybackLogic.ShouldSuppressGhosts)
@@ -271,9 +272,24 @@ class _Comparison(object):
                     # Files before 2026-12-28 hold a place for a mesh that is off: where the scene was, not the ghost.
                     r = {k: v for k, v in r.items() if k not in ("lat", "lon", "alt", "org")}
                 self.g[(r["n"], r["ut"])][(r["id"], self._cycle(r))] = r
+        self.building = self._just_built(samples)
         self._checks()
         self.reports = collections.OrderedDict()
         self.whole = []                            # answers about the run, not one ship
+
+    def _just_built(self, samples):
+        """The first lines of ghosts whose mesh is not switched on yet: the game holds it back for a moment. Only where the ghost's next
+        line comes within a second as the player sees it and says something of the mesh, on or why not; that line is judged itself."""
+        warp = {(r["n"], r["ut"]): max(1.0, r.get("warp") or 1.0) for r in samples if r.get("k") == "f"}
+        built, first = set(), {}
+        for r in sorted((r for r in samples if r.get("k") == "g"), key=lambda r: (r["ut"], r["n"])):
+            who = (r["id"], r.get("c"))
+            before = first.pop(who, None)
+            if before is not None and r.get("why") != "gone" and (r.get("on") or r.get("hid")) and r["ut"] - before[1] <= BLINK_SECONDS * warp.get(before, 1.0):
+                built.add(before + who)
+            if r.get("why") == "first" and not r.get("on") and not r.get("hid"):
+                first[who] = (r["n"], r["ut"])
+        return built
 
     def _cycle(self, row):
         replay = self.mode.get(self.flight_of.get((row["n"], row["ut"]))) == "replay"
@@ -345,6 +361,8 @@ class _Comparison(object):
             if away == "near":
                 return FAULT, "hidden as too far away, and it is not"
             return NOT_MEASURED, "no watch was running" if away == "alone" else "too far away to be drawn"
+        if g is not None and (g["n"], g["ut"], g["id"], g.get("c")) in self.building:
+            return NOT_MEASURED, JUST_BUILT
         return FAULT, "no ghost" if g is None else "its mesh is off" + (" (%s)" % g["hid"] if g.get("hid") else "")
 
     def _away(self, g, frame, x, key):
@@ -531,7 +549,8 @@ class _Comparison(object):
             if any(o.get("j") is not None and o["j"] <= tick for o in (x, y)):
                 continue       # which of two pieces is read there is for the place to say
             went = _less(self.bodies.place(r), self.bodies.place(before))
-            limit, unproven = JUMP_METERS / 2.0, 0.0
+            # A place is as fine as the game's numbers are that far from the scene.
+            limit, unproven = JUMP_METERS / 2.0 + ((before.get("org") or 0.0) + (r.get("org") or 0.0)) * 2.0 ** -22, 0.0
             if self.mode[fl] == "replay":
                 alone = _apart(went, _less(self._held_to(y), self._held_to(x)))
                 limit += sum((o.get("ease") or 0.0) + self._bend(o)[0] for o in (x, y))
@@ -706,6 +725,8 @@ class _Comparison(object):
                 rut = wanted[key][ship][0][2]["rut"] if wanted[key][ship] else next((g["rut"] for g in drawn[ship]), None)
                 if must:
                     state = ("missing", best[1]) if best[0] == FAULT else ("unseen", best[1]) if best[0] == NOT_MEASURED else ("there", "")
+                    if best[1] == JUST_BUILT and tracks[ship] and tracks[ship][-1][2] == "missing":
+                        state = tracks[ship][-1][2:4]       # it was gone before: the time until its mesh is on belongs to that
                 elif wanted[key][ship]:
                     state = ("placeless" if best[0] == OK else "gone", "")
                 else:

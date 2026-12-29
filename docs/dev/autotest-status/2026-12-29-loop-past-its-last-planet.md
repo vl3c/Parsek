@@ -2,7 +2,8 @@
 
 The recording of the flight ends on the way out of Moho. Until this branch the looped ship stood still from the edge of Moho's
 space on (todo LOOP-SHIP-STANDS-PAST-LAST-PLANET). The lane follows it over that edge and looks again 100,000 s later, on two
-launches running. Its place on every frame is compared offline by `harness/tools/compare_ghost_samples.py`.
+launches running. Since the same day the predicted orbit is longer than from one launch to the next, so launch 0's ship is
+still there as launch 1 leaves Moho, and the lane follows it until then (todo LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT; the PASS below is from before that, a new flight is owed). Its place on every frame is compared offline by `harness/tools/compare_ghost_samples.py`.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
