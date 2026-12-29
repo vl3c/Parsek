@@ -21,6 +21,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## LANDED-ROVER-HOST-BREAKS-WHEELS-AT-LOAD: the test save `miner-rover-landed` sometimes drops its rover hard when it loads [FOUND 2026-12-29 by lane RLH-9, red on run `2026-12-29_2124`; test tooling, low; OPEN]
+
+- One second after the load the parked Mining Rover hits the ground at 41 to 56 m/s by stock's own count ("damaged wheel", four lines), then hops between LANDED and FLYING about 50 times a second. The lane's commit falls into a hop, so the flight ends as SubOrbital and no ship is due back; every missing line follows from that.
+- Not Parsek: the save holds no recording at that moment, and the log has no Parsek spawn before the first broken wheel. The same broken wheels stand in `2026-12-23_0009` (red) and `2026-12-26_1224` (green), and in none of six other runs. The unchanged lane passed on `2026-12-29_2208`.
+- Fix to make: the lanes that commit this rover (LF-1, LF-2, RLH-9) wait until it is landed and still, and end as an invalid flight, not as a Parsek fault, when a wheel broke. Not built. Size: S.
+
 ## ~~TYPED-PERIOD-NOT-FINITE: a loop period box takes "NaN" and "Infinity" and stores them~~ [FOUND 2026-12-29 by reading; windows, loops and supply routes, low; FIXED 2026-12-29, unit tests]
 
 - `double.TryParse` accepts "NaN" and "Infinity", and the later checks (`< 0`, `< MinCycleDuration`) are false for NaN. So in minutes or hours the period of a recording, of a mission and of the auto-launch setting could become not finite. `1e308` min became infinite once it was seconds, and the setting, a float, already at `1e39` min.
@@ -2763,7 +2769,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 Bugs that wait for an answer of the owner
 
 - X2-G1: a Re-Fly can save a kerbal who has already flown again, so he is in two places and the later ship comes back with an empty seat. The 2026-11-30 seal is built for vessels only (`Rewind/SlotInteractionSeal.cs`); that ruling names contacts only. ANSWERED 2026-12-29: flying again seals too (rewind design 1.8, rule 10). Not built. By reading, a kerbal a crew mod took out of a ship alive (possible since 2026-12-28) has the same way in; not traced to the end.
-- ~~S2-G2, second half: a lander whose spot is taken near the player is not placed at all, and base modules that ended close together come back 15 m apart~~ BUILT 2026-12-29 (owner's yes of the same day, plan items 7 and 8, text S2-G6 with them): a landed or splashed ship is tested at its recorded place by its own shape plus 0.25 m, everywhere, and is put on the nearest level spot beside it only when that place is taken, never left out (`Ghost/SpawnCollisionDetector.StandingShape.cs`, `Controllers/VesselSpawner.SpotBeside.cs`; flight recorder design 13.4). Lanes H85 to H88, first flights owed. Left as it was: a chain tip whose spot is taken keeps its ghost and waits (ruling of 2026-10-01).
+- ~~S2-G2, second half: a lander whose spot is taken near the player is not placed at all, and base modules that ended close together come back 15 m apart~~ BUILT 2026-12-29 (owner's yes of the same day, plan items 7 and 8, text S2-G6 with them): a landed or splashed ship is tested at its recorded place by its own shape plus 0.25 m, everywhere, and is put on the nearest level spot beside it only when that place is taken, never left out (`Ghost/SpawnCollisionDetector.StandingShape.cs`, `Controllers/VesselSpawner.SpotBeside.cs`; flight recorder design 13.4). Lanes H85 to H88 green 2026-12-29. Left as it was: a chain tip whose spot is taken keeps its ghost and waits (ruling of 2026-10-01).
 
 - ~~S4-G2 and X1-G5: free stand-ins without any rewind.~~ BUILT 2026-12-29: a stand-in only for a kerbal who is at home and booked, until he is real again (game actions design 9.4.1, lane RF-41).
 

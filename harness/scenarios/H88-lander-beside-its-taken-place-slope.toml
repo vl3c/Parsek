@@ -18,14 +18,14 @@ id = "H88-lander-beside-its-taken-place-slope"
 # place is the nearest ground of 5.5 to 16 degrees, 40 to 90 m from it.
 #
 # FIRST FLIGHT `2026-12-29_2105`: the batch passed (a 7.8 degree slope, 30.0 m aside, slid 0.11 m, back at 0.000 m);
-# red only on the recording count, which was a guess and is pinned below. Re-flight owed.
+# red only on the recording count, which was a guess and is pinned below. LIVE-PROVEN `2026-12-29_2207`.
 #
 # FAST-LANE CHECKLIST: an existing host, one load, one batch of one cell of about 50 s; no warp, no flight.
 # =====================================================================================
 tier = "operator"
 description = "H88: H87 on a slope on the Mun: the lander comes back on the nearest level spot beside its taken place, or the least steep one, standing square on the ground there."
 instanceProfile = "stock-minimal"
-tags = ["ingame-batch", "spawn-safety", "H88"]
+tags = ["ingame-batch", "spawn-safety", "H88", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/mun-landing-recorded"
