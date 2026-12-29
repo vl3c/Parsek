@@ -1,7 +1,7 @@
 schema = 1
 id = "SML-1-seamless-far-switch-quit-and-fly"
 # =====================================================================================
-# THE MOD SEAMLESS HOLDS SCENE LOADS BACK (todo SEAMLESS-HELD-SCENE-LOADS). NOT FLOWN YET.
+# THE MOD SEAMLESS HOLDS SCENE LOADS BACK (todo SEAMLESS-HELD-SCENE-LOADS). NOT GREEN YET.
 # Seamless refuses a scene load, flies the camera with the clock stopped and repeats the
 # load seconds later; a switch to a far ship it does in place, without the reload.
 #
@@ -16,15 +16,17 @@ id = "SML-1-seamless-far-switch-quit-and-fly"
 #   fly     the Tracking Station's Fly on the committed Duna Rocket: Seamless holds the flight
 #           load, the click waits for the repeat and the mission goes on under its recording.
 #
-# WAITS. Seamless answers "already busy" while it still shows an arrival, and then holds
-# nothing; 20 s of game time in the Tracking Station let the arrival end first.
+# WAITS. While Seamless still shows an arrival it holds no new load, and an arrival whose scene
+# is left by a load of the seam's own ends only after two minutes. So the lane goes the player's
+# way: 30 s of game time at the Space Center (SML-2 shows 20 to be enough), the building's click
+# (held too, about 5 s), then 10 s in the Tracking Station before the Fly.
 # READ A RED: no `[Seamless] to the ...` or `[Seamless] Tracking Station -> ` line means the
 # mod held nothing (its settings, or an arrival still on), a fault of the lane.
 #
 # FAST LANE: one boot for the three; no burn, no warp; tier operator (own install).
 # =====================================================================================
 tier = "operator"
-description = "Seamless installed: a jump to a far ship commits the recording and reloads at once; Quit without saving held back by the mod still drops the flight; a held Tracking Station Fly still continues the committed ship's mission. Not flown yet."
+description = "Seamless installed: a jump to a far ship commits the recording and reloads at once; Quit without saving held back by the mod still drops the flight; a held Tracking Station Fly still continues the committed ship's mission. Not green yet."
 instanceProfile = "modded-seamless"
 tags = ["SML-1", "seamless", "scene-load", "far-switch", "quit-without-saving", "tracking-station-fly", "sandbox"]
 
@@ -52,12 +54,13 @@ steps = [
   { cmd = "StartRecording",                                                             expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${q.ut+6}", maxRate = "1" },              expect = "OK", budget = 120 },
   { cmd = "ExitToSpaceCenter", args = { quitWithoutSaving = "true" },                   expect = "OK", budget = 120 },
-  { cmd = "MissionMark",       args = { label = "sml1-quit-out" },                      expect = "OK" },
-  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",       args = { label = "sml1-quit-out" }, label = "k",         expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${k.ut+30}", maxRate = "1" },             expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                        expect = "OK", budget = 120 },
   { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
   { cmd = "SetSetting",        args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "MissionMark",       args = { label = "sml1-ts" }, label = "ts",              expect = "OK" },
-  { cmd = "WarpToUT",          args = { ut = "${ts.ut+20}", maxRate = "1" },            expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${ts.ut+10}", maxRate = "1" },            expect = "OK", budget = 120 },
   { cmd = "MissionMark",       args = { label = "sml1-fly" },                           expect = "OK" },
   { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "807470910" },        expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                             expect = "OK" },
@@ -104,8 +107,8 @@ forbidden = [
 ]
 
 [runtime]
-# 300 LoadGame + 120 + 60 WarpToUT + 120 AlarmJump + 240 ListHandles + 120 + 120 exit + 300
-# LoadGame + 120 + 300 Fly + the fast verbs + boot and margin.
+# 300 LoadGame + 120 + 60 WarpToUT + 120 AlarmJump + 240 ListHandles + 120 + 120 exit + 120
+# WarpToUT + 120 GoToTrackingStation + 120 + 300 Fly + the fast verbs + boot and margin.
 budgetSeconds = 2700
 
 [retry]

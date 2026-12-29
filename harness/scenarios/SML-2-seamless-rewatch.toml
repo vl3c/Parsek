@@ -2,7 +2,7 @@ schema = 1
 id = "SML-2-seamless-rewatch"
 # =====================================================================================
 # A MISSION REWATCH WITH THE MOD SEAMLESS INSTALLED (todos REWATCH-HELD-SCENE-LOAD and
-# SEAMLESS-HELD-SCENE-LOADS). NOT FLOWN YET.
+# SEAMLESS-HELD-SCENE-LOADS). Flown green 2026-12-29, 120 s.
 #
 # Without the fix Seamless held the rewatch's own flight load and the visit never started. Now
 # the loads of a rewatch go through at once (`reason=rewatch`), at the start and at the return.
@@ -15,7 +15,7 @@ id = "SML-2-seamless-rewatch"
 # FAST LANE: MRW-11's flight, no burn, no warp; retry none; tier operator (own install).
 # =====================================================================================
 tier = "operator"
-description = "Seamless installed: a normal exit is held for its camera move and repeated; a Mission Rewatch starts and returns at once, and the save comes back whole (careerCompare). Not flown yet."
+description = "Seamless installed: a normal exit is held for its camera move and repeated; a Mission Rewatch starts and returns at once, and the save comes back whole (careerCompare)."
 instanceProfile = "modded-seamless"
 tags = ["SML-2", "seamless", "rewatch", "scene-load", "save-compare", "kerbin"]
 
