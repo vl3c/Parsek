@@ -661,7 +661,7 @@ namespace Parsek
             if (owner == null) return;
             bool isTreeBranch = owner != rec;
 
-            int futureCount = RecordingStore.CountFutureRecordings(owner.StartUT);
+            int futureCount = RecordingStore.CountRecordingsWithLaterFlights(owner);
             string message = RewindLauncher.ComposeRewindQuestion(
                 KSPUtil.PrintDateCompact(Planetarium.GetUniversalTime(), true),
                 owner.VesselName,

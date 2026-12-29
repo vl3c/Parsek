@@ -54,7 +54,8 @@ namespace Parsek
                 + "\n\n" + PurchasesStaySentence;
         }
 
-        /// <summary>Which flights replay after a rewind, with the number of later recordings. Pure.</summary>
+        /// <summary>Which flights replay after a rewind, with the number of later recordings
+        /// (<see cref="RecordingStore.CountRecordingsWithLaterFlights"/>). Pure.</summary>
         internal static string FormatReplaysSentence(int futureCount)
             => futureCount <= 0
                 ? "This flight flies again as a ghost."
