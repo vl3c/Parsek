@@ -100,11 +100,13 @@ def case_fails(verdict: "pp.CaseVerdict", sidecar: Optional[Dict]) -> Dict[str, 
 def judged_layers(verdict: "pp.CaseVerdict") -> List[str]:
     """``<route>:<layer>`` of each effects layer judged in some view: drawn, on either side. The
     view is left out because a small flame is there in one flight's bottom view and not in the
-    next one's. An effect that goes dark on both sides differs in nothing and fails nothing."""
+    next one's. An effect that goes dark on both sides differs in nothing and fails nothing. Smoke in
+    orbit that both sides draw is not listed: it is never judged (``fx_orbit_smoke_unjudged``)."""
     if verdict.fx is None or verdict.verdict in (pp.VERDICT_ERROR, pp.VERDICT_REFERENCE):
         return []
     return sorted({"%s:%s" % (e.route, e.layer) for e in verdict.fx.entries
-                   if not e.reference and e.verdict not in (pp.VERDICT_SKIPPED, pp.VERDICT_EMPTY)})
+                   if not e.reference and not e.unjudged
+                   and e.verdict not in (pp.VERDICT_SKIPPED, pp.VERDICT_EMPTY)})
 
 
 def unsettled(verdict: "pp.CaseVerdict") -> Dict[str, float]:
@@ -241,6 +243,10 @@ def gate_read(label: str, profile: Optional[str], manifest: Dict,
         if FAIL_CRASHED not in now:
             why_lost = pp.unmeasured_reason(side, manifest) if cid not in not_run else None
             dark = sorted(set(section["judged"].get(cid) or ()) - set(judged_layers(cv)))
+            if isinstance(side, dict) and pp.fx_is_orbit_case(side):
+                # Whether a view in orbit catches a puff of smoke is chance (the orbit smoke rule), and a
+                # list written before 2026-12-29 names such smoke.
+                dark = [d for d in dark if not d.endswith(":" + pp.FX_LAYER_SMOKE)]
             if dark:
                 why_lost = "effects judged when it was read, not now: %s" % ", ".join(dark)
             if why_lost:
