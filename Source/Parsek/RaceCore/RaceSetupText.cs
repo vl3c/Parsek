@@ -297,14 +297,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The end as typed in this PC's time; a day alone means the end of it, nothing means never.
+        /// The end as typed in this PC's time; a day alone means the end of it, nothing or "never" means never.
         /// False when it does not read.
         /// </summary>
         internal static bool TryReadEnd(string typed, out DateTime? utc)
         {
             utc = null;
             typed = (typed ?? "").Trim();
-            if (typed.Length == 0)
+            // The empty field's own hint says "never".
+            if (typed.Length == 0 || string.Equals(typed, "never", StringComparison.OrdinalIgnoreCase))
                 return true;
             DateTime local;
             if (!DateTime.TryParseExact(typed, EndDateForms, CultureInfo.InvariantCulture, DateTimeStyles.None, out local))

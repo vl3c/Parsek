@@ -215,7 +215,9 @@ namespace Parsek.Tests
         [InlineData("", true)]
         [InlineData("   ", true)]
         [InlineData(null, true)]
-        [InlineData("never", false)]
+        [InlineData("never", true)]
+        [InlineData(" Never ", true)]
+        [InlineData("never ever", false)]
         [InlineData("2027-02-30 20:00", false)]
         [InlineData("2027-01-31 25:00", false)]
         public void NoEndAndNoDate(string typed, bool reads)
