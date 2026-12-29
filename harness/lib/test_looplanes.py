@@ -515,6 +515,57 @@ class LoopLaneTests(unittest.TestCase):
         left = [waits([steps[i - 1]])[0][0] for i, s in enumerate(steps) if s["cmd"] == "FarWatch" and s["args"]["op"] == "stop" and steps[i - 1]["cmd"] == "WarpToUT"]
         self.assertTrue([t for t in left if 59990.3 + ll.SEEN_AFTER <= t <= 60000 - ll.LEAVE_BEFORE], left)
 
+    @staticmethod
+    def flies_home_after_a_dock():
+        """The lander docks at 43500 and is left at 44000: one recording while they are docked, a new one of the ship after it."""
+        own, docked, home = rows(), "d" * 32, "e" * 32
+        for r in own:
+            if r["kind"] == "part" and r["recording"] in (SHIP, LANDER):
+                r["recordedTo"] = T0 + 43500
+            elif r["kind"] == "ship" and r["ship"] in (SHIP, LANDER):
+                r["recordings"] = [r["ship"], docked, home]
+        for rec, a, b in ((docked, 43500, 44000), (home, 44000, 60000)):
+            own.append({"kind": "part", "mission": 3, "recording": rec, "recordedFrom": T0 + a, "recordedTo": T0 + b})
+        for n, at in ((1, 1e6), (2, 2e6 + 5000)):
+            like = next(r for r in own if r["kind"] == "event" and r["launch"] == n)
+            own += [dict(like, event=kind, ship=ship, recordedUT=T0 + t, liveUT=at + t, lastLiveUT=at + t)
+                    for kind, ship, t in (("JointDock", LANDER, 43500), ("JointUndock", LANDER, 44000), ("OutOf", SHIP, 55000))]
+        return own, home
+
+    def test_the_watch_goes_on_with_the_ship_that_flies_home_after_an_undock(self):
+        # First flight of mission 47: watched since its liftoff, the lander kept the watch at the undock, and the way home was not seen.
+        own, home = self.flies_home_after_a_dock()
+        for plan in ("pilot", "warp"):
+            ln = lane(own, plan=plan, launches=1)
+            self.assertEqual([], ll.uncovered(ln))
+            steps = ll.pass_steps(ln.mission, "b", "x", "p", ln.mission.launches[0], ll.WARPED, TREE)[0]
+            clock = [float(re.search(r"\+([0-9.]+)\}", s["args"]["ut"]).group(1)) if s["cmd"] == "WarpToUT" else None for s in steps]
+            on = [i for i, s in enumerate(steps) if s["cmd"] == "FarWatch" and s["args"].get("rec") == home]
+            self.assertEqual(1, len(on))
+            at = next(c for c in reversed(clock[:on[0]]) if c is not None)
+            self.assertTrue(44000 + ll.SEEN_AFTER < at < 44000 + 30.0, at)
+
+    def test_the_dry_check_finds_a_watch_that_stays_behind_at_an_undock(self):
+        ln, had = lane(self.flies_home_after_a_dock()[0], plan="pilot", launches=1), ll._Watch.after_undock
+        try:
+            ll._Watch.after_undock = lambda self, rut: None
+            said = ll.uncovered(ln)
+        finally:
+            ll._Watch.after_undock = had
+        self.assertTrue(any("may stay behind at the undock at 44000.0" in s for s in said), said)
+
+    def test_the_plan_of_the_bodies_stops_only_there_and_at_the_end(self):
+        ln = lane(self.flies_home_after_a_dock()[0], plan="bodies", launches=1, rewatch=False)
+        self.assertEqual([], ll.uncovered(ln))
+        steps = ll.pass_steps(ln.mission, "b", "x", "p", ln.mission.launches[0], ll.BODIES, TREE)[0]
+        ones = [float(re.search(r"\+([0-9.]+)\}", s["args"]["ut"]).group(1)) for s in steps if s["cmd"] == "TimeJump"]
+        self.assertEqual(4, len(ones), ones)       # into the space, the landing, out of the space, the end
+
+    def test_no_plan_writes_a_line_for_every_ghost_and_frame(self):
+        for plan in ll.PLANS:
+            said = [s["args"]["value"] for s in ll.lane_steps(lane(plan=plan))[0] if not isinstance(s, str) and s["cmd"] == "SetSetting" and s["args"]["name"] == "ghostRenderTracing"]
+            self.assertEqual({"false"}, set(said), plan)
+
     def test_the_dry_check_finds_a_dock_nobody_watches(self):
         ln, steps = lane(self.ends_with("Dock"), plan="pilot"), ll.pass_steps
         try:
