@@ -31,13 +31,39 @@ namespace Parsek
             lastFrameActiveVesselPos = ctx.activeVesselPos;
         }
 
+        /// <summary>Set by the policy: does the slot's ghost stand on the ground past the end of its recording
+        /// until the next flight of its ship (a standing continuation coast)?</summary>
+        internal Func<int, bool> IsGhostStandingPastEnd;
+
         /// <summary>
-        /// One frame of a ghost that stands where its recording ended until the next piece of its chain starts: placed
-        /// again, because the world's origin moves with the player's ship, and shown or hidden by the rules of a ghost
+        /// Does the slot's ghost stand where its recording ended on the ground, waiting for the next piece of
+        /// its chain or the next flight of its ship? It does not move, so like a parked ship inside its
+        /// recording it stays drawn at every warp, and the flight map marks it at its end.
+        /// </summary>
+        internal bool StandsPastItsEnd(int i, IPlaybackTrajectory traj, double currentUT)
+            => EndedOnTheGround(traj, currentUT)
+                && (chainBridgeOpenedUT.ContainsKey(i) || (IsGhostStandingPastEnd != null && IsGhostStandingPastEnd(i)));
+
+        /// <summary>
+        /// Has the clock passed the end of a recording that ended on the ground and brings no ship there, with its end
+        /// still to run? The warp hide lets it through, or the ship would be gone from there until the warp drops: only
+        /// its completion tells the policy that it stands on for a later flight. An end that brings a ship waits for the
+        /// slower warp as before.
+        /// </summary>
+        internal bool IsGroundEndDue(int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f, GhostPlaybackState state, double currentUT)
+            => !f.needsSpawn && EndedOnTheGround(traj, currentUT) && !completedEventFired.Contains(i) && HasLoadedGhostVisuals(state);
+
+        private static bool EndedOnTheGround(IPlaybackTrajectory traj, double currentUT)
+            => traj != null && currentUT > traj.EndUT
+                && (traj.TerminalStateValue == TerminalState.Landed || traj.TerminalStateValue == TerminalState.Splashed);
+
+        /// <summary>
+        /// One frame of a ghost that stands where its recording ended until the next piece of its chain
+        /// or the next flight of its ship starts: placed again, because the world's origin moves with the player's ship, and shown or hidden by the rules of a ghost
         /// inside its recording. No draw path runs for it, so a warp or a distance that hid it once would otherwise keep
         /// it hidden for the rest of a pause of any length.
         /// </summary>
-        private void DrawStandingGhost(int i, IPlaybackTrajectory traj, GhostPlaybackState state, double currentUT)
+        internal void DrawStandingGhost(int i, IPlaybackTrajectory traj, GhostPlaybackState state, double currentUT)
         {
             if (positioner == null || !HasLoadedGhostVisuals(state))
                 return;
@@ -47,7 +73,7 @@ namespace Parsek
             string hiddenBy = null;
             if (RelativeAnchorResolution.ShouldSkipPostPositionPipeline(state.anchorRetiredThisFrame))
                 hiddenBy = "no-place";
-            else if (IsWarpHidingGhostMesh(i, traj, currentUT))
+            else if (!StandsPastItsEnd(i, traj, currentUT) && IsWarpHidingGhostMesh(i, traj, currentUT))
                 hiddenBy = "warp";
             else if (IsStandingGhostTooFar(i, traj, state))
                 hiddenBy = "distance";

@@ -551,7 +551,8 @@ namespace Parsek
                             EmitMarkerDecision();
                             continue;
                         }
-                        sampleUT = effUT;
+                        // A landed ship that stands until its next flight has no recorded place at the clock.
+                        sampleUT = flight.Engine.StandsPastItsEnd(kvp.Key, recForUT, currentUT) ? recForUT.EndUT : effUT;
                     }
 
                     bool placed = TryComputeGhostWorldPosition(
