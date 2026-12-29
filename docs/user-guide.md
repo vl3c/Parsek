@@ -513,7 +513,7 @@ Up to four players fly in the same solar system, each in their own time and in t
 
 **Join a game**
 
-1. Accept the folder in the same program and wait until it is on your PC. In Google Drive, first add a shortcut to the shared folder to your My Drive, on the website. Set the folder to always stay on your PC.
+1. Accept the folder in the same program and wait until it is on your PC. In Google Drive, first add a shortcut to the shared folder to your My Drive on the website; then open that folder in Windows Explorer and copy its path from the address bar. Set the folder to always stay on your PC.
 2. Pick **Start New**, **Multiplayer**, **Join a game** and give the path of the folder on your PC. It is usually another path than the creator's.
 
 **Go on another day** with **Multiplayer**, **Continue a game**, or with Resume Saved.

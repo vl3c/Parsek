@@ -438,6 +438,8 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData("C:\\Users\\Vera\\Google Drive\\Mun or Bust", true)]
+        // Where Google Drive puts a folder that somebody else shared.
+        [InlineData("G:\\.shortcut-targets-by-id\\1AbCdEfGhIjKlMnOpQrStUvWxYz012345\\Mun or Bust", true)]
         [InlineData("d:/Sync/Race/", true)]
         [InlineData("\\\\nas\\race", true)]
         [InlineData("/home/vera/race", true)]
