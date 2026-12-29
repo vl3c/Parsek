@@ -1035,7 +1035,7 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 ---
 
-## TECHNICOLOR-PAINT-ON-REPLAYS: with Technicolor (from the mod Resurfaced), a replay shows the model's own colours, not the paint the player chose [FOUND 2026-12-28 by reading the mod's source after the owner's question; mod support, ghosts, visual, low; owner's go 2026-12-28 "add support for ReStockPBR if possible"; BUILT 2026-12-29, lanes PP-113 and PP-114 NOT FLOWN]
+## ~~TECHNICOLOR-PAINT-ON-REPLAYS: with Technicolor (from the mod Resurfaced), a replay shows the model's own colours, not the paint the player chose~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question; mod support, ghosts, visual, low; owner's go 2026-12-28 "add support for ReStockPBR if possible"; DONE 2026-12-29, flown in PP-113 and PP-114]
 
 - ReStockPBR makes most stock and ReStock parts paintable. What the mods do, how the ghost gets the paint and which colours it takes: `mod-compatibility-notes.md`, "Resurfaced and Technicolor" and "ReStockPBR".
 - **Rule: a replay shows the paint the ship had.** A recording made before the mod was installed shows the part's default paint, as a real ship from that time does.
@@ -1043,7 +1043,7 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 - Corrected against the source while building: the default of a zone is plain white, not the colours `TechnicolorZones.cfg` names, because the mod reads other keys; of two zones on one mesh the later one shows.
 - **Test install** `modded-pbr`: `modded-restock` plus Deferred 1.3.5.0, Shabby 0.4.2, Resurfaced 1.3 (without its `0Harmony.dll`) and ReStockPBR 0.0.6 (only its two part folders). The owner allowed the downloads on 2026-12-29.
 - **Lanes:** PP-113, the parity sweep: every paintable part in loud colours, ReStockPBR's parts in every variant, the stock fairings closed and open in their config's paint (a painted run has no fairing cases), painted engines at work. PP-114: a painted Kerbal X lets a probe go from a radial decoupler and parts at a stack decoupler, then its Mission Rewatch.
-- **To check on the first flights:** ReStock on the dev install is 1.5.1; the parity pictures work under Deferred (no other install but `steam-mirror` has it); the memory of a copy; that the real decouplers part (the mod's issue 101, whose text could not be read). Radiators and lamps have open faults in the mod itself (issues 96 and 15), so a difference there is read against the real part first.
+- **Flown 2026-12-29.** PP-114 (2026-12-29_1854): both decouplers part, and the replay wears the ship's paint. PP-113 (2026-12-29_1857): 1,358 of 1,400 cases alike; the other 42 were looked at. The paint is right on all of them, and none is a fault of the replay: the mod turns lamps off on real parts, its models have doubled surfaces, wheels stand differently on their springs, and a few cases the sweep cannot do. List: `mod-compatibility-notes.md`, "What PP-113 showed".
 
 ---
 

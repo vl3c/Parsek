@@ -24,10 +24,11 @@ tier = "operator"
 # replayed. (4)/(5) No burns, no coasts. (6) retry "none". (7) Recording count within one. (8) Tier:
 # operator (modded install). (9) flight_efficiency.py check owed.
 #
-# NEVER FLOWN (authored 2026-12-29).
-description = "NEVER FLOWN. Todo TECHNICOLOR-PAINT-ON-REPLAYS: a Kerbal X painted with Technicolor on modded-pbr (ReStockPBR) lets a probe go from a radial decoupler and parts at a stack decoupler while it records; both ships separate, and its Mission Rewatch shows the painted parts and both decouplings."
+# LIVE-PROVEN 2026-12-29_1854 (PASS, 153 s): both decouplers parted, and the replay's pictures show the
+# paint of the real ship.
+description = "Todo TECHNICOLOR-PAINT-ON-REPLAYS: a Kerbal X painted with Technicolor on modded-pbr (ReStockPBR) lets a probe go from a radial decoupler and parts at a stack decoupler while it records; both ships separate, and its Mission Rewatch shows the painted parts and both decouplings."
 instanceProfile = "modded-pbr"
-tags = ["ghost-visual", "modded-pbr", "PP-114", "decouple", "rewatch", "screenshots", "kerbin", "sandbox"]
+tags = ["ghost-visual", "modded-pbr", "PP-114", "decouple", "rewatch", "screenshots", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/satellite-carrier-painted"

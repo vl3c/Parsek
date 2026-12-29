@@ -16,8 +16,10 @@ tier = "operator"
 # WHAT THE LOG PROVES. A ghost in the painted case's colours that reached a mesh, and fairing panels, sides
 # and cap, in the config's. `TechnicolorPaint failed` anywhere fails the lane.
 #
-# GATES. The instrument gates gate; the part verdicts are report-only until this lane's pictures are
-# read (`harness/partparity/read-modded-pbr.json` then arms them, as on PP-142).
+# GATES. The instrument gates gate; the part verdicts stay report-only although the pictures are read.
+# The rings under the stock fairings differ in some looks and not in others: two meshes of the mod's own
+# model lie in the same place and chance decides which one shows. Such a fail does not belong on a read
+# list (harness/partparity/README.md).
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-142's host and steps. (2) The
 # one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the measurement.
@@ -25,10 +27,12 @@ tier = "operator"
 # the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator. (9)
 # flight_efficiency.py check owed.
 #
-# NEVER FLOWN (authored 2026-12-29).
-description = "NEVER FLOWN. Todo TECHNICOLOR-PAINT-ON-REPLAYS: part ghost parity on modded-pbr (ReStockPBR with Technicolor): every paintable part in loud colours, ReStockPBR's parts in every variant, fairings closed and open and painted engines at work, beside their Parsek ghosts in LKO over four PartParitySweep labels; instrument gates gating, part verdicts report-only."
+# LIVE-PROVEN 2026-12-29_1857 (PASS, 1182 s): 1,358 cases alike, 10 warnings, 26 fails, 6 errors. Every one
+# was looked at and the paint is right on all; the reasons are in `docs/dev/mod-compatibility-notes.md`,
+# "ReStockPBR", "What PP-113 showed".
+description = "Todo TECHNICOLOR-PAINT-ON-REPLAYS: part ghost parity on modded-pbr (ReStockPBR with Technicolor): every paintable part in loud colours, ReStockPBR's parts in every variant, fairings closed and open and painted engines at work, beside their Parsek ghosts in LKO over four PartParitySweep labels; instrument gates gating, part verdicts report-only, all read."
 instanceProfile = "modded-pbr"
-tags = ["part-parity", "ghost-visual", "modded-pbr", "PP-113"]
+tags = ["part-parity", "ghost-visual", "modded-pbr", "PP-113", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -78,7 +82,7 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# Report-only until the pictures are read. The instrument gates gate regardless.
+# Report-only: some fails come and go by chance (GATES above). The instrument gates gate regardless.
 gating = false
 
 [expectations.logContracts]
