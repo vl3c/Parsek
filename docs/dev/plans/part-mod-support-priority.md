@@ -272,6 +272,11 @@ Easy Vessel Switch, on no list, was read on 2026-12-28 (owner's link): it works 
 reading, and its click takes the switch rules since that day (todo EASY-VESSEL-SWITCH-SKIPS-GATES,
 install `modded-parts`, lane EVS-1).
 
+Haystack Continued and Tracking Station Evolved (owner's go 2026-12-28): Haystack's list, Go and
+Terminate follow the Tracking Station's rules since that day (todo HAYSTACK-LIST-SKIPS-THE-RULES, lane
+PP-132); Tracking Station Evolved needed no code (lane PP-133). Both on `modded-parts`, green
+2026-12-28.
+
 ### Far Future Technologies (Nertea)
 
 Added 2026-12-24 after the owner asked about Nertea's mods; built the same day with Kerbal Atomics, Cryo
