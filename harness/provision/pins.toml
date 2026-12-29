@@ -616,6 +616,18 @@ downloadUrl = "https://github.com/snjo/Firespitter/releases/download/v7.17/Fires
 sha256 = "ce19d8abc5ef3343752146644f4f8baa25daae4f38124541399590d4156e87fc"
 gamedataFolders = ["Firespitter"]
 
+[kerbalaircraftexpansion]
+# Kerbal Aircraft Expansion /L 2.8.1.2 (Lisias' continuation): propeller engines, a jump jet, a
+# helicopter's rotors and a small fuselage, on Firespitter modules, so it needs the firespitter
+# pin. Its files are the ones of the tagged source (compared 2026-12-28, KAX.dll by decompiling).
+# Code SKL-1.0 or GPL-2.0, assets under the LICENSE.KAX in the zip. 31053243 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.8.1.2"
+downloadUrl = "https://github.com/net-lisias-ksp/KAX/releases/download/RELEASE/2.8.1.2/KAX-2.8.1.2.zip"
+sha256 = "48b783814cb3805a6c9dc871607dad3477574ad16539c36c73d59a09eeac47f2"
+gamedataFolders = ["KAX"]
+
 [interstellarfuelswitch]
 # Interstellar Fuel Switch 3.30.0 (FreeThinker): tanks that switch their contents and texture.
 # Its plugin references the assembly Scale_Redist, so 999_Scale_Redist.dll comes with it; the
