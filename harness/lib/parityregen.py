@@ -42,7 +42,9 @@ PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "modded-compat", "modded-rest
                                   "modded-realchute", "modded-parts",
                                   "modded-planes", "modded-rockets", "modded-bluedog",
                                   "modded-procedural", "modded-nertea",
-                                  "modded-b9aero", "modded-stations", "modded-usi")
+                                  "modded-b9aero", "modded-stations", "modded-usi",
+                                  "modded-sterling", "modded-raidernick", "modded-starship",
+                                  "modded-realplume", "modded-ferram", "modded-avalanche")
 
 KIND_SWEEP = "sweep"        # PartParitySweep labels, harvested into <runId>_partparity/
 KIND_PICTURES = "pictures"  # screenshots into <runId>_shots/ (FXC-1)

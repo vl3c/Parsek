@@ -35,8 +35,9 @@ namespace Parsek
         internal const double PhysicsBubbleMeters = 2300.0;
 
         /// <summary>
-        /// Flight-scene ghost visual range boundary. Beyond this, the mesh is hidden
-        /// and only logical playback / map presence remains.
+        /// Flight-scene ghost visual range boundary: beyond this only logical playback / map
+        /// presence remains. The mesh of a ghost nobody watches is hidden much nearer, from
+        /// <see cref="GhostFlight.LoopSimplifiedMeters"/> on.
         /// </summary>
         internal const double GhostVisualRangeMeters = 120000.0;
 

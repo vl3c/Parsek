@@ -314,6 +314,56 @@ namespace Parsek.Tests
             Assert.DoesNotContain(els, a => a.ActionId == penalty.ActionId);
         }
 
+        // EARNINGS-CHECK-CUT-IN-MERGED-PAY: two milestones within 0.1 s are paid in one merged event at the first one's time, and the
+        // cut falls between them. The money sits in each milestone's own row and goes with it; only the check, which looks at one
+        // piece at a time, saw the pay before the cut and the award after it.
+        // catches: a warning and an error dump for money that is all there; the check gone quiet where money is missing, or where the
+        // pay was not merged at the cut.
+        [Theory]
+        [InlineData(19.95, 0.0, true)]
+        [InlineData(19.95, 500.0, false)]
+        [InlineData(15.0, 0.0, false)]
+        public void CutInsideOneMergedPay_WarnsOnlyWhenThePiecesTogetherAreOff(double payUT, double unexplained, bool agrees)
+        {
+            PostWalkActionReconciler.SetResourceTrackingAvailabilityForTesting(true, true, true);
+            try
+            {
+                var tree = InstallInTree(BuildSplittableCrashedFlight("rec_pay"));
+                double laterPayUT = payUT == 15.0 ? 15.0 : CutUT;
+                AddEvent(GameStateEventType.FundsChanged, "Progression", payUT, "rec_pay", valueBefore: 0.0, valueAfter: 144000.0);
+                AddEvent(GameStateEventType.ScienceChanged, "Progression", payUT, "rec_pay", valueBefore: 0.0, valueAfter: 5.0);
+                AddEvent(GameStateEventType.MilestoneAchieved, "ReachedSpace", payUT, "rec_pay", GameStateRecorder.BuildMilestoneDetail(144000.0, 0f, 5.0));
+                AddEvent(GameStateEventType.FundsChanged, "Progression", laterPayUT, "rec_pay", valueBefore: 144000.0, valueAfter: 240000.0 + unexplained);
+                AddEvent(GameStateEventType.ScienceChanged, "Progression", laterPayUT, "rec_pay", valueBefore: 5.0, valueAfter: 8.0);
+                AddEvent(GameStateEventType.MilestoneAchieved, "RecordsDistance", CutUT, "rec_pay", GameStateRecorder.BuildMilestoneDetail(96000.0, 0f, 3.0));
+                Assert.Equal(1, GameStateStore.Events.Count(e => e.eventType == GameStateEventType.FundsChanged));
+
+                // A tree commit files its milestone first, so the walk itself no longer looks at these events.
+                Assert.NotNull(MilestoneStore.CreateMilestone("rec_pay", 1000.0));
+                CommittedListOptimizer.RunOptimizationPass();
+                string seg1 = RecordingStore.CommittedRecordings[0].RecordingId, seg2 = RecordingStore.CommittedRecordings[1].RecordingId;
+                Assert.Equal(seg1, GameStateStore.Events.Single(e => e.eventType == GameStateEventType.FundsChanged).recordingId);
+                logLines.Clear();
+                LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
+
+                GameAction Row(string id) => Ledger.Actions.Single(r => r.Type == GameActionType.MilestoneAchievement && r.MilestoneId == id);
+                Assert.Equal(seg1, Row("ReachedSpace").RecordingId);
+                Assert.Equal(144000f, Row("ReachedSpace").MilestoneFundsAwarded);
+                Assert.Equal(seg2, Row("RecordsDistance").RecordingId);
+                Assert.Equal(96000f, Row("RecordsDistance").MilestoneFundsAwarded);
+                List<string> Lines(string text) => logLines.Where(l => l.Contains(text)).ToList();
+                Assert.Equal(agrees ? 0 : 2, Lines("Earnings reconciliation (funds)").Count);
+                Assert.Equal(agrees ? 1 : 0, Lines("Earnings reconciliation (FundsChanged)").Count(l => l.Contains("agree together")));
+                Assert.Equal(payUT == 15.0 ? 2 : 0, Lines("Earnings reconciliation (sci)").Count);
+                Assert.Equal(payUT == 15.0 ? 2 : 0, Lines("Science reconcile dump").Count);
+                Assert.True(!agrees || Lines("[ERROR]").Count == 0, string.Join("\n", Lines("[ERROR]").Concat(Lines("[WARN]"))));
+            }
+            finally
+            {
+                PostWalkActionReconciler.SetResourceTrackingAvailabilityForTesting(null, null, null);
+            }
+        }
+
         private static List<GameAction> DeathPenalties(IEnumerable<GameAction> rows)
         {
             return rows.Where(a => a.Type == GameActionType.ReputationPenalty

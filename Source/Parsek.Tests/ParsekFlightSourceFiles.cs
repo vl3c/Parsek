@@ -77,6 +77,7 @@ namespace Parsek.Tests
             "ParsekFlightPlaybackLane.cs",
             "ParsekFlightSpawnHost.cs",
             "ParsekFlightSplitBrancher.cs",
+            "ParsekFlightSplitBrancher.FiredShots.cs",
             "ParsekFlightSurfaceCapture.cs",
             "ParsekFlightSwitchContinuation.cs",
         };

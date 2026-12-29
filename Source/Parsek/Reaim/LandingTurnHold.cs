@@ -54,6 +54,9 @@ namespace Parsek.Reaim
             /// <summary>How much later than recorded the first window reaches the target's edge.</summary>
             public double FirstArrivalShiftSeconds;
 
+            /// <summary>What arriving when the place has come round may cost (<see cref="LandingAim"/>).</summary>
+            public SpeedLimits Limits;
+
             /// <summary>The same for window <paramref name="window"/>, before any wait.</summary>
             internal double ArrivalShiftSeconds(long window)
                 => FirstArrivalShiftSeconds + window * CadenceSeconds

@@ -647,11 +647,12 @@ namespace Parsek.TestCommands
         /// skips its cleanup there (<c>InGameTestRunner.IsolationModeDuringRewatch</c>), and whose
         /// save the visit's own return puts back. A plain far watch has neither, so it refuses.
         /// Also <c>EnterWatchMode</c>, which there only turns and zooms the camera on the ghost
-        /// already watched; its executor refuses any other ghost.
+        /// already watched; its executor refuses any other ghost. And <c>MenusKey</c>, a key the player
+        /// can press there too (F2 clears the screen for a picture).
         /// </summary>
         internal static bool IsAllowedDuringRewatch(string verb)
         {
-            return verb == "RunTests" || verb == "EnterWatchMode";
+            return verb == "RunTests" || verb == "EnterWatchMode" || verb == TestCommandMenusKey.Verb;
         }
 
         /// <summary>

@@ -250,7 +250,8 @@ namespace Parsek
             {
                 source = PartExtentSourceDefault;
                 float extent = GhostPartScale.SpawnHalfExtent(
-                    DefaultPartHalfExtent, GhostPartScale.ResolveFactor(partNode));
+                    DefaultPartHalfExtent, GhostPartScale.ResolveFactor(partNode)
+                        * GhostTestWeightSize.LargestFactor(GhostTestWeightSize.Resolve(partNode)));
                 // A procedural part's own size, never below the default.
                 return ProceduralPartShape.TryReadReach(partNode, out float reach) && reach > extent ? reach : extent;
             }
@@ -1233,7 +1234,8 @@ namespace Parsek
         /// committed tree that co-existed with it at its recorded spot is filtered too
         /// (<see cref="CoexistingTreeSiblingSpawn"/>). A walkback passes the candidate's recorded
         /// UT as <paramref name="candidateUT"/> so a sibling counts only if it already stood at its
-        /// spot at that UT; NaN means the end-of-recording position.</para>
+        /// spot at that UT; NaN means the end-of-recording position. A ship this one stood on is
+        /// filtered only while <paramref name="spawnWorldPos"/> is the recorded place.</para>
         /// </summary>
         internal static (bool overlap, float closestDistance, string blockerName, Vessel blockerVessel) CheckOverlapAgainstLoadedVessels(
             Vector3d spawnWorldPos, SpawnBox spawnBox, float padding,
@@ -1341,7 +1343,14 @@ namespace Parsek
                         other.longitude,
                         other.mainBody.Radius,
                         site ?? "flight-overlap",
-                        candidateUT))
+                        candidateUT,
+                        new SurfacePosition
+                        {
+                            body = other.mainBody.name,
+                            latitude = other.mainBody.GetLatitude(spawnWorldPos),
+                            longitude = other.mainBody.GetLongitude(spawnWorldPos),
+                            altitude = other.mainBody.GetAltitude(spawnWorldPos),
+                        }))
                 {
                     filteredHits++;
                     continue;

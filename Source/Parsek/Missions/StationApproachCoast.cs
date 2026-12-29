@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Parsek.Reaim;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
@@ -25,10 +26,6 @@ namespace Parsek
     /// (<see cref="LoopStationApproachPlan.Coast"/>).</summary>
     internal sealed class StationApproachCoast : IStationCoast
     {
-        /// <summary>The most the aimed coasts may change the ship's speed by, all burns and the arrival
-        /// together: the small rule for aiming at ground and directions (owner, 2026-12-24 11:15).</summary>
-        internal const double MaxCostMetersPerSecond = ShipCoast.MaxCostMetersPerSecond;
-
         /// <summary>A station this close to its recorded place needs no other coast: the hand-over beside it
         /// takes up less than a port's length of a second.</summary>
         internal const double SmallestGapMeters = 30.0;
@@ -44,6 +41,8 @@ namespace Parsek
         private readonly LoopStationApproachPlan plan;
         private readonly BodyRotation body;
         private readonly double lowestRadius;
+        // The most the aimed coasts may change the ship's speed by, all burns and the arrival together.
+        private readonly double mostMetersPerSecond;
         private readonly StationMeetingPoint meeting;
         private readonly TwoBodyOrbit station;
         private readonly TwoBodyOrbit stationThen;
@@ -54,8 +53,10 @@ namespace Parsek
 
         private StationApproachCoast(
             LoopStationApproachPlan plan, in BodyRotation body, double lowestRadius, in StationMeetingPoint meeting,
-            in TwoBodyOrbit station, in TwoBodyOrbit stationThen, Vector3d thenOffset, List<ShipCoast> coasts)
+            in TwoBodyOrbit station, in TwoBodyOrbit stationThen, Vector3d thenOffset, List<ShipCoast> coasts,
+            double mostMetersPerSecond)
         {
+            this.mostMetersPerSecond = mostMetersPerSecond;
             this.plan = plan;
             this.body = body;
             this.lowestRadius = lowestRadius;
@@ -74,7 +75,7 @@ namespace Parsek
         /// </summary>
         internal static StationApproachCoast TryBuild(
             LoopStationApproachPlan plan, in StationMeetingPoint meeting, in StationLiveOrbit live, in BodyRotation body,
-            Recording carrier, double fromUT, RecordingTree tree, out string reason)
+            Recording carrier, double fromUT, RecordingTree tree, out string reason, SpeedLimits limits = default)
         {
             reason = null;
             if (plan == null || plan.AsRecorded || (plan.IsReanchored && !plan.IsTurnedRound) || plan.IsStartDock || carrier?.OrbitSegments == null)
@@ -109,7 +110,7 @@ namespace Parsek
                 return Refuse("no coast before the approach", out reason);
             return new StationApproachCoast(
                 plan, body, live.BodyRadius + (live.BodyHasAtmosphere ? live.BodyAtmosphereDepth : 0.0),
-                meeting, station, then, thenOffset, coasts);
+                meeting, station, then, thenOffset, coasts, limits.Aiming);
         }
 
         private static StationApproachCoast Refuse(string why, out string reason)
@@ -292,12 +293,12 @@ namespace Parsek
                     }
                     p1 += Shift(coast.EndUT);
                     v1 += ShiftRate(coast.EndUT);
-                    if (!ShipCoast.TryAim(p0, v0, start, p1, coast.EndUT, owner.body.GravParameter, out TwoBodyOrbit orbit))
+                    if (!ShipCoast.TryAim(p0, v0, start, p1, coast.EndUT, owner.body.GravParameter, owner.mostMetersPerSecond, out TwoBodyOrbit orbit))
                         return false;
                     orbit.GetStateAtUT(start, out _, out Vector3d from);
                     orbit.GetStateAtUT(coast.EndUT, out _, out Vector3d to);
                     costs += (from - v0).magnitude + (to - v1).magnitude;
-                    if (!(costs <= MaxCostMetersPerSecond) || !StaysUp(coast.First, orbit, start, coast.EndUT, owner.lowestRadius))
+                    if (!(costs <= owner.mostMetersPerSecond) || !StaysUp(coast.First, orbit, start, coast.EndUT, owner.lowestRadius))
                         return false;
                     aimed.Add(BallisticExtrapolator.CreateSegmentStoredFrame(orbit, owner.body.BodyName, start, coast.EndUT));
                 }

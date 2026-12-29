@@ -397,6 +397,40 @@ namespace Parsek.Tests
             Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, double.NaN));
         }
 
+        // catches (EVA-30 PARSEK-FAIL 2026-12-29_0828 and _0940): the first and the last frames of a
+        // kerbal's own ghost have no distance, and the far watch took over a ghost 25 m from the ship.
+        [Fact]
+        public void Takeover_ADistanceNotReadIsNotFar_WhileTheWatchWaitsForOne()
+        {
+            Assert.False(FarWatchDecisions.AsksForTakeover(double.MaxValue, true));
+            Assert.True(FarWatchDecisions.AsksForTakeover(double.MaxValue, false));
+            Assert.True(FarWatchDecisions.AsksForTakeover(190000.0, false));
+            // The render distance alone can be unread while the ship's is a real, far one.
+            Assert.True(FarWatchDecisions.AsksForTakeover(12e6, true));
+            Assert.False(FarWatchDecisions.AsksForTakeover(189999.0, false));
+            Assert.False(FarWatchDecisions.AsksForTakeover(double.NaN, false));
+        }
+
+        // The zone path and the W decision read the same rule.
+        [Fact]
+        public void EveryReaderOfTheShipDistance_TellsUnreadFromFar()
+        {
+            string zone = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.GhostPositioner.cs"));
+            int wait = zone.IndexOf("bool waitsForReading = watchMode.WaitsForWatchDistance(watchCutoffDistance);", StringComparison.Ordinal);
+            int trip = zone.IndexOf("bool cachedCutoffTripped = !waitsForReading", StringComparison.Ordinal);
+            int ask = zone.IndexOf("FarWatchDecisions.AsksForTakeover(activeVesselDistance, waitsForReading)", StringComparison.Ordinal);
+            Assert.True(wait >= 0 && trip > wait && ask > trip);
+
+            string flight = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.cs"));
+            Assert.Contains("!FarWatchDecisions.IsUnknownDistance(gs.lastDistance)",
+                FarWatchSource.Body(flight, "internal double GhostDistanceToShipForFarWatch(int index)"));
+            // A ghost with no reading never starts a far watch; the near entry then refuses it.
+            Assert.Equal(FarWatchWatchRequest.NearWatch, FarWatchDecisions.DecideWatchRequest(
+                FarWatchState.Idle, false, true, false, true, double.NaN, true));
+            Assert.Equal(FarWatchWatchRequest.RefusedNoReading, FarWatchDecisions.DecideWatchRequest(
+                FarWatchState.Following, true, true, false, true, double.NaN, true));
+        }
+
         [Fact]
         public void HandBack_Under150Km_NeverForAnotherBody()
         {

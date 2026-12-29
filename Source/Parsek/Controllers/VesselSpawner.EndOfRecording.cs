@@ -25,7 +25,8 @@ namespace Parsek
         /// <paramref name="spawningRecording"/> is given) vessels of other members of the same
         /// committed tree that stood beside it in the recording, and, for an EVA kerbal or placed
         /// ground part, a vessel of an earlier committed tree already standing there when it was
-        /// recorded (<see cref="CoexistingTreeSiblingSpawn"/>). Only same-body surface
+        /// recorded, and the ships a ship stood on or beside when it ended on another ship's deck
+        /// (<see cref="CoexistingTreeSiblingSpawn"/>). Only same-body surface
         /// vessels are returned — orbital/flying vessels do not constrain a ground footprint.
         ///
         /// <paramref name="includeLoadedVessels"/> false leaves out vessels loaded into
@@ -36,22 +37,32 @@ namespace Parsek
         /// <paramref name="spawnFootprint"/> known: each vessel near the spawn is sized too
         /// (<see cref="ReadStandingFootprint"/>), and an exemption is resolved out to where the two
         /// ships could meet, so a wide ship recorded beside its tree sibling stays there.
+        ///
+        /// <paramref name="stoodOn"/> takes the ships left out because this one stood on or beside
+        /// them: that holds at the recorded place only (<paramref name="spawnAlt"/> is its height),
+        /// so a search for another place needs them back (<see cref="ResolveLandedDeOverlap"/>).
         /// </summary>
         internal static List<LandedSpot> GatherExistingLandedVesselPositions(
             CelestialBody body, uint excludePid, Recording spawningRecording = null,
             double spawnLat = double.NaN, double spawnLon = double.NaN,
             double exemptionRangeMeters = double.NaN,
             bool includeLoadedVessels = true,
-            LandedFootprint spawnFootprint = default)
+            LandedFootprint spawnFootprint = default,
+            double spawnAlt = double.NaN,
+            List<LandedSpot> stoodOn = null)
         {
             var result = new List<LandedSpot>();
             if (body == null)
                 return result;
+            SurfacePosition? spawnPlace = double.IsNaN(spawnLat + spawnLon + spawnAlt)
+                ? (SurfacePosition?)null
+                : new SurfacePosition { body = body.name, latitude = spawnLat, longitude = spawnLon, altitude = spawnAlt };
 
             int loadedCount = 0;
             int protoCount = 0;
             int siblingCount = 0;
             int otherTreeCount = 0;
+            int stoodOnShipCount = 0;
             int unresolvedFarCount = 0;
             int skippedLoadedCount = 0;
             try
@@ -71,18 +82,23 @@ namespace Parsek
                         if (SpawnCollisionDetector.ShouldSkipVesselType(v.vesselType)) continue;
                         LandedFootprint footprint = ReadStandingFootprint(
                             v.protoVessel, v.latitude, v.longitude, spawnLat, spawnLon, body.Radius, spawnFootprint);
+                        var spot = new LandedSpot(v.latitude, v.longitude, footprint);
                         if (spawningRecording != null
                             && WithinExemptionRange(spawnLat, spawnLon, v.latitude, v.longitude,
                                 body.Radius, ExemptionRange(exemptionRangeMeters, spawnFootprint, footprint),
-                                ref unresolvedFarCount)
-                            && CountExemption(CoexistingTreeSiblingSpawn.ResolveExemption(
+                                ref unresolvedFarCount))
+                        {
+                            OverlapExemptionScope scope = CoexistingTreeSiblingSpawn.ResolveExemption(
                                 spawningRecording, v.persistentId,
                                 v.id.ToString("N", CultureInfo.InvariantCulture),
                                 Recording.ResolveLocalizedName(v.vesselName),
                                 body.name, v.latitude, v.longitude, body.Radius,
-                                "landed-de-overlap"), ref siblingCount, ref otherTreeCount))
-                            continue;
-                        result.Add(new LandedSpot(v.latitude, v.longitude, footprint));
+                                "landed-de-overlap", spawnPlace: spawnPlace);
+                            if (scope == OverlapExemptionScope.StoodOnShip) stoodOn?.Add(spot);
+                            if (CountExemption(scope, ref siblingCount, ref otherTreeCount, ref stoodOnShipCount))
+                                continue;
+                        }
+                        result.Add(spot);
                         loadedCount++;
                     }
                 }
@@ -102,18 +118,23 @@ namespace Parsek
                         if (!ProtoVesselIsOnSameBodySurface(pv, body)) continue;
                         LandedFootprint footprint = ReadStandingFootprint(
                             pv, pv.latitude, pv.longitude, spawnLat, spawnLon, body.Radius, spawnFootprint);
+                        var spot = new LandedSpot(pv.latitude, pv.longitude, footprint);
                         if (spawningRecording != null
                             && WithinExemptionRange(spawnLat, spawnLon, pv.latitude, pv.longitude,
                                 body.Radius, ExemptionRange(exemptionRangeMeters, spawnFootprint, footprint),
-                                ref unresolvedFarCount)
-                            && CountExemption(CoexistingTreeSiblingSpawn.ResolveExemption(
+                                ref unresolvedFarCount))
+                        {
+                            OverlapExemptionScope scope = CoexistingTreeSiblingSpawn.ResolveExemption(
                                 spawningRecording, pv.persistentId,
                                 VesselLaunchIdentity.ReadLaunchGuid(pv),
                                 Recording.ResolveLocalizedName(pv.vesselName),
                                 body.name, pv.latitude, pv.longitude, body.Radius,
-                                "landed-de-overlap"), ref siblingCount, ref otherTreeCount))
-                            continue;
-                        result.Add(new LandedSpot(pv.latitude, pv.longitude, footprint));
+                                "landed-de-overlap", spawnPlace: spawnPlace);
+                            if (scope == OverlapExemptionScope.StoodOnShip) stoodOn?.Add(spot);
+                            if (CountExemption(scope, ref siblingCount, ref otherTreeCount, ref stoodOnShipCount))
+                                continue;
+                        }
+                        result.Add(spot);
                         protoCount++;
                     }
                 }
@@ -129,6 +150,7 @@ namespace Parsek
             ParsekLog.Verbose("Spawner",
                 $"GatherExistingLandedVesselPositions: body={body.name} excludePid={excludePid} " +
                 $"loaded={loadedCount} proto={protoCount} coexistingTreeSiblings={siblingCount} otherTreeStanding={otherTreeCount} " +
+                $"stoodOnShip={stoodOnShipCount} " +
                 $"beyondExemptionRange={unresolvedFarCount} " +
                 (includeLoadedVessels ? "" : $"skippedLoaded={skippedLoadedCount} ") +
                 $"total={result.Count}");
@@ -222,10 +244,11 @@ namespace Parsek
         }
 
         internal static bool CountExemption(
-            OverlapExemptionScope scope, ref int sameTreeCount, ref int otherTreeCount)
+            OverlapExemptionScope scope, ref int sameTreeCount, ref int otherTreeCount, ref int stoodOnShipCount)
         {
             if (scope == OverlapExemptionScope.SameTree) sameTreeCount++;
             else if (scope == OverlapExemptionScope.OtherTree) otherTreeCount++;
+            else if (scope == OverlapExemptionScope.StoodOnShip) stoodOnShipCount++;
             return scope != OverlapExemptionScope.None;
         }
 
@@ -777,13 +800,58 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The de-overlap of a landed or splashed spawn, shared by the end-of-recording and the Space
+        /// Center spawn: gathers the other ships and asks <see cref="ResolveLandedDeOverlap"/>.
+        /// </summary>
+        internal static SpawnCollisionDetector.DeOverlapResult DeOverlapLandedSpawn(
+            CelestialBody body, Recording rec, double lat, double lon, double alt,
+            LandedFootprint footprint, bool includeLoadedVessels, out int existingCount)
+        {
+            // excludePid 0: the craft-baked VesselPersistentId is shared by every delivery of
+            // the same craft, so excluding it would drop the very vessels to de-overlap from.
+            var stoodOn = new List<LandedSpot>();
+            List<LandedSpot> existing = GatherExistingLandedVesselPositions(
+                body, 0u, rec, lat, lon,
+                SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters,
+                includeLoadedVessels: includeLoadedVessels,
+                spawnFootprint: footprint,
+                spawnAlt: alt,
+                stoodOn: stoodOn);
+            existingCount = existing.Count;
+            return ResolveLandedDeOverlap(lat, lon, existing, stoodOn, body.Radius, footprint);
+        }
+
+        /// <summary>
+        /// Where a landed spawn goes: its own place when no ship of <paramref name="existing"/> is in
+        /// the way, else the nearest place clear of those AND of <paramref name="stoodOn"/>. The ships
+        /// it stood on or beside are no obstacle at the recorded place and are one everywhere else.
+        /// Pure.
+        /// </summary>
+        internal static SpawnCollisionDetector.DeOverlapResult ResolveLandedDeOverlap(
+            double lat, double lon, List<LandedSpot> existing, List<LandedSpot> stoodOn,
+            double bodyRadius, LandedFootprint footprint)
+        {
+            SpawnCollisionDetector.DeOverlapResult atEnd = SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(
+                lat, lon, existing, SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters, bodyRadius, footprint);
+            if (!atEnd.Nudged || stoodOn.Count == 0)
+                return atEnd;
+            var all = new List<LandedSpot>(existing);
+            all.AddRange(stoodOn);
+            SpawnCollisionDetector.DeOverlapResult aside = SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(
+                lat, lon, all, SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters, bodyRadius, footprint);
+            aside.NudgedForSize = atEnd.NudgedForSize;
+            return aside;
+        }
+
+        /// <summary>
         /// Nudges a landed or splashed end-of-recording spawn clear of every unloaded
-        /// same-body landed vessel (<see cref="SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn"/>,
+        /// same-body landed vessel (<see cref="DeOverlapLandedSpawn"/>,
         /// <see cref="SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters"/>), the Space
         /// Center's de-overlap with loaded vessels left out (they stay with
         /// <see cref="CheckSpawnCollisions"/>). Exemptions are the gather's: the recording's own
-        /// tree siblings that stood beside it, and the earlier-tree vessel an EVA kerbal or
-        /// placed part was recorded next to. A nudged spawn re-runs its floor at the new spot
+        /// tree siblings that stood beside it, the earlier-tree vessel an EVA kerbal or placed part
+        /// was recorded next to, and, at the recorded place only, the ship this one stood on. A
+        /// nudged spawn re-runs its floor at the new spot
         /// (<see cref="ReFloorNudgedSurfaceSpawnAltitude"/>) so a slope or a shallower sea floor
         /// neither buries it nor leaves it in the air.
         /// </summary>
@@ -791,22 +859,10 @@ namespace Parsek
             Recording rec, int index, CelestialBody body,
             ref double spawnLat, ref double spawnLon, ref double spawnAlt)
         {
-            // excludePid 0: the craft-baked VesselPersistentId is shared by every delivery of
-            // the same craft, so excluding it would drop the very vessels to de-overlap from.
             LandedFootprint footprint = ResolveSpawnFootprint(
                 rec, rec.VesselSnapshot, LastPointOrNull(rec), spawnLat, spawnLon);
-            var existingLanded = GatherExistingLandedVesselPositions(
-                body, 0u, rec, spawnLat, spawnLon,
-                SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters,
-                includeLoadedVessels: false,
-                spawnFootprint: footprint);
-            var deOverlap = SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(
-                spawnLat,
-                spawnLon,
-                existingLanded,
-                SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters,
-                body.Radius,
-                footprint);
+            var deOverlap = DeOverlapLandedSpawn(body, rec, spawnLat, spawnLon, spawnAlt, footprint,
+                includeLoadedVessels: false, existingCount: out int existingLanded);
             // Rate-limited per recording: a spawn the bounding-box check holds re-runs this
             // every frame until it clears or gives up.
             string rateKey = "eor-de-overlap|" + index.ToString(CultureInfo.InvariantCulture)
@@ -815,7 +871,7 @@ namespace Parsek
             {
                 ParsekLog.VerboseRateLimited("Spawner", rateKey,
                     FormatEndOfRecordingDeOverlapLine(index, rec.VesselName, deOverlap,
-                        existingLanded.Count, spawnLat, spawnLon, spawnAlt, spawnAlt));
+                        existingLanded, spawnLat, spawnLon, spawnAlt, spawnAlt));
                 return;
             }
 
@@ -825,7 +881,7 @@ namespace Parsek
                 "end-of-recording-de-overlap");
             ParsekLog.InfoRateLimited("Spawner", rateKey,
                 FormatEndOfRecordingDeOverlapLine(index, rec.VesselName, deOverlap,
-                    existingLanded.Count, spawnLat, spawnLon, spawnAlt, nudgedAlt));
+                    existingLanded, spawnLat, spawnLon, spawnAlt, nudgedAlt));
             spawnLat = deOverlap.Latitude;
             spawnLon = deOverlap.Longitude;
             spawnAlt = nudgedAlt;
@@ -993,7 +1049,8 @@ namespace Parsek
             {
                 if (rec.VesselSnapshot != null)
                 {
-                    int stripped = VesselSnapshotOps.StripAllCrewFromSnapshot(rec.VesselSnapshot);
+                    int stripped = VesselSnapshotOps.StripAllCrewFromSnapshot(rec.VesselSnapshot)
+                        + FrozenCrewSnapshot.Drop(rec.VesselSnapshot, name => true).Count;
                     ParsekLog.Info("Spawner",
                         $"Stripped {stripped} crew from spawn snapshot for destroyed recording " +
                         $"#{index} ({rec.VesselName}) — prevents crew death on spawn");
@@ -1579,7 +1636,8 @@ namespace Parsek
 
             // Safety net: clamp altitude for surface terminal states.
             // SPLASHED: the recorded depth, never above sea level and never into the sea floor
-            // (owner ruling 2026-11-17, ResolveSplashedSpawnAltitude).
+            // (owner ruling 2026-11-17), unless it stood on a ship that is still there
+            // (ResolveSplashedEndAltitude).
             // LANDED: trust the recorded altitude (it's where the vessel came to rest — the
             // terminal state proves it had settled). Only push UP if the recorded altitude is
             // below its recorded height over the current PQS terrain (the surface has shifted
@@ -1592,7 +1650,7 @@ namespace Parsek
             if (rec.TerminalStateValue == TerminalState.Splashed)
             {
                 double seaFloor = TryReadSeaFloorAltitude(endpointBodyName, lat, lon);
-                alt = ResolveSplashedSpawnAltitude(alt, seaFloor, index, rec.VesselName, "endpoint");
+                alt = ResolveSplashedEndAltitude(rec, endpointBodyName, lat, lon, alt, seaFloor, index, "endpoint");
             }
             else if (rec.TerminalStateValue == TerminalState.Landed)
             {
@@ -1675,6 +1733,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The altitude of a Splashed ship about to be put at the end of its recording, for every
+        /// spawn path: its recorded height when it stands there on a ship that is still there and has
+        /// not moved (stock calls a ship on a floating ship Splashed too,
+        /// <c>Part.LandedCollisionChecks</c>), else <see cref="ResolveSplashedSpawnAltitude"/>. The
+        /// overlap exemption asks the same question of the same place
+        /// (<see cref="CoexistingTreeSiblingSpawn.ClassifyPlaceOnShip"/>), so the two agree. A place the
+        /// ship is moved aside or walked back to is not the end and takes the plain rule. Stock loads
+        /// such a ship where it is saved: <c>Vessel.Load</c> and <c>GoOffRails</c> correct the height
+        /// of a Landed ship only.
+        /// </summary>
+        internal static double ResolveSplashedEndAltitude(
+            Recording rec, string bodyName, double lat, double lon, double alt, double seaFloorAltitude,
+            int index, string site)
+        {
+            var place = new SurfacePosition { body = bodyName, latitude = lat, longitude = lon, altitude = alt };
+            return CoexistingTreeSiblingSpawn.StandsOnShipStillThere(rec, place, site)
+                ? alt
+                : ResolveSplashedSpawnAltitude(alt, seaFloorAltitude, index, rec.VesselName, site);
+        }
+
+        /// <summary>
         /// The SPLASHED spawn altitude rule (owner ruling 2026-11-17, replacing #313's
         /// sea-level floor): a Splashed end spawns at its RECORDED depth, as its ghost replays
         /// it, so a submarine that ended 50 m down appears 50 m down and ghost and vessel agree.
@@ -1686,7 +1765,8 @@ namespace Parsek
         /// appear under water; a kerbal there now swims up from where he was recorded, which is
         /// what the ghost showed, and the floor keeps the case that can hurt (a spot shallower
         /// than the recorded depth after a walkback, a de-overlap nudge or a terrain change).
-        /// Shared by the endpoint, the collision walkback, the de-overlap and the chain tip.
+        /// The rule of the collision walkback and the de-overlap; the endpoint and the chain tip ask
+        /// <see cref="ResolveSplashedEndAltitude"/> first.
         /// </summary>
         internal static double ResolveSplashedSpawnAltitude(
             double alt, double seaFloorAltitude, int index, string vesselName, string site)
@@ -1846,55 +1926,6 @@ namespace Parsek
             lon = endpointLon;
             alt = endpointAlt;
             return SpawnCoordinateSource.EndpointNoSnapshotPosition;
-        }
-
-        /// <summary>
-        /// Fires a top-down <see cref="Physics.Raycast"/> at <paramref name="lat"/>/<paramref name="lon"/>
-        /// to find the true surface altitude — including mesh objects the PQS terrain
-        /// query cannot see. Returns <see cref="double.NaN"/> if no collider is hit
-        /// (target area not loaded, space, etc.). It hits ships and kerbals too, so it serves
-        /// only the height stored under a packed vessel at its recording's end; a spawn looks
-        /// for its ground with <see cref="CastDownOntoScenery"/>.
-        /// </summary>
-        internal static double TryFindSurfaceAltitudeViaRaycast(
-            CelestialBody body, double lat, double lon, double startAltAboveSurface)
-        {
-            if (body == null)
-            {
-                ParsekLog.Verbose("Spawner",
-                    "TryFindSurfaceAltitudeViaRaycast: null body — returning NaN");
-                return double.NaN;
-            }
-
-            double originAlt = startAltAboveSurface + SurfaceRaycastOriginOffsetMeters;
-            Vector3d originWorld = body.GetWorldSurfacePosition(lat, lon, originAlt);
-            Vector3d upAxis = body.GetSurfaceNVector(lat, lon);
-
-            RaycastHit hit;
-            bool didHit = Physics.Raycast(
-                (Vector3)originWorld,
-                -(Vector3)upAxis,
-                out hit,
-                SurfaceRaycastMaxDistanceMeters,
-                SurfaceRaycastLayerMask,
-                QueryTriggerInteraction.Ignore);
-
-            if (!didHit)
-            {
-                ParsekLog.VerboseRateLimited("Spawner", "walkback-raycast-miss",
-                    $"TryFindSurfaceAltitudeViaRaycast: no hit at " +
-                    $"lat={lat.ToString("F6", System.Globalization.CultureInfo.InvariantCulture)} " +
-                    $"lon={lon.ToString("F6", System.Globalization.CultureInfo.InvariantCulture)} " +
-                    $"(origin alt={originAlt.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}) — returning NaN");
-                return double.NaN;
-            }
-
-            double hitAlt = FlightGlobals.getAltitudeAtPos((Vector3d)hit.point, body);
-            ParsekLog.VerboseRateLimited("Spawner", "walkback-raycast-hit",
-                $"TryFindSurfaceAltitudeViaRaycast: hit at alt={hitAlt.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} " +
-                $"(distance={hit.distance.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}m, " +
-                $"collider={(hit.collider != null ? hit.collider.name : "<null>")})");
-            return hitAlt;
         }
 
         /// <summary>

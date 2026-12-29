@@ -652,6 +652,20 @@ namespace Parsek.Tests
                 MapRenderTrace.ReconcileLineState(intent, "False", "(no-renderer)"));
         }
 
+        // catches: a decision that only logs its bounds passing them on as the bounds of the line.
+        [Fact]
+        public void LineIntent_KeepsTheStartOfTheBounds_ForACoveredClockOnly()
+        {
+            MapRenderTrace.ForceEnabledForTesting = true;
+            MapRenderTrace.FrameCounterOverrideForTesting = () => 77;
+            foreach (MapRenderTrace.RenderWindowCoverage coverage in System.Enum.GetValues(typeof(MapRenderTrace.RenderWindowCoverage)))
+            {
+                MapRenderTrace.RecordLineIntent(4711u, true, "NONE", "test", coverage, coveredFromUT: 1000.0);
+                Assert.True(MapRenderTrace.TryGetFreshLineIntent("4711", 77, out MapRenderTrace.LineRenderIntent intent));
+                Assert.Equal(coverage == MapRenderTrace.RenderWindowCoverage.Inside ? 1000.0 : double.NaN, intent.LitFromUT);
+            }
+        }
+
         [Fact]
         public void RecordLineIntent_Disabled_DoesNotStore()
         {

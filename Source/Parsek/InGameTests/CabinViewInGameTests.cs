@@ -17,10 +17,10 @@ namespace Parsek.InGameTests
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "The interior of every loaded crew part builds with its crew and without a script, a collider or a live camera")]
+            Description = "The interior of every loaded crew part builds with its crew and without a script, a collider or a live camera, and can be seen by its second kerbal too")]
         public IEnumerator EveryInteriorBuilds()
         {
-            int built = 0, instruments = 0;
+            int built = 0, instruments = 0, switched = 0;
             var seen = new HashSet<string>();
             foreach (AvailablePart info in PartLoader.LoadedPartsList)
             {
@@ -38,6 +38,11 @@ namespace Parsek.InGameTests
                     InGameAssert.AreEqual(0, cabin.InteriorRoot.GetComponentsInChildren<Collider>(true).Length, interior + ": colliders");
                     foreach (Camera camera in cabin.InteriorRoot.GetComponentsInChildren<Camera>(true))
                         InGameAssert.IsTrue(!camera.enabled, interior + ": a camera is on");
+                    if (cabin.HasFigureIn(0) && cabin.HasFigureIn(1))
+                    {
+                        SwitchEyes(cabin, spec);
+                        switched++;
+                    }
                     string shown = cabin.DescribeInstruments();
                     if (shown.Length > 0) instruments++;
                     built++;
@@ -48,9 +53,23 @@ namespace Parsek.InGameTests
                 }
                 yield return null;
             }
-            ParsekLog.Info("TestRunner", string.Format(IC, "CabinView interiors: built={0} withInstruments={1}", built, instruments));
+            ParsekLog.Info("TestRunner", string.Format(IC, "CabinView interiors: built={0} withInstruments={1} eyesSwitched={2}", built, instruments, switched));
             InGameAssert.IsTrue(built >= 10, "interiors built: " + built);
             InGameAssert.IsTrue(instruments > 0, "no interior has an instrument");
+            InGameAssert.IsTrue(switched > 0, "no interior has two kerbals to look from");
+        }
+
+        // V from one kerbal of a cabin to the next and back: the eye moves, and only the head looked from is missing.
+        private static void SwitchEyes(GhostCabin cabin, GhostCabinSpec spec)
+        {
+            Transform part = cabin.InteriorRoot.parent;
+            cabin.Place(part, Quaternion.identity, out Vector3 first, out _, out _, out _);
+            InGameAssert.IsTrue(cabin.HeadHidden(0) && !cabin.HeadHidden(1), cabin.InteriorName + ": the first kerbal's head is the one left out");
+            InGameAssert.IsTrue(cabin.TryUseEyesOf(spec.From(1)), cabin.InteriorName + ": the second kerbal has eyes");
+            cabin.Place(part, Quaternion.identity, out Vector3 second, out _, out _, out _);
+            InGameAssert.IsTrue(!cabin.HeadHidden(0) && cabin.HeadHidden(1), cabin.InteriorName + ": the second kerbal's head is the one left out");
+            InGameAssert.IsTrue(Vector3.Distance(first, second) > 0.1f, cabin.InteriorName + ": the eye did not move");
+            InGameAssert.IsTrue(cabin.TryUseEyesOf(spec) && cabin.HeadHidden(0) && !cabin.HeadHidden(1), cabin.InteriorName + ": back to the first kerbal");
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,

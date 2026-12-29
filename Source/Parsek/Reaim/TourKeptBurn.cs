@@ -12,10 +12,6 @@ namespace Parsek.Reaim
     /// </summary>
     internal sealed class TourKeptBurn
     {
-        /// <summary>A burn this strong is no correction that the aim of an arc makes up for, m/s: the corrections of recorded
-        /// flights go up to 484, their big burns begin at 840.</summary>
-        internal const double LeastSpeed = 700.0;
-
         /// <summary>Two burns with less than this share of the arc between them are one.</summary>
         private const double OneBurnShare = 0.02;
         /// <summary>The share of its arc's time there has to be on both sides of it.</summary>
@@ -42,11 +38,11 @@ namespace Parsek.Reaim
         internal double MostShareBefore => 0.5 + 0.5 * Share;
 
         /// <summary>
-        /// The strongest burn on an arc of these orbits, one per orbit flown, when it is a big one; else null. Other big ones on
+        /// The strongest burn on an arc of these orbits, one per orbit flown, when it is a big one (<see cref="SpeedLimits.KeptBurn"/>); else null. Other big ones on
         /// the same arc go to <paramref name="notKept"/>, each with the reason. Pure.
         /// </summary>
         internal static TourKeptBurn Read(IReadOnlyList<OrbitSegment> orbits, double endUT, double mu,
-            Func<List<OrbitSegment>, double, TourArc> arcOf, List<string> notKept)
+            Func<List<OrbitSegment>, double, TourArc> arcOf, List<string> notKept, SpeedLimits limits = default)
         {
             TourKeptBurn strongest = null;
             void NotKept(TourKeptBurn burn, string why) => notKept?.Add(burn + ": " + why);
@@ -57,7 +53,7 @@ namespace Parsek.Reaim
                 while (last + 1 < orbits.Count && orbits[last + 1].startUT - orbits[last].startUT < shortest)
                     last++;
                 TourKeptBurn burn = Between(orbits, first - 1, last, mu);
-                if (burn != null && burn.Speed >= LeastSpeed)
+                if (burn != null && burn.Speed >= limits.KeptBurn)
                 {
                     burn.Before = arcOf(Range(orbits, 0, first), burn.UT);
                     burn.After = arcOf(Range(orbits, last, orbits.Count - last), endUT);

@@ -94,11 +94,15 @@ class ForgedPresetFamilyTests(unittest.TestCase):
         # The flights of several ships are named after the moon a probe goes to, and all of them together.
         probes = _read(os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", "ProbesToJool.cs"))
         together = re.search(r"\bAll = \"([a-z0-9-]+)\"", probes).group(1)
-        stock = self._flights("ForgedFlights") | {together} | {
+        retouched = _read(os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", "RetouchedFlights.cs"))
+        stock = self._flights("ForgedFlights") | {together} | set(
+            re.findall(r"internal const string \w+ = \"([a-z0-9-]+)\"", retouched)) | {
             "carrier-probe-" + moon.lower() for moon in re.findall(r"\bMoon = \"(\w+)\"", probes)}
         # prefix -> (flights, install)
         packs = {"forged-opm-": (self._flights("OuterPlanetsFlights"), "modded-planets"),
-                 "forged-mpe-": (self._flights("MinorPlanetsFlights"), "modded-minor-planets")}
+                 "forged-mpe-": (self._flights("MinorPlanetsFlights"), "modded-minor-planets"),
+                 # The stock flights again, in a system 2.5 times larger.
+                 "forged-x25-": (stock, "modded-rescale")}
         self.assertTrue(stock and all(flights for flights, _ in packs.values()))
         for prefix in packs:
             self.assertFalse([n for n in stock if ("forged-" + n).startswith(prefix)],
@@ -116,7 +120,11 @@ class ForgedPresetFamilyTests(unittest.TestCase):
             install = re.search(r"(?m)^instanceProfile\s*=\s*\"([^\"]*)\"", text).group(1)
             prefix = next((p for p in packs if preset.startswith(p)), "forged-")
             flights, needs = packs.get(prefix, (stock, None))
-            self.assertIn(preset[len(prefix):], flights, name)
+            flight = preset[len(prefix):]
+            if flights is stock and flight.startswith("old-route-"):
+                # The same flight in a save that already holds its route (ForgedSave.OldRoute).
+                flight = flight[len("old-route-"):]
+            self.assertIn(flight, flights, name)
             if needs:
                 self.assertEqual(needs, install, name)
             else:

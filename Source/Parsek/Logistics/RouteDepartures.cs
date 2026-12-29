@@ -23,7 +23,7 @@ namespace Parsek.Logistics
                 home.Add(new LaunchAtHome { LaunchUT = held.LaunchUT, LastLaunchUT = held.LaunchUT, WithinSeconds = within });
             if (route.NextLaunchHeld && ut >= route.NextLaunchUT)
                 home.Add(new LaunchAtHome { LaunchUT = route.NextLaunchUT, LastLaunchUT = route.NextLaunchUT, WithinSeconds = within });
-            home.AddRange(route.LaunchesAtHome ?? new List<LaunchAtHome>());
+            home.AddRange(route.LaunchesHomeToTell ?? new List<LaunchAtHome>());
             home.RemoveAll(h => !(h.LaunchUT <= ut));
             return home;
         }

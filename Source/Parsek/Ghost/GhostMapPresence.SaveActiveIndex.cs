@@ -344,7 +344,11 @@ namespace Parsek
                 if (v == FlightGlobals.ActiveVessel)
                     FlightGlobals.RemoveVessel(v);
                 else
-                    v.Die();
+                {
+                    BeginGhostTeardown();
+                    try { v.Die(); }
+                    finally { EndGhostTeardown(); }
+                }
             }
         }
 

@@ -25,7 +25,7 @@ namespace Parsek
             string last = trip.Moons[trip.Moons.Length - 1];
             if (!EndsAt(trip, last))
                 return null;
-            MoonTurn moon = TurnToMoon(trip, pieces, request.Bodies, out refusal, out reason, stops, endsAt: last);
+            MoonTurn moon = TurnToMoon(trip, pieces, request.Bodies, out refusal, out reason, stops, endsAt: last, limits: request.Limits);
             if (moon == null)
                 return null;
             refusal = LaunchRefusals.FliesOnBeside;

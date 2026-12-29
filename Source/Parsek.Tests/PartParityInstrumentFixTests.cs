@@ -93,6 +93,24 @@ namespace Parsek.Tests
             Assert.Equal("colorchanger-leak-repaired:2", PartParityColorChangerLeakRepair.Flag(2));
         }
 
+        /// <summary>A part with two lamps shares one block: the cabin's glow on the cabin's own windows is no
+        /// leak of the headlights, and on the headlights it is.</summary>
+        [Fact]
+        public void ColourChangerLeak_TwoLampsOnOnePart()
+        {
+            double[] lit = { 1.0, 1.0, 1.0, 1.0 }, dark = { 0.0, 0.0, 0.0, 1.0 }, neverWrote = { 0.0, 0.0, 0.0, 0.0 };
+            double[] Due(params double[][] owners) => PartParityColorChangerLeakRepair.Due(owners, 2, dark);
+            Assert.False(PartParityColorChangerLeakRepair.IsLeak(lit, lit, Due(lit)));
+            Assert.True(PartParityColorChangerLeakRepair.IsLeak(lit, lit, Due(dark)));
+            Assert.True(PartParityColorChangerLeakRepair.IsLeak(lit, lit, Due()));
+            Assert.True(PartParityColorChangerLeakRepair.IsLeak(lit, lit, Due(neverWrote)));
+            // One colour changer alone, the stock case: only surfaces outside its list are repaired.
+            Assert.True(PartParityColorChangerLeakRepair.IsLeak(lit, lit, PartParityColorChangerLeakRepair.Due(new double[0][], 1, dark)));
+            Assert.False(PartParityColorChangerLeakRepair.IsLeak(dark, dark, PartParityColorChangerLeakRepair.Due(new[] { lit }, 1, dark)));
+            // Two lamps that list one wall: whichever wrote last is what the player sees.
+            Assert.False(PartParityColorChangerLeakRepair.IsLeak(lit, lit, Due(dark, lit)));
+        }
+
         private static string Src(string file)
             => SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine("..", "..", "..", "..", "..", "Source", "Parsek", "TestCommands", file)));
 

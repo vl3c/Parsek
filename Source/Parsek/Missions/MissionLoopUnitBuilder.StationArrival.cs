@@ -442,7 +442,7 @@ namespace Parsek
             MoonArrivalAim aim = MoonArrivalAim.AimAtTheMoon(planet, moon, arrivalUT,
                 toStation ? MoonArrivalAim.MoonPart.StaysWithStation
                     : touched.Contains(moon) ? MoonArrivalAim.MoonPart.TurnsWithGround : MoonArrivalAim.MoonPart.TurnsWithPath,
-                request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices, request.Bodies, out reason);
+                request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices, request.Bodies, request.Limits, out reason);
             if (aim == null)
                 return null;
             if (toStation)

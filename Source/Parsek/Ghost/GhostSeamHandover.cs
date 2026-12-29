@@ -25,6 +25,7 @@ namespace Parsek
         TimeOverlap,
         NoStartSnapshot,
         SnapshotDiffers,
+        JointTurnsDiffer,
         // The ghosts at the seam (GhostSeamHandover.DecideLive).
         PredecessorNotBuilt,
         PredecessorStillPlaying,
@@ -53,6 +54,9 @@ namespace Parsek
         public double gapSeconds;
         public bool bothHaveStartSnapshots;
         public bool snapshotsEqual;
+        // A docked part turns in the successor that never turns in the predecessor, whose ghost
+        // therefore has no joint for it (JointTurn.CoveredBy).
+        public bool newJointTurns;
     }
 
     /// <summary>What <see cref="GhostSeamHandover.DecideLive"/> reads of the predecessor's ghost.</summary>
@@ -106,6 +110,7 @@ namespace Parsek
             if (double.IsNaN(f.gapSeconds) || f.gapSeconds > MaxSeamGapSeconds) return GhostSeamRefusal.TimeGap;
             if (f.gapSeconds < -MaxSeamGapSeconds) return GhostSeamRefusal.TimeOverlap;
             if (!f.bothHaveStartSnapshots) return GhostSeamRefusal.NoStartSnapshot;
+            if (f.newJointTurns) return GhostSeamRefusal.JointTurnsDiffer;
             if (!f.snapshotsEqual) return GhostSeamRefusal.SnapshotDiffers;
             return GhostSeamRefusal.None;
         }
@@ -142,6 +147,7 @@ namespace Parsek
                 case GhostSeamRefusal.TimeOverlap: return "time-overlap";
                 case GhostSeamRefusal.NoStartSnapshot: return "no-start-snapshot";
                 case GhostSeamRefusal.SnapshotDiffers: return "snapshot-differs";
+                case GhostSeamRefusal.JointTurnsDiffer: return "joint-turns-differ";
                 case GhostSeamRefusal.PredecessorNotBuilt: return "predecessor-not-built";
                 case GhostSeamRefusal.PredecessorStillPlaying: return "predecessor-still-playing";
                 case GhostSeamRefusal.PredecessorSnapshotReplaced: return "predecessor-snapshot-replaced";

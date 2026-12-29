@@ -21,7 +21,8 @@ namespace Parsek.Tests.LoopRules
         internal sealed class Example
         {
             internal string Name, Flight;
-            internal bool OuterPlanets;
+            /// <summary>The planets it is flown among; stock's when nothing is said.</summary>
+            internal Func<LoopWorld> World = () => LoopWorld.Stock();
             /// <summary>Of the page's stations, metres, in order; NaN: as forged.</summary>
             internal double[] Heights = new double[0];
             internal Func<Stop[]> Stops;
@@ -32,10 +33,13 @@ namespace Parsek.Tests.LoopRules
         private static Stop Pad() => Stop.Ground("Kerbin", -0.0972, -74.5577);
         private static Stop St(string body, double km) => Stop.Station(body, body, km * 1e3);
         private static Stop Base(string body) => Stop.AtBase(body + " Base", body);
-        private static Example Outer(string name, params Func<Stop>[] stops)
-            => new Example { Name = name, OuterPlanets = true, Stops = () => stops.Select(s => s()).ToArray() };
+        private static Example Among(Func<LoopWorld> world, string name, params Func<Stop>[] stops)
+            => new Example { Name = name, World = world, Stops = () => stops.Select(s => s()).ToArray() };
+        private static Example Outer(string name, params Func<Stop>[] stops) => Among(() => OuterPlanetsTable.World(), name, stops);
+        private static Example Larger(string name, params Func<Stop>[] stops) => Among(() => RescaledTable.World(RescaledTable.TwoAndAHalf), name + ", 2.5x", stops);
+        private static Example Jnsq(string name, params Func<Stop>[] stops) => Among(() => JnsqTable.World(), name + ", JNSQ", stops);
 
-        private static readonly Example[] OuterExamples =
+        private static readonly Example[] OtherSystems =
         {
             Outer("KSC to Sarnus station", Pad, () => St("Sarnus", 2000)),
             Outer("KSC straight to Tekto base, without an orbit", Pad, () => Base("Tekto")),
@@ -50,13 +54,24 @@ namespace Parsek.Tests.LoopRules
             Outer("KSC to Plock station", Pad, () => St("Plock", 20)),
             Outer("Urlum station to Neidon station", () => St("Urlum", 380), () => St("Neidon", 310)),
             Outer("Hale station to Ovok station", () => St("Hale", 5), () => St("Ovok", 8)),
+            Larger("KSC to Mun base", Pad, () => Base("Mun")),
+            Larger("KSC, Minmus station, Minmus base", Pad, () => St("Minmus", 30), () => Base("Minmus")),
+            Larger("KSC to Duna base", Pad, () => Base("Duna")),
+            Larger("Kerbin station to Duna station", () => St("Kerbin", 200), () => St("Duna", 80)),
+            Larger("KSC to Gilly base", Pad, () => Base("Gilly")),
+            Jnsq("KSC to Mun base", Pad, () => Base("Mun")),
+            Jnsq("KSC, Minmus station, Minmus base", Pad, () => St("Minmus", 20), () => Base("Minmus")),
+            Jnsq("KSC to Duna base", Pad, () => Base("Duna")),
+            Jnsq("KSC to Gilly base", Pad, () => Base("Gilly")),
+            Jnsq("KSC to Edna station", Pad, () => St("Edna", 20)),
+            Jnsq("KSC to Huygen base", Pad, () => Base("Huygen")),
         };
 
         internal static IEnumerable<Example> Examples()
             => SimulatorExamplesTests.FlownExamples().Select(e => new Example
             {
                 Name = e.Name, Flight = e.Flight, Heights = e.Heights, Stops = ForgedFlights.Get(e.Flight).Stops,
-            }).Concat(OuterExamples);
+            }).Concat(OtherSystems);
 
         /// <summary>One example as a loop or as a route: two JSON texts, what happens and the ways it flies. The first has
         /// <c>from</c>, when the recorded flight ends and the replay is switched on; <c>stops</c>, <see cref="StopsOf"/>;
@@ -71,7 +86,7 @@ namespace Parsek.Tests.LoopRules
         private static (string Launches, string Ways) Write(Example e, bool route, int launches, int starts, int drawn)
         {
             LoopFlight.ResetProduct();
-            using (LoopWorld world = e.OuterPlanets ? OuterPlanetsTable.World() : LoopWorld.Stock())
+            using (LoopWorld world = e.World())
             {
                 ForgedFlight f = Forge(world, e);
                 LoopFlight l = ForgedFlights.Play(world, f, route);

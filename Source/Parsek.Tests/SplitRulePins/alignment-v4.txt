@@ -283,6 +283,10 @@ line 397664441cc14229b3f324f41fe060fc/5d4a191c20714100af9f6885c424c288 rows=8 sp
   edge 23009.3 Descent > SurfaceStay row
   off-edge 4897.3
   off-edge 22843.0
+# harness/fixtures/saves/rover-two-flights-unmarked edges=0 on-row=0
+line 2cfa5a7c8f024f0d9b26a6c0fe334ede/019042c3b8f347fd8c030a274e3372f3 rows=3 span=[31.5,340.0]
+  off-edge 54.9
+  off-edge 300.2
 # harness/fixtures/saves/station-direct-recorded edges=4 on-row=4
 line 52781a5417d44142ac0c3067fa74c7ae/7cf9ba6a4a054634b29fddbb67cf2490 rows=3 span=[1044.9,7350.0]
   edge 2674.8 Orbit > Docked row

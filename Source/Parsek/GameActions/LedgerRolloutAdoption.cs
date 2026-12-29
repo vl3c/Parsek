@@ -767,7 +767,7 @@ namespace Parsek
         private static bool TryReadActiveVesselRolloutContextCore(out RolloutAdoptionContext context)
         {
             context = default(RolloutAdoptionContext);
-            Vessel activeVessel = FlightGlobals.ActiveVessel;
+            Vessel activeVessel = BorrowedFocus.FlownVessel();
             if (activeVessel == null)
                 return false;
 

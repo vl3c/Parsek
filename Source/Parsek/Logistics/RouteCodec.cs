@@ -72,6 +72,7 @@ namespace Parsek.Logistics
         internal const string StoredResourcesNode = "STORED_RESOURCES";
         internal const string ResourceChildNode = "RESOURCE";
         internal const string HeldLaunchNode = "HELD_LAUNCH";
+        internal const string LaunchAtHomeKey = "launchAtHome";
         internal const string OpenRunNode = "OPEN_RUN";
         internal const string LadderWaitNode = "LADDER_WAIT";
         internal const string LadderCircleNode = "CIRCLE";
@@ -272,6 +273,8 @@ namespace Parsek.Logistics
             // Sparse launch check (additive key and node, no format bump).
             if (!double.IsNaN(route.LaunchesCheckedUT))
                 node.AddValue("launchesCheckedUT", route.LaunchesCheckedUT.ToString("R", ic));
+            for (int i = 0; route.LaunchesAtHome != null && i < route.LaunchesAtHome.Count; i++)
+                node.AddValue(LaunchAtHomeKey, route.LaunchesAtHome[i].ToString("R", ic));
             for (int i = 0; route.HeldLaunches != null && i < route.HeldLaunches.Count; i++)
             {
                 ConfigNode held = node.AddNode(HeldLaunchNode);
@@ -308,6 +311,9 @@ namespace Parsek.Logistics
             }
             if (!double.IsNaN(route.ShipsFromUT))
                 node.AddValue("shipsFromUT", route.ShipsFromUT.ToString("R", ic));
+            // Sparse (additive key): absent in a save of 1.0.6 or older.
+            if (!double.IsNaN(route.LoopRules107FromUT))
+                node.AddValue("loopRules107FromUT", route.LoopRules107FromUT.ToString("R", ic));
             // Sparse (additive key): absent on a route of 1.0.5 or one still finishing its run.
             if (route.RunsTodaysTiming)
                 node.AddValue("runsTodaysTiming", route.RunsTodaysTiming.ToString());
@@ -568,8 +574,15 @@ namespace Parsek.Logistics
             TryParseBool(node.GetValue("cursorSeedPending"), out route.CursorSeedPending);
             TryParseDoubleWithDefault(node.GetValue("cursorSeedFromUT"), inv, ic, double.NaN, out route.CursorSeedFromUT);
             TryParseBool(node.GetValue("runsTodaysTiming"), out route.RunsTodaysTiming);
+            TryParseDoubleWithDefault(node.GetValue("loopRules107FromUT"), inv, ic, double.NaN, out route.LoopRules107FromUT);
             TryParseDoubleWithDefault(node.GetValue("launchesCheckedUT"), inv, ic, double.NaN,
                 out route.LaunchesCheckedUT);
+            foreach (string home in node.GetValues(LaunchAtHomeKey))
+            {
+                TryParseDoubleWithDefault(home, inv, ic, double.NaN, out double homeUT);
+                if (!double.IsNaN(homeUT))
+                    (route.LaunchesAtHome = route.LaunchesAtHome ?? new List<double>()).Add(homeUT);
+            }
             foreach (ConfigNode held in node.GetNodes(HeldLaunchNode))
             {
                 TryParseDoubleWithDefault(held.GetValue("launchUT"), inv, ic, double.NaN, out double heldUT);
@@ -595,6 +608,9 @@ namespace Parsek.Logistics
                     NotSent = notSent,
                 });
             }
+            // A save of 1.0.6 has its held launches without the key: they never left either.
+            if (route.LaunchesAtHome == null && route.HeldLaunches != null)
+                route.LaunchesAtHome = route.HeldLaunches.ConvertAll(held => held.WindowUT);
             ReadOpenRuns(node, ic, route);
             // Missing (every route saved before the stamp, or reset) -> NaN: the cursors count
             // the unit's unreserved clock.

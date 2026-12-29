@@ -623,6 +623,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// <see cref="ResolveChainOwnRecordingShown"/>, and between two flights the ghost that stands or coasts on
+        /// where the first one left the ship: its marker is the ship, and the stand-in on the tip's final orbit
+        /// would show it twice.
+        /// </summary>
+        internal string ResolveChainShipShown(
+            GhostChain chain, Recording tip, IReadOnlyList<Recording> recordings, double currentUT,
+            ICollection<string> mapVesselRecordingIds, out bool byMapVessel)
+        {
+            return ResolveChainOwnRecordingShown(chain, tip, recordings, currentUT, mapVesselRecordingIds, out byMapVessel)
+                ?? (chain != null && host.policy != null
+                    && host.policy.DrawsShipPastItsEnd(chain.OriginalVesselPid, chain.LaunchGuid, currentUT)
+                    ? "(kept-past-its-end)" : null);
+        }
+
+        /// <summary>
         /// Per flight frame from the timeline playback, before the engine's spawns; a no-op when
         /// no chain has a stand-in built or waiting. First hides every built stand-in whose
         /// vessel a recording of it now shows, then builds each waiting stand-in that is due: the
@@ -670,7 +685,7 @@ namespace Parsek
                 Recording tipRecording = string.IsNullOrEmpty(chain.TipRecordingId)
                     ? null
                     : ParsekFlightPlaybackHost.FindTipRecordingById(chain.TipRecordingId);
-                string shownBy = ResolveChainOwnRecordingShown(
+                string shownBy = ResolveChainShipShown(
                     chain, tipRecording, recordings, currentUT, mapVesselRecordingIds, out bool byMapVessel);
                 if (shownBy == null)
                     continue;
@@ -713,7 +728,7 @@ namespace Parsek
                 // stand-in its own recording held existed already.
                 if (ResolveChainMapStandInDeferReason(chain, currentUT, heldByOwnRecording) != null)
                     continue;
-                string shownBy = ResolveChainOwnRecordingShown(
+                string shownBy = ResolveChainShipShown(
                     chain, tipRecording, recordings, currentUT, mapVesselRecordingIds, out bool byMapVessel);
                 if (shownBy != null)
                 {
@@ -981,7 +996,7 @@ namespace Parsek
                 $"{recordings?.Count ?? 0} committed recording(s), " +
                 $"preExistingWhitelist={preExistingWhitelist?.Count ?? 0} pid(s), " +
                 $"{FlightGlobals.Vessels.Count} loaded vessel(s)");
-            var activeVessel = FlightGlobals.ActiveVessel;
+            var activeVessel = BorrowedFocus.FlownVessel();
             uint activePid = activeVessel != null ? activeVessel.persistentId : 0;
             int recovered = 0;
             int keptPreExisting = 0;
@@ -1460,7 +1475,7 @@ namespace Parsek
         {
             if (Time.timeScale < 0.01f)
                 return "game paused";
-            if (FlightGlobals.ActiveVessel == null)
+            if (BorrowedFocus.FlownVessel() == null)
                 return "no active vessel";
             return "unknown guard in FlightRecorder.StartRecording";
         }
@@ -1565,10 +1580,10 @@ namespace Parsek
             // No proximity scan, notice or Real Spawn Control candidate while a watch runs.
             if (SkipProximityForWatch()) return;
 
-            if (FlightGlobals.ActiveVessel == null) return;
+            if (BorrowedFocus.FlownVessel() == null) return;
 
-            Vector3d activePos = FlightGlobals.ActiveVessel.GetWorldPos3D();
-            uint activePid = FlightGlobals.ActiveVessel.persistentId;
+            Vector3d activePos = BorrowedFocus.FlownVessel().GetWorldPos3D();
+            uint activePid = BorrowedFocus.FlownVessel().persistentId;
             if (activePid != lastProximityActiveVesselPid)
             {
                 if (lastProximityActiveVesselPid != 0 && host.proximityVelocitySamples.Count > 0)
@@ -1840,7 +1855,7 @@ namespace Parsek
                 return;
             }
 
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             bool moveGroup = active != null && TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation);
             ParsekLog.Info("Flight",
                 string.Format(CultureInfo.InvariantCulture,
@@ -1983,7 +1998,7 @@ namespace Parsek
                 return;
             }
 
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             bool moveGroup = active != null && TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation);
             ParsekLog.Info("Flight",
                 string.Format(CultureInfo.InvariantCulture,
@@ -2244,7 +2259,7 @@ namespace Parsek
             Recording rec, double currentUT, double departureUT)
         {
             return LogMoveGateOnChange(rec, TimeJumpManager.EvaluateLeavesMoveGate(
-                rec, currentUT, departureUT, FlightGlobals.ActiveVessel));
+                rec, currentUT, departureUT, BorrowedFocus.FlownVessel()));
         }
 
         /// <summary>
@@ -2254,7 +2269,7 @@ namespace Parsek
         private MoveGateVerdict EvaluateReadyMoveGateForScan(Recording rec, double currentUT)
         {
             return LogMoveGateOnChange(rec, TimeJumpManager.EvaluateReadyMoveGate(
-                rec, currentUT, FlightGlobals.ActiveVessel));
+                rec, currentUT, BorrowedFocus.FlownVessel()));
         }
 
         internal static MoveGateVerdict LogMoveGateOnChange(Recording rec, MoveGateVerdict verdict)

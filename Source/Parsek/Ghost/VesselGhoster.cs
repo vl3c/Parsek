@@ -1092,21 +1092,21 @@ namespace Parsek
 
         /// <summary>
         /// The Splashed spawn altitude rule (owner ruling 2026-11-17,
-        /// <see cref="VesselSpawner.ResolveSplashedSpawnAltitude"/>) on every chain-tip spawn
+        /// <see cref="VesselSpawner.ResolveSplashedEndAltitude"/>) on every chain-tip spawn
         /// that is not placed by an orbit: a Splashed tip spawns at its recorded depth, never
-        /// above sea level and never into the sea floor (<paramref name="seaFloorAltitude"/>,
-        /// NaN when unknown), whether its altitude came from the endpoint, a propagated surface
-        /// hold or a walkback sub-step.
+        /// above sea level (unless on a ship it stood on) and never into the sea floor
+        /// (<paramref name="seaFloorAltitude"/>, NaN when unknown), whether its altitude came from
+        /// the endpoint, a propagated surface hold or a walkback sub-step.
         /// </summary>
         internal static double ResolveChainTipSurfaceSpawnAltitude(
-            Recording tipRecording, bool placedByOrbit, double spawnAlt, double seaFloorAltitude,
-            string logContext)
+            Recording tipRecording, bool placedByOrbit, string bodyName, double spawnLat, double spawnLon,
+            double spawnAlt, double seaFloorAltitude, string logContext)
         {
             if (tipRecording == null || placedByOrbit
                 || tipRecording.TerminalStateValue != TerminalState.Splashed)
                 return spawnAlt;
-            return VesselSpawner.ResolveSplashedSpawnAltitude(
-                spawnAlt, seaFloorAltitude, -1, tipRecording.VesselName, logContext ?? "chain-tip");
+            return VesselSpawner.ResolveSplashedEndAltitude(tipRecording, bodyName, spawnLat, spawnLon,
+                spawnAlt, seaFloorAltitude, -1, logContext ?? "chain-tip");
         }
 
         /// <summary>
@@ -1144,7 +1144,7 @@ namespace Parsek
                 ? body.TerrainAltitude(spawnLat, spawnLon, true)
                 : double.NaN;
             spawnAlt = ResolveChainTipSurfaceSpawnAltitude(
-                tipRecording, orbitOverride != null, spawnAlt, seaFloor, logContext);
+                tipRecording, orbitOverride != null, body?.name, spawnLat, spawnLon, spawnAlt, seaFloor, logContext);
             // Every chain-tip spawn, the blocked tip's propagated hold included, seats a placed
             // ground part on the ground; the endpoint path already did, and seating twice gives
             // the same altitude.

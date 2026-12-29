@@ -163,6 +163,16 @@ namespace Parsek
         internal const string DestinationStationGone =
             "destination station is gone - the route cannot deliver without it";
 
+        /// <summary>A stop's base on the ground stands more than 100 m from its place.</summary>
+        internal const string DestinationBaseMoved =
+            "destination base was moved away from its place on this route"
+            + " - deliveries resume when it is back within 100 m of it";
+
+        /// <summary>The same for the base the route starts at.</summary>
+        internal const string OriginBaseMoved =
+            "origin base was moved away from its place on this route"
+            + " - deliveries resume when it is back within 100 m of it";
+
         /// <summary>EndpointLost because the station the route starts docked at is no longer on
         /// the orbit it was on at the recorded undock (the origin station hold,
         /// <c>origin-endpoint-station-off-orbit</c>) for a cause the detail does not name: it
@@ -347,6 +357,12 @@ namespace Parsek
         /// <summary>Compact saved-flight hold on an "origin-*" token, no date to name.</summary>
         internal const string CompactOriginHeld = "origin used by a later flight";
 
+        /// <summary>Compact hold of a stop's base that left its place.</summary>
+        internal const string CompactDestinationBaseMoved = "base moved from its place";
+
+        /// <summary>Compact hold of the start base that left its place.</summary>
+        internal const string CompactOriginBaseMoved = "origin moved from its place";
+
         /// <summary>Compact station-off-orbit hold on a destination token (cause not named).</summary>
         internal const string CompactDestinationStationOffOrbit = "station off its recorded orbit";
 
@@ -526,6 +542,8 @@ namespace Parsek
                 Hold("DestinationStationOrbitsOtherBody", DestinationStationOrbitsOtherBody),
                 Hold("DestinationStationNotInStableOrbit", DestinationStationNotInStableOrbit),
                 Hold("DestinationStationGone", DestinationStationGone),
+                Hold("DestinationBaseMoved", DestinationBaseMoved),
+                Hold("OriginBaseMoved", OriginBaseMoved),
                 Hold("OriginStationOffOrbit", OriginStationOffOrbit),
                 Hold("OriginStationMovedOffOrbit", OriginStationMovedOffOrbit),
                 Hold("OriginStationAtDifferentSpeed", OriginStationAtDifferentSpeed),
@@ -576,6 +594,8 @@ namespace Parsek
                 Hold("CompactDestinationStationOrbitsOtherBody", CompactDestinationStationOrbitsOtherBody),
                 Hold("CompactDestinationStationNotInStableOrbit", CompactDestinationStationNotInStableOrbit),
                 Hold("CompactDestinationStationGone", CompactDestinationStationGone),
+                Hold("CompactDestinationBaseMoved", CompactDestinationBaseMoved),
+                Hold("CompactOriginBaseMoved", CompactOriginBaseMoved),
                 Hold("CompactOriginStationOffOrbit", CompactOriginStationOffOrbit),
                 Hold("CompactOriginStationMoved", CompactOriginStationMoved),
                 Hold("CompactOriginStationAtDifferentSpeed", CompactOriginStationAtDifferentSpeed),

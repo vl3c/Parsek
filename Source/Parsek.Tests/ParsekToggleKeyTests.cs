@@ -116,6 +116,25 @@ namespace Parsek.Tests
                 ParsekToggleKeyInput.Decide(true, true, false, false, false, false, true));
         }
 
+        [Fact]
+        public void Decide_KeyOfAModForTheKerbal_ModWins()
+        {
+            Assert.Equal(ToggleKeyOutcome.SkipModKey,
+                ParsekToggleKeyInput.Decide(true, true, false, false, false, true, false, true));
+            Assert.Equal(ToggleKeyOutcome.SkipModKey,
+                ParsekToggleKeyInput.Decide(true, true, false, false, false, false, false, true));
+        }
+
+        [Fact]
+        public void HasKey_MatchesEitherSide_NeverNone()
+        {
+            Assert.True(ParsekKeyBindings.HasKey(Binding(KeyCode.Y), KeyCode.Y));
+            Assert.True(ParsekKeyBindings.HasKey(Binding(KeyCode.K, KeyCode.Y), KeyCode.Y));
+            Assert.False(ParsekKeyBindings.HasKey(Binding(KeyCode.K), KeyCode.Y));
+            Assert.False(ParsekKeyBindings.HasKey(Binding(KeyCode.Y), KeyCode.None));
+            Assert.False(ParsekKeyBindings.HasKey(null, KeyCode.Y));
+        }
+
         // ---- the binding ----
 
         [Fact]

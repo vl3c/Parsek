@@ -310,10 +310,37 @@ namespace Parsek
         /// </summary>
         internal static string TimeBetweenPlanets(in LaunchPlanRequest request, LaunchPlan launch)
         {
+            LaunchPlanRequest asked = request;
+            asked.LandsWithinALap = LandsWithinALap(request, launch);
+            return TimeByReaim(asked, launch);
+        }
+
+        private static string TimeByReaim(in LaunchPlanRequest request, LaunchPlan launch)
+        {
             bool keepFirstLeg = KeepsFirstLeg(request, launch);
             string moonRefusal = MoonArrivalRefusal(request, keepFirstLeg, launch);
             return ApplyReaim(
                 request, keepFirstLeg, moonRefusal, !LandsWithoutWaiting(request, keepFirstLeg, moonRefusal, launch), launch);
+        }
+
+        /// <summary>
+        /// Whether the ship comes down from a level orbit at the target within one lap of it. Only a landing that turns its way
+        /// in may, and that is known when all else is settled: the unit is worked out unseen first, on a copy of
+        /// <paramref name="launch"/>. Changes nothing itself.
+        /// </summary>
+        private static bool LandsWithinALap(in LaunchPlanRequest request, LaunchPlan launch)
+        {
+            string launchBody = request.Extraction.LaunchBodyName;
+            if (!request.Settings.LandsWithinALap || request.ForceFaithful
+                || request.Extraction.Constraints?.Exists(c => c.Kind == ConstraintKind.Rotation && c.BodyName != launchBody) != true)
+                return false;
+            LaunchPlanRequest asked = request;
+            asked.LandsWithinALap = true;
+            LaunchPlan trial = launch.Copy();
+            using (ParsekLog.SuppressScope())
+                TimeByReaim(asked, trial);
+            return trial.LandsWithinALap && trial.Reaim is ReaimMissionPlan plan && plan.LandingTurnEligible
+                && (!plan.CutOverTheGround.HasValue || plan.MoonAim is LevelOrbitAim);
         }
 
         private static string ApplyReaim(
@@ -328,8 +355,8 @@ namespace Parsek
             double spanStartUT = request.SpanStartUT, spanEndUT = request.SpanEndUT, span = request.Span;
             double referenceUT = request.ReferenceUT;
             ConstraintExtraction extraction = request.Extraction;
-            // A loop under way at the update to 1.0.7 lands past a moon as it did.
-            bool turnsPastMoons = !request.Settings.FollowsTimingOf106;
+            // A loop or route under way at the update to 1.0.7 lands past a moon as it did.
+            bool turnsPastMoons = request.Settings.TurnsPastMoons;
             bool landsWithItsProbes = request.Settings.LandsWithItsProbes;
 
             // Classify across ALL members' segments (the mission's combined SOI chain): a real
@@ -552,7 +579,8 @@ namespace Parsek
                     // in a SEPARATE member is the documented follow-up (plan B1: gather across
                     // VesselLaunchIdentity.RecordingsShareLaunch members, the M4b pattern).
                     List<ReaimLoiterCompressor.LoiterRun> loiterRuns =
-                        ReaimLoiterCompressor.DetectRuns(transferSegments, bodyInfo.GravParameter);
+                        ReaimLoiterCompressor.DetectRuns(transferSegments, bodyInfo.GravParameter,
+                            lapsAsFlown: request.Settings.CountsLapsAsFlown);
                     List<GhostPlaybackLogic.LoopCut> launchSideCuts =
                         WithTheStaysOwn(BuildLaunchSideKeepOneCuts(freeLaps, plan.RecordedArrivalUT), plan.KeptLeg);
                     // A launch from a moon's ground keeps its parking there whole.
@@ -858,7 +886,7 @@ namespace Parsek
                     DestinationLoiterTrim.DestinationLoiterTrimResult destTrim =
                         TrySolveDestinationLoiterTrim(
                             extraction, plan, partToRetime, cutsBeside, ArrivalAnchorUT(launch),
-                            spanStartUT, span, transitedBodyRotationMode, bodyInfo, turnsPastMoons);
+                            spanStartUT, span, transitedBodyRotationMode, bodyInfo, turnsPastMoons, request);
                     // The re-timer lines the planet up from its cut on. A flight that goes through the air and
                     // back to space is drawn over the ground on both sides of any cut
                     // (OrbitArrivalTurn.AirPass.cs), so every parking orbit there stays whole where the cadence
@@ -881,8 +909,21 @@ namespace Parsek
                             mission.Name, destTrim, committed, memberIndices, memberWindowByIndex, extraction, plan,
                             partToRetime, cutsBeside, ArrivalAnchorUT(launch), spanStartUT, span, transitedBodyRotationMode,
                             bodyInfo, ArrivalCadenceSeconds(launch), launch.LaunchHold.Engaged ? launch.LaunchHold.RotationPeriodSeconds : double.NaN,
-                            parkingTriggerTimesArrival, roomToWaitAtTarget, turnsPastMoons);
+                            parkingTriggerTimesArrival, roomToWaitAtTarget, turnsPastMoons, request);
                         launch.RetimedForUT = destTrim.ServedUT;
+                        launch.LandsWithinALap = destTrim.FromALevelOrbit;
+                        if (destTrim.CutsOverTheGround)
+                        {
+                            plan.CutOverTheGround = destTrim.DestinationCut;
+                            plan.CoastAfterTheCut = destTrim.CoastAfterTheCut;
+                            if (!SuppressLogging)
+                                ParsekLog.Verbose("Reaim", string.Format(CultureInfo.InvariantCulture,
+                                    "laps left out over the ground: from={0:F1} seconds={1:F1} on {2}, then {3}",
+                                    destTrim.DestinationCut.StartUT, destTrim.DestinationCut.LengthSeconds, plan.TargetBody,
+                                    destTrim.CoastAfterTheCut.HasValue
+                                        ? "a coast of its own to " + destTrim.CoastAfterTheCut.Value.endUT.ToString("F1", CultureInfo.InvariantCulture)
+                                        : "the recorded orbit"));
+                        }
                         // Reassigning loiterCuts here is consistent with the cutBeforeDeparture
                         // phase-anchor shift already computed from the full `cuts`: every cut that
                         // differs between `cuts` and `p4Cuts` (the dropped post-arrival keepRevs=1
@@ -1447,7 +1488,7 @@ namespace Parsek
                             plan.LandsWithItsProbes = landingDecline == null && riderOutcome.NeedsRulesOf107;
                             plan.LandingHold = landingDecline == null
                                 ? LandingHoldTerms(launch.ArrivalHold, launch.CadenceSeconds, launch.ReaimSchedule?.MoonLaunch,
-                                    plan.ArrivesOffTheGround, turnClock, arrivalShift)
+                                    plan.ArrivesOffTheGround, turnClock, arrivalShift, request.Limits)
                                 : default(Parsek.Reaim.LandingTurnHold.Terms);
                             plan.LandingTurnRiderIds = landingDecline == null && riderOutcome.TurnedRiderIds.Count > 0
                                 ? riderOutcome.TurnedRiderIds.ToArray()

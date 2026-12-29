@@ -206,7 +206,7 @@ namespace Parsek
         /// <summary>
         /// Binds the part's transform constraints (<see cref="ParseTransformConstraints"/>) to
         /// their ghost clones (a target that is not under a renderer gets its chain mirrored),
-        /// applies them once, and hands the list to the part's gimbal, deployable and robotic
+        /// applies them once, and hands the list to the part's gimbal, deployable, robotic and mod pose
         /// infos so they re-apply it after their own pose writes. Stock's FindModelTransform /
         /// FindModelTransforms: the first transform with the target name; every transform with
         /// the mover name for a stock look-at, the first for a ReStock constraint.
@@ -289,6 +289,8 @@ namespace Parsek
                     for (int c = 0; deployableInfo.clips != null && c < deployableInfo.clips.Count; c++)
                         deployableInfo.clips[c].lookAtConstraints = result;
                 }
+                for (int p = 0; synthesizedMotionInfos?.modPoses != null && p < synthesizedMotionInfos.modPoses.Count; p++)
+                    synthesizedMotionInfos.modPoses[p].lookAtConstraints = result;
                 if (roboticInfos != null)
                 {
                     for (int r = 0; r < roboticInfos.Count; r++)

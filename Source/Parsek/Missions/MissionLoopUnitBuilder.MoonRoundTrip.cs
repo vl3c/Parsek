@@ -52,7 +52,7 @@ namespace Parsek
                 ways.ComesToGround = MeetsGround(pieces, moonName, trip.ShipCrossings[back].UT, double.PositiveInfinity, request.Committed);
                 // A moon's ground that turns by itself is waited for in the low orbit flown there. Without one the
                 // ship passes the edge at an angle, and a launch where that is too wide is left out.
-                if (TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, null, aimed)?.AnyTime != true)
+                if (TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, null, aimed, limits: request.Limits)?.AnyTime != true)
                 {
                     refusal = LaunchRefusals.EndsDoNotMeet;
                     reason = "the moon's ground turns under its station";
@@ -67,7 +67,7 @@ namespace Parsek
             }
             aimed.HomeFromGround = ways.LeavesGround;
             aimed.OutToGround = ways.ComesToGround;
-            MoonTurn moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, null, aimed);
+            MoonTurn moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, null, aimed, limits: request.Limits);
             PlanetTie tie = PlanetTie.Ground(ground.Value.RotationPeriod);
             if (moon != null && ((upOrbit != null && (ways.Up = MoonWay.TryBuild(false, tie, moon, upOrbit, out reason)) == null)
                 || (downOrbit != null && (ways.Down = MoonWay.TryBuild(true, tie, moon, downOrbit, out reason)) == null)))

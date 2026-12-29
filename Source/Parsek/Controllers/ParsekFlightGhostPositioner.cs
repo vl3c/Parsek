@@ -499,10 +499,10 @@ namespace Parsek
             double terrainHeight = body.TerrainAltitude(latitude, longitude, true);
 
             double minClearance = ParsekFlight.ImmediateLandedGhostClearanceFallbackMeters;
-            if (FlightGlobals.ActiveVessel != null)
+            if (BorrowedFocus.FlownVessel() != null)
             {
                 double distanceToVessel = Vector3d.Distance(
-                    rawWorldPos, FlightGlobals.ActiveVessel.GetWorldPos3D());
+                    rawWorldPos, BorrowedFocus.FlownVessel().GetWorldPos3D());
                 minClearance = ParsekFlight.ComputeTerrainClearance(distanceToVessel);
             }
             else
@@ -546,7 +546,7 @@ namespace Parsek
         {
             CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
             bool hasBody = body != null;
-            bool hasActiveVessel = FlightGlobals.ActiveVessel != null;
+            bool hasActiveVessel = BorrowedFocus.FlownVessel() != null;
             string fallbackReason = ParsekFlight.ResolveImmediateLandedGhostClearanceFallbackReason(
                 hasBody, hasActiveVessel);
             if (fallbackReason != null)
@@ -567,7 +567,7 @@ namespace Parsek
             }
 
             Vector3d pointWorld = body.GetWorldSurfacePosition(latitude, longitude, altitude);
-            double distToVessel = Vector3d.Distance(pointWorld, FlightGlobals.ActiveVessel.GetWorldPos3D());
+            double distToVessel = Vector3d.Distance(pointWorld, BorrowedFocus.FlownVessel().GetWorldPos3D());
             return ParsekFlight.ComputeTerrainClearance(distToVessel);
         }
 
@@ -731,7 +731,7 @@ namespace Parsek
                 return watchedAnchor;
             }
 
-            Vessel activeVessel = FlightGlobals.ActiveVessel;
+            Vessel activeVessel = BorrowedFocus.FlownVessel();
             Transform activeTransform = activeVessel != null ? activeVessel.transform : null;
             if (activeTransform != null)
                 return (Vector3d)activeTransform.position;
@@ -742,8 +742,8 @@ namespace Parsek
         internal double ResolvePlaybackActiveVesselDistanceForEngine(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT)
         {
-            Vector3d? activeVesselWorldPosition = FlightGlobals.ActiveVessel != null
-                ? (Vector3d?)FlightGlobals.ActiveVessel.transform.position
+            Vector3d? activeVesselWorldPosition = BorrowedFocus.FlownVessel() != null
+                ? (Vector3d?)BorrowedFocus.FlownVessel().transform.position
                 : null;
             if (!activeVesselWorldPosition.HasValue
                 || !ParsekFlight.IsFiniteVector3d(activeVesselWorldPosition.Value))

@@ -57,6 +57,34 @@ So `onVesselsUndocking` is the guaranteed, final-PID signal for any docking-port
 
 After the split completes (next frame), `FlightGlobals.Vessels` contains both halves as separate `Vessel` objects with separate PIDs. Each half's `vessel.parts` list contains only its own parts.
 
+### 2.3 Docked parts that turn
+
+Todos DOCKING-PORT-TURNS and DOCK-ROTATE-TURNS (2026-12-28). Rule: two docked ships turned against each other turn on the replay too, about the port, at the time and by the angle they really did, and a loop's next pass starts them where they stood at first.
+
+What turns. Stock (decompiled `ModuleDockingNode`, KSP 1.12.5): with `canRotate`, Rotation Locked off and electric charge, the port turns the CHILD part of the docked pair, with every part beyond it, about the port's axis towards `targetAngle` (15 degrees either way, 2.5 degrees a second, unless the part says otherwise), and turns its ring back so that the two rings go on facing each other. The mod Dock Rotate turns the same joint without a limit, and its motor parts turn whatever hangs on one of their nodes. Neither is a robotic servo and neither raises an event.
+
+What is recorded. The servo events `RoboticMotionStarted`, `RoboticPositionSample` and `RoboticMotionStopped`, in degrees, on the part that carries the joint. No save format change: the module number tells what turned. **These numbers are given out in one place, `JointTurn` in `Recording/JointTurn.cs`:**
+
+| Module number | Part of the event | Value |
+|---|---|---|
+| 160 to 175 | the child part of a docked pair, k-th docking port | the angle of the joint |
+| 176 to 191 | the part with the k-th `ModuleNodeRotate` (Dock Rotate) | the angle of the joint at that node |
+| 192 to 207 | a docking port's part, k-th port | the angle of its ring against the part, 0 at rest |
+| 208 to 210 | a trailer hitch of Feline Utility Rovers (`HitchBend`; `mod-compatibility-notes.md`) | the x, y and z part of its bend against the parent |
+
+A servo's number is its place among the servos of its part, so no part comes near 160. A build without this code looks for a servo with such a number, finds none and skips the event: its ghost keeps the shape of the snapshot.
+
+- The angle is measured on the two parts (`JointTurn.JointAngleDegrees`), never read from a module; the modules are asked only whether they turn. So a station that flexes writes nothing, and neither do a port that settles after a dock and a turn under half a degree.
+- `IsRotating` alone is not trusted for the end. KSPCommunityFixes replaces stock's turning (`DockingPortRotationDriftAndFixes`: it drives both ports from the child's side) and leaves the flag on for good at the parent's port once that one has turned; stock leaves it on after an undock in the middle of a turn. So a joint turns while a port says so and its `driveTargetAngle` has not reached `JointTargetAngle` (`JointTurnPoll.PortTurnsItsJoint`), and a ring while its port says so and the ring moves (`JointTurnSource.RingTurns`).
+- An angle is written only where a straight line between the written ones would be more than half a degree off, and at least every 1.75 s: a steady turn costs about one event every two seconds.
+- An undock, or a joint that breaks, ends a turn at the angle it had: the flown recorder writes that before it forgets the parts that left (`JointTurnPoll.EndTurnsOfPartsGone`), which stock asks of it inside the undock. The next recording's snapshot holds the turned ships.
+- A port with `canRotate` off is never read, so parts that borrow the docking module for a motion of their own (Flexible Docking) are left to their own reader.
+- On the ghost (`GhostVisualBuilder.JointTurns.cs`) the child part and everything beyond it follow a frame at the joint, like a servo's (`ServoFollowerPlanner`). A recording without such an event builds no frame. The rings of a docked pair are also set from the snapshot, as stock sets them on load.
+- A piece of a flight is drawn on by the ghost of the piece before it only when that ghost has every joint the next one turns (`JointTurn.CoveredBy`).
+- A turned port is an action of a visit (`SwitchSegmentNoOpClassifier`), like a servo's motion.
+
+**A weld by Dock Rotate** (`JointWelder`) removes both ports and hangs the parts behind them on each other, which fires stock's joint break and part death. `JointWeld` tells the recorders so: no separation is written, and the two ports go without an explosion.
+
 ---
 
 ## 3. Tree topology at a dock
@@ -446,6 +474,8 @@ When modifying any code in this area, do not violate:
 | `Source/Parsek/Controllers/ParsekFlight.cs` (+ `ParsekFlight.*.cs` partials) | the subscribed `OnPartCouple` / `OnPartUndock` / `OnVesselsUndocking` forwarders, `DeferredUndockBranch` (coroutine), `pendingDockPartnerSnapshot` field |
 | `Source/Parsek/Controllers/ParsekFlightSplitBrancher.cs` | the `OnPartCouple`, `OnPartUndock`, `OnVesselsUndocking` bodies, `CreateMergeBranch`, `CreateSplitBranch`, `HandleTreeDockMerge`, `pendingUndockRootPartSeed` field |
 | `Source/Parsek/Recording/BackgroundRecorder.MemberDocks.cs` | `NoteMemberDock`, `CompletePendingMemberDocks`, `BranchMemberDock`: a dock of background members nobody flies |
+| `Source/Parsek/Recording/JointTurn.cs`, `JointTurnPoll.cs`, `JointWeld.cs` | docked parts that turn and welds (2.3): the reserved module numbers, what both recorders read, the weld scope |
+| `Source/Parsek/Ghost/GhostVisualBuilder.JointTurns.cs` | the turning joints and port rings of a ghost (2.3) |
 | `Source/Parsek/Logistics/RouteProofCapture.cs` | `BuildDockRouteConnectionWindow`, `TryCompleteLatestRouteConnectionWindow`, `CompleteRouteConnectionWindowAtUndock`, `TryVerifyRoutePartSetsSeparated` |
 | `Source/Parsek/Logistics/RouteSplitStay.cs` | a stay several recordings hold: `TryCompleteWindowAtUndock`, `WindowsOfStay`, `IsClosedOnPath`, `FindSplitStayLegs` |
 | `Source/Parsek/Logistics/RouteProofMetadata.cs` | `RouteConnectionWindow` data type, `IsComplete` predicate |

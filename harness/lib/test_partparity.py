@@ -2673,6 +2673,30 @@ class NoiseCapTests(unittest.TestCase):
                                                  renderedDiffers=[{"key": key}]))
                 self.assertEqual(pp.VERDICT_FAIL, cv.verdict)
 
+    def test_the_aircraft_expansion_propellers_spin_too(self):
+        # PP-127 2026-12-28. Every propeller and rotor of the mod, by a renderer that spins.
+        parts = sorted(p for p in pp.SPIN_TRANSFORMS if p.startswith("kax"))
+        self.assertEqual(11, len(parts))
+        self.assertNotIn("kaxjumpjet", parts)
+        for part, key, still in (
+                ("KAXkueyEngine", "model/KH1Kuey/Collective/geo_rotorBlur", "model/KH1Kuey/geo_engineBase"),
+                ("KAXkueyTailRotor", "model/kueyTailRotor/geo_rotorBlur",
+                 "model/kueyTailRotor/tailRotor_grp/geo_rotorHead"),
+                ("KAXradialprop", "model/D25Radial/geo_propBlur", "model/D25Radial/geo_body"),
+                ("KAXsportprop", "model/A7AeroSport/Prop/blade1", "model/A7AeroSport/geo_sportCowling"),
+                ("KAXVintagePropelatorS", "model/crankcase/Disk", "model/crankcase/BarrelCylH")):
+            with self.subTest(part):
+                spin = {"key": key, "positionDeltaM": 0.0, "rotationDeltaDeg": 60.0,
+                        "scaleDeltaPct": 0.0}
+                cv = pp.judge_case(self._scanner(part=part, entries=[spin]))
+                self.assertEqual(pp.VERDICT_PASS, cv.verdict)
+                self.assertIn("event:" + pp.REASON_SPIN_PHASE, cv.reasons)
+                # A still piece that turned, or a blade one side does not draw, stays a fail.
+                for kw in ({"entries": [spin, dict(spin, key=still)]},
+                           {"entries": [spin], "renderedDiffers": [{"key": key}]}):
+                    self.assertEqual(pp.VERDICT_FAIL,
+                                     pp.judge_case(self._scanner(part=part, **kw)).verdict)
+
     # -- lights stock does not show (PARTPARITY-STOCK-INVISIBLE-LIGHT-READBACK) --
 
     def _lit(self, family="cabin-light", event="no-info", start="no-info", ghost=None,
@@ -5566,6 +5590,29 @@ class MotionJudgeTests(unittest.TestCase):
                     continue
                 self.assertEqual(pp.VERDICT_FAIL, cv.verdict, cv.reasons)
                 self.assertTrue(any(r.startswith(reason) for r in cv.reasons), cv.reasons)
+
+    def test_a_duration_the_frames_cannot_tell_is_left_out(self):
+        # A panel that opens in 0.2 s, photographed every 0.25 s: the ghost's 0.09 s reads as half.
+        timing = {"real": {"t10": 0.028, "t90": 0.254}, "ghost": {"t10": 0.007, "t90": 0.108}}
+        coarse = [{"realS": 0.25 * k} for k in range(9)]
+        self.assertFalse(pp.motion_ratio_resolved(timing, coarse))
+        self.assertTrue(pp.motion_ratio_resolved(timing, [{"realS": 0.05 * k} for k in range(9)]))
+        # A hitch after the motion ended says nothing about it.
+        self.assertTrue(pp.motion_ratio_resolved(timing, [{"realS": 0.05 * k} for k in range(9)] + [{"realS": 2.0}]))
+        # The judge, the gate and the bands all leave it out, and keep the lag.
+        doc, _ = _motion_case("u--default--motion-deployed--1")
+        doc["motion"]["timing"].update(timing, durationRatio=0.447)
+        self.assertEqual(pp.VERDICT_PASS, self._judge(doc).verdict)
+        doc["motion"]["timing"]["lagS"] = 1.0
+        cv = self._judge(doc)
+        self.assertEqual(["motion:lagS"], [r.group for r in pp.motion_fail_reasons(cv)])
+        self.assertNotIn("durationRatio", pp.motion_case_measures(doc))
+        doc["motion"]["timing"]["ghost"]["t90"] = 0.9
+        doc["motion"]["timing"]["durationRatio"] = 3.95
+        self.assertIn("motion:durationRatio=3.950", self._judge(doc).reasons)
+        # Nothing to go by: judged as before.
+        self.assertTrue(pp.motion_ratio_resolved(None, coarse))
+        self.assertTrue(pp.motion_ratio_resolved(timing, [{"realS": 0.0}, {"realS": None}]))
 
     def test_the_lag_line_scales_with_the_real_motion(self):
         # A 1 s lag on a 6 s motion (T_real = t98 - t02 = 5.76 s) is under its line,

@@ -31,6 +31,7 @@ namespace Parsek
             public bool found;
             public bool movesTransforms;
             public List<AnimatedColorSample> colors = new List<AnimatedColorSample>();
+            public List<AnimatedLightSample> lights = new List<AnimatedLightSample>();
             public List<KeyValuePair<int, bool>> activeStates = new List<KeyValuePair<int, bool>>();
         }
 
@@ -42,6 +43,14 @@ namespace Parsek
         internal const string AnimationRestModuleAnimateThrottle = "FXModuleAnimateThrottle";
         internal const string AnimationRestModuleAnimateGeneric = "ModuleAnimateGeneric";
         internal const string AnimationRestModuleAnimationGroup = "ModuleAnimationGroup";
+        internal const string AnimationRestModuleDeployable = "ModuleDeployablePart";
+
+        /// <summary>The stock deployables, which hold their clip at 1 while EXTENDED and at 0 while
+        /// RETRACTED (ModuleDeployablePart, decompiled). Sterling Systems' fixed antennas use one
+        /// whose clip only lights the dish.</summary>
+        private static bool IsDeployableName(string name)
+            => name == AnimationRestModuleDeployable || name == "ModuleDeployableAntenna"
+                || name == "ModuleDeployableSolarPanel" || name == "ModuleDeployableRadiator";
 
         /// <summary>
         /// The clips a live part holds at a known rest time (KSP 1.12.5, decompiled):
@@ -60,24 +69,27 @@ namespace Parsek
             if (modules == null) return result;
 
             var snapshotGeneric = new List<ConfigNode>();
-            ConfigNode snapshotGroup = null;
+            ConfigNode snapshotGroup = null, snapshotDeployable = null;
             ConfigNode[] snapshotModules = snapshotPartNode?.GetNodes("MODULE");
             if (snapshotModules != null)
             {
                 for (int i = 0; i < snapshotModules.Length; i++)
-                    if (snapshotModules[i]?.GetValue("name") == AnimationRestModuleAnimateGeneric)
+                    if (PartStateSeeder.IsAnimateGenericName(snapshotModules[i]?.GetValue("name")))
                         snapshotGeneric.Add(snapshotModules[i]);
                     else if (snapshotGroup == null && snapshotModules[i]?.GetValue("name") == AnimationRestModuleAnimationGroup)
                         snapshotGroup = snapshotModules[i];
+                    else if (snapshotDeployable == null && IsDeployableName(snapshotModules[i]?.GetValue("name")))
+                        snapshotDeployable = snapshotModules[i];
             }
 
             var seen = new HashSet<string>();
             int genericIndex = 0;
-            bool group = false;
+            bool group = false, deployable = false;
             for (int m = 0; m < modules.Length; m++)
             {
                 if (modules[m] == null) continue;
                 string name = modules[m].GetValue("name");
+                if (PartStateSeeder.IsAnimateGenericName(name)) name = AnimationRestModuleAnimateGeneric;
                 float rest;
                 if (name == AnimationRestModuleAnimateThrottle)
                 {
@@ -95,6 +107,13 @@ namespace Parsek
                     if (group) continue;
                     group = true;
                     rest = bool.TryParse(snapshotGroup?.GetValue("isDeployed")?.Trim(), out bool on) && on ? 1f : 0f;
+                }
+                else if (IsDeployableName(name))
+                {
+                    if (deployable) continue;
+                    deployable = true;
+                    name = AnimationRestModuleDeployable;
+                    rest = snapshotDeployable?.GetValue("deployState")?.Trim() == "EXTENDED" ? 1f : 0f;
                 }
                 else
                 {
@@ -173,7 +192,7 @@ namespace Parsek
 
             int applied = 0, skippedMovesTransforms = 0, skippedNoClip = 0;
             int colorsWritten = 0, colorsLeftToOwner = 0, activeWritten = 0, heatStates = 0;
-            int deployColors = 0, poseClips = 0;
+            int deployColors = 0, deployLamps = 0, poseClips = 0;
             bool besideBay = deployableInfo?.clips != null && deployableInfo.clips.Exists(d => d.cargoBay);
             List<DeployClipModule> several = (string.IsNullOrEmpty(deployAnimateGenericAnimName) && !besideBay)
                 || (deployableInfo != null && deployableInfo.clips == null)
@@ -192,7 +211,7 @@ namespace Parsek
                 AnimationRestSample atStop = null;
                 if (sample.movesTransforms)
                 {
-                    poseClip = sample.colors.Count == 0 ? null
+                    poseClip = sample.colors.Count + sample.lights.Count == 0 ? null
                         : FindPoseClipInfo(deployableInfo, candidate.moduleName, candidate.animationName);
                     if (poseClip == null)
                     {
@@ -213,6 +232,12 @@ namespace Parsek
                     modelTransforms = modelRoot.GetComponentsInChildren<Transform>(true);
                 }
 
+                if (sample.lights.Count > 0 && atStop == null
+                    && candidate.moduleName == AnimationRestModuleAnimateGeneric)
+                    deployLamps += AttachDeployClipLamps(prefab, sample.lights, candidate.animationName,
+                        poseClip, several, deployAnimateGenericAnimName, modelRoot, ghostModelNode, cloneMap,
+                        persistentId, partName, ref deployableInfo);
+
                 bool feedsHeat = candidate.moduleName == AnimationRestModuleAnimateThrottle
                     && candidate.animationName == heatAnimName;
                 bool feedsDeploy = IsAnimateGenericDeployColorClip(
@@ -227,7 +252,12 @@ namespace Parsek
                             persistentId, partName, ref deployableInfo)) != null;
                 // An animation group's clip that moves nothing (a reactor's lamps): its event starts it.
                 bool groupColors = candidate.moduleName == AnimationRestModuleAnimationGroup && deployableInfo == null;
-                feedsDeploy |= groupColors;
+                // A deployable's clip that moves nothing: its info, if any, only holds the break subtree.
+                bool deployableColors = candidate.moduleName == AnimationRestModuleDeployable
+                    && sample.colors.Count > 0
+                    && (deployableInfo == null
+                        || (deployableInfo.clips == null && deployableInfo.transforms.Count == 0));
+                feedsDeploy |= groupColors || deployableColors;
                 for (int i = 0; i < sample.colors.Count; i++)
                 {
                     AnimatedColorSample s = sample.colors[i];
@@ -267,8 +297,12 @@ namespace Parsek
                                         ClipLengthKey(partKey, candidate.animationName)),
                                 }
                                 : CreateColorOnlyDeployableInfo(
-                                    persistentId, partName, ResolveDeployableClipSeconds(partKey));
+                                    persistentId, partName, ResolveDeployableClipSeconds(partKey),
+                                    deployableColors ? "DeployableColor" : "AnimateGenericColor");
                         }
+                        else if (deployableColors && deployableInfo.colors == null)
+                            StampEndMarkedDeployMotion(
+                                deployableInfo, partName, persistentId, "DeployableColor", 1f, 1f, 1f);
                         DeployableGhostInfo owner = colorClip ?? deployableInfo;
                         if (owner.colors == null)
                             owner.colors = new List<DeployableColorState>();
@@ -319,7 +353,7 @@ namespace Parsek
                 $"applied={applied} skippedMovesTransforms={skippedMovesTransforms} " +
                 $"skippedNoClip={skippedNoClip} colorsWritten={colorsWritten} " +
                 $"colorsLeftToOwner={colorsLeftToOwner} activeWritten={activeWritten} " +
-                $"heatStates={heatStates} deployColors={deployColors} poseClips={poseClips}", 60.0);
+                $"heatStates={heatStates} deployColors={deployColors} deployLamps={deployLamps} poseClips={poseClips}", 60.0);
         }
 
         /// <summary>
@@ -345,13 +379,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The deployable info of a part whose standalone ModuleAnimateGeneric deploy clip only
-        /// animates colours. That family's recorder event marks the END of stock's motion
-        /// (PollAnimateGeneric, speed 1), so the info is end-marked like the pose families and the
+        /// The deployable info of a part whose standalone ModuleAnimateGeneric or stock deployable
+        /// clip only animates colours. Both families' recorder events mark the END of stock's motion
+        /// (PollAnimateGeneric, PollDeployables, speed 1), so the info is end-marked like the pose families and the
         /// colour plays over [event - clip, event] instead of starting at the event.
         /// </summary>
         internal static DeployableGhostInfo CreateColorOnlyDeployableInfo(
-            uint persistentId, string partName, float clipSeconds)
+            uint persistentId, string partName, float clipSeconds, string family = "AnimateGenericColor")
         {
             var info = new DeployableGhostInfo
             {
@@ -359,7 +393,7 @@ namespace Parsek
                 transforms = new List<DeployableTransformState>(),
                 clipLengthSeconds = clipSeconds,
             };
-            StampEndMarkedDeployMotion(info, partName, persistentId, "AnimateGenericColor", 1f, 1f, 1f);
+            StampEndMarkedDeployMotion(info, partName, persistentId, family, 1f, 1f, 1f);
             return info;
         }
 
@@ -479,6 +513,7 @@ namespace Parsek
 
                 Transform[] transforms = tempClone.GetComponentsInChildren<Transform>(true);
                 Renderer[] renderers = tempClone.GetComponentsInChildren<Renderer>(true);
+                Light[] lights = tempClone.GetComponentsInChildren<Light>(true);
                 var defaultActive = new bool[transforms.Length];
                 for (int i = 0; i < transforms.Length; i++)
                     defaultActive[i] = transforms[i].gameObject.activeSelf;
@@ -494,9 +529,11 @@ namespace Parsek
                 SampleAt(animations, states, 0f);
                 var pose0 = CaptureLocalPoses(transforms);
                 var colors0 = ReadRendererColors(renderers);
+                var lights0 = ReadLightLevels(lights);
                 SampleAt(animations, states, 1f);
                 var pose1 = CaptureLocalPoses(transforms);
                 var colors1 = ReadRendererColors(renderers);
+                AddAnimatedLights(lights0, ReadLightLevels(lights), sample.lights);
                 for (int i = 0; i < transforms.Length; i++)
                 {
                     if ((pose0[i].pos - pose1[i].pos).sqrMagnitude > 0.0001f
@@ -541,7 +578,7 @@ namespace Parsek
 
                 ParsekLog.Verbose("GhostVisual",
                     $"  AnimationRest '{partKey}': clip '{animName}' at t={restTime.ToString("0.###", CultureInfo.InvariantCulture)} " +
-                    $"animates {sample.colors.Count} colour(s), {sample.activeStates.Count} active state(s)" +
+                    $"animates {sample.colors.Count} colour(s), {sample.lights.Count} light(s), {sample.activeStates.Count} active state(s)" +
                     (sample.movesTransforms ? "; moves transforms, left to the pose sampling" : ""));
             }
             finally

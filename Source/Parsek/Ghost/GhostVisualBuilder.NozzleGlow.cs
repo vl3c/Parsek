@@ -142,7 +142,7 @@ namespace Parsek
         }
 
         /// <summary>Pure: the part node's <paramref name="ordinal"/>-th MODULE of that name, or null.</summary>
-        private static ConfigNode FindModuleNode(ConfigNode partNode, string moduleName, int ordinal)
+        internal static ConfigNode FindModuleNode(ConfigNode partNode, string moduleName, int ordinal)
         {
             ConfigNode[] modules = partNode?.GetNodes("MODULE");
             int seen = 0;
@@ -472,11 +472,16 @@ namespace Parsek
                 : int.MaxValue;
         }
 
-        /// <summary>The first driver that names the module, or null.</summary>
+        /// <summary>
+        /// The LAST driver that names the module, or null. Every driver sets the first module of
+        /// that ID in its own Update, so the last one in part order has the say: Rational Resources'
+        /// NERVA-R carries its glow modules twice, and the second driver, behind the colour changer,
+        /// shows its full level at once instead of the changer's 40 s ramp.
+        /// </summary>
         internal static ThrottleGlowDriver FindThrottleGlowDriver(List<ThrottleGlowDriver> drivers, string moduleId)
         {
             if (drivers == null) return null;
-            for (int d = 0; d < drivers.Count; d++)
+            for (int d = drivers.Count - 1; d >= 0; d--)
                 if (System.Array.IndexOf(drivers[d].moduleIds, moduleId) >= 0) return drivers[d];
             return null;
         }

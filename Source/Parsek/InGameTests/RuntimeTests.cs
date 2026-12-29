@@ -3255,6 +3255,19 @@ namespace Parsek.InGameTests
                 ParsekLog.TestObserverForTesting = line => { captured.Add(line); priorObserver?.Invoke(line); };
 
                 TryDisarmPostSwitchAutoRecord(flight, "runtime no-op canary setup");
+
+                // On the pad a vessel change that names the ship already flown is no switch (only a
+                // mod fires one: stock's setActiveVessel returns before the event for the active
+                // vessel), so it leaves the watch off. A switch from another ship then arms it.
+                bool onThePad = vessel.situation == Vessel.Situations.PRELAUNCH;
+                if (onThePad)
+                {
+                    flight.lastVesselChangePid = vessel.persistentId;
+                    ParsekFlightOnVesselSwitchCompleteMethod?.Invoke(flight, new object[] { vessel });
+                    InGameAssert.IsFalse(flight.IsPostSwitchAutoRecordArmedForPid(vessel.persistentId),
+                        "A vessel change that names the launch ship again must leave the watch off");
+                }
+
                 if (!TrySimulatePostSwitchArm(flight, vessel, out string armSkipReason))
                 {
                     InGameAssert.Skip(armSkipReason);
@@ -3281,7 +3294,8 @@ namespace Parsek.InGameTests
                     "No-op post-switch canary should remain armed after an idle wait");
 
                 ParsekLog.Info("TestRunner",
-                    $"Post-switch no-op auto-record canary stayed idle for vessel '{vessel.vesselName}'");
+                    $"Post-switch no-op auto-record canary stayed idle for vessel '{vessel.vesselName}' " +
+                    $"repeatedChangeOnThePadChecked={onThePad}");
             }
             finally
             {
@@ -4100,6 +4114,8 @@ namespace Parsek.InGameTests
 
             try
             {
+                // A switch comes from another ship, whose own vessel change was the last one.
+                flight.lastVesselChangePid = unchecked(vessel.persistentId + 1u);
                 ParsekFlightOnVesselSwitchCompleteMethod.Invoke(flight, new object[] { vessel });
             }
             catch (TargetInvocationException ex)
@@ -5733,7 +5749,7 @@ namespace Parsek.InGameTests
     /// Tracking Station scene canaries for runtime-only behavior that headless
     /// tests cannot exercise through KSP's live vessel list.
     /// </summary>
-    public class TrackingStationRuntimeTests
+    public partial class TrackingStationRuntimeTests
     {
         private const string SyntheticVesselNamePrefix = "Parsek TS Runtime Canary";
         private const string KerbinBodyName = "Kerbin";

@@ -7,11 +7,13 @@
 
 --plan says what the passes stop for: short (the default: a rewatch without its burns, one launch with every event, a second one
 with its liftoffs, landings, docks and edges of space only), pilot (a rewatch and three launches with every event, the first one
-warped all the way) or warp (the same with no jump). Several --mission numbers make one lane that flies them in one boot.
+warped all the way), warp (the same with no jump) or ends (no rewatch, two launches, each jumped to the last seconds before its
+end). Every pass is followed over its end, whatever the plan. Several --mission numbers make one lane that flies them in one boot.
 
 --events are the rows of the calculated check (stage A of docs/dev/plans/plan-career-loop-check.md). The lane goes to
 scenarios/local/, which git ignores: a lane of a private save is not committed. The save is only read, to find the tree the
-rows belong to. The tool checks the lane before it writes it: every event in a 1x stretch, waits in order, a valid spec.
+rows belong to. The tool checks the lane before it writes it: every event in a 1x stretch, every end
+watched at 1x from before to after it, waits in order, a valid spec.
 """
 
 import argparse
@@ -36,15 +38,24 @@ def _parsed(sfs_text):
 
 
 def tree_of(sfs_text, recordings):
-    """The tree that holds these recordings: names repeat in a career, recording ids do not."""
+    """The tree that holds these recordings: names repeat in a career, recording ids do not. One that the load of the save cuts in
+    two has a second half with an id that no file holds."""
     res = _parsed(sfs_text)
     if not res.ok:
         raise ValueError(res.error)
-    for sc in res.root.first("GAME").nodes_named("SCENARIO"):
-        for t in sc.nodes_named("RECORDING_TREE"):
-            if set(recordings) <= {r.value("recordingId") for r in t.nodes_named("RECORDING")}:
-                return t.value("id")
-    raise ValueError("no tree of the save holds the recordings of the mission")
+    found = [t.value("id") for sc in res.root.first("GAME").nodes_named("SCENARIO") for t in sc.nodes_named("RECORDING_TREE")
+             if set(recordings) & {r.value("recordingId") for r in t.nodes_named("RECORDING")}]
+    if len(found) != 1:
+        raise ValueError("%s tree of the save holds the recordings of the mission" % ("more than one" if found else "no"))
+    return found[0]
+
+
+def unnamed(sfs_text, spec):
+    """The recordings a lane starts a watch on that the save does not hold: every load of the save cuts them anew, under another id."""
+    asked = [st["args"]["rec"] for st in tomllib.loads(spec)["driver"]["steps"] if st["cmd"] == "FarWatch" and st.get("args", {}).get("rec")]
+    held = {r.value("recordingId") for sc in _parsed(sfs_text).root.first("GAME").nodes_named("SCENARIO")
+            for t in sc.nodes_named("RECORDING_TREE") for r in t.nodes_named("RECORDING")}
+    return sorted(set(asked) - held)
 
 
 def rewatch_refused(save_dir, sfs_text, tree):
@@ -103,7 +114,7 @@ def main(argv=None):
     ap.add_argument("--profile", default="stock-minimal")
     ap.add_argument("--focus-pid", type=int, help="a ship far from the path, for the loop; the save's own active one otherwise")
     ap.add_argument("--focus-away", action="store_true", help="put the ship in focus on an orbit round the Sun first, where the save has none that is out of the way")
-    ap.add_argument("--launches", type=int, help="3 by default, 2 with --plan short")
+    ap.add_argument("--launches", type=int, help="3 by default, 2 with --plan short or ends")
     ap.add_argument("--no-rewatch", action="store_true")
     ap.add_argument("--route", metavar="NAME", help="make a supply route of the flight and follow its runs instead of a loop; needs --now")
     ap.add_argument("--now", type=float, default=0.0, help="the time of the save, for the wait to the first run of a route")
@@ -134,8 +145,9 @@ def main(argv=None):
     def lane_of(number, name=""):
         mission = looplanes.Mission(rows, number)
         plan = "pilot" if number in a.pilots else a.plan
+        few, no_rewatch = plan in ("short", "ends", "bodies"), a.no_rewatch or plan in ("ends", "bodies")
         return looplanes.Lane(name, a.short or "clg%d" % number, mission, a.tree or (tree_of(text, mission.parts) if text else ""), a.template or "", a.profile, a.focus_pid,
-                              a.launches or (2 if plan == "short" else 3), not a.no_rewatch, a.route, lines(a.live).rstrip(), a.now, lines(a.head).splitlines(), plan, (), a.resumes, a.focus_away)
+                              a.launches or (2 if few else 3), not no_rewatch, a.route, lines(a.live).rstrip(), a.now, lines(a.head).splitlines(), plan, (), a.resumes, a.focus_away)
 
     if a.estimate:
         lanes, total = [lane_of(n) for n in numbers], 0.0
@@ -174,6 +186,8 @@ def main(argv=None):
             why = loop_refused(text, one.tree) if not one.route else None
             wrong += ["mission %d cannot be looped: %s" % (one.mission.number, why)] if why else []
         if text:
+            wrong += ["it watches recording %s, which is not in the save: the game cuts that recording as it loads the save, under a new id "
+                      "every time. Load the save in the game once, save it there and stage that one" % rec for rec in unnamed(text, spec)]
             why = focus_in_the_way(text, lane)
             wrong += [why] if why else []
         for w in wrong:

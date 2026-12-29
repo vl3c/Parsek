@@ -62,6 +62,12 @@ namespace Parsek
         /// <summary>The nearest point may lie this long before or after the orbit.</summary>
         internal const double MaxSampleGapSeconds = 5.0;
 
+        /// <summary>Unit tests only: the bodies the drawing joins an orbit with, where the game has its own.</summary>
+        internal static Func<string, UnrecordedCoastBridge.BridgeBody?> BodiesForTesting;
+
+        /// <summary>The bodies an orbit that is drawn is joined with.</summary>
+        internal static Func<string, UnrecordedCoastBridge.BridgeBody?> DrawingBodies => BodiesForTesting ?? CoastBridgePlayback.LiveBodies;
+
         internal bool HasStart, HasEnd;
         internal double StartUT, EndUT;
         /// <summary>x radial, y forward, z normal, in metres.</summary>

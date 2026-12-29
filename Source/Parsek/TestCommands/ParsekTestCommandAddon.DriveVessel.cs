@@ -83,7 +83,8 @@ namespace Parsek.TestCommands
             string untilDockedArg = ArgOrNull(cmd, TestCommandDriveVessel.UntilDockedKey);
             string maxSpeedArg = ArgOrNull(cmd, TestCommandDriveVessel.MaxSpeedKey);
             reason = TestCommandDriveVessel.ValidateDock(untilDockedArg, maxSpeedArg, settle,
-                out bool untilDocked, out double maxSpeed);
+                out bool untilDocked, out double maxSpeed,
+                crash: ArgOrNull(cmd, TestCommandDriveVessel.UntilCrashKey) != null);
             if (reason != null)
             {
                 RejectDriveVessel(reason, $"{TestCommandDriveVessel.UntilDockedKey}={untilDockedArg ?? string.Empty} " +
@@ -158,7 +159,14 @@ namespace Parsek.TestCommands
 
             // The parking brake would hold the wheels against the motors, so the verb owns
             // releasing it for the drive (restored in RemoveDriveVesselCallback).
+            // A save can hold wheels that brake (ModuleWheelBrakes.brakeInput is persistent) under a group
+            // that reads off, which SetGroup would leave as it is: the group goes on first.
             driveBrakesWereOn = v.ActionGroups[KSPActionGroup.Brakes];
+            if (!driveBrakesWereOn && v.FindPartModulesImplementing<ModuleWheels.ModuleWheelBrakes>().Exists(b => b.brakeInput > 0f))
+            {
+                v.ActionGroups.SetGroup(KSPActionGroup.Brakes, true);
+                driveBrakesWereOn = true;
+            }
             if (driveBrakesWereOn)
                 v.ActionGroups.SetGroup(KSPActionGroup.Brakes, false);
 
@@ -235,7 +243,8 @@ namespace Parsek.TestCommands
             else if (driveUntilCrash)
                 s.wheelThrottle = TestCommandDriveVessel.ResolveCrashThrottle(driveThrottle, driveCrashed);
             else
-                s.wheelThrottle = driveThrottle;
+                s.wheelThrottle = TestCommandDriveVessel.ResolveDriveThrottle(driveThrottle,
+                    v != null ? v.srfSpeed : 0.0, driveMaxSpeed);
             if (v == null)
                 return;
             double speed = v.srfSpeed;

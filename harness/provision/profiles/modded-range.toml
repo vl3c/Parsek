@@ -1,0 +1,50 @@
+schema = 1
+name = "modded-range"
+baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
+instanceDir = "automation/modded-range"     # created by CLONE
+
+# modded-range = stock-minimal PLUS Physics Range Extender at its own default of 100 km, the install
+# that shows whether recording, far watch and the camera hold with ships loaded far apart (todo
+# PHYSICS-RANGE-EXTENDER-SUPPORT, owner go 2026-12-28). An install of its own, because the mod changes
+# the load ranges of every ship of every save flown on it. EVERY other key is stock-minimal's:
+# test_provlib.ModdedRangeProfileTests asserts it.
+devSourcedMods = [
+  "000_Harmony", "ModuleManager.4.2.3.dll",
+  "000_ClickThroughBlocker", "001_ToolbarControl",
+  "KSPCommunityFixes",
+  "CommunityDeltaVMaps", "CommunityTechTree", "ProbesBeforeCrew",
+]
+
+stackComponents = ["krpc", "testingtools", "mechjeb2", "krpc_mechjeb", "parsek"]
+
+[[optionalMods]]
+name = "PhysicsRangeExtender"
+required = true
+pin = "physicsrangeextender"
+reason = "Owner go 2026-12-28: Physics Range Extender 1.22.0, pinned in pins.toml; lanes PP-98 and PP-99."
+
+# Same settings as stock-minimal; see that profile for the reasons.
+[settings]
+PHYSICS_FRAME_DT_LIMIT = "0.03"
+FRAMERATE_LIMIT = "60"
+QUALITY_PRESET = "0"
+TEXTURE_QUALITY = "3"
+SHADOWS_QUALITY = "0"
+AERO_FX_QUALITY = "0"
+TERRAIN_SHADER_QUALITY = "0"
+UI_SCALE = "1.0"
+FULLSCREEN = "False"
+SCREEN_RESOLUTION_WIDTH = "1280"
+SCREEN_RESOLUTION_HEIGHT = "720"
+SIMULATE_IN_BACKGROUND = "True"
+AUTOSTRUT_SYMMETRY = "False"
+CONIC_PATCH_DRAW_MODE = "3"
+CHECK_FOR_UPDATES = "False"
+MASTER_VOLUME = "0"
+SHIP_VOLUME = "1"
+AMBIENCE_VOLUME = "0"
+MUSIC_VOLUME = "0"
+UI_VOLUME = "0"
+VOICE_VOLUME = "0"
+MAX_VESSELS_BUDGET = "250"
+DECLUTTER_KSC = "True"

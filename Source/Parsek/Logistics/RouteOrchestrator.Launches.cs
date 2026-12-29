@@ -64,7 +64,10 @@ namespace Parsek.Logistics
         {
             double tolerance = HeldLaunchTolerance(unit);
             List<HeldLaunch> held = WithLeftOutLaunches(route.HeldLaunches, unit, ut, tolerance);
+            List<double> home = route.LaunchesAtHome;
             route.ClearLaunchChecks(checkedUT: ut);
+            home?.RemoveAll(homeUT => homeUT > ut + tolerance);
+            route.LaunchesAtHome = home?.Count > 0 ? home : null;
             if (held == null)
                 return;
             double newestUT = NewestWindowUTAt(unit, ut);
@@ -242,7 +245,7 @@ namespace Parsek.Logistics
             route.LaunchesCheckedUT = launchUT;
             route.NextLaunchUT = double.NaN;
             // Launches are checked in order: a later one that stayed home did so in a time that was rewound.
-            bool lastStayedHome = EndLaunchesAtHome(route.LaunchesAtHome, launchUT);
+            bool lastStayedHome = EndLaunchesHome(route.LaunchesHomeToTell, launchUT);
             bool lastWasHeld = route.HeldLaunches != null
                 && (run.Unit.Ships == null || !route.HeldLaunches[route.HeldLaunches.Count - 1].Passed);
             PassHeldLaunches(run, cycle);
@@ -311,10 +314,13 @@ namespace Parsek.Logistics
             double tolerance = HeldLaunchTolerance(run.Unit), windowUT = run.Unit.Launches.WindowUT(cycle);
             if (held?.RemoveAll(h => !h.Counted && Math.Abs(h.WindowUT - windowUT) <= tolerance) > 0 && held.Count == 0)
                 run.Route.HeldLaunches = null;
+            List<double> home = run.Route.LaunchesAtHome;
+            if (home?.RemoveAll(ut => Math.Abs(ut - windowUT) <= tolerance) > 0 && home.Count == 0)
+                run.Route.LaunchesAtHome = null;
         }
 
         // Nothing from launchUT on has stayed home yet. True when the launch before it did.
-        private static bool EndLaunchesAtHome(List<LaunchAtHome> home, double launchUT)
+        private static bool EndLaunchesHome(List<LaunchAtHome> home, double launchUT)
         {
             home?.RemoveAll(h => h.LaunchUT >= launchUT - h.WithinSeconds);
             if (home == null || home.Count == 0)
@@ -333,7 +339,11 @@ namespace Parsek.Logistics
         {
             Route route = run.Route;
             (route.HeldLaunches = route.HeldLaunches ?? new List<HeldLaunch>()).Add(held);
-            List<LaunchAtHome> home = route.LaunchesAtHome = route.LaunchesAtHome ?? new List<LaunchAtHome>();
+            (route.LaunchesAtHome = route.LaunchesAtHome ?? new List<double>()).Add(held.WindowUT);
+            int over = route.LaunchesAtHome.Count - GhostPlayback.MaxOverlapGhostsPerRecording * (run.Unit.Ships?.Count ?? 1);
+            if (over > 0)
+                route.LaunchesAtHome.RemoveRange(0, over);
+            List<LaunchAtHome> home = route.LaunchesHomeToTell = route.LaunchesHomeToTell ?? new List<LaunchAtHome>();
             var stays = new LaunchAtHome { LaunchUT = held.LaunchUT, LastLaunchUT = held.LaunchUT, WithinSeconds = HeldLaunchTolerance(run.Unit), GoesOn = true };
             if (lastStayedHome)
             {
@@ -342,7 +352,7 @@ namespace Parsek.Logistics
                 home.RemoveAt(home.Count - 1);
             }
             home.Add(stays);
-            if (home.Count > Route.MostLaunchesAtHome)
+            if (home.Count > Route.MostLaunchesHomeToTell)
                 home.RemoveAt(0);
         }
 

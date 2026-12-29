@@ -177,6 +177,19 @@ namespace Parsek
             }
         }
 
+        /// <summary>The Ferram chute module of a part's prefab (an unloaded chute's sizes); null when none.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static object FindPrefabFerramChute(string partName)
+        {
+            if (string.IsNullOrEmpty(partName))
+                return null;
+            Part prefab = PartLoader.getPartInfoByName(partName.Replace('_', '.'))?.partPrefab;
+            for (int m = 0; prefab?.Modules != null && m < prefab.Modules.Count; m++)
+                if (FerramChuteRead.IsModuleName(prefab.Modules[m]?.moduleName))
+                    return prefab.Modules[m];
+            return null;
+        }
+
         /// <summary>
         /// Seconds a loaded chute's full opening takes: its clip's length over the speed stock
         /// plays it at (<c>ModuleParachute.PlayDeployAnimation</c>). NaN when there is no clip.
@@ -232,6 +245,12 @@ namespace Parsek
                             StringComparison.Ordinal))
                     {
                         tally.NoteRealChuteModule(module.moduleValues, pps.persistentId);
+                        continue;
+                    }
+                    if (FerramChuteRead.IsModuleName(module.moduleName))
+                    {
+                        tally.NoteRealChuteModule(FerramChuteRead.BuildSavedNode(module.moduleValues,
+                            FindPrefabFerramChute(pps.partName)), pps.persistentId);
                         continue;
                     }
                     ParachuteCanopyState state = ClassifyProtoModule(

@@ -33,7 +33,8 @@ namespace Parsek.TestCommands
             List<PartParityRampHold> ramps = null;
             PartParitySweepRunner.Guard(ctx, wc, "fx-start-reload", () =>
             {
-                ramps = PartParityRampHold.Find(wc.Real.rootPart, Planetarium.GetUniversalTime(), out bool unreadable);
+                ramps = PartParityRampHold.Find(wc.Real.rootPart, wc.State.StartGhost.Snapshot?.GetNode("PART"),
+                    Planetarium.GetUniversalTime(), out bool unreadable);
                 if (unreadable)
                     ParsekLog.Warn(Tag, $"case {wc.CaseId}: start reload: no readable ModuleColorChanger.{PartParityRampHold.FieldRamp}; " +
                         "the start route stays compared with the burning part");

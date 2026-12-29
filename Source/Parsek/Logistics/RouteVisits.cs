@@ -59,7 +59,7 @@ namespace Parsek.Logistics
         /// pure rule names nothing in the route runtime).</summary>
         internal const double SurfacePlaceToleranceMeters = GroundDockPause.SamePlaceMeters;
 
-        /// <summary>On a body the frozen stock table does not know, two surface endpoints whose
+        /// <summary>On a body whose size is not known, two surface endpoints whose
         /// latitude and longitude both agree within this many degrees are the same place.</summary>
         internal const double UnknownBodyPlaceToleranceDegrees = 1e-3;
 

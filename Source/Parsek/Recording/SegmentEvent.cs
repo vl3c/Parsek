@@ -18,7 +18,9 @@ namespace Parsek
         // Additive members (no format bump: an older build carries the raw int through the binary
         // sidecar; its ghosting-trigger and switch-segment gates read an unknown type as a change).
         HeldPartPose      = 11, // the EVA kerbal holds a part it is placing, at this pose (details: HeldPartTrack.FormatPose)
-        HeldPartReleased  = 12  // the EVA kerbal let go of the held part (details: HeldPartTrack.FormatRelease)
+        HeldPartReleased  = 12, // the EVA kerbal let go of the held part (details: HeldPartTrack.FormatRelease)
+        CableHeld         = 13, // a line or cable of a mod hangs between two parts, like this (details: CableTrack.Format)
+        CableReleased     = 14  // that line or cable is gone (details: CableTrack.FormatRelease)
     }
 
     public struct SegmentEvent

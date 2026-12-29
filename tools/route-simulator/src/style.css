@@ -107,6 +107,13 @@ svg text {
   align-items: end;
   margin-bottom: 18px;
 }
+.ctl.top {
+  column-gap: 11px; /* the three stand in one row */
+}
+#sysn {
+  padding-top: 10px;
+  padding-bottom: 18px;
+}
 fieldset {
   border: 0;
   margin: 0;

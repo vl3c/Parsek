@@ -240,7 +240,7 @@ namespace Parsek.InGameTests
             return HighLogic.LoadedScene.ToString();
         }
 
-        private static string DescribeBody(CelestialBody b)
+        internal static string DescribeBody(CelestialBody b)
         {
             Orbit o = b.orbit;
             return string.Format(IC,

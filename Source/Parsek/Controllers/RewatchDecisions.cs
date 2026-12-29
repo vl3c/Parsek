@@ -107,6 +107,8 @@ namespace Parsek
         AllowAsAbortReturn,
         /// <summary>A restore failed: the main menu (which loads no save) is let through and the session holds.</summary>
         AllowMainMenuAndHold,
+        /// <summary>The save is put back: a load that is not the return's own is refused, nothing else changes.</summary>
+        RefuseWhileReturning,
     }
 
     /// <summary>What the Rewinding wait does at the rewound Space Center (design 5.3).</summary>
@@ -168,6 +170,11 @@ namespace Parsek
         internal const int EnteringTimeoutMinFrames = 60;
         /// <summary>The Entering bound when the visit's flight never loads, counted from Entering's start.</summary>
         internal const double EnteringOuterTimeoutSeconds = 300.0;
+        /// <summary>
+        /// Seconds the return's load may stay unseen by the scene-load gate before it is asked
+        /// for again: longer than a mod's camera transition, which repeats the load itself.
+        /// </summary>
+        internal const double ReturnLoadRetrySeconds = 10.0;
         /// <summary>The Rewinding bound, counted from the rewound Space Center's own load.</summary>
         internal const double RewindTimeoutSeconds = 120.0;
         /// <summary>The Rewinding bound when the rewound scene never loads, counted from the rewind's start.</summary>
@@ -352,12 +359,13 @@ namespace Parsek
         /// at once (it overrides a deferred leave).
         /// </summary>
         internal static RewatchEnteringCheck DecideEntering(bool otherSceneLoaded, bool flightLoaded,
-            double secondsSinceFlightLoad, int framesSinceFlightLoad, double secondsSinceEnteringStart)
+            double secondsSinceFlightLoad, int framesSinceFlightLoad, double secondsSinceEnteringStart,
+            double outerBoundSeconds = EnteringOuterTimeoutSeconds)
         {
             if (otherSceneLoaded)
                 return RewatchEnteringCheck.AbortScene;
             if (!flightLoaded)
-                return secondsSinceEnteringStart >= EnteringOuterTimeoutSeconds
+                return secondsSinceEnteringStart >= outerBoundSeconds
                     ? RewatchEnteringCheck.AbortTimeout : RewatchEnteringCheck.Wait;
             if (secondsSinceFlightLoad >= EnteringTimeoutSeconds && framesSinceFlightLoad >= EnteringTimeoutMinFrames)
                 return RewatchEnteringCheck.AbortTimeout;
@@ -388,16 +396,18 @@ namespace Parsek
         /// <summary>
         /// The scene-load gate (6.1). The rewatch's own loads pass (the rewind's Space Center
         /// load and the flight start by a one-shot token, the cold return because it runs in
-        /// Returning). During the rewind wait any other load aborts the rewatch (no flight, so no
+        /// Returning, where only its own destination (<paramref name="returnsOwnDestination"/>) and
+        /// the main menu, which loads no save, pass: a held FLIGHT load repeated there would start
+        /// the rewound game over the restored save). During the rewind wait any other load aborts the rewatch (no flight, so no
         /// flight first save, can be pending there). In Entering, stock's flight start giving up
         /// before it started its first save (<paramref name="flightStartGaveUp"/>) becomes the
         /// abort's cold return. Any other load in the visit becomes the leave. After a failed
         /// restore (<paramref name="mainMenuOpen"/>) the main menu, which loads no save, is let
         /// through so the game can be quit, and the session holds; in the hold (Restoring)
-        /// nothing else loads. Idle, Preparing and Returning let every load through.
+        /// nothing else loads. Idle and Preparing let every load through.
         /// </summary>
         internal static RewatchSceneLoadVerdict DecideSceneLoad(RewatchState state, bool ownLoad,
-            bool destinationIsMainMenu, bool mainMenuOpen, bool flightStartGaveUp)
+            bool destinationIsMainMenu, bool mainMenuOpen, bool flightStartGaveUp, bool returnsOwnDestination)
         {
             if (ownLoad)
                 return RewatchSceneLoadVerdict.Allow;
@@ -416,9 +426,18 @@ namespace Parsek
                 case RewatchState.Restoring:
                     return destinationIsMainMenu && mainMenuOpen
                         ? RewatchSceneLoadVerdict.Allow : RewatchSceneLoadVerdict.Refuse;
+                case RewatchState.Returning:
+                    return destinationIsMainMenu || returnsOwnDestination
+                        ? RewatchSceneLoadVerdict.Allow : RewatchSceneLoadVerdict.RefuseWhileReturning;
                 default:
                     return RewatchSceneLoadVerdict.Allow;
             }
+        }
+
+        /// <summary>The return's load (6.3) was asked for and the gate has not seen it for a while.</summary>
+        internal static bool ShouldAskReturnLoadAgain(bool returnLoadPending, double secondsSinceAsked)
+        {
+            return returnLoadPending && secondsSinceAsked >= ReturnLoadRetrySeconds;
         }
 
         /// <summary>
@@ -625,6 +644,16 @@ namespace Parsek
         internal static bool IsRewoundWorld(RewatchState state)
         {
             return DecideQuit(state, false) == RewatchQuitStep.Restore;
+        }
+
+        /// <summary>
+        /// The save folder is put back and the return's load has not read it yet (design 6.3):
+        /// the game in memory is still the rewound one, so a save now would write it over the
+        /// career, and the return would then load it and delete the return point.
+        /// </summary>
+        internal static bool RefusesSaves(RewatchState state)
+        {
+            return state == RewatchState.Returning;
         }
 
         /// <summary>

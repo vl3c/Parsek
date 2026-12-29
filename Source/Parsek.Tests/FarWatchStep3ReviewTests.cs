@@ -496,6 +496,34 @@ namespace Parsek.Tests
             Assert.Equal(10u, probe.RefusedByPid);
         }
 
+        [Theory]
+        // Stock's 22.5 km for a ship flying in air, and the 110 km Physics Range Extender writes at 100 km.
+        [InlineData(20000.0, 22500f, true)]
+        [InlineData(50000.0, 22500f, false)]
+        [InlineData(50000.0, 110000f, true)]
+        [InlineData(120000.0, 110000f, false)]
+        public void Exposed_GoesByTheRangeInForce_SoAModsLongRangeCounts(double distance, float pack, bool exposed)
+        {
+            Assert.Equal(exposed, FarWatchShipSafety.IsExposed(distance, pack));
+        }
+
+        [Fact]
+        public void ShipKeptInTheAirByALongRange_RefusesTheWatch()
+        {
+            // Fifty kilometres away: alive only by the mod's range, which goes off in the watch.
+            FarWatchSafetyInputs i = Safe();
+            if (FarWatchShipSafety.IsExposed(50000.0, 110000f))
+                i.Exposed.Add(new FarWatchSafetyVessel
+                {
+                    Pid = 11, Crewed = false, Controllable = true,
+                    Path = FarWatchShipSafetyTests.Path(FarWatchPathEnding.Impact, 900.0,
+                        FarWatchShipSafetyTests.Ellipse(500000.0, 690000.0)),
+                });
+            FarWatchSafetyVerdict v = FarWatchShipSafety.Evaluate(i);
+            Assert.False(v.IsAllowed);
+            Assert.Equal(11u, v.RefusedByPid);
+        }
+
         [Fact]
         public void SlideSpeed_IsStrictlyAboveTheLimit_AndAfterDockingCapture()
         {

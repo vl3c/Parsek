@@ -45,6 +45,10 @@ namespace Parsek.Reaim
         /// (<see cref="CoastBridgePlayback"/>); null when the piece has none.</summary>
         internal List<OrbitSegment> CoastBridges { get; set; }
 
+        /// <summary>The orbits the ship begins its ways down on, beside its recorded ones
+        /// (<see cref="OrbitAcrossShortHole.LeftOnOf"/>); null when it has none.</summary>
+        internal List<OrbitSegment> LeftOn { get; set; }
+
         /// <summary>The same piece without the coast from a real station (<see cref="StationLeaveCoast"/>); null when it
         /// has none.</summary>
         internal IPlaybackTrajectory WithoutLeave { get; set; }

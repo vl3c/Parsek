@@ -9,6 +9,9 @@ instanceDir = "automation/modded-terrain"   # created by CLONE
 # owner's Steam install, except ModularFlightIntegrator (a Kopernicus dependency), which is the dev
 # install's. Parallax Continued beside BurstPQS is not covered here (its textures are large): the
 # steam-mirror lanes cover it once the owner's Steam install has BurstPQS.
+# Space Weather and Atmospheric Orbital Decay is a guest here for lane PP-134 (todo
+# ORBIT-DECAY-MODS-MOVE-REPLAYS), so that it needs no install of its own. It lowers ships in low
+# orbit of a planet with air, so a lane that needs such an orbit to hold does not belong here.
 #
 # The first boot after a provision unpacks the Burst compiler and compiles the mods' jobs: 42 s to
 # the main menu against 27 s for the next one (2026-12-28). EVERY other key is stock-minimal's:
@@ -52,6 +55,12 @@ name = "KSPTextureLoader"
 required = true
 pin = "ksptextureloader"
 reason = "BurstPQS' and Kopernicus' CKAN-declared dependency, pinned in pins.toml."
+
+[[optionalMods]]
+name = "SpaceWeatherAndAtmosphericOrbitalDecay"
+required = true
+pin = "spaceweatherdecay"
+reason = "Owner go 2026-12-28: 3.1.0, pinned in pins.toml; lane PP-134."
 
 # Same settings as stock-minimal; see that profile for the reasons.
 [settings]

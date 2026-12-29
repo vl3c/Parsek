@@ -67,6 +67,7 @@ namespace Parsek.Tests
             "ParsekScenario.LoadDroppedRecordings.cs",
             "ParsekScenario.ReFlySessionEnd.cs",
             "ParsekScenario.RemovedReplayFlags.cs",
+            "ParsekScenario.AwayDrives.cs",
             "ParsekScenario.RestoredWorldCarry.cs",
             "ParsekScenario.RevertLedgerSnapshot.cs",
             "ParsekScenario.RewindVesselHold.cs",

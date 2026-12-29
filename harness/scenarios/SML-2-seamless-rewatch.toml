@@ -1,0 +1,99 @@
+schema = 1
+id = "SML-2-seamless-rewatch"
+# =====================================================================================
+# A MISSION REWATCH WITH THE MOD SEAMLESS INSTALLED (todos REWATCH-HELD-SCENE-LOAD and
+# SEAMLESS-HELD-SCENE-LOADS). Flown green 2026-12-29, 120 s.
+#
+# Without the fix Seamless held the rewatch's own flight load and the visit never started. Now
+# the loads of a rewatch go through at once (`reason=rewatch`), at the start and at the return.
+# MRW-33 is the other half: a mod Parsek does not know holds the same loads.
+#
+# HOST AND FLIGHT: MRW-11's (record on the pad, EVA, board, commit, exit, rewatch, stop). The
+# plain exit to the Space Center before it stays Seamless's: held, then repeated. 20 s of game
+# time at the Space Center let its arrival end, so the mod is idle when the rewatch starts.
+#
+# FAST LANE: MRW-11's flight, no burn, no warp; retry none; tier operator (own install).
+# =====================================================================================
+tier = "operator"
+description = "Seamless installed: a normal exit is held for its camera move and repeated; a Mission Rewatch starts and returns at once, and the save comes back whole (careerCompare)."
+instanceProfile = "modded-seamless"
+tags = ["SML-2", "seamless", "rewatch", "scene-load", "save-compare", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK" },
+  { cmd = "EvaExit",           args = { release = "true" },               label = "ex",    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+10}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "EvaBoard",                                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "sml2-exit" },                             expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "sml2-exit-out" },        label = "k",     expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${k.ut+20}", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "SaveGame",          args = { name = "sml2-ref" },                               expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "sml2-visit" },                            expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+4}", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
+  { cmd = "MissionMark",       args = { label = "sml2-visit-out" },                        expect = "OK" },
+  { cmd = "SaveGame",          args = { name = "sml2-after" },                             expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "sml2-ref", candidate = "sml2-after" } ]
+# MRW-11's floor on the same host and flight.
+minCompared = { kerbals = 1, vessels = 1 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight: the visit adds, removes and splits nothing.
+committedTrees = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Seamless\\] Seamless found: version=1\\.4\\.",
+  # ---- the plain exit is the mod's: held and repeated ----
+  "MISSIONMARK label=sml2-exit ut=(?:(?!MISSIONMARK label=sml2-exit-out )[\\s\\S])*?exittospacecenter driving scene-exit dest=SPACECENTER persisted=true(?:(?!MISSIONMARK label=sml2-exit-out )[\\s\\S])*?\\[Seamless\\] to the Kerbal Space Center: [^\\r\\n]*flying to (?:(?!MISSIONMARK label=sml2-exit-out )[\\s\\S])*?exittospacecenter complete scene=SPACECENTER",
+  # ---- the visit: both of its loads at once, and back ----
+  "MISSIONMARK label=sml2-visit ut=(?:(?!MISSIONMARK label=sml2-visit-out )[\\s\\S])*?\\[Rewatch\\] Rewinding mission=(?:(?!MISSIONMARK label=sml2-visit-out )[\\s\\S])*?\\[Seamless\\] Scene load goes through at once, without Seamless's camera move: dest=FLIGHT reason=rewatch(?:(?!MISSIONMARK label=sml2-visit-out )[\\s\\S])*?\\[Rewatch\\] Adopted drone=[0-9]+ (?:(?!MISSIONMARK label=sml2-visit-out )[\\s\\S])*?\\[Rewatch\\] Leave reason=Seam(?:(?!MISSIONMARK label=sml2-visit-out )[\\s\\S])*?\\[Rewatch\\] Return restore folder=[^\\n]*verified=True (?:(?!MISSIONMARK label=sml2-visit-out )[\\s\\S])*?\\[Seamless\\] Scene load goes through at once, without Seamless's camera move: dest=SPACECENTER reason=rewatch(?:(?!MISSIONMARK label=sml2-visit-out )[\\s\\S])*?\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Seamless\\] Seamless has another shape",
+  "\\[Seamless\\] deciding on a scene load threw",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Flight start held",
+  "\\[Rewatch\\] Return load held",
+  "\\[Rewatch\\] Scene load refused",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Return restore attempt [0-9]+/[0-9]+ failed",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

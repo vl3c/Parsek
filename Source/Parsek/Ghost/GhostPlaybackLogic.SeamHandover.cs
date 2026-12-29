@@ -30,6 +30,7 @@ namespace Parsek
             to.rcsInfos = from.rcsInfos;
             to.audioInfos = from.audioInfos;
             to.roboticInfos = from.roboticInfos;
+            to.dockedArms = from.dockedArms;
             to.deployableInfos = from.deployableInfos;
             to.activeDeployableTransitions = from.activeDeployableTransitions;
             to.wheelDamageInfos = from.wheelDamageInfos;
@@ -113,8 +114,7 @@ namespace Parsek
             // Dust in the air and the entry glow are driven from the trajectory every frame: they
             // run on instead of starting again from nothing.
             state.launchDustInfo = null;
-            // A plume goes on where it was: an engine still spooling up keeps its ramp, and an
-            // ignition flash plays to its end.
+            // A plume goes on where it was: an engine still spooling up keeps its ramp.
             GhostWaterfallPlumes plumes = state.waterfallPlumes;
             state.waterfallPlumes = null;
 
@@ -167,12 +167,15 @@ namespace Parsek
                 state.heldPartVisual = null;
             }
             ReactivateGhostPartHierarchyForLoopRewind(state);
+            // Every arm back where a fresh build has it, before the servos are posed again.
+            RestartDockedArms(state);
 
             state.partTree = GhostVisualBuilder.BuildPartSubtreeMap(snapshot);
             state.SetDecoupleSnapshot(snapshot);
             state.logicalPartIds = GhostVisualBuilder.BuildSnapshotPartIdSet(snapshot);
 
             BindNozzleGlows(state, traj);
+            BindEngineEdges(state, traj);
             BindHeldDismountKerbalPart(state, traj);
             LaunchDustInfo dust = state.launchDustInfo;
             state.launchDustInfo = null;

@@ -259,10 +259,11 @@ namespace Parsek.Tests
             SwitchClickFlyPhase phase, SwitchClickSite site, TestCommandScene scene,
             bool controlPresent = true, bool selected = false, bool interactable = true,
             bool loadRequested = false, bool intentArmed = false, bool settled = false,
-            bool stillArmed = false, bool activeIsTarget = true, int frames = 0, bool expired = false)
+            bool stillArmed = false, bool activeIsTarget = true, int frames = 0, bool expired = false,
+            bool loadHeld = false)
             => TestCommandSimulateSwitchClick.DecideFlyPoll(
                 phase, site, scene, true, controlPresent, selected, interactable, loadRequested,
-                intentArmed, settled, stillArmed, activeIsTarget, frames, expired);
+                intentArmed, settled, stillArmed, activeIsTarget, frames, expired, loadHeld);
 
         [Fact]
         public void FlyPoll_Ts_SelectsThenPresses()
@@ -310,6 +311,12 @@ namespace Parsek.Tests
             Assert.Equal(SwitchClickFlyPollAction.NoSceneLoad,
                 Poll(SwitchClickFlyPhase.Pressed, ksc, scene,
                     frames: TestCommandSimulateSwitchClick.PressToLoadFrames));
+            // Another mod holds the load back and repeats it: only the step's budget ends the wait.
+            Assert.Equal(SwitchClickFlyPollAction.NotYet,
+                Poll(SwitchClickFlyPhase.Pressed, ksc, scene, loadHeld: true,
+                    frames: 10 * TestCommandSimulateSwitchClick.PressToLoadFrames));
+            Assert.Equal(SwitchClickFlyPollAction.Timeout,
+                Poll(SwitchClickFlyPhase.Pressed, ksc, scene, loadHeld: true, expired: true));
             Assert.Equal(SwitchClickFlyPollAction.BeginLoading,
                 Poll(SwitchClickFlyPhase.Pressed, ksc, TestCommandScene.Flight,
                     loadRequested: true, intentArmed: true));

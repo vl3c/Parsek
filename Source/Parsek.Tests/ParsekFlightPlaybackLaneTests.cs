@@ -17,7 +17,6 @@ namespace Parsek.Tests
         internal static readonly string[] OrbitMembers =
         {
             nameof(ParsekFlightPlaybackLane.orbitCache),
-            nameof(ParsekFlightPlaybackLane.orbitCacheSources),
         };
 
         internal static readonly string[] IndexKeyedMembers = OrbitMembers.Concat(new[]
@@ -72,8 +71,7 @@ namespace Parsek.Tests
         /// and its own value in every other member a frame writes.</summary>
         internal static void Fill(ParsekFlightPlaybackLane lane)
         {
-            lane.orbitCache[40000] = null;
-            lane.orbitCacheSources[40000] = default(OrbitCacheElements);
+            lane.orbitCache.Add(40000, default(OrbitSegment), null);
             lane.loggedOrbitSegments.Add(40000);
             lane.loggedOrbitRotationSegments.Add(40000);
             lane.loggedRelativeStart.Add(4);
@@ -101,7 +99,10 @@ namespace Parsek.Tests
         {
             foreach (string name in TeardownMembers)
             {
-                int count = ((IEnumerable)Field(name).GetValue(lane)).Cast<object>().Count();
+                object held = Field(name).GetValue(lane);
+                int count = held is FlightOrbitCache orbits
+                    ? (orbits.TryGet(40000, default(OrbitSegment), out _) ? 1 : 0)
+                    : ((IEnumerable)held).Cast<object>().Count();
                 Assert.True(count == (cleared.Contains(name) ? 0 : 1), name + " holds " + count);
             }
             Assert.Equal("rec", Assert.Single(lane.ghostPosEntries).recordingId);

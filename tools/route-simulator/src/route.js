@@ -285,7 +285,8 @@ function park(b, r, a, f0) {
 }
 // The most that aiming a path between two planets, or two moons, may cost more than the path with the orbits (m/s). Above it
 // the orbit is flown after all.
-const AIM = 100;
+// It grows with the orbit speed at Kerbin, like every limit of the rules that is a speed.
+const AIM = () => 100 * GROW;
 // ---- between a planet and what goes round it, down to a moon of its moon: no launch window, the whole path is turned to where
 // the moon is. What is left to wait for are the clocks of the two ends. With clocks at one end only, the ship leaves when they fit.
 // With clocks at both, the end at the moon fits exactly, and the path is flown a little faster or slower for the place at the
@@ -316,8 +317,8 @@ function ownTrip(l, due, D, A, any) {
     P = c.k2 ? X : Y, // the end at the planet
     a = due + X.up,
     { M, laps, bend, KX, KY, atM, KP } = ownClocks(l, D, A);
-  // its start hardly ever comes back under the way to the moon: it circles instead
-  if (X.g && KX.length && KX[0].T > LONG) return tag(ownTrip(l, due, true, A), "dep");
+  // its start comes back under the way to the moon less than once a year: it circles instead
+  if (X.g && KX.length && KX[0].T > HY) return tag(ownTrip(l, due, true, A), "dep");
   const C = atM.length ? atM : KP,
     atE = (atM.length ? M : P) == Y, // the clocks are read at the end of the path
     out = (G, E, x) => {
@@ -483,7 +484,7 @@ function turnTrip(l, due, D, A) {
     arr = !A && far(Y),
     ways = [[false, false], [true, false], [false, true], [true, true]].filter(([out, bend]) => (dep || !out) && (bend ? arr : !arr || !l.c.m2)),
     free = ways.length > 1 && go(D || X.g, A || Y.g),
-    most = free ? free.x + AIM : Infinity;
+    most = free ? free.x + AIM() : Infinity;
   // the last way has no limit: there is nothing after it
   for (const [i, [out, bend]] of ways.entries()) {
     const r = go(D, A, out, bend);
@@ -534,8 +535,9 @@ function bySling(l, due) {
       vi = Math.abs(Math.sqrt(c.mu * (2 / c.r2 - 1 / at)) - Math.sqrt(c.mu / c.r2)),
       e = 1 + (m.a * vi * vi) / p.mu,
       nu = Math.acos(-1 / e);
-    // the planet catches up with the ship, so the ship comes in from the planet's front: this fixes where the moon has to be
-    outer(c.C2).p = mod((Math.PI / 2 + nu - m.l0 + p.l0) / (TAU / m.T - TAU / p.T), c.M2);
+    // outwards the planet catches up with the ship, so the ship comes in from the planet's front, inwards from behind it: this fixes
+    // where the moon has to be
+    outer(c.C2).p = mod(((c.r1 < c.r2 ? 1 : -1) * Math.PI) / 2 + nu - m.l0 + p.l0, TAU) / (TAU / m.T - TAU / p.T);
     // the way in from four times the moon's distance
     const a = m.a / (e - 1),
       F = Math.acosh((4 * m.a + a) / (a * e));
@@ -549,9 +551,14 @@ function bySling(l, due) {
     l.v[0].c.tof = l.c.tof;
     const d = Y.o.w - TAU / m.T;
     // the ground of a planet that turns once in a lap of the moon (Duna and Ike) is in place whenever the moon is
-    l.still = TAU / Math.abs(d) > YEARS;
-    if (loops() && !l.still) {
+    l.still = TAU / Math.abs(d) > YEARS();
+    // else a way straight down gets no lap the flight did not have: the ship comes when the moon and the ground are in place together
+    if ((loops() || Y.g) && !l.still) {
       c.C2.unshift({ T: TAU / Math.abs(d), p: until(l.ang(Y.o, l.v[1].c.tau + Y.dn) - Y.sd - m.l0 - Math.PI, d), m: m.n, s: Y });
+      // The two are in place together only now and then, and then the whole way in is turned to them. How far (degrees), from the side the
+      // ship comes from: the corner that this leaves at the edge of the planet's space, 90 at most where a path within G7 has it
+      l.corner = (g, e) => 360 * near((m.l0 + (TAU * e) / m.T - nu - arcOf(c, g, e).in[1]) / TAU - 0.5, 1);
+      c.side = ([, e, g]) => Math.abs(l.corner(g, e)) <= 90;
     }
   }
   const [u, v] = l.v,
@@ -563,7 +570,7 @@ function bySling(l, due) {
     w = ((m.l0 + (TAU * G) / m.T + Math.PI + v.Y.sd - l.ang(v.Y.o, E + v.Y.dn)) / TAU) * T,
     b = fit(T, v.c.lb[0], v.c.lb[1], l.still && Math.abs(near(w, T)) < 1e-3 * T ? 0 : w);
   return [
-    { ...r, l: u, due },
+    { ...r, ...(l.corner ? { turned: l.corner(r.G, r.E) } : {}), l: u, due },
     { ...flown(G, G, E, NO, b, v.Y.dn, 0), l: v, due: G },
   ];
 }
@@ -674,16 +681,16 @@ function comesIn({ e, a, t }, s, g, M) {
 }
 // A pair of bodies whose launch window comes less often than every 20 years: a ship that would wait more than 30 years for it takes the
 // cheapest path of those 30. Stock: only Jool and Eeloo, 34 years.
-const RARE = 20 * KY,
-  YEARS = 30 * KY;
+const RARE = () => 20 * HY,
+  YEARS = () => 30 * HY;
 function rare(c, due, x) {
-  if (!(c.P > RARE)) return null;
+  if (!(c.P > RARE())) return null;
   const w = crossGen(c, due, x);
-  if (w && w.G - due <= YEARS) return null;
+  if (w && w.G - due <= YEARS()) return null;
   // a try every half year or so, counted from the window, so that ships that wait together leave together
   const step = c.P / 80;
   let b = null;
-  for (let k = Math.ceil((due + 10 * KD - c.W0) / step); c.W0 + k * step <= due + YEARS; k++) {
+  for (let k = Math.ceil((due + 10 * KD - c.W0) / step); c.W0 + k * step <= due + YEARS(); k++) {
     const q = tryAt(c, k, c.W0 + k * step);
     if (q.g >= due + 10 * KD && (!b || q.q < b.q)) b = q;
   }
@@ -839,7 +846,7 @@ const between = (R, r) =>
   );
 // One launch for each rare window: until half the time to the next one, 30 years at most, has gone by since the path that a ship took (at), a
 // trip takes no other path. It would be the same window again, only worse. at(l): when that path began.
-const sinceRare = (R, at) => R.legs.map((l) => (windowed(l) && !l.tour && l.c.P > RARE ? at(l) + Math.min(l.c.P / 2, YEARS) : 0));
+const sinceRare = (R, at) => R.legs.map((l) => (windowed(l) && !l.tour && l.c.P > RARE() ? at(l) + Math.min(l.c.P / 2, YEARS()) : 0));
 const after1 = (R, r) => sinceRare(R, (l) => r.o.find((z) => z.l == l || (l.v && l.v.includes(z.l))).G);
 // the ship after r for a route that launches at every window: the first one that is not there together with r. Ships that leave a
 // little after r wait for the same window on the way.
@@ -891,7 +898,7 @@ function runsNew(R0, N = 12) {
   return o;
 }
 // how many ships the time between deliveries is averaged over: where good and bad launches come in long rows, more of them
-const many = (R) => (R.legs.every((l) => l.kind != "cross") ? 200 : R.legs.some((l) => l.c && l.c.P > 20 * KY) ? 18 : 6);
+const many = (R) => (R.legs.every((l) => l.kind != "cross") ? 200 : R.legs.some((l) => l.c && l.c.P > RARE()) ? 18 : 6);
 // The table of every pair of bodies: the seconds between two deliveries from the low orbit of body a to that of b, or to a middle orbit when they
 // are one body. runs: runsNew for the ideal rules, runsOld (today.js) for today's game. null: no launch fits.
 function pairTime(a, b, runs) {
@@ -914,7 +921,7 @@ function waitsFor(l, Q) {
   if (l.kind == "same") {
     // by a low orbit from the ground it is only that orbit that has to fit, and nothing when the station stays over the launch site
     const low = X.g && D;
-    if (low && TAU / Math.abs(X.o.w - Y.o.w) > 5 * KY) return [];
+    if (low && TAU / Math.abs(X.o.w - Y.o.w) > 5 * HY) return [];
     return [{ T: TAU / Math.abs((low ? TAU / (4 * X.o.quarter) : X.o.w) - Y.o.w), by: low ? [Y] : [X, Y] }].filter((q) => q.T < 1e12);
   }
   if (own(l)) {

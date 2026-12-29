@@ -453,7 +453,8 @@ function nearFlown(c, all) {
   all.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   if (!all.length || !c.tof) return all[0];
   const ok = all.filter((q) => q[0] <= mayCost(c, all[0][0]));
-  return ok.find((q) => offTime(c, q) <= NEAR) || ok.reduce((a, b) => (offTime(c, b) < offTime(c, a) - 1e-9 ? b : a));
+  // where the side the ship comes from counts (c.side, bySling): the cheapest of these that comes in on the right one
+  return (c.side && ok.find((q) => offTime(c, q) <= NEAR && c.side(q))) || ok.find((q) => offTime(c, q) <= NEAR) || ok.reduce((a, b) => (offTime(c, b) < offTime(c, a) - 1e-9 ? b : a));
 }
 // no laps
 const NO = { w: 0, n: 0, Tp: 0 };

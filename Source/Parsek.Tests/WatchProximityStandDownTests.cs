@@ -28,7 +28,8 @@ namespace Parsek.Tests
             string body = FarWatchSource.Body(src, "internal void UpdateProximityCheck()");
             int clear = body.IndexOf("host.nearbySpawnCandidates.Clear();", StringComparison.Ordinal);
             int skip = body.IndexOf("if (SkipProximityForWatch()) return;", StringComparison.Ordinal);
-            int active = body.IndexOf("FlightGlobals.ActiveVessel", StringComparison.Ordinal);
+            int active = body.IndexOf("BorrowedFocus.FlownVessel()", StringComparison.Ordinal);
+            Assert.DoesNotContain("FlightGlobals.ActiveVessel", body);
             int notify = body.IndexOf("NotifyNewProximityCandidates(", StringComparison.Ordinal);
             Assert.True(clear >= 0 && skip > clear, "the candidates are cleared, so Real Spawn Control lists none during a watch");
             Assert.True(active > skip && notify > skip, "the stand-down precedes the active-vessel read and the notice");

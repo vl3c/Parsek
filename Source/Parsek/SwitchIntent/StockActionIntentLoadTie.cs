@@ -52,7 +52,9 @@ namespace Parsek
     /// <c>FlightDriver.StartAndFocusVessel</c> -> <c>HighLogic.LoadScene(FLIGHT)</c> inside the
     /// patched call, so the load starts in the frame of the click. A click that starts none in
     /// its frame was refused (<c>SpaceTracking.FlyVessel</c> on an object that is not
-    /// <c>Owned</c>) and its intent belongs to no flight.</para>
+    /// <c>Owned</c>) and its intent belongs to no flight. A mod that plays its own transition
+    /// refuses the click's load and repeats it seconds later: the click asked for a flight all the
+    /// same, so it waits for that repeat (<see cref="NoteSceneLoadRefused"/>).</para>
     ///
     /// <para>Not saved: a marker read back from a file counts only while this process is still
     /// inside the load its click started.</para>
@@ -152,6 +154,21 @@ namespace Parsek
             StockActionIntentLoadStage next = AfterSceneLoadStarted(
                 current.Stage, current.ClickFrame, frame, destination, out string dropReason);
             Apply(next, dropReason, "scene-load dest=" + destination + " frame=" + Text(frame));
+        }
+
+        /// <summary>
+        /// Called after a <c>HighLogic.LoadScene</c> that a prefix refused. The click's own load is
+        /// as good as started: a repeat brings the flight, any other scene drops the click, and a
+        /// flight of another ship is refused by its pid at the consume.
+        /// </summary>
+        internal static void NoteSceneLoadRefused(GameScenes destination)
+        {
+            if (current.Stage != StockActionIntentLoadStage.Clicked || destination != GameScenes.FLIGHT)
+                return;
+            int frame = CurrentFrame();
+            if (frame < 0 || frame != current.ClickFrame)
+                return;
+            Apply(StockActionIntentLoadStage.Loading, null, "held scene-load frame=" + Text(frame));
         }
 
         /// <summary>Called by every scenario load, before it reads the saved marker.</summary>

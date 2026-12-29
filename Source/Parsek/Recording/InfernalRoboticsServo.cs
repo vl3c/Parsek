@@ -75,6 +75,22 @@ namespace Parsek
         internal static bool IsServoModuleName(string moduleName)
             => string.Equals(moduleName, ServoModuleName, StringComparison.Ordinal);
 
+        internal const string ModeField = "mode";
+        internal const string RotorModeName = "rotor";
+
+        /// <summary>
+        /// A servo set to turn without end (the part menu's Mode, "Rotor"): its angle is a speed's
+        /// running sum and is recorded as that speed (<see cref="RoboticSpin"/>).
+        /// </summary>
+        internal static bool IsRotor<TFields>(TFields fields, string moduleName)
+            where TFields : IModuleFieldValues
+        {
+            return IsServoModuleName(moduleName)
+                && fields.TryGetString(ModeField, out string mode)
+                && string.Equals(mode, RotorModeName, StringComparison.OrdinalIgnoreCase)
+                && fields.TryGetBool(IsRotationalField, out bool isRotational) && isRotational;
+        }
+
         /// <summary>
         /// The live module. False when any field is missing or not finite. A locked, stalled or free
         /// joint needs nothing of its own: commandedPosition is what the mod itself places parts by.

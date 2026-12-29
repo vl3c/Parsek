@@ -1,0 +1,94 @@
+schema = 1
+id = "PP-163-part-parity-starship-air"
+tier = "operator"
+# PART GHOST PARITY OF THE SUPER HEAVY'S ENGINES IN AIR (todo STARSHIP-EXPANSION-REPLAY). A booster
+# burns at liftoff and on its way back to the tower, and the clusters' plumes differ in air: one
+# engine group that is dark in space burns too, and every flame is shorter. PP-121 holds the same
+# engines in orbit. PP-87's shape on the install modded-starship: every rocket engine of the mod,
+# full and low, taken into the air over the KSC by `fx=plume-air`.
+#
+# SIZING. PP-121's engine cases, a part of its 926 s. A run step stops itself after its `maxSeconds`
+# and the next one resumes; a last step that answers `done=false` reads
+# INVALID(parity-incomplete): add a run step, never a longer one.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part verdicts
+# are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no baseline, and a
+# difference is a finding to file in docs/dev/todo-and-known-bugs.md. A missing booster flame reds
+# the lane all the same: seven engine groups must show theirs on the part and on its ghost.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-121's host is in orbit, so this
+# needs the pad host. (2) No game-time wait. (3) The time box is the measurement. (4)/(5) No burns,
+# no coasts. (6) `[retry] policy = "none"`: a retry's `op=reset` would clear the files a reading run
+# keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod
+# install. (9) flight_efficiency.py check owed after the first green flight.
+#
+# LIVE-PROVEN 2026-12-29_0931 on 82f71fe4e, 447 s: 41 of 42 cases pass, one warning.
+description = "LIVE-PROVEN 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Expansion Project's engines in air on modded-starship: every engine of the ship, its booster clusters and the hot staging ring burning full and low beside its Parsek ghost over the KSC, over 2 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only) and by the flame pins of the booster clusters."
+instanceProfile = "modded-starship"
+tags = ["part-parity", "ghost-visual", "modded-starship", "PP-163"]
+
+[fixture]
+saveTemplate = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "PartParitySweep", args = { label = "pp163", op = "reset", contexts = "air", fx = "plume-air" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp163", op = "run", source = "StarshipExpansionProject", contexts = "air", fx = "plume-air", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp163", op = "run", source = "StarshipExpansionProject", contexts = "air", fx = "plume-air", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The capture engine's run-step summary line (every control ok, no case crashed), then the seam
+  # applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp163 op=run ok=true label=pp163 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp163 elapsed=[0-9.]+s label=pp163 done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=plume-air contexts=air install=[1-9][0-9]* \\(",
+  # The flame of every booster engine group that burned without one on the first flight: pixels on
+  # the real part and on its ghost.
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case sep\\.25\\.booster\\.cluster--default--burn-full-m1--air--[0-9a-f]+: fx view fx-side-a event flame core=[1-9][0-9]{2,}/[1-9][0-9]{2,} ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case sep\\.25\\.booster\\.cluster--default--burn-full-m2--air--[0-9a-f]+: fx view fx-side-a event flame core=[1-9][0-9]{2,}/[1-9][0-9]{2,} ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case sep\\.25\\.booster\\.cluster--default--burn-full-m3--air--[0-9a-f]+: fx view fx-side-a event flame core=[1-9][0-9]{2,}/[1-9][0-9]{2,} ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case sep\\.26\\.booster\\.cluster--default--burn-full-m1--air--[0-9a-f]+: fx view fx-side-a event flame core=[1-9][0-9]{2,}/[1-9][0-9]{2,} ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case sep\\.26\\.booster\\.cluster--default--burn-full-m2--air--[0-9a-f]+: fx view fx-side-a event flame core=[1-9][0-9]{2,}/[1-9][0-9]{2,} ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case sep\\.26\\.booster\\.cluster--default--burn-full-m3--air--[0-9a-f]+: fx view fx-side-a event flame core=[1-9][0-9]{2,}/[1-9][0-9]{2,} ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case sep\\.26\\.booster\\.cluster--default--burn-full-m4--air--[0-9a-f]+: fx view fx-side-a event flame core=[1-9][0-9]{2,}/[1-9][0-9]{2,} ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets come to 1500 s; the rest is the boot of the install, whose ship mod is 1.8 GB.
+budgetSeconds = 1860
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

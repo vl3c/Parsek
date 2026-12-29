@@ -635,16 +635,13 @@ namespace Parsek.Tests
             var other = new ParsekFlightPlaybackLane(null, null, null);
             foreach (ParsekFlightPlaybackLane lane in new[] { own, other })
             {
-                lane.orbitCache[40000] = null;
-                lane.orbitCacheSources[40000] = default(OrbitCacheElements);
+                lane.orbitCache.Add(40000, default(OrbitSegment), null);
             }
 
             new ParsekFlightGhostPositioner(null, own).ClearOrbitPlaybackCaches();
 
-            Assert.Empty(own.orbitCache);
-            Assert.Empty(own.orbitCacheSources);
-            Assert.Single(other.orbitCache);
-            Assert.Single(other.orbitCacheSources);
+            Assert.False(own.orbitCache.TryGet(40000, default(OrbitSegment), out _));
+            Assert.True(other.orbitCache.TryGet(40000, default(OrbitSegment), out _));
         }
 
         // host.Lane is the lane of the player's own engine: a positioner built with another lane

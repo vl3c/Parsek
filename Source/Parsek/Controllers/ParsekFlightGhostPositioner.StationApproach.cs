@@ -237,6 +237,7 @@ namespace Parsek
                 || !TryResolveStationApproachPose(
                     plan.StationPid, plan.StationGuid, out Vector3d stationPos, out Quaternion stationRot))
                 return false;
+            TurnWithPort(plan.StationPid, plan.StationGuid, plan.Port, offset, 1.0, ref stationPos, ref stationRot);
             LoopStationAnchor.ResolveLiveAnchoredPose(stationPos, stationRot, offset, offsetRot, out position, out _);
             return true;
         }
@@ -329,8 +330,11 @@ namespace Parsek
             Vector3d drawnPos = bodyFixedPos;
             if (haveOffset)
             {
+                Vector3d portPos = stationPos;
+                Quaternion portRot = stationRot;
+                TurnWithPort(frame.StationPid, frame.StationGuid, frame.Port, offset, 1.0, ref portPos, ref portRot);
                 LoopStationAnchor.ResolveLiveAnchoredPose(
-                    stationPos, stationRot, offset, relativeRot, out Vector3d livePos, out Quaternion liveRot);
+                    portPos, portRot, offset, relativeRot, out Vector3d livePos, out Quaternion liveRot);
                 measure.HandOverGapMeters = (livePos - bodyFixedPos).magnitude;
                 if (frame.Weight > 0.0)
                 {

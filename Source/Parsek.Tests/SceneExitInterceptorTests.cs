@@ -544,8 +544,8 @@ namespace Parsek.Tests
             HarmonyLib.HarmonyMethod Patch(Type type, string name, int priority)
                 => new HarmonyLib.HarmonyMethod(HarmonyLib.AccessTools.Method(type, name)) { priority = priority };
             Type pair = typeof(HighLogic_LoadScene_Outcome_Patch);
-            // The priority the class ships with; -1 would read as "not set" and run before the refusal.
-            int shipped = HarmonyLib.HarmonyMethodExtensions.GetMergedFromType(pair).priority;
+            // The priority Harmony reads; -1 would read as "not set" and run before the refusal.
+            int shipped = ShippedPriority(pair, "Prefix");
             try
             {
                 MethodInfo load = HarmonyLib.AccessTools.Method(typeof(SceneExitInterceptorTests), nameof(LoadStandIn));
@@ -565,6 +565,70 @@ namespace Parsek.Tests
                 harmony.UnpatchAll(id);
                 HighLogic.LoadedScene = priorScene;
             }
+        }
+
+        private static int ShippedPriority(Type patchClass, string method)
+            => HarmonyLib.HarmonyMethodExtensions.GetMergedFromMethod(
+                HarmonyLib.AccessTools.Method(patchClass, method)).priority;
+
+        // Found in flight 2026-12-29: Seamless holds the return's load after Parsek's gate had
+        // already been asked, because the installed Harmony drops a priority set on the class.
+        [Fact]
+        public void LoadSceneGate_RunsAfterAnotherModsRefusal()
+        {
+            Assert.Equal(HarmonyLib.Priority.Last, ShippedPriority(typeof(HighLogic_LoadScene_Patch), "Prefix"));
+            Assert.Equal(HarmonyLib.Priority.Last - 100,
+                ShippedPriority(typeof(HighLogic_LoadScene_Outcome_Patch), "Prefix"));
+
+            string id = "parsek.tests.load-gate." + Guid.NewGuid().ToString("N");
+            var harmony = new HarmonyLib.Harmony(id);
+            try
+            {
+                gateAsked = 0;
+                harmony.CreateClassProcessor(typeof(GateStandInPatch)).Patch();
+                MethodInfo load = HarmonyLib.AccessTools.Method(typeof(SceneExitInterceptorTests), nameof(GateLoadStandIn));
+                harmony.Patch(load, prefix: new HarmonyLib.HarmonyMethod(
+                    HarmonyLib.AccessTools.Method(typeof(SceneExitInterceptorTests), nameof(RefuseSpaceCenter))));
+
+                GateLoadStandIn(GameScenes.SPACECENTER);
+                Assert.Equal(0, gateAsked);
+
+                GateLoadStandIn(GameScenes.FLIGHT);
+                Assert.Equal(1, gateAsked);
+            }
+            finally
+            {
+                harmony.UnpatchAll(id);
+            }
+        }
+
+        private static int gateAsked;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void GateLoadStandIn(GameScenes scene) { }
+
+        // The gate's own attributes on a stand-in target, applied the way ParsekHarmony applies them.
+        [HarmonyLib.HarmonyPatch(typeof(SceneExitInterceptorTests), nameof(GateLoadStandIn))]
+        private static class GateStandInPatch
+        {
+            [HarmonyLib.HarmonyPrefix]
+            [HarmonyLib.HarmonyPriority(HarmonyLib.Priority.Last)]
+            private static bool Prefix()
+            {
+                gateAsked++;
+                return true;
+            }
+        }
+
+        // Harmony 2.2.1 applies a priority from the patch method only; on the class it is dropped
+        // without a word and the patch runs as Normal.
+        [Fact]
+        public void NoPatchClass_CarriesItsPriorityOnTheClass()
+        {
+            string[] bad = typeof(HighLogic_LoadScene_Patch).Assembly.GetTypes()
+                .Where(t => t.GetCustomAttributes(typeof(HarmonyLib.HarmonyPriority), false).Length > 0)
+                .Select(t => t.FullName).ToArray();
+            Assert.Empty(bad);
         }
 
         // The installed Harmony gives a postfix or finalizer that asks for __runOriginal a constant

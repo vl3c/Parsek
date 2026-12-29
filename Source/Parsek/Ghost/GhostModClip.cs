@@ -230,13 +230,14 @@ namespace Parsek
         /// <summary>
         /// The start seed of a start-marked mod deploy the start snapshot could not place (two
         /// sensors on one bay that disagree): the bay stands open, it does not open now. A motion
-        /// already running on the ghost is left alone.
+        /// already running on the ghost is left alone. On a part with several clips the event's own counts.
         /// </summary>
         internal static bool IsDeployStartSeed(GhostPlaybackState state, PartEvent evt, double trajectoryStartUT)
             => IsAtTrajectoryStart(evt, trajectoryStartUT)
                 && state?.deployableInfos != null
                 && state.deployableInfos.TryGetValue(evt.partPersistentId, out DeployableGhostInfo info)
-                && info != null && info.startSeedSnaps && !info.transitionActive;
+                && (info = SelectDeployableClip(info, DeployClipIndexOf(evt))) != null
+                && info.startSeedSnaps && !info.transitionActive;
 
         /// <summary>
         /// What follows a mod part's deploy without an event of its own: the loops, the clips shown
@@ -252,6 +253,7 @@ namespace Parsek
             List<ModClipGhostInfo> clips = ModClipsOf(state);
             int moved = 0;
             bool snap = IsAtTrajectoryStart(evt, trajectoryStartUT);
+            FollowDeployWithPoses(state, evt, extended, snap);
             for (int i = 0; clips != null && i < clips.Count; i++)
                 if (clips[i].partPersistentId == evt.partPersistentId
                     && SetModClipDeployed(clips[i], extended, evt.ut, snap)) moved++;

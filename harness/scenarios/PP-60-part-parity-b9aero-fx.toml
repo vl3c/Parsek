@@ -31,7 +31,8 @@ tier = "operator"
 # Tier: operator. (9) the pictures are the time: 222 cases in 1721 s.
 #
 # AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (2026-12-25_0450, 1721 s, 222 cases in four steps).
-description = "LIVE-PROVEN 2026-12-25 (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero: engine plumes and smoke, RCS puffs, throttle and heat glow and lamp light beside their Parsek ghosts on a held test stand in LKO over four resumable source-filtered PartParitySweep fx=all steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# A fifth step since 2026-12-29: four ran out of time once, at 217 of the 222 cases.
+description = "LIVE-PROVEN 2026-12-25 (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero: engine plumes and smoke, RCS puffs, throttle and heat glow and lamp light beside their Parsek ghosts on a held test stand in LKO over five resumable source-filtered PartParitySweep fx=all steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-b9aero"
 tags = ["part-parity", "ghost-visual", "modded-b9aero", "flown", "PP-60"]
 
@@ -54,6 +55,7 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
   # Every orbit effect case.
   { cmd = "PartParitySweep", args = { label = "pp60", op = "reset", fx = "all" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp60", op = "run", source = "B9_Aerospace,B9_Aerospace_HX,B9_Aerospace_Legacy,SXT,VenStockRevamp", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp60", op = "run", source = "B9_Aerospace,B9_Aerospace_HX,B9_Aerospace_Legacy,SXT,VenStockRevamp", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp60", op = "run", source = "B9_Aerospace,B9_Aerospace_HX,B9_Aerospace_Legacy,SXT,VenStockRevamp", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp60", op = "run", source = "B9_Aerospace,B9_Aerospace_HX,B9_Aerospace_Legacy,SXT,VenStockRevamp", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
@@ -88,9 +90,9 @@ forbidden = [
 ]
 
 [runtime]
-# The step budgets (LoadGame 300, the warp 120, 1 resets of 120 s, 4 run steps) come to 2700 s;
+# The step budgets (LoadGame 300, the warp 120, 1 resets of 120 s, 5 run steps) come to 3240 s;
 # the rest is the slower boot of the modded install.
-budgetSeconds = 2880
+budgetSeconds = 3420
 
 [retry]
 policy = "none"

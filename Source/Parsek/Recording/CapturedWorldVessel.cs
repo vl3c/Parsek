@@ -53,7 +53,8 @@ namespace Parsek
         /// Pure: reads a captured vessel from its saved VESSEL node (<c>ProtoVessel.Save</c>
         /// layout: <c>persistentId</c>, <c>pid</c> = launch guid, <c>name</c>, <c>type</c>,
         /// <c>lct</c>, <c>sit</c>, <c>lat</c>, <c>lon</c>, <c>ORBIT/REF</c>, <c>DISCOVERY/state</c>,
-        /// <c>PART/crew</c>). Null for a null node.
+        /// <c>PART/crew</c>), and the kerbals frozen aboard (<see cref="FrozenCrewSnapshot"/>). Null for
+        /// a null node.
         /// </summary>
         internal static CapturedWorldVessel FromVesselNode(ConfigNode node, bool isGhost, bool isParsekSpawn = false)
         {
@@ -92,6 +93,9 @@ namespace Parsek
                     if (!string.IsNullOrEmpty(crew[k]) && !c.Crew.Contains(crew[k]))
                         c.Crew.Add(crew[k]);
             }
+            foreach (string frozen in FrozenCrewSnapshot.Names(node))
+                if (!c.Crew.Contains(frozen))
+                    c.Crew.Add(frozen);
             return c;
         }
     }

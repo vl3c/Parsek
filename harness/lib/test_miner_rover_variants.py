@@ -1,12 +1,13 @@
-"""Fixture gates for `miner-rover-full` and `miner-rover-starved` (lane MINE-11).
+"""Fixture gates for `miner-rover-full`, `-starved` (lane MINE-11) and `-autopilot` (PP-131).
 
-Both are DERIVED by `harness/tools/build_miner_rover_variants.py` from the committed
+All are DERIVED by `harness/tools/build_miner_rover_variants.py` from the committed
 `miner-rover-landed`, so a change to it must re-run the builder. These cells pin what the
 MINE-11a / MINE-11b lanes depend on. Full: the ore tanks hold 149.8 of 150 and the
 LiquidFuel / Oxidizer / MonoPropellant tanks are full, everything else is the base's.
 Starved: no RTG and no ModuleGenerator aboard, every ElectricCharge amount 0, 23 parts whose
 index references are consistent, and every surviving part byte-identical to the base's apart
-from its renumbered references and its EC amount. In both, the miner is index 0 and active,
+from its renumbered references and its EC amount. Autopilot: the base's rover plus one part,
+BonVoyage's autopilot, without a drive order. In all, the miner is index 0 and active,
 the Observer Probe is the base's, and the identities are verbatim.
 
 Stdlib only; ASCII only; no em dashes.
@@ -164,12 +165,34 @@ class MinerRoverStarvedFixtureTests(_Base):
                     self.assertTrue(ref.match(a) or a.startswith("\t\t\t\t\tamount = "), (a, b))
 
 
+class MinerRoverAutopilotFixtureTests(_Base):
+    VARIANT = "miner-rover-autopilot"
+
+    def test_shared_shape(self):
+        self._shared()
+
+    def test_it_is_the_bases_rover_plus_one_autopilot_part(self):
+        blocks = self.builder.part_blocks(self.miner)
+        self.assertEqual(28, len(blocks))
+        start, end = blocks[27]
+        self.assertEqual(self.base_miner, self.miner[:start] + self.miner[end:])
+        part = self.miner[start:end]
+        modules = [part[i + 2].strip() for i, l in enumerate(part) if l == "\t\t\t\tMODULE"]
+        self.assertEqual(["name = BonVoyageModule", "name = ModuleCargoPart"], modules)
+        for line in ("\t\t\t\tname = BonVoyageModule", "\t\t\t\tparent = 7",
+                     "\t\t\t\tsrfN = srfAttach, 7,Cyl12", "\t\t\t\t\tactive = False",
+                     "\t\t\t\t\tpathEncoded = "):
+            self.assertIn(line, part)
+        self.assertFalse([l for l in part if l.startswith(("\t\t\t\tsym = ", "\t\t\t\tattN = "))])
+
+
 class MineElevenSpecsNameTheirFixtureTests(unittest.TestCase):
-    """The two lanes fly the fixture whose state their gates assume."""
+    """Each lane flies the fixture whose state their gates assume."""
 
     def test_each_lane_names_its_fixture(self):
         for spec, fixture in (("MINE-11a-rover-full-tanks.toml", "miner-rover-full"),
-                              ("MINE-11b-rover-ec-starved.toml", "miner-rover-starved")):
+                              ("MINE-11b-rover-ec-starved.toml", "miner-rover-starved"),
+                              ("PP-131-bonvoyage-drive-while-away.toml", "miner-rover-autopilot")):
             text = _read(os.path.join(SCENARIOS, spec))
             self.assertIn('saveTemplate = "fixtures/saves/%s"' % fixture, text, spec)
 

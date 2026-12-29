@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Parsek.Reaim;
 using Xunit;
 using Xunit.Abstractions;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
@@ -100,7 +101,7 @@ namespace Parsek.Tests.LoopRules
                     Assert.True(away < 100.0, string.Format(IC, "launch {0} is {1:F0} m from {2} 12 s after the undock", undock.Launch, away, undock.Event.Name));
                 }
             Assert.True(looked >= 4, "no undock looked at");
-            Assert.All(Costs(), c => Assert.InRange(c, 0.0, StationApproachCoast.MaxCostMetersPerSecond));
+            Assert.All(Costs(), c => Assert.InRange(c, 0.0, default(SpeedLimits).Aiming));
         }
 
         // What the log says each coast cost.
@@ -230,9 +231,56 @@ namespace Parsek.Tests.LoopRules
             StationLeaveCoast leave = Solve(0.005, 1500.0, false, out string reason);
             Assert.True(leave != null, reason);
             Assert.False(leave.FliesFree);
-            Assert.InRange(leave.CostMetersPerSecond, 0.1, StationApproachCoast.MaxCostMetersPerSecond);
+            Assert.InRange(leave.CostMetersPerSecond, 0.1, default(SpeedLimits).Aiming);
             Assert.InRange(leave.GapMeters, 3900.0, 4500.0);
             Assert.InRange(leave.JoinUT, 1010.0 + StationApproachCoast.ShortestCoastSeconds, 2510.0);
+        }
+
+        // catches: a wait recorded on two orbits, 5.5 laps and then 7 laps a little higher, that is drawn turned on the
+        // second one: no coast from the station, or one that starts where only the second orbit would have been.
+        [Theory]
+        [InlineData(0.0, 7.0)]
+        [InlineData(0.5, 7.0)]
+        [InlineData(5.0, 7.0)]
+        [InlineData(40.0, 7.0)]
+        [InlineData(0.0, 2.0)]
+        [InlineData(5.0, 2.0)]
+        [InlineData(40.0, 0.5)]
+        public void AWaitOnTwoOrbits_DrawnOnTheSecond_IsStillLeftFromTheStation(double turned, double higher)
+        {
+            const double undock = 1000.0, away = 1010.0, a = 800e3, e = 0.02;
+            double top = Math.Sqrt(Mu * (1 - e) / (a * (1 + e))), low = Math.Sqrt(Mu * (1 + e) / (a * (1 - e)));
+            var side = new Vector3d(0, Math.Cos(0.5), Math.Sin(0.5));
+            var x = new Vector3d(1, 0, 0);
+            Assert.True(TwoBodyOrbit.TryCreate(x * (a * (1 + e)), side * top, Mu, undock, out TwoBodyOrbit first));
+            double puff = undock + 5.5 * first.Period;
+            first.GetStateAtUT(puff, out Vector3d at, out Vector3d speed);
+            Assert.True(TwoBodyOrbit.TryCreate(at, speed * (1.0 + higher * Mu / (2.0 * a * a * low * low)), Mu, puff, out TwoBodyOrbit second));
+            double end = puff + 7.0 * second.Period;
+            var rec = new Recording { RecordingId = "leaver", VesselName = "Leaver", ExplicitStartUT = undock, ExplicitEndUT = end };
+            rec.OrbitSegments.Add(BallisticExtrapolator.CreateSegmentStoredFrame(first, "Kerbin", away, puff));
+            rec.OrbitSegments.Add(BallisticExtrapolator.CreateSegmentStoredFrame(second, "Kerbin", puff, end));
+            List<OrbitSegment> drawn = TrajectoryMath.CoalesceSameOrbitFragments(rec.OrbitSegments.Select(s =>
+            {
+                s.longitudeOfAscendingNode += turned;
+                return s;
+            }).ToList());
+            Assert.Equal(rec.OrbitSegments[1].semiMajorAxis, Assert.Single(drawn).semiMajorAxis);
+
+            Assert.True(TwoBodyOrbit.TryCreate(x * (a * (1 + e) - 4000.0), side * top, Mu, undock, out TwoBodyOrbit now));
+            StationLeaveCoast leave = StationLeaveCoast.TrySolve(new StationLeaveCoast.LeaveAsk
+            {
+                Ship = rec, Orbits = drawn,
+                Body = new BodyRotation { BodyName = "Kerbin", Radius = Radius, GravParameter = Mu, Rotates = true, RotationPeriod = 21549.425 },
+                LowestRadius = Radius + 70e3, StartUT = undock, EndUT = away, UntilUT = end, Now = now, Then = first,
+            }, out string reason);
+            Assert.True(leave != null, reason);
+
+            OrbitSegment aimed = leave.OrbitsOf(drawn)[0];
+            Assert.Equal(away, aimed.startUT, 6);
+            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(aimed, Mu, out TwoBodyOrbit coast));
+            Vector3d wanted = TrajectoryMath.AxisTurn.About(new Vector3d(0, 0, 1), turned).Rotate(now.GetPositionAtUT(away));
+            Assert.InRange((coast.GetPositionAtUT(away) - wanted).magnitude, 0.0, 1.0);
         }
 
         // catches: a ship pulled back onto a path that nothing follows.

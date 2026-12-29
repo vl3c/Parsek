@@ -274,7 +274,8 @@ namespace Parsek.Tests
         }
 
         /// <summary>Every committed mission: one has the shape, B17P's landing after a long park. The others that
-        /// cut a parking orbit at their target time their descent on its own trigger, and keep their clock.</summary>
+        /// cut a parking orbit at their target time their descent on its own trigger, and keep their clock. No station is live
+        /// here, so <c>duna-station-landing-recorded</c> lands from its level orbit within one lap.</summary>
         [Fact]
         public void OnlyTheLongParkLanding_IsShiftedAtItsTarget()
         {
@@ -311,7 +312,7 @@ namespace Parsek.Tests
             Assert.Equal(new[]
             {
                 "duna-depot-undocked (descent-trigger)", "duna-long-park-landing-recorded shifted", "duna-park-recorded shifted",
-                "duna-second-station (descent-trigger)", "duna-two-stations-recorded (no-rotation-hold)", "duna3-landing-stock shifted",
+                "duna-second-station (descent-trigger)", "duna-station-landing-recorded shifted", "duna-two-stations-recorded (no-rotation-hold)", "duna3-landing-stock shifted",
                 "interbody-route-recorded (descent-trigger)",
             }, cutThere);
         }

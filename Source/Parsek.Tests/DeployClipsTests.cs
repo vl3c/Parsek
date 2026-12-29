@@ -418,6 +418,109 @@ namespace Parsek.Tests
             Assert.True(double.IsNaN(arm.poseReleasedUT));
         }
 
+        // ------------------------------------------------------------- a clip nothing holds after a load
+
+        /// <summary>A launch tower's arm: its button's clip and, later in module order, the staged copy.</summary>
+        private static GhostPlaybackState Arm(
+            out DeployableGhostInfo button, out DeployableGhostInfo staged, int buttonLayer = 1)
+        {
+            Transform hinge = FakeTransform();
+            button = Clip(2, 5f, buttonLayer);
+            button.transforms.Add(Ts(hinge, 1f, 3f));
+            staged = new DeployableGhostInfo
+            {
+                partPersistentId = Pid, transforms = new List<DeployableTransformState> { Ts(hinge, 2f, 4f) },
+                clipLengthSeconds = 1f, moduleIndex = 3, clipLayer = 1, notHeldOnLoad = true, startSeedSnaps = true,
+            };
+            GhostPlaybackState state = Group(button, staged);
+            state.parachuteGrowthFloorUT = 10.0;
+            GhostPlaybackLogic.BindSharedDeployTransforms(button.clips);
+            GhostPlaybackLogic.RestDeployClipHolds(button.clips);
+            return state;
+        }
+
+        private static float ArmScale(DeployableGhostInfo clip) => BoxScale(clip);
+
+        [Fact]
+        public void AStagedCopyAtRest_LeavesTheArmWhereItsButtonPutIt()
+        {
+            GhostPlaybackState state = Arm(out DeployableGhostInfo button, out DeployableGhostInfo staged);
+            Assert.Equal(1f, ArmScale(button), 0.0001f);
+            button.currentDeployed = true;
+            button.deployFraction = 1f;
+            GhostPlaybackLogic.RestoreDeployClipHolds(state);
+            Assert.Equal(3f, ArmScale(button), 0.0001f);
+            Assert.True(staged.poseReleasedUT < button.poseReleasedUT || double.IsNaN(button.poseReleasedUT));
+        }
+
+        [Theory]
+        [InlineData(1, 4f)]     // the same layer: playing the copy stopped the button's clip
+        [InlineData(0, 1f)]     // another layer: the button's clip holds, and the copy ended
+        public void AStagedCopyPlayedBeforeTheStart_FollowsTheLayerRule(int buttonLayer, float expected)
+        {
+            GhostPlaybackState state = Arm(out DeployableGhostInfo button, out DeployableGhostInfo staged, buttonLayer);
+            staged.currentDeployed = true;
+            staged.deployFraction = 1f;
+            GhostPlaybackLogic.RestoreDeployClipHolds(state);
+            Assert.Equal(expected, ArmScale(button), 0.0001f);
+            // A button pressed later shows, in either case.
+            Move(state, button, 50.0, true);
+            Assert.Equal(3f, ArmScale(button), 0.0001f);
+        }
+
+        [Fact]
+        public void AStagedCopyThatPlays_StopsTheButtonsClipOfItsLayer_AndKeepsItsOwnEnd()
+        {
+            GhostPlaybackState state = Arm(out DeployableGhostInfo button, out DeployableGhostInfo staged);
+            GhostPlaybackLogic.ApplyDeployableStateWithOutcome(state, Evt(100.0, true, 3), true, immediate: false);
+            Assert.True(staged.transitionActive);
+            Assert.Equal(100.0, button.poseReleasedUT);
+            staged.deployFraction = 1f;
+            GhostPlaybackLogic.EndDeployClipMotion(state, staged);
+            staged.transitionActive = false;
+            Assert.Equal(101.0, staged.poseReleasedUT);
+            Assert.Equal(4f, ArmScale(button), 0.0001f);
+
+            // A walk that starts over consumes the event with the end pose already shown.
+            GhostPlaybackLogic.RestoreDeployClipHolds(state);
+            GhostPlaybackLogic.ApplyDeployableStateWithOutcome(state, Evt(100.0, true, 3), true, immediate: false);
+            Assert.False(staged.transitionActive);
+            Assert.Equal(4f, ArmScale(button), 0.0001f);
+            // And a repeat of it after the button moved the arm plays nothing.
+            Move(state, button, 200.0, true);
+            GhostPlaybackLogic.ApplyDeployableStateWithOutcome(state, Evt(300.0, true, 3), true, immediate: false);
+            Assert.Equal(3f, ArmScale(button), 0.0001f);
+        }
+
+        // The seed names the staged clip; the part's first clip is the button's.
+        [Fact]
+        public void AStartSeedOfTheStagedCopy_IsAStateNotAMotion()
+        {
+            GhostPlaybackState state = Arm(out _, out _);
+            Assert.True(GhostPlaybackLogic.IsDeployStartSeed(state, Evt(10.0, true, 3), 10.0));
+            Assert.False(GhostPlaybackLogic.IsDeployStartSeed(state, Evt(10.0, true, 2), 10.0));
+            Assert.False(GhostPlaybackLogic.IsDeployStartSeed(state, Evt(11.0, true, 3), 10.0));
+        }
+
+        [Fact]
+        public void OnlyTheOneShotModules_LeaveTheirClipUnheld()
+            => Assert.Equal(
+                new[]
+                {
+                    "BDAnimDecAnchor", "BDAnimatedDec", "ModuleAnimatedAnchoredDecoupler", "ModuleAnimatedDecoupler",
+                    "ModuleStagedAnimation", "USDecouple",
+                },
+                ModPartModuleTable.Rows.Where(r => r.clipStartsState).Select(r => r.moduleName)
+                    .OrderBy(n => n, StringComparer.Ordinal));
+
+        // A FASA shroud is modelled at a hundredth.
+        [Fact]
+        public void AModelBuiltInCentimetres_IsNotCollapsed()
+        {
+            Assert.False(GhostVisualBuilder.IsCollapsedScale(new Vector3(0.01f, 0.01f, 0.01f)));
+            Assert.True(GhostVisualBuilder.IsCollapsedScale(new Vector3(0f, 0f, 0f)));
+        }
+
         [Fact]
         public void EachChannel_FollowsTheClipThatMovesIt()
         {

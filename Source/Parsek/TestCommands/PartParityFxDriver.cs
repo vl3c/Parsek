@@ -121,7 +121,7 @@ namespace Parsek.TestCommands
                 if (k.FxOption.Family == PartParityFxRules.FamilyLight) lamp = true;
             if (lamp)
                 foreach (Light l in e.Info.partPrefab.GetComponentsInChildren<Light>(true))
-                    if (PartParityFxRules.CanLightThePlate(l.range)) facts.LightTypes.Add(l.type.ToString());
+                    if (PartParityFxRules.CanLightThePlate(l.range, l.type.ToString())) facts.LightTypes.Add(l.type.ToString());
             ModuleAnimateHeat heat = e.Info.partPrefab.FindModuleImplementing<ModuleAnimateHeat>();
             if (heat != null && !string.IsNullOrEmpty(heat.animName))
             {
@@ -608,7 +608,8 @@ namespace Parsek.TestCommands
                 }
             }
             if (!run.Reached) return true;
-            if (now - run.ReachedRealtime < PartParitySweepPlan.MinSettleSeconds) return true;
+            if (!(fx.Option.IgnitionPlumeSeconds > 0.0)
+                && now - run.ReachedRealtime < PartParitySweepPlan.MinSettleSeconds) return true;
             if (now - run.PressRealtime < PartParityFxRules.MinBurnSeconds(fx.Option)) return true;
             // A spooling engine reaches the request while it still creeps: hold until the recorder
             // has written the settled value, inside the press timeout and never past it.
@@ -809,6 +810,7 @@ namespace Parsek.TestCommands
             state.lastInterpolatedSurfaceVelocity = (Vector3)wc.Real.srf_velocity;
             state.lastInterpolatedSurfaceVelocitySource = GhostSurfaceVelocitySource.Positions;
             state.visualFxSuppressed = false;
+            state.drawnUT = Planetarium.GetUniversalTime();
             GhostPlaybackEngine.ApplyUnsuppressedFxRestore(state, true);
             GhostPlaybackLogic.UpdateAudioAtmosphere(state);
         }
@@ -888,8 +890,19 @@ namespace Parsek.TestCommands
             return NozzleOf(thruster.thrusterIndex, fx.Rcs.thrusterTransforms.Count, n.Key, n.Value);
         }
 
-        /// <summary>The renderers of one ghost's nozzles stock did not fire (hidden on the judged
-        /// rcs sides, shown on <c>ghost-all</c>).</summary>
+        /// <summary>
+        /// The ghost's info for the RCS module a case tests, or null. A part may carry several
+        /// ModuleRCS, and all of them answer the pressed direction on both sides
+        /// (rn.titan34d.transtage.rcs: 8 roll and pitch nozzles, 4 rear ones), so a nozzle number of
+        /// one module says nothing about another module's nozzles.
+        /// </summary>
+        internal static RcsGhostInfo RcsInfoUnderTest(Dictionary<ulong, RcsGhostInfo> infos, uint pid, int recorderKeyIndex)
+            => infos != null && infos.TryGetValue(FlightRecorder.EncodeEngineKey(pid, recorderKeyIndex), out RcsGhostInfo info)
+                ? info : null;
+
+        /// <summary>The renderers of the tested module's nozzles stock did not fire (hidden on the
+        /// judged rcs sides, shown on <c>ghost-all</c>). The part's other modules stay as the ghost
+        /// draws them, since the real part draws them too.</summary>
         private static void ExcludeUnfiredNozzles(WaveCase wc, PartParityFxSide side)
         {
             PartParityFxRun fx = wc.Fx;
@@ -897,9 +910,9 @@ namespace Parsek.TestCommands
             var fired = new HashSet<int>(fx.RcsFired);
             var counts = new Dictionary<string, KeyValuePair<int, int>>(StringComparer.Ordinal);
             int hidden = 0, unmapped = 0, misnamed = 0;
-            foreach (RcsGhostInfo info in side.Ghost.State.rcsInfos.Values)
+            RcsGhostInfo info = RcsInfoUnderTest(side.Ghost.State.rcsInfos, wc.Real.rootPart.persistentId, fx.Option.RecorderKeyIndex);
+            if (info != null)
             {
-                if (info == null || info.partPersistentId != wc.Real.rootPart.persistentId) continue;
                 for (int i = 0; i < info.particleSystems.Count; i++)
                 {
                     ParticleSystem ps = info.particleSystems[i];

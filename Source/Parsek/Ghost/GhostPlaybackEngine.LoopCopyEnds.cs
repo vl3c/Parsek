@@ -272,7 +272,7 @@ namespace Parsek
                 && ReferenceEquals(slot, copy);
             return GhostPlaybackLogic.DecideNextRowCopy(
                 unit, index, member, cycle, ctx.currentUT, IsRowDrawn(index, member, ctx),
-                suppressGhosts, ctx.warpRate, inSlot, hasCopy && !inSlot);
+                suppressGhosts, ctx.warpRate, inSlot);
         }
 
         // A started row whose copy the watched launch's held end waited the whole bound for never comes.

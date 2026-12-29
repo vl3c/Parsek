@@ -263,24 +263,30 @@ namespace Parsek.Tests
                     ? RewatchSceneLoadVerdict.RefuseAndLeave
                     : s == RewatchState.Restoring ? RewatchSceneLoadVerdict.Refuse
                     : s == RewatchState.Rewinding ? RewatchSceneLoadVerdict.RefuseAndAbort
+                    : s == RewatchState.Returning ? RewatchSceneLoadVerdict.RefuseWhileReturning
                     : RewatchSceneLoadVerdict.Allow;
-                Assert.Equal(expected, RewatchDecisions.DecideSceneLoad(s, false, false, false, false));
-                Assert.Equal(RewatchSceneLoadVerdict.Allow, RewatchDecisions.DecideSceneLoad(s, true, true, true, true));
+                Assert.Equal(expected, RewatchDecisions.DecideSceneLoad(s, false, false, false, false, false));
+                Assert.Equal(RewatchSceneLoadVerdict.Allow, RewatchDecisions.DecideSceneLoad(s, true, true, true, true, false));
             }
+            // Returning: the return's own scene and the main menu (it loads no save).
+            Assert.Equal(RewatchSceneLoadVerdict.Allow,
+                RewatchDecisions.DecideSceneLoad(RewatchState.Returning, false, false, false, false, true));
+            Assert.Equal(RewatchSceneLoadVerdict.Allow,
+                RewatchDecisions.DecideSceneLoad(RewatchState.Returning, false, true, false, false, false));
             // Stock's flight start giving up before its first save becomes the abort's cold return.
             Assert.Equal(RewatchSceneLoadVerdict.AllowAsAbortReturn,
-                RewatchDecisions.DecideSceneLoad(RewatchState.Entering, false, false, false, true));
+                RewatchDecisions.DecideSceneLoad(RewatchState.Entering, false, false, false, true, false));
             Assert.Equal(RewatchSceneLoadVerdict.RefuseAndLeave,
-                RewatchDecisions.DecideSceneLoad(RewatchState.Watching, false, false, false, true));
+                RewatchDecisions.DecideSceneLoad(RewatchState.Watching, false, false, false, true, false));
             // After a failed restore the main menu is the way out, in the visit and in the hold.
             Assert.Equal(RewatchSceneLoadVerdict.AllowMainMenuAndHold,
-                RewatchDecisions.DecideSceneLoad(RewatchState.Watching, false, true, true, false));
+                RewatchDecisions.DecideSceneLoad(RewatchState.Watching, false, true, true, false, false));
             Assert.Equal(RewatchSceneLoadVerdict.RefuseAndLeave,
-                RewatchDecisions.DecideSceneLoad(RewatchState.Watching, false, true, false, false));
+                RewatchDecisions.DecideSceneLoad(RewatchState.Watching, false, true, false, false, false));
             Assert.Equal(RewatchSceneLoadVerdict.Allow,
-                RewatchDecisions.DecideSceneLoad(RewatchState.Restoring, false, true, true, false));
+                RewatchDecisions.DecideSceneLoad(RewatchState.Restoring, false, true, true, false, false));
             Assert.Equal(RewatchSceneLoadVerdict.Refuse,
-                RewatchDecisions.DecideSceneLoad(RewatchState.Restoring, false, false, true, false));
+                RewatchDecisions.DecideSceneLoad(RewatchState.Restoring, false, false, true, false, false));
         }
 
         [Fact]

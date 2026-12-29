@@ -357,10 +357,18 @@ namespace Parsek.Logistics
             loopUT = ships[0].SpanStartUT;
             launch = -1L;
             isInInterCycleTail = false;
-            for (int s = 0; s < ships.Count; s++)
+            for (int s = 0; s < ships.Clocks; s++)
             {
-                if (!TryGetRouteLoopState(ships[s], currentUT, out double own, out long cycle, out bool tail)
-                    || ships.LaunchOf(s, cycle) <= launch)
+                if (!TryGetRouteLoopState(ships[s], currentUT, out double own, out long cycle, out bool tail))
+                    continue;
+                if (cycle > ships.LastCycleOf(s))
+                {
+                    // Its last run before the hand-over is over.
+                    cycle = ships.LastCycleOf(s);
+                    own = ships[s].SpanEndUT;
+                    tail = true;
+                }
+                if (cycle < 0L || ships.LaunchOf(s, cycle) <= launch)
                     continue;
                 launch = ships.LaunchOf(s, cycle);
                 loopUT = own;
@@ -381,8 +389,12 @@ namespace Parsek.Logistics
             GhostPlaybackLogic.FlightShips ships, double recordedDockUT, double ut)
         {
             long ahead = long.MaxValue;
-            for (int s = 0; s < ships.Count; s++)
-                ahead = Math.Min(ahead, ships.LaunchOf(s, Math.Max(0L, DockCycleIndexAt(ships[s], recordedDockUT, ut) + 1L)));
+            for (int s = 0; s < ships.Clocks; s++)
+            {
+                long next = ships.LaunchOf(s, Math.Max(0L, DockCycleIndexAt(ships[s], recordedDockUT, ut) + 1L));
+                if (ships.Flies(s, next))
+                    ahead = Math.Min(ahead, next);
+            }
             long newest = ahead - 1L;
             while (newest >= 0L && !ships.TryGetShip(newest, out _, out _))
                 newest--;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 
@@ -22,6 +23,12 @@ namespace Parsek
         // means the caller intentionally populated a recorded surface-frame rotation.
         public bool? rotationRecorded;
         public SurfaceSituation situation;
+        /// <summary>
+        /// The other real ships that stood here at the end when this one touched any of them
+        /// (<see cref="StandingShipCapture"/>); null for none and for a recording made before them.
+        /// Part of the place on purpose: a recording whose end moves or goes loses them with it.
+        /// </summary>
+        internal List<StandingShipNote> standingShips;
 
         public bool HasRecordedRotation => rotationRecorded ?? HasImplicitRecordedRotation(rotation);
 
@@ -44,6 +51,7 @@ namespace Parsek
             node.AddValue("rotW", pos.rotation.w.ToString("R", ic));
             node.AddValue("rotationRecorded", pos.HasRecordedRotation.ToString());
             node.AddValue("situation", ((int)pos.situation).ToString(ic));
+            StandingShipNotes.SaveInto(node, pos.standingShips);
         }
 
         public static SurfacePosition LoadFrom(ConfigNode node)
@@ -75,6 +83,7 @@ namespace Parsek
             if (int.TryParse(node.GetValue("situation"), NumberStyles.Integer, ic, out sitInt)
                 && Enum.IsDefined(typeof(SurfaceSituation), sitInt))
                 pos.situation = (SurfaceSituation)sitInt;
+            pos.standingShips = StandingShipNotes.LoadFrom(node);
             return pos;
         }
 

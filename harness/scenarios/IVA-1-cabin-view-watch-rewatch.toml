@@ -1,7 +1,7 @@
 schema = 1
 id = "IVA-1-cabin-view-watch-rewatch"
 # =====================================================================================
-# IVA-1: V SHOWS THE CABIN OF THE WATCHED SHIP FROM ITS FIRST CREW SEAT, IN A MISSION REWATCH
+# IVA-1: V SHOWS THE CABIN OF THE WATCHED SHIP FROM EACH CREW SEAT, IN A MISSION REWATCH
 # AND IN A NEAR WATCH, WITH THE REPLAYED SCENERY THROUGH THE WINDOWS AND THE INSTRUMENTS
 # ON THE RECORDING. AUTHORED 2026-12-24 (branch `agent/project-thread-ftfe6j`, todo
 # IVA-VIEW-IN-WATCH, design `docs/dev/design-far-watch.md` 7.9). First flight
@@ -15,19 +15,23 @@ id = "IVA-1-cabin-view-watch-rewatch"
 # Third flight `2026-12-24_1334` PARSEK-FAIL(expectation), wrong pins only: the head turned to
 # stock's 80 degree stop, the spec asked for the class defaults (30 and 60). The comparison with
 # stock's IVA passed: 331 parts, none different.
-# LIVE-PROVEN on the fourth, `2026-12-24_1345` (PASS, 325 s wall).
+# LIVE-PROVEN on the fourth, `2026-12-24_1345` (PASS, 325 s wall). CHANGED 2026-12-28 (todo
+# KERBAL-EYES-OUTSIDE): V has one stop for each kerbal in a cabin, so one more press in each act; green
+# again 2026-12-29 (`2026-12-29_0836`).
 #
 # THE HOST. HUL-1's build without the mod: on `eva2-lko-crewed` (Kerbal X, pid 3620499050,
 # crewed, 93 x 106 km, `Kerbal X Probe` pid 2614652043 16 m beside it) Kerbal X is recorded
-# for 60 s at 1x and committed. Its Mk1-3 pod is the one cabin, so V has one view after Horizon.
+# for 60 s at 1x and committed. Its Mk1-3 pod is the one cabin, with two
+# kerbals, so V has two views after Horizon.
 #
 # THE ACTS.
 #   0. The CabinView batch: every loaded interior builds, and the cabin built for the flown ship
 #      stands as stock's own IVA of it does (the eye and every moving part; the lane's oracle).
 #   1. A Mission Rewatch of the flight (the far watch's drone is the active vessel, so nothing on
-#      the instruments can come from stock): V three times: Horizon, the cabin, Free.
+#      the instruments can come from stock): V four times: Horizon, the cabin from both
+#      seats, Free.
 #      In the cabin `Rewatch op=probe check=look` turns the head to its limits, a picture at each.
-#   2. Rewind-to-Launch, the probe focused, a near watch of the ghost 16 m away: the same three
+#   2. Rewind-to-Launch, the probe focused, a near watch of the ghost 16 m away: the same four
 #      presses with the map opened and closed over the cabin; then into the cabin again, and the
 #      recorded flight ends with it on screen.
 #
@@ -43,7 +47,7 @@ id = "IVA-1-cabin-view-watch-rewatch"
 # separate call). 9 flight_efficiency.py owed after it. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "LIVE-PROVEN 2026-12-24 (todo IVA-VIEW-IN-WATCH). On eva2-lko-crewed, Kerbal X is recorded for 60 s and committed; in a Mission Rewatch of it, then in a near watch from the probe beside it, three V presses go Horizon, the Mk1-3 pod's cabin and Free. The CabinView batch checks the cabin against stock's own IVA of the flown ship."
+description = "LIVE-PROVEN 2026-12-24 (todo IVA-VIEW-IN-WATCH). On eva2-lko-crewed, Kerbal X is recorded for 60 s and committed; in a Mission Rewatch of it, then in a near watch from the probe beside it, four V presses go Horizon, the Mk1-3 pod's cabin from its two taken seats and Free. The CabinView batch checks the cabin against stock's own IVA of the flown ship."
 instanceProfile = "stock-minimal"
 tags = ["IVA-1", "iva", "cabin-view", "watch-mode", "far-watch", "rewatch", "watch-camera",
         "ingame-batch", "flown", "rewind-to-launch", "kerbin", "sandbox"]
@@ -106,6 +110,9 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "508", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "iva1-rewatch-cabin-right" }, expect = "OK" },
   { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "510", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva1-rewatch-cabin-second" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
   { cmd = "WarpToUT",   args = { ut = "512", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "iva1-rewatch-free" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "iva1-rewatch-done" }, expect = "OK" },
@@ -130,6 +137,7 @@ steps = [
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "WarpToUT",   args = { ut = "510", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "iva1-near-cabin-after-map" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
   { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
   { cmd = "MissionMark", args = { label = "iva1-near-done" }, expect = "OK" },
   # ---- into the cabin once more, and the recorded flight ends there (UT 540) ----
@@ -157,13 +165,15 @@ required = [
   "PASSED: CabinViewInGameTests\\.TheCabinStandsAsStocksOwn ",
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
   "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
-  # Rewatch: Horizon, the cabin, Free.
-  "(?s)MISSIONMARK label=iva1-rewatch-start .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=1 .*?Watch mounted camera chosen: [^\\r\\n]*'IVA, [^\\r\\n]*index=1/1 [^\\r\\n]*filter=0 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=0 cameraCount=1 .*?Cabin built: interior=Mk1-3 [^\\r\\n]*viewer=.*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* .*?Watch cabin picture check: [^\\r\\n]*cabin=Mk1-3 drawn=True cabinTurnErrDeg=0\\.0[0-9]* lensErrDeg=0\\.0[0-9]* sunTurnErrDeg=0\\.[0-9]+ [^\\r\\n]*Speed='ORB: 2,?[0-9]{3} m/s'.*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=1 .*?MISSIONMARK label=iva1-rewatch-done ",
+  # The second seat uses the cabin that stands.
+  "(?s)MISSIONMARK label=iva1-rewatch-start .*?Cabin seen by another kerbal: interior=Mk1-3 .*?MISSIONMARK label=iva1-rewatch-done ",
+  # Rewatch: Horizon, the cabin twice, Free.
+  "(?s)MISSIONMARK label=iva1-rewatch-start .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=2 .*?Watch mounted camera chosen: [^\\r\\n]*'IVA, [^\\r\\n]*index=1/2 [^\\r\\n]*filter=0 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=0 cameraCount=2 .*?Cabin built: interior=Mk1-3 [^\\r\\n]*viewer=.*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* .*?Watch cabin picture check: [^\\r\\n]*cabin=Mk1-3 drawn=True cabinTurnErrDeg=0\\.0[0-9]* lensErrDeg=0\\.0[0-9]* sunTurnErrDeg=0\\.[0-9]+ [^\\r\\n]*Speed='ORB: 2,?[0-9]{3} m/s'.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=1 cameraCount=2 .*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=2 .*?MISSIONMARK label=iva1-rewatch-done ",
   # The head stops where stock's does: 80 degrees in the game (its camera prefab, not the class defaults).
   "rewatch probe check=Look look=left pitch=-80 yaw=-80",
   "rewatch probe check=Look look=right pitch=0 yaw=80",
   # Near: the same.
-  "(?s)MISSIONMARK label=iva1-near-start .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=1 .*?Watch mounted camera chosen: [^\\r\\n]*'IVA, [^\\r\\n]*index=1/1 [^\\r\\n]*filter=0 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=0 cameraCount=1 .*?Cabin built: interior=Mk1-3 [^\\r\\n]*viewer=.*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* .*?Watch cabin picture check: [^\\r\\n]*cabin=Mk1-3 drawn=True cabinTurnErrDeg=0\\.0[0-9]* lensErrDeg=0\\.0[0-9]* sunTurnErrDeg=0\\.[0-9]+ [^\\r\\n]*Speed='ORB: 2,?[0-9]{3} m/s'.*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=1 .*?MISSIONMARK label=iva1-near-done ",
+  "(?s)MISSIONMARK label=iva1-near-start .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=2 .*?Watch mounted camera chosen: [^\\r\\n]*'IVA, [^\\r\\n]*index=1/2 [^\\r\\n]*filter=0 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=0 cameraCount=2 .*?Cabin built: interior=Mk1-3 [^\\r\\n]*viewer=.*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* .*?Watch cabin picture check: [^\\r\\n]*cabin=Mk1-3 drawn=True cabinTurnErrDeg=0\\.0[0-9]* lensErrDeg=0\\.0[0-9]* sunTurnErrDeg=0\\.[0-9]+ [^\\r\\n]*Speed='ORB: 2,?[0-9]{3} m/s'.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=1 cameraCount=2 .*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=2 .*?MISSIONMARK label=iva1-near-done ",
   # The map takes the picture and gives it back.
   "(?s)MISSIONMARK label=iva1-near-start .*?Watch mounted camera view waits: [^\\r\\n]*reason=not-flight-view.*?Watch mounted camera view on: .*?MISSIONMARK label=iva1-near-done ",
   # The flight ends with the cabin on screen: the view goes and the cabin is taken down.

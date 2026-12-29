@@ -193,22 +193,21 @@ namespace Parsek.Tests
             Assert.False(Covered(356.0));
         }
 
+        // The recording's own ghost draws the tug from 345, and past its end (355.5) coasts on to the dock (405).
         [Theory]
+        [InlineData(343.9, false)]
         [InlineData(346.2, true)]
         [InlineData(354.98, true)]
-        [InlineData(355.44, true)]
-        [InlineData(355.52, false)]
-        [InlineData(356.10, false)]
-        [InlineData(371.00, false)]
-        public void Ci14_HoldGhostPatterns_SplitAtTheRecordingsEnd(double ut, bool insideRecording)
+        [InlineData(355.52, true)]
+        [InlineData(371.00, true)]
+        [InlineData(404.10, true)]
+        public void Ci14_StandInGhostIsForbiddenFromTheRecordingsStartToTheDock(double ut, bool forbidden)
         {
             string line = "invokerewindtolaunch complete rec=x tree=y adjustedUT=342.9 elapsed=1\n"
                 + ClaimedVesselHoldGhost.BuildShownMessage(DriftDockPresets.TugPid, DriftDockPresets.TugName,
                     DriftDockPresets.TugPid, false, "Kerbin", 3, DockUT, ut, fromRewindSave: true);
-            Assert.Equal(insideRecording,
+            Assert.Equal(forbidden,
                 Regex.IsMatch(line, One(SpecCi14, "forbidden", "Claimed vessel hold ghost shown")));
-            Assert.Equal(!insideRecording,
-                Regex.IsMatch(line, One(SpecCi14, "required", "Claimed vessel hold ghost shown")));
         }
 
         // ---- CI-15 ----

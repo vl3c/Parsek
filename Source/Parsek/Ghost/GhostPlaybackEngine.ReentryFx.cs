@@ -346,6 +346,8 @@ namespace Parsek
             // first call).
             if (info.glowMaterials != null && info.glowMaterials.Count > 0)
                 ApplyReentryGlowLayer(info, glowIntensity);
+            if (!ReferenceEquals(info.tiledShip, null))
+                HeatTiles(info.tiledShip, glowIntensity, surfaceVel);
 
             // Apply ablation char to heat shield parts
             if (state != null)
@@ -356,6 +358,12 @@ namespace Parsek
             // isolation frame leaves it out.
             GhostAeroFxRenderer.OfferSheath(info, state?.ghost, intensity, info.aeroState,
                 surfaceVel, recIdx, isolateFire);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void HeatTiles(GhostTiledShip ship, float heat, Vector3 surfaceVel)
+        {
+            if (ship != null) ship.Heat(heat, surfaceVel);
         }
 
         /// <summary>

@@ -196,10 +196,8 @@ namespace Parsek
                 if (explode != null)
                     explode(worldPosition, power);
                 else
-                    // Passing null for `source` is safe: decompiled FXMonger only stores the Part
-                    // in its queued ProtoExplosion.sources list for merge bookkeeping and never
-                    // dereferences it. Ghost explosions have no owning Part to supply.
-                    FXMonger.Explode(null, worldPosition, power);
+                    // Stock plays it at SHIP_VOLUME; the Ghost audio setting is put on it there.
+                    GhostExplosionVolume.Explode(ResolveLiveFxMonger(), worldPosition, power);
             }
             catch (System.Exception ex)
             {

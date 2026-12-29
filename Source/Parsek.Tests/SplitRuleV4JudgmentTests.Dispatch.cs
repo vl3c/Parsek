@@ -26,6 +26,12 @@ namespace Parsek.Tests
         private static RecordingTree CommitAtVersion4(RecordingTree tree, IList<RecordingSupersedeRelation> rels = null)
         {
             SplitRuleV4.CurrentVersionForTesting = SplitRuleV4.Version;
+            return CommitWithItsStamp(tree, rels);
+        }
+
+        // The version is the running system's (SplitRuleV4.VersionForNewRows).
+        private static RecordingTree CommitWithItsStamp(RecordingTree tree, IList<RecordingSupersedeRelation> rels = null)
+        {
             foreach (Recording r in tree.Recordings.Values)
             {
                 r.TreeId = tree.Id;

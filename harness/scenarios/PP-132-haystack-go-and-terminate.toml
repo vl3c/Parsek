@@ -1,0 +1,120 @@
+schema = 1
+id = "PP-132-haystack-go-and-terminate"
+# =====================================================================================
+# PP-132: HAYSTACK'S LIST, GO AND TERMINATE FOLLOW PARSEK'S RULES.
+# AUTHORED 2026-12-28 (todo HAYSTACK-LIST-SKIPS-THE-RULES; docs/dev/mod-compatibility-notes.md
+# "Haystack Continued").
+# LIVE-PROVEN 2026-12-28 (2026-12-28_2315 PASS at 32237356; the first flight, _2233, was red by the lane's
+# own tally pattern with all four cells passed).
+#
+# THE HOST. KER-1's: `eva2-lko-crewed` (Kerbal X, pid 3620499050, crewed, 93 x 106 km, and `Kerbal X
+# Probe`, pid 2614652043, 16 m beside it), two real ships in physics range. The install is
+# `modded-parts`, which pins the mod.
+#
+# THE ACT is two batches. Each press runs what the mod's own button runs.
+#   HaystackSpaceCenter (1 cell): Go on Kerbal X in a Re-Fly for another ship leaves the Space Center
+#     alone; without one it flies the ship, and the flight takes it over with a segment, as stock's
+#     Fly does. The cell starts at the Space Center and ends in the flight, so its tally may name
+#     either scene.
+#   Haystack (3 cells, FLIGHT): the list holds a replay the Tracking Station shows and leaves out one
+#     it hides, count included; Go takes the switch rules; Terminate ends the crewed ship the flight
+#     records in the background as the Tracking Station does, and the flight records on.
+# Each cell discards what it recorded.
+#
+# Not here: a mouse click on the mod's window, a ship a later flight needs (unit-tested, and the
+# gate is stock's own, GC-2), a Mission Rewatch (no test batch runs inside one).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: no lane holds this mod.
+# 2 one explicit-UT WarpToUT, to settle. 3 dwells: 2 s, inside the cells. 4/5 no burns, no coasts.
+# 6 retry "none". 7 exact count 0. 8 tier operator (modded install). 9 flight_efficiency.py owed.
+# Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-28 (run 2026-12-28_2315 PASS; todo HAYSTACK-LIST-SKIPS-THE-RULES). On eva2-lko-crewed with Haystack Continued: its Go flies a ship from the Space Center and switches in flight by the stock switch rules and is refused in a Re-Fly; its Terminate ends a ship recorded in the background as the Tracking Station does; its list leaves out the replays the Tracking Station leaves out."
+instanceProfile = "modded-parts"
+tags = ["PP-132", "haystack", "modded-parts", "vessel-switch", "terminate", "ingame-batch", "flown", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (GA-1's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "HaystackSpaceCenter" }, expect = "OK", budget = 300 },
+  # In the flight that cell left, on Kerbal X.
+  { cmd = "WarpToUT",   args = { ut = "480", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "Haystack" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-ksc", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+# The second line counts the first batch's cell too (the runner counts every cell that has run, as OPM-1's).
+batchVacuityOptOutReason = "two categories in one boot, the first at the Space Center, the second in the flight it leaves; one pattern requires both batch lines whole and in order, and each cell's own PASSED line is required"
+required = [
+  # Every part of the mod was found in the shape it was read in.
+  "\\[Haystack\\] Haystack found: version=\\S+ rule=ship list",
+  "\\[Haystack\\] Haystack found: version=\\S+ rule=ship counts",
+  "\\[Haystack\\] Haystack found: version=\\S+ rule=Go button mark",
+  "\\[Haystack\\] Haystack found: version=\\S+ rule=Go in flight",
+  "\\[Haystack\\] Haystack found: version=\\S+ rule=Go at the Space Center",
+  "\\[Haystack\\] Haystack found: version=\\S+ rule=Terminate button mark",
+  "\\[Haystack\\] Haystack found: version=\\S+ rule=Terminate(?!\\S| button)",
+  "(?s)BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=HaystackSpaceCenter scene=(?:SPACECENTER|FLIGHT)\\b.*?BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=Haystack scene=FLIGHT",
+  "PASSED: HaystackInGameTests\\.GoAtTheSpaceCenter_FliesByTheRules ",
+  "PASSED: HaystackInGameTests\\.List_HoldsTheReplaysTheTrackingStationShows ",
+  "PASSED: HaystackInGameTests\\.GoInFlight_TakesTheSwitchRules ",
+  "PASSED: HaystackInGameTests\\.TerminateInFlight_EndsTheRecordingAsTheTrackingStationDoes ",
+  # 1. Go at the Space Center: refused in a Re-Fly, then the flight with its segment.
+  "(?s)Switch refused sess=haystack-ingame-test path=haystack target=3620499050 .*?Haystack Go at the Space Center refused in a Re-Fly: scene=SPACECENTER ",
+  "(?s)Haystack Go at the Space Center refused in a Re-Fly: .*?Haystack Go intent armed: intentId=\\S+ action=KscMarkerFly targetPid=3620499050 sourceScene=SpaceCenter.*?\\[SwitchSegment\\] created intentId=\\S+ .*?reason=KscMarkerFly.*?Haystack Go at the Space Center flies: scene=FLIGHT active=3620499050 recording=True session=3620499050 intent=False",
+  # 2. The list: one replay in it while shown, out of it while hidden, its count too.
+  "Haystack list: rows=[0-9]+ replayHidden=[0-9]+ count=[1-9][0-9]* countHidden=[0-9]+",
+  # 3. Go in flight: the marks and the refusal, then the switch with its segment, and back.
+  "Haystack Go grey=True targetPid=2614652043 scene=FLIGHT",
+  "(?s)Switch refused sess=haystack-ingame-test path=haystack target=2614652043 .*?Haystack Go targetPid=2614652043 route=RefuseReFly modSwitches=False intentArmed=False.*?Haystack Go refused in a Re-Fly: scene=FLIGHT active=3620499050 ",
+  "(?s)Haystack Go targetPid=2614652043 route=FlightGates modSwitches=True intentArmed=True.*?Haystack Go while recording: scene=FLIGHT active=2614652043 recording=True session=2614652043 intent=False",
+  "(?s)pre-switch auto-resolve: resolution=(?:Merge|Discard) case=A-session .*?targetPid=3620499050.*?Haystack Go targetPid=3620499050 route=FlightGates modSwitches=False intentArmed=False.*?Haystack Go back: scene=FLIGHT active=3620499050 ",
+  # 4. Terminate: refused in a Re-Fly, then the ship's recording ends there and the flight goes on.
+  "Haystack Terminate button shown=False targetPid=2614652043 refusal=ReFly",
+  "Haystack Terminate confirmed targetPid=3620499050 scene=FLIGHT refusal=ReFly runs=False",
+  "(?s)Haystack Terminate confirmed targetPid=3620499050 scene=FLIGHT refusal=None runs=True.*?Background vessel terminated by the player: pid=3620499050 recId=\\S+ terminal=Destroyed ",
+  "Haystack Terminate: pid=3620499050 terminal=Destroyed snapshot=none endsAfter=-?0\\.[0-4][0-9]s crew=[1-9] crewStatus=(?:Missing|Dead) scene=FLIGHT active=2614652043 recording=True ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Haystack has another shape than the version read",
+  "Haystack's Terminate button is not marked",
+  "pre-switch-dialog opening",
+]
+
+[runtime]
+budgetSeconds = 1800
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

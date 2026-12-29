@@ -17,7 +17,7 @@ leaks = 432
 leaking_methods = 212
 seams = 161
 top_things = [
-    { thing = "game:CelestialBody", count = 85 },
+    { thing = "game:CelestialBody", count = 86 },
     { thing = "game:Orbit", count = 69 },
     { thing = "game:UnityEngine.Object", count = 61 },
     { thing = "game:Vessel", count = 25 },
@@ -177,8 +177,9 @@ name = "Missions"
 leaks = [
     "Parsek.FlightGlobalsBodyInfo::BodyRotationOf -> game:CelestialBody",
     "Parsek.FlightGlobalsBodyInfo::Find -> game:CelestialBody",
-    "Parsek.FlightGlobalsBodyInfo::Find -> game:FlightGlobals",
-    "Parsek.FlightGlobalsBodyInfo::Find -> game:UnityEngine.Object",
+    "Parsek.FlightGlobalsBodyInfo::FindLive -> game:CelestialBody",
+    "Parsek.FlightGlobalsBodyInfo::FindLive -> game:FlightGlobals",
+    "Parsek.FlightGlobalsBodyInfo::FindLive -> game:UnityEngine.Object",
     "Parsek.FlightGlobalsBodyInfo::FindStationVessel -> call:Parsek.LiveStationVessels::Find",
     "Parsek.FlightGlobalsBodyInfo::FindStationVessel -> game:Vessel",
     "Parsek.FlightGlobalsBodyInfo::GravParameter -> game:CelestialBody",
@@ -340,10 +341,13 @@ leaks = [
     "Parsek.MissionLoopUnitBuilder::ResolveLiveUnits -> call:Parsek.GhostPlaybackLogic/LoopUnitSet::LiveAt",
     "Parsek.MissionLoopUnitBuilder::ResolveLiveUnits -> call:Parsek.GhostPlaybackLogic::IsLoopUnitBeforeFirstInstance",
     "Parsek.MissionLoopUnitBuilder::SameLaunchesFrom -> call:Parsek.GhostPlaybackLogic::NextLoopLaunchUT",
+    "Parsek.MissionLoopUnitBuilder::ShipsOfRouteHandedOver -> call:Parsek.GhostPlaybackLogic/LoopUnit::OfFlight",
     "Parsek.MissionLoopUnitBuilder::TryBuildFlightForSelection -> call:Parsek.GhostPlaybackLogic/LoopUnit::OfFlight",
     "Parsek.MissionLoopUnitBuilder::TryBuildMissionUnit -> call:Parsek.GhostPlaybackLogic/LoopUnit::.ctor",
     "Parsek.MissionLoopUnitBuilder::TryBuildOnItsClock -> call:Parsek.GhostPlaybackLogic::NextLoopLaunchUT",
     "Parsek.MissionLoopUnitBuilder::TryGetRunUnderWay -> call:Parsek.GhostPlaybackLogic::TryGetRunUnderWay",
+    "Parsek.MissionLoopUnitBuilder::WithShipThatIsUp -> call:Parsek.GhostPlaybackLogic::NextLoopLaunchUT",
+    "Parsek.MissionStayCuts::Mined -> call:Parsek.Recording::MinedBetween",
     "Parsek.ProfileLabels::Duration -> call:Parsek.ParsekTimeFormat::get_Calendar",
     "Parsek.VesselNameGhostRename::ReadSceneCore -> game:HighLogic",
     "Parsek.VesselNameGhostRename::RemoveControlLockCore -> game:InputLockManager",

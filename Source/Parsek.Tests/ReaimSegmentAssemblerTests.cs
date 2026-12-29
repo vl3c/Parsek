@@ -259,6 +259,54 @@ namespace Parsek.Tests
             Assert.Equal(100.0, merged[0].epoch, 3);    // first fragment's epoch anchors the merged arc
         }
 
+        // catches: a wait of hundreds of laps drawn on the orbit of its first second, or of its last.
+        [Theory]
+        [InlineData(0.76, 700000.2, 700000.0, 0.0, 700000.0)]   // left at once
+        [InlineData(9000.0, 700000.0, 700000.2, 0.76, 700000.0)] // changed at the end
+        [InlineData(5000.0, 700000.2, 700000.0, 4000.0, 700000.2)]
+        public void CoalesceSameOrbitFragments_KeepsTheOrbitFlownLongest(double firstSeconds, double firstSma, double nextSma, double nextSeconds, double keptSma)
+        {
+            double second = 100.0 + firstSeconds, end = second + (nextSeconds > 0.0 ? nextSeconds : 700000.0);
+            var merged = TrajectoryMath.CoalesceSameOrbitFragments(new List<OrbitSegment>
+            {
+                Seg("Kerbin", 100.0, second, 100.0, sma: firstSma),
+                Seg("Kerbin", second, end, second, sma: nextSma),
+            });
+            OrbitSegment one = Assert.Single(merged);
+            Assert.Equal(100.0, one.startUT);
+            Assert.Equal(end, one.endUT);
+            Assert.Equal(keptSma, one.semiMajorAxis);
+            Assert.Equal(keptSma == firstSma ? 100.0 : second, one.epoch); // its own place on it goes with the orbit
+        }
+
+        // catches: an orbit the recorder cut into pieces judged by its first piece, or by its longest, so that a shorter time on
+        // another orbit gives the place for the whole wait.
+        [Theory]
+        [InlineData("0:3,0:699997,2:1000", 0, 0)]
+        [InlineData("2:1000,0:3,0:699997", 0, 1)]
+        [InlineData("0:400,0:400,0:400,2:1000", 0, 0)]
+        [InlineData("2:1000,0:400,0:400,0:400", 0, 1)]
+        [InlineData("0:400,0:400,2:1000,2:5", 2, 2)]
+        public void CoalesceSameOrbitFragments_CountsTheTimeOfAnOrbitInPieces(string pieces, int keptTenths, int keptFrom)
+        {
+            var segs = new List<OrbitSegment>();
+            double at = 100.0;
+            foreach (string piece in pieces.Split(','))
+            {
+                string[] p = piece.Split(':');
+                double end = at + double.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture);
+                var seg = Seg("Kerbin", at, end, at, sma: 700000.0 + 0.1 * int.Parse(p[0]));
+                seg.angularVelocity = new UnityEngine.Vector3(segs.Count + 1, 0f, 0f);
+                segs.Add(seg);
+                at = end;
+            }
+            OrbitSegment one = Assert.Single(TrajectoryMath.CoalesceSameOrbitFragments(segs));
+            Assert.Equal(700000.0 + 0.1 * keptTenths, one.semiMajorAxis);
+            Assert.Equal(segs[keptFrom].epoch, one.epoch);
+            Assert.Equal(at, one.endUT);
+            Assert.Equal(1f, one.angularVelocity.x); // told at the start of the first piece, so it stays with it
+        }
+
         [Fact]
         public void CoalesceSameOrbitFragments_KeepsRealManeuverBoundary()
         {

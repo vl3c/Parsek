@@ -33,18 +33,23 @@ namespace Parsek.Tests
             "missionconfig applied:", "SetLoopEnabled:", "FastForwardToEventUT:", "launchfromeditor ", "loadgame ",
             "ParsekTrackingStation initialized", "phase=GhostCreated", "Ghost map vessels put back",
             "Load classified:", "TryActivate:", "LoopRoute:", "Delivery write:",
-            "\\[FarWatch\\] ghost deviation",
+            "\\[FarWatch\\] ghost deviation", "\\[GhostSamples\\] sampling",
         };
         // Lines only the running game writes and no flown lane pins yet: the game's own source must hold the words.
         private static readonly Dictionary<string, string> NewFlightLines = new Dictionary<string, string>
         {
             { "Map orbit reseed forced by a head at the start of its next conic: ", "Ghost/GhostMapPresence.FlightMapLifecycle.cs" },
+            { @"Orbit of another launch kept for the leg: cache=\S+ body=Moho [^\r\n]*orbitsOfLeg=2", "Controllers/ParsekFlightGhostPositioner.Orbit.cs" },
+            { @"Older launches drawn again: #\S+ [^\r\n]* added=1 oldest=0 newest=1 ", "Ghost/GhostPlaybackEngine.LoopFalls.cs" },
+            { @"warptout rate requested=[5-7] applied=[4-7] [\s\S]*Older launches drawn again: #[\s\S]*exec id=[0-9]+ cmd=LoadGame start[\s\S]*Older launches drawn again: #", "TestCommands/ParsekTestCommandAddon.WarpToUT.cs" },
+            { @"Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 [\s\S]*warptout rate requested=[5-7] ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
+            { @"Older launches on the map: rec=#[\s\S]*ParsekTrackingStation initialized[\s\S]*Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
         };
         private static readonly string[] FlownLanes =
         {
             "V20M-jool-kerbin-player-loop.toml", "V20T-jool-kerbin-ts-arrival.toml", "V3S-duna-sun-burn-landing-loop.toml",
             "V49G-minmus-ground-duna-player-loop.toml", "IR-5-mun-route-dispatch-delivery.toml",
-            "IR-6T-route-warp-in-tracking-station.toml", "V20K-jool-kerbin-ksc-arrival.toml",
+            "IR-6T-route-warp-in-tracking-station.toml", "V20K-jool-kerbin-ksc-arrival.toml", "CLG-5-stage-over-a-short-hole-followed.toml",
         };
 
         public ReplayLaneSpecTests()
@@ -55,6 +60,8 @@ namespace Parsek.Tests
             ParsekLog.VerboseOverrideForTesting = true;
             // The lanes' patterns read these lines, and other test classes leave the builder silenced.
             MissionLoopUnitBuilder.SuppressLogging = false;
+            // Two lanes of one flight share its worked-out launches, and only the first would write them.
+            MissionLoopUnitBuilder.ForgetToursForTesting();
         }
 
         public void Dispose()
@@ -153,6 +160,7 @@ namespace Parsek.Tests
                 log.RemoveRange(said, log.Count - said);
                 log.AddRange(coasts);
                 ReaimPlaybackResolver.Shared.ResetForTesting(); // the windows it solved are solved again on the lane's steps
+                ParsekLog.ResetRateLimitsForTesting(); // and what it said of a launch is said again as the lane flies it
                 Assert.True(seen.Launches.All(l => l.WorstJumpMeters < 5.0), seen.Table());
                 foreach (AuditRow d in seen.Of(LoopEventKind.Dock).Where(d => m.Unit.StationApproachOf(d.Event.Member)?.StationPid == d.Event.StationPid))
                     (d.Event.StationPid == station ? docks : docksElsewhere).Add(d);
@@ -264,6 +272,13 @@ namespace Parsek.Tests
                 string via = "same-vessel";
                 bool Live(int i) => watchedShip.Unit.MemberIndices.Contains(i) && watchedShip.Committed[i].StartUT <= head
                     && head < watchedShip.Unit.MemberEndUT(i, watchedShip.Committed[i].EndUT);
+                // Past the last recorded orbit the clock of the launch stands at its end, and the ship is on the predicted ones.
+                if ((at < 0 || head >= watchedShip.Unit.SpanEndUT) && watchedId != null && looping)
+                {
+                    ProbeGhost on = new ReplayProbe(m.World, m.Units, watchedShip.Committed, watchedShip.Unit) { FollowsPredictedEndings = true }
+                        .Flight(now).LastOrDefault(g => g.Placed && watchedShip.Committed[g.Member].RecordingId == watchedId);
+                    if (on.Body != null) (at, body) = (on.Member, on.Body);
+                }
                 if (at < 0 && watched < 0 && watchedId == null && looping) // the far watch starts on the lowest recording drawn
                     at = watchedShip.Unit.MemberIndices.OrderBy(i => i).Where(Live).DefaultIfEmpty(-1).First();
                 else if (watched >= 0 && (watchedId == null || at < 0) && looping && !Live(watched) && watchedShip.Unit.StationApproachOf(watched) == null)
@@ -278,9 +293,9 @@ namespace Parsek.Tests
                 }
                 if (at >= 0 && body == null)
                     body = watchedShip.BodyAt(watchedShip.Committed[at], Math.Max(head, watchedShip.Committed[at].StartUT));
-                if (at == watched || at < 0) return;
+                if (at < 0) return;
                 if (watched < 0) watchedGuid = VesselLaunchIdentity.NormalizeGuid(watchedShip.Committed[at].RecordedVesselGuid);
-                if (watched >= 0)
+                if (watched >= 0 && at != watched)
                 {
                     log.Add("[Parsek][INFO][CameraFollow] unit watch retarget owner=" + watchedShip.Unit.OwnerIndex.ToString(IC) + " member #"
                         + watched.ToString(IC) + "->#" + at.ToString(IC) + " at loopUT=" + head.ToString("F2", IC) + " via=" + via);
@@ -366,6 +381,13 @@ namespace Parsek.Tests
                             log.Add("[Parsek][INFO][TestCommands] " + Parsek.TestCommands.TestCommandMissionMark.FormatMarkMessage(s.Args["label"], now));
                             break;
                         case "RunTests":
+                            if (s.Args["category"] == "SystemBodies")
+                            {
+                                log.AddRange(BodyLines(bodies, "SystemBodies"));
+                                log.Add("[Parsek][INFO][TestRunner] SystemBodies (FLIGHT) PASS: bodies=" + bodies.Length.ToString(IC) + " splitRulesOfNewRecordings=" + SplitRuleV4.VersionOwnBodies.ToString(IC));
+                                log.Add("[Parsek][INFO][TestRunner] " + InGameTestRunner.FormatBatchCompleteLine(1, 1, 0, 0, s.Args["category"], "FLIGHT"));
+                                break;
+                            }
                             Assert.Equal("OuterPlanetsReplay", s.Args["category"]);
                             log.AddRange(BodyLines(bodies));
                             log.Add("[Parsek][INFO][TestRunner] OuterPlanetsReplay (FLIGHT) bodies PASS: bodies=" + bodies.Length.ToString(IC) + " checked=3");
@@ -486,10 +508,10 @@ namespace Parsek.Tests
             }
         }
 
-        /// <summary>Every LP, FFL and OPM lane, and V8, that switches a loop on. Read from the specs, so a new lane is flown here with
+        /// <summary>Every LP, FFL and OPM lane, V8, and every lane in a rescaled system, that switches a loop on. Read from the specs, so a new lane is flown here with
         /// no list to add it to; two branches that each add one would write the same line of such a list.</summary>
         public static IEnumerable<object[]> LoopLanes() => Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
-            .Where(f => Regex.IsMatch(Path.GetFileName(f), "^(LP|FFL|OPM|V8)-") && Steps(SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Any(s => s.Cmd == "MissionConfig"))
+            .Where(f => Regex.IsMatch(Path.GetFileName(f), "^(LP|FFL|OPM|V8)-|^PP-.*rescaled") && Steps(SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Any(s => s.Cmd == "MissionConfig"))
             .Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).Select(f => new object[] { f });
 
         [Theory]
@@ -529,7 +551,7 @@ namespace Parsek.Tests
             foreach (string p in want)
                 if (NewFlightLines.TryGetValue(p, out string source))
                 {
-                    if (!SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine("..", "..", "..", "..", "Parsek", source))).Contains(p))
+                    if (!SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine("..", "..", "..", "..", "Parsek", source))).Contains(p.Split('\\', '[')[0]))
                         missing.Add("the game does not write " + p);
                 }
                 else if (FlightOnly.Any(p.StartsWith) && !p.Contains("seam-crossing"))
@@ -573,16 +595,17 @@ namespace Parsek.Tests
             return double.Parse(seconds, IC);
         }
 
-        private static LoopWorldBody[] Table(string preset) => preset != null && ForgedSave.IsMinorPlanets(preset)
+        private static LoopWorldBody[] Table(string preset) => preset != null && ForgedSave.IsRescaled(preset)
+            ? RescaledTable.Stock(RescaledTable.TwoAndAHalf) : preset != null && ForgedSave.IsMinorPlanets(preset)
             ? MinorPlanetsTable.StockOuterAndMinorPlanets() : OuterPlanetsTable.StockAndOuterPlanets();
 
         // The game's own format is read out of the cell that prints it.
-        private static IEnumerable<string> BodyLines(LoopWorldBody[] bodies)
+        private static IEnumerable<string> BodyLines(LoopWorldBody[] bodies, string category = "OuterPlanetsReplay")
         {
             string cell = SourceTextCache.ReadAllText(Path.Combine(SyntheticRecordingTests.ProjectRoot, "Source", "Parsek", "InGameTests", "OuterPlanetsInGameTests.cs"));
             string format = Regex.Match(cell, @"""(body: name=\{0\} [^""]*)""").Groups[1].Value;
             Assert.Contains("sma={8:R} ecc={9:R} inc={10:R} lan={11:R} argPe={12:R} mna={13:R} epoch={14:R}", format);
-            return bodies.Select((b, i) => "[Parsek][INFO][TestRunner] OuterPlanetsReplay (FLIGHT) " + string.Format(IC, format, b.Name, i,
+            return bodies.Select((b, i) => "[Parsek][INFO][TestRunner] " + category + " (FLIGHT) " + string.Format(IC, format, b.Name, i,
                 b.Parent ?? "(none)", b.Radius, b.AtmosphereDepth, b.Soi, b.Mu, b.RotationPeriod, b.Sma,
                 b.Ecc, b.IncDeg, b.LanDeg, b.ArgPeDeg, b.MeanAnomalyAtEpoch, b.Epoch));
         }
@@ -592,9 +615,11 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(ForgedSave.OuterPlanetsPrefix)]
         [InlineData(ForgedSave.MinorPlanetsPrefix)]
+        [InlineData(ForgedSave.RescaledPrefix)]
         public void TheNumbersOfEveryBodyTheLanesFlyTo_AreHeldToTheTable(string pack)
         {
             LoopWorldBody[] table = Table(pack);
+            string category = pack == ForgedSave.RescaledPrefix ? "SystemBodies" : "OuterPlanetsReplay";
             var touched = new HashSet<string>(StringComparer.Ordinal);
             string[] lanes = Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
                 .Select(f => SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Where(s => Forged(s) != null && Forged(s).StartsWith(pack, StringComparison.Ordinal)).ToArray();
@@ -606,7 +631,10 @@ namespace Parsek.Tests
                         touched.UnionWith(r.Points.Select(p => p.bodyName).Concat(r.OrbitSegments.Select(o => o.bodyName)));
                     LoopFlight.ResetStores();
                 }
-            touched.IntersectWith(OuterPlanetsTable.Names.Concat(MinorPlanetsTable.Names));
+            // A pack leaves stock's own bodies as they are; a rescale changes every one (the Sun has no orbit to be off, and the
+            // lane that reads its line is held to it with all its patterns).
+            if (pack == ForgedSave.RescaledPrefix) touched.Remove("Sun");
+            else touched.IntersectWith(OuterPlanetsTable.Names.Concat(MinorPlanetsTable.Names));
             string[] pins = lanes.SelectMany(s => DepartureTurnLaneSyncTests.Patterns(s, "required")).Where(p => p.Contains("body: name=")).ToArray();
             var wrong = new List<string>();
             foreach (string name in touched)
@@ -621,9 +649,9 @@ namespace Parsek.Tests
                 {
                     LoopWorldBody[] bodies = Table(pack);
                     change(bodies.Single(b => b.Name == name));
-                    return Regex.IsMatch(string.Join("\n", BodyLines(bodies)), pin);
+                    return Regex.IsMatch(string.Join("\n", BodyLines(bodies, category)), pin);
                 }
-                string line = BodyLines(table).Single(l => l.Contains("name=" + name + " "));
+                string line = BodyLines(table, category).Single(l => l.Contains("name=" + name + " "));
                 if (!Fits(b => { })) wrong.Add(pin + " does not read " + line);
                 foreach (double off in new[] { 1.0 - 1e-5, 1.0 + 1e-5 })
                     foreach ((string what, Action<LoopWorldBody> change) in new (string, Action<LoopWorldBody>)[]

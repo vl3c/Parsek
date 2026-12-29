@@ -64,7 +64,10 @@ namespace Parsek.Tests.Generators
             string file = Path.Combine(FixtureCorpus.HarnessSavesRoot(), "..", "..", "..",
                 "tools", "route-simulator", "src", "bodies.json");
             string text = File.ReadAllText(file);
-            text = text.Substring(text.IndexOf("\"opm\"", StringComparison.Ordinal));
+            // Its own block alone: the systems after it have bodies of the same names.
+            text = Regex.Match(text, "\"opm\": \\{(?:[^{}]|\\{[^{}]*\\})*\\}").Value;
+            if (text.Length == 0)
+                throw new InvalidDataException(file);
             var system = new MoonSystemBodies();
             foreach (Match m in Regex.Matches(text, "\"(\\w+)\": \\{([^{}]+)\\}"))
             {

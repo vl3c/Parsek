@@ -24,9 +24,9 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ShouldHideCompoundPart_HidesWhenTargetMissingFromSnapshot()
+        public void ShouldHideCompoundLink_HidesWhenTargetMissingFromSnapshot()
         {
-            bool result = GhostPlaybackLogic.ShouldHideCompoundPart(
+            bool result = GhostPlaybackLogic.ShouldHideCompoundLink(
                 200,
                 new HashSet<uint> { 100 },
                 targetVisualExists: false,
@@ -36,9 +36,9 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ShouldHideCompoundPart_DoesNotHideWhenTargetIdUnknown()
+        public void ShouldHideCompoundLink_DoesNotHideWhenTargetIdUnknown()
         {
-            bool result = GhostPlaybackLogic.ShouldHideCompoundPart(
+            bool result = GhostPlaybackLogic.ShouldHideCompoundLink(
                 0,
                 new HashSet<uint> { 100 },
                 targetVisualExists: false,
@@ -48,9 +48,9 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ShouldHideCompoundPart_DoesNotHideWhenTargetExistsLogicallyWithoutVisualRoot()
+        public void ShouldHideCompoundLink_DoesNotHideWhenTargetExistsLogicallyWithoutVisualRoot()
         {
-            bool result = GhostPlaybackLogic.ShouldHideCompoundPart(
+            bool result = GhostPlaybackLogic.ShouldHideCompoundLink(
                 200,
                 new HashSet<uint> { 100, 200 },
                 targetVisualExists: false,
@@ -60,41 +60,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ShouldHideCompoundPart_HidesWhenTargetVisualIsInactive()
+        public void ShouldHideCompoundLink_HidesWhenTargetVisualIsInactive()
         {
-            bool result = GhostPlaybackLogic.ShouldHideCompoundPart(
+            bool result = GhostPlaybackLogic.ShouldHideCompoundLink(
                 200,
                 new HashSet<uint> { 100, 200 },
                 targetVisualExists: true,
                 targetVisualActive: false);
 
             Assert.True(result);
-        }
-
-        [Fact]
-        public void ShouldRestoreCompoundPart_RestoresWhenSourcePresentAndTargetVisible()
-        {
-            bool result = GhostPlaybackLogic.ShouldRestoreCompoundPart(
-                100,
-                200,
-                new HashSet<uint> { 100, 200 },
-                targetVisualExists: true,
-                targetVisualActive: true);
-
-            Assert.True(result);
-        }
-
-        [Fact]
-        public void ShouldRestoreCompoundPart_DoesNotRestoreWhenSourceNoLongerPresent()
-        {
-            bool result = GhostPlaybackLogic.ShouldRestoreCompoundPart(
-                100,
-                200,
-                new HashSet<uint> { 200 },
-                targetVisualExists: true,
-                targetVisualActive: true);
-
-            Assert.False(result);
         }
 
         [Fact]

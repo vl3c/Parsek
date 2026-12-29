@@ -1,0 +1,121 @@
+schema = 1
+id = "PP-122-part-parity-starship-tower"
+tier = "operator"
+# PART GHOST PARITY OF STARSHIP LAUNCH EXPANSION (todo STARSHIP-EXPANSION-REPLAY). The launch
+# tower's head SLE_SS_OLIT_MZ moves six pieces by the mod's own module (the trolley, the two
+# arms, two pushers, the stabilizers): it stops one of the model's clips where a slider says, at
+# the speed another slider says. Parsek records both (ModPartPoses, PartEventType
+# ModulePoseSet). PP-70's shape on the install modded-starship.
+#
+# CASES. `pp122mo` moves every moving piece of the mod's parts for real, each slider to half its
+# way, and photographs it LIVE beside its event-route ghost. `pp122st` compares the end poses and
+# the tower's lamps. The mod has nine parts and no engine.
+#
+# The closing ModPartPoses batch plays every pose of every loaded part on a ghost, against the
+# game's own animation on a copy of the model (ModPartPoseGhostTests). Its first cell also reds
+# when the installed plugin lacks a member the table names.
+#
+# WHAT TO READ FIRST. The tower's parts are up to a hundred metres tall, the largest any parity
+# lane has framed: look at the first pictures before trusting a coverage number. The trolley
+# takes 16 s to half its way; a piece whose motion is longer than the sweep's 30 s is left out
+# with a reason in the log.
+#
+# NOT HERE: a ship standing on the arms after a rewind (todo SHIP-STANDING-ON-A-SHIP-MOVED-OFF).
+#
+# SIZING, a guess: under 30 cases at 4 to 20 s each, so one step for each kind. If a last step
+# answers `done=false` the run reads INVALID(parity-incomplete): add a run step, never a longer
+# one.
+#
+# GATES. The instrument gates (controls, press, completeness, the Python recompute) gate. The
+# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
+# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The log
+# pins, per label: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line;
+# the `motion cases:` and `state cases:` lines, one tower piece that reached its pose with its
+# event written, and no `[Parsek][ERROR]`.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-70's host, one boot for every
+# kind of sweep of the mod. (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3)
+# The time box is the measurement; a step ends when its cases are done. (4)/(5) No burns, no
+# coasts. (6) `[retry] policy = "none"`: a retry's `op=reset` would clear the files a reading run
+# keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod
+# install. (9) flight_efficiency.py check owed after the first green flight.
+#
+# FIRST FLIGHT 2026-12-29 (ec4f495c7, run 2026-12-29_0803): INVALID(parity-state-press), 215 s, the
+# batch 3 of 3. The tower's controllers had turned the arms and pushers to the middle before the
+# press, and two pictures compared a real piece one frame past its target with a replay that stands
+# at it. The check handles both now (design-part-ghost-parity.md D.13).
+# LIVE-PROVEN 2026-12-29_0903 on 82f71fe4e, 214 s, all 13 cases pass.
+description = "LIVE-PROVEN 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Launch Expansion on modded-starship: the launch tower's trolley, arms, pushers and stabilizers moved for real in LKO and photographed live beside their Parsek ghosts, then their end poses, in one source-filtered PartParitySweep step each, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), and the ModPartPoses batch."
+instanceProfile = "modded-starship"
+tags = ["part-parity", "ghost-visual", "modded-starship", "PP-122"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # The moving pieces, through their motion.
+  { cmd = "PartParitySweep", args = { label = "pp122mo", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp122mo", op = "run", source = "StarshipLaunchExpansion", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The same pieces at the end of their way, and the lamps.
+  { cmd = "PartParitySweep", args = { label = "pp122st", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp122st", op = "run", source = "StarshipLaunchExpansion", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The same poses on ghosts alone, against the game's own animation.
+  { cmd = "RunTests",   args = { category = "ModPartPoses" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # Per label: the capture engine's run-step summary line (every control ok, no case crashed),
+  # then the seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp122mo op=run ok=true label=pp122mo done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp122mo elapsed=[0-9.]+s label=pp122mo done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp122st op=run ok=true label=pp122st done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp122st elapsed=[0-9.]+s label=pp122st done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] motion cases: motion=all contexts=none install=[1-9][0-9]* \\(",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  # A piece of the tower reached its pose, and the recorder's own poll wrote it.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] case sle\\.ss\\.olit\\.mz--[^ ]*: pose ModuleSLEAnimate\\.ExtensionLimit moved for [0-9.]+s at [0-9.]+ frames a game second, steps=tick .*poseEvents=[1-9]",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=ModPartPoses scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets (LoadGame 300, the warp 120, 2 resets of 120 s, 2 run steps, the in-game batch 300)
+# come to 2040 s; the rest is the slower boot of the modded install.
+budgetSeconds = 2280
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

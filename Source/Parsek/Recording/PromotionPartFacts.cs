@@ -73,6 +73,11 @@ namespace Parsek
 
         /// <summary>The ordinals of the part's recorded mod poses (<see cref="ModPartPoses"/>); null for none.</summary>
         internal List<int> modPoses;
+        /// <summary>The numbers of the part's lamps beside its stock one (<see cref="ModPartLamps"/>); null for none.</summary>
+        internal List<int> modLamps;
+        /// <summary>The number a saved part lists its stock lamp under when that module has a Lamp row too
+        /// (<see cref="SnapshotPartBaseline.modLamps"/>); 0 for none.</summary>
+        internal int stockModLamp;
         internal bool hasFairing;
 
         // The module of each per-module family the snapshot reader has an opinion on, when its

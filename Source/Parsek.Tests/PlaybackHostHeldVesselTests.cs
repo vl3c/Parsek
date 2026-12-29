@@ -314,6 +314,23 @@ namespace Parsek.Tests
             AssertHoldReleased(f, "covered-by-recording");
         }
 
+        // Todo LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT: a ghost kept past its recording's end already shows the ship.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void HoldPass_KeptGhostOfAnEndedRecordingDrawsTheVessel_ReleasesAsCoveredByRecording(bool viaChain)
+        {
+            HoldFixture f = ShownHold(viaChain);
+            Recording ended = CoveringRecording(HeldPid, 50.0, 150.0);
+            var engine = new GhostPlaybackEngine(null);
+            engine.ghostStates[RecordingStore.CommittedRecordings.ToList().IndexOf(ended)] =
+                new GhostPlaybackState { ghost = ChainPauseCoastTests.FakeLoadedGhost() };
+            f.Host.policy = ContinuationCoastSwitchChildTests.MakePolicy(
+                engine, () => 200.0, () => 0f, () => -1, new List<string>(), () => false);
+            f.Host.PlaybackHost.UpdateClaimedVesselHoldGhosts(200.0);
+            AssertHoldReleased(f, "covered-by-recording");
+        }
+
         [Fact]
         public void HoldPass_ChainTerminated_ReleasesAsChainInactive()
         {

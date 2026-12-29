@@ -38,13 +38,15 @@ namespace Parsek.TestCommands
             string argReason = TestCommandEvaMove.TryParseArgs(
                 ArgOrNull(cmd, TestCommandEvaMove.ModeKey), ArgOrNull(cmd, TestCommandEvaMove.DirKey),
                 ArgOrNull(cmd, TestCommandEvaMove.SecondsKey), ArgOrNull(cmd, TestCommandEvaMove.StowKey),
-                out TestCommandEvaMove.Args args);
+                out TestCommandEvaMove.Args args)
+                ?? TestCommandEvaMove.TryParseLamp(ArgOrNull(cmd, TestCommandEvaMove.LampKey), out args.Lamp);
             if (argReason != null)
             {
                 RejectEvaMove(argReason, $"mode={ArgOrNull(cmd, TestCommandEvaMove.ModeKey) ?? string.Empty} "
                     + $"dir={ArgOrNull(cmd, TestCommandEvaMove.DirKey) ?? string.Empty} "
                     + $"seconds={ArgOrNull(cmd, TestCommandEvaMove.SecondsKey) ?? string.Empty} "
-                    + $"stow={ArgOrNull(cmd, TestCommandEvaMove.StowKey) ?? string.Empty}");
+                    + $"stow={ArgOrNull(cmd, TestCommandEvaMove.StowKey) ?? string.Empty} "
+                    + $"lamp={ArgOrNull(cmd, TestCommandEvaMove.LampKey) ?? string.Empty}");
                 return;
             }
 
@@ -86,6 +88,12 @@ namespace Parsek.TestCommands
                         $"kerbal={active.vesselName} state={(evaCtl.fsm != null && evaCtl.fsm.CurrentState != null ? evaCtl.fsm.CurrentState.name : "?")}");
                     return;
                 }
+            }
+
+            if (args.Lamp.HasValue && evaCtl.lampOn != args.Lamp.Value)
+            {
+                evaCtl.ToggleLamp();
+                ParsekLog.Info(Tag, $"evamove lamp on={Bool(evaCtl.lampOn)}");
             }
 
             TestCommandEvaMove.AxisSigns(args.Dir, out int f, out int r, out int u);

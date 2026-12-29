@@ -402,6 +402,56 @@ namespace Parsek.Tests
 
         // ---------- the gate's scope ---------------------------------------
 
+        // catches: a kerbal a crew mod took out of the ship reading as something the flight earned,
+        // which closed the Re-Fly of a ship that later crashed, once the optimizer had cut it.
+        [Theory]
+        [InlineData(5.0)]
+        [InlineData(200.0)]
+        public void Gate_AKerbalTakenOutOfAShipThatCrashed_DoesNotSeal(double outUT)
+        {
+            var first = Rec("rec_a", MergeState.CommittedProvisional);
+            for (double ut = 0; ut <= 300; ut += 10)
+                first.Points.Add(new TrajectoryPoint { ut = ut, bodyName = "Kerbin" });
+            foreach (double from in new[] { 0.0, 150.0 })
+                first.TrackSections.Add(new TrackSection
+                {
+                    environment = from < 100 ? SegmentEnvironment.Atmospheric : SegmentEnvironment.ExoBallistic,
+                    referenceFrame = ReferenceFrame.Absolute, startUT = from, endUT = from + 150, sampleRateHz = 1f,
+                    minAltitude = float.NaN, maxAltitude = float.NaN,
+                    frames = first.Points.FindAll(p => p.ut >= from && p.ut <= from + 150),
+                });
+            var snapshot = new ConfigNode("VESSEL");
+            ConfigNode pod = snapshot.AddNode("PART");
+            pod.AddValue("crew", "Jebediah Kerman");
+            pod.AddValue("crew", "Bill Kerman");
+            first.GhostVisualSnapshot = snapshot;
+            first.CrewTakenOutAlive = new List<CrewTakenOut> { new CrewTakenOut { UT = outUT, Kerbal = "Bill Kerman" } };
+
+            Recording second = RecordingOptimizer.SplitAtUT(first, 150);
+            second.RecordingId = second.VesselName = "rec_b";
+            second.MergeState = MergeState.CommittedProvisional;
+            first.ChainId = second.ChainId = "chain";
+            first.ChainIndex = 0;
+            second.ChainIndex = 1;
+            InstallTree("tree_1", first, second);
+            var slot = Slot(0, "rec_a");
+            var rp = Rp("rp_1", RpUT, slot);
+            InstallScenario(null, rp);
+            foreach (Recording rec in new[] { first, second })
+            {
+                KerbalsModule.PopulateCrewEndStates(rec);
+                foreach (GameAction row in LedgerOrchestrator.BuildKerbalAssignmentActions(
+                    rec, rec.RecordingId, rec.StartUT, rec.EndUT))
+                {
+                    row.ActionId = rec.RecordingId + "/" + row.KerbalName;
+                    Ledger.AddAction(row);
+                }
+            }
+
+            Assert.False(SupersedeCommit.RetireSetHoldsSealingRow(first, rp, slot, out string summary), summary);
+            Assert.Contains(logLines, l => l.Contains("RetireSet gate") && l.Contains("lossRows=2 sealingRows=0"));
+        }
+
         [Fact]
         public void Gate_NoRows_IsOpen_AndLogsNothingToGiveBack()
         {

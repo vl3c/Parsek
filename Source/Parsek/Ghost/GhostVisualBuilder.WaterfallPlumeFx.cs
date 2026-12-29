@@ -33,6 +33,7 @@ namespace Parsek
             bool first = true;
             ConfigNode partConfig = prefab.partInfo?.partConfig;
             List<PulseEnginePlan> pulses = PulseEnginePlan.ParseAll(partConfig);
+            WaterfallCustomInputs custom = WaterfallCustomInputs.Read(partConfig);
             if (partConfig != null)
                 foreach (ConfigNode module in partConfig.GetNodes("MODULE"))
                 {
@@ -41,7 +42,7 @@ namespace Parsek
                     WaterfallPlumeModulePlan plan = active
                         ? WaterfallPlumePlan.ParseModule(module, switched, FindWaterfallTemplate,
                             PulseEnginePlan.PushedControllers(
-                                pulses, module.GetValue("moduleID") ?? "", first))
+                                pulses, module.GetValue("moduleID") ?? "", first), custom, first)
                         : new WaterfallPlumeModulePlan { moduleId = module.GetValue("moduleID") ?? "" };
                     first = false;
                     if (!active) plan.skipped.Add("switched off by the part's B9 subtype");
@@ -53,6 +54,12 @@ namespace Parsek
             ParsekLog.Info("GhostWaterfallPlume", $"Waterfall plume plan '{key}': drawn modules={plans.Count}{log}");
             return plans;
         }
+
+        /// <summary><see cref="WaterfallPlumePlan.IgnitionPlumeSeconds"/> of a part as its config
+        /// stands; 0 without Waterfall plumes.</summary>
+        internal static float WaterfallIgnitionPlumeSeconds(Part prefab)
+            => prefab != null && WaterfallCompat.PartHasWaterfallModule(prefab)
+                ? WaterfallPlumePlan.IgnitionPlumeSeconds(GetWaterfallPlumePlans(prefab, null, null)) : 0f;
 
         /// <summary>
         /// Builds the Waterfall plumes of one ghost part, dark. Fills <paramref name="sets"/> and
@@ -172,7 +179,12 @@ namespace Parsek
                 var controller = new WaterfallPlumeController { plan = plan.controllers[c] };
                 set.controllers[c] = controller;
                 WaterfallControllerPlan p = controller.plan;
-                if (WaterfallPlumePlan.IsEngineInput(p.input))
+                if (p.input == WaterfallPlumeInput.RunTime || p.input == WaterfallPlumeInput.EngineMode)
+                {
+                    controller.engineModuleIndices = p.engineIds != null
+                        ? Array.ConvertAll(p.engineIds, id => FindEngineModuleIndex(prefab, id)) : AllEngineModules(prefab);
+                }
+                else if (WaterfallPlumePlan.IsEngineInput(p.input))
                 {
                     controller.engineModuleIndex = FindEngineModuleIndex(prefab, p.engineId);
                 }
@@ -198,6 +210,16 @@ namespace Parsek
                 }
             }
             return set;
+        }
+
+        private static int[] AllEngineModules(Part prefab)
+        {
+            int count = 0;
+            for (int m = 0; m < prefab.Modules.Count; m++)
+                if (prefab.Modules[m] is ModuleEngines) count++;
+            var all = new int[count];
+            for (int i = 0; i < count; i++) all[i] = i;
+            return all;
         }
 
         // Waterfall's own lookups: the module of that id, else the part's first; the index is the
@@ -257,6 +279,12 @@ namespace Parsek
                 {
                     if (engineModules == null) engineModules = new HashSet<int>();
                     engineModules.Add(set.controllers[source].engineModuleIndex);
+                }
+                if (set.controllers[source].plan.input == WaterfallPlumeInput.RunTime)
+                {
+                    // Its flame is the engines' own, though no throttle moves it.
+                    if (engineModules == null) engineModules = new HashSet<int>();
+                    engineModules.UnionWith(set.controllers[source].engineModuleIndices);
                 }
                 if (set.controllers[source].rcsModuleIndex >= 0)
                 {

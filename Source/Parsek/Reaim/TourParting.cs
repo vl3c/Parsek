@@ -94,9 +94,10 @@ namespace Parsek.Reaim
         /// planet's space does (<see cref="TourLeadOut"/>): the burn is the speed it leaves the other one's orbit with.
         /// <paramref name="run"/> are the orbits from there on, <paramref name="onePerOrbit"/> the same with one per orbit
         /// flown. Pure.</summary>
-        internal static void TakeTheBurn(TourPiece point, List<OrbitSegment> run, List<OrbitSegment> onePerOrbit, double mu)
+        internal static void TakeTheBurn(TourPiece point, List<OrbitSegment> run, List<OrbitSegment> onePerOrbit, double mu,
+            in SpeedLimits limits)
         {
-            int count = TourBurns.CountBeforeABigBurn(onePerOrbit, point.Station.Station.Body.LapSeconds, mu);
+            int count = TourBurns.CountBeforeABigBurn(onePerOrbit, point.Station.Station.Body.LapSeconds, mu, limits);
             if (count == 0)
                 return;
             double ut = onePerOrbit[count].startUT;

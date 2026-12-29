@@ -157,7 +157,8 @@ namespace Parsek.TestCommands
             SwitchClickFlyPollAction action = TestCommandSimulateSwitchClick.DecideFlyPoll(
                 flyClickPhase, flyClickSite, sample.Scene, sample.GameLoaded, sample.ControlPresent,
                 sample.Selected, sample.FlyInteractable, flyClickSceneLoadRequested, flyClickIntentArmed,
-                sample.Settled, sample.IntentStillArmed, sample.ActiveIsTarget, sample.FramesInPhase, expired);
+                sample.Settled, sample.IntentStillArmed, sample.ActiveIsTarget, sample.FramesInPhase, expired,
+                loadHeld: StockActionIntentLoadTie.Current.Stage == StockActionIntentLoadStage.Loading);
             if (action != SwitchClickFlyPollAction.NotYet)
                 ApplySwitchClickFlyAction(action, ref sample, elapsed);
         }

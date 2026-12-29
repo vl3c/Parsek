@@ -19,7 +19,10 @@ namespace Parsek.TestCommands
     /// read <c>staged</c> true, <c>armed</c> false and <c>wait</c> false; the press sets those
     /// three, which skips RealChute's ElectricCharge wait (the case part carries none) the way
     /// a charged, staged and disarmed module stands after its own <c>CheckForWait</c>.
-    /// A stock install has no <c>RealChuteModule</c>, so nothing here runs there.
+    /// Ferram's <c>RealChuteFAR</c> (<see cref="FerramChuteRead"/>) is its own canopy 0: the same
+    /// <c>PreDeploy()</c>, <c>staged</c> and <c>armed</c>, no <c>wait</c>, and the canopy's name and
+    /// height under its own field names.
+    /// A stock install has neither module, so nothing here runs there.
     /// </summary>
     internal static class PartParityRealChute
     {
@@ -42,6 +45,7 @@ namespace Parsek.TestCommands
         {
             failure = null;
             if (module == null) { failure = "no RealChuteModule"; return null; }
+            if (IsFerram(module) && index == 0) return module;
             FieldInfo f = module.GetType().GetField(RealChuteLiveRead.CanopyListFieldName, InstanceMembers);
             IList list = f != null ? f.GetValue(module) as IList : null;
             if (list == null) { failure = "canopy list unreadable"; return null; }
@@ -85,7 +89,7 @@ namespace Parsek.TestCommands
             {
                 pre.Invoke(canopy, null);
                 if (!SetField(module, FieldStaged, true) || !SetField(module, FieldArmed, false)
-                    || !SetField(module, FieldWait, false))
+                    || (!IsFerram(module) && !SetField(module, FieldWait, false)))
                 {
                     detail = "RealChuteModule staged / armed / wait not writable";
                     return PartParityStateRules.ActionMissing;
@@ -108,7 +112,7 @@ namespace Parsek.TestCommands
         internal static void LogCanopyPoses(string caseId, Part part, int index, ParachuteGhostInfo ghost)
         {
             object canopyObj = Canopy(ModuleOf(part), index, out _);
-            string name = ReadString(canopyObj, CanopyFieldParachuteName);
+            string name = CanopyName(canopyObj);
             Transform real = string.IsNullOrEmpty(name) ? null : part.FindModelTransform(name);
             var clips = new StringBuilder();
             foreach (Animation anim in part.GetComponentsInChildren<Animation>(true))
@@ -137,6 +141,20 @@ namespace Parsek.TestCommands
 
         private static string V(Vector3 v)
             => string.Format(CultureInfo.InvariantCulture, "({0:0.0000},{1:0.0000},{2:0.0000})", v.x, v.y, v.z);
+
+        private static bool IsFerram(object owner) => FerramChuteRead.IsModuleType(owner?.GetType());
+
+        /// <summary>The field holding the height a canopy opens fully at.</summary>
+        internal static string DeployAltitudeField(object canopy)
+            => IsFerram(canopy) ? FerramChuteRead.DeployAltitudeName : CanopyFieldDeploymentAlt;
+
+        /// <summary>The canopy's transform name; null when unreadable.</summary>
+        internal static string CanopyName(object canopy)
+            => ReadString(canopy, IsFerram(canopy) ? FerramChuteRead.CanopyNameName : CanopyFieldParachuteName);
+
+        /// <summary>The module points its canopies along the airflow instead of against it.</summary>
+        internal static bool IsReversed(object module)
+            => IsFerram(module) ? FerramChuteRead.IsReversed(module) : ReadBool(module, FieldReverseOrientation);
 
         /// <summary>Reads a canopy's float field; NaN when unreadable.</summary>
         internal static float ReadFloat(object owner, string name)

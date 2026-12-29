@@ -413,8 +413,12 @@ namespace Parsek
         /// <summary>The wait of the launch that index <paramref name="clockIndex"/> times, with its head at
         /// <paramref name="sampleUT"/> (<see cref="LaunchTimings.PathWait"/>). Pure.</summary>
         internal static LoopPathTurn.Wait UnitPathWait(int clockIndex, double liveUT, double sampleUT, LoopUnitSet units)
-            => units != null && units.TryGetUnitForMember(clockIndex, out LoopUnit unit)
-                ? unit.Launches.PathWait(liveUT, sampleUT, clockIndex) : default(LoopPathTurn.Wait);
+        {
+            if (units == null || !units.TryGetUnitForMember(clockIndex, out LoopUnit unit))
+                return default(LoopPathTurn.Wait);
+            AskTheLaunchDrawn(unit, clockIndex, ref liveUT, ref sampleUT);
+            return unit.Launches.PathWait(liveUT, sampleUT, clockIndex);
+        }
 
         /// <summary>The same question for a tour (<see cref="LoopTurnBackBodies.DrawnInSpace"/>). Pure.</summary>
         internal static bool UnitDrawsEachLaunch(
@@ -636,7 +640,8 @@ namespace Parsek
                 turnBack.PathWait = UnitPathWait(clockIndex, liveUT, sampleUT, units);
                 if (units != null && units.TryGetUnitForMember(clockIndex, out LoopUnit unit)
                     && unit.LaunchCutVariesByCycle)
-                    turnBack = turnBack.WithLaunchTurn(unit.LaunchCutAt(liveUT), sampleUT);
+                    turnBack = turnBack.WithLaunchTurn(
+                        unit.LaunchCutAt(LiveUTOfTheLaunchDrawn(clockIndex, units, liveUT, sampleUT)), sampleUT);
             }
             return turnBack;
         }
@@ -707,7 +712,8 @@ namespace Parsek
         {
             double offset = liveUT - sampleUT;
             LoopTurnBackBodies bodies = cache == null || !IsUsableTurnBackOffset(offset)
-                ? null : ResolveLoopTurnBackBodies(cache, index, trajectories, units, liveUT);
+                ? null : ResolveLoopTurnBackBodies(cache, index, trajectories, units,
+                    LiveUTOfTheLaunchDrawn(index, units, liveUT, sampleUT));
             LoopTurnBack turnBack = bodies == null
                 ? default(LoopTurnBack) : new LoopTurnBack(offset, bodies, sampleUT);
             if (trajectories != null && index >= 0 && index < trajectories.Count)

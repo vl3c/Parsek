@@ -432,7 +432,7 @@ namespace Parsek
                 return null;
             }
             MoonBends.Ways? aimed = ways.OutStretches || ways.HomeStretches || tilt != null ? ways : (MoonBends.Ways?)null;
-            MoonTurn moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed, tilt, homeStation);
+            MoonTurn moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed, tilt, homeStation, limits: request.Limits);
             // The moon's ground turns by itself: before its station or after it the ship waits for that ground in the low
             // orbit it flew there, so the way there and back asks for the moon alone.
             // One that goes on after that ground, or comes back to the station from it, waits before the way down and after the way up.
@@ -453,13 +453,13 @@ namespace Parsek
             {
                 turned.TouchesMoon = false;
                 ways.HomeFromGround = visit.Up == null;
-                moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, null, ways);
+                moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, null, ways, limits: request.Limits);
             }
             else if ((met != null || ends.MeetsGroundsAlone) && trip.TouchesMoon && moon?.AnyTime != true
                 && TryReadMoonGround(trip, pieces, request, metUT, ends.MeetsGroundsAlone, out upOrbit, out downOrbit, out moonGround))
             {
                 turned.TouchesMoon = false;
-                moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed, homeStation: homeStation);
+                moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed, homeStation: homeStation, limits: request.Limits);
             }
             if (moon == null)
                 return null;
@@ -942,7 +942,7 @@ namespace Parsek
                     nowUT = clock.NowUT;
                     chain = StationLaunchCommitment.LoopChain(
                         request.Extraction.UT0, mission.LoopAnchorUT,
-                        request.Settings.StartsOver ? mission.LoopTrueWindowsFromUT : double.NaN);
+                        request.Settings.StartsOver ? mission.LoopTrueWindowsFromUT : double.NaN, ChainOf(request.Settings));
                     pins = StationLaunchCommitment.For(mission.Id, spacing, chain: chain);
                 }
                 if (StationLadder.TryBuildOverheadSchedule(
@@ -951,7 +951,8 @@ namespace Parsek
                         nowUT, spanSeconds: request.Span, isLoop: isLoop,
                         meetsLaterToo: next.HaveCandidate, stayCuts: stayCuts, lastTimedEventUT: lastTimedUT))
                 {
-                    if (request.Settings.AnnouncesLaunches && !double.IsNaN(nowUT)
+                    // The clock of 1.0.6 is tried beside the loop's own and has a chain of its own: what it says there is nobody else's.
+                    if ((request.Settings.AnnouncesLaunches || (chain != null && request.Settings.FollowsTimingOf106)) && !double.IsNaN(nowUT)
                         && (isLoop || double.IsNaN(mission.LoopTrueWindowsFromUT)))
                         StationLaunchCommitment.Publish(mission.Id, spacing, sched.ResolvedStationLaunches, chain: chain);
                     launch.LaterDockLock = next;

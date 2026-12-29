@@ -16,6 +16,10 @@ namespace Parsek
     /// spawned vessel is loaded, off rails and has stood landed for a moment, every harvester
     /// that the snapshot had running and that is now off. A drill that really cannot reach the
     /// ground is switched off again by stock on its next frame.
+    /// A mod's own drill counts too (MKS <c>USI_Harvester</c>, WBIResources
+    /// <c>WBIGoldStrikeDrill</c>): each derives from the stock class and inherits that check
+    /// (for a config that names an <c>ImpactTransform</c>), so a module is known by its type,
+    /// never by the stock name alone.
     /// A save taken before the restore (leaving the scene right after the spawn, a quicksave)
     /// would otherwise write the drills off, and the KSC reloads persistent.sfs from disk, so
     /// <see cref="CarryIntoSavedFlightState"/> marks them running in the saved snapshot too.
@@ -29,7 +33,7 @@ namespace Parsek
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
 
         /// <summary>One running harvester in a spawn snapshot: its part, and which harvester
-        /// module of that part it is (the n-th <c>ModuleResourceHarvester</c>).</summary>
+        /// module of that part it is (the n-th stock or mod <c>ModuleResourceHarvester</c>).</summary>
         internal struct HarvesterKey
         {
             internal int PartIndex;
@@ -70,11 +74,40 @@ namespace Parsek
             pending.Clear();
         }
 
-        /// <summary>Pure: the harvesters a VESSEL node has running (<c>IsActivated = True</c>).</summary>
-        internal static List<HarvesterKey> CollectActiveHarvesters(ConfigNode vesselNode)
+        private static readonly Dictionary<string, bool> harvesterModuleNameCache =
+            new Dictionary<string, bool>(StringComparer.Ordinal);
+
+        /// <summary>Runtime: is the named PartModule class the stock ground harvester or a mod's
+        /// subclass of it. The stock name needs no lookup.</summary>
+        internal static bool IsHarvesterModuleName(string moduleName)
+        {
+            if (string.IsNullOrEmpty(moduleName))
+                return false;
+            if (string.Equals(moduleName, HarvesterModuleName, StringComparison.Ordinal))
+                return true;
+            bool cached;
+            if (harvesterModuleNameCache.TryGetValue(moduleName, out cached))
+                return cached;
+            bool isHarvester = IsHarvesterType(AssemblyLoader.GetClassByName(typeof(PartModule), moduleName));
+            harvesterModuleNameCache[moduleName] = isHarvester;
+            return isHarvester;
+        }
+
+        /// <summary>Pure: the stock ground harvester or a subclass. Asteroid and comet drills are
+        /// not: they derive from <c>BaseDrill</c> and have no ground-contact check.</summary>
+        internal static bool IsHarvesterType(Type type)
+        {
+            return type != null && typeof(ModuleResourceHarvester).IsAssignableFrom(type);
+        }
+
+        /// <summary>Pure: the harvesters a VESSEL node has running (<c>IsActivated = True</c>).
+        /// <paramref name="isHarvesterModule"/> tells a harvester by its saved class name
+        /// (<see cref="IsHarvesterModuleName"/> at runtime).</summary>
+        internal static List<HarvesterKey> CollectActiveHarvesters(ConfigNode vesselNode,
+            Func<string, bool> isHarvesterModule)
         {
             var result = new List<HarvesterKey>();
-            if (vesselNode == null) return result;
+            if (vesselNode == null || isHarvesterModule == null) return result;
             ConfigNode[] parts = vesselNode.GetNodes("PART");
             for (int pi = 0; pi < parts.Length; pi++)
             {
@@ -84,7 +117,7 @@ namespace Parsek
                 int ordinal = 0;
                 for (int m = 0; m < modules.Length; m++)
                 {
-                    if (!string.Equals(modules[m].GetValue("name"), HarvesterModuleName, StringComparison.Ordinal))
+                    if (!isHarvesterModule(modules[m].GetValue("name")))
                         continue;
                     bool active;
                     if (bool.TryParse(modules[m].GetValue("IsActivated"), out active) && active)
@@ -168,12 +201,13 @@ namespace Parsek
         /// per part in save order). Matches a part by persistent id, else by index.
         /// </summary>
         internal static void MarkSavedHarvestersActive(List<uint> partPids, List<List<SavedModule>> partModules,
-            List<HarvesterKey> harvesters, out int marked, out int alreadyOn, out int missing)
+            List<HarvesterKey> harvesters, Func<string, bool> isHarvesterModule,
+            out int marked, out int alreadyOn, out int missing)
         {
             marked = 0;
             alreadyOn = 0;
             missing = 0;
-            if (harvesters == null) return;
+            if (harvesters == null || isHarvesterModule == null) return;
             for (int h = 0; h < harvesters.Count; h++)
             {
                 HarvesterKey key = harvesters[h];
@@ -187,7 +221,7 @@ namespace Parsek
                     List<SavedModule> modules = partModules[partIndex];
                     for (int m = 0; m < modules.Count; m++)
                     {
-                        if (!string.Equals(modules[m].Name, HarvesterModuleName, StringComparison.Ordinal))
+                        if (!isHarvesterModule(modules[m].Name))
                             continue;
                         if (ordinal == key.HarvesterOrdinal)
                         {
@@ -267,7 +301,8 @@ namespace Parsek
                     partModules.Add(modules);
                 }
                 int marked, alreadyOn, missing;
-                MarkSavedHarvestersActive(partPids, partModules, p.Harvesters, out marked, out alreadyOn, out missing);
+                MarkSavedHarvestersActive(partPids, partModules, p.Harvesters, IsHarvesterModuleName,
+                    out marked, out alreadyOn, out missing);
                 ParsekLog.Info(Tag,
                     string.Format(ic,
                         "Spawned harvester restore saved: context={0} vessel={1} pid={2} marked={3} alreadyOn={4} missing={5}",
@@ -339,8 +374,7 @@ namespace Parsek
             for (int m = 0; m < part.Modules.Count; m++)
             {
                 var harvester = part.Modules[m] as ModuleResourceHarvester;
-                if (harvester == null
-                    || !string.Equals(part.Modules[m].moduleName, HarvesterModuleName, StringComparison.Ordinal))
+                if (harvester == null)
                     continue;
                 if (ordinal == key.HarvesterOrdinal) return harvester;
                 ordinal++;

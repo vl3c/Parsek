@@ -37,14 +37,17 @@ namespace Parsek
             return Math.Abs(deflectionDeg) / StockFlightActuatorSpeedDegPerSec;
         }
 
+        /// <summary>The clip length a snapping blade states.</summary>
+        internal const float SnappedSurfaceClipSeconds = 0.25f;
+
         /// <summary>
         /// Pure: the clip length a surface info starts with. A blade snaps, so its clip only sizes
-        /// the parity window and is the shortest clip; a fixed surface's is its travel at stock's
+        /// the parity window; a fixed surface's is its travel at stock's
         /// speed (never 0, which the clip clamp reads as unreadable).
         /// </summary>
         internal static float SurfaceDeployClipSeconds(float deflectionDeg, bool snaps)
         {
-            if (snaps) return MinDeployableClipSeconds;
+            if (snaps) return SnappedSurfaceClipSeconds;
             float s = SurfaceDeployMotionSeconds(deflectionDeg);
             return s > 0f ? s : DefaultDeployableClipSeconds;
         }

@@ -910,19 +910,18 @@ namespace Parsek.Tests
         [Fact]
         public void KscLandedDeOverlap_PassesTheSpawningRecording()
         {
-            List<string> calls = CallArgumentLists(
-                ReadSource("Controllers/ParsekKSC.cs"), "VesselSpawner.GatherExistingLandedVesselPositions");
-            Assert.Single(calls);
-            string[] args = calls[0].Split(',');
-            Assert.Equal(7, args.Length);
-            Assert.Equal("rec", args[2].Trim());
-            Assert.Equal("spawnLat", args[3].Trim());
-            Assert.Equal("spawnLon", args[4].Trim());
-            Assert.Equal("SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters", args[5].Trim());
-            Assert.Equal("spawnFootprint: footprint", args[6].Trim());
-            foreach (string file in new[] { "Controllers/ParsekKSC.cs", "Controllers/VesselSpawner.EndOfRecording.cs" })
-                Assert.Equal("footprint", Assert.Single(CallArgumentLists(ReadSource(file),
-                    "SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn")).Split(',').Last().Trim());
+            string[] Args(string file, string callee) => Assert.Single(CallArgumentLists(ReadSource(file), callee))
+                .Split(',').Select(a => a.Trim()).ToArray();
+            Assert.Equal(new[] { "body", "rec", "spawnLat", "spawnLon", "spawnAlt", "footprint",
+                    "includeLoadedVessels: true", "existingCount: out int existingLanded" },
+                Args("Controllers/ParsekKSC.cs", "VesselSpawner.DeOverlapLandedSpawn"));
+            string eor = ReadSource("Controllers/VesselSpawner.EndOfRecording.cs");
+            Assert.Contains("GatherExistingLandedVesselPositions(\n                body, 0u, rec, lat, lon,", eor);
+            Assert.Contains("ResolveLandedDeOverlap(lat, lon, existing, stoodOn, body.Radius, footprint)", eor);
+            // Both searches know the size of the ships.
+            List<string> searches = CallArgumentLists(eor, "SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn");
+            Assert.Equal(2, searches.Count);
+            Assert.All(searches, a => Assert.Equal("footprint", a.Split(',').Last().Trim()));
         }
 
         [Fact]

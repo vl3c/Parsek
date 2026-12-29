@@ -178,6 +178,7 @@ namespace Parsek
                 if (index < 0)
                     continue;
                 string name = protoVessels[index].vesselName;
+                FrozenCrewKeeper.Release(protoVessels[index], "ship the hold missed");
                 protoVessels.RemoveAt(index);
                 removed++;
                 ParsekLog.Warn(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
@@ -467,6 +468,7 @@ namespace Parsek
                 try
                 {
                     pv.Save(snapshot);
+                    FrozenCrewReader.Capture(snapshot, logContext);
                 }
                 catch (Exception ex)
                 {
@@ -477,6 +479,8 @@ namespace Parsek
                 }
                 if (string.IsNullOrEmpty(entry.LaunchGuid) && pv.vesselID != Guid.Empty)
                     entry.LaunchGuid = pv.vesselID.ToString("N");
+                if (removeFromWorld)
+                    FrozenCrewKeeper.Release(pv, logContext);
                 if (removeFromWorld)
                     protoVessels.RemoveAt(index);
 

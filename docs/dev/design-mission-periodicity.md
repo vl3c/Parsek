@@ -552,6 +552,9 @@ assertions.
    keeps the tail "ending at the recorded run end so the exit phase is preserved"
    (`ReaimLoiterCompressor.cs:54-56,131`). Cuts are integer multiples of the loiter
    period; the recorded EXIT phase relative to the run end is invariant. The compressor
+   counts a loop's laps on the orbits they were flown on where the first orbit's period
+   misses by more than 100 m over all of them and one other length is right between any two
+   places of the wait (`CountAsFlown`, 2026-12-28). It
    detects ALL same-body loiter runs and is called with the fixed default
    `keepRevs = 1` (`DefaultKeepRevs`, line 22). So the loiter trim is a COARSE
    integer re-timer, not a fine vernier (see the loiter-trim subsection).

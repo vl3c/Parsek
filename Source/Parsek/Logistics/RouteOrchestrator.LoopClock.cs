@@ -549,7 +549,7 @@ namespace Parsek.Logistics
                 MissionCrossTreeDock.SuppressLogging = prevCrossTreeSuppress;
             }
 
-            bool stationMoved = RouteStationOrbitGate.TryGetHold(route, mission.Id, out string moved, out _, out _);
+            bool stationMoved = RouteStationOrbitGate.TryGetStationHold(route, mission.Id, out string moved);
             GhostPlaybackLogic.LoopUnit? shaped = stationMoved ? route.CachedLoopUnit : built ? unit : (GhostPlaybackLogic.LoopUnit?)null;
             string inputs = shaped.HasValue
                 ? InputsInPlace(missionList, shaped.Value, trees, committed, autoLoopIntervalSeconds, tbrMode, forceFaithful, supersedes) + "|" + topologySignature

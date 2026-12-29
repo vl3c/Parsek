@@ -970,6 +970,112 @@ def apply_part_inventory(text: str, entries: Sequence[Dict]) -> Tuple[str, List[
 
 
 # ---------------------------------------------------------------------------
+# The part-pose spec surface: `[[fixture.partPose]]`.
+# ---------------------------------------------------------------------------
+
+# `[[fixture.partPose]]` - one table per part that stands elsewhere on its vessel than
+# the save has it (todo TURNED-PORT-VISITS: the port of a station turned since the
+# recording, as a servo, stock's port rotation or Dock Rotate leaves it):
+#
+#     [[fixture.partPose]]
+#     pid = 3421361342                    # the vessel's persistentId
+#     part = "dockingPort2"               # the part's save name, once on that vessel
+#     position = [1.53, 0.0, 0.0]         # metres, from the root part
+#     rotation = [0.0, 0.0, -0.7071068, 0.7071068]
+#
+# Stock reads both into `Part.orgPos` / `orgRot` (decompiled `ProtoPartSnapshot`, KSP
+# 1.12.5), which place the part while the vessel is packed and give its joint the pose it
+# keeps once unpacked. The parts that hang on it are NOT moved with it, so the part must
+# be a leaf; a part another one calls its parent fails closed.
+PART_POSE_KEY = "partPose"
+PART_POSE_ENTRY_KEYS = ("pid", "part", "position", "rotation")
+
+
+def validate_part_pose(fixture: Any) -> List[str]:
+    """Validate the `[[fixture.partPose]]` spec surface. Pure; pre-launch."""
+    if not isinstance(fixture, dict) or PART_POSE_KEY not in fixture:
+        return []
+    entries = fixture[PART_POSE_KEY]
+    where0 = "fixture.%s" % PART_POSE_KEY
+    if not isinstance(entries, list) or not entries:
+        return ["%s: must be a non-empty array of tables" % where0]
+    errors: List[str] = []
+    seen = set()
+    for i, entry in enumerate(entries):
+        where = "%s[%d]" % (where0, i)
+        if not isinstance(entry, dict):
+            errors.append("%s: must be a table" % where)
+            continue
+        if sorted(entry) != sorted(PART_POSE_ENTRY_KEYS):
+            errors.append("%s: keys %s, expected exactly %s"
+                          % (where, sorted(entry), sorted(PART_POSE_ENTRY_KEYS)))
+            continue
+        pid, part = entry["pid"], entry["part"]
+        if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
+            errors.append("%s.pid: %r must be a positive integer" % (where, pid))
+        if not isinstance(part, str) or not part or any(c.isspace() for c in part):
+            errors.append("%s.part: %r must be a part's save name" % (where, part))
+        for key, count in (("position", 3), ("rotation", 4)):
+            value = entry[key]
+            if not isinstance(value, list) or len(value) != count \
+                    or not all(_is_number(v) for v in value):
+                errors.append("%s.%s: %r must be %d numbers" % (where, key, value, count))
+            elif key == "rotation" and abs(sum(v * v for v in value) - 1.0) > 1e-4:
+                errors.append("%s.rotation: %r is no unit quaternion" % (where, value))
+        if not errors and (pid, part) in seen:
+            errors.append("%s: pid %d part %r declared twice" % (where, pid, part))
+        seen.add((pid, part) if isinstance(part, str) and isinstance(pid, int) else i)
+    return errors
+
+
+def declared_part_pose(fixture: Any) -> List[Dict]:
+    """The declared entries, or [] when the key is absent. Called after validation."""
+    entries = fixture.get(PART_POSE_KEY) if isinstance(fixture, dict) else None
+    return [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+
+
+def apply_part_pose(text: str, entries: Sequence[Dict]) -> Tuple[str, List[str]]:
+    """Apply the declared `[[fixture.partPose]]` entries to a save's text. Pure.
+
+    Returns (patchedText, notes). No entries returns the text UNCHANGED. Fails closed on a
+    vessel pid or part name matching zero or several nodes, a part others hang on, or a
+    part without a position or rotation. Idempotent."""
+    if not entries:
+        return text, []
+    crlf = "\r\n" in text
+    lines = text.replace("\r\n", "\n").split("\n")
+    notes: List[str] = []
+    for entry in entries:
+        pid, part = str(entry["pid"]), entry["part"]
+        vessels = [(name, span) for name, vpid, span in flightstate_vessels(lines) if vpid == pid]
+        if len(vessels) != 1:
+            raise LiveStatePatchError(
+                "partPose: expected exactly one FLIGHTSTATE vessel with persistentId %s, found %d"
+                % (pid, len(vessels)))
+        vessel_name, vspan = vessels[0]
+        parts = child_nodes(lines, vspan, "PART")
+        found = [i for i, p in enumerate(parts) if get_value(lines, p, "name") == part]
+        if len(found) != 1:
+            raise LiveStatePatchError(
+                "partPose: vessel %r carries %d PART(s) named %r, expected exactly 1"
+                % (vessel_name, len(found), part))
+        at = found[0]
+        if at == 0 or any(i != at and get_value(lines, p, "parent") == str(at)
+                          for i, p in enumerate(parts)):
+            raise LiveStatePatchError(
+                "partPose: part %r on %r is the root or carries other parts" % (part, vessel_name))
+        for key in ("position", "rotation"):
+            before = get_value(lines, parts[at], key)
+            after = ",".join(repr(float(v)) for v in entry[key])
+            if before is None or not set_value(lines, parts[at], key, after):
+                raise LiveStatePatchError(
+                    "partPose: part %r on %r has no `%s` to rewrite" % (part, vessel_name, key))
+            notes.append("pid=%s name=%s part=%s %s %s->%s"
+                         % (pid, vessel_name, part, key, before, after))
+    return ("\r\n" if crlf else "\n").join(lines), notes
+
+
+# ---------------------------------------------------------------------------
 # The Tracking Station intro surface: `[fixture] trackingStationIntroDone = true`.
 # ---------------------------------------------------------------------------
 

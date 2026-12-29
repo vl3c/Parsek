@@ -321,6 +321,7 @@ namespace Parsek.Tests
             Check(x => { x.TimeJumpPlacementArmed = true; return x; }, "time-jump-placement-armed");
             Check(x => { x.TimeJumpPlacementWatched = true; return x; }, "time-jump-placement-watched");
             Check(x => { x.RestoringActiveTree = true; return x; }, "restoring-active-tree");
+            Check(x => { x.FocusBorrowed = true; return x; }, "pending-borrowed-focus");
             Check(x => { x.GhostResolvable = false; return x; }, "ghost-not-resolvable");
         }
 

@@ -943,6 +943,12 @@ namespace Parsek.Tests
             Assert.Equal(500.0, claim.TakeoverUT);
             Assert.Equal(-1, claim.CarrierIndex);
 
+            // A docking claims the vessel at the time its own recording starts: that recording takes over.
+            ContinuationTakeover docked = GhostCommNetMath.ResolveContinuationTakeover(
+                300, new List<double> { 600 }, later);
+            Assert.Equal(600.0, docked.TakeoverUT);
+            Assert.Equal(1, docked.CarrierIndex);
+
             ContinuationTakeover none = GhostCommNetMath.ResolveContinuationTakeover(300, null, history);
             Assert.Equal(ContinuationTakeoverKind.None, none.Kind);
             Assert.True(double.IsNaN(none.TakeoverUT));

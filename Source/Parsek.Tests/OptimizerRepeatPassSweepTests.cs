@@ -44,6 +44,7 @@ namespace Parsek.Tests
             EffectiveState.ResetCachesForTesting();
             ParsekScenario.ResetInstanceForTesting();
             SplitRuleV4.CurrentVersionForTesting = 0;
+            SplitRuleV4.RunningBodiesForTesting = null;
             SplitRuleV4.ForgetPass();
         }
 

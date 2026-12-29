@@ -292,7 +292,8 @@ namespace Parsek.Tests
             AssertQuiet();
         }
 
-        // The slot's and the kept copies' clocks: kept while the schedule stands, ended when it moved.
+        // The slot's and the kept copies' clocks: kept while the schedule stands, ended when it moved. The launch is still
+        // under way then, so it is drawn again where the new schedule has it.
         [Theory]
         [InlineData(0.0, true)]
         [InlineData(0.3, true)]
@@ -319,8 +320,8 @@ namespace Parsek.Tests
             }
             else
             {
-                Assert.True(double.IsNaN(ut));
-                Assert.Equal(0, Copies(engine));
+                Assert.Equal(211, ut, 9);
+                Assert.Equal(1, Copies(engine));
                 Assert.Equal(new[] { "cycle=0" }, destroyed);
                 AssertQuiet();
             }

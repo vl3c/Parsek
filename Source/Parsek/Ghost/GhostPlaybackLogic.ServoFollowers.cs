@@ -51,8 +51,8 @@ namespace Parsek
                 // A re-populate of the same infos must not stack a second follower set.
                 info.followers = null;
                 info.nestedServos = null;
-                if (!servoByPid.ContainsKey(info.partPersistentId))
-                    servoByPid[info.partPersistentId] = info;
+                if (!servoByPid.ContainsKey(info.MovingPartPid))
+                    servoByPid[info.MovingPartPid] = info;
             }
             if (servoByPid.Count == 0) return 0;
 
@@ -92,7 +92,7 @@ namespace Parsek
                 }
                 servoByPid.TryGetValue(link.followerPid, out RoboticGhostInfo carried);
                 Transform part = carriesJoint
-                    ? carried?.infernalJoint?.pivot
+                    ? carried?.JointPivot
                     : GhostVisualBuilder.FindGhostPartTransform(state.ghost, link.followerPid);
                 if (part == null || part.parent != container)
                 {

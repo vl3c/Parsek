@@ -126,5 +126,4 @@ FactCapture.batchTool the in-game test batch that runs now, which loads saves it
 FactCapture.batchStillRunning asks the runner whether that batch still runs; dropped when it answers no
 FactCapture.contentLook the look at the install, installed once by the race host at the game's start; asked only while the switch is armed
 LoopTails.BodiesForTesting test seam
-LoopTails.BridgeBodiesForTesting test seam
 LoopTails.shown per-frame work list, filled anew by LoopTails.Show before anything is drawn

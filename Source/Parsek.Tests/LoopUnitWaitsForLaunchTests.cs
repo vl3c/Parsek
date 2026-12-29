@@ -121,6 +121,21 @@ namespace Parsek.Tests
             Assert.True(engine.IsLoopUnitMember(2));
         }
 
+        // catches: the units not told which launches of a route never left, or told for good.
+        [Fact]
+        public void LaunchesAtHome_AreToldToTheUnitsOfTheirMissionOnly()
+        {
+            var built = Build(flies, waits);
+            LaunchTimings route = built.UnitsByOwner[0].Launches, player = built.UnitsByOwner[2].Launches;
+            waits.LaunchesAtHome = new List<double> { route.WindowUT(3) };
+            Publish(built, null, flies, waits);
+            Assert.Equal(new[] { false, true, false }, new[] { 2L, 3L, 4L }.Select(route.StayedHome));
+            Assert.False(player.StayedHome(3));
+            waits.LaunchesAtHome = null;
+            Publish(built, null, flies, waits);
+            Assert.False(route.StayedHome(3));
+        }
+
         [Fact]
         public void OnlyUnitWaits_PublishesAnEmptySet()
         {

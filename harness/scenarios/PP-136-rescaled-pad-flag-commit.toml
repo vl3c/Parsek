@@ -1,0 +1,94 @@
+schema = 1
+id = "PP-136-rescaled-pad-flag-commit"
+# =====================================================================================
+# PLANETS 2.5 TIMES LARGER: A FLIGHT RECORDED THERE IS CUT BY THE REAL BODIES (TODO RESCALED-SYSTEMS-SUPPORT).
+# AUTHORED 2026-12-28. LIVE-PROVEN the same day, run 2026-12-28_1931 (PASS attempt 1).
+#
+# EVA-1's steps on the install `modded-rescale`: the pod on the pad, a kerbal gets out, plants a flag, boards, and
+# the flight is committed. Before it, one batch of two categories: the bodies of the install, and the seven terrain cells of H43.
+#
+# WHAT IT PROVES:
+#   1. New recordings get split rules version 5 there (cut by the running system's own bodies), at the commit and in
+#      the pass that cuts them. `CommittedListOptimizer` judges the lines and says how many it judged that way.
+#   2. No body has ground above the height up to which ghosts are kept over it. Bop's and Pol's hills are 1.9 times
+#      as high there (2.5 * 0.76).
+#   3. A save made in the stock system stands on the larger one's pad, records, and commits the four rows EVA-1 has.
+# A RED MEANS: version 4 in the stamp line, the running bodies were read as stock's; a terrain cell, see H43.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: EVA-1 on another install, with a batch in the same boot.   2 waits: none.   3/4/5 not applicable.
+#   6 fail fast: retry "none".   7 windows: exact recording count.   8 tier: operator; measured wall 66 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "On the install with planets 2.5 times larger: the bodies fit together, no ground stands above the height ghosts are kept over, and a flight flown on the pad (a kerbal plants a flag and boards) is committed with the split rules that read the real bodies."
+instanceProfile = "modded-rescale"
+tags = ["PP-136", "rescaled-system", "planet-pack", "modded-rescale", "split-rules", "terrain", "eva", "flag-plant", "kerbin", "ingame-batch", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",   args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",   args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",     args = { category = "SystemBodies,TerrainClearance" }, expect = "OK", budget = 540 },
+  { cmd = "StartRecording",                                             expect = "OK" },
+  { cmd = "MissionMark",  args = { label = "rescaled pad exit" },       expect = "OK" },
+  { cmd = "EvaExit",      args = { release = "true" },                  expect = "OK", budget = 120 },
+  { cmd = "PlantFlag",                                                  expect = "OK", budget = 180 },
+  { cmd = "EvaBoard",                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                              expect = "OK" },
+  { cmd = "CommitTree",                                                 expect = "OK" },
+  { cmd = "FlushAndQuit",                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["eva-branch"]
+D7  = ["flag-plant"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# EVA-1's four: the pod, its row after the exit, the kerbal, the pod after the boarding. The larger planets move no cut on the pad.
+count = { min = 4, max = 4 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SystemBodies scene=FLIGHT",
+  "SystemBodies \\(FLIGHT\\) PASS: bodies=17 splitRulesOfNewRecordings=5",
+  "BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=TerrainClearance scene=FLIGHT",
+  "\\[TerrainCorrect\\] Terrain clamp ceilings PASS: bodies=[0-9]+ groundAboveLeastCeiling=[1-9]",
+  "Recording started",
+  "Tree branch created: type=EVA",
+  "Flag event captured",
+  "Tree board merge completed",
+  "Split rules: stamped version 5 on rec=",
+  "Split rules v4: judged lines=[1-9][0-9]* .* lines-by-own-bodies=[1-9]",
+  "committree committed=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Split rules: stamped version 4 on ",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

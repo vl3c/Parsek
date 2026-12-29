@@ -227,6 +227,33 @@ namespace Parsek.Tests.LoopRules
             Assert.True(both > 100, both + " places");
         }
 
+        // The same hole in a replay: the comparison of a run had the ship on the straight way through the Mun there, and called the
+        // game's coast 176 km off (mission 32, 2026-12-29).
+        [Fact]
+        public void TheRecordedPlaceOfAReplay_FollowsTheCoastThatBridgesAHole()
+        {
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, Stop.Ground("Mun"), Stop.Orbit("Mun", 30e3, 1.0));
+            made.Name = "a hole round the Mun";
+            Recording rec = made.Committed.Single(r => r.TrackSections.Exists(s => s.referenceFrame == ReferenceFrame.OrbitalCheckpoint && s.endUT - s.startUT > 2000.0));
+            (OrbitSegment flown, double from, double to) = LeaveAHole(rec);
+            LoopFlight f = ForgedFlights.Play(world, made, false);
+            rec.CoastBridgeCache = null; // a save that has just been read has none
+            double ut = 0.5 * (from + to);
+            var rows = new List<Dictionary<string, object>>
+            {
+                new Dictionary<string, object> { ["k"] = "meta" },
+                new Dictionary<string, object> { ["k"] = "tree", ["id"] = f.Tree.Id, ["ut"] = ut },
+                new Dictionary<string, object> { ["k"] = "f", ["n"] = 1.0, ["ut"] = ut, ["all"] = 1.0, ["rewatch"] = 1.0 },
+            };
+            var said = new System.IO.StringWriter();
+            GhostExpectations.WriteFromStore(world, rows, f.Tree.Id, said);
+            Dictionary<string, object> of = said.ToString().Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(l => (Dictionary<string, object>)TestCommands.PartParityJsonReader.Parse(l))
+                .Single(r => (string)r["k"] == "x" && (string)r["id"] == rec.RecordingId);
+            double height = (double)of["ralt"] + world["Mun"].Radius, was = world.OrbitPos(flown, ut).magnitude;
+            Assert.True(Math.Abs(height - was) < 200.0, height + " m from the middle of the Mun, flown " + was);
+        }
+
         // The coast after the climb is kept as samples of 4 s on both sides of the hole, and as an orbit only after them.
         private (OrbitSegment Flown, double From, double To) LeaveAHole(Recording rec)
         {

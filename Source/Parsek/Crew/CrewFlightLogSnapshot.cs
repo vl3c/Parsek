@@ -185,6 +185,13 @@ namespace Parsek
             }
         }
 
+        /// <summary>The same for the kerbals frozen aboard, who sit in no seat and keep their log.</summary>
+        internal static void CaptureFrozen(IList<string> names, ConfigNode snapshot)
+        {
+            for (int i = 0; i < names.Count; i++)
+                WriteKerbal(snapshot, names[i], ReadLog(FindRosterMember(names[i])?.flightLog));
+        }
+
         /// <summary>
         /// The spawn primitives' call, once the vessel is loaded: every kerbal seated in
         /// <paramref name="spawnNode"/> gets his recorded open entries back. Never throws (the
@@ -212,6 +219,7 @@ namespace Parsek
                 return;
             }
             List<string> seated = CrewInventorySnapshot.CollectSeatedCrew(spawnNode);
+            seated.AddRange(FrozenCrewSnapshot.Names(spawnNode));
             foreach (string name in recorded.Keys)
             {
                 if (!seated.Contains(name))

@@ -14,8 +14,15 @@ namespace Parsek
         /// </summary>
         internal sealed class FlightShips
         {
+            /// <summary>The first launch of the clocks before the hand-over, by which such a flight's numbers go on; NaN on
+            /// every other flight.</summary>
+            internal double PhaseAnchorBeforeUT => lastBefore < 0L ? double.NaN : units[Count].PhaseAnchorUT;
+
+            // The ships, then, on a flight that was handed over, the clocks they flew on before (older ships first to last).
             private readonly LoopUnit[] units;
             private readonly long[] firstLaunch;
+            // The last launch of the flight on the clocks before; -1 on a flight that never had others.
+            private readonly long lastBefore = -1L;
 
             /// <param name="units">Unit 0 is the recorded flight's own.</param>
             /// <param name="firstLaunch">Per unit the flight's number of its launch 0; the remainders by
@@ -25,14 +32,46 @@ namespace Parsek
             {
                 this.units = units;
                 this.firstLaunch = firstLaunch;
+                Count = units.Length;
             }
 
-            internal int Count => units.Length;
+            /// <summary>
+            /// A supply route's flight whose timing changed while it ran: launch <paramref name="lastBefore"/> and those before
+            /// it are the ones of <paramref name="before"/>, the later ones are this flight's, all under one row of numbers. So
+            /// whoever counts them counts on, and each window has its one ship. Both have as many ships.
+            /// </summary>
+            internal FlightShips(LoopUnit[] units, long[] firstLaunch, FlightShips before, long lastBefore)
+                : this(units, firstLaunch)
+            {
+                this.units = new LoopUnit[2 * Count];
+                this.firstLaunch = new long[2 * Count];
+                units.CopyTo(this.units, 0);
+                firstLaunch.CopyTo(this.firstLaunch, 0);
+                Array.Copy(before.units, 0, this.units, Count, Count);
+                Array.Copy(before.firstLaunch, 0, this.firstLaunch, Count, Count);
+                this.lastBefore = lastBefore;
+            }
+
+            /// <summary>How many ships fly, each every so many launches.</summary>
+            internal int Count { get; }
+
+            /// <summary>The clocks the launches are counted on: one for each ship, and as many again on a flight that was
+            /// handed over. A number at or past <see cref="Count"/> is a clock from before.</summary>
+            internal int Clocks => units.Length;
 
             internal LoopUnit this[int ship] => units[ship];
 
             /// <summary>The flight's number of launch <paramref name="cycle"/> of a ship's unit.</summary>
             internal long LaunchOf(int ship, long cycle) => firstLaunch[ship] + cycle * Count;
+
+            /// <summary>Whether that launch of a clock is flown: none after the hand-over is on a clock from before.</summary>
+            internal bool Flies(int clock, long launch) => clock < Count || launch <= lastBefore;
+
+            /// <summary>The last launch a clock from before flies, by its own number.</summary>
+            internal long LastCycleOf(int clock)
+                => clock < Count ? long.MaxValue : FloorDiv(lastBefore - firstLaunch[clock], Count);
+
+            private static long FloorDiv(long a, long b) => a >= 0L ? a / b : -((b - 1L - a) / b);
 
             /// <summary>The unit that flies launch <paramref name="launch"/> of the flight and that unit's
             /// own number of it; false for a launch before its unit's first.</summary>
@@ -41,10 +80,10 @@ namespace Parsek
                 for (ship = 0; ship < units.Length; ship++)
                 {
                     long behind = launch - firstLaunch[ship];
-                    if (behind % Count != 0)
+                    if (behind % Count != 0 || behind < 0L || !Flies(ship, launch))
                         continue;
                     cycle = behind / Count;
-                    return cycle >= 0;
+                    return true;
                 }
                 ship = -1;
                 cycle = -1;
@@ -57,7 +96,10 @@ namespace Parsek
                 double next = double.NaN;
                 for (int s = 0; s < units.Length; s++)
                 {
-                    double own = NextLoopLaunchUT(units[s], nowUT);
+                    // On a flight that was handed over each clock is asked for its own launches alone.
+                    double own = lastBefore < 0L ? NextLoopLaunchUT(units[s], nowUT) : units[s].Launches.NextLaunchUT(nowUT);
+                    if (s >= Count && !(own <= units[s].Launches.LaunchUT(LastCycleOf(s)) + 1.0))
+                        continue;
                     if (!double.IsNaN(own) && !(own >= next))
                         next = own;
                 }

@@ -31,7 +31,9 @@ namespace Parsek.TestCommands
     /// speed sampled during the drive reached <see cref="MinMovedSrfSpeed"/>. A drive whose
     /// vessel never moved ends ERROR <c>drivevessel-did-not-move</c> (a missing charge, a
     /// disabled motor, a stuck wheel), so a lane cannot read a stationary vessel as
-    /// driven.</para>
+    /// driven. With <c>maxSpeed=&lt;m/s, (0, <see cref="MaxDriveSpeed"/>]&gt;</c> the throttle is
+    /// held only below that speed: a rover at full throttle brakes from there into a spin, and a
+    /// lane that drives one back to its place needs it to keep its line.</para>
     ///
     /// <para><b>Settle mode.</b> <c>cmd=DriveVessel settleBelow=&lt;m/s, (0,
     /// <see cref="MaxSettleBelow"/>]&gt; seconds=&lt;bound&gt;</c> (no
@@ -55,8 +57,8 @@ namespace Parsek.TestCommands
     /// one the dock absorbed). A span that ends with no couple is ERROR
     /// <c>drivevessel-did-not-dock</c>. <c>untilDocked=</c> is closed to <c>true</c>
     /// (<c>drivevessel-dock-arg-invalid</c>) and refused with <c>settleBelow=</c>
-    /// (<c>drivevessel-dock-arg-conflict</c>); <c>maxSpeed=</c> without it is
-    /// <c>drivevessel-maxspeed-arg-unexpected</c>. The gate adds
+    /// (<c>drivevessel-dock-arg-conflict</c>); <c>maxSpeed=</c> with <c>settleBelow=</c> or
+    /// <c>untilCrash=</c> is <c>drivevessel-maxspeed-arg-unexpected</c>. The gate adds
     /// <c>drivevessel-no-docking-port</c>: no docking port of the vessel is in stock's
     /// <c>Ready</c> state. The did-not-move check does not apply: a dock is the outcome.</para>
     ///
@@ -97,8 +99,11 @@ namespace Parsek.TestCommands
         /// for closing too fast.</summary>
         internal const double DefaultDockMaxSpeed = 0.25;
 
-        /// <summary>Upper bound on <c>maxSpeed=</c>.</summary>
+        /// <summary>Upper bound on a dock drive's <c>maxSpeed=</c>.</summary>
         internal const double MaxDockSpeed = 1.0;
+
+        /// <summary>Upper bound on a plain drive's <c>maxSpeed=</c>.</summary>
+        internal const double MaxDriveSpeed = 10.0;
 
         /// <summary>The stock docking FSM state a port must be in for a dock drive.</summary>
         internal const string ReadyPortStateName = "Ready";
@@ -190,29 +195,43 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// Parses the dock-mode args after the mode and the span parsed: <c>untilDocked=</c>
-        /// absent leaves the drive or settle mode (and then <c>maxSpeed=</c> is unexpected);
-        /// present it must be exactly <c>true</c> and not in settle mode; <c>maxSpeed=</c>
-        /// (invariant culture, finite, in (0, <see cref="MaxDockSpeed"/>]) defaults to
-        /// <see cref="DefaultDockMaxSpeed"/>. Null on success, else the refusal reason.
+        /// absent leaves the drive or settle mode (a plain drive may still have a
+        /// <c>maxSpeed=</c> in (0, <see cref="MaxDriveSpeed"/>], 0 without one; a settle and a
+        /// <paramref name="crash"/> drive may not); present it must be exactly <c>true</c> and
+        /// not in settle mode; its <c>maxSpeed=</c> (invariant culture, finite, in
+        /// (0, <see cref="MaxDockSpeed"/>]) defaults to <see cref="DefaultDockMaxSpeed"/>. Null
+        /// on success, else the refusal reason.
         /// </summary>
         internal static string ValidateDock(string untilDockedRaw, string maxSpeedRaw, bool settle,
-            out bool untilDocked, out double maxSpeed)
+            out bool untilDocked, out double maxSpeed, bool crash = false)
         {
             untilDocked = false;
             maxSpeed = 0.0;
+            if (untilDockedRaw == null && maxSpeedRaw == null)
+                return null;
             if (untilDockedRaw == null)
-                return maxSpeedRaw == null ? null : "drivevessel-maxspeed-arg-unexpected";
+                return settle || crash ? "drivevessel-maxspeed-arg-unexpected"
+                    : ParseMaxSpeed(maxSpeedRaw, MaxDriveSpeed, out maxSpeed);
             if (!string.Equals(untilDockedRaw, UntilDockedTrueToken, StringComparison.Ordinal))
                 return "drivevessel-dock-arg-invalid";
             if (settle)
                 return "drivevessel-dock-arg-conflict";
-            double parsed = DefaultDockMaxSpeed;
-            if (maxSpeedRaw != null
-                && (!double.TryParse(maxSpeedRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed)
-                    || double.IsNaN(parsed) || double.IsInfinity(parsed)
-                    || parsed <= 0.0 || parsed > MaxDockSpeed))
-                return "drivevessel-maxspeed-arg-invalid";
+            double cap = DefaultDockMaxSpeed;
+            string reason = maxSpeedRaw != null ? ParseMaxSpeed(maxSpeedRaw, MaxDockSpeed, out cap) : null;
+            if (reason != null)
+                return reason;
             untilDocked = true;
+            maxSpeed = cap;
+            return null;
+        }
+
+        private static string ParseMaxSpeed(string raw, double most, out double maxSpeed)
+        {
+            maxSpeed = 0.0;
+            if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
+                || double.IsNaN(parsed) || double.IsInfinity(parsed)
+                || parsed <= 0.0 || parsed > most)
+                return "drivevessel-maxspeed-arg-invalid";
             maxSpeed = parsed;
             return null;
         }
@@ -259,6 +278,13 @@ namespace Parsek.TestCommands
             if (gameSecondsElapsed >= requestedSeconds) return DriveCompletion.DidNotCrash;
             if (wallSecondsElapsed >= budgetSeconds) return DriveCompletion.Timeout;
             return DriveCompletion.StillDriving;
+        }
+
+        /// <summary>The throttle a plain drive writes this frame: none at or above the speed cap
+        /// when it has one (the vessel coasts), else the requested throttle.</summary>
+        internal static float ResolveDriveThrottle(float throttle, double srfSpeed, double maxSpeed)
+        {
+            return maxSpeed > 0.0 && srfSpeed >= maxSpeed ? 0f : throttle;
         }
 
         /// <summary>The throttle a dock drive writes this frame: none once docked, none at or

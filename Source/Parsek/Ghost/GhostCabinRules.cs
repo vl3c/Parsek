@@ -15,10 +15,19 @@ namespace Parsek
         /// <summary>Who sits in the seat of each number, null in an empty one. Without recorded seats the
         /// snapshot's order, in which stock seats an unseated crew.</summary>
         internal readonly List<string> Crew = new List<string>();
-        /// <summary>Whose eyes the view uses: a place in <see cref="Crew"/>, and the seat of that number.</summary>
+        /// <summary>Whose eyes the view uses: a place in <see cref="Crew"/>, and the seat of that number. The
+        /// first taken one until <see cref="From"/> says another.</summary>
         internal int Viewer;
 
-        /// <summary>The same cabin with the same crew, so the one that is built can stay.</summary>
+        /// <summary>The same cabin from the eyes of the kerbal in another seat.</summary>
+        internal GhostCabinSpec From(int seat)
+        {
+            var spec = new GhostCabinSpec { PartPid = PartPid, PartName = PartName, InteriorName = InteriorName, Viewer = seat };
+            spec.Crew.AddRange(Crew);
+            return spec;
+        }
+
+        /// <summary>The same cabin with the same crew, so the one that is built can stay, whoever's eyes are used.</summary>
         internal bool SameCabin(GhostCabinSpec other)
         {
             if (ReferenceEquals(this, other)) return true;
@@ -108,7 +117,9 @@ namespace Parsek
             for (int i = crew.Count; i < cabin.Crew.Count; i++)
                 if (!string.IsNullOrEmpty(cabin.Crew[i])) unseated.Add(cabin.Crew[i]);
             SeatInFreeSeats(crew, unseated, seatCount);
-            viewer = crew.IndexOf(cabin.Crew[cabin.Viewer]);
+            // By seat first: a kerbal and the stand-in who came for them, both aboard, carry one name.
+            viewer = cabin.Viewer < crew.Count && !string.IsNullOrEmpty(crew[cabin.Viewer])
+                ? cabin.Viewer : crew.IndexOf(cabin.Crew[cabin.Viewer]);
             if (viewer < 0) viewer = crew.FindIndex(kerbal => !string.IsNullOrEmpty(kerbal));
             return crew;
         }
@@ -138,6 +149,16 @@ namespace Parsek
             return found;
         }
 
+        /// <summary>The cabin once from the eyes of each kerbal in it, by seat.</summary>
+        internal static List<GhostCabinSpec> ViewsOf(GhostCabinSpec cabin)
+        {
+            var views = new List<GhostCabinSpec>();
+            for (int seat = 0; seat < cabin.Crew.Count; seat++)
+                if (!string.IsNullOrEmpty(cabin.Crew[seat]))
+                    views.Add(cabin.From(seat));
+            return views;
+        }
+
         /// <summary>"0=Jebediah Kerman,2=Bob Kerman", for the log.</summary>
         internal static string DescribeSeats(List<string> crew)
         {
@@ -155,7 +176,7 @@ namespace Parsek
             return crew;
         }
 
-        /// <summary>The name of a cabin's view: "IVA, Jebediah Kerman".</summary>
+        /// <summary>The name of a kerbal's view of a cabin: "IVA, Jebediah Kerman".</summary>
         internal static string ViewName(GhostCabinSpec cabin) => "IVA, " + cabin.Crew[cabin.Viewer];
 
         /// <summary>

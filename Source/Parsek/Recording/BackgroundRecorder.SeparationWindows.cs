@@ -63,6 +63,22 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A background member fired a shot with a mod's gun, which raises no joint break for the
+        /// deferred scan to run on: the shot goes into the member's separation window directly.
+        /// </summary>
+        internal void OnMemberFiredShot(Vessel ship, Vessel shot, bool ownBranch, double ut)
+        {
+            string recordingId;
+            if (tree == null || !tree.BackgroundMap.TryGetValue(ship.persistentId, out recordingId)) return;
+            AppendStructuralEventSnapshot(ut, new List<Vessel>(1) { ship }, "GunShot");
+            FeedBackgroundSeparationWindow(ship.persistentId, recordingId, ut, "DECOUPLE",
+                new List<(uint pid, string name, bool hasController)>
+                {
+                    (shot.persistentId, Recording.ResolveLocalizedName(shot.vesselName) ?? "Unknown", ownBranch),
+                });
+        }
+
+        /// <summary>
         /// Feeds one separated vessel into the parent's window, opening the window when none
         /// is open. A window still open for a different parent recording of the same vessel
         /// is emitted first (it belongs to that recording). Returns true when this call opened

@@ -199,8 +199,9 @@ namespace Parsek.Patches
         /// Switch To): both save and fly by <c>FlightGlobals.Vessels.IndexOf</c>, like the
         /// Tracking Station's Fly, so the ghosts leave the live list first and the scene's Fly
         /// intent is armed for the target. <paramref name="label"/> names the control in the log.
+        /// Returns the armed intent's id, or empty.
         /// </summary>
-        internal static void PrepareNonFlightSwitch(uint pid, string label)
+        internal static Guid PrepareNonFlightSwitch(uint pid, string label)
         {
             GhostMapPresence.RemoveAllGhostVesselsBeforeStockFly(pid);
 
@@ -211,13 +212,13 @@ namespace Parsek.Patches
             {
                 ParsekLog.Info(Tag,
                     $"{label} from scene={HighLogic.LoadedScene} targetPid={pid}: ghosts stripped, no Fly intent for this scene");
-                return;
+                return Guid.Empty;
             }
             if (scenario == null)
             {
                 ParsekLog.Warn(Tag,
                     $"{label} intent not armed: ParsekScenario.Instance is null targetPid={pid}");
-                return;
+                return Guid.Empty;
             }
             var marker = new StockActionIntentMarker
             {
@@ -234,6 +235,7 @@ namespace Parsek.Patches
                 $"{label} intent armed: intentId={marker.IntentId:D} action={marker.Action} " +
                 $"targetPid={pid} sourceScene={marker.SourceScene} " +
                 $"capturedUT={marker.CapturedUT.ToString("R", CultureInfo.InvariantCulture)}");
+            return marker.IntentId;
         }
 
         static void Postfix(Guid __state)

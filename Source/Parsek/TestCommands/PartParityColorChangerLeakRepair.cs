@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
@@ -23,11 +24,12 @@ namespace Parsek.TestCommands
     /// others, while the ghost honours the exclusion every time.
     ///
     /// The repair runs inside the sweep capture only (never on a production path), on the
-    /// live real part before its renderers are read: for every colour changer whose renderer
-    /// list it can read, each of the case's real renderers OUTSIDE that list whose property
-    /// block carries exactly the module's current colour for its shader property (the block
-    /// <c>Part.mpb</c> holds) gets that property set back to its own material's value, the
-    /// look the module's own filter gives. One summary line per case that repaired, the flag
+    /// live real part before its renderers are read: each of the case's real renderers whose
+    /// property block carries exactly the colour <c>Part.mpb</c> holds gets the colour it is
+    /// due: its material's own when no colour changer lists it, the listing module's own when
+    /// one does (a part with two lamps: the block holds the colour of the module that wrote
+    /// last, which is the other lamp's own glow, no leak, on that lamp's surfaces). A renderer
+    /// two modules list is left as it is. One summary line per case that repaired, the flag
     /// <c>colorchanger-leak-repaired:&lt;count&gt;</c> (report-only).
     /// </summary>
     internal static class PartParityColorChangerLeakRepair
@@ -38,8 +40,9 @@ namespace Parsek.TestCommands
         /// <c>colorchanger-leak-repaired:&lt;count&gt;</c>.</summary>
         internal const string FlagRepairedPrefix = "colorchanger-leak-repaired:";
 
-        /// <summary><c>ModuleColorChanger</c>'s protected renderer list (decompiled).</summary>
+        /// <summary><c>ModuleColorChanger</c>'s protected renderer list and last written colour (decompiled).</summary>
         internal const string FieldRenderers = "renderers";
+        internal const string FieldColour = "color";
 
         /// <summary>Two colours this close per channel are the same colour (the block holds the
         /// float the module wrote, so a leak matches exactly; the slack only absorbs a
@@ -47,13 +50,27 @@ namespace Parsek.TestCommands
         internal const double SameColourEpsilon = 1e-4;
 
         /// <summary>
-        /// Pure: a renderer's block value <paramref name="block"/> is a leak of the module's
-        /// colour <paramref name="module"/> when the two are the same colour and the renderer's
-        /// own material value <paramref name="material"/> is not (a leak that changes nothing
-        /// is left alone). Each is [r, g, b, a].
+        /// Pure: a renderer's block value <paramref name="block"/> is a leak of the part's shared
+        /// colour <paramref name="shared"/> when the two are the same colour and the one the
+        /// renderer is due (<see cref="Due"/>) is another. Each is [r, g, b, a].
         /// </summary>
-        internal static bool IsLeak(double[] block, double[] module, double[] material)
-            => SameColour(block, module) && !SameColour(block, material);
+        internal static bool IsLeak(double[] block, double[] shared, double[] due)
+            => SameColour(block, shared) && due != null && !SameColour(block, due);
+
+        /// <summary>
+        /// Pure: the colour a renderer is due from the colours last written by the modules that
+        /// list it: its material's own with none (or one that never wrote: all zero), that
+        /// module's with one, unknown (null) with more. The only module of its part
+        /// (<paramref name="modules"/> is 1) leaks nothing onto its own surfaces: another colour
+        /// there is something else the game wrote, such as heat, and stays.
+        /// </summary>
+        internal static double[] Due(IList<double[]> owners, int modules, double[] material)
+        {
+            if (owners.Count == 0) return material;
+            if (owners.Count > 1 || modules < 2) return null;
+            foreach (double channel in owners[0]) if (channel != 0.0) return owners[0];
+            return material;
+        }
 
         internal static bool SameColour(double[] a, double[] b)
         {
@@ -77,32 +94,37 @@ namespace Parsek.TestCommands
         {
             detail = null;
             if (part == null || candidates == null || candidates.Count == 0) return 0;
-            FieldInfo listField = typeof(ModuleColorChanger).GetField(FieldRenderers,
-                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-            if (listField == null) return 0;
+            const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            FieldInfo listField = typeof(ModuleColorChanger).GetField(FieldRenderers, any);
+            FieldInfo colourField = typeof(ModuleColorChanger).GetField(FieldColour, any);
+            if (listField == null || colourField == null) return 0;
+            var changers = new List<(string property, List<Renderer> kept, double[] colour)>();
+            foreach (PartModule pm in part.Modules)
+                if (pm is ModuleColorChanger cc && !string.IsNullOrEmpty(cc.shaderProperty)
+                    && listField.GetValue(cc) is List<Renderer> kept)
+                    changers.Add((cc.shaderProperty, kept, Rgba((Color)colourField.GetValue(cc))));
             MaterialPropertyBlock partBlock = part.mpb;
             var block = new MaterialPropertyBlock();
             var names = new List<string>();
             int repaired = 0;
-            foreach (PartModule pm in part.Modules)
+            foreach (string property in changers.Select(c => c.property).Distinct())
             {
-                if (!(pm is ModuleColorChanger cc) || string.IsNullOrEmpty(cc.shaderProperty)) continue;
-                if (!(listField.GetValue(cc) is List<Renderer> kept)) continue;
-                int id = Shader.PropertyToID(cc.shaderProperty);
-                double[] moduleColour = Rgba(partBlock.GetColor(id));
+                int id = Shader.PropertyToID(property);
+                double[] shared = Rgba(partBlock.GetColor(id));
                 foreach (Renderer r in candidates)
                 {
-                    if (r == null || kept.Contains(r)) continue;
+                    if (r == null) continue;
                     Material mat = FirstWithProperty(r, id);
                     if (mat == null) continue;
                     r.GetPropertyBlock(block);
                     if (block.isEmpty) continue;
-                    Color own = mat.GetColor(id);
-                    if (!IsLeak(Rgba(block.GetColor(id)), moduleColour, Rgba(own))) continue;
-                    block.SetColor(id, own);
+                    double[] due = Due(changers.Where(c => c.property == property && c.kept.Contains(r))
+                        .Select(c => c.colour).ToList(), changers.Count(c => c.property == property), Rgba(mat.GetColor(id)));
+                    if (!IsLeak(Rgba(block.GetColor(id)), shared, due)) continue;
+                    block.SetColor(id, new Color((float)due[0], (float)due[1], (float)due[2], (float)due[3]));
                     r.SetPropertyBlock(block);
                     repaired++;
-                    names.Add(r.name + "." + cc.shaderProperty);
+                    names.Add(r.name + "." + property);
                 }
             }
             if (repaired > 0) detail = string.Join(",", names.ToArray());

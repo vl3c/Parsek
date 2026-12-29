@@ -45,6 +45,10 @@ tier = "operator"
 #
 # LIVE-PROVEN 2026-12-25 (run 2026-12-25_0549, PASS, 220 s): 64 cases in one run step (133 s), 61
 # pass; UsiParts 4 of 4. (9) done: one step covers the sweep, the second answers at once.
+#
+# SINCE 2026-12-28 the install also has Asteroid Recycling Technologies, Malemute Rover, USI Nuclear
+# Rockets and USI Sounding Rockets (todo STERLING-AND-SMALL-PACKS), about 57 parts more under the same
+# `source=`. The flight with them is owed.
 description = "LIVE-PROVEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every transforming part deployed, open or lit beside its Parsek ghosts in LKO, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-usi"
 tags = ["part-parity", "ghost-visual", "modded-usi", "PP-67"]

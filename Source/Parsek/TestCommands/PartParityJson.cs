@@ -14,10 +14,17 @@ namespace Parsek.TestCommands
     {
         internal string Module;
         internal string ModuleId;
+        /// <summary>The B9 module's place among the part's B9 modules; -1 when only its id names it.
+        /// Two modules of a part can carry one id (Pasiphae's nose cones). Not written.</summary>
+        internal int ModuleIndex = -1;
         internal string Requested;
         internal string Real;
         internal string Snapshot;
         internal string Ghost;
+
+        /// <summary>Which of the part's <c>ModulePartVariants</c> modules a variant proof reads, in
+        /// config order. Not written: the case's skin (<c>variant2=...</c>) names it.</summary>
+        internal int VariantModule;
     }
 
     /// <summary>A framing box in part space: centre and half-extents, metres.</summary>

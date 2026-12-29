@@ -1,10 +1,10 @@
 ship = GEN-5
 version = 1.12.5
-description = Made by KSP Ship Generator. Mission: Low Kerbin orbit and back (1 kerbal). Total delta-v 4868 m/s (vacuum), launch TWR 4.93. Mass 23.7 t, 40 parts.
+description = Made by KSP Ship Generator. Mission: Low Kerbin orbit and back (1 kerbal). Total delta-v 5820 m/s (vacuum), launch TWR 2.43. Mass 48.2 t, 48 parts.
 type = VAB
-size = 4.721,13.99875,4.721
+size = 4.078,18.6425,4.078
 steamPublishedFileId = 0
-persistentId = 1022727185
+persistentId = 1160130428
 rot = 0,0,0,1
 missionFlag = Squad/Flags/default
 vesselType = Ship
@@ -14,12 +14,12 @@ OverrideAxisControl = 0,0,0,0
 OverrideGroupNames = ,,,
 PART
 {
-	part = andromeda.crew.s1.1_4291656538
+	part = andromeda.crew.s1.2_4293073648
 	partName = Part
-	persistentId = 1315876064
-	pos = 0,9.93375,0
+	persistentId = 2023098841
+	pos = 0,14.665,0
 	attPos = 0,0,0
-	attPos0 = 0,9.93375,0
+	attPos0 = 0,14.665,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -38,12 +38,12 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = castor.decoupler.s0.1_4291656539
-	link = parachuteRadial_4291656541
-	link = parachuteRadial_4291656542
-	link = lk.v2.fuselage.s0.1_4291656543
-	attN = top,castor.decoupler.s0.1_4291656539_0|0.54|0_0|1|0_0|0.54|0_0|1|0
-	attN = bottom,lk.v2.fuselage.s0.1_4291656543_0|-0.54|0_0|-1|0_0|-0.54|0_0|-1|0
+	link = lk.v2.fuselage.s0.1_4293073649
+	link = parachuteRadial_4293073651
+	link = parachuteRadial_4293073652
+	link = lk.v2.fuselage.s0.1_4293073653
+	attN = top,lk.v2.fuselage.s0.1_4293073649_0|0.54|0_0|1|0_0|0.54|0_0|1|0
+	attN = bottom,lk.v2.fuselage.s0.1_4293073653_0|-0.54|0_0|-1|0_0|-0.54|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -56,8 +56,8 @@ PART
 	RESOURCE
 	{
 		name = ElectricCharge
-		amount = 10
-		maxAmount = 10
+		amount = 15
+		maxAmount = 15
 		flowState = True
 		isTweakable = True
 		hideFlow = False
@@ -89,12 +89,12 @@ PART
 }
 PART
 {
-	part = castor.decoupler.s0.1_4291656539
+	part = lk.v2.fuselage.s0.1_4293073649
 	partName = Part
-	persistentId = 1169642619
-	pos = 0,10.53625,0
+	persistentId = 1773072067
+	pos = 0,15.0175,0
 	attPos = 0,0,0
-	attPos0 = 0,0.6025,0
+	attPos0 = 0,0.3525,0
 	rot = 1,0,0,0
 	attRot = 0,0,0,1
 	attRot0 = 1,0,0,0
@@ -113,9 +113,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = octans.les.s0.1_4291656540
-	attN = top,andromeda.crew.s1.1_4291656538_0|0.0625|0_0|1|0_0|0.0625|0_0|1|0
-	attN = bottom,octans.les.s0.1_4291656540_0|-0.0625|0_0|-1|0_0|-0.0625|0_0|-1|0
+	link = octans.les.s0.1_4293073650
+	attN = top,andromeda.crew.s1.2_4293073648_0|-0.1875|0_0|1|0_0|-0.1875|0_0|1|0
+	attN = bottom,octans.les.s0.1_4293073650_0|-0.225|0_0|-1|0_0|-0.225|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -128,12 +128,12 @@ PART
 }
 PART
 {
-	part = octans.les.s0.1_4291656540
+	part = octans.les.s0.1_4293073650
 	partName = Part
-	persistentId = 340579920
-	pos = 0,12.59875,0
+	persistentId = 197923901
+	pos = 0,17.2425,0
 	attPos = 0,0,0
-	attPos0 = 0,-2.0625,0
+	attPos0 = 0,-2.225,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = -1,0,0,0
@@ -152,7 +152,7 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	attN = bottom,castor.decoupler.s0.1_4291656539_0|-2|0_0|-1|0_0|-2|0_0|-1|0
+	attN = bottom,lk.v2.fuselage.s0.1_4293073649_0|-2|0_0|-1|0_0|-2|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -176,10 +176,10 @@ PART
 }
 PART
 {
-	part = parachuteRadial_4291656541
+	part = parachuteRadial_4293073651
 	partName = Part
-	persistentId = 765726462
-	pos = 0.2706329,10.06335,0.15625
+	persistentId = 1677149799
+	pos = 0.2706329,14.7946,0.15625
 	attPos = 0,0,0
 	attPos0 = 0.2706329,0.1296,0.15625
 	rot = 0,0.8660254,0,-0.5
@@ -200,8 +200,8 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = parachuteRadial_4291656542
-	srfN = srfAttach,andromeda.crew.s1.1_4291656538
+	sym = parachuteRadial_4293073652
+	srfN = srfAttach,andromeda.crew.s1.2_4293073648
 	EVENTS
 	{
 	}
@@ -214,10 +214,10 @@ PART
 }
 PART
 {
-	part = parachuteRadial_4291656542
+	part = parachuteRadial_4293073652
 	partName = Part
-	persistentId = 386373609
-	pos = -0.2706329,10.06335,-0.15625
+	persistentId = 2068916052
+	pos = -0.2706329,14.7946,-0.15625
 	attPos = 0,0,0
 	attPos0 = -0.2706329,0.1296,-0.15625
 	rot = 0,0.5,0,0.8660254
@@ -238,8 +238,8 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = parachuteRadial_4291656541
-	srfN = srfAttach,andromeda.crew.s1.1_4291656538
+	sym = parachuteRadial_4293073651
+	srfN = srfAttach,andromeda.crew.s1.2_4293073648
 	EVENTS
 	{
 	}
@@ -252,10 +252,10 @@ PART
 }
 PART
 {
-	part = lk.v2.fuselage.s0.1_4291656543
+	part = lk.v2.fuselage.s0.1_4293073653
 	partName = Part
-	persistentId = 1983813865
-	pos = 0,9.58125,0
+	persistentId = 1419347833
+	pos = 0,14.3125,0
 	attPos = 0,0,0
 	attPos0 = 0,-0.3525,0
 	rot = 0,0,0,1
@@ -276,9 +276,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = adapterSmallMiniShort_4291656544
-	attN = top,andromeda.crew.s1.1_4291656538_0|-0.1875|0_0|1|0_0|-0.1875|0_0|1|0
-	attN = bottom,adapterSmallMiniShort_4291656544_0|-0.225|0_0|-1|0_0|-0.225|0_0|-1|0
+	link = adapterSmallMiniShort_4293073654
+	attN = top,andromeda.crew.s1.2_4293073648_0|-0.1875|0_0|1|0_0|-0.1875|0_0|1|0
+	attN = bottom,adapterSmallMiniShort_4293073654_0|-0.225|0_0|-1|0_0|-0.225|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -291,10 +291,10 @@ PART
 }
 PART
 {
-	part = adapterSmallMiniShort_4291656544
+	part = adapterSmallMiniShort_4293073654
 	partName = Part
-	persistentId = 502593203
-	pos = 0,9.16875,0
+	persistentId = 411681429
+	pos = 0,13.9,0
 	attPos = 0,0,0
 	attPos0 = 0,-0.4125,0
 	rot = 0,0,0,1
@@ -315,9 +315,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = tantares.lv.fuel.tank.s1.1_4291656545
-	attN = top,lk.v2.fuselage.s0.1_4291656543_0|0.1875|0_0|1|0_0|0.1875|0_0|1|0
-	attN = bottom,tantares.lv.fuel.tank.s1.1_4291656545_0|0|0_0|-1|0_0|0|0_0|-1|0
+	link = corvus.lv.fuel.tank.s1.2_4293073655
+	attN = top,lk.v2.fuselage.s0.1_4293073653_0|0.1875|0_0|1|0_0|0.1875|0_0|1|0
+	attN = bottom,corvus.lv.fuel.tank.s1.2_4293073655_0|0|0_0|-1|0_0|0|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -330,12 +330,12 @@ PART
 }
 PART
 {
-	part = tantares.lv.fuel.tank.s1.1_4291656545
+	part = corvus.lv.fuel.tank.s1.2_4293073655
 	partName = Part
-	persistentId = 224731191
-	pos = 0,8.66875,0
+	persistentId = 438907881
+	pos = 0,12.9,0
 	attPos = 0,0,0
-	attPos0 = 0,-0.5,0
+	attPos0 = 0,-1,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -354,80 +354,15 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = tantares.lv.fuel.tank.s1.2_4291656546
-	link = RCSblock.01.small_4291656550
-	link = RCSblock.01.small_4291656551
-	link = RCSblock.01.small_4291656552
-	link = RCSblock.01.small_4291656553
-	attN = top,adapterSmallMiniShort_4291656544_0|0.5|0_0|1|0_0|0.5|0_0|1|0
-	attN = bottom,tantares.lv.fuel.tank.s1.2_4291656546_0|-0.5|0_0|-1|0_0|-0.5|0_0|-1|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	RESOURCE
-	{
-		name = LiquidFuel
-		amount = 90
-		maxAmount = 90
-		flowState = True
-		isTweakable = True
-		hideFlow = False
-		isVisible = True
-		flowMode = Both
-	}
-	RESOURCE
-	{
-		name = Oxidizer
-		amount = 110
-		maxAmount = 110
-		flowState = True
-		isTweakable = True
-		hideFlow = False
-		isVisible = True
-		flowMode = Both
-	}
-}
-PART
-{
-	part = tantares.lv.fuel.tank.s1.2_4291656546
-	partName = Part
-	persistentId = 1095732612
-	pos = 0,7.16875,0
-	attPos = 0,0,0
-	attPos0 = 0,-1.5,0
-	rot = 0,0,0,1
-	attRot = 0,0,0,1
-	attRot0 = 0,0,0,1
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 1
-	resPri = 0
-	dstg = 2
-	sidx = -1
-	sqor = -1
-	sepI = 1
-	attm = 0
-	sameVesselCollision = False
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	link = castor.aerospike.engine.s0.1_4291656547
-	link = monopropMiniSphere_4291656548
-	link = monopropMiniSphere_4291656549
-	link = RCSblock.01.small_4291656554
-	link = RCSblock.01.small_4291656555
-	link = RCSblock.01.small_4291656556
-	link = RCSblock.01.small_4291656557
-	attN = top,tantares.lv.fuel.tank.s1.1_4291656545_0|1|0_0|1|0_0|1|0_0|1|0
-	attN = bottom,castor.aerospike.engine.s0.1_4291656547_0|-1|0_0|-1|0_0|-1|0_0|-1|0
+	link = tantares.lv.engine.rd.58.s0.1_4293073656
+	link = monopropMiniSphere_4293073657
+	link = monopropMiniSphere_4293073658
+	link = RCSblock.01.small_4293073659
+	link = RCSblock.01.small_4293073660
+	link = RCSblock.01.small_4293073661
+	link = RCSblock.01.small_4293073662
+	attN = top,adapterSmallMiniShort_4293073654_0|1|0_0|1|0_0|1|0_0|1|0
+	attN = bottom,tantares.lv.engine.rd.58.s0.1_4293073656_0|-1|0_0|-1|0_0|-1|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -462,12 +397,12 @@ PART
 }
 PART
 {
-	part = castor.aerospike.engine.s0.1_4291656547
+	part = tantares.lv.engine.rd.58.s0.1_4293073656
 	partName = Part
-	persistentId = 812939465
-	pos = 0,6.04375,0
+	persistentId = 966975171
+	pos = 0,11.3375,0
 	attPos = 0,0,0
-	attPos0 = 0,-1.125,0
+	attPos0 = 0,-1.5625,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -486,9 +421,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = pirs.v2.interstage.s1.1_4291656558
-	attN = top,tantares.lv.fuel.tank.s1.2_4291656546_0|0.125|0_0|1|0_0|0.125|0_0|1|0
-	attN = bottom,pirs.v2.interstage.s1.1_4291656558_0|-0.125|0_0|-1|0_0|-0.125|0_0|-1|0
+	link = pirs.v2.interstage.s1.1_4293073663
+	attN = top,corvus.lv.fuel.tank.s1.2_4293073655_0|0.5625|0_0|1|0_0|0.5625|0_0|1|0
+	attN = bottom,pirs.v2.interstage.s1.1_4293073663_0|-0.5625|0_0|-1|0_0|-0.5625|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -501,12 +436,12 @@ PART
 }
 PART
 {
-	part = pirs.v2.interstage.s1.1_4291656558
+	part = pirs.v2.interstage.s1.1_4293073663
 	partName = Part
-	persistentId = 1072204655
-	pos = 0,5.75625,0
+	persistentId = 275400104
+	pos = 0,10.6125,0
 	attPos = 0,0,0
-	attPos0 = 0,-0.2875,0
+	attPos0 = 0,-0.725,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -525,9 +460,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = Size1p5.Size1.Adapter.02_4291656559
-	attN = top,castor.aerospike.engine.s0.1_4291656547_0|0.1625|0_0|1|0_0|0.1625|0_0|1|0
-	attN = bottom,Size1p5.Size1.Adapter.02_4291656559_0|-0.1875|0_0|-1|0_0|-0.1875|0_0|-1|0
+	link = corvus.lv.fuel.tank.s1.1_4293073664
+	attN = top,tantares.lv.engine.rd.58.s0.1_4293073656_0|0.1625|0_0|1|0_0|0.1625|0_0|1|0
+	attN = bottom,corvus.lv.fuel.tank.s1.1_4293073664_0|-0.1875|0_0|-1|0_0|-0.1875|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -540,12 +475,12 @@ PART
 }
 PART
 {
-	part = Size1p5.Size1.Adapter.02_4291656559
+	part = corvus.lv.fuel.tank.s1.1_4293073664
 	partName = Part
-	persistentId = 1033452662
-	pos = 0,5.334375,0
+	persistentId = 2011390616
+	pos = 0,9.925,0
 	attPos = 0,0,0
-	attPos0 = 0,-0.421875,0
+	attPos0 = 0,-0.6875,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -564,9 +499,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = tantares.lv.fuel.tank.s1p5.2_4291656560
-	attN = top,pirs.v2.interstage.s1.1_4291656558_0|0.234375|0_0|1|0_0|0.234375|0_0|1|0
-	attN = bottom,tantares.lv.fuel.tank.s1p5.2_4291656560_0|-0.234375|0_0|-1|0_0|-0.234375|0_0|-1|0
+	link = corvus.lv.fuel.tank.s1.2_4293073665
+	attN = top,pirs.v2.interstage.s1.1_4293073663_0|0.5|0_0|1|0_0|0.5|0_0|1|0
+	attN = bottom,corvus.lv.fuel.tank.s1.2_4293073665_0|-0.5|0_0|-1|0_0|-0.5|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -579,8 +514,8 @@ PART
 	RESOURCE
 	{
 		name = LiquidFuel
-		amount = 72
-		maxAmount = 72
+		amount = 90
+		maxAmount = 90
 		flowState = True
 		isTweakable = True
 		hideFlow = False
@@ -590,8 +525,8 @@ PART
 	RESOURCE
 	{
 		name = Oxidizer
-		amount = 88
-		maxAmount = 88
+		amount = 110
+		maxAmount = 110
 		flowState = True
 		isTweakable = True
 		hideFlow = False
@@ -601,12 +536,12 @@ PART
 }
 PART
 {
-	part = tantares.lv.fuel.tank.s1p5.2_4291656560
+	part = corvus.lv.fuel.tank.s1.2_4293073665
 	partName = Part
-	persistentId = 1285071529
-	pos = 0,4.1,0
+	persistentId = 1417097102
+	pos = 0,8.425,0
 	attPos = 0,0,0
-	attPos0 = 0,-1.234375,0
+	attPos0 = 0,-1.5,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -625,13 +560,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = tantares.lv.engine.s1p5.2_4291656561
-	link = radialDecoupler_4291656562
-	link = radialDecoupler_4291656566
-	link = radialDecoupler_4291656570
-	link = radialDecoupler_4291656574
-	attN = top,Size1p5.Size1.Adapter.02_4291656559_0|1|0_0|1|0_0|1|0_0|1|0
-	attN = bottom,tantares.lv.engine.s1p5.2_4291656561_0|-1|0_0|-1|0_0|-1|0_0|-1|0
+	link = tantares.lv.fuel.tank.s1.3_4293073666
+	attN = top,corvus.lv.fuel.tank.s1.1_4293073664_0|1|0_0|1|0_0|1|0_0|1|0
+	attN = bottom,tantares.lv.fuel.tank.s1.3_4293073666_0|-1|0_0|-1|0_0|-1|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -644,8 +575,8 @@ PART
 	RESOURCE
 	{
 		name = LiquidFuel
-		amount = 450
-		maxAmount = 450
+		amount = 180
+		maxAmount = 180
 		flowState = True
 		isTweakable = True
 		hideFlow = False
@@ -655,8 +586,8 @@ PART
 	RESOURCE
 	{
 		name = Oxidizer
-		amount = 550
-		maxAmount = 550
+		amount = 220
+		maxAmount = 220
 		flowState = True
 		isTweakable = True
 		hideFlow = False
@@ -666,12 +597,81 @@ PART
 }
 PART
 {
-	part = tantares.lv.engine.s1p5.2_4291656561
+	part = tantares.lv.fuel.tank.s1.3_4293073666
 	partName = Part
-	persistentId = 1935880457
-	pos = 0,2.225,0
+	persistentId = 166487783
+	pos = 0,5.425,0
 	attPos = 0,0,0
-	attPos0 = 0,-1.875,0
+	attPos0 = 0,-3,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 4
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = tantares.lv.engine.s1.1_4293073667
+	link = tailfin_4293073668
+	link = tailfin_4293073669
+	link = tailfin_4293073670
+	link = tailfin_4293073671
+	link = radialDecoupler1-2_4293073672
+	link = radialDecoupler1-2_4293073678
+	link = radialDecoupler1-2_4293073684
+	link = radialDecoupler1-2_4293073690
+	attN = top,corvus.lv.fuel.tank.s1.2_4293073665_0|2|0_0|1|0_0|2|0_0|1|0
+	attN = bottom,tantares.lv.engine.s1.1_4293073667_0|-2|0_0|-1|0_0|-2|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = LiquidFuel
+		amount = 360
+		maxAmount = 360
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = Oxidizer
+		amount = 440
+		maxAmount = 440
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = tantares.lv.engine.s1.1_4293073667
+	partName = Part
+	persistentId = 1997458276
+	pos = 0,2.55,0
+	attPos = 0,0,0
+	attPos0 = 0,-2.875,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -690,7 +690,7 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	attN = top,tantares.lv.fuel.tank.s1p5.2_4291656560_0|0.875|0_0|1|0_0|0.875|0_0|1|0
+	attN = top,tantares.lv.fuel.tank.s1.3_4293073666_0|0.875|0_0|1|0_0|0.875|0_0|1|0
 	EVENTS
 	{
 	}
@@ -700,31 +700,175 @@ PART
 	PARTDATA
 	{
 	}
-	MODULE
+}
+PART
+{
+	part = tailfin_4293073668
+	partName = Part
+	persistentId = 1048594532
+	pos = 0.4419417,3.725,-0.4419417
+	attPos = 0,0,0
+	attPos0 = 0.4419417,-1.7,-0.4419417
+	rot = 0,-0.3826834,0,-0.9238795
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.3826834,0,-0.9238795
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 4
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = tailfin_4293073669
+	sym = tailfin_4293073670
+	sym = tailfin_4293073671
+	srfN = srfAttach,tantares.lv.fuel.tank.s1.3_4293073666
+	EVENTS
 	{
-		name = ModuleEnginesFX
-		isEnabled = True
-		thrustPercentage = 55
-		stagingEnabled = True
-		EVENTS
-		{
-		}
-		ACTIONS
-		{
-		}
-		UPGRADESAPPLIED
-		{
-		}
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
 	}
 }
 PART
 {
-	part = radialDecoupler_4291656562
+	part = tailfin_4293073669
 	partName = Part
-	persistentId = 1515158963
-	pos = 0.9475,3.25,0
+	persistentId = 1087165896
+	pos = -0.4419417,3.725,-0.4419417
 	attPos = 0,0,0
-	attPos0 = 0.9475,-0.85,0
+	attPos0 = -0.4419417,-1.7,-0.4419417
+	rot = 0,0.9238795,0,0.3826834
+	attRot = 0,0,0,1
+	attRot0 = 0,0.9238795,0,0.3826834
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 4
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = tailfin_4293073668
+	sym = tailfin_4293073670
+	sym = tailfin_4293073671
+	srfN = srfAttach,tantares.lv.fuel.tank.s1.3_4293073666
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = tailfin_4293073670
+	partName = Part
+	persistentId = 2026308481
+	pos = -0.4419417,3.725,0.4419417
+	attPos = 0,0,0
+	attPos0 = -0.4419417,-1.7,0.4419417
+	rot = 0,0.9238795,0,-0.3826834
+	attRot = 0,0,0,1
+	attRot0 = 0,0.9238795,0,-0.3826834
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 4
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = tailfin_4293073668
+	sym = tailfin_4293073669
+	sym = tailfin_4293073671
+	srfN = srfAttach,tantares.lv.fuel.tank.s1.3_4293073666
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = tailfin_4293073671
+	partName = Part
+	persistentId = 619445763
+	pos = 0.4419417,3.725,0.4419417
+	attPos = 0,0,0
+	attPos0 = 0.4419417,-1.7,0.4419417
+	rot = 0,0.3826834,0,-0.9238795
+	attRot = 0,0,0,1
+	attRot0 = 0,0.3826834,0,-0.9238795
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 4
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = tailfin_4293073668
+	sym = tailfin_4293073669
+	sym = tailfin_4293073670
+	srfN = srfAttach,tantares.lv.fuel.tank.s1.3_4293073666
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = radialDecoupler1-2_4293073672
+	partName = Part
+	persistentId = 1662189247
+	pos = 0.625,4.75,0
+	attPos = 0,0,0
+	attPos0 = 0.625,-0.675,0
 	rot = 0,1,0,0
 	attRot = 0,0,0,1
 	attRot0 = 0,1,0,0
@@ -743,11 +887,11 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = tantares.lv.fuel.tank.s1.1_4291656563
-	sym = radialDecoupler_4291656566
-	sym = radialDecoupler_4291656570
-	sym = radialDecoupler_4291656574
-	srfN = srfAttach,tantares.lv.fuel.tank.s1p5.2_4291656560
+	link = tantares.lv.fuel.tank.s1.3_4293073673
+	sym = radialDecoupler1-2_4293073678
+	sym = radialDecoupler1-2_4293073684
+	sym = radialDecoupler1-2_4293073690
+	srfN = srfAttach,tantares.lv.fuel.tank.s1.3_4293073666
 	EVENTS
 	{
 	}
@@ -760,12 +904,12 @@ PART
 }
 PART
 {
-	part = tantares.lv.fuel.tank.s1.1_4291656563
+	part = tantares.lv.fuel.tank.s1.3_4293073673
 	partName = Part
-	persistentId = 1291644076
-	pos = 1.7355,3.25,0
+	persistentId = 782767688
+	pos = 1.414,4.75,0
 	attPos = 0,0,0
-	attPos0 = -0.788,0,0
+	attPos0 = -0.789,0,0
 	rot = 0,0.7071068,0,-0.7071068
 	attRot = 0,0,0,1
 	attRot0 = 0,0.7071068,0,0.7071068
@@ -784,11 +928,72 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = tantares.lv.engine.s1.1_4291656564
-	link = pointyNoseConeA_4291656565
-	attN = bottom,tantares.lv.engine.s1.1_4291656564_0|-0.5|0_0|-1|0_0|-0.5|0_0|-1|0
-	attN = top,pointyNoseConeA_4291656565_0|0.5|0_0|1|0_0|0.5|0_0|1|0
-	srfN = srfAttach,radialDecoupler_4291656562
+	link = corvus.lv.fuel.tank.s1.1_4293073674
+	link = tantares.lv.engine.s1.1_4293073676
+	attN = top,corvus.lv.fuel.tank.s1.1_4293073674_0|2|0_0|1|0_0|2|0_0|1|0
+	attN = bottom,tantares.lv.engine.s1.1_4293073676_0|-2|0_0|-1|0_0|-2|0_0|-1|0
+	srfN = srfAttach,radialDecoupler1-2_4293073672
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = LiquidFuel
+		amount = 360
+		maxAmount = 360
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = Oxidizer
+		amount = 440
+		maxAmount = 440
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = corvus.lv.fuel.tank.s1.1_4293073674
+	partName = Part
+	persistentId = 1486369285
+	pos = 1.414,7.25,0
+	attPos = 0,0,0
+	attPos0 = 0,2.5,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.7071068,0,-0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = corvus.lv.fuel.tank.s1.1_4293073675
+	attN = bottom,tantares.lv.fuel.tank.s1.3_4293073673_0|-0.5|0_0|-1|0_0|-0.5|0_0|-1|0
+	attN = top,corvus.lv.fuel.tank.s1.1_4293073675_0|0.5|0_0|1|0_0|0.5|0_0|1|0
 	EVENTS
 	{
 	}
@@ -823,12 +1028,110 @@ PART
 }
 PART
 {
-	part = tantares.lv.engine.s1.1_4291656564
+	part = corvus.lv.fuel.tank.s1.1_4293073675
 	partName = Part
-	persistentId = 812974679
-	pos = 1.7355,1.875,0
+	persistentId = 1834070232
+	pos = 1.414,8.25,0
 	attPos = 0,0,0
-	attPos0 = 0,-1.375,0
+	attPos0 = 0,1,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = noseCone_4293073677
+	attN = bottom,corvus.lv.fuel.tank.s1.1_4293073674_0|-0.5|0_0|-1|0_0|-0.5|0_0|-1|0
+	attN = top,noseCone_4293073677_0|0.5|0_0|1|0_0|0.5|0_0|1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = LiquidFuel
+		amount = 90
+		maxAmount = 90
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = Oxidizer
+		amount = 110
+		maxAmount = 110
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = noseCone_4293073677
+	partName = Part
+	persistentId = 839766517
+	pos = 1.414,8.75,0
+	attPos = 0,0,0
+	attPos0 = 0,0.5,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	attN = bottom01,corvus.lv.fuel.tank.s1.1_4293073675_0|0|0_0|-1|0_0|0|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = tantares.lv.engine.s1.1_4293073676
+	partName = Part
+	persistentId = 153878508
+	pos = 1.414,1.875,0
+	attPos = 0,0,0
+	attPos0 = 0,-2.875,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,-0.7071068,0,-0.7071068
@@ -847,10 +1150,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = tantares.lv.engine.s1.1_4291656568
-	sym = tantares.lv.engine.s1.1_4291656572
-	sym = tantares.lv.engine.s1.1_4291656576
-	attN = top,tantares.lv.fuel.tank.s1.1_4291656563_0|0.875|0_0|1|0_0|0.875|0_0|1|0
+	sym = tantares.lv.engine.s1.1_4293073682
+	sym = tantares.lv.engine.s1.1_4293073688
+	sym = tantares.lv.engine.s1.1_4293073694
+	attN = top,tantares.lv.fuel.tank.s1.3_4293073673_0|0.875|0_0|1|0_0|0.875|0_0|1|0
 	EVENTS
 	{
 	}
@@ -864,7 +1167,7 @@ PART
 	{
 		name = ModuleEnginesFX
 		isEnabled = True
-		thrustPercentage = 50
+		thrustPercentage = 62.5
 		stagingEnabled = True
 		EVENTS
 		{
@@ -879,49 +1182,12 @@ PART
 }
 PART
 {
-	part = pointyNoseConeA_4291656565
+	part = radialDecoupler1-2_4293073678
 	partName = Part
-	persistentId = 2008464114
-	pos = 1.7355,4.375,0
+	persistentId = 1002202275
+	pos = 0,4.75,-0.625
 	attPos = 0,0,0
-	attPos0 = 0,1.125,0
-	rot = 0,0,0,1
-	attRot = 0,0,0,1
-	attRot0 = 0,-0.7071068,0,-0.7071068
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 4
-	resPri = 0
-	dstg = 6
-	sidx = -1
-	sqor = -1
-	sepI = 4
-	attm = 0
-	sameVesselCollision = False
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	attN = bottom01,tantares.lv.fuel.tank.s1.1_4291656563_0|-0.625|0_0|-1|0_0|-0.625|0_0|-1|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-}
-PART
-{
-	part = radialDecoupler_4291656566
-	partName = Part
-	persistentId = 1143949437
-	pos = 0,3.25,-0.9475
-	attPos = 0,0,0
-	attPos0 = 0,-0.85,-0.9475
+	attPos0 = 0,-0.675,-0.625
 	rot = 0,0.7071068,0,-0.7071068
 	attRot = 0,0,0,1
 	attRot0 = 0,0.7071068,0,-0.7071068
@@ -940,11 +1206,11 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = tantares.lv.fuel.tank.s1.1_4291656567
-	sym = radialDecoupler_4291656562
-	sym = radialDecoupler_4291656570
-	sym = radialDecoupler_4291656574
-	srfN = srfAttach,tantares.lv.fuel.tank.s1p5.2_4291656560
+	link = tantares.lv.fuel.tank.s1.3_4293073679
+	sym = radialDecoupler1-2_4293073672
+	sym = radialDecoupler1-2_4293073684
+	sym = radialDecoupler1-2_4293073690
+	srfN = srfAttach,tantares.lv.fuel.tank.s1.3_4293073666
 	EVENTS
 	{
 	}
@@ -957,12 +1223,12 @@ PART
 }
 PART
 {
-	part = tantares.lv.fuel.tank.s1.1_4291656567
+	part = tantares.lv.fuel.tank.s1.3_4293073679
 	partName = Part
-	persistentId = 664404496
-	pos = 0,3.25,-1.7355
+	persistentId = 1149233298
+	pos = 0,4.75,-1.414
 	attPos = 0,0,0
-	attPos0 = -0.788,0,0
+	attPos0 = -0.789,0,0
 	rot = 0,0,0,-1
 	attRot = 0,0,0,1
 	attRot0 = 0,0.7071068,0,0.7071068
@@ -981,11 +1247,72 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = tantares.lv.engine.s1.1_4291656568
-	link = pointyNoseConeA_4291656569
-	attN = bottom,tantares.lv.engine.s1.1_4291656568_0|-0.5|0_0|-1|0_0|-0.5|0_0|-1|0
-	attN = top,pointyNoseConeA_4291656569_0|0.5|0_0|1|0_0|0.5|0_0|1|0
-	srfN = srfAttach,radialDecoupler_4291656566
+	link = corvus.lv.fuel.tank.s1.1_4293073680
+	link = tantares.lv.engine.s1.1_4293073682
+	attN = top,corvus.lv.fuel.tank.s1.1_4293073680_0|2|0_0|1|0_0|2|0_0|1|0
+	attN = bottom,tantares.lv.engine.s1.1_4293073682_0|-2|0_0|-1|0_0|-2|0_0|-1|0
+	srfN = srfAttach,radialDecoupler1-2_4293073678
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = LiquidFuel
+		amount = 360
+		maxAmount = 360
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = Oxidizer
+		amount = 440
+		maxAmount = 440
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = corvus.lv.fuel.tank.s1.1_4293073680
+	partName = Part
+	persistentId = 782609910
+	pos = 0,7.25,-1.414
+	attPos = 0,0,0
+	attPos0 = 0,2.5,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,-1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = corvus.lv.fuel.tank.s1.1_4293073681
+	attN = bottom,tantares.lv.fuel.tank.s1.3_4293073679_0|-0.5|0_0|-1|0_0|-0.5|0_0|-1|0
+	attN = top,corvus.lv.fuel.tank.s1.1_4293073681_0|0.5|0_0|1|0_0|0.5|0_0|1|0
 	EVENTS
 	{
 	}
@@ -1020,12 +1347,110 @@ PART
 }
 PART
 {
-	part = tantares.lv.engine.s1.1_4291656568
+	part = corvus.lv.fuel.tank.s1.1_4293073681
 	partName = Part
-	persistentId = 1416259741
-	pos = 0,1.875,-1.7355
+	persistentId = 1783985113
+	pos = 0,8.25,-1.414
 	attPos = 0,0,0
-	attPos0 = 0,-1.375,0
+	attPos0 = 0,1,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = noseCone_4293073683
+	attN = bottom,corvus.lv.fuel.tank.s1.1_4293073680_0|-0.5|0_0|-1|0_0|-0.5|0_0|-1|0
+	attN = top,noseCone_4293073683_0|0.5|0_0|1|0_0|0.5|0_0|1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = LiquidFuel
+		amount = 90
+		maxAmount = 90
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = Oxidizer
+		amount = 110
+		maxAmount = 110
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = noseCone_4293073683
+	partName = Part
+	persistentId = 1844383141
+	pos = 0,8.75,-1.414
+	attPos = 0,0,0
+	attPos0 = 0,0.5,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	attN = bottom01,corvus.lv.fuel.tank.s1.1_4293073681_0|0|0_0|-1|0_0|0|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = tantares.lv.engine.s1.1_4293073682
+	partName = Part
+	persistentId = 986348677
+	pos = 0,1.875,-1.414
+	attPos = 0,0,0
+	attPos0 = 0,-2.875,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,-1
@@ -1044,10 +1469,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = tantares.lv.engine.s1.1_4291656564
-	sym = tantares.lv.engine.s1.1_4291656572
-	sym = tantares.lv.engine.s1.1_4291656576
-	attN = top,tantares.lv.fuel.tank.s1.1_4291656567_0|0.875|0_0|1|0_0|0.875|0_0|1|0
+	sym = tantares.lv.engine.s1.1_4293073676
+	sym = tantares.lv.engine.s1.1_4293073688
+	sym = tantares.lv.engine.s1.1_4293073694
+	attN = top,tantares.lv.fuel.tank.s1.3_4293073679_0|0.875|0_0|1|0_0|0.875|0_0|1|0
 	EVENTS
 	{
 	}
@@ -1061,7 +1486,7 @@ PART
 	{
 		name = ModuleEnginesFX
 		isEnabled = True
-		thrustPercentage = 50
+		thrustPercentage = 62.5
 		stagingEnabled = True
 		EVENTS
 		{
@@ -1076,49 +1501,12 @@ PART
 }
 PART
 {
-	part = pointyNoseConeA_4291656569
+	part = radialDecoupler1-2_4293073684
 	partName = Part
-	persistentId = 1865460710
-	pos = 0,4.375,-1.7355
+	persistentId = 252194714
+	pos = -0.625,4.75,0
 	attPos = 0,0,0
-	attPos0 = 0,1.125,0
-	rot = 0,0,0,1
-	attRot = 0,0,0,1
-	attRot0 = 0,0,0,-1
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 4
-	resPri = 0
-	dstg = 6
-	sidx = -1
-	sqor = -1
-	sepI = 4
-	attm = 0
-	sameVesselCollision = False
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	attN = bottom01,tantares.lv.fuel.tank.s1.1_4291656567_0|-0.625|0_0|-1|0_0|-0.625|0_0|-1|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-}
-PART
-{
-	part = radialDecoupler_4291656570
-	partName = Part
-	persistentId = 810403850
-	pos = -0.9475,3.25,0
-	attPos = 0,0,0
-	attPos0 = -0.9475,-0.85,0
+	attPos0 = -0.625,-0.675,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -1137,11 +1525,11 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = tantares.lv.fuel.tank.s1.1_4291656571
-	sym = radialDecoupler_4291656562
-	sym = radialDecoupler_4291656566
-	sym = radialDecoupler_4291656574
-	srfN = srfAttach,tantares.lv.fuel.tank.s1p5.2_4291656560
+	link = tantares.lv.fuel.tank.s1.3_4293073685
+	sym = radialDecoupler1-2_4293073672
+	sym = radialDecoupler1-2_4293073678
+	sym = radialDecoupler1-2_4293073690
+	srfN = srfAttach,tantares.lv.fuel.tank.s1.3_4293073666
 	EVENTS
 	{
 	}
@@ -1154,12 +1542,12 @@ PART
 }
 PART
 {
-	part = tantares.lv.fuel.tank.s1.1_4291656571
+	part = tantares.lv.fuel.tank.s1.3_4293073685
 	partName = Part
-	persistentId = 1311615237
-	pos = -1.7355,3.25,0
+	persistentId = 116245732
+	pos = -1.414,4.75,0
 	attPos = 0,0,0
-	attPos0 = -0.788,0,0
+	attPos0 = -0.789,0,0
 	rot = 0,0.7071068,0,0.7071068
 	attRot = 0,0,0,1
 	attRot0 = 0,0.7071068,0,0.7071068
@@ -1178,11 +1566,72 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = tantares.lv.engine.s1.1_4291656572
-	link = pointyNoseConeA_4291656573
-	attN = bottom,tantares.lv.engine.s1.1_4291656572_0|-0.5|0_0|-1|0_0|-0.5|0_0|-1|0
-	attN = top,pointyNoseConeA_4291656573_0|0.5|0_0|1|0_0|0.5|0_0|1|0
-	srfN = srfAttach,radialDecoupler_4291656570
+	link = corvus.lv.fuel.tank.s1.1_4293073686
+	link = tantares.lv.engine.s1.1_4293073688
+	attN = top,corvus.lv.fuel.tank.s1.1_4293073686_0|2|0_0|1|0_0|2|0_0|1|0
+	attN = bottom,tantares.lv.engine.s1.1_4293073688_0|-2|0_0|-1|0_0|-2|0_0|-1|0
+	srfN = srfAttach,radialDecoupler1-2_4293073684
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = LiquidFuel
+		amount = 360
+		maxAmount = 360
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = Oxidizer
+		amount = 440
+		maxAmount = 440
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = corvus.lv.fuel.tank.s1.1_4293073686
+	partName = Part
+	persistentId = 974067778
+	pos = -1.414,7.25,0
+	attPos = 0,0,0
+	attPos0 = 0,2.5,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.7071068,0,0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = corvus.lv.fuel.tank.s1.1_4293073687
+	attN = bottom,tantares.lv.fuel.tank.s1.3_4293073685_0|-0.5|0_0|-1|0_0|-0.5|0_0|-1|0
+	attN = top,corvus.lv.fuel.tank.s1.1_4293073687_0|0.5|0_0|1|0_0|0.5|0_0|1|0
 	EVENTS
 	{
 	}
@@ -1217,12 +1666,110 @@ PART
 }
 PART
 {
-	part = tantares.lv.engine.s1.1_4291656572
+	part = corvus.lv.fuel.tank.s1.1_4293073687
 	partName = Part
-	persistentId = 1351436246
-	pos = -1.7355,1.875,0
+	persistentId = 782221912
+	pos = -1.414,8.25,0
 	attPos = 0,0,0
-	attPos0 = 0,-1.375,0
+	attPos0 = 0,1,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = noseCone_4293073689
+	attN = bottom,corvus.lv.fuel.tank.s1.1_4293073686_0|-0.5|0_0|-1|0_0|-0.5|0_0|-1|0
+	attN = top,noseCone_4293073689_0|0.5|0_0|1|0_0|0.5|0_0|1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = LiquidFuel
+		amount = 90
+		maxAmount = 90
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = Oxidizer
+		amount = 110
+		maxAmount = 110
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = noseCone_4293073689
+	partName = Part
+	persistentId = 1123864278
+	pos = -1.414,8.75,0
+	attPos = 0,0,0
+	attPos0 = 0,0.5,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	attN = bottom01,corvus.lv.fuel.tank.s1.1_4293073687_0|0|0_0|-1|0_0|0|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = tantares.lv.engine.s1.1_4293073688
+	partName = Part
+	persistentId = 1930761407
+	pos = -1.414,1.875,0
+	attPos = 0,0,0
+	attPos0 = 0,-2.875,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,-0.7071068,0,0.7071068
@@ -1241,10 +1788,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = tantares.lv.engine.s1.1_4291656564
-	sym = tantares.lv.engine.s1.1_4291656568
-	sym = tantares.lv.engine.s1.1_4291656576
-	attN = top,tantares.lv.fuel.tank.s1.1_4291656571_0|0.875|0_0|1|0_0|0.875|0_0|1|0
+	sym = tantares.lv.engine.s1.1_4293073676
+	sym = tantares.lv.engine.s1.1_4293073682
+	sym = tantares.lv.engine.s1.1_4293073694
+	attN = top,tantares.lv.fuel.tank.s1.3_4293073685_0|0.875|0_0|1|0_0|0.875|0_0|1|0
 	EVENTS
 	{
 	}
@@ -1258,7 +1805,7 @@ PART
 	{
 		name = ModuleEnginesFX
 		isEnabled = True
-		thrustPercentage = 50
+		thrustPercentage = 62.5
 		stagingEnabled = True
 		EVENTS
 		{
@@ -1273,49 +1820,12 @@ PART
 }
 PART
 {
-	part = pointyNoseConeA_4291656573
+	part = radialDecoupler1-2_4293073690
 	partName = Part
-	persistentId = 195069536
-	pos = -1.7355,4.375,0
+	persistentId = 2006290579
+	pos = 0,4.75,0.625
 	attPos = 0,0,0
-	attPos0 = 0,1.125,0
-	rot = 0,0,0,1
-	attRot = 0,0,0,1
-	attRot0 = 0,-0.7071068,0,0.7071068
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 4
-	resPri = 0
-	dstg = 6
-	sidx = -1
-	sqor = -1
-	sepI = 4
-	attm = 0
-	sameVesselCollision = False
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	attN = bottom01,tantares.lv.fuel.tank.s1.1_4291656571_0|-0.625|0_0|-1|0_0|-0.625|0_0|-1|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-}
-PART
-{
-	part = radialDecoupler_4291656574
-	partName = Part
-	persistentId = 1242163422
-	pos = 0,3.25,0.9475
-	attPos = 0,0,0
-	attPos0 = 0,-0.85,0.9475
+	attPos0 = 0,-0.675,0.625
 	rot = 0,0.7071068,0,0.7071068
 	attRot = 0,0,0,1
 	attRot0 = 0,0.7071068,0,0.7071068
@@ -1334,11 +1844,11 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = tantares.lv.fuel.tank.s1.1_4291656575
-	sym = radialDecoupler_4291656562
-	sym = radialDecoupler_4291656566
-	sym = radialDecoupler_4291656570
-	srfN = srfAttach,tantares.lv.fuel.tank.s1p5.2_4291656560
+	link = tantares.lv.fuel.tank.s1.3_4293073691
+	sym = radialDecoupler1-2_4293073672
+	sym = radialDecoupler1-2_4293073678
+	sym = radialDecoupler1-2_4293073684
+	srfN = srfAttach,tantares.lv.fuel.tank.s1.3_4293073666
 	EVENTS
 	{
 	}
@@ -1351,12 +1861,12 @@ PART
 }
 PART
 {
-	part = tantares.lv.fuel.tank.s1.1_4291656575
+	part = tantares.lv.fuel.tank.s1.3_4293073691
 	partName = Part
-	persistentId = 663204258
-	pos = 0,3.25,1.7355
+	persistentId = 1036113844
+	pos = 0,4.75,1.414
 	attPos = 0,0,0
-	attPos0 = -0.788,0,0
+	attPos0 = -0.789,0,0
 	rot = 0,1,0,0
 	attRot = 0,0,0,1
 	attRot0 = 0,0.7071068,0,0.7071068
@@ -1375,11 +1885,72 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = tantares.lv.engine.s1.1_4291656576
-	link = pointyNoseConeA_4291656577
-	attN = bottom,tantares.lv.engine.s1.1_4291656576_0|-0.5|0_0|-1|0_0|-0.5|0_0|-1|0
-	attN = top,pointyNoseConeA_4291656577_0|0.5|0_0|1|0_0|0.5|0_0|1|0
-	srfN = srfAttach,radialDecoupler_4291656574
+	link = corvus.lv.fuel.tank.s1.1_4293073692
+	link = tantares.lv.engine.s1.1_4293073694
+	attN = top,corvus.lv.fuel.tank.s1.1_4293073692_0|2|0_0|1|0_0|2|0_0|1|0
+	attN = bottom,tantares.lv.engine.s1.1_4293073694_0|-2|0_0|-1|0_0|-2|0_0|-1|0
+	srfN = srfAttach,radialDecoupler1-2_4293073690
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = LiquidFuel
+		amount = 360
+		maxAmount = 360
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = Oxidizer
+		amount = 440
+		maxAmount = 440
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = corvus.lv.fuel.tank.s1.1_4293073692
+	partName = Part
+	persistentId = 963801169
+	pos = 0,7.25,1.414
+	attPos = 0,0,0
+	attPos0 = 0,2.5,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,-1,0,0
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = corvus.lv.fuel.tank.s1.1_4293073693
+	attN = bottom,tantares.lv.fuel.tank.s1.3_4293073691_0|-0.5|0_0|-1|0_0|-0.5|0_0|-1|0
+	attN = top,corvus.lv.fuel.tank.s1.1_4293073693_0|0.5|0_0|1|0_0|0.5|0_0|1|0
 	EVENTS
 	{
 	}
@@ -1414,12 +1985,110 @@ PART
 }
 PART
 {
-	part = tantares.lv.engine.s1.1_4291656576
+	part = corvus.lv.fuel.tank.s1.1_4293073693
 	partName = Part
-	persistentId = 1171606346
-	pos = 0,1.875,1.7355
+	persistentId = 1195447915
+	pos = 0,8.25,1.414
 	attPos = 0,0,0
-	attPos0 = 0,-1.375,0
+	attPos0 = 0,1,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = noseCone_4293073695
+	attN = bottom,corvus.lv.fuel.tank.s1.1_4293073692_0|-0.5|0_0|-1|0_0|-0.5|0_0|-1|0
+	attN = top,noseCone_4293073695_0|0.5|0_0|1|0_0|0.5|0_0|1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = LiquidFuel
+		amount = 90
+		maxAmount = 90
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = Oxidizer
+		amount = 110
+		maxAmount = 110
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = noseCone_4293073695
+	partName = Part
+	persistentId = 766382961
+	pos = 0,8.75,1.414
+	attPos = 0,0,0
+	attPos0 = 0,0.5,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	attN = bottom01,corvus.lv.fuel.tank.s1.1_4293073693_0|0|0_0|-1|0_0|0|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = tantares.lv.engine.s1.1_4293073694
+	partName = Part
+	persistentId = 1469253268
+	pos = 0,1.875,1.414
+	attPos = 0,0,0
+	attPos0 = 0,-2.875,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,-1,0,0
@@ -1438,10 +2107,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = tantares.lv.engine.s1.1_4291656564
-	sym = tantares.lv.engine.s1.1_4291656568
-	sym = tantares.lv.engine.s1.1_4291656572
-	attN = top,tantares.lv.fuel.tank.s1.1_4291656575_0|0.875|0_0|1|0_0|0.875|0_0|1|0
+	sym = tantares.lv.engine.s1.1_4293073676
+	sym = tantares.lv.engine.s1.1_4293073682
+	sym = tantares.lv.engine.s1.1_4293073688
+	attN = top,tantares.lv.fuel.tank.s1.3_4293073691_0|0.875|0_0|1|0_0|0.875|0_0|1|0
 	EVENTS
 	{
 	}
@@ -1455,7 +2124,7 @@ PART
 	{
 		name = ModuleEnginesFX
 		isEnabled = True
-		thrustPercentage = 50
+		thrustPercentage = 62.5
 		stagingEnabled = True
 		EVENTS
 		{
@@ -1470,47 +2139,10 @@ PART
 }
 PART
 {
-	part = pointyNoseConeA_4291656577
+	part = monopropMiniSphere_4293073657
 	partName = Part
-	persistentId = 841878833
-	pos = 0,4.375,1.7355
-	attPos = 0,0,0
-	attPos0 = 0,1.125,0
-	rot = 0,0,0,1
-	attRot = 0,0,0,1
-	attRot0 = 0,-1,0,0
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 4
-	resPri = 0
-	dstg = 6
-	sidx = -1
-	sqor = -1
-	sepI = 4
-	attm = 0
-	sameVesselCollision = False
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	attN = bottom01,tantares.lv.fuel.tank.s1.1_4291656575_0|-0.625|0_0|-1|0_0|-0.625|0_0|-1|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-}
-PART
-{
-	part = monopropMiniSphere_4291656548
-	partName = Part
-	persistentId = 709850945
-	pos = 0.805,6.96875,0
+	persistentId = 1732727210
+	pos = 0.805,12.7,0
 	attPos = 0,0,0
 	attPos0 = 0.805,-0.2,0
 	rot = 0,1,0,0
@@ -1531,8 +2163,8 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = monopropMiniSphere_4291656549
-	srfN = srfAttach,tantares.lv.fuel.tank.s1.2_4291656546
+	sym = monopropMiniSphere_4293073658
+	srfN = srfAttach,corvus.lv.fuel.tank.s1.2_4293073655
 	EVENTS
 	{
 	}
@@ -1556,10 +2188,10 @@ PART
 }
 PART
 {
-	part = monopropMiniSphere_4291656549
+	part = monopropMiniSphere_4293073658
 	partName = Part
-	persistentId = 1148700004
-	pos = -0.805,6.96875,0
+	persistentId = 1868919649
+	pos = -0.805,12.7,0
 	attPos = 0,0,0
 	attPos0 = -0.805,-0.2,0
 	rot = 0,0,0,1
@@ -1580,8 +2212,8 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = monopropMiniSphere_4291656548
-	srfN = srfAttach,tantares.lv.fuel.tank.s1.2_4291656546
+	sym = monopropMiniSphere_4293073657
+	srfN = srfAttach,corvus.lv.fuel.tank.s1.2_4293073655
 	EVENTS
 	{
 	}
@@ -1605,172 +2237,12 @@ PART
 }
 PART
 {
-	part = RCSblock.01.small_4291656554
+	part = RCSblock.01.small_4293073659
 	partName = Part
-	persistentId = 1857631963
-	pos = 0.4419417,6.66875,0.4419417
+	persistentId = 313886071
+	pos = 0,13.6,0.625
 	attPos = 0,0,0
-	attPos0 = 0.4419417,-0.5,0.4419417
-	rot = 0,0.9238795,0,0.3826834
-	attRot = 0,0,0,1
-	attRot0 = 0,0.9238795,0,0.3826834
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 1
-	resPri = 0
-	dstg = 2
-	sidx = -1
-	sqor = -1
-	sepI = 1
-	attm = 1
-	sameVesselCollision = False
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	sym = RCSblock.01.small_4291656555
-	sym = RCSblock.01.small_4291656556
-	sym = RCSblock.01.small_4291656557
-	srfN = srfAttach,tantares.lv.fuel.tank.s1.2_4291656546
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-}
-PART
-{
-	part = RCSblock.01.small_4291656555
-	partName = Part
-	persistentId = 1708756864
-	pos = 0.4419417,6.66875,-0.4419417
-	attPos = 0,0,0
-	attPos0 = 0.4419417,-0.5,-0.4419417
-	rot = 0,0.9238795,0,-0.3826834
-	attRot = 0,0,0,1
-	attRot0 = 0,0.9238795,0,-0.3826834
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 1
-	resPri = 0
-	dstg = 2
-	sidx = -1
-	sqor = -1
-	sepI = 1
-	attm = 1
-	sameVesselCollision = False
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	sym = RCSblock.01.small_4291656554
-	sym = RCSblock.01.small_4291656556
-	sym = RCSblock.01.small_4291656557
-	srfN = srfAttach,tantares.lv.fuel.tank.s1.2_4291656546
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-}
-PART
-{
-	part = RCSblock.01.small_4291656556
-	partName = Part
-	persistentId = 679805924
-	pos = -0.4419417,6.66875,-0.4419417
-	attPos = 0,0,0
-	attPos0 = -0.4419417,-0.5,-0.4419417
-	rot = 0,-0.3826834,0,0.9238795
-	attRot = 0,0,0,1
-	attRot0 = 0,-0.3826834,0,0.9238795
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 1
-	resPri = 0
-	dstg = 2
-	sidx = -1
-	sqor = -1
-	sepI = 1
-	attm = 1
-	sameVesselCollision = False
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	sym = RCSblock.01.small_4291656554
-	sym = RCSblock.01.small_4291656555
-	sym = RCSblock.01.small_4291656557
-	srfN = srfAttach,tantares.lv.fuel.tank.s1.2_4291656546
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-}
-PART
-{
-	part = RCSblock.01.small_4291656557
-	partName = Part
-	persistentId = 2069529896
-	pos = -0.4419417,6.66875,0.4419417
-	attPos = 0,0,0
-	attPos0 = -0.4419417,-0.5,0.4419417
-	rot = 0,0.3826834,0,0.9238795
-	attRot = 0,0,0,1
-	attRot0 = 0,0.3826834,0,0.9238795
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 1
-	resPri = 0
-	dstg = 2
-	sidx = -1
-	sqor = -1
-	sepI = 1
-	attm = 1
-	sameVesselCollision = False
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	sym = RCSblock.01.small_4291656554
-	sym = RCSblock.01.small_4291656555
-	sym = RCSblock.01.small_4291656556
-	srfN = srfAttach,tantares.lv.fuel.tank.s1.2_4291656546
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-}
-PART
-{
-	part = RCSblock.01.small_4291656550
-	partName = Part
-	persistentId = 277132646
-	pos = 0,8.96875,0.625
-	attPos = 0,0,0
-	attPos0 = 0,0.3,0.625
+	attPos0 = 0,0.7,0.625
 	rot = 0,0.7071068,0,0.7071068
 	attRot = 0,0,0,1
 	attRot0 = 0,0.7071068,0,0.7071068
@@ -1789,10 +2261,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = RCSblock.01.small_4291656551
-	sym = RCSblock.01.small_4291656552
-	sym = RCSblock.01.small_4291656553
-	srfN = srfAttach,tantares.lv.fuel.tank.s1.1_4291656545
+	sym = RCSblock.01.small_4293073660
+	sym = RCSblock.01.small_4293073661
+	sym = RCSblock.01.small_4293073662
+	srfN = srfAttach,corvus.lv.fuel.tank.s1.2_4293073655
 	EVENTS
 	{
 	}
@@ -1805,12 +2277,12 @@ PART
 }
 PART
 {
-	part = RCSblock.01.small_4291656551
+	part = RCSblock.01.small_4293073660
 	partName = Part
-	persistentId = 932339253
-	pos = 0.625,8.96875,0
+	persistentId = 399888003
+	pos = 0.625,13.6,0
 	attPos = 0,0,0
-	attPos0 = 0.625,0.3,0
+	attPos0 = 0.625,0.7,0
 	rot = 0,1,0,0
 	attRot = 0,0,0,1
 	attRot0 = 0,1,0,0
@@ -1829,10 +2301,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = RCSblock.01.small_4291656550
-	sym = RCSblock.01.small_4291656552
-	sym = RCSblock.01.small_4291656553
-	srfN = srfAttach,tantares.lv.fuel.tank.s1.1_4291656545
+	sym = RCSblock.01.small_4293073659
+	sym = RCSblock.01.small_4293073661
+	sym = RCSblock.01.small_4293073662
+	srfN = srfAttach,corvus.lv.fuel.tank.s1.2_4293073655
 	EVENTS
 	{
 	}
@@ -1845,12 +2317,12 @@ PART
 }
 PART
 {
-	part = RCSblock.01.small_4291656552
+	part = RCSblock.01.small_4293073661
 	partName = Part
-	persistentId = 1161331486
-	pos = 0,8.96875,-0.625
+	persistentId = 1314263290
+	pos = 0,13.6,-0.625
 	attPos = 0,0,0
-	attPos0 = 0,0.3,-0.625
+	attPos0 = 0,0.7,-0.625
 	rot = 0,0.7071068,0,-0.7071068
 	attRot = 0,0,0,1
 	attRot0 = 0,0.7071068,0,-0.7071068
@@ -1869,10 +2341,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = RCSblock.01.small_4291656550
-	sym = RCSblock.01.small_4291656551
-	sym = RCSblock.01.small_4291656553
-	srfN = srfAttach,tantares.lv.fuel.tank.s1.1_4291656545
+	sym = RCSblock.01.small_4293073659
+	sym = RCSblock.01.small_4293073660
+	sym = RCSblock.01.small_4293073662
+	srfN = srfAttach,corvus.lv.fuel.tank.s1.2_4293073655
 	EVENTS
 	{
 	}
@@ -1885,12 +2357,12 @@ PART
 }
 PART
 {
-	part = RCSblock.01.small_4291656553
+	part = RCSblock.01.small_4293073662
 	partName = Part
-	persistentId = 1562779870
-	pos = -0.625,8.96875,0
+	persistentId = 1503025417
+	pos = -0.625,13.6,0
 	attPos = 0,0,0
-	attPos0 = -0.625,0.3,0
+	attPos0 = -0.625,0.7,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -1909,10 +2381,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = RCSblock.01.small_4291656550
-	sym = RCSblock.01.small_4291656551
-	sym = RCSblock.01.small_4291656552
-	srfN = srfAttach,tantares.lv.fuel.tank.s1.1_4291656545
+	sym = RCSblock.01.small_4293073659
+	sym = RCSblock.01.small_4293073660
+	sym = RCSblock.01.small_4293073661
+	srfN = srfAttach,corvus.lv.fuel.tank.s1.2_4293073655
 	EVENTS
 	{
 	}

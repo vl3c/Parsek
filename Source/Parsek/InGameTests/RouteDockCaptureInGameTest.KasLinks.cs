@@ -59,11 +59,11 @@ namespace Parsek.InGameTests
             try
             {
                 Vessel ours = null, partner = null;
-                IEnumerator own = ctx.SpawnKasRig(KasSourcePart, "ours", VesselType.Probe, 20.0, v => ours = v);
+                IEnumerator own = ctx.SpawnTwoPartRig(KasSourcePart, "ours", VesselType.Probe, 20.0, v => ours = v);
                 while (own.MoveNext()) yield return own.Current;
                 Part ourCore = ours.rootPart;
                 ctx.CoupleToTransport(ourCore);
-                IEnumerator other = ctx.SpawnKasRig(KasTargetPart, "partner", partnerType, 60.0, v => partner = v);
+                IEnumerator other = ctx.SpawnTwoPartRig(KasTargetPart, "partner", partnerType, 60.0, v => partner = v);
                 while (other.MoveNext()) yield return other.Current;
                 Part partnerCore = partner.rootPart;
                 List<Part> sources = HeadsOf(ctx.ActiveVessel, KasSourcePart), targets = HeadsOf(partner, KasTargetPart);
@@ -196,11 +196,12 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>Links the source head to the target head nearest to it and returns the source module.</summary>
-        private static PartModule LinkKasPipe(Part source, List<Part> targets, bool docked = false)
+        private static PartModule LinkKasPipe(Part source, List<Part> targets, bool docked = false,
+            string sourceModule = "KASLinkSourceInteractive", string linkType = KasLinkType)
         {
-            PartModule from = KasModule(source, "KASLinkSourceInteractive");
+            PartModule from = KasModule(source, sourceModule, linkType);
             Part nearest = targets.OrderBy(t => (t.transform.position - source.transform.position).sqrMagnitude).First();
-            PartModule to = KasModule(nearest, "KASLinkTargetBase");
+            PartModule to = KasModule(nearest, "KASLinkTargetBase", linkType);
             if (docked) SetKasDocked(from, true);
             MethodInfo link = from.GetType().GetMethods().First(m => m.Name == "LinkToTarget" && m.GetParameters().Length == 2);
             object actor = Enum.Parse(link.GetParameters()[0].ParameterType, "API");
@@ -210,11 +211,11 @@ namespace Parsek.InGameTests
             return from;
         }
 
-        private static PartModule KasModule(Part part, string moduleName)
+        private static PartModule KasModule(Part part, string moduleName, string linkType)
         {
             PartModule module = part.Modules.Cast<PartModule>().FirstOrDefault(m => m.moduleName == moduleName
-                && (string)KasValue(m, "cfgLinkType") == KasLinkType);
-            InGameAssert.IsNotNull(module, part.partInfo.name + " has no " + moduleName + " for " + KasLinkType);
+                && (string)KasValue(m, "cfgLinkType") == linkType);
+            InGameAssert.IsNotNull(module, part.partInfo.name + " has no " + moduleName + " for " + linkType);
             return module;
         }
 
@@ -238,9 +239,9 @@ namespace Parsek.InGameTests
 
         private sealed partial class CellContext
         {
-            /// <summary>A probe core with two pipe heads on its sides.</summary>
-            internal IEnumerator SpawnKasRig(
-                string headPart, string label, VesselType type, double offset, Action<Vessel> onLive)
+            /// <summary>A probe core with two of one part on its sides, such as two pipe heads.</summary>
+            internal IEnumerator SpawnTwoPartRig(string headPart, string label, VesselType type, double offset,
+                Action<Vessel> onLive, Action<ConfigNode, string> customize = null)
             {
                 List<uint> ids = GhostCoOrbitalRig.UniqueFlightIds(3);
                 var nodes = new ConfigNode[3];
@@ -249,10 +250,17 @@ namespace Parsek.InGameTests
                 for (int i = 1; i < nodes.Length; i++)
                 {
                     nodes[i] = GhostCoOrbitalRig.AuthorPartNode(PartLoader.getPartInfoByName(headPart), ids[i], 0,
-                        new Vector3(i == 1 ? KasHeadSide : -KasHeadSide, KasHeadHeight, 0f), null, null, null);
+                        new Vector3(i == 1 ? KasHeadSide : -KasHeadSide, KasHeadHeight, 0f), null, null, customize);
                     nodes[i].SetValue("srfN", "srfAttach, 0", true);
                     nodes[i].SetValue("attm", "1", true);
                 }
+                return SpawnRig(nodes, label, type, offset, onLive);
+            }
+
+            /// <summary>Spawns the authored parts near the recorded ship and waits until they are live.</summary>
+            internal IEnumerator SpawnRig(
+                ConfigNode[] nodes, string label, VesselType type, double offset, Action<Vessel> onLive)
+            {
                 Orbit o = ActiveVessel.orbit;
                 ConfigNode vessel = ProtoVessel.CreateVesselNode(RunId + "-" + label, type,
                     new Orbit(o.inclination, o.eccentricity, o.semiMajorAxis, o.LAN, o.argumentOfPeriapsis,
@@ -264,7 +272,7 @@ namespace Parsek.InGameTests
                 while (wait.MoveNext()) yield return wait.Current;
                 if (live == null) InGameAssert.Skip("the " + label + " rig never loaded");
                 spawnedVessels.Add(live);
-                // KAS sets its link modules up at the end of the first frames.
+                // KAS, Infernal Robotics and Impact! set their modules up in the first frames.
                 for (int i = 0; i < 10; i++) yield return null;
                 onLive(live);
             }
@@ -272,7 +280,7 @@ namespace Parsek.InGameTests
             internal void CoupleToTransport(Part root)
             {
                 root.Couple(ActiveVessel.rootPart);
-                InGameAssert.AreEqual(ActiveVessel, root.vessel, "the pipe rig belongs to the recorded ship");
+                InGameAssert.AreEqual(ActiveVessel, root.vessel, "the rig belongs to the recorded ship");
                 attachedRoots.Add(root);
             }
         }

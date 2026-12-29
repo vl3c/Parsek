@@ -119,9 +119,9 @@ namespace Parsek
 
             bool hasChute = p.FindModuleImplementing<ModuleParachute>() != null;
             bool hasRealChute = PartStatePoller.FindRealChuteModule(p) != null;
-            var evtType = FlightRecorder.ClassifyPartDeathWithRealChute(
+            var evtType = JointWeld.DeathEvent(p.persistentId, FlightRecorder.ClassifyPartDeathWithRealChute(
                 p.persistentId, hasChute, state.parachuteStates,
-                hasRealChute, state.realChuteCanopyStates);
+                hasRealChute, state.realChuteCanopyStates));
 
             treeRec.PartEvents.Add(FlightRecorder.BuildDestroyedPartEvent(
                 p.persistentId, p.partInfo?.name, Planetarium.GetUniversalTime(), evtType));
@@ -285,6 +285,17 @@ namespace Parsek
             if (joint.Child.parent == null)
             {
                 LogBackgroundRootPartJointBreakSkip(joint, breakForce, vesselPid);
+                return;
+            }
+
+            if (JointWeld.HangsAgain)
+            {
+                JointWeld.LogBreakSkipped("BgRecorder", joint.Child.persistentId, vesselPid);
+                return;
+            }
+            if (DockedEndSwitchCall.IsRunningOn(vesselPid))
+            {
+                DockedEndSwitchCall.LogJointBreakSkipped("BgRecorder", joint.Child.persistentId, vesselPid);
                 return;
             }
 
