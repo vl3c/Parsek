@@ -190,6 +190,8 @@ Not released yet.
   cut. (LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT)
 - **A looped flight to a moon no longer misses it** because its own lander, crew or a rescue ship it
   brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
+- **A looped flight that docks with a Kerbin station before the Mun or another planet** meets it on
+  every launch, on the way back too, and no longer jumps on the way. (MOON-TURN)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way

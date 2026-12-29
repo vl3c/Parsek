@@ -2508,18 +2508,19 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOP-START-STILL-WAITS-AT-THE-EDGE: a few looped launches from the ground still wait beside their planet, or step at a moon on the way [FILED 2026-12-24 with step 5.1 of `plan-one-launch-planner.md`; flights with a stop at a moon first FIXED 2026-12-29 (1.0.7, PR #4083), lanes FFL-155 and FFL-156 green; mission loops and supply routes, low; OPEN: the rest]
+## LOOP-START-STILL-WAITS-AT-THE-EDGE: a few looped launches from the ground still wait beside their planet, or step at a moon on the way [FILED 2026-12-24 with step 5.1 of `plan-one-launch-planner.md`; flights with a stop at a moon first FIXED 2026-12-29 (1.0.7, PR #4083), lanes FFL-155 and FFL-156 green, a station of the launch planet first FIXED 2026-12-30 (1.0.7), unit tests; mission loops and supply routes, low; OPEN: the rest]
 
 - What the player sees: the ship lifts off up to a day early and stands beside its planet, just inside its edge, until the window. The owner wants no such wait (2026-12-24 11:12 and 11:15). A start straight from the ground no longer does it: it lifts off at the hour that points it the right way (`Reaim/GroundLaunch.cs`, `plan-reaim-moon-launch.md` 19).
 - Left, each named in the log (`ground launch ... keeps whole days: reason=`): a flight that meets a station in orbit (`launch-station`; a base on the ground is none since 2026-12-25, nor a probe of its own since 2026-12-26) or passes a moon (`launch-moon`) of the launch planet on its way out, one with something recorded there after the ship left (`launch-data-after-exit`), one with a dropped stage that still falls when the mission ends (`fall-past-span`), and one that would skip a window for want of the day of room it needs (`no-room`). A flight from Moho's ground with its big burn round the Sun is not aimed at all (`loop=refused reason=launch-launch-day`). The run an older loop still finishes keeps its old times by rule.
 - FIXED 2026-12-29, a flight that lands or docks at the Mun or Minmus and then goes on to another planet (in the log `tour=Kerbin+stands@Minmus-...` or `+docked@`). It was timed for the other planet alone, so the ship stepped to the moon and back at its edge: by 10 times the size of the Mun's space, 41 of Minmus', and by up to 4 of Minmus' with a station there; some were not timed at all and stepped by 850. Now the way to the moon is a small flight of its own (`Reaim/TourWayThere.cs`), timed backwards from the way on: the ship waits at the moon, on the ground or docked. So is a plain orbit round Minmus on the way (`TourPlan.MoonPastTheLaunchSite`). Measured on 27 made-up flights to Duna, Moho, Eve, Jool and Eeloo: no step left on any edge, every dock and landing exact, a launch at every window. The ship under way at the update finishes as it left.
-- Still open there, seen on made-up flights, each as before: a station round Kerbin first and then the ground of Minmus (a step of 41 at Minmus and 1,600 km off at the station) or a Minmus station (not timed); two moons one after the other; a stretched station orbit round the moon (e 0.2); a station and then the ground of one moon; the ground of Minmus out of a low orbit tilted by 20 degrees; and the ground of Duna by way of Ike, which turn together, to Kerbin (one step the size of Duna's space at Duna's edge).
+- FIXED 2026-12-30, a flight that docks with a station round Kerbin first and then goes to another planet, there and back too (in the log `tour=Kerbin+docked@Kerbin-...`). It was timed for the planet alone: the ship docked 1,590 km beside its station, stayed docked for up to 5 million seconds, and stepped by 864 times the size of Duna's space at the edge. Now the flight is split at its last dock at home, as at a stop at a moon: the way up is timed backwards from the way on, and the ship waits docked at the real station (`TourPlan.HomeStop`, `TourWayThere.Split`). Measured on Duna and Eve, with a landing there, back to an orbit, the ground or a second station round Kerbin: every dock and landing exact and no step on any edge.
+- Still open there, seen on made-up flights, each as before: two stations round Kerbin and then another planet (docked 1,600 km off and a step of 864); a station round Kerbin and a visit to an orbit round the Mun and then another planet (one step of half the Mun's space at its edge); a station round Kerbin first and then the ground of Minmus (a step of 41 at Minmus and 1,600 km off at the station) or a Minmus station (not timed); two moons one after the other; a stretched station orbit round the moon (e 0.2); a station and then the ground of one moon; the ground of Minmus out of a low orbit tilted by 20 degrees; and the ground of Duna by way of Ike, which turn together, to Kerbin (one step the size of Duna's space at Duna's edge).
 - Fix: the first needs the station or the moon in the choice of the hour (as the starts at two moons have it), the last a stage that falls on past the end of the mission.
 - Tests: `GroundLaunchTests.AStartThatCannotTurnWithItsHour_KeepsWholeDays_AndSaysWhy`, `TourWayThereTests`, the rows of `ForgedMatrixTests.ByWayOfAMoon.cs`.
 
 ---
 
-## LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED: a looped flight with a long wait in it launches only once in that time [FILED and mostly FIXED 2026-12-29 (1.0.7), lane FFL-157 green, FFL-158 owed; mission loops and supply routes, medium; OPEN: the shapes below]
+## LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED: a looped flight with a long wait in it launches only once in that time [FILED and mostly FIXED 2026-12-29 (1.0.7), lanes FFL-157 and FFL-158 green; mission loops and supply routes, medium; OPEN: the shapes below]
 
 - What the player saw: fly to the Mun, leave the ship at the base for 200 days, fly it home. Looped, a ship stood at the base for the whole 200 days, and since one ship flies at a time a launch came every 200 days. The same for a ship left in a parking orbit or docked at a station.
 - The rule (`route-and-loop-rules.md` section 15, owner 2026-12-23 19:16): landed and idle about 10 seconds, one lap in a parking orbit or docked, more only where a landing, a dock or a launch window needs it.
@@ -2684,9 +2685,19 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## MOON-TURN: a flight between a planet and its own moon launches whenever the two stand as recorded [BUILT 2026-12-24 to 26 (1.0.6), stations and bases at both ends and on the way included, every lane green; OPEN: the shapes below; mission loops and supply routes, low]
+## MOON-TURN: a flight between a planet and its own moon launches whenever the two stand as recorded [BUILT 2026-12-24 to 26 (1.0.6), stations and bases at both ends and on the way included, every lane green; back to the same station FIXED 2026-12-30 (1.0.7), lane FFL-170 owed; OPEN: the shapes below; mission loops and supply routes, low]
+
+Fixed 2026-12-30, from the ground to a station round Kerbin, to the Mun (orbit, ground or both) and back to the same station: the ship docked with the real station the first time and 1,600 km beside it the second.
+
+- Cause: two docks with one station were read as one stop, also with a flight to another body between them, so nothing timed the second (`MissionTripReader`).
+- Fix: such a dock is a stop of its own (`MissionTrip.BackAtDestinationIndex`), and the launch and the laps in low orbit are chosen for it like for a second station (`MoonMeeting`, `AddFurtherStations`). A route that goes on to another station after it, too. Measured on seven made-up flights: every dock and landing within 5 m, a launch every 3 to 5 days as before. With the station tilted by 5 degrees a launch comes about every 129 days, each exact.
+- A loop or route that runs at the update keeps its launches of 1.0.6 and finishes the flight under way as it left (`LaunchSettings.MeetsAStationAgain`, `LaterDocks`).
+- Tests: `StationFirstTests`, the rows of `ForgedMatrixTests.StationFirst.cs`.
 
 Not timed, or not exact:
+
+- From the ground to a station round Kerbin, to an orbit round the Mun, on to one round Minmus and back to the station: 1,590 km beside it. From a Kerbin station to a Mun station, on to an orbit round Minmus and back to the Mun station: 498 km beside it.
+- Between a Kerbin station tilted by 5 degrees and one round the Mun and back: a launch only about every 169 days.
 
 - From Kerbin's ground to a station, down to a base on Kerbin and up to a second station (made up, 150 and 300 km): the loop jumps 1,589 km and the route comes 1,718 km beside the second station.
 - From one station round a moon to its ground and on to another round the same moon (made up, Mun 50 and 200 km; planned with the one-launch planner).
