@@ -212,7 +212,7 @@ namespace Parsek
             return result;
 
             OrbitArrivalTurn.TurnedPieceSurface Turn(List<OrbitSegment> o, List<TrackSection> s, TurnedBodies about, double degrees)
-                => OrbitArrivalTurn.TurnPieceSurface(o, s, null, about, degrees, 0.0, groundTailBody, fromUT: FarSideUT);
+                => OrbitArrivalTurn.TurnPieceSurface(o, s, about, degrees, groundTailBody, fromUT: FarSideUT);
         }
 
         private List<OrbitSegment> PutInto(List<OrbitSegment> turned, double arrivalShiftSeconds, double pathDeg)

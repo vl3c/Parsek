@@ -1355,6 +1355,8 @@ namespace Parsek
                         }
                         List<Recording> turnRiders = CollectLoopRiders(committed, memberIndices, request.Tree);
                         IBodyInfo turnBodies = bodyInfo;
+                        string turnTarget = plan.TargetBody;
+                        double turnArrivalUT = plan.RecordedArrivalUT;
                         var turnInputs = new Parsek.Reaim.OrbitArrivalTurn.EligibilityInputs
                         {
                             TargetBody = plan.TargetBody,
@@ -1372,17 +1374,24 @@ namespace Parsek
                             Members = turnMembers,
                             LoopRiders = turnRiders,
                             ReferenceBodyOf = b => turnBodies.ReferenceBodyName(b),
+                            // The timing of 1.0.6 kept an arrival with company in orbit as it is recorded.
+                            TurnsCompanions = landsWithItsProbes,
+                            MemberIndices = memberIndices,
+                            StagesMayLeaveFromUT = landsWithItsProbes ? spanEndUT : (double?)null,
+                            IsTiedToTheGround = r => MeetsGround(r, turnTarget, turnArrivalUT, double.PositiveInfinity, committed),
                         };
-                        // Later pieces of the same vessel line (W1 step D): identified here, used
-                        // only while their use's switch is on (both off: nothing below changes).
+                        // Later pieces of the same vessel line (W1 step D).
                         LaterPieceSet pieceSet = IdentifyUnitLaterPieces(
                             mission.Name, request.Structure, committed, memberIndices, turnInputs.TransferMember, plan, bodyInfo);
-                        turnInputs.LinePieces = OrbitTurnLinePieces(pieceSet, committed, out turnInputs.LinePiecesAccepted);
+                        turnInputs.LinePieces = OrbitTurnLinePieces(pieceSet, committed);
+                        var turnCompany = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
                         string turnDecline = request.Settings.FollowsEarlierRules
-                            ? DeclineEarlierRun : Parsek.Reaim.OrbitArrivalTurn.DecideEligibility(turnInputs);
-                        pieceSet = SettleLaterPieces(mission.Name, pieceSet, turnDecline == null,
-                            WouldOrbitTurnTakePieces(turnInputs, turnDecline, pieceSet, committed));
-                        plan.LaterPieces = pieceSet;
+                            ? DeclineEarlierRun : Parsek.Reaim.OrbitArrivalTurn.DecideEligibility(turnInputs, turnCompany);
+                        pieceSet = SettleLaterPieces(mission.Name, pieceSet, turnDecline == null, false);
+                        plan.LaterPieces = turnDecline != null ? pieceSet : AddCompanions(
+                            mission.Name, LaterPieceUse.ParkedRefly, pieceSet, turnCompany.TurnedCompanions, committed,
+                            bodyInfo.RotationPeriod(plan.TargetBody));
+                        plan.LandsWithItsProbes = turnDecline == null && turnCompany.TurnedCompanions.Count > 0;
                         plan.OrbitArrivalTurnEligible = turnDecline == null;
                         plan.OrbitArrivalTurnDecline = turnDecline;
                         launch.Reaim = plan;
@@ -1391,7 +1400,9 @@ namespace Parsek
                                 $"MissionLoopUnit: mission='{mission.Name}' orbit-arrival turn " +
                                 (turnDecline == null
                                     ? $"ELIGIBLE ({plan.LaunchBody}->{plan.TargetBody}): each window's leg aims at the {plan.TargetBody} SOI shell"
-                                    : $"not eligible reason={turnDecline} ({plan.LaunchBody}->{plan.TargetBody}): today's arrival look"));
+                                    : $"not eligible reason={turnDecline}" +
+                                      (turnCompany.DeclinedCompanionId != null ? $" piece={turnCompany.DeclinedCompanionId}" : "") +
+                                      $" ({plan.LaunchBody}->{plan.TargetBody}): today's arrival look"));
 
                         // LANDING TURN eligibility (W1 landings PR E1, owner rulings 2026-12-19): a
                         // looped DIRECT landing that holds at the SOI edge turns its arrival like an
@@ -1476,7 +1487,7 @@ namespace Parsek
                                 if (plan.MoonAim is OrbitWaitArrivalAim inOrbit && !inOrbit.IsDocked)
                                     launch.ArrivalHold.HoldAtUT = inOrbit.LeaveUT;
                                 plan.LaterPieces = AddCompanions(
-                                    mission.Name, plan.LaterPieces, riderOutcome.TurnedCompanions, committed,
+                                    mission.Name, LaterPieceUse.Landing, plan.LaterPieces, riderOutcome.TurnedCompanions, committed,
                                     launch.ArrivalHold.AlignPeriodSeconds);
                             }
                             if (meetsSeveralMoons && plan.MoonAim is MoonsArrivalAim severalMoons)

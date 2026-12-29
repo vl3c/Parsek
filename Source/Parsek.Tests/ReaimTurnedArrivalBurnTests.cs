@@ -362,7 +362,7 @@ namespace Parsek.Tests
         }
 
         /// <summary>A recorded orbit piece at the target, drawn as a checkpoint, turns with the window; a
-        /// later piece hands out samples and orbits turned already, so neither turns twice.</summary>
+        /// later piece hands out its orbits turned already and its samples as recorded, so each turns once.</summary>
         [Fact]
         public void TheArrivalTurn_IsTakenOnce()
         {
@@ -374,7 +374,7 @@ namespace Parsek.Tests
             Assert.Equal(1000.0, raw.BodyFixedShiftFor("Ike").Seconds);
             Assert.Equal(-100.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(raw, "Duna").Seconds);
             LoopTurnBack piece = new LoopTurnBack(1000.0, bodies) { TurnedConicBodies = "Duna" }.WithLaunchTurn(clock, 250.0);
-            Assert.Equal(1000.0, piece.BodyFixedShiftFor("Duna").Seconds);
+            Assert.Equal(900.0, piece.BodyFixedShiftFor("Duna").Seconds);
             Assert.Equal(0.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(piece, "Duna").Seconds);
             // A wait round a launch moon names that moon, not the target: the arrival still turns.
             LoopTurnBack waited = new LoopTurnBack(1000.0, bodies) { TurnedConicBodies = "Mun" }.WithLaunchTurn(clock, 250.0);
@@ -382,12 +382,12 @@ namespace Parsek.Tests
             Assert.Equal(1000.0, new LoopTurnBack(1000.0, bodies).WithLaunchTurn(clock, 199.0).BodyFixedShiftFor("Duna").Seconds);
         }
 
-        // Past an arrival timed for a moon the later pieces read a relative stretch over the ground
+        // Past a turned arrival the later pieces read a relative stretch over the ground
         // (OrbitArrivalTurn.ReadRelativeOverTheGround), so the marker, which reads the committed section, turns
         // its shadow with the ship's own path even beside a station the loop knows nothing of.
         // catches: the marker on the recorded ground track beside a station at Bop (71 km off) and Ike.
         [Fact]
-        public void PastAnArrivalAtAMoon_ARelativeStretchTurnsWithTheShipsOwnPath()
+        public void PastATurnedArrival_ARelativeStretchTurnsWithTheShipsOwnPath()
         {
             var bodies = new LoopTurnBackBodies(new HashSet<string>(), new[] { "r" }, new object[] { null });
             LaunchCutClock moon = LaunchCutClock.WithArrivalTurn(null,
@@ -396,10 +396,11 @@ namespace Parsek.Tests
             Assert.True(at.ShadowSections);
             Assert.NotEqual(0.0, at.ShiftFor("Bop", 0.0).Seconds);
             Assert.Equal(at.ShiftFor("Bop", 0.0).Seconds, at.AnchoredShiftFor("pid:7", "Bop", 0.0).Seconds);
-            // Before the arrival, and at a planet whose pieces turn their own samples, nothing changes.
+            // Before the arrival nothing changes.
             Assert.False(new LoopTurnBack(1000.0, bodies).WithLaunchTurn(moon, 199.0).ShadowSections);
             LaunchCutClock planet = LaunchCutClock.WithArrivalTurn(null, LaunchSideTurn.AtArrival(90.0, 200.0, "Duna", _ => 400.0));
-            Assert.False(new LoopTurnBack(1000.0, bodies).WithLaunchTurn(planet, 250.0).ShadowSections);
+            Assert.True(new LoopTurnBack(1000.0, bodies).WithLaunchTurn(planet, 250.0).ShadowSections);
+            Assert.False(new LoopTurnBack(1000.0, bodies).WithLaunchTurn(planet, 199.0).ShadowSections);
         }
     }
 }
