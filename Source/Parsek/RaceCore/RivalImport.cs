@@ -16,8 +16,8 @@ namespace Parsek
         internal bool HasRules;
         /// <summary>The house rule asks for the standing in which a date was first shared (design 7.11).</summary>
         internal bool NoRetakes;
-        /// <summary>Null: the race has no end date.</summary>
-        internal DateTime? EndRealTime;
+        /// <summary>The end in the race's file; null for none. The one that counts now is <see cref="RaceStages.CurrentEnd"/>.</summary>
+        internal DateTime? RaceEnd;
         internal OwnMirrorState Mirror;
         /// <summary>A standing of the own mirror was in the shared folder when that was last asked.</summary>
         internal bool HadShared;
@@ -122,8 +122,9 @@ namespace Parsek
         {
             ports = syncPorts;
             // The race's file was put back since: which standing is the last before the end was not known.
-            if (self != null && self.EndRealTime != player.EndRealTime)
+            if (self != null && self.RaceEnd != player.RaceEnd)
             {
+                Stages = null;
                 foreach (RivalState rival in rivals.Values)
                 {
                     rival.AfterEnd.Clear();
@@ -136,6 +137,7 @@ namespace Parsek
                 StateOf(known.Key);
             foreach (RivalState rival in rivals.Values)
                 ReadCache(rival);
+            FindStages();
             CompareReceipts();
         }
 
@@ -431,15 +433,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Asks for all standings at once that <see cref="IsFirstOfADate"/> names and that are not here. Their files can
-        /// be gone from the rival's folder, and nothing but the rule needs them.
+        /// Asks for all standings at once that <see cref="IsWantedOld"/> names and that are not here. Their files can
+        /// be gone from the rival's folder, and nothing needs them. So can those of the one that the rival names as counting,
+        /// when an earlier end was heard of late.
         /// </summary>
         private void AskFirstOnes(RivalState rival)
         {
             foreach (int seq in rival.Seqs)
             {
                 string name = RaceFileNames.Standing(seq), shared = RacePaths.SharedStandings(rival.PlayerId) + "/" + name;
-                if (rival.Cached.Contains(seq) || !IsFirstOfADate(rival, seq) || open.ContainsKey(shared))
+                if (rival.Cached.Contains(seq) || !IsWantedOld(rival, seq) && !IsNamedByCounts(rival, seq) || open.ContainsKey(shared))
                     continue;
                 string path = RacePaths.RivalIncoming(rival.CacheDir, name);
                 firstOnes.Add(shared);
@@ -454,7 +457,8 @@ namespace Parsek
             Standing standing;
             firstOnesAnswered = true;
             // The newest one can have been withdrawn since: then this one is the walk's, which asks for its files.
-            if (!IsFirstOfADate(rival, seq))
+            bool isNamed = IsNamedByCounts(rival, seq);
+            if (!IsWantedOld(rival, seq) && !isNamed)
             {
                 Discard(path);
                 return;
@@ -465,12 +469,14 @@ namespace Parsek
             if (reason == null && rival.Witness.RefusalOf(seq)?.Proof != proof && !isContradicted
                 && ports.Local.TryRead(path, StandingCodec.MaxBytes, out bytes, out reason)
                 && (seen == null || seen == proof || TakesOtherBytes(rival, seq, proof, bytes))
-                // The one that counts at the end waits for its files; the walk takes it then.
+                // The one that counts at the end waits for its files, and the walk takes it then; not when the rival itself names it.
                 && RivalStandingCheck.Judge(bytes, rival.PlayerId, seq, name => true, out standing, out reason) == RivalStandingUse.Applies
-                && !IsLastBeforeEnd(rival, standing) && FitsHistory(rival, standing, proof))
+                && (isNamed && rival.Shared.Counts.Share.Proof == proof || !IsLastBeforeEnd(rival, standing)) && FitsHistory(rival, standing, proof))
             {
                 Apply(rival, standing, proof, path);
                 isChanged = isIndexDue = true;
+                // Its own dates can ask for more.
+                AskFirstOnes(rival);
             }
             if (reason != null)
                 Info("rival's older standing not used", rival, seq, reason);
@@ -501,16 +507,6 @@ namespace Parsek
             bool answered = firstOnesAnswered;
             firstOnesAnswered = false;
             return answered;
-        }
-
-        /// <summary>
-        /// Whether "no retakes" asks what this standing says was seen: a PC that never had it would come to another
-        /// board than the others. The rival's folder keeps it for that (<see cref="KeepRule"/>).
-        /// </summary>
-        private bool IsFirstOfADate(RivalState rival, int seq)
-        {
-            return self.NoRetakes && seq < rival.AppliedSeq
-                && (rival.Shared.Milestones.Exists(m => m.Since == seq) || rival.BeforeEnd != null && rival.BeforeEnd.Milestones.Exists(m => m.Since == seq));
         }
 
         /// <summary>Whether a standing older than the one in effect is a later one before the end than the one known.</summary>
@@ -612,7 +608,7 @@ namespace Parsek
             bool isNewest = standing.Seq > rival.AppliedSeq, isLast = IsLastBeforeEnd(rival, standing);
             if (!isNewest && IsAfterEnd(standing))
                 rival.AfterEnd.Add(standing.Seq);
-            if (!isNewest && !isLast && !IsFirstOfADate(rival, standing.Seq))
+            if (!isNewest && !isLast && !IsWantedOld(rival, standing.Seq) && !IsNamedByCounts(rival, standing.Seq))
                 return;
             if (!Keep(rival, standing.Seq, path))
                 return;
@@ -633,7 +629,7 @@ namespace Parsek
             else
                 rival.Older[standing.Seq] = standing;
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "rival's standing applied: player={0} seq={1} flights={2} stamp={3}{4}",
-                rival.PlayerId, standing.Seq, standing.Recordings.Count, RaceTimestamp.Format(standing.ExportedRealTime), isNewest ? "" : isLast ? " as the last before the end" : " for its dates"));
+                rival.PlayerId, standing.Seq, standing.Recordings.Count, RaceTimestamp.Format(standing.ExportedRealTime), isNewest ? "" : isLast ? " as the last before the end" : IsCounted(rival, standing.Seq) || IsNamedByCounts(rival, standing.Seq) ? " as counted" : " for its dates"));
         }
 
         /// <summary>Moves a standing to where the next scene load finds it.</summary>
@@ -656,7 +652,7 @@ namespace Parsek
 
         private bool IsAfterEnd(Standing standing)
         {
-            return standing != null && KeepRule.IsAfterEnd(standing.ExportedRealTime, self.EndRealTime);
+            return standing != null && KeepRule.IsAfterEnd(standing.ExportedRealTime, Stages != null ? Stages.CurrentEnd : self.RaceEnd);
         }
 
         // ------------------------------------------------------------------ what is here

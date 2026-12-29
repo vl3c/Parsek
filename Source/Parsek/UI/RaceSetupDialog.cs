@@ -69,7 +69,8 @@ namespace Parsek
     ///
     /// <para>If a page cannot be built, stock's own new game window opens in its place.</para>
     ///
-    /// <para>Settings opens two pages of it in a running race (<c>RaceSetupDialog.Settings.cs</c>).</para>
+    /// <para>In a running race Settings opens two pages of it (<c>RaceSetupDialog.Settings.cs</c>), and the end of a
+    /// stage three (<c>RaceSetupDialog.Stages.cs</c>).</para>
     /// </summary>
     internal partial class RaceSetupDialog
     {
@@ -149,6 +150,7 @@ namespace Parsek
             Page = to;
             // An answer is about the page it was asked on, as that page stood.
             ForgetAnswers();
+            OnStagePage(from, to, act);
             if (to == RaceSetupPage.Closed)
             {
                 try
@@ -305,6 +307,18 @@ namespace Parsek
                     title = "Your Name, Color and Suit";
                     parts = ToFit(ChangePlayerPage(), 300f, () => changeAnswer);
                     break;
+                case RaceSetupPage.StageEnd:
+                    title = "Space Race";
+                    parts = StageEndPage();
+                    break;
+                case RaceSetupPage.NewStage:
+                    title = "Another Stage";
+                    parts = NewStagePage();
+                    break;
+                case RaceSetupPage.Stopping:
+                    title = "Stop Here";
+                    parts = StoppingPage();
+                    break;
                 default:
                     throw new InvalidOperationException("no window for " + Page);
             }
@@ -318,6 +332,8 @@ namespace Parsek
                 dialog.OnUpdate = Search;
             else if (AsksFolders)
                 dialog.OnUpdate = AskFolder;
+            else if (Page == RaceSetupPage.StageEnd || Page == RaceSetupPage.NewStage || Page == RaceSetupPage.Stopping)
+                dialog.OnUpdate = WatchStages;
             return SpawnWhole(dialog, art.Skin, Finish);
         }
 
@@ -702,14 +718,24 @@ namespace Parsek
         private DialogGUIBase Choice(string text, RaceSetupAct act, string about)
         {
             bool leads = RaceSetupFlow.Leads(Page, act);
-            var button = new DialogGUIButton(text, () => Press(act), ControlWidth, ControlHeight, false)
+            return Choice(text, act, WhiteLabel(leads ? about : NotAvailable), leads);
+        }
+
+        private DialogGUIBase Choice(string text, RaceSetupAct act, DialogGUIBase about, bool leads)
+        {
+            return Choice(text, () => Press(act), about, leads);
+        }
+
+        private DialogGUIBase Choice(string text, Callback press, DialogGUIBase about, bool leads)
+        {
+            var button = new DialogGUIButton(text, press, ControlWidth, ControlHeight, false)
             {
                 OptionInteractableCondition = () => leads,
             };
             if (leads && firstKey == null)
                 firstKey = button;
             return new DialogGUIHorizontalLayout(false, false, 12f, new RectOffset(), TextAnchor.MiddleLeft,
-                button, WhiteLabel(leads ? about : NotAvailable));
+                button, about);
         }
 
         private DialogGUIButton Button(string text, RaceSetupAct act)

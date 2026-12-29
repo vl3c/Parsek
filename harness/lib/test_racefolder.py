@@ -442,6 +442,17 @@ class PlantedLeakTests(_FolderCase):
         seen = "\tSEEN\n\t{\n\t\tRIVAL\n\t\t{\n\t\t\tplayerId = %s\n\t\t\tseq = 1\n\t\t\thash = %s\n\t\t}\n\t}\n"
         self.assertEqual((), tuple(self.scan({ANA_STANDING: standing(extra=seen % (BOB, "0" * 64))}).findings))
 
+    def test_a_standing_names_who_set_an_end_and_whose_share_counts(self):
+        def stages(by=BOB, counted=BOB, proof="0" * 64, more=""):
+            return standing(extra="\tSTAGES\n\t{\n%s\t\tSTAGE\n\t\t{\n\t\t\tfrom = 2026-12-01T00:00:00Z\n\t\t\tto = 2026-12-20T00:00:00Z\n"
+                                  "\t\t\tby = %s\n\t\t\tmadeAt = 2026-12-02T00:00:00Z\n\t\t\tCOUNTED\n\t\t\t{\n\t\t\t\tplayerId = %s\n"
+                                  "\t\t\t\tseq = 1\n\t\t\t\tproof = %s\n\t\t\t}\n\t\t}\n\t}\n" % (more, by, counted, proof))
+        self.assertEqual((), tuple(self.scan({ANA_STANDING: stages()}).findings))
+        # Nowhere else in them, and no flight of his.
+        for data in (stages(proof=BOB), stages(by=BOBS_FLIGHT), stages(counted=BOBS_FLIGHT)):
+            self.assertIn(rf.LEAK_RIVAL, {f.leak for f in self.scan({ANA_STANDING: data}).findings})
+        self.assertIn(rf.LEAK_KEY, {f.leak for f in self.scan({ANA_STANDING: stages(more="\t\tplayerId = %s\n" % BOB)}).findings})
+
     # ----- files and keys -----
 
     def test_a_file_that_is_none_of_a_race_reds(self):
@@ -958,7 +969,7 @@ class WriterSourceSyncTests(unittest.TestCase):
             value = re.search(r"\b(\w+)\.AddValue\((?:\w+\.)?(Key\w+),", line) \
                 or re.search(r"\bAddIfSet\((\w+), (Key\w+),", line)
             # A row that came in as a parameter is written for several nodes; the names above cover it.
-            if re.search(r"static void (?:WriteOrbit|AddNames|AddMarks)\(", line):
+            if re.search(r"static void (?:WriteOrbit|AddNames|AddMarks|AddShare)\(", line):
                 at.pop("row", None)
             if "static void AddLaunches(" in line:
                 at["row"] = ("STANDING", "LOOPS", "LOOP")

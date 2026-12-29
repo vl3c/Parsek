@@ -62,7 +62,7 @@ namespace Parsek.Tests.Race
 
         private RaceFinal Final()
         {
-            return RaceFinal.Compute(race, Players(), null, now);
+            return RaceFinals.Only(race, Players(), null, now);
         }
 
         private RaceBoard Present()

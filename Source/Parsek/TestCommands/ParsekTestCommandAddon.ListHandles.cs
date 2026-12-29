@@ -153,9 +153,7 @@ namespace Parsek.TestCommands
         /// <summary>What the Space Race window shows when it is opened; null without a board.</summary>
         private static SpaceRaceView SpaceRaceViewNow()
         {
-            RaceRuntime race = RaceRuntime.Current;
-            return race?.Board == null || race.Session.Manifest == null ? null
-                : RaceBoardPresentation.Build(race.Board, race.Session.Manifest, race.Session.Link.PlayerId, race.IsRivalShown, race.Final, true);
+            return RaceRuntime.Current?.View();
         }
 
         /// <summary>

@@ -138,8 +138,8 @@ namespace Parsek
         internal ConfigNode Told;
         /// <summary>The <c>MOVED</c> node as read (<see cref="RaceManifestCodec.ReadMovedSlot"/>); null when absent.</summary>
         internal ConfigNode Moved;
-        /// <summary><see cref="RaceEndNotices.SoonOf"/> and <see cref="RaceEndNotices.PassedOf"/>; null when absent.</summary>
-        internal string EndSoonTold, EndPassedTold;
+        /// <summary><see cref="RaceEndNotices.SoonOf"/>, <see cref="RaceEndNotices.PassedOf"/> and <see cref="RaceEndNotices.AskedOf"/>; null when absent.</summary>
+        internal string EndSoonTold, EndPassedTold, EndAsked;
 
         internal RaceLocal Copy()
         {
@@ -193,6 +193,7 @@ namespace Parsek
         internal const string NodeTold = "TOLD";
         internal const string KeyEndSoonTold = "endSoonTold";
         internal const string KeyEndPassedTold = "endPassedTold";
+        internal const string KeyEndAsked = "endAsked";
         /// <summary>
         /// The space center this player moved to as the later of two who joined at one site: his id and
         /// <see cref="RaceLinkCodec.KeySiteSlot"/>. It goes before the race mark of every save of the
@@ -204,7 +205,7 @@ namespace Parsek
         private static readonly string[] LocalKeys =
         {
             KeySharedFolderPath, KeyDisplayName, KeyLook, KeyLastSyncRealTime, KeyLastStandingDigest, KeyFirstImportDone, KeySaveFolder,
-            KeyEndSoonTold, KeyEndPassedTold,
+            KeyEndSoonTold, KeyEndPassedTold, KeyEndAsked,
         };
 
         internal const string KindHuman = "HUMAN";
@@ -332,6 +333,7 @@ namespace Parsek
                 l.SaveFolder = node.GetValue(KeySaveFolder);
             l.EndSoonTold = node.GetValue(KeyEndSoonTold);
             l.EndPassedTold = node.GetValue(KeyEndPassedTold);
+            l.EndAsked = node.GetValue(KeyEndAsked);
             l.Show = node.GetNode(NodeShow);
             l.Told = node.GetNode(NodeTold);
             l.Moved = node.GetNode(NodeMoved);
@@ -440,6 +442,7 @@ namespace Parsek
             AddIfSet(node, KeySaveFolder, local.SaveFolder);
             AddIfSet(node, KeyEndSoonTold, local.EndSoonTold);
             AddIfSet(node, KeyEndPassedTold, local.EndPassedTold);
+            AddIfSet(node, KeyEndAsked, local.EndAsked);
             if (local.Show != null)
                 local.Show.CopyTo(node.AddNode(NodeShow));
             if (local.Told != null)

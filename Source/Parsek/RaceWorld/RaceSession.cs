@@ -133,7 +133,7 @@ namespace Parsek
                 Game = game,
                 LastStandingDigest = Local != null ? Local.LastStandingDigest : RaceSync.DigestNotKnown,
                 Told = RaceTold.Read(Local?.Told),
-                EndNotices = new RaceEndNotices { SoonOf = Local?.EndSoonTold, PassedOf = Local?.EndPassedTold },
+                EndNotices = new RaceEndNotices { SoonOf = Local?.EndSoonTold, PassedOf = Local?.EndPassedTold, AskedOf = Local?.EndAsked },
                 FirstImportDone = Local?.FirstImportDone,
                 Memory = memory,
             }, payload);

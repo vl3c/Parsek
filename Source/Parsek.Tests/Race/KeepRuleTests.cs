@@ -37,7 +37,7 @@ namespace Parsek.Tests.Race
         private KeepRule Rule(DateTime? end = null, params int[] unread)
         {
             int last = KeepRule.LastBeforeEnd(all.Select(s => new KeyValuePair<int, DateTime>(s.Key, s.Value.ExportedRealTime)), end);
-            return KeepRule.For(all.Keys, last, seq => unread.Contains(seq) ? null : all[seq]);
+            return RaceFinals.Keep(all.Keys, last, seq => unread.Contains(seq) ? null : all[seq]);
         }
 
         private static int[] Standings(KeepRule rule)

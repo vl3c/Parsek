@@ -150,6 +150,7 @@ namespace Parsek
                 return false;
             int next = Math.Max(Math.Max(shared.HighestSeq, inputs.Mirror.HighestSeq), memory.SharedThrough);
             var numbers = new Dictionary<int, int>();
+            var proofs = new Dictionary<int, string>();
             var files = new List<KeyValuePair<string, byte[]>>();
             var before = new List<KeyValuePair<string, byte[]>>();
             string reason = null, proof = null;
@@ -175,8 +176,9 @@ namespace Parsek
                     row.Since = numbers.TryGetValue(row.Since, out to) ? to : row.Since;
                     standing.Milestones[i] = row;
                 }
+                RenumberStages(standing, numbers, proofs);
                 bytes = StandingCodec.Write(standing, inputs.RaceFormat);
-                proof = RaceHash.Proof256(bytes);
+                proofs[next] = proof = RaceHash.Proof256(bytes);
                 files.Add(new KeyValuePair<string, byte[]>(RacePaths.OwnStanding(next), bytes));
             }
             // The newest first, there and here: a game that is killed in between leaves the newest content as the newest standing.

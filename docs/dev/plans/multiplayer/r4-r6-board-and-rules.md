@@ -1058,6 +1058,8 @@ Carries R6-08 (2026-12-22).
   is typed and shown in the player's own local time and stored in UTC (R1-15 writes it), with the
   words "your time" beside it, so two players in different countries see the same moment each in
   their own clock.
+  Since R7-16 a third button, "What next...", stands in that line while no stage runs, and the finished stages stand in the
+  Ranking tab (design 7.10).
 - **Proof:** `RaceBoardPresentationTests` and `SpaceRaceTextTests` additions; a gallery
   state for each (R4-12 builder); live, T-40's RACE-14 reads the header marks through
   `UiAction op=state` on the Space Race window.

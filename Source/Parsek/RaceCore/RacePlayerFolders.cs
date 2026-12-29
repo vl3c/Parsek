@@ -27,6 +27,9 @@ namespace Parsek
         /// <summary><c>&lt;playerId&gt;:&lt;reason&gt;</c> of each player folder whose record does not read (one still arriving, for example).</summary>
         internal readonly List<string> Refused = new List<string>();
 
+        /// <summary>The newest standing that reads of each of <see cref="Players"/> who has one.</summary>
+        internal readonly List<Standing> Newest = new List<Standing>();
+
         /// <summary>The bytes of each record in <see cref="Players"/>, by player id.</summary>
         internal readonly Dictionary<string, byte[]> Files = new Dictionary<string, byte[]>();
 
@@ -77,7 +80,10 @@ namespace Parsek
                     result.OtherRace.Add(name);
                 else
                 {
-                    result.Players.Add(AsNow(shared, player));
+                    Standing newest;
+                    result.Players.Add(AsNow(shared, player, out newest));
+                    if (newest != null)
+                        result.Newest.Add(newest);
                     result.Files[name] = bytes;
                 }
             }
@@ -89,8 +95,9 @@ namespace Parsek
         /// shared counts as flown, and a listing that fails says he has shared: the answer no lets a seat go,
         /// moves him in the others' eyes and drops a warning.
         /// </summary>
-        private static PlayerManifest AsNow(IRaceSharedFolder shared, PlayerManifest player)
+        private static PlayerManifest AsNow(IRaceSharedFolder shared, PlayerManifest player, out Standing newest)
         {
+            newest = null;
             string directory = RacePaths.SharedStandings(player.PlayerId), reason;
             string[] names;
             bool hasShared = shared.TryList(directory, OwnMirror.MaxEntries, out names, out reason)
@@ -103,7 +110,7 @@ namespace Parsek
                 Standing standing;
                 if (shared.TryRead(directory + "/" + RaceFileNames.Standing(seqs[i]), StandingCodec.MaxBytes, out bytes, out reason)
                     && StandingCodec.TryRead(bytes, out standing, out reason) && standing.PlayerId == player.PlayerId)
-                    return player.AsIn(standing);
+                    return player.AsIn(newest = standing);
             }
             return player.AsNow(player.DisplayName, player.Look, player.SiteSlot, hasShared, hasShared);
         }

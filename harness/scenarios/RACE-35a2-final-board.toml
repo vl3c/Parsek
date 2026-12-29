@@ -126,7 +126,7 @@ required = [
   "\\[RaceBoard\\] Holder changed: milestone=Kerbin/ReturnFromOrbit from=p_11111111111111111111111111111111 to=p_44444444444444444444444444444444 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race35a2-synced ut=",
   "\\[RaceBoard\\] Holder changed: milestone=Mun/Flyby from=none to=p_33333333333333333333333333333333 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race35a2-synced ut=",
   "\\[RaceBoard\\] Final board: winners=p_44444444444444444444444444444444 cutoffs=[\\s\\S]*?MISSIONMARK label=race35a2-synced ut=",
-  "\\[RaceSync\\] Message posted: The game has ended: Dan wins\\s",
+  "\\[RaceSync\\] Message (?:posted|left to the dialog): The game has ended: (?:so far Dan leads|Dan wins)\\s",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

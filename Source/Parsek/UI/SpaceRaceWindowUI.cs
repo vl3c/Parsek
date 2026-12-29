@@ -109,8 +109,8 @@ namespace Parsek
         private float textsSince;
         private const float TextsLast = 1f;
         private RaceBoard viewOf;
-        /// <summary>After the race's end: the board of now in the place of the final one.</summary>
-        private bool showNow;
+        /// <summary>The stage whose board at its end the player chose, 0 for the board of now; null for what the window opens on.</summary>
+        private int? stage;
         private GUIContent timeLeft = GUIContent.none;
         private string gameName;
         /// <summary>A synthetic board (<c>UiAction op=mock</c>); null in every player's game.</summary>
@@ -329,8 +329,8 @@ namespace Parsek
                 GUILayout.FlexibleSpace();
                 return;
             }
-            if (view.Winners != null)
-                DrawEnd();
+            if (view.Winners != null || view.IsFinal)
+                DrawEnd(race);
             if (tab == SpaceRaceTab.Milestones)
                 DrawMilestones(race);
             else
@@ -355,27 +355,57 @@ namespace Parsek
             GUILayout.EndVertical();
         }
 
-        private void DrawEnd()
+        /// <param name="race">Null for a synthetic board.</param>
+        private void DrawEnd(RaceRuntime race)
         {
             Rect line = GUILayoutUtility.GetRect(0f, RowHeight, GUILayout.ExpandWidth(true));
-            float buttons = line.xMax - 2f * BoardButtonWidth;
+            bool hasNext = view.Winners != null;
+            float buttons = line.xMax - (hasNext ? 3f : 2f) * BoardButtonWidth;
             Text(new Rect(line.x, line.y, Mathf.Max(0f, buttons - line.x), line.height), WinnerText(buttons - line.x), bold);
-            DrawBoardButton(new Rect(buttons, line.y, BoardButtonWidth, line.height), true, SpaceRaceText.FinalBoard, SpaceRaceText.FinalBoardHover);
-            DrawBoardButton(new Rect(buttons + BoardButtonWidth, line.y, BoardButtonWidth, line.height), false,
+            if (hasNext)
+            {
+                DrawWhatNext(new Rect(buttons, line.y, BoardButtonWidth, line.height), race);
+                buttons += BoardButtonWidth;
+            }
+            // While a stage runs it is the older one that was clicked.
+            DrawBoardButton(new Rect(buttons, line.y, BoardButtonWidth, line.height), hasNext ? view.Stages.Count : view.ShownStage,
+                SpaceRaceText.FinalBoard, SpaceRaceText.FinalBoardHover);
+            DrawBoardButton(new Rect(buttons + BoardButtonWidth, line.y, BoardButtonWidth, line.height), 0,
                 SpaceRaceText.BoardNow, SpaceRaceText.BoardNowHover);
         }
 
-        private void DrawBoardButton(Rect at, bool final, string text, string hover)
+        private void DrawWhatNext(Rect at, RaceRuntime race)
+        {
+            string blocked = race == null || HighLogic.LoadedScene == GameScenes.SPACECENTER ? null : SpaceRaceText.AtSpaceCenter;
+            var text = new GUIContent(SpaceRaceText.WhatNext, blocked ?? SpaceRaceText.WhatNextHover);
+            NoteIfCut(at, text, GUI.skin.button);
+            bool enabled = GUI.enabled;
+            GUI.enabled = enabled && blocked == null;
+            bool clicked = GUI.Button(at, text);
+            DisabledHoverEcho.Carry(at, blocked == null, blocked);
+            GUI.enabled = enabled;
+            if (clicked && race != null)
+                RaceSetupDialog.InGame(race.Session).AskWhatNext();
+        }
+
+        private void DrawBoardButton(Rect at, int which, string text, string hover)
         {
             NoteIfCut(at, new GUIContent(text), GUI.skin.button);
-            if (!GUI.Toggle(at, view.IsFinal == final, new GUIContent(text, hover), GUI.skin.button) || view.IsFinal == final || showNow == !final)
+            if (GUI.Toggle(at, view.ShownStage == which, new GUIContent(text, hover), GUI.skin.button))
+                ShowBoard(which);
+        }
+
+        /// <param name="which"><see cref="SpaceRaceView.ShownStage"/>.</param>
+        private void ShowBoard(int which)
+        {
+            if (view.ShownStage == which || stage == which || galleryView != null)
                 return;
             // The next layout pass builds it.
-            showNow = !final;
+            stage = which;
             viewOf = null;
             scroll = Vector2.zero;
             showYourDay = true;
-            ParsekLog.Verbose("UI", "Space Race board: " + (final ? "final" : "now"));
+            ParsekLog.Verbose("UI", "Space Race board: " + (which == 0 ? "now" : "stage " + which.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         }
 
         private void Refresh(RaceRuntime race)
@@ -391,8 +421,15 @@ namespace Parsek
             timeline = null;
             ForgetTexts();
             timeLeft = null;
-            view = board == null ? null
-                : RaceBoardPresentation.Build(board, rules, race.Session.Link.PlayerId, race.IsRivalShown, race.Final, !showNow);
+            SpaceRaceView before = view;
+            view = race.View(stage);
+            // When a stage ends or the next one starts, the window goes to what it opens on.
+            if (stage != null && before != null && view != null
+                && (view.Stages.Count != before.Stages.Count || view.Winners == null != (before.Winners == null)))
+            {
+                stage = null;
+                view = race.View();
+            }
             if (view != null)
                 view.UncountedInstalled = race.UncountedInstalledParts;
             // Last, so that a fault in it is seen in every frame and not as a race without a board.
@@ -611,10 +648,11 @@ namespace Parsek
             if (HasNoWidths)
                 return GUIContent.none;
             GUIContent text;
-            if (!texts.TryGetValue(view.Winners, out text))
+            if (!texts.TryGetValue(view.Stages, out text))
             {
-                string all = SpaceRaceText.Winner(view), shown = Shortened(all, width - CellInset, bold);
-                texts[view.Winners] = text = new GUIContent(shown, shown == all ? "" : all);
+                string all = view.IsFinal && (view.Winners == null || view.ShownStage < view.Stages.Count)
+                    ? SpaceRaceText.StageLine(view.Stages[view.ShownStage - 1]) : SpaceRaceText.Winner(view), shown = Shortened(all, width - CellInset, bold);
+                texts[view.Stages] = text = new GUIContent(shown, shown == all ? "" : all);
             }
             return text;
         }

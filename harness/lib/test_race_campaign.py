@@ -453,7 +453,7 @@ class GameTests(unittest.TestCase):
                         a["ut"] for a in handed if a["milestone"] == row))
                         for row, p in view.synced.items())))
                 lines.append("[RaceSync] Message posted: The game has ended: %s" % (
-                    "you win" if sums[0] == me else sums[0].name + " wins"))
+                    "you win" if sums[0] == me else "so far %s leads" % sums[0].name))
             lines += [sync] + self._board(view.synced_places, who)
             lines.append("MISSIONMARK label=%s-synced ut=%d" % (
                 lane.mark, 300 if lane.flies and me.name not in told else clock))
@@ -587,7 +587,7 @@ class GameTests(unittest.TestCase):
         players = [rc.Player(n, "p_" + str(i) * 32, i) for i, n in enumerate(("Ana", "Bob"))]
         with self.assertRaises(rc.ScheduleError):
             rc.end_text(players, players[0])
-        self.assertEqual("you win", rc.end_text(players[:1], players[0]))
+        self.assertEqual("(?:so far you lead|you win)", rc.end_text(players[:1], players[0]))
 
 
 class GameStagingTests(unittest.TestCase):

@@ -497,7 +497,12 @@ namespace Parsek.UI.Gallery
 
         private static IEnumerable<KeyValuePair<RaceDateView, string>> SpaceRaceTexts(GuiMockSpaceRace mock)
         {
-            foreach (RaceLineView line in mock.View.Lines)
+            return SpaceRaceTexts(mock, mock.View.Lines);
+        }
+
+        internal static IEnumerable<KeyValuePair<RaceDateView, string>> SpaceRaceTexts(GuiMockSpaceRace mock, IEnumerable<RaceLineView> lines)
+        {
+            foreach (RaceLineView line in lines)
             {
                 if (line.Cells == null) continue;
                 foreach (RaceCellView cell in line.Cells)
