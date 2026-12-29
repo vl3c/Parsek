@@ -843,7 +843,7 @@ Built 2026-12-28, the mod's own methods (unit tests; lane CRM-1 on `modded-parts
 
 ---
 
-## CREW-MODS-SKIP-THE-KERBAL-RULES: Ship Manifest and TRP-Hire get past Parsek's rules for kerbals; Crew R&R does not [FOUND 2026-12-28 by reading the mods' source, not seen in the game; mod support, low; owner go 2026-12-28, in a pull request of its own after CREW-MANIFEST-SKIPS-THE-KERBAL-RULES; BUILT 2026-12-28, lanes CRM-2 and CRM-3 not flown yet]
+## ~~CREW-MODS-SKIP-THE-KERBAL-RULES~~: Ship Manifest and TRP-Hire get past Parsek's rules for kerbals; Crew R&R does not [FOUND 2026-12-28 by reading the mods' source, not seen in the game; mod support, low; owner go 2026-12-28, in a pull request of its own after CREW-MANIFEST-SKIPS-THE-KERBAL-RULES; FIXED 2026-12-29, lanes CRM-2 (2026-12-29_1242) and CRM-3 (2026-12-29_1329) green]
 
 **Ship Manifest 6.0.8.0** (github.com/PapaJoesSoup/ShipManifest). Its roster and transfer windows call `Part.AddCrewmember` / `RemoveCrewmember` themselves, as Crew Manifest does, and it has the same gaps:
 

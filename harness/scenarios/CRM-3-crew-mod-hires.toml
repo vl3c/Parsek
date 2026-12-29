@@ -2,7 +2,9 @@ schema = 1
 id = "CRM-3-crew-mod-hires"
 # =====================================================================================
 # CRM-3: HIRES THROUGH SHIP MANIFEST AND TRP-HIRE KEEP TO THE TIMELINE'S MONEY AND ARE ON IT.
-# AUTHORED 2026-12-28 (todo CREW-MODS-SKIP-THE-KERBAL-RULES;
+# AUTHORED 2026-12-28, LIVE-PROVEN 2026-12-29 (run 2026-12-29_1329 PASS, 98 s, at 155280c708). The first flight
+# hung in the test's own wait: the mod's hire leaves the game paused.
+# (todo CREW-MODS-SKIP-THE-KERBAL-RULES;
 # docs/dev/mod-compatibility-notes.md "Ship Manifest").
 #
 # THE HOST. `lab-pad-career` at the Space Center: a career with 500000 funds and applicants, on
@@ -27,7 +29,7 @@ id = "CRM-3-crew-mod-hires"
 # 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-28, not flown yet (todo CREW-MODS-SKIP-THE-KERBAL-RULES). At the Space Center of lab-pad-career: the Hire buttons of the mods Ship Manifest and TRP-Hire refuse when a later cost needs the money; else the kerbals get hire rows and the price is on the timeline once."
+description = "LIVE-PROVEN 2026-12-29 (run 2026-12-29_1329 PASS; todo CREW-MODS-SKIP-THE-KERBAL-RULES). At the Space Center of lab-pad-career: the Hire buttons of the mods Ship Manifest and TRP-Hire refuse when a later cost needs the money; else the kerbals get hire rows and the price is on the timeline once."
 instanceProfile = "modded-parts"
 tags = ["CRM-3", "ship-manifest", "trp-hire", "modded-parts", "crew", "money", "ingame-batch", "kerbin", "career"]
 

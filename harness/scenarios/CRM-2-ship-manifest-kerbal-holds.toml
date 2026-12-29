@@ -2,7 +2,9 @@ schema = 1
 id = "CRM-2-ship-manifest-kerbal-holds"
 # =====================================================================================
 # CRM-2: THE MOD SHIP MANIFEST FOLLOWS THE KERBAL HOLDS.
-# AUTHORED 2026-12-28 (todo CREW-MODS-SKIP-THE-KERBAL-RULES;
+# AUTHORED 2026-12-28, LIVE-PROVEN 2026-12-29 (run 2026-12-29_1242 PASS, 160 s, at 155280c708). The first flight
+# (2026-12-29_1220) found the lost name of step 5.
+# (todo CREW-MODS-SKIP-THE-KERBAL-RULES;
 # docs/dev/mod-compatibility-notes.md "Ship Manifest").
 #
 # THE HOST. CRM-1's: `lab-pad-career`, the LABX Orbital Lab (pid 2200110055) PRELAUNCH on the pad,
@@ -32,7 +34,7 @@ id = "CRM-2-ship-manifest-kerbal-holds"
 # owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-28, not flown yet (todo CREW-MODS-SKIP-THE-KERBAL-RULES). On lab-pad-career with the mod Ship Manifest: a held kerbal is not added, picked, moved, exchanged or renamed through the mod's own methods, an allowed transfer arrives, and a kerbal it makes gets a free hire row."
+description = "LIVE-PROVEN 2026-12-29 (run 2026-12-29_1242 PASS; todo CREW-MODS-SKIP-THE-KERBAL-RULES). On lab-pad-career with the mod Ship Manifest: a held kerbal is not added, picked, moved, exchanged or renamed through the mod's own methods, an allowed transfer arrives, and a kerbal it makes gets a free hire row."
 instanceProfile = "modded-parts"
 tags = ["CRM-2", "ship-manifest", "modded-parts", "crew", "ingame-batch", "kerbin", "career"]
 
