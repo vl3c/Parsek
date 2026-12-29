@@ -4,7 +4,8 @@ tier = "operator"
 # =====================================================================================
 # A RIVAL'S SHIP IN A PAUSE THAT NOBODY RECORDED (multiplayer; todo MP-RIVAL-CONTINUATION-COAST; design
 # docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-29; first flight
-# red (2026-12-29_0446): the tug 21.59 m off for one frame, todo SEAM-FIRST-FRAME-HELD-BACK; the next flight is owed.
+# red (2026-12-29_0446): the tug 21.59 m off for one frame, todo SEAM-FIRST-FRAME-HELD-BACK. Second flight (2026-12-29_0640): that jump is
+# 0.00 m, red on a step the lane did not have (back past the camp's pause after the batch); the next flight is owed.
 #
 # WHAT IT PROVES. Inside one flight there can be a second or two that nobody recorded, where the recording is cut into
 # pieces. The rival's ship is drawn through that time as the player's own ghost is, and the next piece takes it over:
@@ -19,8 +20,8 @@ tier = "operator"
 # THE FOLDER. `fixtures/race/rival-pauses` (RaceFixtureFolders.RivalPauses). The tug is on the orbit of the station of
 # `friend-nearby`, so the teleport is the one of RACE-36. The camp stands 524 m south of the pad, on the levelled ground.
 #
-# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race60LaneLogTests (xUnit) plays the steps on copies of the same save,
-# overlay and folder; each kind of defect turns a pattern red.
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race60LaneLogTests (xUnit) plays this file's own steps on copies of the same
+# save, overlay and folder, with the clock set back after each batch; each kind of defect turns a pattern red.
 #
 # PRE-REGISTERED READINGS:
 #   - `RaceRivalBeside measured:` with `blank=` above 0 and no `OK`: the ship is gone for some frames in the pause.
@@ -52,8 +53,8 @@ slot = 0
 
 [driver]
 kind = "seam"
-# Budgets: LoadGame 300, sync 60, GoToEditor 120, LaunchFromEditor 180, 6 WarpToUT 120, 2 RunTests 180 = 1740; runtime
-# 2000 adds the reads and FlushAndQuit.
+# Budgets: LoadGame 300, sync 60, GoToEditor 120, LaunchFromEditor 180, 8 WarpToUT 120, 2 RunTests 180 = 1980; runtime
+# 2200 adds the reads and FlushAndQuit.
 steps = [
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
@@ -70,6 +71,9 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "race60-stands" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "race60-stands" }, expect = "OK" },
   { cmd = "RunTests", args = { category = "RaceRivalBeside" }, expect = "OK", budget = 180 },
+  # A batch ends with the save from before it, at 1365 s again: through the pause once more, at normal speed.
+  { cmd = "WarpToUT", args = { ut = "1400" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1410", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "race60-camp-goes-on" }, expect = "OK" },
 
@@ -133,7 +137,7 @@ forbidden = [
 ]
 
 [runtime]
-budgetSeconds = 2000
+budgetSeconds = 2200
 
 [retry]
 policy = "none"

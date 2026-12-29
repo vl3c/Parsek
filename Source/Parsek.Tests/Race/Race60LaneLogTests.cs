@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Parsek.Tests.Race
@@ -15,35 +18,60 @@ namespace Parsek.Tests.Race
 
         private static string played;
 
-        private string Played
+        private string Played => played ?? (played = Play(Steps()));
+
+        private static string Steps() => File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", "RACE-60-rival-through-a-pause.toml"));
+
+        /// <summary>
+        /// The lane's own steps. The game ends each batch with the save from before it, so the clock is before the pause again and only a
+        /// step of the lane takes it past the pause.
+        /// </summary>
+        private string Play(string spec)
         {
-            get
+            ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.SANDBOX;
+            double ut = 0;
+            var watched = new Queue<string>(new[] { "bob-camp", "bob-tug" });
+            foreach (Match line in Regex.Matches(spec, "^  \\{ cmd = \"(\\w+)\".*$", RegexOptions.Multiline))
             {
-                if (played != null)
-                    return played;
-                ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.SANDBOX;
-                Overlay("plain-sandbox/slot0", "fresh-sandbox");
-                Sync();
-                Mark("race60-synced");
-                Scene(flight: true);
-                SiteRow site = SiteTable.Get(RaceFormat.SiteTableKerbinEquator1)[0];
-                OwnGround = new SurfacePosition { body = "Kerbin", latitude = site.PadLatitude, longitude = site.PadLongitude, altitude = site.GroundHeightMeters + 7.0 };
-                ListRivals(1360);
-                Mark("race60-stands");
-                Watched("bob-camp-1", "bob-camp-2");
-                ListRivals(1410);
-                Mark("race60-camp-goes-on");
-                OwnGround = null;
-                // As the teleport of the lane puts her there.
-                OwnOrbit = new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = 850000, epoch = 2206.3717, startUT = 1500, endUT = 1e9 };
-                ListRivals(1965);
-                Mark("race60-beside-tug");
-                Watched("bob-tug-1", "bob-tug-2");
-                ListRivals(2010);
-                Mark("race60-end");
-                return played = Written;
+                string step = line.Value;
+                switch (line.Groups[1].Value)
+                {
+                    case "LoadGame":
+                        Overlay("plain-sandbox/slot0", "fresh-sandbox");
+                        break;
+                    case "RaceCommand":
+                        Sync();
+                        break;
+                    case "LaunchFromEditor":
+                        Scene(flight: true);
+                        SiteRow site = SiteTable.Get(RaceFormat.SiteTableKerbinEquator1)[0];
+                        OwnGround = new SurfacePosition { body = "Kerbin", latitude = site.PadLatitude, longitude = site.PadLongitude, altitude = site.GroundHeightMeters + 7.0 };
+                        break;
+                    case "CheatTeleport":
+                        OwnGround = null;
+                        OwnOrbit = new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = Number(step, "sma"), epoch = Number(step, "axisUT"), startUT = ut, endUT = 1e9 };
+                        break;
+                    case "WarpToUT":
+                        ut = Number(step, "ut");
+                        break;
+                    case "RunTests":
+                        string ship = watched.Dequeue();
+                        Watched(ship + "-1", ship + "-2");
+                        break;
+                    case "ListHandles":
+                        ListRivals(ut);
+                        break;
+                    case "MissionMark":
+                        Mark(Regex.Match(step, "label = \"([^\"]*)\"").Groups[1].Value);
+                        break;
+                }
             }
+            Assert.Empty(watched);
+            return Written;
         }
+
+        private static double Number(string step, string key)
+            => double.Parse(Regex.Match(step, "\\b" + key + " = \"([^\"]*)\"").Groups[1].Value, CultureInfo.InvariantCulture);
 
         /// <summary>As the cell of <c>RaceRivalBeside.cs</c> and the runner end a batch.</summary>
         private void Watched(string rec, string next)
@@ -67,6 +95,23 @@ namespace Parsek.Tests.Race
             string file = Directory.GetFiles(Path.Combine(SharedPath, "players", "p_" + new string('2', 32), "standings")).OrderBy(f => f, StringComparer.Ordinal).Last();
             Assert.True(StandingCodec.TryRead(File.ReadAllBytes(file), out Standing standing, out string reason), reason);
             Assert.Equal(new[] { "bob-camp-2", "bob-tug-2" }, standing.Leftovers.Select(l => l.RecordingId).OrderBy(id => id, StringComparer.Ordinal));
+        }
+
+        /// <summary>The second flight was red on this: the lane listed the camp's next piece with the clock before the pause again.</summary>
+        [Theory]
+        [InlineData("1400", "1410", "rec=bob-camp-1 away=")]
+        [InlineData("2010", null, "rec=bob-tug-1 away=")]
+        public void WithoutTheStepPastThePauseAfterABatch_TheLaneIsRed(string first, string second, string missing)
+        {
+            string spec = Steps();
+            foreach (string ut in new[] { first, second }.Where(u => u != null))
+            {
+                string without = Regex.Replace(spec, "^  \\{ cmd = \"WarpToUT\", args = \\{ ut = \"" + ut + "\".*\n", "", RegexOptions.Multiline);
+                Assert.NotEqual(spec, without);
+                spec = without;
+            }
+            string red = Assert.Single(Reds(Play(spec)));
+            Assert.Contains(missing, red);
         }
 
         /// <summary>What each kind of defect would write instead; every one turns the lane red.</summary>

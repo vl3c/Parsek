@@ -2668,11 +2668,12 @@ is drawn on by the same three rules, in flight, on the map and in the Tracking S
 No pause is seen where a piece in between cannot be played here. Not told: a stand of up to 5 seconds after an orbit that comes down with no
 sample at its end, and after a piece that was committed as destroyed and flown on. Not in a looped flight, whose launches are told
 by their owner's game. Proof: `RivalPausesTests`; in the game the lane `RACE-60`: on its first flight both pauses were drawn in every
-frame and both next pieces took over, and it is red on another fault, SEAM-FIRST-FRAME-HELD-BACK.
+frame and both next pieces took over, and it was red on another fault, SEAM-FIRST-FRAME-HELD-BACK. Its second flight (`2026-12-29_0640`) saw the
+same without that fault, and was red on a step the lane did not have; the next flight is owed.
 
 ---
 
-## ~~SEAM-FIRST-FRAME-HELD-BACK: a ghost steps back for one frame where one recording ends and the next begins~~ [BUILT 2026-12-29, not flown; found by the first flight of RACE-60; main has it too]
+## ~~SEAM-FIRST-FRAME-HELD-BACK: a ghost steps back for one frame where one recording ends and the next begins~~ [FIXED 2026-12-29, seen in the game; found by the first flight of RACE-60; main has it too]
 
 A ghost that appears within 0.02 s of the start of its recording is drawn at that start for its first frame
 (`GhostPlaybackEngine.ResolveVisiblePlaybackUT`, commit cf5e6dac32), so that a stage that has just come off does not appear ahead of the ship. The piece that goes on
@@ -2682,7 +2683,8 @@ ghosts as well, up to 0.02 s of flight: 40 m in a low orbit, nothing on the grou
 
 Fix: a ghost that takes over at such a change (`spawnedAtChainSeam`) is drawn at the present. A new ghost keeps the rule, so does debris that was hidden
 on its seed bridge, and so does a later round of a loop: the flag outlives the round, and such a round starts anew. Not changed: a kerbal who leaves a seat
-(`spawnedAtSeatDismount`), whose first frame is held the same way. Proof: `GhostPlaybackEngineTests`, `GhostSeamHandoverTests`; in the game RACE-60, whose next flight is owed.
+(`spawnedAtSeatDismount`), whose first frame is held the same way. Proof: `GhostPlaybackEngineTests`, `GhostSeamHandoverTests`; in the game RACE-60, run
+`2026-12-29_0640`: 0.00 m over 2143 frames (that run is red on a step the lane did not have).
 
 ---
 
@@ -2693,6 +2695,8 @@ Main stores a drive of the mod BonVoyage as a recording between two visits, with
 which the rover stood there. `StandWindowQuery` finds no ship left behind without an ending or a snapshot that says "landed", and `RivalPauses` looks
 at the pieces of a chain only, not at a flight added later. By reading, the player's own replay drops the ghost at the end of the drive too:
 `TryStartContinuationCoast` wants an ending and an orbit. So this belongs to main first, and a drive that says it ended on the ground would do for rivals.
+Main's PR 4051 makes a drive's recording reach from visit to visit: it still has no ending, but no time is left open. Check this entry against it when
+`multiplayer` takes main in.
 
 Not touched by it: every other flight added later. In 324 collected saves the piece before it has an ending (55 in orbit, 5 landed, 1 splashed),
 so the ship is shared as left behind. Test: `StandWindowQueryTests.APieceWithoutAnEnding_FlownOnMuchLater_StandsByItsSnapshotOnly` and, on a
