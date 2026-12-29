@@ -128,6 +128,8 @@ namespace Parsek
         public List<WaterfallControllerPlan> controllers = new List<WaterfallControllerPlan>();
         public List<WaterfallPlumeEffectPlan> effects = new List<WaterfallPlumeEffectPlan>();
         public List<string> skipped = new List<string>();
+        /// <summary>How many of its TEMPLATE nodes name a template no config holds.</summary>
+        public int missingTemplates;
         /// <summary>A lamp's module (a light controller): the light effect path builds it.</summary>
         public bool isLamp;
         public bool hasEngineInput;
@@ -332,6 +334,7 @@ namespace Parsek
                     ? null : findTemplate(templateName);
                 if (library == null)
                 {
+                    plan.missingTemplates++;
                     plan.skipped.Add("template '" + templateName + "': not in the template library");
                     continue;
                 }
@@ -351,6 +354,48 @@ namespace Parsek
                     plan.usesAir |= input == WaterfallPlumeInput.Air || input == WaterfallPlumeInput.Mach;
                 }
             return plan;
+        }
+
+        /// <summary>
+        /// Whether a module draws nothing in the game either: every effect it names comes from a
+        /// template that is not installed (KIU Pack's separation motors ask for
+        /// <c>lemon-srb-sep</c>, which no mod of the pack ships). A module left without effects for
+        /// a reason of ours (an effect type the ghost does not model) is not one.
+        /// </summary>
+        internal static bool DrawsNothingInGame(WaterfallPlumeModulePlan plan)
+            => plan != null && !plan.isLamp && plan.effects.Count == 0
+                && plan.missingTemplates > 0 && plan.skipped.Count == plan.missingTemplates;
+
+        /// <summary>
+        /// The engine and RCS modules whose only Waterfall modules draw nothing in the game
+        /// (<see cref="DrawsNothingInGame"/>): the ghost gives them no stand-in flame.
+        /// <paramref name="drawing"/> are the part's modules with effects; an engine one of them
+        /// reads is left out.
+        /// </summary>
+        internal static void CollectFlamelessModules(
+            List<WaterfallPlumeModulePlan> empty, List<WaterfallPlumeModulePlan> drawing,
+            Func<string, int> engineIndex, Func<string, int> rcsIndex,
+            HashSet<int> engines, HashSet<int> rcs)
+        {
+            for (int i = 0; i < empty.Count; i++) ForEachReadModule(empty[i], engineIndex, rcsIndex, engines, rcs, true);
+            for (int i = 0; i < drawing.Count; i++) ForEachReadModule(drawing[i], engineIndex, rcsIndex, engines, rcs, false);
+        }
+
+        private static void ForEachReadModule(WaterfallPlumeModulePlan plan,
+            Func<string, int> engineIndex, Func<string, int> rcsIndex,
+            HashSet<int> engines, HashSet<int> rcs, bool add)
+        {
+            for (int c = 0; c < plan.controllers.Count; c++)
+            {
+                WaterfallControllerPlan p = plan.controllers[c];
+                HashSet<int> set = IsEngineInput(p.input) ? engines
+                    : p.input == WaterfallPlumeInput.Rcs ? rcs : null;
+                if (set == null) continue;
+                int index = set == engines ? engineIndex(p.engineId) : rcsIndex(p.thrusterTransformName);
+                if (index < 0) continue;
+                if (add) set.Add(index);
+                else set.Remove(index);
+            }
         }
 
         /// <summary>What a controller reads in the end: a remap's own source.</summary>

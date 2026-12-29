@@ -193,6 +193,63 @@ namespace Parsek.Tests
             Assert.Equal((WaterfallPlumeInput)input == WaterfallPlumeInput.Speed ? 1 : 0, plan.effects.Count);
         }
 
+        // ----- flames the game does not draw -----
+
+        private static ConfigNode Waterfall(string template, params ConfigNode[] more)
+        {
+            ConfigNode module = Node("MODULE", "name=ModuleWaterfallFX|moduleID=m",
+                Node("CONTROLLER", "name=throttle|linkedTo=throttle|engineID=sep"),
+                Node("CONTROLLER", "name=rcs|linkedTo=rcs|thrusterTransformName=RCSthruster"),
+                Node("TEMPLATE", "templateName=" + template));
+            foreach (ConfigNode node in more) module.AddNode(node);
+            return module;
+        }
+
+        private static ConfigNode Library(string name)
+            => name == "installed" ? Node("EFFECTTEMPLATE", "templateName=installed", Plume("throttle", "0 0", "1 1")) : null;
+
+        private static WaterfallPlumeModulePlan Plan(ConfigNode module) => WaterfallPlumePlan.ParseModule(module, null, Library);
+
+        [Fact]
+        public void AModuleWhoseTemplateIsNotInstalled_DrawsNothingInTheGame()
+        {
+            Assert.True(WaterfallPlumePlan.DrawsNothingInGame(Plan(Waterfall("not-there"))));
+            Assert.False(WaterfallPlumePlan.DrawsNothingInGame(Plan(Waterfall("installed"))));
+            // One effect that shows, or one the ghost leaves out for a reason of its own, is not "nothing".
+            Assert.False(WaterfallPlumePlan.DrawsNothingInGame(Plan(Waterfall("not-there", Plume("throttle", "0 0", "1 1")))));
+            Assert.False(WaterfallPlumePlan.DrawsNothingInGame(Plan(Waterfall("not-there", Node("EFFECT", "name=empty")))));
+            Assert.False(WaterfallPlumePlan.DrawsNothingInGame(Plan(Node("MODULE", "name=ModuleWaterfallFX|moduleID=m"))));
+            Assert.False(WaterfallPlumePlan.DrawsNothingInGame(null));
+        }
+
+        [Fact]
+        public void OnlyAnEngineNoOtherWaterfallModuleDrives_IsFlameless()
+        {
+            var empty = new List<WaterfallPlumeModulePlan> { Plan(Waterfall("not-there")) };
+            HashSet<int> Engines(List<WaterfallPlumeModulePlan> drawing, out HashSet<int> rcs)
+            {
+                var engines = new HashSet<int>();
+                rcs = new HashSet<int>();
+                WaterfallPlumePlan.CollectFlamelessModules(empty, drawing,
+                    id => id == "sep" ? 1 : -1, name => name == "RCSthruster" ? 0 : -1, engines, rcs);
+                return engines;
+            }
+
+            Assert.Equal(new[] { 1 }, Engines(new List<WaterfallPlumeModulePlan>(), out HashSet<int> noRcs));
+            Assert.Equal(new[] { 0 }, noRcs);
+            Assert.Empty(Engines(new List<WaterfallPlumeModulePlan> { Plan(Waterfall("installed")) }, out noRcs));
+            Assert.Empty(noRcs);
+        }
+
+        [Fact]
+        public void TheOldPartFlames_AreOfTheFirstEngineThatPlaysThem()
+        {
+            Assert.Equal(0, EngineFxBuilder.LegacyFxModuleIndex(new List<bool> { false, false }));
+            Assert.Equal(1, EngineFxBuilder.LegacyFxModuleIndex(new List<bool> { true, false }));
+            Assert.Equal(-1, EngineFxBuilder.LegacyFxModuleIndex(new List<bool> { true }));
+            Assert.Equal(-1, EngineFxBuilder.LegacyFxModuleIndex(null));
+        }
+
         // ----- the net -----
 
         private static ConfigNode CaughtBooster() => Node("VESSEL", "name=ship",

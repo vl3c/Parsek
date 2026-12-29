@@ -4105,6 +4105,12 @@ def light_not_shown_routes(sidecar: Dict) -> Tuple[str, ...]:
 # The stock effect a `flameout` config line names, and its bare part under a `parent` key.
 FLAMEOUT_FX_ASSET = "fx_exhaustSparks_flameout"
 
+# The stock puff of a decoupler (a part-level `fx_gasBurst_white = ..., decouple` line).
+DECOUPLE_FX_ASSET = "fx_gasBurst_white"
+
+# The rig names its real vessel this way: an asset whose parent carries it hangs on the part root.
+_RIG_PART_ROOT = "(PartParity "
+
 
 def _is_flameout_asset(entry: Any) -> bool:
     """True for a structure entry (``asset<parent``) of stock's flameout sparks, not rendered."""
@@ -4115,12 +4121,27 @@ def _is_flameout_asset(entry: Any) -> bool:
         or (len(names) == 2 and names[1].startswith(FLAMEOUT_FX_ASSET))
 
 
+def _is_unplayed_asset(entry: Any, module: Any) -> bool:
+    """True for an asset the real part holds, does not show, and no running engine plays: the
+    flameout sparks, the decoupler's puff on the part root, and any other part-level ``fx_*``
+    child when the engine is stock's ModuleEnginesFX, which plays EFFECTS only (decompiled: it
+    overrides InitializeFX and FXUpdate and never sets up the legacy groups)."""
+    if _is_flameout_asset(entry):
+        return True
+    if not isinstance(entry, dict) or entry.get("rendered") is not False:
+        return False
+    asset, _, parent = str(entry.get("key") or "").partition("<")
+    if _RIG_PART_ROOT not in parent:
+        return False
+    return asset == DECOUPLE_FX_ASSET or (module == "ModuleEnginesFX" and asset.startswith("fx_"))
+
+
 def no_exhaust_routes(sidecar: Dict) -> Tuple[str, ...]:
     """The routes of a running engine (a ``plume`` case) whose ghost reads ``no-info`` because
-    the real engine has no exhaust to show either (SXT's propellers): the case is quiet on
-    both sides (``fx_quiet_at_reached_state``), the real part emitted no particle, and the
-    structure lists no FX asset the ghost lacks but stock's flameout sparks
-    (``FLAMEOUT_FX_ASSET``: they show when an engine dies, never while it runs). Any other asset
+    the real engine has no exhaust to show either (SXT's propellers, the separation motors in
+    KIU Pack's fairings): the case is quiet on both sides (``fx_quiet_at_reached_state``), the
+    real part emitted no particle, and the structure lists no FX asset the ghost lacks but those
+    no running engine plays (``_is_unplayed_asset``). Any other asset
     the real part holds but does not show here (a plume that needs vacuum) is listed there, so
     its flag stands. The body pictures judge the blades and the glow."""
     fx = fx_block(sidecar)
@@ -4132,7 +4153,7 @@ def no_exhaust_routes(sidecar: Dict) -> Tuple[str, ...]:
     structure = fx.get("structure") if isinstance(fx.get("structure"), dict) else {}
     missing = structure.get("fxMissingOnGhost")
     if _num(real.get("count")) != 0.0 or not isinstance(missing, list) \
-            or not all(_is_flameout_asset(e) for e in missing):
+            or not all(_is_unplayed_asset(e, fx.get("module")) for e in missing):
         return ()
     proof = sidecar.get("stateProof") if isinstance(sidecar.get("stateProof"), dict) else {}
     return tuple(route for route, key in ((ROUTE_EVENT, "ghostEvent"), (ROUTE_START, "ghostStart"))

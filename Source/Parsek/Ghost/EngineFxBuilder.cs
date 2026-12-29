@@ -1351,12 +1351,25 @@ namespace Parsek
             return EngineFxSource.None;
         }
 
+        /// <summary>
+        /// Pure: which engine of a part plays its legacy fx_* children: the first that is no
+        /// ModuleEnginesFX, else none (-1). Stock's ModuleEnginesFX overrides InitializeFX,
+        /// FXUpdate and FXReset (decompiled), so it never sets up those groups and only plays
+        /// EFFECTS: KIU's CZ-10 booster separator names a legacy flame and shows none.
+        /// </summary>
+        internal static int LegacyFxModuleIndex(List<bool> engineIsFx)
+        {
+            for (int i = 0; engineIsFx != null && i < engineIsFx.Count; i++)
+                if (!engineIsFx[i]) return i;
+            return -1;
+        }
+
         internal static List<EngineGhostInfo> TryBuildEngineFX(
             Part prefab, uint persistentId, string partName,
             Transform modelRoot, Transform ghostModelNode,
             Dictionary<Transform, Transform> cloneMap,
             Dictionary<string, bool> selectedVariantGameObjects, GhostPartScaleResult partSize,
-            HashSet<int> waterfallPlumeModules = null)
+            HashSet<int> waterfallPlumeModules = null, HashSet<int> flamelessModules = null)
         {
             // Find all ModuleEngines on the part
             int midx = 0;
@@ -1371,6 +1384,11 @@ namespace Parsek
                 }
             }
             if (engineModules.Count == 0) return null;
+
+            // Legacy fx_* children are the part's, shared by its engines: the first engine that
+            // plays them builds them.
+            int legacyModule = LegacyFxModuleIndex(
+                engineModules.ConvertAll(x => x.engine is ModuleEnginesFX));
 
             // The hardcoded per-part FX tunings below were written for the STOCK look.
             // When ReStock authored this part's EFFECTS, the scanned entries already ARE
@@ -1451,6 +1469,17 @@ namespace Parsek
                             $"filtered {allGroups.Length} EFFECTS groups to {effectGroups.Length} " +
                             $"by module effects=[{string.Join(",", moduleGroups)}]");
                     }
+                    else if (engine.GetType() == typeof(ModuleEngines))
+                    {
+                        // Stock's plain ModuleEngines never calls Part.Effect (decompiled): it plays
+                        // the part's legacy fx_* children, and the groups are another module's (the
+                        // control thrusters of KIU's CZ-2F escape tower).
+                        effectGroups = new ConfigNode[0];
+                        effectGroupNames = new string[0];
+                        LogHotPathVerbose($"effects-not-engine-{partName}-{moduleIndex}",
+                            $"'{partName}' midx={moduleIndex}: plain ModuleEngines, " +
+                            $"{allGroups.Length} EFFECTS group(s) left to other modules");
+                    }
                     else
                     {
                         effectGroups = allGroups;
@@ -1471,7 +1500,13 @@ namespace Parsek
                 // A module whose own Waterfall plume the ghost draws needs none of the stand-ins below;
                 // what the install's EFFECTS still names plays beside the plume, as on the real engine.
                 bool hasPlume = waterfallPlumeModules != null && waterfallPlumeModules.Contains(moduleIndex);
-                if (hasPlume)
+                // Nor does one whose Waterfall templates are not installed: the game shows no flame.
+                bool flameless = !hasPlume && flamelessModules != null && flamelessModules.Contains(moduleIndex);
+                if (flameless)
+                    LogHotPathVerbose($"waterfall-flameless-{partName}-{moduleIndex}",
+                        $"'{partName}' midx={moduleIndex}: Waterfall template not installed, the game " +
+                        $"draws no flame and neither does the ghost (EFFECTS entries kept={scannedEntryCount})");
+                else if (hasPlume)
                     LogHotPathVerbose($"waterfall-plume-{partName}-{moduleIndex}",
                         $"'{partName}' midx={moduleIndex}: Waterfall plume drawn, no particle stand-in " +
                         $"(EFFECTS entries kept={scannedEntryCount})");
@@ -1532,7 +1567,7 @@ namespace Parsek
 
                 // RAPIER: a white flame core when no FX of the module draws a flame. The trail the
                 // config names stays as it is (see IsRapierOwnTrail).
-                if (isRapierPart && !hasPlume && !TuningStandsDown("RAPIER plume forcing") &&
+                if (isRapierPart && !hasPlume && !flameless && !TuningStandsDown("RAPIER plume forcing") &&
                     TryAddRapierWhiteFlame(
                         prefabFxEntries, modelFxEntries.Count, HasNamedTransform,
                         engine != null ? engine.thrustVectorTransformName : null,
@@ -1543,7 +1578,7 @@ namespace Parsek
                         $"added Vector-style white flame on '{rapierFlameTransform}'");
                 }
 
-                if (modelFxEntries.Count == 0 && prefabFxEntries.Count == 0 && waterfallPart && !hasPlume)
+                if (modelFxEntries.Count == 0 && prefabFxEntries.Count == 0 && waterfallPart && !hasPlume && !flameless)
                 {
                     // Waterfall-patched part with no pristine recovery either: the config
                     // pack deleted the legacy fx_* keys, so the legacy prefab-children path
@@ -1592,7 +1627,7 @@ namespace Parsek
                     // No EFFECTS node, or EFFECTS has no particle entries (e.g. Mainsail: AUDIO only).
                     // Fall through to legacy fx_* child search.
                     // Only process once per part — legacy FX are shared, not per-module.
-                    if (moduleIndex > 0)
+                    if (moduleIndex != legacyModule)
                     {
                         if (hasPlume)
                         {
@@ -1602,7 +1637,7 @@ namespace Parsek
                         }
                         ParsekLog.VerboseRateLimited("GhostVisual",
                             $"engine-legacy-handled-{partName}-{moduleIndex}",
-                            $"    Engine '{partName}' midx={moduleIndex}: legacy FX already handled by midx=0",
+                            $"    Engine '{partName}' midx={moduleIndex}: legacy FX are of midx={legacyModule} (-1: only ModuleEnginesFX, which plays none)",
                             HotPathLogIntervalSeconds);
                         continue;
                     }

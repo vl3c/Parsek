@@ -601,5 +601,37 @@ namespace Parsek.Tests
             Assert.Equal(seed, GhostVisualBuilder.WaterfallSeed(100000u, 0));
             Assert.NotEqual(seed, GhostVisualBuilder.WaterfallSeed(100000u, 1));
         }
+
+        private static GhostVisualBuilder.ScaledStep Step(float x, float y, float z, float turnX = 0f, float turnZ = 0f)
+        {
+            double hx = turnX * Math.PI / 360.0, hz = turnZ * Math.PI / 360.0;
+            return new GhostVisualBuilder.ScaledStep
+            {
+                rotation = new Quaternion((float)Math.Sin(hx), 0f, 0f, (float)Math.Cos(hx))
+                    * new Quaternion(0f, 0f, (float)Math.Sin(hz), (float)Math.Cos(hz)),
+                scale = new Vector3(x, y, z),
+            };
+        }
+
+        private static float? Uneven(params GhostVisualBuilder.ScaledStep[] chain)
+            => GhostVisualBuilder.TryWaterfallUnevenBaseScale(
+                new List<GhostVisualBuilder.ScaledStep>(chain), out float scale) ? scale : (float?)null;
+
+        [Fact]
+        public void AnUnevenParent_GetsTheScaleUnityLeavesOnAverage()
+        {
+            // Even or mirrored parents keep their plain inverse.
+            Assert.Null(Uneven(Step(1f, 1f, 1f), Step(2f, 2f, 2f, 90f)));
+            Assert.Null(Uneven(Step(-1f, 1f, 1f)));
+            Assert.Null(Uneven(Step(2f, 0f, 1f)));
+            // One stretched axis, whatever way it is turned: the mean of the three inverses.
+            Assert.InRange(Uneven(Step(2f, 4f, 1f)).Value, 0.58332f, 0.58335f);
+            Assert.InRange(Uneven(Step(1f, 1f, 1f, 37f, 20f), Step(2f, 4f, 1f, 90f)).Value, 0.58332f, 0.58335f);
+            // Two stretches that cancel out behind a quarter turn: exactly the even inverse. A quarter
+            // turn about X lays the child's Y on the parent's Z.
+            Assert.InRange(Uneven(Step(100f, 400f, 200f), Step(10f, 5f, 2.5f, 90f)).Value, 0.000999f, 0.001001f);
+            // Without the turn they do not cancel.
+            Assert.False(Math.Abs(Uneven(Step(100f, 400f, 200f), Step(10f, 5f, 2.5f)).Value - 0.001f) < 1e-5f);
+        }
     }
 }

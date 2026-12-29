@@ -1499,7 +1499,10 @@ namespace Parsek
                 foreach (int i in held)
                 {
                     Transform t = allTransforms[i];
-                    result.Add((paths[i], t.localPosition, t.localRotation, t.localScale,
+                    // Each end's own pose: a move under the threshold can still pass a lamp through
+                    // its cover (KIU's Shenzhou floodlight pushes its LEDs out by 1 mm).
+                    var stowed = stowedStates[paths[i]];
+                    result.Add((paths[i], stowed.pos, stowed.rot, stowed.scale,
                         t.localPosition, t.localRotation, t.localScale));
                 }
                 ParsekLog.Verbose("GhostVisual",

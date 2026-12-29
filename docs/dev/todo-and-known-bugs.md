@@ -374,7 +374,7 @@ A mod's Add and transfer methods are refused at their entry instead (`ShouldAllo
 
 ---
 
-## KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything"; BUILT 2026-12-28 in two parts; first flight of PP-156 red on 2026-12-29, fixed, to be flown again]
+## KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything"; BUILT 2026-12-28 in two parts; PP-156 green on 2026-12-29; PP-144 and PP-146 red, fixed, to be flown again; PP-145 not read yet]
 
 What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". Smallest first:
 
@@ -384,6 +384,15 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". Smalle
 - ~~**CZ-10B launch tower.**~~ Built: five clip rows (`ModPartModuleTable`) for its arms, back and hold clamps, `GhostExtensibleMast` for its height. Lane PP-156.
 - ~~**The look of a catch.**~~ Built: `GhostRecoveryNet` and `RecoveryNetGhost` for the sunk booster, the folded hooks and the cables, `GhostExtensibleMast` for the mast. Lane PP-156, which also lets the booster go. Not recorded: how the cables follow a booster before the catch. Known limit: a recording cut in two inside the few seconds of such a motion plays it again from where it was first seen at the start of the second piece, until its recorded end.
 - **First flight of PP-156 (`2026-12-29_1134`, commit e3a546aa): PARSEK-FAIL, both cells.** The net was a fault of the replay: the booster hung 3.56 m too high. The mod adds to its 8 m of cable drop the height the mouths of the hooks gain as they fold, and the ghost sank by the 8 m alone. Fix: `GhostRecoveryNet.SinkFor`, measured on the ghost's own hooks (`BindCaughtHook`), 11.56 m for the pack's hook. The tower was a fault of the test: it built the ghost of a half-open tower without the recorder's start events, so the top arms (14 meshes) had already ended their run; the locked tower matched mesh for mesh. The test now passes those events, names each mesh that is off, and reports all states before it fails.
+- **Second flight of PP-156 (2026-12-29, commit af02ee25): PASS.**
+- **First flight of PP-146, the engines (`2026-12-29`, commit af02ee25): 40 of 165 cases off the ghost's match.** Faults of the replay, all fixed:
+  - Separation motors and two upper stages showed a flame the game does not draw. Their Waterfall config names a template the pack does not ship, so the game shows nothing, and the ghost put a stand-in there. A module whose Waterfall config draws nothing now gets no stand-in (`FindFlamelessWaterfallModules`). The CZ-10 separator is a `ModuleEnginesFX` with old-style `fx_` keys, which stock never plays for that module; only a plain `ModuleEngines` has them now (`LegacyFxModuleIndex`).
+  - The CZ-2F escape tower burned with its thrusters' effect group. A plain `ModuleEngines` plays no group of EFFECTS, so its ghost takes none.
+  - Waterfall plumes under an unevenly scaled nozzle (Shenzhou service module, CZ-6A second stage thrusters) had the wrong size. Unity leaves a size there that hangs on how the ship was turned when it loaded; the ghost takes the mean over all turns (`TryWaterfallUnevenBaseScale`), which is exact where the uneven scales cancel out.
+  - The Shenzhou floodlight showed its lit lamps while off: a piece that moves by under 1 cm was held where it stands when open. It now keeps its place at each end.
+  - Faults of the test: 17 fairings and adapters whose only effect is the hidden puff of their decoupler (the judge now knows it), six cases of nozzles the models lack (the pack's own slip), one of picture noise.
+  - Known limit: the Shenzhou service module has 36 nozzles on one thruster module and the recorder tells nozzles apart up to 24, so its replay fires all of them.
+- **First flight of PP-144, everything stowed (`2026-12-29_1358`, commit af02ee25): all five longer tanks match; 103 cases of the "Matte" paint choice red, one lamp.** The choice is a colour and a number on the material (`MATERIAL` of a B9 subtype); the branch did not read a `COLOR` yet, so the ghost kept the shiny paint. PR 3945 on main reads it and came in with the merge of main. The lamp is the Shenzhou floodlight above.
 - Test install `modded-kiu`, from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).
 
 ---

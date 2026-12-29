@@ -72,6 +72,59 @@ namespace Parsek
                 parentScale.z != 0f ? 1f / parentScale.z : 1f);
         }
 
+        /// <summary>One transform between the part's root and an effect's parent.</summary>
+        internal struct ScaledStep
+        {
+            public Quaternion rotation;
+            public Vector3 scale;
+        }
+
+        /// <summary>
+        /// Pure: the same scale under parents of which one or more are stretched unevenly
+        /// (<paramref name="chain"/> from the part's root down). Unity's
+        /// <c>SetParent(parent, true)</c> undoes the parents' whole matrix, turns included, so three
+        /// uneven scales that cancel out (KIU's CZ-6A second stage) leave an even one. Where they do
+        /// not, it reads the inverse along the WORLD axes and Waterfall resets the rotation
+        /// afterwards: the same engine shows another plume shape after each load, by how the part
+        /// was turned then. A ghost cannot know that turn and takes the mean over all of them, a
+        /// third of the trace of the inverse in world axes, which is exact where they cancel out.
+        /// False where every step is even or one is mirrored or flat: the plain inverse stands.
+        /// </summary>
+        internal static bool TryWaterfallUnevenBaseScale(List<ScaledStep> chain, out float scale)
+        {
+            scale = 1f;
+            bool uneven = false;
+            for (int k = 0; k < chain.Count; k++)
+            {
+                Vector3 s = chain[k].scale;
+                if (s.x <= 0f || s.y <= 0f || s.z <= 0f) return false;
+                float high = Math.Max(s.x, Math.Max(s.y, s.z));
+                uneven |= high - Math.Min(s.x, Math.Min(s.y, s.z)) > high * 1e-3f;
+            }
+            if (!uneven) return false;
+
+            float trace = 0f;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                // The world axis as the parents' turns alone, and as their whole matrix, lower it.
+                Vector3 turned = axis == 0 ? new Vector3(1f, 0f, 0f)
+                    : axis == 1 ? new Vector3(0f, 1f, 0f) : new Vector3(0f, 0f, 1f);
+                Vector3 lowered = turned;
+                for (int k = 0; k < chain.Count; k++)
+                {
+                    Quaternion q = chain[k].rotation;
+                    var back = new Quaternion(-q.x, -q.y, -q.z, q.w);
+                    Vector3 s = chain[k].scale;
+                    turned = back * turned;
+                    lowered = back * lowered;
+                    lowered = new Vector3(lowered.x / s.x, lowered.y / s.y, lowered.z / s.z);
+                }
+                trace += turned.x * lowered.x + turned.y * lowered.y + turned.z * lowered.z;
+            }
+            scale = trace / 3f;
+            return scale > 0f;
+        }
+
         /// <summary>
         /// Pure: a fixed shader seed per ghost lamp effect instance in [-1, 1) (Waterfall draws
         /// one at random; a fixed one keeps a ghost the same every time it is built).
@@ -340,7 +393,18 @@ namespace Parsek
             effectTransform.localPosition = Vector3.zero;
             effectTransform.localEulerAngles = Vector3.zero;
             Vector3 baseScale = WaterfallEffectBaseScale(
-                ScaleBelowPartRoot(ghostParent, modelNodeTransform), effect.useRelativeScaling);
+                ScaleBelowPartRoot(ghostParent, modelNodeTransform, out List<ScaledStep> chain),
+                effect.useRelativeScaling);
+            if (!effect.useRelativeScaling && TryWaterfallUnevenBaseScale(chain, out float even))
+            {
+                ParsekLog.VerboseRateLimited("GhostWaterfallPlume", "uneven-" + ghostParent.name + "-" + effect.name,
+                    $"Waterfall effect '{effect.name}' under unevenly scaled '{ghostParent.name}': scale " +
+                    $"{even.ToString("R", CultureInfo.InvariantCulture)} on every axis, not " +
+                    $"({baseScale.x.ToString("R", CultureInfo.InvariantCulture)}, " +
+                    $"{baseScale.y.ToString("R", CultureInfo.InvariantCulture)}, " +
+                    $"{baseScale.z.ToString("R", CultureInfo.InvariantCulture)})", 30.0);
+                baseScale = new Vector3(even, even, even);
+            }
             // The scale read above includes a resized part's factor.
             baseScale *= GhostPartScaleFields.WaterfallScale(partSize.Fork, partSize.Factor);
 
@@ -369,13 +433,16 @@ namespace Parsek
         // The scale the live part's parent carries in the world: the product of local scales
         // from the ghost parent up to and including the model node (a live part's own root is
         // unscaled; the ghost's root may not be).
-        private static Vector3 ScaleBelowPartRoot(Transform ghostParent, Transform modelNodeTransform)
+        private static Vector3 ScaleBelowPartRoot(
+            Transform ghostParent, Transform modelNodeTransform, out List<ScaledStep> chain)
         {
+            chain = new List<ScaledStep>();
             Vector3 s = Vector3.one;
             Transform cur = ghostParent;
             while (cur != null)
             {
                 s = Vector3.Scale(s, cur.localScale);
+                chain.Insert(0, new ScaledStep { rotation = cur.localRotation, scale = cur.localScale });
                 if (cur == modelNodeTransform) break;
                 cur = cur.parent;
             }

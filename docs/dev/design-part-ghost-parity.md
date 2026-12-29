@@ -1987,8 +1987,10 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
   or smoke, so its ghost carries no exhaust info and its route reads `no-info` while its blades and
   disc turn. A `plume` case where neither side drew anything at a reached state (the
   `fx-no-real-effect` stand-down's rule), whose real part emitted no particle, and whose FX
-  structure lists nothing missing on the ghost, stock's hidden flameout sparks apart
-  (`fx_exhaustSparks_flameout`: they show when an engine dies), is not applicable on such a route: the same two
+  structure lists nothing missing on the ghost but hidden assets no running engine plays
+  (`fx_exhaustSparks_flameout`: shown when an engine dies; `fx_gasBurst_white` on the part root: the
+  decoupler's puff, held by KIU Pack's fairings; and, for a `ModuleEnginesFX`, any part-level `fx_*`
+  child, since stock's class plays EFFECTS only), is not applicable on such a route: the same two
   flags are dropped and the report-only `no-exhaust:<route>` is added. An effect the real part
   holds and does not show here (a plume that needs vacuum) is listed as missing, so its flag stands.
 - Press proof (a writer contradiction, design decision of S4): on a case whose setup is not a

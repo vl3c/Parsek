@@ -1513,18 +1513,20 @@ namespace Parsek
             TryBuildWaterfallPlumes(prefab, modelRoot, modelNode.transform, cloneMap, selectedVariantGameObjects,
                 b9Selections, b9HiddenNames, persistentId, partName, partSize, waterfallPlumeSets,
                 out HashSet<int> plumeEngineModules, out HashSet<int> plumeRcsModules);
+            FindFlamelessWaterfallModules(prefab, partName, b9Selections,
+                out HashSet<int> flamelessEngineModules, out HashSet<int> flamelessRcsModules);
 
             // Detect engine parts and clone FX particle systems
             // selectedVariantGameObjects is null when no variant rules exist or when
             // the base-implicit variant is selected (prefab defaults, no geometry toggling).
             engineInfos = EngineFxBuilder.TryBuildEngineFX(prefab, persistentId, partName, modelRoot,
-                modelNode.transform, cloneMap, selectedVariantGameObjects, partSize, plumeEngineModules);
+                modelNode.transform, cloneMap, selectedVariantGameObjects, partSize, plumeEngineModules, flamelessEngineModules);
             GhostFxFingerprint.LogEngineInfos(partName, engineInfos);
 
             // Detect RCS parts and clone FX particle systems
             rcsInfos = TryBuildRcsFX(prefab, persistentId, partName, modelRoot,
                 modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize,
-                plumeRcsModules);
+                plumeRcsModules, flamelessRcsModules);
             GhostFxFingerprint.LogRcsInfos(partName, rcsInfos);
 
             string ladderAnimName;

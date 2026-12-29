@@ -21,6 +21,7 @@ namespace Parsek
             nozzleGlowSampleCache.Clear();
             waterfallLightFxPlanCache.Clear();
             waterfallPlumePlanCache.Clear();
+            waterfallEmptyPlanCache.Clear();
             waterfallTemplateCache.Clear();
             waterfallModelCache.Clear();
             laterNamesakesCache.Clear();

@@ -2759,6 +2759,25 @@ class NoiseCapTests(unittest.TestCase):
         self.assertEqual(("event", "start"),
                          pp.no_exhaust_routes(self._propeller(missing=sparks)))
 
+    def test_assets_no_running_engine_plays_do_not_count(self):
+        root = "KCLV.X (PartParity kclv.x--default--burn-full--1)"
+        puff = {"key": "fx_gasBurst_white<" + root, "rendered": False}
+        flame = {"key": "fx_exhaustFlame_yellow_tiny<" + root, "rendered": False}
+        doc = self._propeller(missing=[puff])
+        self.assertEqual(("event", "start"), pp.no_exhaust_routes(doc))
+        self.assertEqual(pp.VERDICT_PASS, pp.judge_case(doc).verdict)
+        # A part-level flame: ModuleEnginesFX never plays it, the plain ModuleEngines does.
+        for module, routes in (("ModuleEnginesFX", ("event", "start")), ("ModuleEngines", ())):
+            doc = self._propeller(missing=[flame])
+            doc["fx"]["module"] = module
+            self.assertEqual(routes, pp.no_exhaust_routes(doc), module)
+        # Under a nozzle it is an EFFECTS entry, and a puff that shows is one the ghost lacks.
+        for entry in ({"key": "fx_exhaustFlame_yellow_tiny<thrustTransform", "rendered": False},
+                      dict(puff, rendered=True)):
+            doc = self._propeller(missing=[entry])
+            doc["fx"]["module"] = "ModuleEnginesFX"
+            self.assertEqual((), pp.no_exhaust_routes(doc))
+
     def test_a_propeller_without_exhaust_keeps_its_spin_cap(self):
         def structure():
             return {"missingOnGhost": [], "extraOnGhost": [], "meshDiffers": [],
