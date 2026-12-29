@@ -262,6 +262,8 @@ RP_SIDECAR_BY_PRESET = {
     "measured-stay-map": None,
     # FRM-5's Mun flight with an EVA in its transfer coast: one committed tree, no RP.
     "eva-coast-map": None,
+    # FRM-7's Mun flight that docks in its parking orbit and leaves joined: one committed tree, no RP.
+    "docked-pair-map": None,
     # PLH-1's placed part whose recording starts before its first sample: one committed tree, no RP.
     "placed-part-hold": None,
     # PLH-2's placed part whose recording ends Landed just above the terrain: one committed tree, no RP.

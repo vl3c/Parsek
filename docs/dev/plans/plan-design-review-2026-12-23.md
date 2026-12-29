@@ -75,7 +75,7 @@ tests, M several files with a lane, L a design of its own.
 | 8 | 2 | Do base modules come back exactly where they stood? | S2-G2 | Yes, if nothing stands in that exact place | S to M | **YES, 2026-12-29**; BUILT 2026-12-29 |
 | 9 | later | A looped mission grows when its ship flies again | S9-G2 | Build the ruled short wait first, then look again | M | POSTPONED, no question now |
 | 10 | 6, new 3 | Is a ship no longer listed as unfinished because it undocked from a station? | S5-G2 | The list shows only ships that crashed or are falling | M | **YES, 2026-12-29** ("A. Only crashed or falling ships") |
-| 11 | fix | "Docked" swallows the whole trip | S11-G1 | Docked ends where the joined ships leave together | M | FAULT, "sounds right" 2026-12-29 |
+| 11 | fix | "Docked" swallows the whole trip | S11-G1 | Docked ends where the joined ships leave together | M | FAULT, "sounds right" 2026-12-29, built |
 | 12 | | Do replayed kerbals stand, walk and run? | S14-G2 | | | DECIDED 2026-12-28, built |
 | 13 | 7, new 5 | Does a jump name the first alarm it passes? | X1-G4 | (was: yes, one line in the existing question) | M | **CHANGED, 2026-12-29**: the jump stops at the alarm. BUILT the same day (lanes H81 to H84) |
 | 14 | 7, new 4 | Does the alarm list survive a rewind? | X1-G3 | Yes, at once | M | **YES, 2026-12-29** ("Keep all my alarms"), built |
@@ -483,7 +483,7 @@ which was done in the review document.
 - Code: `ParsekPlaybackPolicy.cs`, `ParsekPlaybackPolicy.ContinuationCoast.cs`, `GhostCommNet.cs`; the rule exists in
   `GhostMapPresence.SourceResolution.cs`. With item 38. Size: M.
 
-### 11. "Docked" swallows the whole trip (S11-G1)
+### 11. "Docked" swallows the whole trip (S11-G1) [BUILT 2026-12-29]
 
 - Today: lander and command ship dock in Kerbin orbit and fly to the Mun together. The Profile shows the trip as one
   section, "Docked", up to the undock; the map cuts it only at each change of body.

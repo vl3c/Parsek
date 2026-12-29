@@ -822,6 +822,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # No RP. Consumer:
                                         # FRM-5-map-line-across-eva.
                                         "eva-coast-map",
+                                        # docked-pair-map: ONE committed,
+                                        # NON-looped tree of two recordings
+                                        # opening 60 s after the save's
+                                        # clock: profile-sections-map's Mun
+                                        # flight, docked with a tanker in its
+                                        # second parking orbit and never
+                                        # undocked (the ship before the dock,
+                                        # the joined ship after it).
+                                        # `--filter InjectDockedPairMap`.
+                                        # No RP. Consumer:
+                                        # FRM-7-map-docked-pair-leaves.
+                                        "docked-pair-map",
                                         # placed-part-hold: ONE committed
                                         # tree, an EVA kerbal and the
                                         # DeployedSeismicSensor he places

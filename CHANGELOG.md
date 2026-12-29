@@ -383,6 +383,8 @@ Not released yet.
   Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
 - **Orbital Material Science is supported:** the platform and robot arm of its MEP-825 lab move on
   replays, jams and repairs too. (NEOS-PLATFORM-NOT-ON-REPLAYS)
+- **In the Mission Profile, "Docked" ends where the joined ships fly on together:** transfer,
+  landing and new orbit are sections of their own, on the map too. (DESIGN-REVIEW-2026-12-23)
 - **Drills, refineries and labs work through a Parsek time jump,** as they do in time warp, on every
   ship that was there before it. (DESIGN-REVIEW-2026-12-23)
 - **Time jumps stop at alarms, as time warp does:** Fast-Forward, every Warp to and Real Spawn
