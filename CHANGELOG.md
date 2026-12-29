@@ -196,6 +196,8 @@ Not released yet.
   (GHOST-STOWED-LAMP-LENS-LIT)
 - **The game's altimeter, speeds and throttle show the ship you watch** from far away or in a
   rewatch, not the camera. (WATCH-ALTIMETER-READS-THE-CAMERA)
+- **A hull camera or cabin view chosen with V stays on** when a ship you watch from far away comes
+  near your own ship.
 - **Kerbal Engineer shows the ship you watch from far away and in a Mission Rewatch,** or "--" where
   a replay has no number, such as delta-v. (KER-NUMBERS-OF-THE-CAMERA)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.

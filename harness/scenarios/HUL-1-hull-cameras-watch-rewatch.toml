@@ -9,8 +9,9 @@ id = "HUL-1-hull-cameras-watch-rewatch"
 # read 0.000 m and 0.00 degrees on all three cameras, and the batch 2 of 2 with 0.0000 m and
 # 0.000 degrees between the mod's own view and Parsek's place. The six pictures were looked at:
 # the NavCam ones show the docking filter and stars. The port faces away from Kerbin, so no
-# picture shows the planet through it; its turn rests on the logged planetsTurnErrDeg. CHANGED 2026-12-28,
-# not flown since (todo KERBAL-EYES-OUTSIDE): the pod's cabin has a view for each of its two kerbals.
+# picture shows the planet through it; its turn rests on the logged planetsTurnErrDeg. CHANGED 2026-12-28
+# (todo KERBAL-EYES-OUTSIDE): the pod's cabin has a view for each of its two kerbals; green again
+# 2026-12-29 (`2026-12-29_0846`).
 #
 # THE HOST. GA-1's, act A only: on `eva2-lko-crewed` (Kerbal X, pid 3620499050, 93 x 106 km,
 # `Kerbal X Probe` pid 2614652043 16 m beside it) Kerbal X is recorded for 60 s at 1x and

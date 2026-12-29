@@ -30,6 +30,10 @@ id = "FW-2-far-follow-hand-back"
 #   3. The hand-back at 150 km: `ghost came near the ship`, Idle with reason GhostNearShip,
 #      and today's near watch resuming on the followed recording.
 #
+#   4. The view chosen with V goes on over the hand-back (todo KERBAL-EYES-OUTSIDE, design 7.12):
+#      two presses in the far watch put it at Jebediah's eyes in the pod, and the near watch that
+#      resumes shows it again; one press later leaves it. ADDED 2026-12-29, not flown since.
+#
 # NOT COVERED (owed elsewhere): the 190 km takeover from a near watch (needs a ghost that
 # leaves the ship, for example an ascent ghost with the ship on the pad); the ship's own
 # recording across the watch (W1's prefix discards the tree; FW-1 proves the background
@@ -52,7 +56,7 @@ id = "FW-2-far-follow-hand-back"
 #     hand-back the landed pod sets the warp limit again.
 # =====================================================================================
 tier = "operator"
-description = "Far watch step 3 on W1's host kerbin-splashdown-recorded: FarWatch start mode=follow on the coast member 1,069.7 km from the landed pod starts the far watch directly, WarpToUT runs during the watch at every rate it asks for (owner ruling 2026-11-29), and when the descent ghost comes within 150 km the watch hands back and today's near watch resumes. Flown green 2026-11-28 (tag flown)."
+description = "Far watch step 3 on W1's host kerbin-splashdown-recorded: FarWatch start mode=follow on the coast member 1,069.7 km from the landed pod starts the far watch directly, WarpToUT runs during the watch at every rate it asks for (owner ruling 2026-11-29), and when the descent ghost comes within 150 km the watch hands back and today's near watch resumes, with the view through the pilot's eyes that V chose in the far watch. Flown green 2026-11-28 (tag flown), the V presses added 2026-12-29."
 instanceProfile = "stock-minimal"
 tags = ["FW-2", "far-watch", "loop-playback", "warp", "watch-mode", "kerbin", "flown"]
 
@@ -77,6 +81,9 @@ steps = [
   { cmd = "ExitMapView",                                                     expect = "OK" },
   { cmd = "FarWatch", args = { op = "start", index = "1", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
+  # V twice: Horizon, then the pod's one kerbal.
+  { cmd = "Rewatch",  args = { op = "probe", check = "vkey" },               expect = "OK", budget = 60 },
+  { cmd = "Rewatch",  args = { op = "probe", check = "vkey" },               expect = "OK", budget = 60 },
   # W1's probe B epoch: the descent member 0.46 km from the pod. The hand-back happens on
   # the way, under 150 km; the warp itself is the player's warp at the rate it asks for.
   # Two legs so each stays inside the 540 s deferred-WarpToUT cap (S8): the coast
@@ -86,6 +93,9 @@ steps = [
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "fw2-his-eyes-after-hand-back" }, expect = "OK" },
+  # V from the last kerbal leaves his eyes; before the fix the view was gone already.
+  { cmd = "Rewatch",  args = { op = "probe", check = "vkey" },               expect = "OK", budget = 60 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
@@ -129,6 +139,8 @@ required = [
   "\\[CameraFollow\\] Watch camera mode carried from the far watch: \\S+ -> \\S+ userOverride=",
   "\\[CameraFollow\\] far watch camera carry: at=hand-back [^\\r\\n]* applied=True",
   "\\[CameraFollow\\] far watch camera carry check: at=hand-back frames=[0-9]+ [^\\r\\n]* deltaDeg=[0-9]+\\.[0-9]{2}",
+  # The view through his eyes, chosen in the far watch, is on again in the near watch.
+  "(?s)rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=1 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_Jebediah_Kerman cameraIndex=0 cameraCount=1 .*?Watch mounted camera view on: [^\\r\\n]*'IVA, Jebediah Kerman' .*?near watch resumes after the hand-back .*?Watch mounted camera carried from the far watch: [^\\r\\n]*'IVA, Jebediah Kerman' .*?Watch mounted camera view on: [^\\r\\n]*'IVA, Jebediah Kerman' .*?Watch cabin picture check: .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=1 ",
   # D: the coast -> descent member hop during the watch moves the follow to the descent
   # member (the hop at UT 22403.1 is before the 150 km crossing at about UT 22561.9).
   "\\[FarWatch\\] follow re-keyed to the watched recording from=#1 id=[0-9a-f]{32} to=#2 id=[0-9a-f]{32}",

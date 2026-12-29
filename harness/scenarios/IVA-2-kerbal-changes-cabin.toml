@@ -8,9 +8,9 @@ id = "IVA-2-kerbal-changes-cabin"
 # `docs/dev/design-far-watch.md` 7.9). First flight `2026-12-24_1450`:
 # every seat and cabin right, red only on time windows that opened at the warp's target: WarpToUT
 # answers up to about 0.1 s early, so each window opens a second before it.
-# LIVE-PROVEN on the second, `2026-12-24_1459` (PASS, 211 s wall). CHANGED 2026-12-28, not flown since (todo
+# LIVE-PROVEN on the second, `2026-12-24_1459` (PASS, 211 s wall). CHANGED 2026-12-28 (todo
 # KERBAL-EYES-OUTSIDE, design 7.12): the view stays with the kerbal who changes cabin, where it used to go
-# back to the normal one, so the rewatch half has new presses and patterns.
+# back to the normal one, so the rewatch half has new presses and patterns; green 2026-12-29 (`2026-12-29_0841`).
 #
 # THE HOST. `lab-lko-science` (LAB-2's): the LABX Orbital Lab (pid 2200110055) in low Kerbin
 # orbit at UT 355.8, Valentina in seat 0 of its one-seat Mk1 pod (part 1700069453) and Bob in

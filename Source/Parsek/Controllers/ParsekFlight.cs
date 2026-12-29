@@ -2466,6 +2466,8 @@ namespace Parsek
         internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;
         internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride, bool suppressAutoMode)
             => watchMode.ApplyCarriedWatchCameraModeForFarWatch(mode, userOverride, suppressAutoMode);
+        internal WatchMountedCamera ReadMountedCameraForFarWatch(out float fov) => watchMode.ReadMountedCameraForFarWatch(out fov);
+        internal void ResumeMountedCameraForFarWatch(WatchMountedCamera camera, float fov) => watchMode.ResumeMountedCameraForFarWatch(camera, fov);
 
         internal float ReadShipZoomForFarWatch(FlightCamera cam, Vessel ship)
             => watchMode.ReadShipZoom(cam, ship, "far-watch");

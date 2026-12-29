@@ -91,7 +91,9 @@ namespace Parsek
                     cachedCutoffTripped = false;
                 }
                 else if (farWatch != null
-                    && activeVesselDistance >= FarWatchDecisions.TakeoverDistanceMeters)
+                    && FarWatchDecisions.AsksForTakeover(activeVesselDistance,
+                        watchMode.WatchCutoffConsecutiveFramesForDiagnostics,
+                        WatchModeController.WatchExitCutoffDebounceFrames))
                 {
                     farWatch.CheckTakeover(recIdx, rec.RecordingId, activeVesselDistance);
                     if (FarWatchDecisions.SuppressNearWatchCutoff(farWatch.State))

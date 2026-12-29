@@ -117,6 +117,33 @@ namespace Parsek
             ParsekLog.ScreenMessage(WatchMountedCameraRules.ChosenMessage(mountedChoice.Name, index, usable.Count), 2f);
         }
 
+        /// <summary>The chosen mounted camera and its lens, for the far watch's carry; null in the normal view.</summary>
+        internal WatchMountedCamera ReadMountedCameraForFarWatch(out float fov)
+        {
+            fov = mountedFov;
+            return mountedChoice;
+        }
+
+        /// <summary>
+        /// A watch that started again by itself (after the far watch's hand-back, or on the mission's next
+        /// copy) shows the view it had.
+        /// The ghost is matched on the next picture as after any change of ghost: a kerbal is found
+        /// where he is now, and a camera the ship no longer has gives the normal view back.
+        /// </summary>
+        internal void ResumeMountedCameraForFarWatch(WatchMountedCamera camera, float fov)
+        {
+            if (camera == null || watchedRecordingIndex < 0) return;
+            mountedChoice = camera;
+            StartKerbalFollow();
+            mountedFov = fov;
+            mountedMissingFrames = 0;
+            mountedShown = false;
+            mountedSuspendReason = null;
+            EnsureMountedFrameHooks();
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "Watch mounted camera carried from the far watch: rec=#{0} {1} fov={2:F1}", watchedRecordingIndex, camera, fov));
+        }
+
         /// <summary>Back to the normal watch view with nothing chosen.</summary>
         private void DropMountedCamera(string reason)
         {

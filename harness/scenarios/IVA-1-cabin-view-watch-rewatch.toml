@@ -15,8 +15,9 @@ id = "IVA-1-cabin-view-watch-rewatch"
 # Third flight `2026-12-24_1334` PARSEK-FAIL(expectation), wrong pins only: the head turned to
 # stock's 80 degree stop, the spec asked for the class defaults (30 and 60). The comparison with
 # stock's IVA passed: 331 parts, none different.
-# LIVE-PROVEN on the fourth, `2026-12-24_1345` (PASS, 325 s wall). CHANGED 2026-12-28, not flown since
-# (todo KERBAL-EYES-OUTSIDE): V has one stop for each kerbal in a cabin, so one more press in each act.
+# LIVE-PROVEN on the fourth, `2026-12-24_1345` (PASS, 325 s wall). CHANGED 2026-12-28 (todo
+# KERBAL-EYES-OUTSIDE): V has one stop for each kerbal in a cabin, so one more press in each act; green
+# again 2026-12-29 (`2026-12-29_0836`).
 #
 # THE HOST. HUL-1's build without the mod: on `eva2-lko-crewed` (Kerbal X, pid 3620499050,
 # crewed, 93 x 106 km, `Kerbal X Probe` pid 2614652043 16 m beside it) Kerbal X is recorded

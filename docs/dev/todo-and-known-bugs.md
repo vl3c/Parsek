@@ -303,11 +303,14 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 - **Fix:** `RouteBasePlace` reads where the recordings leave the base, `RouteBaseGate` holds the route while the live one stands more than 100 m from there, for a stop and for the start, with the station hold's row, messages and resume (design 7.2). A base known by its craft file's number alone (recordings from before 2026-09) is not checked.
 - **Checked:** `RouteBaseGateTests`; every committed save with such a dock on the ground has its base within 100 m of its place.
 
-## KERBAL-EYES-OUTSIDE: no view through the eyes of a kerbal outside a ship [2026-12-28; owner request; BUILT in two steps, flights owed]
+## KERBAL-EYES-OUTSIDE: no view through the eyes of a kerbal outside a ship [2026-12-28; owner request; BUILT in two steps, two flights owed]
 
 - Was: V in a watch had a view from a kerbal's seat inside a ship (IVA-VIEW-IN-WATCH) and nothing for one on EVA or in an outside command seat. The owner asked for the mission "from the eyes of a kerbal" and chose "Follow the kerbal everywhere".
 - Step 1, built: his eyes are one more stop on V (`WatchKerbalView`, `GhostKerbalHead`), his own head, helmet and neck ring left out of the picture. Design: `docs/dev/design-far-watch.md` 7.11. Lane EVA-29, green 2026-12-28.
-- Step 2, built: V goes kerbal by kerbal and the view follows the chosen one between cabins, out of the hatch, onto a seat and aboard (`WatchKerbalItinerary`, `WatchModeController.KerbalFollow.cs`). Design: `docs/dev/design-far-watch.md` 7.12. Owed: EVA-30's first flight, and new flights of EVA-29, IVA-1, IVA-2 and HUL-1, whose presses changed.
+- Step 2, built: V goes kerbal by kerbal and the view follows the chosen one between cabins, out of the hatch, onto a seat and aboard (`WatchKerbalItinerary`, `WatchModeController.KerbalFollow.cs`). Design: `docs/dev/design-far-watch.md` 7.12. EVA-29, IVA-1, IVA-2 and HUL-1 green 2026-12-29.
+- ~~The far watch forgot the view chosen with V when it handed back to the near watch.~~ Found by EVA-30's first flight 2026-12-29 (`2026-12-29_0828`), in the game since the hull cameras. `BeginHandoverBack` ends the watch, which drops the view, and the near watch that resumed got only the camera's mode, angle and distance. Now the hull camera or kerbal and the lens go along, also when a far-watched loop goes on with its next lap (`FarWatchController.ResumeCarriedMountedCamera`). A ghost the player picks still starts in the normal view.
+- ~~The far watch took over a kerbal beside the ship.~~ Same flight: on the first frame of his own ghost its place is not resolved and the distance reads `double.MaxValue`, which counted as past 190 km. Now a distance not read asks for a takeover only on the frame the near watch would end for it (`FarWatchDecisions.AsksForTakeover`).
+- Owed: new flights of EVA-30 and FW-2 (V presses added for the hand-back).
 - Not flown by any lane: a watched loop whose kerbal climbs out and a ship that separates with him aboard (unit tests only), and a flight from before the seats were recorded (1.0.6), where a move from cabin to cabin is not known and the view stays in the first one.
 
 ---

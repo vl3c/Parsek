@@ -22,7 +22,10 @@
 # waits only; (3) dwells hold one press or one picture; (4)(5) no burns or coasts; (6) every verb refuses at
 # once; (7) exact 4, EVA-1's; (8) operator until a p50 exists; (9) owed. No mouse, no focus.
 #
-# STATUS: AUTHORED 2026-12-28, not flown.
+# STATUS: AUTHORED 2026-12-28. First flight `2026-12-29_0828`: the Mission Rewatch right in every step, the
+# near watch PARSEK-FAIL when Bob boarded. The first frame of his own ghost had no distance yet and counted
+# as far, so the far watch took over beside the ship, and its hand-back forgot the view. Both fixed
+# 2026-12-29 (todo KERBAL-EYES-OUTSIDE), not flown since. FW-2 covers the hand-back.
 # =============================================================================
 schema = 1
 id = "EVA-30-rewatch-stays-with-the-kerbal"
@@ -141,6 +144,8 @@ required = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "Watch no longer follows the kerbal",
+  # The near watch stays one: the ghosts are metres from the ship.
+  "\\[FarWatch\\] takeover requested",
   "Watch mounted camera left: [^\\r\\n]*reason=(?:camera-not-on-ship|no-head|cabin-not-built)",
   "Watch cabin view (?:cannot be shown|has no eyes)",
   "\\[GhostCabin\\] No figure prefab",

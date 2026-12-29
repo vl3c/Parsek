@@ -100,6 +100,20 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether the near watch asks for a takeover on this frame. A distance the engine could not read
+        /// (<c>double.MaxValue</c>: a ghost whose first frames have no place yet, as a kerbal's at the
+        /// hatch) is not a far one, so it asks only on the frame the near watch would end for it:
+        /// <paramref name="trippedFrames"/> frames past the cutoff before this one,
+        /// <paramref name="exitFrames"/> end it.
+        /// </summary>
+        internal static bool AsksForTakeover(double distanceToShip, int trippedFrames, int exitFrames)
+        {
+            if (!(distanceToShip >= TakeoverDistanceMeters))
+                return false;
+            return distanceToShip < double.MaxValue || trippedFrames + 1 >= exitFrames;
+        }
+
+        /// <summary>
         /// A near watch is today's entry (8.4): the ghost on the ship's body within 200 km. A
         /// ghost at another body is never near, whatever its distance (today's near watch keeps
         /// its same-body guard), so it always needs the far watch.

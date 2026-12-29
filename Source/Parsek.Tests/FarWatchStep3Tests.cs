@@ -397,6 +397,24 @@ namespace Parsek.Tests
             Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, double.NaN));
         }
 
+        // catches (EVA-30 PARSEK-FAIL 2026-12-29_0828): the first frame of a kerbal's own ghost has no
+        // distance yet, and the far watch took over a ghost 25 m from the ship.
+        [Fact]
+        public void Takeover_ADistanceNotReadYetIsNotFar_UntilTheWatchWouldEnd()
+        {
+            const int exit = WatchModeController.WatchExitCutoffDebounceFrames;
+            Assert.False(FarWatchDecisions.AsksForTakeover(double.MaxValue, 0, exit));
+            Assert.False(FarWatchDecisions.AsksForTakeover(double.MaxValue, exit - 2, exit));
+            Assert.True(FarWatchDecisions.AsksForTakeover(double.MaxValue, exit - 1, exit));
+            Assert.True(FarWatchDecisions.AsksForTakeover(190000.0, 0, exit));
+            Assert.True(FarWatchDecisions.AsksForTakeover(12e6, 0, exit));
+            Assert.False(FarWatchDecisions.AsksForTakeover(189999.0, exit, exit));
+            Assert.False(FarWatchDecisions.AsksForTakeover(double.NaN, exit, exit));
+
+            string zone = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.GhostPositioner.cs"));
+            Assert.Contains("FarWatchDecisions.AsksForTakeover(activeVesselDistance,", zone);
+        }
+
         [Fact]
         public void HandBack_Under150Km_NeverForAnotherBody()
         {

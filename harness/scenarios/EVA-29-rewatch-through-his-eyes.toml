@@ -26,7 +26,7 @@
 # (8) operator until a p50 exists (first flight: 194 s); (9) done. No mouse, no focus.
 #
 # STATUS: LIVE-PROVEN 2026-12-28 on its first flight, `2026-12-28_1716`, flown under the number EVA-28.
-# CHANGED the same day, not flown since: he gets up with the view on, was: the normal view came back.
+# Green again 2026-12-29 (`2026-12-29_0833`) with the view staying on when he gets up (was: the normal view).
 # =============================================================================
 schema = 1
 id = "EVA-29-rewatch-through-his-eyes"
