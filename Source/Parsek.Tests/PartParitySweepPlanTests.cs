@@ -201,9 +201,11 @@ namespace Parsek.Tests
             onePixel[3] = View("bottom", colorOver: 1);
             Assert.Equal("ok", Judge(TestCommandPartParitySweep.ControlRealVsReal, onePixel));
             Assert.Equal("ok", Judge(TestCommandPartParitySweep.ControlRealVsReal,
-                Four(v => View(v, colorOver: PartParitySweepPlan.RealVsRealColorNoisePx))));
+                Four(v => View(v, colorOver: 18, colorBlob: PartParitySweepPlan.RealVsRealColorNoisePx))));
             Assert.Equal("bad", Judge(TestCommandPartParitySweep.ControlRealVsReal,
-                Four(v => View(v, colorOver: PartParitySweepPlan.RealVsRealColorNoisePx + 1))));
+                Four(v => View(v, colorOver: 18, colorBlob: PartParitySweepPlan.RealVsRealColorNoisePx + 1))));
+            Assert.Equal("bad", Judge(TestCommandPartParitySweep.ControlRealVsReal,
+                Four(v => View(v, colorOver: PartParitySweepPlan.RealVsRealColorTotalPx + 1, colorBlob: 1))));
             var ghostOnly = Four(v => View(v));
             ghostOnly[2] = View("top", ghostOnly: 1);
             Assert.Equal("bad", Judge(TestCommandPartParitySweep.ControlRealVsReal, ghostOnly));

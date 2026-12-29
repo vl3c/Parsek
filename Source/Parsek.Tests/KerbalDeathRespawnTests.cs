@@ -516,11 +516,12 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(1300.0)] // exactly at the respawn
         [InlineData(1500.0)] // in the gap before the later flight
-        [InlineData(2200.0)] // during the later flight
+        [InlineData(2200.0)] // during the later flight, reached from the gap
         public void G6_AtOrAfterTheRespawn_LaterFlight_IsAnOrdinaryHoldWithAStandIn(double clock)
         {
             CommitDeathThenLaterFlight();
 
+            if (clock > 2000.0) Walk(1500.0);
             KerbalsModule kerbals = Walk(clock);
 
             var r = kerbals.Reservations[Jeb];
@@ -613,12 +614,13 @@ namespace Parsek.Tests
             var slot = kerbals.Slots[Jeb];
             Assert.Single(slot.Chain);
             // ApplyToRoster fills the placeholder with the generated stand-in's name.
-            slot.Chain[0] = "Standin Kerman";
+            slot.NamePending(0, "Standin Kerman");
             Assert.Equal(0, kerbals.GetActiveChainIndex(slot));
 
             kerbals = Walk(800.0); // rewind into the dead window
             slot = kerbals.Slots[Jeb];
-            Assert.True(slot.OwnerPermanentlyGone);
+            // Dead until the respawn, with a flight still ahead: nobody was given for him yet.
+            Assert.False(slot.OwnerPermanentlyGone);
             Assert.Equal(KerbalsModule.NoActiveChainOccupant, kerbals.GetActiveChainIndex(slot));
             Assert.Equal(new[] { "Standin Kerman" }, slot.Chain);
 

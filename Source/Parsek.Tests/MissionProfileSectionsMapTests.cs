@@ -553,6 +553,49 @@ namespace Parsek.Tests
             }
         }
 
+        // catches (S11-G1, the FRM-7 pre-registration): two ships that dock in a Kerbin parking
+        // orbit and fly to the Mun together read as one Docked group to the end of the flight. Read
+        // as FRM-3 reads its marks, off the injected preset; the lane adds 81.16 to the heads.
+        [Fact]
+        public void Frm7Preset_MarkReadings()
+        {
+            RecordingTree tree = SyntheticRecordingTests.LoadedDockedPairMapForTests(out double t0);
+            Recording joined = tree.Recordings[SyntheticRecordingTests.DockedPairMapJoinedId];
+            RecordingSectionMap map = RecordingSections.BuildForTree(
+                new MissionProfileRequest { Tree = tree, BodyFacts = RecordingOptimizer.StockBodyFacts });
+            Assert.Same(LineOf(map, SyntheticRecordingTests.DockedPairMapBeforeId), LineOf(map, joined.RecordingId));
+            MapLineGroup[] g = GroupsOf(LineOf(map, joined.RecordingId));
+            AssertGroups(g,
+                "Launch Kerbin 81.2 291.2",
+                "Orbit Kerbin 291.2 2611.2",
+                "Orbit Kerbin 2611.2 2731.2",
+                "Docked Kerbin 2731.2 3811.2",
+                "Transfer Kerbin 3811.2 16778.3",
+                "Transfer Mun 16778.3 21801.6",
+                "Orbit Mun 21801.6 27801.6");
+            foreach (double rel in new[] { 2750.0, 2762.0, 3800.0, 3812.0 })
+            {
+                Frm3Reading r = ReadFrm3(joined, g, t0, rel);
+                string why = "rel=" + F(rel) + " " + Brief(r, t0);
+                output.WriteLine("FRM-7 " + why);
+                Assert.True(r.Window.Draw, why);
+                Assert.Equal(t0 + rel, r.Window.From);
+                Assert.Equal(r.Group.EndUT, r.Window.Stop);
+                if (rel < 3000)
+                {
+                    // frm7-docked: a stay of 1,074 s under its 1,958 s period, drawn whole.
+                    Assert.True(r.Group.Rule == MapGroupRule.Docked && r.RunLegs == 0 && r.RunArcs == 0, why);
+                    Assert.True(r.Arc.Draw == MapLineGroups.MapArcDraw.StockStay && r.Arc.LogFullStay, why);
+                    Assert.Equal("1074.0", F(r.Conic.endUT - r.Conic.startUT));
+                }
+                else
+                {
+                    // frm7-on-transfer-burn: the joined ships left; the transfer is the one run arc.
+                    Assert.True(r.Group.Rule == MapGroupRule.Transfer && r.RunArcs == 1, why);
+                }
+            }
+        }
+
         // catches (3.8, todo MAP-HEAD-LEG-END-BEFORE-ORBIT): a launch whose line, seen from the pad,
         // ends a planet turn away from the orbit its group draws after it. The end of the climb is
         // compared with the stored conic's start in the stored inertial frame, both computed here

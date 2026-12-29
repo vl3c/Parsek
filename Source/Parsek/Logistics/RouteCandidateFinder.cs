@@ -252,7 +252,7 @@ namespace Parsek.Logistics
             int missingProof = 0, unorderableWindows = 0, missingEndpoint = 0,
                 mixedPickup = 0, noManifest = 0, undockedStart = 0, untrackedGain = 0,
                 flowNotClosed = 0, startTrimUnsupported = 0,
-                unsupportedKind = 0;
+                unsupportedKind = 0, lastStopOnlyLoads = 0;
             for (int i = 0; i < committedTrees.Count; i++)
             {
                 RecordingTree tree = committedTrees[i];
@@ -319,6 +319,7 @@ namespace Parsek.Logistics
                         case RouteAnalysisStatus.FlowDoesNotClose: flowNotClosed++; break;
                         case RouteAnalysisStatus.MidRecordingStartTrimUnsupported: startTrimUnsupported++; break;
                         case RouteAnalysisStatus.UnsupportedConnectionKind: unsupportedKind++; break;
+                        case RouteAnalysisStatus.LastStopOnlyLoads: lastStopOnlyLoads++; break;
                     }
                     nearMisses?.Add(new RouteNearMiss
                     {
@@ -350,7 +351,7 @@ namespace Parsek.Logistics
                 $"noManifest={noManifest} undockedStart={undockedStart} " +
                 $"untrackedGain={untrackedGain} flowNotClosed={flowNotClosed} " +
                 $"startTrimUnsupported={startTrimUnsupported} " +
-                $"unsupportedKind={unsupportedKind}]";
+                $"unsupportedKind={unsupportedKind} lastStopOnlyLoads={lastStopOnlyLoads}]";
             // Rate limited on the summary text itself, so a changed count prints at once.
             if (candidates != null)
             {

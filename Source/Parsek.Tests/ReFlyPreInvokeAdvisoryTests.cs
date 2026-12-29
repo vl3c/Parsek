@@ -155,7 +155,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ResolveSiblingSlotNames_UnresolvableOrigin_FallsBackToSlotLabel()
+        public void ResolveSiblingSlotNames_UnresolvableOrigin_FallsBackToAnUnnamedShip()
         {
             var rp = BuildMappedRp((0, "rec_missing"), (1, "rec_probe"));
             var recordings = new List<Recording> { Rec("rec_probe", "Kerbal X Probe") };
@@ -163,7 +163,7 @@ namespace Parsek.Tests
             var names = RewindInvoker.ResolveReFlySiblingSlotNames(rp, 1, recordings);
 
             Assert.Single(names);
-            Assert.Equal("slot 0", names[0]);
+            Assert.Equal("an unnamed ship", names[0]);
         }
 
         [Fact]
@@ -298,13 +298,15 @@ namespace Parsek.Tests
         public void ComposeReFlyQuestion_NamesTheDateAndTheShip()
         {
             Assert.Equal(
-                "Fly this again? The clock goes back to Year 1, Day 12 - 3:04, just after the "
+                "It is Year 2, Day 7 - 1:00 now. Fly this again? The clock goes back to "
+                + "Year 1, Day 12 - 3:04, just after the "
                 + "separation, and you take control of \"Kerbal X Booster\".",
-                RewindInvoker.ComposeReFlyQuestion("Kerbal X Booster", "Year 1, Day 12 - 3:04"));
+                RewindInvoker.ComposeReFlyQuestion("Kerbal X Booster", "Year 1, Day 12 - 3:04",
+                    "Year 2, Day 7 - 1:00"));
             Assert.Equal(
                 "Fly this again? The clock goes back to just after the separation, and you take "
                 + "control of the ship.",
-                RewindInvoker.ComposeReFlyQuestion(null, null));
+                RewindInvoker.ComposeReFlyQuestion(null, null, null));
         }
 
         // catches: the question naming another slot's ship, or throwing on a slot whose
@@ -322,13 +324,16 @@ namespace Parsek.Tests
         }
 
         // catches: the dialog growing. The pinned lengths are those of the text it replaced
-        // (130 characters for the question, 765 for the advisory with no sibling).
+        // (130 characters for the question, 765 for the advisory with no sibling), plus today's
+        // date in front (owner, 2026-12-29).
         [Fact]
         public void ReFlyDialog_IsNoLongerThanBefore()
         {
-            string question = RewindInvoker.ComposeReFlyQuestion("Kerbal X Booster", "Year 1, Day 12 - 3:04");
+            const string now = "Year 2, Day 7 - 1:00";
+            string question = RewindInvoker.ComposeReFlyQuestion("Kerbal X Booster", "Year 1, Day 12 - 3:04", now);
             string body = RewindInvoker.ComposeReFlyAdvisoryBody(null);
-            Assert.True(question.Length + body.Length <= 895, "length " + (question.Length + body.Length));
+            int bound = 895 + ("It is " + now + " now. ").Length;
+            Assert.True(question.Length + body.Length <= bound, "length " + (question.Length + body.Length));
         }
 
         [Fact]
@@ -391,6 +396,7 @@ namespace Parsek.Tests
         [InlineData(TerminalState.Landed, "This ship ended safely: it landed.")]
         [InlineData(TerminalState.Splashed, "This ship ended safely: it splashed down.")]
         [InlineData(TerminalState.Orbiting, "This ship ended safely: it stayed in orbit.")]
+        [InlineData(TerminalState.SubOrbital, "This ship ended safely: it was on an escape path.")]
         public void ComposeAdvisoryBody_SafeEnding_OpensWithWhatAMergeReplaces(
             TerminalState ending, string opening)
         {
@@ -404,7 +410,6 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(null)]
         [InlineData(TerminalState.Destroyed)]
-        [InlineData(TerminalState.SubOrbital)]
         public void ComposeAdvisoryBody_NoSafeEnding_SaysNothingAboutReplacing(TerminalState? ending)
         {
             Assert.StartsWith("The world goes back",

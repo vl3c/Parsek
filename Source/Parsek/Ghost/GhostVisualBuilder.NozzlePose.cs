@@ -120,7 +120,7 @@ namespace Parsek
             {
                 Transform ghost = FindTransformByPath(ghostModelNode, samples[i].path);
                 if (ghost == null) continue;
-                transforms.Add(new ConverterLoopTransformState { t = ghost, phases = samples[i].phases });
+                transforms.Add(new ConverterLoopTransformState { t = ghost, phases = samples[i].phases, written = samples[i].written });
             }
             if (transforms.Count == 0) return false;
             AddNozzleGlow(ref heatInfo, NewEngineSpin(persistentId, plan, clipSeconds, transforms), persistentId);

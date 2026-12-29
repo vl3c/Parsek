@@ -692,6 +692,10 @@ namespace Parsek
                 savePhase = "rescue-accept-deferrals";
                 RescueAcceptDeferrals.SaveInto(node);
 
+                // The ship of each alarm kept across a rewind (AlarmShipLinks).
+                savePhase = "alarm-ships";
+                AlarmShipLinks.SaveInto(node);
+
                 // A fresh stamp per save: an in-session load that reads another one read a
                 // save no stock load announced (the canary, design 4.1).
                 savePhase = "save-stamp";
@@ -1191,6 +1195,8 @@ namespace Parsek
                 // The deferral list names the previous save's contracts; an inert game must
                 // never drain it (the drain is subscribed process-wide on onContractsLoaded).
                 RescueAcceptDeferrals.Clear("inert-game-mode");
+                // The same for the ships of the previous save's alarms.
+                AlarmShipLinks.Replace(null, "inert-game-mode");
                 return;
             }
             inertGameModePassthroughNode = null;
@@ -1540,7 +1546,7 @@ namespace Parsek
             if (!RewindContext.IsRewinding)
                 KerbalLoadRepairDiagnostics.Begin();
             ctx.Phase = "crew-groups";
-            LoadCrewAndGroupState(node);
+            LoadCrewAndGroupState(node, earlyLoadKind);
             // Rewind-to-Staging Phase 1 (design sections 5.1-5.9). Load runs
             // on every OnLoad so a revert or scene change rebuilds the lists
             // from .sfs rather than reusing stale in-memory state.
@@ -1592,6 +1598,11 @@ namespace Parsek
             // RescueAcceptDeferrals).
             ctx.Phase = "rescue-accept-deferrals-load";
             LoadRescueAcceptDeferrals(node, earlyLoadKind);
+
+            // The ships of the alarms belong to the alarm list of the save that lists them
+            // (LoadReconcilePolicy, AlarmShips).
+            ctx.Phase = "alarm-ships-load";
+            LoadAlarmShips(node, earlyLoadKind);
 
             // A rewind point always survives a plain rewind (operator ruling
             // 2026-09-23). The node above is persistent.sfs as last written, not the

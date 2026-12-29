@@ -24,10 +24,17 @@ namespace Parsek.Patches
     /// and walks the VesselCrewManifest to replace any reserved crew with their
     /// stand-ins. If no stand-in exists for a reserved kerbal, or the stand-in
     /// is not Available (already Assigned aboard a live vessel from a previous
-    /// launch, or Dead), the seat is left empty — placing an Assigned stand-in
-    /// would seat the same kerbal on two vessels at once. A Missing stand-in
+    /// launch, or Dead), the next free kerbal gets the seat, a pilot first when
+    /// nobody aboard is one, and it stays empty when nobody is free (design
+    /// 9.4.1) — placing an Assigned stand-in would seat the same kerbal on two
+    /// vessels at once. A Missing stand-in
     /// is rescued to Available first (the shared Missing-rescue convention)
     /// and then placed.
+    ///
+    /// A kerbal whose next flight closes a Re-Fly for good (rewind design 1.8, rule 10,
+    /// <see cref="ReFlyClosingCrew"/>) gets such a seat only when nobody else is free. The seats stock
+    /// fills by itself are <see cref="CrewDefaultManifestPatch"/>'s: this walk also runs after the
+    /// player seated somebody, and a kerbal the player chose stays.
     /// </summary>
     [HarmonyPatch]
     internal static class CrewAutoAssignPatch
@@ -128,6 +135,75 @@ namespace Parsek.Patches
             return StandInPlacement.Place;
         }
 
+        /// <summary>
+        /// Who gets a seat a reserved kerbal had to leave: stock's own order
+        /// (<c>KerbalRoster.DefaultCrewForVessel</c>, KSP 1.12.5: the first pilot when the crew has
+        /// none yet, else the first of the roster). A kerbal whose next flight closes a Re-Fly comes
+        /// after everybody else, whatever his trade. Null when nobody is free. Pure.
+        /// </summary>
+        /// <param name="free">The free kerbals not seated yet, in roster order.</param>
+        /// <param name="isPilot">Whether a free kerbal is a pilot.</param>
+        /// <param name="needsPilot">Nobody seated is a pilot.</param>
+        /// <param name="closesReFly">Whether his next flight closes a Re-Fly.</param>
+        internal static string PickNextFree(
+            IReadOnlyList<string> free, Func<string, bool> isPilot, bool needsPilot, Func<string, bool> closesReFly)
+        {
+            for (int closing = 0; free != null && closing < 2; closing++)
+            {
+                string first = null;
+                for (int i = 0; i < free.Count; i++)
+                {
+                    if (closesReFly(free[i]) != (closing == 1)) continue;
+                    if (!needsPilot || isPilot(free[i])) return free[i];
+                    first = first ?? free[i];
+                }
+                if (first != null) return first;
+            }
+            return null;
+        }
+
+        /// <summary>The kerbals at home who may fly and sit in none of the manifests, in roster
+        /// order.</summary>
+        internal static List<string> FreeKerbals(
+            KerbalRoster roster, KerbalsModule kerbals, VesselCrewManifest manifest, VesselCrewManifest previous)
+        {
+            var free = new List<string>();
+            foreach (ProtoCrewMember pcm in roster.Kerbals(
+                ProtoCrewMember.KerbalType.Crew, ProtoCrewMember.RosterStatus.Available))
+            {
+                if (pcm != null && !pcm.inactive && !manifest.Contains(pcm)
+                    && (previous == null || !previous.Contains(pcm))
+                    && (kerbals == null || !kerbals.ShouldFilterFromCrewDialog(pcm.name)))
+                    free.Add(pcm.name);
+            }
+            return free;
+        }
+
+        /// <summary>Gives the seats reserved crew members had to leave to the next free kerbals.
+        /// Returns how many were filled.</summary>
+        private static int FillClearedSeats(List<KeyValuePair<PartCrewManifest, int>> clearedSeats,
+            VesselCrewManifest crewManifest, KerbalRoster roster, KerbalsModule kerbals)
+        {
+            if (clearedSeats.Count == 0) return 0;
+            List<string> free = FreeKerbals(roster, kerbals, crewManifest, null);
+
+            int filled = 0;
+            foreach (KeyValuePair<PartCrewManifest, int> seat in clearedSeats)
+            {
+                string next = PickNextFree(free, name => roster[name].trait == KerbalRoster.pilotTrait,
+                    !crewManifest.GetAllCrew(false, roster).Exists(c => c.trait == KerbalRoster.pilotTrait),
+                    ReFlyClosingCrew.Closes);
+                if (next == null) break;
+                free.Remove(next);
+                seat.Key.AddCrewToSeat(roster[next], seat.Value);
+                filled++;
+                ParsekLog.Verbose(Tag,
+                    $"Seated the next free kerbal '{next}' in part " +
+                    $"'{seat.Key.PartInfo?.title ?? "unknown"}' seat {seat.Value}");
+            }
+            return filled;
+        }
+
         static MethodBase TargetMethod()
         {
             var method = AccessTools.Method(
@@ -174,6 +250,8 @@ namespace Parsek.Patches
                 ParsekLog.Warn(Tag,
                     $"crew dialog reservation release check failed: {ex.GetType().Name}: {ex.Message}");
             }
+            // The rows built after this read the same answer.
+            ReFlyClosingCrew.Refresh(CommittedFutureIndexCache.CurrentUT(), "crew-dialog");
             ApplyCrewAssignmentSwaps(crewManifest);
         }
 
@@ -202,6 +280,7 @@ namespace Parsek.Patches
 
             int swapCount = 0;
             int clearCount = 0;
+            var clearedSeats = new List<KeyValuePair<PartCrewManifest, int>>();
 
             foreach (PartCrewManifest pcm in crewManifest.PartManifests)
             {
@@ -216,6 +295,7 @@ namespace Parsek.Patches
                     string crewName = pcm.partCrew[i];
                     var action = DecideSlotAction(crewName, kerbals, replacements,
                         out string standInName);
+                    int clearedBefore = clearCount;
 
                     switch (action)
                     {
@@ -283,14 +363,19 @@ namespace Parsek.Patches
                             break;
                         }
                     }
+                    // A tourist's place is not a crew member's to take.
+                    if (clearCount > clearedBefore
+                        && roster[crewName]?.type != ProtoCrewMember.KerbalType.Tourist)
+                        clearedSeats.Add(new KeyValuePair<PartCrewManifest, int>(pcm, i));
                 }
             }
 
+            int filledCount = FillClearedSeats(clearedSeats, crewManifest, roster, kerbals);
             if (swapCount > 0 || clearCount > 0)
             {
                 ParsekLog.Info(Tag,
                     $"Crew manifest adjusted: {swapCount} reserved crew replaced with stand-ins, " +
-                    $"{clearCount} seats cleared");
+                    $"{clearCount} seats cleared, {filledCount} of them given to the next free kerbal");
             }
         }
     }

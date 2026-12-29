@@ -535,6 +535,11 @@ default = "save"
 reason = "Replace installs the save's pending rescue deferrals on a cold load (LoadRescueAcceptDeferrals)"
 
 [[type]]
+name = "Parsek.AlarmShipLinks"
+default = "save"
+reason = "Replace installs the save's alarm ships on every load kind (LoadAlarmShips) and resets the tick state with them"
+
+[[type]]
 name = "Parsek.RemovedReplayFlags"
 default = "save"
 reason = "Replace installs the save's removed flags on a cold load"
@@ -741,6 +746,11 @@ default = "process"
 reason = "disk-usage snapshot with a 10 s time-to-live"
 
 [[type]]
+name = "Parsek.GhostChainWalker"
+default = "process"
+reason = "the live game's ghost chains, keyed on RecordingStore.StateVersion, the tree count, the scenario, its SupersedeStateVersion and the Re-Fly marker"
+
+[[type]]
 name = "Parsek.DockEventGraphCache"
 default = "process"
 reason = "graph cache keyed on a topology signature (StateVersion, SupersedeStateVersion, per-tree counts)"
@@ -768,7 +778,12 @@ reason = "hidden copies of procedural parts, each a pure function of its key (pa
 [[type]]
 name = "Parsek.GhostPaintStore"
 default = "process"
-reason = "the materials of painted parts, one set per look, each a pure function of its key (part prefab and the saved skin and colours), capped at MaxLooks"
+reason = "the materials of painted parts, one set per look, each a pure function of its key (part prefab and the saved skin and colours), capped at MaxLooks; and copies of single materials, each a pure function of its key (material and the two colours), capped at MaxCopies"
+
+[[type]]
+name = "Parsek.TechnicolorPaint"
+default = "process"
+reason = "the paint colours and zones of the install's configs, which do not change while the game runs"
 
 [[type]]
 name = "Parsek.GhostDecalCopies"
@@ -1277,6 +1292,17 @@ cacheTombstoneVersion = "process: the cache's tombstone state version key"
 cacheLinkVersion = "process: the cache's VesselLaunchIdentity.LinkRowsVersion key"
 
 [[type]]
+name = "Parsek.ReFlyClosingCrew"
+default = "process"
+reason = "the kerbals whose next flight closes a Re-Fly, worked out anew whenever a crew list is built or a crew is picked; TryGet answers only while the scenario it was worked out for is loaded"
+
+[[type]]
+name = "Parsek.StockUiCrewDialogDecoration"
+reason = "the marks on stock's crew dialog"
+[type.fields]
+tooltipField = "process: the reflection handle of a stock field"
+
+[[type]]
 name = "Parsek.TreeDiscardPurge"
 reason = "the discarded-tree purge"
 [type.fields]
@@ -1343,7 +1369,9 @@ waterfallLightFxPlanCache = "process: the Waterfall light effect plan per part n
 waterfallPlumePlanCache = "process: the Waterfall plume plan per part name and subtype, parsed once from prefab config, cleared with ClearAnimateHeatCache"
 waterfallTemplateCache = "process: Waterfall's shared template node per templateName, looked up once in the config database, cleared with ClearAnimateHeatCache"
 waterfallModelCache = "process: the Waterfall effect model prefab per path, looked up once in the model database, cleared with ClearAnimateHeatCache"
-laterNamesakesCache = "process: per part model the transforms whose name an earlier one has, prefab-derived, cleared with ClearAnimateHeatCache"
+modelNamesCache = "process: per part model its names and the transforms whose name an earlier one has, prefab-derived, cleared with ClearAnimateHeatCache"
+selfPlayedPoseCache = "process: per part where the clips its model plays by itself end, prefab-derived, cleared with ClearAnimateHeatCache"
+namesakeMaterialsCache = "process: per part model the renderers whose material a variant replaces by its first namesake, prefab-derived, cleared with ClearAnimateHeatCache"
 waterfallShaderLookup = "process: reflection cache of Waterfall's ShaderLoader.GetShader"
 waterfallShaderLookupResolved = "process: resolve-once latch for that reflection cache"
 

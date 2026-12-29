@@ -854,6 +854,10 @@ the updates below record how each verb arrived.
 > A KRASH practice flight through KRASH's own calls (lane KRASH-1). Full contract below
 > (`#### KrashPractice`).
 
+> Update (Alarms, 2026-12-29): one ADDITIVE verb, `Alarms op=add|delete|list`, taking the table to
+> **81 implemented / 4 reserved**. Alarms of the stock Alarm Clock set, deleted and read back
+> (lanes RF-34 to RF-36: a rewind keeps every alarm). Full contract below (`#### Alarms`).
+
 > Update (MenusKey, 2026-12-14): one ADDITIVE verb, `MenusKey op=press|bind|status`, taking the
 > table to **75 implemented / 4 reserved** (CheatTeleport took it to 74). The Parsek menus key
 > pressed as a real key (a posted WM_KEYDOWN / WM_KEYUP read back through Unity's input),
@@ -5567,7 +5571,7 @@ way a player clicks them, and read the part's module state back.
 **Grammar.** `cmd=PartAction button=<undock|decouple|controlfrom|deploy|retract|startconverter|
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
 transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall|
-jettison|menu|repaint>
+jettison|wildbluetransmit|menu|repaint>
 [part=<part name>] [event=<event name>]
 [converter=<ConverterName>] [experiment=<experimentID>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
@@ -5686,6 +5690,10 @@ tail are `takedata`'s (`partaction-takedata-not-eva`, `dataBefore= dataAfter=`, 
 without a container is `partaction-container-not-found`, one holding nothing `partaction-event-unavailable`. Stock asks
 no confirmation on this route, so `takedata-needs-confirm` never applies. No distance check, as on `takedata`: stock
 shows the button within the container's `storageRange` only, so a lane presses it from the ladder.
+`button=wildbluetransmit part=<name>` (2026-12-28, lane WBI-1) is the Transmit button of a Wild Blue laboratory's
+results window (MOLE, Pathfinder): it calls the laboratory's own `TransmitResults()`, found by name, because no
+part-menu event sends the science. A part without such a laboratory is `partaction-event-unavailable`. The transmission
+runs on for some seconds; `inspect` reads `wildblue:science=<waiting> cycleStart=<UT>`, 0.00 once it was paid.
 
 **Menu (2026-12-28, the frozen kerbal lane).** `button=menu part=<name> event=<event name>` presses the
 live part-menu event whose `BaseEvent.name` is exactly that, on the part's own event list or on one of its
@@ -6235,6 +6243,32 @@ call is made before it, as a mod's would be). SINGLE-PHASE: once the call return
 `cheatteleport direct: stock SetShipOrbit ran outside the player scope vessel= from= to=
 bodyIndex= sma= ut=` (Info) and answers OK with the payload `op body sma vessel from to ut`
 (`from` / `to` the active vessel's main body before and after the call).
+
+#### Alarms (additive; alarms of the stock Alarm Clock added, deleted, read)
+
+**Why.** A Rewind, a Warp back and a Re-Fly keep every alarm (`docs/parsek-flight-recorder-design.md`
+14.1). `AlarmJump` and `FarWatch op=alarm` set scaffold alarms of their own and read none.
+
+**Grammar.** `cmd=Alarms`, `RequiresVesselListScene` (FLIGHT, Space Center, Tracking Station),
+SINGLE-PHASE, default budget, world-mutating tail role, `recording` post-mission role, refused while
+a load or a merge journal is in flight:
+
+- `op=add title=<text> dt=<seconds> [type=raw|maneuver] [ship=active|none]`: rings `dt` seconds from
+  now (up to the next whole second of game time), silent, no message, no warp stop, kept in the list
+  after it rang. `raw` (default) belongs to no ship, or to the active one with `ship=active`.
+  `maneuver` adds a zero delta-v node to the active ship and sets stock's maneuver alarm a minute
+  before it. One title names one alarm.
+- `op=delete title=<text>`; `op=list [title=<text>]`.
+
+OK payload `op count` and, for the alarm `title=` names, `alarmId type ut pid ship node triggered`:
+`ship` is `none` (the alarm names no ship), `missing` (it names one that is not in the world) or
+`here`; `node=true` when stock's maneuver alarm holds its node, which stock looks for on the active
+ship only. Lines `alarms entry title='...'` (one for each alarm in the list) and `alarms complete:`.
+REJECTED `alarms-op-arg-missing`, `-op-arg-invalid`, `-title-arg-missing`, `-dt-arg-invalid`,
+`-type-arg-invalid`, `-ship-arg-invalid` (deterministic), `-no-alarm-clock`, `-title-taken`,
+`-title-not-found`, `-no-active-ship`, `-no-node-solver`; ERROR `alarms-add-failed`. Pure half
+`TestCommandAlarms`, applier `ParsekTestCommandAddon.Alarms.cs`, xUnit `TestCommandAlarmsTests`,
+mirrored by `AlarmsSourceSyncTests`.
 
 #### KrashPractice (additive; a KRASH practice flight started, restarted, ended)
 

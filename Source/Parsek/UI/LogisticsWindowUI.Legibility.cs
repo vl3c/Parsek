@@ -239,16 +239,21 @@ namespace Parsek
             if (!RouteStatusPolicy.GhostDriving(route.Status))
                 return;
             leg.EndLost = RouteLostEnd.TryGet(route, currentUT, out string detail);
+            string howFarOff = null;
             if (!leg.EndLost
-                && !RouteEndpointChainHold.TryGetStandingHold(route, currentUT, resolve, out detail)
-                && !RouteStationOrbitGate.TryGetHold(route, out detail, out _, out _))
-                return;
+                && !RouteEndpointChainHold.TryGetStandingHold(route, currentUT, resolve, out detail))
+            {
+                if (!RouteStationOrbitGate.TryGetHold(route, out detail, out _, out StationLoopReading reading))
+                    return;
+                howFarOff = reading.HowFarOff;
+            }
             leg.OriginLost = leg.EndLost && RouteLostEnd.IsOriginDetail(detail);
             const RouteDispatchEvaluator.EligibilityFailureKind kind =
                 RouteDispatchEvaluator.EligibilityFailureKind.EndpointLost;
             bool recorded = route.LastHoldKind == kind
                 && string.Equals(route.LastHoldDetail, detail, System.StringComparison.Ordinal);
-            leg.HoldShort = LogisticsHoldPresentation.DescribeHold(kind, detail, 0.0, null, formatDate);
+            leg.HoldShort = LogisticsHoldPresentation.WithHowFarOff(
+                LogisticsHoldPresentation.DescribeHold(kind, detail, 0.0, null, formatDate), howFarOff);
             leg.HoldText = recorded
                 ? LogisticsHoldPresentation.FormatHoldDetailLine(leg.HoldShort, route.LastHoldUT, formatDate)
                 : LogisticsHoldPresentation.FormatStandingHoldLine(leg.HoldShort);
@@ -386,11 +391,20 @@ namespace Parsek
                 leg.HoldShort = LogisticsHoldPresentation.DescribeHold(
                     route.LastHoldKind, route.LastHoldDetail, route.LastHoldShortfall,
                     StructureListWindowUI.ResolvePartTitle);
-                leg.HoldText = LogisticsHoldPresentation.FormatHoldDetailLine(
-                    leg.HoldShort, route.LastHoldUT, formatDate);
                 leg.HoldCellText = LogisticsHoldPresentation.StatusCellText(
                     route.LastHoldKind, route.LastHoldDetail, route.LastHoldShortfall,
                     StructureListWindowUI.ResolvePartTitle);
+                // A closed tank is named instead of "out of" / "no room" (owner, 2026-12-29).
+                if (RouteOrchestrator.TryFindClosedTankLive(route, out RouteClosedTank closedTank))
+                {
+                    leg.HoldShort = LogisticsHoldPresentation.DescribeClosedTank(
+                        route.LastHoldKind, route.LastHoldDetail, closedTank, compact: false);
+                    leg.HoldCellText = LogisticsHoldPresentation.StatusCellOf(
+                        LogisticsHoldPresentation.DescribeClosedTank(
+                            route.LastHoldKind, route.LastHoldDetail, closedTank, compact: true));
+                }
+                leg.HoldText = LogisticsHoldPresentation.FormatHoldDetailLine(
+                    leg.HoldShort, route.LastHoldUT, formatDate);
             }
             ApplyStandingEndpointHold(route, ref leg, currentUT, ResolveEndpointLive, formatDate);
 
@@ -518,7 +532,10 @@ namespace Parsek
                 {
                     if (string.IsNullOrEmpty(kv.Key)) continue;
                     double free = probe.ProbeResourceFreeCapacity(kv.Key);
-                    entries.Add(new LogisticsDeliveryPresentation.CapacityEntry(kv.Key, kv.Value, free));
+                    double closedFree = 0.0;
+                    foreach (RouteClosedTank tank in RouteOrchestrator.CollectClosedTanks(destVessel, destinationIsLoaded, scope, kv.Key))
+                        closedFree += tank.Free;
+                    entries.Add(new LogisticsDeliveryPresentation.CapacityEntry(kv.Key, kv.Value, free, closedFree));
                 }
             }
 

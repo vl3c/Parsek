@@ -557,11 +557,11 @@ namespace Parsek
             string label = string.Format(ic, "next launch of \"{0}\"", missionName);
             double previewNow = Planetarium.GetUniversalTime();
             double previewTarget = TimeJumpManager.ApplyJumpLead(relaunchUT, previewNow);
-            double previewDelta = previewTarget - previewNow;
-            string message = TimeJumpManager.LossWarningBeforeJump(previewTarget, runsAtSpaceCenter: false) + string.Format(ic,
-                "Fast-forward to just before \"{0}\" next launch at {1}?\n\nTime will advance by {2}.",
+            JumpEnd preview = JumpAlarmStop.Preview(previewNow, previewTarget);
+            string message = TimeJumpManager.LossWarningBeforeJump(preview.UT, runsAtSpaceCenter: false) + string.Format(ic,
+                "Fast-forward to just before \"{0}\" next launch at {1}?\n\n{2}",
                 missionName, KSPUtil.PrintDateCompact(relaunchUT, true),
-                ParsekTimeFormat.FormatSpanWords(previewDelta));
+                JumpAlarmStop.AdvanceSentence(preview, previewNow));
 
             var flight = parentUI.Flight;
             PopupDialog.SpawnPopupDialog(
@@ -600,10 +600,18 @@ namespace Parsek
                                     curUT, target, label));
                                 return;
                             }
+                            JumpEnd end = JumpAlarmStop.ForJump("Mission Warp to", curUT, target);
+                            if (end.AlarmDueNow)
+                                return;
                             ParsekLog.Info("Mission", string.Format(ic,
                                 "Warp to next window (KSC): jumping to UT={0:F1} for {1} (delta={2:F1}s, relaunchUT={3:F1})",
-                                target, label, target - curUT, relaunchUT));
-                            TimeJumpManager.ExecuteForwardJump(target);
+                                end.UT, label, end.UT - curUT, relaunchUT));
+                            TimeJumpManager.ExecuteForwardJump(end.UT);
+                            if (end.StopsAtAlarm)
+                            {
+                                JumpAlarmStop.AnnounceStop(end, curUT);
+                                return;
+                            }
                             ParsekLog.ScreenMessage(string.Format(ic,
                                 "Fast-forwarded to {0} ({1})", label,
                                 ParsekTimeFormat.FormatSpanShort(target - curUT)), 3f);

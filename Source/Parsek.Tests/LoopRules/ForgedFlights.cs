@@ -154,6 +154,8 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-duna-orbit", "planet-to-planet", () => S(Pad(), Low("Kerbin", 100e3, 2), Low("Duna", 80e3, 3)));
             // A probe of the ship's own stays behind in the orbit they leave from (todo LOOP-PROBE-LEFT-AT-KERBIN-STOPS-THE-TURNS).
             Add("kerbin-probe-duna-orbit", "planet-to-planet", () => S(Pad(), Low("Kerbin", 100e3, 3).LeavesAProbe(), Low("Duna", 80e3, 3)));
+            // One stays at each end: round the planet they leave and round the one they reach (OrbitCompanyTests).
+            Add("kerbin-probe-duna-probe", "planet-to-planet", () => S(Pad(), Low("Kerbin", 100e3, 3).LeavesAProbe(), Low("Duna", 80e3, 3).LeavesAProbe()));
             Add("kerbin-probe-duna-station", "planet-to-planet", () => S(Pad(), Low("Kerbin", 100e3, 3).LeavesAProbe(), Stop.Station("D", "Duna", 100e3)));
             Add("kerbin-duna-landing", "planet-to-planet orbit-to-landing", () => S(Pad(), Low("Kerbin", 100e3, 2), Low("Duna", 80e3, 3), Down("Duna")));
             Add("kerbin-duna-tilted-orbit-landing", "planet-to-planet orbit-to-landing", () => S(Pad(), Low("Kerbin", 100e3, 2), Stop.Orbit("Duna", 80e3, 3, 40), Down("Duna")));
@@ -259,6 +261,7 @@ namespace Parsek.Tests.LoopRules
 
             AddExamples();
             AddTours();
+            AddByWayOfAMoon();
         }
     }
 }

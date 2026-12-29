@@ -73,7 +73,11 @@ namespace Parsek
 
             ReplaceModuleSet();
 
-            kerbalsModule = new KerbalsModule();
+            kerbalsModule = new KerbalsModule
+            {
+                WarpPending = WarpToTimeConsumer.IsWarpPending,
+                CrewOfHeldShips = ParsekScenario.ReadCrewOfHeldShips
+            };
 
             // Register in tier order per design doc 1.8
             moduleSet.Register(milestonesModule, RecalculationModuleSet.ModuleTier.FirstTier);

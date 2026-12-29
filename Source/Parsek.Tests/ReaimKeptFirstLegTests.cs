@@ -845,6 +845,10 @@ namespace Parsek.Tests
                         || !u.Plan.TryGetSubstitutedPiece(piece.RecordingId, out LaterPieceSet set, out _, out _)
                         || set.Use != LaterPieceUse.Launch) continue;
                     seen++;
+                    // Once the ship has left, it reads its orbit by the live time: the lead takes the cut back
+                    // (GhostPlaybackLogic.LeftAtHomeLeadSeconds, ProbeLeftAtHomeTests).
+                    bool byLiveTime = GhostPlaybackLogic.GoesOnAtHome(u.Unit, piece.RecordingId, cut.StartUT);
+                    double clock = byLiveTime ? cut.StartUT : cut.EndUT;
                     for (long w = 0; w < 3; w++)
                     {
                         IPlaybackTrajectory flown = ReaimPlaybackResolver.Shared.ResolvePieceForFrame(
@@ -856,8 +860,8 @@ namespace Parsek.Tests
                             OrbitSegment before = list.Last(s => s.startUT < cut.StartUT), after = list.First(s => s.endUT > cut.EndUT);
                             Assert.Equal(before.bodyName, after.bodyName);
                             Assert.InRange((At(before, stock[before.bodyName], cut.StartUT - 0.01)
-                                - At(after, stock[after.bodyName], cut.EndUT + 0.01)).magnitude, 0.0, 200.0);
-                            Assert.False(TrajectoryMath.CanCoalesceOrbitFragments(before, after));
+                                - At(after, stock[after.bodyName], clock + 0.01)).magnitude, 0.0, 200.0);
+                            if (!byLiveTime) Assert.False(TrajectoryMath.CanCoalesceOrbitFragments(before, after));
                         }
                     }
                 }

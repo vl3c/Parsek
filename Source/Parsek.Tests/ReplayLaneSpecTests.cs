@@ -38,6 +38,8 @@ namespace Parsek.Tests
         // Lines only the running game writes and no flown lane pins yet: the game's own source must hold the words.
         private static readonly Dictionary<string, string> NewFlightLines = new Dictionary<string, string>
         {
+            { @"Anchor leg: rec=\S+ leg=\S+ body=Eve anchored=true basis=flown ", "Display/GhostTrajectoryPolylineRenderer.Anchoring.cs" },
+            { @"Anchor leg: rec=\S+ leg=\S+ body=Duna anchored=true basis=flown ", "Display/GhostTrajectoryPolylineRenderer.Anchoring.cs" },
             { "Map orbit reseed forced by a head at the start of its next conic: ", "Ghost/GhostMapPresence.FlightMapLifecycle.cs" },
             { @"Orbit of another launch kept for the leg: cache=\S+ body=Moho [^\r\n]*orbitsOfLeg=2", "Controllers/ParsekFlightGhostPositioner.Orbit.cs" },
             { @"Older launches drawn again: #\S+ [^\r\n]* added=1 oldest=0 newest=1 ", "Ghost/GhostPlaybackEngine.LoopFalls.cs" },

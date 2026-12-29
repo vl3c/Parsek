@@ -906,6 +906,16 @@ namespace Parsek
         public Vector3 scale;
     }
 
+    /// <summary>What of a transform's pose a looping clip writes.</summary>
+    [System.Flags]
+    internal enum LoopChannels
+    {
+        None = 0,
+        Position = 1,
+        Rotation = 2,
+        Scale = 4,
+    }
+
     /// <summary>
     /// One ghost transform animated by a running loop, with its pose sampled at each phase.
     /// <c>phases</c> has the same length for every transform in a
@@ -915,6 +925,9 @@ namespace Parsek
     {
         public Transform t;
         public ConverterLoopPose[] phases;
+        /// <summary>What the clip writes. The rest stays where the deploy clip left it: a radar's dish is
+        /// raised by one clip and turned by another that has rotation curves alone (DSEV's AE-35).</summary>
+        public LoopChannels written;
     }
 
     /// <summary>
@@ -1073,6 +1086,9 @@ namespace Parsek
         // The throttle-driven colour changers that write the same property of these materials
         // before throttleGlow in a frame, in frame order; null when it is the only one.
         public List<ThrottleGlowCurve> throttleGlowUnder;
+        // The throttle-driven colour changers that bring throttleGlow's colour to these materials
+        // when it does not list them itself; null when it does.
+        public List<ThrottleGlowCurve> throttleGlowCarriers;
     }
 
     /// <summary>What BuildNozzleGlows needs of a throttle-driven ModuleColorChanger.</summary>
@@ -1700,6 +1716,10 @@ namespace Parsek
         /// <summary>The paint the ghost carries (<see cref="IGhostPaintReader.LookKey"/>); null for a part no
         /// paint mod handles, or when the paint could not be made.</summary>
         public string paint;
+
+        /// <summary>The colours of Technicolor the ghost carries (<see cref="TechnicolorPaint.LookKey"/>); null
+        /// for a part that mod does not paint, or when they reached no mesh.</summary>
+        public string technicolor;
     }
 
     /// <summary>One <c>ModuleB9PartSwitch</c> module's subtype as the ghost builder resolved it

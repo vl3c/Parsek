@@ -180,8 +180,7 @@ moves to 5.2.
 
 Nothing about the timing of loops and routes: the questions of part B2 of `research/route-and-loop-edge-cases-2026-12-23.md` are answered (5.3). The
 questions asked later, when their step starts, are at the end of `plans/plan-one-launch-planner.md` section 6; those of the design review are in
-`plans/plan-design-review-2026-12-23.md`. One of them is about routes: how his words of 2026-12-29 on a pushed station ("up to 5 m/s changes and +/- 5km
-changes in orbital parameters AP/PE") become one limit, plan item 24.
+`plans/plan-design-review-2026-12-23.md`. The one about routes, the limit for a pushed station, is answered since 2026-12-29 (5.4); it goes on the simulator before it is built.
 
 ### 5.2 Replaced
 
@@ -322,17 +321,21 @@ Looped missions:
   goes back "to the original anchor". Full words: `route-and-loop-rules.md`, "The ship is always drawn".
 - 2026-12-25 18:56: a mission whose probe falls into Jool after its pass launches only every 11 to 12 years, because few launches lead back
   to that fall: "sounds right". A recorded fall stays a part of the loop (`route-and-loop-rules.md`, section 14, point 10).
+- 2026-12-29 20:55 his time, loops and routes, on a card: a probe or stage left in orbit at another planet turns with the arriving ship ("Yes, turn
+  them together"). Replaces his answer of 2026-12-19, which left dropped ships as they are until a flight needs it (`route-and-loop-rules.md`, section 8).
 
 ### 5.4 Supply routes
 
 - 2026-12-29, the design review (`plans/plan-design-review-2026-12-23.md`, his marks and comments, 17:23 to 17:45 his time):
   - What a route brought to a ship is taken out again when a rewind goes back to before it: "when we rewind, we restore the state of the ship at that
     particular moment - so if it was half empty, it goes back to being half empty, and requires the routes to play out to fill it back up". Built since
-    2026-10-07 for fuel and ore (design 10.6); stored parts still stay aboard, a fault (plan item 5).
+    2026-10-07 for fuel and ore and since 2026-12-29 for stored parts (design 10.6).
   - A base built later on the spot of a lost depot takes its route over: "yes, if we build something there, it can take the route cargo". As built.
   - A route comes back running after a plain rewind too, as after a Re-Fly: yes. Not built yet (plan item 15).
   - A flight that only took cargo is not offered as a route; routes that exist keep running: yes. Not built yet (plan item 23).
-  - A docking push must not stop a route: "docking pushes the station a bit - this is normal in gameplay". Not built yet (plan item 24).
+  - A docking push must not stop a route: "docking pushes the station a bit - this is normal in gameplay". Decided at 19:55 his time in a third document, after two analyses he asked for:
+    "A. Always 5 m/s, farther while the ship can reach". Pushes of up to 5 m/s in total never stop a route; beyond that it goes on while the ship can reach the station with at most 100 m/s;
+    farther off it waits. Loops use the same limit and never stop. Numbers, arguments and what was not taken: `route-and-loop-rules.md`, "When a station counts as moved". Simulator first, then the build (plan item 24).
 - 2026-12-27 19:56Z, on runs that fill a station's inventory with the same parts: "a cargo configurator for the supply route where we can
   select what we leave out of delivery - probably as a list with each item having a toggle.. and a number of inventory spaces that specific
   part can occupy!"
@@ -352,8 +355,10 @@ Looped missions:
   understand that this part of the mission stays re-fly-able, but it does not affect the supply route, its not part of it". Asked again with a
   recommendation to close Fly on the whole flight, 19:46: "no, read what i told you". Built the same day (design 5.3).
 - 2026-12-27 22:26 A ROUTE COMES BACK RUNNING AFTER A RE-FLY: asked whether a route that was running switches itself back on when the clock, after
-  a Re-Fly of the deorbit, reaches the route's creation again, and one he had paused stays paused: "yes" (design 10.6). The plain rewind: yes too, on
-  2026-12-29 (above); until that is built it still comes back paused.
+  a Re-Fly of the deorbit, reaches the route's creation again, and one he had paused stays paused: "yes" (design 10.6). 2026-12-29: the
+  same after a plain rewind (S7-G2 of the design review): yes. A stock revert follows the same rule.
+- 2026-12-29 A FLIGHT THAT ONLY TOOK CARGO: asked whether it stops being offered as a route, with the offer cut at the last delivery when only the
+  last stop loads, and routes that exist left alone (S8-G4 of the design review): yes (design 5.3). It replaces the pure pickup route of M3a for new routes.
 - Worked out from the 19:45 ruling, not his words: with several stops the run ends at the last undock the route uses; the part before that undock keeps the older
   refusal (Q17), because a Re-Fly there would change the run.
 - 2026-12-24 11:10: "we do not deliver crew; a route is defined by docking, transferring resources (not kerbals) and undocking; this is a clear

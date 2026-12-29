@@ -267,6 +267,30 @@ namespace Parsek.Tests
             Assert.Equal("section:Docked", g[docked.Index - 1].ClosedBy.ToString());
         }
 
+        // catches (G7, S11-G1): a docked stay in orbit drawn only up to the undock instead of as
+        // its whole ellipse, or a tug's orbit change while docked cutting nothing.
+        [Fact]
+        public void Build_DockedInOrbit_IsAStayWithItsFullEllipse()
+        {
+            MapLineGroup[] g = Groups(
+                Sec(ProfilePhaseKind.Orbit, 0, 1000, first: MapLineFixtures.InOrbit()),
+                Sec(ProfilePhaseKind.Docked, 1000, 9000, first: MapLineFixtures.InOrbit(),
+                    maneuvers: new[] { Man(ProfileBurnKind.OrbitChange, 5000, 5040, after: MapLineFixtures.InOrbit()) }),
+                Sec(ProfilePhaseKind.Transfer, 9000, 20000));
+            Assert.True(g.Length == 4, MapLineFixtures.Shape(g));
+            Assert.Equal(new double[] { 0, 1000, 5040, 9000 }, g.Select(x => x.StartUT).ToArray());
+            foreach (MapLineGroup docked in new[] { g[1], g[2] })
+            {
+                Assert.Equal(MapGroupRule.Docked, docked.Rule);
+                Assert.True(docked.HasStayElements, docked.ToString());
+                Assert.True(MapLineGroups.IsStayConic(docked, 700000, 0.01, 600000, 70000, 84159286));
+                Assert.Equal(MapArcClipMode.FullEllipse, MapLineGroups.ResolveArcClip(
+                    docked.StartUT, docked.EndUT, docked.StartUT + 1, docked, 1958, false, true).Mode);
+            }
+            // The path flown to the ground while docked is no ellipse.
+            Assert.False(MapLineGroups.IsStayConic(g[1], 500000, 0.4, 600000, 70000, 84159286));
+        }
+
         // catches (G2b): a burnless stay with a new stored conic drawn as one group, or the
         // same orbit stored twice (a recorder fragment) cut.
         [Fact]

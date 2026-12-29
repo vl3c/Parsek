@@ -90,6 +90,7 @@ namespace Parsek.Tests
             public void CleanVessel(ParsedCommand cmd) => Calls.Add("CleanVessel");
             public void CheatTeleport(ParsedCommand cmd) => Calls.Add("CheatTeleport");
             public void KrashPractice(ParsedCommand cmd) => Calls.Add("KrashPractice");
+            public void Alarms(ParsedCommand cmd) => Calls.Add("Alarms");
             public void MenusKey(ParsedCommand cmd) => Calls.Add("MenusKey");
             public void SetVesselOrbit(ParsedCommand cmd) => Calls.Add("SetVesselOrbit");
             public void TrackingStationTerminate(ParsedCommand cmd) => Calls.Add("TrackingStationTerminate");
@@ -242,6 +243,7 @@ namespace Parsek.Tests
         // AlarmJump: the stock alarm dialog's Jump exists in FLIGHT, at the Space Center and
         // in the Tracking Station (the non-FLIGHT branch saves and requests a FLIGHT load).
         [InlineData("AlarmJump", "RequiresVesselListScene")]
+        [InlineData("Alarms", "RequiresVesselListScene")]
         // LaunchSiteProbe: the editor-route row (EDITOR or SPACECENTER, checked by the executor).
         [InlineData("LaunchSiteProbe", "RequiresGameLoaded")]
         // PickUpFlag: a live kerbal and a live flag vessel (the EVA family row).
@@ -368,6 +370,7 @@ namespace Parsek.Tests
             fake.CleanVessel(cmd);
             fake.CheatTeleport(cmd);
             fake.KrashPractice(cmd);
+            fake.Alarms(cmd);
             fake.MenusKey(cmd);
             fake.SetVesselOrbit(cmd);
             fake.TrackingStationTerminate(cmd);

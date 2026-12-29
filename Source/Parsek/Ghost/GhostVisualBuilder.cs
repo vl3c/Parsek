@@ -736,9 +736,9 @@ namespace Parsek
         // Keyed by BOTH because the running clip is a different clip from the deploy clip on the
         // same part, and animationClipLengthCache is per-part last-write-wins — writing the running
         // length into that cache would corrupt the DEPLOY duration the S2 interpolation reads.
-        private static readonly Dictionary<string, (List<(string path, ConverterLoopPose[] phases)> samples,
+        private static readonly Dictionary<string, (List<(string path, ConverterLoopPose[] phases, LoopChannels written)> samples,
             float clipSeconds)> converterLoopSampleCache =
-            new Dictionary<string, (List<(string, ConverterLoopPose[])>, float)>();
+            new Dictionary<string, (List<(string, ConverterLoopPose[], LoopChannels)>, float)>();
 
         // Cache: partName(+anim) -> sampled 3-state ModuleAnimateHeat transform states
         private static readonly Dictionary<string, List<(string path,
@@ -1478,6 +1478,7 @@ namespace Parsek
 
             if (hasPartVariants)
             {
+                ApplyVariantNamesakeMaterials(modelRoot, cloneMap, partName, persistentId);
                 if (TryGetSelectedVariantTextureRules(prefab, partNode,
                     out string texVariantName, out List<VariantTextureRule> texRules))
                 {
@@ -1554,6 +1555,15 @@ namespace Parsek
                         ? "(isJettisoned=True in snapshot MODULE data)"
                         : "(stock flight-start rule: empty bottom node or hide override)"),
                     5.0);
+            }
+
+            // Technicolor's colours go on the materials all of the above has left on the part.
+            TechnicolorPaint colours = TechnicolorPaint.For(prefab, partNode);
+            if (colours != null && colours.Apply(partRoot.transform, partName, persistentId))
+            {
+                if (appliedSkin == null)
+                    appliedSkin = new GhostAppliedSkin();
+                appliedSkin.technicolor = colours.LookKey;
             }
 
             // The part's look is complete here, and nothing has moved yet.
@@ -1693,6 +1703,8 @@ namespace Parsek
                 AddGearSwivels(prefab, partNode, deployableInfo, modelRoot, cloneMap, persistentId, partName);
                 heatInfo = TryBuildModPartGlow(prefab, modelNode.transform, partName, persistentId);
             }
+            if (deployableInfo == null)
+                PoseSelfPlayedClips(prefab, modelRoot, cloneMap, partName, persistentId);
 
             // Detect ModuleAnimateHeat / FXModuleAnimateThrottle / FXModuleAnimateRCS visual states
             if (hasAnyHeatAnim)

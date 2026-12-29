@@ -211,6 +211,8 @@ RP_SIDECAR_BY_PRESET = {
     "chain-tip-recovery": None,
     # CI-9's chain-tip-dock tree: one committed two-recording tree, no RP.
     "chain-tip-dock": None,
+    # CI-16's depot and the docking mission: two committed trees, no RP.
+    "depot-docked-elsewhere": None,
     # CSB-1's chain-born-later tree: one committed two-recording tree, no RP.
     "chain-born-later": None,
     # LS-1's launch-site-claim tree: one committed two-recording tree, no RP.
@@ -236,6 +238,8 @@ RP_SIDECAR_BY_PRESET = {
     # TSS-3's two landed deliveries on one spot and two long planes 20 m apart: four committed
     # single-recording trees, no RP.
     "spawn-stack": None,
+    # H86's two ships 6 m apart beside the host's rover: two committed trees, no RP.
+    "base-modules": None,
     # CI-13's landed ship with a part no install has: one committed tree, no RP.
     "spawn-missing-part": None,
     # TSS-4's lander on Mun ground below zero altitude: one committed tree, no RP.
@@ -258,6 +262,8 @@ RP_SIDECAR_BY_PRESET = {
     "measured-stay-map": None,
     # FRM-5's Mun flight with an EVA in its transfer coast: one committed tree, no RP.
     "eva-coast-map": None,
+    # FRM-7's Mun flight that docks in its parking orbit and leaves joined: one committed tree, no RP.
+    "docked-pair-map": None,
     # PLH-1's placed part whose recording starts before its first sample: one committed tree, no RP.
     "placed-part-hold": None,
     # PLH-2's placed part whose recording ends Landed just above the terrain: one committed tree, no RP.
@@ -2507,7 +2513,10 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
     ts_intro_done = savepatch.declared_ts_intro_done(fixture)
     # `[[fixture.partPose]]`: where one part stands on its FLIGHTSTATE vessel.
     part_pose = savepatch.declared_part_pose(fixture)
-    if live_state or crew_inventory or part_inventory or part_pose or ts_intro_done:
+    # `windowRootParts = [pid]`: one key on the dock windows of a recording older than 1.0.
+    window_roots = savepatch.declared_window_root_parts(fixture)
+    if (live_state or crew_inventory or part_inventory or part_pose or window_roots
+            or ts_intro_done):
         sfs_path = os.path.join(target_save, "persistent.sfs")
         if not _is_strictly_inside(sfs_path, saves_dir) or not os.path.isfile(sfs_path):
             logger.error("Stage", "liveState: staged save %s has no readable "
@@ -2518,6 +2527,7 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
         crew_notes: List[str] = []
         part_notes: List[str] = []
         pose_notes: List[str] = []
+        root_notes: List[str] = []
         intro_notes: List[str] = []
         try:
             with open(sfs_path, "rb") as fh:
@@ -2529,6 +2539,8 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
             patched_text, part_notes = savepatch.apply_part_inventory(
                 patched_text, part_inventory)
             patched_text, pose_notes = savepatch.apply_part_pose(patched_text, part_pose)
+            patched_text, root_notes = savepatch.apply_window_root_parts(
+                patched_text, window_roots)
             patched_text, intro_notes = savepatch.apply_ts_intro_done(
                 patched_text, ts_intro_done)
             with open(sfs_path, "wb") as fh:
@@ -2549,6 +2561,8 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
             logger.info("Stage", "partInventory patched %s" % note)
         for note in pose_notes:
             logger.info("Stage", "partPose patched %s" % note)
+        for note in root_notes:
+            logger.info("Stage", "windowRootParts patched %s" % note)
         for note in intro_notes:
             logger.info("Stage", "trackingStationIntroDone patched %s" % note)
 

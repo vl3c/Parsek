@@ -784,7 +784,7 @@ namespace Parsek.TestCommands
                 : a.Skins == PartParitySkinSelection.Shaped
                     ? "each procedural part in each shape of PartParityShapeRules"
                 : a.Skins == PartParitySkinSelection.Painted
-                    ? "each part with a Textures Unlimited module in the paint of PartParityPaintRules"
+                    ? "each part a paint mod handles in the paint of PartParityPaintRules"
                     : "the base skin of each part only"));
         }
 

@@ -1,6 +1,7 @@
 # The mod packs' picture lanes gate, and four small repairs of the test tools
 
-No new lane. Nothing here is flown yet; the flights owed are at the end.
+No new lane. AST-1 to AST-4 and PP-141 flew green on it the same day (`2026-12-29_1600` to `_1629`); what
+else flew is below.
 
 - **65 picture lanes of mod packs are armed** (todo PARTPARITY-MOD-LANES-GREEN-ON-REAL-FAULTS). They
   only reported before and passed with real faults among their fails. Each label has a read list
@@ -20,5 +21,25 @@ No new lane. Nothing here is flown yet; the flights owed are at the end.
 - **Five save checks armed** (todo LANE-REVIEW-LEFTOVERS): DBR-1 and LFH-1 (`rewind` and structure),
   ASR-3, ASR-4 and ASR-8 (structure), each off two matching flights; all 60 bounds red when inverted.
 
-Owed: AST-1 to AST-4; PP-141, then its list; PP-34, PP-35, PP-53, PP-54 and PP-65, each once, then
-their lists. PP-55 stays report-only: its pulse engines flash out of step with their replays.
+- **PP-34, PP-53 and PP-54 armed too**, off their flights on 46a951369d (`2026-12-29_1654`, `_1715`,
+  `_1722`): PP-53 and PP-54 have no fail in 488 cases; PP-34 has four known ones of 536. Its 20 setup
+  faults are the pack's own depth masks, the same 20 as in both flights of 2026-12-23 (todo
+  BLUEDOG-DEPTH-MASKS-NOT-JUDGED). A 21st, the Strawman bus fairing, broke up a second after it was set
+  out, once in three flights: it is not excused, so a flight that loses it reads INVALID.
+- **PP-35 fell on the test, not on the replay**: the Voyager scan platform turns to the planet the ship is
+  at, and the sweep never told its ghosts which one that is (`PartParityStateDriver.TellPlanet` does now).
+  Flown on the fix (`2026-12-29_1952`, 13092e1cd9): the platform points the same way on part and replay. **PP-35 is
+  armed**: its list holds the known scan platform of the Mariner probe and a small patch of shading on the Voyager's.
+
+- **PP-66, PP-67 and PP-69 armed** (USI and MKS), off the flights of PR 4068, whose fails were read there. The
+  Orion's fails differ from flight to flight with the height of its plate, so its list holds those of both.
+
+- **PP-65 armed**, off `2026-12-29_1918` on 13092e1cd9: no fail in 28 cases. The 22 of 2026-12-25 were
+  plume meshes of unlit engines, which the sweep leaves out since 2026-12-28.
+
+- **PP-68 and PP-77 armed**, off `2026-12-29_1958` and `_2006` on 13092e1cd9: neither has a fail. PP-68's 14
+  habitats that could not be set up before are now. PP-77's list holds two things that move by themselves or
+  are known: a wisp of smoke of the radial jets at low power, and where the puffs of the mini-sub pod's 25
+  thrusters start.
+
+No flight is owed. PP-55 stays report-only: its pulse engines flash out of step with their replays.

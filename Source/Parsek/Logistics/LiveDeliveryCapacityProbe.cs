@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Parsek.Logistics
 {
@@ -593,9 +594,9 @@ namespace Parsek.Logistics
                 PartResource pr = p.Resources.Get(resourceName);
                 if (pr == null) continue;
                 // Capacity must match what the writer will actually fill —
-                // closed tanks and NO_FLOW resources are non-deliverable.
-                ResourceFlowMode mode = pr.info != null ? pr.info.resourceFlowMode : ResourceFlowMode.ALL_VESSEL;
-                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, mode)) continue;
+                // closed tanks and unmovable resources are non-deliverable.
+                bool moves = RouteOrchestrator.StockMovesResource(pr.info);
+                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, moves)) continue;
                 double free = pr.maxAmount - pr.amount;
                 if (free > 0.0) total += free;
             }
@@ -608,9 +609,9 @@ namespace Parsek.Logistics
             if (pv == null || pv.protoPartSnapshots == null) return 0.0;
             double total = 0.0;
 
-            // NO_FLOW is a per-resource definition — look it up once and
+            // Movable is a per-resource definition — look it up once and
             // either return 0 immediately or reuse the mode in the loop.
-            ResourceFlowMode mode = RouteOrchestrator.LookupResourceFlowMode(resourceName);
+            bool moves = RouteOrchestrator.StockMovesResource(resourceName);
 
             for (int i = 0; i < pv.protoPartSnapshots.Count; i++)
             {
@@ -624,7 +625,7 @@ namespace Parsek.Logistics
                     if (!string.Equals(prs.resourceName, resourceName, StringComparison.Ordinal)) continue;
                     // Mirror the writer-side gate so probe capacity and
                     // actual transferable stay symmetric.
-                    if (!RouteOrchestrator.ShouldDeliverToResource(prs.flowState, mode)) continue;
+                    if (!RouteOrchestrator.ShouldDeliverToResource(prs.flowState, moves)) continue;
                     double free = prs.maxAmount - prs.amount;
                     if (free > 0.0) total += free;
                 }
@@ -723,10 +724,22 @@ namespace Parsek.Logistics
         /// </summary>
         private static int ResolveUnloadedSlotCountFallback(ProtoPartSnapshot pps, int moduleIndex)
         {
+            return ResolvePrefabSlotCount(pps?.partName, pps?.partInfo, moduleIndex);
+        }
+
+        /// <summary>The same count for a part known by name only (a vessel snapshot that is not in the game yet).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static int ResolvePrefabSlotCount(string partName, int moduleIndex)
+        {
+            return ResolvePrefabSlotCount(partName, null, moduleIndex);
+        }
+
+        private static int ResolvePrefabSlotCount(string partName, AvailablePart partInfo, int moduleIndex)
+        {
             const int stockDefault = 9;
             try
             {
-                AvailablePart ap = pps.partInfo ?? PartLoader.getPartInfoByName(pps.partName);
+                AvailablePart ap = partInfo ?? PartLoader.getPartInfoByName(partName);
                 Part prefab = ap != null ? ap.partPrefab : null;
                 if (prefab == null || prefab.Modules == null) return stockDefault;
                 // Proto module order mirrors the prefab module order, so the
@@ -747,7 +760,7 @@ namespace Parsek.Logistics
             catch (Exception ex)
             {
                 ParsekLog.Verbose(Tag,
-                    $"ResolveUnloadedSlotCountFallback(part={pps?.partName ?? "<none>"}) threw " +
+                    $"ResolveUnloadedSlotCountFallback(part={partName ?? "<none>"}) threw " +
                     $"{ex.GetType().Name}: {ex.Message}; assuming {stockDefault.ToString(IC)}");
                 return stockDefault;
             }

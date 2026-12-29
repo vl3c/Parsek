@@ -70,6 +70,8 @@ phase away-drives-load
 call ParsekScenario.LoadAwayDrives
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
+phase alarm-ships-load
+call ParsekScenario.LoadAlarmShips
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -274,6 +276,8 @@ phase away-drives-load
 call ParsekScenario.LoadAwayDrives
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
+phase alarm-ships-load
+call ParsekScenario.LoadAlarmShips
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -392,6 +396,8 @@ phase away-drives-load
 call ParsekScenario.LoadAwayDrives
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
+phase alarm-ships-load
+call ParsekScenario.LoadAlarmShips
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -579,6 +585,8 @@ phase away-drives-load
 call ParsekScenario.LoadAwayDrives
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
+phase alarm-ships-load
+call ParsekScenario.LoadAlarmShips
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -769,6 +777,8 @@ phase away-drives-load
 call ParsekScenario.LoadAwayDrives
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
+phase alarm-ships-load
+call ParsekScenario.LoadAlarmShips
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -973,6 +983,8 @@ phase away-drives-load
 call ParsekScenario.LoadAwayDrives
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
+phase alarm-ships-load
+call ParsekScenario.LoadAlarmShips
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -1161,6 +1173,8 @@ phase away-drives-load
 call ParsekScenario.LoadAwayDrives
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
+phase alarm-ships-load
+call ParsekScenario.LoadAlarmShips
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over

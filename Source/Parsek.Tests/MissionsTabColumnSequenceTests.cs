@@ -616,6 +616,21 @@ namespace Parsek.Tests
             throw new InvalidOperationException(where + ": unbalanced horizontal groups");
         }
 
+        // catches: a period worked out on its own beside a countdown read from the loop: the cell showed
+        // the body's turn, or what 20 copies at once would need, for a loop that flies one ship at a time.
+        [Fact]
+        public void ThePeriodCellShowsTheLaunchesTheCountdownCounts()
+        {
+            string prepared = ReadPreparedSource();
+            string cell = MethodBody(prepared, "DrawMissionLoopPeriodCell");
+            Assert.DoesNotContain("Solution.P", cell);
+            Assert.DoesNotContain("ComputeEffectiveLaunchCadence", cell);
+            Assert.DoesNotContain("autoLoopIntervalSeconds", cell);
+            string solve = MethodBody(prepared, "ComputeMissionPeriodicity");
+            Assert.Contains("ComputeNextRelaunchUT(GetLoopUnitSet(), unit, nowUT)", solve);
+            Assert.Contains("LaunchIntervalSeconds(GetLoopUnitSet(), unit)", solve);
+        }
+
         private static string MethodBody(string prepared, string method)
         {
             var sig = new Regex(@"\b" + Regex.Escape(method) + @"\s*\([^;{}]*\)\s*\{",

@@ -329,7 +329,7 @@ namespace Parsek.TestCommands
             //   PartAction button=undock|decouple|controlfrom|deploy|retract|startconverter|
             //     stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff
             //     (later also activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|
-            //     breakpanel|breakwheel|takedata|collectall|takeall|menu event=<event name>)
+            //     breakpanel|breakwheel|takedata|collectall|takeall|wildbluetransmit|menu event=<event name>)
             //     [part=] [converter=] [all=true] [pid=] presses one button of one part's stock
             //     right-click menu (all=true: every candidate)
             //     (ModuleDockingNode.Undock, ModuleDecouplerBase.Decouple,
@@ -549,6 +549,10 @@ namespace Parsek.TestCommands
             // lane KRASH-1). Contract on TestCommandKrashPractice; TWO-PHASE, RequiresGameLoaded
             // (the executor refuses the wrong scene), 240 s, world-mutating.
             "KrashPractice",
+            // Alarms. ADDITIVE (80 -> 81 implemented, reserved unchanged at 4): alarms of the
+            // stock Alarm Clock added, deleted and read (lanes RF-34 to RF-36). Contract on
+            // TestCommandAlarms; SINGLE-PHASE, RequiresVesselListScene, world-mutating.
+            "Alarms",
         };
 
         // Reserved (recognized, not implemented in v1): 4 verbs.

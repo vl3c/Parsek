@@ -1204,6 +1204,75 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// Whether an open Unfinished Flight is one the player has to look at, and so is listed
+        /// (owner ruling 2026-12-29, rewind design 1.9): it crashed, it is still falling, or its
+        /// landing is only Parsek's prediction. A ship left in orbit or on its way out of its
+        /// body's pull needs nothing: its slot stays open, and Fly and Seal are on its own row.
+        /// This decides only what is listed. Whether a slot is open, keeps its rewind point and
+        /// can be flown is <see cref="TryQualify"/>'s to say, so nothing may be closed by this.
+        /// Call it for a recording <see cref="EffectiveState.IsUnfinishedFlight(Recording)"/>
+        /// admits.
+        /// </summary>
+        internal static bool NeedsAttention(Recording rec, ChildSlot slot, RewindPoint rp)
+        {
+            // Asked first: a Re-Fly that replaced this row's ending is what the row stands for,
+            // also when the replaced ending would qualify by itself.
+            Recording reFlight;
+            Recording subject = HoldsOpenReFlight(rec, slot, rp, out reFlight) ? reFlight : rec;
+            // The ending TryQualify judged: the same head and the same walk.
+            Recording ending = EffectiveState.WalkSlotVessel(
+                ResolveSlotStretchHead(subject, slot, null), null,
+                followOwnEvaBoard: true, collectDetail: false)?.Tip;
+
+            string reason;
+            bool listed = EndingNeedsAttention(ending, slot != null && slot.Stashed, out reason);
+            string recId = rec?.RecordingId ?? "<no-id>";
+            string verdict = $"UnfinishedFlightListed={(listed ? "true" : "false")} rec={recId} reason={reason} " +
+                $"terminal={(ending?.TerminalStateValue.HasValue == true ? ending.TerminalStateValue.Value.ToString() : "<none>")} " +
+                $"ending={ending?.RecordingId ?? "<none>"} rp={rp?.RewindPointId ?? "<no-rp>"} " +
+                $"slot={ResolveSlotListIndexByReference(rp, slot)}";
+            ParsekLog.VerboseOnChange(Tag, $"uf-listed-{recId}", verdict, verdict);
+            return listed;
+        }
+
+        /// <summary>
+        /// The rule of <see cref="NeedsAttention"/> over the ending alone. A slot an older version
+        /// stashed stays listed whatever its ending: the player put it there. An ending that
+        /// cannot be read is listed, so no flight goes missing.
+        /// </summary>
+        internal static bool EndingNeedsAttention(Recording ending, bool stashed, out string reason)
+        {
+            if (stashed)
+            {
+                reason = "stashed";
+                return true;
+            }
+            TerminalState? terminal = ending?.TerminalStateValue;
+            if (!terminal.HasValue)
+            {
+                reason = "endingUnknown";
+                return true;
+            }
+            if (terminal.Value == TerminalState.Destroyed)
+            {
+                reason = "crashed";
+                return true;
+            }
+            if (IsPredictedTouchdown(ending))
+            {
+                reason = PredictedTouchdownReason;
+                return true;
+            }
+            if (terminal.Value == TerminalState.SubOrbital && !EscapingEnding.Is(ending))
+            {
+                reason = "falling";
+                return true;
+            }
+            reason = terminal.Value == TerminalState.SubOrbital ? "escaping" : "safe";
+            return false;
+        }
+
         /// <summary>True when a merged Re-Fly replaced the ending that the recording's own walk
         /// reads.</summary>
         private static bool OwnEndingWasReplaced(

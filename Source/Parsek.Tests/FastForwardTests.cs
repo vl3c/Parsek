@@ -155,7 +155,7 @@ namespace Parsek.Tests
             var rec = MakeFutureRecording();
             string reason;
             Assert.False(RewindLauncher.CanFastForward(rec, out reason, isRecording: true));
-            Assert.Equal("Stop recording before fast-forwarding", reason);
+            Assert.Equal("Leave the flight first, then fast-forward", reason);
         }
 
         [Fact]

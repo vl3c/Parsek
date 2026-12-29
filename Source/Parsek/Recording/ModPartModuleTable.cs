@@ -195,11 +195,12 @@ namespace Parsek
         internal bool builtPanels;
         /// <summary>Light rows with lamps of their own instead of one lit transform.</summary>
         internal ModLampRow[] lamps;
-        /// <summary>Lamp rows: the only part, by runtime name, whose modules of this name are lamps. Null
-        /// for every part.</summary>
+        /// <summary>Lamp rows: the only parts, by runtime name and '|' between two, whose modules of this name
+        /// are lamps. Null for every part.</summary>
         internal string lampPartName;
 
-        internal bool IsLampOf(string partName) => lampPartName == null || lampPartName == partName;
+        internal bool IsLampOf(string partName)
+            => lampPartName == null || partName != null && Array.IndexOf(lampPartName.Split('|'), partName) >= 0;
 
         internal float StowedTime => deployedTime >= 0.5f ? 0f : 1f;
 
@@ -380,7 +381,16 @@ namespace Parsek
     internal sealed class ModSpinBodyRow
     {
         internal string transformName;
+        /// <summary>The config fields naming the transform and its axis, instead of <see cref="transformName"/>
+        /// and Z.</summary>
+        internal string transformField, axisField;
+        /// <summary>Times the config fields <see cref="rateField"/> and <see cref="shareField"/> where there are any.</summary>
         internal float degreesPerSecond;
+        internal string rateField, shareField;
+        /// <summary>The config field with the share of the gap to its rate the module closes each second, times
+        /// <see cref="shareField"/>. The ghost's even ramp has the slope at which the two come out at one
+        /// angle: half that share of the rate.</summary>
+        internal string closeField;
         /// <summary>Degrees per second gained or lost each second.</summary>
         internal float acceleration;
         /// <summary>Turns about its own Y instead of Z.</summary>
@@ -440,6 +450,7 @@ namespace Parsek
         internal const string FlexoTubeModuleName = "FlexoTube";
         /// <summary>Orbital Material Science's exposure lab: a platform that folds out and a robot arm.</summary>
         internal const string MepLabModuleName = "MEP_Module";
+        internal const string ElevatorModuleName = "WBIElevator";
 
         internal static readonly ModPartModuleRow[] Rows =
         {
@@ -869,11 +880,74 @@ namespace Parsek
             {
                 moduleName = KerbetrotterLight, family = ModPartStateFamily.Lamp, stateField = "animState",
             },
-            // The rover's airlock switches its windows and its tail lamps with one stock module each.
+            // A second lamp a stock module switches: the rover airlock's tail lamps beside its windows, the
+            // Spyglass's windows beside its spotlight.
             new ModPartModuleRow
             {
                 moduleName = ColorChangerModuleName, family = ModPartStateFamily.Lamp, stateField = "animState",
-                lampPartName = "Lynx.RearAirlock",
+                lampPartName = "Lynx.RearAirlock|WBI.Spyglass",
+            },
+            // Wild Blue Industries (MOLE 1.31, Pathfinder 1.45, Mk-33 1.3), the same classes in two libraries.
+            // Skins, engine mounts and hatches: one group of several, chosen in the editor or on the part.
+            ChoiceRow(WildBlueMeshHelper, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "selectedObject", transformField = "objects",
+                semicolonGroups = true, firstMatch = true,
+            }),
+            // Crew tubes, a depot's dome, logo panels: all of the listed objects or none.
+            ChoiceRow(WildBlueMeshToggle, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "meshesVisible", transformField = "objects",
+                oneGroup = true, semicolonGroups = true, firstMatch = true,
+            }),
+            ChoiceRow("WBIConvertibleStorage", LogoPanels()),
+            ChoiceRow("WBIResourceSwitcher", LogoPanels()),
+            // Name tags, deck numbers and mission patches.
+            ChoiceRow(WildBlueNameTag, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "isVisible", transformField = "nameTagTransforms",
+                oneGroup = true, semicolonGroups = true,
+            }),
+            // A fuel tank that becomes a workshop, and back.
+            ChoiceRow(WetWorkshop, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "isDeployed", transformField = "managedObjects",
+                oneGroup = true, restObjectsField = "fuelTankMesh", moreObjectsField = "workshopMesh",
+            }),
+            // The Skylab solar panel, left or right handed. It opens as a stock panel does.
+            ChoiceRow(MirroredSolarPanel, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "primaryPanelIndex", transformField = "panels",
+                semicolonGroups = true,
+            }),
+            // Pathfinder's smoke pipe: the only one of its base class whose config lets it unfold.
+            new ModPartModuleRow
+            {
+                moduleName = CoolingTower, family = ModPartStateFamily.Deploy, stateField = "isDeployed",
+                clipField = "animationName", startMarked = true, ownClip = true,
+                pressEvent = "ToggleInflation",
+            },
+            ChoiceRow(CoolingTower, new ModPoseRow
+            {
+                kind = ModPoseKind.Emit, targetField = "isCooling", onlyWhileFlag = "isDeployed",
+                transformField = "animationName",
+            }),
+            WildBlueLampRow("WBILight"),
+            WildBlueLampRow("WBIGaslight"),
+            WildBlueLampRow("MOLEModuleLight"),
+            // Mk-33's landing light without Wild Blue's own library: the switch is off once the clip was
+            // sent to its lit end (ModuleAnimateGeneric.Toggle, decompiled). On any other part this module
+            // is no lamp.
+            new ModPartModuleRow
+            {
+                moduleName = "ModuleAnimateGeneric", family = ModPartStateFamily.Lamp, stateField = "animSwitch",
+                onValue = "False", offValue = "True", clipField = "animationName", lampPartName = Mk33Gears,
+            },
+            // Its brake light, which stock lights while the brakes are pressed and does not save.
+            new ModPartModuleRow
+            {
+                moduleName = StatusLight, family = ModPartStateFamily.Lamp, stateField = "IsOn",
+                lampPartName = Mk33Gears,
             },
             // Ferram Aerospace Research's control surface, which its configs put in the place of
             // most parts' ModuleControlSurface. The target is a flap's step or a spoiler's brake angle with the side of
@@ -947,6 +1021,81 @@ namespace Parsek
                     },
                 },
             },
+            // KerbalActuators' joints (Buffalo 2, DSEV, Airships): engine pods, crane and arm. A held
+            // button moves the target a little every frame, hence the step.
+            new ModPartModuleRow
+            {
+                moduleName = "WBIRotationController", family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Euler, targetField = "targetAngle", standField = "currentRotationAngle",
+                        movingField = "state", standingText = "Locked", transformField = "rotationMeshName",
+                        axisField = "rotationMeshAxis", rateField = "rotationDegPerSec", leftFlag = "mirrorRotation",
+                        round = true, roundMinField = "minRotateAngle", roundMaxField = "maxRotateAngle",
+                        step = 10f, settleSeconds = 0.25,
+                    },
+                },
+            },
+            new ModPartModuleRow
+            {
+                moduleName = "WBITranslationController", family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Shift, targetField = "targetPosition", standField = "currentPosition",
+                        movingField = "movementState", standingText = "Locked", transformField = "meshTransformName",
+                        axisField = "movementAxis", rateField = "velocityMetersPerSec",
+                        step = 0.25f, settleSeconds = 0.25,
+                    },
+                },
+            },
+            // Airships' cargo lift. The floor keeps no target and does not save where it hangs. Its speed
+            // follows a slider; the ghost goes at full speed from step to step.
+            new ModPartModuleRow
+            {
+                moduleName = ElevatorModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Shift, targetField = "travelDistance", transformField = "elevatorTransformName",
+                        sign = -1f, rateField = "maxElevatorSpeed", step = 0.5f, settleSeconds = 0.25,
+                    },
+                },
+            },
+            // DSEV's rings. The counterweight turns the other way, and closes its gap faster, by the multiplier.
+            new ModPartModuleRow
+            {
+                moduleName = "WBICentrifuge", family = ModPartStateFamily.Spin, stateField = "rotationState",
+                onValue = "2|3", offValue = "0|1|4|5|6", spinBodies = new[]
+                {
+                    new ModSpinBodyRow
+                    {
+                        transformField = "centrifugeName", axisField = "rotationAxis", degreesPerSecond = 6f,
+                        rateField = "rotationsPerMinute", closeField = "centrifugeAcceleration",
+                    },
+                    new ModSpinBodyRow
+                    {
+                        transformField = "counterTorqueName", axisField = "rotationAxis", degreesPerSecond = -6f,
+                        rateField = "rotationsPerMinute", closeField = "centrifugeAcceleration",
+                        shareField = "counterTorqueSpeedMultiplier",
+                    },
+                },
+            },
+            // Airships' gas turbine turns its fan by the field's degrees each physics tick: the lower of its
+            // two rates here, since the throttle behind the other is not recorded for it.
+            new ModPartModuleRow
+            {
+                moduleName = "WBIGasTurbine", family = ModPartStateFamily.Spin, stateField = "turbineStateID",
+                onValue = "1|2|3", offValue = "0", spinBodies = new[]
+                {
+                    new ModSpinBodyRow
+                    {
+                        transformField = "turbineTransformName", axisField = "turbineAxis", degreesPerSecond = 50f,
+                        rateField = "turbineMinRPS",
+                    },
+                },
+            },
         };
 
         private const string MepLabStateField = "MEPlabState";
@@ -991,6 +1140,15 @@ namespace Parsek
         /// <summary>Turns a hover engine's rotors or a boat's propeller with the engine's power.</summary>
         internal const string KerbetrotterRotor = "ModuleKerbetrotterEngineAnimation";
 
+        internal const string WildBlueMeshHelper = "WBIMeshHelper";
+        internal const string WildBlueMeshToggle = "WBIMeshToggle";
+        internal const string WildBlueNameTag = "WBINameTag";
+        internal const string WetWorkshop = "WBIWetWorkshop";
+        internal const string MirroredSolarPanel = "WBIModuleMirroredSolarPanel";
+        internal const string CoolingTower = "WBICoolingTower";
+        internal const string StatusLight = "ModuleStatusLight";
+        private const string Mk33Gears = "wbiMk33NoseGear|wbiMk33MainGear";
+
         // Near Future Aeronautics and Launch Vehicles.
         internal const string MultiStateEngineModuleName = "ModuleMultiStateEngine";
         internal const string AnimatedEngineModuleName = "AnimatedEngine";
@@ -1004,7 +1162,8 @@ namespace Parsek
         internal const string AdjustableLegModuleName = "ModuleAdjustableLeg";
         /// <summary>The emissive alpha of a HeatGlow row's Medium state (its events fire at 0.4 and 0.8).</summary>
         internal const float GlowMediumAlpha = 0.5f;
-        /// <summary>The recorded engine power from which <c>WBIPropSpinner</c> shows the blurred disc.</summary>
+        /// <summary>The recorded engine power from which <c>WBIPropSpinner</c> shows the blurred disc, when its
+        /// config names none.</summary>
         internal const float PropBlurPower = 0.3f;
 
         internal static readonly ModEngineClipRow[] EngineClipRows =
@@ -1060,6 +1219,19 @@ namespace Parsek
 
         private static ModPartModuleRow ChoiceRow(string moduleName, ModPoseRow pose)
             => new ModPartModuleRow { moduleName = moduleName, family = ModPartStateFamily.Pose, poses = new[] { pose } };
+
+        private static ModPoseRow LogoPanels() => new ModPoseRow
+        {
+            kind = ModPoseKind.Show, targetField = "decalsVisible", transformField = "logoPanelTransforms",
+            oneGroup = true,
+        };
+
+        // On from the press; the clip then brightens the lens and, on some models, the lights.
+        private static ModPartModuleRow WildBlueLampRow(string moduleName) => new ModPartModuleRow
+        {
+            moduleName = moduleName, family = ModPartStateFamily.Lamp, stateField = "isDeployed",
+            clipField = "animationName",
+        };
 
         private static ModPartModuleRow UniversalStorageScienceRow(string moduleName, ModClipRow[] clips)
             => new ModPartModuleRow
@@ -1250,11 +1422,16 @@ namespace Parsek
             return index;
         }
 
-        /// <summary>Whether the table covers the module; false for every stock module. A row for one part
-        /// alone (<see cref="ModPartModuleRow.lampPartName"/>) does not count, so no pod is looked at for
-        /// it: that part carries another covered module.</summary>
-        internal static bool Covers(string moduleName)
-            => Array.Exists(RowsOf(moduleName), r => r.lampPartName == null);
+        /// <summary>Whether the table covers the module; false for every stock module. A row for named parts
+        /// alone (<see cref="ModPartModuleRow.lampPartName"/>) counts on those only, so no pod is looked at
+        /// for it.</summary>
+        internal static bool Covers(string moduleName, string partName = null)
+            => Array.Exists(RowsOf(moduleName), r => r.lampPartName == null || r.IsLampOf(partName));
+
+        /// <summary>Whether a covered module's stock state, if its class has one, is a row's to read:
+        /// <c>WBIModuleMirroredSolarPanel</c> has a pose row and opens and breaks as a stock panel.</summary>
+        internal static bool CoversMoreThanPoses(string moduleName)
+            => Covers(moduleName) && Array.Exists(RowsOf(moduleName), r => r.family != ModPartStateFamily.Pose);
 
         /// <summary>The rows of a module name, one per family.</summary>
         internal static ModPartModuleRow[] RowsOf(string moduleName)
@@ -1291,7 +1468,13 @@ namespace Parsek
                         row.poses[i].otherReachFlag, row.poses[i].otherReachSecondsField, row.poses[i].steerRangeField,
                         row.poses[i].steerPitchField, row.poses[i].steerYawField, row.poses[i].steerRollField,
                         row.poses[i].unsetFlag, row.poses[i].unsetGate,
-                        row.poses[i].groupField, row.poses[i].foldedField);
+                        row.poses[i].groupField, row.poses[i].foldedField,
+                        row.poses[i].restObjectsField, row.poses[i].moreObjectsField,
+                        row.poses[i].standField, row.poses[i].movingField, row.poses[i].roundMinField,
+                        row.poses[i].roundMaxField);
+                for (int i = 0; row.spinBodies != null && i < row.spinBodies.Length; i++)
+                    AddMembers(members, row.spinBodies[i].transformField, row.spinBodies[i].axisField,
+                        row.spinBodies[i].rateField, row.spinBodies[i].shareField, row.spinBodies[i].closeField);
             }
             if (TryGetEngineClipRow(moduleName, out ModEngineClipRow engine)) AddMembers(members, engine.clipField);
             return members;
@@ -1476,13 +1659,24 @@ namespace Parsek
             return true;
         }
 
-        /// <summary>A vector config field, unrounded; false when it is missing or no vector.</summary>
+        /// <summary>A vector config field, unrounded, or a text field "x,y,z"; false when it is missing or
+        /// neither.</summary>
         internal static bool TryReadVector(object instance, string name, out UnityEngine.Vector3 value)
         {
             value = default(UnityEngine.Vector3);
             ModPartMember member = Resolve(instance, name);
-            if (member?.field == null || !(member.field.GetValue(instance) is UnityEngine.Vector3 read)) return false;
-            value = read;
+            object raw = member?.field?.GetValue(instance);
+            if (raw is UnityEngine.Vector3 read)
+            {
+                value = read;
+                return true;
+            }
+            string[] parts = (raw as string)?.Split(',');
+            if (parts == null || parts.Length != 3) return false;
+            var numbers = new float[3];
+            for (int i = 0; i < 3; i++)
+                if (!float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out numbers[i])) return false;
+            value = new UnityEngine.Vector3(numbers[0], numbers[1], numbers[2]);
             return true;
         }
 

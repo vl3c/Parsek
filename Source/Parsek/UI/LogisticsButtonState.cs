@@ -35,5 +35,15 @@ namespace Parsek
             }
             return false;
         }
+
+        internal const string NormalTooltip = "Supply routes that repeat a delivery you already flew.";
+        internal const string BrokenTooltip = "A supply route cannot deliver. Open to see which one.";
+
+        /// <summary>
+        /// The button's hover: the reason of the red colour while it is red, else what the window
+        /// is for (owner, 2026-12-29). <paramref name="red"/> is the value that tints the button,
+        /// so the colour and its reason never differ. Pure.
+        /// </summary>
+        internal static string Tooltip(bool red) => red ? BrokenTooltip : NormalTooltip;
     }
 }

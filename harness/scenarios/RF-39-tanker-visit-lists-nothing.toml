@@ -1,0 +1,161 @@
+schema = 1
+id = "RF-39-tanker-visit-lists-nothing"
+tier = "operator"
+# =====================================================================================
+# RF-39: A TANKER LEAVES A STATION, THE PLAYER STAYS WITH EITHER ONE: NOTHING IS LISTED.
+# Owner ruling 2026-12-29 (rewind design 1.9). Flown green 2026-12-29
+# (2026-12-29_2046, 102 s). Its first flight was red (2026-12-29_2027): act B's load kept act A's flight, because it was not the player's load.
+#
+# In gameplay terms: a tanker undocks from a station and both stay in orbit. Before the ruling the
+# half the player did not fly stood under Unfinished Flights although nothing was wrong with it.
+# Act A ends the flight on the station, act B switches to the tanker first. In both the list is
+# empty, and the tanker's own row still offers Fly and Seal.
+#
+# HOST AND SPLIT: SWL-3's (`lab-lko-tender-rcs`): the LABX Orbital Lab with an RCS probe tender on
+# two PreAttached Clamp-O-Tron Jr ports; one PartAction undock at the save's clock, UT 355.8. Slot 0
+# of the rewind point is the lab, slot 1 the tender. Act B's switch is GS-3's map click.
+# RED ON THE OLD BUILD: no `UnfinishedFlightListed=` line, and the Timeline calls the tender an
+# Unfinished Flight.
+#
+# FAST-LANE CHECKLIST: 1 SWL-3 flies the undock but opens no window and never ends on the tender.
+# 2 explicit UTs. 3 dwells of 15 s and 10 s. 4, 5 none. 6 seam steps only. 7 the count is of files,
+# act A's two and act B's three (the lab, the tender, the piece flown after the switch). 8
+# operator by the calibration discipline. 9 flight_efficiency.py after the first green flight.
+# Wall time estimate: 3 minutes.
+# =====================================================================================
+description = "A tanker undocks from a station in low Kerbin orbit and both stay there; whether the player ends the flight on the station or on the tanker, Unfinished Flights lists nothing, the rewind point is kept, and the tanker's own row still offers Fly and Seal."
+instanceProfile = "stock-minimal"
+tags = ["RF-39", "rewind", "refly", "unfinished-flights", "undock", "docking-port", "stock-click", "switch-segment", "ui", "scene-ksc"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rf39-before" },                         expect = "OK", budget = 120 },
+  # ---- act A: the player stays with the station ----
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "undock" },                            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "372", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop and discard it.
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rf39-station" },                            expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "rf39-station", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "station",   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf39-station-reloaded-${station.count}-${station.rp0slot1open}-end" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "complexity", mode = "advanced" },         expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                 expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "missions" },             expect = "OK" },
+  { cmd = "UiAction",       args = { op = "rect", window = "missions", x = "0", y = "8", w = "1272", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "tab", window = "missions", tab = "recordings" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "expand", window = "missions", key = "all" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf39-station-recordings" },          expect = "OK" },
+  { cmd = "DumpGuiTree",    args = { label = "rf39-station-recordings" },             expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },             expect = "OK" },
+  { cmd = "UiAction",       args = { op = "tab", window = "timeline", tab = "refly" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf39-station-timeline" },            expect = "OK" },
+  { cmd = "DumpGuiTree",    args = { label = "rf39-station-timeline" },               expect = "OK" },
+  { cmd = "UiAction",       args = { op = "find", window = "timeline", text = "Fly" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "find", window = "timeline", text = "Separation: LABX Orbital Lab Probe" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf39-station-read" },                 expect = "OK" },
+  # ---- act B: the same undock, then to the tanker ----
+  # playerLoad: the player loading a save, which puts back that save alone. The plain verb is an
+  # in-session load and keeps act A's committed flight (design-load-restores-the-save.md 4.1).
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "rf39-before", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf39-act-b" },                         expect = "OK" },
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "372", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${und.newPid}" },              expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "382", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop and discard it.
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rf39-tanker" },                            expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "rf39-tanker", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "tanker",    expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf39-tanker-reloaded-${tanker.count}-${tanker.rp0slot1open}-end" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "complexity", mode = "advanced" },         expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                 expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "missions" },             expect = "OK" },
+  { cmd = "UiAction",       args = { op = "rect", window = "missions", x = "0", y = "8", w = "1272", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "tab", window = "missions", tab = "recordings" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "expand", window = "missions", key = "all" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf39-tanker-recordings" },           expect = "OK" },
+  { cmd = "DumpGuiTree",    args = { label = "rf39-tanker-recordings" },              expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },             expect = "OK" },
+  { cmd = "UiAction",       args = { op = "tab", window = "timeline", tab = "refly" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf39-tanker-timeline" },             expect = "OK" },
+  { cmd = "DumpGuiTree",    args = { label = "rf39-tanker-timeline" },                expect = "OK" },
+  { cmd = "UiAction",       args = { op = "find", window = "timeline", text = "Fly" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "find", window = "timeline", text = "Separation: LABX Orbital Lab Probe" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf39-tanker-read" },                  expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["switch-segment"]
+D9  = ["rewind-to-separation"]
+D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 5, max = 5 }
+
+[expectations.logContracts]
+required = [
+  "CommitTree promoted rec=[0-9a-f]{32} vessel='LABX Orbital Lab Probe' slot=1 rp=rp_[0-9a-f]{32} reason=stableLeafUnconcluded to CommittedProvisional[\\s\\S]*?MISSIONMARK label=rf39-station-reloaded-1-true-end ",
+  # Act A: the tanker is open and not listed; its row and its Timeline row carry Fly.
+  "MISSIONMARK label=rf39-station-reloaded-(?:(?!MISSIONMARK )[\\s\\S])*?Re-Fly #[0-9]+ \"LABX Orbital Lab Probe\": showing Fly and Seal on a safely ended ship",
+  "MISSIONMARK label=rf39-station-reloaded-(?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=timeline text=Fly ctrl=\\w+ match=exact matches=1 (?:(?!MISSIONMARK )[\\s\\S])*?text=[^\\r\\n]*Separation: LABX Orbital Lab Probe[^\\r\\n]* ctrl=\\w+ match=\\w+ matches=1 [\\s\\S]*?MISSIONMARK label=rf39-station-read ",
+  # Act B starts from the save alone, without act A's flight.
+  "MISSIONMARK label=rf39-station-read [\\s\\S]*?Load classified: early=Cold refined=Cold scene=FLIGHT [^\\r\\n]*coldReason=save-file saveFileLoad=true [\\s\\S]*?MISSIONMARK label=rf39-act-b ",
+  # Flown on by the player, still open, still not listed.
+  "MISSIONMARK label=rf39-act-b [\\s\\S]*?switchclick complete site=map [^\\r\\n]*targetName=LABX Orbital Lab Probe [\\s\\S]*?MISSIONMARK label=rf39-tanker-reloaded-1-true-end ",
+  "MISSIONMARK label=rf39-tanker-reloaded-(?:(?!MISSIONMARK )[\\s\\S])*?Re-Fly #[0-9]+ \"LABX Orbital Lab Probe\": showing Fly and Seal on a safely ended ship",
+  "MISSIONMARK label=rf39-tanker-reloaded-(?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=timeline text=Fly ctrl=\\w+ match=exact matches=1 (?:(?!MISSIONMARK )[\\s\\S])*?text=[^\\r\\n]*Separation: LABX Orbital Lab Probe[^\\r\\n]* ctrl=\\w+ [\\s\\S]*?MISSIONMARK label=rf39-tanker-read ",
+  "UnfinishedFlightListed=false rec=\\S+ reason=safe terminal=Orbiting ending=\\S+ rp=rp_[0-9a-f]{32} slot=1\\b",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction (?:rejected|error|failed)",
+  "warptout refused",
+  "Reaped rp=",
+  "UnfinishedFlightListed=\\S+ rec=\\S+ reason=endingUnknown",
+  "switchclick (?:rejected|refused|failed)",
+  # THE SUBJECT: anything listed, in either act.
+  "UnfinishedFlightListed=true",
+]
+
+[runtime]
+budgetSeconds = 6000
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

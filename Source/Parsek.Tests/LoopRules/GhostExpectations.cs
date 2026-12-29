@@ -22,6 +22,8 @@ namespace Parsek.Tests.LoopRules
         private const int MostLaunches = 8;
         // Points further apart than this say nothing between them of a ship under way: an orbit does, or the product.
         private const double SparseSeconds = 60.0;
+        // A ship whose recording holds nothing for at most its first so many seconds and then a coast was on that orbit already.
+        private const double LongestLeadIn = 30.0;
         // One recording may end this long before the next one of its ship begins and the two still are one flight.
         private const double LongestSeam = 1.0;
 
@@ -449,6 +451,8 @@ namespace Parsek.Tests.LoopRules
                 points = sec.referenceFrame == ReferenceFrame.Relative ? sec.bodyFixedFrames : sec.referenceFrame == ReferenceFrame.Absolute ? sec.frames : null;
                 orbits = sec.referenceFrame == ReferenceFrame.OrbitalCheckpoint && sec.checkpoints != null && sec.checkpoints.Count > 0 ? sec.checkpoints : orbits;
             }
+            else if (LeadIn(rec, ut) is OrbitSegment began)
+                (points, orbits) = (null, new List<OrbitSegment> { began });
             else if (rec.TrackSections != null && rec.TrackSections.Exists(x => x.referenceFrame == ReferenceFrame.Relative))
                 points = null; // flat points of such a recording may be offsets
             if (Between(points, ut, out TrajectoryPoint a, out TrajectoryPoint b))
@@ -485,6 +489,26 @@ namespace Parsek.Tests.LoopRules
                 return true;
             }
             return Positioned(rec, ut, out body, out at, out from);
+        }
+
+        /// <summary>The orbit a recording begins with, from the recording's start on, at a time before its first section: of a ship
+        /// that undocked in orbit and of which nothing was kept until its first coast. Null for every other recording and time.
+        /// Read here from the recording alone, so that the product's rule for these seconds is held to it.</summary>
+        internal static OrbitSegment? LeadIn(Recording rec, double ut)
+        {
+            if (rec.IsDebris || rec.TrackSections == null || rec.TrackSections.Count == 0)
+                return null;
+            TrackSection first = rec.TrackSections[0];
+            double from = rec.StartUT;
+            if (ut < from - 1e-6 || ut >= first.startUT || first.startUT - from > LongestLeadIn
+                || first.referenceFrame != ReferenceFrame.OrbitalCheckpoint || first.checkpoints == null || first.checkpoints.Count == 0
+                || first.environment == SegmentEnvironment.Atmospheric || first.environment == SegmentEnvironment.SurfaceMobile
+                || first.environment == SegmentEnvironment.SurfaceStationary
+                || rec.Points != null && rec.Points.Count > 0 && rec.Points[0].ut < first.startUT)
+                return null;
+            OrbitSegment on = first.checkpoints[0];
+            on.startUT = from;
+            return on;
         }
 
         // On the straight line between two points. Latitude and longitude read in between follow the ground instead, 34 m above that

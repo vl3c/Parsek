@@ -16,7 +16,7 @@ Each fixture is `persistent.sfs` + `persistent.loadmeta` + `AddOns/DistantObject
 (the derived-by-construction fixtures `coalescer-pad`, `career-earned-ksc`,
 `mun-escape-probe-stack`, `graze-high-probe-stack`, `graze-low-probe-stack`,
 `minmus-crossing-stack`, `mun-fall-target-stack`, `root-autostrut-stack`,
-`satellite-carrier-lko`, `docked-pair-one-key-lko`, `eva2-lko-descent`, `eva2-lko-spectrometer`, `gs1-armed-chute-drop` and `gs1-low-chute-drop` carry no
+`satellite-carrier-lko`, `satellite-carrier-painted`, `docked-pair-one-key-lko`, `eva2-lko-descent`, `eva2-lko-spectrometer`, `gs1-armed-chute-drop` and `gs1-low-chute-drop` carry no
 `AddOns/`; nothing in the harness reads it).
 No craft in flight, no active/offered contracts, no completed milestones, no unlocked
 tech beyond the mode default `start` node, all facilities at level 0, no Parsek footprint
@@ -812,6 +812,16 @@ source's. Built and drift-gated by `harness/tools/build_satellite_carrier_lko.py
 and `harness/lib/test_satellite_carrier_lko.py`; no `AddOns/` and no `Ships/VAB` overlay.
 Host of `SAT-1-four-satellites-one-stage`.
 
+## satellite-carrier-painted (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid + pad debris, derived from satellite-carrier-lko)
+
+`satellite-carrier-lko` with its Title restamped and the `Kerbal X` painted as in the editor with
+Technicolor: a `ModuleTechnicolor` node with two strong colours a zone on the pod, both stack
+decouplers, the four big tanks, the four radial decouplers and the probes' tanks, and a variant of
+ReStockPBR's on the parts whose variants that pack replaces. Without the mod the nodes are ignored.
+Built and drift-gated by `harness/tools/build_satellite_carrier_painted.py` (`--check`) and
+`harness/lib/test_satellite_carrier_painted.py`. Host of `PP-114-painted-staging-replay` (install
+`modded-pbr`).
+
 ## gs1-armed-chute-drop (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid, derived from gs1-two-stage-pad)
 
 `gs1-two-stage-pad`'s `persistent.sfs` and `persistent.loadmeta` byte for byte, except
@@ -1219,6 +1229,14 @@ JointBreak split with cause UNDOCK and two controllable sides, so a Rewind Point
 off. Hosts LAB-10 / LAB-10b / LAB-13. In this orbit the KSC ground station sees the vessel from
 about UT 2105 to 2480 (the first pass after the fixture's UT 355.8), so the lanes transmit
 inside that window. Drift-gated by `--check` and `harness/lib/test_lab_lko_transmit.py`.
+
+## lab-lko-wildblue (GAME Mode = SCIENCE_SANDBOX, 1 VESSEL ORBITING, derived from lab-lko-science)
+
+`harness/tools/build_lab_lko_wildblue.py`: `lab-lko-science` as a save flown with MOLE or Pathfinder
+installed, whose patch gives the stock Mobile Processing Lab a `WBIExperimentLab` and ResearchKits.
+The added module holds 12 science, which its Transmit button pays at once, and its research is on;
+the part also gets 120 of 120 ResearchKits. Hosts WBI-1 on `modded-wildblue`; without the mods KSP
+drops both. Drift-gated by `--check` and `harness/lib/test_lab_lko_wildblue.py`.
 
 ## lab-lko-tender-rcs (GAME Mode = SCIENCE_SANDBOX, 1 VESSEL ORBITING, derived from lab-lko-seeded-transmit)
 
