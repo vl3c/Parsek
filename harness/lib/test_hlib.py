@@ -4368,11 +4368,11 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # attribute derivation; the split is MEASURED at 2/0/45, H34's, off
         # `2026-10-21_2022`. Its 45 skips are the attribute floor, so no RUNTIME_SKIPS.
         "H77-logistics-inter-body-career": ("Logistics", 47, "SPACECENTER"),
-        # 2026-12-29 (owner ruling: a ship comes back exactly where it stood). One cell each, in a
+        # 2026-12-29 (owner ruling: a ship comes back exactly where it stood). Each in a
         # category of its own, because each lane's cell needs its own host.
         "H85-base-modules-back-beside-the-player": ("ShipPlaceBase", 1, "FLIGHT"),
         "H86-base-modules-back-while-away":        ("ShipPlaceBaseVisit", 1, "FLIGHT"),
-        "H87-lander-beside-its-taken-place-flat":  ("ShipPlaceTakenFlat", 1, "FLIGHT"),
+        "H87-lander-beside-its-taken-place-flat":  ("ShipPlaceTakenFlat", 2, "FLIGHT"),
         "H88-lander-beside-its-taken-place-slope": ("ShipPlaceTakenSlope", 1, "FLIGHT"),
         "H47-map-view":              ("MapView", 4, "TRACKSTATION"),
         "H48-ledger-drawdown":       ("Ledger", 5, "SPACECENTER"),
@@ -5275,7 +5275,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # in docs/dev/autotest-status/ says that the split is still open.
     # H30-ghost-audio ENTERED on 2026-12-28 (todo GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: three
     # more GhostAudio cells, `total=12` literal with the split regexed). LEFT the same day (`_1650`), pinned whole.
-    # H85 to H88 ENTERED on 2026-12-29 (a ship comes back exactly where it stood): `total=1` literal
+    # H85 to H88 ENTERED on 2026-12-29 (a ship comes back exactly where it stood): `total=` literal
     # with the split regexed. They leave on their first green flights.
     INTERIM_PIN_IDS: set = {
         "H85-base-modules-back-beside-the-player",

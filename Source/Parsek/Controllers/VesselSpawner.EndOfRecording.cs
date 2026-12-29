@@ -556,6 +556,8 @@ namespace Parsek
             // deliveries ending on one spot were placed inside each other. The Space Center
             // spawn's de-overlap, with loaded vessels left to the check and walkback below.
             Quaternion? groundTurn = null;
+            double placeLat = spawnLat, placeLon = spawnLon;
+            RecordedPlaceValues recordedPlace = RecordedPlaceValues.Read(rec.VesselSnapshot);
             if (ShouldDeOverlapEndOfRecordingSpawn(isEva, useRecordedTerminalOrbit, rec.TerminalStateValue))
                 ApplyEndOfRecordingLandedDeOverlap(
                     rec, index, body, ref spawnLat, ref spawnLon, ref spawnAlt, ref groundTurn);
@@ -788,6 +790,10 @@ namespace Parsek
                 // fresh deliberate override. persistent.sfs never sees the stamp; the
                 // transient spawn copies are stripped separately before ProtoVessel load.
                 StripDeliberatePositionOverrideStampFromRecording(rec, logContext);
+                // A ship put beside its place keeps that place in its recording: the next spawn of it,
+                // after another rewind, asks for it again (owner ruling 2026-12-29).
+                if (IsSurfaceTerminal(rec.TerminalStateValue) && (spawnLat != placeLat || spawnLon != placeLon))
+                    recordedPlace.RestoreTo(rec.VesselSnapshot, index, rec.VesselName);
             }
         }
 
@@ -1425,7 +1431,9 @@ namespace Parsek
             out double walkLat, out double walkLon, out double walkAlt,
             uint exemptVesselPid = 0,
             List<TrajectoryPoint> walkPoints = null,
-            bool abandonWhenExhausted = true)
+            bool abandonWhenExhausted = true,
+            List<LandedSpot> shipsNotLoaded = null,
+            LandedFootprint footprint = default)
         {
             walkLat = 0;
             walkLon = 0;
@@ -1450,13 +1458,24 @@ namespace Parsek
                 BuildWalkbackAltitudeRule(rec, index, body, walkPoints, "walkback");
             // The walk stops at the first clear spot, so the last one asked for is the one it returns.
             WalkbackSpot spot = default(WalkbackSpot);
+            double atLat = 0.0, atLon = 0.0;
             var walkResult = SpawnCollisionDetector.WalkbackAlongTrajectorySubdividedDetailed(
                 walkPoints,
                 body.Radius,
                 SpawnCollisionDetector.DefaultWalkbackStepMeters,
-                (lat, lon, alt) => body.GetWorldSurfacePosition(lat, lon, alt),
+                (lat, lon, alt) =>
+                {
+                    atLat = lat;
+                    atLon = lon;
+                    return body.GetWorldSurfacePosition(lat, lon, alt);
+                },
                 (worldPos, candidateUT, candidateRotation) =>
                 {
+                    // A ship put back a moment ago in this same frame has no colliders yet.
+                    if (shipsNotLoaded != null && SpawnCollisionDetector.IsRecordedPlaceTaken(atLat, atLon,
+                            shipsNotLoaded, SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters,
+                            body.Radius, footprint, out _, out _))
+                        return true;
                     var (ov, _, _, _) = SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
                         worldPos, spawnBox, 5f, exemptVesselPid,
                         spawningRecording: rec, site: "end-of-recording-walkback",

@@ -331,6 +331,32 @@ namespace Parsek.Tests
                 new GroundLie { Height = stoodOn }, new GroundLie { Lowest = lowest, Highest = highest }));
         }
 
+        [Fact]
+        public void AShipPutBeside_KeepsItsPlaceInTheRecording()
+        {
+            ConfigNode Snapshot(string lat, string rot)
+            {
+                ConfigNode node = Ship(("module", "0,0,0", "0,0,0,1"));
+                node.AddValue("lat", lat); node.AddValue("lon", "47"); node.AddValue("alt", "80.5");
+                if (rot != null) node.AddValue("rot", rot);
+                return node;
+            }
+            foreach (string rot in new[] { "0,0,0,1", null })
+            {
+                ConfigNode snapshot = Snapshot("12", rot);
+                RecordedPlaceValues place = RecordedPlaceValues.Read(snapshot);
+                VesselSnapshotOps.OverrideSnapshotPosition(snapshot, 12.5, 47.5, 90.0, 0, "Lander");
+                snapshot.SetValue("rot", "0.5,0.5,0.5,0.5", true);
+                place.RestoreTo(snapshot, 0, "Lander");
+                Assert.Equal("12", snapshot.GetValue("lat"));
+                Assert.Equal("47", snapshot.GetValue("lon"));
+                Assert.Equal("80.5", snapshot.GetValue("alt"));
+                Assert.Equal(rot, snapshot.GetValue("rot"));
+                Assert.Single(snapshot.GetNodes("PART"));
+            }
+            RecordedPlaceValues.Read(null).RestoreTo(null, 0, "none");
+        }
+
         // ---- the wiring ----
 
         [Theory]
@@ -374,6 +400,11 @@ namespace Parsek.Tests
             Assert.Equal(2, Count(eor, "groundTurn: groundTurn"));
             Assert.Equal(1, Count(eor, "TurnWithGround(groundTurn, preferredSurfaceRelativeRotation)"));
             Assert.Equal(2, Count(ksc, "groundTurn: groundTurn"));
+            Assert.Equal(1, Count(eor, "RecordedPlaceValues.Read(rec.VesselSnapshot);"));
+            Assert.Equal(1, Count(eor, "recordedPlace.RestoreTo(rec.VesselSnapshot,"));
+            // The way back along the track sees the ships that have no colliders too.
+            Assert.Equal(1, Count(eor, "SpawnCollisionDetector.IsRecordedPlaceTaken(atLat, atLon,"));
+            Assert.Equal(1, Count(beside, "shipsNotLoaded: notLoaded, footprint: footprint"));
             // A spot beside is searched with every ship an obstacle again.
             Assert.Contains("GatherExistingLandedVesselPositions(body, 0u, null, lat, lon,", beside);
             Assert.Equal(2, Count(beside, "PlacesStillToComeBack(EffectiveState.ComputeERS(), rec,"));

@@ -181,10 +181,82 @@ namespace Parsek.InGameTests
                 InGameAssert.IsLessThan(slid, StaysPutToleranceMeters, "the lander stays where it was put");
                 InGameAssert.IsLessThan(leans, UprightToleranceDegrees, "the lander stands square on its ground");
                 InGameAssert.IsLessThan(takerMoved, StandsToleranceMeters, "the parked ship was not touched");
+
+                // ----- Another rewind, and nobody stands there any more: its own place again -----
+                ShipOnShipInGameTests.Remove(lander);
+                ShipOnShipInGameTests.Remove(taker);
+                lander = taker = null;
+                rec.ClearTransientSpawnState();
+                yield return new WaitForSeconds(2f);
+                lander = PutBack(rec);
+                double off = SpawnCollisionDetector.SurfaceDistance(
+                    place.latitude, place.longitude, lander.latitude, lander.longitude, body.Radius);
+                float turned = Quaternion.Angle(rec.Points[rec.Points.Count - 1].rotation, lander.srfRelRotation);
+                ParsekLog.Info("TestRunner", string.Format(IC,
+                    "ShipPlace again: ground={0} awayFromRecorded={1:F3}m turned={2:F2}", label, off, turned));
+                InGameAssert.IsLessThan(off, StandsToleranceMeters, "with its place free the lander is back in it");
+                InGameAssert.IsLessThan(turned, 1.0, "and lies as it was recorded");
             }
             finally
             {
                 CleanUp(new[] { rec }, new[] { lander, taker });
+            }
+        }
+
+        [InGameTest(Category = "ShipPlaceTakenFlat", Scene = GameScenes.FLIGHT,
+            Description = "Two ships that drove up one track to a taken place and come back in the same frame do not end up inside each other")]
+        public IEnumerator TwoShipsOfOneTrackComeBackApart()
+        {
+            const double trackMeters = 60.0;
+            Vessel host = LandedHost();
+            CelestialBody body = host.mainBody;
+            FindGround(host, 0.0, 3.0, out double lat, out double lon, out GroundLie ground);
+            // The track leads in from the far side of the place, away from the player's own ship.
+            double fromHost = SpawnCollisionDetector.SurfaceDistance(host.latitude, host.longitude, lat, lon, body.Radius);
+            double trackLat = (lat - host.latitude) / fromHost * trackMeters;
+            double trackLon = (lon - host.longitude) / fromHost * trackMeters;
+            Vessel first = null, second = null, parked = null;
+            var recs = new Recording[2];
+            try
+            {
+                IEnumerator step = StandOn(host, lat, lon, ground, "ParsekTestTrack", v => first = v);
+                while (step.MoveNext()) yield return step.Current;
+                yield return new WaitForSeconds(SettleSeconds);
+                for (int i = 0; i < 2; i++) recs[i] = EndHere(first, "track-" + i.ToString(IC), 0.0, trackLat, trackLon);
+                // The second is another launch of the same craft.
+                Guid launch = Guid.NewGuid();
+                recs[1].VesselPersistentId++;
+                recs[1].RecordedVesselGuid = launch.ToString("N", IC);
+                recs[1].VesselSnapshot.SetValue("pid", launch.ToString("N", IC), true);
+                recs[1].VesselSnapshot.SetValue("persistentId", recs[1].VesselPersistentId.ToString(IC), true);
+                SurfacePosition place = recs[0].TerminalPosition.Value;
+                ShipOnShipInGameTests.Remove(first);
+                first = null;
+                yield return new WaitForSeconds(2f);
+                step = StandOn(host, place.latitude, place.longitude, ground, "ParsekTestTrackParked", v => parked = v);
+                while (step.MoveNext()) yield return step.Current;
+                yield return new WaitForSeconds(SettleSeconds);
+
+                foreach (Recording rec in recs) Commit(rec);
+                first = PutBack(recs[0]);
+                second = PutBack(recs[1]);
+                double apart = Apart(first, second), firstOff = Apart(first, parked), secondOff = Apart(second, parked);
+                float deadline = Time.time + LoadWaitSeconds;
+                while (new[] { first, second }.Any(v => v != null && (!v.loaded || v.packed)) && Time.time < deadline)
+                    yield return null;
+                yield return new WaitForSeconds(SettleSeconds);
+                InGameAssert.IsTrue(first != null && second != null && parked != null, "all three should still be there");
+                ParsekLog.Info("TestRunner", string.Format(IC,
+                    "ShipPlace track: apart={0:F1}m firstFromParked={1:F1}m secondFromParked={2:F1}m parts={3}/{4}/{5}",
+                    apart, firstOff, secondOff, first.parts.Count, second.parts.Count, parked.parts.Count));
+                foreach (double metres in new[] { apart, firstOff, secondOff })
+                    InGameAssert.IsGreaterThan(metres, MinAsideMeters, "no two of the three stand in each other");
+                foreach (Vessel ship in new[] { first, second, parked })
+                    InGameAssert.AreEqual(ModuleParts.Length, ship.parts.Count, ship.vesselName + " stays whole");
+            }
+            finally
+            {
+                CleanUp(recs, new[] { first, second, parked });
             }
         }
 
@@ -246,8 +318,10 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(ship != null && ship.loaded && !ship.packed, name + " should load and come off rails");
         }
 
-        // The flight ends as the ship stands now; cameFrom metres above it ten seconds before (0: it stood).
-        private static Recording EndHere(Vessel ship, string label, double cameFrom)
+        // The flight ends as the ship stands now; ten seconds before it was cameFrom metres above it, or
+        // on the ground as many degrees beside it as given (0: it stood).
+        private static Recording EndHere(
+            Vessel ship, string label, double cameFrom, double fromLat = 0.0, double fromLon = 0.0)
         {
             InGameAssert.IsTrue(ship != null && ship.parts.Count == ModuleParts.Length && ship.LandedOrSplashed,
                 "the ship should stand whole on the ground when its flight ends");
@@ -272,7 +346,8 @@ namespace Parsek.InGameTests
             for (int i = 0; i <= 10; i++)
                 rec.Points.Add(new TrajectoryPoint
                 {
-                    ut = ut - 10.0 + i, latitude = ship.latitude, longitude = ship.longitude,
+                    ut = ut - 10.0 + i, latitude = ship.latitude + fromLat * (10 - i) / 10.0,
+                    longitude = ship.longitude + fromLon * (10 - i) / 10.0,
                     altitude = ship.altitude + cameFrom * (10 - i) / 10.0,
                     rotation = ship.srfRelRotation, bodyName = ship.mainBody.name,
                 });

@@ -27,6 +27,29 @@ namespace Parsek
         public Quaternion? GroundTurn;
     }
 
+    /// <summary>The place and attitude a recording's own snapshot names, kept over a spawn beside it.</summary>
+    internal struct RecordedPlaceValues
+    {
+        private static readonly string[] Keys = { "lat", "lon", "alt", "rot" };
+        private string[] values;
+
+        internal static RecordedPlaceValues Read(ConfigNode snapshot) => new RecordedPlaceValues
+            { values = snapshot == null ? null : Array.ConvertAll(Keys, snapshot.GetValue) };
+
+        internal void RestoreTo(ConfigNode snapshot, int index, string vesselName)
+        {
+            if (values == null || snapshot == null) return;
+            for (int i = 0; i < Keys.Length; i++)
+            {
+                if (values[i] == null) snapshot.RemoveValues(Keys[i]);
+                else snapshot.SetValue(Keys[i], values[i], true);
+            }
+            ParsekLog.Verbose("Spawner", string.Format(CultureInfo.InvariantCulture,
+                "Spawn #{0} ({1}) went beside its place: the recording keeps the place, lat={2} lon={3} alt={4}",
+                index, vesselName, values[0], values[1], values[2]));
+        }
+    }
+
     // A ship whose recorded place is taken: the nearest level spot beside it (owner ruling 2026-12-29).
     public static partial class VesselSpawner
     {
@@ -367,11 +390,19 @@ namespace Parsek
             LandedFootprint footprint = ResolveSpawnFootprint(rec, snapshot, LastPointOrNull(rec), lat, lon);
             var search = new SpotBesideSearch(rec, index, body, snapshot, lat, lon, alt, footprint, "beside-loaded-ship");
 
+            // On its track the loaded ships are seen by their colliders; these have none.
+            List<LandedSpot> notLoaded = GatherExistingLandedVesselPositions(body, 0u, null, lat, lon,
+                includeLoadedVessels: false, spawnFootprint: footprint);
+            List<LandedSpot> stillToCome =
+                PlacesStillToComeBack(EffectiveState.ComputeERS(), rec, body.name, lat, lon, body.Radius);
+            notLoaded.AddRange(stillToCome);
+
             bool onTrack = false;
             if (walkPoints != null && walkPoints.Count > 1
                 && TryWalkbackForEndOfRecordingSpawn(rec, index, spawnBox, body,
                     out double walkLat, out double walkLon, out double walkAlt,
-                    exemptVesselPid, walkPoints, abandonWhenExhausted: false))
+                    exemptVesselPid, walkPoints, abandonWhenExhausted: false,
+                    shipsNotLoaded: notLoaded, footprint: footprint))
             {
                 onTrack = true;
                 double back = SpawnCollisionDetector.SurfaceDistance(lat, lon, walkLat, walkLon, body.Radius);
@@ -392,7 +423,7 @@ namespace Parsek
             // The loaded ships are in this list too, by their root parts, and in the judge by their colliders.
             List<LandedSpot> around = GatherExistingLandedVesselPositions(body, 0u, null, lat, lon,
                 spawnFootprint: footprint);
-            around.AddRange(PlacesStillToComeBack(EffectiveState.ComputeERS(), rec, body.name, lat, lon, body.Radius));
+            around.AddRange(stillToCome);
             SpawnCollisionDetector.DeOverlapResult aside = SpawnCollisionDetector.FindSpotBeside(
                 lat, lon, around, SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters, body.Radius,
                 footprint, forSize: false, judge: search.Judge);
