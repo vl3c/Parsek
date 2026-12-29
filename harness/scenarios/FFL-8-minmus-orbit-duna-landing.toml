@@ -7,7 +7,7 @@ id = "FFL-8-minmus-orbit-duna-landing"
 # the same day: PASS (6e5d7b508, attempt 1 of its first flight, the same batch as FFL-7).
 #
 # RULES (docs/dev/route-and-loop-rules.md, sections 9 and 10): the ship leaves when Minmus stands where the path needs
-# it, one launch per window, and lands on the recorded place. RE-TIMED 2026-12-29, not flown again yet: from a level orbit it lands within one lap (owner
+# it, one launch per window, and lands on the recorded place. RE-TIMED 2026-12-29, RE-FLOWN GREEN `2026-12-29_0238`: from a level orbit it lands within one lap (owner
 # 2026-12-23 23:15), so each launch arrives when that place comes round, and no lap is flown twice.
 #
 # THE FLIGHT IS MADE UP. `minmus-orbit-duna-landing` of `ForgedFlights`: two laps round Minmus, Duna, three laps, down,
@@ -38,7 +38,7 @@ id = "FFL-8-minmus-orbit-duna-landing"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. A made-up flight (preset forged-minmus-orbit-duna-landing) from an orbit round Minmus to a landing on Duna, looped for three launches running: no step at the edge of Minmus or of Kerbin, and a far watch beside the ship down to its recorded place each time, after a wait of its own."
+description = "RE-FLOWN GREEN 2026-12-29. A made-up flight (preset forged-minmus-orbit-duna-landing) from an orbit round Minmus to a landing on Duna, looped for three launches running: no step at the edge of Minmus or of Kerbin, and a far watch beside the ship down to its recorded place each time, after a wait of its own."
 instanceProfile = "stock-minimal"
 tags = ["FFL-8", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "minmus", "kerbin", "duna", "landing", "far-watch", "map-render", "flown"]
 

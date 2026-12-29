@@ -1246,7 +1246,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~TRACER-JUMP-TURN-READ-A-FRAME-LATE: the map tracer reports an icon jump two frames after a time jump from the launch pad~~ FIXED 2026-12-29, unit tests on the lane's line; lane FFL-8 to fly again [FILED 2026-12-29 from lane FFL-8 `2026-12-29_0145`; map render tracer, low, test tooling only]
+## ~~TRACER-JUMP-TURN-READ-A-FRAME-LATE: the map tracer reports an icon jump two frames after a time jump from the launch pad~~ FIXED 2026-12-29, unit tests on the lane's line, lane FFL-8 green `2026-12-29_0238` [FILED 2026-12-29 from lane FFL-8 `2026-12-29_0145`; map render tracer, low, test tooling only]
 
 - Was: `icon-teleport` with dPos 3,128,021 m and `frameRot=3.8116`, while the icon moved 257 m on the screen's world. The 3,128 km are Kerbin's turn over the 228 s jumped, at the ship's 47,000 km.
 - Why: stock turns an icon for the new clock at once (`Orbit.UpdateFromUT` through `Planetarium.ZupAtT`), but `Planetarium.InverseRotAngle`, from which the check takes the turn, only on the next fixed update (`CelestialBody.CBUpdate`). The check left one frame after the jump unjudged. Here that frame passed without a fixed update, so the turn was read on the second one. Chance of the frame times, not of the flight: the other two launches of the run had their fixed update in time. A second case of TRACER-JUMP-FRAME-TURN-FALSE-TELEPORT.
