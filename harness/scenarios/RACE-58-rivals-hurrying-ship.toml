@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A RIVAL'S LOOPED SHIP THAT HURRIES TO ITS STATION (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md, "ships
 # that hurry to their station"; rule docs/dev/route-and-loop-rules.md section 3; design docs/dev/design-competitive-multiplayer.md
-# 7.7). AUTHORED 2026-12-29, never flown.
+# 7.7). LIVE-PROVEN on its first flight, 2026-12-29_0346.
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/rival-hurrying-loop`). At its second launch her ship is 7.76 s late for
 # Station A. It makes that up on its way, on a part it flies by itself, and is handed over to the station at 4363021 s.

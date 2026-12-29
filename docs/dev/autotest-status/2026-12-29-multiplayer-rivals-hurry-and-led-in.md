@@ -1,6 +1,6 @@
 # A rival's ship that hurries to its station, and one that is led in along its orbit (multiplayer R7-12)
 
-Two lanes for the two shapes of rivals' loops and supply routes that no lane shows (pull requests 3921 and 3934). Both are written and have not flown.
+Two lanes for the two shapes of rivals' loops and supply routes that no lane shows (pull requests 3921 and 3934). Both are green on their first flight (2026-12-29).
 
 - `RACE-58`: the ship of a looped flight is 7.76 s late for its station at the second launch and makes that up on a part it flies by itself. The player's ship is put 150 m behind the station, on a round orbit of the same tilt
   (`CheatTeleport op=orbit-direct` with `inc` and `lan`), once before the ship is handed over to the station and once before it docks. Without the hurry the ship would be 17 km behind.
@@ -14,5 +14,5 @@ Not seen by either lane: how the hurry looks, and the start of the lead half an 
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RACE-58-rivals-hurrying-ship | operator by the calibration discipline (stock-tree) | **NEVER FLOWN** (multiplayer R7-12). A rival's looped ship that hurries is near its station before and after it is handed over to it, docks without a jump and stays | D19 rival-loops, beside-a-rival, ingame |
-| RACE-59-rivals-ship-led-in | operator by the calibration discipline (stock-tree) | **NEVER FLOWN** (multiplayer R7-12). The ship of a rival's supply route comes to its station round Duna along the station's orbit, docks and is gone; the station stays | D19 rival-loops, beside-a-rival |
+| RACE-58-rivals-hurrying-ship | operator by the calibration discipline (stock-tree) | **LIVE-PROVEN** on its first flight, `2026-12-29_0346`, 367 s (multiplayer R7-12). A rival's looped ship that hurries is near its station before and after it is handed over to it, docks without a jump and stays | D19 rival-loops, beside-a-rival, ingame |
+| RACE-59-rivals-ship-led-in | operator by the calibration discipline (stock-tree) | **LIVE-PROVEN** on its first flight, `2026-12-29_0352`, 225 s (multiplayer R7-12). The ship of a rival's supply route comes to its station round Duna along the station's orbit, docks and is gone; the station stays | D19 rival-loops, beside-a-rival |

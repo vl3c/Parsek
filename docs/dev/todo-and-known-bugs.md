@@ -2155,10 +2155,10 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - Built too (part 6, 2026-12-27): loops and routes that start at a station. 90 of the 167 routes and 51 of the 76 committed loops are told.
 - Built too (part 7, 2026-12-27): routes to and from bases on the ground, and routes that dock more than once (`HIDES` in a `LOOP`). 146 of the 167 routes are told.
 - Built too (part 8, 2026-12-27): ships that stay docked for long (`RivalFlight.KeepNear`). 150 of the 167 routes are told. Open: 2 routes with two turns at one body (`tilted-turn`), 6 led along the station's orbit, 2 that fly beside another ship (`station-stay`, a made-up one), 2 tours. A launch from a base that was moved since is left out.
-- Built too (part 9, 2026-12-27): ships that fly faster or slower to meet their station (`hurry` in a `LAUNCH`, `Core/StationHurry.cs`, `RaceWorld/RivalFlight.Hurry.cs`). 154 of the 167 routes and 56 of the 76 committed loops are told. `RACE-58` is written for one and has not flown.
+- Built too (part 9, 2026-12-27): ships that fly faster or slower to meet their station (`hurry` in a `LAUNCH`, `Core/StationHurry.cs`, `RaceWorld/RivalFlight.Hurry.cs`). 154 of the 167 routes and 56 of the 76 committed loops are told. `RACE-58` shows one in the game (green 2026-12-29).
 - With main's loop rules of 1.0.7 (merged 2026-12-28) a loop round one planet has one ship under way, so 67 of the 76 committed loops are told. The flight's own ships are on the unit's list of vessels drawn as recorded since then; they are no stations (`PlainLoops.FliesToOneAsRecorded`). A late ship whose flight ends at the dock is
   wholly beside its station earlier than the plan has it (`LoopStationAnchor.HandOverEndOf`), and it is told so. Open: `refly-autopilot` (`shorter-than-the-flight`), `rover-relay-c` (`station-on-the-ground`).
-- Built too (part 10, 2026-12-28): ships led in along their station's orbit (`along` in a `BESIDE`). 71 of the 76 loops and 159 of the 167 routes are told. `RACE-59` is written for one and has not flown.
+- Built too (part 10, 2026-12-28): ships led in along their station's orbit (`along` in a `BESIDE`). 71 of the 76 loops and 159 of the 167 routes are told. `RACE-59` shows one in the game (green 2026-12-29).
 - Built too (part 11, 2026-12-28): tours, two turns at one tilted body, a ship beside a vessel of its own flight named by number alone, and a fast pass of a light moon. 73 of the 76 loops and 167 of the 168
   routes are told. Open: `station-stay-recorded` as a route, whose ship waits on an orbit while it is on the way from one station over to the next (`beside-another-ship`). `RACE-53` flies a tour (a route past Eve to Duna).
 - With main's work of 2026-12-28 (merged that day) 74 of the 76 loops are told: `refly-autopilot` no longer counts as several ships at once (LOOP-OVERLAP-BY-ROUNDING).
@@ -2651,11 +2651,16 @@ Fix idea: where a part ends on a sample of another body and an orbit of the laun
 
 ---
 
-## ~~MP-RIVAL-CONTINUATION-COAST: a rival's ship is not drawn between two pieces of its flight~~ [BUILT 2026-12-29, not flown; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
+## ~~MP-RIVAL-CONTINUATION-COAST: a rival's ship is gone for a moment between two pieces of its flight~~ [BUILT 2026-12-29, not flown; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
 
 A flight whose recording is in pieces can have time between two of them that nobody recorded. The player's own ship coasts on its
 orbit up to the next piece, stands on the ground for as long as it lasts, and stands anywhere else for up to 5 seconds
-(`ContinuationCoast`, `SeamCarry`). A rival's ship was gone until the next piece began: a middle piece is no leftover either.
+(`ContinuationCoast`, `SeamCarry`). A rival's ship was gone until the next piece began, where the piece before the pause does not say
+how it ended. That is so where the optimizer cuts one recording at a hole in it. In 324 collected saves there are 8 such pauses, of 0.54 to 1.76 s
+("Mun 6 - SPL" 1.34 s in space, ship "A" 1.76 s on the ground); a ship flown on within 10 s goes on in the same recording, so up to about
+10 s can happen. A long pause was drawn before: a ship flown on later is appended to a piece that keeps its ending (6 seen, 1.3 to 234 s in orbit),
+and a piece that ended in orbit or on the ground is shared as a ship left behind (`StandWindowQuery`). For such a piece this
+matters only in a pause shorter than the second a ship has to stand to count as left behind.
 
 Fix: `RivalPauses` finds these pauses in the mission's tree file and tells the piece when its flight goes on; as its files are opened it
 is drawn on by the same three rules, in flight, on the map and in the Tracking Station, and the next piece takes over the ghost as at a cut

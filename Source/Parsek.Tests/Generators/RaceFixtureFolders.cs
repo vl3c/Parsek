@@ -90,11 +90,18 @@ namespace Parsek.Tests.Generators
         private static RecordingBuilder ToOrbit(int site, string id, double startUT, double endUT, string vessel, VesselSnapshotBuilder ship = null,
             double sma = 700000, double ecc = 0.001)
         {
-            double inOrbit = startUT + 200, periapsis = PeriapsisOver(AscentEnd(site), inOrbit);
-            return Ascent(site, id, startUT, sma * (1 - ecc) - 600000, vessel, ship ?? VesselSnapshotBuilder.ProbeShip(vessel, 7))
-                .AddOrbitSegment(inOrbit, endUT, ecc: ecc, sma: sma, argPe: periapsis, epoch: inOrbit)
+            double inOrbit = startUT + 200;
+            return IntoOrbit(site, id, startUT, endUT, vessel, ship ?? VesselSnapshotBuilder.ProbeShip(vessel, 7), sma, ecc)
                 .WithTerminalState((int)TerminalState.Orbiting)
-                .WithTerminalOrbit("Kerbin", sma, ecc, 0, 0, periapsis, 0, inOrbit);
+                .WithTerminalOrbit("Kerbin", sma, ecc, 0, 0, PeriapsisOver(AscentEnd(site), inOrbit), 0, inOrbit);
+        }
+
+        // The same flight, which does not say how it ended.
+        private static RecordingBuilder IntoOrbit(int site, string id, double startUT, double endUT, string vessel, VesselSnapshotBuilder ship, double sma, double ecc)
+        {
+            double inOrbit = startUT + 200;
+            return Ascent(site, id, startUT, sma * (1 - ecc) - 600000, vessel, ship)
+                .AddOrbitSegment(inOrbit, endUT, ecc: ecc, sma: sma, argPe: PeriapsisOver(AscentEnd(site), inOrbit), epoch: inOrbit);
         }
 
         private const double MunFlightStartUT = 22000, MunArrivalUT = 38513;
@@ -204,20 +211,22 @@ namespace Parsek.Tests.Generators
 
         /// <summary>
         /// The same sandbox game, in which two of Bob's flights each have a pause that nobody recorded (RACE-60): a ship on the round
-        /// orbit of <see cref="FriendNearby"/>, recorded to 2000 s and again from 2600 s on, and one that stands south of the stock
-        /// launch pad, recorded to 400 s and again from 1400 s to 1460 s.
+        /// orbit of <see cref="FriendNearby"/>, recorded to 2000 s and again 1.34 s later, and one that stands south of the stock
+        /// launch pad, recorded to 1400 s and again 1.76 s later. As in flown saves of that shape, the first piece says nothing about
+        /// how it ended: one that says it is in orbit or landed is shared as a ship left behind, and drawn through any pause as that.
         /// </summary>
         private static RaceFolderBuilder RivalPauses()
         {
-            const double sma = 850000, ecc = 0.00001, inOrbit = 1200, goesOn = 2600, end = 9000;
+            const double sma = 850000, ecc = 0.00001, inOrbit = 1200, goesOn = 2001.34, end = 9000;
             double periapsis = PeriapsisOver(AscentEnd(1), inOrbit);
             RaceFolderBuilder race = Plain("SANDBOX");
             race.Player("Bob")
-                .Fly(ToOrbit(1, "bob-tug-1", 1000, 2000, "Bob Tug", VesselSnapshotBuilder.RelaySatellite("Bob Tug", 7), sma, ecc).WithChainId("bob-tug").WithChainIndex(0),
+                .Fly(IntoOrbit(1, "bob-tug-1", 1000, 2000, "Bob Tug", VesselSnapshotBuilder.RelaySatellite("Bob Tug", 7), sma, ecc).WithChainId("bob-tug").WithChainIndex(0),
                     InOrbit(new RecordingBuilder("Bob Tug").WithRecordingId("bob-tug-2").WithGhostVisualSnapshot(VesselSnapshotBuilder.RelaySatellite("Bob Tug", 7)),
                         goesOn, end, sma, ecc, periapsis, inOrbit).WithChainId("bob-tug").WithChainIndex(1))
                 .Reaches("Kerbin/Orbit", inOrbit, "bob-tug-1")
-                .Fly(Stands("bob-camp-1", 50, 400).WithChainId("bob-camp").WithChainIndex(0), Stands("bob-camp-2", 1400, 1460).WithChainId("bob-camp").WithChainIndex(1))
+                .Fly(OnTheGround("bob-camp-1", 50, 1400).WithChainId("bob-camp").WithChainIndex(0),
+                    OnTheGround("bob-camp-2", 1401.76, 1460).WithTerminalState((int)TerminalState.Landed).WithChainId("bob-camp").WithChainIndex(1))
                 .Share("2026-12-22T18:30:00Z");
             return race;
         }
@@ -242,12 +251,19 @@ namespace Parsek.Tests.Generators
         /// <summary>South of the launch pad of the stock space center, and outside the area that is kept free around it.</summary>
         internal const double CampSouthOfPadDegrees = 0.05;
 
-        private static RecordingBuilder Stands(string id, double startUT, double endUT)
+        private static RecordingBuilder OnTheGround(string id, double startUT, double endUT)
         {
             double latitude = Math.Round(Site(0).PadLatitude - CampSouthOfPadDegrees, 6), longitude = Math.Round(Site(0).PadLongitude, 6), altitude = Site(0).GroundHeightMeters + 1;
             return new RecordingBuilder("Bob Camp").WithRecordingId(id).WithGhostVisualSnapshot(VesselSnapshotBuilder.FlatProbeLander("Bob Camp", 7))
                 .AddPoint(startUT, latitude, longitude, altitude).AddPoint(endUT, latitude, longitude, altitude)
-                .WithTerminalState((int)TerminalState.Landed).WithTerminalPosition("Kerbin", latitude, longitude, altitude);
+                .AddTrackSection(SegmentEnvironment.SurfaceStationary, ReferenceFrame.Absolute, TrackSectionSource.Active, startUT, endUT,
+                    new List<TrajectoryPoint> { At(startUT), At(endUT) }, sampleRateHz: (float)(1.0 / (endUT - startUT)));
+
+            TrajectoryPoint At(double ut) => new TrajectoryPoint
+            {
+                ut = ut, bodyName = "Kerbin", latitude = latitude, longitude = longitude, altitude = altitude,
+                rotation = UnityEngine.Quaternion.identity, recordedGroundClearance = double.NaN,
+            };
         }
 
         /// <summary>A science game before anybody shared: Ana's, whose save has a flight and its science already (RACE-40).</summary>
