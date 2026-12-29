@@ -16,6 +16,12 @@ dialog comes over no other window. The message stood in its place, as designed. 
 The lanes whose game ends at the Space Center accept the dialog in the place of the message `The game has ended`: `RACE-14` (which now presses `Play on without points` before its pictures), `RACE-41` and
 the four final boards of `RACE-35`. `RACE-9` and `RACE-10` count 24 sample boards of the window.
 
+Green on adca306216: `RACE-41` (`2026-12-29_0403`), `RACE-9` (`2026-12-29_0408`), `RACE-10` (`2026-12-29_0409`).
+
+`GUI-4` was red on the same commit (`2026-12-29_0615`, `mock not applied ... spacerace.board.mid-race ... missing=day 52`): not a fault of the game. The nine extra scoring rows had pushed Minmus below the
+sample window, which draws only rows in view. The samples are now 800 px high in place of 640, and `WhatThePicturesOfTheTableAreToldApartBy_IsInView` fails when a longer table hides what a picture is told
+apart by. The lane also takes the three pictures of the stages (`second-stage`, `fifth-stage`, `second-stage-over`), which it did not.
+
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
 | RACE-57-two-stages | operator by the calibration discipline (stock-tree, one copy; tag `race`) | AUTHORED 2026-12-29 (multiplayer R7-16). First flight `2026-12-29_0358` on adca306216: INVALID, `racecommand-press-timeout`; not green yet. The end of a stage: who won, the dialog and its three choices, a new end date from its page, the points gained in the second stage, the stop with its last share and save, and both results after a load | D14 career, scene-ksc; D19 scoring-marks, stages |
