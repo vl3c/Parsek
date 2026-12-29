@@ -803,6 +803,7 @@ namespace Parsek
                 neutralRotation = ghostPivot.localRotation,
                 target = deployable.trackingMode,
                 alignmentOffsetDegrees = deployable.TrackingAlignmentOffset,
+                mirrored = ghostPivot.InverseTransformVector(ghostPivot.rotation * Vector3.right).x < 0f,
                 // Stock ModuleDeployableSolarPanel rotates its pivot about the pivot's local up.
                 axisLocal = Vector3.up
             };

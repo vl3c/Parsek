@@ -94,6 +94,8 @@ required = [
   # The two sizes the ghost drew (PartParityShapeRules.WeightCase).
   "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\]   Part '[^']+' pid=[0-9]+: test weight drawn x2 wide, x0\\.5 high",
   "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\]   Part '[^']+' pid=[0-9]+: test weight drawn x0\\.5 wide, x2\\.5 high",
+  # The lamps inside Lithobrake's octagonal bays, which the bay names as its door.
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\]     Clip lamps '[^']+' pid=[0-9]+: clip='LETbay2mOctLight' lights=3 bay=True",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

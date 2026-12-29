@@ -734,6 +734,8 @@ namespace Parsek
                 // and a lab switches them by itself.
                 case PartEventType.DeployableExtended when LightOnlyClips.IsLightEvent(evt, owner):
                 case PartEventType.DeployableRetracted when LightOnlyClips.IsLightEvent(evt, owner):
+                case PartEventType.CargoBayOpened when LightOnlyClips.IsLightEvent(evt, owner):
+                case PartEventType.CargoBayClosed when LightOnlyClips.IsLightEvent(evt, owner):
                     passive.LightClips++;
                     return false;
 

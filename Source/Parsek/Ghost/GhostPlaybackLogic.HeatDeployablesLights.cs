@@ -280,6 +280,11 @@ namespace Parsek
                 WriteDeployableColors(info.colors, fraction, atStowed, atDeployed, retracting);
                 applied = true;
             }
+            if (info.lamps != null)
+            {
+                WriteDeployClipLamps(info.lamps, fraction);
+                applied = true;
+            }
 
             // Also with nothing to pose (an info that holds a panel's break subtree alone, its clip
             // moving nothing): tracking starts by it, IsDeployablePoseFullyDeployedForTracker.
@@ -348,11 +353,12 @@ namespace Parsek
             return Color.Lerp(stowed, deployed, fraction);
         }
 
-        /// <summary>True when the info has something to pose: a transform or a colour.</summary>
+        /// <summary>True when the info has something to pose: a transform, a colour or a lamp.</summary>
         internal static bool HasDeployablePose(DeployableGhostInfo info)
             => info != null
                && ((info.transforms != null && info.transforms.Count > 0)
-                   || (info.colors != null && info.colors.Count > 0));
+                   || (info.colors != null && info.colors.Count > 0)
+                   || info.lamps != null);
 
         // Material.SetColor is an ECall; NoInlining keeps it out of the methods xUnit calls
         // (an info built headless carries no colours and never reaches here).
