@@ -738,7 +738,8 @@ Done:
   ReStock+, Firefly reentry flames (from
   1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, Utility Weight, PicoPort, KSPCommunityFixes.
 - **Robotics, links and stations** - Infernal Robotics Next arms move, walk and spin on replays; KAS links and
-  docks are recorded as KSP sees them (its pipes are not drawn on replays); ships and motors that
+  docks are recorded as KSP sees them; its pipes, cables and hoses and the lines and cables of KSP
+  Tethers are drawn on replays (1.0.7); ships and motors that
   Dock Rotate turns do so on replays; Station Science needs nothing; the shots of Impact!'s gun fly
   on replays and its large spectrometer unfolds (1.0.7).
 - **Balloons** (1.0.7) - KerBalloons Reinflated: a replayed balloon fills, grows as it climbs, and

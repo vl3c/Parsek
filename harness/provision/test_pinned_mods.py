@@ -266,6 +266,8 @@ class PinnedModArtifactTests(unittest.TestCase):
                         ["SCANsat"]),
             "kas": ("1.12", "364afce908d952be3db7e311e2f78ddcef98b06b4a4a4789fe344b64edd95eb6",
                     ["KAS"]),
+            "ksptethers": ("1.1.0", "697cb62390d097a47987944e15b5254ddaf42de5b96bae97a164ce4a607e4227",
+                           ["KSPTethers"]),
             "stationscience": ("2.6.2.1", "082ff48c7a1b5975396715df10522a967f84948b205165df734ebd2d4fb9c05b",
                                ["StationScience"]),
             "infernalroboticsnext": ("3.1.22", "7e5819e06909c86e7cc117fb89582727ee9b8dfe169882e12835fa1929c59052",

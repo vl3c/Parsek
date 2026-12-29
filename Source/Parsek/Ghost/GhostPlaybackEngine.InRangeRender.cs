@@ -757,6 +757,7 @@ namespace Parsek
             bool skipPartEvents, bool suppressVisualFx, bool allowTransientEffects = true)
         {
             state.audioPaused = ghostAudioPaused;
+            state.drawnUT = ut;
             // The clock stands in the middle of a burn while a ship circles: its engines are off until
             // it runs again, and the restore of an unsuppressed frame lights them from the same events.
             suppressVisualFx |= state.circling != null;

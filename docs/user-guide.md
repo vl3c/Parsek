@@ -8,7 +8,7 @@ Parsek runs in Career, Science and Sandbox games only. In Making History mission
 
 | Key | Action |
 |-----|--------|
-| **Y** | Open or close the Parsek windows, as the toolbar button does (Flight, Map and KSC views). The same windows come back where they stood; closing with Close or Esc does not remember them. Change the key, or clear it, in the Parsek row of Settings > Input on KSP's main menu (on the same page as Toggle UI). If you set it to the EVA parachute key (P), it opens the parachute instead while you fly an EVA kerbal. It does nothing while you type in a text field |
+| **Y** | Open or close the Parsek windows, as the toolbar button does (Flight, Map and KSC views). The same windows come back where they stood; closing with Close or Esc does not remember them. Change the key, or clear it, in the Parsek row of Settings > Input on KSP's main menu (on the same page as Toggle UI). If you set it to the EVA parachute key (P), it opens the parachute instead while you fly an EVA kerbal. With KSP Tethers it clips the kerbal's line instead on EVA, and with FreeIva it leaves the seat instead in the cabin view, as long as both mods use the same key. It does nothing while you type in a text field |
 | **[** or **]** | Stop watching: the camera returns to your vessel, from any distance. In a Mission Rewatch: step to the previous / next vessel of the mission |
 | **W** | While watching, step to the next flying ghost near the camera (does nothing in a Mission Rewatch) |
 | **F** | In a Mission Rewatch: open or close the mission's Profile, to warp to a moment of the mission |

@@ -26,6 +26,7 @@ namespace Parsek.Tests
         /// </summary>
         private static readonly Dictionary<string, string> AllowedMakers = new Dictionary<string, string>
         {
+            { "Parsek.CableMesh::.ctor new Mesh x1", "destroyed by CableMesh.Destroy when the cable ends or the scene is left" },
             { "Parsek.GhostAeroFxRenderer::AcquireDepthMap new RenderTexture x1", "the sheath's pooled depth maps, one set per session" },
             { "Parsek.GhostAeroFxRenderer::BuildGlowTexture new Texture2D x1", "the sheath's one glow sprite" },
             { "Parsek.GhostAeroFxRenderer::CreateFireflyParticles new Material x1", "destroyed by DestroyFireflyGhost, after the ghost's last smoke" },
@@ -40,6 +41,8 @@ namespace Parsek.Tests
             { "Parsek.GhostVisualBuilder::CreateSoftCircleTexture new Texture2D x1", "registered by its dust and jetpack callers; the explosion caches one" },
             { "Parsek.GhostVisualBuilder::GenerateFairingConeMesh new Mesh x1", "registered by BuildFairingVisual" },
             { "Parsek.GhostVisualBuilder::GetFairingPanelMaterial new Material x1", "fairingPanelMaterialCache, shared per part and variant" },
+            { "Parsek.KasLinkVisual::TubeMaterial new Material x1", "destroyed by KasLinkVisual.Destroy with the link" },
+            { "Parsek.KspTethersLook::Plain new Material x2", "one plain look for all cables, destroyed by KspTethersLook.Destroy" },
             { "Parsek.MapMarkerRenderer::EnsureResources new Texture2D x1", "not a ghost's: one map icon" },
             { "Parsek.ParsekUI::CreateRuleLineStyle new Texture2D x1", "not a ghost's: a window style" },
             { "Parsek.ParsekUI::MakeOpaqueCopy new Texture2D x1", "not a ghost's: a window style" },

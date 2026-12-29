@@ -11,6 +11,11 @@
     animateHeatLevels=count=0
     blinkingLights=count=0
     brokenDeployables=count=0
+    cableRecorder=
+      looked=False
+      now=count=0
+      open=count=0
+      seenRead=-1
     cachedEngines=null
     cachedModPartModules=null
     cachedRcsModules=null
@@ -170,6 +175,11 @@
     animateHeatLevels=count=0
     blinkingLights=count=0
     brokenDeployables=count=0
+    cableRecorder=
+      looked=False
+      now=count=0
+      open=count=0
+      seenRead=-1
     cachedEngines=null
     cachedModPartModules=null
     cachedRcsModules=null
@@ -307,6 +317,11 @@
     animateHeatLevels=count=0
     blinkingLights=count=0
     brokenDeployables=count=0
+    cableRecorder=
+      looked=False
+      now=count=0
+      open=count=0
+      seenRead=-1
     cachedEngines=null
     cachedModPartModules=null
     cachedRcsModules=null
@@ -443,6 +458,11 @@
     animateHeatLevels=count=0
     blinkingLights=count=0
     brokenDeployables=count=0
+    cableRecorder=
+      looked=False
+      now=count=0
+      open=count=0
+      seenRead=-1
     cachedEngines=null
     cachedModPartModules=null
     cachedRcsModules=null
@@ -580,6 +600,11 @@
     animateHeatLevels=count=0
     blinkingLights=count=0
     brokenDeployables=count=0
+    cableRecorder=
+      looked=False
+      now=count=0
+      open=count=0
+      seenRead=-1
     cachedEngines=null
     cachedModPartModules=null
     cachedRcsModules=null
@@ -739,6 +764,11 @@
     animateHeatLevels=count=0
     blinkingLights=count=0
     brokenDeployables=count=0
+    cableRecorder=
+      looked=False
+      now=count=0
+      open=count=0
+      seenRead=-1
     cachedEngines=null
     cachedModPartModules=null
     cachedRcsModules=null

@@ -413,7 +413,8 @@ SegmentEvent
   type:      CONTROLLER_CHANGE | CONTROLLER_DISABLED | CONTROLLER_ENABLED |
              CREW_LOST | CREW_TRANSFER | PART_DESTROYED | PART_REMOVED | PART_ADDED |
              TIME_JUMP | FLAG_PICKED_UP | CROSS_BODY_TELEPORT |
-             HELD_PART_POSE | HELD_PART_RELEASED
+             HELD_PART_POSE | HELD_PART_RELEASED |
+             CABLE_HELD | CABLE_RELEASED
   ut:        universal time
   details:   type-specific data
 ```
@@ -428,6 +429,7 @@ Types:
 - **TIME_JUMP** — Discontinuity from a relative-state time jump (see Section 14.5). Stores pre-jump and post-jump state vectors (position, velocity, UT) so playback can handle the gap as a visual cut.
 - **FLAG_PICKED_UP** — The recording's kerbal took a standing flag down on EVA (stock `FlagSite.PickUp`). Stores the flag's body, surface position and name, so replay takes that flag down at this UT (Section 4.13).
 - **HELD_PART_POSE / HELD_PART_RELEASED** — The recording's kerbal holds a part it is placing (inventory placement or EVA construction), at this pose in the kerbal's frame, or let go of it. Replay draws the part's mesh with the ghost kerbal in between (Section 4.14).
+- **CABLE_HELD / CABLE_RELEASED** - A mod's line or cable hangs from this ship or kerbal, with this length and these two ends, or is gone (Section 4.17).
 
 ### 4.9 Merge Events
 
@@ -1130,6 +1132,54 @@ their kerbals move too, by a movement worked out while they play.
 - **Log** (tag `GhostKerbal`): `Kerbal rig built:`, `Kerbal prop built:`, `Kerbal motions: rec= pid= source=recorded|worked-out
   spans=` and `Kerbal motion shown: rec= pid= motion= ut= clips= source=`; the recorder writes `Part event:
   EvaMotionChanged '<part>' pid= motion= ut= elapsed= state=`. In-game category `KerbalMotions`, lane EVA-27.
+
+### 4.17 Lines and Cables in a Replay
+
+The safety line of a kerbal and the cable between two ships, of the mod KSP Tethers, hang in a replay where
+they hung in the flight. So do the pipes, winch cables and hoses of KAS.
+
+**Owner ruling, 2026-12-28:** "can we support this visually?", and on the card "The same, plus KAS pipes and
+cables".
+
+**For the player.** A replayed kerbal is on the line he was on, and a replayed cable joins the two ships it
+joined: straight when taut, hanging to the ground under gravity, floating in a loose bow in space, in the look and
+thickness picked in the mod now. A KAS pipe slides and turns to reach the other ship, and a winch cable or hose runs
+straight to its connector, also when a kerbal carries that. It shows in the flight scene, a watch, a Mission Rewatch and a loop. It is a
+picture: it pulls nothing and nothing can be clipped to it. Flights recorded before 1.0.7 have none.
+
+- **What is recorded.** Two additive `SegmentEventType` members, no format bump: `CableHeld` (13) when a cable
+  is clipped on, when its length has changed by 0.5 m or 8% (whichever is more, at most every 0.5 s), when it
+  goes between hanging and floating (at most every 3 s) and when its far end changes ship; `CableReleased` (14) when
+  it is gone. Each `CableHeld` names all that is drawn: the mod, line or cable, the length, both ends (part id with
+  the clip point and its direction, or the kerbal's backpack) and the ship at the far end with its launch
+  guid (`CableTrack.Format`). A KAS link also names the part and renderer that draw it (`look=`, with `from=far` when
+  that part is the far end); its `len` is the joint's limit, so a winch that runs writes nothing. `new=1` marks one that was clipped on now.
+- **Who writes it.** One recording per cable: that of the mod's own first end (the kerbal of a line, the winch or pipe part of a KAS link), else, when that ship
+  is not recorded, the other end's (`CableRecorder`, one per recorder). A recording says at its start
+  what hangs already, and an optimizer cut says it again at the start of the later piece (`CableTrack.SeedSecondPieceAtSplit`).
+  `LiveCables` reads both mods by reflection every 0.1 s (`KspTethersRead`, `KasRead`), only cables that hold; without
+  the mods it costs one check.
+- **After a load** the mod finds its cables again some frames later. One that is not back after 5 s is released.
+- **Clipping on and letting go is an act** of the player and keeps a visit; a cable that only paid out, or is said
+  again, is not (`CableTrack.IsRestatement`), so an idle visit on a line stays idle.
+- **Finding the far end** (`GhostCables.FarEndRank`): among the ghosts in play at the same moment (1 s) and of the same ship
+  number of a looped flight (`ShipRowId.ShipOf`), the ship of the recorded launch (the near ship
+  itself, when the cable was strung between two of its own parts), else another ship of the same flight that has
+  the part; then among the loaded real ships by launch guid and part id (`SpawnIdentityMap` for one Parsek put
+  back); last the near ship when its launch guid is another one. With none there, nothing is drawn.
+- **Drawing.** Once a frame, after every ghost has its final place (`ParsekFlight.OnCameraPreCull`). The curve
+  is a pure function of the two ends, the length and the time (`CableShape`), so a loop, a jump and a rewound
+  watch show the same one; on the ground it lies on the terrain (12 rays down along it). `KspTethersLook` takes
+  material and thickness from the mod, plain white when the mod is gone. Nothing farther than 600 m from the flight camera is drawn.
+- **Drawing a KAS link** (`KasLinkVisual`): from the prefab of the part it comes from, with the poses KAS gives it. That
+  part's parked pipe or connector is hidden on the ghost meanwhile, never on a real ship.
+- **Not shown.** A KAS connector that swings loose from its winch or lies on the ground. The real rope goes round a hull it touches, the replayed one through it. A released line is gone at once
+  and does not reel in. The Space Center view draws none, and neither does the map, as in the mod. A
+  ship or kerbal Parsek puts back at the end of its recording comes without its cable: a later step.
+- **Log:** `[Recorder]` / `[BgRecorder] Cable: CableHeld|CableReleased ship= pid= ut= <details>`; `[GhostCables]
+  Cable drawn: rec= cycle= ut= kind= length= apart= hangs= far=replay:<recording>|ship:<pid>` once per cable and ghost, and
+  `Cable not drawn:` when no far end is in play. For a KAS link `kind=` is its
+  `look`. In-game categories `GhostCables`, lane PP-117, and `GhostKasLinks`, lane PP-118.
 
 ---
 
