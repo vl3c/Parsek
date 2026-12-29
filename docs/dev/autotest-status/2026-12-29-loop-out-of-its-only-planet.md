@@ -7,4 +7,4 @@ looks again 100,000 s later, on two launches running. Its place on every frame i
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FFL-152-kerbin-out-of-eve-loop | operator by the calibration discipline (stock-minimal) | NOT FLOWN YET. A looped ship of a flight to one planet on the predicted ending of its recording: over the edge of the planet's space and on round the Sun, two launches | D9 fast-forward, D11 reaim-lambert, D14 kerbin, eve, scene-flight, sandbox |
+| FFL-152-kerbin-out-of-eve-loop | operator by the calibration discipline (stock-minimal) | PASS `2026-12-29_0405`, 311 s: the ship crosses out of Eve's space with a gap of 0 m on both launches and is still followed 100,000 s later. A looped ship of a flight to one planet on the predicted ending of its recording: over the edge of the planet's space and on round the Sun, two launches | D9 fast-forward, D11 reaim-lambert, D14 kerbin, eve, scene-flight, sandbox |

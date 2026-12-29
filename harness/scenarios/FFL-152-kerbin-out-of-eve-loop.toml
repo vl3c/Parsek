@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-152-kerbin-out-of-eve-loop"
 # =====================================================================================
 # A LOOPED FLIGHT TO ONE PLANET THAT ENDS ON THE WAY OUT OF IT FLIES ON ROUND THE SUN, ON TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-29, NOT FLOWN YET (todo LOOP-DIRECT-FLIGHT-JUMPS-PAST-ITS-PLANET). Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-29, FLOWN 2026-12-29 PASS (2026-12-29_0405, 311 s; todo LOOP-DIRECT-FLIGHT-JUMPS-PAST-ITS-PLANET). Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md, "The ship is always drawn"): after its last recording a ship goes on along the orbit
 # it was left on, through the spaces of moons and planets. Until 1.0.6 it jumped at the edge of the planet's space to where the
