@@ -83,7 +83,7 @@ A servo's number is its place among the servos of its part, so no part comes nea
 - A piece of a flight is drawn on by the ghost of the piece before it only when that ghost has every joint the next one turns (`JointTurn.CoveredBy`).
 - A turned port is an action of a visit (`SwitchSegmentNoOpClassifier`), like a servo's motion.
 
-**A weld by Dock Rotate** (`JointWelder`) removes both ports and hangs the parts behind them on each other, which fires stock's joint break and part death. `JointWeld` tells the recorders so: no separation is written, and the two ports go without an explosion.
+**A weld by Dock Rotate** (`JointWelder`) removes both ports and hangs the parts behind them on each other, which fires stock's joint break and part death. `JointWeld` tells the recorders so: no separation is written, and the two ports go without an explosion. Once the welder has joined the parts, one `DockedEndSwitched` event (`JointWeld.Closed`) hangs the welded half on the part behind the other port at its new place, so the replay closes the gap as well.
 
 ---
 

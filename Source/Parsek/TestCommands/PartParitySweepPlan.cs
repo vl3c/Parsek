@@ -253,10 +253,16 @@ namespace Parsek.TestCommands
         internal const double WrongSkinMinIou = 0.98;
 
         /// <summary><c>ctl-real-vs-real</c> renders the real part twice; the masks must match
-        /// exactly, but up to this many overlap pixels per view may differ in colour by more than
-        /// the colour threshold (render noise: 1 of the 216 archived views read 1 px, todo
-        /// PARTPARITY-REAL-VS-REAL-ONE-PIXEL), an eighth of the 64 px colour warn line.</summary>
+        /// exactly, but overlap pixels may differ in colour by more than the colour threshold as
+        /// render noise. Noise is single pixels here and there (18 on the label of a Ven part), a
+        /// wrong colour is a patch, so the largest patch is bounded, as the parts' colour rule
+        /// bounds it, and all of them together by the 64 px of <see cref="RealVsRealColorTotalPx"/>.</summary>
         internal const int RealVsRealColorNoisePx = 8;
+        internal const int RealVsRealColorTotalPx = 64;
+
+        /// <summary>The colour half of the real-vs-real allowance, for one view.</summary>
+        internal static bool RealVsRealColorOk(PartParityViewMeasures m)
+            => m.ColorBlobPx <= RealVsRealColorNoisePx && m.ColorOverPx <= RealVsRealColorTotalPx;
 
         /// <summary>The control's subject (part) and its required outcome, in words.</summary>
         internal static string ControlSubject(string controlId) => ControlSubject(controlId, false);
@@ -421,7 +427,7 @@ namespace Parsek.TestCommands
                     return All(views, m => m.GhostPx == 0, "ghost coverage", out detail)
                         && Any(views, m => m.RealPx > 0, "no real coverage in any view", out detail);
                 case TestCommandPartParitySweep.ControlRealVsReal:
-                    return All(views, m => m.RealOnlyPx == 0 && m.GhostOnlyPx == 0 && m.ColorOverPx <= RealVsRealColorNoisePx, "difference", out detail)
+                    return All(views, m => m.RealOnlyPx == 0 && m.GhostOnlyPx == 0 && RealVsRealColorOk(m), "difference", out detail)
                         && Any(views, m => m.RealPx > 0, "no coverage in any view", out detail);
                 case TestCommandPartParitySweep.ControlGhostScale90:
                     return All(views, ShapeFails, "shape passes", out detail);

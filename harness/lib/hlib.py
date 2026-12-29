@@ -195,8 +195,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # times larger, the host of the lanes PP-135 to PP-138 (todo RESCALED-SYSTEMS-SUPPORT).
 # modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
-# modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-3 (todo
-# SEAMLESS-HELD-SCENE-LOADS).
+# modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-5 (todos
+# SEAMLESS-HELD-SCENE-LOADS, SEAMLESS-NEVER-TRIED).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",

@@ -3,7 +3,8 @@ id = "PP-120-dock-rotate-turns"
 # =====================================================================================
 # PP-120: DOCK ROTATE'S TURNS AND WELDS IN A RECORDING AND ON ITS REPLAY.
 # AUTHORED 2026-12-28 (todo DOCK-ROTATE-TURNS; docs/dev/mod-compatibility-notes.md "Dock Rotate").
-# LIVE-PROVEN 2026-12-28 (`2026-12-28_2148`, PASS, 254 s wall).
+# LIVE-PROVEN 2026-12-28 (`2026-12-28_2148`, PASS, 254 s wall). CHANGED 2026-12-29 (cell 4 also
+# compares the replay after the weld), not flown again since.
 #
 # THE HOST. PP-119's, on `modded-parts`, which pins the mod (1.12.1.57). The mod's ModuleManager
 # patch puts its module on every docking port; its own motor parts (NodeRotate) turn a part on a
@@ -15,7 +16,8 @@ id = "PP-120-dock-rotate-turns"
 #   2. a motor that turns the part on it;
 #   3. a motor that hangs by the side it turns, and so is turned itself;
 #   4. two ships welded by the mod while one is recorded: the two ports go, nothing separates,
-#      nothing explodes and the recording does not split.
+#      nothing explodes, the recording does not split, and the welded half closes the gap on the
+#      replay too (one DockedEndSwitched event at the weld).
 # Each turned rig is saved, loaded and turned back, and its ghost compared at the start, half way, at
 # the end and at a loop's next pass.
 #
@@ -25,7 +27,7 @@ id = "PP-120-dock-rotate-turns"
 # operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "LIVE-PROVEN 2026-12-28 `2026-12-28_2148` (todo DOCK-ROTATE-TURNS). On eva2-lko-crewed with Dock Rotate, two docked ships turned from either port, a motor that turns the part on it and a motor turned by its own joint each stand on the replay as the real ships do, and two ships the mod welds stay one recording, their ports gone without an explosion."
+description = "LIVE-PROVEN 2026-12-28 `2026-12-28_2148` (todo DOCK-ROTATE-TURNS). On eva2-lko-crewed with Dock Rotate, two docked ships turned from either port, a motor that turns the part on it and a motor turned by its own joint each stand on the replay as the real ships do, and two ships the mod welds stay one recording, their ports gone without an explosion and the gap between them closed on the replay (that last part was added 2026-12-29, not flown yet)."
 instanceProfile = "modded-parts"
 tags = ["PP-120", "dock-rotate", "docking", "modded-parts", "ghost-visual", "ingame-batch", "kerbin", "sandbox", "flown"]
 
@@ -79,6 +81,10 @@ required = [
   "JointTurn dockrotate-hanging second turn, half way: worst [0-9.]+ m [0-9.]+ deg rings=0 misses=0 ",
   "JointTurn dockrotate-hanging second turn, end of the next pass: worst [0-9.]+ m [0-9.]+ deg rings=0 misses=0 ",
   "JointTurn weld: events=[^\\r\\n]*InventoryPartRemoved:[^\\r\\n]*InventoryPartRemoved:",
+  "Docked end switched: vesselPid=[0-9]+ holding pid=[0-9]+ on pid=[0-9]+ released pid=[0-9]+ ut=[0-9.]+ recorded \\(foreground recorder\\)",
+  "JointTurn weld, start: worst [0-9.]+ m [0-9.]+ deg rings=0 misses=0 ",
+  "JointTurn weld, end: worst [0-9.]+ m [0-9.]+ deg rings=0 misses=0 ",
+  "JointTurn weld, next pass of a loop: worst [0-9.]+ m [0-9.]+ deg rings=0 misses=0 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

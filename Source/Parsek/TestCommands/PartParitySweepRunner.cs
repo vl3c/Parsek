@@ -1039,7 +1039,8 @@ namespace Parsek.TestCommands
         internal static bool AnimationMoves(WaveCase wc, Part part, bool playing)
         {
             bool held = wc.Hold.Observe(Time.realtimeSinceStartup, playing ? ReadPlayingClips(part) : null);
-            return playing && !held;
+            wc.AnimationMoving = playing && !held;
+            return wc.AnimationMoving;
         }
 
         /// <summary>Logs a wait that ended early because every playing animation is held.</summary>
@@ -1539,6 +1540,9 @@ namespace Parsek.TestCommands
 
             /// <summary>Whether the playing animations hold the pose, over this case's waits.</summary>
             internal readonly PartParityAnimationHold Hold = new PartParityAnimationHold();
+
+            /// <summary>The last frame's answer of <see cref="AnimationMoves"/>.</summary>
+            internal bool AnimationMoving;
 
             /// <summary>The waits a held animation ended before the settle cap.</summary>
             internal int HeldReleases;

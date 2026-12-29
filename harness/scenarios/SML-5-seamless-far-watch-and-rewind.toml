@@ -1,0 +1,96 @@
+schema = 1
+id = "SML-5-seamless-far-watch-and-rewind"
+# =====================================================================================
+# THE FAR WATCH AND REWIND TO LAUNCH WITH THE MOD SEAMLESS INSTALLED (todo SEAMLESS-NEVER-TRIED).
+# AUTHORED 2026-12-29. NOT FLOWN.
+#
+# HOST: FW-13's `refly-a-recorded` (its header): a ship on the pad and a looped ascent whose replay
+# crosses 190 km at relaunchUt+165, where the far watch takes over.
+#
+#   watch   Seamless takes over switches to a ship that is not loaded. The far watch puts its
+#           camera on a loaded ship of its own and back, so the mod must stay out of both.
+#   rewind  a recording of the pad ship is committed and rewound to its launch. Parsek loads the
+#           Space Center itself; the mod may hold that load and repeat it, and what the rewind has
+#           set up must still be there on the repeat.
+#
+# WAITS. FW-13's, no W keys. The rewind comes minutes after the last scene load, so the mod is idle.
+# The lane does not ask for a held load: both ways are right.
+#
+# FAST LANE: one boot for the two; no burn; tier operator (own install).
+# =====================================================================================
+tier = "operator"
+description = "AUTHORED 2026-12-29 (todo SEAMLESS-NEVER-TRIED), not flown. Seamless installed: the far watch takes over from the pad ship at 190 km and hands back, with no switch by the mod, then a committed pad recording is rewound to its launch and the Space Center comes up at that time."
+instanceProfile = "modded-seamless"
+tags = ["SML-5", "seamless", "far-watch", "rewind", "scene-load", "loop-playback"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "MissionConfig",  args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "${slp.relaunchUt+5}", maxRate = "10" },   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sml5-watch" },                         expect = "OK" },
+  { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" },    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "${slp.relaunchUt+158}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # FW-13: the takeover falls inside this leg.
+  { cmd = "WarpToUT",       args = { ut = "${slp.relaunchUt+185}", maxRate = "1" },  expect = "OK", budget = 240 },
+  { cmd = "FarWatch",       args = { op = "status" },                                expect = "OK" },
+  { cmd = "FarWatch",       args = { op = "stop" },                                  expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sml5-watch-out" },                     expect = "OK" },
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "sml5-rewind" },                        expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                        expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "sml5-rewind-out" },                    expect = "OK" },
+  { cmd = "SaveGame",                                                                expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# VN-7's reading on this host: the ten of the save and the pad recording.
+count = { min = 11, max = 11 }
+
+[expectations.logContracts]
+required = [
+  "\\[Seamless\\] Seamless found: version=1\\.4\\.",
+  "\\[Seamless\\] loading-screen transitions ready",
+  "MISSIONMARK label=sml5-watch ut=(?:(?!MISSIONMARK label=sml5-watch-out )[\\s\\S])*?\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following (?:(?!MISSIONMARK label=sml5-watch-out )[\\s\\S])*?farwatch status state=Following (?:(?!MISSIONMARK label=sml5-watch-out )[\\s\\S])*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=SeamStop (?:(?!MISSIONMARK label=sml5-watch-out )[\\s\\S])*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
+  "MISSIONMARK label=sml5-rewind ut=(?:(?!MISSIONMARK label=sml5-rewind-out )[\\s\\S])*?Rewind-to-Launch initiated to UT(?:(?!MISSIONMARK label=sml5-rewind-out )[\\s\\S])*?invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Seamless\\] Seamless has another shape",
+  "\\[Seamless\\] deciding on a scene load threw",
+  "\\[Seamless\\] in-place switch to ",
+  "takeover refused reason=",
+  "a camera drone is left in the flight",
+  "player ship lost during far watch",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -1177,8 +1177,10 @@ picture: it pulls nothing and nothing can be clipped to it. Flights recorded bef
 - **Drawing a KAS link** (`KasLinkVisual`): from the prefab of the part it comes from, with the poses KAS gives it. That
   part's parked pipe or connector is hidden on the ghost meanwhile, never on a real ship.
 - **Not shown.** A KAS connector that swings loose from its winch or lies on the ground. The real rope goes round a hull it touches, the replayed one through it. A released line is gone at once
-  and does not reel in. The Space Center view draws none, and neither does the map, as in the mod. A
-  ship or kerbal Parsek puts back at the end of its recording comes without its cable: a later step.
+  and does not reel in. The Space Center view draws none, and neither does the map, as in the mod.
+- **A kerbal Parsek puts back** at the end of his recording hangs on his KSP Tethers line again, clipped to the part
+  it held or the one that part became (`KspTethersSpawn`); when that part is not in the world the line is let go.
+  A cable between two ships does not come back with them.
 - **Log:** `[Recorder]` / `[BgRecorder] Cable: CableHeld|CableReleased ship= pid= ut= <details>`; `[GhostCables]
   Cable drawn: rec= cycle= ut= kind= length= apart= hangs= far=replay:<recording>|ship:<pid>` once per cable and ghost, and
   `Cable not drawn:` when no far end is in play. For a KAS link `kind=` is its

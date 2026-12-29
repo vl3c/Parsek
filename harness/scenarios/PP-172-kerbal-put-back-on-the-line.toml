@@ -1,0 +1,115 @@
+schema = 1
+id = "PP-172-kerbal-put-back-on-the-line"
+# =====================================================================================
+# PP-172: A KERBAL PARSEK PUTS BACK HANGS ON THE SAFETY LINE AGAIN (KSP Tethers).
+# AUTHORED 2026-12-29 (todo KSP-TETHERS-NOT-ON-REPLAYS). NOT FLOWN.
+#
+# BEFORE: she came back without it. The mod saves the part a line is clipped to by its two ids, and a
+# ship Parsek puts back has new ones.
+#
+# THE FLIGHT is EVA-15's: Valentina leaves Kerbal X in orbit, the flight ends with her outside, it is
+# rewound and its end is crossed under warp, so ship and kerbal are both put back beside Kerbal X Probe,
+# near enough to be loaded. New: she clips her line on with the mod's key as in PP-117 (Y twice).
+#
+# READING A RED. `Line of a kerbal put back is let go`: Parsek found no part, look whether the ship was
+# put back after her. Clipped to its part, but no `Restored tether`: the mod refused it, or the two were not
+# loaded (its line starts only then).
+#
+# FAST-LANE CHECKLIST (harness/README.md): 1 EVA-15 is stock and nightly, the mod is on modded-parts only;
+# 2 explicit-UT waits; 3 EVA-15's 10 s settle and 15 s at the end for the mod's search (every 0.5 s); 4 no
+# burns; 5 no coasts; 6 every verb refuses at once; 7 EVA-15's count; 8 operator until a p50 exists;
+# 9 flight_efficiency.py after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "AUTHORED 2026-12-29 (todo KSP-TETHERS-NOT-ON-REPLAYS), not flown. KSP Tethers on modded-parts: Valentina floats beside Kerbal X on her line when the flight ends; after a rewind both are put back and the mod finds her line again, clipped to the same part of the ship that was put back."
+instanceProfile = "modded-parts"
+tags = ["PP-172", "ksp-tethers", "cables", "modded-parts", "eva", "spawn", "deferred-spawn", "rewind-to-launch",
+        "menus-key", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# EVA-15's: with the asteroid gone the save after the rewind opens on Kerbal X Probe.
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them (PP-117).
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  # PP-117's start: the detour over the Space Center costs some seconds of EVA-15's.
+  { cmd = "WarpToUT",   args = { ut = "480", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                   expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "pp172-exit" },     expect = "OK" },
+  { cmd = "EvaExit",    args = { kerbal = "Valentina Kerman", release = "true", settleSeconds = "2" }, label = "ex", expect = "OK", budget = 120 },
+  { cmd = "MenusKey",   args = { op = "press", key = "Y" },   expect = "OK", budget = 60 },
+  { cmd = "MenusKey",   args = { op = "press", key = "Y" },   expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "${ex.ut+12}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                    expect = "OK" },
+  { cmd = "CommitTree",                                       expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                    expect = "OK" },
+  { cmd = "MissionMark", args = { label = "pp172-rewind" },   expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "pp172-rewound" },    expect = "OK", budget = 120 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "pp172-rewound" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                    expect = "OK" },
+  { cmd = "DiscardTree",                                      expect = "OK" },
+  { cmd = "MissionMark", args = { label = "pp172-back" },     expect = "OK" },
+  # EVA-15's crossing, shorter: the end lies near 495 to 500. Back at 1x the two are loaded.
+  { cmd = "WarpToUT",   args = { ut = "900", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",   args = { ut = "915", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "pp172-back-out" }, expect = "OK" },
+  { cmd = "SaveGame",                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["eva-branch"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# EVA-15's: the ship up to the exit, then the ship and the kerbal.
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "\\[KspTethers\\] KSP Tethers found: lines and cables are recorded",
+  "MISSIONMARK label=pp172-exit [\\s\\S]*?\\[KSPTethers\\] Valentina Kerman[^\\r\\n]* tethered to [\\s\\S]*?MISSIONMARK label=pp172-rewind",
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  # Put back: the recorded part had other ids, the line goes to the part it became, and the mod finds it.
+  "MISSIONMARK label=pp172-back ut=(?:(?!MISSIONMARK label=pp172-back-out )[\\s\\S])*?\\[KspTethers\\] Line of a kerbal put back is clipped to its part: pid=[0-9]+->[1-9][0-9]* uid=([0-9]+)->(?!\\1\\b)[1-9][0-9]*(?:(?!MISSIONMARK label=pp172-back-out )[\\s\\S])*?\\[KSPTethers\\] Restored tether of Valentina Kerman[^\\r\\n]* to ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Line of a kerbal put back is let go",
+  "was tethered to is no longer here",
+  "Spawn ABANDONED",
+  "Spawn RETIRED",
+  "Vessel spawn failed",
+  "SpawnAtPosition returned 0",
+  "invokerewindtolaunch refused",
+  "invokerewindtolaunch failed",
+  "evaexit refused",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

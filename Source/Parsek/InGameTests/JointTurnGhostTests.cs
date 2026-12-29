@@ -25,8 +25,8 @@ namespace Parsek.InGameTests
         private const double AlongTrackMeters = 90.0;
         // The far part stands beside the axis, so that a turn carries it through an arc.
         private const float FarPartAside = 0.8f;
-        private const float RestMeters = 0.05f;
-        private const float RestDegrees = 2f;
+        internal const float RestMeters = 0.05f;
+        internal const float RestDegrees = 2f;
         private const float MovingMeters = 0.12f;
         private const float MovingDegrees = 4f;
         // Stock ports turn 2.5 degrees a second unless their part says otherwise.
@@ -437,7 +437,7 @@ namespace Parsek.InGameTests
             return new Pose { position = inverse * (t.position - root.position), rotation = inverse * t.rotation };
         }
 
-        private static void CompareAt(GhostCoOrbitalRig.LiveGhost ghost, double ut,
+        internal static void CompareAt(GhostCoOrbitalRig.LiveGhost ghost, double ut,
             Dictionary<string, Pose> live, List<Part> parts, string what, float metres, float degrees)
         {
             if (!double.IsNaN(ut))
