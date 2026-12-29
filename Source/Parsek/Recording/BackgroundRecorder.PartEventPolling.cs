@@ -103,6 +103,7 @@ namespace Parsek
         ///     [x] CheckFairingState           - FairingJettisoned
         ///     [x] CheckRoboticState           - RoboticMotionStarted / RoboticPositionSample / RoboticMotionStopped
         ///                                       (wheel MOTOR spin excluded — derived from ground speed at playback)
+        ///     [x] CheckJointTurnState         - the same three events, for docked parts that turn (JointTurn)
         ///     [x] CheckConverterState         - ConverterActivated / ConverterDeactivated
         ///     [x] CheckWheelDamageState       - WheelBroken / WheelRepaired
         ///     [x] CheckModPartModuleState     - the modules of ModPartModuleTable: DeployableExtended / DeployableRetracted,
@@ -153,6 +154,7 @@ namespace Parsek
             CheckCargoBayState(v, state, treeRec, ut);
             CheckFairingState(v, state, treeRec, ut);
             CheckRoboticState(v, state, treeRec, ut);
+            CheckJointTurnState(v, state, treeRec, ut);
             CheckConverterState(v, state, treeRec, ut);
             CheckWheelDamageState(v, state, treeRec, ut);
             CheckEvaState(v, state, treeRec, ut);
@@ -181,6 +183,15 @@ namespace Parsek
         {
             PartStatePoller.PollDeployables(v, state.brokenDeployables, state.extendedDeployables,
                 ut, BindPollSink(state, treeRec), state.cachedModPartModules);
+        }
+
+        /// <summary>Docked parts that turn against each other (<see cref="JointTurn"/>); their keys
+        /// live in the servo containers, as in the flown recorder.</summary>
+        private void CheckJointTurnState(Vessel v, BackgroundVesselState state,
+            Recording treeRec, double ut)
+        {
+            JointTurnPoll.Poll(v, state.jointTurns, state.activeRoboticKeys, state.lastRoboticPosition, ut,
+                BindPollSink(state, treeRec));
         }
 
         /// <summary>
