@@ -1484,7 +1484,8 @@ own calendar setting.
 ### 7.1 The Multiplayer mode and the race mark
 
 **Start New asks first.** Pressing Start New in the stock main menu opens a new window with two
-choices, **Singleplayer** and **Multiplayer**, and a way back (owner, 2026-12-22). Singleplayer
+choices, **Singleplayer** and **Multiplayer**, and a way back (owner, 2026-12-22). No label stands
+beside them (owner, 2026-12-29: "the 'Players:' text can be removed"). Singleplayer
 opens stock's own window that picks the game type, exactly as it is today. Multiplayer opens the
 race setup dialog (7.2). The main menu itself gains no entry. Resume Saved stays stock's and lists
 race saves with all others; the Multiplayer screen has a Continue page that lists race saves only

@@ -522,7 +522,7 @@ namespace Parsek
         {
             return new List<DialogGUIBase>
             {
-                new DialogGUIHorizontalLayout(RowLabel("Players:"), new DialogGUIFlexibleSpace(),
+                new DialogGUIHorizontalLayout(new DialogGUIFlexibleSpace(),
                     new DialogGUIVerticalLayout(false, true, 0f, new RectOffset(), TextAnchor.UpperLeft,
                         new DialogGUIToggleGroup(
                             new DialogGUIToggle(!multiplayerPicked, "Singleplayer", on => { if (on) multiplayerPicked = false; }, ControlWidth, ControlHeight),
