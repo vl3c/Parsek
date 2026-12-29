@@ -1076,17 +1076,22 @@ namespace Parsek
         }
 
         /// <summary>
-        /// How far a coasting ship is from where the camera is anchored (the watched ghost, else the player's
-        /// ship): what decides whether its model is built. NaN when either place is not known.
+        /// How far a coasting ship is from the player's ship (what the Watch controls judge its range by) and from
+        /// where the camera is anchored, the watched ghost or else the player's ship (what decides whether its model
+        /// is built). Without a player's ship both are the second. False when a place is not known.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        internal double ResolveCoastRenderDistance(OrbitSegment segment, long cacheKey, double ut,
-            IPlaybackTrajectory traj, Recording next)
+        internal bool TryResolveCoastDistances(OrbitSegment segment, long cacheKey, double ut,
+            IPlaybackTrajectory traj, Recording next, out double toShip, out double toCamera)
         {
+            toShip = toCamera = double.NaN;
             Vector3d? anchor = ResolveCameraAnchorWorldPosition();
-            return anchor.HasValue && TryResolveOrbitPlace(segment, cacheKey, ut, out Vector3d place, traj, next)
-                ? Vector3d.Distance(place, anchor.Value)
-                : double.NaN;
+            if (!anchor.HasValue || !TryResolveOrbitPlace(segment, cacheKey, ut, out Vector3d place, traj, next))
+                return false;
+            toCamera = Vector3d.Distance(place, anchor.Value);
+            Vessel ship = BorrowedFocus.FlownVessel();
+            toShip = ship != null ? Vector3d.Distance(place, ship.transform.position) : toCamera;
+            return !double.IsNaN(toShip) && !double.IsNaN(toCamera);
         }
 
         private bool TryGetOrbitForSegment(

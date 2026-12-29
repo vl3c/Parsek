@@ -66,7 +66,7 @@ namespace Parsek.Tests
             };
             policy = ContinuationCoastSwitchChildTests.MakePolicy(
                 engine, () => ut, () => 10f, () => -1, calls, () => laterDrawn);
-            policy.CoastRenderDistanceOverrideForTesting = (coast, at) => world.Distance;
+            policy.CoastDistanceOverrideForTesting = (coast, at) => world.Distance;
             return engine;
         }
 
@@ -202,6 +202,37 @@ namespace Parsek.Tests
             engine.lastFrameWarpRate = 1f;
             Frame(engine, policy, first, Flags(first), 1002);
             Assert.Equal(new[] { fi }, built);
+        }
+
+        // catches: a waiting ship with no model yet counted as 0 m away, so Watch took it for near: it left the player's
+        // ship behind with no far watch and no check that the ship is safe.
+        [Theory]
+        [InlineData(TerminalState.Landed, false)]
+        [InlineData(TerminalState.Landed, true)]
+        [InlineData(TerminalState.Orbiting, false)]
+        [InlineData(TerminalState.Orbiting, true)]
+        public void WaitingShipWithoutAModel_IsAsFarForTheWatchAsItIs(TerminalState ending, bool heldLater)
+        {
+            LandedShipBetweenFlightsTests.TwoFlights(true, ending, out Recording first, out _);
+            int fi = IndexOf(first);
+            GhostPlaybackEngine engine = NewScene(out ParsekPlaybackPolicy policy);
+            policy.PositionContinuationCoastOverrideForTesting = null;
+            Assert.True(FarWatchDecisions.IsUnknownDistance(engine.KeepGhostWithoutModel(fi, first, Flags(first)).lastDistance));
+            engine.ghostStates.Remove(fi);
+
+            world.Distance = 500000;
+            Frame(engine, policy, first, Flags(first), 1000, completes: true);
+            GhostPlaybackState state = engine.ghostStates[fi];
+            Assert.Equal(500000.0, state.lastDistance);
+            Assert.False(WatchModeController.IsWithinWatchEntryRange(state.lastDistance));
+
+            if (heldLater)
+                Hold(policy, first.VesselPersistentId);
+            world.Distance = 150000;
+            Frame(engine, policy, first, Flags(first), 1001);
+            Assert.Equal(150000.0, state.lastDistance);
+            Assert.True(WatchModeController.IsWithinWatchEntryRange(state.lastDistance));
+            Assert.Empty(built);
         }
 
         [Fact]

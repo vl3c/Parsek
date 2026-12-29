@@ -1316,7 +1316,10 @@ namespace Parsek
                     if (coast.Stands)
                     {
                         if (IsLeftToAHoldGhost(coast, committed[index]))
+                        {
+                            engine.ReadStandingGhostDistances(index, committed[index], coast.State);
                             continue;
+                        }
                         engine.DrawStandingGhost(index, committed[index], coast.State, currentUT);
                         continue;
                     }
@@ -1468,18 +1471,34 @@ namespace Parsek
         /// </summary>
         private bool TryLoadCoastingGhost(ContinuationCoast coast, int index, double currentUT)
         {
+            var rec = RecordingAt(index) as Recording;
+            double distance = ReadCoastDistances(coast, rec, currentUT);
             if (GhostPlaybackEngine.HasLoadedGhostVisuals(coast.State))
                 return true;
-            var rec = RecordingAt(index) as Recording;
             if (rec == null || engine.IsWarpHidingGhostMesh(index, rec, currentUT) || IsLeftToAHoldGhost(coast, rec))
                 return false;
-            double distance = CoastRenderDistanceOverrideForTesting != null
-                ? CoastRenderDistanceOverrideForTesting(coast, currentUT)
-                : host.Positioner.ResolveCoastRenderDistance(coast.Segment, coast.OrbitCacheKey, currentUT, rec, coast.Takeover);
             return engine.TryLoadGhostKeptPastEnd(index, rec, coast.State, distance);
         }
 
-        internal Func<ContinuationCoast, double, double> CoastRenderDistanceOverrideForTesting;
+        /// <summary>
+        /// Reads how far the coasting ship is now, with a model or without: no draw path runs for it past its end, and
+        /// the Watch controls judge its range by the reading. Returns the distance to the camera's anchor, NaN when it
+        /// is not known (the last reading then stays).
+        /// </summary>
+        private double ReadCoastDistances(ContinuationCoast coast, Recording rec, double currentUT)
+        {
+            double toShip, toCamera;
+            if (CoastDistanceOverrideForTesting != null)
+                toShip = toCamera = CoastDistanceOverrideForTesting(coast, currentUT);
+            else if (!host.Positioner.TryResolveCoastDistances(coast.Segment, coast.OrbitCacheKey, currentUT, rec,
+                coast.Takeover, out toShip, out toCamera))
+                return double.NaN;
+            if (!double.IsNaN(toShip))
+                GhostPlaybackEngine.CachePlaybackDistances(coast.State, toShip, toCamera);
+            return toCamera;
+        }
+
+        internal Func<ContinuationCoast, double, double> CoastDistanceOverrideForTesting;
 
         /// <summary>
         /// When and against what the pose a ghost ended in holds: its end, and whether that pose was drawn on an

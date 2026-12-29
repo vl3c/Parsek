@@ -66,7 +66,8 @@ namespace Parsek
         internal void DrawStandingGhost(int i, IPlaybackTrajectory traj, GhostPlaybackState state, double currentUT)
         {
             if (positioner == null || state == null
-                || (!HasLoadedGhostVisuals(state) && !TryLoadGhostKeptPastEnd(i, traj, state, StandingGhostDistance(i, traj, state))))
+                || (!HasLoadedGhostVisuals(state)
+                    && !TryLoadGhostKeptPastEnd(i, traj, state, ReadStandingGhostDistances(i, traj, state))))
                 return;
             state.anchorRetiredThisFrame = false;
             PositionGhostAtRecordingEndpoint(i, traj, state);
@@ -93,11 +94,13 @@ namespace Parsek
 
         /// <summary>
         /// Registers a ghost with no model for a recording that is over: the ship waits there for its next flight,
-        /// but no ghost of it reached the end in this scene.
+        /// but no ghost of it reached the end in this scene. Its distance is unknown until the first reading: the
+        /// field's own 0 would pass for near, and Watch would leave the player's ship with no check that it is safe.
         /// </summary>
         internal GhostPlaybackState KeepGhostWithoutModel(int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags flags)
         {
             GhostPlaybackState state = CreatePendingSpawnState(traj, traj.EndUT, PendingSpawnLifecycle.None, flags);
+            state.lastDistance = double.MaxValue;
             ghostStates[i] = state;
             return state;
         }
@@ -129,14 +132,21 @@ namespace Parsek
         // Stands in for the model build of a kept ghost.
         internal Action<int, GhostPlaybackState> LoadKeptGhostOverrideForTesting;
 
-        private double StandingGhostDistance(int i, IPlaybackTrajectory traj, GhostPlaybackState state)
-            => ResolvePlaybackDistance(i, traj, state, traj.EndUT, lastFrameActiveVesselPos);
+        /// <summary>
+        /// Reads how far a standing ghost is from the player's ship and from the camera's anchor, with a model or
+        /// without: the Watch controls judge its range by the first. Returns the second.
+        /// </summary>
+        internal double ReadStandingGhostDistances(int i, IPlaybackTrajectory traj, GhostPlaybackState state)
+        {
+            double renderDistance = ResolvePlaybackDistance(i, traj, state, traj.EndUT, lastFrameActiveVesselPos);
+            CachePlaybackDistances(state, ResolvePlaybackActiveVesselDistance(
+                i, traj, state, traj.EndUT, lastFrameActiveVesselPos), renderDistance);
+            return renderDistance;
+        }
 
         private bool IsStandingGhostTooFar(int i, IPlaybackTrajectory traj, GhostPlaybackState state)
         {
-            double renderDistance = StandingGhostDistance(i, traj, state);
-            CachePlaybackDistances(state, ResolvePlaybackActiveVesselDistance(
-                i, traj, state, traj.EndUT, lastFrameActiveVesselPos), renderDistance);
+            double renderDistance = ReadStandingGhostDistances(i, traj, state);
             ZoneRenderingResult zone = positioner.ApplyZoneRendering(
                 i, state, traj, renderDistance, traj.EndUT, lastFrameProtectedIndex);
             if (!zone.hiddenByZone)

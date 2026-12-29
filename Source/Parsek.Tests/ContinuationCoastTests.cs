@@ -822,7 +822,7 @@ namespace Parsek.Tests
             var engine = MakeEngine();
             var policy = MakePolicy(engine, () => ut, () => 10f, () => -1, calls, () => false);
             policy.PositionContinuationCoastOverrideForTesting = null;
-            policy.CoastRenderDistanceOverrideForTesting = (coast, at) => double.NaN;
+            policy.CoastDistanceOverrideForTesting = (coast, at) => double.NaN;
             engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
             engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
 
