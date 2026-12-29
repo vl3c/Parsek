@@ -235,7 +235,7 @@ the station by many km) is fitted the same way, by the coast, not by a faster ap
 that the ship slides over to the station in the last two kilometres, as before. The same holds the other way round for the first coast after an undock (BUILT 2026-12-27,
 `StationLeaveCoast.cs`, not flown yet): it starts at the real station, joins the flown path by its end and moves no launch, dock or landing.
 
-**The new limit (owner, 2026-12-29; NOT BUILT, to be shown to him on the simulator first).** His words at 17:36 his time: "docking pushes the station a bit - this is normal in gameplay;
+**The new limit (owner, 2026-12-29; NOT BUILT; on the simulator since 2026-12-29, tab "Pushed station", for him to look at first).** His words at 17:36 his time: "docking pushes the station a bit - this is normal in gameplay;
 also while docking some players turn RCS on in the station which changes its orbit a bit.. so maybe we should accept up to 5 m/s changes and +/- 5km changes in orbital
 parameters AP/PE". After an Opus and a Fable analysis on his word he picked at 19:55 "A. Always 5 m/s, farther while the ship can reach":
 
@@ -247,16 +247,18 @@ parameters AP/PE". After an Opus and a Fable analysis on his word he picked at 1
 5. Loops use the same limit: within it they dock with the real station, beyond it with a ghost of it, and never stop.
 6. Following costs no extra fuel, like every aimed coast today.
 
-What the ship has to change to meet a station raised over a 100 km orbit round Kerbin (calculated twice, apart from each other; not flown):
+What the ship has to change to meet a station that was pushed or raised in a 100 km orbit round Kerbin, at both ends of its last coast together. These are the numbers of the
+game's own `StationApproachCoast` (`SimulatorPushTests` holds the simulator to them; not flown). An earlier table here counted the arrival against the speed the station had before;
+it is slower when it is higher, so following costs less:
 
-| Station is higher by | Coast of 15 minutes | 5 minutes | Under 2 minutes |
+| The station was | Coast of 15 minutes | 5 minutes | 2 minutes |
 |---|---|---|---|
-| 1 km | 5 m/s | 8 m/s | 20 m/s |
-| 6 km, the most a push of 5 m/s does | 33 | 49 | 128, too much |
-| 20 km | 104, just too much | 156 | too much |
-| 100 km | 497 | too much | too much |
+| pushed by 1 m/s (1.2 km off) | 5 m/s | 10 m/s | 22 m/s |
+| pushed by 5 m/s (6.3 km off) | 27 | 51 | 109, too much: slides |
+| raised by 20 km | 87 | 157, too much | too much |
+| raised by 100 km | 498, too much | too much | too much |
 
-So the reach is about 12 to 20 km in low orbit: it covers a station that sinks between two boosts, not one raised from 100 to 300 km on purpose, which needs a new recorded delivery.
+So the reach there is 23 km with a coast of 15 minutes, 13 km with 5 minutes, and with less the 6 km of the 5 m/s: it covers a station that sinks between two boosts, not one raised from 100 to 300 km on purpose, which needs a new recorded delivery.
 Why both numbers: the reach alone would stop a ship with a short last coast after the very push he wants to allow; 5 m/s alone would stop a route whose ship could reach the station.
 Not taken: 5 m/s and no more; the reach alone, with 2 m/s for ships without a coast (Fable); a limit in AP and PE (100 x 120 km turned by half a lap has the same numbers and stands 20 km away,
 and high up one docking passes 5 km); a limit from the fuel the ship had left (a tug would lose its route over any bump, a tanker could go anywhere); a button that accepts the new orbit
