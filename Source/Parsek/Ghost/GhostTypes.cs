@@ -1703,6 +1703,10 @@ namespace Parsek
         /// <summary>The paint the ghost carries (<see cref="IGhostPaintReader.LookKey"/>); null for a part no
         /// paint mod handles, or when the paint could not be made.</summary>
         public string paint;
+
+        /// <summary>The colours of Technicolor the ghost carries (<see cref="TechnicolorPaint.LookKey"/>); null
+        /// for a part that mod does not paint, or when they reached no mesh.</summary>
+        public string technicolor;
     }
 
     /// <summary>One <c>ModuleB9PartSwitch</c> module's subtype as the ghost builder resolved it

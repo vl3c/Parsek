@@ -74,6 +74,8 @@ Not released yet.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
 - **Replays show the skins and paint of Textures Unlimited,** also in recordings you made before;
   paint you change in flight, as with Lazy Painter, in new ones. (TEXTURES-UNLIMITED-SUPPORT)
+- **ReStockPBR (alpha) is supported:** replayed ships wear the paint you gave them with Technicolor,
+  also in recordings you made before. (TECHNICOLOR-PAINT-ON-REPLAYS)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
   and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
 - **MOLE, Pathfinder and Psi Wedge laboratories no longer pay twice after a rewind,** nor for the
