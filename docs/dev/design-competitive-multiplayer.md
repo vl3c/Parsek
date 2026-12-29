@@ -420,7 +420,11 @@ which end-game stage"). Built 2026-12-29 (7.10 "Stages", R7-16):
   It replaces the ticks of 2026-12-24 (7.2).
 - The part sets stand above the mods on the same page, not beside the suit (7.2).
 - "Only players with exactly these mods can play" comes first and is chosen at first (7.2).
-- Every player has the same planets, also where others may play without scoring (7.2).
+- Every player has the same planets, also where others may play without scoring (7.2): "all players should use the same planets,
+  otherwise it breaks the mod - enforce this; [...] if for example "Outer Planets mod" is selected, its used; if its not, players use
+  the stock planets". So a game can be made with a planet mod, and only those with the same planets can join it. It replaces the
+  refusal of every planet mod. Filled in from it (R7-17): an added planet gives points by stock's own formula, a planet mod that
+  changes Kerbin is still refused, and the points of stock's planets do not move (7.3, 7.9).
 
 **UI exception.** The standing rule "no new player-facing UI surfaces" gets five owner exceptions
 from the rulings above: the Singleplayer / Multiplayer window that Start New opens, the race setup
@@ -1681,9 +1685,9 @@ gameplay mod is.
   unknown to Parsek: it is named (7.12) and never held against a player, a mod that is only a dll among them.
 - **What scores** ("Yes, parts and tech tree"): the parts of the game's mods like stock's, under the tree,
   upgrades, experiments, science multipliers and resources of the creator's game. The race then has a
-  content table of its own (below). KSP's physics settings and the stock planets stay the shipped
-  table's. A planet a mod of the game adds is compared with the creator's values, but the ladder does not grow: only
-  stock worlds give points (7.9).
+  content table of its own (below). KSP's physics settings and Kerbin stay the shipped
+  table's, because the four space centers need stock's Kerbin (7.3). Every other planet is as the creator has it, whether
+  a mod adds, moves, changes or removes it, and the added ones give points (7.9).
 - **Why all of them:** the game's table comes from what the creator has loaded, so what a mod left out adds or changes would be in
   it, and nobody with exactly the other mods would score. A game made before 2026-12-29 with no mod ticked while some were installed has the
   shipped table; it is judged as every other: its creator does not score, or cannot load it, while they are installed.
@@ -1786,6 +1790,14 @@ the choice below. The message names them: "This KSP is not the one this game was
 0.166). All players need the same planets." The save is untouched. In a strict game whose mods differ too, the message is the one about
 the mods, because taking a planet mod out is what helps. Planets that could not be read are not known to be others: they
 only keep flights from scoring, and nobody is kept out of a save because of them.
+
+**What makes two planets the same** (R7-17). Beside its size, gravity, air, rotation and orbit, a planet has a place: what it goes around, the
+direction of its orbit, where on it the planet is at the start of the game and how far it is turned then. Two of one size on one
+orbit are others when one is a quarter of the way ahead. And it has a ground: Parsek reads from the planet mod's
+configs what moves the ground up or down and keeps a hash of it. Colors, clouds, trees and rocks are not in it, so a
+visual mod for the same planets keeps nobody out. A table from a game with mods has a `place` line for each planet; the shipped table has none
+and means KSP's own 17 places. **Known limits:** what is hidden in a height map picture is not read, only its name; a mod
+that changes the ground by code of its own, not by Kopernicus' configs, is not seen.
 
 **Play without scoring.** What a difference does, one of the gameplay mods included, is the creator's choice on
 the page of the mods: "Only players with exactly these mods can play" (Off, chosen at first; owner,
@@ -2871,6 +2883,15 @@ The table is written in `LadderStandard1` (93 rows, 4560 points; the extra entri
 It keeps the id `standard-1`: no player has a game with the points of before. From the release on, a change of points is a
 new id beside the old table.
 
+**The planets of a planet mod** (R7-17; it follows from the owner's rule of 2026-12-29 that a selected planet mod is used, and
+he can change it until the release). A game made with a planet mod has the rows above for each planet and moon the mod adds, with the same
+formula: a planet with R 10 gives what Eeloo gives. One without a ground has no landing, no EVA and no return from
+the surface; one with air gives 36,000 funds' worth for that return. R is the creator's, from the game's table (7.2),
+so everyone has the same points. They stand after the stock planets, outward from the sun, each planet before its moons. Another star has
+none. The rows and points of KSP's own planets stay as they are, also when a mod moves them (Outer Planets Mod
+makes Eeloo a moon of Sarnus: still 74 for a fly-by), and a planet that a mod removed keeps rows nobody can reach. There are
+no extra entries for added planets. With Outer Planets Mod: 14 planets and moons more.
+
 **Extra entries: achievements** (owner, 2026-12-28: "with points, but there are extra entries in the scoring table, don't
 change the scoring system we already have"; R7-15, built 2026-12-28; flown green by RACE-54). The 93 rows above keep their points, and the places, the proof
 and the marks of 7.8 hold for the new rows as for every other. 23 rows, 683 points, so a full table is 116 rows and 5243 points.
@@ -3459,7 +3480,7 @@ What is known of a player's files is said at the player's name, with the setting
 point: files in the folder were changed and how it was noticed (7.15); the player saw another version of
 somebody's share than this game did; the player has a newer Parsek; and which parts of the player's ships this
 game does not have, known once one of their flights was opened here. A planet that is missing needs no such line:
-a game with other planets cannot join (7.2).
+who has other planets than the game cannot join it (7.2).
 
 ### 7.13 The Space Race window
 
@@ -3966,7 +3987,7 @@ not taken; the reasons above are the ones to answer first.
     and scenery are removed at the scene load request, before the single-player save's scene
     builds, whether the load comes through the main menu or from inside a game (7.1). A
     harness lane pins both routes.
-24. **Kerbin is changed by a planet mod.** The site table assumes stock Kerbin. A race refuses
+24. **Kerbin is changed by a planet mod.** A planet mod that leaves Kerbin as it is can be played (7.2). The site table assumes stock Kerbin. A race refuses
     to start on a modified Kerbin and says why (a refusal, like a newer format or a missing
     expansion the race needs, because terrain parity is not a matter of taste). A race save
     already under way whose space center cannot be set up (Kerbin changed after the race
@@ -4544,7 +4565,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | A part whose mod is neither the game's nor a ticked set does not count whatever it does | 7.12 |
 | What a gameplay mod is: a folder of `GameData` that Parsek's list names as one, or one it does not know whose configs or patches touch parts, the tree, resources, experiments, upgrades or planets; a folder it cannot judge is named and never held against a player | 7.2 |
 | Strict is the choice made at first (owner, 2026-12-29; relaxed before); it also covers the tree, the parts and the physics settings; other planets are refused in every game (owner, 2026-12-29); the game's mods are all the gameplay mods its creator has installed (owner, 2026-12-29) | 7.2 |
-| A game with gameplay mods brings its table as a file of its own, named by its hash; the physics settings and the stock planets stay the shipped table's, and the ladder does not grow | 6.1, 7.2 |
+| A game with gameplay mods brings its table as a file of its own, named by its hash; the physics settings and Kerbin stay the shipped table's, every other planet is the creator's, and an added planet has rows on the ladder by stock's formula (R7-17) | 6.1, 7.2, 7.9 |
 
 Settled on 2026-12-22 by the review of the plan. Each follows from an owner ruling already given,
 so none was asked; the owner can overrule any of them.

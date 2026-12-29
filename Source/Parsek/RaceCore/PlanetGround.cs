@@ -14,11 +14,14 @@ namespace Parsek
     internal static class PlanetGround
     {
         private const int HashLength = 16;
+        private const string Land = "LandControl";
+        private static readonly string[] LandHeights = { "alterRealHeight", "minimumRealHeight" };
 
-        // Parts of the names of Kopernicus' terrain mods (its ModLoader folder) that only look other.
+        // Parts of the names of the terrain mods Kopernicus can add or remove that leave the ground as it is: decompiled, the class
+        // behind each never writes PQS.VertexBuildData.vertHeight. A name that is not known counts as one that does.
         private static readonly string[] Looks =
         {
-            "Color", "LandControl", "AltitudeAlpha", "AerialPerspective", "Material", "QuadEnhance", "RemoveQuadMap", "TextureAtlas",
+            "Color", "AltitudeAlpha", "AerialPerspective", "Material", "QuadEnhance", "RemoveQuadMap", "TextureAtlas",
             "TangentTexture", "OceanFX", "Billboard", "CreateSphereCollider", "SimplexMultiChromatic", "City", "GnomonicTest",
         };
 
@@ -47,7 +50,12 @@ namespace Parsek
                 foreach (ConfigNode mods in body.GetNodes("PQS").SelectMany(p => p.GetNodes("Mods")))
                 {
                     foreach (ConfigNode mod in mods.GetNodes().Where(m => !IsLook(m.name)))
-                        Add(text, mod);
+                    {
+                        if (mod.name.StartsWith(Land, StringComparison.OrdinalIgnoreCase))
+                            AddLand(text, mod);
+                        else
+                            Add(text, mod);
+                    }
                 }
                 if (text.Length > 0)
                     grounds[GameplayFingerprint.Clean(body.GetValue("cbNameLater") ?? name)] =
@@ -58,6 +66,19 @@ namespace Parsek
 
         private static bool IsLook(string mod) => Array.Exists(Looks, l => mod.IndexOf(l, StringComparison.OrdinalIgnoreCase) >= 0);
 
+        /// <summary>
+        /// The trees, stones and colours of a planet, by kind of land. A kind may lift the ground too (<c>PQSLandControl
+        /// .OnVertexBuildHeight</c>), which no pack read so far does.
+        /// </summary>
+        private static void AddLand(StringBuilder text, ConfigNode land)
+        {
+            foreach (ConfigNode kind in land.GetNodes("LandClasses").SelectMany(l => l.GetNodes()))
+            {
+                if (LandHeights.Any(h => GameplayFingerprint.Normalize(kind.GetValue(h) ?? "0") != "0"))
+                    Add(text, kind);
+            }
+        }
+
         private static void Add(StringBuilder text, ConfigNode node)
         {
             text.Append(node.name).Append("{\n");
@@ -66,7 +87,7 @@ namespace Parsek
                 if (value.name.IndexOf("color", StringComparison.OrdinalIgnoreCase) < 0)
                     text.Append(value.name).Append('=').Append(GameplayFingerprint.Normalize(value.value)).Append('\n');
             }
-            foreach (ConfigNode child in node.GetNodes().Where(c => c.name != "LandClasses"))
+            foreach (ConfigNode child in node.GetNodes().Where(c => c.name.IndexOf("scatter", StringComparison.OrdinalIgnoreCase) < 0))
                 Add(text, child);
             text.Append("}\n");
         }

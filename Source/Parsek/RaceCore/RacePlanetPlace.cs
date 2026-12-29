@@ -115,7 +115,7 @@ namespace Parsek
             return place.IsReshaped ? "changed by a mod" : place.HasGround ? "KSP's own" : "none";
         }
 
-        private static string Named(string parent) => parent.Length == 0 ? "none" : parent;
+        private static string Named(string parent) => parent.Length == 0 ? "none" : RaceText.CleanTitle(parent);
 
         private static double Degrees(double radians) => radians * 180 / Math.PI;
     }

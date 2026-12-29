@@ -1045,7 +1045,7 @@ Lands in R6-05's pull request.
     files and the one for a disagreement (R3E-19, design 7.15).
   - `RaceRuntime.MissingPartsOf` gathers in `SyncMemory` over the scenes of a visit: a scene without rivals still knows them. The window asks
     each second, since flights open one after the other.
-  - No bodies: a game with other planets is refused when it joins (R1-20), and a cell already has `cannot-watch`.
+  - No bodies: a KSP with other planets than the game's is refused when it joins (R1-20, R7-17), and a cell already has `cannot-watch`.
 
 ### R6-07 The window at the end and its header
 

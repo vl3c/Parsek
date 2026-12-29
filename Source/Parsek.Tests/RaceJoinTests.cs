@@ -193,7 +193,7 @@ namespace Parsek.Tests
             Assert.Equal("display-name-empty", Refused(Request(" "), shared));
             Assert.Equal("display-name-characters", Refused(Request("a{b"), shared));
             Assert.Equal("display-name-reserved", Refused(Request("ghost"), shared));
-            Assert.Equal("kerbin-changed mod:Kopernicus", Refused(Request(), shared, i => i.KerbinDifference = "mod:Kopernicus"));
+            Assert.Equal("kerbin-changed mod:KSCSwitcher", Refused(Request(), shared, i => i.KerbinDifference = "mod:Kopernicus"));
             // A name nobody has flown under yet is offered back; losing it costs nothing.
             Assert.Equal("display-name-taken " + CreatorId + " nothing-shared", Refused(Request(" vera"), shared));
             Assert.Equal("display-name-taken " + CreatorId + " nothing-shared", Refused(Request("<Vera>"), shared));

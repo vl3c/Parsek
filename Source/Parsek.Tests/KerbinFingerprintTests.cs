@@ -47,7 +47,7 @@ namespace Parsek.Tests
             Thread.CurrentThread.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
             try
             {
-                Assert.Equal("mod:Kopernicus", Changed(k => k.PlanetMod = "Kopernicus"));
+                Assert.Equal("mod:KSCSwitcher", Changed(k => k.PlanetMod = "KSCSwitcher"));
                 Assert.Equal("no-terrain", Changed(k => { k.HasTerrain = false; k.Heights = null; }));
                 Assert.Equal("radius:600100.5", Changed(k => k.RadiusMeters = 600100.5));
                 Assert.Equal("rotation:21600", Changed(k => k.RotationSeconds = 21600.0));
@@ -79,10 +79,10 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData("Kopernicus", true)]
-        [InlineData("kopernicus", true)]
         [InlineData("KSCSwitcher", true)]
-        [InlineData("Kopernicus.Parser", false)]
+        [InlineData("kscswitcher", true)]
+        // What a planet pack makes of Kerbin is measured (R7-17).
+        [InlineData("Kopernicus", false)]
         [InlineData("KerbalKonstructs", false)]
         [InlineData("", false)]
         [InlineData(null, false)]

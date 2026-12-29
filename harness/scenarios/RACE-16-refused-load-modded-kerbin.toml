@@ -1,10 +1,11 @@
 # =====================================================================================
 # RACE-16: A RACE SAVE ON AN INSTALL WITH A CHANGED KERBIN (multiplayer T-42,
 # docs/dev/plans/multiplayer/test-and-harness.md; the refusal is R2-02's, design case 24).
-# AUTHORED 2026-12-23, LIVE-PROVEN 2026-12-24_0050.
+# AUTHORED 2026-12-23, LIVE-PROVEN 2026-12-24_0050 on modded-compat, whose Kopernicus alone was refused then.
+# MOVED 2026-12-29 to modded-rescale (R7-17: Kerbin is measured, and Kopernicus leaves it as it is); not flown since.
 #
-# WHAT IT PROVES. modded-compat carries Kopernicus, a mod that changes planets. Loading Bob's save
-# (site 1) there is refused before its first scene: the reason names the mod, the game stays at the
+# WHAT IT PROVES. modded-rescale makes every planet 2.5 times as large (Sigma Dimensions). Loading Bob's save
+# (site 1) there is refused before its first scene: the reason has Kerbin's radius, the game stays at the
 # main menu, no gate opens, no site is moved, and the parts and the tree, which differ here too, are
 # not even compared: a changed Kerbin comes first.
 #
@@ -19,7 +20,7 @@
 #
 # FOR A PERSON TO LOOK AT: race16-refused (is the message on screen, does it say what to do?).
 #
-# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - the other modded-compat lanes hold no race
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - the other modded-rescale lanes hold no race
 # save; (2)-(5) no waits, burns or coasts, and no scene but the main menu; (6) retry none; (7)
 # recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed.
 # EXPECTED about 45 s, nearly all of it the game's start.
@@ -28,8 +29,8 @@
 schema = 1
 id = "RACE-16-refused-load-modded-kerbin"
 tier = "operator"
-description = "A race save is loaded on an install with Kopernicus: the load is refused with that reason before its first scene, the game stays at the main menu, and the race's part of the save is as it was."
-instanceProfile = "modded-compat"
+description = "A race save is loaded on an install whose Kerbin is 2.5 times as large: the load is refused with that reason before its first scene, the game stays at the main menu, and the race's part of the save is as it was."
+instanceProfile = "modded-rescale"
 tags = ["race", "RACE-16", "refusal", "modded", "career"]
 
 [fixture]
@@ -65,7 +66,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  "\\[RaceSites\\] Reconcile: scene=start-SPACECENTER applied=stock wanted=kerbin-equator-1/1 action=Refuse reason=kerbin-changed mod:Kopernicus[\\r\\n][\\s\\S]*?\\[Race\\] Race load refused: reason=kerbin-changed mod:Kopernicus path=MAINMENU->SPACECENTER save=fresh-career[\\r\\n]",
+  "\\[RaceSites\\] Reconcile: scene=start-SPACECENTER applied=stock wanted=kerbin-equator-1/1 action=Refuse reason=kerbin-changed radius:1500000(?:\\.\\d+)?[\\r\\n][\\s\\S]*?\\[Race\\] Race load refused: reason=kerbin-changed radius:1500000(?:\\.\\d+)? path=MAINMENU->SPACECENTER save=fresh-career[\\r\\n]",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

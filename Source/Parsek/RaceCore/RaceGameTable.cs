@@ -65,13 +65,15 @@ namespace Parsek
 
             foreach (KeyValuePair<string, double[]> planet in world.Planets)
             {
-                RacePlanetPlace place = world.Places[planet.Key];
+                RacePlanetPlace place;
+                string science;
                 // One that no line can hold leaves the game without it, and its creator is told so (RaceContentCheck).
-                if (!planet.Value.All(IsNumber) || !place.IsWhole)
+                if (!world.Places.TryGetValue(planet.Key, out place) || !seen.Bodies.TryGetValue(planet.Key, out science)
+                    || !planet.Value.All(IsNumber) || !place.IsWhole)
                     continue;
                 bool isHome = planet.Key == RacePlanetPlace.Home;
                 Add(body, "world", planet.Key, RaceWorldValues.LineOf(isHome ? shipped.World.Planets[planet.Key] : planet.Value));
-                Add(body, "body", planet.Key, seen.Bodies[planet.Key]);
+                Add(body, "body", planet.Key, science);
                 Add(body, "place", planet.Key, (isHome ? RacePlanetPlace.Stock[planet.Key] : place).AsLine());
             }
             AddParts(body, shipped, seen, gameMods);

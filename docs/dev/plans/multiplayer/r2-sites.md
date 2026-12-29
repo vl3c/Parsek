@@ -265,8 +265,8 @@ the Parsek readers follow that (`LiveHomeSpaceCenter`, R2-05).
   the Space Center camera. It keeps the chosen site per save in a scenario module and
   re-applies on load: the same per-save, per-process shape as `RaceSites`.
 - **Kopernicus**: edits the same "KSC" city and decal from config while the planetary
-  system is built, once per process; it does not undo, so a game with Kopernicus is
-  "Kerbin modified" for the race.
+  system is built, once per process; it does not undo. Until R7-17 a KSP with Kopernicus was
+  "Kerbin modified" for the race; now only what it did to Kerbin counts.
 - **Kerbal Konstructs**: places static objects as children of the body's PQS with a
   `PQSCity` each for placement and LOD, and registers launch sites with
   `PSystemSetup.AddLaunchSite`. Its stock-building statics are built from the
@@ -424,7 +424,7 @@ Logging (tag `RaceSites`, design section 10):
   rotation period, gravitational parameter, the "KSC" city and "KSC" decal present with their
   stock placement numbers, terrain heights at eight sample points away from every site and
   alternate site, each within a tolerance) and `Evaluate(observed) -> (ok, reason)`; a planet
-  pack assembly (Kopernicus, KSCSwitcher) loaded is a reason too. `RaceWorld/KerbinProbe.cs`
+  pack assembly (Kopernicus, KSCSwitcher) loaded is a reason too (KSCSwitcher alone since R7-17). `RaceWorld/KerbinProbe.cs`
   reads the observed values (`FlightGlobals.GetHomeBody()`, `pqsController.GetSurfaceHeight`,
   `AssemblyLoader.loadedAssemblies`), Unity reads kept in `NoInlining` cores (CLAUDE.md, mono).
   `RaceSites.CheckKerbinStock(out reason)` fills the empty Kerbin slot of R1-10's
@@ -1262,8 +1262,8 @@ PC (flights). Unit tests run anywhere.
   2026-12-23, a load from one Space Center straight to a race's: the camera stood about
   120 m low. The move puts such parts back first (`RaceSitesWorld.ReturnLooseParts`).
 - **Cost** (R2-07): three building sets. Measured by S5: none worth a fallback.
-- **Another mod moves the KSC** (KSCSwitcher, Kopernicus, Kerbal Konstructs edits): the
-  fingerprint refuses (R2-02); SITES lanes run on stock installs only.
+- **Another mod moves the KSC** (KSCSwitcher, a Kopernicus config, Kerbal Konstructs edits): the
+  fingerprint refuses (R2-02); SITES lanes run on stock installs only, and RACE-62 checks the places under Kopernicus (R7-17).
 - **Development race saves made before R2-04** at slot 1 to 3 have vessels at the stock
   pad; after R2-04 they load at the moved site. Delete them; nothing is released.
 

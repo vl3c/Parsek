@@ -267,7 +267,7 @@ RACE-9 to RACE-11 included, and SITES-1 and SITES-3), where the check passes wit
 difference. One lane stays on `stock-minimal` on purpose and proves the warning path: SITES-2
 (R2-13). A lane answers a warning only through the seam arg `unscoredConfirm` (R1-20),
 whose default `cancel` makes an unexpected warning fail the step at once. Two more lanes stay
-off `stock-tree` on purpose: RACE-16 (T-42, `modded-compat`, the refused load) and RACE-17 (T-42,
+off `stock-tree` on purpose: RACE-16 (T-42, `modded-rescale`, the refused load) and RACE-17 (T-42,
 `stock-minimal`, the refused load with play without scoring off). Since R1-28 (2026-12-24) an install with
 gameplay mods the game has not is refused before that comparison, so the games of SITES-2 and RACE-17 have these two mods and
 a made-up tree, and RACE-29 is the lane of the mods themselves; MechJeb2, in every profile, keeps nobody out while the
@@ -1501,8 +1501,9 @@ so it is flown last, and only in such a window (2026-12-22).
 
 - **Change:**
   - Both lanes lay the race overlay `career-no-unscored` (T-48, seat 1) over `fresh-career`.
-  - Lane `RACE-16-refused-load-modded-kerbin` on `modded-compat` (it loads Kopernicus): load
-    the save; R2-02's refusal (`kerbin-changed mod:Kopernicus`) is logged, no gate opens
+  - Lane `RACE-16-refused-load-modded-kerbin` on `modded-rescale` (a Kerbin 2.5 times as large; on
+    `modded-compat` for its Kopernicus until R7-17): load
+    the save; R2-02's refusal (`kerbin-changed radius:1500000`) is logged, no gate opens
     and the race's part of the save is not changed (design edge 24; the harness step
     `raceSave op=unchanged`).
   - Lane `RACE-17-unscored-off-at-load` on `stock-minimal`: load a race save whose creator
@@ -2405,7 +2406,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-52a1 to b2 (`science-two`, 4 lanes) | r7 section 6, gap 8 | operator (one leased stock-tree copy) | no (kRPC) | 254 to 283 s each, green 2026-12-28 | Two players fly the same experiments in a science game, and each earns their own science |
 | RACE-14-scoring-marks | T-40 | operator | yes | 49 s | Every board mark and the header marks |
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-tree) | no (launch) | about 60 s | The launch warning |
-| RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | about 45 s and 40 s | Refused loads (edges 24, 36) |
+| RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-rescale, stock-minimal) | yes | about 45 s and 40 s | Refused loads (edges 24, 36) |
 | RACE-19-setup-screens | T-43 | operator | yes | 130 to 185 s | The Start New window, the Create, Join and Continue pages and the Settings section drawn and driven |
 | RACE-20-single-player-hosts | T-44 | operator (stock-minimal) | yes (a vessel on the home pad, as RACE-10; the cells start their own recording) | 63 s | `RaceFacts`, `RaceFactsTrackingStation` in a single-player save, one step per category and scene |
 | RCA-1, RCB-1, RCA-2 (first flight of T-50's specs) | T-53 | operator | no (kRPC) | 860 + 860 + 1195 = 2915 s (CS p50s) | The first change of hands; each sees the other's ghost |

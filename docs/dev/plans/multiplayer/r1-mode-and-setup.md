@@ -2207,7 +2207,8 @@ removed" answered minutes before.
   - Parts of ticked mods score like stock's, and the tech tree, upgrades, experiments, science
     multipliers and resources of the creator's game are the game's own.
   - KSP's physics settings and the stock planets stay those of the shipped table; a planet a ticked mod
-    adds joins with the creator's values. The ladder does not grow: only stock worlds give points.
+    adds joins with the creator's values. The ladder does not grow: only stock worlds give points. Since R7-17
+    (2026-12-29) only Kerbin and the physics settings do, and an added planet gives points.
   - Making History, Breaking Ground and ReStock+ stay what they are, counted sets a player may lack
     (owner, 2026-11-15), and are not on the page.
   - Without a ticked mod a game is compared with the shipped table, as before.
@@ -2279,8 +2280,8 @@ removed" answered minutes before.
     join is refused.
   - A ticked mod that moves a part of an expansion the creator lacks changes it for the others only, so with them
     that part does not score.
-  - Harness: `RaceSetup action=create mods=`; `raceSave op=single` and `op=craft`; lane RACE-29 on `stock-minimal`. No profile has a
-    part pack without Kopernicus, so MechJeb2 is the mod whose parts fly. Points and a refused join on a second
+  - Harness: `RaceSetup action=create mods=`; `raceSave op=single` and `op=craft`; lane RACE-29 on `stock-minimal`. When it was written no profile had a
+    part pack without Kopernicus, which was refused then (until R7-17), so MechJeb2 is the mod whose parts fly. Points and a refused join on a second
     install are not flown (its header says why); xUnit covers the join. SITES-2, RACE-17, RACE-19 and RACE-21
     changed. All five were green on 2026-12-24.
 - **Depends on:** R1-15, R1-17, R1-19, R1-20. **PC:** yes.
