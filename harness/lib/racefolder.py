@@ -294,6 +294,13 @@ STANDING = _allowed(STANDING=_allowed(
                         MOD_LIST=MOD_LIST, DIFFICULTY=DIFFICULTY),
     SEEN=_allowed(RIVAL=_allowed("playerId seq hash"))))
 
+# Where a standing names other players: what its writer had seen of each, who set an end of the game (every player's
+# standing repeats it) and whose share counts there.
+NAMES_OTHERS = frozenset({
+    (("STANDING", "SEEN", "RIVAL"), "playerId"),
+    (("STANDING", "STAGES", "STAGE"), "by"),
+    (("STANDING", "STAGES", "STAGE", "COUNTED"), "playerId")})
+
 # RaceTreeFile.Shared and RaceExportSource.AddProofs.
 _POSITION = _allowed("body lat lon alt rotX rotY rotZ rotW rotationRecorded situation")
 TREE = _allowed(
@@ -1108,9 +1115,8 @@ class _Scan:
                         self.add(path, LEAK_MONEY, "%s is not shared" % where, line.number)
                 elif node is not None:
                     unlisted(where, line)
-            if line.key == "playerId" and line.parents[-2:] == ("SEEN", "RIVAL") \
-                    and PLAYER_ID_RE.match(line.text):
-                continue        # what its writer had seen of each of the others
+            if (line.parents, line.key) in NAMES_OTHERS and place.rules == KIND_STANDING and PLAYER_ID_RE.match(line.text):
+                continue
             if line.key == "playerId" and line.text != player and not newer \
                     and not (is_half and (player or "").startswith(line.text)):
                 self.add(path, LEAK_RIVAL, "%s: it says it is another player's" % where, line.number)

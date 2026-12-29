@@ -16,6 +16,10 @@ dialog comes over no other window. The message stood in its place, as designed. 
 The lanes whose game ends at the Space Center accept the dialog in the place of the message `The game has ended`: `RACE-14` (which now presses `Play on without points` before its pictures), `RACE-41` and
 the four final boards of `RACE-35`. `RACE-9` and `RACE-10` count 24 sample boards of the window.
 
+Second flights on 488f2faf43: `RACE-14` green (`2026-12-29_0427`). `RACE-57` (`2026-12-29_0423`) did every step and found every line, and was red `race-folder-leak` by a fault of the check:
+a standing names whose share counts at an end (design 6.1), and `racefolder.py` let another player's id stand only under `SEEN`. It now lets it stand in the three places that the design gives it
+(`NAMES_OTHERS`), and nowhere else.
+
 Green on adca306216: `RACE-41` (`2026-12-29_0403`), `RACE-9` (`2026-12-29_0408`), `RACE-10` (`2026-12-29_0409`).
 
 `GUI-4` was red on the same commit (`2026-12-29_0615`, `mock not applied ... spacerace.board.mid-race ... missing=day 52`): not a fault of the game. The nine extra scoring rows had pushed Minmus below the
