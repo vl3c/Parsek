@@ -153,7 +153,7 @@ class StockTreeProfileTests(unittest.TestCase):
 
 
 class StockNoFixesProfileTests(unittest.TestCase):
-    """stock-nofixes (todo NEXT-TESTS-TO-BUILD-2026-11-11, lanes NCF-1 to NCF-3) carries only
+    """stock-nofixes (todo NEXT-TESTS-TO-BUILD-2026-11-11, lanes NCF-1 to NCF-4) carries only
     what Parsek needs and the test stack, so a build that works only beside KSPCommunityFixes
     reds on it. Every other key is stock-minimal's."""
 
@@ -298,7 +298,7 @@ class ModdedFerramProfileTests(unittest.TestCase):
 
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
-    PP-100, PP-101, PP-126, SCN-1, TRJ-1, KER-1, EVS-1) is modded-restock
+    PP-100, PP-101, PP-105, PP-120, PP-126, SCN-1, TRJ-1, KER-1, EVS-1, BLN-1, PP-117, PP-118) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
@@ -310,7 +310,9 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "ircanadarm", "irkinematics",
              "hullcamvds", "trajectories", "cameratools", "kerbalengineer",
              "easyvesselswitch",
-             "impact", "shabby", "conformaldecals", "flexibledocking"]
+             "impact", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
+             "kerballoons",
+             "ksptethers"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -683,7 +685,8 @@ class ModdedSitesProfileTests(unittest.TestCase):
 
 class ModdedTerrainProfileTests(unittest.TestCase):
     """modded-terrain (todo BURSTPQS-SUPPORT, lanes BPQ-1 and BPQ-2) is stock-minimal plus EXACTLY
-    BurstPQS and what it needs: four pinned mods and the dev install's ModularFlightIntegrator."""
+    BurstPQS and what it needs (four pinned mods and the dev install's ModularFlightIntegrator) and
+    the orbit decay mod of lane PP-134."""
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -692,7 +695,8 @@ class ModdedTerrainProfileTests(unittest.TestCase):
     def test_it_adds_exactly_burstpqs_and_its_dependencies_to_stock_minimal(self):
         sm, mt = self._load("stock-minimal.toml"), self._load("modded-terrain.toml")
         self.assertEqual(["burstpqs", "kspburst", "kspburstcompiler", "kopernicus",
-                          "ksptextureloader"], [o.get("pin") for o in mt["optionalMods"]])
+                          "ksptextureloader", "spaceweatherdecay"],
+                         [o.get("pin") for o in mt["optionalMods"]])
         self.assertTrue(all(o["required"] for o in mt["optionalMods"]))
         self.assertEqual(sm["devSourcedMods"] + ["ModularFlightIntegrator"], mt["devSourcedMods"])
         self.assertEqual("modded-terrain", mt["name"])
@@ -717,6 +721,41 @@ class ModdedTerrainProfileTests(unittest.TestCase):
             provlib.plan_pinned_mod_install(names, plugins), plugins))
         self.assertEqual(["000_KSPBurst/com.unity.burst@1.7.4.zip"], provlib.pinned_mod_missing_entries(
             provlib.plan_pinned_mod_install(names[:5], compiler), compiler))
+
+
+class ModdedRescaleProfileTests(unittest.TestCase):
+    """modded-rescale (todo RESCALED-SYSTEMS-SUPPORT, lanes PP-135 and PP-136) is stock-minimal plus
+    EXACTLY Sigma Dimensions, what it needs and the 2.5x settings of this repository."""
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_adds_exactly_sigma_dimensions_and_its_settings_to_stock_minimal(self):
+        sm, mr = self._load("stock-minimal.toml"), self._load("modded-rescale.toml")
+        self.assertEqual([("kopernicus", None), ("ksptextureloader", None), ("sigmadimensions", None),
+                          (None, "gamedata/ParsekTestRescale")],
+                         [(o.get("pin"), o.get("repoFolder")) for o in mr["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mr["optionalMods"]))
+        self.assertEqual(sm["devSourcedMods"] + ["ModularFlightIntegrator"], mr["devSourcedMods"])
+        self.assertEqual("modded-rescale", mr["name"])
+        self.assertEqual("automation/modded-rescale", mr["instanceDir"])
+        for key in set(sm) | set(mr):
+            if key not in ("name", "instanceDir", "optionalMods", "devSourcedMods"):
+                self.assertEqual(sm.get(key), mr.get(key), key)
+
+    def test_the_settings_are_the_numbers_the_made_up_flights_are_computed_with(self):
+        root = os.path.dirname(PROFILES_DIR)
+        with open(os.path.join(root, "gamedata", "ParsekTestRescale", "Rescale25.cfg"), encoding="utf-8") as fh:
+            cfg = dict(re.findall(r"(?m)^\s*@(\w+) = ([0-9.]+)\s*$", fh.read()))
+        table = os.path.join(os.path.dirname(os.path.dirname(root)), "Source", "Parsek.Tests", "LoopRules",
+                             "RescaledTable.cs")
+        with open(table, encoding="utf-8") as fh:
+            m = re.search(r"TwoAndAHalf = new Scale \{ Resize = ([0-9.]+), Rescale = ([0-9.]+), "
+                          r"Air = ([0-9.]+) \* ([0-9.]+), Day = ([0-9.]+) \}", fh.read())
+        self.assertIsNotNone(m)
+        self.assertEqual(tuple(cfg[k] for k in ("Resize", "Rescale", "Atmosphere", "atmoTopLayer",
+                                                "dayLengthMultiplier")), m.groups())
 
 
 class ModdedRangeProfileTests(unittest.TestCase):
@@ -788,16 +827,17 @@ class ModdedStrategiaProfileTests(unittest.TestCase):
 
 
 class ModdedBackgroundProfileTests(unittest.TestCase):
-    """modded-background (todo BACKGROUND-RESOURCE-PROCESSING, lane PP-130) is stock-minimal plus
-    EXACTLY Background Resource Processing and the KSPBurst it needs."""
+    """modded-background (todos BACKGROUND-RESOURCE-PROCESSING and BONVOYAGE-DRIVES-NOT-RECORDED,
+    lanes PP-130 and PP-131) is stock-minimal plus EXACTLY Background Resource Processing, the
+    KSPBurst it needs, and BonVoyage."""
 
-    def test_it_adds_exactly_the_mod_and_its_dependency_to_stock_minimal(self):
+    def test_it_adds_exactly_the_mods_and_their_dependency_to_stock_minimal(self):
         loaded = []
         for name in ("stock-minimal.toml", "modded-background.toml"):
             with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
                 loaded.append(tomllib.load(fh))
         sm, mb = loaded
-        self.assertEqual(["backgroundresourceprocessing", "kspburst", "kspburstcompiler"],
+        self.assertEqual(["backgroundresourceprocessing", "kspburst", "kspburstcompiler", "bonvoyage"],
                          [o.get("pin") for o in mb["optionalMods"]])
         self.assertTrue(all(o["required"] for o in mb["optionalMods"]))
         self.assertEqual("modded-background", mb["name"])

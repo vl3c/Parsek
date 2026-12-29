@@ -20,7 +20,7 @@ first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, t
 | Today's game, any other setup | An estimate by `src/today.js`, for supply routes only, checked against flight logs by `check/flown-lanes.js`. It can be far off for moons and bases, so the page links the nearest example beside it |
 
 Every setup has its own address: the list of stops, the loiter orbits, the planets (`&opm` for Outer Planets Mod, `&x25` for stock 2.5 times larger, `&jnsq` for JNSQ, nothing for stock), what is replayed (`&loop` for a looped mission, nothing for a supply route) and, on that tab, the two orbits of "Two stations in detail" are kept after the `#`
-("Copy a link to this setup"). The number of an example alone works too: `index.html#59`, also with `&loop`, `&today` or `&two=...` behind it. `#examples` and `#trips` open those
+("Copy a link to this setup"). The number of an example alone works too: `index.html#59`, also with `&loop`, `&today`, `&two=...` or the planets behind it (an example of one planet system keeps its own). `#examples` and `#trips` open those
 tabs; `#trips&from=Mun%20base&to=Duna&by=off` narrows the trips to a start and an end (a body, or one place) and sorts them (`off`: largest difference first, `rare`: rarest today first, `wrong`: faults first). "Compare all loiter choices" works out every combination of the loiter orbit switches for the ideal timing.
 
 ## Changing it
@@ -48,7 +48,7 @@ distance from the body.
 What a rule needs to know about a body is a property of the body, worked out in `src/bodies.js` from `src/bodies.json`. No rule
 names a body, so another planet system is one more block in `src/bodies.json`, a name in `SYSTEMS` and a run of `check/pairs.js`. A system that replaces the
 stock bodies instead of adding to them is named in `OTHER` too. A block with `grow` is stock made larger by those factors. The speed limits of the rules grow with
-the home planet (`GROW`, rule G9), and long waits are counted in its years (`HY`); all times are written in days and years of stock.
+the home planet (`GROW`, rule G9), and long waits are counted in its years (`HY`); all times are written in days and years of stock (6 hours, 426 days), and the page says so and names Kerbin's own ones under the choice of the planets.
 
 What a ship does at a moment (engine on, coasting, circling whole laps, at a stop, waiting) is decided in one place for the Ideal and for Today's game,
 `src/kinds.js`. The colours of every chart, the numbers under it and the words come from there, so the two rows can be compared. A coast to a station is
@@ -98,6 +98,7 @@ for routes and loops (`rare`, `sinceRare`).
 | `check/rules.js` | Loads `src/` for the other checks, as one script |
 | `check/launches.js` | `node check/launches.js [stock, opm, x25 or jnsq] [route or loop]`: the first six Ideal launches of every numbered example that the planets have, as JSON, to compare them with the game or another program |
 | `check/examples.js` | Every numbered example with its own planets, as a route, as a looped mission and in today's game, against `check/examples.json`; `--write` after a change that was meant |
+| `check/larger.js` | The same examples among the larger planets: each has launches, and a way past a moon straight down to the ground never circles before it lands |
 | `check/pairs.js` | Writes `src/pairs.json` (about a minute; `check/pairs.js jnsq` writes that system only); `--check 7` compares every 7th pair with the rules |
 | `check/tours.js` | Finds the flights past several bodies and writes `src/tours.json` (some minutes). Only needed for a new one |
 | `check/flown-lanes.js` | Today's rules against launch and dock times read from KSP.log of green lanes |

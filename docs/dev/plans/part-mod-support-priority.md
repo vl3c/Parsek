@@ -83,7 +83,7 @@ Downloads are CKAN lifetime totals (section 6).
 | Rank | Mod or family | CKAN downloads | What a player sees wrong today | Work |
 | --- | --- | --- | --- | --- |
 | 1 | TweakScale (classic and Rescaled) | 1.53M + 1.09M | DONE for Rescaled, flown 2026-12-22 (size on replays, plumes per version); the classic version is built the same way and not flown | Small |
-| 2 | KAS | 0.61M | DONE, checked in game 2026-12-23, nothing to fix: an attached link reads as nothing, a link in docked mode as a dock, as KSP itself sees them. The pipes and cables themselves are not drawn on replays | Done; drawing the pipes and routes over a docked pipe are open ideas |
+| 2 | KAS | 0.61M | DONE, checked in game 2026-12-23, nothing to fix: an attached link reads as nothing, a link in docked mode as a dock, as KSP itself sees them. The pipes and cables themselves: built 2026-12-28, lane PP-118 green | Done; routes over a docked pipe are an open idea |
 | 3 | RealChute | 0.99M | DONE, flown 2026-12-21, lanes PP-16 and PP-17 (canopies replay per canopy, case size, VAB looks); an open canopy of RealChute's own parts can be up to 10% longer or shorter than the real one, which RealChute itself varies per flight | Small |
 | 4 | DMagic Orbital Science, Station Science | 0.76M / 0.19M + 0.14M | DMagic DONE, flown 2026-12-22; Station Science checked 2026-12-23, nothing to fix: its parts have no deploy to replay and its science reaches the timeline | Small to medium |
 | 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | DONE for Near Future, Station Parts Expansion Redux and SystemHeat, flown 2026-12-22; Kerbal Atomics (0.94M), Cryo Engines (0.84M) and Cryo Tanks (0.72M) on the install `modded-nertea` since 2026-12-24, lanes PP-53 to PP-56 (habitats, centrifuges, curved panels, radiator glow, engine shrouds, propellers, reactor panels, cabin light); gaps in the compatibility notes | Medium |
@@ -94,6 +94,9 @@ Downloads are CKAN lifetime totals (section 6).
 | 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Built and flown green 2026-12-23: servos move on replays with everything they carry. ConnectionSystem, Canadarm and Kinematics: built and flown green 2026-12-28 (lanes PP-100, PP-101). The legacy version is not covered (owner, 2026-12-28) | Medium |
 | 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | DONE for B9 textures (2026-12-22), Firespitter and Interstellar Fuel Switch (flown 2026-12-23): replays draw the picked look. Textures Unlimited still shows the default | Medium to large for Textures Unlimited; picked by the owner 2026-12-28, not started (section 10) |
 | 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | DONE, flown 2026-12-23, lanes PP-49 and PP-50 (replays draw the tank, booster, fairing or wing the player built, by running the mod's own shape code on a hidden copy of the part); gaps in the compatibility notes | Medium each |
+
+Not ranked, built 2026-12-28 on the owner's go: KerBalloons Reinflated (todo KERBALLOONS-SUPPORT).
+Lanes BLN-1 and PP-105, both green.
 
 Not ranked, asked for by the owner on 2026-12-28: Decoupler Shroud (todo DECOUPLER-SHROUD-SUPPORT). Built
 the way of row 12: replays draw the shroud and the mod's own decoupler in the size the player gave
@@ -303,7 +306,7 @@ per row:
 | Tracking Station Evolved, Haystack | Their own ship lists and switch buttons |
 | Ship Manifest, Crew R&R, TRP-Hire | Crew moved, resting or hired outside stock's screens |
 | Station Keeping, Orbital Decay | Orbits changed in the background, replays' map icons included |
-| BonVoyage, Background Resource Processing | Rovers and tanks that change while the ship is not loaded. Background Resource Processing is done (lane PP-130) |
+| BonVoyage, Background Resource Processing | Rovers and tanks that change while the ship is not loaded. Both are done (lanes PP-130, PP-131) |
 
 ## 9. In work since 2026-12-28
 
@@ -318,6 +321,8 @@ packs and smaller part packs". The code is read and unit tested; the lanes are n
 | Raidernick's packs (Soviet Rockets, US Probes, Salyut Stations, Soviet Probes, US Rockets, Soviet Spacecraft, Skylab) | 0.13M to 0.25M | Picked looks, mesh choices and part animations of the packs' own modules were not replayed | BUILT 2026-12-28 (same todo, install `modded-raidernick`, lanes PP-82 to PP-85, flown 2026-12-28) |
 | Packs that probably work already: Fuel Tanks Plus, Knes, FASA, Munar Industries, Malemute, Asteroid Recycling and others | 0.09M to 0.33M | Nothing found in their files; Sounding Rockets' two payload fairings open with Animated Decouplers | READ 2026-12-28, with Rational Resources Parts, USI Nuclear Rockets and Sounding Rockets (same todo; pictures by PP-66 to PP-69, PP-78 to PP-85, flown 2026-12-28). HabTech Robotics is the part folder HabTech2 bundles, already covered |
 | RealPlume | 1.10M | Its plumes were drawn without their spread, colours and transparency, and read the air wrongly | BUILT 2026-12-28 (todo REALPLUME-SUPPORT, install `modded-realplume`, lanes PP-86 and PP-87, flights owed; gaps: compatibility notes, "RealPlume") |
+| KSP Tethers | not looked up | Its safety lines and ship cables were missing (todo KSP-TETHERS-NOT-ON-REPLAYS; owner go 2026-12-28, "The same, plus KAS pipes and cables") | Built 2026-12-28, lane PP-117 green |
+| KAS, already supported | 0.61M | Its pipes and cables were not drawn | Built 2026-12-28, lane PP-118 green |
 | Impact! (owner, 2026-12-28: "sure, even if i don't use it, its good to have it for other players") | not looked up | The shots of its gun are missing and its large spectrometer stays folded | Done 2026-12-28 (todo IMPACT-GUN-SHOTS), lanes PP-91 and PP-92 green |
 
 ## 10. Textures Unlimited (rank 11), picked 2026-12-28

@@ -162,6 +162,8 @@ namespace Parsek
                 case SegmentEventType.CrossBodyTeleport:  // a split-rule fence, not a change of the vessel's shape
                 case SegmentEventType.HeldPartPose:       // a part the kerbal holds while placing it; drawn beside him, not part of him
                 case SegmentEventType.HeldPartReleased:
+                case SegmentEventType.CableHeld:          // a line or cable drawn between two ships, no part of either
+                case SegmentEventType.CableReleased:
                     return false;
 
                 default:

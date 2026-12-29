@@ -65,6 +65,7 @@ class PortTests(unittest.TestCase):
                           "modded-terrain": 50500, "modded-strategia": 50520,
                           "modded-range": 50560, "modded-ferram": 50580,
                           "modded-background": 50620, "modded-realplume": 50640,
+                          "modded-rescale": 50680,
                           "modded-cryo": 50700})
         for profile, base in (("modded-planes", 50200), ("modded-rockets", 50220),
                               ("modded-bluedog", 50240)):

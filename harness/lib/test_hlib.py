@@ -8309,6 +8309,11 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "MainWindow": 1,
             "EscClose": 7,
         }),
+        # The bodies and the ground of the install with planets 2.5 times larger.
+        "PP-136-rescaled-pad-flag-commit": ("FLIGHT", {
+            "SystemBodies": 1,
+            "TerrainClearance": 7,
+        }),
     }
 
     # Members whose split has NOT been measured yet, mirroring the two sibling
@@ -8327,6 +8332,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # LEFT the same day on its green flight, pinned whole.
     # PRB-1 ENTERED on 2026-12-27 and LEFT the same day on its green flight, pinned whole.
     # ESC-1 ENTERED on 2026-12-27 with MainWindow and LEFT the same day on its green flight, pinned whole.
+    # PP-136 ENTERED on 2026-12-28 with TerrainClearance and LEFT the same day on its green flight, pinned whole.
     INTERIM_PIN_IDS: set = set()
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
@@ -8931,7 +8937,7 @@ class BootStallWatchdogTests(unittest.TestCase):
         base = hlib.BootWatchdogLimits()
         for profile in hlib.INSTANCE_PROFILES + (None,):
             got = hlib.boot_limits_for_profile(base, profile)
-            if profile in ("modded-bluedog", "stock-nofixes"):
+            if profile in ("modded-bluedog", "stock-nofixes", "modded-rescale"):
                 self.assertEqual(600.0, got.mainmenu_deadline_seconds)
                 self.assertEqual(base.no_growth_seconds, got.no_growth_seconds)
             else:
@@ -22821,7 +22827,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
 
 
 class PartParityPartModLanesShapeTests(unittest.TestCase):
-    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101 and PP-126 (todo PART-MOD-SUPPORT-PRIORITY): ten groups of the pinned part mods on
+    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105 and PP-126 (todo PART-MOD-SUPPORT-PRIORITY): eleven groups of the pinned part mods on
     modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
     narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
 
@@ -22835,16 +22841,18 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         "scansat": "SCANsat",
         "kas-ir": "KAS,StationScience,MagicSmokeIndustries",
         "hullcam": "HullCameraVDS",
+        "kerballoons": "KerBalloons",
         "canadarm": "IRCanadarm",
         "impact": "Impact",
         "flexible-docking": "FlexoDocking",
     }
     # Group -> (stowed lane number, states lane number). SCANsat has no part a states sweep plans;
+    # of KerBalloons only two plain service bays, and BLN-1 flies the balloon.
     # Flexible Docking's tubes have one skin, and a state case shows the stowed reference.
     NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
                "kpbs": (28, 29), "scansat": (46, None), "kas-ir": (48, 47),
                "hullcam": (51, 52), "canadarm": (100, 101), "impact": (91, 92),
-               "flexible-docking": (None, 126)}
+               "flexible-docking": (None, 126), "kerballoons": (105, None)}
     # Authored, first flight owed: the lane leaves this set when it is marked LIVE-PROVEN.
     UNFLOWN: set = set()
 
@@ -22898,8 +22906,12 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                     # Two still parts (Engineer7500, EngineerChip), read, not swept.
                     "KerbalEngineer",
                     "EasyVesselSwitch",
+                    # Its motors turn beside their ghosts in PP-120's cells.
+                    "DockRotate",
                     # A decal alone in space explodes; the PartOverlays cells put them on a tank.
-                    "Shabby", "ConformalDecals"}
+                    "Shabby", "ConformalDecals",
+                    # No parts: it adds modules to other parts.
+                    "KSPTethers"}
         swept = {s for source in self.GROUPS.values() for s in source.split(",")}
         self.assertEqual(added - no_parts, swept)
 
