@@ -124,13 +124,20 @@ namespace Parsek.Reaim
             public IReadOnlyList<Recording> LoopRiders;
             /// <summary>Parent body name of a body (null for the Sun / unknown).</summary>
             public Func<string, string> ReferenceBodyOf;
-            /// <summary>The transfer member's later pieces of the same vessel line
-            /// (<see cref="IdentifyLaterPieces"/>), given only while the parked-ship re-fly piece
-            /// switch is on; null otherwise, and then nothing below changes.</summary>
+            /// <summary>The transfer member's later pieces of the same vessel line that turn with the arrival
+            /// (<see cref="IdentifyLaterPieces"/>); null for none.</summary>
             public IReadOnlyList<Recording> LinePieces;
-            /// <summary>The identification accepted <see cref="LinePieces"/> (the whole line turns
-            /// with the arrival).</summary>
-            public bool LinePiecesAccepted;
+            /// <summary>Every other recording at the target turns with the arrival where the turn can carry it
+            /// (<see cref="ClassifyOrbitCompanion"/>); false keeps the arrival as it is recorded then (the timing of
+            /// 1.0.6).</summary>
+            public bool TurnsCompanions;
+            /// <summary>The committed indices of the unit's members (<see cref="LandingEligibilityInputs.MemberIndices"/>).</summary>
+            public IReadOnlyCollection<int> MemberIndices;
+            /// <summary><see cref="LandingEligibilityInputs.StagesMayLeaveFromUT"/>.</summary>
+            public double? StagesMayLeaveFromUT;
+            /// <summary>True for a recording that ties the replay to the ground of the target: it comes down on it or
+            /// breaks up there, and the samples of the flight round that body then stay over the ground.</summary>
+            public Func<Recording, bool> IsTiedToTheGround;
         }
 
         /// <summary>
@@ -143,16 +150,22 @@ namespace Parsek.Reaim
         /// orbit (an unterminated chain piece passes, the member scan judges what follows); any
         /// transfer-member data at or after the arrival off the target (segments predicted ones
         /// included, points, the terminal orbit body); an atmosphere / surface / approach
-        /// section after the arrival; a Relative section after the arrival; any OTHER member
-        /// holding data on the target or one of its moons after the arrival (only the transfer
-        /// member is turned, so anything else there would replay unturned); the same for any
-        /// loop rider (a stage or debris dropped at the target replays on its parent's clock,
-        /// unturned, so the window keeps today's look). With <see cref="EligibilityInputs.LinePieces"/>
-        /// given (the re-fly piece switch on) the other-member scan skips those pieces: accepted,
-        /// they turn with the arrival; declined, a piece holding data at the target gives
-        /// <see cref="ReasonPieceNotTurnable"/> after the scan of the other members. Pure.
+        /// section after the arrival; a Relative section after the arrival; any OTHER member, or
+        /// loop rider (a dropped stage), holding data on the target or one of its moons after the
+        /// arrival that the turn cannot carry (<see cref="ClassifyOrbitCompanion"/>), with why.
+        /// <paramref name="companions"/> (when given) lists those it does carry, or names the one that
+        /// declined. The later pieces of the ship's own line (<see cref="EligibilityInputs.LinePieces"/>)
+        /// turn with it and are not asked about. Pure.
         /// </summary>
-        internal static string DecideEligibility(in EligibilityInputs i)
+        internal static string DecideEligibility(in EligibilityInputs i, LandingRiderOutcome companions = null)
+        {
+            string reason = DecideEligibilityCore(i, companions);
+            if (reason != null)
+                companions?.TurnedCompanions.Clear();
+            return reason;
+        }
+
+        private static string DecideEligibilityCore(in EligibilityInputs i, LandingRiderOutcome companions)
         {
             Recording tm = i.TransferMember;
             if (tm == null || string.IsNullOrEmpty(i.TargetBody))
@@ -227,31 +240,30 @@ namespace Parsek.Reaim
                         return ReasonRelativeSection;
                 }
             }
-            if (AnyOtherAtDestination(i.Members, tm, target, arr, i.ReferenceBodyOf, i.LinePieces))
-                return ReasonMemberAtTarget;
-            if (i.LinePieces != null && !i.LinePiecesAccepted
-                && AnyOtherAtDestination(i.LinePieces, tm, target, arr, i.ReferenceBodyOf))
-                return ReasonPieceNotTurnable;
-            if (AnyOtherAtDestination(i.LoopRiders, tm, target, arr, i.ReferenceBodyOf))
-                return ReasonDebrisAtTarget;
-            return null;
+            return OtherThatCannotTurn(i.Members, i, false, companions) is string member ? ReasonMemberAtTarget + member
+                : OtherThatCannotTurn(i.LoopRiders, i, true, companions) is string rider ? ReasonDebrisAtTarget + rider : null;
         }
 
-        private static bool AnyOtherAtDestination(IReadOnlyList<Recording> recs, Recording transferMember,
-            string target, double arrivalUT, Func<string, string> referenceBodyOf,
-            IReadOnlyList<Recording> skip = null)
+        // ":" and why the first of recs that is at the target cannot turn, "" where none may, null when all of them turn.
+        private static string OtherThatCannotTurn(
+            IReadOnlyList<Recording> recs, in EligibilityInputs i, bool ridesTheClock, LandingRiderOutcome companions)
         {
-            if (recs == null)
-                return false;
-            for (int m = 0; m < recs.Count; m++)
+            for (int m = 0; recs != null && m < recs.Count; m++)
             {
                 Recording other = recs[m];
-                if (other == null || ReferenceEquals(other, transferMember) || ListHolds(skip, other))
+                if (other == null || ReferenceEquals(other, i.TransferMember) || ListHolds(i.LinePieces, other)
+                    || !HoldsDestinationDataAfter(other, i.TargetBody, i.RecordedArrivalUT, i.ReferenceBodyOf))
                     continue;
-                if (HoldsDestinationDataAfter(other, target, arrivalUT, referenceBodyOf))
-                    return true;
+                string why = i.TurnsCompanions ? ClassifyOrbitCompanion(other, i, ridesTheClock) : string.Empty;
+                if (why != null)
+                {
+                    if (companions != null)
+                        companions.DeclinedCompanionId = other.RecordingId;
+                    return why.Length == 0 ? why : ":" + why;
+                }
+                companions?.TurnedCompanions.Add(other);
             }
-            return false;
+            return null;
         }
 
         private static bool ListHolds(IReadOnlyList<Recording> list, Recording r)

@@ -1942,6 +1942,8 @@ namespace Parsek.TestCommands
         // AlarmJump: body in ParsekTestCommandAddon.AlarmJump.cs. Single-phase (the alarm is
         // added, fired, its Jump pressed and its dialog closed inside the call).
         void ITestCommandExecutor.AlarmJump(ParsedCommand cmd) => AlarmJumpImpl(cmd);
+        // Alarms: body in ParsekTestCommandAddon.Alarms.cs. Single-phase.
+        void ITestCommandExecutor.Alarms(ParsedCommand cmd) => AlarmsImpl(cmd);
         // LaunchSiteProbe: body + two-phase completion in ParsekTestCommandAddon.LaunchSiteProbe.cs.
         void ITestCommandExecutor.LaunchSiteProbe(ParsedCommand cmd) => LaunchSiteProbeImpl(cmd);
         // PickUpFlag: body + two-phase completion in ParsekTestCommandAddon.PickUpFlag.cs.
@@ -2060,6 +2062,7 @@ namespace Parsek.TestCommands
                 case "EvaSeatLeave": exec.EvaSeatLeave(cmd); break;
                 case "NewGame": exec.NewGame(cmd); break;
                 case "AlarmJump": exec.AlarmJump(cmd); break;
+                case "Alarms": exec.Alarms(cmd); break;
                 case "LaunchSiteProbe": exec.LaunchSiteProbe(cmd); break;
                 case "PickUpFlag": exec.PickUpFlag(cmd); break;
                 case "EvaMove": exec.EvaMove(cmd); break;

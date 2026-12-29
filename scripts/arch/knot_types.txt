@@ -596,6 +596,7 @@ StationOriginLock                       core
 StationOverhead                         cut 1
 StationPhaseLock                        core
 StationStretch                          cut 1
+StationTailPlace                        cut 1
 StationTurn                             cut 1
 StationUndock                           cut 1
 StationsAsFlown                         core
