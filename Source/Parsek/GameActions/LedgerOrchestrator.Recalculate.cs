@@ -1266,6 +1266,11 @@ namespace Parsek
             KspStatePatcher.RunPatchStep(Tag, "dismissals", failedSteps,
                 () => ApplyReachedCommittedDismissals(actions, kerbalsModule));
 
+            // A tourist whose contract ended while his flight still held him (a tour cancelled in
+            // flight) leaves once the flight is over; the contract patch above sends the others home.
+            KspStatePatcher.RunPatchStep(Tag, "tour-departures", failedSteps,
+                () => DepartTouredPassengers(kerbalsModule));
+
             // LedgerTrace Tier-A: emit ONE structural snapshot per recalc, here (after
             // PatchAll), never inside a Patch* (that would emit 7x). Built from data
             // already in hand: module getters for the three pools, the facilities
@@ -1287,6 +1292,18 @@ namespace Parsek
                 ParsekLog.Warn(Tag,
                     $"RecalculateAndPatch: {failedSteps.Count.ToString(CultureInfo.InvariantCulture)} stock patch step(s) " +
                     $"failed: [{string.Join(", ", failedSteps.ToArray())}]; every other step was applied");
+        }
+
+        /// <summary>
+        /// The live half of the tour departures, under the dismissal pass's skips
+        /// (<see cref="TryResolveRosterPassNow"/>).
+        /// </summary>
+        private static void DepartTouredPassengers(KerbalsModule kerbals)
+        {
+            if (kerbals != null && TryResolveRosterPassNow(kerbals.WalkClockUT, LedgerHeldWindow.HeldThroughUT,
+                    RecordingStore.RewindUTAdjustmentPending, out _, out _))
+                kerbals.DepartTouredPassengers(HighLogic.CurrentGame?.CrewRoster,
+                    KspStatePatcher.ReadTouristsWhoseTourIsOver, KspStatePatcher.ReadCrewAboardAnyVessel);
         }
 
         /// <summary>

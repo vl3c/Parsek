@@ -19474,7 +19474,7 @@ class PartActionSourceSyncTests(unittest.TestCase):
                   "RunTestToken", "TransferToken", "ServoMaxToken", "ServoMinToken",
                   "RotorOnToken", "RotorOffToken", "RotorBrakeToken", "BreakPanelToken",
                   "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken",
-                  "JettisonToken", "MenuToken", "RepaintToken")
+                  "JettisonToken", "WildBlueTransmitToken", "MenuToken", "RepaintToken")
         self.assertEqual(len(consts), len(hlib.PARTACTION_BUTTON_VALUES))
         for token, const in zip(hlib.PARTACTION_BUTTON_VALUES, consts):
             self.assertIn('internal const string %s = "%s";' % (const, token), text)
@@ -19564,6 +19564,8 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertIn("module.Actions[TestCommandPartAction.CollectAllActionName]", applier)
         self.assertIn("if (!(module is ModuleScienceContainer container)) continue;", applier)
         self.assertIn("activeNow.FindPartModuleImplementing<ModuleScienceContainer>()", applier)
+        # wildbluetransmit calls the laboratory's own transmit method, found by name.
+        self.assertIn("WildBlueCompat.TransmitLaboratory(c.WildBlueLab);", applier)
         # takeall presses the container's own EVA "Take Data", after the refresh stock runs when
         # the part menu opens, and asks takedata's question about the active vessel.
         self.assertIn("if (!(module is ModuleScienceContainer source)) continue;", applier)
@@ -23633,6 +23635,82 @@ class PartParityUsiAirSeaLaneShapeTests(unittest.TestCase):
         self.assertEqual(len(lines), len(required))
         self.assertNotRegex(lines[0].replace("crashed=0", "crashed=1"), required[0])
         self.assertNotRegex(lines[4].replace("the sea", "the air"), required[4])
+
+
+class WildBlueLanesShapeTests(unittest.TestCase):
+    """PP-152 to PP-154 (todo WILD-BLUE-LOOKS-ON-REPLAYS) and PP-155, MINE-7 with a modded drill (todo
+    RENAMED-DRILL-STOPS-AFTER-A-REPLAY)."""
+
+    SWEEPS = {
+        "PP-152-part-parity-wild-blue-stowed.toml": ("modded-wildblue", {"pp152": ("skins", 5)}),
+        "PP-153-part-parity-wild-blue-states.toml": ("modded-wildblue", {"pp153": ("states", 5)}),
+        "PP-154-part-parity-mk33-alone.toml":
+            ("modded-lights", {"pp154": ("skins", 2), "pp154st": ("states", 2)}),
+    }
+    DRILL = "PP-155-modded-drill-put-back-mines-on.toml"
+
+    def test_each_sweep_covers_the_packs_in_resumable_steps(self):
+        for name, (profile, labels) in self.SWEEPS.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual(profile, spec["instanceProfile"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual(list(labels), partparity.sweep_labels(spec))
+                sweeps = [s["args"] for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
+                for label, (axis, runs) in labels.items():
+                    self.assertEqual(
+                        [{"label": label, "op": "reset"}]
+                        + [{"label": label, "op": "run", "source": "WildBlueIndustries", axis: "all",
+                            "controls": "true", "maxSeconds": "480"}] * runs,
+                        [a for a in sweeps if a["label"] == label])
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+                self.assertEqual("none", spec["retry"]["policy"])
+
+    def test_a_sweep_lets_the_scenario_modules_of_the_plugins_in_first(self):
+        """Without `WBIOmniScenario` in the game no ship with a `WBIOmniStorage` tank can be saved, and only
+        a load through the Space Center adds it to a save made without the mods."""
+        lanes = [n for n in sorted(os.listdir(SCENARIOS_DIR)) if n.startswith("PP-")
+                 if load_spec(n)["instanceProfile"] == "modded-wildblue"]
+        self.assertGreaterEqual(len(lanes), 3)
+        for name in lanes:
+            with self.subTest(lane=name):
+                loads = [s["args"] for s in load_spec(name)["driver"]["steps"] if s["cmd"] == "LoadGame"]
+                self.assertEqual("spacecenter", loads[0].get("scene"))
+
+    def test_the_landing_light_line_matches_its_pin(self):
+        required = load_spec("PP-154-part-parity-mk33-alone.toml")["expectations"]["logContracts"]["required"]
+        line = ("[Parsek][INFO][TestRunner] WildBlueParts lamp wbiMk33%s lit in flight: lights [%s] "
+                "glow [none] real glow [none]")
+        for gear in ("NoseGear", "MainGear"):
+            self.assertEqual(1, sum(bool(re.search(p, line % (gear, "spot i=1.00"))) for p in required))
+            self.assertEqual(0, sum(bool(re.search(p, line % (gear, ""))) for p in required))
+
+    def test_the_drill_lane_flies_the_steps_of_the_stock_one(self):
+        stock, modded = (load_spec(n) for n in ("MINE-7-rover-spawn-then-mines-on.toml", self.DRILL))
+        self.assertEqual((), tuple(hlib.validate_spec(modded, load_registry()).errors))
+        self.assertEqual("modded-wildblue", modded["instanceProfile"])
+        self.assertEqual(stock["fixture"], modded["fixture"])
+        self.assertEqual("spacecenter", modded["driver"]["steps"].pop(0)["args"]["scene"])
+        self.assertEqual(ast.literal_eval(repr(stock["driver"]).replace("mine7-", "pp155-")),
+                         modded["driver"])
+        contracts = modded["expectations"]["logContracts"]
+        self.assertEqual(stock["expectations"]["logContracts"]["forbidden"], contracts["forbidden"])
+        # The same patterns but the two amounts, whose upper bound is open, and the mod's own line.
+        mine = [p.replace("mine7-", "pp155-")
+                for p in stock["expectations"]["logContracts"]["required"]]
+        self.assertEqual(3, len(set(contracts["required"]) - set(mine)))
+        self.assertEqual(2, len(set(mine) - set(contracts["required"])))
+
+    def test_the_drill_lane_reads_the_rise_of_the_tanks(self):
+        required = load_spec(self.DRILL)["expectations"]["logContracts"]["required"]
+        log = ("MISSIONMARK label=pp155-after-warp x\ncmd=ReadVesselResources start\n"
+               "readvesselresources snapshot rec=" + "a" * 32 + " pid=7 resource=LiquidFuel "
+               "live=1.0000 snapshot=0.2180 diff=%s match=false")
+        for diff, hits in (("0.2174", 1), ("0.0500", 1), ("1.3000", 1), ("0.0400", 0), ("-0.2180", 0)):
+            with self.subTest(diff=diff):
+                self.assertEqual(hits, sum(bool(re.search(p, log % diff)) for p in required))
 
 
 class ModLightsLaneShapeTests(unittest.TestCase):

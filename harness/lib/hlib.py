@@ -184,8 +184,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # need, the host of the lane FMP-1 (todo CALENDAR-MODS-MONEY).
 # modded-starship is modded-restock plus Starship Expansion Project and its launch tower, the host
 # of the part parity lanes PP-121, PP-122 and PP-163 (todo STARSHIP-EXPANSION-REPLAY).
-# modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights and Engine Lighting
-# Relit, the host of the lane PP-123 (todo MOD-LIGHTS-ON-REPLAYS).
+# modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights, Engine Lighting Relit
+# and Mk-33, the host of the lanes PP-123 (todo MOD-LIGHTS-ON-REPLAYS) and PP-154 (todo
+# WILD-BLUE-LOOKS-ON-REPLAYS).
 # modded-range is stock-minimal plus Physics Range Extender, the host of the lanes PP-98 and PP-99
 # (todo PHYSICS-RANGE-EXTENDER-SUPPORT).
 # modded-ferram is modded-restock plus Ferram Aerospace Research and what it needs, the host of
@@ -199,6 +200,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
 # modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-3 (todo
 # SEAMLESS-HELD-SCENE-LOADS).
+# modded-wildblue is stock-minimal plus MOLE, Pathfinder and Mk-33, the host of the lanes WBI-1 (todo
+# WILD-BLUE-LAB-SCIENCE-TWICE), PP-152, PP-153 (todo WILD-BLUE-LOOKS-ON-REPLAYS) and PP-155 (todo
+# RENAMED-DRILL-STOPS-AFTER-A-REPLAY).
 # modded-krash is stock-minimal plus KRASH, the host of the lane KRASH-1 (todo
 # KRASH-PRACTICE-JOINS-THE-TIMELINE).
 # modded-paint is modded-restock plus Textures Unlimited and ReStock Recolour, the host of the part
@@ -213,7 +217,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-minor-planets", "modded-sterling",
                                       "modded-raidernick", "modded-realplume", "modded-terrain",
                                       "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
-                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
+                                      "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
                                       "modded-avalanche", "modded-seamless", "modded-krash",
                                       "modded-funding", "modded-paint")
 
@@ -1185,7 +1189,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     CollectDataExternalEvent, everything the part holds in one press; OK adds
     #     `dataBefore= dataAfter=`, ERROR science-not-moved when the receiver did not grow;
     #     refusals takedata-not-eva / takedata-needs-confirm / container-not-found /
-    #     collect-not-active-vessel)|menu event=<event name> (a mod's own menu button)
+    #     collect-not-active-vessel)|wildbluetransmit (a Wild Blue laboratory's own
+    #     TransmitResults(), the Transmit button of its results window)|menu event=<event name> (a mod's own menu button)
     #     [part=<part name>]
     #     [converter=<ConverterName>] [all=true] [pid=<pid>] [partPid=<part persistentId>]
     #     [resource=<R>] (transfer only: moves R from every other part of the vessel into
@@ -5019,7 +5024,7 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-    "collectall", "takeall", "jettison", "menu", "repaint",
+    "collectall", "takeall", "jettison", "wildbluetransmit", "menu", "repaint",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")

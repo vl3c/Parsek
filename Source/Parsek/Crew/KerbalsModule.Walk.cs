@@ -368,6 +368,8 @@ namespace Parsek
                     meta.DeathRespawns, meta.DeathRespawnSeconds, meta.EndUT, out deathPolicy);
             }
             bool permanent = dead && double.IsNaN(deathRespawnUT);
+            GameAction terminatedRow = null;
+            double terminatedUT = double.NaN;
             // Use recording's double-precision EndUT (not action's float EndUT)
             double endUT = endState == KerbalEndState.Recovered
                 ? meta.EndUT : double.PositiveInfinity;
@@ -478,29 +480,27 @@ namespace Parsek
             if (!permanent && !handedOff
                 && (endState == KerbalEndState.Aboard || endState == KerbalEndState.Unknown))
             {
-                string closingOwner;
-                bool closedByKscRetirement;
-                bool closedByTermination;
-                bool closedByTakingOut;
-                double closedAtUT = ResolveRecoveryClosureUT(
-                    name, recordingId, meta, out closingOwner, out closedByKscRetirement,
-                    out closedByTermination, out closedByTakingOut);
+                RecoveryClosure closing;
+                double closedAtUT = ResolveRecoveryClosureUT(name, recordingId, meta, out closing);
                 if (!double.IsPositiveInfinity(closedAtUT))
                 {
                     endUT = closedAtUT;
-                    string closedBy = closedByKscRetirement ? "KSC retirement"
-                        : closedByTermination ? "termination"
-                        : closedByTakingOut ? "leaving the ship" : "recovery";
+                    string closedBy = closing.IsKscRetirement ? "KSC retirement"
+                        : closing.IsTermination ? "termination"
+                        : closing.IsTakenOut ? "leaving the ship" : "recovery";
                     ParsekLog.Verbose(Tag,
                         $"Reservation bounded by {closedBy}: '{name}' recording '{recordingId}' " +
                         $"({endState}) endUT={closedAtUT.ToString("F1", CultureInfo.InvariantCulture)} " +
-                        $"owner='{closingOwner}'");
+                        $"owner='{closing.OwnerRecordingId}'");
+                    terminatedRow = closing.TerminatedRow;
+                    terminatedUT = closedAtUT;
+                    ResolveTerminationLoss(terminatedRow, name, recordingId, ref permanent, ref endUT, ref deathRespawnUT);
                 }
             }
 
             // An open-ended non-death row: remember when it starts, so the post-merge rule
             // can tell a row that spans the dead window from a post-respawn reuse.
-            double openEndedStartUT = (!dead && double.IsPositiveInfinity(endUT))
+            double openEndedStartUT = (!dead && !permanent && double.IsPositiveInfinity(endUT))
                 ? meta.StartUT : double.NaN;
 
             MergeHold(name, meta, recordingId, endState, permanent, endUT, deathRespawnUT,
@@ -508,7 +508,28 @@ namespace Parsek
 
             // A death row already names the kerbal who sat there, so the owner's end is not his.
             if (!dead)
-                HoldStandInsNamedAboard(name, meta, recordingId, endState, endUT, openEndedStartUT);
+                HoldStandInsNamedAboard(name, meta, recordingId, endState, terminatedRow != null ? terminatedUT : endUT,
+                    openEndedStartUT, terminatedRow);
+        }
+
+        /// <summary>
+        /// Stock made the kerbals aboard a terminated ship Missing: one the row names is lost until
+        /// his respawn, or for good, exactly as a recorded death (owner ruling S8). Anybody else
+        /// keeps the end he has: the termination.
+        /// </summary>
+        private static void ResolveTerminationLoss(GameAction terminated, string name, string recordingId,
+            ref bool permanent, ref double endUT, ref double deathRespawnUT)
+        {
+            if (terminated == null || !terminated.CrewRespawns.HasValue || !terminated.LosesKerbal(name))
+                return;
+            string policy;
+            deathRespawnUT = ResolveDeathRespawnUT(
+                terminated.CrewRespawns, terminated.CrewRespawnSeconds, terminated.UT, out policy);
+            permanent = double.IsNaN(deathRespawnUT);
+            endUT = permanent ? double.PositiveInfinity : deathRespawnUT;
+            ParsekLog.Verbose(Tag,
+                $"Termination hold: '{name}' recording '{recordingId}' terminatedUT={FormatClockUT(terminated.UT)} " +
+                (permanent ? "is permanent" : $"respawnUT={FormatClockUT(deathRespawnUT)}") + $" ({policy})");
         }
 
         /// <summary>
@@ -609,7 +630,8 @@ namespace Parsek
         /// <see cref="RecoveryClosesHold"/> then scopes it exactly like a recovery (the owner
         /// and the earlier segments of its tree). Without it the hold of a terminated
         /// vessel's crew stayed open forever, since the vessel no longer respawns for a later
-        /// recovery to close it. The closure ends the reservation only; it is not a recovery.
+        /// recovery to close it. It is not a recovery. The closure carries the row, which
+        /// <see cref="HoldForFlight"/> turns into the loss stock gave each kerbal really aboard.
         /// A tombstoned row is absent from the walk's action list, so the hold reopens with
         /// it. One closure per (kerbal, owner): the earliest row. A kerbal a crew mod had taken
         /// out before was not aboard and gets none (<see cref="IsTakenOutAliveRow"/>). Returns the
@@ -622,18 +644,18 @@ namespace Parsek
             IReadOnlyDictionary<string, Recording> takenOutByRecording = null)
         {
             if (actions == null || into == null) return 0;
-            var terminatedAtByOwner = new Dictionary<string, double>(StringComparer.Ordinal);
+            var terminatedByOwner = new Dictionary<string, GameAction>(StringComparer.Ordinal);
             for (int i = 0; i < actions.Count; i++)
             {
                 var a = actions[i];
                 if (a == null || a.Type != GameActionType.VesselTerminated) continue;
                 if (string.IsNullOrEmpty(a.RecordingId)) continue;
                 if (double.IsNaN(a.UT) || double.IsInfinity(a.UT)) continue;
-                double prior;
-                if (!terminatedAtByOwner.TryGetValue(a.RecordingId, out prior) || a.UT < prior)
-                    terminatedAtByOwner[a.RecordingId] = a.UT;
+                GameAction prior;
+                if (!terminatedByOwner.TryGetValue(a.RecordingId, out prior) || a.UT < prior.UT)
+                    terminatedByOwner[a.RecordingId] = a;
             }
-            if (terminatedAtByOwner.Count == 0) return 0;
+            if (terminatedByOwner.Count == 0) return 0;
 
             int added = 0;
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -647,8 +669,8 @@ namespace Parsek
                     && a.KerbalEndStateField != KerbalEndState.Unknown)
                     continue;
                 if (IsTakenOutAliveRow(a, takenOutByRecording)) continue;
-                double terminatedUT;
-                if (!terminatedAtByOwner.TryGetValue(a.RecordingId, out terminatedUT)) continue;
+                GameAction terminated;
+                if (!terminatedByOwner.TryGetValue(a.RecordingId, out terminated)) continue;
                 if (!seen.Add(a.KerbalName + "|" + a.RecordingId)) continue;
 
                 List<RecoveryClosure> list;
@@ -660,8 +682,9 @@ namespace Parsek
                 list.Add(new RecoveryClosure
                 {
                     OwnerRecordingId = a.RecordingId,
-                    RecoveryUT = terminatedUT,
+                    RecoveryUT = terminated.UT,
                     IsTermination = true,
+                    TerminatedRow = terminated,
                 });
                 added++;
             }
@@ -937,21 +960,19 @@ namespace Parsek
         /// The earliest recovery (this walk's <see cref="GameActionType.KerbalRecovered"/>
         /// rows) that closes <paramref name="kerbalName"/>'s open-ended hold from
         /// <paramref name="recordingId"/>, or +inf when none does. An owner recording that
-        /// is no longer committed closes nothing.
+        /// is no longer committed closes nothing. The termination of a ship he was not aboard
+        /// (its row names others) yields to any other closure of his: he flew on elsewhere.
         /// </summary>
         private double ResolveRecoveryClosureUT(
-            string kerbalName, string recordingId, RecordingMeta holdMeta, out string closingOwner,
-            out bool closedByKscRetirement, out bool closedByTermination, out bool closedByTakingOut)
+            string kerbalName, string recordingId, RecordingMeta holdMeta, out RecoveryClosure closing)
         {
-            closingOwner = null;
-            closedByKscRetirement = false;
-            closedByTermination = false;
-            closedByTakingOut = false;
+            closing = default(RecoveryClosure);
             List<RecoveryClosure> closures;
             if (!recoveryClosures.TryGetValue(kerbalName, out closures))
                 return double.PositiveInfinity;
 
             double best = double.PositiveInfinity;
+            bool bestIsElsewhere = false;
             for (int i = 0; i < closures.Count; i++)
             {
                 var c = closures[i];
@@ -966,13 +987,13 @@ namespace Parsek
                 if (!RecoveryClosesHold(recordingId, holdMeta.TreeId, holdMeta.RecoveryEndUT,
                         c.OwnerRecordingId, ownerMeta.TreeId, c.RecoveryUT))
                     continue;
-                if (c.RecoveryUT < best)
+                bool elsewhere = c.TerminatedRow != null && c.TerminatedRow.CrewRespawns.HasValue
+                    && !c.TerminatedRow.LosesKerbal(kerbalName);
+                if (double.IsInfinity(best) || (elsewhere == bestIsElsewhere ? c.RecoveryUT < best : bestIsElsewhere))
                 {
                     best = c.RecoveryUT;
-                    closingOwner = c.OwnerRecordingId;
-                    closedByKscRetirement = c.IsKscRetirement;
-                    closedByTermination = c.IsTermination;
-                    closedByTakingOut = c.IsTakenOut;
+                    bestIsElsewhere = elsewhere;
+                    closing = c;
                 }
             }
             return best;
