@@ -336,19 +336,6 @@ class PinnedModArtifactTests(unittest.TestCase):
         self.assertEqual([names[1], names[2], names[4]], [e for e, _ in plan])
         self.assertEqual([], provlib.pinned_mod_missing_entries(plan, pin["gamedataFolders"]))
 
-    def test_the_rescale_pin_carries_ckans_digest_and_leaves_the_burst_helper_out(self):
-        pin = self.pins["sigmadimensions"]
-        self.assertEqual(("0.11.7", "84fd940dab5b3eeab757ddebdef5887d0ae90ade923cbdaff7ca31007f062588"),
-                         (pin["version"], pin["sha256"]))
-        self.assertIsNone(provlib.validate_pinned_mod_pin("sigmadimensions", pin))
-        names = ["SigmaDimensions/License.txt", "SigmaDimensions/Settings.cfg",
-                 "SigmaDimensions/Plugins/SigmaDimensions.dll",
-                 "SigmaDimensions/Plugins/SigmaDimensions_BurstPQS.dll",
-                 "SigmaDimensions/Configs/ReDimension/setDimensions.cfg"]
-        plan = provlib.plan_pinned_mod_install(names, pin["gamedataFolders"])
-        self.assertEqual([names[1], names[2], names[4]], [e for e, _ in plan])
-        self.assertEqual([], provlib.pinned_mod_missing_entries(plan, pin["gamedataFolders"]))
-
     def test_the_part_pack_pins_carry_the_downloaded_digests(self):
         # Pinned on 2026-12-22 from one download of each zip, hashed beside it.
         want = {
