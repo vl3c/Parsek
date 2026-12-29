@@ -28,7 +28,9 @@ def _vals(pairs, indent):
 
 
 def _vessel(name="Kerbal X", vtype="Ship", sit="ORBITING", crew=(), parts=1,
-            lat=0.0, lon=0.0, alt=80000.0, orbit=None, pid="1"):
+            lat=0.0, lon=0.0, alt=80000.0, orbit=None, pid="1", resources=(), stored=()):
+    """``resources``: (name, amount) per tank; ``stored``: (part, variant, quantity)
+    per STOREDPART, in one container on the first part."""
     orbit = orbit or {}
     o = {"SMA": 680000.0, "ECC": 0.01, "INC": 5.0, "LAN": 90.0, "LPE": 45.0,
          "MNA": 1.0, "EPH": 100.0, "REF": 1}
@@ -41,8 +43,24 @@ def _vessel(name="Kerbal X", vtype="Ship", sit="ORBITING", crew=(), parts=1,
         pvals = [("name", "mk1pod.v2")]
         if i == 0:
             pvals += [("crew", c) for c in crew]
-        body += _node("PART", _vals(pvals, 4), 3)
+        pbody = _vals(pvals, 4)
+        if i == 0:
+            for name, amount in resources:
+                pbody += _node("RESOURCE", _vals([("name", name), ("amount", amount)], 5), 4)
+            if stored:
+                items = "".join(
+                    _node("STOREDPART", _vals([("slotIndex", n), ("partName", p), ("quantity", q)]
+                                              + ([("variantName", v)] if v else []), 7), 6)
+                    for n, (p, v, q) in enumerate(stored))
+                pbody += _node("MODULE", _vals([("name", "ModuleInventoryPart")], 5)
+                               + _node("STOREDPARTS", items, 5), 4)
+        body += _node("PART", pbody, 3)
     return _node("VESSEL", body, 2)
+
+
+def _route(rid="r1", status="Paused", completed=0, skipped=0):
+    return _node("ROUTE", _vals([("id", rid), ("status", status), ("completedCycles", completed),
+                                 ("skippedCycles", skipped)], 3), 2)
 
 
 def _ghost_vessel():
@@ -77,7 +95,7 @@ DEFAULT_PROGRESS = (
 
 def _save(funds=1000.0, sci=10.0, rep=5.0, techs=None, facilities=None,
           contracts=None, progress=None, kerbals=None, vessels=None, ut=5000.0,
-          drop=(), alarms=None):
+          drop=(), alarms=None, routes=(), dormant=()):
     techs = techs if techs is not None else {"start": ["mk1pod.v2", "basicFin"],
                                              "basicRocketry": ["solidBooster.v2"]}
     facilities = facilities if facilities is not None else {
@@ -120,6 +138,10 @@ def _save(funds=1000.0, sci=10.0, rep=5.0, techs=None, facilities=None,
     if alarms is not None:
         out += _node("SCENARIO", _vals([("name", "AlarmClockScenario")], 2)
                      + _node("ALARMS", "".join(alarms), 2))
+    if "ParsekScenario" not in drop:
+        out += _node("SCENARIO", _vals([("name", "ParsekScenario")], 2)
+                     + (_node("ROUTES", "".join(routes), 2) if routes else "")
+                     + (_node("DORMANT_ROUTES", "".join(dormant), 2) if dormant else ""))
     if "FLIGHTSTATE" not in drop:
         out += _node("FLIGHTSTATE", _vals([("UT", ut)], 2) + "".join(vessels))
     if "ROSTER" not in drop:
@@ -426,6 +448,79 @@ class CompareCareersTests(unittest.TestCase):
         self.assertTrue(lines)
         for line in lines:
             self.assertTrue(line.isascii(), line)
+
+
+CARGO = list(careercmp.OPT_IN_FACETS)
+
+
+class OptInFacetTests(unittest.TestCase):
+    """Tank contents, stored parts and supply routes, compared only when asked for."""
+
+    def _cmp(self, ref, cand, also=CARGO, **kw):
+        return careercmp.compare_careers(_save(**ref), _save(**cand), also=also, **kw)
+
+    def test_a_block_that_does_not_ask_never_sees_them(self):
+        c = self._cmp({"vessels": [_vessel(resources=[("LiquidFuel", 10)])], "routes": [_route()]},
+                      {"vessels": [_vessel(stored=[("evaChute", "", 1)])]}, also=())
+        self.assertEqual(c.all_mismatches(), [])
+        self.assertEqual(set(c.compared), set(careercmp.FACETS))
+
+    def test_tank_contents_by_resource_with_a_tolerance_and_no_electric_charge(self):
+        ref = [_vessel(resources=[("LiquidFuel", 60), ("LiquidFuel", 40), ("Ore", 5), ("ElectricCharge", 200)])]
+        same = [_vessel(resources=[("LiquidFuel", 100.05), ("Ore", 5), ("ElectricCharge", 3)])]
+        self.assertEqual(self._cmp({"vessels": ref}, {"vessels": same}).all_mismatches(), [])
+        c = self._cmp({"vessels": ref}, {"vessels": [_vessel(resources=[("LiquidFuel", 90)])]})
+        self.assertEqual(c.all_mismatches(), [
+            "vessels.resources Kerbal X/Ship.LiquidFuel: ref=100 cand=90",
+            "vessels.resources Kerbal X/Ship.Ore: ref=5 cand=missing"])
+        self.assertEqual(c.compared["vessels.resources"], 2)
+
+    def test_stored_parts_count_units_not_slots_and_keep_variants_apart(self):
+        ref = [_vessel(stored=[("evaChute", "", 2), ("evaScienceKit", "", 1), ("evaChute", "", 1)])]
+        moved = [_vessel(stored=[("evaScienceKit", "", 1), ("evaChute", "", 3)])]
+        self.assertEqual(self._cmp({"vessels": ref}, {"vessels": moved}).all_mismatches(), [])
+        c = self._cmp({"vessels": ref}, {"vessels": [
+            _vessel(stored=[("evaScienceKit", "White", 1), ("evaChute", "", 4)])]})
+        self.assertEqual(c.all_mismatches(), [
+            "vessels.storedParts Kerbal X/Ship.evaChute: ref=3 cand=4",
+            "vessels.storedParts Kerbal X/Ship.evaScienceKit: ref=1 cand=0",
+            "vessels.storedParts Kerbal X/Ship.evaScienceKit/White: ref=0 cand=1"])
+
+    def test_routes_by_id_with_status_and_runs(self):
+        c = self._cmp({"routes": [_route("a"), _route("b"), _route("c")]},
+                      {"routes": [_route("a", status="Active", completed=2)], "dormant": [_route("b")]})
+        self.assertEqual(c.all_mismatches(), [
+            "routes a.status: ref=Paused cand=Active",
+            "routes a.completedCycles: ref=0 cand=2",
+            "routes b.held: ref=in use cand=dormant",
+            "routes c: ref=present cand=missing"])
+        self.assertEqual(c.compared["routes"], 3)
+
+    def test_absent_sources(self):
+        c = self._cmp({"drop": ("ParsekScenario", "FLIGHTSTATE")}, {"drop": ("ParsekScenario", "FLIGHTSTATE")})
+        self.assertTrue(set(CARGO) <= set(c.skipped))
+        c = self._cmp({}, {"drop": ("ParsekScenario",)})
+        self.assertEqual(c.all_mismatches(), ["routes scenario ParsekScenario: ref=present cand=missing"])
+
+    def test_validation_and_evaluation(self):
+        good = _block(also=CARGO, minCompared={"routes": 1},
+                      known=[{"facet": "vessels.storedParts", "todo": "X"}])
+        self.assertEqual(careercmp.validate_career_compare_expectations(good), [])
+        for bad in (_block(also=[]), _block(also="routes"), _block(also=["vessels"]),
+                    _block(also=["routes", "routes"]), _block(minCompared={"routes": 1}),
+                    _block(known=[{"facet": "routes", "todo": "X"}])):
+            self.assertEqual(len(careercmp.validate_career_compare_expectations(bad)), 1, bad)
+        ref = _save(vessels=[_vessel(stored=[("evaChute", "", 1)])], routes=[_route()])
+        cand = _save(vessels=[_vessel(stored=[("evaChute", "", 2)])], routes=[_route()])
+        def run(block):
+            r, c = careercmp.declared_pairs({"careerCompare": block})[0]
+            return careercmp.evaluate_career_compare(
+                {"careerCompare": block}, [PairInput(r, c, ref, cand)])
+        self.assertEqual(run(_block()).status, careercmp.STATUS_PASS)
+        res = run(_block(also=CARGO))
+        self.assertEqual(res.status, careercmp.STATUS_FAIL)
+        self.assertIn("vessels.storedParts Kerbal X/Ship.evaChute: ref=1 cand=2", res.mismatches[0])
+        self.assertEqual(run(good).status, careercmp.STATUS_PASS)
 
 
 def _block(**over):

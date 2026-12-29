@@ -750,11 +750,12 @@ Flights recorded before it stay without cables.
 
 ---
 
-## PHOTO-TOOL-SLOW-PLUME: the picture sweep photographs a Waterfall plume that is still growing [FOUND 2026-12-29 in PP-141; test tooling, no fault of the game, low; FIXED 2026-12-29, unit tests, PP-141 to be flown]
+## ~~PHOTO-TOOL-SLOW-PLUME: the picture sweep photographs a Waterfall plume that is still growing~~ [FOUND 2026-12-29 in PP-141; test tooling, no fault of the game, low; FIXED 2026-12-29, PP-141 flown green the same day]
 
 - Pasiphae's upper stage engine lets its plume follow the throttle at 0.005 a second for each of the 12 settings that read it, so the real plume needs about 17 s to full size. The sweep builds its ghost with the engine already burning, and such a ghost starts at the engine's power. PP-141's second flight took the picture 8.0 s after the ignition, with the real plume about half grown, and the case failed (seen from below 0.42 of the brightness). The first flight took it after 24.2 s and the two were alike (brightness 1.00, colour the same).
 - A replay is not affected: it steps the same slow growth from the recorded ignition, and only one that comes into view later starts at full size.
-- Fix: the sweep reads the slowest response rate off the plume's own settings (`WaterfallPlumePlan`) and `PartParityFxRules.MinBurnSeconds` burns until such a plume has grown, as it waits for a propeller disc. After PP-141's flight its read list can be pinned and the lane armed.
+- Fix: the sweep reads the slowest response rate off the plume's own settings (`WaterfallPlumePlan`) and `PartParityFxRules.MinBurnSeconds` burns until such a plume has grown, as it waits for a propeller disc.
+- Flown: PP-141 (`2026-12-29_1629`, PASS) burned that engine 16.4 s before its picture, and both its cases match. The lane is armed on its read list, with one listed fail: the smoke of `pasiphae.225.booster.long`, whose billows stand differently in every picture.
 
 ---
 
@@ -1199,11 +1200,12 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 ---
 
-## KLAW-LANES-MISS-THE-ROCK: the AST lanes' autopilot gives up just short of the asteroid [FOUND 2026-12-28; test autopilot, small; FIXED 2026-12-29, unit tests, AST-1 to AST-4 to be flown]
+## ~~KLAW-LANES-MISS-THE-ROCK: the AST lanes' autopilot gives up just short of the asteroid~~ [FOUND 2026-12-28; test autopilot, small; FIXED 2026-12-29, AST-1 to AST-4 flown green the same day]
 
 - Seen: 3 of the last 4 AST-4 attempts and AST-1 on 2026-12-22 and 2026-12-26 read INVALID. The probe creeps the last 0.3 m at 0.01 to 0.15 m/s and is given up on at about 3.2 m from the rock. AST-4 passed on its second attempt on 2026-12-28.
 - Where: `klaw_decide` and `missDistanceMeters` in `harness/missions/lib/mlib.py`. Not a Parsek fault.
 - Cause: the claw grabs only a hit within 3.6 degrees of straight on (stock `ModuleGrappleNode`), and the probe slid along the rock's slope without one. Fix: `klaw_decide` backs off and comes in again on another line before it calls the approach a miss.
+- Flown 2026-12-29: AST-1 (`_1600`), AST-2 (`_1606`), AST-3 (`_1611`) and AST-4 (`_1623`) PASS, each on its first flight. All four grabbed at the first approach (`retries: 0`), so the backing off itself is proven by its unit tests alone; a lane that needs it says `retries` in its mission result.
 
 ---
 
@@ -2653,6 +2655,13 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
+## BLUEDOG-DEPTH-MASKS-NOT-JUDGED: 22 pictures of Bluedog parts with an opening are taken and not judged [FOUND 2026-12-23 in PP-34; test tooling, no fault of the game seen, low; OPEN]
+
+- The pack hides what lies behind an opening (a docking port, a nozzle, an airlock) with a module of its own, `ModuleBdbDepthMask`. The sweep photographs each part alone, as the root of a ship, where such a mask does not work and hides the inside too. For ReStock's module `PartParityDepthMaskRepair` puts that right; Bluedog's has other members (`members-missing`), so the case ends as the setup fault `depth-mask-unrepaired`.
+- 20 cases of PP-34, the same in every flight since the first (`2026-12-23_0501`), and 2 of PP-35 on 2026-12-29 (`bluedog.mariner.louver`, not judged on 2026-12-25 either, and `bluedog.pioneer.mediumlouver`, which that sweep had for the first time). They are on the lanes' `notRun` lists, so a lane does not stop on them, and would not see a new fault on them either.
+- Looked at by eye 2026-12-29 (21 of the 22 pictures; the 22nd is the twin of another): part and replay are alike but for the view into the opening, where the replay shows the inside and the test's part a hole or the white mask itself.
+- Fix, if wanted: read the module's source for its member names and let the repair know them.
+
 ## LOOPED-FLIGHTS-LONG-FRAMES: the plan of a loop's launches is worked out in one frame, 0.1 to 0.6 s in some flights, once 5.6 s at the start of a loop [FOUND 2026-12-29 by reading the `Frame gap:` lines of 392 test flights; performance, low; cause found for FFL-132, OPEN]
 
 - FFL-132 (a route Duna, Ike, Kerbin; `2026-12-26_1723`) stands still for 0.6 s about every 79 s: 17:19:55, 17:21:13 and 17:22:33. The log inside the second one: `Mission loop units rebuilt (signature changed)`, and of its 0.63 s 0.10 lies before the arrival constraints and 0.43 between `BuildMissionStructure` and `longer than its windows ... flies ships=2`.
@@ -2737,7 +2746,7 @@ Bugs that wait for an answer of the owner
 
 Faults found or confirmed on 2026-12-29, no question open (the owner on the list: "sounds right")
 
-- X1-G2, what is left of it: a rewind takes out of a ship the fuel and ore a route had brought, but stored parts a route brought stay aboard and can then exist twice. Owner, 2026-12-29: "we restore the state of the ship at that particular moment". `Logistics` chain tip cargo (`ChainTipRouteCargo`, `RetiredRouteCargo`): the rows carry no parts. Low to medium, size S to M.
+- ~~X1-G2, what was left of it: a rewind takes out of a ship the fuel and ore a route had brought, but stored parts a route brought stayed aboard and could then exist twice.~~ FIXED 2026-12-29 (owner, the same day: "we restore the state of the ship at that particular moment"). Fix: the rows a rewind keeps for a ship that comes back (`RetiredRouteCargoRow`) carry the stored parts too, and `RetiredRouteParts.Undo` takes delivered ones out of the spawn copy and puts taken ones back in. Limit: a rewind made with 1.0.6 or older kept no parts, so its ships stay as they are. Lanes FFL-168 (the ship a route fills) and FFL-169 (the one it loads at), both flown green 2026-12-29.
 - S2-G4: after a rewind to before its flight ended, a ship that is recovered or terminated later is missing in flight from the end of its flight until that day, and relays nothing. Against the owner's ruling Q2 of 2026-12-11. The ghost that waits for a next flight (PRs 4050, 4051, 4065) should wait for the removal date too. Medium, size M.
 - A held relay gives no signal: after a rewind, a relay satellite that a later saved flight flies, recovers or terminates is drawn in flight but is no relay until that flight starts, against flight recorder design 15.6 rule 15. `DriveGhostCommNet` (`Controllers/ParsekFlightPlaybackHost.cs`) offers only the ships of `activeGhostChains`, never `reFlyInvokeHolds`. Medium, size S, needs a lane; build it with S2-G4.
 - ~~S5-G7: Switch To on the map does nothing during a Re-Fly and is not greyed, nor is the Tracking Station Fly button.~~ FIXED 2026-12-29: greyed, with the reason in the stock tooltip.
@@ -2748,7 +2757,7 @@ Faults found or confirmed on 2026-12-29, no question open (the owner on the list
 - S11-G1: the Mission Profile shows a whole trip flown docked as one "Docked" section, against its rule that a maneuver that leaves a stay opens the next leg (design-mission-profile.md 4.8.3). Display only. Medium, size M.
 - ~~S10-G3: a looped dock with a ship of another mission posts "X: joined by Y" at every run.~~ FIXED 2026-12-29: no message on a repeat, the first pass keeps it.
 - Warp to Spawn and the Real Spawn Control jumps ask nothing before a jump, so a ship lost in it is named only afterwards; the three jumps with a question name it before (flight recorder design 15.7). Low.
-- The before and after compare of the RFF lanes (`harness/lib/careercmp.py`) reads no tank contents, stored parts or routes (alarms since X1-G3, 2026-12-29). Widen it before X1-G2 and S7-G2 are built.
+- ~~The before and after compare of the RFF lanes (`harness/lib/careercmp.py`) reads no alarms, tank contents, stored parts or routes.~~ DONE 2026-12-29: alarms always (X1-G3); tank contents, stored parts and routes for a lane that asks for them (`also`).
 
 Left by bugs that are fixed and archived (small)
 
@@ -2770,7 +2779,7 @@ Rules: the game does what was decided; the owner chose, and nothing waits for hi
 - Answered 2026-12-29, to be built, one PR each: ships that wait for a saved flight are listed in the Tracking Station and relay there (plan item 38, with S2-G4); S2-G2 a ship comes back exactly where it stood, beside it only when that very place is taken, never left out.
 - Answered 2026-12-29 in a second and third round, to be built, one PR each: S4-G2 a stand-in only for a kerbal who is at home and booked (game actions design 9.4.1); X2-G1 above; S5-G2 Unfinished Flights lists only ships that crashed or are falling (rewind design 1.9); S8-G6 a pushed station keeps its routes up to 5 m/s, and farther while the ship can reach it (route-and-loop-rules.md, simulator first); ~~X1-G3 a rewind keeps every alarm (flight recorder design 14.1)~~ BUILT 2026-12-29 (`AlarmCarry` merges the lists on the three time-travel loads, `AlarmShipLinks` finds the ship again; `AlarmCarryTests`; lanes RF-34 to RF-36 green; Kerbal Alarm Clock's own list is not covered); S2-G3 a time jump is working time for drills, refineries and labs (15.7).
 - ~~X1-G4 a time jump stops at the first alarm that would stop a time warp (flight recorder design 14.6.1)~~ BUILT 2026-12-29: `Controllers/JumpAlarmStop.cs` gives every player jump its end; lanes H81 to H84. Left: the alarms of the mod Kerbal Alarm Clock are a list of their own and do not stop a jump (reach it by reflection, as `KerbalAlarmClockSwitch` does). Low, size S.
-- Answered 2026-12-29, nothing to build: X1-G2 what a route brought is taken out at a rewind, as today (stored parts: the fault above); S7-G6 a base built later takes over a lost depot's route, as today.
+- Answered 2026-12-29, nothing to build: X1-G2 what a route brought is taken out at a rewind, as today (stored parts too since then, above); S7-G6 a base built later takes over a lost depot's route, as today.
 - S8-G5 is a text now: the rule for a closed tank stays, the route names it.
 - Settled: ~~S5-G1~~ (2026-12-27, ROUTE-NOT-OFFERED-OPEN-REFLY), ~~S9-G1~~ (2026-12-25, LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES), ~~S14-G2~~ (2026-12-28, KERBAL-REPLAY-ANIMATIONS), ~~S5-G4~~ (2026-12-26, STASH-BUTTON-BECOMES-FLY), ~~X2-G4~~ (No, 2026-12-27, PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN), ~~S9-G3~~ (docs line), ~~S11-G6~~ (written down as a limit).
 

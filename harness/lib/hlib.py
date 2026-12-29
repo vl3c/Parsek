@@ -11160,6 +11160,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # the same compact CSV form (the ground-science cluster lanes, 2026-09-28).
     errors.extend(savepatch.validate_part_inventory(fixture))
     errors.extend(savepatch.validate_part_pose(fixture))
+    # `windowRootParts = [pid]` - the root part id that dock windows older than 1.0 lack.
+    errors.extend(savepatch.validate_window_root_parts(fixture))
     # `trackingStationIntroDone = true` - sets stock's `tsComplete` so the Tracking
     # Station's first-visit intro lock (intro_TS, which holds TIMEWARP) is never set.
     errors.extend(savepatch.validate_ts_intro_done(fixture))

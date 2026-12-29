@@ -15855,6 +15855,9 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
     CAREERCMP_ARMED_SPECS = {
         # A plain rewind keeps every alarm: the save after the replay has the list of the save before.
         "RF-34-rewind-keeps-every-alarm",
+        # Design review item 5: a rewind takes back what a supply route moved, fuel and stored parts.
+        "FFL-168-rewound-base-gives-back-route-parts",
+        "FFL-169-rewound-depot-gets-back-route-parts",
         # Mission Rewatch step 1: the save after the return equals the save before the entry.
         "MRW-1-rewatch-the-loop",
         # The same comparison after a rewatch that ends by itself at the mission's end.
