@@ -8309,6 +8309,11 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "MainWindow": 1,
             "EscClose": 7,
         }),
+        # The bodies and the ground of the install with planets 2.5 times larger.
+        "PP-136-rescaled-pad-flag-commit": ("FLIGHT", {
+            "SystemBodies": 1,
+            "TerrainClearance": 7,
+        }),
     }
 
     # Members whose split has NOT been measured yet, mirroring the two sibling
@@ -8327,6 +8332,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # LEFT the same day on its green flight, pinned whole.
     # PRB-1 ENTERED on 2026-12-27 and LEFT the same day on its green flight, pinned whole.
     # ESC-1 ENTERED on 2026-12-27 with MainWindow and LEFT the same day on its green flight, pinned whole.
+    # PP-136 ENTERED on 2026-12-28 with TerrainClearance and LEFT the same day on its green flight, pinned whole.
     INTERIM_PIN_IDS: set = set()
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
@@ -8931,7 +8937,7 @@ class BootStallWatchdogTests(unittest.TestCase):
         base = hlib.BootWatchdogLimits()
         for profile in hlib.INSTANCE_PROFILES + (None,):
             got = hlib.boot_limits_for_profile(base, profile)
-            if profile in ("modded-bluedog", "stock-nofixes"):
+            if profile in ("modded-bluedog", "stock-nofixes", "modded-rescale"):
                 self.assertEqual(600.0, got.mainmenu_deadline_seconds)
                 self.assertEqual(base.no_growth_seconds, got.no_growth_seconds)
             else:
@@ -22896,6 +22902,8 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                     # Two still parts (Engineer7500, EngineerChip), read, not swept.
                     "KerbalEngineer",
                     "EasyVesselSwitch",
+                    # Its motors turn beside their ghosts in PP-120's cells.
+                    "DockRotate",
                     # A decal alone in space explodes; the PartOverlays cells put them on a tank.
                     "Shabby", "ConformalDecals",
                     # No parts: it adds modules to other parts.

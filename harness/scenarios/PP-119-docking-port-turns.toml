@@ -1,0 +1,92 @@
+schema = 1
+id = "PP-119-docking-port-turns"
+# =====================================================================================
+# PP-119: A TURNED DOCKING PORT IN A RECORDING AND ON ITS REPLAY, STOCK KSP.
+# AUTHORED 2026-12-28 (todo DOCKING-PORT-TURNS; docs/dev/dock-undock-recording-structure.md
+# "Docked parts that turn"). LIVE-PROVEN 2026-12-28 (`2026-12-28_2007`, PASS, 164 s wall).
+# The first flight was red (`2026-12-28_1910`, 1 of 3): KSPCommunityFixes, which this
+# install carries, leaves the turning flag on at the parent's port, and the recorder waited for it.
+# Fixed. NCF-4 flies the same cells without that mod.
+#
+# THE HOST. PP-47's: `eva2-lko-crewed`, on the stock install. The cells spawn their own ships, two
+# docked Clamp-O-Trons with a ship on either side, 90 m from Kerbal X.
+#
+# THE ACT is the in-game category DockingPortTurns, three cells:
+#   1. the ships are turned at one port, saved, loaded and turned at the other; the ghost of each
+#      recording stands as the ships do at the start, half way, at the end and at a loop's next pass;
+#   2. the flown ship lets the turning half go in the middle of a turn: its recorded turn ends there,
+#      at that angle;
+#   3. the real recorders: a turn on the flown ship and, after the ships left it, a turn on them in
+#      the background are both in the recording, each with the ship's own angles.
+# Turns are asked for as the player does it, through the port's own rotation target.
+#
+# NOT HERE: the player's slider, a supply route or loop that docks at a turned port (todo
+# TURNED-PORT-VISITS), and Dock Rotate (PP-120).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: every stock lane on this
+# host runs a sweep of its own, and the cells turn at the port's speed (2.5 deg/s), so they would only
+# lengthen it. 2 one explicit-UT WarpToUT. 3 no dwells outside the cells. 4/5 no burns, no coasts.
+# 6 retry "none". 7 exact total. 8 tier operator until measured. 9 flight_efficiency.py owed. Takes
+# no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-28 `2026-12-28_2007` (todo DOCKING-PORT-TURNS). On eva2-lko-crewed, two docked ships are turned at the docking port of the one and of the other: the ghost of the recording stands as the ships do through the turn and at a loop's next pass, an undock in the middle of a turn ends it at the angle the ships had, and both the flown ship's recorder and the background recorder write the turn."
+instanceProfile = "stock-minimal"
+tags = ["PP-119", "docking", "ghost-visual", "ingame-batch", "kerbin", "sandbox", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned ship may start a recording by itself; the cells start theirs.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # PP-47's warp: rails, explicit UT, into the sunlit half of the orbit.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "DockingPortTurns" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: the recordings the cells make are dropped at their end.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=DockingPortTurns scene=FLIGHT",
+  # Each cell must pass, so a skip is red.
+  "PASSED: JointTurnGhostTests\\.ShipsTurnedAtEitherPortAndTheirGhostMatch ",
+  "PASSED: RouteDockCaptureInGameTest\\.UndockingInTheMiddleOfATurnEndsIt ",
+  "PASSED: RouteDockCaptureInGameTest\\.ATurnIsRecordedOnTheFlownShipAndInTheBackground ",
+  "JointTurn stock-ports first turn, half way: worst [0-9.]+ m [0-9.]+ deg rings=2 misses=0 ",
+  "JointTurn stock-ports second turn, half way: worst [0-9.]+ m [0-9.]+ deg rings=2 misses=0 ",
+  "JointTurn stock-ports second turn, end of the next pass: worst [0-9.]+ m [0-9.]+ deg rings=2 misses=0 ",
+  "JointTurn undock: ends with RoboticMotionStopped off=[0-9.-]+ events=[1-9][0-9]*",
+  "JointTurn recorded by the flown ship: [1-9][0-9]* events, ",
+  "JointTurn recorded by the ship in the background: [1-9][0-9]* events, ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

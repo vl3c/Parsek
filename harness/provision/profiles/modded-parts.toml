@@ -19,7 +19,9 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # and IR-Canadarm with IR-Kinematics (2026-12-28, todo INFERNAL-ROBOTICS-CONNECTION-PACKS),
 # Easy Vessel Switch (2026-12-28, todo EASY-VESSEL-SWITCH-SKIPS-GATES; no parts, idle until a key is held),
 # Impact! (2026-12-28, todo IMPACT-GUN-SHOTS; a gun, its shots and a large spectrometer),
-# Flexible Docking (2026-12-28, todo FLEXIBLE-DOCKING-TUBE),
+# Flexible Docking (2026-12-28, todo FLEXIBLE-DOCKING-TUBE)
+# Dock Rotate (2026-12-28, todo DOCK-ROTATE-TURNS; it adds its module to every docking port, which
+# turns nothing until asked, and has motor parts of its own)
 # KerBalloons Continued (2026-12-28, todo KERBALLOONS-SUPPORT),
 # and KSP Tethers (2026-12-28, todo KSP-TETHERS-NOT-ON-REPLAYS; no parts; it gives
 # every kerbal a line to clip on with Y, and adds a cable socket module to parts).
@@ -301,6 +303,12 @@ name = "FlexibleDocking"
 required = true
 pin = "flexibledocking"
 reason = "Owner request 2026-12-28: Flexible Docking 8.0.1.1, its docking tubes on replays; lane PP-126."
+
+[[optionalMods]]
+name = "DockRotate"
+required = true
+pin = "dockrotate"
+reason = "Owner request 2026-12-28: Dock Rotate 1.12.1.57, docked ships and motors turned by the mod; lane PP-120."
 
 [[optionalMods]]
 name = "KerBalloons"

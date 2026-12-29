@@ -86,7 +86,8 @@ namespace Parsek.Tests.LoopRules
         }
 
         // Split rule 4 goes by the name of a body alone and holds stock's numbers for it; the design (design-split-rule-v4.md 3.1) says a
-        // body of another size does not count as known. It stays as it is: a rule change is a new version (RESCALED-SYSTEMS-SUPPORT).
+        // body of another size does not count as known. It stays as it is: a rule change is a new version, and version 5 reads the
+        // running game's bodies (SplitRuleV4JudgmentTests.OwnBodies.cs).
         // catches: nobody noticing that a path that falls back on a larger Kerbin still reads as an orbit there.
         [Fact]
         public void SplitRule4_TakesALargerKerbinForTheStockOne()
