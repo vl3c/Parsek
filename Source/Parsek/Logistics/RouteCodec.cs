@@ -72,6 +72,7 @@ namespace Parsek.Logistics
         internal const string StoredResourcesNode = "STORED_RESOURCES";
         internal const string ResourceChildNode = "RESOURCE";
         internal const string HeldLaunchNode = "HELD_LAUNCH";
+        internal const string LaunchAtHomeKey = "launchAtHome";
         internal const string OpenRunNode = "OPEN_RUN";
         internal const string LadderWaitNode = "LADDER_WAIT";
         internal const string LadderCircleNode = "CIRCLE";
@@ -272,6 +273,8 @@ namespace Parsek.Logistics
             // Sparse launch check (additive key and node, no format bump).
             if (!double.IsNaN(route.LaunchesCheckedUT))
                 node.AddValue("launchesCheckedUT", route.LaunchesCheckedUT.ToString("R", ic));
+            for (int i = 0; route.LaunchesAtHome != null && i < route.LaunchesAtHome.Count; i++)
+                node.AddValue(LaunchAtHomeKey, route.LaunchesAtHome[i].ToString("R", ic));
             for (int i = 0; route.HeldLaunches != null && i < route.HeldLaunches.Count; i++)
             {
                 ConfigNode held = node.AddNode(HeldLaunchNode);
@@ -574,6 +577,12 @@ namespace Parsek.Logistics
             TryParseDoubleWithDefault(node.GetValue("loopRules107FromUT"), inv, ic, double.NaN, out route.LoopRules107FromUT);
             TryParseDoubleWithDefault(node.GetValue("launchesCheckedUT"), inv, ic, double.NaN,
                 out route.LaunchesCheckedUT);
+            foreach (string home in node.GetValues(LaunchAtHomeKey))
+            {
+                TryParseDoubleWithDefault(home, inv, ic, double.NaN, out double homeUT);
+                if (!double.IsNaN(homeUT))
+                    (route.LaunchesAtHome = route.LaunchesAtHome ?? new List<double>()).Add(homeUT);
+            }
             foreach (ConfigNode held in node.GetNodes(HeldLaunchNode))
             {
                 TryParseDoubleWithDefault(held.GetValue("launchUT"), inv, ic, double.NaN, out double heldUT);

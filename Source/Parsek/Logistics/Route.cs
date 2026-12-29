@@ -728,6 +728,13 @@ namespace Parsek.Logistics
         /// node each).</summary>
         internal List<HeldLaunch> HeldLaunches;
 
+        /// <summary>The launches that did not leave, each by its <see cref="LaunchTimings.WindowUT"/>, oldest first. Kept
+        /// after <see cref="HeldLaunches"/> has let them go, because a ship flies on after its last dock: a launch that is
+        /// under way is drawn again after a high warp or a load, and one that never left must not be. As many as copies of
+        /// one recording are drawn, for each ship. Null = none. Sparse in the codec (one <c>launchAtHome</c>
+        /// each).</summary>
+        internal List<double> LaunchesAtHome;
+
         /// <summary>The next launch, looked at just before its time so that the scenes show or hide its ship
         /// from its first moment: when it is, and whether it is held. A loop that starts anew is held from its
         /// anchor on until its first launch is checked. NaN = none looked at. Never saved. The wait is
@@ -741,6 +748,7 @@ namespace Parsek.Logistics
         {
             LaunchesCheckedUT = other.LaunchesCheckedUT;
             HeldLaunches = other.HeldLaunches == null ? null : new List<HeldLaunch>(other.HeldLaunches);
+            LaunchesAtHome = other.LaunchesAtHome == null ? null : new List<double>(other.LaunchesAtHome);
             NextLaunchUT = double.NaN;
         }
 
@@ -750,6 +758,7 @@ namespace Parsek.Logistics
         {
             LaunchesCheckedUT = checkedUT;
             HeldLaunches = null;
+            LaunchesAtHome = null;
             NextLaunchUT = double.NaN;
         }
 

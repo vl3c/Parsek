@@ -71,7 +71,7 @@ namespace Parsek.Tests
         private const int DebrisIndex = 2;
 
         private static GhostPlaybackLogic.LoopUnit Unit(
-            double period, IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = null)
+            double period, IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = null, double shiftEndUT = double.NaN)
         {
             return new GhostPlaybackLogic.LoopUnit(
                 0, new[] { 0, CoreIndex }, SpanStart, SpanEnd, Math.Max(period, SpanEnd - SpanStart), Anchor,
@@ -80,11 +80,12 @@ namespace Parsek.Tests
                 {
                     [0] = new GhostPlaybackLogic.LoopUnit.MemberWindow(SpanStart, SpanEnd),
                     [CoreIndex] = new GhostPlaybackLogic.LoopUnit.MemberWindow(CoreStart, CoreEnd)
-                }, null, null, null, cuts, renderSpanEndUT: CoreEnd);
+                }, null, null, null, cuts, renderSpanEndUT: CoreEnd,
+                launchCutShiftEndUT: shiftEndUT);
         }
 
-        private static GhostPlaybackLogic.LoopUnit CutUnit(double period) =>
-            Unit(period, new[] { new GhostPlaybackLogic.LoopCut { StartUT = 60, LengthSeconds = 20 } });
+        private static GhostPlaybackLogic.LoopUnit CutUnit(double period, double shiftEndUT = double.NaN) =>
+            Unit(period, new[] { new GhostPlaybackLogic.LoopCut { StartUT = 60, LengthSeconds = 20 } }, shiftEndUT);
 
         private static GhostPlaybackLogic.LoopUnitSet SetOf(GhostPlaybackLogic.LoopUnit unit) =>
             new GhostPlaybackLogic.LoopUnitSet(

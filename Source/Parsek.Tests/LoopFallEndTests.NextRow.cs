@@ -20,9 +20,9 @@ namespace Parsek.Tests
 
         // Watch launch 0's short ascent [31, 51] (period 30, transfer [51, 140.5]); more than 50x warp hides
         // the meshes from inside the ascent until launch 1 is in the transfer row, so launch 0's copy of it
-        // is never built.
+        // is built after the warp, and the camera goes on with it.
         [Fact]
-        public void Watch_WarpPastTheNextRowsStart_HoldsAMomentAndLandsOnADrawnCopy()
+        public void Watch_WarpPastTheNextRowsStart_GoesOnWithThatLaunch()
         {
             GhostPlaybackLogic.LoopUnit unit = TwoRows(period: 30, firstEnd: 51, secondStart: 51);
             var probe = new ZoneProbe();
@@ -44,40 +44,15 @@ namespace Parsek.Tests
             Seed(engine, 1, 0);
             Seed(engine, 1);
             logLines.Clear();
-            long watching = 0;
-            double holdUntil = double.NaN;
-            int handoffs = 0, target = -1;
-            long targetCycle = -1;
-            double landed = double.NaN;
-            for (double now = 252; now < 270 && target < 0; now += 0.02)
-            {
-                events.Clear();
-                foreach (int i in new[] { 0, CoreIndex })
-                {
-                    SelfOverlapFrame(engine, probe, unit, i, all, Watching(now, 0, watching));
-                    long newest = (long)Math.Floor((now - (i == 0 ? 200 : 220)) / 30);
-                    if (!engine.ghostStates.ContainsKey(i) && (i == CoreIndex || (now - 200) % 30 < 20))
-                        Seed(engine, newest, i);
-                }
-                handoffs += events.Count(e => e.StartsWith("handoff"));
-                if (events.Contains("camera EndHoldStart cycle=0"))
-                {
-                    watching = GhostPlaybackEngine.WatchHoldCycleIndex;
-                    holdUntil = now + GhostPlayback.OverlapExplosionHoldSeconds;
-                }
-                if (now >= holdUntil
-                    && engine.TryResolveSelfOverlapRestart(0, all, now, out target, out targetCycle))
-                    landed = now;
-            }
-            Assert.Equal(0, handoffs);
-            Assert.DoesNotContain(logLines, l => l.Contains("unit watch retarget owner="));
-            Assert.Contains(logLines, l => l.Contains("[CameraFollow]") && l.Contains(
-                "unit watch: no copy of the next row to follow: #0 \"Ship\" cycle=0 reason=SkippedAtStart waitedFrames=0"));
-            Assert.Contains("cycle=0", destroyed);
-            Assert.Equal(CoreIndex, target);
-            Assert.Equal(1, targetCycle);
-            Assert.InRange(landed, 252, 252 + GhostPlayback.OverlapExplosionHoldSeconds + 0.05);
-            Assert.True(engine.TryGetCopyOfCycle(CoreIndex, 1, out _));
+            events.Clear();
+            probe.HideByZone = true;
+            foreach (int i in new[] { CoreIndex, 0 })
+                SelfOverlapFrame(engine, probe, unit, i, all, Watching(252, 0, 0));
+            Assert.Contains("handoff UnitHandoffRetarget #1 cycle=0", events);
+            Assert.DoesNotContain(events, e => e.StartsWith("camera EndHoldStart"));
+            Assert.True(engine.TryGetCopyOfCycle(CoreIndex, 0, out _));
+            Assert.Contains(logLines, l => l.Contains("[Engine]") && l.Contains(
+                "Older launches drawn again: #1 \"Ship\" added=1 oldest=0 newest=1 UT=252.00"));
         }
 
         private static TrajectoryPlaybackFlags[] Flags(int skipped = -1)
@@ -228,30 +203,29 @@ namespace Parsek.Tests
 
         private static GhostPlaybackLogic.NextRowCopy NextRow(
             GhostPlaybackLogic.LoopUnit unit, long cycle, double now, bool drawn = true, bool suppress = false,
-            bool slot = false, bool list = false, MockTrajectory row = null)
+            bool slot = false, MockTrajectory row = null)
         {
             return GhostPlaybackLogic.DecideNextRowCopy(
                 unit, CoreIndex, row ?? Ended(81, SpanEnd, null, "Ship", Ship), cycle, now, drawn,
-                suppress, suppress ? 100f : 1f, slot, list);
+                suppress, suppress ? 100f : 1f, slot);
         }
 
         // Period 30, transfer [51, 140.5] from 220: at 252 launch 1's copy is the newest.
         [Fact]
-        public void NextRow_OlderLaunch_IsFollowableOnlyWhileItsCopyExists()
+        public void NextRow_OlderLaunch_IsFollowableUnlessHighWarpKeepsTheNewestAlone()
         {
             GhostPlaybackLogic.LoopUnit unit = TwoRows(period: 30, firstEnd: 51, secondStart: 51);
             Assert.Equal(GhostPlaybackLogic.NextRowCopy.Live, NextRow(unit, 1, 252));
-            Assert.Equal(GhostPlaybackLogic.NextRowCopy.SkippedAtStart, NextRow(unit, 0, 252));
-            Assert.Equal(GhostPlaybackLogic.NextRowCopy.Live, NextRow(unit, 0, 252, list: true));
-            Assert.Equal(GhostPlaybackLogic.NextRowCopy.Live, NextRow(unit, 0, 252, slot: true));
-            Assert.Equal(GhostPlaybackLogic.NextRowCopy.Live, NextRow(unit, 0, 249.9));
+            Assert.Equal(GhostPlaybackLogic.NextRowCopy.Live, NextRow(unit, 0, 252));
             // a stationary row at high warp keeps the newest copy alone
             MockTrajectory parked = Ended(51, SpanEnd, null, "Ship", Ship);
             parked.TrackSections.Add(new TrackSection
                 { startUT = 51, endUT = SpanEnd, environment = SegmentEnvironment.SurfaceStationary });
             Assert.Equal(GhostPlaybackLogic.NextRowCopy.Live, NextRow(unit, 1, 252, suppress: true, row: parked));
-            Assert.Equal(GhostPlaybackLogic.NextRowCopy.SkippedAtStart,
-                NextRow(unit, 0, 252, suppress: true, list: true, row: parked));
+            Assert.Equal(GhostPlaybackLogic.NextRowCopy.WarpHidden,
+                NextRow(unit, 0, 252, suppress: true, row: parked));
+            Assert.Equal(GhostPlaybackLogic.NextRowCopy.Live,
+                NextRow(unit, 0, 252, suppress: true, slot: true, row: parked));
             foreach (GhostPlaybackLogic.NextRowCopy copy in Enum.GetValues(typeof(GhostPlaybackLogic.NextRowCopy)))
                 Assert.Equal(
                     copy == GhostPlaybackLogic.NextRowCopy.Live || copy == GhostPlaybackLogic.NextRowCopy.NotStarted,

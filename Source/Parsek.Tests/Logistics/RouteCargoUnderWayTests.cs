@@ -257,6 +257,11 @@ namespace Parsek.Tests.Logistics
 
             Tick(1400.0, 1750.0);
             Assert.Null(route.HeldLaunches);
+            // still known as never left: its ship would fly on after the dock
+            Assert.Equal(new[] { 1000.0 }, route.LaunchesAtHome);
+            var gated = new Mission("m", "tree", "m");
+            RouteLaunchGate.HoldsBack(route, gated, 1750.0);
+            Assert.Equal(new[] { 1000.0 }, gated.LaunchesAtHome);
             Assert.Equal(900.0, world[B], 6);
             Assert.Equal(1, route.CompletedCycles);
         }
@@ -294,6 +299,7 @@ namespace Parsek.Tests.Logistics
             RouteStore.RemoveRoute(route.Id);
             Route loaded = RouteCodec.DeserializeFrom(node);
             Assert.Equal(1000.0, loaded.LaunchesCheckedUT);
+            Assert.Equal(held ? new List<double> { 1000.0 } : null, loaded.LaunchesAtHome);
             Assert.Equal(route.HeldLaunches?.Single().Hold.Kind, loaded.HeldLaunches?.Single().Hold.Kind);
             Assert.Equal(route.HeldLaunches?.Single().Hold.Reason, loaded.HeldLaunches?.Single().Hold.Reason);
             RouteStore.AddRoute(loaded);
@@ -314,6 +320,7 @@ namespace Parsek.Tests.Logistics
             RouteCodec.SerializeInto(route, node);
             Assert.False(node.HasValue("launchesCheckedUT"));
             Assert.False(node.HasNode("HELD_LAUNCH"));
+            Assert.False(node.HasValue(RouteCodec.LaunchAtHomeKey));
 
             Tick(1200.0);
             Assert.Null(route.HeldLaunches);
@@ -334,6 +341,7 @@ namespace Parsek.Tests.Logistics
             RouteRewindClassifier.ResetCycleStateForRewind(route, 1100.0);
             Assert.True(double.IsNaN(route.LaunchesCheckedUT));
             Assert.Null(route.HeldLaunches);
+            Assert.Null(route.LaunchesAtHome);
 
             // The same through a clock that only went back.
             route.LaunchesCheckedUT = 1400.0;
