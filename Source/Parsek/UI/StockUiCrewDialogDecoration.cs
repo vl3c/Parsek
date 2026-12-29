@@ -213,11 +213,23 @@ namespace Parsek
             if (string.IsNullOrEmpty(kerbalName)) return true;
             var d = DescribeCurrent(kerbalName);
             if (!d.Blocked) return true;
+            RefuseAssignment(kerbalName, path, d);
+            return false;
+        }
+
+        /// <summary>The refusal of <see cref="ShouldAllowAssignment"/> for a kerbal the caller knows
+        /// is refused: a mod's own Add button.</summary>
+        internal static void RefuseAssignment(string kerbalName, string path)
+        {
+            RefuseAssignment(kerbalName, path, DescribeCurrent(kerbalName));
+        }
+
+        private static void RefuseAssignment(string kerbalName, string path, StockUiDecoration d)
+        {
             ParsekLog.Info(BlockTag,
                 "Blocked crew assignment of '" + kerbalName + "' via " + path
                 + " - reserved by the committed timeline (kind=" + d.Kind + ")");
             CommittedActionDialog.ShowBlocked("Cannot assign \"" + kerbalName + "\"", d.Why, "");
-            return false;
         }
 
         // ---------------- live applicators (Harmony patch bodies) ----------------

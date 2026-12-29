@@ -8268,6 +8268,11 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "AutoHireReservation": 1,
             "FreeTechUnlock": 1,
         }),
+        # 2026-12-28: one flight of the modded install for both crew mods; not flown yet.
+        "CRM-1-crew-manifest-kerbal-holds": ("FLIGHT", {
+            "FreeIvaSeat": 1,
+            "CrewManifest": 1,
+        }),
         # 2026-09-25 coverage wave 4: the D15 / D16 storage-and-timeline lane,
         # pinned whole off reading run 2026-09-25_2043.
         # The crew cell is a category of its own so SOI-5 can fly it alone in a career.
@@ -11639,6 +11644,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
         "IVA-1-cabin-view-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the cabin view of a watched ship on stock-minimal (todo IVA-VIEW-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1345); owed: the ordinary promotion call",
         "KER-1-kerbal-engineer-switch-to-target.toml": "tier=operator by the calibration discipline, NOT debt: Kerbal Engineer's Switch to Target button on modded-parts takes the switch rules (todo KER-SWITCH-TO-TARGET-SKIPS-GATES). LIVE-PROVEN 2026-12-25 (run 2026-12-25_1452)",
+        "CRM-1-crew-manifest-kerbal-holds.toml": "tier=operator by the calibration discipline, NOT debt: the mods Crew Manifest and FreeIva on modded-parts follow the kerbal holds (todos CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, FREEIVA-SEAT-MOVES-A-HELD-KERBAL, owner request 2026-12-28). LIVE-PROVEN 2026-12-29 (run 2026-12-29_0858); owed: the ordinary promotion call",
         "PP-132-haystack-go-and-terminate.toml": "tier=operator by the calibration discipline, NOT debt: Haystack's list, Go and Terminate on modded-parts follow the rules (todo HAYSTACK-LIST-SKIPS-THE-RULES). PASS 2026-12-28_2315",
         "PP-133-tracking-station-evolved-list.toml": "tier=operator by the calibration discipline, NOT debt: Tracking Station Evolved's list on modded-parts shows replays and ships as stock's does. PASS 2026-12-28_2318",
         "TRJ-1-trajectories-off-in-watch.toml": "tier=operator by the calibration discipline, NOT debt: the Trajectories mod on modded-parts is off in a Mission Rewatch and in a near watch and back after each (todo TRAJECTORIES-OFF-IN-WATCH, owner request 2026-12-24). AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (run 2026-12-25_0137); owed: the ordinary promotion call",
@@ -16794,7 +16800,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 1172 -> 1207 (2026-12-21) when the rotating-frame compensation
         # (TRACER-ROTATING-FRAME-FALSE-TELEPORT) landed above it.
         # The raise site itself is unchanged each time.
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1249",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1254",
                       self.raised.get("icon-teleport", []))
         # The lift frame the icon drive did not place (todo
         # MAP-ICON-SHOWN-BEFORE-DRIVEN-2026-11-24) raises the same gated reason
@@ -16803,19 +16809,19 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 1609 -> 1613 on 2026-12-10, the R4b turned reference seed landed above it;
         # 1613 -> 1643 on 2026-12-20, the time-jump step span landed above it;
         # 1643 -> 1707 on 2026-12-21, the rotating-frame compensation landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1770",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1777",
                       self.raised.get("icon-teleport", []))
         # A Placed icon whose record pose jumps beyond the pose history's bound
         # (map icons step 6b, PLACED-TELEPORT lead) raises the same gated reason
         # (1540 -> 1603 on 2026-12-21, the rotating-frame compensation landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1666",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1673",
                       self.raised.get("icon-teleport", []))
         # A Placed icon away from its placement record's pose (map icons step 6,
         # todo MAP-ICON-ONE-PLACEMENT-RECORD) raises the gated icon-off-orbit reason
         # with a PLACED-OFF-POSE lead (1438 -> 1559 on 2026-12-08, the step 6b
         # motion check landed above it; 1589 -> 1653 on 2026-12-21, the rotating-frame
         # compensation landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1716",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1723",
                       self.raised.get("icon-off-orbit", []))
         # 158 -> 168 -> 177 (2026-09-23) when the destructible-building skip landed above it
         # in PatchFacilities; 177 -> 184 when the install-level default landed above it.
@@ -16862,9 +16868,9 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # claim; it is renamed rather than re-numbered because the COUNT was never
         # the contract - the membership is.
         self.assertEqual(
-            [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:601"),
+            [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:604"),
              ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:961"),
-             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3196")],
+             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3223")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
             "decision (defect signal vs instrument), not a bookkeeping edit")
@@ -22930,7 +22936,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                     "IRConnectionSystem", "DockingFunctions", "IRKinematics", "Trajectories", "CameraTools",
                     # Two still parts (Engineer7500, EngineerChip), read, not swept.
                     "KerbalEngineer",
-                    "EasyVesselSwitch", "HaystackContinued", "TrackingStationEvolved",
+                    "EasyVesselSwitch", "CrewManifest", "FreeIva", "HaystackContinued", "TrackingStationEvolved",
                     # Its motors turn beside their ghosts in PP-120's cells.
                     "DockRotate",
                     # A decal alone in space explodes; the PartOverlays cells put them on a tank.

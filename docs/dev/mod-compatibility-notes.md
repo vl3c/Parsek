@@ -825,6 +825,28 @@ A part whose builder throws logs `ProceduralShape failed part='..'` once per sha
 
 Known gaps. Textures Unlimited recolours of these parts show the default colours. With Realism Overhaul's RealFuels the booster's bell is sized through that mod, which is not tested. Ferram Aerospace's own control surface module on the wings is not recorded.
 
+## Procedural Tiled Heatshield - tiles laid on other parts
+Todo TILED-HEAT-SHIELDS, version 2.0.0 (GameData folder `AblatorDecals`, MIT), read 2026-12-28 from its source; the released DLL is the one in the repository. It needs ModuleManager alone.
+
+Its one part, `ablativeDecal`, is a point on a hull. When the part starts, `ModuleAblativeDecal` hides the placeholder box, reads the meshes of the part it is glued to and of the parts round it, works out the tiles on a worker thread and hangs them on the pieces they lie on, flaps and doors on their own transforms. A ghost has no such module, so it showed no tiles.
+
+**How a replay gets them.** The mod lays them itself, on copies nobody sees.
+- `GhostTilePlan` (pure) reads the saved ship: its shields, the hull below each and what is at most two joints from it, which is what the mod looks at. `GhostTiledShip` notes how the ghost shows each of those parts (poses, hidden pieces, swapped and scaled meshes) before playback moves anything.
+- `GhostTileShop` makes copies of those parts, a few milliseconds a frame, joins them as saved and calls the mod's own steps through `GhostTileMod` (reflection). Every choice the player made is a saved field of the shield, so old recordings have tiles too and nothing new is recorded.
+- The finished tiles go on the ghost's own pieces under the mod's object name `AblativeDecalTiles`, so they turn with flaps, open with doors and leave with a part that comes off. All ghosts of the same saved ship share one set, its meshes and its materials.
+
+**What the mod may see.** The copies hang below an object that is active for the length of one call, so their `Start` never runs and they are drawn in no frame. They are in no vessel of the game: `part.vessel` is a `Vessel` component on an object that is never active. The mod's `OnStart` is not called, because it subscribes to game events; `GhostTileMod.Start` does the part of it that makes pictures. Of the mod's static state only `seats` (which hull a glued part sits on) takes our copies, and `ForgetSeats` takes them out again.
+
+**Cost and caps.** One ship at a time, 4 ms of copying a frame, two of the mod's builds at once; until the tiles are there the ghost shows its bare hull. At most 200 hull copies at rest, and 12 sets or two million vertices that no ghost uses; all of it is let go when a scene has loaded. A build stops when no ghost waits for it any more. The mod's own steps run whole, one shield a frame. Measured 2026-12-29 on a ship with three shields (1223 tiles, 38000 vertices): 130 ms of main thread for the first build in a session, the worst frame 38 ms, about 55 ms and 9 ms for later ones, ready within 0.6 s; five ghosts cost less than 0.1 ms a frame, also while they glow.
+
+**Glow and soot.** A recording holds no tile temperatures. They follow the ghost's reentry heat (`GhostTilePlan.TargetKelvin`), the colours and the soot come from the mod's own ramp and curves, and both are on the ghost alone: a property block for each submesh, and a copy of the mesh for the glow, whose strength is in the vertex colours. All ghosts together recolour at most 60000 vertices a frame. A ghost handed over at a chain seam keeps its tiles with their glow and soot; a new loop starts clean.
+
+**Traps.** `AblativeDecalTilesMarker` deletes a cloned tile object on its first frame, so it is taken off a finished set. The mesh's last submesh is the glow and is drawn only while the renderer has a material for it. A younger shield leaves the area of an older one (lower `persistentId`) free, so the copies keep the saved ids and the older one is laid first. `Part.OnDestroy` raises `onPartDestroyed`, which is why hull copies are kept and used again within a scene.
+
+Known limits. Tiles come a moment after the ship. Tiles the mod sheds in flight stay on for the rest of that recording; the loss is saved on the shield (`battleLoss`), so the next recording starts without them. The glow follows the replay's plasma, not the measured heat of each tile. At the Space Center the seams at a neighbour part can differ, because the mod reads no neighbours outside flight and the editor; for the same reason two shields with a limited area on one hull can overlap there (with a whole-part shield among them Parsek leaves the younger one empty, as the mod does in flight). Where a part variant moves a joint, the tiles can end at the joint of the default variant.
+
+**Status:** xUnit-proven for what is pure (`GhostTilePlanTests`). In-game cells `TiledShields` (4 in FLIGHT, 1 at SPACECENTER, each skips without the mod); lanes PP-139 on `modded-procedural`, without Textures Unlimited, and PP-140 on `modded-usi`, with it, both green 2026-12-29 (`2026-12-29_0852`, `2026-12-29_0855`): the same 8 pieces with 1223 tiles on the ghost as on the real ship, the same picture from three sides. The glow and the soot are checked by their numbers, not against a picture of a real reentry.
+
 ## Decoupler Shroud - shrouds on any decoupler, and a decoupler of any diameter
 Todo DECOUPLER-SHROUD-SUPPORT. Read 2026-12-28 from the source of linuxgurugamer's 0.9.2 (MIT); the DLL of the release decompiles to the same code as that source. It needs ModuleManager and SpaceTuxLibrary.
 
@@ -1372,7 +1394,7 @@ Read from their public source after the owner's question; none of them was flown
 - **Kerbal Alarm Clock 3.14.2.7.** Alarms live in the mod's own scenario module, so after a rewind they are those of the save it goes back to, and later ones ring again. A ringing alarm drops the time warp, which a replay and a rewatch jump already allow for. Its Jump to Ship button is the one gap (todo KAC-JUMP-TO-SHIP-SKIPS-GATES).
 - **Kerbal Joint Reinforcement, Continued 3.9.1.0 and Next 4.2.28.** Both add joints between the parts of loaded ships and write nothing to the save. Replays have no parts and get none. An added joint that breaks reaches stock's `PartJoint.OnJointBreak` on the same part, which takes the part off, so the break Parsek records is a real one. For the first moments after a ship loads its parts are held unbreakable. Nothing to build.
 - **Docking Port Alignment Indicator 6.13.1.0.** Reads the target and the active ship's ports, never switches ships, and saves only the port's name with the part. It lists ports of loaded ships only, so a replay on the map is a target without ports. Nothing to build.
-- **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to another part's seat is open (FREEIVA-SEAT-MOVES-A-HELD-KERBAL).
+- **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to a seat in another part is put back in his own when stock's Transfer would refuse him (`CrewFreeIvaSeatPatch`, log tag `ModCrew`: `FreeIva found: version=`; todo FREEIVA-SEAT-MOVES-A-HELD-KERBAL; in-game cell `FreeIvaSeat`, lane CRM-1 on `modded-parts`, green 2026-12-29). FreeIva's release has every name its source has at that tag, and no network, process or native calls; it was not built and compared.
 - **Ferram Aerospace Research Continued 0.17.0.13.** Replays follow the recorded path, so its aerodynamics change nothing there. Its parachutes, flaps and spoilers are supported (next two sections).
 
 ## Ferram Aerospace Research - parachutes
@@ -1522,12 +1544,19 @@ Log lines: `[StageRecoveryCompat] StageRecovery recovered background vessel '<na
 
 **Status:** Read from StageRecovery's source (github.com/linuxgurugamer/StageRecovery e271e44, 2026-03-30: `StageRecovery.VesselDestroyEvent`, `RecoveryItem.Process` / `FireEvent`); xUnit-proven (`StageRecoveryCompatTests`). Not flown: StageRecovery is not in a harness profile (owner rule: mod-only fixes get unit tests). Not covered: a stage already committed with a confirmed Destroyed ending that StageRecovery recovers in a later flight, and other recovery mods (FMRS). Two stages recovered in the same frame (symmetric radial boosters) both pair the latest unnamed payment at commit, so per-stage attribution can be wrong; the totals stay right (a leak adjustment covers any difference).
 
-## Crew Manifest - moves crew past the kerbal holds
+## Crew Manifest - its crew windows follow the kerbal holds
 Crew Manifest 6.5.2 (linuxgurugamer, MIT) fills, empties and moves the crew of the active ship and edits the crew roster, in flight only. It saves nothing in the game save and touches only the active ship's parts, so replays are left alone. A kerbal it moves during a flight is recorded in the new seat.
 
-It does not use the stock crew transfer, so it can seat or move a kerbal a later flight needs, rename him, or make a kerbal Parsek has no row for (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES). A kerbal it takes out of a ship that is being recorded is free from then on, and its crew changes on the pad start no recording.
+It does not use the stock crew transfer, so Parsek stands on the mod's own methods, found by name (`Patches/CrewModPatches.cs`, `Crew/ModCrewScope.cs`; todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES):
 
-**Status:** read from the public source; the plugin in the GitHub release 6.5.2 was compared with a build of that source and is the same code. Not flown.
+- Add and Transfer refuse a kerbal a later flight needs, with the dialog the crew dialog and stock's Transfer show. Fill Vessel and Add a Kerbal take the next free one.
+- Apply in the roster editor refuses a new name or type for a kerbal of the timeline, in the mod's own red line.
+- A kerbal the mod makes gets a free hire row under the mod's name, so he is still there after a rewind.
+- A kerbal it takes out of a ship that is being recorded is free from then on, and its crew changes on the pad start no recording.
+
+**Log** (tag `ModCrew`): `Crew Manifest found: crew scope on 6 of 6 method(s)`, `Crew Manifest made kerbal ...: filed as a free hire`, `Blocked a roster edit by Crew Manifest: ...`; a warning `has another shape than the version read` when a method is not found.
+
+**Status:** read from the public source; the plugin in the GitHub release 6.5.2 was compared with a build of that source and is the same code. xUnit-proven (`CrewModPatchTests`); in-game cell `CrewManifest` (FLIGHT, skips without the mod), lane CRM-1 on `modded-parts`, green 2026-12-29 (2026-12-29_0858).
 
 ## Ship Manifest, TRP-Hire, Crew R&R - crew mods
 Nothing read in the three touches replays.

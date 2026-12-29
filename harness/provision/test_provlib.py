@@ -299,7 +299,7 @@ class ModdedFerramProfileTests(unittest.TestCase):
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
     PP-100, PP-101, PP-105, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, BLN-1, PP-117, PP-118,
-    PP-132, PP-133) is modded-restock
+    PP-132, PP-133, CRM-1) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
@@ -311,7 +311,7 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "ircanadarm", "irkinematics",
              "hullcamvds", "trajectories", "cameratools", "kerbalengineer",
              "easyvesselswitch",
-             "impact", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
+             "impact", "crewmanifest", "freeiva", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
              "kerballoons",
              "ksptethers", "felineutilityrovers",
              "haystack", "trackingstationevolved"]
@@ -368,13 +368,14 @@ class PartPackProfileTests(unittest.TestCase):
                            "kspcommunitypartmodules"],
         "modded-bluedog": ["bluedogdesignbureau", "fireflyapi", "firefly"],
         "modded-procedural": ["proceduralparts", "proceduralfairings", "b9proceduralwings",
-                              "routils", "serializationfix", "decouplershroud"],
+                              "routils", "serializationfix", "proceduraltiledheatshield",
+                              "decouplershroud"],
         "modded-stations": ["habtech2", "planetsideexploration", "shuttleorbiterkit",
                             "universalstorage2", None],
         "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
                        "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited",
-                       "asteroidrecycling", "malemuterover", "usinuclearrockets", "soundingrockets",
-                       "animateddecouplers"],
+                       "proceduraltiledheatshield", "asteroidrecycling", "malemuterover",
+                       "usinuclearrockets", "soundingrockets", "animateddecouplers"],
         "modded-raidernick": ["bdanimationmodules", "rnsovietrockets", "rnusrockets",
                               "rnsovietspacecraft", "rnsalyutstations", "rnskylab", "rnsovietprobes",
                               "rnusprobes", "texturesunlimited", "fasa"],

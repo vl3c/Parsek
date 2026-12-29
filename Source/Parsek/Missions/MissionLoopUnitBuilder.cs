@@ -47,6 +47,7 @@ namespace Parsek
         {
             if (built == null)
                 built = GhostPlaybackLogic.LoopUnitSet.Empty;
+            TellLaunchesAtHome(built, missions, currentUT);
             List<int> waitingOwners = WaitingOwners(built, missions, currentUT);
             GhostPlaybackLogic.LoopUnitSet live = built.LiveAt(currentUT, waitingOwners);
             if (standaloneLoopSource != null)
@@ -137,6 +138,38 @@ namespace Parsek
                     AddOwner(ref owners, owner);
             }
             return owners;
+        }
+
+        /// <summary>
+        /// Tells the units of <paramref name="built"/>, each ship's own, which launches of their mission stayed home
+        /// (<see cref="Mission.LaunchesAtHome"/>), those that finish a run on the clock before too: an older launch is
+        /// drawn while it is under way, and one that never left is not (<see cref="LaunchTimings.StayedHome"/>).
+        /// </summary>
+        internal static void TellLaunchesAtHome(
+            GhostPlaybackLogic.LoopUnitSet built, IReadOnlyList<Mission> missions, double currentUT)
+        {
+            if (built == null || missions == null || built.Count == 0)
+                return;
+            for (int i = 0; i < missions.Count; i++)
+            {
+                Mission mission = missions[i];
+                if (mission == null || !built.TryGetOwnerOfMission(mission.Id, out int owner))
+                    continue;
+                if (built.Ships != null && built.Ships.TryGet(owner, out GhostPlaybackLogic.FlightShips ships))
+                    for (int s = 0; s < ships.Count; s++)
+                        TellLaunchesAtHome(ships[s], mission.LaunchesAtHome, currentUT, ships.Count);
+                else if (built.UnitsByOwner.TryGetValue(owner, out GhostPlaybackLogic.LoopUnit unit))
+                    TellLaunchesAtHome(unit, mission.LaunchesAtHome, currentUT, 1);
+            }
+        }
+
+        private static void TellLaunchesAtHome(
+            in GhostPlaybackLogic.LoopUnit unit, List<double> windowUTs, double currentUT, int ships)
+        {
+            unit.Launches?.SetStayedHome(windowUTs, HeldLaunchTolerance(unit, ships));
+            GhostPlaybackLogic.LoopUnit flying = unit.At(currentUT);
+            if (!ReferenceEquals(flying.Launches, unit.Launches))
+                flying.Launches?.SetStayedHome(windowUTs, HeldLaunchTolerance(flying, ships));
         }
 
         private static void AddOwner(ref List<int> owners, int owner)

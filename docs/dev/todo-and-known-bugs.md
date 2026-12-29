@@ -21,6 +21,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~TILED-HEAT-SHIELDS: ships with the mod Procedural Tiled Heatshield replay without their tiles~~ [2026-12-28, owner request the same day ("we need to support this also"); mods, ghost looks; BUILT, LIVE-PROVEN 2026-12-29 by lanes PP-139 (`2026-12-29_0852`) and PP-140 (`2026-12-29_0855`)]
+
+- What should happen: a replayed ship wears the tiles the player gave it.
+- What happened: the mod draws the tiles from its own part module, which a ghost does not have, so the hull was bare. By reading; not flown.
+- Fix: the mod lays its tiles once on hidden copies of the shield and the parts round it, and the ghost gets the result. Nothing new is recorded, so old recordings have tiles too. How, with the caps and the traps: `mod-compatibility-notes.md`, "Procedural Tiled Heatshield".
+- KNOWN GAP, small: tiles the mod sheds during a flight (off by default) stay on for the rest of that recording. The next recording starts without them, because the shield saves the loss. Showing it at the right moment needs a new recorded event; not planned.
+- Limits: tiles appear a moment after the ship; the glow follows the replay's plasma, not each tile's measured heat.
+
+---
+
 ## ~~LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT: of two launches of a looped ship that are under way together, the older is drawn on the newer one's orbit~~ [FOUND 2026-12-29 in the owner's career, flown on a test copy; loops and supply routes between planets, medium; FIXED 2026-12-29, LIVE-PROVEN by lane FFL-151 (`2026-12-29_0744`)]
 
 - Seen on a flight past Dres that sends a ship at every window: from the moment the newer launch left Dres on the same leg as the older one, the older one stood 80 million km from its place, at warp and at 1x.
@@ -29,10 +39,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Checked beside it, all right: the joins of orbits (compared by section and orbit, read at once), the predicted tail (keyed by its orbit), the Tracking Station's relay orbits (of the recording, no launch's), the map and the Space Center (no orbit kept by leg).
 - The camera had a fault of the same kind, found by lane FFL-151 (`2026-12-29_0709`): a far watch that follows the older ship went back to the start of the ship's own recording over Kerbin, 10.6 million km away, while the newer launch flew the recordings before it (3 minutes here), and took the newer ship's planet for the older one's later on. A copy's own clock was read only for launches at even times. `TryResolveUnitMemberPlaybackUT` reads it for uneven ones too. Test: `NonUniform_WatchClock_StaysWithTheWatchedLaunch_UntilItsFallEnds`.
 
-## LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP: of several launches of a looped ship under way, only the newest is there after a high warp [FOUND 2026-12-29 in the same flight; loops and supply routes between planets, visual, low; OPEN]
+## ~~LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP: of several launches of a looped ship under way, only the newest is there after a high warp~~ [FOUND 2026-12-29 in the same flight; loops and supply routes between planets, visual, low; FIXED 2026-12-29, live-proven by lane FFL-153]
 
-- Above 50x ghosts are hidden, and the older launches' ghosts go. Back at a lower warp the game builds the newest launch of a row only, so the older ones are missing to the end of their orbits, against "The ship is always drawn" (`route-and-loop-rules.md`). Seen twice: a ship was gone for 13.9 million s, and one from the next launch on.
-- By reading: the same after a load, a time jump and a scene change, in flight. The map, the Tracking Station and the Space Center are to be checked. An older launch past the cap on copies stays away by design.
+- Above 50x ghosts are hidden, and the older launches' ghosts go. Back at a lower warp the game built the newest launch of a row only, so the older ones were missing to the end of their orbits, against "The ship is always drawn" (`route-and-loop-rules.md`). Seen twice: a ship was gone for 13.9 million s, and one from the next launch on. The same after a load, a time jump and a scene change. The map and the Tracking Station had one icon for all launches of such a flight.
+- Fix, flight and Space Center: each frame every older launch that is under way and has no ghost gets one (`GhostPlaybackEngine.AddMissingOlderCopies`, `ParsekKSC.AddMissingOlderCopyKsc`), on its own launch's turn with the planet. The cap on copies stays: an older launch past it is not drawn, by design.
+- Fix, map and Tracking Station: each older launch has a map vessel of its own, or a marker where it has no orbit (`GhostMapPresence.OlderLaunches.cs`, `GhostPlaybackLogic.OlderLaunches.cs`; `design-map-ts-render-architecture.md` 11.3).
+- A supply route's launch that stayed home, because its station was gone or full, never gets a ghost: the route keeps those launches (`Route.LaunchesAtHome`, saved as `launchAtHome`).
+- Tests: `LoopFallEndTests` (older launches), `OlderLaunchMapTests`, `RouteCargoUnderWayTests`. Lane FFL-153, PASS `2026-12-29_0927`: the older ship is there again after the jump, the warp, the load and in the Tracking Station.
+- The lane's first flight (`2026-12-29_0823`) was red on two false alarms of the map tracer, both from two launches on one map: `icon-teleport` when the recording's own icon went over to the newer launch, and `parity-drift` when the older launch's orbit was held to the newer one's. The tracer now asks which launch an icon stands for (`design-map-ts-render-tracer.md`, "Loops with several launches under way"). The lane also warped with the map open, where ghosts are not hidden; it closes the map first now.
+- Left: what a loop's first run keeps of its fall is not on the map once the loop begins, as before.
+
+## ROUTE-OLDER-SHIP-GONE-WHILE-THE-NEWEST-STAYS-HOME: with one ship on a supply route, one still flying on after its last dock vanishes while the next launch is held [FOUND 2026-12-29 by reading; supply routes between planets, visual, low; OPEN]
+
+- While the newest launch stays home (its station gone or full), the whole flight of a route with one ship is left out of the scenes (`MissionLoopUnitBuilder.WaitingOwners`). A ship of a launch before it that has made its last dock and flies on goes too, until the next launch leaves.
+- A fix hides the held launch alone: which launches stayed home is known since LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP (`LaunchTimings.StayedHome`).
 
 ## ~~GHOST-COMPARE-FAR-SHIPS-AND-NEW-GHOSTS: the comparison of a flown loop called two right things a fault~~ [FOUND and FIXED 2026-12-29; test tooling, no fault of the game]
 
@@ -728,7 +748,7 @@ Impact! (linuxgurugamer/kerbal-impact 1.9.2), read from its source and from deco
 - Known case: Dang It!'s SpareParts without Community Resource Pack. With that pack the resource has transfer `NONE`, stock refuses to move it, and no other `NO_FLOW` resource of the pack can be pumped.
 - Fix idea: ask for the transfer mode instead of the flow mode, in the code, the design doc and the tests that pin the refusal.
 
-## CREW-MANIFEST-SKIPS-THE-KERBAL-RULES: with the mod Crew Manifest, kerbals can be seated, moved, renamed, revived and made past Parsek's rules [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; OPEN, to be built after the bug fixes now in work (owner, 2026-12-28)]
+## ~~CREW-MANIFEST-SKIPS-THE-KERBAL-RULES~~: with the mod Crew Manifest, kerbals can be seated, moved, renamed, revived and made past Parsek's rules [FOUND 2026-12-28 by reading the mod's source; mod support, low; owner go 2026-12-28; FIXED 2026-12-28 (1.0.7), unit tests, lane CRM-1 green (2026-12-29_0858)]
 
 Crew Manifest 6.5.2 (github.com/linuxgurugamer/CrewManifest) works on the active ship in flight and on the whole crew roster. It calls `Part.AddCrewmember` / `RemoveCrewmember` and `ProtoCrewMember` setters itself, so none of the stock controls Parsek guards is on its path. A held kerbal keeps the roster status Available, so the mod offers him like any other.
 
@@ -742,9 +762,11 @@ Crew Manifest 6.5.2 (github.com/linuxgurugamer/CrewManifest) works on the active
 
 What works: moving a kerbal between parts is recorded within a second (`CrewSeatingTracker` reads the seats itself), and a transfer during a recording neither ends nor splits it.
 
-Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vessel and Add a Kerbal pick with `KerbalRoster.GetNextOrNewKerbal`, which returns the first Available kerbal, so the pick itself must pass over the held ones, or a held kerbal comes back for every seat. The roster's Add refuses a held kerbal. `MoveKerbal` asks `ShouldAllowTransfer`; it calls the same `AddCrew` after it has emptied the seat, so a check in `AddCrew` must stand down there or the kerbal is lost from the ship. Apply refuses a new name or type for a kerbal `KerbalsModule.ShouldBlockDismissal` protects. It should also cover a kerbal known only by a hire row: renamed, flown and rewound, he would come back twice. A kerbal made by Create Kerbal, Add a Kerbal or Fill Vessel gets a row that keeps him; the debug menu's row would show him as a cheat, which no ruling covers. Two pull requests: Parsek's own rules (built, below), then the mod's prefixes with one lane, the mod in `modded-compat`, which already has its three dependencies.
+Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vessel and Add a Kerbal pick with `KerbalRoster.GetNextOrNewKerbal`, which returns the first Available kerbal, so the pick itself must pass over the held ones, or a held kerbal comes back for every seat. The roster's Add refuses a held kerbal. `MoveKerbal` asks `ShouldAllowTransfer`; it calls the same `AddCrew` after it has emptied the seat, so a check in `AddCrew` must stand down there or the kerbal is lost from the ship. Apply refuses a new name or type for a kerbal `KerbalsModule.ShouldBlockDismissal` protects. It should also cover a kerbal known only by a hire row: renamed, flown and rewound, he would come back twice. A kerbal made by Create Kerbal, Add a Kerbal or Fill Vessel gets a row that keeps him; the debug menu's row would show him as a cheat, which no ruling covers. Two pull requests: Parsek's own rules, then the mod's prefixes with one lane (both built, below), the mod in `modded-parts`, which has its three dependencies.
 
 Built 2026-12-28, Parsek's own rules, for any mod and without its name (unit tests, not flown): `CrewTakenOutTracker` notes a kerbal who left a recorded ship alive and sits in no other (`Recording.CrewTakenOutAlive`, node `CREW_TAKEN_OUT`); he reads Unknown instead of Dead, his hold ends with that recording, those of the earlier parts of the flight end when he left, another ship he boarded later keeps him, and an idle visit that took him out is kept (design 9.3). `IsRepeatedVesselChangeOnThePad` keeps the first-change watch off when the vessel change names the ship already on the pad. Not covered: a kerbal taken out while nothing records (a parked ship before its first change), who stays aboard for the saved flight. Neither mod reports the change to stock (`onVesselCrewWasModified`), so he is noticed within a second; a quicksave or scene change inside that second misses him. The mod's prefixes can ask for the check at once. Known gap, rare: he left before a rewind point and that ship was then re-flown and merged; the earlier parts of the flight hold him until the game is next loaded.
+
+Built 2026-12-28, the mod's own methods (unit tests; lane CRM-1 on `modded-parts`, green 2026-12-29_0858): `ModCrewScope` is open while one of six methods of the mod runs (`CrewModCompat.CrewManifestScopes`). Inside it `KerbalRoster.GetNextAvailableKerbal` passes over held and lost kerbals, and the crew members the roster gained are filed when it closes, as free hires under the mod's name ("Hire (Crew Manifest): ..."), not as cheats. The roster's Add and the Transfer window's Out are refused with the dialogs of the crew dialog and of stock's Transfer; the Add stands down inside the mod's own move. Apply refuses a new name or type for a kerbal of the timeline, of the flight being recorded, or with a hire row, in the line the mod itself shows in red. The check for a kerbal taken out runs on the next frame. Two readings of ours, not rulings: a kerbal the mod makes is a free hire, and a rename is refused rather than followed.
 
 ---
 
@@ -777,10 +799,11 @@ A mod's Add and transfer methods are refused at their entry instead (`ShouldAllo
 
 ---
 
-## FREEIVA-SEAT-MOVES-A-HELD-KERBAL: with FreeIva, a kerbal a later flight needs can float to a seat in another part, which stock's Transfer refuses [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; OPEN, to be built with CREW-MANIFEST-SKIPS-THE-KERBAL-RULES (owner, 2026-12-28)]
+## ~~FREEIVA-SEAT-MOVES-A-HELD-KERBAL~~: with FreeIva, a kerbal a later flight needs can float to a seat in another part, which stock's Transfer refuses [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; owner go 2026-12-28; FIXED 2026-12-28 (1.0.7), unit tests, lane CRM-1 green (2026-12-29_0858)]
 
 - `FreeIva.MoveKerbalToSeat(crewMember, newSeat)` moves the kerbal with `RemoveCrewmember` / `AddCrewmemberAt`; no stock event can refuse it, and `onCrewTransferred` comes after the move. It matters only when that part, or a ship docked to it, later leaves with him: an EVA by the hatch is refused since COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD.
-- Direction: a prefix found by name, as `KerbalEngineerSwitchPatch` is, that hands the method the kerbal's own seat when `ShouldAllowTransfer` refuses and the part differs, so he is back where he sat. Needs FreeIva in a test install.
+- Direction: a prefix found by name, as `KerbalEngineerSwitchPatch` is, that hands the method the kerbal's own seat when `ShouldAllowTransfer` refuses and the part differs, so he is back where he sat.
+- Built so: `CrewFreeIvaSeatPatch`, in-game cell `FreeIvaSeat`. Release 0.2.20.2 has the method on `KerbalIvaAddon`, the newer source on the static class `FreeIva`; both are looked up. A full part, where the mod only shows him, is left alone. FreeIva is in `modded-parts` (the owner named it for the test copies, 2026-12-28).
 
 ---
 
@@ -1502,13 +1525,25 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## GHOST-OF-A-DEPLOYED-PART-COMES-LATE: a ground instrument set up on an EVA appears one to two minutes after it was set up [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; ghosts, visual, low; OPEN]
+## GHOST-OF-A-DEPLOYED-PART-COMES-LATE: a ground instrument set up on an EVA appears one to two minutes after it was set up [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; ghosts, visual, low; the instruments FIXED 2026-12-29, the lander OPEN]
 
 - A Minmus landing with four ground instruments: each recording starts when the kerbal sets the instrument up, but its first sample is 97 to 150 s later. A lander left on the ground there comes 16 s late.
 - A ghost appears at its first sample (`PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT`), which every replay reads (read, not proved for a plain replay). Copies of a loop flying side by side start at the recording's start, so the sweep saw it only once loops flew one ship at a time.
 - Not from the one ship at a time (mission 34, 2026-12-27): with main's binding of the loop to the ships left behind and today's launch dates the same five parts come late by the same seconds (150.17, 140.94, 118.74, 97.29 and 16.14).
 - Missions 38 and 40 were named here at first and do not belong here: LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK.
-- Direction: a recording that starts on the ground stands at its first sample from its start on. A recorded place is not moved by that.
+- Mission 34 flown as a loop (2026-12-29_0921): the plain replay is right since the placed-part hold (`GhostPlaybackEngine.TryRenderPreStartHold`, four `Placed part hold:` lines, each instrument drawn from its placement). A loop does not reach it: the hold compares the live time with the recorded start, before the loop's own clock is asked. So left are the instruments in loops (read in the code and computed; no pass was watched at that moment).
+- The fifth is not on the ground: the lander undocks in orbit round Minmus at 20 km, and its recording has nothing for the first 16.1 s. SEEN in the plain replay: the ship it left goes on, the lander is not there for 16.6 s and then stands beside it. Direction for it: fly the orbit its recording begins with back to the undock, as `OrbitAcrossShortHole` does across a short hole.
+- Fix for the instruments: a loop asks the hold with its own clock (`GhostPlaybackEngine.HoldPlacedPartOfLoop`), so a part a kerbal placed stands at its first sample from its placement on in every pass. A recorded place is not moved by that. Tests: `PlacedPartHoldTests`, lane PLH-3. The Space Center view has no such hold, in replays either.
+- Left: the lander after its undock in orbit, the only one of the 665 recordings of that career that starts so.
+
+---
+
+## ~~STRUT-GONE-WHEN-ITS-FAR-END-LEAVES: after an undock a replay hides a whole strut whose other end left, where the game keeps its base~~ [FOUND 2026-12-29 by the career loop flights, SEEN in replay and loop; ghosts, visual, low; FIXED 2026-12-29]
+
+- Mission 34, the undock of the lander at 28007828.5: 28 of the ship's 32 parts are drawn from then on. The other four are its struts to the lander. The next recording of the same ship, built from its own snapshot, draws all 32.
+- Stock keeps the part and hides only the line and the far anchor (decompiled `CModuleLinkedMesh.OnTargetLost`, called by `CompoundPart.UnsetLink`). A ghost built with an unconnected strut does the same (`GhostVisualBuilder`, `tpersID = 0`). `GhostPlaybackLogic.RefreshCompoundPartVisibility` hides the whole part instead.
+- Seen again on mission 32 (2026-12-29): after an undock 28 of 32 parts are drawn, in the replay and in both loops, again four struts.
+- Fix: the ghost keeps the strut's or fuel line's base and hides what reaches over, the line, the far anchor and the caps (`CompoundPartGhostInfo.linkPieces`), and shows them again when the far end is back. Tests: `CompoundPartPlaybackTests`, in the game `StrutKeepsItsBaseWhenItsFarEndLeaves` (lane H37).
 
 ---
 

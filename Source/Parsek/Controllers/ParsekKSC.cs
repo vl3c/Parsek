@@ -59,6 +59,9 @@ namespace Parsek
         private Dictionary<int, GhostPlaybackState> kscGhosts =
             new Dictionary<int, GhostPlaybackState>();
 
+        // Whether this frame already built an older launch's ghost (AddMissingOlderCopyKsc).
+        private bool olderCopyBuiltThisFrame;
+
         // Overlap ghosts for negative loop intervals (multiple simultaneous ghosts per recording)
         private Dictionary<int, List<GhostPlaybackState>> kscOverlapGhosts =
             new Dictionary<int, List<GhostPlaybackState>>();
@@ -549,6 +552,7 @@ namespace Parsek
             // It publishes the rows of the flights' further ships too, which the walk below plays
             // after the committed ones.
             DriveMissionLoopUnits(committed);
+            olderCopyBuiltThisFrame = false;
             IReadOnlyList<Recording> rows = PlaybackRows.All;
 
             RebuildAutoLoopLaunchScheduleCache(committed);
@@ -1431,9 +1435,9 @@ namespace Parsek
 
             // A unit whose cycles are not uniform: the fall plays on through the wait between cycles,
             // and a launch's fall still in the air at the next relaunch is kept as a copy to its own end
-            // (the flight engine's UpdateNonUniformFall). With the launch alignment engaged, or at high
-            // warp, one copy, cut at the next relaunch; a fall that reaches its impact inside the wait
-            // ends there.
+            // (the flight engine's UpdateNonUniformFall). With the launch alignment engaged one copy, cut
+            // at the next relaunch; at high warp the newest launch's alone, the older ones built again
+            // after it; a fall that reaches its impact inside the wait ends there.
             bool keepOverlapCopies = decision != GhostPlaybackLogic.UnitMemberRenderDecision.SpanClockUnresolved
                 && GhostPlaybackLogic.MemberHasLoopFall(unit, memberEndUT)
                 && UpdateNonUniformFallKsc(
@@ -1778,8 +1782,8 @@ namespace Parsek
         /// next cycle takes the slot moves into <c>kscOverlapGhosts</c>, where it plays on the fall clock
         /// to its own end and ends there with its explosion. The first run's fall is kept beside them. A
         /// descent-driven member, an engaged launch alignment, a ship that waits for the others of its flight
-        /// (<see cref="GhostPlaybackLogic.StaysAfterTheSpan"/>) and high warp keep the single copy, which the
-        /// next relaunch cuts. Returns true while fall copies live in the overlap list (the caller must
+        /// (<see cref="GhostPlaybackLogic.StaysAfterTheSpan"/>) and high warp keep the single copy; after high warp
+        /// the launches that still fall get theirs again. Returns true while fall copies live in the overlap list (the caller must
         /// not clear it).
         /// </summary>
         bool UpdateNonUniformFallKsc(
@@ -1868,6 +1872,10 @@ namespace Parsek
                         + " - it falls to its own end");
             }
 
+            var ends = new GhostPlaybackLogic.OverlapCopyEnds(memberEndUT, recorded: false);
+            AddMissingOlderCopyKsc(
+                i, rec, currentUT, unitCycle, duration, 0.0, memberStartUT, double.NaN, ends, unit);
+            kscOverlapGhosts.TryGetValue(i, out overlaps);
             if (overlaps == null || overlaps.Count == 0)
                 return false;
             ParsekLog.VerboseRateLimited(
@@ -1880,8 +1888,7 @@ namespace Parsek
                 5.0);
             UpdateKscOverlapCopies(
                 i, rec, currentUT, overlaps, duration, 0.0, memberStartUT, double.NaN, suppressVisualFx,
-                GhostPlaybackLogic.OldestDrawnFallCycle(unitCycle),
-                new GhostPlaybackLogic.OverlapCopyEnds(memberEndUT, recorded: false), unit);
+                GhostPlaybackLogic.OldestDrawnFallCycle(unitCycle), ends, unit);
             return overlaps.Count > 0;
         }
 
@@ -2189,10 +2196,74 @@ namespace Parsek
                     TriggerExplosionIfDestroyed(primaryState, rec, recIdx);
             }
 
+            if (!suppressGhosts)
+                AddMissingOlderCopyKsc(
+                    recIdx, rec, currentUT, lastCycle, duration, cycleDuration, playbackStartUT, scheduleStartUT, ends);
             UpdateKscOverlapCopies(
                 recIdx, rec, currentUT, overlaps, duration, cycleDuration,
                 playbackStartUT, scheduleStartUT, suppressVisualFx,
                 keepCadence ? GhostPlaybackLogic.OldestDrawnFallCycle(lastCycle) : long.MinValue, ends);
+        }
+
+        /// <summary>
+        /// The flight engine's <c>AddMissingOlderCopies</c>: a launch before <paramref name="newestCycle"/> that is
+        /// under way and has no ghost (high warp took it, or the scene was entered, the save loaded or the time jumped
+        /// while it flew) gets one, up to the copy cap. A ghost is built whole here, so one is built each frame in the
+        /// whole scene, the newest launch first. Never called while high warp hides the older copies. No parent row is asked for a
+        /// launch that stayed home: this scene draws no debris that rides along.
+        /// </summary>
+        void AddMissingOlderCopyKsc(
+            int recIdx, Recording rec, double currentUT, long newestCycle, double duration, double cycleDuration,
+            double playbackStartUT, double scheduleStartUT, in GhostPlaybackLogic.OverlapCopyEnds ends,
+            GhostPlaybackLogic.LoopUnit? fallUnit = null)
+        {
+            if (olderCopyBuiltThisFrame)
+                return;
+            kscOverlapGhosts.TryGetValue(recIdx, out var overlaps);
+            kscGhosts.TryGetValue(recIdx, out var slot);
+            long oldest = Math.Max(0L, GhostPlaybackLogic.OldestDrawnFallCycle(newestCycle));
+            for (long cycle = newestCycle - 1; cycle >= oldest; cycle--)
+            {
+                double phase = GhostPlaybackLogic.OverlapCopyPhaseSeconds(
+                    currentUT, cycle, scheduleStartUT, cycleDuration, playbackStartUT, fallUnit);
+                GhostPlaybackLogic.OlderCopy older = GhostPlaybackLogic.DecideOlderCopy(phase, duration);
+                if (older == GhostPlaybackLogic.OlderCopy.Over)
+                    return;
+                if (older != GhostPlaybackLogic.OlderCopy.UnderWay || HasCopyOfCycle(slot, overlaps, cycle)
+                    || GhostPlaybackLogic.LaunchStayedHome(currentLoopUnits, recIdx, -1, cycle, currentUT))
+                    continue;
+                GhostPlaybackState copy = SpawnKscGhost(rec, recIdx);
+                if (copy == null)
+                    return;
+                olderCopyBuiltThisFrame = true;
+                copy.loopCycleIndex = cycle;
+                if (ends.AtOwnEnd)
+                {
+                    copy.fallClockOffsetUT = currentUT - phase - playbackStartUT;
+                    copy.recordedEndCopy = ends.Recorded;
+                }
+                PauseGhostAudioIfMenuOpen(copy);
+                if (overlaps == null)
+                    kscOverlapGhosts[recIdx] = overlaps = new List<GhostPlaybackState>();
+                overlaps.Add(copy);
+                ParsekLog.Info("KSCGhost",
+                    "Older launch drawn again: #" + recIdx.ToString(CultureInfo.InvariantCulture)
+                        + " \"" + (rec.VesselName ?? "?") + "\" cycle=" + cycle.ToString(CultureInfo.InvariantCulture)
+                        + " newest=" + newestCycle.ToString(CultureInfo.InvariantCulture)
+                        + " UT=" + currentUT.ToString("F2", CultureInfo.InvariantCulture));
+                return;
+            }
+        }
+
+        internal static bool HasCopyOfCycle(GhostPlaybackState slot, List<GhostPlaybackState> overlaps, long cycle)
+        {
+            if (slot != null && slot.loopCycleIndex == cycle)
+                return true;
+            if (overlaps != null)
+                for (int k = 0; k < overlaps.Count; k++)
+                    if (overlaps[k] != null && overlaps[k].loopCycleIndex == cycle)
+                        return true;
+            return false;
         }
 
         /// <summary>

@@ -8,12 +8,20 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Procedural Tiled Heatshield is supported:** replayed ships wear their heat shield tiles, which
+  glow and darken in reentry and open with doors and flaps. (TILED-HEAT-SHIELDS)
 - **KSP Tethers is supported:** kerbals' safety lines and cables between ships are drawn on replays
   of new flights. On EVA the Y key is the mod's. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **KAS links are drawn on replays:** pipes, winch cables and hoses between two ships, or to the
   kerbal who carries the connector. New flights only. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **With FreeIva, Y in the cabin view no longer opens the Parsek windows** as well as leaving the
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **After high warp or a load every looped and supply ship on its way is drawn again,** not only the
+  one that left last. (LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP)
+- **Struts and fuel lines keep their base on replays** when the ship at their other end leaves.
+  (STRUT-GONE-WHEN-ITS-FAR-END-LEAVES)
+- **In looped missions a part a kerbal places stands there at once,** not a minute or two later.
+  (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
   the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
 - **Looped and supply ships dock at a turned port where it is now,** not where it was when you
@@ -111,7 +119,9 @@ Not released yet.
 - **Tech a mod unlocks for free no longer costs you science,** now or later, for example with Tree
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
-  RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+  RasterPropMonitor, or float to a seat in another part. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **Crew Manifest is supported:** it can't seat, move or rename a kerbal a later flight needs, and a
+  kerbal it makes is still yours after a rewind. (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES)
 - **Light mods shine on replays:** Aviation Lights flash in the colour you chose, Surface Mounted
   Lights switch as they did, and Engine Lighting Relit's engines light up. (MOD-LIGHTS-ON-REPLAYS)
 - **Orbit decay mods leave replays on the map alone,** such as Space Weather and Atmospheric Orbital

@@ -812,9 +812,41 @@ namespace Parsek
                             ri, rec.RecordingId, effUT),
                         5.0);
                 }
+                summary.Drawn += DrawOlderLaunchMarkers(committed, currentUT);
             }
 
             LogMapMarkerSummary(summary);
+        }
+
+        /// <summary>
+        /// The markers of the older launches of falling loop members that have no map icon of their own to stand for
+        /// them (<see cref="GhostMapPresence.TryGetOlderLaunchHeadUTs"/>). Asked of every row, not of the engine's
+        /// ghosts: high warp and a scene entry leave none for them. The newest launch has its marker from the passes
+        /// before. Map view only. Returns how many were drawn.
+        /// </summary>
+        private int DrawOlderLaunchMarkers(IReadOnlyList<Recording> committed, double currentUT)
+        {
+            int rows = 0, underWay = 0, drawn = 0;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                if (committed[i] == null || committed[i].IsDebris
+                    || !GhostMapPresence.TryGetOlderLaunchHeadUTs(
+                        committed[i], i, flight.Engine.CurrentLoopUnits, currentUT, overlapHeadUtBuffer))
+                    continue;
+                rows++;
+                underWay += overlapHeadUtBuffer.Count;
+                for (int k = 0; k < overlapHeadUtBuffer.Count; k++)
+                    if (DrawOneOverlapInstanceMarker(
+                            i, committed, overlapHeadUtBuffer[k].headUT, overlapHeadUtBuffer[k].cycle, currentUT))
+                        drawn++;
+            }
+            if (rows > 0)
+                ParsekLog.VerboseRateLimited("GhostMap", "older-launch-markers",
+                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "Older launch markers: rows={0} underWay={1} drawn={2} (the others have a map icon)",
+                        rows, underWay, drawn),
+                    5.0);
+            return drawn;
         }
 
         /// <summary>
@@ -879,7 +911,8 @@ namespace Parsek
 
             // On the SINGLE shared line while it is drawn at this copy's instant, else at the copy's
             // own recorded place (the line follows the recording's one head, not this copy). The
-            // caller only visits recordings with a live engine ghost, so none is suppressed here.
+            // callers only visit recordings with a live engine ghost, or older launches of rows the map does
+            // not hide (TryGetOlderLaunchHeadUTs), so none is suppressed here.
             var place = Parsek.Display.GhostTrajectoryPolylineRenderer.PlaceOverlapCopyMarker(
                 rec.RecordingId, headUT, placed, (Vector3)placement.WorldPos,
                 GhostMapPresence.MayMarkOverlapCopyOffLine(
@@ -948,7 +981,7 @@ namespace Parsek
                 recordingIndex, liveUT, headUT, committed, units, turnBackCache);
             return resolver.TryResolve(
                 GhostPlaybackLogic.DrawnRecording(units, recordingIndex, rec, liveUT, copyCycle, headUT), recordingIndex, headUT,
-                GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, units),
+                GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, units, liveUT),
                 ref cachedIndex, out placement, turnBack,
                 GhostMapPresence.AimedOrbitAt(recordingIndex, rec, headUT, liveUT, units, copyCycle));
         }

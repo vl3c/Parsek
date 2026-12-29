@@ -109,6 +109,8 @@ namespace Parsek
         // Reference-body name backing the body-relative position per pid, so an SOI crossing
         // (e.g. Kerbin -> Sun) is detected and the cross-frame body-relative delta suppressed.
         private readonly Dictionary<uint, string> lastIconJumpBody = new Dictionary<uint, string>();
+        // The loop shift each prevBodyRelPos was drawn at: it tells which launch of a loop the icon stood for.
+        private readonly Dictionary<uint, double> prevLoopShift = new Dictionary<uint, double>();
 
         // Per-pid pose history of the icon-teleport check across Placed frames (map icons step 6b):
         // whether the last sample was Placed, the pose it showed (the record pose on a Placed frame,
@@ -308,6 +310,7 @@ namespace Parsek
             prevBodyRelPos.Clear();
             prevBodyRelFrame.Clear();
             lastIconJumpBody.Clear();
+            prevLoopShift.Clear();
             placedMotion.Clear();
             lastLineActive.Clear();
             lastRendererEnabled.Clear();
@@ -1225,6 +1228,8 @@ namespace Parsek
                             bodyChanged: bodyChanged,
                             suppressionLifted: iconRevealed)
                         && !frameRegimeChanged && !MapRenderTrace.IsJumpStepInTurningFrame(framePair, frame, timeJumpFrame, stepSpansTimeJump)
+                        // The recording's own vessel goes to its newest launch: the ship it drew has a vessel of its own now.
+                        && !WasHandedToANewerLaunch(pid, dPos)
                         // Skip a HIDDEN icon: its proto position may still jump (stock propagates a
                         // phantom orbit) but it is not DRAWN, so it is not a visible teleport - only flag
                         // teleports the user can actually see (matches the icon-off-orbit guard).
@@ -1479,6 +1484,7 @@ namespace Parsek
                 prevBodyRelPos[pid] = bodyRelPos;
                 prevBodyRelFrame[pid] = frameThisPass;
                 lastIconJumpBody[pid] = bodyName;
+                prevLoopShift[pid] = GhostMapPresence.GetGhostOrbitEpochShift(pid);
             }
             else
             {
@@ -1488,6 +1494,7 @@ namespace Parsek
                 prevBodyRelPos.Remove(pid);
                 prevBodyRelFrame.Remove(pid);
                 lastIconJumpBody.Remove(pid);
+                prevLoopShift.Remove(pid);
                 placedMotion.Remove(pid);
                 CountSeamEndpointNotOffered(Parsek.MapRender.SeamEndpointOracle.SkipNoReferenceBody);
             }
@@ -1927,7 +1934,9 @@ namespace Parsek
 
             FaithfulParitySample sample = ComputeFaithfulOrbitParity(
                 renderedOrbit, renderedBody, loopShift, currentUT, recId, intendedSeed,
-                GhostMapPresence.FindRecordingIndexByVesselPid(pid));
+                GhostMapPresence.FindRecordingIndexByVesselPid(pid),
+                GhostMapPresence.TryGetOverlapCycleForPid(pid, out int _, out long copyCycle)
+                    ? copyCycle : GhostPlaybackLogic.PrimaryCopyCycle);
 
             // Batch skip/sample accounting (house convention: count in the loop, one summary after it -
             // see the LateUpdate summary emit). Without this, "zero parity lines" in a sign-off log was
@@ -1974,6 +1983,22 @@ namespace Parsek
             return result;
         }
 
+        private bool WasHandedToANewerLaunch(uint pid, double dPos)
+        {
+            bool has = prevLoopShift.TryGetValue(pid, out double before);
+            double now = GhostMapPresence.GetGhostOrbitEpochShift(pid);
+            int index = GhostMapPresence.FindRecordingIndexByVesselPid(pid);
+            if (!MapRenderTrace.IsHandedToANewerLaunch(
+                    has, before, now, has && GhostMapPresence.AnOlderLaunchReplaysAtShift(index, before)))
+                return false;
+            ParsekLog.VerboseRateLimited(MapRenderTrace.Tag, "icon-teleport-newer-launch|" + pid.ToString(ic),
+                string.Format(ic,
+                    "icon-teleport step not judged, the icon went to a newer launch: pid={0} rec=#{1} dPos={2}m loopShift={3}->{4}",
+                    pid, index, MapRenderTrace.FormatDouble(dPos, "F0"),
+                    MapRenderTrace.FormatDouble(before, "F1"), MapRenderTrace.FormatDouble(now, "F1")), 1.0);
+            return true;
+        }
+
         // The pure-orchestration CORE of the faithful parity sample: resolve the recorded reference, build
         // the PHASE-MATCHED reference orbit, sample both, and run the oracle diff. No emit, no rate-limit,
         // no per-pid state - so the in-game baseline test drives the EXACT production geometry path (the
@@ -1983,7 +2008,8 @@ namespace Parsek
         internal static FaithfulParitySample ComputeFaithfulOrbitParity(
             Orbit renderedOrbit, CelestialBody renderedBody,
             double loopShift, double currentUT, string recId,
-            OrbitSegment? intendedSeed = null, int recordingIndex = -1)
+            OrbitSegment? intendedSeed = null, int recordingIndex = -1,
+            long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             if (renderedOrbit == null || renderedBody == null)
                 return FaithfulParitySample.Skip("no-rendered-orbit");
@@ -2038,7 +2064,7 @@ namespace Parsek
             // In the frame a marker is placed the Director has no seed yet, and a window that turns its launch
             // orbits has put the marker on the turned one: that is what it is measured against then.
             if (!intendedSeed.HasValue && GhostMapPresence.TryGetOwnLegOfTheLaunch(
-                    recordingIndex, rec, currentUT, lookupUT, out OrbitSegment? own))
+                    recordingIndex, rec, currentUT, lookupUT, out OrbitSegment? own, copyCycle))
             {
                 if (!own.HasValue || !TrajectoryMath.HasUsableOrbitSegmentElements(own.Value)
                     || !string.Equals(own.Value.bodyName, covering.bodyName, System.StringComparison.Ordinal))
@@ -2098,7 +2124,7 @@ namespace Parsek
             // The seed-vs-covering gate above compares the RAW segments; the reference the rendered
             // conic is measured against is the copy the map draws: turned with the planet for a looped
             // ground-ending predicted tail (R4b), the covering segment itself otherwise.
-            OrbitSegment drawnCovering = CoveringAsDrawn(rec, recordingIndex, covering, lookupUT, loopShift, recordedBody);
+            OrbitSegment drawnCovering = CoveringAsDrawn(rec, recordingIndex, covering, lookupUT, loopShift, recordedBody, copyCycle);
             Orbit recordedOrbit = BuildPhaseMatchedReferenceOrbit(drawnCovering, recordedBody, loopShift);
             if (recordedOrbit == null)
                 return FaithfulParitySample.Skip("reference-orbit-build-failed");
@@ -2138,9 +2164,10 @@ namespace Parsek
         /// turned like the piece of it the launch flies there. A launch aimed again on the way flies only the rest of
         /// the leg as recorded, and that rest turns with where the ship goes.</summary>
         internal static OrbitSegment CoveringAsDrawn(
-            Recording rec, int recordingIndex, OrbitSegment covering, double lookupUT, double loopShift, CelestialBody body)
+            Recording rec, int recordingIndex, OrbitSegment covering, double lookupUT, double loopShift, CelestialBody body,
+            long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
-            covering = GhostMapPresence.PieceOfLegFlownAt(recordingIndex, rec, covering, lookupUT);
+            covering = GhostMapPresence.PieceOfLegFlownAt(recordingIndex, rec, covering, lookupUT, copyCycle);
             return GhostPlaybackLogic.TurnMapTailSegment(
                 rec, covering, loopShift, body, "probe-faithful",
                 GhostMapPresence.ResolveMapConicTurnBack(recordingIndex, covering, loopShift));

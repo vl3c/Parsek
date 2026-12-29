@@ -272,14 +272,16 @@ namespace Parsek
             eva.overrideEVA = true;
         }
 
-        /// <summary>Backstop body for <c>CrewTransfer.Create</c>. True = let stock proceed.</summary>
-        internal static bool ShouldAllowTransfer(ProtoCrewMember crew, Part srcPart)
+        /// <summary>Backstop body for <c>CrewTransfer.Create</c> and for a crew mod's own move
+        /// (<paramref name="path"/>). True = let it proceed.</summary>
+        internal static bool ShouldAllowTransfer(
+            ProtoCrewMember crew, Part srcPart, string path = "CrewTransfer.Create")
         {
             if (crew == null) return true;
             uint pid;
             string guid;
             VesselIdentity(srcPart != null ? srcPart.vessel : null, out pid, out guid);
-            return ShouldAllowMove(crew.name, pid, guid, FlightCrewMove.Transfer, "CrewTransfer.Create");
+            return ShouldAllowMove(crew.name, pid, guid, FlightCrewMove.Transfer, path);
         }
 
         // ---------------- portrait (KerbalPortrait.Update postfix) ----------------
