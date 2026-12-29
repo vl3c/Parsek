@@ -3,7 +3,7 @@ id = "RF-40-escape-is-not-listed"
 tier = "operator"
 # =====================================================================================
 # RF-40: A SHIP ON ITS WAY OUT OF KERBIN'S PULL IS NOT CALLED UNFINISHED.
-# Owner ruling 2026-12-29 (rewind design 1.9). AUTHORED 2026-12-29, never flown.
+# Owner ruling 2026-12-29 (rewind design 1.9). Flown green 2026-12-29 (2026-12-29_2048, 70 s).
 #
 # In gameplay terms: the player flies the crewed ship out of Kerbin's pull and drops a stage. An
 # escape path is stored as SubOrbital, the word of a falling ship, so the ship the player himself
@@ -81,7 +81,7 @@ D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 2, max = 3 }
+count = { min = 2, max = 2 }
 
 [expectations.logContracts]
 required = [

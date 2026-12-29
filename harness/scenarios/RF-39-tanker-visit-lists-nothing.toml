@@ -3,8 +3,8 @@ id = "RF-39-tanker-visit-lists-nothing"
 tier = "operator"
 # =====================================================================================
 # RF-39: A TANKER LEAVES A STATION, THE PLAYER STAYS WITH EITHER ONE: NOTHING IS LISTED.
-# Owner ruling 2026-12-29 (rewind design 1.9). AUTHORED 2026-12-29. First flight
-# red (2026-12-29_2027): act B's load kept act A's flight, because it was not the player's load.
+# Owner ruling 2026-12-29 (rewind design 1.9). Flown green 2026-12-29
+# (2026-12-29_2046, 102 s). Its first flight was red (2026-12-29_2027): act B's load kept act A's flight, because it was not the player's load.
 #
 # In gameplay terms: a tanker undocks from a station and both stay in orbit. Before the ruling the
 # half the player did not fly stood under Unfinished Flights although nothing was wrong with it.
@@ -18,8 +18,8 @@ tier = "operator"
 # Unfinished Flight.
 #
 # FAST-LANE CHECKLIST: 1 SWL-3 flies the undock but opens no window and never ends on the tender.
-# 2 explicit UTs. 3 dwells of 15 s and 10 s. 4, 5 none. 6 seam steps only. 7 act B's save holds the
-# lab, the tender and the piece flown after the switch, one above allowed until measured. 8
+# 2 explicit UTs. 3 dwells of 15 s and 10 s. 4, 5 none. 6 seam steps only. 7 the count is of files,
+# act A's two and act B's three (the lab, the tender, the piece flown after the switch). 8
 # operator by the calibration discipline. 9 flight_efficiency.py after the first green flight.
 # Wall time estimate: 3 minutes.
 # =====================================================================================
@@ -124,7 +124,7 @@ D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 2, max = 5 }
+count = { min = 5, max = 5 }
 
 [expectations.logContracts]
 required = [
