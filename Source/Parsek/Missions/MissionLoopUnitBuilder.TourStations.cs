@@ -149,7 +149,7 @@ namespace Parsek
             {
                 Body = read.Meeting.BodyName, RecordedUT = recordedUT, Undocks = undocks,
                 Station = Steady(dock,
-                    new TourStation(read.Candidate.StationPid, lap, read.Match.PeriodSeconds, passUT), live),
+                    new TourStation(read.Candidate.StationPid, lap, read.Match.PeriodSeconds, passUT, live.Elements), live),
             });
             return null;
         }

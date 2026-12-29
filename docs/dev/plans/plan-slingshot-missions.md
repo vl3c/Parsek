@@ -362,6 +362,16 @@ loops of made-up flights held to the rules (`TourReplayTests`: every edge met, t
     out from the ground with no orbit to wait in (`TourPlan.MoonPastTheLaunchSite`): the launch site says the day, and what the burns
     there cost says nothing about which launch flies (`TourMoonAim.LimitsTheLaunch`), so no launch moves.
 
+11. A stop at a moon of the first planet on the way out (`TourWayThereTests`, `ForgedMatrixTests.ByWayOfAMoon.cs`, 2026-12-29), lanes `FFL-155`
+    and `FFL-156`. The first piece is split at the last stop there that can take a wait: the ship stands on that moon, or is docked
+    round it (`TourWayThere.Split`). What was flown before the stop is a plan of one piece of its own, counted from the middle of
+    the stop, with its own low orbit wait, moon aim and turn. The search looks for the way on alone; then `TourWayThere.Find` takes
+    the last way there from which that launch is still made, and steps back by what comes round (ground, station or launch site)
+    where the moon cannot be reached cheaply. A docked wait is drawn as a circling wait on the station's lap (`TourLaunch.AddTheStop`).
+    Not split, and read as one piece as before: a way there with two things that each want their own time, one that passes another
+    moon first, and one that was turned before its low orbit wait by a tie of its own. Off for the launches of 1.0.6
+    (`LaunchSettings.WaitsAtAMoonOfHome`).
+
 After that: a moon with a pace of its own met exactly together with a ground, or two moons; the docks left out in "Docks".
 
 ## 5. Measured
