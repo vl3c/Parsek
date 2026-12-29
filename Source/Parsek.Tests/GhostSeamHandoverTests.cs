@@ -403,6 +403,20 @@ namespace Parsek.Tests
             Assert.Equal(200.5, at);
         }
 
+        /// <summary>The ship that is handed over goes on where it was: its first frame in the next piece is not held at
+        /// that piece's start (todo SEAM-FIRST-FRAME-HELD-BACK).</summary>
+        [Fact]
+        public void HandOver_TheFirstFrameIsDrawnAtThePresent_NotAtThePiecesStart()
+        {
+            Seam s = MakeSeam();
+            s.Engine.ReplayHandedOverGhostOverrideForTesting =
+                (i, t, st, ut) => GhostPlaybackLogic.ResetHandedOverNumbers(st);
+            Assert.True(s.HandOver(200.0106));
+            Assert.True(s.New.deferVisibilityUntilPlaybackSync);
+            Assert.Equal(0, s.New.appearanceCount);
+            Assert.Equal(200.0106, GhostPlaybackEngine.ResolveVisiblePlaybackUT(s.B, s.New, 200.0106), 6);
+        }
+
         private static void AssertRefused(Seam s, GhostSeamRefusal expected)
         {
             Assert.Equal(expected, s.Engine.DecideSeamHandover(1, s.B, 200.02, out int _, out GhostPlaybackState _));

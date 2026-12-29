@@ -592,7 +592,8 @@ namespace Parsek
         /// NOT for a wheel module (suspension compression, steering, motor): a
         /// parked rover's suspension wiggles by a millimetre with nobody driving,
         /// and a real drive is caught by the surface-motion gate instead
-        /// (<see cref="IsBoringSection"/>). An event whose module cannot be
+        /// (<see cref="IsBoringSection"/>). A trailer hitch (<see cref="HitchBend"/>) swings by itself
+        /// too and does not count. An event whose module cannot be
         /// resolved still counts (conservative).</item>
         /// <item>"Off" transitions never count on their own: RoboticMotionStopped
         /// (the recorder also writes a synthetic one when it closes a recording).</item>
@@ -705,6 +706,12 @@ namespace Parsek
                 case PartEventType.RCSActivated:
                 case PartEventType.RCSThrottle:
                     return evt.value > 0f;
+
+                // A trailer hitch swings by itself; the drive that swings it is surface motion.
+                case PartEventType.RoboticMotionStarted when HitchBend.IsChannel(evt.moduleIndex):
+                case PartEventType.RoboticPositionSample when HitchBend.IsChannel(evt.moduleIndex):
+                    passive.HitchBends++;
+                    return false;
 
                 // Robotic motion - meaningful unless the module is a wheel.
                 case PartEventType.RoboticMotionStarted:
@@ -1092,13 +1099,14 @@ namespace Parsek
             public int StateSeeds;
             public int AutomaticPoses;
             public int LightClips;
+            public int HitchBends;
             public int SurfaceSettleSections;
             public bool DisplacementMeasured;
             public bool DisplacementKnown;
             public double DisplacementMeters;
 
             public bool Any => WheelRobotic > 0 || StopTransitions > 0 || Ragdoll > 0
-                || JetpackSeeds > 0 || StateSeeds > 0 || AutomaticPoses > 0 || LightClips > 0
+                || JetpackSeeds > 0 || StateSeeds > 0 || AutomaticPoses > 0 || LightClips > 0 || HitchBends > 0
                 || SurfaceSettleSections > 0;
         }
 
@@ -1111,7 +1119,7 @@ namespace Parsek
                 $"{check}: no-op despite passive signals rec={rec?.RecordingId ?? "<null>"} " +
                 $"sinceUT={(double.IsNaN(sinceUT) ? "none" : sinceUT.ToString("R", CultureInfo.InvariantCulture))} " +
                 $"wheelRobotic={passive.WheelRobotic} stopTransitions={passive.StopTransitions} " +
-                $"ragdoll={passive.Ragdoll} jetpackSeeds={passive.JetpackSeeds} stateSeeds={passive.StateSeeds} automaticPoses={passive.AutomaticPoses} lightClips={passive.LightClips} settleSections={passive.SurfaceSettleSections} " +
+                $"ragdoll={passive.Ragdoll} jetpackSeeds={passive.JetpackSeeds} stateSeeds={passive.StateSeeds} automaticPoses={passive.AutomaticPoses} lightClips={passive.LightClips} hitchBends={passive.HitchBends} settleSections={passive.SurfaceSettleSections} " +
                 $"surfaceMoveM={(passive.DisplacementKnown ? passive.DisplacementMeters.ToString("F2", CultureInfo.InvariantCulture) : "n/a")}");
         }
 

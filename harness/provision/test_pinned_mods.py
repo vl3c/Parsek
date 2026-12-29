@@ -573,6 +573,24 @@ class PinnedModArtifactTests(unittest.TestCase):
         # modded-raidernick holds one of them, Textures Unlimited.
         self.assertEqual({"modded-usi.toml", "modded-raidernick.toml"}, holders)
 
+    def test_the_jadeofmaar_pins_carry_ckans_digests(self):
+        # Downloaded 2026-12-28, each hashing to CKAN's recorded digest.
+        want = {
+            "mk2lobes": ("0.9.6", "91516ab50c89af3611bf775588e976143edb5969d2d45b84605095f12c9ebef0",
+                ["Mk2Lobes"]),
+            "moldavitemachines": ("1.5.1", "ad06acda6a16378e5d93b9cbb87f9fef093119dc1edb1c0f5e7fc43441bd8214",
+                ["MoldaviteMachines"]),
+            "teakettlercs": ("1.4", "33f2e9c2f04540a6d7c9c850586176761abd9ac6a4c0f52fd5ae8448fb28ba5f",
+                ["TeaKettleRCS"]),
+            "impulseparty": ("0.6.1", "c77b8a9e8608f26532ae8d54235c3fddd497c85cdfa26d7684afea15ee71e3b3",
+                ["ImpulseParty"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertIsNone(provlib.validate_pinned_mod_pin(key, pin))
+
     def test_the_sterling_and_small_pack_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-28, each hashing to CKAN's recorded digest.
         want = {

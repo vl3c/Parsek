@@ -1178,6 +1178,7 @@ namespace Parsek
             string selectedVariantName = null;
             string variantResolutionPath = null;
             Dictionary<string, bool> selectedVariantGameObjects = null;
+            List<SelectedVariantNode> severalVariants = null;
             if (hasPartVariants)
             {
                 hasVariantGameObjectRules = TryGetSelectedVariantGameObjectStates(
@@ -1185,7 +1186,8 @@ namespace Parsek
                     partNode,
                     out selectedVariantName,
                     out selectedVariantGameObjects,
-                    out variantResolutionPath);
+                    out variantResolutionPath,
+                    out severalVariants);
             }
             int activeMR = 0;
             int activeSMR = 0;
@@ -1227,6 +1229,7 @@ namespace Parsek
                 {
                     variantName = selectedVariantName,
                     variantResolutionPath = variantResolutionPath,
+                    variantNames = severalVariants?.ConvertAll(v => v.name),
                 };
 
             // Name by persistentId for O(1) lookup during playback; fall back to part name
@@ -1533,7 +1536,8 @@ namespace Parsek
             // selectedVariantGameObjects is null when no variant rules exist or when
             // the base-implicit variant is selected (prefab defaults, no geometry toggling).
             engineInfos = EngineFxBuilder.TryBuildEngineFX(prefab, persistentId, partName, modelRoot,
-                modelNode.transform, cloneMap, selectedVariantGameObjects, partSize, plumeEngineModules);
+                modelNode.transform, cloneMap, selectedVariantGameObjects, partSize, plumeEngineModules,
+                b9Selections);
             GhostFxFingerprint.LogEngineInfos(partName, engineInfos);
 
             // Detect RCS parts and clone FX particle systems
