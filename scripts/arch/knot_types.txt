@@ -12,6 +12,7 @@ ArcLogState                             core
 ArrivalHoldPlanner                      cut 1
 ArrivalTurnSource                       with ArrivalTurnSource
 AttemptDiscardSummary                   core
+AwayDriveInsert                         core
 BackgroundPartPollSink                  core
 BackgroundRecorder                      core
 BackgroundVesselState                   core
@@ -85,6 +86,7 @@ DockedStay                              core
 DrawnTail                               with DrawnTail
 Driver                                  core
 EarlierLoopRun                          cut 1
+EarningsWindowCheck                     core
 EffectiveState                          core
 EligibilityInputs                       with ClimbToStation
 EndpointOwner                           cut 4
@@ -277,6 +279,7 @@ MissionTripStop                         cut 1
 MissionVesselNaming                     core
 MissionVesselRowBuilder                 core
 MissionsWindowUI                        core
+ModPartLamps                            core
 ModPartModulePoll                       core
 ModPartPoses                            core
 ModProgressKeeper                       cut 3

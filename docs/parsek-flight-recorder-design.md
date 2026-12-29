@@ -311,7 +311,7 @@ TrackSection
   boundaryDiscontinuityMeters: float — position gap vs previous section end
 ```
 
-**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, a mod arm that changes the end it is docked by, EVA jetpack / ragdoll state, and what a kerbal does on EVA (Section 4.16).
+**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, docked parts that turn at a port (`docs/dev/dock-undock-recording-structure.md` 2.3), a mod arm that changes the end it is docked by, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, EVA jetpack / ragdoll state, and what a kerbal does on EVA (Section 4.16).
 
 ```
 PartEvent
@@ -326,6 +326,8 @@ PartEvent
   value:            float — event-specific (e.g., throttle percentage)
   moduleIndex:      int — which module on the part (for multi-module parts)
 ```
+
+LightOn / LightOff: a part can carry several lamps that are switched one by one (todo MOD-LIGHTS-ON-REPLAYS). `moduleIndex` 0 is the part's stock lamp, whose value means nothing. A higher number is a lamp of a supported mod, by its module's place on the part plus 1, and its LightOn value is the mod's own setting: the flash pattern of an Aviation Lights lamp. Flashes are never recorded; the replay works them out from its own time, and above 4x warp it draws a flashing lamp steadily lit. The light Engine Lighting Relit gives an engine is not an event at all: the replay works it out from the recorded engine power, for the 8 strongest engines of a ship and 24 over all replays, nearest first, within 1 km.
 
 **SegmentEvent** — see Section 4.8.
 
@@ -413,7 +415,8 @@ SegmentEvent
   type:      CONTROLLER_CHANGE | CONTROLLER_DISABLED | CONTROLLER_ENABLED |
              CREW_LOST | CREW_TRANSFER | PART_DESTROYED | PART_REMOVED | PART_ADDED |
              TIME_JUMP | FLAG_PICKED_UP | CROSS_BODY_TELEPORT |
-             HELD_PART_POSE | HELD_PART_RELEASED
+             HELD_PART_POSE | HELD_PART_RELEASED |
+             CABLE_HELD | CABLE_RELEASED
   ut:        universal time
   details:   type-specific data
 ```
@@ -428,6 +431,7 @@ Types:
 - **TIME_JUMP** — Discontinuity from a relative-state time jump (see Section 14.5). Stores pre-jump and post-jump state vectors (position, velocity, UT) so playback can handle the gap as a visual cut.
 - **FLAG_PICKED_UP** — The recording's kerbal took a standing flag down on EVA (stock `FlagSite.PickUp`). Stores the flag's body, surface position and name, so replay takes that flag down at this UT (Section 4.13).
 - **HELD_PART_POSE / HELD_PART_RELEASED** — The recording's kerbal holds a part it is placing (inventory placement or EVA construction), at this pose in the kerbal's frame, or let go of it. Replay draws the part's mesh with the ghost kerbal in between (Section 4.14).
+- **CABLE_HELD / CABLE_RELEASED** - A mod's line or cable hangs from this ship or kerbal, with this length and these two ends, or is gone (Section 4.17).
 
 ### 4.9 Merge Events
 
@@ -1131,6 +1135,54 @@ their kerbals move too, by a movement worked out while they play.
   spans=` and `Kerbal motion shown: rec= pid= motion= ut= clips= source=`; the recorder writes `Part event:
   EvaMotionChanged '<part>' pid= motion= ut= elapsed= state=`. In-game category `KerbalMotions`, lane EVA-27.
 
+### 4.17 Lines and Cables in a Replay
+
+The safety line of a kerbal and the cable between two ships, of the mod KSP Tethers, hang in a replay where
+they hung in the flight. So do the pipes, winch cables and hoses of KAS.
+
+**Owner ruling, 2026-12-28:** "can we support this visually?", and on the card "The same, plus KAS pipes and
+cables".
+
+**For the player.** A replayed kerbal is on the line he was on, and a replayed cable joins the two ships it
+joined: straight when taut, hanging to the ground under gravity, floating in a loose bow in space, in the look and
+thickness picked in the mod now. A KAS pipe slides and turns to reach the other ship, and a winch cable or hose runs
+straight to its connector, also when a kerbal carries that. It shows in the flight scene, a watch, a Mission Rewatch and a loop. It is a
+picture: it pulls nothing and nothing can be clipped to it. Flights recorded before 1.0.7 have none.
+
+- **What is recorded.** Two additive `SegmentEventType` members, no format bump: `CableHeld` (13) when a cable
+  is clipped on, when its length has changed by 0.5 m or 8% (whichever is more, at most every 0.5 s), when it
+  goes between hanging and floating (at most every 3 s) and when its far end changes ship; `CableReleased` (14) when
+  it is gone. Each `CableHeld` names all that is drawn: the mod, line or cable, the length, both ends (part id with
+  the clip point and its direction, or the kerbal's backpack) and the ship at the far end with its launch
+  guid (`CableTrack.Format`). A KAS link also names the part and renderer that draw it (`look=`, with `from=far` when
+  that part is the far end); its `len` is the joint's limit, so a winch that runs writes nothing. `new=1` marks one that was clipped on now.
+- **Who writes it.** One recording per cable: that of the mod's own first end (the kerbal of a line, the winch or pipe part of a KAS link), else, when that ship
+  is not recorded, the other end's (`CableRecorder`, one per recorder). A recording says at its start
+  what hangs already, and an optimizer cut says it again at the start of the later piece (`CableTrack.SeedSecondPieceAtSplit`).
+  `LiveCables` reads both mods by reflection every 0.1 s (`KspTethersRead`, `KasRead`), only cables that hold; without
+  the mods it costs one check.
+- **After a load** the mod finds its cables again some frames later. One that is not back after 5 s is released.
+- **Clipping on and letting go is an act** of the player and keeps a visit; a cable that only paid out, or is said
+  again, is not (`CableTrack.IsRestatement`), so an idle visit on a line stays idle.
+- **Finding the far end** (`GhostCables.FarEndRank`): among the ghosts in play at the same moment (1 s) and of the same ship
+  number of a looped flight (`ShipRowId.ShipOf`), the ship of the recorded launch (the near ship
+  itself, when the cable was strung between two of its own parts), else another ship of the same flight that has
+  the part; then among the loaded real ships by launch guid and part id (`SpawnIdentityMap` for one Parsek put
+  back); last the near ship when its launch guid is another one. With none there, nothing is drawn.
+- **Drawing.** Once a frame, after every ghost has its final place (`ParsekFlight.OnCameraPreCull`). The curve
+  is a pure function of the two ends, the length and the time (`CableShape`), so a loop, a jump and a rewound
+  watch show the same one; on the ground it lies on the terrain (12 rays down along it). `KspTethersLook` takes
+  material and thickness from the mod, plain white when the mod is gone. Nothing farther than 600 m from the flight camera is drawn.
+- **Drawing a KAS link** (`KasLinkVisual`): from the prefab of the part it comes from, with the poses KAS gives it. That
+  part's parked pipe or connector is hidden on the ghost meanwhile, never on a real ship.
+- **Not shown.** A KAS connector that swings loose from its winch or lies on the ground. The real rope goes round a hull it touches, the replayed one through it. A released line is gone at once
+  and does not reel in. The Space Center view draws none, and neither does the map, as in the mod. A
+  ship or kerbal Parsek puts back at the end of its recording comes without its cable: a later step.
+- **Log:** `[Recorder]` / `[BgRecorder] Cable: CableHeld|CableReleased ship= pid= ut= <details>`; `[GhostCables]
+  Cable drawn: rec= cycle= ut= kind= length= apart= hangs= far=replay:<recording>|ship:<pid>` once per cable and ghost, and
+  `Cable not drawn:` when no far end is in play. For a KAS link `kind=` is its
+  `look`. In-game categories `GhostCables`, lane PP-117, and `GhostKasLinks`, lane PP-118.
+
 ---
 
 ## 5. Multi-Vessel Recording Sessions
@@ -1212,6 +1264,15 @@ The decision is `FlightRecorder.DecideOnVesselSwitch` (`TransitionToBackground` 
 8. A kept recording loses its idle end. At every merge the latest recording of each vessel is cut to about ten seconds after its last real activity, so its ghost does not sit still longer than it needs to before the real vessel takes over (a recording too short to cut, or whose end still changes its resources or its resting state, keeps its end). This applies whenever the recording was added in the vessel's life. An idle stretch at the start of a later recording is kept: the vessel is a ghost until its last recording ends either way, so cutting it would change nothing the player sees.
 9. Dropping a recording never takes away anything already earned. Contracts, milestones, lab science and other earnings the game already paid stay in the career (the discard re-homes them), and a merge only adds.
 10. A separation of a vessel you switched to but Parsek does not record yet (an undock or a decoupler firing) is a change: the watched vessel starts recording on the next frame, ahead of the settle wait, and the piece that came off gets its own recording from the separation (owner ruling 2026-11-18, never drop a separation). The watch captures the separated vessel at the split (`ParsekFlightPostSwitchAutoRecord.TryCapturePostSwitchStructuralSplit`) and feeds it to the crash coalescer once the recording runs.
+
+**Game rules: a ship that drives while you are away** (the mod BonVoyage; owner go 2026-12-28; `AwayDriveLog`, `AwayDriveInsert`; details in `docs/dev/mod-compatibility-notes.md`, "BonVoyage").
+
+1. A drive the mod made while nobody flew the ship is shown on replays: the ship rolls over the ground from where you left it to where you found it.
+2. The drive joins the timeline with your next visit to the ship. Flights already on the timeline are not changed by it.
+3. A visit that is dropped because nothing changed takes no drive with it: the drive waits for the next visit. Giving, changing or cancelling a drive order is a change.
+4. A drive you have not visited yet is not on the timeline. After a rewind to before it, the real ship comes back at the end of its last flight, with its order, and drives again.
+5. The drive has no buttons of its own (no Fly, no Stash) and decides nothing about the crew; the visit after it does.
+6. A Parsek time jump does not stop a drive: the ship has driven on when the jump ends.
 
 ### 5.5 Scene Changes
 
@@ -1609,6 +1670,8 @@ so a row is retired by a re-fly only when it sits on the segment that owns its U
 - leaving a moon and braking into an orbit around the planet that the ship then keeps starts a new row at that braking burn, at every such burn;
 - a row keeps the role its cut gave it (an undone deorbit still reads `deorbit`); the Profile's section header over the rows shows what really happened;
 - a recorded teleport to another body (another mod calling the stock set-orbit cheat) is marked with a `CrossBodyTeleport` segment event and is a fence the judgment never reads across, so it never becomes a transfer the vessel did not fly; versions 1 to 3 do not read the marker.
+
+Version 5 (1.0.7, section 13 of the same document) is version 4 for a flight in a system that is not stock's: a rescale, JNSQ, a pack that adds planets. It reads the sizes and orbits of that system instead of stock's, so the same flight is cut at the same places there. A stock flight still gets version 4.
 
 A version-4 row is organized once, by the commit's pass, and is never merged, cut, re-named or trimmed again; a later flight of the same vessel appends a new chain piece after it (Section 14.1). EVA kerbals and debris keep their own rules. Every Recordings table row is still one recording: the section headers of the table (`docs/dev/design-mission-profile.md` 4.9) group rows, they never split one.
 
@@ -2210,7 +2273,7 @@ The optimization pass (Section 9A.5) still runs over the whole committed list on
 - **Burn cut evidence** (version 3) is read over the row's chain line, the pieces before and after it (`RecordingOptimizer.ResolveBurnLineContext`), so what the pass finds on a row depends on the pieces its chain holds when it runs.
 - **Split piece fold** (PR #2727). When a live flown copy of a committed tree is committed while the committed side holds split pieces the live recording covers, the pieces are folded back into it (`CommittedListOptimizer.ReabsorbSplitPieceIntoLiveCopy`), so a row the player saw becomes part of one longer row. Every path read since PR #2922 holds the committed tree whole while a copy exists, so the fold is reached only through a save from before #2727 or a flight-scene tree with no armed restore attempt; refusing it would bring back the double replay #2727 fixed, so it stays (todo COMMITTED-ROW-IMMUTABILITY-GAPS gap 6).
 
-Split rule version 4 (`docs/dev/design-split-rule-v4.md` 1.6, 1.7 and 5.4; current since 2026-12-06) makes the rule mechanical for the flights committed under it: a row is organized once at its commit and skipped by merge, split, role re-read and trim from then on, and a later flight of the same vessel always appends. Versions 1 to 3 keep the behaviour above.
+Split rule version 4 (`docs/dev/design-split-rule-v4.md` 1.6, 1.7 and 5.4; current since 2026-12-06), and version 5 with it, makes the rule mechanical for the flights committed under it: a row is organized once at its commit and skipped by merge, split, role re-read and trim from then on, and a later flight of the same vessel always appends. Versions 1 to 3 keep the behaviour above.
 
 One approved exception reaches a version-4 row (owner ruling 2026-12-18, card "Build the safe repair"; todo SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES): the commit of version 1.0.5 dropped the link (`ChildBranchPointId`) from a version-4 row to the switch continuation that flew its ship on. A load writes that link into the old committed row, and nothing else of it, where the answer is the one a 1.0.6 commit of the same flight stores and no kerbal, Re-Fly offer or past event changes (`LostSwitchLinkRepair`, `docs/dev/design-split-rule-v4.md` 5.4; the save folder is backed up before the first write). It adds a link, as flying on does, and never re-cuts, re-names or trims a row; a crewed ship keeps the lost link.
 

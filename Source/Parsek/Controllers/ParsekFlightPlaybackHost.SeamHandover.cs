@@ -118,6 +118,7 @@ namespace Parsek
                     successor.ParentAnchorRecordingId ?? string.Empty, StringComparison.Ordinal),
                 gapSeconds = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(successor) - predecessor.EndUT,
                 bothHaveStartSnapshots = predecessor.GhostVisualSnapshot != null && successor.GhostVisualSnapshot != null,
+                newJointTurns = !JointTurn.CoveredBy(predecessor.PartEvents, successor.PartEvents),
             };
         }
     }

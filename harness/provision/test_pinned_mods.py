@@ -65,7 +65,7 @@ class PinnedModPinTests(unittest.TestCase):
     def test_missing_table_wrong_kind_and_bad_folders_are_refused(self):
         self.assertIn("no [x] table", provlib.validate_pinned_mod_pin("x", None))
         self.assertIn("kind", provlib.validate_pinned_mod_pin("x", dict(self.GOOD, kind="release")))
-        for folders in ([], None, "PersistentRotation", ["a/b/c"], ["a\\b"], [".."], [""],
+        for folders in ([], None, "PersistentRotation", ["a/b/c/d"], ["a\\b"], [".."], [""],
                         ["a/.."], ["/a"], ["a/"], ["C:/a"], [3]):
             self.assertIsNotNone(
                 provlib.validate_pinned_mod_pin("x", dict(self.GOOD, gamedataFolders=folders)),
@@ -260,12 +260,16 @@ class PinnedModArtifactTests(unittest.TestCase):
                                      ["DMagicOrbitalScience"]),
             "kerbalplanetarybasesystems": ("1.6.16", "0799a3c538a779abe7505359e577d7cfe94fd63f9f2be53de5e4a78ac70cd058",
                                            ["PlanetaryBaseInc", "CommunityCategoryKit"]),
+            "felineutilityrovers": ("1.3.6", "e52852ac862f3c80104cb1951f40111ca65572c2f3acef3439b546654f267df3",
+                                    ["KerbetrotterLtd"]),
             "ksptextureloader": ("1.0.47", "e431912830f8aabf432c9f842fa08297946a50fa135242e65ff880ea1d8d22f9",
                                  ["KSPTextureLoader"]),
             "scansat": ("22.3", "103b4f4d2a9dc3a4840cf685d366a69440509caa78ab54a00194edde6efad1ca",
                         ["SCANsat"]),
             "kas": ("1.12", "364afce908d952be3db7e311e2f78ddcef98b06b4a4a4789fe344b64edd95eb6",
                     ["KAS"]),
+            "ksptethers": ("1.1.0", "697cb62390d097a47987944e15b5254ddaf42de5b96bae97a164ce4a607e4227",
+                           ["KSPTethers"]),
             "stationscience": ("2.6.2.1", "082ff48c7a1b5975396715df10522a967f84948b205165df734ebd2d4fb9c05b",
                                ["StationScience"]),
             "infernalroboticsnext": ("3.1.22", "7e5819e06909c86e7cc117fb89582727ee9b8dfe169882e12835fa1929c59052",
@@ -278,6 +282,8 @@ class PinnedModArtifactTests(unittest.TestCase):
                            ["IRCanadarm"]),
             "irkinematics": ("1.0.307", "53bf047677181252c04a46dfee23d06542201d9d54e8e248b07092ffc0295a9e",
                              ["IRKinematics"]),
+            "dockrotate": ("1.12.1.57", "bd8168fc57b02fd5664c373c4772fccca61db194745901b1fe70326787df5aff",
+                           ["DockRotate"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]
@@ -287,8 +293,8 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         # modded-nertea takes SystemHeat alone, which Far Future Technologies needs, and
-        # modded-terrain KSPTextureLoader alone, which BurstPQS needs.
-        self.assertEqual({"modded-nertea.toml", "modded-parts.toml", "modded-sterling.toml",
+        # modded-terrain and modded-rescale KSPTextureLoader alone, which Kopernicus needs.
+        self.assertEqual({"modded-nertea.toml", "modded-parts.toml", "modded-rescale.toml", "modded-sterling.toml",
                           "modded-terrain.toml"}, holders)
         self.assertEqual(["ksptextureloader"], [
             o["pin"] for o in _load("profiles/modded-terrain.toml")["optionalMods"] if o.get("pin") in want])
@@ -302,21 +308,38 @@ class PinnedModArtifactTests(unittest.TestCase):
             "kspburstcompiler": ("1.7.4.11",
                                  "7a478961733855c2e8bdca9a88e8abc2ed4e43a20c8fa911d76de2ae209e13a5"),
             "kopernicus": ("1.12.1-257", "d90708b45df0dc704fae806ec4117cceb1de3e5439776846fd1ac287924ed8fe"),
+            # GitHub's digest, and the hash of the zip compared with its source on 2026-12-28.
+            "spaceweatherdecay": ("3.1.0", "18d862a667064b80a43778bda812e25be3317557dcec0a10380d4ab7eed6bb53"),
             "backgroundresourceprocessing": (
                 "0.3.4", "6be891d106e9be3e75b935a29a63f106fc73416a4caa9200c1d1e245cdc8c9c0"),
+            "bonvoyage": ("1.5.1.4", "3ab72eabe281c2f181454534de1b58eaec6913c5786975a1772088945186c839"),
         }
         for key, (version, sha) in want.items():
             pin = self.pins[key]
             self.assertEqual((version, sha), (pin["version"], pin["sha256"]), key)
             self.assertIsNone(provlib.validate_pinned_mod_pin(key, pin))
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
-        # Terrain and background take KSPBurst and its compiler, Ferram only KSPBurst; each has its own mod.
+        # Terrain and background take KSPBurst and its compiler, Ferram only KSPBurst, the larger planets Kopernicus; each has its own mod.
         holders = {pin: [n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                          if o.get("pin") == pin] for pin in want}
         terrain, background, ferram = "modded-terrain.toml", "modded-background.toml", "modded-ferram.toml"
-        self.assertEqual({"burstpqs": [terrain], "kopernicus": [terrain],
+        self.assertEqual({"burstpqs": [terrain], "kopernicus": ["modded-rescale.toml", terrain],
                           "kspburst": [background, ferram, terrain], "kspburstcompiler": [background, terrain],
-                          "backgroundresourceprocessing": [background]}, holders)
+                          "backgroundresourceprocessing": [background], "bonvoyage": [background],
+                          "spaceweatherdecay": [terrain]}, holders)
+
+    def test_the_rescale_pin_carries_ckans_digest_and_leaves_the_burst_helper_out(self):
+        pin = self.pins["sigmadimensions"]
+        self.assertEqual(("0.11.7", "84fd940dab5b3eeab757ddebdef5887d0ae90ade923cbdaff7ca31007f062588"),
+                         (pin["version"], pin["sha256"]))
+        self.assertIsNone(provlib.validate_pinned_mod_pin("sigmadimensions", pin))
+        names = ["SigmaDimensions/License.txt", "SigmaDimensions/Settings.cfg",
+                 "SigmaDimensions/Plugins/SigmaDimensions.dll",
+                 "SigmaDimensions/Plugins/SigmaDimensions_BurstPQS.dll",
+                 "SigmaDimensions/Configs/ReDimension/setDimensions.cfg"]
+        plan = provlib.plan_pinned_mod_install(names, pin["gamedataFolders"])
+        self.assertEqual([names[1], names[2], names[4]], [e for e, _ in plan])
+        self.assertEqual([], provlib.pinned_mod_missing_entries(plan, pin["gamedataFolders"]))
 
     def test_the_part_pack_pins_carry_the_downloaded_digests(self):
         # Pinned on 2026-12-22 from one download of each zip, hashed beside it.
@@ -679,6 +702,25 @@ class PinnedModArtifactTests(unittest.TestCase):
             self.assertEqual((version, sha, folders),
                              (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
             self.assertEqual(["modded-strategia.toml"],
+                             [n for n in names if any(o.get("pin") == key
+                                                      for o in _load("profiles/" + n).get("optionalMods", []))], key)
+
+    def test_the_light_mod_pins_are_the_builds_whose_source_was_read(self):
+        want = {
+            "aviationlights": ("4.2.1.2", "b8c90cb293bdab0fb22671716c6705977e22f9fa09fd47f914f6e4e9f336f8d0",
+                               ["AviationLights"]),
+            # The zip's old ModuleManager stays out.
+            "surfacelights": ("1.19", "918d83f055df172e6517f2fd74b0799b3d15eceb31f9be8c17b651e55c746ef1",
+                              ["SurfaceLights"]),
+            "enginelightrelit": ("1.6.4.1", "b4d14ca4dd5a36b556289c52df04ebf33c86c316ff090c860d7a7d9fa6008f88",
+                                 ["EngineLightRelit"]),
+        }
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertEqual(["modded-lights.toml"],
                              [n for n in names if any(o.get("pin") == key
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
 

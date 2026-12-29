@@ -540,6 +540,7 @@ namespace Parsek.TestCommands
 
         internal const double PlateSpotDistanceM = 3.0;
         internal const double PlatePointDistanceM = 1.0;
+        internal const double PlateShortRangeShare = 0.4;
         internal const double PlateFootprintMargin = 1.3;
         internal const double PlateMinSizeM = 2.0;
         internal const double PlateFixedSizeM = 3.0;
@@ -1451,9 +1452,15 @@ namespace Parsek.TestCommands
         internal static bool PlateLit(double litFraction)
             => !double.IsNaN(litFraction) && litFraction >= PlateLitMinPct;
 
-        /// <summary>The plate's distance along the light's forward: 3 m for a spot, 1 m for a point light.</summary>
-        internal static double PlateDistanceM(string lightType)
-            => string.Equals(lightType, LightTypePoint, StringComparison.Ordinal) ? PlatePointDistanceM : PlateSpotDistanceM;
+        /// <summary>The plate's distance along the light's forward: 3 m for a spot, 1 m for a point light;
+        /// nearer for a light that hardly reaches that far, which left the plate dark
+        /// (<c>W485.Surface4WayLight</c>, range 3 m).</summary>
+        internal static double PlateDistanceM(string lightType, double rangeM)
+        {
+            double usual = string.Equals(lightType, LightTypePoint, StringComparison.Ordinal)
+                ? PlatePointDistanceM : PlateSpotDistanceM;
+            return rangeM < 1.5 * usual ? PlateShortRangeShare * rangeM : usual;
+        }
 
         /// <summary>
         /// The side of the plate at <paramref name="distanceM"/> in front of the light, metres: a

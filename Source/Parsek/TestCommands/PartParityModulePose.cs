@@ -180,6 +180,12 @@ namespace Parsek.TestCommands
                         break;
                     }
                     if (string.IsNullOrEmpty(m.Text(pose.transformField))) continue;
+                    // A choice made at the part's own menu has no action to press; in-game cells cover it.
+                    if (pose.IsChoice)
+                    {
+                        excluded.Add(new KeyValuePair<PartParityStateModule, string>(m, PartParityStateRules.ExcludeNoControl));
+                        continue;
+                    }
                     if (!Stands(part, m, pose.transformField, pose.fromField, pose.toField))
                     {
                         excluded.Add(new KeyValuePair<PartParityStateModule, string>(m, PartParityStateRules.ExcludeNoPose));

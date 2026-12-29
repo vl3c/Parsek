@@ -99,6 +99,9 @@ namespace Parsek
         /// replay plants them again (todo LOOP-REPLAY-REPLANTS-REMOVED-FLAG), saved in the PARSEK
         /// node.</summary>
         RemovedReplayFlags,
+        /// <summary><c>AwayDriveLog</c>: the drives ships made while unloaded (BonVoyage) that no
+        /// recording shows yet, saved in the PARSEK node.</summary>
+        AwayDrives,
         /// <summary><c>RescueAcceptDeferrals</c>: the rescue contracts a contract rebuild re-activated
         /// in Flight or an editor, whose stranded vessel waits for the next Space Center or Tracking
         /// Station visit (todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS), saved in the PARSEK
@@ -582,6 +585,7 @@ namespace Parsek
                 case LoadStateCategory.LedgerHeldWindow:
                 case LoadStateCategory.PlaybackReplayScope:
                 case LoadStateCategory.RemovedReplayFlags:
+                case LoadStateCategory.AwayDrives:
                 case LoadStateCategory.RescueAcceptDeferrals:
                     return true;
                 case LoadStateCategory.UntaggedLedgerRowsAfterCutoff:
@@ -655,6 +659,7 @@ namespace Parsek
                 case LoadStateCategory.LedgerHeldWindow: return DecideLedgerHeldWindow(kind);
                 case LoadStateCategory.PlaybackReplayScope: return DecidePlaybackReplayScope(kind);
                 case LoadStateCategory.RemovedReplayFlags: return DecideRemovedReplayFlags(kind);
+                case LoadStateCategory.AwayDrives: return DecideAwayDrives(kind);
                 case LoadStateCategory.RescueAcceptDeferrals: return DecideRescueAcceptDeferrals(kind);
                 case LoadStateCategory.UnrecordedDepartures: return DecideUnrecordedDepartures(kind);
                 case LoadStateCategory.RestoredWorldCarry: return DecideRestoredWorldCarry(kind);
@@ -1437,6 +1442,34 @@ namespace Parsek
                 case LoadKind.QuickloadFlight:
                 case LoadKind.InSessionOther:
                     return Today(LoadReconcileAction.ReconcileAtCutoff, RemovedReplayFlagsReconcile);
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string AwayDrivesReconcile =
+            "AwayDriveLog is static memory, kept across the load; ParsekScenario.ReconcileAwayDrivesAtLoad then "
+            + "drops every point after the loaded world's UT: that world's ships stand where they were then and "
+            + "drive the stretch again";
+
+        // World state like the removed flags, and with the same rule: the save's copy on a cold
+        // load, memory's up to the loaded world's UT on every other.
+        private static LoadReconcileDecision DecideAwayDrives(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save,
+                        "ParsekScenario.LoadAwayDrives -> AwayDriveLog.LoadFrom installs the loaded node's AWAY_DRIVES: "
+                        + "what the ships of the save's world drove since their last recording");
+                case LoadKind.PlainRewind:
+                case LoadKind.ReFlyStart:
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.ReconcileAtCutoff, AwayDrivesReconcile);
+                // Consumed in the prologue, before the revert detector: one cell for all three.
+                case LoadKind.StockRevert:
+                case LoadKind.QuickloadFlight:
+                case LoadKind.InSessionOther:
+                    return Today(LoadReconcileAction.ReconcileAtCutoff, AwayDrivesReconcile);
             }
             throw UnknownKind(kind);
         }
