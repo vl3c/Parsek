@@ -9,11 +9,11 @@ id = "GEN-4-bluedog-apollo-pod"
 #
 # THE SHIP: 31 parts, 21 of them Bluedog's, 52.4 t: the Apollo pod with a Gemini escape tower,
 # an RD-180 core with four SR19 solid boosters, an LR91 upper stage, stock tanks and chutes.
-# Delta-v: boosters and core 2488 m/s, upper stage 2679 in vacuum; about 1300 to 1500 m/s
-# should be left in orbit. It lies in the host save as `Ships/VAB/GEN-4.craft` and is KEPT,
-# never made again: the tool's answer to a seed hangs on the number of CPU cores and on the
-# part models it finds (seed 5, crew 1, 4 boosters, margin 0.8, engines, boosters, pod, tower
-# and decouplers from Bluedog Design Bureau, less the decouplers named below).
+# Delta-v: boosters and core 2488 m/s, upper stage 2679 in vacuum; 1962 m/s were left in orbit
+# on its first flight. It lies in the host save as `Ships/VAB/GEN-4.craft` and is KEPT, never
+# made again: the tool's answer to a seed hangs on the number of CPU cores and on the part
+# models it finds (seed 5, crew 1, 4 boosters, margin 0.8, engines, boosters, pod, tower and
+# decouplers from Bluedog Design Bureau, less the decouplers named below).
 #
 # THE ESCAPE TOWER GOES right after the upper stage lights. MechJeb counts it as a separation
 # motor (fixed throttle, on the decoupler of its own stage, and `ActivatesEvenIfDisconnected`,
@@ -46,14 +46,18 @@ id = "GEN-4-bluedog-apollo-pod"
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse: no lane flies this ship, and the ship is
 # the point. (2) the waits are keyed on the replay's start and the flight's own mark. (3) park
 # dwell 30 game s, LABX-1's; 8 s at 1x for the picture. (4) burns at MechJeb's own pace, the
-# replay at up to 10x. (5) no b5 coast. (6) retry `none`. (7) the count window is wide until
-# the first flight. (8) tier operator until a p50 exists. (9) flight_efficiency.py owed. NEVER
-# FLOWN.
+# replay at up to 10x. (5) no b5 coast. (6) retry `none`. (7) the count is pinned to the
+# 2026-12-29 flight's 16: the ship and seven dropped pieces, each cut in two where it leaves
+# the air. (8) tier operator until a p50 exists; that flight took 518 s. (9) of its 371 game s
+# of mission, 337 were the climb and 30 the park dwell; nothing to save. LIVE-PROVEN
+# 2026-12-29 (run `2026-12-29_1418`, main f031ecb03a, PASS on this ship's first flight): orbit
+# 105.8 x 93.7 km, 1962 m/s left, 31/31 parts on the replay. The pictures show the whole ship
+# in the climb and the same upper stage and pod in orbit as in the real flight.
 # =====================================================================================
 tier = "operator"
 description = "Generated ship 4 of 6: Bluedog Design Bureau ship with four solid boosters and an escape tower (31 parts) flies to a 100 km orbit under MechJeb, is recorded and committed, and its replay is watched from the pad to the orbit with every part drawn."
 instanceProfile = "modded-bluedog"
-tags = ["GEN", "generated-ship", "rewatch", "ghost-visual", "mechjeb", "screenshots", "modded-bluedog"]
+tags = ["GEN", "generated-ship", "rewatch", "ghost-visual", "mechjeb", "screenshots", "flown", "modded-bluedog"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-forge-base"
@@ -126,13 +130,13 @@ minSafePeriapsisMeters      = 75000
 allowedAnomalies = []
 
 [expectations.recordings]
-# The ship plus its dropped stages; to be pinned from the first flight.
-count = { min = 2, max = 30 }
+# Measured on this ship's first flight: the ship and seven dropped pieces, each cut in two where it leaves the air.
+count = { min = 16, max = 16 }
 
 [expectations.logContracts]
 required = [
   # The stages the flight dropped, on the recorder's side.
-  "(?s)(?:\\[Recorder\\] Part event: Decoupled '.*?){5}",
+  "(?s)(?:\\[Recorder\\] Part event: Decoupled '.*?){7}",
   "Silent full-fidelity auto-commit \\(scene-exit\\): tree='.+' recordings=[1-9][0-9]*",
   # The whole ship is drawn.
   "(?s)\\[Rewatch\\] Rewinding mission=.*?\\[GhostVisual\\] Ghost built: 31/31 parts with visuals",
