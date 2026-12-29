@@ -2683,8 +2683,9 @@ stock's do (decompiled `ModelMultiParticleFX.OnEvent`, `PrefabParticleFX.OnEvent
 power 0 only stops emitting). They are cleared in the same frame when the replay is no longer where they
 hang or the part is no longer there: the clock jumps (back, or more than 1 s in one step), the stop is
 more than 1 s old when it is applied, a loop starts again, the effects are hidden or too far away, the part
-is decoupled or destroyed, or the next recording of the ship takes the ghost over. A Waterfall plume dies
-down by its own rule. Not covered by a pair capture, which measures a burning part; lane PP-173 counts the
+is decoupled or destroyed, or the next recording of the ship takes the ghost over. The puffs of a nozzle left
+out while its block fires on end by their own lifetime even over a jump, like those of the nozzles that
+still fire. A Waterfall plume dies down by its own rule. Not covered by a pair capture, which measures a burning part; lane PP-173 counts the
 particles of both sides after the stop.
 
 F2 as built (2026-11-23, no behaviour change, IL proofs in `<umbrella>/logs/refactor/p8-f2/`):
