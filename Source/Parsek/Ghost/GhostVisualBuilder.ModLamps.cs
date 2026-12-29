@@ -34,11 +34,18 @@ namespace Parsek
                 bool numbered = ModPartLamps.IsLampModule(names[m], partName);
                 if (!numbered && (m != lookLamp || m != stockLamp)) continue;
                 PartModule module = prefab.Modules[m];
-                ConfigNode saved = FindModuleNode(partNode, names[m], CountNamed(names, names[m], m));
+                int sameBefore = CountNamed(names, names[m], m);
+                ConfigNode saved = FindModuleNode(partNode, names[m], sameBefore);
+                ModPartModuleTable.TryGetRow(names[m], ModPartStateFamily.Lamp, out ModPartModuleRow row);
                 ModLampGhostInfo info = module is ModuleLight light
                     ? BuildModuleLightLamp(light, saved, modelRoot, modelNode, cloneMap, ref sharedLens)
                     : names[m] == ModPartModuleTable.NavLightModuleName
                         ? BuildNavLamp(module, saved, partRoot, modelRoot, cloneMap)
+                        : row?.clipField != null
+                        ? BuildClipLamp(prefab, module, row, saved, FindModuleNode(prefab.partInfo?.partConfig, names[m], sameBefore),
+                            modelRoot, modelNode, cloneMap)
+                        : names[m] == ModPartModuleTable.StatusLight
+                        ? BuildStatusLamp(module, modelRoot, cloneMap)
                         : IsColorChangerName(names[m])
                             ? BuildColorChangerLamp(module, names.Take(m + 1).Count(IsColorChangerName),
                                 m == lookLamp ? prefab.Modules[lookModule] : null, modelRoot, modelNode, cloneMap, colorChangers)
@@ -101,6 +108,108 @@ namespace Parsek
             info.glow = lens;
             return info;
         }
+
+        /// <summary>
+        /// A lamp a clip lights (Wild Blue's <c>WBILight</c> and <c>MOLEModuleLight</c>, or a stock
+        /// animation). A Wild Blue module gives every light of the part the player's colour and strength;
+        /// its clip then runs and leaves the lights it brightens at its own end.
+        /// </summary>
+        private static ModLampGhostInfo BuildClipLamp(
+            Part prefab, PartModule module, ModPartModuleRow row, ConfigNode saved, ConfigNode config, Transform modelRoot,
+            Transform modelNode, Dictionary<Transform, Transform> cloneMap)
+        {
+            ModClipSamples clip = GetModClipSamples(modelRoot, ProceduralPartCopy.CacheName(prefab),
+                ModPartMember.ReadText(module, row.clipField));
+            bool chosen = TryReadLampChoice(module, saved, config, out Color color, out float strength);
+            var info = new ModLampGhostInfo
+            {
+                lights = new List<Light>(), onIntensities = new List<float>(), clipSeconds = clip?.seconds ?? 0f,
+            };
+            Light[] sources = modelRoot.GetComponentsInChildren<Light>(true);
+            for (int i = 0; i < sources.Length; i++)
+            {
+                float lit = strength;
+                if (clip != null && clip.lights.TryGetValue(i, out float atEnd)) lit = atEnd;
+                else if (!chosen) continue;
+                if (lit <= 0f) continue;
+                Light light = CopyLampLight(sources[i], modelRoot, modelNode, cloneMap);
+                if (chosen) light.color = color;
+                info.lights.Add(light);
+                info.onIntensities.Add(lit);
+            }
+            info.glow = BuildClipGlow(clip, chosen ? ModPartMember.ReadText(module, "colorPanelName") : null, color,
+                modelRoot, modelNode, cloneMap);
+            return info;
+        }
+
+        /// <summary>Pure over the module and its nodes: the colour and the strength of a Wild Blue lamp. False
+        /// for a module that has no colour to choose.</summary>
+        internal static bool TryReadLampChoice(
+            object module, ConfigNode saved, ConfigNode config, out Color color, out float strength)
+        {
+            color = Color.white;
+            strength = 0f;
+            if (!TryReadSaved(saved, module, "red", out float red) || !TryReadSaved(saved, module, "green", out float green)
+                || !TryReadSaved(saved, module, "blue", out float blue)) return false;
+            color = new Color(red, green, blue, 1f);
+            // WBILight keeps the config's intensity in a field it does not save, and has no light without one.
+            TryReadSaved(config, module, "intensity", out float intensity);
+            // -1: a level nobody has set.
+            bool levelSet = TryReadSaved(saved, module, "level", out float level) && level >= 0f;
+            strength = intensity * (levelSet ? level : 1f);
+            return true;
+        }
+
+        /// <summary>The surfaces a lamp's clip lights, from the clip's start to its end. The panel the module
+        /// names takes the lamp's colour.</summary>
+        private static ModLampGlow BuildClipGlow(
+            ModClipSamples clip, string colorPanel, Color color, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap)
+        {
+            var materials = new List<ColorChangerMaterialState>();
+            var owned = new HashSet<Material>();
+            Renderer[] renderers = modelRoot.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; clip != null && i < clip.colors.Count; i++)
+            {
+                ModClipTrack track = clip.colors[i];
+                Color dark = track.colors[0], lit = track.colors[track.colors.Length - 1];
+                if (track.property != "_EmissiveColor" || !IsAnimatedColor(dark, lit)) continue;
+                Material material = OwnModClipMaterial(track, modelRoot, modelNode, cloneMap, owned, ref renderers);
+                if (material == null) continue;
+                if (!string.IsNullOrEmpty(colorPanel) && renderers[track.index].name == colorPanel)
+                {
+                    dark = new Color(color.r, color.g, color.b, dark.a);
+                    lit = new Color(color.r, color.g, color.b, lit.a);
+                }
+                materials.Add(new ColorChangerMaterialState { material = material, offColor = dark, onColor = lit });
+            }
+            return materials.Count > 0 ? new ModLampGlow { materials = materials } : null;
+        }
+
+        /// <summary>A stock status light (<c>ModuleStatusLight.OnStart</c>, decompiled): the lens it names,
+        /// in its two colours. The parts of its row have no Unity light.</summary>
+        private static ModLampGhostInfo BuildStatusLamp(
+            PartModule module, Transform modelRoot, Dictionary<Transform, Transform> cloneMap)
+        {
+            string property = ModPartMember.ReadText(module, "lightMatPropertyName");
+            Color off = HtmlColor(ModPartMember.ReadText(module, "colorOff")), on = HtmlColor(ModPartMember.ReadText(module, "colorOn"));
+            List<Material> materials = CloneFirstMaterialOfNamedRenderer(modelRoot, cloneMap,
+                ModPartMember.ReadText(module, "lightMeshRendererName"), property, fallbackToFirstRenderer: false);
+            return new ModLampGhostInfo
+            {
+                lights = new List<Light>(), onIntensities = new List<float>(),
+                glow = materials == null ? null : new ModLampGlow
+                {
+                    property = property, materials = materials.ConvertAll(material => new ColorChangerMaterialState
+                    {
+                        material = material, offColor = off, onColor = on,
+                    }),
+                },
+            };
+        }
+
+        private static Color HtmlColor(string text)
+            => ColorUtility.TryParseHtmlString(text, out Color color) ? color : default(Color);
 
         /// <summary>The ghost's copy of a model's light, off.</summary>
         private static Light CopyLampLight(
