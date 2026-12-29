@@ -97,7 +97,7 @@ namespace Parsek.Tests
             // What the baseline would cost: its revert is a load the visit's gate answers by leaving.
             Assert.Equal(RewatchSceneLoadVerdict.RefuseAndLeave, RewatchDecisions.DecideSceneLoad(
                 RewatchState.Watching, ownLoad: false, destinationIsMainMenu: false,
-                mainMenuOpen: false, flightStartGaveUp: false));
+                mainMenuOpen: false, flightStartGaveUp: false, returnsOwnDestination: false));
             Assert.False(InGameTestRunner.ShouldRunFinalBatchRestore(
                 hasInMemoryBaseline: false, stateDirtySinceLastRestore: true, restoreAlreadyFailedAndAborted: false));
         }

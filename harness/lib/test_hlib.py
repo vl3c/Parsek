@@ -15848,6 +15848,10 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-28-rewatch-while-a-route-runs",
         # A whole Mun mission watched to its own end: the save comes back as it was.
         "MRW-29-whole-mun-mission-to-its-end",
+        # The rewatch's own loads held back as a transition mod does: the save comes back each time.
+        "MRW-33-rewatch-held-scene-loads",
+        # The held flight scene comes up after the put-back: the career stays as it was.
+        "MRW-34-rewatch-late-flight-scene",
         # ] and [ over four released probes, one of them coasting: the save comes back as it was.
         "MRW-30-probe-carrier-rewatched",
         # A tug's mission through its dock with a station held back: the save comes back as it was.
@@ -21691,10 +21695,13 @@ class RewatchSourceSyncTests(unittest.TestCase):
         arr = StockScreenSourceSyncTests._cs_string_array
         self.assertIn('internal const string Verb = "%s";' % hlib.REWATCH_VERB, text)
         self.assertEqual(list(hlib.REWATCH_ARG_KEYS),
-                         ["op", "tree", "check", "target", "to", "row", "ut", "show", "await", "vessel"])
-        self.assertIn("{ OpKey, TreeKey, CheckKey, TargetKey, ToKey, RowKey, UtKey, ShowKey, AwaitKey, VesselKey };",
+                         ["op", "tree", "check", "target", "to", "row", "ut", "show", "await", "vessel", "hold"])
+        self.assertIn("{ OpKey, TreeKey, CheckKey, TargetKey, ToKey, RowKey, UtKey, ShowKey, AwaitKey, VesselKey, HoldKey };",
                       text)
         self.assertIn('internal const string VesselKey = "%s";' % hlib.REWATCH_VESSEL_KEY, text)
+        self.assertIn('internal const string HoldKey = "%s";' % hlib.REWATCH_HOLD_KEY, text)
+        self.assertEqual(list(hlib.REWATCH_HOLD_VALUES), arr(text, "HoldValues"))
+        self.assertIn('HoldInvalidReason = "%s";' % hlib.REWATCH_HOLD_INVALID_REASON, text)
         self.assertIn('VesselNotFoundReason = "%s";' % hlib.REWATCH_VESSEL_NOT_FOUND_REASON, text)
         self.assertIn('VesselAmbiguousReason = "%s";' % hlib.REWATCH_VESSEL_AMBIGUOUS_REASON, text)
         self.assertIn('internal const string AwaitKey = "%s";' % hlib.REWATCH_AWAIT_KEY, text)
@@ -21792,6 +21799,8 @@ class RewatchSourceSyncTests(unittest.TestCase):
         v = hlib.validate_rewatch_step
         self.assertEqual([], v(0, {"op": "start", "tree": "latest"}))
         self.assertEqual([], v(0, {"op": "start", "tree": "name:Mun Express"}))
+        for hold in hlib.REWATCH_HOLD_VALUES:
+            self.assertEqual([], v(0, {"op": "start", "tree": "latest", "hold": hold}))
         self.assertEqual([], v(0, {"op": "start", "tree": "${c0.tree0}"}))
         self.assertEqual([], v(0, {"op": "stop"}))
         self.assertEqual([], v(0, {"op": "status"}))
@@ -21837,6 +21846,11 @@ class RewatchSourceSyncTests(unittest.TestCase):
             ({"op": "jump", "ut": "1234.5", "vessel": "Probe"}, "arg-unread"),
             ({"op": "jump", "to": "last", "vessel": " "}, "vessel-not-found"),
             ({"op": "jump", "to": "last", "vessel": True}, "vessel-not-found"),
+            ({"op": "start", "tree": "latest", "hold": "Repeat"}, "hold-invalid"),
+            ({"op": "start", "tree": "latest", "hold": True}, "hold-invalid"),
+            ({"op": "stop", "hold": "return"}, "arg-unread"),
+            ({"op": "jump", "to": "last", "hold": "drop"}, "arg-unread"),
+            ({"op": "jumpstop", "hold": "drop"}, "arg-unread"),
         ]
         self.assertEqual([], v(0, {"op": "jump", "to": "last", "vessel": "GS1 Auto-Chute Booster Probe"}))
         self.assertEqual([], v(0, {"op": "jump", "to": "next", "vessel": "Probe", "await": "arrive"}))

@@ -21,6 +21,25 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~REWATCH-HELD-SCENE-LOAD: a Mission Rewatch does not start when another mod holds its scene load back~~ [FILED 2026-12-29 from reading Seamless 1.4; rewatch, mod compatibility, high; FIXED 2026-12-29, waits for the flights of MRW-33 and MRW-34]
+
+- What the player saw: the Space Center stood still after Rewatch, and about five minutes later the save was put back. Any mod that refuses the first `HighLogic.LoadScene` and repeats it later does this; Parsek refused the repeat as a foreign load.
+- Fixed: the flight start waits for the repeat, survives a save made meanwhile, and gives up only after the 300 s it already had. The return asks for its load again until it goes through. `design-mission-rewatch.md` 6.1 and 11.23.
+- Found on the way and fixed with it: while a rewatch returned, any scene load was let through, not only the return's own.
+
+---
+
+## SEAMLESS-HELD-SCENE-LOADS: four more things go wrong with the mod Seamless [FILED 2026-12-29 from reading Seamless 1.4 (github.com/S4mpsa/ksp-seamless); mod compatibility, medium; owner go 2026-12-29, in work after REWATCH-HELD-SCENE-LOAD]
+
+Seamless holds nearly every scene load for seconds and repeats it, so whatever Parsek ties to the frame of the click misses. Read in both sources, nothing flown.
+
+1. Leaving a flight without saving keeps the flight: `NoSaveSceneExit` matches the frame of the click only.
+2. The Merge / Discard question after a Re-Fly stands behind the mod's transition for up to 120 s.
+3. Seamless switches to a far ship in place, without a scene load; the recorder may go on with the old ship (inferred).
+4. A Fly click loses its link to the ship's recording when the load comes late.
+
+---
+
 ## ~~DOCKING-PORT-TURNS: ships turned at a docking port stayed unturned on the replay~~ [owner request 2026-12-28: "make sure we correctly record the stock docking port rotation"; ghosts, medium; DONE 2026-12-28, lanes PP-119 and NCF-4 green]
 
 - KSP 1.12 turns two docked ships against each other at the port (`ModuleDockingNode`: Rotation Locked off, then the angle). It moves the parts, never a servo, so no recorder saw it: the replay kept the ships as they stood when that recording began.
