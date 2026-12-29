@@ -192,7 +192,8 @@ namespace Parsek.Tests
         public void TheEndAtTheParentStaysWithTheParentAndTheRingsStandBetween()
         {
             Quaternion bend = Turn(24f, new Vector3(1f, 0f, 0.4f));
-            Quaternion first = HitchBend.EndRotation(bend, 0, 0), second = HitchBend.EndRotation(bend, 1, 0);
+            Quaternion first = HitchBend.EndRotation(bend, Quaternion.identity, 0, 0),
+                second = HitchBend.EndRotation(bend, Quaternion.identity, 1, 0);
             // The part is turned by the bend against the parent, so the mesh is turned back by as much.
             Assert.Equal(0f, DegreesBetween(bend * first, Quaternion.identity), 0.01f);
             Assert.Equal(0f, DegreesBetween(second, Quaternion.identity), 0.01f);
@@ -202,6 +203,14 @@ namespace Parsek.Tests
             Assert.InRange(DegreesBetween(first, HitchBend.Between(first, second, 0.143f)), 3f, 4f);
             Assert.Equal(0f, DegreesBetween(half, HitchBend.Between(first,
                 new Quaternion(-second.x, -second.y, -second.z, -second.w), 0.5f)), 0.05f);
+        }
+
+        [Fact]
+        public void ABendLeftAtTheOtherEndByADockStaysThere()
+        {
+            Quaternion left = Turn(9f, new Vector3(0f, 0f, 1f));
+            Assert.Equal(0f, DegreesBetween(left * HitchBend.EndRotation(Turn(20f, Vector3.right), left, 0, 1),
+                Quaternion.identity), 0.01f);
         }
 
         // ------------------------------------------------------------------ what the events mean
@@ -221,9 +230,13 @@ namespace Parsek.Tests
                 Assert.False(SwitchSegmentNoOpClassifier.IsMeaningfulPartEvent(Event(type, c, 10f)));
                 Assert.True(RecordingOptimizer.IsInertPartEventForTailTrim(Event(type, c, 10f)));
             }
+            var settled = new Recording { RecordingId = "hitch", PartEvents = new List<PartEvent> { Event(type, 0, 10f) } };
+            Assert.False(GhostingTriggerClassifier.ChangesTheVessel(settled));
             PartEvent port = Event(type, 0, 10f);
             port.moduleIndex = JointTurn.PortJointBase;
             Assert.False(RecordingOptimizer.IsInertPartEventForTailTrim(port));
+            settled.PartEvents.Add(port);
+            Assert.True(GhostingTriggerClassifier.ChangesTheVessel(settled));
         }
 
         [Fact]

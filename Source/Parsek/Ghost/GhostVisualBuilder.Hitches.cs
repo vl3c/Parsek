@@ -20,6 +20,8 @@ namespace Parsek
         public float[] ringShares = new float[0];
         /// <summary>The bend now shown, in degrees.</summary>
         public Vector3 bend;
+        /// <summary>The bend saved for the end away from the parent, which never changes in flight.</summary>
+        public Quaternion otherEnd = Quaternion.identity;
 
         /// <summary>As the mod's two modules do each frame: the ends against the part, then the rings.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -28,8 +30,9 @@ namespace Parsek
             if (part == null) return;
             Quaternion own = part.rotation, turned = HitchBend.ToRotation(bend);
             for (int e = 0; e < ends.Length; e++)
-                if (ends[e] != null) ends[e].rotation = own * HitchBend.EndRotation(turned, e, parentEnd);
-            Quaternion first = HitchBend.EndRotation(turned, 0, parentEnd), second = HitchBend.EndRotation(turned, 1, parentEnd);
+                if (ends[e] != null) ends[e].rotation = own * HitchBend.EndRotation(turned, otherEnd, e, parentEnd);
+            Quaternion first = HitchBend.EndRotation(turned, otherEnd, 0, parentEnd);
+            Quaternion second = HitchBend.EndRotation(turned, otherEnd, 1, parentEnd);
             for (int r = 0; r < rings.Length; r++)
                 if (rings[r] != null) rings[r].rotation = own * HitchBend.Between(first, second, ringShares[r]);
         }
@@ -50,18 +53,25 @@ namespace Parsek
                 Part prefab = ResolveAvailablePart(TryExtractPartName(node.GetValue("name")))?.partPrefab;
                 Transform part = FindGhostPartTransform(build.root, pid);
                 PartModule module = prefab != null ? FindModule(prefab, HitchBend.ModuleName) : null;
-                if (module == null || part == null) continue;
+                if (module == null || part == null)
+                {
+                    LogHitch(build, pid, module == null ? "no part prefab" : "part not drawn");
+                    continue;
+                }
                 TryGetModuleStringField(module, HitchBend.NodesField, out string nodes);
                 int parentEnd = JointTurn.HitchParentEnd(node, index, nodes);
                 // The mod leaves a hitch without a parent stiff, and straightens it.
-                if (parentEnd < 0) continue;
+                if (parentEnd < 0)
+                {
+                    LogHitch(build, pid, "neither end hangs on the parent");
+                    continue;
+                }
 
                 var hitch = new HitchGhostInfo { part = part, parentEnd = parentEnd };
                 FindHitchMeshes(prefab, module, hitch);
-                if (!TryParseQuaternion(FindSavedModule(node, HitchBend.ModuleName, 0)
-                        ?.GetValue(HitchBend.BendFields[parentEnd]), out Quaternion saved))
-                    saved = Quaternion.identity;
-                Vector3 savedBend = HitchBend.ToVector(saved);
+                ConfigNode savedModule = FindSavedModule(node, HitchBend.ModuleName, 0);
+                Vector3 savedBend = SavedBend(savedModule, parentEnd);
+                hitch.otherEnd = HitchBend.ToRotation(SavedBend(savedModule, 1 - parentEnd));
                 hitch.bend = savedBend;
                 bool swings = false;
                 for (int c = 0; turns != null && c < HitchBend.Channels; c++)
@@ -79,6 +89,14 @@ namespace Parsek
                         hitch.bend.x, hitch.bend.y, hitch.bend.z, hitch.rings.Length, joint), 60.0);
             }
         }
+
+        private static Vector3 SavedBend(ConfigNode module, int end)
+            => TryParseQuaternion(module?.GetValue(HitchBend.BendFields[end]), out Quaternion saved)
+                ? HitchBend.ToVector(saved) : Vector3.zero;
+
+        private static void LogHitch(PendingGhostVisualBuild build, uint pid, string why)
+            => ParsekLog.VerboseRateLimited("GhostVisual", $"hitch_{build.rootName}_{pid}",
+                $"Hitch left still: pid={pid} ({why})", 60.0);
 
         /// <summary>
         /// The joint at the origin of the hitch part: a pivot that stands as the part does unbent, still

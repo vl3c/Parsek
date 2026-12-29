@@ -1957,7 +1957,7 @@ function IsIntermediateChainLink(chains, recording):
 
 *Cosmetic:* toggling lights, animations without physical effect. A mod part whose lights are an animation clip is recorded as a deploy so that the replay shows it, and counts as lights here and in the no-op check of Section 5.4 (`LightOnlyClips`, a list of parts whose clip was read to move nothing).
 
-*Observation:* switching focus to the vessel, switching focus away, camera movement, map view, recording the vessel's background trajectory, SAS mode changes, minor orbital perturbation from physics settling.
+*Observation:* switching focus to the vessel, switching focus away, camera movement, map view, recording the vessel's background trajectory, SAS mode changes, minor orbital perturbation from physics settling, a trailer hitch of Feline Utility Rovers that swings (`HitchBend`).
 
 **The dividing line:** Would removing this event from the timeline leave the vessel in a different physical state than if it had been left alone? If yes, the event triggers ghosting. If no, it does not.
 

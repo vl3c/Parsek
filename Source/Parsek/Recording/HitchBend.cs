@@ -26,6 +26,12 @@ namespace Parsek
         internal static bool IsChannel(int moduleIndex)
             => moduleIndex >= FirstChannel && moduleIndex < FirstChannel + Channels;
 
+        /// <summary>A trailer hitch that swings: the ship's own motion, never something the player did.</summary>
+        internal static bool IsSwing(PartEvent evt)
+            => IsChannel(evt.moduleIndex) && (evt.eventType == PartEventType.RoboticMotionStarted
+                || evt.eventType == PartEventType.RoboticPositionSample
+                || evt.eventType == PartEventType.RoboticMotionStopped);
+
         /// <summary>The two names of a "first, second" field of the module, as it reads them.</summary>
         internal static bool TryReadPair(string text, out string first, out string second)
         {
@@ -58,9 +64,13 @@ namespace Parsek
         }
 
         /// <summary>How the mesh of one end stands in the hitch part: the end at the parent is turned back
-        /// by the bend, so it stays with the parent; the other end stays with the part.</summary>
-        internal static Quaternion EndRotation(Quaternion bend, int end, int parentEnd)
-            => end == parentEnd ? new Quaternion(-bend.x, -bend.y, -bend.z, bend.w) : Quaternion.identity;
+        /// by the bend, so it stays with the parent. The other end stays with the part, turned back by the
+        /// bend it was saved with: none, but for a ship that docked and was re-rooted through a bent hitch.</summary>
+        internal static Quaternion EndRotation(Quaternion bend, Quaternion savedOther, int end, int parentEnd)
+        {
+            Quaternion q = end == parentEnd ? bend : savedOther;
+            return new Quaternion(-q.x, -q.y, -q.z, q.w);
+        }
 
         /// <summary>A ring of the bellows between the two ends (<c>Quaternion.Lerp</c>, as the mod).</summary>
         internal static Quaternion Between(Quaternion from, Quaternion to, float share)
