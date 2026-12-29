@@ -283,6 +283,7 @@ namespace Parsek
                     s.currentAngleDegrees = 0f;
                     s.hasAimed = false;
                     s.pivotTransform.localRotation = s.neutralRotation;
+                    RestoreSunPitch(s.pitch);
                     restored++;
                 }
             }
@@ -299,6 +300,11 @@ namespace Parsek
                     if (loop == null) continue;
                     loop.active = false;
                     loop.activeSinceUT = 0.0;
+                    if (loop.colorClip != null && loop.colorClip.writtenPosition != 0.0)
+                    {
+                        WriteModClip(loop.colorClip, 0.0);
+                        restored++;
+                    }
                     if (loop.transforms == null) continue;
                     for (int t = 0; t < loop.transforms.Count; t++)
                     {
@@ -312,7 +318,9 @@ namespace Parsek
                 }
             }
 
+            restored += RestoreConverterClips(synth);
             restored += RestoreModSpins(synth);
+            ForgetSpawnModLamps(state);
             restored += RestoreModClips(synth);
             restored += RestoreModPoses(state, synth);
 
@@ -342,6 +350,7 @@ namespace Parsek
             // the re-seed guard would freeze every drill in the scene for the whole of a sustained
             // time warp — precisely the situation a mining base is usually watched in.
             DriveConverterLoops(state, synth, currentUT);
+            DriveConverterClips(state, synth, currentUT);
             // The same shape: a pure function of the UT.
             DriveModSpins(state, synth, currentUT);
             DriveModClips(state, synth, currentUT);
@@ -390,6 +399,7 @@ namespace Parsek
 
             DriveSynthesizedGimbals(state, synth, rate, deltaSeconds);
             DriveSynthesizedControlSurfaces(state, synth, rate, deltaSeconds);
+            if (synth.modPoses != null) SteerModPoses(synth, rate, IsGhostInAtmosphere(state), deltaSeconds);
             DriveSunTracking(state, synth, deltaSeconds);
         }
 
@@ -457,10 +467,11 @@ namespace Parsek
                 if (loop == null || !loop.active) continue;
                 // The part is still folding out, and that clip owns the pieces.
                 if (loop.followsDeploy && currentUT < loop.activeSinceUT) continue;
-                if (loop.transforms == null || loop.transforms.Count == 0) continue;
+                if (loop.transforms == null || (loop.transforms.Count == 0 && loop.colorClip == null)) continue;
 
                 float phase = ComputeConverterLoopPhase(
                     currentUT, loop.activeSinceUT, loop.clipLengthSeconds);
+                if (loop.colorClip != null) WriteModClip(loop.colorClip, phase);
 
                 for (int t = 0; t < loop.transforms.Count; t++)
                 {
@@ -1272,6 +1283,7 @@ namespace Parsek
                     // the same frame and make the retract judder. Drop the bookkeeping and let S2
                     // own the transform; the ease-back below is only for a panel that is stowed
                     // and static, where nothing else is writing it.
+                    ReleaseSunPitch(s.pitch);
                     if (IsDeployableTransitionRunningForTracker(state, s))
                     {
                         s.currentAngleDegrees = 0f;
@@ -1348,14 +1360,16 @@ namespace Parsek
                             "the pivot axis (a legitimate hold); a near-zero referencePerp is a " +
                             "frame bug", 30.0);
                     }
+                    DriveSunPitch(s, toSun, 0f, deltaSeconds);
                     continue;
                 }
 
                 s.currentAngleDegrees = SlewTowardDegrees(
-                    s.currentAngleDegrees, WithAlignmentOffset(aim, s.alignmentOffsetDegrees),
+                    s.currentAngleDegrees, WithAlignmentOffset(aim, StockTrackingOffset(s)),
                     SunTrackingSlewDegPerSec, deltaSeconds);
                 s.hasAimed = true;
                 ApplySunTrackingAngle(s);
+                DriveSunPitch(s, toSun, aim - s.currentAngleDegrees, deltaSeconds);
             }
         }
 
@@ -1382,6 +1396,19 @@ namespace Parsek
             while (angle < -180f) angle += 360f;
             return angle;
         }
+
+        /// <summary>
+        /// Pure: the angle off the target a tracker comes to rest at: the module's own offset, plus half
+        /// a turn on a pivot whose model is mirrored along local x. Stock takes the target's position
+        /// with <c>Transform.InverseTransformPoint</c>, which divides by the scale, and turns the pivot
+        /// by <c>Atan2(x, z)</c> each frame (decompiled <c>ModuleDeployablePart.CalculateTracking</c>):
+        /// with x mirrored every turn goes away from the target until the pivot points straight away
+        /// from it (Heat Control's largest folding conformal radiator, whose model is scaled by -0.122).
+        /// Exact when x and z are both mirrored, or when the module has no offset of its own; with only
+        /// one of the two mirrored an own offset would count the other way round (no known part).
+        /// </summary>
+        internal static float StockTrackingOffset(SunTrackingGhostInfo s)
+            => s.alignmentOffsetDegrees + (s.mirrored ? 180f : 0f);
 
         private static void ApplySunTrackingAngle(SunTrackingGhostInfo s)
         {

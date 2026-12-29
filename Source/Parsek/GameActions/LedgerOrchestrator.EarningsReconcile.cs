@@ -46,6 +46,17 @@ namespace Parsek
             double startUT, double endUT,
             string recordingId = null)
         {
+            WarnOnEarningsWindowMismatches(MeasureEarningsWindow(events, newActions, startUT, endUT, recordingId));
+        }
+
+        /// <summary>The two sides of <see cref="ReconcileEarningsWindow"/> for one recording, not yet
+        /// compared; null when no resource is tracked.</summary>
+        private static EarningsWindowCheck MeasureEarningsWindow(
+            IReadOnlyList<GameStateEvent> events,
+            List<GameAction> newActions,
+            double startUT, double endUT,
+            string recordingId)
+        {
             PostWalkActionReconciler.GetResourceTrackingAvailability(
                 out bool fundsTracked,
                 out bool scienceTracked,
@@ -54,7 +65,7 @@ namespace Parsek
             {
                 PostWalkActionReconciler.LogReconcileSkippedOnce("earnings-window", "Earnings reconcile",
                     fundsTracked, scienceTracked, repTracked);
-                return;
+                return null;
             }
 
             // [ERS-exempt] The ledger slice is read raw on purpose: the question this
@@ -94,16 +105,92 @@ namespace Parsek
                 ref emittedDeltas, newActions, events, ledgerActions, startUT, endUT, recordingId);
 
             LogEarningsWindowActionSummary(emittedDeltas, startUT, endUT);
-            WarnOnEarningsWindowMismatches(
-                storeDeltas,
-                emittedDeltas,
-                events,
-                startUT,
-                endUT,
-                recordingId,
-                fundsTracked,
-                scienceTracked,
-                repTracked);
+            return new EarningsWindowCheck
+            {
+                Events = events,
+                RecordingId = recordingId,
+                StartUT = startUT,
+                EndUT = endUT,
+                Store = storeDeltas,
+                Emitted = emittedDeltas,
+                FundsOff = fundsTracked ? OffBy(storeDeltas.DroppedFundsDelta - emittedDeltas.EmittedFundsDelta, EarningsWindowFundsTolerance) : 0.0,
+                RepOff = repTracked ? OffBy(storeDeltas.DroppedRepDelta - emittedDeltas.EmittedRepDelta, EarningsWindowRepTolerance) : 0.0,
+                SciOff = scienceTracked ? OffBy(storeDeltas.DroppedSciDelta - emittedDeltas.EmittedSciDelta, EarningsWindowSciTolerance) : 0.0,
+            };
+        }
+
+        private const double EarningsWindowFundsTolerance = 1.0; // rounding
+        private const double EarningsWindowSciTolerance = 0.1f;
+
+        private static double OffBy(double difference, double tolerance)
+            => Math.Abs(difference) > tolerance ? difference : 0.0;
+
+        /// <summary>One recording's side by side of what stock paid and what the ledger credits.
+        /// The <c>*Off</c> values are the differences past the tolerance, 0 when the sides agree.</summary>
+        private sealed class EarningsWindowCheck
+        {
+            public IReadOnlyList<GameStateEvent> Events;
+            public string RecordingId;
+            public double StartUT, EndUT;
+            public EarningsWindowStoreDeltas Store;
+            public EarningsWindowEmittedDeltas Emitted;
+            public double FundsOff, RepOff, SciOff;
+        }
+
+        /// <summary>
+        /// The post-walk check of a tree commit's recordings. An optimizer cut can fall inside one
+        /// merged pay event: <see cref="GameStateStore.AddEvent"/> merges the payouts of one reason
+        /// within <see cref="GameStateStore.ResourceCoalesceEpsilon"/> under the first one's time, so
+        /// the event stays with the piece before the cut while the later award, and with it its
+        /// money (a row carries its own reward), belongs to the piece after it. The two pieces are
+        /// then off by the same amount in opposite directions; that is no missing earning. Everything
+        /// else still warns.
+        /// </summary>
+        private static void ReconcileTreeEarningsWindows(List<FiledRecordingCommit> filedCommits)
+        {
+            var checks = new List<EarningsWindowCheck>(filedCommits.Count);
+            foreach (FiledRecordingCommit filed in filedCommits)
+            {
+                EarningsWindowCheck check = MeasureEarningsWindow(
+                    filed.Events, filed.Actions, filed.StartUT, filed.EndUT, filed.RecordingId);
+                if (check != null)
+                    checks.Add(check);
+            }
+            foreach (EarningsWindowCheck before in checks)
+                foreach (EarningsWindowCheck after in checks)
+                    if (before != after && before.EndUT == after.StartUT)
+                    {
+                        SettlePayAcrossCut(before, after, GameStateEventType.FundsChanged, ref before.FundsOff, ref after.FundsOff, EarningsWindowFundsTolerance);
+                        SettlePayAcrossCut(before, after, GameStateEventType.ReputationChanged, ref before.RepOff, ref after.RepOff, EarningsWindowRepTolerance);
+                        SettlePayAcrossCut(before, after, GameStateEventType.ScienceChanged, ref before.SciOff, ref after.SciOff, EarningsWindowSciTolerance);
+                    }
+            foreach (EarningsWindowCheck check in checks)
+                WarnOnEarningsWindowMismatches(check);
+        }
+
+        // The pay lies on the piece before the cut, its award on the one after it.
+        private static void SettlePayAcrossCut(
+            EarningsWindowCheck before, EarningsWindowCheck after, GameStateEventType pool,
+            ref double beforeOff, ref double afterOff, double tolerance)
+        {
+            if (beforeOff == 0.0 || afterOff == 0.0 || Math.Abs(beforeOff + afterOff) > tolerance)
+                return;
+            double cutUT = before.EndUT;
+            bool payAtTheCut = false;
+            for (int i = 0; before.Events != null && i < before.Events.Count && !payAtTheCut; i++)
+            {
+                GameStateEvent e = before.Events[i];
+                payAtTheCut = e.eventType == pool && e.ut < cutUT
+                    && cutUT - e.ut <= GameStateStore.ResourceCoalesceEpsilon
+                    && string.Equals(e.recordingId ?? "", before.RecordingId ?? "", StringComparison.Ordinal);
+            }
+            if (!payAtTheCut)
+                return;
+            ParsekLog.Verbose(Tag,
+                $"Earnings reconciliation ({pool}): {beforeOff.ToString("R", CultureInfo.InvariantCulture)} paid just before the cut at " +
+                $"{cutUT.ToString("R", CultureInfo.InvariantCulture)} belongs to an award after it: '{before.RecordingId}' and " +
+                $"'{after.RecordingId}' agree together");
+            beforeOff = afterOff = 0.0;
         }
 
         /// <summary>
@@ -1090,36 +1177,31 @@ namespace Parsek
             }
         }
 
-        private static void WarnOnEarningsWindowMismatches(
-            EarningsWindowStoreDeltas storeDeltas,
-            EarningsWindowEmittedDeltas emittedDeltas,
-            IReadOnlyList<GameStateEvent> events,
-            double startUT,
-            double endUT,
-            string recordingId,
-            bool fundsTracked,
-            bool scienceTracked,
-            bool repTracked)
+        private static void WarnOnEarningsWindowMismatches(EarningsWindowCheck check)
         {
-            const double fundsTol = 1.0;   // 1 funds tolerance for rounding
-            const double repTol = EarningsWindowRepTolerance;
-            const double sciTol = 0.1f;
+            if (check == null)
+                return;
+            EarningsWindowStoreDeltas storeDeltas = check.Store;
+            EarningsWindowEmittedDeltas emittedDeltas = check.Emitted;
+            IReadOnlyList<GameStateEvent> events = check.Events;
+            double startUT = check.StartUT, endUT = check.EndUT;
+            string recordingId = check.RecordingId;
 
-            if (fundsTracked && Math.Abs(storeDeltas.DroppedFundsDelta - emittedDeltas.EmittedFundsDelta) > fundsTol)
+            if (check.FundsOff != 0.0)
             {
                 ParsekLog.Warn(Tag,
                     $"Earnings reconciliation (funds): store delta={PostWalkActionReconciler.FormatFixed1(storeDeltas.DroppedFundsDelta)} vs " +
                     $"ledger emitted delta={PostWalkActionReconciler.FormatFixed1(emittedDeltas.EmittedFundsDelta)} — missing earning channel? " +
                     $"window=[{PostWalkActionReconciler.FormatFixed1(startUT)},{PostWalkActionReconciler.FormatFixed1(endUT)}]");
             }
-            if (repTracked && Math.Abs(storeDeltas.DroppedRepDelta - emittedDeltas.EmittedRepDelta) > repTol)
+            if (check.RepOff != 0.0)
             {
                 ParsekLog.Warn(Tag,
                     $"Earnings reconciliation (rep): store delta={PostWalkActionReconciler.FormatFixed1(storeDeltas.DroppedRepDelta)} vs " +
                     $"ledger emitted delta={PostWalkActionReconciler.FormatFixed1(emittedDeltas.EmittedRepDelta)} — missing earning channel? " +
                     $"window=[{PostWalkActionReconciler.FormatFixed1(startUT)},{PostWalkActionReconciler.FormatFixed1(endUT)}]");
             }
-            if (scienceTracked && Math.Abs(storeDeltas.DroppedSciDelta - emittedDeltas.EmittedSciDelta) > sciTol)
+            if (check.SciOff != 0.0)
             {
                 string message =
                     $"Earnings reconciliation (sci): store delta={PostWalkActionReconciler.FormatFixed1(storeDeltas.DroppedSciDelta)} vs " +

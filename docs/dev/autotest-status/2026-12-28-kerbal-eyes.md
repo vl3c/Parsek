@@ -11,4 +11,4 @@ helmet; the two views from outside show him whole beside the pod, small, because
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| EVA-29-rewatch-through-his-eyes | operator by the calibration discipline (stock-minimal) | LIVE-PROVEN `2026-12-28_1716`. V goes from Horizon to the eyes of the watched kerbal and to Free; the view waits under the map, stays his when he takes the outside seat and gives the normal view back when he gets up | D5 eva-branch; D14 kerbin, sandbox, scene-flight |
+| EVA-29-rewatch-through-his-eyes | operator by the calibration discipline (stock-minimal) | LIVE-PROVEN `2026-12-28_1716` before step 2, its new end not flown yet. V goes from Horizon to the eyes of the watched kerbal and to Free; the view waits under the map, stays his when he takes the outside seat and goes with him when he gets up (step 2) | D5 eva-branch; D14 kerbin, sandbox, scene-flight |

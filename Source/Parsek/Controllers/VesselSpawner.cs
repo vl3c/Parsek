@@ -413,6 +413,7 @@ namespace Parsek
                 // the new vessel's persistentId is known. Only RESERVED
                 // rescues are collected — unreserved rescues have no stand-in
                 // lifecycle for the marker to suppress.
+                RemoveCrewFrozenElsewhere(spawnNode);
                 var rescuedNames = new List<string>();
                 RescueReservedMissingCrewInSnapshot(spawnNode, rescuedNames);
                 RemoveDeadCrewFromSnapshot(spawnNode);
@@ -423,6 +424,7 @@ namespace Parsek
 
                 // Remove crew that already exist on a loaded vessel (prevents duplication)
                 RemoveDuplicateCrewFromSnapshot(spawnNode);
+                PrepareFrozenCrew(spawnNode, excludeCrew, rescuedNames);
                 if (TryRefuseCrewlessEvaSpawn(spawnNode, nameSource, "SpawnAtPosition"))
                     return 0;
 
@@ -490,11 +492,13 @@ namespace Parsek
 
                 AssignSpawnedCrew(spawnNode, "SpawnAtPosition");
                 CrewFlightLogSnapshot.RestoreForSpawnLive(spawnNode, "SpawnAtPosition");
+                FrozenCrewKeeper.Restore(spawnNode, pv.vesselRef.id, pv.vesselRef.vesselName, "SpawnAtPosition");
 
                 GameEvents.onNewVesselCreated.Fire(pv.vesselRef);
                 ContractVesselIdentity.OnVesselSpawned(spawnNode.GetValue("pid"), pv.vesselRef.persistentId,
                     "SpawnAtPosition");
                 ScanSatProgressAdapter.Instance.OnVesselSpawned(pv.vesselRef, "SpawnAtPosition");
+                BonVoyageBridge.StartController(pv.vesselRef, "SpawnAtPosition");
 
                 // #615 P1 review (fourth pass): now that pv.vesselRef has a
                 // persistentId, mark each rescued kerbal with the new vessel's
@@ -557,29 +561,6 @@ namespace Parsek
         /// <summary>How far over the ship's lowest part position the recorded clearance may lie:
         /// room for a long tank standing on its end, whose position is its middle.</summary>
         internal const double WalkbackClearanceAboveShapeMeters = 4.0;
-
-        /// <summary>
-        /// The mask of KSP's Vessel.GetHeightFromSurface: ship parts and kerbals
-        /// (<c>LayerUtil.DefaultEquivalent</c>), the terrain with the buildings on it (layer 15)
-        /// and loose objects (layer 19). Unlike body.TerrainAltitude(), which is PQS-only, it
-        /// sees placed mesh objects. Read by <see cref="TryFindSurfaceAltitudeViaRaycast"/> only.
-        /// </summary>
-        private static int SurfaceRaycastLayerMask
-        {
-            get { return LayerUtil.DefaultEquivalent | 0x8000 | 0x80000; }
-        }
-
-        /// <summary>
-        /// Starting height above the expected surface for that raycast. We
-        /// cast downward from (startAltAboveSurface + this) to ensure the ray origin is
-        /// above any collider at the query point.
-        /// </summary>
-        private const double SurfaceRaycastOriginOffsetMeters = 1000.0;
-
-        /// <summary>
-        /// Maximum raycast distance: the ray reaches 1500 m below the altitude it is started for.
-        /// </summary>
-        private const float SurfaceRaycastMaxDistanceMeters = 2500f;
 
         /// <summary>
         /// NaN-fallback clearance for ghost playback of Landed/Splashed recordings.

@@ -64,6 +64,8 @@ phase playback-replay-scope-load
 call ParsekScenario.LoadPlaybackReplayScope
 phase removed-replay-flags-load
 call ParsekScenario.LoadRemovedReplayFlags
+phase away-drives-load
+call ParsekScenario.LoadAwayDrives
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase rewind-point-carry-over
@@ -264,6 +266,8 @@ phase playback-replay-scope-load
 call ParsekScenario.LoadPlaybackReplayScope
 phase removed-replay-flags-load
 call ParsekScenario.LoadRemovedReplayFlags
+phase away-drives-load
+call ParsekScenario.LoadAwayDrives
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase rewind-point-carry-over
@@ -291,6 +295,7 @@ call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
+call ParsekScenario.ReconcileAwayDrivesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
 phase rewind
 call ParsekScenario.HandleRewindOnLoad
@@ -377,6 +382,8 @@ phase playback-replay-scope-load
 call ParsekScenario.LoadPlaybackReplayScope
 phase removed-replay-flags-load
 call ParsekScenario.LoadRemovedReplayFlags
+phase away-drives-load
+call ParsekScenario.LoadAwayDrives
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase rewind-point-carry-over
@@ -424,6 +431,7 @@ call StockShadowTakeBack.NoteLoad
 call ParsekScenario.ResolveRowsHeldByLoadedState
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
+call ParsekScenario.ReconcileAwayDrivesAtLoad
 call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
 call LoadReconcilePolicy.Decide
@@ -559,6 +567,8 @@ phase playback-replay-scope-load
 call ParsekScenario.LoadPlaybackReplayScope
 phase removed-replay-flags-load
 call ParsekScenario.LoadRemovedReplayFlags
+phase away-drives-load
+call ParsekScenario.LoadAwayDrives
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase rewind-point-carry-over
@@ -606,6 +616,7 @@ call StockShadowTakeBack.NoteLoad
 call ParsekScenario.ResolveRowsHeldByLoadedState
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
+call ParsekScenario.ReconcileAwayDrivesAtLoad
 call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
 call LoadReconcilePolicy.Decide
@@ -744,6 +755,8 @@ phase playback-replay-scope-load
 call ParsekScenario.LoadPlaybackReplayScope
 phase removed-replay-flags-load
 call ParsekScenario.LoadRemovedReplayFlags
+phase away-drives-load
+call ParsekScenario.LoadAwayDrives
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase rewind-point-carry-over
@@ -792,6 +805,7 @@ call StockShadowTakeBack.NoteLoad
 call ParsekScenario.ResolveRowsHeldByLoadedState
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
+call ParsekScenario.ReconcileAwayDrivesAtLoad
 call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
 call LoadReconcilePolicy.Decide
@@ -943,6 +957,8 @@ phase playback-replay-scope-load
 call ParsekScenario.LoadPlaybackReplayScope
 phase removed-replay-flags-load
 call ParsekScenario.LoadRemovedReplayFlags
+phase away-drives-load
+call ParsekScenario.LoadAwayDrives
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase rewind-point-carry-over
@@ -991,6 +1007,7 @@ call StockShadowTakeBack.NoteLoad
 call ParsekScenario.ResolveRowsHeldByLoadedState
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
+call ParsekScenario.ReconcileAwayDrivesAtLoad
 call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
 call LoadReconcilePolicy.Decide
@@ -1126,6 +1143,8 @@ phase playback-replay-scope-load
 call ParsekScenario.LoadPlaybackReplayScope
 phase removed-replay-flags-load
 call ParsekScenario.LoadRemovedReplayFlags
+phase away-drives-load
+call ParsekScenario.LoadAwayDrives
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase rewind-point-carry-over
@@ -1174,6 +1193,7 @@ call StockShadowTakeBack.NoteLoad
 call ParsekScenario.ResolveRowsHeldByLoadedState
 call LiveOnlyIncome.DropAfterTimeTravelLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
+call ParsekScenario.ReconcileAwayDrivesAtLoad
 call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
 call LoadReconcilePolicy.Decide

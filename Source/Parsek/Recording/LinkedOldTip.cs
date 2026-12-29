@@ -24,6 +24,9 @@ namespace Parsek
         /// <c>SplitRuleV4.Version</c>, which is defined from it).</summary>
         internal const int SplitRuleVersion = 4;
 
+        /// <summary>The same rules with the bodies of the running game (<c>SplitRuleV4.VersionOwnBodies</c>).</summary>
+        internal const int SplitRuleVersionOwnBodies = 5;
+
         internal static bool Is(Recording rec, IEnumerable<Recording> rows)
         {
             if (!CanBeOne(rec) || rows == null)
@@ -49,7 +52,7 @@ namespace Parsek
         /// <summary>A version-4 recording with a chain id, or with an ending and a child branch point.</summary>
         internal static bool CanBeOne(Recording rec)
         {
-            return rec != null && rec.SplitRuleVersion == SplitRuleVersion
+            return rec != null && (rec.SplitRuleVersion == SplitRuleVersion || rec.SplitRuleVersion == SplitRuleVersionOwnBodies)
                 && (!string.IsNullOrEmpty(rec.ChainId) || IsSwitchLinkCandidate(rec));
         }
 

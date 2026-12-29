@@ -27,7 +27,7 @@ namespace Parsek.InGameTests
             return press;
         }
 
-        private static Vessel FindShipBeside(Vessel ship)
+        internal static Vessel FindShipBeside(Vessel ship)
         {
             foreach (Vessel v in FlightGlobals.VesselsLoaded)
                 if (v != null && v != ship && !v.packed && !v.isEVA && v.vesselType > VesselType.SpaceObject
@@ -42,7 +42,7 @@ namespace Parsek.InGameTests
             return t != null ? t.persistentId : 0u;
         }
 
-        private static string Describe()
+        internal static string Describe()
         {
             SwitchSegmentSession session = ParsekScenario.Instance != null
                 ? ParsekScenario.Instance.ActiveSwitchSegmentSession : null;
@@ -138,7 +138,7 @@ namespace Parsek.InGameTests
         private static void CaptureLine(object __instance, string value)
         {
             drawn[__instance.GetType().FullName.Replace(ReadoutPrefix, "")] = value;
-            if (CameraDrone.IsActive() && KerbalEngineerWatch.TryReadWatchedShip(out WatchedShipReadings ship))
+            if (CameraDrone.IsActive() && LentVesselFields.TryRead(out WatchedShipReadings ship))
                 worstAltitudeError = Math.Max(worstAltitudeError, Math.Abs(FlightGlobals.ActiveVessel.altitude - ship.Altitude));
         }
 

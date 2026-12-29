@@ -6,6 +6,8 @@ Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are r
 SURFACE CHANGE 2026-12-28, a kerbal's own eyes in a watch (owner request, todo KERBAL-EYES-OUTSIDE,
 `docs/dev/design-far-watch.md` 7.11): wording only. The mode label and V message of the cabin view also
 name a kerbal on EVA or in an outside seat, `[EVA, Jebediah Kerman]` and `Camera: EVA, Jebediah Kerman`.
+V stops at every kerbal in a cabin, no longer once per cabin, and the label goes with him when he moves
+(7.12): `[IVA, Bob Kerman]` becomes `[EVA, Bob Kerman]` as he climbs out. No message at such a move.
 No new window, dialog, overlay or control.
 
 SURFACE CHANGE 2026-12-27, the cargo of a supply route (owner rulings, `supply-routes-index.md` 5.4,
@@ -272,6 +274,10 @@ at `ParsekKeyBindings.TOGGLE_MENUS`), so stock draws, captures, applies and rese
 stored install-wide in `PluginData/settings.cfg`. No Parsek-drawn window, overlay, dialog or
 screen message: the window, dialog and message populations do not change. The stock Settings row
 is the owner's explicit exception to the no-new-UI-surfaces rule, not a precedent.
+
+BEHAVIOUR CHANGE 2026-12-28, the Parsek menus key beside two mods (todo KSP-TETHERS-NOT-ON-REPLAYS): a press is
+also ignored while an EVA kerbal flies outside map view and KSP Tethers clips with the same key, and in the cabin
+view when FreeIva leaves the seat with it (`ModSharedKeys`, log reason `SkipModKey`). Nothing changes without them.
 
 SURFACE CHANGE 2026-12-21, the Mission Profile's last column (owner report 2026-12-21, todo
 PROFILE-RESULT-COLUMN; owner ruling 2026-12-22 (card)): the `Orbit / result`

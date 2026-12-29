@@ -220,9 +220,8 @@ namespace Parsek.Tests
             var state = new GhostPlaybackState { heldDismountKerbalPartPid = KerbalPid };
             var tally = new GhostPartEventApplyTally();
             bool visibilityChanged = false, reentry = false, audio = false;
-            HashSet<uint> placed = null;
             GhostPlaybackLogic.ApplyOnePartEvent(tally, state, null, null, null, Decoupled(44.86), 44.87,
-                true, ref visibilityChanged, ref reentry, ref audio, ref placed);
+                true, ref visibilityChanged, ref reentry, ref audio);
             Assert.False(visibilityChanged);
             Assert.False(reentry);
             List<string> lines = tally.RenderLines(3);

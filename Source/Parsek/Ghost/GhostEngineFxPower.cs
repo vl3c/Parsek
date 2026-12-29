@@ -29,6 +29,14 @@ namespace Parsek
             this.values = values;
         }
 
+        /// <summary>The value stock ends up with when a config writes a key twice: its loader sets the field
+        /// once per value (USI's nuclear engines write two positions).</summary>
+        internal static string LastValue(ConfigNode node, string key)
+        {
+            string[] values = node.GetValues(key);
+            return values == null || values.Length == 0 ? null : values[values.Length - 1];
+        }
+
         internal static GhostFxCurve Read(ConfigNode node, string valueName, float missing = 1f)
         {
             string[] lines = node != null ? node.GetValues(valueName) : null;
@@ -83,6 +91,15 @@ namespace Parsek
             float s = u * u * (3f - 2f * u);
             return values[i] + (values[i + 1] - values[i]) * s;
         }
+
+        /// <summary>Whether it reads <paramref name="value"/> at any time.</summary>
+        internal bool IsAlways(float value)
+        {
+            if (times == null) return constant == value;
+            for (int i = 0; i < values.Length; i++)
+                if (values[i] != value) return false;
+            return values.Length > 0 || value == 0f;
+        }
     }
 
     /// <summary>The three curves and the scale of one EFFECTS particle node.</summary>
@@ -106,7 +123,7 @@ namespace Parsek
             emission = GhostFxCurve.Read(node, "emission");
             energy = GhostFxCurve.Read(node, "energy");
             speed = GhostFxCurve.Read(node, "speed");
-            if (RealChuteGhostSpecReader.TryParseVector3(node.GetValue("localScale"), out Vector3 scale))
+            if (RealChuteGhostSpecReader.TryParseVector3(GhostFxCurve.LastValue(node, "localScale"), out Vector3 scale))
                 localScale = scale;
         }
 
@@ -204,6 +221,32 @@ namespace Parsek
         internal float mach;
         /// <summary>False until the ghost's ground speed has been known once.</summary>
         internal bool machKnown;
+    }
+
+    /// <summary>The EFFECTS groups a <c>ModuleEnginesFX</c> plays while it burns; empty for any other engine.</summary>
+    internal struct GhostEngineEffectNames
+    {
+        internal string running;
+        internal string power;
+        internal string spool;
+        internal string directThrottle;
+
+        /// <summary>These names with the ones the shown B9 subtypes load into the engine whose config
+        /// node is <paramref name="module"/>, in B9's order. A name no subtype gives stays.</summary>
+        internal GhostEngineEffectNames WithSubtypeRules(List<B9ModuleSelection> selections, ConfigNode module)
+        {
+            GhostEngineEffectNames names = this;
+            if (module == null) return names;
+            foreach (B9ModuleRule rule in GhostB9Subtypes.ModuleRulesFor(
+                selections, module.GetValue("name")?.Trim(), module.GetValue))
+            {
+                names.running = rule.Data?.GetValue(GhostB9Subtypes.RunningEffectKey) ?? names.running;
+                names.power = rule.Data?.GetValue(GhostB9Subtypes.PowerEffectKey) ?? names.power;
+                names.spool = rule.Data?.GetValue(GhostB9Subtypes.SpoolEffectKey) ?? names.spool;
+                names.directThrottle = rule.Data?.GetValue(GhostB9Subtypes.DirectThrottleEffectKey) ?? names.directThrottle;
+            }
+            return names;
+        }
     }
 
     /// <summary>The stock arithmetic, as pure functions.</summary>

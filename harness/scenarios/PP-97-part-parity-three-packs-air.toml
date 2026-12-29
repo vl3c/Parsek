@@ -1,0 +1,105 @@
+schema = 1
+id = "PP-97-part-parity-three-packs-air"
+tier = "operator"
+# PART GHOST PARITY OF HEAT CONTROL, KARE, NRAP, KERBONOV AND LITHOBRAKE, IN AIR (todo HEAT-
+# CONTROL-AND-FOUR-PACKS). On the launch pad of the modded-sterling install
+# (harness/provision/profiles/modded-sterling.toml): Lithobrake's three parachutes dropped
+# half open and full, one of them with an inverted canopy, the jets of KARE and Kerbonov held
+# in air, and the parachutes through their opening. Heat Control and NRAP have nothing that
+# needs air.
+#
+# The sweep's `source=` filter is the first path segment of a part's model url. The part and
+# case counts below were read from the configs, not from a sweep, so compare the manifest's
+# case list with the packs on the first flight.
+#
+# SIZING. Six canopy cases, about 6 engines at a few throttles, three openings. A run step
+# stops itself after its `maxSeconds` and the next one resumes where it stopped; a step after
+# the sweep is done answers at once. If the last step of a label answers `done=false` the run
+# reads INVALID(parity-incomplete): add run steps, never a longer step.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
+# verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no baseline,
+# and a difference is a finding to file in docs/dev/todo-and-known-bugs.md.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: five small packs share an
+# install and each lane holds several kinds of sweep. (2) No game-time wait: the ship stands
+# on the pad. (3) The time box is the measurement. (4)/(5) No burns, no coasts. (6) `[retry]
+# policy = "none"`: a retry's `op=reset` would clear the files a reading run keeps. (7)
+# Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod install.
+# (9) flight_efficiency.py check owed after the first green flight.
+#
+# AUTHORED 2026-12-28, FLOWN 2026-12-29 (run 2026-12-29_1233): 16 pass, 6 warn.
+description = "Authored 2026-12-28, first flown 2026-12-29 (todo HEAT-CONTROL-AND-FOUR-PACKS): part ghost parity of Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies on modded-sterling: Lithobrake's parachutes half open, full and through their opening, and the jets of KARE and Kerbonov beside their Parsek ghosts in air at the pad, over 4 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-sterling"
+tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-97"]
+
+[fixture]
+saveTemplate = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Every canopy, half open and full.
+  { cmd = "PartParitySweep", args = { label = "pp97", op = "reset", contexts = "air" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp97", op = "run", source = "KARE,Kerbonov,LithobrakeExplorationTechnologies", contexts = "air", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The jets.
+  { cmd = "PartParitySweep", args = { label = "pp97fx", op = "reset", contexts = "air", fx = "all" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp97fx", op = "run", source = "KARE,Kerbonov,LithobrakeExplorationTechnologies", contexts = "air", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp97fx", op = "run", source = "KARE,Kerbonov,LithobrakeExplorationTechnologies", contexts = "air", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The canopies through their opening.
+  { cmd = "PartParitySweep", args = { label = "pp97mo", op = "reset", contexts = "air", motion = "all" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp97mo", op = "run", source = "KARE,Kerbonov,LithobrakeExplorationTechnologies", contexts = "air", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # Per label: the capture engine's run-step summary line (every control ok, no case crashed),
+  # then the seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp97 op=run ok=true label=pp97 done=(true|false) next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp97 elapsed=[0-9.]+s label=pp97 done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp97fx op=run ok=true label=pp97fx done=(true|false) next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp97fx elapsed=[0-9.]+s label=pp97fx done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp97mo op=run ok=true label=pp97mo done=(true|false) next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp97mo elapsed=[0-9.]+s label=pp97mo done=(true|false) ",
+  # The steps planned an air run of their kinds.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=air install=[1-9][0-9]* \\(",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=all contexts=air install=[1-9][0-9]* \\(",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] motion cases: motion=all contexts=air install=[1-9][0-9]* \\(",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets come to 2820 s; the rest is the slower boot of the modded install.
+budgetSeconds = 3600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

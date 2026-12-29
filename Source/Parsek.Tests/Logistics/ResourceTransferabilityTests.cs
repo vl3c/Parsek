@@ -33,6 +33,7 @@ namespace Parsek.Tests.Logistics
         public void Dispose()
         {
             ResourceTransferability.ResetForTesting();
+            EnergyResources.LookupOverrideForTesting = null;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -72,6 +73,44 @@ namespace Parsek.Tests.Logistics
             Assert.False(ResourceTransferability.IsRoutableResource(
                 "IntakeAir", out string reason));
             Assert.Equal(ResourceTransferability.ReasonAlwaysIgnored, reason);
+        }
+
+        // catches: a mod's heat or stored charge read as cargo, and the two half
+        // cases (a tank that cannot be drained, a weightless cargo) read as energy.
+        [Theory]
+        [InlineData(ResourceTransferMode.NONE, 0.0, true)]          // ThermalPower, StoredCharge, WasteHeat
+        [InlineData(ResourceTransferMode.NONE, 1e-9, true)]         // MagneticCharge
+        [InlineData(ResourceTransferMode.NONE, 0.0075, false)]      // SolidFuel
+        [InlineData(ResourceTransferMode.NONE, 0.001, false)]       // Ablator
+        [InlineData(ResourceTransferMode.PUMP, 0.0, false)]
+        [InlineData(ResourceTransferMode.PUMP, 9e-8, false)]        // Hydrogen gas
+        public void AnEnergy_WeighsNothing_AndCannotBeTransferred(
+            ResourceTransferMode transfer, double tonnesPerUnit, bool expected)
+            => Assert.Equal(expected, EnergyResources.IsEnergy(transfer, tonnesPerUnit));
+
+        [Fact]
+        public void AnEnergy_IsNeverCargo_AndNoGainOfAHarvestWindow()
+        {
+            var window = new RouteHarvestWindow
+            {
+                StartTransportResources = new Dictionary<string, ResourceAmount>(),
+                EndTransportResources = new Dictionary<string, ResourceAmount>
+                {
+                    { "ElectricCharge", new ResourceAmount { amount = 50, maxAmount = 50 } },
+                    { "ThermalPower", new ResourceAmount { amount = 12, maxAmount = 100 } },
+                },
+            };
+            // The game knows no definition here: the name counts, so a route is refused, not wrong.
+            Assert.False(ResourceTransferability.IsAlwaysIgnored("ThermalPower"));
+            Assert.True(window.GainedCargo);
+
+            EnergyResources.LookupOverrideForTesting = name => name == "ThermalPower";
+            Assert.False(ResourceTransferability.IsRoutableResource("ThermalPower", out string reason));
+            Assert.Equal(ResourceTransferability.ReasonAlwaysIgnored, reason);
+            Assert.False(window.GainedCargo);
+
+            window.EndTransportResources["Ore"] = new ResourceAmount { amount = 1, maxAmount = 10 };
+            Assert.True(window.GainedCargo);
         }
 
         // catches: an undefined name (uninstalled mod) flowing through as
@@ -126,9 +165,9 @@ namespace Parsek.Tests.Logistics
         }
 
         // catches: the always-ignored set growing or shrinking silently (the
-        // design names exactly these two).
+        // design names exactly these two; a mod's come from what the resource is).
         [Fact]
-        public void IsAlwaysIgnored_OnlyEcAndIntakeAir()
+        public void IsAlwaysIgnored_OnlyEcAndIntakeAirByName()
         {
             Assert.True(ResourceTransferability.IsAlwaysIgnored("ElectricCharge"));
             Assert.True(ResourceTransferability.IsAlwaysIgnored("IntakeAir"));
@@ -136,5 +175,25 @@ namespace Parsek.Tests.Logistics
             Assert.False(ResourceTransferability.IsAlwaysIgnored(CrpFixtures.Karbonite));
             Assert.False(ResourceTransferability.IsAlwaysIgnored(null));
         }
+
+        // catches: free air or water of a mod's intake read as cargo; or sea water with a price, free
+        // Regolith from a drill and fuel nobody scoops thrown out with it.
+        [Theory]
+        [InlineData(true, 0.0, true)]       // IntakeAtm, FanIntakeAir, FSCoolant, FURIntakeOxygen, FURIntakeLiquid
+        [InlineData(true, 0.0008, false)]   // IntakeLqd
+        [InlineData(false, 0.0, false)]     // Regolith, Mulch, Waste
+        [InlineData(false, 0.8, false)]     // LiquidFuel
+        public void IsFreeScoop_ScoopedAndWithoutPrice(bool scooped, double unitCost, bool expected)
+            => Assert.Equal(expected, EnergyResources.IsFreeScoop(scooped, unitCost));
+
+        [Theory]
+        [InlineData("ModuleResourceIntake", true, "FSCoolant", "FSCoolant")]
+        [InlineData("AJEInlet", true, "IntakeAir", "IntakeAir")]
+        [InlineData("ModuleKerbetrotterEngineIntake", false, "FURIntakeLiquid", "FURIntakeLiquid")]
+        [InlineData("ModuleGenerator", false, "Ore", null)]
+        [InlineData("ModuleKerbetrotterEngineIntake", false, "", null)]
+        [InlineData(null, false, "Ore", null)]
+        public void ScoopedBy_StockIntakesAndModulesNamedSo(string type, bool stock, string resource, string expected)
+            => Assert.Equal(expected, EnergyResources.ScoopedBy(type, stock, resource));
     }
 }

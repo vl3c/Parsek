@@ -305,7 +305,7 @@ namespace Parsek
             if (state?.ghost == null || state.logicalPartIds == null || state.logicalPartIds.Count == 0)
                 return info;
             Dictionary<uint, string> names = ReadSnapshotPartNames(
-                GhostVisualBuilder.GetGhostSnapshot(traj), out Dictionary<uint, float> partScales,
+                GhostVisualBuilder.GetGhostSnapshot(traj), out Dictionary<uint, Vector3> partScales,
                 out HashSet<uint> proceduralParts);
             var parts = new List<GhostSplashPart>(state.logicalPartIds.Count);
             var offsets = new List<Vector3>(state.logicalPartIds.Count);
@@ -317,7 +317,7 @@ namespace Parsek
                 if (t == null) continue;
                 names.TryGetValue(pid, out string name);
                 GhostPlaybackLogic.GhostSplashBox box = GhostPlaybackLogic.ResolveSplashPartBox(name);
-                if (partScales.TryGetValue(pid, out float partScale))
+                if (partScales.TryGetValue(pid, out Vector3 partScale))
                     box = GhostPlaybackLogic.ScaleSplashBox(box, partScale);
                 if (proceduralParts.Contains(pid) && TryMeshBox(t, out GhostPlaybackLogic.GhostSplashBox shaped))
                     box = shaped;
@@ -372,11 +372,11 @@ namespace Parsek
 
         // partScales holds only the parts resized with a resize mod.
         private static Dictionary<uint, string> ReadSnapshotPartNames(
-            ConfigNode snapshot, out Dictionary<uint, float> partScales, out HashSet<uint> proceduralParts)
+            ConfigNode snapshot, out Dictionary<uint, Vector3> partScales, out HashSet<uint> proceduralParts)
         {
             proceduralParts = new HashSet<uint>();
             var names = new Dictionary<uint, string>();
-            partScales = new Dictionary<uint, float>();
+            partScales = new Dictionary<uint, Vector3>();
             ConfigNode[] partNodes = snapshot?.GetNodes("PART");
             if (partNodes == null) return names;
             for (int i = 0; i < partNodes.Length; i++)
@@ -388,8 +388,8 @@ namespace Parsek
                     continue;
                 names[pid] = GhostVisualBuilder.TryExtractPartName(
                     partNodes[i].GetValue("name") ?? partNodes[i].GetValue("part"));
-                float partScale = GhostPartScale.ResolveFactor(partNodes[i]);
-                if (partScale != 1f) partScales[pid] = partScale;
+                Vector3 partScale = GhostTestWeightSize.Resolve(partNodes[i]) * GhostPartScale.ResolveFactor(partNodes[i]);
+                if (partScale != Vector3.one) partScales[pid] = partScale;
                 // Decoupler Shroud's module is on every decoupler; only the mod's own one has another size.
                 ProceduralPartKind kind = ProceduralPartShape.KindOf(partNodes[i]);
                 if (kind != ProceduralPartKind.None && (kind != ProceduralPartKind.DecouplerShroud

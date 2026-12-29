@@ -1,0 +1,162 @@
+schema = 1
+id = "FRZ-1-frozen-crew-across-rewind"
+tier = "operator"
+# FROZEN KERBALS ACROSS A REWIND (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD; owner go 2026-12-28).
+# LIVE-PROVEN 2026-12-28 (`2026-12-28_2155`, 175 s). First flight (`2026-12-28_2105`): the player's rule held, two of the lane's own checks were red. Parsek had started
+# recording by itself 2 s after the first freeze button (Glykerol use), and again at the first thaw. So the
+# lane now switches autoRecordOnFirstModificationAfterSwitch off after every load, before it stops and drops
+# what a load re-took.
+#
+# The player's rule (docs/dev/design-frozen-kerbals.md): a frozen kerbal is aboard his ship. He is no
+# lost kerbal when the recording ends, a rewind frees him, and the ship that comes back at the end of
+# the recording carries him frozen, so he can be thawed there.
+#
+# HOST: `frozen-crew-lko` on `modded-cryo`: one ship in a 93 x 106 km orbit, Bob (Scientist) in the pod,
+# Jebediah and Valentina in DeepFreeze's CRY-1300, Bill in USI Life Support's CryoTank, all awake at
+# UT 421.19. Every freeze and thaw is the mod's own part menu button.
+#
+#   UT 436   Jebediah is frozen BEFORE the recording, so he is frozen in the rewind save too.
+#   UT 452   recording starts; Valentina is frozen (DeepFreeze), then Bill (the CryoTank).
+#   UT 475   the recording ends with three kerbals frozen. The end crew must read Aboard, not Dead.
+#   rewind   the ship is taken out of the save: Jebediah is freed (Release).
+#   jump     from a probe on the pad to UT 700: the ship is back with all three frozen (Restore).
+#   thaw     on that ship: Jebediah, Valentina, Bill. The FrozenCrewThawed cell reads their seats.
+#
+# DeepFreeze works on one kerbal at a time. Measured on the first flight at 1x: a freeze takes 6.2 s, a
+# thaw 4.0 s; the waits are at least twice that. The CryoTank does both at once.
+#
+# The two parts' buttons are pressed by name (`button=menu`): DeepFreeze adds one per kerbal to the
+# part's own list, named `Freeze <kerbal>` / `Thaw <kerbal>`; the CryoTank has one, `CryoFreeze`, for
+# both ways. It never fails a thaw within two years (its own margin rule).
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) No host has either part. (2) Explicit-UT WarpToUT
+# waits. (3) The dwells are the mod's own process. (4)/(5) No burns, no coasts. (6) A press with no
+# such button fails its step. (7) One committed recording. (8) Tier: operator (the install is no
+# nightly one). (9) flight_efficiency.py check owed.
+description = "Three kerbals frozen in orbit with DeepFreeze and with USI Life Support's CryoTank count as aboard when the recording ends, are free after a rewind, are back frozen aboard the ship that comes back, and wake up there."
+instanceProfile = "modded-cryo"
+tags = ["FRZ-1", "deepfreeze", "usi-life-support", "modded-cryo", "crew", "rewind", "real-spawn", "time-jump"]
+
+[fixture]
+saveTemplate = "fixtures/saves/frozen-crew-lko"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first: that load adds the mods' scenario modules to a save made without them.
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # 1. One kerbal frozen before the recording.
+  { cmd = "WarpToUT",       args = { ut = "436", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "menu", part = "CRY-1300Freezer", event = "Freeze Jebediah Kerman" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "452", maxRate = "1" },                    expect = "OK", budget = 120 },
+  # 2. Two more frozen in it.
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "frz1-recording" },                     expect = "OK" },
+  { cmd = "PartAction",     args = { button = "menu", part = "CRY-1300Freezer", event = "Freeze Valentina Kerman" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "468", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "menu", part = "USILS.CryoTank250", event = "CryoFreeze" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "475", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "frz1-commit" },                        expect = "OK" },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop it (LAB-7's order).
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "frz1-committed-${c0.count}" },         expect = "OK" },
+  # 3. The rewind; a probe on the pad holds the flight scene.
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                        expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "frz1-rewound" },                       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },   expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                        expect = "OK", budget = 180 },
+  # 4. Past the end of the recording: the ship is back.
+  { cmd = "MissionMark",    args = { label = "frz1-jump" },                          expect = "OK" },
+  { cmd = "TimeJump",       args = { ut = "700" },                                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "703", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c1",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "frz1-back-${c1.rec0spawned}-${c1.rec0spawnedPid}" }, expect = "OK" },
+  # 5. Fly it, drop the re-taken recording, thaw everybody.
+  { cmd = "SaveGame",       args = { name = "frz1-jumped" },                         expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "frz1-jumped", focusPid = "${c1.rec0spawnedPid}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "712", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "frz1-thaw" },                          expect = "OK" },
+  { cmd = "PartAction",     args = { button = "menu", part = "CRY-1300Freezer", event = "Thaw Jebediah Kerman" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "726", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "menu", part = "CRY-1300Freezer", event = "Thaw Valentina Kerman" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "740", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "menu", part = "USILS.CryoTank250", event = "CryoFreeze" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "745", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "FrozenCrewThawed" },                expect = "OK", budget = 240 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch", "fast-forward"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-editor", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The copy re-taken on the ship that came back is dropped.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "partaction applied button=menu pid=2710601000 part='CRY-1300Freezer' partId=[0-9]+ event=Freeze Jebediah Kerman ",
+  # The recording names all three as frozen aboard.
+  "(?s)MISSIONMARK label=frz1-recording (?:(?!MISSIONMARK label=frz1-committed).)*?\\[FrozenCrew\\] Frozen aboard 'FRZ Sleeper Ship': (?=[^\\r\\n]*Jebediah Kerman)(?=[^\\r\\n]*Valentina Kerman)(?=[^\\r\\n]*Bill Kerman)",
+  # Nobody is lost at the commit.
+  "(?s)MISSIONMARK label=frz1-commit (?:(?!MISSIONMARK label=frz1-rewound).)*?InferCrewEndState: crew='Jebediah Kerman' [^\\r\\n]* -> Aboard",
+  "(?s)MISSIONMARK label=frz1-commit (?:(?!MISSIONMARK label=frz1-rewound).)*?InferCrewEndState: crew='Valentina Kerman' [^\\r\\n]* -> Aboard",
+  "(?s)MISSIONMARK label=frz1-commit (?:(?!MISSIONMARK label=frz1-rewound).)*?InferCrewEndState: crew='Bill Kerman' [^\\r\\n]* -> Aboard",
+  "MISSIONMARK label=frz1-committed-1 ",
+  # The rewind save held Jebediah frozen: he is freed with the ship taken out of it.
+  "(?s)MISSIONMARK label=frz1-committed-1 (?:(?!MISSIONMARK).)*?\\[FrozenCrew\\] Freed the kerbals frozen aboard the ships taken out of the save: Jebediah Kerman \\(",
+  # The ship is back with the three of them frozen.
+  "(?s)MISSIONMARK label=frz1-jump (?:(?!MISSIONMARK).)*?\\[FrozenCrew\\] 'FRZ Sleeper Ship' is back with 3 of 3 kerbal\\(s\\) frozen aboard: ",
+  "MISSIONMARK label=frz1-back-true-[0-9]+ ",
+  # The mods' own buttons thaw them there.
+  "(?s)MISSIONMARK label=frz1-thaw (?:(?!MISSIONMARK).)*?partaction applied button=menu pid=[0-9]+ part='CRY-1300Freezer' partId=[0-9]+ event=Thaw Jebediah Kerman ",
+  "(?s)MISSIONMARK label=frz1-thaw (?:(?!MISSIONMARK).)*?partaction applied button=menu pid=[0-9]+ part='CRY-1300Freezer' partId=[0-9]+ event=Thaw Valentina Kerman ",
+  "FrozenCrewThawed Jebediah Kerman: part=CRY-1300Freezer status=Assigned type=Crew",
+  "FrozenCrewThawed Valentina Kerman: part=CRY-1300Freezer status=Assigned type=Crew",
+  "FrozenCrewThawed Bill Kerman: part=USILS\\.CryoTank250 status=Assigned type=Crew",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=FrozenCrewThawed scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Parsek\\]\\[WARN\\]\\[FrozenCrew\\]",
+  "InferCrewEndState: crew='(?:Jebediah|Valentina|Bill|Bob) Kerman' [^\\r\\n]* -> Dead",
+  "partaction rejected ",
+  "invokerewindtolaunch refused",
+  "timejump refused",
+  "loadgame rejected",
+  "Spawn (?:RETIRED|ABANDONED|FAILED)",
+  "Removed dead/missing crew",
+  "Crew dedup: removed [1-9]",
+]
+
+[runtime]
+# About 100 s of game time at 1x, five loads and a launch.
+budgetSeconds = 1900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

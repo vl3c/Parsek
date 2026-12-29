@@ -127,7 +127,7 @@ namespace Parsek.Tests
 
             Assert.Contains("PartEvents.Add(BuildDestroyedPartEvent(\n                p.persistentId, p.partInfo?.name, Planetarium.GetUniversalTime(), evtType));",
                 Body(fr, "private void OnPartDie(Part p)").Replace("\r\n", "\n"));
-            Assert.Contains("var evtType = ClassifyPartDeathWithRealChute(\n                p.persistentId, hasChute, parachuteStates, hasRealChute, realChuteCanopyStates);",
+            Assert.Contains("var evtType = JointWeld.DeathEvent(p.persistentId, ClassifyPartDeathWithRealChute(\n                p.persistentId, hasChute, parachuteStates, hasRealChute, realChuteCanopyStates));",
                 Body(fr, "private void OnPartDie(Part p)").Replace("\r\n", "\n"));
             Assert.Contains("PartEvents.Add(BuildDecoupledPartEvent(",
                 Body(fr, "internal void RecordJointBreakDecoupledEvent("));
@@ -653,7 +653,11 @@ namespace Parsek.Tests
             Assert.Contains("surfaceVel, recIdx, isolateFire);", body);
             // The char is the body, not an effect: it keeps the heat share, not the glow isolation.
             Assert.Contains("GhostPlaybackLogic.ApplyColorChangerCharState(state, heat);", body);
-            Assert.Equal(1, Regex.Matches(body, @"\bglowIntensity\b").Count - 1);
+            // Its two readers: layer A, and the glow of heat shield tiles, dark with it.
+            Assert.Contains("HeatTiles(info.tiledShip, glowIntensity, surfaceVel);", body);
+            Assert.Contains("[MethodImpl(MethodImplOptions.NoInlining)]\n        private static void HeatTiles(",
+                Read("Ghost", "GhostPlaybackEngine.ReentryFx.cs").Replace("\r\n", "\n"));
+            Assert.Equal(2, Regex.Matches(body, @"\bglowIntensity\b").Count - 1);
         }
 
         #endregion

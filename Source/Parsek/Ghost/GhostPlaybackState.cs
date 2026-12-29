@@ -372,11 +372,19 @@ namespace Parsek
         // The last build of this part and variant drew nothing: not retried until the part changes.
         public bool heldPartBuildFailed;
         public double heldPartShownSampleUT = double.NaN;
+        // The recorded UT this ghost's parts were last driven to (NaN: not yet), and the cable events of
+        // its recording (GhostCables, design section 4.17), read once per list. Never persisted.
+        internal double drawnUT = double.NaN;
+        internal List<CableSample> cableSamples;
+        internal List<SegmentEvent> cableSamplesSource;
+        internal int cableSamplesSourceCount = -1;
         // The ghost's kerbals (GhostKerbalAnimator, design section 4.16), found on its first visible
         // frame; the rigs are components of the ghost and die with it.
         internal GhostKerbal[] ghostKerbals;
         /// <summary>The ghost is one kerbal on EVA, not a vessel with one aboard.</summary>
         internal bool kerbalAlone;
+        // The ghost's scorch, soot and dust (GhostMarks), found the same way.
+        internal GhostMarks[] marks;
         public bool hadVisibleRenderersLastFrame; // true after the ghost produced visible mesh on the previous frame
         public int appearanceCount;              // increments every time the ghost becomes visibly rendered again
         public bool initialRelativeActivationHiddenPrimed;
@@ -384,7 +392,8 @@ namespace Parsek
         // Set at CreatePendingSpawnState time from flags.isChainSeamSuccessor. Sticky for the
         // life of the state. Read by ShouldHoldInitialActivationHiddenThisFrame to skip the
         // activation-settle fall-through (the predecessor's continuous terminal pose removes
-        // the fresh-spawn race the settle window exists to mask).
+        // the fresh-spawn race the settle window exists to mask), and by ResolveVisiblePlaybackUT to
+        // draw the first frame at the present instead of the first sample.
         public bool spawnedAtChainSeam;
         // Set at CreatePendingSpawnState time from flags.isSeatDismountSuccessor: an EVA kerbal
         // whose parent recording ended on his dismount from a seat, its ghost drawing him in the
@@ -469,6 +478,7 @@ namespace Parsek
             evaRagdoll = false;
             ghostKerbals = null;
             kerbalAlone = false;
+            marks = null;
             heatInfos = null;
             nozzleGlows = null;
             nozzlePoses = null;

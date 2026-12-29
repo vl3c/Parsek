@@ -78,7 +78,7 @@ namespace Parsek.TestCommands
         {
             "FStextureSwitch", "FStextureSwitch2", "FSmeshSwitch", "InterstellarMeshSwitch",
             "InterstellarTextureSwitch", "InterstellarTextureSwitch2", "ModuleBdbSymmetricalPart",
-            "KSPTextureSwitch", "TextureSwitcher",
+            "KSPTextureSwitch", "TextureSwitcher", "BDFSmeshSwitch", "BDFStextureSwitch2",
         };
 
         /// <summary>FX-only modules (relevant from phase 7).</summary>
@@ -328,7 +328,7 @@ namespace Parsek.TestCommands
             bool hidden = info.TechHidden || info.category == PartCategories.none;
             e.Tags = PartParityCaseRules.ComputeTags(e.Modules, isStock, hidden);
             if (prefab.FindModuleImplementing<ModulePartVariants>() != null && prefab.baseVariant != null)
-                e.BaseVariant = prefab.baseVariant.Name;
+                e.BaseVariant = FirstModuleBaseVariant(prefab, info.partConfig);
             e.B9Modules = PartParitySkinRules.B9Modules(info.partConfig);
             e.SkinOptions = PartParitySkinRules.EnumerateSkinOptions(info.partConfig, e.BaseVariant);
             e.SkinOptions.AddRange(PartParitySkinRules.EnumerateScaleOptions(
@@ -336,6 +336,18 @@ namespace Parsek.TestCommands
             e.SkinOptions.AddRange(PartParityShapeRules.EnumerateOptions(info.partConfig, e.SkinOptions.Count + 1));
             e.SizeMeters = PrefabSizeMeters(prefab);
             return e;
+        }
+
+        /// <summary>The base variant's name; on a part with several variant modules the first one's,
+        /// because each module's OnLoad overwrites <c>Part.baseVariant</c> with its own.</summary>
+        private static string FirstModuleBaseVariant(Part prefab, ConfigNode partConfig)
+        {
+            List<ConfigNode> nodes = PartParitySkinRules.ModuleNodes(partConfig, PartParityCaseRules.VariantModuleName);
+            if (nodes.Count < 2) return prefab.baseVariant.Name;
+            string named = nodes[0].GetValue("baseVariant");
+            if (!string.IsNullOrEmpty(named)) return named;
+            List<PartVariant> list = prefab.FindModuleImplementing<ModulePartVariants>().variantList;
+            return list != null && list.Count > 0 ? list[0].Name : prefab.baseVariant.Name;
         }
 
         /// <summary>The prefab's largest mesh-bounds dimension in part space (works on the
@@ -379,7 +391,8 @@ namespace Parsek.TestCommands
         {
             uint flightId = GhostCoOrbitalRig.UniqueFlightIds(1)[0];
             ConfigNode part = GhostCoOrbitalRig.AuthorPartNode(info, flightId, 0, Vector3.zero, null, variantName, null);
-            optionAuthored = PartParitySkinRules.AuthorB9Subtype(part, skin) || AuthorSize(part, info, skin, caseId);
+            optionAuthored = PartParitySkinRules.AuthorB9Subtype(part, skin)
+                || PartParitySkinRules.AuthorFurtherVariant(part, skin) || AuthorSize(part, info, skin, caseId);
             List<string> pose = AuthorStowedPose(part, info.partPrefab, -1);
             if (pose.Count > 0)
                 ParsekLog.Verbose(PartParitySweepRunner.Tag, $"case {caseId}: authored stowed pose {string.Join("; ", pose.ToArray())}");
@@ -486,10 +499,12 @@ namespace Parsek.TestCommands
             return written;
         }
 
-        /// <summary>The live part's selected variant name, null when it has no variant module.</summary>
-        internal static string LiveVariantName(Part part)
+        /// <summary>The selected variant's name of the live part's first (or
+        /// <paramref name="moduleIndex"/>-th) variant module, null when it has none.</summary>
+        internal static string LiveVariantName(Part part, int moduleIndex = 0)
         {
-            ModulePartVariants mv = part != null ? part.FindModuleImplementing<ModulePartVariants>() : null;
+            List<ModulePartVariants> all = part != null ? part.FindModulesImplementing<ModulePartVariants>() : null;
+            ModulePartVariants mv = all != null && moduleIndex < all.Count ? all[moduleIndex] : null;
             return mv != null && mv.SelectedVariant != null ? mv.SelectedVariant.Name : null;
         }
 
@@ -508,14 +523,14 @@ namespace Parsek.TestCommands
             if (proof.Module == PartParityCaseRules.VariantModuleName)
             {
                 member = "ModulePartVariants.SelectedVariant";
-                return LiveVariantName(part);
+                return LiveVariantName(part, proof.VariantModule);
             }
             if (proof.Module == GhostPartScaleFields.ModuleName)
             {
                 member = "model.localScale over the prefab's";
                 return LiveModelScale(part);
             }
-            if (ProceduralPartShape.KindOfModule(proof.Module) != ProceduralPartKind.None)
+            if (PartParityShapeRules.IsShapeModule(proof.Module))
             {
                 member = "the shape's saved fields on the live modules";
                 return PartParityShapeRules.ReadBack(proof.Module, proof.Requested,
@@ -523,14 +538,12 @@ namespace Parsek.TestCommands
             }
             member = "no-module";
             if (proof.Module != PartParityCaseRules.B9ModuleName) return null;
+            var modules = new List<PartModule>();
             foreach (PartModule m in part.Modules)
-            {
-                if (m == null || m.moduleName != PartParityCaseRules.B9ModuleName) continue;
-                string id = PartParitySkinRules.ReadStringMember(m, PartParitySkinRules.B9ModuleIdKey);
-                if (!string.IsNullOrEmpty(proof.ModuleId) && id != proof.ModuleId) continue;
-                return PartParitySkinRules.ReadB9Subtype(m, out member);
-            }
-            return null;
+                if (m != null && m.moduleName == PartParityCaseRules.B9ModuleName) modules.Add(m);
+            int at = PartParitySkinRules.B9ModuleAt(modules.ConvertAll(
+                m => PartParitySkinRules.ReadStringMember(m, PartParitySkinRules.B9ModuleIdKey)), proof);
+            return at >= 0 ? PartParitySkinRules.ReadB9Subtype(modules[at], out member) : null;
         }
 
         private static string LiveField(Part part, string module, string key)

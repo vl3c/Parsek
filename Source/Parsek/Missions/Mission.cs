@@ -64,7 +64,7 @@ namespace Parsek
         // The UT from which on the timing rules that came with 1.0.7 hold for this loop: whole laps before a landing are left
         // out (MissionLoopUnitBuilder.FirstPassLanding), docked time in orbit is (TurnedStationsLaunch), and a big burn far from
         // any planet is flown (Reaim.TourKeptBurn); an interval nobody set flies one ship at a time, and the flight's own ships
-        // are no stations (LaunchSettings). One date for all of them, stamped and moved as the one above. Later than LoopAnchorUT means the loop ran before: what is under way
+        // are no stations (LaunchSettings), and the limits that are speeds grow with the home planet (Reaim.SpeedLimits). One date for all of them, stamped and moved as the one above. Later than LoopAnchorUT means the loop ran before: what is under way
         // then is finished by the timing of 1.0.6 (UnitTiming.AsOf106). NaN = unset, the rules hold from the start; saved
         // sparse as "loopRules107FromUT". A route's backing mission has the route's date (Route.LoopRules107FromUT), where NaN
         // means that they do not hold yet (LaunchSettings.TurnsPastMoons).
@@ -174,6 +174,11 @@ namespace Parsek
         /// <see cref="WaitsForLaunch"/>, ship by ship. Set and lost with it.</summary>
         internal List<double> HeldLaunchUTs;
         internal double HeldFromUT = double.NaN;
+
+        /// <summary>Every launch that stayed home and whose ship would still be drawn had it left, by its
+        /// <see cref="LaunchTimings.WindowUT"/>, oldest first (null = none): what keeps an older launch of the route
+        /// from being drawn. Set with <see cref="WaitsForLaunch"/>.</summary>
+        internal List<double> LaunchesAtHome;
 
         /// <summary>Whether the ship of the launch known by <paramref name="windowUT"/> stayed home, give or take
         /// <paramref name="toleranceSeconds"/>.</summary>

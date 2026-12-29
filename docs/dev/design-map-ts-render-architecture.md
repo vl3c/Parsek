@@ -585,7 +585,11 @@ the others are sequenced by the span clock and the existing presence lifecycle.
   vessel (a climb has no orbit) is marked the same way, except where it is hidden on purpose
   (`MayMarkOverlapCopyOffLine`). A copy is drawn on the recorded segments,
   never on a re-aim window's (that window is the primary cycle's; self-overlapping units are not re-aimed,
-  and the boundary-overlap secondary is the next launch). `PhaseChain.InstanceKey` stays unused.
+  and the boundary-overlap secondary is the next launch, an older launch of a falling member an
+  earlier one: `GhostMapPresence.OlderLaunches.cs` keeps one copy for each launch still on its predicted
+  tail after the next has left, on a unit whose cycles are not uniform. It is sampled at that launch's own
+  fall clock, on that launch's own orbits (`ResolveCopyWindowSegments`), and turned with the body by that
+  launch's own offset, `GhostPlaybackLogic.AskTheLaunchDrawn`). `PhaseChain.InstanceKey` stays unused.
 - **v1 cross-member story (concrete):** a looped multi-member mission renders as **N independent
   `PhaseChain`s sequenced by the span clock**; the **only** cross-member geometric seam built in v1 is
   descent re-stitch (§9.1). Launch-rotation, switch-continuation, and SOI-straddle ride the existing
@@ -759,14 +763,15 @@ The tracer's tiered model is the contract every new component emits through:
   `rigid-seam-tangent-discontinuity` (G1 descent seam), `parity-drift` (the oracle below),
   `retire-not-held` (a terminal member that held instead of hiding), `anchor-resolve-fail`
   (BodyAnchor / parent-anchor resolution failed → fail-closed), `clock-not-ready` (sampled at UT≤0).
-  `line-blink` carries FOUR exemptions, each a POSITIVE fact about a real transition and never a
+  `line-blink` carries FIVE exemptions, each a POSITIVE fact about a real transition and never a
   widened window: `bodyChanged` (SOI / segment seam), `offWindowCovered` (the dark window was
   polyline-painted end to end), `windowTransitionExempt` (the toggle pair left the recording's
   rendered body-frame window and came back onto a clock it COVERS —
-  LINE-BLINK-JUMP-STRADDLE-DETECTOR-GAP, closed 2026-08-14), and `tracedPathHandoffExempt` (the
+  LINE-BLINK-JUMP-STRADDLE-DETECTOR-GAP, closed 2026-08-14), `tracedPathHandoffExempt` (the
   dark half was the Director's designed StockConic -> TracedPath handoff and the lit half a proven
   inside-window ON; `MapRenderTrace.ResolveTracedPathHandoffExempt`, contract in
-  `design-map-ts-render-tracer.md`). The third reads a three-state
+  `design-map-ts-render-tracer.md`), and `tracedPathReturnExempt` (one frame passed a whole traced
+  leg while the map was closed; `ResolveTracedPathReturnExempt`). The third reads a three-state
   `RenderWindowCoverage` stamped by `GhostOrbitLinePatch` at exactly four sites, each one a branch
   whose condition IS the measurement (`Outside` at `past-body-frame-end` / `before-body-frame-start`
   and at `parking-conic-loiter-hold`; `Inside` at `director-stockconic-visible` and

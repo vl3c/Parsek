@@ -5562,8 +5562,8 @@ way a player clicks them, and read the part's module state back.
 **Grammar.** `cmd=PartAction button=<undock|decouple|controlfrom|deploy|retract|startconverter|
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
 transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall|
-jettison|wildbluetransmit>
-[part=<part name>]
+jettison|wildbluetransmit|menu>
+[part=<part name>] [event=<event name>]
 [converter=<ConverterName>] [experiment=<experimentID>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
 case-sensitive (`partaction-button-arg-missing` / `-arg-invalid`); `part=` is the part's runtime
@@ -5681,6 +5681,13 @@ shows the button within the container's `storageRange` only, so a lane presses i
 results window (MOLE, Pathfinder): it calls the laboratory's own `TransmitResults()`, found by name, because no
 part-menu event sends the science. A part without such a laboratory is `partaction-event-unavailable`. The transmission
 runs on for some seconds; `inspect` reads `wildblue:science=<waiting> cycleStart=<UT>`, 0.00 once it was paid.
+
+**Menu (2026-12-28, the frozen kerbal lane).** `button=menu part=<name> event=<event name>` presses the
+live part-menu event whose `BaseEvent.name` is exactly that, on the part's own event list or on one of its
+modules: the buttons mods add (DeepFreeze puts `Freeze <kerbal>` and `Thaw <kerbal>` on the part, USI's
+`CryoFreeze` is a module event). `event=` is REQUIRED on `menu` (`partaction-event-arg-missing`) and
+refused elsewhere (`partaction-event-arg-unexpected`); an event that is not there or not live is
+`partaction-event-unavailable`. Stock buttons keep their own tokens, whose gates this one does not have.
 
 **Behavior.** Resolves a LOADED, non-ghost vessel (`-no-active-vessel`, `-vessel-not-found`,
 `-target-is-ghost`, `-vessel-unloaded`), then collects the candidate buttons: every module on the
@@ -6265,7 +6272,8 @@ stored=<P/S or ->`; line `menuskey status key= menus= scene= stored=`.
 Center, the scenes whose host reads the key; no scene requirement kind names exactly those two,
 so the dispatcher row is `RequiresGameLoaded` and the executor refuses), `menuskey-not-windows`,
 `menuskey-window-not-found` (`driver-gate`); ERROR `menuskey-post-failed` when the key-down post
-failed. Pure half `TestCommandMenusKey`, applier `ParsekTestCommandAddon.MenusKey.cs`, natives
+failed. A far watch refuses the verb (`far-watch-active`); a Mission Rewatch lets it through
+(`IsAllowedDuringRewatch`), so F2 can clear the screen for a picture there. Pure half `TestCommandMenusKey`, applier `ParsekTestCommandAddon.MenusKey.cs`, natives
 `MenusKeyNative`, xUnit `TestCommandMenusKeyTests`, mirrored by `MenusKeySourceSyncTests`
 (`MENUSKEY_REASONS`, `MENUSKEY_PRESS_KEYS`, `validate_menus_key_step`).
 
@@ -6526,7 +6534,8 @@ menu's `DefaultFlagURL` (fallback `Squad/Flags/default`), runs stock's calls (th
 skipped, it is internal) and moves to Starting. Starting: OK once the Space Center is loaded with a
 game whose save folder, mode and preset match, ParsekScenario present and the mode's pools up
 (Funding, R&D and Reputation in CAREER, R&D in SCIENCE_SANDBOX), held 3 consecutive polls. A
-return to the main menu is ERROR `newgame-returned-to-menu`, a game of another mode or preset
+return to the main menu, read only once KSP has left the one it starts from (`LoadGame`'s rule), is
+ERROR `newgame-returned-to-menu`, a game of another mode or preset
 `newgame-mismatch`; other failures are `newgame-delete-failed`, `newgame-create-failed`,
 `newgame-exit-timeout` and `newgame-start-timeout`. `ParsekScenario.OnMainMenuTransition` resets the
 save-folder tracking on the way out, so the next OnLoad is Cold and the first-contact backup skips
@@ -6599,7 +6608,11 @@ where the consume runs). Default 60 s budget, `load-in-flight` / `merge-journal-
 `SimulateStockSwitchClick`, world-mutating tail role, `recording` post-mission role. OK payload in
 this order: `targetPid targetIsGhost targetLoaded alarmId stockWouldShowJump jumpShown decision
 jump pressed before after switched sceneLoadRequested alarmRemoved`. Line `alarmjump result` plus
-the payload as `key=value`. Pure half `TestCommandAlarmJump`, applier
+the payload as `key=value`. `clock=kac` (2026-12-28; absent or `stock` is the above, anything else
+`-clock-arg-invalid`) presses the Jump to Ship of the mod Kerbal Alarm Clock instead, through
+`JumpToVessel(target)`, the call its alarm window makes: no alarm, no dialog, `alarmId=0
+jumpShown=true`, `alarmjump-no-kac` (gate-class) when the mod is not running; in FLIGHT the mod
+switches a moment after the press (lane KAC-1). Pure half `TestCommandAlarmJump`, applier
 `ParsekTestCommandAddon.AlarmJump.cs`, mirrored by `AlarmJumpSourceSyncTests`.
 
 #### LaunchSiteProbe (additive; stock's launch-site-clear dialog, read and pressed)
@@ -6838,7 +6851,7 @@ parity tool spawns every part as a real one-part vessel beside its Parsek ghost,
 pair and measures the difference. Full contract (cases, capture, files, measures, lanes):
 `docs/dev/design-part-ghost-parity.md`, section 7 for the verb.
 
-**Grammar.** `cmd=PartParitySweep label=<label> [op=reset|run] [filter=<glob>] [source=<csv>]
+**Grammar.** `cmd=PartParitySweep label=<label> [op=reset|run] [filter=<csv of globs>] [source=<csv>]
 [skins=default|all] [states=none|all|<csv>] [contexts=none|<csv>] [fx=none|all|<csv>]
 [views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false] [maxSeconds=60..480]
 [settleProbe=true|false]`. `label`
@@ -7328,7 +7341,11 @@ Exhaustive. Each: scenario -> expected behavior -> v1 or deferred.
     settles back at MAINMENU with no flight -> terminal `ERROR msg=load-failed-returned-to-menu`;
     a load that never settles anywhere -> terminal `ERROR msg=load-timeout` once the LoadGame
     budget (300 s) expires, rather than the completion polling PENDING to the harness run
-    budget. Either terminal ERROR lets the harness classify a driver-INVALID (fixture). The
+    budget. The scene says nothing before KSP has left the old one (the scene request or the
+    level load, seen since the command began): a mod can hold the request back and keep the
+    main menu open meanwhile (Seamless), and a reload into the same kind of scene would be
+    answered by the scene it leaves. A load that never requests one ends `load-timeout`.
+    Either terminal ERROR lets the harness classify a driver-INVALID (fixture). The
     instance stays at the menu; the orchestrator reconciles. v1.
     (c) The FLIGHT scene settles but never becomes flight-ready: `ParsekFlight`'s
     `onFlightReady` never fires for this load, or the active vessel never unpacks. The

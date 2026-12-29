@@ -43,7 +43,7 @@ namespace Parsek.Reaim
         /// window above it turns its way in instead. Owner ruling 2026-12-24 11:15. The
         /// rules file also names a tenth of the trip where that is less: a trip between two planets costs over
         /// 1,000 m/s, so here it never is.</summary>
-        internal const double MaxAimExtraMetersPerSecond = 100.0;
+        internal static double MostExtra(in LandingTurnHold.Terms hold) => hold.Limits.Aiming;
 
         /// <summary>
         /// How much more the window's path costs when it arrives <paramref name="laterSeconds"/> later, so
@@ -89,9 +89,11 @@ namespace Parsek.Reaim
             public double WaitSeconds;
             /// <summary><see cref="ExtraCostOfArrivingLater"/> by that wait.</summary>
             public double AimCost;
+            /// <summary>Those of the unit (<see cref="LandingTurnHold.Terms.Limits"/>).</summary>
+            public SpeedLimits Limits;
 
             /// <summary>The path is to arrive <see cref="WaitSeconds"/> later instead of waiting.</summary>
-            public bool ArrivesLater => !TurnsTheWayIn && WaitSeconds > 0.0 && AimCost <= MaxAimExtraMetersPerSecond;
+            public bool ArrivesLater => !TurnsTheWayIn && WaitSeconds > 0.0 && AimCost <= Limits.Aiming;
 
             /// <summary>The later path was refused: the way in is turned instead, as on a window where it is
             /// too dear, so the edge is never waited at.</summary>
@@ -108,7 +110,7 @@ namespace Parsek.Reaim
                 Func<double, Vector3d> targetVelocityAtUT, TripCost.End launch, TripCost.End target, out string why)
             {
                 double cost = ExtraCostOfArrivingLater(inputs, targetVelocityAtUT, waitSeconds, launch, target);
-                why = cost <= MaxAimExtraMetersPerSecond ? null : ReasonTooDear;
+                why = cost <= Limits.Aiming ? null : ReasonTooDear;
                 if (why != null)
                     return false;
                 WaitSeconds = waitSeconds;
@@ -118,7 +120,7 @@ namespace Parsek.Reaim
         }
 
         /// <summary>Arriving when the place has come round costs more than
-        /// <see cref="MaxAimExtraMetersPerSecond"/>.</summary>
+        /// <see cref="MostExtra"/>.</summary>
         internal const string ReasonTooDear = "too-dear";
 
         /// <summary>The later path leaves the Sun for good: the loop flies a ship on past a standing clock only
@@ -128,19 +130,19 @@ namespace Parsek.Reaim
         /// <summary>
         /// Whether window <paramref name="window"/> turns its way in to the ground: on a slow target always;
         /// else when its path round the Sun could not be solved to the edge at all, or arriving when the place
-        /// has come round would cost more than <see cref="MaxAimExtraMetersPerSecond"/>. Every other window
+        /// has come round would cost more than <see cref="MostExtra"/>. Every other window
         /// is asked to arrive later (<see cref="Window.ArrivesLater"/>), and turns its way in when it cannot. <paramref name="met"/> is the window's arrival solved to meet its own path
         /// (not turned: it has none).
         /// </summary>
         internal static Window DecideWindow(in LandingTurnHold.Terms hold, long window, bool met, double metPsiDeg,
             in OrbitArrivalTurn.ShellInputs inputs, Func<double, Vector3d> targetVelocityAtUT, TripCost.End launch, TripCost.End target)
         {
-            var w = new Window { PsiDeg = double.NaN, WaitSeconds = double.NaN, AimCost = double.NaN };
+            var w = new Window { PsiDeg = double.NaN, WaitSeconds = double.NaN, AimCost = double.NaN, Limits = hold.Limits };
             if (!hold.Usable)
                 return w;
             w.WaitSeconds = met ? hold.HoldSeconds(window, metPsiDeg) : hold.HoldSeconds(window);
             w.AimCost = ExtraCostOfArrivingLater(inputs, targetVelocityAtUT, w.WaitSeconds, launch, target);
-            if (hold.EveryWindowTurns || !met || !(w.AimCost <= MaxAimExtraMetersPerSecond))
+            if (hold.EveryWindowTurns || !met || !(w.AimCost <= MostExtra(hold)))
                 w.TurnTheWayIn(hold, window);
             return w;
         }

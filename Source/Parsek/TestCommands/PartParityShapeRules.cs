@@ -12,6 +12,12 @@ namespace Parsek.TestCommands
 
         internal ProceduralPartKind Kind;
 
+        /// <summary>The module of a part that is resized and not reshaped (then <see cref="Kind"/> is
+        /// None); null when the kind names the module.</summary>
+        internal string ResizeModule;
+
+        internal string Module => ResizeModule ?? PartParityShapeRules.ModuleOf(Kind);
+
         /// <summary>The module the part config must also have (a tank's shape module, the booster's bell
         /// module); null when the kind's own module is enough.</summary>
         internal string NeedsModule;
@@ -25,7 +31,7 @@ namespace Parsek.TestCommands
 
     /// <summary>
     /// The pure rules of the <c>skins=shaped</c> cases: which shapes of a procedural part
-    /// (<see cref="ProceduralPartShape"/>) the sweep photographs, how one is written into the authored PART
+    /// (<see cref="ProceduralPartShape"/>) and sizes of a test weight (<see cref="GhostTestWeightSize"/>) the sweep photographs, how one is written into the authored PART
     /// node, and how it is read back from the live part and from the snapshot. No shape here is a part's
     /// default, so a ghost drawn from the plain prefab cannot match.
     /// </summary>
@@ -79,6 +85,8 @@ namespace Parsek.TestCommands
                 "sharedEdgeTypeLeading=3", "sharedEdgeTypeTrailing=2", "sharedEdgeWidthTrailingRoot=0.6",
                 "sharedMaterialST=2", "sharedColorSTOpacity=1", "sharedColorSTHue=0.6", "sharedColorSTSaturation=1", "sharedColorSTBrightness=0.9",
                 "sharedColorSBOpacity=1", "sharedColorSBHue=0.05", "sharedColorSBSaturation=1", "sharedColorSBBrightness=0.9"),
+            WeightCase("wide-low", 5.0, 5.0, 0.5),
+            WeightCase("narrow-tall", 9.0, 1.25, 2.5),
             // Decoupler Shroud. The mod works the shell count out of segmentIndex (0 = one that stays).
             Case("shroud-shells", ProceduralPartKind.DecouplerShroud, Shroud, 3.0, ShroudFields(
                 "topWidth=1.25", "botWidth=2.5", "height=2", "segmentIndex=2", "segments=3", "textureName=Striped")),
@@ -129,6 +137,17 @@ namespace Parsek.TestCommands
             return Case(label, ProceduralPartKind.Wing, null, size, all.ToArray());
         }
 
+        private static PartParityShapeCase WeightCase(string label, double size, double diameter, double height)
+            => new PartParityShapeCase
+            {
+                Label = label, ResizeModule = GhostTestWeightSize.ModuleName, SizeMeters = size,
+                Fields = new[]
+                {
+                    GhostTestWeightSize.ModuleName + "." + GhostTestWeightSize.DiameterKey + "=" + diameter.ToString("R", CultureInfo.InvariantCulture),
+                    GhostTestWeightSize.ModuleName + "." + GhostTestWeightSize.HeightKey + "=" + height.ToString("R", CultureInfo.InvariantCulture),
+                },
+            };
+
         /// <summary>The live member a saved key is read back from: the wing saves its plain field
         /// <c>isMirrored</c> under another name.</summary>
         internal static string LiveMember(string savedKey) => savedKey == MirrorKey ? "isMirrored" : savedKey;
@@ -139,7 +158,12 @@ namespace Parsek.TestCommands
         {
             var cases = new List<PartParityShapeCase>();
             ProceduralPartKind kind = ProceduralPartShape.KindOf(partConfig);
-            if (kind == ProceduralPartKind.None) return cases;
+            if (kind == ProceduralPartKind.None)
+            {
+                foreach (PartParityShapeCase c in All)
+                    if (c.ResizeModule != null && GhostPartScale.FindModule(partConfig, c.ResizeModule) != null) cases.Add(c);
+                return cases;
+            }
             bool shield = GhostPartScale.FindModule(partConfig, Shield) != null;
             foreach (PartParityShapeCase c in All)
             {
@@ -182,11 +206,15 @@ namespace Parsek.TestCommands
             foreach (PartParityShapeCase c in CasesOf(partConfig))
                 options.Add(new PartParitySkinOption
                 {
-                    Module = ModuleOf(c.Kind), Value = c.Label, Shape = c,
+                    Module = c.Module, Value = c.Label, Shape = c,
                     Skin = SkinLabel + PartParitySkinRules.B9SkinSeparator + c.Label, Ordinal = firstOrdinal + options.Count,
                 });
             return options;
         }
+
+        /// <summary>Whether a proof's module is one a shape or size case is written into.</summary>
+        internal static bool IsShapeModule(string module)
+            => module == GhostTestWeightSize.ModuleName || ProceduralPartShape.KindOfModule(module) != ProceduralPartKind.None;
 
         internal static string ModuleOf(ProceduralPartKind kind)
             => kind == ProceduralPartKind.ProceduralPart ? Tank
@@ -226,7 +254,7 @@ namespace Parsek.TestCommands
         {
             foreach (PartParityShapeCase c in All)
             {
-                if (c.Label != label || ModuleOf(c.Kind) != module) continue;
+                if (c.Label != label || c.Module != module) continue;
                 foreach (string f in c.Fields)
                 {
                     Split(f, out string m, out string key, out string value);

@@ -581,6 +581,7 @@ namespace Parsek
                 return null;
 
             var result = new SynthesizedMotionGhostInfos();
+            int animationGroups = 0;
 
             for (int i = 0; i < prefab.Modules.Count; i++)
             {
@@ -630,10 +631,12 @@ namespace Parsek
 
                 if (string.Equals(moduleName, "ModuleAnimationGroup", System.StringComparison.Ordinal))
                 {
+                    int ordinal = animationGroups++;
                     ConverterLoopGhostInfo loop = TryBuildConverterLoopInfo(
                         prefab, module, persistentId, partName, modelNode);
                     if (loop != null)
                     {
+                        loop.groupOrdinal = ordinal;
                         loop.followsDeploy = AnimationGroupLoopFollowsDeploy(
                             TryGetModuleBoolFieldOrDefault(module, "alwaysActive"),
                             HasEnableDrivenAnimatedModule(prefab));
@@ -788,13 +791,19 @@ namespace Parsek
             if (ghostPivot == null)
                 return null;
 
+            // Kopernicus drives the panel instead: the module only keeps the deploy state.
+            if (TryGetModuleBoolFieldOrDefault(module, "externalControl"))
+                return null;
+
             return new SunTrackingGhostInfo
             {
                 partPersistentId = persistentId,
+                pitch = TryBuildSunPitch(prefab, module, modelRoot, modelNode, cloneMap),
                 pivotTransform = ghostPivot,
                 neutralRotation = ghostPivot.localRotation,
                 target = deployable.trackingMode,
                 alignmentOffsetDegrees = deployable.TrackingAlignmentOffset,
+                mirrored = ghostPivot.InverseTransformVector(ghostPivot.rotation * Vector3.right).x < 0f,
                 // Stock ModuleDeployableSolarPanel rotates its pivot about the pivot's local up.
                 axisLocal = Vector3.up
             };

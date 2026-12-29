@@ -34,17 +34,30 @@ namespace Parsek
         /// <summary>The clip's playing speed, for a shared clip and a
         /// <see cref="ModPartModuleRow.clipSpeedIsState"/> row; null, or a null answer, when it cannot be read.</summary>
         internal Func<float?> sharedClipSpeed;
-        /// <summary><see cref="ModPartModuleRow.clipStartsState"/> rows: whether the clip runs now, and
-        /// whether it ran at any poll, which stays.</summary>
+        /// <summary><see cref="ModPartModuleRow.clipStartsState"/> rows: whether the clip runs now.</summary>
         internal Func<bool> deployClipPlaying;
-        private bool clipStarted;
+
+        /// <summary>The live modules whose <see cref="deployClipPlaying"/> was seen running, which stays. Kept
+        /// with the module and not with this entry, because a staging and a change of recorder read the
+        /// part's modules again; a module loaded anew, its model back at rest, is not in it.</summary>
+        private static readonly ConditionalWeakTable<object, object> StartedClips =
+            new ConditionalWeakTable<object, object>();
+
+        private bool ClipStarted()
+        {
+            if (module == null) return false;
+            if (StartedClips.TryGetValue(module, out _)) return true;
+            if (deployClipPlaying?.Invoke() != true) return false;
+            StartedClips.Add(module, module.moduleName ?? string.Empty);
+            return true;
+        }
 
         /// <summary>The module's state now. A broken part has no opinion of its deploy state.</summary>
         internal ModPartStateRead ReadState()
         {
             if (state == null) return ModPartStateRead.Unreadable;
             if (ReadBroken() == true) return ModPartStateRead.NoOpinion;
-            if (row.clipStartsState && (clipStarted = clipStarted || deployClipPlaying?.Invoke() == true))
+            if (row.clipStartsState && ClipStarted())
                 return ModPartStateRead.On;
             if (sharers != null)
             {
@@ -116,6 +129,7 @@ namespace Parsek
         internal HashSet<uint> brokenDeployables;
         internal Dictionary<ulong, float> clipLevels;
         internal Dictionary<ulong, float> poseTargets;
+        internal Dictionary<ulong, float> lamps;
 
         internal static ModPartStateSets From(PartTrackingSets sets) => new ModPartStateSets
         {
@@ -127,6 +141,7 @@ namespace Parsek
             brokenDeployables = sets.brokenDeployables,
             clipLevels = sets.modClipLevels,
             poseTargets = sets.modPoseTargets,
+            lamps = sets.modLamps,
         };
     }
 
@@ -136,8 +151,9 @@ namespace Parsek
     /// engines, so a vessel without one pays a null check per poll), the poll, and the start seeds.
     /// A row writes into the tracking set its event family already has, so seeds, rails-span
     /// diffs, promotion and the terminal rules come from that family; only the spin, the held
-    /// clips and the poses have containers of their own (<see cref="PartTrackingSets.spinningParts"/>,
-    /// <see cref="PartTrackingSets.modClipLevels"/>, <see cref="PartTrackingSets.modPoseTargets"/>).
+    /// clips, the poses and the lamps have containers of their own (<see cref="PartTrackingSets.spinningParts"/>,
+    /// <see cref="PartTrackingSets.modClipLevels"/>, <see cref="PartTrackingSets.modPoseTargets"/>,
+    /// <see cref="PartTrackingSets.modLamps"/>).
     /// </summary>
     internal static class ModPartModulePoll
     {
@@ -176,6 +192,7 @@ namespace Parsek
             List<string> deployClips = DeployClips(p, names);
             bool stockDeploy = FlightRecorder.StockPosesDeploy(p);
             bool spinFound = false;
+            int stockLamp = ModPartLamps.StockLampIndex(p);
             for (int m = 0; m < p.Modules.Count; m++)
             {
                 PartModule module = p.Modules[m];
@@ -186,6 +203,7 @@ namespace Parsek
                     if (!ModPartModuleTable.TryGetOwningRow(
                         names, m, rows[r].family, stockDeploy, out ModPartModuleRow row, deployClips)) continue;
                     if (row.clipSpeedIsState && IsOneWay(row, module)) continue;
+                    if (row.family == ModPartStateFamily.Lamp && (m == stockLamp || !row.IsLampOf(p.partInfo?.name))) continue;
                     ModPartModuleEntry entry = BuildEntry(module, row, out string failure);
                     if (entry == null)
                     {
@@ -648,6 +666,17 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>The numbers of the part's lamps beside its stock one; null for none.</summary>
+        internal static List<int> LampNumbers(Part p)
+        {
+            if (p == null || !HasTableModule(p)) return null;
+            List<ModPartModuleEntry> entries = null;
+            CollectPart(p, "Recorder", ref entries);
+            entries?.RemoveAll(e => e.row.family != ModPartStateFamily.Lamp);
+            return entries != null && entries.Count > 0
+                ? entries.ConvertAll(e => ModPartLamps.Number(e.moduleIndex)) : null;
+        }
+
         /// <summary>The ordinals of the part's recorded poses; null for none.</summary>
         internal static List<int> PoseOrdinals(Part p)
         {
@@ -689,6 +718,7 @@ namespace Parsek
                 Append(CheckBroken(e, partName, sets, ut), e, sink);
                 PartEvent? evt = e.row.family == ModPartStateFamily.HeatGlow
                     ? CheckGlow(e, key, partName, sets, ut)
+                    : e.row.family == ModPartStateFamily.Lamp ? ModPartLamps.Check(e, partName, sets.lamps, ut)
                     : CheckState(e.row, e.ReadState(), e.part.persistentId, e.moduleIndex, partName, sets, ut);
                 Append(evt, e, sink);
 
@@ -699,15 +729,14 @@ namespace Parsek
                 for (int c = 0; e.clips != null && c < e.clips.Count; c++)
                     Append(PollClip(e.clips[c], e.module, e.part.persistentId, partName, sets, ut), e, sink);
                 for (int n = 0; e.poses != null && n < e.poses.Count; n++)
-                    Append(ModPartPoses.CheckTarget(
-                        e.poses[n], ModPartPoses.Read(e.poses[n], e.module),
-                        e.part.persistentId, partName, sets.poseTargets, ut), e, sink);
+                    Append(ModPartPoses.PollTarget(
+                        e.poses[n], e.module, e.part.persistentId, partName, sets.poseTargets, ut), e, sink);
             }
         }
 
         /// <summary>
-        /// Writes every pose target still waiting out its <see cref="ModPoseRow.settleSeconds"/>, dated where
-        /// it began. For the hand-over to the background recorder, which takes the live target as known.
+        /// Writes every pose target still waiting (<see cref="ModPoseRow.settleSeconds"/>,
+        /// <see cref="ModPoseRow.spacingSeconds"/>), dated where it was seen. For the hand-over to the background recorder, which takes the live target as known.
         /// </summary>
         internal static void WritePendingPoses(
             List<ModPartModuleEntry> cached, Dictionary<ulong, float> poseTargets, PartPollSink sink)
@@ -890,7 +919,9 @@ namespace Parsek
                 for (int c = 0; e.clips != null && c < e.clips.Count; c++)
                     if (e.clips[c].row.kind == ModClipKind.Held
                         && PollClip(e.clips[c], e.module, p.persistentId, partName, sets, 0.0).HasValue) heldClips++;
-                if (e.row.family != ModPartStateFamily.HeatGlow)
+                if (e.row.family == ModPartStateFamily.Lamp)
+                    seeded = ModPartLamps.Check(e, partName, sets.lamps, 0.0);
+                else if (e.row.family != ModPartStateFamily.HeatGlow)
                     seeded = CheckState(e.row, e.ReadState(), p.persistentId, e.moduleIndex, partName, sets, 0.0);
                 else if (TryReadGlow(e.module, out float glow))
                     seeded = FlightRecorder.CheckAnimateHeatTransition(

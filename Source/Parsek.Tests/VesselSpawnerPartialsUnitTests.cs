@@ -60,21 +60,24 @@ namespace Parsek.Tests
         [Fact]
         public void CountExemption_TalliesByScopeAndAnswersWhetherExempt()
         {
-            int same = 0, other = 0;
-            Assert.False(VesselSpawner.CountExemption(OverlapExemptionScope.None, ref same, ref other));
+            int same = 0, other = 0, stood = 0;
+            Assert.False(VesselSpawner.CountExemption(OverlapExemptionScope.None, ref same, ref other, ref stood));
             Assert.Equal(0, same);
             Assert.Equal(0, other);
 
-            Assert.True(VesselSpawner.CountExemption(OverlapExemptionScope.SameTree, ref same, ref other));
-            Assert.True(VesselSpawner.CountExemption(OverlapExemptionScope.SameTree, ref same, ref other));
-            Assert.True(VesselSpawner.CountExemption(OverlapExemptionScope.OtherTree, ref same, ref other));
+            Assert.True(VesselSpawner.CountExemption(OverlapExemptionScope.SameTree, ref same, ref other, ref stood));
+            Assert.True(VesselSpawner.CountExemption(OverlapExemptionScope.SameTree, ref same, ref other, ref stood));
+            Assert.True(VesselSpawner.CountExemption(OverlapExemptionScope.OtherTree, ref same, ref other, ref stood));
+            Assert.True(VesselSpawner.CountExemption(OverlapExemptionScope.StoodOnShip, ref same, ref other, ref stood));
             Assert.Equal(2, same);
             Assert.Equal(1, other);
+            Assert.Equal(1, stood);
 
             // An undeclared scope value counts nowhere but still reads as exempt (!= None).
-            Assert.True(VesselSpawner.CountExemption((OverlapExemptionScope)7, ref same, ref other));
+            Assert.True(VesselSpawner.CountExemption((OverlapExemptionScope)7, ref same, ref other, ref stood));
             Assert.Equal(2, same);
             Assert.Equal(1, other);
+            Assert.Equal(1, stood);
         }
 
         [Fact]
