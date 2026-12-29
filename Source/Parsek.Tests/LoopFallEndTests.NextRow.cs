@@ -232,7 +232,7 @@ namespace Parsek.Tests
                     GhostPlaybackLogic.IsFollowable(copy));
         }
 
-        // A fall row keeps the launches' cadence and drops the copies past the cap, listed or not.
+        // A fall row keeps the launches' cadence and drops the copies past the cap.
         [Theory]
         [InlineData(19, "Live")]
         [InlineData(20, "PastCopyCap")]
@@ -241,7 +241,7 @@ namespace Parsek.Tests
             GhostPlaybackLogic.LoopUnit unit = Unit(6); // the core falls over [119, 332.4] from 288 + 6n
             double now = CoreSchedule + launchesLater * 6 + 1;
             Assert.Equal(expected, NextRow(
-                unit, 0, now, list: true, row: Traj(CoreStart, CoreEnd, predictedEnd: true)).ToString());
+                unit, 0, now, row: Traj(CoreStart, CoreEnd, predictedEnd: true)).ToString());
         }
 
         [Fact]
