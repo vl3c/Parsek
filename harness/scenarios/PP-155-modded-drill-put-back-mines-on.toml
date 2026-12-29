@@ -41,6 +41,9 @@ craft = []
 kind = "seam"
 steps = [
   # ---- MINE-9's first half: record half an hour of mining, commit, rewind, reload, spawn.
+  # Through the Space Center first, so the mods' scenario modules join a save made without them: Wild Blue's
+  # tank module reads WBIOmniScenario when a ship is saved, and without it no snapshot of the part is made.
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent", scene = "spacecenter" },     expect = "OK", budget = 300 },
   { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                                expect = "OK" },
   { cmd = "DiscardTree",                                                                  expect = "OK" },
@@ -170,7 +173,7 @@ forbidden = [
 ]
 
 [runtime]
-# Two LoadGame steps and the rewind (up to 300 s each), two half hours of rails warp at
+# Three LoadGame steps and the rewind (up to 300 s each), two half hours of rails warp at
 # 100x (about 18 s each), a Real Spawn Control jump and 15 s at 1x. MINE-9, with three
 # loads, measured 220 s of wall.
 budgetSeconds = 1500

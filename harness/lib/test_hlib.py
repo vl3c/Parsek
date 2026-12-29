@@ -23626,6 +23626,17 @@ class WildBlueLanesShapeTests(unittest.TestCase):
                 self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
                 self.assertEqual("none", spec["retry"]["policy"])
 
+    def test_a_sweep_lets_the_scenario_modules_of_the_plugins_in_first(self):
+        """Without `WBIOmniScenario` in the game no ship with a `WBIOmniStorage` tank can be saved, and only
+        a load through the Space Center adds it to a save made without the mods."""
+        lanes = [n for n in sorted(os.listdir(SCENARIOS_DIR)) if n.startswith("PP-")
+                 if load_spec(n)["instanceProfile"] in ("modded-wildblue", "modded-buffalo")]
+        self.assertGreaterEqual(len(lanes), 3)
+        for name in lanes:
+            with self.subTest(lane=name):
+                loads = [s["args"] for s in load_spec(name)["driver"]["steps"] if s["cmd"] == "LoadGame"]
+                self.assertEqual("spacecenter", loads[0].get("scene"))
+
     def test_the_landing_light_line_matches_its_pin(self):
         required = load_spec("PP-154-part-parity-mk33-alone.toml")["expectations"]["logContracts"]["required"]
         line = ("[Parsek][INFO][TestRunner] WildBlueParts lamp wbiMk33%s lit in flight: lights [%s] "
@@ -23639,6 +23650,7 @@ class WildBlueLanesShapeTests(unittest.TestCase):
         self.assertEqual((), tuple(hlib.validate_spec(modded, load_registry()).errors))
         self.assertEqual("modded-wildblue", modded["instanceProfile"])
         self.assertEqual(stock["fixture"], modded["fixture"])
+        self.assertEqual("spacecenter", modded["driver"]["steps"].pop(0)["args"]["scene"])
         self.assertEqual(ast.literal_eval(repr(stock["driver"]).replace("mine7-", "pp155-")),
                          modded["driver"])
         contracts = modded["expectations"]["logContracts"]
