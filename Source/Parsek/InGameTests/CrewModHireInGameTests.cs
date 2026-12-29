@@ -172,6 +172,7 @@ namespace Parsek.InGameTests
                     .Invoke(null, new object[] { ProtoCrewMember.KerbalType.Crew });
                 nameField.SetValue(create, MadeName);
                 InGameAssert.IsTrue(string.IsNullOrEmpty((string)Call(CrewModCompat.ShipManifestEdit, create)), "Create was refused");
+                InGameAssert.IsTrue(HighLogic.CurrentGame.CrewRoster.Exists(MadeName), "the created kerbal has another name than the typed one");
                 InGameAssert.IsTrue(HireRow(MadeName) != null, "the created kerbal has no hire row under his name");
                 InGameAssert.IsFalse(flight.HasActiveTree, "moving kerbals on the pad started a recording");
                 ParsekLog.Info("TestRunner", "Ship Manifest rules: made=" + made.name + " created=" + MadeName + " recording=False");

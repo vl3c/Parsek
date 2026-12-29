@@ -286,6 +286,25 @@ namespace Parsek.Tests
             Assert.Null(fields.DescribeRefusal(edit, n => false));
         }
 
+        // catches: a kerbal made in Ship Manifest keeping stock's random name for good (stock refuses the
+        // mod's rename, Parsek a later one), and a rename of a kerbal who was not made just now.
+        [Fact]
+        public void AKerbalMadeInShipManifestsEditor_IsDueTheTypedName()
+        {
+            var fields = new CrewModEditPatch.EditorFields(typeof(ShipManifestEditorShape), "Trait", "profession");
+            ProtoCrewMember made = Kerbal("Dunson Kerman");
+            var edit = new ShipManifestEditorShape { Kerbal = made, IsNew = true, Name = "Shipmod Kerman" };
+            Assert.Same(made, fields.AddedUnderAnotherName(edit, out string typed));
+            Assert.Equal("Shipmod Kerman", typed);
+            edit.Name = made.name;
+            Assert.Null(fields.AddedUnderAnotherName(edit, out typed));
+            edit.Name = " ";
+            Assert.Null(fields.AddedUnderAnotherName(edit, out typed));
+            edit.Name = "Shipmod Kerman";
+            edit.IsNew = false;
+            Assert.Null(fields.AddedUnderAnotherName(edit, out typed));
+        }
+
         [Fact]
         public void ATransferOfSelectedKerbals_ChecksEachAgainstThePartHeSitsIn()
         {

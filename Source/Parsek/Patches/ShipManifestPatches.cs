@@ -152,7 +152,10 @@ namespace Parsek.Patches
     }
 
     /// <summary>The roster editor's Apply refuses a new name or profession for a kerbal the timeline
-    /// knows by name, in the line the mod's window shows for a name that is taken.</summary>
+    /// knows by name, in the line the mod's window shows for a name that is taken. A kerbal made there
+    /// gets the name the player typed: the mod renames him before he is in the roster, stock refuses
+    /// that (<c>KerbalRoster.ChangeNameCalledFromPCM</c>), and once his hire row is filed he can't be
+    /// renamed any more.</summary>
     [HarmonyPatch]
     [PatchWhenAGameIsUp]
     internal static class ShipManifestEditPatch
@@ -183,6 +186,19 @@ namespace Parsek.Patches
             __result = refusal;
             ParsekLog.Info(CrewModCompat.Tag, "Blocked a roster edit by " + CrewModCompat.ShipManifest + ": " + refusal);
             return false;
+        }
+
+        // Before CrewModScopePatch's finalizer, which files him under the name he has by then.
+        static void Postfix(object __instance, string __result)
+        {
+            if (ParsekGameModeGate.CheckInert("ShipManifestEditPatch.Postfix")) return; // S9 game-mode gate
+            if (!string.IsNullOrEmpty(__result)) return; // the mod refused the edit, or the prefix did
+            ProtoCrewMember added = Fields.AddedUnderAnotherName(__instance, out string typed);
+            if (added == null) return;
+            string given = added.name;
+            bool renamed = added.ChangeName(typed);
+            ParsekLog.Info(CrewModCompat.Tag, "New kerbal '" + given + "' of " + CrewModCompat.ShipManifest
+                + (renamed ? " gets the typed name '" : " can't get the typed name '") + typed + "'");
         }
     }
 

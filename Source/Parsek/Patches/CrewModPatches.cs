@@ -380,6 +380,16 @@ namespace Parsek.Patches
                 && isNew?.PropertyType == typeof(bool) && name?.FieldType == typeof(string)
                 && (role?.FieldType == typeof(ProtoCrewMember.KerbalType) || role?.FieldType == typeof(string));
 
+            /// <summary>Pure over the editor: the new kerbal it added to the roster under another name
+            /// than the one typed, and that name in <paramref name="typed"/>; null when there is none.</summary>
+            internal ProtoCrewMember AddedUnderAnotherName(object editor, out string typed)
+            {
+                typed = (string)name.GetValue(editor);
+                var added = (ProtoCrewMember)kerbal.GetValue(editor, null);
+                return added != null && (bool)isNew.GetValue(editor, null) && !string.IsNullOrWhiteSpace(typed)
+                    && !string.Equals(added.name, typed, StringComparison.Ordinal) ? added : null;
+            }
+
             internal string DescribeRefusal(object editor, Func<string, bool> onTimeline)
             {
                 var edited = (ProtoCrewMember)kerbal.GetValue(editor, null);

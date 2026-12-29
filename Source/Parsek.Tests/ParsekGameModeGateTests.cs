@@ -327,6 +327,7 @@ namespace Parsek.Tests
             "Parsek.Patches.ShipManifestMovePatch.Prefix",
             "Parsek.Patches.ShipManifestMoveManyPatch.Prefix",
             "Parsek.Patches.ShipManifestEditPatch.Prefix",
+            "Parsek.Patches.ShipManifestEditPatch.Postfix",
             "Parsek.Patches.ShipManifestHirePatch.Prefix",
             "Parsek.Patches.TrpHirePatch.Prefix",
             "Parsek.Patches.EasyVesselSwitch.Switch",

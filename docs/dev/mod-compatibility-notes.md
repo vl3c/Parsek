@@ -1539,7 +1539,7 @@ It does not use the stock crew transfer, so Parsek stands on the mod's own metho
 ## Ship Manifest, TRP-Hire, Crew R&R - crew mods
 Nothing read in the three touches replays.
 
-- **Ship Manifest 6.0.8.0** (PapaJoesSoup): supported like Crew Manifest above: its Add, Fill, transfers and roster editor refuse or pass over a held kerbal, and a kerbal it makes gets a free hire row. Its Hire keeps off reserved money. A kerbal it takes out of a ship in orbit is free from then on. Cargo it pumps between docked ships counts for supply routes as stock's transfer does.
+- **Ship Manifest 6.0.8.0** (PapaJoesSoup): supported like Crew Manifest above: its Add, Fill, transfers and roster editor refuse or pass over a held kerbal, and a kerbal it makes gets a free hire row. One made in its editor gets the name the player typed: the mod renames him before he is in the roster, which stock refuses, and with his hire row he can't be renamed later. Its Hire keeps off reserved money. A kerbal it takes out of a ship in orbit is free from then on. Cargo it pumps between docked ships counts for supply routes as stock's transfer does.
 - **TRP-Hire 0.6.11.1** (linuxgurugamer): supported: its Hire keeps off reserved money, its price is one row on the timeline under its name, and each kerbal has a hire row, so after a rewind both come back on their date.
 - **Crew R&R 1.1.11.5** (linuxgurugamer): works with Parsek as it is. Held kerbals are swapped for their stand-ins in the crew dialog, and rest times go back with a rewind.
 

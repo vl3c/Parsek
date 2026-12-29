@@ -17,7 +17,8 @@ id = "CRM-2-ship-manifest-kerbal-holds"
 #   4. aboard the ship of the flight that holds her she goes to the lab and back. The mod takes her
 #      out in one frame and seats her in a later one;
 #   5. the roster editor's Apply refuses a new name or profession for a kerbal of the timeline, and
-#      Create files a row under the typed name; none of it started a recording.
+#      Create gives the new kerbal the typed name (stock refuses the mod's own rename) and files his
+#      row under it; none of it started a recording.
 # Who is held comes from the test seams, so no committed flight is needed.
 #
 # WHAT IS GATED. The mod found in the shape it was read in, one line of each step and the cell. Not
@@ -75,6 +76,7 @@ required = [
   "Blocked crew transfer of 'Valentina Kerman' via the mod's transfer \\(Ship Manifest\\)",
   "Blocked crew transfer of 'Valentina Kerman' via the mod's transfer of the selected \\(Ship Manifest\\)",
   "Blocked a roster edit by Ship Manifest: Your timeline needs [^\\r\\n]+: the name and profession can't change\\.",
+  "New kerbal '[^']+' of Ship Manifest gets the typed name 'Shipmod Kerman'",
   # One made by Fill, then the one the player typed a name for.
   "(?s)Ship Manifest made kerbal [^\\r\\n]*: filed as a free hire.*?Ship Manifest made kerbal [^\\r\\n]*Shipmod Kerman[^\\r\\n]*: filed as a free hire",
   "Ship Manifest rules: made=",
