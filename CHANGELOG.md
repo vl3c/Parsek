@@ -330,6 +330,8 @@ Not released yet.
   Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
 - **Orbital Material Science is supported:** the platform and robot arm of its MEP-825 lab move on
   replays, jams and repairs too. (NEOS-PLATFORM-NOT-ON-REPLAYS)
+- **Time jumps stop at alarms, as time warp does:** Fast-Forward, every Warp to and Real Spawn
+  Control end just before one; press again to go on. (DESIGN-REVIEW-2026-12-23)
 
 ## 1.0.6
 

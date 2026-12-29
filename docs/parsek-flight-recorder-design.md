@@ -82,7 +82,7 @@ The time jump is a specialized mechanism for **multi-vessel rendezvous configura
 
 16. **Visual honesty.** Planet rotation, sun angle, and star field change to reflect the new UT. The player sees that time passed. Only the local bubble geometry is preserved.
 
-17. **No persistent side effects.** The time jump is equivalent to a warp — it advances UT and processes the timeline, but drills, refineries and labs make nothing for the time skipped (Section 15.7; by the owner ruling of 2026-12-29 they will, and a jump will stop at an alarm, Section 14.6.1, both not built yet). Rewind undoes it normally. Recordings are not modified.
+17. **No persistent side effects.** The time jump is equivalent to a warp — it advances UT and processes the timeline, but drills, refineries and labs make nothing for the time skipped (Section 15.7; by the owner ruling of 2026-12-29 they will, not built yet). It ends at the first alarm that would stop a time warp (Section 14.6.1). Rewind undoes it normally. Recordings are not modified.
 
 18. **Game actions processed atomically.** All resource recalculation happens once at the target UT, same as warp exit.
 
@@ -2485,7 +2485,7 @@ Rover                 210 m   8.1 m/s   T- 1h 5m   Y1, D01, 01:05    Too fast  [
 
 **Chained jumps:** The player can perform multiple jumps in sequence. Each jump uses its own chosen ghost and moves whatever group is around the player at that click (including real vessels spawned by previous jumps).
 
-#### 14.6.1 A jump stops at an alarm (owner ruling 2026-12-29, "B. The jump stops there"; NOT BUILT YET)
+#### 14.6.1 A jump stops at an alarm (owner ruling 2026-12-29, "B. The jump stops there"; built 2026-12-29)
 
 His words: "do what the stock game does when time warping and encountering an alarm", "but also check how it affects special cases like "warp to real"".
 
@@ -2498,7 +2498,7 @@ His words: "do what the stock game does when time warping and encountering an al
 
 **Why.** His rulings treat a jump as a warp for routes (2026-12-16) and for crashes (2026-12-22). **Not taken:** one line in the question that names the first alarm. It leaves the alarm to ring late, after the moment it was set for, and Warp to Spawn and Real Spawn Control ask no question at all. The price: a second click.
 
-**For the build.** One function gives the end of a jump from now, the target and stock's alarm list. The callers: `ParsekFlightSpawnHost` (`WarpToRecordingEnd`, `WarpToDeparture`, `FastForwardToRecording` with its `pendingWatchAfterFFId`, `FastForwardToEventUT`), `ParsekTrackingStation` (Warp to Spawn and the handoff after it), `WarpToTimeConsumer`, `WarpToTimeController`, `MissionsWindowUI.Interact`, `RecordingsTableUI.RewindColumns`. An early stop in orbit uses the Leaves placement of `dev/design-realspawn-time-jump-move.md` 4 with the alarm as T1, its gates included.
+**As built.** `JumpAlarmStop.ForJump(entry, now, target)` gives every one of these jumps its end: the target, or 1 s before the first alarm that has not rung and is set to stop warp or pause the game. The second is there so that a jump in orbit has put the ships down before an alarm that pauses the game rings. Stock rings the alarm itself. When that alarm is due within the second, the press makes no jump. An alarm at the target or after it changes nothing. After a stop one message names the alarm (`Stopped at the alarm "Burn" (3h 20m)`) in place of the usual one. The jumps that ask a question first say there how far the clock will really go (`Time will advance by 3 hours and 20 minutes, to the alarm "Burn" on the way.`) and list only the ships lost up to that point; Warp to time backwards cannot know that before its rewind. In orbit the stop uses the placement of `dev/design-realspawn-time-jump-move.md` 4 with T1 = the stop, and the row is greyed by the gates of that move. In the Tracking Station the replay stays selected after a stop. Every jump that asks writes one `[JumpAlarm] Jump end (...)` line. **Not covered:** alarms of the mod Kerbal Alarm Clock, which keeps a list of its own; a jump passes them as before.
 
 ### 14.7 Time Jump Scenario Walkthroughs
 
