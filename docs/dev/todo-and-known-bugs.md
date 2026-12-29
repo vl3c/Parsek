@@ -303,11 +303,12 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 
 ---
 
-## LOOP-SHIP-STEPS-1-M-AT-A-SHORT-COAST: a looped ship steps 1.3 m where a coast of 0.7 s goes over to its samples [FOUND 2026-12-29 in the log of lane LSD-28; ghosts and loops, visual, very low; OPEN]
+## ~~LOOP-SHIP-STEPS-1-M-AT-A-SHORT-COAST: a looped ship steps 1.3 m where a coast of 0.7 s goes over to its samples~~ [FOUND 2026-12-29 in the log of lane LSD-28; ghosts and loops, visual, very low; CLOSED 2026-12-29]
 
 - Seen on `minmus-station-recorded`, 92 m from the station and two seconds after the docking ship first appears: `stretch Lead->HandOver ... seamJump=1.32m distance=92.40m`. The same number stands in LSD-24's run of 2026-12-25, so it has nothing to do with a turned port. At the station both runs show 0.00 m.
 - Where: the ship's recording begins with one sample, a coast from 279489.49 to 279490.17, then samples. Computed without the game, the ship steps 1.316 m at the end of that coast, and 16 m, about as far from the station as before, where the first sample's section ends (279489.17). No log measures the second; it is not known whether the game draws it.
 - Same family as REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT, whose fix (`OrbitPointJoin`) did not remove it here. Why is open; a first sample written late would explain both numbers (the ship flies 130 m/s).
+- Closed: 1.3 m on a ship that moves 130 m/s, 92 m from the station, is a hundredth of a second of its flight, on one recording. At the dock there is no step.
 
 ---
 
@@ -1387,13 +1388,14 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 - Only where 1.0.6 flew the same tour with one ship. Where it refused the tour (the flight's own lander read as a station, while the real one is in orbit there) it aimed the flight at the other planet alone, and `TryFinishTheRun` lands that ship first. A flight that sends one ship either way (past a third planet, or one that ships part from) keeps the 10 s as its least time, so both timings share one search and its ship under way stays.
 - Tests: `TourEveryWindowTests.AnIntervalNobodySet_SendsAShipInEveryWindow`, `AnIntervalNobodySet_FinishesTheRunUnderWayAtTheUpdate`, `AnIntervalNobodySet_OnATourOfOneShip_ChangesNothingAtTheUpdate`, `AnIntervalNobodySet_OnATourOfOneShip_KeepsItsShipWhileTheNextLaunchIsWorkedOut`, `ShipsAtTheUpdateTests.AFlightThereAndBack_ThatWaitedForItsOwnLander_FliesItsRunToTheEnd_AndThenAShipInEveryWindow`. Lane FFL-11 loops with the 10 s and requires two ships (`2026-12-28_2131` PASS).
 
-## LOOP-TOUR-HAND-OVER-DROPS-COPIES: at the update to 1.0.7 a looped trip to another planet and back can lose a ship it had under way [FOUND 2026-12-28 by the review of PR 4019; mission loops, low; older than that PR]
+## LOOP-TOUR-HAND-OVER-DROPS-COPIES: at the update to 1.0.7 a looped trip to another planet and back can lose a ship it had under way [FOUND 2026-12-28 by the review of PR 4019; mission loops, low; older than that PR; the lost second ship FIXED 2026-12-29, tested, not seen in the game; one rarer case left open]
 
 - When: the flight's own real lander is still in orbit at the other planet. 1.0.6 took it for a station, refused to time the trip there and back, and aimed the flight at the other planet alone, with a launch every second window and so two ships under way.
-- The ship of the recorded flight is finished (`TryFinishTheRun`). The second one vanishes at the update: `RunsOf106` (`MissionLoopUnitBuilder.Ships.cs`) returns null for a flight that is a tour today.
-- From reading, not run: where the trip's timing changed in 1.0.7 for another reason too (`MissionTour.ChangedSince106`: a far burn, laps counted anew, a moon now aimed at), `TryBuildWithShorterStays` returns early on `HandsOverItself`, before it builds what 1.0.6 flew. The launches then finish the run of a trip there and back that 1.0.6 never flew, in place of the ship that was under way.
-- It shows once, at the update. Fix: let `RunsOf106` also serve a tour whose loop was none in 1.0.6, and build what 1.0.6 flew before `HandsOverItself` is trusted.
-- `ShipsAtTheUpdateTests.AFlightThereAndBack_ThatWaitedForItsOwnLander_FliesItsRunToTheEnd_AndThenAShipInEveryWindow` covers the ship that is finished.
+- The ship of the recorded flight is finished (`TryFinishTheRun`). The second one vanished at the update: `RunsOf106` (`MissionLoopUnitBuilder.Ships.cs`) returned null for a flight that is a tour today.
+- Fixed: `RunsOf106` finds the 1.0.6 ships under way for a tour too, and `FinishedByATour` gives each to a ship of the tour that leaves after that run is over. One for which there is none is left out, with a log line (`further ships finish their runs before a tour`).
+- Left open. From reading, not run: where the trip's timing changed in 1.0.7 for another reason too (`MissionTour.ChangedSince106`: a far burn, laps counted anew, a moon now aimed at), `TryBuildWithShorterStays` returns early on `HandsOverItself`, before it builds what 1.0.6 flew. The launches then finish the run of a trip there and back that 1.0.6 never flew, in place of the ship that was under way.
+- It shows once, at the update, and needs both the lander in orbit and one of those trips. Fix: build what 1.0.6 flew before `HandsOverItself` is trusted.
+- Test: `ShipsAtTheUpdateTests.AFlightThereAndBack_ThatWaitedForItsOwnLander_FliesItsRunToTheEnd_AndThenAShipInEveryWindow`, with one and with two ships under way.
 
 ## ~~LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES: a loop whose interval nobody set sends copies of its flight one after the other~~ [FOUND 2026-12-27 in the owner's career, 15 of its 56 missions; mission loops, high; FIXED 2026-12-27, computed on that career; eleven loop lanes flown green 2026-12-27, the career itself not]
 
@@ -1783,11 +1785,14 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-MOVED-DEPOT-HIDES-ITS-GHOST: a depot the player moved still hides the ghost of it that a loop should draw [FOUND 2026-12-28 by reading; mission loops, visual, low; OPEN]
+## ~~LOOP-MOVED-DEPOT-HIDES-ITS-GHOST: a depot the player moved still hides the ghost of it that a loop should draw~~ [FOUND 2026-12-28 by reading; mission loops, visual, low; FIXED 2026-12-29, tested, not seen in the game]
 
 - The rules (`route-and-loop-rules.md`, The ship is always drawn) draw the ghost of a station recorded in the flight when the real one is gone or was moved. "Moved" is only asked where the loop is timed by the station (`LoopStationApproachPlan.AsRecorded`); the check in the scenes knows only whether the vessel exists (`LoopStationAnchor.DecideIdentity`).
 - So a landed depot that was moved, or a station the loop is not timed by, still leaves the stretch between two visits undrawn. Not new: before LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK the stretch was never drawn at all.
-- Direction: judge the place once per launch where the launches are planned, for every station the flight records, on the ground too, and hand it to all scenes. A check per frame of the live vessel against the recording would make the ghost blink in and out while the player drives the depot.
+- Fix: the place is judged once, where the loop is planned (`MissionLoopUnitBuilder.IsStationElsewhere`, `StationTailPlace`): on the ground over 100 m from where the latest recording of it in the flight leaves it, in orbit by `StationOrbitMatch`, or on another body or no longer landed. Such a station gets no `StationTail`, so no scene hides the stretch. A check per frame would make the ghost blink in and out while the player drives the depot. A depot moved since the last scene load counts as moved from the next one on.
+- Log: `the real '...' was moved (...): its ghost is drawn between two visits`.
+- Where the latest recording of it says no place (it ends docked), it still counts as in its place.
+- Tests: `LoopTailsTests.ADepotThePlayerMoved_HidesNothing`, `ADepotDockedTwice_IsJudgedByItsOwnPlace`, `AStationIsElsewhere_OffTheOrbitItWasLeftOn`.
 
 ---
 
@@ -1796,7 +1801,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Mission 40, fuel moved between vehicles on the ground: a landed depot of another mission is drawn for the 11 s recorded after the undock, then not for 273.8 s, then again from where the flight switches to it and recovers it.
 - The rules decide it (`route-and-loop-rules.md`, The ship is always drawn): between two recordings of one ship it is drawn up to the start of the next one, on the ground where it was left; and a station recorded in the flight itself is left out only while the real one is there. This one is recorded in the flight twice and is gone from the world. "Nothing after them" is about a second copy beside the real station, of which the flight holds only the seconds at the undock.
 - Cause: `MissionLoopUnitBuilder.WithDrawnTails` gives no tail to any recording of a station of another mission (`IsOneOf(realStations, ...)`), also when the flight records it again later.
-- Fix: such a recording is drawn up to the station's next recording in the flight, never up to the end of the flight. Its window names the station (`MemberWindow.StationTail`), and every scene leaves that stretch out while the real one is there (`GhostPlaybackLogic.IsStationTailHidden`, asked by the flight scene, the map, the Tracking Station and the Space Center in the check they had for the pieces after a dock). A real one that was moved hides nothing where the loop is timed by it and flies to the recorded one; a landed depot that was moved, or one the loop is not timed by, still hides the stretch (LOOP-MOVED-DEPOT-HIDES-ITS-GHOST). No launch moves: the stretch is drawn and never timed.
+- Fix: such a recording is drawn up to the station's next recording in the flight, never up to the end of the flight. Its window names the station (`MemberWindow.StationTail`), and every scene leaves that stretch out while the real one is there (`GhostPlaybackLogic.IsStationTailHidden`, asked by the flight scene, the map, the Tracking Station and the Space Center in the check they had for the pieces after a dock). A real one that was moved hides nothing (LOOP-MOVED-DEPOT-HIDES-ITS-GHOST). No launch moves: the stretch is drawn and never timed.
 - Left as it was, with no such stretch: a supply route, which flies to the real one and holds without it; a loop whose copies overlap (an interval set shorter than the flight; no scene asks for the real station there), and a flight whose ships part round the Sun.
 - Tests: `LoopTailsTests` (`AStationTheFlightRecordsAgain_...`, `ALoopThatComesBackToADepot_...`), `StationApproachPlanTests` (three on a station past its recording). Sweep `depot-laps-4` against `main-2`: mission 40 without this fault.
 - Not a fault: two vehicles of missions 38 and 40, not drawn for the last 46.0 s and 509.9 s. Each is another mission's, with nothing recorded after the undock, and nothing is drawn after those seconds, as ruled. The undock gave them a new id; the save's links say they are the same vehicle, and it stands there. The sweep (`LoopCheck.StandsThereItself`) does not know that line of the rules and should accept them.
@@ -2229,11 +2234,12 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-MOON-OF-A-MOON-LANDING-JUMPS: a loop from a moon of a moon to a landing on another moon jumps before it comes down [FILED 2026-12-25; loops, low, Outer Planets only]
+## ~~LOOP-MOON-OF-A-MOON-LANDING-JUMPS: a loop from a moon of a moon to a landing on another moon jumps before it comes down~~ [FILED 2026-12-25; loops, low, Outer Planets only; CLOSED 2026-12-29]
 
 - `tal-ground-polta-landing` (Tal goes round Wal) leaves Wal up to 0.44 of its sphere off, and jumps up to 1.7 km where its last orbit round Polta ends and the recorded way down begins: the ground of Polta is up to five degrees off there (`TransitedBodyRotationMode.Loose`). It launches every 6.06 million seconds, where the stricter mode left 21 years between two launches.
 - No tour covers a start from a moon of a moon (`MoonTour`), so whole periods time it.
 - A way out was built and measured, and left out as no other flight of the matrices needs it: pin the launches to what the ship touches and turn the way in to the ground (commit b15c299c80 of PR 3739, `MissionLoopUnitBuilder.WayIn.cs`).
+- Closed: one made-up flight does it, and the way out that was built served no other. Open it again, from that commit, if somebody flies such a trip.
 
 ---
 
@@ -2362,11 +2368,12 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOP-STEP-AT-JOOLS-EDGE: one launch steps by 63 km as it comes into Jool's space [FILED 2026-12-26 from the simulator's trips; mission loops, low, computed]
+## ~~LOOP-STEP-AT-JOOLS-EDGE: one launch steps by 63 km as it comes into Jool's space~~ [FILED 2026-12-26 from the simulator's trips; mission loops, low, computed; CLOSED 2026-12-29]
 
 - `Gilly station > Vall base`, the fifth launch. Every other step at an edge is below 58 km (a tilt of 0.025 degrees at Tylo) or one of the jumps the owner accepts.
 - Cause: the calculation that turns both ends of the flight stops after 3 passes, and this one, with a turn near 180 degrees, had not settled (`OrbitArrivalTurn.Fold.cs`). With up to 12 passes the step is about 20 km.
 - Jool's space is 2.46 million km wide, so it cannot be seen. Not worth a change of its own.
+- Closed: 63 km at the edge of a space 2.46 million km wide, on one launch, is one of the steps the owner accepts there (2026-12-26).
 
 ---
 
@@ -2512,11 +2519,12 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOP-STEP-AT-SARNUS-EDGE: some launches from the launch site to Slate's station and an Eeloo base step into Sarnus' space [FILED 2026-12-26 from the simulator's example of Outer Planets; mission loops and supply routes, low, computed]
+## ~~LOOP-STEP-AT-SARNUS-EDGE: some launches from the launch site to Slate's station and an Eeloo base step into Sarnus' space~~ [FILED 2026-12-26 from the simulator's example of Outer Planets; mission loops and supply routes, low, computed; CLOSED 2026-12-29]
 
 - Of the first five launches of "KSC, Slate station, Eeloo base" two reach the edge of Sarnus' space 4.7 and 5.2 million km (1.7 and 1.9 spheres) from where they go on inside it, with a corner of 116 and 145 degrees. The three others are within 3 m. All docks and landings are met.
 - What the log says: `every window flies the recorded flight time on the even step reason=no-room`. The mission is longer than its windows and keeps the recorded flight time of 4.9 Kerbin years at each, and the arrival is turned to when Slate and Eeloo can both be reached. Not looked into further: whether another flight time in those windows meets the turned arrival.
 - The owner accepts steps at these edges where no better way was found (2026-12-26).
+- Closed: every dock and landing is met, the step is one the owner accepts, and the trip is a made-up one with Outer Planets. Another flight time in those windows was not tried; open it again if a flown mission does it.
 
 ---
 

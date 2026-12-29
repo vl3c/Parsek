@@ -432,9 +432,110 @@ namespace Parsek.Tests
 
         // The same through the whole build. Copies that overlap have no such tail: no scene asks there for the real station.
         [Theory]
-        [InlineData(5000.0, true)]
-        [InlineData(200.0, false)]
-        public void ALoopThatComesBackToADepot_DrawsItInBetween(double intervalSeconds, bool drawn)
+        [InlineData(5000.0, true, false)]
+        [InlineData(200.0, false, false)]
+        [InlineData(200.0, false, true)]
+        public void ALoopThatComesBackToADepot_DrawsItInBetween(double intervalSeconds, bool drawn, bool moved)
+        {
+            var world = new DockBranchStationConstraintTests.Stations();
+            if (moved)
+                world.Live[7] = new StationLiveOrbit { Found = true, OnSurface = true, Elements = new OrbitSegment { bodyName = "Mun" }, BodyRadius = 200000.0 };
+            GhostPlaybackLogic.LoopUnitSet units = ComesBackToADepot(intervalSeconds, moved ? world : null);
+            GhostPlaybackLogic.LoopUnit unit = units.UnitsByOwner.Values.Single();
+
+            Assert.Equal(!drawn, GhostPlaybackLogic.UnitMemberOverlaps(unit));
+            Assert.Equal(drawn, unit.HasStationTails);
+            Assert.Equal(drawn ? (585.0, "again") : ((double, string)?)null, TailOf(units, 3));
+            Assert.Null(TailOf(units, 4));
+            Assert.Equal((100.0, 900.0), (unit.SpanStartUT, unit.SpanEndUT));
+        }
+
+        // catches: a depot the player drove away or flew off still leaving out the ghost of it that stands where the flight
+        // knew it (todo LOOP-MOVED-DEPOT-HIDES-ITS-GHOST), and one that is in its place drawn twice.
+        [Theory]
+        [InlineData(0.005, true, true)]
+        [InlineData(0.05, true, false)]
+        [InlineData(0.0, false, false)]
+        public void ADepotThePlayerMoved_HidesNothing(double degreesAway, bool onTheGround, bool inItsPlace)
+        {
+            var world = new DockBranchStationConstraintTests.Stations();
+            world.Live[7] = new StationLiveOrbit
+            {
+                Found = true, OnSurface = onTheGround, Latitude = -0.1, Longitude = -74.6 + degreesAway,
+                Elements = new OrbitSegment { bodyName = "Kerbin" }, BodyRadius = 600000.0,
+            };
+            GhostPlaybackLogic.LoopUnitSet units = ComesBackToADepot(5000.0, world);
+            Assert.Equal((585.0, "again"), TailOf(units, 3));
+            Assert.Equal(inItsPlace, units.UnitsByOwner.Values.Single().HasStationTails);
+        }
+
+        // catches: after a second dock the line of the depot's recordings goes on as the ship's, whose place was then read for the
+        // depot's: a ship flown on drew a depot twice that stood in its place, and a moved depot still hid its ghost.
+        [Theory]
+        [InlineData(0.0, 0.0, true)]
+        [InlineData(0.0, 1.0, true)]
+        [InlineData(1.0, 0.0, false)]
+        public void ADepotDockedTwice_IsJudgedByItsOwnPlace(double depotAway, double shipAway, bool hides)
+        {
+            Recording Of(string id, uint pid, double start, double end, TerminalState? terminal, double? lon = null)
+            {
+                Recording rec = Piece(id, start, end, terminal);
+                rec.VesselPersistentId = pid; rec.ChainId = null; rec.ChainIndex = -1;
+                if (lon.HasValue) rec.TerminalPosition = new SurfacePosition { body = "Kerbin", latitude = -0.1, longitude = lon.Value };
+                return rec;
+            }
+            Recording ship = Of("ship", 1, 100, 200, TerminalState.Docked), docked = Of("docked", 7, 200, 300, null),
+                on = Of("on", 1, 300, 700, TerminalState.Docked), depot = Of("depot", 7, 300, 311, TerminalState.Landed, -74.6),
+                again = Of("again", 7, 585, 700, TerminalState.Docked), docked2 = Of("docked2", 7, 700, 710, null),
+                home = Of("home", 1, 710, 900, TerminalState.Landed, -70.0), depot3 = Of("depot3", 7, 710, 721, TerminalState.Landed, -74.6);
+            var recs = new List<Recording> { ship, docked, on, depot, again, docked2, home, depot3 };
+            var tree = new RecordingTree { Id = "t", RootRecordingId = "ship" };
+            foreach (Recording rec in recs) tree.Recordings[rec.RecordingId] = rec;
+            BranchPoint At(string id, double ut, BranchPointType type, Recording[] parents, params Recording[] children)
+            {
+                var point = new BranchPoint { Id = id, UT = ut, Type = type };
+                foreach (Recording p in parents) { point.ParentRecordingIds.Add(p.RecordingId); p.ChildBranchPointId = id; }
+                foreach (Recording c in children) { point.ChildRecordingIds.Add(c.RecordingId); c.ParentBranchPointId = id; }
+                tree.BranchPoints.Add(point);
+                return point;
+            }
+            At("dock", 200, BranchPointType.Dock, new[] { ship }, docked).TargetVesselPersistentId = 7;
+            At("undock", 300, BranchPointType.Undock, new[] { docked }, on, depot);
+            At("switch", 585, BranchPointType.VesselSwitchContinuation, new[] { depot }, again);
+            At("dock2", 700, BranchPointType.Dock, new[] { on, again }, docked2).TargetVesselPersistentId = 7;
+            At("undock2", 710, BranchPointType.Undock, new[] { docked2 }, home, depot3);
+            var world = new DockBranchStationConstraintTests.Stations();
+            StationLiveOrbit Stand(double lon) => new StationLiveOrbit { Found = true, OnSurface = true, Latitude = -0.1, Longitude = lon,
+                Elements = new OrbitSegment { bodyName = "Kerbin" }, BodyRadius = 600000.0 };
+            world.Live[7] = Stand(-74.6 + depotAway); world.Live[1] = Stand(-70.0 + shipAway);
+            var mission = new Mission("m", "t", "M") { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = 5000 };
+            GhostPlaybackLogic.LoopUnitSet units = MissionLoopUnitBuilder.Build(new[] { mission }, new[] { tree }, recs, 30.0, world);
+            Assert.Equal((585.0, "again"), TailOf(units, 3));
+            Assert.Equal(hides, units.UnitsByOwner.Values.Single().HasStationTails);
+        }
+
+        [Fact]
+        public void AStationIsElsewhere_OffTheOrbitItWasLeftOn()
+        {
+            Recording last = Piece("a", 100.0, 200.0, TerminalState.Orbiting);
+            last.TerminalOrbitBody = "Kerbin";
+            last.TerminalOrbitSemiMajorAxis = 700000.0;
+            last.TerminalOrbitEpoch = 200.0;
+            StationLiveOrbit At(double sma, double epoch) => new StationLiveOrbit
+            {
+                Found = true, BodyRadius = 600000.0, BodyGravParameter = StationMeetingPointTests.KerbinMu,
+                Elements = new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = sma, epoch = epoch },
+            };
+            Assert.False(StationTailPlace.IsElsewhere(last, At(700000.0, 5000.0), out _));
+            Assert.True(StationTailPlace.IsElsewhere(last, At(720000.0, 200.0), out string why), why);
+            Assert.True(StationTailPlace.IsElsewhere(last, new StationLiveOrbit { Found = true, OnSurface = true, Elements = new OrbitSegment { bodyName = "Kerbin" } }, out _));
+            Assert.False(StationTailPlace.IsElsewhere(last, default(StationLiveOrbit), out _));
+            last.TerminalStateValue = TerminalState.Recovered;
+            Assert.False(StationTailPlace.IsElsewhere(last, At(720000.0, 200.0), out _));
+            Assert.Equal(Parsek.Logistics.RouteOrchestrator.SurfaceProximityRadiusMeters, StationTailPlace.MaxGroundMeters);
+        }
+
+        private static GhostPlaybackLogic.LoopUnitSet ComesBackToADepot(double intervalSeconds, IBodyInfo world)
         {
             Recording Of(string id, uint pid, double start, double end, TerminalState? terminal)
             {
@@ -447,6 +548,7 @@ namespace Parsek.Tests
             Recording ship = Of("ship", 1, 100.0, 200.0, TerminalState.Docked), docked = Of("docked", 7, 200.0, 300.0, null),
                 on = Of("on", 1, 300.0, 900.0, TerminalState.Landed);
             Recording depot = Of("depot", 7, 300.0, 311.0, TerminalState.Landed), again = Of("again", 7, 585.0, 700.0, TerminalState.Landed);
+            again.TerminalPosition = new SurfacePosition { body = "Kerbin", latitude = -0.1, longitude = -74.6 };
             var recs = new List<Recording> { ship, docked, on, depot, again };
             var tree = new RecordingTree { Id = "t", RootRecordingId = "ship" };
             foreach (Recording rec in recs)
@@ -469,14 +571,7 @@ namespace Parsek.Tests
             At("switch", 585.0, BranchPointType.VesselSwitchContinuation, depot, again);
 
             var mission = new Mission("m", "t", "M") { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = intervalSeconds };
-            GhostPlaybackLogic.LoopUnitSet units = MissionLoopUnitBuilder.Build(new[] { mission }, new[] { tree }, recs, 30.0);
-            GhostPlaybackLogic.LoopUnit unit = units.UnitsByOwner.Values.Single();
-
-            Assert.Equal(!drawn, GhostPlaybackLogic.UnitMemberOverlaps(unit));
-            Assert.Equal(drawn, unit.HasStationTails);
-            Assert.Equal(drawn ? (585.0, "again") : ((double, string)?)null, TailOf(units, 3));
-            Assert.Null(TailOf(units, 4));
-            Assert.Equal((100.0, 900.0), (unit.SpanStartUT, unit.SpanEndUT));
+            return MissionLoopUnitBuilder.Build(new[] { mission }, new[] { tree }, recs, 30.0, world);
         }
 
         // catches: a ship that dashed 65 km in five seconds to the orbit of its tail, away from its map marker.

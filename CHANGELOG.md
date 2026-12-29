@@ -28,6 +28,10 @@ Not released yet.
   with reaches another planet. (LOOP-SHIP-LEFT-AT-HOME-JUMPS-AT-THE-ARRIVAL)
 - **A looped flight home past Minmus into a tilted orbit** no longer jumps as it brakes there.
   (LOOP-LANDING-PAST-MINMUS-JUMPS-AT-ITS-CAPTURE)
+- **A depot you moved is drawn at its recorded place between two visits** of a looped mission, no
+  longer missing there. (LOOP-MOVED-DEPOT-HIDES-ITS-GHOST)
+- **At the update from 1.0.6 a looped trip to a planet and back** keeps the second ship it has on
+  its way. (LOOP-TOUR-HAND-OVER-DROPS-COPIES)
 - **In looped missions a part a kerbal places stands there at once,** not a minute or two later.
   (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with

@@ -852,8 +852,10 @@ namespace Parsek
             // Where ships part, each is drawn until the last of them is there. How long that is on its own clock differs with
             // the laps each launch leaves out: its window is long enough for all, and LaunchTimings.FlightEndUT ends it.
             double restSeconds = launch.Parted == null ? 0.0 : spanEndUT - spanStartUT;
+            bool aStationWasMoved = false;
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> DrawnWindows(bool stationsRecordedAgain) => WithSeams(WithDrawnTails(
-                launch.MemberWindows ?? memberWindowByIndex, structure, committed, indexById, (launch.Parted == null ? spanEndUT : launch.SpanEndUT) + restSeconds, realStations, launch.Parted, memberWindowByIndex, stationsRecordedAgain), committed);
+                launch.MemberWindows ?? memberWindowByIndex, structure, committed, indexById, (launch.Parted == null ? spanEndUT : launch.SpanEndUT) + restSeconds, realStations, launch.Parted, memberWindowByIndex, stationsRecordedAgain,
+                rec => aStationWasMoved |= IsStationElsewhere(mission, tree, rec, committed, indexById, bodyInfo)), committed);
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> mainWindows = DrawnWindows(
                 // A supply route flies to the real one and holds without it, so there is none to draw in its place.
                 stationsRecordedAgain: launch.Parted == null && settings.ReadsStationsAsFlown);
@@ -947,7 +949,7 @@ namespace Parsek
                 lapsLeftOutSeconds: timing.LapsLeftOutSeconds,
                 limits: request.Limits);
             // Where copies of the flight overlap no scene asks for the real station: it would stand there twice.
-            if (unit.HasStationTails && GhostPlaybackLogic.UnitMemberOverlaps(unit))
+            if ((unit.HasStationTails || aStationWasMoved) && GhostPlaybackLogic.UnitMemberOverlaps(unit))
                 unit = unit.WithMemberWindows(DrawnWindows(stationsRecordedAgain: false));
 
             LogMissionUnitSummary(

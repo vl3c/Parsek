@@ -82,8 +82,9 @@ namespace Parsek
         /// <summary>
         /// True when member <paramref name="memberIndex"/> is a station of another mission, drawn on past the end of its
         /// recording until the flight records it again, and the real one is there (rules, The ship is always drawn: a station
-        /// recorded in the flight is left out for as long as the real one is there). A real one that was moved, so that the
-        /// loop flies to the recorded one (<see cref="LoopStationApproachPlan.AsRecorded"/>), hides nothing.
+        /// recorded in the flight is left out for as long as the real one is there). A real one that was moved hides nothing:
+        /// it is given no such stretch when the loop is planned (<see cref="StationTailPlace"/>), and one the loop is timed by
+        /// is flown to as recorded (<see cref="LoopStationApproachPlan.AsRecorded"/>).
         /// Pure over <paramref name="live"/>, which is asked only in the tail.
         /// </summary>
         internal static bool IsStationTailHidden(
