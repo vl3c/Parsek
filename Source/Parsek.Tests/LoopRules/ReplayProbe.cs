@@ -332,6 +332,8 @@ namespace Parsek.Tests.LoopRules
                 && GhostPlaybackLogic.IsAfterDockMemberHiddenByStation(
                     GhostPlaybackLogic.FindAfterDockApproach(unit, i, live), i, live, stations))
                 decision = Hidden;
+            if (GhostPlaybackLogic.IsStationTailHidden(unit, i, live, loopUT, stations, out _))
+                decision = Hidden;
             return none;
         }
 

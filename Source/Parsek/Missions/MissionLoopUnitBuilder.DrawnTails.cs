@@ -18,8 +18,9 @@ namespace Parsek
         /// one it leaves out, for a dropped stage, for a ship that was destroyed, recovered, docked or boarded, and for one of
         /// <paramref name="realStations"/>: that station stands in the world itself. With <paramref name="stationsRecordedAgain"/>
         /// one that the flight records again later is drawn up to there, and its window names it, so that every scene leaves the
-        /// tail out while the real one is there (<see cref="GhostPlaybackLogic.IsStationTailHidden"/>); after its last recording
-        /// it has none all the same. A ship that goes on in a unit of its own
+        /// tail out while the real one is there (<see cref="GhostPlaybackLogic.IsStationTailHidden"/>), or names none when
+        /// <paramref name="isElsewhere"/> says that the real one of that recording was moved; after its last recording it
+        /// has none all the same. A ship that goes on in a unit of its own
         /// (<paramref name="parted"/>) is drawn here until its first recording there. A recording that a launch draws less of
         /// than the mission's <paramref name="selected"/> windows hold is of a ship the flight left: it goes on as long as that
         /// ship was recorded. The given windows themselves when there is no tail. Pure.
@@ -28,7 +29,8 @@ namespace Parsek
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, MissionStructure structure,
             IReadOnlyList<Recording> committed, Dictionary<string, int> indexById, double spanEndUT,
             List<(uint Pid, string Guid)> realStations = null, List<LaunchPlan.PartedShip> parted = null,
-            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> selected = null, bool stationsRecordedAgain = false)
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> selected = null, bool stationsRecordedAgain = false,
+            Predicate<Recording> isElsewhere = null)
         {
             if (windows == null || structure == null || committed == null || indexById == null)
                 return windows;
@@ -68,7 +70,7 @@ namespace Parsek
                         continue;
                     drawn = drawn ?? new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>(windows);
                     drawn[pieces[p]] = new GhostPlaybackLogic.LoopUnit.MemberWindow(
-                        window.StartUT, untilUT, endUT, next?.RecordingId, stationTail: isStation ? StationTailOf(rec) : null);
+                        window.StartUT, untilUT, endUT, next?.RecordingId, stationTail: isStation && isElsewhere?.Invoke(rec) != true ? StationTailOf(rec) : null);
                 }
             }
             return drawn ?? windows;
@@ -103,6 +105,27 @@ namespace Parsek
                 held[from] = window.Held(link.FromUT, link.FirstUT);
             }
             return held ?? windows;
+        }
+
+        // Asked only for a station the flight records again. The real one, not the one a loop is timed by (StationsAsFlown), and
+        // where the flight left it last: that recording may be on another line than `rec`, which can go on as the ship's own.
+        private static bool IsStationElsewhere(
+            Mission mission, RecordingTree tree, Recording rec, IReadOnlyList<Recording> committed, Dictionary<string, int> indexById, IBodyInfo bodies)
+        {
+            Recording last = rec;
+            foreach (string id in tree.Recordings.Keys)
+                if (indexById.TryGetValue(id, out int at) && committed[at] is Recording other && other.EndUT > last.EndUT
+                    && MissionPeriodicity.IsSameAnchorIdentity(rec.VesselPersistentId, rec.RecordedVesselGuid, other.VesselPersistentId, other.RecordedVesselGuid))
+                    last = other;
+            IStationGeometrySource live = bodies is StationsAsFlown flown ? flown.RealOnes : bodies as IStationGeometrySource;
+            if (live == null || !StationTailPlace.IsElsewhere(
+                    last, live.ReadStationOrbit(last.VesselPersistentId, last.RecordedVesselGuid), out string why))
+                return false;
+            if (!SuppressLogging)
+                ParsekLog.InfoRateLimited("Mission", "station-tail-elsewhere|" + mission.Id + "|" + last.RecordingId + "|" + why,
+                    $"MissionLoopUnit: mission='{mission.Name}' the real '{last.VesselName}' was moved ({why}): its ghost is drawn between two visits",
+                    300.0);
+            return true;
         }
 
         // Who the real one is: the vessel of the recording that is drawn on. An undock gives a station a new id, and the save's

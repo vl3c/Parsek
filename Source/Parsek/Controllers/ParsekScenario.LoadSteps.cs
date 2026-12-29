@@ -186,6 +186,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Installs the alarm ships the loaded node carries when the policy cell says the save
+        /// owns them (every load: a plain rewind's and a Discard Re-fly's persistent.sfs splice
+        /// keeps the landed file's own rows), else clears them
+        /// (<see cref="LoadStateCategory.AlarmShips"/>).
+        /// </summary>
+        private static void LoadAlarmShips(ConfigNode node, EarlyLoadKind earlyLoadKind)
+        {
+            LoadReconcileDecision decision = LoadReconcilePolicy.DecideEarly(
+                earlyLoadKind, LoadStateCategory.AlarmShips);
+            AlarmShipLinks.Replace(
+                decision.Action == LoadReconcileAction.Save ? AlarmShipLinks.LoadFrom(node) : null,
+                "load " + earlyLoadKind);
+        }
+
+        /// <summary>
         /// Loads crew replacement mappings, kerbal slots, and group hierarchy from the save node.
         /// Skipped during rewind since in-memory state is the source of truth.
         /// </summary>

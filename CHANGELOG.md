@@ -16,6 +16,8 @@ Not released yet.
   the save. (TOURIST-LEFT-AFTER-REWOUND-TOUR)
 - **After a rewind the crew of a ship you terminated stays away as long as the first time,** or for
   good with crew respawn off. (TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND)
+- **A rewind, a warp back or a Re-Fly keeps all your alarms,** and an alarm for a ship that is not
+  back yet points at it again when it returns. (DESIGN-REVIEW-2026-12-23)
 - **KRASH is supported:** a practice flight stays off your timeline, and only what KRASH charges
   for it stays in your career. (KRASH-PRACTICE-JOINS-THE-TIMELINE)
 - **Losket is supported:** replayed ships get scorched, sooty and dusty along the flight as the real
@@ -36,6 +38,18 @@ Not released yet.
   one that left last. (LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP)
 - **Struts and fuel lines keep their base on replays** when the ship at their other end leaves.
   (STRUT-GONE-WHEN-ITS-FAR-END-LEAVES)
+- **A probe or stage left in orbit at home no longer jumps** when the looped or supply ship it came
+  with reaches another planet. (LOOP-SHIP-LEFT-AT-HOME-JUMPS-AT-THE-ARRIVAL)
+- **A looped or supply ship that lets a probe or stage go in orbit at another planet** no longer
+  jumps as it gets there; both arrive together. (REAIM-LANDING-ARRIVAL-TURN)
+- **The map icon of a looped ship no longer shows in a wrong place** for one frame when a launch
+  starts. (GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN)
+- **A looped flight home past Minmus into a tilted orbit** no longer jumps as it brakes there.
+  (LOOP-LANDING-PAST-MINMUS-JUMPS-AT-ITS-CAPTURE)
+- **A depot you moved is drawn at its recorded place between two visits** of a looped mission, no
+  longer missing there. (LOOP-MOVED-DEPOT-HIDES-ITS-GHOST)
+- **At the update from 1.0.6 a looped trip to a planet and back** keeps the second ship it has on
+  its way. (LOOP-TOUR-HAND-OVER-DROPS-COPIES)
 - **In looped missions a part a kerbal places stands there at once,** not a minute or two later.
   (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with

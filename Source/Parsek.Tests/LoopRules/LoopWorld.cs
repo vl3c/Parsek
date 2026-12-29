@@ -630,7 +630,7 @@ namespace Parsek.Tests.LoopRules
                         new List<TestLiveVessel> { TestLiveVessel.Of(s.Pid, s.Guid) }, out _, out _),
                     LaunchGuid = s.Guid, VesselName = s.Name, VesselPid = s.Pid,
                     // ReplayProbe.StationAttitude: it does not turn in space.
-                    SurfaceAttitude = TrajectoryMath.PureInverse(w.GroundAttitude(s.Orbit.bodyName, w.clock.time)), OnSurface = s.OnSurface, Packed = true, Elements = s.Orbit,
+                    SurfaceAttitude = TrajectoryMath.PureInverse(w.GroundAttitude(s.Orbit.bodyName, w.clock.time)), OnSurface = s.OnSurface, Latitude = s.Lat, Longitude = s.Lon, Packed = true, Elements = s.Orbit,
                     BodyGravParameter = b.gravParameter, BodyRadius = b.Radius, BodyHasAtmosphere = b.atmosphere,
                     BodyAtmosphereDepth = b.atmosphereDepth,
                 };

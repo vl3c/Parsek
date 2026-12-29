@@ -109,7 +109,8 @@ namespace Parsek
 
         /// <summary>A landing on another planet turns too when a probe recorded against an earlier recording of the ship, or a
         /// stage whose predicted path leaves the planet after the flight, comes down with it
-        /// (<see cref="Reaim.OrbitArrivalTurn.LandingEligibilityInputs.FollowsAnchorsThroughSplits"/>). Off for the
+        /// (<see cref="Reaim.OrbitArrivalTurn.LandingEligibilityInputs.FollowsAnchorsThroughSplits"/>), and an arrival that
+        /// stays in orbit turns with its company there (<see cref="Reaim.OrbitArrivalTurn.EligibilityInputs.TurnsCompanions"/>). Off for the
         /// launches of 1.0.6.</summary>
         internal readonly bool LandsWithItsProbes;
 

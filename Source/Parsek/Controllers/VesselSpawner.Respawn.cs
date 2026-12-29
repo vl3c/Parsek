@@ -194,6 +194,8 @@ namespace Parsek
                 GameEvents.onNewVesselCreated.Fire(pv.vesselRef);
                 ContractVesselIdentity.OnVesselSpawned(spawnNode.GetValue("pid"), pv.vesselRef.persistentId,
                     "RespawnVessel");
+                AlarmShipLinks.OnVesselSpawned(spawnNode.GetValue("pid"), pv.vesselRef.persistentId,
+                    "RespawnVessel", GhostMapPresence.IsGhostOrDroneVessel);
                 ScanSatProgressAdapter.Instance.OnVesselSpawned(pv.vesselRef, "RespawnVessel");
                 BonVoyageBridge.StartController(pv.vesselRef, "RespawnVessel");
 
