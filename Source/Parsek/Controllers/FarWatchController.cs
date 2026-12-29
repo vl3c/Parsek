@@ -320,7 +320,7 @@ namespace Parsek
 
         /// <summary>
         /// The hover reason of a greyed far-watch control (12.2) for a refused verdict: stock's
-        /// own ClearToSave sentence for a stock refusal, the ruled safety sentence otherwise.
+        /// own ClearToSave sentence for a stock refusal, else the sentence of the verdict's own cause.
         /// </summary>
         internal static string DescribeRefusalForHover(FarWatchSafetyVerdict v)
         {
@@ -330,7 +330,7 @@ namespace Parsek
             {
                 try { stock = KSP.Localization.Localizer.Format(key); } catch (Exception) { stock = null; }
             }
-            return FarWatchShipSafety.HoverText(v.Reason, stock);
+            return FarWatchShipSafety.HoverText(v.Reason, stock, v.ReturnCause);
         }
 
         /// <summary>
