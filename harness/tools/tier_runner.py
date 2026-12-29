@@ -225,8 +225,9 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # modded-rescale (stock-minimal with planets 2.5 times larger, operator lanes PP-135 / PP-136 only),
 # modded-cryo (stock-minimal plus DeepFreeze and USI Life Support, operator lane FRZ-1 only),
 # modded-avalanche (stock-minimal plus Avalanche and Pasiphae Launch Systems, operator lane PP-141
-# only) and modded-realplume (stock-minimal plus RealPlume, operator
-# lanes PP-86 and PP-87 only) are last.
+# only), modded-realplume (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only)
+# and modded-seamless (stock-minimal plus Seamless, operator lanes SML-1 to SML-3 only)
+# are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",
@@ -238,7 +239,8 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-minor-planets", "modded-sterling",
                                            "modded-raidernick", "modded-realplume", "modded-terrain",
                                            "modded-strategia", "modded-range", "modded-ferram",
-                                           "modded-lights", "modded-background", "modded-rescale", "modded-cryo", "modded-avalanche")
+                                           "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
+                                           "modded-avalanche", "modded-seamless")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

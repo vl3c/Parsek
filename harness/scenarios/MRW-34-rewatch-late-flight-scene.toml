@@ -2,7 +2,7 @@ schema = 1
 id = "MRW-34-rewatch-late-flight-scene"
 # =====================================================================================
 # A MISSION REWATCH WHOSE HELD FLIGHT SCENE COMES UP AFTER THE SAVE WAS PUT BACK (todo
-# REWATCH-HELD-SCENE-LOAD; design-mission-rewatch.md 11.23). Flown green 2026-12-29, 276 s.
+# REWATCH-HELD-SCENE-LOAD; design-mission-rewatch.md 11.23). Flown green 2026-12-29, 251 s.
 #
 # The worst case of MRW-33: the holding mod already loads the FLIGHT scene with activation off
 # and never repeats its LoadScene. Unity then brings that scene up on the next scene load, the

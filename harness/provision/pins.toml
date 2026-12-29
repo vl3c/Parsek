@@ -2018,3 +2018,14 @@ version = "0.6.1"
 downloadUrl = "https://github.com/Adiri-KSP/Pasiphae-Launch-Systems/releases/download/v0.6.1/PLS_0.6.1.zip"
 sha256 = "e719f9eb42a2a724b61c680642c05e4e534221677fdeed442135992b09d2ba51"
 gamedataFolders = ["PasiphaeLaunchSystems"]
+
+[seamless]
+# Seamless 1.4.0.0 (S4mpsa), GPL-3.0: camera flights in place of the loading screens (todo
+# SEAMLESS-HELD-SCENE-LOADS). Source read before the pin; the release DLL was compared with a build
+# of it. Zip layout read 2026-12-29: 12 files, all in GameData/Seamless. 347404 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.4.0.0"
+downloadUrl = "https://github.com/S4mpsa/ksp-seamless/releases/download/v1.4.0.0/Seamless_1.4.0.0.zip"
+sha256 = "e685b6784ea21b98828d6a120fe61e7a09230c137878624f40162832c24d240c"
+gamedataFolders = ["Seamless"]

@@ -15858,6 +15858,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-33-rewatch-held-scene-loads",
         # The held flight scene comes up after the put-back: the career stays as it was.
         "MRW-34-rewatch-late-flight-scene",
+        # A rewatch beside Seamless, which holds every other load: the save comes back as it was.
+        "SML-2-seamless-rewatch",
         # ] and [ over four released probes, one of them coasting: the save comes back as it was.
         "MRW-30-probe-carrier-rewatched",
         # A tug's mission through its dock with a station held back: the save comes back as it was.

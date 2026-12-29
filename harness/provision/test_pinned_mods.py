@@ -766,6 +766,15 @@ class PinnedModArtifactTests(unittest.TestCase):
                              [n for n in names if any(o.get("pin") == key
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
 
+    def test_the_seamless_pin_is_the_build_whose_source_was_read(self):
+        pin = self.pins["seamless"]
+        self.assertEqual(("1.4.0.0", "e685b6784ea21b98828d6a120fe61e7a09230c137878624f40162832c24d240c",
+                          ["Seamless"]), (pin["version"], pin["sha256"], pin["gamedataFolders"]))
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        self.assertEqual(["modded-seamless.toml"],
+                         [n for n in names if any(o.get("pin") == "seamless"
+                                                  for o in _load("profiles/" + n).get("optionalMods", []))])
+
     def test_the_light_mod_pins_are_the_builds_whose_source_was_read(self):
         want = {
             "aviationlights": ("4.2.1.2", "b8c90cb293bdab0fb22671716c6705977e22f9fa09fd47f914f6e4e9f336f8d0",
