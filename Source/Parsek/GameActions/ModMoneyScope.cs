@@ -30,8 +30,8 @@ namespace Parsek
         private const string SubjectOpen = " [";
         private const string SubjectClose = "]";
 
-        // Starts the launch id that ends a vessel's reason (BuildVesselReason).
-        private const string KeyStart = " #";
+        // Starts the part id that ends a vessel's reason (BuildVesselReason).
+        private const string KeyStart = " #part";
 
         private const int MaxDepth = 8;
         private static readonly string[] reasons = new string[MaxDepth];
@@ -60,12 +60,15 @@ namespace Parsek
 
         /// <summary>
         /// Pure: <see cref="BuildReason"/> for a payment that belongs to one vessel, told apart from
-        /// another vessel's of the same name by its launch id, so two recoveries never count as one.
+        /// another vessel's of the same name by its root part's id
+        /// (<c>RecoveryDispatchScope.ReadRootFlightId</c>), so two recoveries never count as one. The
+        /// vessel's own id would not do: a ship that splits off again in a Re-Fly gets a new one,
+        /// and its second payment would count beside the first. 0 (unknown) adds nothing.
         /// </summary>
-        internal static string BuildVesselReason(string mod, string subject, string launchGuid)
+        internal static string BuildVesselReason(string mod, string subject, uint rootFlightId)
         {
-            return BuildReason(mod, subject, false)
-                + (string.IsNullOrEmpty(launchGuid) ? "" : KeyStart + launchGuid);
+            return BuildReason(mod, subject, false) + (rootFlightId == 0u
+                ? "" : KeyStart + rootFlightId.ToString(CultureInfo.InvariantCulture));
         }
 
         /// <summary>Pure: the live-only reason of <paramref name="mod"/>'s money for
@@ -84,13 +87,14 @@ namespace Parsek
                 ? reason : reason + SubjectOpen + subject + SubjectClose;
         }
 
-        /// <summary>Pure: a filed reason as the player reads it, without its subject or launch id.</summary>
+        /// <summary>Pure: a filed reason as the player reads it, without its subject or part id.</summary>
         internal static string DisplayReason(string reason)
         {
             if (string.IsNullOrEmpty(reason))
                 return reason;
             int key = reason.LastIndexOf(KeyStart, System.StringComparison.Ordinal);
-            if (key > 0 && System.Guid.TryParse(reason.Substring(key + KeyStart.Length), out _))
+            if (key > 0 && uint.TryParse(reason.Substring(key + KeyStart.Length), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out _))
                 return reason.Substring(0, key);
             if (!reason.EndsWith(SubjectClose, System.StringComparison.Ordinal))
                 return reason;
