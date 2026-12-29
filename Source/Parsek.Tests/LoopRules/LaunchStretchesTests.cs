@@ -280,8 +280,8 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(Launches, told.Launches);
             Assert.True(told.WorstMetres < 1.0, told.WorstMetres + " m: " + told.Worst);
             Assert.Equal(where == "from-a-ship-on-no-orbit", told.LeftOut > 0);
-            // The ship of a route burns for the moon only once they have parted, so nothing it lets go is on an aimed coast yet.
-            Assert.Equal(!route && where != "from-a-ship-on-no-orbit", told.Beside > 0);
+            // A route's ship is aimed at the moon from the same burn as a loop's (#4031), so what it lets go is beside it as well.
+            Assert.Equal(where != "from-a-ship-on-no-orbit", told.Beside > 0);
         }
 
         // No committed loop that is said changes a wait today, so the waits are changed here by hand: the first launch flies two
