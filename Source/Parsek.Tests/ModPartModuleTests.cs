@@ -96,7 +96,9 @@ namespace Parsek.Tests
                 ModPartModuleTable.Rows.GroupBy(r => r.moduleName).Where(g => g.Count() > 1).Select(g => g.Key));
             foreach (ModPartModuleRow row in ModPartModuleTable.Rows)
             {
-                Assert.Null(typeof(Part).Assembly.GetType(row.moduleName));
+                // A stock module only for one named part, and then the table does not cover it.
+                Assert.Equal(row.lampPartName != null, typeof(Part).Assembly.GetType(row.moduleName) != null);
+                Assert.Equal(row.lampPartName == null, ModPartModuleTable.Covers(row.moduleName));
                 bool poses = row.family == ModPartStateFamily.Pose;
                 if (row.family != ModPartStateFamily.HeatGlow && !poses)
                     Assert.False(string.IsNullOrEmpty(row.stateField), row.moduleName);

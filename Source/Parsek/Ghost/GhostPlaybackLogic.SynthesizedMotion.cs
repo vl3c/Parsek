@@ -320,6 +320,7 @@ namespace Parsek
 
             restored += RestoreConverterClips(synth);
             restored += RestoreModSpins(synth);
+            ForgetSpawnModLamps(state);
             restored += RestoreModClips(synth);
             restored += RestoreModPoses(state, synth);
 

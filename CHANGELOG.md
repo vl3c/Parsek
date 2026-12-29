@@ -8,6 +8,12 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **KSP Tethers is supported:** kerbals' safety lines and cables between ships are drawn on replays
+  of new flights. On EVA the Y key is the mod's. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **KAS links are drawn on replays:** pipes, winch cables and hoses between two ships, or to the
+  kerbal who carries the connector. New flights only. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **With FreeIva, Y in the cabin view no longer opens the Parsek windows** as well as leaving the
+  seat. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
   the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
 - **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
@@ -32,6 +38,8 @@ Not released yet.
   in stock. (RESCALED-SYSTEMS-SUPPORT)
 - **Loops and supply routes jump less in a rescaled system such as JNSQ:** the speed they may spend
   on aiming grows with the planets. Stock stays the same. (RESCALED-SYSTEMS-SUPPORT)
+- **Feline Utility Rovers look right on replays:** covers, mounts, tank labels, rotors, and each
+  lamp on its own switch. A hitch with a trailer still stays straight. (FELINE-ROVER-PARTS)
 - **Physics Range Extender is supported:** your recording stays on your ship, and its long range is
   off while you watch a ship far away. (PHYSICS-RANGE-EXTENDER-SUPPORT)
 - **Infernal Robotics Next: arms that walk from fixture to fixture replay as flown,** and spinning
@@ -88,6 +96,8 @@ Not released yet.
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **Light mods shine on replays:** Aviation Lights flash as they did, Surface Mounted Lights switch
+  as they did, and Engine Lighting Relit's engines light their surroundings. (MOD-LIGHTS-ON-REPLAYS)
 - **Orbit decay mods leave replays on the map alone,** such as Space Weather and Atmospheric Orbital
   Decay. They lowered or removed them. (ORBIT-DECAY-MODS-MOVE-REPLAYS)
 - **A kerbal a crew mod takes out of a ship is free to fly again,** not counted as lost, for example
@@ -224,6 +234,8 @@ Not released yet.
   flight,** and no longer holds the station for it. (ANIMATED-LIGHT-COUNTS-AS-AN-ACTION)
 - **After a rewind, Station Science no longer offers a second first-time contract** for a result
   your timeline brings home later. (STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE)
+- **The Go and Terminate buttons of Haystack follow the rules of the Tracking Station's,** and its
+  list leaves out the same replays. (HAYSTACK-LIST-SKIPS-THE-RULES)
 - **Orbital Material Science labs on a ship you left no longer gain work from a Parsek time jump.**
   (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 - **A ship that came back after one rewind and was then lost outside flight stays lost** after the

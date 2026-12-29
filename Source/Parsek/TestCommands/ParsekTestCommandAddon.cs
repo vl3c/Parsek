@@ -95,6 +95,10 @@ namespace Parsek.TestCommands
         // Sourced from TestCommandLoadGame.ExpectedSceneFor(route). Reset with the other
         // two-phase state.
         private TestCommandScene loadExpectedScene = TestCommandScene.Flight;
+        // KSP left the old scene since the current LoadGame or NewGame start (OnSceneChangeRequested or
+        // OnLevelWasLoaded). A mod may hold the request back and leave the old scene open meanwhile
+        // (Seamless), and that scene says nothing about the load.
+        private bool loadSceneChangeSeen;
         // The FLIGHT route's flight-ready wait (LOADGAME-COMPLETES-BEFORE-ONFLIGHTREADY): the
         // ParsekFlight instance live when the load started (0 = none; a FLIGHT -> FLIGHT
         // reload must not count the old scene's onFlightReady), the wall time the FLIGHT
@@ -1373,7 +1377,7 @@ namespace Parsek.TestCommands
             double flightWait = 0.0;
             Vessel activeForLoad = null;
             if (loadExpectedScene == TestCommandScene.Flight
-                && scene == TestCommandScene.Flight && gameLoaded)
+                && scene == TestCommandScene.Flight && gameLoaded && loadSceneChangeSeen)
             {
                 ParsekFlight flight = ParsekFlight.Instance;
                 int currentFlightId = flight != null ? flight.GetInstanceID() : 0;
@@ -1397,7 +1401,7 @@ namespace Parsek.TestCommands
             LoadCompletionDecision decision =
                 TestCommandLoadGame.DecideLoadCompletion(
                     elapsed, scene, gameLoaded, budget, loadExpectedScene,
-                    flightReady, unpacked, flightWait);
+                    flightReady, unpacked, flightWait, loadSceneChangeSeen);
 
             if (decision == LoadCompletionDecision.StillWaiting)
                 return;
@@ -1444,7 +1448,7 @@ namespace Parsek.TestCommands
                 {
                     TestCommandDiagnostics.Timeout(id, verb, elapsed, "load-timeout");
                     ParsekLog.Error(Tag,
-                        $"loadgame timeout save={loadGameSave ?? string.Empty} scene={scene} expected={expected} elapsed={elapsed.ToString("F1", CultureInfo.InvariantCulture)}s");
+                        $"loadgame timeout save={loadGameSave ?? string.Empty} scene={scene} expected={expected} sceneChangeSeen={(loadSceneChangeSeen ? "true" : "false")} elapsed={elapsed.ToString("F1", CultureInfo.InvariantCulture)}s");
                     EmitExecutedTerminal(id, seq, verb, "ERROR", null, "load-timeout", dequeueHead: true);
                     break;
                 }
@@ -2508,6 +2512,8 @@ namespace Parsek.TestCommands
             ParsekLog.Info(Tag,
                 $"loadgame start save={save ?? string.Empty} name={name ?? string.Empty} scene={HighLogic.LoadedScene} requestedScene={requestedScene} allowLiveRecorder={ArgOrNull(cmd, "allowLiveRecorder") ?? "(none)"} recorderLive={(ParsekFlight.HasLiveRecorderForTagging() ? "true" : "false")} playerLoad={(playerLoad ? "true" : "false")}");
 
+            // Every route below requests its scene from here on, stock synchronously inside the call.
+            loadSceneChangeSeen = false;
             if (TryPressStockLoadOfAWaitingSave(save, name))
                 return;
 
@@ -3887,6 +3893,7 @@ namespace Parsek.TestCommands
         private void OnSceneChangeRequested(GameScenes scene)
         {
             sceneTransitioning = true;
+            loadSceneChangeSeen = true;
             settleCounter = 0;
             // GUI state gallery: a scope cannot span a scene load - the window instances
             // it injected into are about to be destroyed, so its restore closure would
@@ -3909,6 +3916,7 @@ namespace Parsek.TestCommands
         private void OnLevelWasLoaded(GameScenes scene)
         {
             settleCounter = SettleFrames;
+            loadSceneChangeSeen = true;
             // The second of the two scene clears. Both, not one: a scene load that never
             // fires the request event (a direct level load) would otherwise leave a scope
             // pointing at destroyed window instances.

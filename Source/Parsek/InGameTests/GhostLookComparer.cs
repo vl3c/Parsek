@@ -47,7 +47,9 @@ namespace Parsek.InGameTests
             "lensFlareWritten", "lensFlareWrittenOn", "writtenLevel", "writtenAngle", "writtenPosition",
             "writtenDegrees", "writtenLength", "writtenFraction", "writtenOffset",
             "writtenTime", "writtenHang", "writtenSteering",
-            "writtenValue",
+            "writtenValue", "writtenEnabled",
+            // An engine light's own numbers, worked out again in the first frame.
+            "shown", "shownPower", "shownGlow",
         };
 
         // Numbers playback reads only while another field is on: what an ended motion or a stopped

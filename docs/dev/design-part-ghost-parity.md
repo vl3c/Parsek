@@ -1580,10 +1580,14 @@ Per family:
   real fairing at the full-ablator char (0.85 of its texture, the top face 153k to 161k px) in some
   runs and plain in others, while the ghost honours the exclusion every time. Before the real
   renderers are read (both preparation branches), every real mesh renderer (the set the capture
-  records) outside a colour changer's
-  list whose property block holds exactly that module's current colour (the value `Part.mpb`
-  holds) and whose material's own value differs gets the property set back to its material's
-  value, the look the module's own filter gives; the case carries `colorchanger-leak-repaired:<n>`
+  records) whose property block holds exactly the colour `Part.mpb` holds gets the colour it is
+  due when that is another: its material's own when no colour changer lists it, the listing
+  module's own last colour when one does (`Due`). A renderer two modules list is left
+  alone, and so are the module's own when the part has no other. The
+  owner matters on a part with two lamps: with KSPCommunityFixes a module writes only while its
+  ramp moves, so `Part.mpb` holds the lamp switched last, and the first version, which asked each
+  module about every renderer outside its own list, took the lit cabin windows of a Feline rover
+  for a leak of its headlights and blacked out the real side (PP-125 `2026-12-28_2301`). The case carries `colorchanger-leak-repaired:<n>`
   (report-only) and one Info line names the renderers.
 - Slots: a deployed part reaches past its stowed bounds and the slot plan reads stowed bounds, so
   an orbit state wave uses every other slot (up to 4 cases, 80 m apart, 60 m or more from the host).
@@ -1963,7 +1967,7 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
     part in `SPIN_TRANSFORMS` (by the sidecar's `part`, lower case: `orbitalscanner` ->
     `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`; B9's two jet pods -> `fan_holder`; `sxtvtolturbofan` ->
     `spinJETVTOL3`; `sxtnk12m` -> `propHub`, `propHub1`; the USI and Karbonite fans and
-    propellers, 15 parts, in the table itself), on a route whose ghost outcome is
+    propellers, 15 parts, and Kerbal Aircraft Expansion's eleven, in the table itself), on a route whose ghost outcome is
     `applied` (the ghost runs the loop; `no-info` is the flag's finding) or that an engine without
     exhaust names (below), the rule applies when the route
     has at least one transform entry and every entry is a renderer under a spinning transform
@@ -2411,6 +2415,10 @@ Out of P8, each an exclusion reason (`PartParityFxRules.ExclusionReasons`, mirro
 - `fx-throttle-locked`: `burn-low` of a throttle-locked engine (every solid booster).
 - `fx-no-light`: the plate case of a `ModuleLight` part whose prefab has no `Light` component
   (ReStock's `telescopicLadderBay`, since 2026-11-23); read live, so the config part lists keep it.
+- `fx-engine-cannot-start`: a plain `ModuleEngines` whose part has a light on its `power` effect
+  (Kerbal Aircraft Expansion's jump jet, since 2026-12-28; read live). Stock's `SetupFXGroups` clears
+  the flameout group's lights and then indexes that list once per power light, so the engine's
+  `OnStart` throws in KSP 1.12.5 with any mods, and it never runs.
 
 P6 does not change. The FX families and the `plate` context live in `PartParityFxRules`, not in
 `PartParityStateRules`: `Families`, `OrbitContexts` (`alone`, `stacked`, `fgv`) and the D.1

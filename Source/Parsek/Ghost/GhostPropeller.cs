@@ -27,6 +27,9 @@ namespace Parsek
         /// <summary>Shares per second gained and lost.</summary>
         public float gain;
         public float loss;
+        /// <summary>The share turns with the engine's power, from <see cref="idleShare"/> at none to 1.</summary>
+        public bool followsPower;
+        public float idleShare;
 
         public double startUT;
         public double startShare;
@@ -51,16 +54,23 @@ namespace Parsek
 
         /// <summary>Starts or stops at <paramref name="ut"/>. Without <paramref name="ramped"/> it is at the new
         /// speed at once, and a start counts its angle from UT 0, so two pieces of one flight agree.</summary>
-        internal void Set(bool on, double ut, bool ramped)
+        internal void Set(bool on, double ut, bool ramped) => SetShare(on ? 1.0 : 0.0, ut, ramped);
+
+        /// <summary>The same to any share of full speed.</summary>
+        internal void SetShare(double newTarget, double ut, bool ramped)
         {
             At(ut, out double share, out double blade, out double disc, out _);
-            target = on ? 1.0 : 0.0;
+            target = newTarget;
             startShare = ramped ? share : target;
-            bool fromOrigin = on && !ramped;
+            bool fromOrigin = target > 0.0 && !ramped;
             startUT = fromOrigin ? 0.0 : ut;
             startBladeAngle = fromOrigin ? 0.0 : blade;
             startDiscAngle = fromOrigin ? 0.0 : disc;
         }
+
+        /// <summary>Pure: the share a running engine of this power turns it at.</summary>
+        internal double ShareAtPower(double power)
+            => idleShare + (1.0 - idleShare) * Math.Min(Math.Max(power, 0.0), 1.0);
 
         internal void Reset()
         {
