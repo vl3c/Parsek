@@ -137,6 +137,10 @@ namespace Parsek.Tests
             // The ReStock variant block keeps a real single-nozzle puff.
             var block = new RcsGhostInfo { partPersistentId = Pid, recordedNozzles = 18, activeNozzles = 4 };
             Assert.Equal(0.0395f, GhostPlaybackLogic.RcsDrawnPowerFor(StateWith(block), Evt(PartEventType.RCSThrottle, 0.0395f), 0.0395f));
+            // PP-81 `2026-12-28_2056`, Sterling's cluster thruster: one of the 57 nozzles in its model
+            // is shown and fires at full power.
+            var cluster = new RcsGhostInfo { partPersistentId = Pid, recordedNozzles = 57, activeNozzles = 1 };
+            Assert.Equal(0.0175f, GhostPlaybackLogic.RcsDrawnPowerFor(StateWith(cluster), Evt(PartEventType.RCSActivated, 0.0175f), 0.0175f));
         }
     }
 }

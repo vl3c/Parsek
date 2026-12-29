@@ -256,11 +256,10 @@ namespace Parsek.Tests.LoopRules
             loop.IsRouteOwned = true;
             foreach (double fromUT in new[] { 0.0, double.NaN })
             {
-                // Without a date it is a route of 1.0.6 with several ships.
+                // Without a date it is a route as 1.0.6 has it.
                 loop.LoopRules107FromUT = fromUT;
                 LaunchSettings route = LaunchSettings.For(loop);
-                Assert.False(route.KeepsFarBurns);
-                Assert.All(new[] { route.TurnsPastMoons, route.LandsWithItsProbes, route.RidesPastMoons, route.MeetsMoonsBesideTheGround },
+                Assert.All(new[] { route.KeepsFarBurns, route.TurnsPastMoons, route.LandsWithItsProbes, route.RidesPastMoons, route.MeetsMoonsBesideTheGround },
                     on => Assert.Equal(!double.IsNaN(fromUT), on));
             }
             loop.LoopRules107FromUT = 0.0;

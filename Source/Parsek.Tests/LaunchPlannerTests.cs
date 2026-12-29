@@ -399,11 +399,18 @@ namespace Parsek.Tests
             Assert.True(routeBefore.TurnsGroundLaunch && routeBefore.UsesTripStations);
             Assert.True(route.Settings.MayCircle && route.Settings.OneShipAtATime && route.Settings.TurnsGroundLaunch);
             Assert.False(route.Settings.TimesLoneStation);
-            // What 1.0.7 changed for loops: not for a route, nor for a run that left on the clock of 1.0.6.
-            bool[] Of107(LaunchSettings s) => new[] { s.UntouchedFliesOneShip, s.LeavesOutOwnShips, s.KeepsEarlyBurns, s.KnowsLoneStands, s.CountsLapsAsFlown };
-            Assert.All(Of107(loop.Settings), Assert.True);
-            foreach (LaunchSettings s in new[] { route.Settings, before, LaunchSettings.For(loop.Mission, default(UnitTiming).AsOf106()) })
-                Assert.All(Of107(s), Assert.False);
+            // What 1.0.7 changed: for loops all of it, for a route from its date on what is about the path flown; nothing for a
+            // run that left on the clock of 1.0.6.
+            bool[] PathOf107(LaunchSettings s) => new[] { s.KeepsEarlyBurns, s.KnowsLoneStands, s.CountsLapsAsFlown };
+            bool[] LoopOf107(LaunchSettings s) => new[] { s.UntouchedFliesOneShip, s.LeavesOutOwnShips };
+            Assert.All(PathOf107(loop.Settings).Concat(LoopOf107(loop.Settings)), Assert.True);
+            route.Mission.LoopRules107FromUT = 1.0;
+            LaunchSettings dated = LaunchSettings.For(route.Mission);
+            Assert.All(PathOf107(dated), Assert.True);
+            Assert.All(LoopOf107(dated), Assert.False);
+            route.Mission.LoopRules107FromUT = double.NaN;
+            foreach (LaunchSettings s in new[] { LaunchSettings.For(route.Mission), before, LaunchSettings.For(loop.Mission, default(UnitTiming).AsOf106()) })
+                Assert.All(PathOf107(s).Concat(LoopOf107(s)), Assert.False);
             foreach (LaunchPlanRequest r in new[] { loop, route })
             {
                 Assert.True(r.Settings.UsesTripStations);

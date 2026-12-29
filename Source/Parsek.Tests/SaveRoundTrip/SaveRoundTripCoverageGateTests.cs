@@ -33,6 +33,8 @@ namespace Parsek.Tests.SaveRoundTrip
                 "LoadShapeModules hands a snapshot PART's MODULE nodes to stock PartModule.Load; it writes nothing",
             ["Parsek.ProceduralPartShape"] =
                 "SavedModule only finds a MODULE node in a snapshot PART, which the part's own mod wrote",
+            ["Parsek.DeepFreezeBooks+LoadedBook"] =
+                "SaveOf and LoadOf call the mod's own Save and Load for one entry of its list; Parsek owns none of the fields",
         };
 
         private static readonly string[] Prefixes = { "Save", "Load", "Serialize", "Deserialize", "TryLoad" };

@@ -78,7 +78,7 @@ namespace Parsek.TestCommands
         {
             "FStextureSwitch", "FStextureSwitch2", "FSmeshSwitch", "InterstellarMeshSwitch",
             "InterstellarTextureSwitch", "InterstellarTextureSwitch2", "ModuleBdbSymmetricalPart",
-            "KSPTextureSwitch", "TextureSwitcher",
+            "KSPTextureSwitch", "TextureSwitcher", "BDFSmeshSwitch", "BDFStextureSwitch2",
         };
 
         /// <summary>FX-only modules (relevant from phase 7).</summary>

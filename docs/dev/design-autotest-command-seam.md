@@ -5562,8 +5562,8 @@ way a player clicks them, and read the part's module state back.
 **Grammar.** `cmd=PartAction button=<undock|decouple|controlfrom|deploy|retract|startconverter|
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
 transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall|
-jettison>
-[part=<part name>]
+jettison|menu>
+[part=<part name>] [event=<event name>]
 [converter=<ConverterName>] [experiment=<experimentID>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
 case-sensitive (`partaction-button-arg-missing` / `-arg-invalid`); `part=` is the part's runtime
@@ -5677,6 +5677,13 @@ tail are `takedata`'s (`partaction-takedata-not-eva`, `dataBefore= dataAfter=`, 
 without a container is `partaction-container-not-found`, one holding nothing `partaction-event-unavailable`. Stock asks
 no confirmation on this route, so `takedata-needs-confirm` never applies. No distance check, as on `takedata`: stock
 shows the button within the container's `storageRange` only, so a lane presses it from the ladder.
+
+**Menu (2026-12-28, the frozen kerbal lane).** `button=menu part=<name> event=<event name>` presses the
+live part-menu event whose `BaseEvent.name` is exactly that, on the part's own event list or on one of its
+modules: the buttons mods add (DeepFreeze puts `Freeze <kerbal>` and `Thaw <kerbal>` on the part, USI's
+`CryoFreeze` is a module event). `event=` is REQUIRED on `menu` (`partaction-event-arg-missing`) and
+refused elsewhere (`partaction-event-arg-unexpected`); an event that is not there or not live is
+`partaction-event-unavailable`. Stock buttons keep their own tokens, whose gates this one does not have.
 
 **Behavior.** Resolves a LOADED, non-ghost vessel (`-no-active-vessel`, `-vessel-not-found`,
 `-target-is-ghost`, `-vessel-unloaded`), then collects the candidate buttons: every module on the
@@ -6834,7 +6841,7 @@ parity tool spawns every part as a real one-part vessel beside its Parsek ghost,
 pair and measures the difference. Full contract (cases, capture, files, measures, lanes):
 `docs/dev/design-part-ghost-parity.md`, section 7 for the verb.
 
-**Grammar.** `cmd=PartParitySweep label=<label> [op=reset|run] [filter=<glob>] [source=<csv>]
+**Grammar.** `cmd=PartParitySweep label=<label> [op=reset|run] [filter=<csv of globs>] [source=<csv>]
 [skins=default|all] [states=none|all|<csv>] [contexts=none|<csv>] [fx=none|all|<csv>]
 [views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false] [maxSeconds=60..480]
 [settleProbe=true|false]`. `label`

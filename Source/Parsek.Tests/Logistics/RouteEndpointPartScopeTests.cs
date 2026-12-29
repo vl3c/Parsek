@@ -1156,6 +1156,17 @@ namespace Parsek.Tests.Logistics
             Assert.False(idleNode.HasVesselInfo);
         }
 
+        // A saved module is only a name: Flexible Docking's tube is a docking port that saves the stock keys.
+        [Fact]
+        public void TryReadDockNode_ReadsAFlexibleDockingTube()
+        {
+            var part = new ConfigNode("PART");
+            AddDockModule(part, ModPartModuleTable.FlexoTubeModuleName, 510u, 500u);
+            Assert.True(TryReadDockNode(
+                ModPartModuleTable.FlexoTubeModuleName, part.GetNode("MODULE"), 2, out DockNodeRecord node));
+            Assert.Equal((510u, 500u, true), (node.DockedPartUId, node.OwnSideRootUId, node.HasVesselInfo));
+        }
+
         // ==================================================================
         // The recorded part set, from the route's source recordings
         // ==================================================================

@@ -37,6 +37,7 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData("ModuleDockingNode", true)]
+        [InlineData("FlexoTube", true)]
         [InlineData("ModuleIRLEE", true)]
         [InlineData("ModuleIRGF", true)]
         [InlineData("ModuleIRBM", true)]

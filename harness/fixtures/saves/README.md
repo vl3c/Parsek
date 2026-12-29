@@ -861,6 +861,14 @@ empty inventory. Built and drift-gated by `harness/tools/build_eva2_lko_descent.
 and `harness/lib/test_eva2_lko_descent.py`; no `AddOns/`. Host of
 `EVA-25-cut-keeps-removed-part-off`.
 
+## frozen-crew-lko (GAME Mode = SANDBOX, 1 VESSEL, derived from eva2-lko-crewed)
+
+`FRZ Sleeper Ship` (pid 2710601000, active) on the source's 93 x 106 km orbit and clock: its Mk1-3 pod with
+20,000 charge, a DeepFreeze `CRY-1300Freezer` and a USI Life Support `USILS.CryoTank250` under it. Bob sits in
+the pod, Jebediah and Valentina in the freezer, Bill in the cryo tank, all awake. Opens only on an install
+with both mods (`modded-cryo`). Built and drift-gated by `harness/tools/build_frozen_crew_lko.py` (`--check`)
+and `harness/lib/test_frozen_crew_lko.py`; no `AddOns/`. Host of `FRZ-1-frozen-crew-across-rewind`.
+
 ## eva2-lko-spectrometer (GAME Mode = SANDBOX, derived from eva2-lko-crewed)
 
 The source byte for byte, except its `Title` and the crewless `Kerbal X Probe` (pid 2614652043),

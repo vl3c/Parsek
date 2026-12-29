@@ -95,7 +95,9 @@ namespace Parsek
                     ? roster[kerbalName] : null;
                 if (pcm != null)
                 {
-                    if (pcm.type == ProtoCrewMember.KerbalType.Crew)
+                    if (pcm.type == ProtoCrewMember.KerbalType.Crew
+                        || (FrozenCrewReader.LooksFrozen(pcm.type, pcm.rosterStatus)
+                            && pcm.trait != KerbalRoster.touristTrait))
                     {
                         kind = RosterKerbalKind.Crew;
                         crewTrait = pcm.experienceTrait?.TypeName;

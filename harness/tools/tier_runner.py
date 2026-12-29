@@ -212,12 +212,17 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # lanes PP-62 to PP-65 only), modded-usi (modded-restock plus the USI packs and Kerbal Foundries,
 # operator lanes PP-66 to PP-69 and PP-77 only), stock-nofixes (no KSPCommunityFixes, operator lanes NCF-1 to
 # NCF-3 only), modded-minor-planets (modded-planets plus Minor Planets Expansion, operator lanes
-# OPM-10 to OPM-13 only), modded-terrain (stock-minimal plus BurstPQS, operator lanes BPQ-1 and
-# BPQ-2 only), modded-strategia (stock-minimal plus ReStrategia, operator lanes SGA-1 / SGA-2 only),
+# OPM-10 to OPM-13 only), modded-sterling (Sterling Systems, Modular Launch Pads and four smaller part
+# packs, operator lanes PP-78 to PP-81 only), modded-raidernick (the Raidernick packs and FASA,
+# operator lanes PP-82 to PP-85 only), modded-terrain (stock-minimal plus BurstPQS and an orbit decay
+# mod, operator lanes BPQ-1, BPQ-2 and PP-134 only), modded-strategia (stock-minimal plus
+# ReStrategia, operator lanes SGA-1 and SGA-2 only),
 # modded-range (stock-minimal plus Physics Range Extender, operator lanes PP-98 and PP-99 only),
 # modded-ferram (modded-restock plus Ferram Aerospace Research, operator lanes FERR-1, FERR-2,
-# PP-88 and PP-90 only) and modded-background (stock-minimal plus Background Resource Processing
-# and BonVoyage, operator lanes PP-130 / PP-131 only)
+# PP-88 and PP-90 only), modded-background (stock-minimal plus Background Resource Processing
+# and BonVoyage, operator lanes PP-130 / PP-131 only),
+# modded-rescale (stock-minimal with planets 2.5 times larger, operator lanes PP-135 / PP-136 only)
+# and modded-cryo (stock-minimal plus DeepFreeze and USI Life Support, operator lane FRZ-1 only)
 # are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
@@ -227,9 +232,10 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-procedural", "modded-nertea",
                                            "modded-b9aero", "modded-stations", "modded-usi",
                                            "stock-nofixes",
-                                           "modded-minor-planets", "modded-terrain",
-                                           "modded-strategia", "modded-range", "modded-ferram",
-                                           "modded-background")
+                                           "modded-minor-planets", "modded-sterling",
+                                           "modded-raidernick", "modded-terrain",
+                                      "modded-strategia", "modded-range", "modded-ferram",
+                                           "modded-background", "modded-rescale", "modded-cryo")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

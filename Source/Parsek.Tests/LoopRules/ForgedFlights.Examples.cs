@@ -148,6 +148,7 @@ namespace Parsek.Tests.LoopRules
             // Past other bodies.
             Add("kerbin-past-tylo-jool-station", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Tylo", 50e3), At("J", "Jool", 3000e3)));
             Add("kerbin-past-eve-duna-station", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), At("D", "Duna", 60e3)));
+            Add("kerbin-past-eve-burn-duna-station", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), Stop.BurnOnTheWay("Sun", 840.0, 0.4), At("D", "Duna", 60e3)));
         }
     }
 }
