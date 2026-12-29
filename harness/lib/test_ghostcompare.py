@@ -350,6 +350,23 @@ class GhostCompareTests(unittest.TestCase):
         self.run_.s += late
         self.only("drawn when nothing of it may be", STAGE)
 
+    def held(self, watched=SHIP):
+        """The watch holds the ship where it ended for 2.5 s, as lane FFL-148 showed it: the launch it is on reads -2 then."""
+        last = self.run_.ghosts(2, SHIP)[-1]
+        for f in self.run_.frames(60, 62.6):
+            f.update(far="Following", watch=watched, wc=-2)
+            self.run_.s.append(dict(last, n=f["n"], ut=f["ut"], rut=T0 + 60))
+        return self.run_.compare()
+
+    def test_a_ship_the_watch_holds_at_its_end_is_a_note(self):
+        clean, report = self.run_.compare(), self.held()
+        self.assertEqual(clean["verdict"], report["verdict"])
+        self.assertEqual(clean["whole"], report["whole"])
+        self.assertIn("held at its end while it is watched", [a["what"] for a in self.ship(report)["said"]])
+
+    def test_a_ship_the_watch_does_not_hold_may_not_be_drawn_after_its_end(self):
+        self.assertEqual(gc.FAULT, self.ship(self.held(POD))["verdict"])
+
     def early(self, fl, off):
         """The ship is drawn in the 3 s before the first recorded moment, ``off`` metres from its start."""
         of = {r["n"]: r["fl"] for r in self.run_.e if r.get("k") == "at"}
@@ -675,6 +692,40 @@ class GhostCompareTests(unittest.TestCase):
         said = [a["what"] for a in self.ship(self.only("jumps where"))["said"] if a["verdict"] == gc.FAULT]
         self.assertIn("jumps where the calculated flight does not", said)
 
+    def test_a_jump_of_a_ship_far_from_the_scene_is_as_fine_as_the_games_numbers(self):
+        for off, verdict in ((3000.0, gc.PLANNED), (60000.0, gc.FAULT)):
+            self.run_ = Run()
+            for g in self.run_.ghosts(2, SHIP):
+                g["org"] = 8e10
+            g = self.run_.ghosts(2, SHIP, 26, 26.5)
+            east(g, off)
+            g[0]["why"] = "jump"
+            self.assertEqual(verdict, self.ship(self.run_.compare())["verdict"], off)
+
+    def test_a_ghost_just_built_is_not_drawn_yet(self):
+        def start(*lines):
+            self.run_ = Run()
+            for f in self.run_.frames(-10, 100):
+                f["sbody"] = "Mun"
+            for g, line in zip(self.run_.ghosts(2, POD), lines):
+                g.update(line)
+            return self.run_.compare()
+        off, far = {"on": 0, "why": "first"}, {"on": 0, "hid": "far"}
+        said = self.ship(start(off, far, far, far, far, far), POD)
+        self.assertNotIn("not drawn", [a["what"] for a in said["said"]])
+        self.assertIn("just built, its mesh comes on in a moment", [a["why"] for a in said["said"]])
+        # One that stays off with no reason is not drawn.
+        self.assertEqual(gc.FAULT, self.ship(start(off, *[{"on": 0}] * 6), POD)["verdict"])
+        # And one that is built again and again.
+        self.assertEqual(gc.FAULT, self.ship(start(*[off] * 6), POD)["verdict"])
+        # Gone for a second and built again: the moment until the mesh is on is part of the gap.
+        gone = {"on": 0}
+        gaps = [a["worst"] for a in self.ship(start({}, gone, gone, off, {}, {}), POD)["said"] if "not drawn" in a["what"]]
+        self.assertEqual([2.0], gaps)
+        # The first line of one launch's ship says nothing of another launch's.
+        lines = [dict(line, k="g", id=POD, n=n, ut=n * 0.5, c=c) for n, c, line in ((10, 0, off), (10, 1, off), (11, 0, far), (11, 1, {"on": 0}))]
+        self.assertEqual({(10, 5.0, POD, 0)}, gc._Comparison._just_built(None, lines))
+
     def test_a_jump_the_calculated_flight_makes_too(self):
         for g in self.run_.ghosts(2, SHIP, 20, 20.5) + self.run_.ghosts(2, SHIP, 45, 45.5):
             g["why"] = "jump"
@@ -760,6 +811,8 @@ class GhostCompareTests(unittest.TestCase):
         """Switched off as too far away, the scene ``scene`` metres above the ship, or not said where."""
         for f, x in zip(self.run_.frames(a, b), self.run_.expected(2, rec, a, b)):
             f["far"] = far
+            if far == "Idle":
+                f["watch"] = None
             if scene is not None:
                 f.update(sbody="Kerbin", slat=x["lat"], slon=x["lon"], salt=x["alt"] + scene)
         for g in self.run_.ghosts(2, rec, a, b):
@@ -769,10 +822,23 @@ class GhostCompareTests(unittest.TestCase):
     def test_hidden_as_too_far_away(self):
         for rec, scene, far, verdict in ((SHIP, 0.0, "Following", gc.FAULT), (SHIP, 5e5, "Following", gc.FAULT), (SHIP, None, "Following", gc.FAULT),     # the watched one
                                          (POD, 200.0, "Following", gc.FAULT), (POD, None, "Following", gc.FAULT), (POD, 5e5, "Following", gc.NOT_MEASURED),
-                                         (POD, 200.0, "Idle", gc.FAULT), (POD, 5e5, "Idle", gc.NOT_MEASURED)):
+                                         (POD, 200.0, "Idle", gc.FAULT), (POD, 5e5, "Idle", gc.NOT_MEASURED),
+                                         (POD, gc.MESH_RANGE - 1000.0, "Following", gc.FAULT), (POD, gc.MESH_RANGE + 1000.0, "Following", gc.NOT_MEASURED)):
             self.run_ = Run()
             self.hide(rec, 35, 44, scene, far)
             self.assertEqual(verdict, self.ship(self.run_.compare(), rec)["verdict"], (rec[:1], scene, far))
+
+    def test_the_watched_ship_is_never_too_far_away_in_the_near_watch_either(self):
+        self.hide(SHIP, 35, 44, 8e4)
+        for f in self.run_.frames(35, 44):
+            f["far"] = "Idle"
+        self.assertEqual(gc.FAULT, self.ship(self.run_.compare())["verdict"])
+
+    def test_the_range_of_a_mesh_is_the_games_own(self):
+        self.assertEqual(50000.0, gc.game_meters("LoopSimplifiedMeters"))
+        self.assertEqual(gc.MESH_RANGE, gc.game_meters("LoopSimplifiedMeters"))
+        with self.assertRaises(ValueError):
+            gc.game_meters("NoSuchMeters")
 
     def test_nobody_watches_between_two_watches(self):
         self.hide(POD, 35, 39, None, "Idle")
@@ -966,6 +1032,12 @@ class CompareToolTests(unittest.TestCase):
         self.assertEqual("0123", asked[0][1]["PARSEK_GHOST_COMPARE_TREE"])
         self.assertNotIn("PARSEK_GHOST_COMPARE_DRY", asked[0][1])
         self.assertNotIn("PARSEK_GHOST_COMPARE_ROUTE", asked[0][1])
+
+    def test_a_save_that_holds_only_what_the_run_changed_is_refused(self):
+        with open(self.path(slimrun.MANIFEST_NAME), "w", encoding="utf-8") as f:
+            f.write("{}")
+        with self.assertRaises(SystemExit):
+            self.main("--save", self.dir.name, run=lambda *a, **k: self.fail("the C# side was asked"))
 
     def test_a_dry_flight_can_be_a_supply_route(self):
         env = tool.export_environment("save", "0123", "s", "o", dry=2, route=True)

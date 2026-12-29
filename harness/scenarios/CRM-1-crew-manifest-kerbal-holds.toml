@@ -1,0 +1,104 @@
+schema = 1
+id = "CRM-1-crew-manifest-kerbal-holds"
+# =====================================================================================
+# CRM-1: THE MODS CREW MANIFEST AND FREEIVA FOLLOW THE KERBAL HOLDS.
+# AUTHORED 2026-12-28, LIVE-PROVEN 2026-12-29 (run 2026-12-29_0858 PASS), first flight, 152 s, at 722772ab (todos CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, FREEIVA-SEAT-MOVES-A-HELD-KERBAL;
+# docs/dev/mod-compatibility-notes.md "Crew Manifest").
+#
+# THE HOST. LAB-12's `lab-pad-career`: the LABX Orbital Lab (pid 2200110055) PRELAUNCH on the pad,
+# Valentina in the full one-seat pod, Bob in the two-seat lab, Jebediah and Bill free. The mod's
+# Add and Fill work on the pad only. The install is `modded-parts`, which pins both.
+#
+# THE ACT is two in-game cells. FreeIvaSeat calls the method behind FreeIva's seats: Valentina, held,
+# takes a seat in the lab and is put back in her own; free, she moves to the lab and back.
+# CrewManifest calls the methods behind that mod's buttons:
+#   1. the roster's Add of a held kerbal is refused, with one dialog;
+#   2. Fill Vessel passes over the held kerbal and seats the next free one;
+#   3. Fill Vessel with everybody held makes a kerbal, who gets a free hire row under the mod's name;
+#   4. Transfer of a held kerbal is refused; aboard the ship of the flight that holds him he moves
+#      there and back, and the mod's Add inside its own move does not lose him;
+#   5. the roster editor's Apply refuses a new name for a kerbal of the timeline or with a hire row,
+#      and Create Kerbal files a row under the typed name;
+#   6. none of it started a recording; then, during one, a kerbal taken out is noted as alive and
+#      comes off the note when he is put back.
+# Who is held comes from the test seams, so no committed flight is needed.
+#
+# WHAT IS GATED. The mod found in the shape it was read in, one line of each step, the first-change
+# watch left off when the mod names the pad ship again, and the cell itself. Not here: a real hold
+# from a committed flight (unit-tested), a rewind over the new rows (CheatKerbalCreation's rows,
+# covered by its own lane) and a mouse click on the mod's window.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: no lane of modded-parts
+# has a crewed ship on the pad in a career. 2 one explicit-UT WarpToUT, to settle. 3 dwells: 1.5 s
+# six times, inside the cells. 4/5 no burns, no coasts. 6 retry "none". 7 exact count 0. 8 tier
+# operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-29 (run 2026-12-29_0858 PASS; todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES). On lab-pad-career with the mod Crew Manifest: a held kerbal is not added, picked, moved or renamed through the mod's own methods, a kerbal it makes gets a free hire row, none of it starts a recording, and a kerbal it takes out during one is noted as alive until he is back. With FreeIva, a held kerbal who takes a seat in another part is put back in his own."
+instanceProfile = "modded-parts"
+tags = ["CRM-1", "crew-manifest", "freeiva", "modded-parts", "crew", "ingame-batch", "kerbin", "career"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/lab-pad-career"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", focusPid = "2200110055" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # On, as in play: the crew changes on the pad must not start a recording through it.
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "370", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "FreeIvaSeat,CrewManifest" }, expect = "OK", budget = 480 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "career", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[ModCrew\\] FreeIva found: version=",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=FreeIvaSeat scene=FLIGHT",
+  "PASSED: CrewModInGameTests\\.FreeIvaSeat_FollowsTheTransferRule ",
+  "Blocked crew transfer of 'Valentina Kerman' via FreeIva's seat ",
+  "\\[ModCrew\\] Crew Manifest found: crew scope on 6 of 6 method\\(s\\)",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=CrewManifest scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=multi:2 scene=FLIGHT",
+  "PASSED: CrewModInGameTests\\.CrewManifest_FollowsTheKerbalHolds ",
+  "Blocked crew assignment of '[^']+' via the mod's Add \\(Crew Manifest\\)",
+  # The mod tells the game "vessel changed" about the ship already on the pad.
+  "Post-switch watch not armed: vessel='LABX Orbital Lab' pid=2200110055 reason=same-ship-on-the-pad ",
+  "Blocked crew transfer of 'Valentina Kerman' via the mod's transfer \\(Crew Manifest\\)",
+  "Blocked a roster edit by Crew Manifest: Your timeline needs [^\\r\\n]+: the name and type can't change\\.",
+  # One made by Fill Vessel, then the one the player typed a name for.
+  "(?s)Crew Manifest made kerbal [^\\r\\n]*: filed as a free hire.*?Crew Manifest made kerbal [^\\r\\n]*Crewmod Kerman[^\\r\\n]*: filed as a free hire",
+  "(?s)Taken out alive: kerbal='Bob Kerman' .*?Aboard again: kerbal='Bob Kerman' ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "has another shape than the version read",
+  "Filing the crew change of ",
+  "Taken-out crew check failed",
+]
+
+[runtime]
+budgetSeconds = 1800
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

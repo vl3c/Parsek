@@ -110,6 +110,9 @@ the part's `partConfig`; `skins=default` is the base case of each part only, exa
   `ProtoPartSnapshot` parses and what Parsek's own resolver falls back to,
   `GhostVisualBuilder.Variants.cs` `ResolveVariantNameFromSnapshot`). FGV config 4 already sets both
   (`FairingGhostVisualInGameTests.cs` 975, 1040-1041). Case skin: the variant name.
+  A part with several variant modules (Impulse Party's scoops) gets, per further module, one case for
+  every choice its base case does not show, named `variant2=<name>`, written into that module's own
+  `selectedVariant` and proven against that module.
 - **`ModuleB9PartSwitch`**: then, per B9 MODULE node in prefab order, EVERY one of its `SUBTYPE`s,
   the default included (the base case authors no subtype, so the default's own case is the one
   that proves the authoring), with every other module of the part at its base: one module at a
@@ -155,7 +158,8 @@ Skin proof per case, the sidecar's `skin` block, all recorded (`PartParitySkinPr
 `module` / `moduleId` (the option's; a base case of a variant part names `ModulePartVariants`, of a
 B9-only part its first B9 module with no request, of any other part nothing), `requested` (the
 authored value), `real` (the live module after OnStart: `ModulePartVariants.SelectedVariant.Name`,
-or the B9 module whose `moduleID` is the proof's by reflection), `snapshot` (what
+or the B9 module whose `moduleID` is the proof's by reflection, by its order among the part's B9
+modules when two carry one id), `snapshot` (what
 `TryBackupSnapshot` wrote: the PART's `moduleVariantName`, or that B9 MODULE node's
 `currentSubtype`), `ghost` (what the builder applied, through the mandatory read accessor
 `GhostBuildResult.TryGetAppliedSkin(persistentId, out GhostAppliedSkin)`, keyed by the snapshot
@@ -704,7 +708,7 @@ mismatches, every part case's verdict and reasons) beside each sweep.
 
 ## 7. The seam verb
 
-`PartParitySweep label=<label> [op=reset|run] [filter=<glob>] [source=<csv>] [skins=default|all|scaled]
+`PartParitySweep label=<label> [op=reset|run] [filter=<csv of globs>] [source=<csv>] [skins=default|all|scaled]
 [views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false]
 [maxSeconds=<60..480>] [settleProbe=true|false]`
 
@@ -1506,7 +1510,7 @@ One case, in order (the 4.2 steps keep their order; new steps marked):
    `PartParity`) with the tracking sets of step 2, at the live UT, so the events are the ones
    `FlightRecorder` would append. Done = the family's done signal (D.1), then the existing settle
    rule (no `Animation` on the part playing, 0.5 s). Timeout = `min(20 s, 2 x clip / |speed| + 2 s)`
-   from the part's own Animation, a clip longer than that its own length + 2 s up to 45 s (7 s for the airbrake, 5 s for the lights), then `state-timeout`. A done
+   from the part's own Animation, a clip longer than that its own length + 2 s up to 55 s (7 s for the airbrake, 5 s for the lights), then `state-timeout`. A done
    signal that reached the target while the poll emitted no event is the flag `state-not-recorded`.
 5. Records, ghosts (D.5), framing and views as 4.2, records read AFTER the state is reached.
 6. NEW: teardown destroys everything the press threw off (below), in the wave teardown and in
@@ -1580,10 +1584,14 @@ Per family:
   real fairing at the full-ablator char (0.85 of its texture, the top face 153k to 161k px) in some
   runs and plain in others, while the ghost honours the exclusion every time. Before the real
   renderers are read (both preparation branches), every real mesh renderer (the set the capture
-  records) outside a colour changer's
-  list whose property block holds exactly that module's current colour (the value `Part.mpb`
-  holds) and whose material's own value differs gets the property set back to its material's
-  value, the look the module's own filter gives; the case carries `colorchanger-leak-repaired:<n>`
+  records) whose property block holds exactly the colour `Part.mpb` holds gets the colour it is
+  due when that is another: its material's own when no colour changer lists it, the listing
+  module's own last colour when one does (`Due`). A renderer two modules list is left
+  alone, and so are the module's own when the part has no other. The
+  owner matters on a part with two lamps: with KSPCommunityFixes a module writes only while its
+  ramp moves, so `Part.mpb` holds the lamp switched last, and the first version, which asked each
+  module about every renderer outside its own list, took the lit cabin windows of a Feline rover
+  for a leak of its headlights and blacked out the real side (PP-125 `2026-12-28_2301`). The case carries `colorchanger-leak-repaired:<n>`
   (report-only) and one Info line names the renderers.
 - Slots: a deployed part reaches past its stowed bounds and the slot plan reads stowed bounds, so
   an orbit state wave uses every other slot (up to 4 cases, 80 m apart, 60 m or more from the host).
@@ -1963,7 +1971,7 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
     part in `SPIN_TRANSFORMS` (by the sidecar's `part`, lower case: `orbitalscanner` ->
     `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`; B9's two jet pods -> `fan_holder`; `sxtvtolturbofan` ->
     `spinJETVTOL3`; `sxtnk12m` -> `propHub`, `propHub1`; the USI and Karbonite fans and
-    propellers, 15 parts, in the table itself), on a route whose ghost outcome is
+    propellers, 15 parts, and Kerbal Aircraft Expansion's eleven, in the table itself), on a route whose ghost outcome is
     `applied` (the ghost runs the loop; `no-info` is the flag's finding) or that an engine without
     exhaust names (below), the rule applies when the route
     has at least one transform entry and every entry is a renderer under a spinning transform
@@ -2243,14 +2251,24 @@ PP-33 names other sources and plans none.
 | `FSVTOLrotator` (`targetAngle`) | `toggleVTOLAction` | `deployedAngle` (90) | `FixedUpdate`, 1 deg a tick | the active vessel, the inversion authored |
 | `FARControllableSurface` flap (`AoAdesiredFlap`, Ferram) | `IncreaseDeflect`, again until the target stands still (3 presses) | `maxdeflectFlap` | `FixedUpdate`, 10 s to the full angle | a ship that can be controlled, `isFlap` authored at step 0 |
 | `FARControllableSurface` spoiler (the same pose, word `spoiler`) | `ActivateSpoiler` | minus `maxdeflectFlap` | `FixedUpdate`, 0.75 s to the full angle | a ship that can be controlled, `isSpoiler` authored |
+| `ModuleSEPControlSurface` flap (`deployAngle`, Starship Expansion) | `ToggleDeployAction` | 50, authored | `FixedUpdate`, `actuatorSpeed` | nothing |
+| `ModuleSLEAnimate` clip (`ExtensionLimit`, Starship Launch Expansion) | its slider, written | half of `MaxExtension` | the clip, at its speed slider | the tower's controllers held (below) |
+
+The launch tower (2026-12-28, todo STARSHIP-EXPANSION-REPLAY, lane PP-122) needs two things its first
+flight showed. `ModuleSLEController` turns its pair of arms, or of pushers, to the middle on a tower that
+was never saved (56.75 of 113.5 degrees, 5.9 of 12.5 m), because the opening it holds reads 0; the case
+part is written with an opening, so every piece starts at 0. And the module saves a stopped clip at its
+target but leaves the model at the last frame drawn, up to a frame past it (seen: 4 cm of the trolley's
+32.5 m, 0.2 degrees of an arm), until the next load. The replay stands at the target, so once the piece
+has stopped the sweep calls the module's own `OnLoad`, which puts the model where a reload would.
 
 Ferram (2026-12-28, todo FERRAM-CHUTES-AND-FLAPS, lane PP-90) works its target out only in
 `FixedUpdate`, so the press then calls the module's own method for it, which moves nothing. A pose can
 have more than one press: each makes a case, the second with its word after the ordinal
 (`deployed-m0p0spoiler`).
 
-The press is always the module's own KSPAction, never a write to its target field: what is proven is
-what a player's key does.
+The press is the module's own KSPAction, never a write to its target field, except where the player has
+only a slider for it: what is proven is what a player's key or slider does.
 
 Where the part starts (`AuthoredValues`, written into its saved MODULE node): every pose of the
 module at rest; the side worked out (`positionOnVesselSet` True, `wingIsPointingLeft` True or False,
@@ -2411,6 +2429,10 @@ Out of P8, each an exclusion reason (`PartParityFxRules.ExclusionReasons`, mirro
 - `fx-throttle-locked`: `burn-low` of a throttle-locked engine (every solid booster).
 - `fx-no-light`: the plate case of a `ModuleLight` part whose prefab has no `Light` component
   (ReStock's `telescopicLadderBay`, since 2026-11-23); read live, so the config part lists keep it.
+- `fx-engine-cannot-start`: a plain `ModuleEngines` whose part has a light on its `power` effect
+  (Kerbal Aircraft Expansion's jump jet, since 2026-12-28; read live). Stock's `SetupFXGroups` clears
+  the flameout group's lights and then indexes that list once per power light, so the engine's
+  `OnStart` throws in KSP 1.12.5 with any mods, and it never runs.
 
 P6 does not change. The FX families and the `plate` context live in `PartParityFxRules`, not in
 `PartParityStateRules`: `Families`, `OrbitContexts` (`alone`, `stacked`, `fgv`) and the D.1
@@ -2464,6 +2486,12 @@ Engines (orbit, the PP-1 host `eva2-lko-crewed`):
   one Info line each way. In `ModuleEngines` the cheat sets the fuel fraction to 1 before
   `RequestPropellant` is reached, so a lone engine with no tank (and the ion engine's charge)
   burns. Global, but the host fires nothing.
+- SmokeScreen's particle limit: lifted to 1,000,000 for the step (`PartParitySmokeScreenLimit`),
+  restored in `StepContext.Cleanup`, one Info line each way. SmokeScreen thins every plume above
+  1,000 particles over all craft, and a wave burns several engines at once, so real plumes were
+  photographed thinner than one ship in play shows them. Ghosts built meanwhile read the lifted
+  value. The mod saves changed settings to its folder; the write is marked as saved, so the test
+  value stays out of it. The limit itself is checked by `PlumesAreThinnedOverTheLimit`.
 - Engines that need the player first (`PartParityFxEngineCharge`, nine of Far Future
   Technologies): its two engine modules shut the engine down in the tick it ignites unless the
   capacitor is full (`ModuleChargeableEngine`) or the reactor runs (`ModuleFusionEngine`). The
@@ -2629,6 +2657,13 @@ none) or whose flame systems read 0 particles while they draw (the stock legacy
 press (the 7 s smoke lifetime dominates), the event-route ghost 4.1 to 7.7 s after its prime. Each side's time is recorded (`fx.warmupS.real` /
 `.ghost` / `.ghostStart`). A wave builds and primes all its ghosts first, so the warm-ups overlap,
 then accumulates case by case.
+
+A plume that only an ignition curve draws (2026-12-29, PP-141: Avalanche's separation motors, 4 s) has
+no steady state to wait for. `WaterfallPlumePlan.IgnitionPlumeSeconds` finds it from the part's config.
+Such a case runs alone in its wave, skips the 0.5 s settle and the plateau, and is captured at once; it
+carries `fx-not-plateaued`, so two dark sides read warn, not pass. `case <id>: ignition plume: curveS=
+lastSampleS= inside=` tells whether the last sample fell inside the curve, and a lane can require
+`inside=true`.
 
 
 F2 as built (2026-11-23, no behaviour change, IL proofs in `<umbrella>/logs/refactor/p8-f2/`):
@@ -3099,6 +3134,9 @@ the start route is now the part as a load leaves it.
   view's start pair, real and start ghost, is photographed again. The ramp is put back where it would
   stand by then (in a `finally`), and one whole frame runs before the light and FX reads. No ramp to
   move: the case is captured as before.
+- Only a switch the ghost's own snapshot already held is loaded (2026-12-28, PP-81): the snapshot is
+  from the ignition, and Knes' slow setter turns `animState` on 14 s later. A load at the snapshot
+  would have begun cold and run on as the live part did, so such a ramp is left alone.
 - The files: a FIFTH body atlas row `real-start`, the flag `start-route-reloaded:<ramps>`, and the
   views' `start` blocks measured from that row; event route, stowed reference and FX atlas unchanged.
   Flag and row go together or the sweep is INVALID(parity-instrument) (`start_reload_problem`, every
@@ -3308,8 +3346,10 @@ the sidecar carried it. Definitions, which a Python recompute transcribes:
   not apply). `liquidengine2.v2--default--burn-full--<hash>`,
   `turbojet--default--burn-low-m1--air--<hash>` (the D.1 same-word tiebreak),
   `spotlight1--default--lit--plate--<hash>`. Stowed, P6 state and P6 context ids cannot move.
-- Args: `fx=none|all|<csv of plume, rcs, heat, plate, plume-main>` (refused `fx-arg-invalid`; `all`
-  is the first four, `plume-main` is E.2's main-throttle cases of every engine), mirrored in
+- Args: `fx=none|all|<csv of plume, rcs, heat, plate, plume-main, plume-air>` (refused `fx-arg-invalid`;
+  `all` is the first four, `plume-main` is E.2's main-throttle cases of every engine; `plume-air`,
+  2026-12-28, stands alone with `contexts=air` and holds every rocket engine's two orbit burns in the
+  air, for plumes that read the density: RealPlume, B9), mirrored in
   hlib's `validate_part_parity_sweep_step`. With `fx=none` (the default) every run plans exactly
   what it plans today. A run with `fx=` plans ONLY the FX keys of its families (no stowed, no P6
   state case), filtered by `contexts=` (`air` plans the air-breathing plume cases, `none` the
@@ -3342,7 +3382,9 @@ the sidecar carried it. Definitions, which a Python recompute transcribes:
 
   Air FX run: `ctl-empty`, `ctl-ghost-absent`, `ctl-fx-real-vs-real-air` and
   `ctl-fx-plume-off-air`, subject `solidBooster.sm.v2` held in the air (every jet carries
-  Waterfall on modded-compat, and the air controls only need to prove the instrument there).
+  Waterfall on modded-compat, and the air controls only need to prove the instrument there), then
+  `liquidEngine2.v2` and `liquidEngine` where the booster carries Waterfall itself (modded-avalanche).
+  An orbit FX run has no smoke control there: `ctl-fx-smoke-dropped` finds no booster and reads bad.
 - Sidecar (`parsek-part-parity-case/1`, additive, every key always written, null when not
   measured, key tables in `PartParityJson`, mirrored): an `fx` block with `family`, `module`,
   `moduleIndex`, `engineMode`, `throttle`, `drive` (`ignited`, `finalThrust`, `currentThrottle`,
@@ -7108,7 +7150,7 @@ module, starting guesses re-pinned from the reading runs against the controls, n
 
 | Level | Rule |
 | --- | --- |
-| `fail` | `motion-not-modelled`; `motion-snap`; `|lagS| > max(0.5 s, 0.25 T_real)` (T_real = real t98 - t02); `durationRatio` outside [0.6, 1.67]; `curveShapeDev > 0.30`; servos `angleMaxDevDeg > max(5 deg, 0.15 x sweep)` (sweep: the largest `|realClock - realClock[0]|` over the frames); `lagS` or `durationRatio` not measured while the real moved and the ghost is not `motion-not-modelled` (the ghost never crossed a level the real crossed); on the two new families only (servos, control surfaces), the last frame judged by the P6 picture and structure rules (its same-time blocks and the case's `structure`, `judge_route`) |
+| `fail` | `motion-not-modelled`; `motion-snap`; `|lagS| > max(0.5 s, 0.25 T_real)` (T_real = real t98 - t02); `durationRatio` outside [0.6, 1.67], judged (here and at warn) only when the two t90 - t10 differ by more than the widest gap between two frames up to the real t90, because a panel that opens in 0.2 s and is photographed every 0.26 s has no measured duration (2026-12-28, PP-84); `curveShapeDev > 0.30`; servos `angleMaxDevDeg > max(5 deg, 0.15 x sweep)` (sweep: the largest `|realClock - realClock[0]|` over the frames); `lagS` or `durationRatio` not measured while the real moved and the ghost is not `motion-not-modelled` (the ghost never crossed a level the real crossed); on the two new families only (servos, control surfaces), the last frame judged by the P6 picture and structure rules (its same-time blocks and the case's `structure`, `judge_route`) |
 | `warn` | each numeric line at half its distance from the ideal value (lag, `curveShapeDev` and the servo angle at half their lines, `durationRatio` outside [0.8, 1.25]); `motion-stepped`; the new families' last frame at warn |
 | `error` | a P6 setup fault (`action-failed`, `state-timeout`, ...), a contradicting press proof (a servo, driven through its field, may carry `action` null when it `reached` its target), no `motion` or `timing` block, fewer than 5 frames, no real frame reaching 0.9 inside the window, or a last frame with no same-time picture (the window rule failed; outside a setup fault each of these also makes the sidecar incomplete, so an armed sweep reads INVALID(incomplete), never PASS over it) |
 

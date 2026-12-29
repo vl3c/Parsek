@@ -122,6 +122,23 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ACaseWithAnIgnitionPlume_BurnsAloneInItsWave()
+        {
+            WaveCase Burn(string id, double ignitionSeconds) => new WaveCase
+            {
+                CaseId = id,
+                Key = new PartParityCaseKey
+                {
+                    Part = id, State = PartParityFxRules.StateBurnFull,
+                    FxOption = new PartParityFxOption { Family = PartParityFxRules.FamilyPlume, State = PartParityFxRules.StateBurnFull, IgnitionPlumeSeconds = ignitionSeconds },
+                },
+            };
+            var queue = new List<WaveCase> { Burn("a", 0.0), Burn("motor", 4.0), Burn("b", 0.0) };
+            Assert.Equal(new[] { 0, 2 }, PartParitySweepRunner.PickWave(queue, 0, true, out _, out _).ToArray());
+            Assert.Equal(new[] { 1 }, PartParitySweepRunner.PickWave(queue, 1, true, out _, out _).ToArray());
+        }
+
+        [Fact]
         public void TheFxAndStateKinds_KeepTheirFlows()
         {
             Assert.Equal(PartParitySweepRunner.FlowFx, PartParitySweepRunner.WaveFlow(PartParityStateWave.KindFxPrefix + "plume", false));

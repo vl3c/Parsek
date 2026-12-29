@@ -253,6 +253,7 @@ namespace Parsek
             {
                 foreach (var info in state.engineInfos.Values)
                     if (info != null) info.currentPower = 0f;
+                RestartEngineEdges(state);
             }
             if (state.rcsInfos != null)
             {
@@ -279,6 +280,9 @@ namespace Parsek
                     info.active = false;
                     info.lastUpdateUT = double.NaN;
                     info.hasSegment = false;
+                    info.spinRpm = 0f;
+                    info.spinFromUT = 0.0;
+                    info.spinFromAngle = 0.0;
                     // S3 wheel steering: the eased caliper angle is per-cycle state like
                     // currentValue. RestoreRoboticSpawnBaselines puts the TRANSFORM back.
                     info.steeringAngleDegrees = 0f;
@@ -310,6 +314,7 @@ namespace Parsek
                 if (synth.controlSurfaces != null)
                     for (int i = 0; i < synth.controlSurfaces.Count; i++)
                         if (synth.controlSurfaces[i] != null) synth.controlSurfaces[i].currentDeflection = 0f;
+                for (int i = 0; synth.modPoses != null && i < synth.modPoses.Count; i++) synth.modPoses[i].steer = 0f;
                 if (synth.sunTrackers != null)
                 {
                     for (int i = 0; i < synth.sunTrackers.Count; i++)
@@ -317,6 +322,7 @@ namespace Parsek
                         if (synth.sunTrackers[i] == null) continue;
                         synth.sunTrackers[i].currentAngleDegrees = 0f;
                         synth.sunTrackers[i].hasAimed = false;
+                        if (synth.sunTrackers[i].pitch != null) synth.sunTrackers[i].pitch.angleDegrees = 0f;
                     }
                 }
             }

@@ -727,12 +727,12 @@ namespace Parsek.Patches
     // the same Harmony instance (`com.parsek.mod` from ParsekHarmony.cs). A
     // [HarmonyAfter("com.parsek.mod")] attribute here would be a no-op self-
     // reference; same-owner ordering is governed by [HarmonyPriority]. Mark this
-    // patch as Low so Harmony schedules the ghost-block Prefix first — the
-    // ghost-block runs the early-return path, and the in-method ghost-guard
+    // patch as Low (on the method: Harmony 2.2.1 ignores a class's) so Harmony
+    // schedules the ghost-block Prefix first — the ghost-block runs the early-return path, and the in-method ghost-guard
     // mirror below provides defense in depth if ordering ever shifts.
-    [HarmonyPriority(Priority.Low)]
     internal static class SwitchIntentTrackingStationFlyPatch
     {
+        [HarmonyPriority(Priority.Low)]
         static void Prefix(Vessel v)
         {
             if (ParsekGameModeGate.CheckInert("SwitchIntentTrackingStationFlyPatch.Prefix")) return; // S9 game-mode gate

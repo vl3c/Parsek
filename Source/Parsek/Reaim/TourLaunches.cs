@@ -111,6 +111,9 @@ namespace Parsek.Reaim
         /// <summary>The time between two transfer windows where there are several, else 0.</summary>
         internal double WindowSeconds => windowSeconds;
 
+        /// <summary>True for a flight that sends a ship in every window while no interval is asked for.</summary>
+        internal static bool SendsSeveral(MissionTour tour) => tour.Parted.Count == 0 && ShipsFor(tour.Plan, tour.Bodies, out _) > 1;
+
         // A run may come out so much longer than flown, as a share of a window: its stays and its arcs differ.
         private const double LongerRunShare = 0.1;
 

@@ -325,32 +325,56 @@ namespace Parsek.Tests
             Near(1, Bright(set));
         }
 
-        [Fact]
-        public void AnIgnition_PlaysOnceAndNotForAnEngineAlreadyRunning()
+        // One effect drawn by an ignition curve; with a throttle, a second one that follows the engine.
+        private static WaterfallPlumeModulePlan Flash(bool throttle = false, string duration = "1", string eventName = "ignition")
         {
             ConfigNode m = Node("MODULE", "name", "ModuleWaterfallFX", "version", "FixedRampRates");
-            ConfigNode c = Node("ENGINEEVENTCONTROLLER", "name", "ignite", "eventName", "ignition", "eventDuration", "1");
+            ConfigNode c = Node("ENGINEEVENTCONTROLLER", "name", "ignite", "eventName", eventName, "eventDuration", duration);
             c.AddNode(Curve("eventCurve", "0 0 0 0", "0.1 1 0 0", "1 0 0 0"));
             m.AddNode(c);
-            ConfigNode flash = Effect("flash");
-            ConfigNode mod = Modifier("FLOATMODIFIER", "ignite", "REPLACE", "Cylinder", "floatName", "_Brightness");
-            mod.AddNode(Curve("floatCurve", "0 0 0 1", "1 1 1 0"));
-            flash.AddNode(mod);
-            m.AddNode(flash);
-            WaterfallPlumeModulePlan plan = WaterfallPlumePlan.ParseModule(m, null, null);
+            m.AddNode(Node("THROTTLECONTROLLER", "name", "throttle"));
+            foreach (string source in throttle ? new[] { "ignite", "throttle" } : new[] { "ignite" })
+            {
+                ConfigNode flash = Effect(source);
+                ConfigNode mod = Modifier("FLOATMODIFIER", source, "REPLACE", "Cylinder", "floatName", "_Brightness");
+                mod.AddNode(Curve("floatCurve", "0 0 0 1", "1 1 1 0"));
+                flash.AddNode(mod);
+                m.AddNode(flash);
+            }
+            return WaterfallPlumePlan.ParseModule(m, null, null);
+        }
 
+        // The curve is read at the seconds since the recorded ignition (GhostEngineEdgeTests).
+        [Fact]
+        public void AnIgnition_PlaysOnceFromItsRecordedMomentAndNotWithoutOne()
+        {
             var engine = new EngineGhostInfo();
-            WaterfallPlumeSet set = Build(plan, engine);
-            WaterfallPlumeEval.Update(set, Frame(0.1f));
-            engine.currentPower = 1f;
-            float peak = 0f;
-            for (int i = 0; i < 20; i++) { WaterfallPlumeEval.Update(set, Frame(0.1f)); peak = Math.Max(peak, Bright(set)); }
-            Near(1, peak);
+            WaterfallPlumeSet set = Build(Flash(), engine);
+            WaterfallPlumeFrame At(double ut) => new WaterfallPlumeFrame { deltaTime = 0.1f, distance = 10.0, ut = ut };
+            WaterfallPlumeEval.Update(set, At(49.9));
             Assert.False(set.anyVisible);
-            for (int i = 0; i < 20; i++) { WaterfallPlumeEval.Update(set, Frame(0.1f)); Assert.False(set.anyVisible); }
+            engine.currentPower = 1f;
+            engine.edge = new GhostEngineEdge { known = true, lit = true, startUT = 50.0, stopUT = double.NaN };
+            WaterfallPlumeEval.Update(set, At(50.1));
+            Near(1, Bright(set));
+            WaterfallPlumeEval.Update(set, At(50.5));
+            Assert.InRange(Bright(set), 0.05f, 0.95f);
+            for (int i = 1; i < 20; i++) { WaterfallPlumeEval.Update(set, At(51.0 + 0.1 * i)); Assert.False(set.anyVisible); }
 
-            set = Build(plan, engine);
-            for (int i = 0; i < 20; i++) { WaterfallPlumeEval.Update(set, Frame(0.1f)); Assert.False(set.anyVisible); }
+            engine.edge.startUT = double.NaN;
+            WaterfallPlumeEval.Update(set, At(50.1));
+            Assert.False(set.anyVisible);
+        }
+
+        [Fact]
+        public void IgnitionPlumeSeconds_OnlyOfAPlumeThatNothingElseDraws()
+        {
+            Assert.Equal(4f, WaterfallPlumePlan.IgnitionPlumeSeconds(new[] { Flash(duration: "4") }));
+            Assert.Equal(2f, WaterfallPlumePlan.IgnitionPlumeSeconds(new[] { Flash(duration: "4"), Flash(duration: "2") }));
+            Assert.Equal(0f, WaterfallPlumePlan.IgnitionPlumeSeconds(new[] { Flash(throttle: true) }));
+            Assert.Equal(0f, WaterfallPlumePlan.IgnitionPlumeSeconds(new[] { Flash(eventName: "flameout") }));
+            Assert.Equal(0f, WaterfallPlumePlan.IgnitionPlumeSeconds(new[] { Terrier() }));
+            Assert.Equal(0f, WaterfallPlumePlan.IgnitionPlumeSeconds(null));
         }
 
         // ----- thrusters -----

@@ -69,6 +69,7 @@ namespace Parsek.Tests.LoopRules
         private GhostExpectations(LoopWorld world, string tree, TextWriter to)
         {
             world.SpinBodies();
+            world.JoinOrbits();
             this.world = world;
             this.tree = tree;
             this.to = to;
@@ -82,10 +83,8 @@ namespace Parsek.Tests.LoopRules
                 .Select(l => (Dictionary<string, object>)PartParityJsonReader.Parse(l)).ToList();
             using (LoopWorld world = LoopWorld.From(Bodies(rows)))
             {
-                CareerLoopSweepTests.Load(save, world, out _);
+                CareerLoopSweepTests.Load(save, world, out _, treePrefix);
                 RecordingTree tree = RecordingStore.CommittedTrees.Single(t => t.Id.StartsWith(treePrefix, StringComparison.Ordinal));
-                // The parts a ship began with (PartsLeft). The sweep loads them only for a flight that undocks.
-                UndockStationHalfTests.LoadSnapshots(save, tree);
                 WriteFromStore(world, rows, tree.Id, to);
             }
         }
@@ -214,9 +213,10 @@ namespace Parsek.Tests.LoopRules
                 int launches = 1;
                 while (launches < MostLaunches && LaunchTable.First(looped.Unit, launches + 1).Skip(launches).Any(l => l.UT < last))
                     launches++;
-                LoopCheck.Run(looped, launches).WriteJson(to, flight);
+                // Counted here for the first ship alone, there over all that are under way at once.
+                LoopCheck.Run(looped, launches * looped.Ships).WriteJson(to, flight);
                 List<(LoopFlight F, ReplayProbe Probe)> ships = Enumerable.Range(0, looped.Ships)
-                    .Select(s => s == 0 ? looped : looped.FurtherShip(s)).Select(f => (f, new ReplayProbe(f))).ToList();
+                    .Select(s => s == 0 ? looped : looped.FurtherShip(s)).Select(f => (f, new ReplayProbe(f) { FollowsPredictedEndings = true })).ToList();
                 foreach (Moment m in of)
                 {
                     Frame(m, flight);
@@ -409,7 +409,11 @@ namespace Parsek.Tests.LoopRules
                 if (ut < o.startUT - 1e-6 || ut > o.endUT + 1e-6 || !world.Has(o.bodyName))
                     continue;
                 (body, from) = (o.bodyName, "orbit");
-                at = Ground(world, body, world.OrbitPos(o, ut), ut);
+                Vector3d on = world.OrbitPos(o, ut);
+                // An orbit is the way of the centre of mass and a point the place of the root part: the game draws the one moved onto the other.
+                if (OrbitPointJoin.TryBuild(o, new OrbitJoinRequest { Rec = rec }, world.BridgeBodyOf, out OrbitPointJoin join) && join.Active)
+                    on += OrbitPointJoin.ToFrame(join.OffsetAt(ut), on, world.OrbitVel(o, ut));
+                at = Ground(world, body, on, ut);
                 return true;
             }
             if (rec.SurfacePos.HasValue && (rec.Points == null || rec.Points.Count == 0))

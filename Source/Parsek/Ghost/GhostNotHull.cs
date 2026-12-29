@@ -7,7 +7,7 @@ namespace Parsek
     /// <summary>
     /// What hangs below a ghost without being its hull: a Waterfall effect instance (a lamp's beam
     /// is light), a decal's or a scorch mark's second drawing of a hull mesh (<see cref="GhostDecal"/>,
-    /// <see cref="GhostMarks"/>) and the flight
+    /// <see cref="GhostMarks"/>), heat shield tiles and the flight
     /// camera's own rig, which a watched ghost carries. The reentry fire leaves them out. A leaf on purpose: everything that draws on a ghost's meshes may ask it.
     /// </summary>
     internal static class GhostNotHull
@@ -24,12 +24,18 @@ namespace Parsek
         /// <summary>The object that draws a scorch, soot or dust mark over one hull mesh.</summary>
         internal const string MarkObjectName = "ghost_mark";
 
-        /// <summary>A second drawing of a hull mesh: with the mesh switched off it must be off too.</summary>
-        internal static bool IsOverlayObjectName(string name) => name == DecalObjectName || name == MarkObjectName;
+        /// <summary>The object that carries heat shield tiles laid over a hull (<see cref="GhostTiledShip"/>);
+        /// its soot streaks hang below it.</summary>
+        internal const string TileObjectName = "AblativeDecalTiles";
 
-        /// <summary>A Waterfall effect instance, a decal or a mark: drawn on the ghost, no hull of it.</summary>
+        /// <summary>A Waterfall effect instance, a decal, a mark or heat shield tiles: drawn on the ghost, no hull of it.</summary>
         internal static bool IsExtraObjectName(string name)
-            => IsOverlayObjectName(name) || IsWaterfallFxObjectName(name);
+            => name == DecalObjectName || name == MarkObjectName || name == TileObjectName || IsWaterfallFxObjectName(name);
+
+        /// <summary>A decal, a mark, or tiles or their soot: extras the reduced look of a far ghost drops with the hull below.</summary>
+        internal static bool IsHullCover(Transform t)
+            => t.name == DecalObjectName || t.name == MarkObjectName || t.name == TileObjectName
+                || (t.parent != null && t.parent.name == TileObjectName);
 
         /// <summary>Whether a transform is or sits under an extra (below <paramref name="stopAt"/>).</summary>
         internal static bool IsUnderExtra(Transform t, Transform stopAt)

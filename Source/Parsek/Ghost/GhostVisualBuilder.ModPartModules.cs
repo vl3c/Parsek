@@ -29,6 +29,7 @@ namespace Parsek
                 || ModPartModuleTable.TryGetEngineClipRow(name, out _)
                 || string.Equals(name, ModPartModuleTable.PropSpinnerModuleName, StringComparison.Ordinal)
                 || string.Equals(name, ModPartModuleTable.FirespitterPropellerModuleName, StringComparison.Ordinal)
+                || string.Equals(name, ModPartModuleTable.KerbetrotterRotor, StringComparison.Ordinal)
                 || string.Equals(name, ModPartModuleTable.FirespitterTweakModuleName, StringComparison.Ordinal)
                 || string.Equals(name, ModPartModuleTable.FirespitterSwivelModuleName, StringComparison.Ordinal)
                 || Array.IndexOf(ModPartModuleTable.FillClipModuleNames, name) >= 0
@@ -146,7 +147,9 @@ namespace Parsek
                 int engine = row.secondMode ? ResolveSecondEngineIndex(prefab) : -1;
                 DeployableGhostInfo info = clip == null || (row.secondMode && engine < 0)
                     ? null
-                    : ResolveSampledStatesToDeployableInfo(prefab, SampleModPartClipStates(prefab, clip, 0f, 1f),
+                    : ResolveSampledStatesToDeployableInfo(prefab, row.everyAnimation
+                            ? SampleEveryAnimation(prefab, partNode, clip, 0f, 1f)
+                            : SampleModPartClipStates(prefab, clip, 0f, 1f),
                         modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
                 if (info == null)
                 {
@@ -315,6 +318,7 @@ namespace Parsek
                 if (spin != null) spins.Add(spin);
             }
             AppendFirespitterPropellers(prefab, persistentId, partName, modelRoot, modelNode, cloneMap, spins);
+            AppendKerbetrotterRotors(prefab, persistentId, partName, modelRoot, modelNode, cloneMap, spins);
             if (spins.Count == 0) return;
             if (synth == null) synth = new SynthesizedMotionGhostInfos();
             synth.modSpins = spins;

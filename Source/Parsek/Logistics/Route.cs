@@ -563,6 +563,10 @@ namespace Parsek.Logistics
         /// </summary>
         internal string LoopUnitInputsInPlace;
 
+        /// <summary>Runtime-only (NOT serialized): where the route's bases on the ground belong and
+        /// stand (<c>RouteBaseGate</c>).</summary>
+        internal RouteBaseReadings BaseReadings;
+
         /// <summary>
         /// Recorded dock UT lifted from the leaf (dock-child) recording's
         /// <c>RouteConnectionWindow.DockUT</c>. The loop clock fires delivery
@@ -724,6 +728,13 @@ namespace Parsek.Logistics
         /// node each).</summary>
         internal List<HeldLaunch> HeldLaunches;
 
+        /// <summary>The launches that did not leave, each by its <see cref="LaunchTimings.WindowUT"/>, oldest first. Kept
+        /// after <see cref="HeldLaunches"/> has let them go, because a ship flies on after its last dock: a launch that is
+        /// under way is drawn again after a high warp or a load, and one that never left must not be. As many as copies of
+        /// one recording are drawn, for each ship. Null = none. Sparse in the codec (one <c>launchAtHome</c>
+        /// each).</summary>
+        internal List<double> LaunchesAtHome;
+
         /// <summary>The next launch, looked at just before its time so that the scenes show or hide its ship
         /// from its first moment: when it is, and whether it is held. A loop that starts anew is held from its
         /// anchor on until its first launch is checked. NaN = none looked at. Never saved. The wait is
@@ -737,6 +748,7 @@ namespace Parsek.Logistics
         {
             LaunchesCheckedUT = other.LaunchesCheckedUT;
             HeldLaunches = other.HeldLaunches == null ? null : new List<HeldLaunch>(other.HeldLaunches);
+            LaunchesAtHome = other.LaunchesAtHome == null ? null : new List<double>(other.LaunchesAtHome);
             NextLaunchUT = double.NaN;
         }
 
@@ -746,6 +758,7 @@ namespace Parsek.Logistics
         {
             LaunchesCheckedUT = checkedUT;
             HeldLaunches = null;
+            LaunchesAtHome = null;
             NextLaunchUT = double.NaN;
         }
 
@@ -792,8 +805,8 @@ namespace Parsek.Logistics
         /// way there is finished as it left, every launch after it goes by them. The loop anchor on a route made, started or
         /// restarted since; the loaded clock on one whose save has no such date, or one ahead of the clock
         /// (<c>RouteLoadReconcile.RulesOf107From</c>). Kept once that run is over: a flight past several planets works its
-        /// earlier launches out again from it. NaN on a route saved by 1.0.6 with several ships: it flies by the rules of 1.0.6
-        /// until it is started again (todo ROUTES-KEEP-RULES-OF-1-0-6). Sparse in the codec (omitted when NaN; additive key).
+        /// earlier launches out again from it. Where several ships are under way, each ends its run
+        /// first (<c>MissionLoopUnitBuilder.ShipsOfRouteHandedOver</c>). Sparse in the codec (omitted when NaN; additive key).
         /// </summary>
         internal double LoopRules107FromUT = double.NaN;
 

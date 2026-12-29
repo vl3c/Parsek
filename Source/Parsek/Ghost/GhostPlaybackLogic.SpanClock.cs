@@ -461,6 +461,12 @@ namespace Parsek
                 Ships = ships;
                 CadenceSeconds = own.CadenceSeconds / ships.Count;
                 Launches = new ShipLaunches(ships, CadenceSeconds);
+                if (!double.IsNaN(ships.PhaseAnchorBeforeUT))
+                {
+                    // Its numbers run on over the hand-over (FlightShips): there is no earlier clock left to count on first.
+                    PhaseAnchorUT = ships.PhaseAnchorBeforeUT;
+                    EarlierRun = null;
+                }
             }
 
             /// <summary>The ships of the flight when this unit counts the launches of all of them
@@ -1245,7 +1251,7 @@ namespace Parsek
                 Dictionary<int, int> ownerByIndex,
                 Dictionary<string, int> ownerByMissionId = null,
                 ShipUnits ships = null)
-                : this(unitsByOwner, ownerByIndex, ownerByMissionId, null, false, ships, null)
+                : this(unitsByOwner, ownerByIndex, ownerByMissionId, null, false, ships, null, null)
             {
             }
 
@@ -1256,7 +1262,8 @@ namespace Parsek
                 IReadOnlyList<IPlaybackTrajectory> standaloneLoopSource,
                 bool drawsFallCopies,
                 ShipUnits ships,
-                BesideStationPaths besideStations)
+                BesideStationPaths besideStations,
+                Parsek.Reaim.PredictedWaysOut waysOut)
             {
                 Ships = ships;
                 this.unitsByOwner = unitsByOwner ?? new Dictionary<int, LoopUnit>();
@@ -1265,6 +1272,7 @@ namespace Parsek
                 this.standaloneLoopSource = standaloneLoopSource;
                 this.drawsFallCopies = drawsFallCopies;
                 BesideStations = besideStations;
+                WaysOut = waysOut;
             }
 
             /// <summary>The flights of this set with several ships under way at once, and the rows of the
@@ -1275,6 +1283,10 @@ namespace Parsek
             /// <summary>Where the map draws this set's ships beside a real station; null for a set made without
             /// a view of the live vessels.</summary>
             internal BesideStationPaths BesideStations { get; }
+
+            /// <summary>The orbits round the root this set's ships go on along behind their recordings; null for a set made without
+            /// the bodies of a tour.</summary>
+            internal Parsek.Reaim.PredictedWaysOut WaysOut { get; }
 
             /// <summary>True when <paramref name="index"/> is drawn now by the unit of another ship of the flight of
             /// <paramref name="unit"/>: one that parted from its ship, or the one that ship parted from. Pure.</summary>
@@ -1318,12 +1330,17 @@ namespace Parsek
 
             /// <summary>This set with <see cref="BesideStations"/>.</summary>
             internal LoopUnitSet WithBesideStations(BesideStationPaths paths)
-                => new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, paths);
+                => new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, paths, WaysOut);
+
+            /// <summary>This set with <see cref="WaysOut"/>.</summary>
+            internal LoopUnitSet WithWaysOut(Parsek.Reaim.PredictedWaysOut ways)
+                => new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations, ways);
 
             /// <summary>
             /// True in the flight scene's and the Tracking Station's sets: a member whose fall outlasts
             /// the span is drawn on their map as one copy per launch
-            /// (<see cref="MemberFallUsesOverlapSchedule"/>), as the flight engine draws its mesh. Only the
+            /// (<see cref="MemberFallUsesOverlapSchedule"/>, and <see cref="DrawsOlderLaunches"/> on a unit whose
+            /// cycles are not uniform), as the flight engine draws its mesh. Only the
             /// ghost map reads it. The Space Center (no map) leaves it false; its host draws the
             /// per-launch fall copies of a uniform unit's meshes by asking
             /// <see cref="MemberFallUsesOverlapSchedule"/> itself.
@@ -1336,7 +1353,7 @@ namespace Parsek
             {
                 return drawsFallCopies || unitsByOwner.Count == 0
                     ? this
-                    : new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, true, Ships, BesideStations);
+                    : new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, true, Ships, BesideStations, WaysOut);
             }
 
             /// <summary>
@@ -1366,7 +1383,7 @@ namespace Parsek
                 if (standaloneView != null && ReferenceEquals(committed, standaloneViewSource))
                     return standaloneView;
                 standaloneViewSource = committed;
-                standaloneView = new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, committed, drawsFallCopies, Ships, BesideStations);
+                standaloneView = new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, committed, drawsFallCopies, Ships, BesideStations, WaysOut);
                 return standaloneView;
             }
 
@@ -1488,7 +1505,7 @@ namespace Parsek
                     timed.Add(kv.Key, run?.Unit ?? kv.Value);
                 }
                 timedViewRuns = runs;
-                timedView = new LoopUnitSet(timed, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations);
+                timedView = new LoopUnitSet(timed, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations, WaysOut);
                 return timedView;
             }
 
@@ -1573,7 +1590,7 @@ namespace Parsek
                     if (kept.ContainsKey(kv.Value))
                         keptOwnerByIndex.Add(kv.Key, kv.Value);
                 }
-                return new LoopUnitSet(kept, keptOwnerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations);
+                return new LoopUnitSet(kept, keptOwnerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations, WaysOut);
             }
 
             /// <summary>
@@ -2338,7 +2355,8 @@ namespace Parsek
         /// the M4b phasing knob (or the member is a station approach's carrier sampled on its skewed
         /// clock) and a launch is active at <paramref name="currentUT"/>, or to a re-aimed loop past
         /// a cut parking orbit (<see cref="ResolveLaunchCutShiftSeconds"/>).
-        /// <paramref name="loopUT"/> must be the same span-clock loopUT the caller renders at.
+        /// <paramref name="loopUT"/> must be the same span-clock loopUT the caller renders at, or the moment an
+        /// older launch is at on its fall, which is answered for that launch (<see cref="AskTheLaunchDrawn"/>).
         /// The surface seam for map markers / tracking-station sampling (the flight engine computes
         /// the same value inline from the unit it already holds). <paramref name="riderIndex"/> names the
         /// debris drawn on the member's clock, -1 for the member itself. Pure.
@@ -2348,9 +2366,12 @@ namespace Parsek
         {
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit))
                 return 0.0;
+            // The cut shift reads the drawn moment itself: it may end with the span, short of the fall.
+            double drawnUT = loopUT;
+            AskTheLaunchDrawn(unit, committedIndex, ref currentUT, ref loopUT);
             if (unit.TakesLaunchCut)
                 return unit.LaunchCutAt(currentUT, riderIndex >= 0 ? riderIndex : committedIndex)
-                    ?.ShiftAt(loopUT) ?? 0.0;
+                    ?.ShiftAt(drawnUT) ?? 0.0;
             // A station approach's carrier is sampled on its skewed clock (ResolveStationApproachMapUT),
             // so its body-fixed samples turn back by the skew on a launch flown as recorded too.
             return unit.Launches.PlanetTurnSeconds(
@@ -3734,8 +3755,9 @@ namespace Parsek
             UnitMemberRenderDecision decision = DecideUnitMemberRenderAt(
                 unit, liveUT, memberStartUT, memberEndUT, out double loopUT, out long unitCycle, out _);
 
-            // A fall past the timing span is drawn through the wait between cycles and cut at the next
-            // relaunch (one copy on this seam). Inert on a unit with no fall.
+            // The newest launch's fall past the timing span is drawn through the wait between cycles. This seam
+            // answers for one launch: from the next relaunch on, the map draws the older one as a copy of its own
+            // (GhostMapPresence.TryGetOlderLaunchHeadUTs). Inert on a unit with no fall.
             TryExtendRenderIntoFall(
                 unit, i, liveUT, memberStartUT, memberEndUT, unitCycle, ref decision, ref loopUT);
             HoldAtSeam(unit, i, ref decision, ref loopUT);
@@ -4910,6 +4932,36 @@ namespace Parsek
                 liveUT = hi;
                 return true;
             }
+        }
+
+        /// <summary>When launch <paramref name="launch"/> of <paramref name="unit"/> plays recorded time
+        /// <paramref name="loopUT"/>, whether or not it is in the air now: its waits and cuts included, and 1:1 past the end of
+        /// the timing. False when it has no launch, or never plays that time. To 1 ms. Pure.</summary>
+        internal static bool TryResolveLiveUTOfLaunch(in LoopUnit unit, long launch, double loopUT, out double liveUT)
+        {
+            if (!TryComputeCycleSpanEndLiveUT(unit, launch, out liveUT))
+                return false;
+            if (loopUT >= unit.SpanEndUT)
+            {
+                liveUT += loopUT - unit.SpanEndUT;
+                return true;
+            }
+            double lo = unit.Launches.LaunchUT(launch), hi = liveUT;
+            using (ParsekLog.SuppressScope())
+            {
+                if (double.IsNaN(lo) || !(loopUT >= unit.SpanStartUT) || !(hi > lo))
+                    return false;
+                for (int i = 0; i < 80 && hi - lo > 1e-3; i++)
+                {
+                    double mid = lo + (hi - lo) * 0.5;
+                    if (ReachedLoopUT(unit, mid, loopUT, launch))
+                        hi = mid;
+                    else
+                        lo = mid;
+                }
+            }
+            liveUT = hi;
+            return true;
         }
 
         // The search predicate of TryResolveLiveUTAtLoopUT: monotone in live time inside one cycle

@@ -6,12 +6,14 @@ instanceDir = "automation/modded-planes"   # created by CLONE
 # modded-planes = modded-restock PLUS the aircraft and spaceplane part packs (2026-12-22, todo
 # PART-PACK-SUPPORT), all PINNED in pins.toml: Mk2 Expansion, Mk3 Expansion, Mark IV, OPT
 # (Reconfig, Continued, Legacy), Airplane Plus /L, Firespitter and Interstellar Fuel Switch. The
-# part ghost parity lanes PP-30 and PP-31 photograph their parts beside their ghosts.
+# part ghost parity lanes PP-30 and PP-31 photograph their parts beside their ghosts. Since
+# 2026-12-28 also Kerbal Aircraft Expansion (todo KERBAL-AIRCRAFT-EXPANSION), whose parts have the
+# lane PP-127; PP-30, PP-31, PP-70 and PP-71 name their packs, so their cases stay the same.
 #
 # WHAT EACH PACK NEEDS. CommunityResourcePack (IntakeAtm, EnrichedUranium, LqdHydrogen and
 # others): Mk2, Mk3, Mark IV and OPT; the mk2expansion pin installs it. B9PartSwitch and
 # ModuleManager: the dev install's. OPT's depth masks: ReStock's module, the dev install's.
-# Airplane Plus: Firespitter. Mark IV: NearFutureProps, from its own zip. Interstellar Fuel
+# Airplane Plus and Kerbal Aircraft Expansion: Firespitter. Mark IV: NearFutureProps, from its own zip. Interstellar Fuel
 # Switch: the assembly 999_Scale_Redist.dll, from its own zip, without TweakScale.
 #
 # NO TWEAKSCALE AND NO WATERFALL, so every part is at factor 1 and engines keep their own
@@ -137,6 +139,12 @@ name = "InterstellarFuelSwitch"
 required = true
 pin = "interstellarfuelswitch"
 reason = "Owner request 2026-12-22: Interstellar Fuel Switch 3.30.0 with 999_Scale_Redist.dll; lanes PP-30 / PP-31."
+
+[[optionalMods]]
+name = "KAX"
+required = true
+pin = "kerbalaircraftexpansion"
+reason = "Owner request 2026-12-28: Kerbal Aircraft Expansion 2.8.1.2, which needs Firespitter; lane PP-127."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

@@ -116,7 +116,10 @@ namespace Parsek.TestCommands
     /// <c>OK state=Watching mission=&lt;treeId&gt; member=&lt;recordingId&gt;</c> once the far
     /// watch adopted the drone in the visit's flight (it crosses two loads, so its budget is
     /// <see cref="BudgetSeconds"/>); ERROR <c>entry-refused:&lt;token&gt;</c> when the gate
-    /// refuses, <c>rewatch-aborted</c> when the session fell back to Idle first.
+    /// refuses, <c>rewatch-aborted</c> when the session fell back to Idle first. With
+    /// <c>hold=repeat|drop|late|return</c> (test-only) one of the visit's own scene loads is held
+    /// back the way another mod may hold it (<see cref="HeldLoadMode"/>); REJECTED
+    /// <c>hold-invalid</c>.
     /// <c>Rewatch op=stop</c> (the visit's flight): leaves (reason Seam), TWO-PHASE, answers
     /// <c>OK state=Idle scene=SPACECENTER restored=&lt;n&gt; deleted=&lt;m&gt; verified=&lt;bool&gt;</c>
     /// once the cold return's Space Center is up. <c>Rewatch op=status</c> answers at once.
@@ -160,6 +163,9 @@ namespace Parsek.TestCommands
         /// <summary>op=jump with <c>to</c>: pick the row on this drawn Profile line (its vessel name), not the watched one.</summary>
         internal const string VesselKey = "vessel";
 
+        /// <summary>op=start: hold one of the visit's own scene loads back, as another mod may (<see cref="HeldLoadMode"/>).</summary>
+        internal const string HoldKey = "hold";
+
         /// <summary>Start crosses the rewind's load and the flight start's; stop the cold return.</summary>
         internal const double BudgetSeconds = 240.0;
         /// <summary>Frames the cold return's Space Center runs before stop answers.</summary>
@@ -191,6 +197,7 @@ namespace Parsek.TestCommands
         internal const string JumpCancelledReasonPrefix = "jump-cancelled:";
         internal const string ShowInvalidReason = "show-invalid";
         internal const string AwaitInvalidReason = "await-invalid";
+        internal const string HoldInvalidReason = "hold-invalid";
         internal const string NoMissionReason = "no-mission";
         internal const string NoRunningJumpReason = "no-running-jump";
         internal const string JumpStopFailedReasonPrefix = "jump-stop-failed:";
@@ -206,10 +213,11 @@ namespace Parsek.TestCommands
         internal static readonly string[] OpValues =
             { "start", "stop", "status", "abandon", "probe", "jump", "profile", "jumpstop" };
         internal static readonly string[] ArgKeys =
-            { OpKey, TreeKey, CheckKey, TargetKey, ToKey, RowKey, UtKey, ShowKey, AwaitKey, VesselKey };
+            { OpKey, TreeKey, CheckKey, TargetKey, ToKey, RowKey, UtKey, ShowKey, AwaitKey, VesselKey, HoldKey };
         internal static readonly string[] ToValues = { "next", "last" };
         internal static readonly string[] ShowValues = { "open", "close", "toggle" };
         internal static readonly string[] AwaitValues = { "arrive", "start" };
+        internal static readonly string[] HoldValues = { "repeat", "drop", "late", "return" };
         internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked", "vkey", "look", "cameratools", "mod-notice", "science-notice" };
 
         /// <summary>A gate's answer in the gates probe: greyed with the rewatch's text, greyed for another reason, or open.</summary>
@@ -367,6 +375,27 @@ namespace Parsek.TestCommands
             if (reason == null && (check != null || target != null))
                 reason = ArgUnreadReason;
             return reason;
+        }
+
+        /// <summary>
+        /// Pure parse of <c>hold</c>, after the other keys passed: only op=start reads it, from its
+        /// closed set; absent = <see cref="HeldLoadMode.None"/>.
+        /// </summary>
+        internal static string TryParseHold(RewatchOp op, string hold, out HeldLoadMode mode)
+        {
+            mode = HeldLoadMode.None;
+            if (hold == null)
+                return null;
+            if (op != RewatchOp.Start)
+                return ArgUnreadReason;
+            switch (hold)
+            {
+                case "repeat": mode = HeldLoadMode.Repeat; return null;
+                case "drop": mode = HeldLoadMode.Drop; return null;
+                case "late": mode = HeldLoadMode.Late; return null;
+                case "return": mode = HeldLoadMode.Return; return null;
+                default: return HoldInvalidReason;
+            }
         }
 
         private static string TryParseProfile(string tree, string check, string target, string show,

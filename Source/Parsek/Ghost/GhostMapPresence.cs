@@ -217,6 +217,8 @@ namespace Parsek
         /// <c>FlightGlobals.Vessels</c> scan can itself throw during teardown, leaving the
         /// classifier with zeroed counts and no evidence. This flag is the scan-INDEPENDENT
         /// attribution signal: it is set only while OUR teardown is running.
+        /// It is also what lets a <c>Die()</c> of a ghost or of the camera drone through
+        /// (<see cref="Parsek.Patches.GhostVesselDiePatch"/>), so every one of ours runs inside it.
         /// </summary>
         private static int ghostTeardownDepth;
 
@@ -454,18 +456,17 @@ namespace Parsek
         private static readonly Dictionary<(int recIdx, long cycle), Vessel> overlapInstanceVessels =
             new Dictionary<(int, long), Vessel>();
 
-        // BOUNDARY-OVERLAP secondary instance pids (launch->escape seam render, review M1). The
-        // launch->escape boundary-overlap secondary (the early-launching N+1 instance) is stored in
-        // overlapInstanceVessels like any per-instance map ghost, but it must NOT shadow the launch
-        // recording's identity for the vesselsByRecordingIndex-reader fall-through (watch-camera focus,
-        // TS-Fly, UI marker suppression): a launch-hold member is NON-overlap, so its ONLY
-        // overlapInstanceVessels entries ARE boundary-secondaries, and when its primary is renderHidden (the
-        // chain case, no vesselsByRecordingIndex entry) GetGhostVesselPidForRecording would otherwise fall
-        // through to the secondary's pid. Membership here lets that fall-through skip the secondary and report
-        // pid 0 (no ghost) instead. The polyline's DIRECT GetNewestOverlapInstancePidForRecording call (which
-        // WANTS the secondary pid for the second-head leg) passes excludeBoundarySecondary:false, so it is
-        // unaffected.
-        private static readonly HashSet<uint> boundaryOverlapSecondaryPids = new HashSet<uint>();
+        // Pids of the per-instance ghosts that fly beside a recording's own map vessel instead of in its
+        // place: the boundary-overlap secondary (the next launch, during the borrow window of a launch-hold
+        // unit) and the older launches of a falling member (GhostMapPresence.OlderLaunches.cs). They are stored
+        // in overlapInstanceVessels like any per-instance map ghost, but must NOT shadow the recording's
+        // identity for the vesselsByRecordingIndex-reader fall-through (watch-camera focus, TS-Fly, UI marker
+        // suppression): when the recording's own ghost is absent, GetGhostVesselPidForRecording would otherwise
+        // answer with the pid of another launch. Membership here lets that fall-through report pid 0 (no
+        // ghost). The polyline's DIRECT GetNewestOverlapInstancePidForRecording call (which WANTS the
+        // secondary's pid for the second-head leg) passes excludeCompanions:false. The sample clock reads the
+        // set too: a companion is on no overlap schedule.
+        private static readonly HashSet<uint> companionInstancePids = new HashSet<uint>();
 
         private static readonly Dictionary<int, IPlaybackTrajectory> trackingStationStateVectorOrbitTrajectories =
             new Dictionary<int, IPlaybackTrajectory>();
@@ -753,12 +754,15 @@ namespace Parsek
         /// True where the map draws member <paramref name="index"/> on orbits made for its launch and not on the recorded
         /// ones (a window of a re-aimed loop turns its launch orbits), read from the units the scene seeds its conics
         /// with. <paramref name="leg"/> is the one that covers recorded time <paramref name="recordedUT"/>, null for none.
+        /// <paramref name="copyCycle"/> names the launch when it is not the newest: each has orbits of its own.
         /// </summary>
         internal static bool TryGetOwnLegOfTheLaunch(
-            int index, Recording rec, double liveUT, double recordedUT, out OrbitSegment? leg)
+            int index, Recording rec, double liveUT, double recordedUT, out OrbitSegment? leg,
+            long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             leg = null;
-            List<OrbitSegment> drawn = ResolveEffectiveMapOrbitSegments(index, rec, liveUT, mapLoopUnits);
+            List<OrbitSegment> drawn = rec == null ? null : ResolveEffectiveMapOrbitSegments(
+                index, rec.RecordingId, rec.OrbitSegments, liveUT, mapLoopUnits, out long _, copyCycle);
             if (drawn == null || ReferenceEquals(drawn, rec.OrbitSegments))
                 return false;
             leg = TrajectoryMath.FindOrbitSegment(drawn, recordedUT);
@@ -1485,7 +1489,8 @@ namespace Parsek
                 return default(LoopTurnBack);
             double liveUT = CurrentUTNow();
             LoopPathTurn pathTurn = GhostPlaybackLogic.UnitPathTurn(
-                index, PlaybackRows.All, mapLoopUnits, liveUT);
+                index, PlaybackRows.All, mapLoopUnits,
+                GhostPlaybackLogic.LiveUTOfTheLaunchDrawn(index, mapLoopUnits, liveUT, liveUT - loopEpochShiftSeconds));
             double? conicsTurnFromUT = GhostPlaybackLogic.UnitConicsTurnFromUT(
                 index, PlaybackRows.All, mapLoopUnits);
             if (pathTurn == null && !(segment.startUT >= conicsTurnFromUT)
@@ -1508,11 +1513,12 @@ namespace Parsek
         /// The recorded leg <paramref name="leg"/> of committed recording <paramref name="index"/> with the bounds of
         /// the piece of it that the launch in the air flies at <paramref name="recordedUT"/>: a launch aimed again on the
         /// way leaves only the rest of a coast as recorded. The leg itself for every other launch, and where the launch
-        /// flies another orbit.
+        /// flies another orbit. <paramref name="copyCycle"/> names the launch when it is not the newest.
         /// </summary>
-        internal static OrbitSegment PieceOfLegFlownAt(int index, Recording rec, OrbitSegment leg, double recordedUT)
+        internal static OrbitSegment PieceOfLegFlownAt(
+            int index, Recording rec, OrbitSegment leg, double recordedUT, long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
-            OrbitSegment? flown = AimedOrbitAt(index, rec, recordedUT, CurrentUTNow(), mapLoopUnits);
+            OrbitSegment? flown = AimedOrbitAt(index, rec, recordedUT, CurrentUTNow(), mapLoopUnits, copyCycle);
             if (flown.HasValue && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(flown.Value, leg))
             {
                 leg.startUT = flown.Value.startUT;
@@ -1632,9 +1638,9 @@ namespace Parsek
             // vesselsByRecordingIndex. Fall through to the newest live instance so watch-camera
             // focus / TS-Fly / UI marker suppression / polyline owner resolution see a ghost
             // (matching the legacy "one icon == newest cycle" behavior) instead of "no ghost".
-            // M1: EXCLUDE the boundary-overlap secondary so a launch-hold member whose primary is
-            // renderHidden reports "no ghost" rather than the secondary's identity.
-            return GetNewestOverlapInstancePidForRecording(recordingIndex, excludeBoundarySecondary: true) != 0;
+            // EXCLUDE the companions (companionInstancePids), so a recording whose own ghost is hidden
+            // reports "no ghost" rather than another launch's identity.
+            return GetNewestOverlapInstancePidForRecording(recordingIndex, excludeCompanions: true) != 0;
         }
 
         /// <summary>
@@ -1648,9 +1654,9 @@ namespace Parsek
             // Overlap recordings: fall through to the NEWEST live overlap instance's pid (the cycle
             // the legacy single-icon path represented). FindRecordingIndexByVesselPid still works for
             // EVERY instance (vesselPidToRecordingIndex is populated per instance).
-            // M1: EXCLUDE the boundary-overlap secondary so it never shadows the launch recording's pid
-            // (the chain case where the launch member's primary has no vesselsByRecordingIndex entry).
-            return GetNewestOverlapInstancePidForRecording(recordingIndex, excludeBoundarySecondary: true);
+            // EXCLUDE the companions (companionInstancePids), so none shadows the recording's pid while the
+            // recording has no vesselsByRecordingIndex entry.
+            return GetNewestOverlapInstancePidForRecording(recordingIndex, excludeCompanions: true);
         }
 
         /// <summary>
@@ -1790,7 +1796,7 @@ namespace Parsek
             ClearOverlapCopies();
             lastOverlapSweepUT = double.NaN;
             lastOverlapSweepGameSeconds = 0.0;
-            boundaryOverlapSecondaryPids.Clear(); // M1
+            companionInstancePids.Clear();
             vesselPidToRecordingIndex.Clear();
             vesselPidToRecordingId.Clear();
             ClearParkingConicLineHoldsForTesting();
@@ -2104,7 +2110,7 @@ namespace Parsek
             ClearOverlapCopies();
             lastOverlapSweepUT = double.NaN;
             lastOverlapSweepGameSeconds = 0.0;
-            boundaryOverlapSecondaryPids.Clear(); // M1
+            companionInstancePids.Clear();
             vesselPidToRecordingIndex.Clear();
             vesselPidToRecordingId.Clear();
             ghostParkingConicLineHoldUntilUT.Clear();

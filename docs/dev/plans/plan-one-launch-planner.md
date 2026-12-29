@@ -242,7 +242,8 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
     2026-12-24 for all of them.
 12. A landing from a level orbit: within one lap, on the first pass over the landing place (owner,
     2026-12-23 23:15Z), instead of laps for up to 56 days at Moho. Tilted orbits: see the rules file. Built 2026-12-27 for a
-    looped flight that begins in the orbit (`Missions/MissionLoopUnitBuilder.FirstPassLanding.cs`). Open: the
+    looped flight that begins in the orbit (`Missions/MissionLoopUnitBuilder.FirstPassLanding.cs`), and 2026-12-28 for
+    a landing on another planet, loops and routes, also past a moon of it (`Missions/LevelOrbitLaps.cs`). Open: the
     waits before a landing between two stations of one body, rows of owner `S5Landing`.
 13. A flight that circled round the other planet before it went on to its moon waits there for the moon
     (owner, 2026-12-24 10:57 and 2026-12-23 20:36). Built 2026-12-24 for the moon alone

@@ -118,6 +118,15 @@ namespace Parsek
             return copy;
         }
 
+        /// <summary>A copy of a (shared) mesh held by this owner, for a ghost that recolours its vertices.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal Mesh Copy(Mesh source)
+        {
+            Mesh copy = Instantiate(source);
+            assets.Add(copy);
+            return copy;
+        }
+
         /// <summary>A per-ghost copy of a (shared) material.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static Material CopyMaterial(Material source, Component user)

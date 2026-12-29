@@ -686,6 +686,9 @@ namespace Parsek
             // A nozzle keeps heating or cooling between events, and cools in a recording with none.
             GhostPlaybackLogic.UpdateNozzleGlows(state, ut);
 
+            // A flashing lamp flashes between events, and in a recording with none.
+            GhostPlaybackLogic.UpdateModLamps(state, ut);
+
             // The part an EVA kerbal holds while placing it: recorded as segment events, not part
             // events, so it runs here on every visible frame like the drivers above. The builder
             // is a cached delegate (no per-frame allocation).
@@ -707,6 +710,7 @@ namespace Parsek
             GhostPlaybackLogic.StopAllRcsFx(state);
             GhostPlaybackLogic.StopAllRcsEmissions(state);
             GhostPlaybackLogic.HideWaterfallPlumes(state);
+            GhostPlaybackLogic.DarkenEngineLights(state);
             GhostPlaybackLogic.ResetReentryFx(state, index);
             DriveLaunchDustToZero(state);
             GhostPlaybackLogic.MuteAllAudio(state);
@@ -760,6 +764,7 @@ namespace Parsek
             bool skipPartEvents, bool suppressVisualFx, bool allowTransientEffects = true)
         {
             state.audioPaused = ghostAudioPaused;
+            state.drawnUT = ut;
             // The clock stands in the middle of a burn while a ship circles: its engines are off until
             // it runs again, and the restore of an unsuppressed frame lights them from the same events.
             suppressVisualFx |= state.circling != null;
@@ -876,6 +881,9 @@ namespace Parsek
 
             // The engines' and thrusters' Waterfall plumes, from the powers the events above set.
             GhostPlaybackLogic.UpdateWaterfallPlumes(state);
+
+            // The light the engines throw, from the same powers and the nozzle glow.
+            GhostPlaybackLogic.UpdateEngineLights(state);
         }
 
         private static GhostRenderTrace.RenderSurface ResolveRenderSurface(

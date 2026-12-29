@@ -100,6 +100,11 @@ namespace Parsek
         /// the value of <see cref="RewatchVisitStamp"/>.
         /// </summary>
         internal static Func<long> VisitStampTicks;
+        /// <summary>
+        /// The save folder is put back while the rewound game is still in memory (Returning): no
+        /// save may be written until the return's load has read the folder (6.3).
+        /// </summary>
+        internal static Func<bool> RefusesSaves;
 
         /// <summary>
         /// The rewatched mission's tree id while the visit is in its flight (Entering, Watching,
@@ -229,10 +234,12 @@ namespace Parsek
         }
 
         /// <summary>The session installs the gate that keeps a save closed until it is put back, and the stamp that says whose a save is (6.4).</summary>
-        internal static void InstallPutBackGate(Func<string, bool> allowMenuLoad, Func<long> visitStampTicks)
+        internal static void InstallPutBackGate(Func<string, bool> allowMenuLoad, Func<long> visitStampTicks,
+            Func<bool> refusesSaves)
         {
             AllowMenuLoad = allowMenuLoad;
             VisitStampTicks = visitStampTicks;
+            RefusesSaves = refusesSaves;
         }
 
         /// <summary>The session installs the jump's entry points (design 13).</summary>
@@ -357,6 +364,11 @@ namespace Parsek
         internal static long CallVisitStampTicks()
         {
             return VisitStampTicks != null ? VisitStampTicks() : 0L;
+        }
+
+        internal static bool CallRefusesSaves()
+        {
+            return RefusesSaves != null && RefusesSaves();
         }
 
         internal static bool CallIsRunning()

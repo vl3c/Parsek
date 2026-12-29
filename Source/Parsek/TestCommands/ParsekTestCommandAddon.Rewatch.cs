@@ -39,13 +39,18 @@ namespace Parsek.TestCommands
             string vesselArg = ArgOrNull(cmd, TestCommandRewatch.VesselKey);
             string argReason = TestCommandRewatch.TryParseArgs(opArg, treeArg, checkArg, targetArg,
                 toArg, rowArg, utArg, showArg, awaitArg, vesselArg, out TestCommandRewatch.Args args);
+            string holdArg = ArgOrNull(cmd, TestCommandRewatch.HoldKey);
+            HeldLoadMode hold = HeldLoadMode.None;
+            if (argReason == null)
+                argReason = TestCommandRewatch.TryParseHold(args.Op, holdArg, out hold);
             if (argReason != null)
             {
                 RejectRewatch(argReason, "op=" + (opArg ?? string.Empty) + " tree=" + (treeArg ?? string.Empty)
                     + " check=" + (checkArg ?? string.Empty) + " target=" + (targetArg ?? string.Empty)
                     + " to=" + (toArg ?? string.Empty) + " row=" + (rowArg ?? string.Empty)
                     + " ut=" + (utArg ?? string.Empty) + " show=" + (showArg ?? string.Empty)
-                    + " await=" + (awaitArg ?? string.Empty) + " vessel=" + (vesselArg ?? string.Empty));
+                    + " await=" + (awaitArg ?? string.Empty) + " vessel=" + (vesselArg ?? string.Empty)
+                    + " hold=" + (holdArg ?? string.Empty));
                 return;
             }
 
@@ -148,6 +153,7 @@ namespace Parsek.TestCommands
                 return;
             }
             ParsekLog.Info(Tag, "rewatch start tree=" + treeId + " mission='" + (mission?.Name ?? "(none)") + "'");
+            AutomationHeldLoadPatch.Arm(hold);
             // The Missions window's press (it queues the start for the next Update), never the
             // row's confirm dialog: the seam bypasses it (MissionRewatchConfirmDialogTests).
             if (mission != null)

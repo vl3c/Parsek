@@ -382,7 +382,8 @@ namespace Parsek.Tests.LoopRules
                 foreach (string check in new[] { "A4", "A5" })
                     Say(check, CheckVerdict.Ok, launch, ship, "stays in the space of one body");
             List<LoopEvent> planets = events.Where(e => e.Kind == LoopEventKind.Edge && IsPlanet(e.Body)).ToList();
-            bool passes = planets.Exists(e => e.Entering && planets.Exists(o => !o.Entering && o.Body == e.Body && o.UT > e.UT));
+            // A flight that ends in the space of its last planet passes none there: the way out is predicted, and no loop flies it.
+            bool passes = planets.Exists(e => e.Entering && planets.Exists(o => !o.Entering && o.Body == e.Body && o.UT > e.UT && o.UT <= ship.FlownTo));
             List<AuditRow> clean = edges.Where(r => IsPlanet(r.Event.Body) && !double.IsNaN(r.MissMeters)).ToList();
             bool fits = clean.All(r => r.CornerDeg <= Corner) && clean.Sum(r => r.SpeedStep) <= CleanSpeeds;
             foreach (AuditRow r in edges)
@@ -553,6 +554,7 @@ namespace Parsek.Tests.LoopRules
         {
             CheckEvent Event(string kind, int member, double ut, string body)
             {
+                GhostPlaybackLogic.LoopUnit unit = f.UnitOf(member);
                 var e = new CheckEvent
                 {
                     Launch = launch, Cycle = cycle, Kind = kind, Body = body, Ship = ship.Said.Head, ShipName = ship.Said.Name, RecordingId = f.Committed[member].RecordingId,
@@ -560,6 +562,10 @@ namespace Parsek.Tests.LoopRules
                 };
                 if (ship.Film.When(cycle, ut, out double first, out double last))
                     (e.LiveUT, e.LastLiveUT) = (first, last);
+                else if (ut > unit.SpanEndUT && ut <= unit.MemberEndUT(member, f.Committed[member].EndUT)
+                         && GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(unit, cycle, out double recordedTo))
+                    // On the predicted ending of the recording, which is drawn at the pace it has and never timed.
+                    e.LiveUT = e.LastLiveUT = recordedTo + ut - unit.SpanEndUT;
                 report.Events.Add(e);
                 return e;
             }
