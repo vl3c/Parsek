@@ -183,6 +183,11 @@ namespace Parsek.Tests
             { "heldPartVisualVariant", Decision.Reset },
             { "heldPartBuildFailed", Decision.Reset },
             { "heldPartShownSampleUT", Decision.Reset },
+            // Set by the successor's first drawn frame; its cable events are read from its own recording.
+            { "drawnUT", Decision.Reset },
+            { "cableSamples", Decision.Reset },
+            { "cableSamplesSource", Decision.Reset },
+            { "cableSamplesSourceCount", Decision.Reset },
             // Found again on the next frame: the rigs are components of the ghost that moves.
             { "ghostKerbals", Decision.Reset },
             { "kerbalAlone", Decision.Reset },
