@@ -248,6 +248,7 @@ namespace Parsek.Tests.LoopRules
             PlaybackRows.Publish(all.Ships?.Rows);
             ships = null;
             besideStations = all.BesideStations;
+            waysOut = all.WaysOut;
             List<GhostPlaybackLogic.LoopUnit> recorded = all.UnitsByOwner.Values.Where(u => u.OwnerIndex < Committed.Count).ToList();
             var parted = new HashSet<int>(recorded.SelectMany(u => u.Parted).Select(u => u.OwnerIndex));
             recorded.RemoveAll(u => parted.Contains(u.OwnerIndex));
@@ -262,6 +263,7 @@ namespace Parsek.Tests.LoopRules
 
         private GhostPlaybackLogic.FlightShips ships;
         private BesideStationPaths besideStations;
+        private Parsek.Reaim.PredictedWaysOut waysOut;
 
         /// <summary>How many ships of the flight are under way at once, the recorded one's own among them.</summary>
         internal int Ships => ships?.Count ?? 1;
@@ -293,7 +295,7 @@ namespace Parsek.Tests.LoopRules
             var of = new LoopFlight
             {
                 World = World, Name = Name + " ship " + ship, Tree = tree, Committed = rows, NowUT = NowUT, Mission = Mission,
-                Trees = Trees.Select(t => ReferenceEquals(t, Tree) ? tree : t).ToList(), besideStations = besideStations, AuditedShip = AuditedShip, Planted = Planted,
+                Trees = Trees.Select(t => ReferenceEquals(t, Tree) ? tree : t).ToList(), besideStations = besideStations, waysOut = waysOut, AuditedShip = AuditedShip, Planted = Planted,
             };
             of.SetUnit(ships[ship]);
             return of;
@@ -307,7 +309,7 @@ namespace Parsek.Tests.LoopRules
             Units = new GhostPlaybackLogic.LoopUnitSet(
                 ships.ToDictionary(u => u.OwnerIndex),
                 ships.SelectMany(u => u.MemberIndices.Select(i => (Member: i, u.OwnerIndex))).ToDictionary(m => m.Member, m => m.OwnerIndex))
-                .WithBesideStations(besideStations);
+                .WithBesideStations(besideStations).WithWaysOut(waysOut);
         }
 
         /// <summary>The recordings of the flight, those of the ships that part from it (<see cref="GhostPlaybackLogic.LoopUnit.Parted"/>)

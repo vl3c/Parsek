@@ -21,6 +21,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~LINE-BLINK-ON-A-LEG-SHORTER-THAN-A-FRAME: a test flight reports a blinking map line where one frame was longer than the stretch that draws no orbit line~~ [FOUND 2026-12-29 in a flight of the owner's career on the Steam copy; test tooling only; FIXED 2026-12-29, unit tests]
+
+- Seen once in an 85 minute lane, at a warp falling from 1000x, with the map closed. The ship was on a flown stretch of 26 s, which the trajectory line draws and the orbit line leaves out; the next frame came 40 s later, on the orbit behind it. Off and on again within two frames reads as a blink, but no line was on the screen at all.
+- Fix: `MapRenderTrace.ResolveTracedPathReturnExempt`. It needs the window the line comes on in to start after the moment it went dark, and a map that was closed all the while. With the map open nothing changed: there the trajectory line has to be painted on every dark frame.
+- Same flight, the maker of these lanes: behind an undock the game stays with the vessel the watch was started on, a lander there, so the way home of the mother ship was not seen on the first loop. The lane now starts the watch again on the ship it goes on with, its dry check says where a watch may stay behind, and a plan `bodies` visits only the edges of space, the landings and the end. The plans `pilot`, `warp` and `ends` no longer write a log line for every ghost and frame (1.45 of 1.57 GB); what the comparison says of two flown missions is the same without them.
+
 ## ~~LOOP-SHIP-STANDS-PAST-LAST-PLANET: a looped ship that leaves its last planet for good stands still in space from the edge of its space on~~ [FOUND 2026-12-29 in the owner's career, flown on a test copy; mission loops, medium; FIXED 2026-12-29, flown in lane FFL-151]
 
 - Seen: a looped flight past two planets whose recording ends on the way out of the second one. From the edge of that planet's space the ship stood still, beside the ships of the later launches, to the end of its predicted orbit. In the rewatch of the same flight it flew on.
@@ -29,13 +35,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: `TourLaunch.TryFlyOut` works out the orbit round the Sun that this launch's own way out leads to, `TourPath.FlyOn` puts it behind the last recorded orbit, and a predicted orbit round the Sun is drawn from the launch, not from the recording. No launch, wait or arc is timed by it. Log: `[Tour] drawn on after its last recorded orbit`. A planet the predicted way met after that is not met by this launch, which passes there at another time: it stays round the Sun.
 - Left as it was: a ship the flight left behind at a planet earlier and whose predicted orbits lead out of that planet's space stays on its last orbit there (`TryFlyOut` refuses it: past that the loop clock takes on the waits of the way to the next planet).
 - The calculated check could not see it: it looked for no ship past the timing of its flight, gave the way out of the last planet no time, asked for a dropped stage without the turn of its launch, and counted the launches of the first ship only. `ReplayProbe`, `LoopCheck` and `GhostExpectations` do now.
-- Tests: `TourShipsTests.APredictedWayOutOfTheLastPlanet_GoesOnRoundTheSun`, `RetouchedFlightsTests.TheShipOutOfMoho_IsRoundTheSunOnTwoLaunches`. Lane FFL-151 (`2026-12-29_0327`, PASS): over the edge of Moho's space with a gap of 0 m on both launches.
+- Tests: `TourShipsTests.APredictedWayOutOfTheLastPlanet_GoesOnRoundTheSun`, `RetouchedFlightsTests.TheShipOutOfItsLastPlanet_IsRoundTheSunOnTwoLaunches`. Lane FFL-151 (`2026-12-29_0327`, PASS): over the edge of Moho's space with a gap of 0 m on both launches.
 
-## LOOP-DIRECT-FLIGHT-JUMPS-PAST-ITS-PLANET: a looped flight to one planet that ends on the way out of it jumps to where the recorded flight was round the Sun [FOUND 2026-12-29 by a forged flight; mission loops, medium; OPEN]
+## ~~LOOP-DIRECT-FLIGHT-JUMPS-PAST-ITS-PLANET: a looped flight to one planet that ends on the way out of it jumps to where the recorded flight was round the Sun~~ [FOUND 2026-12-29 by a forged flight; mission loops, medium; FIXED 2026-12-29, flown by lane FFL-152]
 
-- Seen: the test of LOOP-SHIP-STANDS-PAST-LAST-PLANET on flights to one planet, whose launches are aimed window by window. At the edge of Duna's or Eve's space the ship is about 20,000,000 km away from where its way out leads.
-- Cause: the predicted orbit round the Sun is played as recorded (`ReaimSegmentAssembler` leaves predicted orbits alone, `ReaimPlaybackResolver.AddTail` copies one that follows an orbit round a planet). The planet stands elsewhere on every launch.
-- Next: work the orbit out from the drawn way out in the step that already changes a launch's orbits last for flight and map (`GhostPlaybackLogic.StationLeave.cs`), own branch.
+- Seen: the test of LOOP-SHIP-STANDS-PAST-LAST-PLANET on flights to one planet, whose launches are aimed window by window. At the edge of Duna's or Eve's space the ship was about 20,000,000 km away from where its way out leads.
+- Cause: the predicted orbit round the Sun was played as recorded (`ReaimSegmentAssembler` leaves predicted orbits alone, `ReaimPlaybackResolver.AddTail` copies one that follows an orbit round a planet). The planet stands elsewhere on every launch.
+- Fix: `Reaim/PredictedWaysOut.cs` works the orbit out for each launch from the way out that launch draws, and puts it in place of the recorded one in the step that changes a launch's orbits last for flight and map (`GhostPlaybackLogic.LeavingTrajectory`, `GhostMapPresence.ResolveMapOrbitSegments`). Nothing is timed by it. Log: `[Reaim] drawn on round Sun from its own way out of`.
+- Left as it was: a stage or probe left behind at the planet the flight started from, whose predicted orbit leaves that planet. It now joins at the edge, but where the loop clock waits or leaves out laps after that, it stands still or jumps along its orbit round the Sun, as before. Read from the code, not seen.
+- Cost, read from the code and not measured: a row that ends on predicted orbits without a way out is asked again every frame (`GhostPlaybackLogic.WayOutDigest`).
+- Tests: `TourShipsTests.APredictedWayOutOfTheLastPlanet_OfADirectFlight_GoesOnRoundTheSun`. Lane FFL-152.
 
 ## SEAMLESS-NEVER-TRIED: rewinds, Re-Fly loads and Mission Rewatch have never been flown with the mod Seamless [FILED 2026-12-29; mod support, the owner plays with it since 2026-12-28; OPEN]
 
@@ -121,11 +130,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## TURNED-PORT-VISITS: a looped ship or supply ship docks where the port was, not where it has been turned to since [FOUND 2026-12-28 by reading the code, not seen; loops and routes, visual, low; OPEN]
+## ~~TURNED-PORT-VISITS: a looped ship or supply ship docks where the port was, not where it has been turned to since~~ [FOUND 2026-12-28 by reading the code; loops and routes, visual, low; DONE 2026-12-29, lane LSD-28 green (`2026-12-29_0417`), LSD-24 green again (`2026-12-29_0511`)]
 
-- Near a station the visitor is drawn relative to the station as one body (`route-and-loop-rules.md`, "Near a station the ghost is drawn relative to it"), and a station counts as moved by its orbit alone. So when the player turns the part of the station that carries the port after the recorded flight, by KSP's port rotation, Dock Rotate or any servo, the visitor still comes to the port's old place and hangs there beside it.
-- The design. A supply route always docks with the real station, "on its port up to the undock", so its ship belongs on the port as it stands now. A loop docks with the real station while that is where the recording left it, else with a ghost of it; a station with a turned port has not left its orbit, so the loop meets the real one, and its ship belongs on the port too. Deliveries, timing and holds are right in both.
-- Direction: draw the docked time, and the last metres before and after it, relative to the port's part instead of the station's root. The rule is written; nothing for the owner to decide, but a route or loop change goes on the simulator first.
+- The visitor was drawn relative to the station as one body, and a station counts as moved by its orbit alone. So after the player turned the part of the station that carries the port (KSP's port rotation, Dock Rotate, any servo), the visitor came to the port's old place and hung there beside it.
+- The design: a route always docks with the real station, "on its port up to the undock", and a loop meets the real one while it has not left its orbit. So both belong on the port as it stands now (`route-and-loop-rules.md`, "A port that was turned since").
+- Fix: near the port the station's pose is moved with the port before the recorded offset goes on it (`StationDockPort`, `StationPortTurn`; contract in the ghost trajectory rendering design, "A port turned since the recording"). No timing, hold or delivery changes.
+- Tests: `StationDockPortTests` (the port is found at the dock and the undock on four recorded flights; a half turn), `SplitRuleV4JudgmentTests.TurnedPort` (a ship cut in two beside the station) and lane LSD-28, LSD-24's drive with the port put on the hub's side by the new `[[fixture.partPose]]`, flown dry by `DockedHoldTests`.
+
+---
+
+## LOOP-SHIP-STEPS-1-M-AT-A-SHORT-COAST: a looped ship steps 1.3 m where a coast of 0.7 s goes over to its samples [FOUND 2026-12-29 in the log of lane LSD-28; ghosts and loops, visual, very low; OPEN]
+
+- Seen on `minmus-station-recorded`, 92 m from the station and two seconds after the docking ship first appears: `stretch Lead->HandOver ... seamJump=1.32m distance=92.40m`. The same number stands in LSD-24's run of 2026-12-25, so it has nothing to do with a turned port. At the station both runs show 0.00 m.
+- Where: the ship's recording begins with one sample, a coast from 279489.49 to 279490.17, then samples. Computed without the game, the ship steps 1.316 m at the end of that coast, and 16 m, about as far from the station as before, where the first sample's section ends (279489.17). No log measures the second; it is not known whether the game draws it.
+- Same family as REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT, whose fix (`OrbitPointJoin`) did not remove it here. Why is open; a first sample written late would explain both numbers (the ship flies 130 m/s).
 
 ---
 
@@ -449,14 +467,14 @@ Flights recorded before it stay without cables.
 
 ---
 
-## REALPLUME-SUPPORT: RealPlume's engine plumes on replays [BUILT 2026-12-28 on the owner's go of that day; flights owed; mods, ghosts, medium]
+## ~~REALPLUME-SUPPORT: RealPlume's engine plumes on replays~~ [owner's go 2026-12-28; DONE 2026-12-29, PP-86 and PP-87 green; mods, ghosts, medium]
 
 - What was wrong, read from RealPlume's configs and SmokeScreen's public source: the ghost drew RealPlume's plumes since B9-SXT-VEN-PARTS, but without the settings only RealPlume uses: the cone the particles leave in, their spread along and across the plume, the push that differs along and across it, the colour, brightness and transparency multipliers, the spreading of one frame's particles, and SmokeScreen's own settings file, whose `atmDensityExp` changes how every curve reads the air.
 - Fix: `GhostSmokeScreenPlume` reads them and `GhostSmokeScreenEmitter` applies them, particle by particle only on plumes that need it. Nothing new is recorded, so old recordings show it too. Facts and gaps: compatibility notes, "RealPlume".
 - Second fix, from the flights: SmokeScreen thins all plumes above 1,000 particles and the replays were not thinned, so a replay's booster or Mammoth plume was denser than the real one. Replays now follow the player's own limit, counted apart from the real ships (`GhostSmokeScreenThinning`). The picture sweeps lift the limit for both sides, because a wave burns several engines at once.
 - Tooling: the sweep word `fx=plume-air` holds the rocket engines' burns in the air (`design-part-ghost-parity.md` E.5).
 - PP-86 is green (`2026-12-29_0208`), 0 fails of 74. PP-87 with the limit lifted (`2026-12-29_0323`): 3 fails of 92, one fault. At sea level the particles of RealPlume's plume boundary shrink past size zero; SmokeScreen goes on drawing them, mirrored, as a faint dark tail past the flame, and our copy stopped at zero, so the replay had no tail. FIXED: `GhostSmokeScreenGrowth.Step` has no floor either (`autotest-status/2026-12-28-realplume.md`).
-- Owed: PP-87 again (install `modded-realplume`), and PP-60 and PP-61 again, whose B9 plumes take the same code.
+- PP-87 on the fix (`2026-12-29_0424`): 0 fails. PP-60 (B9 in space, the same code, `2026-12-29_0345`): 192 pass, 8 warn, 12 fail, 10 error, every fail and error a known one of `done/todo-and-known-bugs-v14.md`. PP-61 (B9 in air, `2026-12-29_0447`): 38 pass, 6 warn, 8 fail, 2 error of 54, parachutes as before; again all known ones, and the SABRE M's longer smoke trail of 2026-12-25 is gone with the particle limit.
 
 ---
 
@@ -2507,7 +2525,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 - Rule for all three mod lists (owner, 2026-12-28): only mods whose source is public (plan section 1).
 - What is not supported, and why, is the README's table "Not supported yet" (owner, 2026-12-28); the PR that supports a mod takes it out. Picked that day and not built yet: plan section 8, "Picked on 2026-12-28 from the whole CKAN list".
-- In work since 2026-12-28 (plan section 9): the mods of STERLING-AND-SMALL-PACKS (done) and RealPlume (REALPLUME-SUPPORT, built, flights owed). Strategia and Contract Configurator are done (their own entries).
+- In work since 2026-12-28 (plan section 9): the mods of STERLING-AND-SMALL-PACKS (done) and RealPlume (REALPLUME-SUPPORT, flown). Strategia and Contract Configurator are done (their own entries).
 - Left of the list: Textures Unlimited (rank 11, now TEXTURES-UNLIMITED-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5 followed on 2026-12-25 (NERTEA-PARTS-2, archived).
 - Gap in what the sweeps measure: `PartParityStateRules` plans stock deploying modules and their subclasses only, so the mods' own modules (`ModuleDeployableHabitat`, `ModuleDeployableCentrifuge`, `ModuleAdjustableLeg`, `ModuleCurvedSolarPanel`, `ModuleMultiJettison`, `WBIPropSpinner`, `ModuleDeployableEngine`, `ModuleMultiStateEngine`, `ModuleAdvancedColorChanger`) get no state case and no exclusion line; the `ModPartModules` cells of PP-23 cover those the ghost replays.
 
