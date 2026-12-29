@@ -145,7 +145,7 @@ namespace Parsek.Tests
             StationApproachCoast.AimedApproach launch = coasts.ForLaunch(50000.0, 0.0, leftoverSeconds: leftover);
             Assert.NotNull(launch);
             Assert.True(launch.OnTime);
-            Assert.InRange(LoggedCost(), 0.0, StationApproachCoast.MaxCostMetersPerSecond);
+            Assert.InRange(LoggedCost(), 0.0, default(SpeedLimits).Aiming);
 
             Recording ship = Ship();
             IPlaybackTrajectory aimed = launch.AimedTrajectory(ship, 50000.0);
@@ -267,7 +267,7 @@ namespace Parsek.Tests
             StationApproachCoast coasts = Build(station, out _);
             // 80 s are 170 km along the orbit: no coast of 100 m/s reaches that.
             StationApproachCoast.AimedApproach launch = coasts.ForLaunch(50000.0, 0.0, 80.0);
-            Assert.True(launch == null || (!launch.OnTime && LoggedCost() <= StationApproachCoast.MaxCostMetersPerSecond));
+            Assert.True(launch == null || (!launch.OnTime && LoggedCost() <= default(SpeedLimits).Aiming));
         }
 
         [Fact]

@@ -58,6 +58,8 @@ Not released yet.
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **New flights in larger systems and planet packs are cut into recordings at the right places,** as
   in stock. (RESCALED-SYSTEMS-SUPPORT)
+- **Loops and supply routes jump less in a rescaled system such as JNSQ:** the speed they may spend
+  on aiming grows with the planets. Stock stays the same. (RESCALED-SYSTEMS-SUPPORT)
 - **Feline Utility Rovers look right on replays:** covers, mounts, tank labels, rotors, each lamp
   on its own switch, and the hitch that bends with a trailer. (FELINE-ROVER-PARTS)
 - **Physics Range Extender is supported:** your recording stays on your ship, and its long range is

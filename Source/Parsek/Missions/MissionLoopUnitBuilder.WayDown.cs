@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Parsek.Reaim;
 
 namespace Parsek
 {
@@ -10,7 +11,7 @@ namespace Parsek
         /// times are not changed.</summary>
         private static void AimWaysDown(
             MissionRelaunchSchedule schedule, IReadOnlyList<int> memberIndices, IReadOnlyList<Recording> committed,
-            RecordingTree tree, IBodyInfo bodyInfo, Mission mission)
+            RecordingTree tree, IBodyInfo bodyInfo, Mission mission, SpeedLimits speeds)
         {
             if (schedule == null || !(bodyInfo is IStationGeometrySource source))
                 return;
@@ -35,7 +36,7 @@ namespace Parsek
                 string reason = "the body is not known";
                 WayDownCoast way = !limits.HasValue || !body.HasValue ? null : WayDownCoast.TryBuild(
                     waitUT, ship, body.Value, limits.Value.HasAtmosphere ? limits.Value.Radius + limits.Value.AtmosphereDepth : 0.0,
-                    flown, tree?.BranchPoints, tree?.Recordings?.Values, out reason);
+                    flown, tree?.BranchPoints, tree?.Recordings?.Values, out reason, speeds);
                 if (way != null)
                     ways.Add(way);
                 if (!SuppressLogging)

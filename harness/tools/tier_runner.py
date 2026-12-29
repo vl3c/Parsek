@@ -223,7 +223,7 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # PP-88 and PP-90 only), modded-lights (stock-minimal plus three light mods, operator lane PP-123
 # only), modded-background (stock-minimal plus Background Resource Processing
 # and BonVoyage, operator lanes PP-130 / PP-131 only),
-# modded-rescale (stock-minimal with planets 2.5 times larger, operator lanes PP-135 / PP-136 only),
+# modded-rescale (stock-minimal with planets 2.5 times larger, operator lanes PP-135 to PP-138 only),
 # modded-cryo (stock-minimal plus DeepFreeze and USI Life Support, operator lane FRZ-1 only),
 # modded-avalanche (stock-minimal plus Avalanche and Pasiphae Launch Systems, operator lane PP-141
 # only), modded-realplume (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only)
