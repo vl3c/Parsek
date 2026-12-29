@@ -1923,7 +1923,7 @@ profile whose lanes are done; a test session never uses it. Contract:
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-wildblue 50800, modded-realplume 50640, modded-funding 50660, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-krash 50760, modded-seamless 50840, modded-paint 50740; copy k uses
+modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-wildblue 50800, modded-realplume 50640, modded-funding 50660, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-krash 50760, modded-seamless 50840, modded-paint 50740, modded-pbr 50900; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2287,7 +2287,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   Bureaucracy and Mission Controller 3, operator lane FMP-1 only), then `modded-paint`
   (modded-restock plus Textures Unlimited and ReStock Recolour, operator lanes PP-142 / PP-143 / PP-157 /
   PP-158 only), then `modded-wildblue` (stock-minimal plus MOLE, Pathfinder and Mk-33,
-  operator lanes WBI-1, PP-152, PP-153 and PP-155 only); inside that, spec file order. A test pins that every
+  operator lanes WBI-1, PP-152, PP-153 and PP-155 only), then `modded-pbr` (modded-restock plus ReStockPBR
+  with Technicolor, operator lanes PP-113 / PP-114 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
@@ -2596,6 +2597,7 @@ pairs = [ { reference = "rwff1-ref", candidate = "rwff1-cycle1" } ]
 known = [ { facet = "kerbals.careerLog", todo = "REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET" } ]
 minCompared = { milestones = 10, vessels = 1 }   # optional, per pair
 tolerances = { "pools.funds" = 1.0 }               # optional overrides
+also = ["vessels.resources", "vessels.storedParts", "routes"]   # optional extra facets
 ```
 
 Facets: `pools.funds` / `pools.science` / `pools.reputation` (tolerances 1.0 /
@@ -2611,10 +2613,19 @@ Applicant and Unowned kerbals are random and only counted), `kerbals.careerLog`
 `vessels` (FLIGHTSTATE vessels matched by name and type, duplicates paired by
 best orbit match; sit, crew, part count, then lat / lon / alt on the surface or
 REF / SMA / ECC / INC / LAN / LPE in flight, never MNA / EPH; ghost map vessels
-and SpaceObjects excluded) and `ghostVessels` (the count of ghost map vessels
-saved). The other tolerance keys are `kerbals.experience`, `facilities`,
+and SpaceObjects excluded), `ghostVessels` (the count of ghost map vessels
+saved) and `alarms` (the stock Alarm Clock by alarm id: type, title, description,
+whether it rang, its UT, 1 s, and the NAME of the ship it points at, `<none>` for
+no ship and `<missing>` for one the save does not hold). The other tolerance keys are `kerbals.experience`, `facilities`,
 `vessels.smaRel`, `vessels.ecc`, `vessels.angleDeg`, `vessels.latLonDeg` and
 `vessels.altM`.
+
+Three more facets are compared only when the block names them in `also`, because most
+rewinds let a ship burn, fill or route differently on purpose: `vessels.resources` (the
+sum of each resource over a paired vessel's parts, tolerance 0.1, without ElectricCharge
+and IntakeAir), `vessels.storedParts` (units of each part name in its inventories) and
+`routes` (by route id: in use or dormant, status, completed and skipped cycles). First
+users: FFL-168 and FFL-169.
 
 Report lines read `<facet> <key>: ref=<x> cand=<y>`, prefixed with the pair.
 Missing scenario on both sides skips the facet; on one side it is a mismatch.
@@ -3881,8 +3892,21 @@ seeds the Mk1-3 pod) and the kerbal takes each part out with `EvaGroundScience
 action=take`. The container's slot count and volume are part-config properties the
 save does not carry, so the patch does not check them. A duplicate `kerbal`, or a
 duplicate (`pid`, `part`) pair, is INVALID-SPEC. `run.py::stage_fixture` applies the
-patches in the order `liveState`, `career`, `crewInventory`, `partInventory`, `partPose`, all on
+patches in the order `liveState`, `career`, `crewInventory`, `partInventory`, `partPose`,
+`windowRootParts`, all on
 the staged copy. Contract and decompiled rationale: `harness/lib/savepatch.py`.
+
+### The root part of an old dock window (`[fixture] windowRootParts = [<pid>, ...]`)
+
+A dock window recorded since 1.0 names the root part of the vessel it docked with, as
+`endpointRootPartUId` and as `rootPartUId` in its `ENDPOINT_AT_DOCK` node (a route's stop is
+copied from that node); the hosts recorded before 1.0 have neither, so a route made from
+them knows a base by its `persistentId` alone, and Parsek never takes cargo back out of a ship
+known only that way. For each named pid the staged copy gets both keys as a recording of today
+writes them: the root part `uid` of the one FLIGHTSTATE vessel with that `persistentId`, in every
+window that docked with it (`windowRootParts patched pid=... endpointRootPartUId=... windows=N`).
+Fails closed pre-boot `INVALID(staging)` on not exactly one vessel with the pid, no root part
+uid, no window for the pid, or a window that lacks the node or names another root.
 
 ### The Tracking Station intro (`[fixture] trackingStationIntroDone = true`)
 

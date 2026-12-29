@@ -25,7 +25,14 @@ namespace Parsek.Tests.LoopRules
         {
             world.Dispose();
             LoopFlight.ResetProduct();
+            GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = null;
             ParsekLog.ResetTestOverrides();
+        }
+
+        private sealed class InTheSave : IStationApproachLiveQuery
+        {
+            internal ForgedFlight Flight;
+            public bool IsStationLive(LoopStationApproachPlan plan, double frameUT) => Flight.Stations.Any(s => !s.Gone && s.Pid == plan.StationPid);
         }
 
         // As the player's click does it: the timing rules of 1.0.7 hold from the start.
@@ -125,17 +132,24 @@ namespace Parsek.Tests.LoopRules
 
         // catches: a depot that is gone from the save drawn for the seconds after the undock and then only where the flight
         // records it again.
-        [Fact]
-        public void TheDepotRecordedAgain_IsDrawnInBetween_WhileTheRealOneIsGone()
+        // Also catches: a depot on the ground that the player drove away hiding the ghost at its old place, where no launch is timed
+        // by it (lane FFL-163); in its place the real one is seen there, and the ghost only in what was recorded of it.
+        [Theory]
+        [InlineData(RetouchedFlights.DepotAgain, false, "1 1 1 1 1 1 0")]
+        [InlineData(RetouchedFlights.DepotMoved, false, "1 1 1 1 1 1 0")]
+        [InlineData(RetouchedFlights.DepotMoved, true, "1 1 0 0 0 1 0")]
+        public void TheDepotRecordedAgain_IsDrawnInBetween_WhileTheRealOneIsNotThere(string name, bool putBack, string expected)
         {
-            ForgedFlight f = RetouchedFlights.Make(world, RetouchedFlights.DepotAgain);
+            ForgedFlight f = RetouchedFlights.Make(world, name);
+            if (putBack) f.Stations.Single().Lon -= RetouchedFlights.MovedByDegrees;
+            GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = new InTheSave { Flight = f };
             LoopFlight l = SwitchedOnToday(f);
             Assert.True(l.Refusal == null, l.Refusal);
             double undock = f.Itinerary.Single(e => e.Kind == ForgedEventKind.Undock).UT;
             uint station = f.Stations.Single().Pid;
             Assert.True(f.EndUT > undock + RetouchedFlights.AgainAfterSeconds + 600.0, "the flight ends too early");
             LaunchTable.Launch first = LaunchTable.First(l.Unit, 1)[0];
-            output.WriteLine("launch " + first.UT.ToString("R", IC) + ", undock after " + (undock - f.StartUT).ToString("R", IC) + " s, flight " + (f.EndUT - f.StartUT).ToString("R", IC) + " s, cuts " + (l.Unit.LoiterCuts?.Count ?? 0));
+            output.WriteLine("tree " + f.Tree.Id + ", launch " + first.UT.ToString("R", IC) + ", undock after " + (undock - f.StartUT).ToString("R", IC) + " s, flight " + (f.EndUT - f.StartUT).ToString("R", IC) + " s, cuts " + (l.Unit.LoiterCuts?.Count ?? 0));
 
             var probe = new ReplayProbe(l);
             var drawn = new List<string>();
@@ -145,9 +159,9 @@ namespace Parsek.Tests.LoopRules
                 List<ProbeGhost> shown = probe.Flight(live).Where(g => l.Committed[g.Member].VesselPersistentId == station).ToList();
                 drawn.Add(shown.Count.ToString(IC));
                 foreach (ProbeGhost g in shown)
-                    output.WriteLine(s.ToString("F0", IC) + " s: " + l.Committed[g.Member].RecordingId + " " + (g.Reason ?? "at " + ((g.Pos - world.BodyPos("Kerbin", live)).magnitude - 600e3).ToString("F0", IC) + " m"));
+                    output.WriteLine(s.ToString("F0", IC) + " s: " + l.Committed[g.Member].RecordingId + " " + (g.Reason ?? "at " + ((g.Pos - world.BodyPos(g.Body, live)).magnitude - world.Bodies.Radius(g.Body)).ToString("F0", IC) + " m"));
             }
-            Assert.Equal("1 1 1 1 1 1 0", string.Join(" ", drawn));
+            Assert.Equal(expected, string.Join(" ", drawn));
         }
     }
 }

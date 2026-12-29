@@ -62,6 +62,12 @@ namespace Parsek
             "destination has no room for {0}"
             + " - delivers when it has room";
 
+        /// <summary>DestinationFull whose only room is in a closed tank, which a route leaves
+        /// alone: the resource and the tank ({1}, <see cref="ClosedTankName"/>).</summary>
+        internal const string DestinationRoomInClosedTank =
+            "destination's room for {0} is in a closed tank{1}"
+            + " - delivers when you open it";
+
         /// <summary>DestinationFull at a launch: the station has room for the cargo now, and ships that
         /// left earlier will fill it.</summary>
         internal const string DestinationFilledByShipsOnTheWay =
@@ -136,6 +142,10 @@ namespace Parsek
         internal const string DestinationStationOffOrbit =
             "destination station is no longer on the orbit this route was recorded to"
             + " - deliveries resume when it is back";
+
+        /// <summary>How far off a moved station or base is, inside its hold clause:
+        /// <see cref="StationLoopReading.HowFarOff"/>.</summary>
+        internal const string HowFarOff = " ({0})";
 
         /// <summary>The station hold, Moved past the distance limit: the station's orbit was
         /// changed.</summary>
@@ -260,6 +270,21 @@ namespace Parsek
         internal const string OriginOutOfResource =
             "origin is out of {0} - delivers when the origin has enough";
 
+        /// <summary>OriginLacksCargo, a resource the origin holds in a closed tank, which a route
+        /// leaves alone: the resource and the tank ({1}, <see cref="ClosedTankName"/>).</summary>
+        internal const string OriginResourceInClosedTank =
+            "origin's {0} is in a closed tank{1} - delivers when you open it";
+
+        /// <summary>The same for a per-pickup source: its name, the resource and the tank.</summary>
+        internal const string NamedSourceResourceInClosedTank =
+            "{0}'s {1} is in a closed tank{2} - delivers when you open it";
+
+        /// <summary>The tank inside a closed-tank clause: its part title.</summary>
+        internal const string ClosedTankName = " ('{0}')";
+
+        /// <summary>The same with more closed tanks beside it.</summary>
+        internal const string ClosedTankNameAndOthers = " ('{0}' and {1} more)";
+
         /// <summary>OriginLacksCargo, "source:*" whose shape did not parse into pid / name / short.</summary>
         internal const string PickupSourceMissingCargo =
             "a pickup source is missing required cargo"
@@ -325,6 +350,9 @@ namespace Parsek
 
         /// <summary>Compact DestinationFull naming the resource.</summary>
         internal const string CompactNoRoomForResource = "no room for {0}";
+
+        /// <summary>Compact form of <see cref="DestinationRoomInClosedTank"/>.</summary>
+        internal const string CompactDestinationTankClosed = "{0} tank is closed";
 
         /// <summary>Compact form of <see cref="DestinationFilledByShipsOnTheWay"/>.</summary>
         internal const string CompactShipsOnTheWay = "{0} on the way";
@@ -444,6 +472,9 @@ namespace Parsek
         /// <summary>Compact per-pickup-source resource short with no measured amount.</summary>
         internal const string CompactNamedSourceOutOfResource = "{0} out of {1}";
 
+        /// <summary>Compact form of <see cref="NamedSourceResourceInClosedTank"/>.</summary>
+        internal const string CompactNamedSourceTankClosed = "{0}: {1} tank is closed";
+
         /// <summary>Compact "inventory-state:" with no part name.</summary>
         internal const string CompactOriginStoredPartStateDiffers = "stored part state differs at origin";
 
@@ -464,6 +495,9 @@ namespace Parsek
 
         /// <summary>Compact origin resource short with no measured amount.</summary>
         internal const string CompactOriginOutOfResource = "origin out of {0}";
+
+        /// <summary>Compact form of <see cref="OriginResourceInClosedTank"/>.</summary>
+        internal const string CompactOriginTankClosed = "origin's {0} tank is closed";
 
         // ==================================================================
         // FRAMES - the lines a clause is rendered INSIDE
@@ -524,6 +558,7 @@ namespace Parsek
                 Hold("DestinationNoInventorySlotForNamedPart", DestinationNoInventorySlotForNamedPart),
                 Hold("DestinationNoRoomForDelivery", DestinationNoRoomForDelivery),
                 Hold("DestinationNoRoomForResource", DestinationNoRoomForResource),
+                Hold("DestinationRoomInClosedTank", DestinationRoomInClosedTank),
                 Hold("DestinationFilledByShipsOnTheWay", DestinationFilledByShipsOnTheWay),
                 Hold("DestinationHasPartNumber", DestinationHasPartNumber),
                 Hold("AllCargoLeftOut", AllCargoLeftOut),
@@ -536,6 +571,7 @@ namespace Parsek
                 Hold("DestinationHeld", DestinationHeld),
                 Hold("OriginHeldUntil", OriginHeldUntil),
                 Hold("OriginHeld", OriginHeld),
+                Hold("HowFarOff", HowFarOff),
                 Hold("DestinationStationOffOrbit", DestinationStationOffOrbit),
                 Hold("DestinationStationMovedOffOrbit", DestinationStationMovedOffOrbit),
                 Hold("DestinationStationAtDifferentSpeed", DestinationStationAtDifferentSpeed),
@@ -562,6 +598,10 @@ namespace Parsek
                 Hold("OriginVesselGone", OriginVesselGone),
                 Hold("OriginShortOfResource", OriginShortOfResource),
                 Hold("OriginOutOfResource", OriginOutOfResource),
+                Hold("OriginResourceInClosedTank", OriginResourceInClosedTank),
+                Hold("NamedSourceResourceInClosedTank", NamedSourceResourceInClosedTank),
+                Hold("ClosedTankName", ClosedTankName),
+                Hold("ClosedTankNameAndOthers", ClosedTankNameAndOthers),
                 Hold("PickupSourceMissingCargo", PickupSourceMissingCargo),
                 Hold("NamedSourceMissingStoredPart", NamedSourceMissingStoredPart),
                 Hold("NamedSourceMissingNamedStoredPart", NamedSourceMissingNamedStoredPart),
@@ -579,6 +619,7 @@ namespace Parsek
                 Hold("CompactNoSlotForNamedPart", CompactNoSlotForNamedPart),
                 Hold("CompactDestinationFull", CompactDestinationFull),
                 Hold("CompactNoRoomForResource", CompactNoRoomForResource),
+                Hold("CompactDestinationTankClosed", CompactDestinationTankClosed),
                 Hold("CompactShipsOnTheWay", CompactShipsOnTheWay),
                 Hold("CompactHasPartNumber", CompactHasPartNumber),
                 Hold("CompactAllCargoLeftOut", CompactAllCargoLeftOut),
@@ -617,6 +658,7 @@ namespace Parsek
                 Hold("CompactNamedSourceShortOfCargo", CompactNamedSourceShortOfCargo),
                 Hold("CompactNamedSourceShortOfResource", CompactNamedSourceShortOfResource),
                 Hold("CompactNamedSourceOutOfResource", CompactNamedSourceOutOfResource),
+                Hold("CompactNamedSourceTankClosed", CompactNamedSourceTankClosed),
                 Hold("CompactOriginStoredPartStateDiffers", CompactOriginStoredPartStateDiffers),
                 Hold("CompactOriginNamedStoredPartStateDiffers", CompactOriginNamedStoredPartStateDiffers),
                 Hold("CompactOriginMissingStoredPart", CompactOriginMissingStoredPart),
@@ -624,6 +666,7 @@ namespace Parsek
                 Hold("CompactOriginShortOfCargo", CompactOriginShortOfCargo),
                 Hold("CompactOriginShortOfResource", CompactOriginShortOfResource),
                 Hold("CompactOriginOutOfResource", CompactOriginOutOfResource),
+                Hold("CompactOriginTankClosed", CompactOriginTankClosed),
 
                 Hold("HoldDetailLine", HoldDetailLine),
                 Hold("HoldDetailLineOnDate", HoldDetailLineOnDate),

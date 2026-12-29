@@ -20,8 +20,8 @@ tier = "operator"
 # `done=false` reads INVALID(parity-incomplete): add run steps, never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute, the press gate) gate.
-# The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The log pins:
+# The part verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a fail
+# that is not on it, or that grew, reds the lane. The log pins:
 # the run-step line with `crashed=0` and `controls=ok`, the applier's OK line, the `fx cases:` line,
 # one Karbonite jet held in the air and one mini-sub engine held in the sea, and no `[Parsek][ERROR]`.
 #
@@ -33,7 +33,7 @@ tier = "operator"
 #
 # GREEN 2026-12-25 (run 2026-12-25_1521): 35 cases, every engine lit, 32 pass, 2 warn, 1 fail (the
 # mini-sub pod's 25 thrusters, a known limit; todo USI-FOUNDRIES-PARTS).
-description = "GREEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of the USI and Karbonite engines that need air or water on modded-usi: ten air-breathing engines burning full and low held over the KSC showcase band, and the mini-sub's two engines and its pod's thrusters held 5 m under the sea off the KSC, beside their Parsek ghosts, over two resumable source-filtered contexts=air PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "GREEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of the USI and Karbonite engines that need air or water on modded-usi: ten air-breathing engines burning full and low held over the KSC showcase band, and the mini-sub's two engines and its pod's thrusters held 5 m under the sea off the KSC, beside their Parsek ghosts, over two resumable source-filtered contexts=air PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-usi"
 tags = ["part-parity", "ghost-visual", "modded-usi", "PP-77"]
 
@@ -70,8 +70,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

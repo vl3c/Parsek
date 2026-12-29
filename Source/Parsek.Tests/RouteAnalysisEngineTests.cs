@@ -1857,6 +1857,11 @@ namespace Parsek.Tests
                 "the undefined pickup must NOT appear in the load manifest");
         }
 
+        // A flight that only took cargo as the route made of it before 2026-12-29 reads it: a new
+        // route must end at a stop that receives cargo (RouteTrimOfferTests).
+        private static RouteAnalysisResult ReadStoredRoute(RecordingTree tree)
+            => RouteAnalysisEngine.AnalyzeTree(tree, storedWhole: true);
+
         // catches (gate fix b, D3 item 7): a loaded (pickup) tree, with the M2
         // gain check ENGAGED (complete run manifests), false-rejecting
         // UntrackedCargoGain or failing to admit. A physically-consistent pure
@@ -1875,7 +1880,7 @@ namespace Parsek.Tests
                 rootStartOre: 0.0, dockTransportOre: 0.0, undockTransportOre: 50.0,
                 pickupOre: 50.0, residualOre: 50.0, kscOrigin: true);
 
-            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeTree(tree);
+            RouteAnalysisResult result = ReadStoredRoute(tree);
 
             Assert.NotEqual(RouteAnalysisStatus.UntrackedCargoGain, result.Status);
             Assert.True(result.IsEligible,
@@ -2269,7 +2274,7 @@ namespace Parsek.Tests
             foreach (Recording r in tree.Recordings.Values)
                 r.RouteRunManifest = null; // degrade the whole lineage
 
-            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeTree(tree);
+            RouteAnalysisResult result = ReadStoredRoute(tree);
 
             Assert.True(result.IsEligible,
                 $"a degraded-lineage pickup must classify window-locally, got {result.Status}");
@@ -2402,7 +2407,7 @@ namespace Parsek.Tests
         {
             RecordingTree tree = BuildThreePickupTree();
 
-            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeTree(tree);
+            RouteAnalysisResult result = ReadStoredRoute(tree);
 
             Assert.NotEqual(RouteAnalysisStatus.UntrackedCargoGain, result.Status);
             Assert.True(result.IsEligible,
@@ -2423,7 +2428,7 @@ namespace Parsek.Tests
         {
             RecordingTree tree = BuildThreePickupTree(oneDepot: true);
 
-            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeTree(tree);
+            RouteAnalysisResult result = ReadStoredRoute(tree);
 
             Assert.True(result.IsEligible, $"got {result.Status}");
             RouteAnalysisStop stop = Assert.Single(result.Stops);

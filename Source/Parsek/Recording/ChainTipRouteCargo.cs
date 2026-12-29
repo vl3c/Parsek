@@ -87,12 +87,14 @@ namespace Parsek
         internal double[] Amounts;
         internal List<ChainTipCargoEntry> Entries = new List<ChainTipCargoEntry>();
         internal int RowsApplied;
+        /// <summary>The crossings undone, in undo order (latest first): <see cref="RetiredRouteParts.Undo"/> does their stored parts.</summary>
+        internal List<RetiredRouteCargoRow> AppliedRows = new List<RetiredRouteCargoRow>();
         internal int SkippedOtherSnapshot;
         internal int SkippedOtherVessel;
         internal int SkippedNotAfterCutoff;
         internal int SkippedAfterCapture;
         internal int SkippedReplayed;
-        internal int SkippedNoResources;
+        internal int SkippedNoCargo;
         internal bool Changed;
     }
 
@@ -144,8 +146,10 @@ namespace Parsek
     /// that moment (<see cref="SnapshotCaptureUT"/>): those crossings are taken out of the
     /// spawn copy and the live replay delivers them, each paid once.</para>
     ///
-    /// <para>Inventory (stored parts) is not adjusted: delivery rows carry no inventory
-    /// manifest, and a pickup's stored parts are not put back.</para>
+    /// <para><b>Stored parts</b> (owner rule 2026-12-29) follow the tanks: the same crossings,
+    /// undone the same way (<see cref="RetiredRouteParts"/>). A delivery written by 1.0.6 names
+    /// no stored parts, so what it brought stays aboard: how many it really stored is not known,
+    /// and taking out the recorded number could take the player's own.</para>
     /// </summary>
     internal static class ChainTipRouteCargo
     {
@@ -276,7 +280,8 @@ namespace Parsek
         /// <paramref name="replayed"/> was matched to it (<see cref="MatchReplays"/>). Rows are
         /// undone latest first; a delivery is removed, a pickup or debit added back, each
         /// resource from the claimed vessel's own parts first, every tank clamped at zero and at
-        /// its capacity. What could not be removed or added is reported as clamped.
+        /// its capacity. What could not be removed or added is reported as clamped. The stored
+        /// parts of the same crossings are undone from <see cref="ChainTipCargoAdjustment.AppliedRows"/>.
         /// </summary>
         internal static ChainTipCargoAdjustment ComputeAdjustment(
             IList<SnapshotTank> tanks,
@@ -321,9 +326,10 @@ namespace Parsek
                     result.SkippedAfterCapture++;
                     continue;
                 }
-                if (row.Resources == null || row.Resources.Count == 0)
+                if ((row.Resources == null || row.Resources.Count == 0)
+                    && (row.Parts == null || row.Parts.Count == 0))
                 {
-                    result.SkippedNoResources++;
+                    result.SkippedNoCargo++;
                     continue;
                 }
                 selected.Add(row);
@@ -353,6 +359,9 @@ namespace Parsek
             {
                 RetiredRouteCargoRow row = selected[apply[s]];
                 result.RowsApplied++;
+                result.AppliedRows.Add(row);
+                if (row.Resources == null)
+                    continue;
                 var names = new List<string>(row.Resources.Keys);
                 names.Sort(StringComparer.Ordinal);
                 for (int k = 0; k < names.Count; k++)
@@ -1153,7 +1162,7 @@ namespace Parsek
 
                 var candidates = new List<RetiredRouteCargoRow>();
                 int retiredCount = retired != null ? retired.Count : 0;
-                int cargoRows = 0, noResource = 0, noRoute = 0;
+                int cargoRows = 0, noCargo = 0, noRoute = 0;
                 for (int i = 0; i < retiredCount; i++)
                 {
                     RouteEvent a = retired[i];
@@ -1165,7 +1174,7 @@ namespace Parsek
                     RetiredRouteCargoRow row = RetiredRouteCargoStore.BuildRow(a, cutoffUT, route);
                     if (row == null)
                     {
-                        noResource++;
+                        noCargo++;
                         continue;
                     }
                     if (route == null)
@@ -1211,7 +1220,7 @@ namespace Parsek
                     + " stashed=" + tagged.Count.ToString(IC)
                     + " (new=" + added.ToString(IC) + " merged=" + merged.ToString(IC) + ")"
                     + " carriedByNoSnapshot=" + (candidates.Count - tagged.Count).ToString(IC)
-                    + " noResource=" + noResource.ToString(IC)
+                    + " noCargo=" + noCargo.ToString(IC)
                     + " routeNotFound=" + noRoute.ToString(IC)
                     + " chainTips=" + chainTips.Count.ToString(IC)
                     + " leaves=" + leaves.Count.ToString(IC)
@@ -1296,6 +1305,8 @@ namespace Parsek
                 List<SnapshotTank> tanks = ReadTanks(spawnCopy, resourceNodes);
                 var rows = new List<RetiredRouteCargoRow>(stash);
                 ChainTipCargoAdjustment adj = ComputeAdjustment(tanks, rows, tip, replayed);
+                List<RetiredRoutePartsEntry> parts = RetiredRouteParts.Undo(
+                    spawnCopy, adj.AppliedRows, tip.EndpointPartIds, LiveDeliveryCapacityProbe.ResolvePrefabSlotCount);
 
                 int tanksChanged = 0;
                 for (int i = 0; i < tanks.Count; i++)
@@ -1311,7 +1322,7 @@ namespace Parsek
                     + " notAfterCutoff=" + adj.SkippedNotAfterCutoff.ToString(IC)
                     + " afterCapture=" + adj.SkippedAfterCapture.ToString(IC)
                     + " replayed=" + adj.SkippedReplayed.ToString(IC)
-                    + " noResources=" + adj.SkippedNoResources.ToString(IC) + ")";
+                    + " noCargo=" + adj.SkippedNoCargo.ToString(IC) + ")";
                 if (adj.RowsApplied == 0)
                 {
                     ParsekLog.Verbose(Tag,
@@ -1334,7 +1345,8 @@ namespace Parsek
                     + " rows=" + adj.RowsApplied.ToString(IC)
                     + " tanksChanged=" + tanksChanged.ToString(IC)
                     + " ownParts=" + (tip.EndpointPartIds != null ? tip.EndpointPartIds.Count : 0).ToString(IC)
-                    + " [" + FormatEntries(adj.Entries) + "]" + skipped
+                    + " [" + FormatEntries(adj.Entries) + "]"
+                    + " storedParts=[" + RetiredRouteParts.Format(parts) + "]" + skipped
                     + " - the recorded snapshot is unchanged");
             }
             catch (Exception ex)

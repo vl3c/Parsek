@@ -755,8 +755,8 @@ namespace Parsek
         // colour for a two-line title row across windows).
         internal static readonly Color MissionSummaryTextColor = ParsekUI.MutedTextColor;
 
-        // Tint for a loop-period value that the overlap cap raised above what was requested
-        // (so the cell shows the real effective cadence in a distinct colour), and the colour
+        // Tint for a loop period that is not the one the player set (the cell shows the time
+        // between two launches in a distinct colour), and the colour
         // of the summary line's countdown (MissionPresentation.SummaryCountdownColorHex, held
         // equal to this by a unit test). Soft amber.
         internal static readonly Color LoopPeriodClampColor = ParsekUI.CountdownTextColor;
@@ -950,9 +950,11 @@ namespace Parsek
             {
                 margin = new RectOffset(0, 0, 0, 0)
             };
+            // Narrow sides: the value field is 26 px and holds a time with its unit ("10m", "2.5h").
             loopCellFieldStyle = new GUIStyle(GUI.skin.textField)
             {
-                margin = new RectOffset(0, 0, 0, 0)
+                margin = new RectOffset(0, 0, 0, 0),
+                padding = new RectOffset(1, 0, GUI.skin.textField.padding.top, GUI.skin.textField.padding.bottom)
             };
             loopCellUnitButtonStyle = new GUIStyle(GUI.skin.button)
             {

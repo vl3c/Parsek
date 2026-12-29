@@ -9265,6 +9265,26 @@ namespace Parsek.Tests
                 });
         }
 
+        /// <summary>Injects <see cref="DepotDockedElsewhereFixture"/> (the <c>depot-docked-elsewhere</c> preset behind
+        /// <c>CI-16</c>): two committed trees, authored on eva2-lko-crewed's orbit, so any other clock is refused.</summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("depot-docked-elsewhere-fixture")]
+        public void InjectDepotDockedElsewhere()
+        {
+            InjectSingleSubjectPreset("depot-docked-elsewhere-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - DepotDockedElsewhereFixture.HostSaveUT) < 1e-3, "another host: UT "
+                        + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    DepotDockedElsewhereFixture.PopulateWriter(writer);
+                },
+                content =>
+                {
+                    Assert.Contains("vesselName = " + DepotDockedElsewhereFixture.DepotName, content);
+                    Assert.Contains(DepotDockedElsewhereFixture.JoinedId, content);
+                });
+        }
+
         // ----- resumed-spawn-dock (CI-14) and hold-copy-refly (CI-15): DriftDockPresets -----
 
         /// <summary>

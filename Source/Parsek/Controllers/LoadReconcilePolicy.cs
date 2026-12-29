@@ -110,6 +110,10 @@ namespace Parsek
         /// Station visit (todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS), saved in the PARSEK
         /// node.</summary>
         RescueAcceptDeferrals,
+        /// <summary><c>AlarmShipLinks</c>: the ship of each stock alarm that was kept across a
+        /// rewind (owner ruling 2026-12-29, flight recorder design 14.1), saved in the PARSEK
+        /// node.</summary>
+        AlarmShips,
         /// <summary><c>UnrecordedDepartures</c>: when vessels no recording covers left the world
         /// (recovered, terminated, destroyed), so a restored world that still holds one never
         /// pays it twice (todo REWIND-RESTORED-WORLD-PHASE-3 part B), saved in the PARSEK
@@ -591,6 +595,7 @@ namespace Parsek
                 case LoadStateCategory.ShipyardBuilds:
                 case LoadStateCategory.AwayDrives:
                 case LoadStateCategory.RescueAcceptDeferrals:
+                case LoadStateCategory.AlarmShips:
                     return true;
                 case LoadStateCategory.UntaggedLedgerRowsAfterCutoff:
                 case LoadStateCategory.PendingScience:
@@ -666,6 +671,7 @@ namespace Parsek
                 case LoadStateCategory.ShipyardBuilds: return DecideShipyardBuilds(kind);
                 case LoadStateCategory.AwayDrives: return DecideAwayDrives(kind);
                 case LoadStateCategory.RescueAcceptDeferrals: return DecideRescueAcceptDeferrals(kind);
+                case LoadStateCategory.AlarmShips: return DecideAlarmShips(kind);
                 case LoadStateCategory.UnrecordedDepartures: return DecideUnrecordedDepartures(kind);
                 case LoadStateCategory.RestoredWorldCarry: return DecideRestoredWorldCarry(kind);
                 case LoadStateCategory.LiveOnlyLedgerRows: return DecideLiveOnlyLedgerRows(kind);
@@ -1674,6 +1680,39 @@ namespace Parsek
                 case LoadKind.QuickloadFlight:
                 case LoadKind.InSessionOther:
                     return Today(LoadReconcileAction.Save, RescueAcceptDeferralsFromSave);
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string AlarmShipsFromSave =
+            "ParsekScenario.LoadAlarmShips -> AlarmShipLinks.LoadFrom installs the loaded node's ALARM_SHIPS: "
+            + "the ships of the alarms in the same save's stock alarm list";
+
+        private const string AlarmShipsMerged =
+            "; AlarmCarry.ApplyTo merged the live alarms into the loaded game and wrote the ships of the merged "
+            + "list into its PARSEK node";
+
+        // Owner ruling 2026-12-29 ("Keep all my alarms"): the merge happens in the loaded game
+        // before the load (AlarmCarry), so the list and the ships of its alarms always come from
+        // one file and OnLoad takes the save's on every kind. F9, the Load menu and a stock revert
+        // merge nothing.
+        private static LoadReconcileDecision DecideAlarmShips(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save, AlarmShipsFromSave);
+                case LoadKind.ReFlyStart:
+                    return Today(LoadReconcileAction.Save, AlarmShipsFromSave + AlarmShipsMerged);
+                case LoadKind.PlainRewind:
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.Save, AlarmShipsFromSave + AlarmShipsMerged
+                        + ", and RevertInterceptor.SpliceLiveParsekScenarioNode keeps that node's rows");
+                // Consumed in the prologue, before the revert detector: one cell for all three.
+                case LoadKind.StockRevert:
+                case LoadKind.QuickloadFlight:
+                case LoadKind.InSessionOther:
+                    return Today(LoadReconcileAction.Save, AlarmShipsFromSave);
             }
             throw UnknownKind(kind);
         }

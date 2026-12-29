@@ -1040,7 +1040,8 @@ namespace Parsek.TestCommands
         internal static bool AnimationMoves(WaveCase wc, Part part, bool playing)
         {
             bool held = wc.Hold.Observe(Time.realtimeSinceStartup, playing ? ReadPlayingClips(part) : null);
-            return playing && !held;
+            wc.AnimationMoving = playing && !held;
+            return wc.AnimationMoving;
         }
 
         /// <summary>Logs a wait that ended early because every playing animation is held.</summary>
@@ -1365,18 +1366,20 @@ namespace Parsek.TestCommands
                     string fallback = null, fallbackVariant = null;
                     foreach (string n in PartParitySweepPlan.WrongSkinCandidates)
                     {
-                        if (!ctx.EntriesByName.TryGetValue(n, out var e) || e.BaseVariant == null) continue;
-                        ModulePartVariants mv = e.Info.partPrefab.FindModuleImplementing<ModulePartVariants>();
-                        ghostVariant = FairingGhostVisualMath.ChooseColourVariant(mv != null ? mv.GetVariantNames() : null, e.BaseVariant);
-                        if (ghostVariant == null) continue;
-                        if (!e.Info.partPrefab.Modules.Contains(TexturesUnlimitedPaint.SwitchModule)
+                        if (!ctx.EntriesByName.TryGetValue(n, out var e)) continue;
+                        ModulePartVariants mv = e.BaseVariant != null
+                            ? e.Info.partPrefab.FindModuleImplementing<ModulePartVariants>() : null;
+                        ghostVariant = mv != null
+                            ? FairingGhostVisualMath.ChooseColourVariant(mv.GetVariantNames(), e.BaseVariant) : null;
+                        PartParitySkinOption paint = PartParitySweepPlan.WrongPaint(e.SkinOptions);
+                        if (ghostVariant == null && paint == null) continue;
+                        if (ghostVariant != null && !e.Info.partPrefab.Modules.Contains(TexturesUnlimitedPaint.SwitchModule)
                             && PartParitySweepPlan.SkinsShowTheSameObjects(
                                 SkinObjects(mv, e.BaseVariant), SkinObjects(mv, ghostVariant)))
                         {
                             ghostPaint = null;
                             return n;
                         }
-                        PartParitySkinOption paint = PartParitySweepPlan.WrongPaint(e.SkinOptions);
                         if (fallback != null && (ghostPaint != null || paint == null)) continue;
                         fallback = n;
                         fallbackVariant = ghostVariant;
@@ -1554,6 +1557,9 @@ namespace Parsek.TestCommands
 
             /// <summary>Whether the playing animations hold the pose, over this case's waits.</summary>
             internal readonly PartParityAnimationHold Hold = new PartParityAnimationHold();
+
+            /// <summary>The last frame's answer of <see cref="AnimationMoves"/>.</summary>
+            internal bool AnimationMoving;
 
             /// <summary>The waits a held animation ended before the settle cap.</summary>
             internal int HeldReleases;

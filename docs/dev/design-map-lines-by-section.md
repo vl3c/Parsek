@@ -1183,6 +1183,13 @@ whose own recording has a conic on both sides; a ship cut into short recordings 
   ship's line passes through him, so there are never two different lines at one spot.
 - An EVA straight after a capture burn (cs-career-mun4 at UT 151275.8: an orbit after it, the burn
   before it) is covered by the second rule. Not covered: a stretch with an orbit before it only.
+- A burn between two orbits in a loop or route (2026-12-29, todo MAP-BURN-LINE-BESIDE-THE-SHIP-ON-A-TOUR).
+  Rule in player words: the burn the ship is on is drawn where the ship makes it, and a burn this
+  launch does not make is not drawn. The conic anchor fits a leg between the orbits on both sides, which
+  a launch turns by different angles or meets at another place; so the head's own leg takes the ship's
+  samples with the launch's turn, in space round the head (`IsDrawnAsFlown`, `Anchor leg: ... basis=flown`),
+  and its published head with it. A leg ahead keeps the fit: its place in space is not known across a
+  wait. `ReaimedLegFilter` drops a leg the launch flies an arc in place of. Cell: `MapBurnLineTests`.
 - Logs (tag `GhostMap`, InvariantCulture, composed, every 2 s per recording, only while true):
   `Line runs past its branch points: rec= headPiece= (<i>/<n>) headUT= ownMembers= added= groupEnd=`;
   `Forward pass skipped (line piece not reached): rec= headPiece= (<i>/<n>) headUT=`; and

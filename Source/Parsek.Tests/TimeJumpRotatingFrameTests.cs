@@ -448,11 +448,11 @@ namespace Parsek.Tests
             {
                 calls++;
                 int close = text.IndexOf(')', idx);
-                Assert.Equal("TimeJumpManager.ExecuteJump(targetUT, host.recorder, host.backgroundRecorder)",
+                Assert.Matches(@"^TimeJumpManager\.ExecuteJump\((targetUT|end\.UT), host\.recorder, host\.backgroundRecorder\)$",
                     text.Substring(idx, close - idx + 1));
                 idx = close;
             }
-            Assert.Equal(3, calls);
+            Assert.Equal(4, calls);
         }
     }
 }

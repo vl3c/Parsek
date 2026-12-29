@@ -838,7 +838,7 @@ namespace Parsek
                 && (unit.RelaunchSchedule.Landing != null || unit.RelaunchSchedule.KeepsLapsForItsLanding);
 
         // It turns onto its landing place where the flight waited at the edge until 1.0.6: one that passes a moon on the way in,
-        // or lands with a probe or stage that kept it from turning then.
+        // or lands or stays in orbit with a probe or stage that kept it from turning then.
         private static bool TurnsItsLandingSince107(in GhostPlaybackLogic.LoopUnit unit)
             => unit.ReaimPlan?.PassedMoons != null || unit.ReaimPlan?.LandsWithItsProbes == true;
 
@@ -872,7 +872,7 @@ namespace Parsek
             => IsClock(unit, earlier.CadenceSeconds, earlier.PhaseAnchorUT)
                 && unit.ArrivalTurnSource == null && unit.MoonLaunch == null && unit.PathClock == null && !unit.DrawsEachLaunch && !TurnsToMoon(unit)
                 && !IsTimedByItsStations(unit) && !IsTimedForItsLanding(unit) && !(unit.LapsLeftOutSeconds > 0.0)
-                && unit.ReaimPlan?.KeptLeg == null
+                && !TurnsItsLandingSince107(unit) && unit.ReaimPlan?.KeptLeg == null
                 && unit.LaunchHoldEngaged == earlier.LaunchHoldEngaged
                 && unit.HasDescentTrigger == earlier.HasDescentTrigger
                 && Math.Abs(unit.ArrivalHoldSeconds - earlier.ArrivalHoldSeconds) <= SameClockSeconds

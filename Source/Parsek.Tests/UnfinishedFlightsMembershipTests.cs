@@ -12,7 +12,7 @@ namespace Parsek.Tests
     ///
     /// <para>
     /// Input surface for membership is <see cref="EffectiveState.ComputeERS"/>
-    /// filtered through <see cref="EffectiveState.IsUnfinishedFlight"/>, so the
+    /// filtered through <see cref="EffectiveState.IsListedUnfinishedFlight"/>, so the
     /// tests assemble committed recordings + a scenario carrying
     /// <see cref="RewindPoint"/>s / <see cref="ReFlySessionMarker"/> as needed.
     /// </para>
@@ -555,7 +555,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void OrbitingNonFocusUnderPostFeatureRP_IsMember()
+        public void OrbitingNonFocusUnderPostFeatureRP_IsOpenButNotListed()
         {
             var rec = Rec("rec_probe", MergeState.CommittedProvisional, TerminalState.Orbiting,
                 parentBranchPointId: "bp_1", treeId: "tree_1");
@@ -567,8 +567,8 @@ namespace Parsek.Tests
 
             var members = UnfinishedFlightsGroup.ComputeMembers();
 
-            Assert.Single(members);
-            Assert.Equal("rec_probe", members[0].RecordingId);
+            Assert.Empty(members);
+            Assert.True(EffectiveState.IsUnfinishedFlight(rec));
         }
 
         [Fact]

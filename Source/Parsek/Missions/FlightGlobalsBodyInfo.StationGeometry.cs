@@ -176,6 +176,8 @@ namespace Parsek
                 VesselPid = v.persistentId,
                 SurfaceAttitude = ReadSurfaceAttitude(v),
                 OnSurface = MissionPeriodicity.IsSurfaceAnchorSituation(v.LandedOrSplashed, v.situation),
+                Latitude = v.latitude,
+                Longitude = v.longitude,
                 Packed = v.packed,
                 ReadUT = Planetarium.GetUniversalTime(),
             };

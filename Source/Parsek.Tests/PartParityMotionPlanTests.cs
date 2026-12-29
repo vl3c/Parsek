@@ -262,7 +262,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheEndFrames_AreWithinTheRealVsRealAllowance_AsPartparityReadsThem()
         {
-            var ok = new List<PartParityMotionFrame> { Frame(M(), M(0)), Frame(M(), M()), Frame(M(), M(colorOver: PartParitySweepPlan.RealVsRealColorNoisePx)) };
+            var ok = new List<PartParityMotionFrame> { Frame(M(), M(0)), Frame(M(), M()), Frame(M(), M(colorOver: 18, colorBlob: PartParitySweepPlan.RealVsRealColorNoisePx)) };
             Assert.True(PartParityMotionControls.EndFramesWithinAllowance(ok));
             // An in-between frame is not read.
             ok[1] = Frame(M(ghostOnly: 50));
@@ -276,7 +276,7 @@ namespace Parsek.Tests
             Assert.False(PartParityMotionControls.EndFramesWithinAllowance(
                 new List<PartParityMotionFrame> { Frame(M(ghostOnly: 1, ghostOnlyTol: 1)), Frame(M()) }));
             Assert.False(PartParityMotionControls.EndFramesWithinAllowance(
-                new List<PartParityMotionFrame> { Frame(M()), Frame(M(colorOver: PartParitySweepPlan.RealVsRealColorNoisePx + 1)) }));
+                new List<PartParityMotionFrame> { Frame(M()), Frame(M(colorOver: 18, colorBlob: PartParitySweepPlan.RealVsRealColorNoisePx + 1)) }));
             Assert.False(PartParityMotionControls.EndFramesWithinAllowance(
                 new List<PartParityMotionFrame> { Frame(M()), Frame(M(), null) }));
             Assert.False(PartParityMotionControls.EndFramesWithinAllowance(

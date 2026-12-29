@@ -30,8 +30,8 @@ rule stands with its reasons in the design doc that owns it, marked NOT BUILT YE
 | 4 stand-ins | game actions design 9.4.1 |
 | 6 a kerbal who flies again | rewind design 1.8, rule 10 |
 | 7, 8 a ship comes back where it stood | flight recorder design 13.4 |
-| 10 Unfinished Flights | rewind design 1.9 |
-| 13 a jump stops at an alarm | flight recorder design 14.6.1 |
+| 10 Unfinished Flights | rewind design 1.9; BUILT 2026-12-29, lanes RF-37 to RF-40 |
+| 13 a jump stops at an alarm (BUILT 2026-12-29) | flight recorder design 14.6.1 |
 | 14 alarms after a rewind; 38, 19 waiting ships | flight recorder design 14.1, "What a rewind changes" |
 | 24 a pushed station | `../route-and-loop-rules.md`, "When a station counts as moved" |
 
@@ -70,7 +70,7 @@ tests, M several files with a lane, L a design of its own.
 | 2 | keep, new 6 | Does a time jump count as warp for drills, refineries and labs? | S2-G3 | Yes, like stock | M | **YES, 2026-12-29** ("Like stock time warp") |
 | 3 | | Does a new loop fly one copy at a time? | S9-G1 | | | DECIDED 2026-12-25, built 2026-12-27 |
 | 4 | 4, new 1 | Is a stand-in given only when a rewind makes him needed? | S4-G2, X1-G5 | Only for a kerbal who is at home and booked, until he is real again; he stays a rookie | M | **YES, 2026-12-29** (his own model; three boxes, all A) |
-| 5 | 9 | Does free route cargo stay in a ship that a rewind brings back? | X1-G2 | (was: yes) | S | **NO, 2026-12-29**: what a route brought is taken out, as today; stored parts too, which is not built |
+| 5 | 9 | Does free route cargo stay in a ship that a rewind brings back? | X1-G2 | (was: yes) | S | **NO, 2026-12-29**: what a route brought is taken out, as today; stored parts too, built |
 | 6 | 5, new 2 | Is a crash closed for Re-Fly once one of its kerbals has flown again? | X2-G1 | Yes, with a note on the kerbal's row first | S to M | **YES, 2026-12-29** ("A. He comes back") |
 | 7 | 2 | Is a lander whose spot is taken put down beside it instead of left out? | S2-G2 (second half) | Yes, with 8 | M | **YES, 2026-12-29** (replaces 2026-09-23) |
 | 8 | 2 | Do base modules come back exactly where they stood? | S2-G2 | Yes, if nothing stands in that exact place | S to M | **YES, 2026-12-29** |
@@ -78,8 +78,8 @@ tests, M several files with a lane, L a design of its own.
 | 10 | 6, new 3 | Is a ship no longer listed as unfinished because it undocked from a station? | S5-G2 | The list shows only ships that crashed or are falling | M | **YES, 2026-12-29** ("A. Only crashed or falling ships") |
 | 11 | fix | "Docked" swallows the whole trip | S11-G1 | Docked ends where the joined ships leave together | M | FAULT, "sounds right" 2026-12-29, built |
 | 12 | | Do replayed kerbals stand, walk and run? | S14-G2 | | | DECIDED 2026-12-28, built |
-| 13 | 7, new 5 | Does a jump name the first alarm it passes? | X1-G4 | (was: yes, one line in the existing question) | M | **CHANGED, 2026-12-29**: the jump stops at the alarm |
-| 14 | 7, new 4 | Does the alarm list survive a rewind? | X1-G3 | Yes, at once | M | **YES, 2026-12-29** ("Keep all my alarms") |
+| 13 | 7, new 5 | Does a jump name the first alarm it passes? | X1-G4 | (was: yes, one line in the existing question) | M | **CHANGED, 2026-12-29**: the jump stops at the alarm. BUILT the same day (lanes H81 to H84) |
+| 14 | 7, new 4 | Does the alarm list survive a rewind? | X1-G3 | Yes, at once | M | **YES, 2026-12-29** ("Keep all my alarms"), built |
 | 15 | 10 | Does a route come back running after a plain rewind too? | S7-G2 | Yes, as after a Re-Fly | S | **YES, 2026-12-29** for the plain rewind, built; for a Re-Fly yes 2026-12-27, built |
 | 16 | texts | A closed tank reads as "out of fuel" or "full" | S8-G5 | Keep the rule, name the closed tank | S | TEXT, item 33 |
 | 17 | texts | Parsek stays off after a teleport and a Revert to Launch | S6-G2 | One message | S | TEXT, item 33 |
@@ -174,9 +174,9 @@ actions design 9.4.1. The "proposed rule" below is the older one it replaces.
 
 **NO** (owner, 2026-12-29 17:37): "when we rewind, we restore the state of the ship at that particular moment - so if it
 was half empty, it goes back to being half empty, and requires the routes to play out to fill it back up". Today's taking
-out stays, for every kind of origin. What does not follow the rule yet is a fault: stored parts a route brought stay
-aboard ("Stored-part inventory is not adjusted", flight recorder design 12.5). Build that (size S to M). The text below is
-the proposal he turned down.
+out stays, for every kind of origin. What did not follow the rule was a fault: stored parts a route brought stayed
+aboard. BUILT 2026-12-29 (flight recorder design 12.5; lanes FFL-168 for the ship a route fills, FFL-169 for the one it
+loads at). The text below is the proposal he turned down.
 
 - Today: a route filled a ship, the ship flew to Duna, the player rewinds to before the delivery. When the ship comes
   back, the delivered fuel is taken out, down to zero, also what it had already burned. It can come back with a crew and
@@ -269,7 +269,7 @@ of S5-G5.
 
 ### 10. A station visit leaves an unfinished flight (S5-G2)
 
-**YES, "A. Only crashed or falling ships"** (owner, 2026-12-29 20:00). To be built. The rule: rewind design 1.9. The
+**YES, "A. Only crashed or falling ships"** (owner, 2026-12-29 20:00). BUILT 2026-12-29. The rule: rewind design 1.9. The
 "proposed rule" below is the withdrawn one.
 
 - His words, 2026-12-29 18:35, "Let's talk": a ship that was flown and interacted should be sealed by itself, but he must
@@ -302,7 +302,8 @@ of S5-G5.
 
 **14: YES, "Keep all my alarms"** (owner, 2026-12-29 18:36). **13: CHANGED, "B. The jump stops there"** (18:38), with "do
 what the stock game does when time warping and encountering an alarm" and "but also check how it affects special cases
-like "warp to real"". Two questions since 17:33 ("split these in two separate questions"). To be built.
+like "warp to real"". Two questions since 17:33 ("split these in two separate questions"). 14 was built the same day
+(`AlarmCarry`, `AlarmShipLinks`, lanes RF-34 to RF-36); 13 was built the same day in its own PR.
 
 - The rule for 13, from his words and the stock code: a Parsek jump ends at the first alarm that would stop a time warp.
   Stock stops for an alarm set to stop warp (its default) or to pause the game, not for "do nothing"
@@ -311,10 +312,10 @@ like "warp to real"". Two questions since 17:33 ("split these in two separate qu
   Warp to Spawn makes real) does not happen at a stop before it. A Real Spawn Control jump in orbit stops there with the
   replay at that moment, coasting on. A Mission Rewatch holds the alarms and is not touched.
 
-- Today, 14: after a Rewind, Warp back or Re-Fly the alarm list is the one of the old save. Alarms set later are gone
-  for good, although the ship they were set for returns on its day with its planned manoeuvre.
-- Today, 13: FF, a mission's "Warp to..." and Warp to time jump over an alarm; it rings after the jump. The user guide
-  says so since 2026-12-23 (line 355).
+- Before, 14: after a Rewind, Warp back or Re-Fly the alarm list was the one of the old save. Alarms set later were gone
+  for good, although the ship they were set for returned on its day with its planned manoeuvre.
+- Before 2026-12-29, 13: FF, a mission's "Warp to..." and Warp to time jumped over an alarm; it rang after the jump. 13 is
+  built: `Controllers/JumpAlarmStop.cs`, lanes H81 to H84. Left for later: the alarms of the mod Kerbal Alarm Clock.
 - Proposed rule, 14: a rewind loses no alarm. The list holds the alarms of the old save and the ones the player has now,
   at once. An alarm tied to a ship that is not back yet waits for it and is pointed at it when it returns. F9 and Load
   stay as the game has them.
@@ -625,8 +626,8 @@ He was told so on 2026-12-29.
 - **37 (main rule).** He asked on 2026-11-29 that going back and forward changes nothing, and the automatic check exists
   since 2026-11-30: `careerCompare` (`harness/lib/careercmp.py`), lanes RFF-1, 2, 3, 6, 7 and 8; the review had missed
   it. Work left, no question: write the rule into section 2 of the flight recorder design with its named exceptions, and
-  widen the compare to tank contents, stored parts, routes and alarms, each together with its fix (items 5, 14, 15). It
-  reads only situation, crew, part count and place of a ship today.
+  widen the compare: alarms are in since item 14; tank contents, stored parts and routes are read since 2026-12-29,
+  by a lane that asks for them (`also`, harness/README.md).
   Two more breaks of it, found on 2026-12-29 while career and crew faults were fixed: when the clock passes the date
   again after a rewind, a tourist whose tour is over stays in the save (the first time the game takes him off the
   roster), and the crew of a ship terminated in the Tracking Station is free at once (the first time they are missing
@@ -660,8 +661,8 @@ Filed in todo DESIGN-REVIEW-2026-12-23. None needs a decision.
   before a tourist's tour ended, does he leave the roster again when the clock passes that day, as he did the first time?
   ANSWERED 2026-12-29 20:00: "A. Yes, he leaves", once his contract is done, no saved flight needs him and he is aboard no
   ship. Built in PR 4086.
-- The before and after compare reads no tank contents, stored parts, routes or alarms (item 37). Widen it before items
-  5, 14 and 15 are built, so each starts from a red lane.
+- The before and after compare (item 37): alarms DONE 2026-12-29 with item 14; tank contents, stored parts and routes
+  DONE 2026-12-29 with item 5.
 - About 90 doc lines in 21 files that no longer matched the game were corrected with this update.
 
 ## 8. Decided and done, do not ask again

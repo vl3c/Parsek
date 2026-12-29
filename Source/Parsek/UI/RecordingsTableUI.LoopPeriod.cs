@@ -476,7 +476,7 @@ namespace Parsek
         /// Hover text of a Period cell whose read-out differs from the typed value. Names the
         /// typed value and the value flown in the row's own unit, and why (the overlap cap of
         /// <paramref name="cap"/> live copies, or the minimum period). Same shape as the
-        /// Missions tab's clamped period (<see cref="MissionPresentation.PeriodTooltipClamped"/>).
+        /// Missions tab's clamped period (<see cref="MissionPresentation.PeriodTooltipCapped"/>).
         /// Empty when the two agree. Pure; invariant culture.
         /// </summary>
         internal static string BuildLoopPeriodClampTooltip(

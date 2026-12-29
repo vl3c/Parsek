@@ -112,7 +112,7 @@ required = [
   "\\[CheatTeleport\\] Return save written: save='.+' file='Parsek - before teleport\\.sfs'",
   "\\[CheatTeleport\\] Teleport entry intent armed: ",
   "\\[CheatTeleport\\] Teleport entry intent consumed by the entry reload: .* scene=FLIGHT .* returnSaveLoad=True",
-  "\\[OffTimeline\\] Off the Parsek timeline: save='.+' returnSave='Parsek - before teleport' sinceUT=[0-9.]+ reason=teleport entry reload",
+  "\\[OffTimeline\\] Off the Parsek timeline: save='.+' returnSave='Parsek - before teleport' sinceUT=[0-9.]+ cause=Teleport reason=teleport entry reload",
   "\\[OffTimeline\\] Timeline left by the teleport: committedRecordings=[0-9]+ committedTrees=[1-9][0-9]* ledgerActions=[0-9]+",
   "\\[Scenario\\] OnLoad: off the Parsek timeline - Parsek node kept verbatim for save pass-through",
   # 3. the replay after stock's revert snapshot

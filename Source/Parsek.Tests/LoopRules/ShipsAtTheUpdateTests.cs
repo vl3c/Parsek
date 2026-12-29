@@ -189,13 +189,15 @@ namespace Parsek.Tests.LoopRules
         }
 
         // While the real lander is in orbit there, 1.0.6 took it for a station and aimed the flight at the other planet alone, not there and
-        // back (a second ship it then had under way is not finished yet: todo LOOP-TOUR-HAND-OVER-DROPS-COPIES).
-        // catches: the recorded flight's ship gone at the update, or the run of a tour that never flew drawn instead; and a loop
-        // that goes on with one ship.
+        // back.
+        // catches: the recorded flight's ship or the second one gone at the update (todo LOOP-TOUR-HAND-OVER-DROPS-COPIES), or
+        // the run of a tour that never flew drawn instead; and a loop that goes on with one ship.
         [Theory]
-        [InlineData(0.4)]
-        [InlineData(0.85)]
-        public void AFlightThereAndBack_ThatWaitedForItsOwnLander_FliesItsRunToTheEnd_AndThenAShipInEveryWindow(double share)
+        [InlineData(0.05, 2)]
+        [InlineData(0.4, 1)]
+        [InlineData(0.85, 2)]
+        [InlineData(0.99, 2)]
+        public void AFlightThereAndBack_ThatWaitedForItsOwnLander_FliesItsRunToTheEnd_AndThenAShipInEveryWindow(double share, int underWay)
         {
             const string trip = "Duna and home";
             double lasts = Fly(trip);
@@ -212,9 +214,14 @@ namespace Parsek.Tests.LoopRules
 
             LoopFlight now = At(l, onUT, loadUT, loadUT);
             Func<double, List<double>> before = Ships(old), after = Ships(now);
-            double under = Assert.Single(before(loadUT));
-            for (double dt = 1.0; dt < (1.0 - share) * lasts - 7200.0; dt += lasts / 23.0)
-                Assert.InRange(Assert.Single(after(loadUT + dt)) - under - dt, -1.0, 1.0);
+            Assert.Equal(underWay, before(loadUT).Count);
+            for (double dt = 1.0; dt < 2.0 * lasts; dt += lasts / 97.0)
+                foreach (double was in before(loadUT + dt).Where(s => s > dt))
+                    Assert.True(after(loadUT + dt).Exists(s => Math.Abs(s - was) < 1.0), $"at {dt:F0} s the ship {was:F0} s into its flight is gone");
+            // No ship has to leave again before the run it finishes is over.
+            for (int ship = 0; ship < now.Ships; ship++)
+                if (now.EveryShip[ship].EarlierRun != null)
+                    Assert.True(now.Unit.RelaunchSchedule.FlightOfSeveralShips.LaunchUTOf(ship) >= now.EveryShip[ship].EarlierRun.UntilUT - 1.0, Clocks(now, loadUT));
             Assert.Equal(2, Enumerable.Range(0, 60).Max(i => after(loadUT + (1.0 + i / 20.0) * lasts).Count));
         }
 

@@ -170,7 +170,6 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(new[] { 10.0, 17.0, 7.0 }, new[] { "Planet", "Last", "First" }.Select(b => turned.DegreesOn(b, 10.0)));
             LaunchSideTurn turn = LaunchSideTurn.AtArrival(10.0, 0.0, turned, b => b == "First" ? 3600.0 : 360.0);
             Assert.Equal(new[] { -10.0, -17.0, -70.0, 0.0 }, new[] { "Planet", "Last", "First", "Third" }.Select(b => turn.ShiftSecondsFor(b)));
-            Assert.False(turn.PiecesTurnTheirSamples);
         }
     }
 }

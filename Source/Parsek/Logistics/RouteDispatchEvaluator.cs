@@ -453,5 +453,44 @@ namespace Parsek.Logistics
 
             return string.CompareOrdinal(route.Id, partner.Id) < 0;
         }
+
+        /// <summary>
+        /// The resource a hold is short of, or has no room for, when its token names a bare
+        /// resource: the origin's (<paramref name="sourcePid"/> 0), a pickup source's, or a
+        /// delivery's (<paramref name="delivery"/>). False for every other hold: stored parts,
+        /// a reservation, a lost vessel, a player's cargo setting. Pure.
+        /// </summary>
+        internal static bool TryGetShortResource(
+            EligibilityFailureKind kind, string detail,
+            out bool delivery, out uint sourcePid, out string resource)
+        {
+            delivery = kind == EligibilityFailureKind.DestinationFull;
+            sourcePid = 0u;
+            resource = null;
+            if (!delivery && kind != EligibilityFailureKind.OriginLacksCargo)
+                return false;
+            string token = detail ?? string.Empty;
+            // A legacy-prefixed decision token (RouteDispatchDecision).
+            string prefix = delivery ? "destination-full-" : "origin-lacks-";
+            if (token.StartsWith(prefix, System.StringComparison.Ordinal))
+                token = token.Substring(prefix.Length);
+            if (!delivery && token.StartsWith("source:", System.StringComparison.Ordinal))
+            {
+                // "source:<pid>:<name>:<resource>"
+                string[] parts = token.Split(new[] { ':' }, 4);
+                if (parts.Length < 4
+                    || !uint.TryParse(parts[1], System.Globalization.NumberStyles.None,
+                        System.Globalization.CultureInfo.InvariantCulture, out sourcePid)
+                    || sourcePid == 0u)
+                    return false;
+                token = parts[3];
+            }
+            // Every other token of both families carries a ':' or is the all-left-out marker.
+            if (token.Length == 0 || token.IndexOf(':') >= 0
+                || token == RouteDestinationCapacityCheck.AllLeftOutToken)
+                return false;
+            resource = token;
+            return true;
+        }
     }
 }
