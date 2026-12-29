@@ -376,8 +376,8 @@ section below still describes today's build, it names the ruling. The tasks are 
   to planets are built 2026-12-27, supply routes and all stations and bases to 2026-12-28, tours past several planets last.
 - Known limitations "for now": the Watch camera on a rival's ship, rivals in the Space Center view, and a strict game that
   refuses changed gameplay mods ("we are conservative at the start").
-- A rival who stops playing (known limit, 2026-12-28): his loops round one planet fly on and on. Loops to moons and supply routes round one
-  planet show the launches his last sync told, 5 to 12 ahead, and loops and routes between planets the next 2 of each ship. Then none leaves until
+- A rival who stops playing (known limit, 2026-12-28): his loops round one planet fly on and on. Loops to moons, loops between planets and
+  supply routes show the launches his last sync told, up to 12 ahead of each ship (12 to Duna are about 25 years), 5 or more as a rule: fewer where the game still searches for the launches of a tour, and on a slow PC. Where a launch between planets takes that PC over 0.15 s, two of each ship are told at once and the other ten follow, one in 5 seconds and one ship after the other, while he is at the Space Center or in the Tracking Station; over 0.5 s it stays at two. Then none leaves until
   he syncs again; a ship under way ends its flight. A route that was waiting or paused at that sync sends none (7.7).
 - Without an end date a first can be retaken for as long as the players like: "it requires player effort; and the game creator can
   decide the end date when they create the game" (7.10).
@@ -1064,13 +1064,14 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               parts of a recording that no launch shows, by their
                               numbers in the shared craft: those of a station the ship
                               is docked at on its way. A build that
-                              does not know it shows the flight once. Between planets 2
-                              launches ahead, else 12 launches ahead, filled up when 4 are
-                              left, and the newest 40 past ones, 52 at most: a new
+                              does not know it shows the flight once. 12
+                              launches ahead, filled up when 4 are left, and the newest 40 past ones, 52 at most: a new
                               standing for
                               every eighth launch, and a launch once written stays
                               Optional: a build without it shows the flight once. At
-                              most 2,000 nodes. A row that does not read, names a
+                              most 2,000 nodes: past that the launches that have left go
+                              first, then those further ahead than the next 5, then
+                              the loops that ended longest ago. A row that does not read, names a
                               recording that is not shared, overlaps one before it or
                               has a kind this build does not know is left out alone
                               and counted, never the file
@@ -2481,7 +2482,7 @@ Rival ghosts play at the game dates they were recorded, against the local player
   own game. A change shows at the next scene. When the rival's clock goes back, his loops are cut at that date.
   - *Which ones:* without a dock: round one planet one ship at a time (a launch leaves after the one before is over), on whole turns of the
     planet or with no orbit in it. Loops to moons and from an orbit round the Sun fly launch by launch, as many as the rival's game listed
-    (up to 12 ahead); after the last one there is none until he plays on. Loops between planets do too, each launch on its own arc, the next two of
+    (up to 12 ahead); after the last one there is none until he plays on. Loops between planets do too, each launch on its own arc, up to 12 of
     each ship; of a trip that takes longer than the time to the next window all ships are seen that are under way. The rival's game works these arcs out
     outside its flights only and beside its own, so nothing it draws changes. Loops that dock with a station in space, from the ground or from another station, do too (below). Every other loop shows its flight once. A short flight that never reached an orbit, such as a plane's, is one only when its loop interval
     is longer than the flight; at the shortest interval the rival's own game flies several of it at once.

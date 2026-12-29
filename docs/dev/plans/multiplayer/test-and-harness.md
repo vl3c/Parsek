@@ -2435,7 +2435,8 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-51-rivals-base-route | R7-12 | operator | no (launch) | 351 s, green 2026-12-28 | A rival's route from a station to a base beside my launch pad and back: the ship lands, docks, stays and goes up; the base stays |
 | RACE-53-rivals-tour-route | R7-12 | operator | no (launch) | 236 s, green 2026-12-28_1700 | A rival's route past Eve to a station at Duna: every orbit of the launch by size and node, the dock, and the ship gone when its run is over |
 | RACE-54-extra-entries | R7-15 | operator | no (teleport) | 145 to 175 s expected; green 2026-12-28 | The extra entries: the green monolith in one place in two saves, no anomaly beside a pad, one anomaly and the landings at a moved space center on both boards |
-| RACE-57-two-stages | R7-16 | operator | no (launch) | never flown | A game that is over goes on: Bob won stage 1, Ana starts another from the dialog, wins it, stops, and finds both results on coming back |
+| RACE-56-far-loop-twelve-ahead | R7-12 | operator | no | 170 s, green 2026-12-28_2331 | My own looped tour of Jool's moons tells its next twelve launches for each of its three ships, worked out at the Space Center |
+| RACE-57-two-stages | R7-16 | operator | no (launch) | never flown | A game that is over goes on: Bob won stage 1, Bob has chosen another, Ana sets its end from the dialog, leads it, stops, and finds both results on coming back |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

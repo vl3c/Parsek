@@ -110,8 +110,9 @@ namespace Parsek
             return row.UntilUT <= Math.Max(row.FromUT, row.FirstLaunchUT);
         }
 
-        /// <summary>Where there are more rows than a reader takes, first the launches go that have left, then the oldest ended
-        /// loops.</summary>
+        /// <summary>Where there are more rows than a reader takes, first the launches go that have left, then those furthest
+        /// ahead, then the oldest ended loops. As many stay ahead as a row has just before it is filled up: it is left alone until
+        /// the next one has left.</summary>
         private static void DropMost(List<StandingLoop> rows, double? nowUT)
         {
             int count = rows.Sum(StandingCodec.LoopRows), dropped = 0;
@@ -120,6 +121,12 @@ namespace Parsek
                 count -= StandingCodec.LoopRows(rows[i]);
                 // The newest may be under way.
                 rows[i] = LoopLaunches.KeepPast(rows[i], nowUT.Value, 1);
+                count += StandingCodec.LoopRows(rows[i]);
+            }
+            for (int i = 0; count > StandingCodec.MaxLoopRows && nowUT.HasValue && i < rows.Count; i++)
+            {
+                count -= StandingCodec.LoopRows(rows[i]);
+                rows[i] = LoopLaunches.KeepAhead(rows[i], nowUT.Value, LoopLaunches.FewAhead + 1);
                 count += StandingCodec.LoopRows(rows[i]);
             }
             while (count > StandingCodec.MaxLoopRows)

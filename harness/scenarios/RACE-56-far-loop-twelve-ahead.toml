@@ -1,0 +1,92 @@
+schema = 1
+id = "RACE-56-far-loop-twelve-ahead"
+tier = "operator"
+# =====================================================================================
+# MY OWN LOOP BETWEEN PLANETS TELLS ITS NEXT TWELVE LAUNCHES (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md;
+# design docs/dev/design-competitive-multiplayer.md 7.7). First flight 2026-12-28_2159, green, before the second
+# visit was in it. PARSEK-FAIL 2026-12-28_2231: the limit was 100 ms then, and the second ship had two launches only, 103 and 101 ms.
+# Green 2026-12-28_2331 on the final rule, with the second visit.
+#
+# WHAT IT PROVES. Ana loops the recorded tour of Jool's moons, the slowest of all committed loops to work out (three ships under
+# way, 60 to 80 ms a launch in the tests, 90 to 175 ms in the game). At the Space Center the game reads one launch a second, twelve
+# of each ship, and shares them. What a launch costs stands in the `loop launches read:` lines (`ms=`, `longestMs=`). After a visit
+# to the Tracking Station two launches of each ship are enough: they are the shared ones.
+#
+# WHAT IT DOES NOT PROVE. What a friend sees of it (LaunchListTests, RACE-53).
+# =====================================================================================
+description = "A looped tour of Jool's moons in a multiplayer save: its next twelve launches are worked out at the Space Center, one a second, and shared."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-56", "loop", "interplanetary"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/jool-tour-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[fixture.race]
+sharedFolder = "fixtures/race/friend-nearby"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/plain-sandbox"
+slot = 0
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                                     expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "MissionConfig",    args = { tree = "6ec68e87b782476f970a71df8c8b4685", loop = "true" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race56-looped" },     label = "looped",      expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${looped.ut+75}", maxRate = "1" },              expect = "OK", budget = 180 },
+  { cmd = "MissionMark",      args = { label = "race56-read" },                              expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race56-shared" },                            expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                             expect = "OK", budget = 120 },
+  { cmd = "LeaveTrackingStation",                                                            expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race56-again" },      label = "again",       expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${again.ut+20}", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race56-end" },                               expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-ksc", "scene-flight"]
+D19 = ["rival-loops"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 30 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # Each of the three ships that are under way at once has its own twelve, read at the Space Center.
+  # Red where this PC needs over 150 ms for one after the other: such a list is told with two first and takes a minute for each ship.
+  "MISSIONMARK label=race56-looped ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=\\d+ ahead=12 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race56-read ut=",
+  "MISSIONMARK label=race56-looped ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=\\d+ ahead=12 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+ ship=1\\s[\\s\\S]*?MISSIONMARK label=race56-read ut=",
+  "MISSIONMARK label=race56-looped ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=\\d+ ahead=12 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+ ship=2\\s[\\s\\S]*?MISSIONMARK label=race56-read ut=",
+  "MISSIONMARK label=race56-shared ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=[23] ahead=2 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race56-end ut=",
+  "MISSIONMARK label=race56-shared ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=[23] ahead=2 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+ ship=1\\s[\\s\\S]*?MISSIONMARK label=race56-end ut=",
+  "MISSIONMARK label=race56-shared ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=[23] ahead=2 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+ ship=2\\s[\\s\\S]*?MISSIONMARK label=race56-end ut=",
+  "loop shared: tree=6ec68e87b782476f970a71df8c8b4685 by its launches ships=\\d+ number=2\\s",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+budgetSeconds = 1400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
