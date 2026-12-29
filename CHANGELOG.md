@@ -178,6 +178,14 @@ Not released yet.
   tab does. (MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY)
 - **A stage left just as its parachutes open to full now lands** where Parsek recorded a crash.
   (CHUTE-LANDING-ESTIMATE-WHILE-OPENING)
+- **In looped flights the map draws a burn where the ship makes it,** not up to 1,100 km beside it,
+  and leaves out a burn the launch does not make. (MAP-BURN-LINE-BESIDE-THE-SHIP-ON-A-TOUR)
+- **A ship left in space or on the ground no longer keeps a second icon on the map** once a flight
+  of another mission docked with it. (MAP-VESSEL-STAYS-WHEN-ONLY-A-GHOST-CHAIN-HOLDS-THE-END)
+- **The map shows the way down after a last burn towards the ground,** not only the ship's icon.
+  (MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP)
+- **The map icon stays on the ship on a fast low pass,** where it could stand half a km aside.
+  (MAP-ICON-CURVES-BETWEEN-SPARSE-SAMPLES)
 - **The map shows a ship's burn right after it leaves a station,** also when the station's own
   recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
 - **Ghosts keep to their path where a recording goes over to an orbit:** no step aside, no stop,

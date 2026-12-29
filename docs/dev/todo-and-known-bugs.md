@@ -122,11 +122,12 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - Not changed: the Tracking Station's own rule already follows the switch child (`TryResolveStructuralSuccessor`); a standing ship is not listed there yet (todo STANDING-SHIP-NOT-IN-THE-TRACKING-STATION).
 - Tests: `LandedShipBetweenFlightsTests`, `ContinuationCoastSwitchChildTests` (both with and without the mark), `MapPresenceSourcePhaseTests`, `GhostExpectationsTests`. Lane FW-44 plays FW-43's two flights from a save without the mark: green on its first flight, and FW-43 green again on the same build. Only the switch link has flown; the other two shapes have unit tests.
 
-## MAP-VESSEL-STAYS-WHEN-ONLY-A-GHOST-CHAIN-HOLDS-THE-END: the map can keep the first flight's vessel after the later one took over [FOUND 2026-12-29 by reading, review of SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT-UNMARKED; map, low; OPEN]
+## ~~MAP-VESSEL-STAYS-WHEN-ONLY-A-GHOST-CHAIN-HOLDS-THE-END: the map can keep the first flight's vessel after the later one took over~~ [FOUND 2026-12-29 by reading, review of SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT-UNMARKED; map and Tracking Station, low; FIXED 2026-12-29, unit tests, not flown yet]
 
-- What the player would see: a ship left in orbit, with neither mark nor switch link to its next flight, keeps its first recording's map icon beside the later recording's. Not seen in a flight; older than that fix.
-- Cause: `ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn` keeps the map vessel for a real ship that is to come. It asks `LaterFlightOwnsTheEnd` (mark or link) and does not know that a ghost chain refused the end spawn.
-- Fix idea: give it the same answer the ghost's wait gets (`TrajectoryPlaybackFlags.endSpawnLeftToGhostChain`).
+- What the player saw: a ship is left in orbit or on the ground, and its next flight is a docking recorded in another mission, or a flight from before the marks of 1.0.6. After a rewind the ship's own icon stayed beside the icon of the ship it had joined: in the Tracking Station for good, in flight for a few frames, or about 10 s for a watched ship.
+- Cause: the question "did a later flight take this ship over?" read the mark, the switch link and the chain of the same tree. Here only the ghost chain that refuses the end spawn knows.
+- Fix: `GhostMapPresence.TryDecideVesselGonePastEnd` asks that chain too (`TryDecideGhostChainTookOverPastEnd`): the icon stays until the docking, as the ship really waits there, and ends with it. In flight `ShouldRetainMapPresenceForTerminalRealSpawn` waits for no real ship when a chain holds the end, and in orbit `ShouldRetainMapPresenceForContinuationHold` keeps the icon until the docking instead. The chains are walked once for each state of the committed list (`GhostChainWalker.LiveChainHoldingTheEndOf`).
+- Tests: `MapShipHeldByAGhostChainTests`.
 
 ## ~~LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT: a replayed ship that landed vanishes until the flight that takes it on~~ [FOUND 2026-12-29 by reading, multiplayer thread; ghosts and watch, medium; FIXED 2026-12-29, unit tests, lane FW-43 green (`2026-12-29_0535`)]
 
@@ -139,10 +140,12 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - Tests: `LandedShipBetweenFlightsTests` (linked and in a tree of its own, landed and splashed, watched and not, the recorded rovers), `PlaybackHostHeldVesselTests`. Lane FW-43.
 - Not changed, as for a pause in a chain: a ghost whose model was unloaded by distance when it ended does not come back during the pause, a flight scene entered in the middle of the pause shows nothing (a rewind INTO the pause does show the ship, lane RW-30), an unwatched ship can blink while the next recording's ghost is built, as in orbit, and the Tracking Station and the Space Center do not draw it (todo STANDING-SHIP-NOT-IN-THE-TRACKING-STATION).
 
-## STANDING-SHIP-NOT-IN-THE-TRACKING-STATION: between two flights a replayed ship that landed is missing there and at the Space Center [FOUND 2026-12-29 by reading, review of LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT; map, low; OPEN]
+## STANDING-SHIP-NOT-IN-THE-TRACKING-STATION: between two flights a replayed ship that landed is missing there and at the Space Center [FOUND 2026-12-29 by reading, review of LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT; map, low; OPEN, prepared, NEEDS VLAD'S DECISION with item 38 of the paused design review]
 
-- After a rewind to before a later flight, a ship in orbit keeps its icon in the Tracking Station until that flight takes over (`GhostMapPresence.TryDecideSuccessorTookOverPastEnd`). A landed one has no orbit for a ghost vessel, and its plain marker ends with the recording (`ParsekTrackingStation.ClassifyAtmosphericMarkerSkip`, `OutsideTimeRange`). The Space Center draws nothing past an end either. In flight the ship is drawn and marked.
-- A fix samples the marker at the recording's end while the same takeover lookup says the ship waits there. It is asked for every ended recording, so it needs a cache per store version.
+- After a rewind to before a later flight, a ship in orbit keeps its icon in the Tracking Station until that flight takes over (`GhostMapPresence.TryDecideVesselGonePastEnd`). A landed one has no orbit for a ghost vessel, and its plain marker ends with the recording (`ParsekTrackingStation.ClassifyAtmosphericMarkerSkip`, `OutsideTimeRange`). The Space Center draws nothing past an end either. In flight the ship is drawn and marked.
+- Why it waits: the owner's ruling of 2026-10-22 hides a vessel held for a later flight outside flight until that flight's ghost appears, and item 38 of `plans/plan-design-review-2026-12-23.md` asks whether such ships are to be shown with "held until (date)". Listing the landed ship is a part of that answer.
+- If he says show it, the change is about 60 lines. (1) `ClassifyAtmosphericMarkerSkip` keeps a recording that ended Landed or Splashed past its end while a later flight owns the end (`GhostPlaybackLogic.LaterFlightOwnsTheEnd`, or a ghost chain, `GhostChainWalker.LiveChainHoldingTheEndOf`) and `TryDecideVesselGonePastEnd` says it is not gone yet. (2) The marker, its focus and its selection are then sampled at the recording's end: `GhostMapPlacementResolver` already holds a landed ending's last sample (`TryGetSurfaceHoldUT`). (3) A list row needs nothing new: it follows the marker. (4) Never beside a real ship (`GhostPlaybackLogic.RealVesselExistsForRecording`), nor for a loop. (5) The Space Center takes the same predicate in `ParsekKSC`, for a ship standing within its view. One lane: a rewind, then the Tracking Station before and after the later flight's start.
+- If he says keep it hidden, this closes, and a ship in orbit that waits is to be hidden there as well.
 
 ## ~~SEAM-FIRST-FRAME-HELD-BACK: a ghost steps back for one frame where one recording ends and the next begins~~ [FOUND 2026-12-29 by the multiplayer lane RACE-60; ghosts, low; FIXED 2026-12-29, unit tests, lane SGH-1 green (`2026-12-29_0653`)]
 
@@ -493,9 +496,10 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## TRACKING-STATION-EVOLVED-EYE-ON-REPLAYS: the eye button of Tracking Station Evolved does not hide a replay's orbit line [FOUND 2026-12-28 by reading the code, not seen in the game; mod support, cosmetic; OPEN]
+## ~~TRACKING-STATION-EVOLVED-EYE-ON-REPLAYS: the eye button of Tracking Station Evolved does not hide a replay's orbit line~~ [FOUND 2026-12-28 by reading the code, not seen in the game; mod support, cosmetic; CLOSED 2026-12-29, not worth building]
 
 - The mod's eye sets the draw mode of the ship's `OrbitRenderer`. Parsek sets a replay's draw mode again every frame (`GhostIconPlacementPass.ApplyToRenderer`), so for a replay the click does nothing. Real ships are hidden as before. The map filter hides replays.
+- Closed: Parsek itself switches the same mode off and on as a replay goes from an orbit to a flown path, so it would have to tell the mod's click from its own, and carry it over to the flown path's line, which the mod does not know. The map filter does the job.
 
 ---
 
@@ -1678,11 +1682,12 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## MAP-ICON-CURVES-BETWEEN-SPARSE-SAMPLES: the map icon is up to half a km beside the ghost on a fast low pass [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; map, every replay, cosmetic; OPEN]
+## ~~MAP-ICON-CURVES-BETWEEN-SPARSE-SAMPLES: the map icon is up to half a km beside the ghost on a fast low pass~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; map, every replay, cosmetic; FIXED 2026-12-29, unit tests, not flown yet]
 
 - Mission 51: 208 m at Bop (recorded 223103399.0) and 475 m over Vall's pole (223072875.7), the check's A9.
-- Cause: between two samples the flight view draws a straight line and the map goes evenly in latitude, longitude and height (`GhostMapPlacementResolver.PlanFromSamples`). The ship passes at 4 to 6 km/s with a sample every 3 s, so that way bends round the moon. Recomputed from the samples: 208.07 and 475.21 m between the two readings, to the centimetre what the sweep says. The flight view is 0.4 and 2.0 m from a smooth curve through the samples, the map 208 and 475 m.
-- It has nothing to do with loops: a plain replay reads the same. A fix would place the icon on the line between the two samples, and moves every map icon by a little, so it is left for a change of its own. Not visible at the size of the map.
+- Cause: between two samples the flight view draws a straight line, or a coast's curve, and the map went evenly in latitude, longitude and height. The ship passes at 4 to 6 km/s with a sample every 3 s, so that way bends round the moon.
+- Fix: `GhostMapPlacementResolver.ResolveSampledPosition` joins the two samples as the flight view does (`CoastArc`, else the straight line), for the flight map and the Tracking Station. At a sample nothing changes.
+- Tests: `MapIconBetweenSamplesTests` (a pass 3 km beside a pole: within 1 cm of the flight ghost, over 200 m off the old way).
 
 ---
 
@@ -2202,11 +2207,11 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOP-MAP-MARKER-OFF-A-GUIDED-WAY-IN: near a station of another planet that the recording did not see, the map shows the looped ship up to 12 km from where it is drawn [FILED 2026-12-25 from `MarkerMatrixTests` with LOOP-STATIONS-OF-TWO-PLANETS; map view and Tracking Station, low; OPEN]
+## ~~LOOP-MAP-MARKER-OFF-A-GUIDED-WAY-IN: near a station of another planet that the recording did not see, the map shows the looped ship up to 12 km from where it is drawn~~ [FILED 2026-12-25 from `MarkerMatrixTests` with LOOP-STATIONS-OF-TWO-PLANETS; map view and Tracking Station, low; CLOSED 2026-12-29, not worth building]
 
 - Only for the last quarter of a lap before the dock (about 15 minutes at Duna), and only when the recording holds no station beside the ship. In flight the ship is led onto the real station (`StationApproachGuide`); the map's line, icon and marker stay on the ship's own turned orbit and end at the dock.
 - `BesideStationPaths` moves recorded samples, but most of such a way in is a coast, which the map draws as an orbit. Moving the few samples between the coasts alone would make the marker step 10 km there and back, so nothing is moved.
-- Fix: a coast on a guided way in is drawn from samples made for it, placed along the live station's orbit as the flight scene places the ship.
+- Closed: with the whole orbit in view 12 km is about the width of the icon, the icon and its line agree with each other, and both end at the station. The fix would replace a stock orbit line by a made path that follows the live station on every map reader, for that quarter of a lap. `MarkerMatrixTests` holds the distance to 15 km (`GuidedOffMetres`), so a larger one would show. To be opened again if it is seen in the game.
 
 ---
 
@@ -2530,12 +2535,14 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## MAP-BURN-LINE-BESIDE-THE-SHIP-ON-A-TOUR: the map draws some burns of a looped flight between planets beside the ship [FILED 2026-12-27 from the flight matrix with LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP; computed, not looked at in the game; loops and supply routes, low; OPEN]
+## ~~MAP-BURN-LINE-BESIDE-THE-SHIP-ON-A-TOUR: the map draws some burns of a looped flight between planets beside the ship~~ [FILED 2026-12-27 from the flight matrix with LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP; computed, not looked at in the game; loops and supply routes, low; FIXED 2026-12-29, unit tests, not flown yet]
 
-- What: the map's line and marker of a burn between two orbits are laid on those two orbits (`TryAnchorLegToConicSeam`). On a flight to a planet the two can be turned by different angles, and the burn is then stretched between them, for the 20 s it lasts.
-- Computed over all forged flights (`ComputeLegHead` against the flight ghost): 200 to 1,650 km at the arrival or departure burn of a tour (`kerbin-duna-orbit-and-back`, `kerbin-eve-orbit-duna-orbit-and-back`, `kerbin-bop-tylo-landing`, `mun-station-kerbin-station-duna-station`), very far for a burn in an orbit round the Sun (`kerbin-sun-orbit`, `kerbin-ground-sun-station`, `kerbin-duna-burn-round-the-sun`), and 0.1 to 0.7 km at some departures.
-- First step: look at one in the game. The Sun numbers may come from the test's own world and not from the map.
-- Fix idea: as `LoopTurnBack.LeavesTheOrbitBefore` does after a wait, lay the burn on the one orbit that has its own turn.
+- What: the map's line, icon and marker of a burn between two orbits were laid on those two orbits (`TryAnchorLegToConicSeam`). A launch turns the two by different angles, or comes to the later one at another place on it, and the burn was then stretched between them while it lasted.
+- Measured on 860 burns of 215 made-up flights: up to 1,167 km at Eve (`kerbin-eve-orbit-duna-orbit-and-back`), 210 km at Duna (`kerbin-duna-orbit-and-back`), 273 km at Tylo (`kerbin-bop-tylo-landing`), 454 km at the Mun (`mun-station-kerbin-station-duna-station`), 0.05 to 2.1 km at some departures. The very large numbers of burns round the Sun were the test's own: those are on an orbit that is aimed again, and the burn is not drawn.
+- Fix: the burn the looped ship is on is drawn through the ship, each sample placed and turned as the flight view does it (`IsDrawnAsFlown`), and the published head with it. 0 m off on all 836 burns that are flown.
+- Found on the way: a tour that no longer passes a planet on this launch (`kerbin-past-duna-jool`, `kerbin-past-duna-dres`) still drew the burn of that pass, with the icon on it, 14 to 44 million km from the ship. `ReaimedLegFilter` now leaves out a burn the launch flies an orbit in place of (`ILaunchPath.FliesAnArcAt`).
+- Not changed, not worth building: a burn still AHEAD of the ship is laid on the two orbits as before, because its place in space is not known across a wait. On those few tours its short line (about 40 km) stands beside the orbit until the ship gets there.
+- Tests: `MapBurnLineTests`.
 
 ---
 
@@ -2930,9 +2937,9 @@ None of these was reported by the owner. Most were found by made-up flights or b
 
 **Map**
 
-- MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP: a coast at the end of a recording that is reached from a flown path shows no line, only the icon.
-- GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN: a ghost the Director does not seed in that frame is still driven at loop time, off by the body's rotation.
-- LOOP-MAP-MARKER-OFF-BESIDE-A-STATION: beside a station the map draws the recorded place and flight the live one: 48 m, 7.8 km and 11 km apart on the three recorded flights.
+- ~~MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP: a coast at the end of a recording that is reached from a flown path shows no line, only the icon.~~ [FIXED 2026-12-29, unit tests, not flown yet] A coast into the ground after which nothing is flown is drawn on its own orbit also straight after the burn into it (`GhostRenderDirector.Decide`). Where a landing burn follows, the flown path is drawn on over the coast as before.
+- ~~GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN: a ghost the Director does not seed in that frame is still driven at loop time, off by the body's rotation.~~ [CLOSED 2026-12-29, no case seen] It would last one frame, in a loop, low over the turning planet. The map trace raises `icon-off-orbit` for it, which reds a map lane, and no run reported one since the fix of 2026-12-24.
+- ~~LOOP-MAP-MARKER-OFF-BESIDE-A-STATION: beside a station the map draws the recorded place and flight the live one: 48 m, 7.8 km and 11 km apart on the three recorded flights.~~ [Was FIXED on the way, checked 2026-12-29] The map takes the live station's side too (`Ghost/BesideStationPaths.cs`). `ReplayProbeTests.BesideAStationOfTheSameFlight_TheMarkerStandsWithTheGhost` holds the three flights to 500 m.
 
 **Loops and routes, near home**
 

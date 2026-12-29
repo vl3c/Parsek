@@ -296,7 +296,9 @@ namespace Parsek
             if (liveChains == null || liveChainsVersion != version
                 || !object.ReferenceEquals(liveChainsScenario, scenario) || !object.ReferenceEquals(liveChainsMarker, marker))
             {
-                liveChains = ComputeAllGhostChains(trees, 0.0);
+                // The scenes' own walks log what they find.
+                using (ParsekLog.SuppressScope())
+                    liveChains = ComputeAllGhostChains(trees, 0.0);
                 liveChainsVersion = version;
                 liveChainsScenario = scenario;
                 liveChainsMarker = marker;
