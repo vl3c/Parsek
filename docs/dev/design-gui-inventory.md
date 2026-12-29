@@ -24,6 +24,8 @@ control; one screen message producer leaves (3.14, **108**, was 109). What reads
   says `no delta-v` only when the hover shows none.
 - Main window: the Settings, Logistics (its red state has its own hover) and Dismiss hovers; Settings: the
   Advanced hover; Recordings: the Re-Fly header hover; the flight status row of a ghosted ship gives a date.
+- A greyed far watch names its cause (12.2 of design-far-watch.md). A held route names the closed tank and how
+  far off its station or base is (3.6).
 - Deleted with its code: the in-world ghost label, which was never drawn.
 
 SURFACE CHANGE 2026-12-28, a kerbal's own eyes in a watch (owner request, todo KERBAL-EYES-OUTSIDE,
@@ -1645,7 +1647,9 @@ destination. Runs stop adding it when it fills this many.`; `-` greys at one slo
 item is left out, each with its reason; everything greys in a Mission Rewatch), the next run (`Next launch window on
 <date>; arrives <duration> later.`), the dated hold (`Last run held on <date>: <clause>.`,
 yellow; the date is `Route.LastHoldUT`, the LAST check, so it names the last held run, never
-when the hold began) and partial-delivery lines, the capacity line and `Re-scan for endpoint`
+when the hold began; a short of a resource, or of room for it, that sits in a closed tank names the tank
+while it is closed, `origin's LiquidFuel is in a closed tank ('FL-T400 Fuel Tank') - delivers when you open
+it`, `RouteOrchestrator.ClosedTanks.cs`; a moved station or base says how far off it is; both 2026-12-29) and partial-delivery lines, the capacity line (room in closed tanks is given apart since 2026-12-29) and `Re-scan for endpoint`
 of a broken route, `Last delivered on <date>: ... Delivered so far: ...` (from the route's
 RouteCargoDelivered rows in the route event log; routes write no ledger rows since 0.10.6, and
 the cost/run line went with route money), `Built from mission 'X'.` and the round-trip note
@@ -2347,7 +2351,7 @@ One has left (108, 2026-12-29): `Tree merged to timeline!` had two wordings; `Fl
 | Watch mode | 7 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1, `WatchWarpCapController` 1) | the 200 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01); the watch warp cap message `Cannot warp faster than 100x while ...` (2026-12-13) |
 | Logistics | 10 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `RouteEndpointPartAdoption`, `UI/LogisticsWindowUI.cs` 2) | `RouteEndpointPartAdoption`: the `Add docked modules` press notice, one per confirmed `Update`, changed or not (owner request 2026-12-12) |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
-| Route station hold | 2 (`Missions/StationLoopCancel.cs`: `ObserveRouteHold` 2) | `Supply route <route> paused: ...` / `resumed: ...` for a loop route held because its station left the recorded orbit, naming the cause and the fix; one per transition, at most one per route every 10 s (a transition inside it is not posted, then or later), none on the first tick after a load or a pause (2026-12-12). A looped mission posts none (2026-12-24) |
+| Route station hold | 2 (`Missions/StationLoopCancel.cs`: `ObserveRouteHold` 2) | `Supply route <route> paused: ...` / `resumed: ...` for a loop route held because its station left the recorded orbit, naming the cause, how far off the station or base is (`3.2 km off; recorded orbit 101.9 x 97.6 km`, `2.6 m/s off`, `340 m away`; 2026-12-29) and the fix; one per transition, at most one per route every 10 s (a transition inside it is not posted, then or later), none on the first tick after a load or a pause (2026-12-12). A looped mission posts none (2026-12-24) |
 | Recordings table | 4 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09), the refused Stash's with its button (2026-12-26) |
 | Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |

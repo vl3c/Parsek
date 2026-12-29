@@ -42,6 +42,9 @@ namespace Parsek
         public string StationGuid;
         /// <summary>The station's name (live, else recorded), or null.</summary>
         public string StationName;
+        /// <summary>How far off it is, for the player's text ("3.2 km off; recorded orbit ..."),
+        /// or null when that is not known or does not apply (gone, on another body).</summary>
+        public string HowFarOff;
     }
 
     internal static class StationLoopCancel
@@ -183,12 +186,13 @@ namespace Parsek
 
         /// <summary>
         /// The screen message when a supply route is held for its station (the transition into
-        /// the hold): the route, the cause and the fix, e.g. "Supply route Fuel Run paused:
-        /// Station Alpha was moved off the orbit the route was recorded to. Put it back to
-        /// resume deliveries." Pure.
+        /// the hold): the route, the cause, how far off the station is
+        /// (<see cref="StationLoopReading.HowFarOff"/>, when known; owner, 2026-12-29) and the
+        /// fix, e.g. "Supply route Fuel Run paused: Station Alpha was moved off the orbit the
+        /// route was recorded to (3.2 km off). Put it back to resume deliveries." Pure.
         /// </summary>
         internal static string FormatRoutePausedMessage(
-            string routeName, string stationName, StationOrbitClass cls, bool movedBySpeed)
+            string routeName, string stationName, StationOrbitClass cls, bool movedBySpeed, string howFarOff = null)
         {
             string station = NameOr(stationName, StationFallbackName);
             string cause;
@@ -217,7 +221,53 @@ namespace Parsek
                     fix = "put it back to resume deliveries";
                     break;
             }
+            if (!string.IsNullOrEmpty(howFarOff))
+                cause += " (" + howFarOff + ")";
             return RouteHead(routeName) + " paused: " + cause + ". " + AsSentence(fix);
+        }
+
+        /// <summary>
+        /// How far off its recorded orbit a moved station is (owner, 2026-12-29): the distance its
+        /// orbit passes the recorded place at, or, when that is inside the limit, its speed
+        /// against the recorded one there; then the recorded orbit when that is known. Against the
+        /// orbit the recordings leave the station on when there is one, the same as the altitudes.
+        /// Null for every other class. Pure.
+        /// </summary>
+        internal static string FormatHowFarOff(in StationOrbitMatchResult match)
+        {
+            if (match.Class != StationOrbitClass.Moved)
+                return null;
+            bool asLeft = StationOrbitMatch.IsFinite(match.LeftMissMeters);
+            double miss = asLeft ? match.LeftMissMeters : match.MissDistanceMeters;
+            double speed = asLeft ? match.LeftSpeedDeltaMetersPerSecond : match.SpeedDeltaMetersPerSecond;
+            string off = miss <= match.MoveLimitMeters && StationOrbitMatch.IsFinite(speed)
+                ? speed.ToString("F1", CultureInfo.InvariantCulture) + " m/s off"
+                : FormatDistance(miss, " off");
+            if (off == null || !(match.RecordedPeriapsisMeters > 0.0))
+                return off;
+            return off + "; recorded orbit " + FormatKm(match.RecordedApoapsisMeters)
+                + " x " + FormatKm(match.RecordedPeriapsisMeters) + " km";
+        }
+
+        /// <summary>How far a base on the ground is from its recorded place, or null when that is
+        /// not known (it is in space or on another body). Pure.</summary>
+        internal static string FormatHowFarAway(double meters)
+        {
+            return FormatDistance(meters, " away");
+        }
+
+        private static string FormatDistance(double meters, string suffix)
+        {
+            if (!StationOrbitMatch.IsFinite(meters) || meters < 0.0)
+                return null;
+            return (meters < 1000.0
+                ? meters.ToString("F0", CultureInfo.InvariantCulture) + " m"
+                : FormatKm(meters) + " km") + suffix;
+        }
+
+        private static string FormatKm(double meters)
+        {
+            return (meters / 1000.0).ToString(meters < 1e6 ? "F1" : "F0", CultureInfo.InvariantCulture);
         }
 
         /// <summary>The screen message when a supply route's station hold ends. Pure.</summary>
@@ -406,12 +456,21 @@ namespace Parsek
             bool movedBySpeed = notMatched && result.Match.MovedBySpeed;
             uint pid = result.Candidate.StationPid;
             string guid = result.Candidate.StationGuid;
+            string howFarOff = notMatched ? FormatHowFarOff(result.Match) : null;
 
             bool seeded = !map.TryGetValue(key, out StationLoopReading prev);
             if (!seeded
                 && prev.NotMatched == notMatched && prev.Class == cls && prev.Miss100 == miss100
                 && prev.MovedBySpeed == movedBySpeed && prev.StationPid == pid && string.Equals(prev.StationGuid, guid, StringComparison.Ordinal))
+            {
+                // The player's text alone follows a smaller change; no line, no rule reads it.
+                if (!string.Equals(prev.HowFarOff, howFarOff, StringComparison.Ordinal))
+                {
+                    prev.HowFarOff = howFarOff;
+                    map[key] = prev;
+                }
                 return;
+            }
 
             var reading = new StationLoopReading
             {
@@ -422,6 +481,7 @@ namespace Parsek
                 StationPid = pid,
                 StationGuid = guid,
                 StationName = ResolveStationName(result, committed),
+                HowFarOff = howFarOff,
             };
             map[key] = reading;
             string text = $": mission='{mission.Name}' station={pid.ToString(CultureInfo.InvariantCulture)}" +
@@ -519,7 +579,7 @@ namespace Parsek
             if (clock - e.LastMessageClock >= MinMessageSpacingSeconds)
             {
                 string message = held
-                    ? FormatRoutePausedMessage(routeName, reading.StationName, cls, movedBySpeed)
+                    ? FormatRoutePausedMessage(routeName, reading.StationName, cls, movedBySpeed, reading.HowFarOff)
                     : FormatRouteResumedMessage(routeName, releasedStation, heldFor);
                 ParsekLog.ScreenMessage(message, MessageDurationSeconds);
                 ParsekLog.Info(Tag, $"Station route hold screen message: route='{routeName ?? "?"}' id={routeId}" +
