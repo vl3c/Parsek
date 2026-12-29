@@ -992,7 +992,7 @@ namespace Parsek
             }
             PositionGhostFromOrbit(ghost, segment, ut, cacheKey, recordingId, traj: null,
                 cacheContinuityOffset: false, attitudeTraj: attitudeTraj,
-                joinTo: new OrbitJoinRequest { Rec = attitudeTraj as Recording, PastEnd = true, Next = next });
+                joinTo: new OrbitJoinRequest { Rec = attitudeTraj as IOrbitsJoinPoints, PastEnd = true, Next = next });
             // The ghost's altitude and velocity from its orbit, for the watch camera's horizon
             // basis and the FX readers: a coasting or held ghost past its end is not interpolated,
             // so without this they kept the last point's frame (the Mun watch's horizon read
@@ -1046,7 +1046,7 @@ namespace Parsek
             if (!TryGetOrbitForSegment(segment, cacheKey, out Orbit orbit, out CelestialBody body))
                 return false;
             place = orbit.getPositionAtUT(ut);
-            place += OrbitJoinOffset(new OrbitJoinRequest { Rec = traj as Recording, PastEnd = true, Next = next },
+            place += OrbitJoinOffset(new OrbitJoinRequest { Rec = traj as IOrbitsJoinPoints, PastEnd = true, Next = next },
                 segment, cacheKey, orbit, body, place, ut, ut);
             return ParsekFlight.IsFiniteVector3d(place);
         }

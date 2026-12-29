@@ -91,14 +91,8 @@ namespace Parsek
             // so the points reaching here are always Absolute-frame body-
             // fixed lat/lon/alt. The explicit argument is the P2-1 safety
             // gate at the helper.
-            double effectiveAltBefore = ParsekFlight.ResolveEffectiveAltitudeWithTailLift(
-                bodyBefore, before.latitude, before.longitude, before.altitude,
-                before.recordedGroundClearance, ReferenceFrame.Absolute,
-                before.ut, recordingId, lane.Catalog);
-            double effectiveAltAfter = ParsekFlight.ResolveEffectiveAltitudeWithTailLift(
-                bodyAfter, after.latitude, after.longitude, after.altitude,
-                after.recordedGroundClearance, ReferenceFrame.Absolute,
-                after.ut, recordingId, lane.Catalog);
+            double effectiveAltBefore = ResolveEffectiveAltitudeWithTailLift(bodyBefore, before, recordingId);
+            double effectiveAltAfter = ResolveEffectiveAltitudeWithTailLift(bodyAfter, after, recordingId);
 
             // M4b body-fixed derotation (identity when activeBodyFixedShiftSeconds == 0, every
             // non-knob path): resolve at the shifted longitude so a vacuum point replayed off the
@@ -585,10 +579,7 @@ namespace Parsek
             // rendered altitude, and re-correcting it would double-apply Δ.
             double effectiveAltitude = altitudeAuthoritative
                 ? point.altitude
-                : ParsekFlight.ResolveEffectiveAltitudeWithTailLift(
-                    body, point.latitude, point.longitude, point.altitude,
-                    point.recordedGroundClearance, ReferenceFrame.Absolute,
-                    point.ut, recordingId, lane.Catalog);
+                : ResolveEffectiveAltitudeWithTailLift(body, point, recordingId);
 
             // M4b body-fixed derotation and the loop turn-back (identity at shift 0): see
             // InterpolateAndPosition.

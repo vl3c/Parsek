@@ -21,7 +21,7 @@ namespace Parsek.Tests
         // ghost is not drawn.
         private static readonly Dictionary<string, string> Sites = new Dictionary<string, string>
         {
-            { "BreakupCarriedParts.OfEnding", "not run: the rival engine has no resolver, so the whole ship explodes (todo MP-RIVAL-BREAKUP-WHOLE-SHIP)" },
+            { "BreakupCarriedParts.OfEnding", "not run: the rival engine asks RivalBreakups" },
             { "CoastBridgePlayback.Bridges", "handled: a rival's bridges are in its OrbitSegments (RivalCoastHoles)" },
             { "CoastBridgePlayback.PlaybackOrbitSegments", "handled: returns the rival's OrbitSegments, bridges included" },
             { "GhostHeldPart.Apply", "accepted loss: a part a rival kerbal carries in hand is not drawn" },
@@ -43,9 +43,6 @@ namespace Parsek.Tests
             { "GroundPartPlacement.IsCommittedPlacedPartMember", "accepted loss: a placed ground part appears at its first sample, not at its placement" },
             { "LoopTails.JumpsTo", "not run: a rival's flight is never part of a loop" },
             { "LoopTurnBackBodies.Unwrap", "not run: a rival's flight is never part of a loop" },
-            { "ParsekFlightGhostPositioner.OrbitJoinOf", "accepted loss: where the recorded points meet a stored orbit a rival's ship is not moved onto the points" },
-            { "ParsekFlightGhostPositioner.TryPositionContinuationCoast", "accepted loss: where the recorded points meet a stored orbit a rival's ship is not moved onto the points" },
-            { "ParsekFlightGhostPositioner.TryResolveOrbitPlace", "accepted loss: where the recorded points meet a stored orbit a rival's ship is not moved onto the points" },
             { "ParsekPlaybackPolicy.MayCompletionSpawn", "not run: the own lane's policy; a rival never becomes a vessel" },
             { "RecordedRelativeAnchorPoseResolver.TryFindFocusRecording", "keeps out: falls to a lookup by id, which a rival's paired id never answers; no relative section reaches it" },
             { "ReaimPlaybackResolver.TailDigest", "not run: a rival's flight is never part of a loop" },

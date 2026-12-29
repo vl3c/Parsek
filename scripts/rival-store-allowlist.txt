@@ -14,6 +14,7 @@ Source/Parsek/RaceWorld/RivalFlight.Beside.cs the same class: a launch beside a 
 Source/Parsek/RaceWorld/RivalFlight.Launch.cs the same class: one launch of a looped flight
 Source/Parsek/RaceWorld/RivalFlight.Hurry.cs the same class: a launch that flies faster or slower to its station
 Source/Parsek/RaceWorld/RivalFlight.Stay.cs the same class: a ship that stays docked for long
+Source/Parsek/RaceWorld/RivalFlight.Ground.cs the same class: where a flight stood when it was over
 Source/Parsek/RaceWorld/RivalLaneFrame.cs declares them; which flights a frame plays and opens
 Source/Parsek/RaceWorld/RivalFlightLoader.cs reads a rival's files into them
 Source/Parsek/RaceWorld/RivalFlightLoader.Payload.cs reads a rival's files into them
@@ -23,6 +24,7 @@ Source/Parsek/RaceWorld/RivalSpanCover.cs the stretches of a flight that are not
 Source/Parsek/RaceWorld/RivalPlaybackPolicy.cs what happens around a rival ghost's life
 Source/Parsek/RaceWorld/RivalLoopShip.cs which launch of a looped flight a date asks for
 Source/Parsek/RaceWorld/RivalPlaces.cs the flights a scene draws, with the launch of each looped one
+Source/Parsek/RaceWorld/RivalBreakups.cs which parts of a ship that broke up fly on in other flights
 Source/Parsek/RaceWorld/RivalSeams.cs which flight a ship goes on in where one ends
 Source/Parsek/RaceWorld/RivalLeftover.cs what a flight left behind, and until when
 Source/Parsek/RaceWorld/RivalLeftoverRange.cs which leftovers are near enough to open
@@ -30,6 +32,7 @@ Source/Parsek/RaceWorld/RivalFlags.cs only the log tag of the lane it draws in
 Source/Parsek/RaceWorld/RivalStyleSource.cs the name and color of the rival who flew it
 Source/Parsek/RaceWorld/RivalMapPresence.cs puts the flights on the map
 Source/Parsek/RaceWorld/RaceRuntime.cs builds the store as a scene begins and drops it as it ends
+Source/Parsek/Controllers/RivalGroundLift.cs the ground of this PC under a flight that landed
 Source/Parsek/Controllers/ParsekFlightRivalLane.cs draws the flights in the flight scene
 Source/Parsek/Controllers/ParsekTrackingStationRivalLane.cs puts the flights on the Tracking Station's map
 Source/Parsek/TestCommands/ParsekTestCommandAddon.ListHandlesRivals.cs lists the rival ghosts of the scene for a lane to read

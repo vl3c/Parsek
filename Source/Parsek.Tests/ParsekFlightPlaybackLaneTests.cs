@@ -41,6 +41,7 @@ namespace Parsek.Tests
             nameof(ParsekFlightPlaybackLane.Watch),
             nameof(ParsekFlightPlaybackLane.GhostWorlds),
             nameof(ParsekFlightPlaybackLane.Catalog),
+            nameof(ParsekFlightPlaybackLane.GroundLift),
             nameof(ParsekFlightPlaybackLane.cachedLoopUnits),
             nameof(ParsekFlightPlaybackLane.LoopTurnBackBodiesOf),
             nameof(ParsekFlightPlaybackLane.AttitudeSeams),

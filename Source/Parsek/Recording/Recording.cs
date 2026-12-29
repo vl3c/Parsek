@@ -6,7 +6,7 @@ namespace Parsek
     public enum LoopTimeUnit { Sec, Min, Hour, Auto }
     public enum GhostSnapshotMode { Unspecified = 0, Separate = 1, AliasVessel = 2 }
 
-    public class Recording : IPlaybackTrajectory, IHeldPlayablePayloadBounds
+    public class Recording : IOrbitsJoinPoints, IHeldPlayablePayloadBounds
     {
         public string RecordingId = Guid.NewGuid().ToString("N");
         public int RecordingFormatVersion = RecordingSchema.CurrentRecordingFormatVersion;
@@ -1759,6 +1759,12 @@ namespace Parsek
         /// <summary>The recording behind a drawn row: what was flown and what became of it. A row drawn past its
         /// end is a view, and what is written on a view is lost.</summary>
         internal Recording Flown => Tail?.Of ?? this;
+
+        double IOrbitsJoinPoints.LastFlownUT => Tail?.FromUT ?? EndUT;
+
+        // The orbits a loop draws behind its recording (LoopTails).
+        bool IOrbitsJoinPoints.IsPastItsEnd(in OrbitSegment segment)
+            => Tail != null && segment.isPredicted && segment.startUT >= Tail.FromUT - 1e-6;
 
         /// <summary>
         /// The row ship <paramref name="ship"/> of this flight is drawn by: this recording's own data under

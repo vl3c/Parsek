@@ -9,7 +9,7 @@ namespace Parsek
     /// recording that goes on from it.</summary>
     internal struct OrbitJoinRequest
     {
-        public Recording Rec;
+        public IOrbitsJoinPoints Rec;
         /// <summary>The ghost is past the recording's end, on the orbit it ended on.</summary>
         public bool PastEnd;
         /// <summary>The recording that takes the ship over later, null when none is known.</summary>
@@ -131,12 +131,9 @@ namespace Parsek
             TrajectoryMath.BoundaryFrame.BodyRotation body = maybe.Value.Rotation;
             double reach = request.PointsMoved ? 0.0 : ShipReachMeters;
 
-            // The orbits a loop draws behind its recording are past its end too (LoopTails).
-            bool pastEnd = request.PastEnd
-                || (request.Rec.Tail != null && segment.isPredicted && segment.startUT >= request.Rec.Tail.FromUT - 1e-6);
-            if (pastEnd)
+            if (request.PastEnd || request.Rec.IsPastItsEnd(segment))
             {
-                double endUT = request.Rec.Tail != null ? request.Rec.Tail.FromUT : request.Rec.EndUT;
+                double endUT = request.Rec.LastFlownUT;
                 // A recording that ends on an orbit of its own goes on as that one was drawn.
                 OrbitSegment ended = FirstOfThePredicted(request.Rec.OrbitSegments, segment, endUT, out double endedUT);
                 join.HasStart = TryFindPoint(sections, endedUT, ended, before: true, out TrajectoryPoint last,

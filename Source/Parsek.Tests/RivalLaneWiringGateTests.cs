@@ -23,6 +23,7 @@ namespace Parsek.Tests
         {
             LaneFile,
             "Source/Parsek/Controllers/ParsekTrackingStationRivalLane.cs",
+            "Source/Parsek/RaceWorld/RivalBreakups.cs",
             "Source/Parsek/RaceWorld/RivalFlags.cs",
             "Source/Parsek/RaceWorld/RivalFlight.Beside.cs",
             "Source/Parsek/RaceWorld/RivalFlight.Launch.cs",
@@ -93,6 +94,8 @@ namespace Parsek.Tests
         {
             string lane = Read(LaneFile);
             Assert.Contains("engine.ResolveSeamHandoverPair = seams.PairOf;", lane);
+            Assert.Contains("engine.ResolvePartsCarriedOn = new RivalBreakups(places.Flights, places.ShipOf).PartsCarriedOn;", lane);
+            Assert.Contains("GroundLift = new RivalGroundLift(places.Flights).At", lane);
             int judged = lane.IndexOf("RivalLaneFrame.ComputeFlags(", StringComparison.Ordinal), told = lane.IndexOf("seams.Stamp(ut, flags, hasGhost);", StringComparison.Ordinal);
             Assert.True(judged >= 0 && judged < told && told < lane.IndexOf("engine.UpdatePlayback(", StringComparison.Ordinal));
         }
@@ -123,7 +126,7 @@ namespace Parsek.Tests
             string source = Path.Combine(GrepAuditTests.ResolveRepoRoot(), "Source", "Parsek");
             string[] lane = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
                 .Select(f => f.Substring(source.Length).Replace('\\', '/'))
-                .Where(f => Regex.IsMatch(f, @"/(\w*RivalLane[\w.]*|RivalPlayback[\w.]*|RivalStyle[\w.]*|RivalGhost[\w.]*|RivalMap[\w.]*|RivalFlags[\w.]*|RivalFlight\.(Beside|Launch)|RivalLoop[\w.]*|RivalPlaces[\w.]*|RivalSeams[\w.]*)\.cs$") && !f.StartsWith("/InGameTests/"))
+                .Where(f => Regex.IsMatch(f, @"/(\w*RivalLane[\w.]*|RivalPlayback[\w.]*|RivalStyle[\w.]*|RivalGhost[\w.]*|RivalMap[\w.]*|RivalFlags[\w.]*|RivalFlight\.(Beside|Launch)|RivalLoop[\w.]*|RivalPlaces[\w.]*|RivalSeams[\w.]*|RivalBreakups[\w.]*)\.cs$") && !f.StartsWith("/InGameTests/"))
                 .Select(f => "Source/Parsek" + f).OrderBy(f => f, StringComparer.Ordinal).ToArray();
             Assert.Equal(Files, lane);
         }
