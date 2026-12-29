@@ -36,6 +36,7 @@ namespace Parsek
     {
         internal const string Tag = "Alarms";
         internal const string StockModuleName = "AlarmClockScenario";
+        internal const string ParsekModuleName = "ParsekScenario";
         internal const string ListNode = "ALARMS";
         internal const string AlarmNode = "ALARM";
 
@@ -219,7 +220,7 @@ namespace Parsek
                         saved[pv.persistentId] = guid;
                     }
 
-            ConfigNode parsek = FindModule(game, nameof(ParsekScenario));
+            ConfigNode parsek = FindModule(game, ParsekModuleName);
             double landingUT = game.flightState != null ? game.flightState.universalTime : double.NaN;
             MergeResult r = Merge(clock, live, AlarmShipLinks.LoadFrom(parsek), saved, landed, landingUT);
             if (parsek != null)
