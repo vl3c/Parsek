@@ -1349,7 +1349,7 @@ The decision is `FlightRecorder.DecideOnVesselSwitch` (`TransitionToBackground` 
 1. Switching to another vessel in flight never asks a question. Leaving a vessel by switching is treated like leaving the flight for the Space Center, which already merges without asking.
 2. When you switch away from a vessel you took over (by Switch-To, Fly or a Jump), Parsek looks at what happened to it since you took it over. If nothing changed - no thrust, no orbit change, no landing or take-off, no driving, no staging or separation, no docking or undocking, no deploys, no flag, no science paid by a lab, no kerbal taken out of the ship by a crew mod, the vessel was not destroyed - the recording made for it is dropped, and the vessel keeps the history it had before. If it belongs to the flight you are recording, it simply goes back to being recorded in the background.
 3. A fresh flight that never left the launch site is dropped the same way when you switch away from it, as it is when you leave for the Space Center.
-4. Anything else is merged into the timeline at the switch, with no confirmation. A change you did not mean to make is undone with a quickload (F5 / F9), not with a dialog.
+4. Anything else is merged into the timeline at the switch, with no confirmation. One message says so: "Flight saved to the timeline.", and, while the game's pause menu still offers a revert, "Revert will no longer remove it." (owner, 2026-12-29). A change you did not mean to make is undone with a quickload (F5 / F9), not with a dialog.
 5. Lights, warp, sitting still and coasting on an unchanged orbit do not count as a change. When in doubt Parsek keeps the recording.
 6. A switch the game itself refuses (the vessel is accelerating, in the atmosphere, throttled up, and so on) changes nothing: the recording is neither merged nor dropped, and the game shows its own refusal.
 7. During a Re-Fly, switching between the re-flown vessel and its own crew is the one case that still asks, because the Re-Fly decides how its flight is merged.
@@ -2845,7 +2845,7 @@ Ghost chain vessel conversion (Section 13.10) introduces the first modification 
 
 ### 19.2 Sidecar File Errors
 
-- **Damaged sidecar (present but unreadable):** Log warning. The whole mission is set aside unchanged and does not play; its ledger rows stay, and the next load tries again.
+- **Damaged sidecar (present but unreadable):** Log warning. The whole mission is set aside unchanged and does not play; its ledger rows stay, and the next load tries again. One message per load says how many missions could not be read (owner, 2026-12-29).
 - **Missing trajectory file:** Log warning. The recording loads with no flight path, so it has no ghost. Its timeline metadata and ledger rows stay, and the mission is not set aside.
 - **Incompatible schema (format version or generation mismatch):** Reject on load via `RecordingStore.IsRecordingSchemaCompatible` with a clear reason (`generation-missing`/`generation-older`/`generation-newer`/`format-version-mismatch`). Do not attempt to parse. The one exception is an Upgradable stamp (at or after the 1.0 baseline, below current) whose `SaveFormat` upgrade steps are registered: it is upgraded on read (section 17.1).
 
