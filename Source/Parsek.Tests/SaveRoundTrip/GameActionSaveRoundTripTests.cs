@@ -65,7 +65,7 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.ScienceSpending] = new[] { "NodeId", "Cost" },
             [GameActionType.StrategyScienceDebit] = new[] { "Cost", "ConversionSource" },
             [GameActionType.StrategyScienceCredit] = new[] { "ScienceAwarded" },
-            [GameActionType.FundsEarning] = new[] { "FundsAwarded", "FundsSource", "DedupKey" },
+            [GameActionType.FundsEarning] = new[] { "FundsAwarded", "FundsSource", "DedupKey", "RecoveredPartId" },
             [GameActionType.FundsSpending] = new[] { "FundsSpent", "FundsSpendingSource", "DedupKey" },
             [GameActionType.MilestoneAchievement] = new[]
             {

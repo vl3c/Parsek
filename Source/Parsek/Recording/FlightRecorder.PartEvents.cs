@@ -2450,7 +2450,7 @@ namespace Parsek
             PartStateSeeder.SeedPartStates(v,
                 BuildCurrentTrackingSets(),
                 cachedEngines, cachedRcsModules,
-                seedColorChangerLights: true, logTag: "Recorder");
+                logTag: "Recorder");
         }
     }
 }

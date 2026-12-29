@@ -456,7 +456,7 @@ namespace Parsek
         /// the model as it is.</summary>
         internal static float ClipPositionFromSave(ModPartModuleRow row, ConfigNode moduleNode)
         {
-            switch (row.Classify(moduleNode?.GetValue(row.stateField)))
+            switch (row.Classify(moduleNode?.GetValue(row.SavedStateKey)))
             {
                 case ModPartStateRead.On: return row.deployedTime;
                 case ModPartStateRead.Off: return row.clipStartsState ? float.NaN : row.StowedTime;

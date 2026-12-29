@@ -367,6 +367,35 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void GrowthSeconds_IsTheClimbOfTheSlowestThrottle_AtTheRatesWaterfallUses()
+        {
+            // PP-141 2026-12-29: Pasiphae's upper stage engine, 0.005 a second for each of 12 readings, two a setting.
+            WaterfallPlumeModulePlan Slow(string version, int settings, string rate, string node = "THROTTLECONTROLLER")
+            {
+                ConfigNode m = Node("MODULE", "name", "ModuleWaterfallFX", "version", version);
+                m.AddNode(Node(node, "name", "throttle", "responseRateUp", rate));
+                ConfigNode flame = Effect("flame");
+                for (int i = 0; i < settings; i++)
+                {
+                    ConfigNode mod = Modifier("FLOATMODIFIER", "m" + i, "REPLACE", "Cylinder", "floatName", "_Brightness");
+                    mod.SetValue("controllerName", "throttle", true);
+                    mod.AddNode(Curve("floatCurve", "0 0 0 1", "1 1 1 0"));
+                    flame.AddNode(mod);
+                }
+                m.AddNode(flame);
+                return WaterfallPlumePlan.ParseModule(m, null, null);
+            }
+            Assert.Equal(1.0 / 0.06, WaterfallPlumePlan.GrowthSeconds(new[] { Slow("Initial", 6, "0.005") }, 1.0), 3);
+            Assert.Equal(0.3 / 0.06, WaterfallPlumePlan.GrowthSeconds(new[] { Slow("Initial", 6, "0.005") }, 0.3), 3);
+            Assert.Equal(1.0 / 0.005, WaterfallPlumePlan.GrowthSeconds(new[] { Slow("FixedRampRates", 6, "0.005") }, 1.0), 1);
+            // The slowest module; an engine-on controller climbs to 1 at any throttle.
+            Assert.Equal(1.0 / 0.06, WaterfallPlumePlan.GrowthSeconds(new[] { Slow("Initial", 1, "100"), Slow("Initial", 6, "0.005") }, 1.0), 3);
+            Assert.Equal(2.0, WaterfallPlumePlan.GrowthSeconds(new[] { Slow("FixedRampRates", 1, "0.5", "ENGINEONOFFCONTROLLER") }, 0.3), 3);
+            Assert.InRange(WaterfallPlumePlan.GrowthSeconds(new[] { Terrier() }, 1.0), 0.0, 1.0);
+            Assert.Equal(0.0, WaterfallPlumePlan.GrowthSeconds(null, 1.0));
+        }
+
+        [Fact]
         public void IgnitionPlumeSeconds_OnlyOfAPlumeThatNothingElseDraws()
         {
             Assert.Equal(4f, WaterfallPlumePlan.IgnitionPlumeSeconds(new[] { Flash(duration: "4") }));

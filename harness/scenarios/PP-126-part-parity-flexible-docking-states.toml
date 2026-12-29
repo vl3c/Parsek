@@ -12,7 +12,7 @@ tier = "operator"
 # Three parts with one state each, so the first run step is expected to finish the sweep; the
 # other two answer at once and are kept so a slow machine resumes instead of reading INVALID.
 #
-# GATES. The instrument gates gate, the part verdicts are REPORT-ONLY. The in-game cells gate:
+# GATES. The instrument gates gate, the part verdicts gate against the read list. The in-game cells gate:
 # they skip without the mod, and the PASSED pins below turn a skip red.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) PP-47's host. (2) One explicit-UT WarpToUT on
@@ -64,8 +64,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

@@ -187,7 +187,7 @@ namespace Parsek.TestCommands
             Vessel real = wc.Real;
             var sets = new PartTrackingSets();
             PartStateSeeder.SeedPartStates(real, sets, FlightRecorder.CacheEngineModules(real),
-                FlightRecorder.CacheRcsModules(real), seedColorChangerLights: true, logTag: PartParitySweepRunner.Tag);
+                FlightRecorder.CacheRcsModules(real), logTag: PartParitySweepRunner.Tag);
             var names = new Dictionary<uint, string>();
             foreach (Part p in real.parts)
                 if (p != null && !names.ContainsKey(p.persistentId)) names[p.persistentId] = p.partInfo?.name ?? "unknown";

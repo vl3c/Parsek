@@ -11,9 +11,9 @@ tier = "operator"
 # and the next one resumes; a last step that answers `done=false` reads
 # INVALID(parity-incomplete): add a run step, never a longer one.
 #
-# GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part verdicts
-# are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no baseline, and a
-# difference is a finding to file in docs/dev/todo-and-known-bugs.md. A missing booster flame reds
+# GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
+# verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a fail that is
+# not on it, or that grew, reds the lane. A missing booster flame reds
 # the lane all the same: seven engine groups must show theirs on the part and on its ghost.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-121's host is in orbit, so this
@@ -23,7 +23,7 @@ tier = "operator"
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
 # LIVE-PROVEN 2026-12-29_0931 on 82f71fe4e, 447 s: 41 of 42 cases pass, one warning.
-description = "LIVE-PROVEN 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Expansion Project's engines in air on modded-starship: every engine of the ship, its booster clusters and the hot staging ring burning full and low beside its Parsek ghost over the KSC, over 2 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only) and by the flame pins of the booster clusters."
+description = "LIVE-PROVEN 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Expansion Project's engines in air on modded-starship: every engine of the ship, its booster clusters and the hot staging ring burning full and low beside its Parsek ghost over the KSC, over 2 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list) and by the flame pins of the booster clusters."
 instanceProfile = "modded-starship"
 tags = ["part-parity", "ghost-visual", "modded-starship", "PP-163"]
 
@@ -59,8 +59,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

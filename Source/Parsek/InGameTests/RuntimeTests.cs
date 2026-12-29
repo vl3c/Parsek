@@ -16410,7 +16410,7 @@ namespace Parsek.InGameTests
 
             // First seed pass — populates tracking sets
             var sets = new PartTrackingSets();
-            PartStateSeeder.SeedPartStates(v, sets, engines, rcs, false, "Test");
+            PartStateSeeder.SeedPartStates(v, sets, engines, rcs, "Test");
 
             var partNames = new Dictionary<uint, string>();
             foreach (var p in v.parts)
@@ -16422,7 +16422,7 @@ namespace Parsek.InGameTests
 
             // Second seed pass on same vessel — should produce identical event types+PIDs
             var sets2 = new PartTrackingSets();
-            PartStateSeeder.SeedPartStates(v, sets2, engines, rcs, false, "Test");
+            PartStateSeeder.SeedPartStates(v, sets2, engines, rcs, "Test");
             var events2 = PartStateSeeder.EmitSeedEvents(sets2, partNames, ut + 1, "Test");
 
             InGameAssert.AreEqual(events1.Count, events2.Count,
@@ -16456,7 +16456,7 @@ namespace Parsek.InGameTests
             var engines = FlightRecorder.CacheEngineModules(v);
             var rcs = FlightRecorder.CacheRcsModules(v);
             var sets = new PartTrackingSets();
-            PartStateSeeder.SeedPartStates(v, sets, engines, rcs, false, "Test");
+            PartStateSeeder.SeedPartStates(v, sets, engines, rcs, "Test");
 
             var partNames = new Dictionary<uint, string>();
             foreach (var p in v.parts)
@@ -16482,7 +16482,7 @@ namespace Parsek.InGameTests
 
             // Second seed pass
             var sets2 = new PartTrackingSets();
-            PartStateSeeder.SeedPartStates(v, sets2, engines, rcs, false, "Test");
+            PartStateSeeder.SeedPartStates(v, sets2, engines, rcs, "Test");
             var seedEvents2 = PartStateSeeder.EmitSeedEvents(sets2, partNames, ut + 1, "Test");
             rec.PartEvents.AddRange(seedEvents2);
 

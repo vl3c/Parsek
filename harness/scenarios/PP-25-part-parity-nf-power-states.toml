@@ -39,8 +39,8 @@ tier = "operator"
 # steps (and 540 s each to the budget), never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute, the press gate) gate.
-# The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The
+# The part verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a
+# fail that is not on it, or that grew, reds the lane. The
 # log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line, the
 # step's `state cases:` line, and no `[Parsek][ERROR]`.
 #
@@ -52,7 +52,7 @@ tier = "operator"
 # (8) Tier: operator, 691 s. (9) flight_efficiency.py check owed.
 #
 # LIVE-PROVEN 2026-12-22 (run 2026-12-22_0227, PASS attempt 1, 691 s).
-description = "LIVE-PROVEN 2026-12-22 (todo PART-MOD-SUPPORT-PRIORITY): part ghost parity of Near Future Solar 1.3.3, Electrical 2.0.1, Propulsion 1.3.6, Aeronautics 2.1.2, Exploration 1.1.3 and SystemHeat 0.9.1 on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over five resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-22 (todo PART-MOD-SUPPORT-PRIORITY): part ghost parity of Near Future Solar 1.3.3, Electrical 2.0.1, Propulsion 1.3.6, Aeronautics 2.1.2, Exploration 1.1.3 and SystemHeat 0.9.1 on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over five resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-parts"
 tags = ["part-parity", "ghost-visual", "modded-parts", "flown", "PP-25"]
 
@@ -95,8 +95,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

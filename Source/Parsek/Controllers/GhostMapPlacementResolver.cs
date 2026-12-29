@@ -456,12 +456,14 @@ namespace Parsek
         /// The time gate for a marker that draws from the recording: inside the recorded
         /// points, on an orbit tail past them (<see cref="GhostPlaybackLogic.IsInsidePointsOrTail"/>),
         /// or held at the last sample of a surface ending (<see cref="TryGetSurfaceHoldUT"/>),
+        /// or in the missing seconds before its first orbit (<see cref="PlaybackTrajectoryBoundsResolver.ResolveOrbitLeadInStartUT"/>),
         /// so the Tracking Station's gate admits every time this resolver places. Pure.
         /// </summary>
         internal static bool IsInsidePlacementSpan(Recording rec, double ut)
         {
             return GhostPlaybackLogic.IsInsidePointsOrTail(rec, ut)
-                || TryGetSurfaceHoldUT(rec, ut, out _);
+                || TryGetSurfaceHoldUT(rec, ut, out _)
+                || ut >= PlaybackTrajectoryBoundsResolver.ResolveOrbitLeadInStartUT(rec) && ut < rec.TrackSections[0].startUT;
         }
 
         /// <summary>
