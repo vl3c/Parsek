@@ -6,3 +6,11 @@ whose far end leaves keeps its base (todo STRUT-GONE-WHEN-ITS-FAR-END-LEAVES).
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
 | PLH-3-placed-part-hold-in-a-loop | operator by the calibration discipline (stock-minimal, `gloops-airshow` + preset `placed-part-hold`; NOT FLOWN) | In a pass of the loop the sensor's ghost is there between its placement (30 s after the launch) and its first sample (150 s): the engine's hold line for the loop, the mesh in the gap | - |
+
+The comparison of drawn ghosts with a calculated flight (`harness/tools/compare_ghost_samples.py`) learned three things:
+
+- A watched ship that landed stands on its place until its next recording begins.
+- A watched ship whose recording ended in orbit flies on along that orbit until its next recording begins; every place of
+  it is calculated (`coast` lines).
+- The game's own height below which the world turns with a body (`turnsBelow`). Without it the speed at a low end was read
+  2 m/s wrong, and the calculated orbit past the end of a recording was another one than the game drew.

@@ -28,6 +28,8 @@ namespace Parsek.Tests.LoopRules
             internal long Frame;
             internal double UT;
             internal string Mission;
+            /// <summary>The recording the camera follows.</summary>
+            internal string Watched;
             internal RouteRuns Route;
             /// <summary>The body each ghost of the frame was read over. The game counts a place from another one than the recording
             /// near an edge of space and on an aimed arc.</summary>
@@ -117,7 +119,7 @@ namespace Parsek.Tests.LoopRules
                     Name = Text(r, "name"), Parent = Text(r, "parent"), Radius = Number(r, "radius"), Mu = Number(r, "mu"), RotationPeriod = Number(r, "day"),
                     InitialRotationDeg = Number(r, "turn0"), TidallyLocked = Number(r, "locked") == 1.0, Soi = Number(r, "soi"), AtmosphereDepth = Number(r, "air"),
                     Sma = Number(r, "sma"), Ecc = Number(r, "ecc"), IncDeg = Number(r, "inc"), LanDeg = Number(r, "lan"), ArgPeDeg = Number(r, "argpe"),
-                    MeanAnomalyAtEpoch = Number(r, "mna"), Epoch = Number(r, "epoch"),
+                    MeanAnomalyAtEpoch = Number(r, "mna"), Epoch = Number(r, "epoch"), TurnsBelow = r.ContainsKey("turnsBelow") ? Number(r, "turnsBelow") : 0.0,
                 });
             }
             return bodies.ToArray();
@@ -178,8 +180,8 @@ namespace Parsek.Tests.LoopRules
                         break;
                     case "f":
                         rewatch = Number(r, "rewatch") == 1.0;
-                        if (Number(r, "all") == 1.0)
-                            Add(r);
+                        if (Number(r, "all") == 1.0 && Add(r) is Moment framed)
+                            framed.Watched = Text(r, "watch");
                         break;
                     case "g" when Text(r, "tree") == tree:
                         Moment of = Add(r);
@@ -323,6 +325,19 @@ namespace Parsek.Tests.LoopRules
                 PutRecorded(line, rec.RecordingId, ut);
                 to.WriteLine(line.End());
             }
+            Coasting(m);
+        }
+
+        // The game flies a watched ship on along the orbit its recording ended on until the next recording of it begins. Which one that
+        // is comes from the product; where the ship is on it does not.
+        private void Coasting(Moment m)
+        {
+            if (m.Watched == null || !recordings.TryGetValue(m.Watched, out Recording rec) || rec.TerminalStateValue != TerminalState.Orbiting || !(m.UT > rec.EndUT)
+                || !RecordedEndOrbit.TryBuild(rec, out OrbitSegment on, out _, out _, world.BridgeBodyOf) || !world.Has(on.bodyName))
+                return;
+            var line = new GhostSampleLog.Line("coast").Put("n", m.Frame).Put("ut", m.UT, "F6").Put("id", rec.RecordingId);
+            Put(line, "", on.bodyName, Ground(world, on.bodyName, world.OrbitPos(on, m.UT), m.UT));
+            to.WriteLine(line.End());
         }
 
         private static GhostSampleLog.Line Line(Moment m, string id, long? cycle, double ut)

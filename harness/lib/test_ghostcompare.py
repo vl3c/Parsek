@@ -403,6 +403,31 @@ class GhostCompareTests(unittest.TestCase):
             self.assertEqual(gc.FAULT, said["verdict"], case)
             self.assertIn("drawn when nothing of it may be", [a["what"] for a in said["said"]], case)
 
+    def coasting(self, told=True, **case):
+        """The same, but it ends in flight and flies on: the calculated coast names every place of it."""
+        first = case.setdefault("a", 32)
+        case.setdefault("b", first + 4)
+        compare = self.run_.compare
+        def told_first():
+            rows = {r["n"]: r for r in self.run_.ghosts(1, SHIP, first, case["b"])}
+            self.run_.e += [{"k": "coast", "n": g["n"], "ut": g["ut"], "id": g["id"], "body": g["body"], "lat": g["lat"], "alt": g["alt"],
+                             "lon": g["lon"] - math.degrees(case.get("off", 0.0) / RADIUS)} for g in rows.values()] if told else []
+            return compare()
+        self.run_.compare = told_first
+        return self.parked(**case)
+
+    def test_a_watched_ship_flies_on_along_its_orbit_between_two_of_its_recordings(self):
+        said = self.coasting()
+        self.assertEqual(gc.OK, said["verdict"], said["said"])
+        self.assertIn("flies on along the orbit its recording ended on until the next one begins", [a["what"] for a in said["said"]])
+
+    def test_but_only_on_that_orbit_while_it_is_watched_and_has_a_next_recording(self):
+        for case in ({"off": 50.0}, {"watched": POD}, {"onward": False}, {"told": False}):
+            self.run_ = Run()
+            said = self.coasting(**case)
+            self.assertEqual(gc.FAULT, said["verdict"], case)
+            self.assertIn("drawn when nothing of it may be", [a["what"] for a in said["said"]], case)
+
     def early(self, fl, off):
         """The ship is drawn in the 3 s before the first recorded moment, ``off`` metres from its start."""
         of = {r["n"]: r["fl"] for r in self.run_.e if r.get("k") == "at"}
