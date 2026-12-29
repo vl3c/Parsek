@@ -1,7 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.IO;
 using System.Linq;
 using Parsek.Logistics;
 using Xunit;
@@ -9,10 +6,10 @@ using Xunit.Abstractions;
 
 namespace Parsek.Tests.LoopRules
 {
+    // A station pushed by up to 5 m/s (docs/dev/route-and-loop-rules.md, "When a station counts as moved"), on whole computed flights.
     [Collection("Sequential")]
     public class PushedStationTests : IDisposable
     {
-        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private readonly ITestOutputHelper output;
         private LoopWorld world;
 
@@ -58,6 +55,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-ground-ike-station", true)]
         [InlineData("kerbin-ground-duna-station-base", true)]
         [InlineData("kerbin-duna-station-and-back", false)]
+        [InlineData("kerbin-ike-tilted-station-and-back", false)]
+        [InlineData("kerbin-station-minmus-station-ground-and-back", false)]
         public void APushOf5MetersPerSecond_StopsNothingAndIsFollowed(string name, bool route)
         {
             LoopFlight f = Pushed(name, route, 5.0, across: false);
@@ -89,45 +88,28 @@ namespace Parsek.Tests.LoopRules
             Assert.True(RouteStationOrbitGate.TryGetHold(f.Route, out _, out _, out _));
         }
 
-        [Fact]
-        public void Scan()
+        // Launches between planets and to a moon time one dock of each stay. Over a long one the pushed station gains so much that no
+        // coast joins the flown path from it, so a loop flies to the station as recorded, whole; a route's ship is drawn at the real one.
+        [Theory]
+        [InlineData("mun-minmus-stations-and-home")]
+        [InlineData("mun-station-base-station-home")]
+        public void ALoopWithALongStayAtAPushedStation_FliesToTheRecordedOne(string name)
         {
-            string of = Environment.GetEnvironmentVariable("PUSH_SCAN");
-            if (string.IsNullOrEmpty(of))
-                return;
-            double size = double.Parse(Environment.GetEnvironmentVariable("PUSH_MS") ?? "5", IC);
-            using (var w = new StreamWriter(Environment.GetEnvironmentVariable("PUSH_OUT")) { AutoFlush = true })
-                foreach (string name in of.Split(','))
-                    foreach (bool route in new[] { false, true })
-                        foreach (string kind in (Environment.GetEnvironmentVariable("PUSH_KINDS") ?? "none,ahead,back,out,across").Split(','))
-                        {
-                            LoopFlight.ResetProduct();
-                            world.Dispose();
-                            world = LoopWorld.Stock();
-                            try
-                            {
-                                LoopFlight f = ForgedFlights.Play(world, name, route);
-                                if (f.Refusal != null) { w.WriteLine(name + " route=" + route + " REFUSED " + f.Refusal); break; }
-                                foreach (uint pid in world.StationPids.ToList())
-                                {
-                                    if (world.StationOnSurface(pid)) continue;
-                                    OrbitSegment o = world.StationOrbit(pid);
-                                    double v = Math.Sqrt(world[o.bodyName].gravParameter / o.semiMajorAxis), dv = size * Math.Min(1.0, 0.01 * v);
-                                    if (kind != "none")
-                                        world.BurnStation(pid, f.NowUT, kind == "ahead" ? dv : kind == "back" ? -dv : 0.0, kind == "out" ? dv : 0.0, kind == "across" ? dv : 0.0);
-                                }
-                                LoopFlight.ForgetBuilds();
-                                f.Rebuild();
-                                string held = route && RouteStationOrbitGate.TryGetHold(f.Route, out string why, out _, out _) ? "HELD " + why : "";
-                                if (Environment.GetEnvironmentVariable("PUSH_LOG") != null)
-                                    ParsekLog.TestSinkForTesting = l => w.WriteLine("    # " + l);
-                                if (Environment.GetEnvironmentVariable("PUSH_LOG") != null) { ParsekLog.VerboseOverrideForTesting = true; LoopFlight.ForgetBuilds(); f.Rebuild(); }
-                                AuditResult a = f.Refusal != null ? null : RuleAudit.Run(f, 4);
-                                w.WriteLine(string.Format(IC, "{0} {1} {2}: {3}{4} n={5} dock={6:F1} undock={7:F1} jump={8:F1} spacing={9:F0} lad={10}" + (Environment.GetEnvironmentVariable("PUSH_LOG") != null ? "\n" + a?.Table() : ""), name, route ? "route" : "loop", kind, held, f.Refusal,
-                                    a?.Launches.Count, a?.Worst(LoopEventKind.Dock), a?.Worst(LoopEventKind.Undock), a?.WorstJump, a?.LongestSpacing, f.Unit.RelaunchSchedule?.LadderGrid?.GetType().Name));
-                            }
-                            catch (Exception e) { w.WriteLine(name + " " + route + " " + kind + " THROWS " + e.Message.Split('\n')[0]); }
-                        }
+            LoopFlight f = Pushed(name, false, 5.0, across: false);
+            Assert.NotEmpty(StationsAsFlown.ReadAsRecorded(f.Mission.Id) ?? new uint[0]);
+            AuditResult a = RuleAudit.Run(f, 2);
+            output.WriteLine(a.Table());
+            Assert.Equal(2, a.Launches.Count);
+            Assert.InRange(a.WorstJump, 0.0, 5.0);
+        }
+
+        // The same loop with its stations left alone meets the real ones.
+        [Fact]
+        public void ALoopWithALongStayAtAStationLeftAlone_MeetsTheRealOne()
+        {
+            LoopFlight f = Pushed("mun-station-base-station-home", false, 0.0, across: false);
+            Assert.Null(StationsAsFlown.ReadAsRecorded(f.Mission.Id));
+            Assert.InRange(RuleAudit.Run(f, 2).Worst(LoopEventKind.Dock), 0.0, 5.0);
         }
     }
 }

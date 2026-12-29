@@ -755,7 +755,8 @@ namespace Parsek
                 }
                 // Launches between planets and to a moon time one dock of each stay; what a pushed station gains by the undock moves nothing.
                 if (settings.ReadsStationsAsFlown && !timing.LeavesDriftingStations && launch.TourDocks == null
-                    && (launch.Reaim.HasValue || launch.RelaunchSchedule?.LadderGrid is MoonMeeting) && StationsAsFlown.DriftsAway(bodyInfo))
+                    && (launch.Reaim.HasValue || launch.RelaunchSchedule?.LadderGrid is MoonMeeting || launch.RelaunchSchedule?.LadderGrid is MoonTurn)
+                    && StationsAsFlown.DriftsAway(bodyInfo))
                     return TryBuildMissionUnit(
                         mission, trees, committed, indexById, autoLoopIntervalSeconds, realBodies, transitedBodyRotationMode,
                         forceFaithful, dockGraph, allMissions, supersedes, timing.LeavingDriftingStations(), out unit, out memberArray);
