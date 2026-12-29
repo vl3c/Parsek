@@ -1,0 +1,20 @@
+using static Parsek.Tests.LoopRules.MatrixRow;
+
+namespace Parsek.Tests.LoopRules
+{
+    public partial class ForgedMatrixTests
+    {
+        // The flights of ForgedFlights.StationFirst.cs. A route that delivers to the first station alone ends there.
+        private static readonly MatrixRow[] StationFirstRows =
+        {
+            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-station-mun-ground-same-station").Meets(),
+            Row(Situations.GroundToStation, Route, "kerbin-station-mun-ground-same-station").Meets(),
+            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-station-mun-ground-same-station-and-another").Meets(),
+            Row(Situations.PlanetToOwnMoon, Route, "kerbin-station-mun-ground-same-station-and-another").Meets(),
+            Row(Situations.FitsNoRule, Loop, "kerbin-station-duna-ground-and-back").Meets(),
+            Row(Situations.GroundToStation, Route, "kerbin-station-duna-ground-and-back").Meets(),
+            Row(Situations.FitsNoRule, Loop, "kerbin-station-duna-ground-kerbin-second-station").Meets(),
+            Row(Situations.FitsNoRule, Route, "kerbin-station-duna-ground-kerbin-second-station").Meets(),
+        };
+    }
+}

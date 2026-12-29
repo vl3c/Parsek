@@ -47,7 +47,8 @@ namespace Parsek
         }
     }
 
-    /// <summary>One station stop of a trip: every dock in a row with one station.</summary>
+    /// <summary>One station stop of a trip: every dock in a row with one station, but for one after a flight to another
+    /// body.</summary>
     internal sealed class MissionTripStop
     {
         public MissionTripStation Station;
@@ -131,6 +132,17 @@ namespace Parsek
             {
                 int d = DestinationIndex;
                 return d < 0 ? -1 : NextInSpace(d + 1, Stops[d].Station);
+            }
+        }
+
+        /// <summary>The stop the ship makes when it comes back to the destination from another body with no other station
+        /// between; -1 without one.</summary>
+        public int BackAtDestinationIndex
+        {
+            get
+            {
+                int d = DestinationIndex;
+                return d < 0 || NextStationIndex >= 0 ? -1 : Stops.FindIndex(d + 1, s => !s.OnGround && ReferenceEquals(s.Station, Stops[d].Station));
             }
         }
 

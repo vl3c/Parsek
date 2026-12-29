@@ -501,7 +501,7 @@ namespace Parsek
             // not read it.
             MissionTrip readTrip = bodyInfo != null
                 && (!SuppressLogging || (settings.UsesTripStations && (TripTiming.KnowsItsStations(mission) || HasDock(tree, orUndock: true))))
-                ? TripTiming.Read(mission, tree, memberWindowByIndex, committed)
+                ? TripTiming.Read(mission, tree, memberWindowByIndex, committed, settings.MeetsAStationAgain)
                 : null;
             string tripRefusal = null;
             MissionTrip trip = TripTiming.KnowsItsStations(mission) ? TripTiming.Deciding(mission, readTrip)

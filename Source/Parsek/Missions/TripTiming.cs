@@ -45,11 +45,11 @@ namespace Parsek
         internal static MissionTrip Read(
             Mission mission, RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
-            IReadOnlyList<Recording> committed)
+            IReadOnlyList<Recording> committed, bool partsDocksBack = true)
         {
             try
             {
-                return MissionTripReader.Read(tree, memberWindows, committed);
+                return MissionTripReader.Read(tree, memberWindows, committed, partsDocksBack);
             }
             catch (Exception ex)
             {
