@@ -42,6 +42,19 @@ Astronaut Complex the refusal `Flown in 'X' until <date>, blocked by timeline.` 
 is home has a live dismiss button. One who is aboard a ship reads `Aboard a ship, blocked by
 timeline.` No new window, dialog, message or control.
 
+SURFACE CHANGE 2026-12-29, the period of a looped mission (owner, todo DESIGN-REVIEW-2026-12-23,
+`docs/parsek-missions-design.md` 9): no new control, no new width. The period slot of the loop row shows
+the time between two launches, off the same launches as the countdown. A locked one reads `~10d` where it
+read one turn of the planet (`~6h`). The value field reads the flown time with its unit where that is not
+the player's own number (`10m`; the field's side padding is 1 px and 0 for it), in amber only when he set
+another one, and `-` on `auto` with the loop off. The hover on the unit button: `Auto: one ship flies after
+the other, a launch about every 10m 12s.`, `No period set: ...` for the 10 seconds a mission starts with,
+`A launch every 44s, not the shorter period you set: at most 20 ships of a loop fly at once.` and `A launch
+about every 2d 3h, not the period you set: each waits until the flight lines up again.` (they replace `Auto
+period - inherited from Settings > Looping.` and `Period raised to fit the overlap cap - ...`). `Auto-launch
+every` in Settings hovers `Loop period of single recordings set to auto. Shorter = overlap.` (it said
+`missions`).
+
 SURFACE CHANGE 2026-12-29, an unknown span in the Mission Profile (owner, todo DESIGN-REVIEW-2026-12-23,
 `docs/dev/design-mission-profile.md` 2.4): wording only. The hover of an `In space` row gives its reason
 once: `In space: 8m 20s, orbit unknown.`, without the sentence `No rule named this span: orbit unknown.`
@@ -1146,7 +1159,8 @@ Warp's right edge. The line reads
 `Loop [x] every [10] [sec]`. A locked period (phase-locked or re-aim) is one value-only label
 of the period slot (`Loop [x] every ~13d-19d`); its qualifier (`Mun window, varies`,
 `Kerbin rot`) and the locked-state sentence ride its hover
-(`MissionPresentation.BuildLockedPeriodTooltip`). Every control is fixed-width, has zero
+(`MissionPresentation.BuildLockedPeriodTooltip`). Both show the real time between two launches while
+the mission loops (`MissionPresentation.LoopPeriodState`). Every control is fixed-width, has zero
 horizontal margin and is centred on its 22 px line (the checkbox, field and unit button each in
 a 22 px centring slot), so nothing moves between looping off and on, Auto and manual, or
 locked. `Warp to...` draws in every Advanced state and is greyed with its reason when it

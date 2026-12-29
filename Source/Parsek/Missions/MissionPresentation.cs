@@ -158,13 +158,21 @@ namespace Parsek
         internal const string MissionSummaryTooltip =
             "Mission span, duration, vessel and crew counts, how it ended, and the next launch.";
 
-        // The four loop-period cell states (T1.5): one line naming the state the cell is in.
+        // The loop-period cell's states (T1.5): one line naming the state the cell is in.
         internal const string PeriodTooltipLoopOff =
             "Loop off - the stored period is shown but nothing relaunches.";
+        internal const string PeriodTooltipAutoLoopOff =
+            "Loop off - on auto, one ship will fly after the other.";
+        // {0} is the time between two launches. Auto and the 10 s a mission is made with ask for no
+        // copies, so neither reads Settings > Looping: that is for loops of single recordings.
         internal const string PeriodTooltipAuto =
-            "Auto period - inherited from Settings > Looping.";
-        internal const string PeriodTooltipClamped =
-            "Period raised to fit the overlap cap - the mission is longer than the period you asked for.";
+            "Auto: one ship flies after the other, a launch about every {0}.";
+        internal const string PeriodTooltipNotSet =
+            "No period set: one ship flies after the other, a launch about every {0}.";
+        internal const string PeriodTooltipCapped =
+            "A launch every {0}, not the shorter period you set: at most {1} ships of a loop fly at once.";
+        internal const string PeriodTooltipLinesUp =
+            "A launch about every {0}, not the period you set: each waits until the flight lines up again.";
         internal const string PeriodTooltipLocked =
             "Period locked to the launch / transfer window - set by physics, not editable.";
 
@@ -943,24 +951,64 @@ namespace Parsek
 
         // ===================== T1.5 - the state tooltips =====================
 
+        /// <summary>What the editable loop-period cell shows.</summary>
+        internal enum LoopPeriodState
+        {
+            /// <summary>Nothing launches: the period the player set, for later.</summary>
+            LoopOff,
+            /// <summary>The period the player set, which is the one flown.</summary>
+            AsSet,
+            /// <summary>The time between two launches of a loop whose period nobody set.</summary>
+            OneAfterOther,
+            /// <summary>The flown time, longer than the set one: more ships than allowed would be up at once.</summary>
+            Capped,
+            /// <summary>The flown time, not the set one: each launch waits for its place.</summary>
+            LinesUp,
+        }
+
         /// <summary>
-        /// The one-line state name for the loop-period cell (T1.5): which of its states the
-        /// player is looking at. Pure.
-        /// <para>The <c>locked</c> parameter is gone (2026-09-11): the only production call
-        /// site passed literal <c>false</c>, so the <see cref="PeriodTooltipLocked"/> branch
-        /// here could never fire. That constant is NOT dead - a route-owned mission's
-        /// period renders as the label "locked" carrying it directly
-        /// (<c>UI/MissionsWindowUI.cs:4046</c>), which is a different control from the
-        /// unit button this tooltip is attached to.</para>
+        /// Which one it is, from the time between two launches the countdown beside it counts
+        /// (<paramref name="flownSeconds"/>, NaN with no launch known). Pure.
         /// </summary>
-        internal static string BuildPeriodStateTooltip(
-            bool loopEnabled, bool auto, bool raisedByOverlapCap)
+        internal static LoopPeriodState ResolveLoopPeriodState(
+            bool loopEnabled, bool nobodySetIt, double setSeconds, double flownSeconds, bool overlapsItself)
         {
             if (!loopEnabled)
-                return PeriodTooltipLoopOff;
-            if (raisedByOverlapCap)
-                return PeriodTooltipClamped;
-            return auto ? PeriodTooltipAuto : null;
+                return LoopPeriodState.LoopOff;
+            if (double.IsNaN(flownSeconds) || double.IsInfinity(flownSeconds) || flownSeconds <= 0.0)
+                return LoopPeriodState.AsSet;
+            if (nobodySetIt && !overlapsItself)
+                return LoopPeriodState.OneAfterOther;
+            if (!nobodySetIt && System.Math.Abs(flownSeconds - setSeconds) < 0.5)
+                return LoopPeriodState.AsSet;
+            return overlapsItself ? LoopPeriodState.Capped : LoopPeriodState.LinesUp;
+        }
+
+        /// <summary>True when the player set a period and another one is flown (the cell's amber). Pure.</summary>
+        internal static bool IsNotThePeriodSet(LoopPeriodState state)
+            => state == LoopPeriodState.Capped || state == LoopPeriodState.LinesUp;
+
+        /// <summary>True when the cell shows the flown time, not the period the player set. Pure.</summary>
+        internal static bool ShowsTheFlownTime(LoopPeriodState state)
+            => state == LoopPeriodState.OneAfterOther || IsNotThePeriodSet(state);
+
+        /// <summary>The hover of the cell's unit button: what the period beside it is, with the flown time
+        /// spelled out (<paramref name="flownText"/>); null for the one the player set. Pure.</summary>
+        internal static string BuildPeriodStateTooltip(LoopPeriodState state, bool auto, string flownText)
+        {
+            switch (state)
+            {
+                case LoopPeriodState.LoopOff:
+                    return auto ? PeriodTooltipAutoLoopOff : PeriodTooltipLoopOff;
+                case LoopPeriodState.OneAfterOther:
+                    return string.Format(auto ? PeriodTooltipAuto : PeriodTooltipNotSet, flownText);
+                case LoopPeriodState.Capped:
+                    return string.Format(PeriodTooltipCapped, flownText, GhostPlayback.MaxOverlapMissionInstances);
+                case LoopPeriodState.LinesUp:
+                    return string.Format(PeriodTooltipLinesUp, flownText);
+                default:
+                    return null;
+            }
         }
 
         /// <summary>

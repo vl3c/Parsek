@@ -40,10 +40,10 @@ namespace Parsek
                 KeptGUILayout.Size(LoopCellWidth, LoopCellHeight));
             DrawMissionLoopToggle(mission, missionRouteBound, bindingRoute);
             // Periodicity (the Phase-1 / Tier-1 solution) is computed once per mission by
-            // the draw loop and passed in; the period cell shows the faithful period P
+            // the draw loop and passed in; the period cell shows the time between two launches
             // (value only, basis on hover) when phase-locked, otherwise a period EDITOR (a
             // value field plus a unit-cycling button).
-            DrawMissionLoopPeriodCell(mission, view, periodicity);
+            DrawMissionLoopPeriodCell(mission, periodicity);
             GUILayout.EndHorizontal();
         }
 
@@ -294,8 +294,7 @@ namespace Parsek
         // loop-time helpers so the parse/format/convert rules stay identical. Commit on
         // text change: parse via TryParseLoopInput, reject negatives, clamp below
         // MinCycleDuration (same contract as RecordingsTableUI.CommitLoopPeriodEdit).
-        private void DrawMissionLoopPeriodCell(
-            Mission mission, MissionThroughLineView view, MissionPeriodicityDisplay periodicity)
+        private void DrawMissionLoopPeriodCell(Mission mission, MissionPeriodicityDisplay periodicity)
         {
             // The period fills the period slot at the end of the loop row (see
             // LoopGridColumnBWidth): value field + gap + unit button == LoopPeriodSlotWidth, so
@@ -319,9 +318,9 @@ namespace Parsek
 
             // Phase-locked + constrained (supported, P != MinCycleDuration): the cadence is
             // determined by physics (quantized to a multiple of P), not freely editable, so show the
-            // faithful period P + its basis label ("~6h (Kerbin rot)" / "~1.6d (Mun window)") as a
-            // read-only tinted cell instead of the raw overlap-cap cadence. The unit button is
-            // dropped here (the value is a fixed physical period, not a user-typed value in a unit).
+            // time between two launches + what they wait for ("~10d (Kerbin rot)" / "~1.6d (Mun
+            // window)") as a read-only tinted cell. The unit button is dropped here (the value is no
+            // user-typed value in a unit).
             // An unconstrained (continuous) or unsupported (not-aligned) config falls through to the
             // normal editable cell below. End any stale edit focus on this field first.
             if (enabled && periodicity.IsTimedByNature)
@@ -330,28 +329,26 @@ namespace Parsek
                     loopPeriodFocusedMissionId = null;
                 // Re-aim takes precedence: a cross-parent transfer relaunches on the (fixed) synodic
                 // cadence, shown read-only like a phase-locked period. Zero-drift scheduled units show a
-                // "varies" interval; otherwise the fixed faithful period P + basis.
+                // "varies" interval; otherwise the even one + basis.
                 // The cell shows the VALUE only ("~13d-19d", "~6h", "~2.1y"); the full display
                 // with its qualifier ("~13d-19d (Mun window, varies)") and the locked-state
                 // sentence ride the hover (owner decision 2026-09-30: the value alone keeps the
                 // loop grid narrow, so the mission summary keeps its width).
                 bool evenWindows = periodicity.IsReaim && !periodicity.IsScheduled;
                 string lockedFull = evenWindows
-                    ? BuildReaimPeriodCellDisplay(periodicity.ReaimSynodicSeconds, periodicity.ReaimTargetBody)
+                    ? BuildReaimPeriodCellDisplay(periodicity.LaunchEverySeconds, periodicity.ReaimTargetBody)
                     : periodicity.IsScheduled
                         ? BuildScheduledPeriodCellDisplay(
                             periodicity.ScheduledMinIntervalSeconds,
                             periodicity.ScheduledMaxIntervalSeconds, periodicity.DominantKind,
                             periodicity.IsReaim ? null : periodicity.DominantBodyName)
                         : BuildPeriodCellDisplay(
-                            periodicity.Solution.P, periodicity.DominantKind, periodicity.DominantBodyName);
-                string locked = evenWindows
-                    ? FormatPeriodCompact(periodicity.ReaimSynodicSeconds)
-                    : periodicity.IsScheduled
-                        ? FormatScheduledIntervalRange(
-                            periodicity.ScheduledMinIntervalSeconds,
-                            periodicity.ScheduledMaxIntervalSeconds)
-                        : FormatPeriodCompact(periodicity.Solution.P);
+                            periodicity.LaunchEverySeconds, periodicity.DominantKind, periodicity.DominantBodyName);
+                string locked = periodicity.IsScheduled
+                    ? FormatScheduledIntervalRange(
+                        periodicity.ScheduledMinIntervalSeconds,
+                        periodicity.ScheduledMaxIntervalSeconds)
+                    : FormatPeriodCompact(periodicity.LaunchEverySeconds);
                 GUI.enabled = false;
                 Color prevLocked = GUI.contentColor;
                 GUI.contentColor = LoopPeriodClampColor;
@@ -368,67 +365,42 @@ namespace Parsek
             else
             {
 
-            // The EFFECTIVE launch cadence: the requested period (manual value, or the global
-            // auto-loop interval for Auto) raised by the overlap cap to keep ceil(span/cadence)
-            // within MaxOverlapMissionInstances. When the period is short relative to the mission
-            // span this is larger than what was typed, so the cell shows what is actually running
-            // (e.g. a 10 s period on a 15-min mission runs at ~44 s). Tinted when raised.
-            var settings = ParsekSettings.Current;
-            double requestedSeconds = auto
-                ? (settings != null ? settings.autoLoopIntervalSeconds : LoopTiming.DefaultLoopIntervalSeconds)
-                : mission.LoopIntervalSeconds;
-            // [ERS-exempt] reason: span uses the RAW committed list to match MissionLoopUnitBuilder
-            // (which keys members by committed RecordingId), so the displayed effective cadence
-            // equals what actually runs. Display-only; file allowlisted (see watch button).
-            double span = MissionSpanSeconds(view, mission, RecordingStore.CommittedRecordings);
-            double effectiveSeconds = span > 0
-                ? GhostPlaybackLogic.ComputeEffectiveLaunchCadence(
-                    requestedSeconds, span, GhostPlayback.MaxOverlapMissionInstances)
-                : System.Math.Max(requestedSeconds, LoopTiming.MinCycleDuration);
-            bool clamped = effectiveSeconds > requestedSeconds + 1e-6;
-            // Only surface the capped value when the mission is actually looping (a cadence is
-            // only "running" then); a greyed-off cell shows the configured value as typed.
-            bool showEffective = clamped && enabled;
+            // The value is the time between two launches, off the loop the countdown beside it reads:
+            // a loop whose period nobody set flies one ship after the other, whatever Settings >
+            // Looping says (that is for loops of single recordings). Tinted when it is not what the
+            // player set. While nothing launches it is the period he set.
+            MissionPresentation.LoopPeriodState state = MissionPresentation.ResolveLoopPeriodState(
+                enabled, MissionLoopUnitBuilder.IsUntouchedInterval(mission), mission.LoopIntervalSeconds,
+                periodicity.LaunchEverySeconds, periodicity.OverlapsItself);
+            string shownText = LoopPeriodCellText(state, auto,
+                ParsekUI.FormatStoredLoopSeconds(mission.LoopIntervalSeconds, mission.LoopTimeUnit),
+                periodicity.LaunchEverySeconds);
+            bool notAsSet = MissionPresentation.IsNotThePeriodSet(state);
 
             if (auto)
             {
-                // Auto mode: the value is inherited from Settings > Looping (and then capped by
-                // the span). Show the EFFECTIVE cadence in the global display unit plus a unit
-                // suffix (the unit button reads "auto", so the suffix gives the real unit). The
-                // field is non-editable.
-                var globalDisplayUnit = settings != null ? settings.AutoLoopDisplayUnit : LoopTimeUnit.Sec;
-                double autoShown = showEffective ? effectiveSeconds : requestedSeconds;
-                string autoText = ParsekUI.FormatLoopValue(
-                        ParsekUI.ConvertFromSeconds(autoShown, globalDisplayUnit), globalDisplayUnit)
-                    + RecordingsTableUI.UnitSuffix(globalDisplayUnit);
                 // A non-editable field cannot be the one being edited; drop any stale edit focus.
                 if (loopPeriodFocusedMissionId == mission.Id)
                     loopPeriodFocusedMissionId = null;
                 GUI.enabled = false;
                 Color prevAuto = GUI.contentColor;
-                if (showEffective) GUI.contentColor = LoopPeriodClampColor;
+                if (notAsSet) GUI.contentColor = LoopPeriodClampColor;
                 BeginLoopCellSlot(valueW);
-                GUILayout.TextField(autoText, loopCellFieldStyle, KeptGUILayout.Width(valueW));
+                GUILayout.TextField(shownText, loopCellFieldStyle, KeptGUILayout.Width(valueW));
                 EndLoopCellSlot();
                 GUI.contentColor = prevAuto;
                 GUI.enabled = true;
             }
             else if (loopPeriodFocusedMissionId != mission.Id)
             {
-                // Manual mode, NOT editing this field: show the EFFECTIVE (capped) cadence (or the
-                // raw stored value), and begin editing when the field gains keyboard focus (seeding
+                // Manual mode, NOT editing this field: show the flown time (or the raw stored
+                // value), and begin editing when the field gains keyboard focus (seeding
                 // the buffer from the raw stored value). Commit happens on Enter / click-away, not
                 // on every keystroke, so it does not rely on per-frame focus detection.
-                string shownText = showEffective
-                    ? ParsekUI.FormatLoopValue(
-                        ParsekUI.ConvertFromSeconds(effectiveSeconds, mission.LoopTimeUnit), mission.LoopTimeUnit)
-                    : ParsekUI.FormatLoopValue(
-                        ParsekUI.ConvertFromSeconds(mission.LoopIntervalSeconds, mission.LoopTimeUnit), mission.LoopTimeUnit);
-
                 GUI.enabled = enabled && !rewatchLocked;
                 GUI.SetNextControlName(controlName);
                 Color prevManual = GUI.contentColor;
-                if (showEffective) GUI.contentColor = LoopPeriodClampColor;
+                if (notAsSet) GUI.contentColor = LoopPeriodClampColor;
                 BeginLoopCellSlot(valueW);
                 GUILayout.TextField(shownText, loopCellFieldStyle, KeptGUILayout.Width(valueW));
                 GUI.contentColor = prevManual;
@@ -472,11 +444,11 @@ namespace Parsek
 
             GUILayout.Space(LoopPeriodGap);
             GUI.enabled = enabled && !rewatchLocked;
-            // T1.5: the unit button carries the cell's STATE tooltip (loop off / auto / raised by
-            // the overlap cap) - a GUILayout.TextField takes no GUIContent, so the adjacent button
+            // T1.5: the unit button carries the cell's STATE tooltip (loop off / nobody set it / not
+            // the one set) - a GUILayout.TextField takes no GUIContent, so the adjacent button
             // is where a hover can explain the field beside it.
-            string periodStateTooltip = MissionPresentation.BuildPeriodStateTooltip(
-                enabled, auto, showEffective) ?? string.Empty;
+            string periodStateTooltip = LoopPeriodCellTooltip(
+                state, auto, periodicity.LaunchEverySeconds) ?? string.Empty;
             bool unitButtonEnabled = GUI.enabled;
             BeginLoopCellSlot(unitBtnW);
             bool unitButtonClicked = GUILayout.Button(

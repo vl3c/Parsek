@@ -2996,6 +2996,30 @@ namespace Parsek.Tests
                 l.Contains("zeroDrift=no"));
         }
 
+        // catches: the period beside a flight that waits for the ground naming the 6 h turn it waits for,
+        // while the countdown goes from one launch to the next, 10 days later (or every 2 days as set).
+        [Theory]
+        [InlineData(LoopTimeUnit.Auto, 0.0, 10)]
+        [InlineData(LoopTimeUnit.Sec, LoopTiming.UntouchedLoopIntervalSentinel, 10)]
+        [InlineData(LoopTimeUnit.Hour, 11 * 3600.0, 2)]
+        public void TheShownPeriod_OfAWaitingLoop_IsTheTimeBetweenTwoLaunches(LoopTimeUnit unitOfMission, double interval, int turns)
+        {
+            var surface = SurfaceLeg("s", 1000, 1100, "Kerbin");
+            var orbit = OrbitLeg("o", 1100, 1000 + 9.5 * KerbinRotation, "Kerbin");
+            surface.ChainId = "C"; surface.ChainIndex = 0;
+            orbit.ChainId = "C"; orbit.ChainIndex = 1;
+            var tree = TreeOf("t", surface, orbit);
+            var set = MissionLoopUnitBuilder.Build(
+                new[] { LoopMissionFor("t", 1000.0 + 20 * KerbinRotation, unitOfMission, interval) }, new[] { tree },
+                new List<Recording>(tree.Recordings.Values), 30.0, StockFake());
+
+            Assert.True(set.TryGetUnitForMember(0, out var unit));
+            double first = MissionsWindowUI.ComputeNextRelaunchUT(set, unit, unit.PhaseAnchorUT + 1.0);
+            double second = MissionsWindowUI.ComputeNextRelaunchUT(set, unit, first + 1.0);
+            Assert.Equal(turns * KerbinRotation, second - first, 3);
+            Assert.Equal(second - first, MissionsWindowUI.LaunchIntervalSeconds(set, unit), 3);
+        }
+
         private static GhostPlaybackLogic.LoopUnit BuildWithStayCuts(
             RecordingTree tree, double anchorUT, IBodyInfo bodies, params GhostPlaybackLogic.LoopCut[] cuts)
             => BuildWithStayCuts(tree, anchorUT, bodies, 0, cuts);
