@@ -1242,24 +1242,28 @@ namespace Parsek.InGameTests
                 state.partTree = GhostVisualBuilder.BuildPartSubtreeMap(snapshot);
                 state.SetDecoupleSnapshot(snapshot);
                 state.logicalPartIds = GhostVisualBuilder.BuildSnapshotPartIdSet(snapshot);
+                // A ghost is built switched off; the engine switches it on where it places it.
+                state.ghost.SetActive(true);
                 GhostPlaybackLogic.RefreshCompoundPartVisibility(state);
                 InGameAssert.IsTrue(state.compoundPartInfos != null && state.compoundPartInfos.Count == 1, "one strut on the ghost");
                 CompoundPartGhostInfo info = state.compoundPartInfos[0];
                 InGameAssert.IsTrue(info.linkPieces.Count >= 2, "the line and the far anchor are found: " + info.linkPieces.Count);
                 string Shown() => (info.partTransform.gameObject.activeInHierarchy ? "base" : "no base")
                     + " " + info.linkPieces.FindAll(x => x.activeSelf).Count + " of " + info.linkPieces.Count;
+                void Expect(string expected, string when)
+                    => InGameAssert.AreEqual(expected, Shown(), when + ": expected " + expected + ", drawn " + Shown());
                 string whole = "base " + info.linkPieces.Count + " of " + info.linkPieces.Count;
 
                 ModPartModuleGhostTests.Play(rec, state, t0 + 50.0);
-                InGameAssert.AreEqual(whole, Shown(), "while both ends are there");
+                Expect(whole, "while both ends are there");
                 ModPartModuleGhostTests.Play(rec, state, t0 + 101.0);
-                InGameAssert.AreEqual("base 0 of " + info.linkPieces.Count, Shown(), "after its far end left");
+                Expect("base 0 of " + info.linkPieces.Count, "after its far end left");
 
                 // A loop's next pass: the same steps the engine takes for a ghost it uses again.
                 GhostPlaybackLogic.ReactivateGhostPartHierarchyForLoopRewind(state);
                 state.logicalPartIds = GhostVisualBuilder.BuildSnapshotPartIdSet(snapshot);
                 GhostPlaybackLogic.RefreshCompoundPartVisibility(state);
-                InGameAssert.AreEqual(whole, Shown(), "at the start of the next pass");
+                Expect(whole, "at the start of the next pass");
             });
         }
 
