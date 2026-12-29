@@ -70,8 +70,8 @@ namespace Parsek
                 var hitch = new HitchGhostInfo { part = part, parentEnd = parentEnd };
                 FindHitchMeshes(prefab, module, hitch);
                 ConfigNode savedModule = FindSavedModule(node, HitchBend.ModuleName, 0);
-                Vector3 savedBend = SavedBend(savedModule, parentEnd);
-                hitch.otherEnd = HitchBend.ToRotation(SavedBend(savedModule, 1 - parentEnd));
+                Vector3 savedBend = BendOf(savedModule, parentEnd);
+                hitch.otherEnd = HitchBend.ToRotation(BendOf(savedModule, 1 - parentEnd));
                 hitch.bend = savedBend;
                 bool swings = false;
                 for (int c = 0; turns != null && c < HitchBend.Channels; c++)
@@ -90,7 +90,7 @@ namespace Parsek
             }
         }
 
-        private static Vector3 SavedBend(ConfigNode module, int end)
+        private static Vector3 BendOf(ConfigNode module, int end)
             => TryParseQuaternion(module?.GetValue(HitchBend.BendFields[end]), out Quaternion saved)
                 ? HitchBend.ToVector(saved) : Vector3.zero;
 
