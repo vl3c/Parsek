@@ -1580,10 +1580,14 @@ Per family:
   real fairing at the full-ablator char (0.85 of its texture, the top face 153k to 161k px) in some
   runs and plain in others, while the ghost honours the exclusion every time. Before the real
   renderers are read (both preparation branches), every real mesh renderer (the set the capture
-  records) outside a colour changer's
-  list whose property block holds exactly that module's current colour (the value `Part.mpb`
-  holds) and whose material's own value differs gets the property set back to its material's
-  value, the look the module's own filter gives; the case carries `colorchanger-leak-repaired:<n>`
+  records) whose property block holds exactly the colour `Part.mpb` holds gets the colour it is
+  due when that is another: its material's own when no colour changer lists it, the listing
+  module's own last colour when one does (`Due`). A renderer two modules list is left
+  alone, and so are the module's own when the part has no other. The
+  owner matters on a part with two lamps: with KSPCommunityFixes a module writes only while its
+  ramp moves, so `Part.mpb` holds the lamp switched last, and the first version, which asked each
+  module about every renderer outside its own list, took the lit cabin windows of a Feline rover
+  for a leak of its headlights and blacked out the real side (PP-125 `2026-12-28_2301`). The case carries `colorchanger-leak-repaired:<n>`
   (report-only) and one Info line names the renderers.
 - Slots: a deployed part reaches past its stowed bounds and the slot plan reads stowed bounds, so
   an orbit state wave uses every other slot (up to 4 cases, 80 m apart, 60 m or more from the host).
