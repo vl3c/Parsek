@@ -171,9 +171,10 @@ namespace Parsek
             }
 
             // A moment left out between the last sample and a recorded orbit. One between recorded points stays
-            // theirs here, as the whole orbit does.
+            // theirs here, as the whole orbit does; before the first one the recording holds nothing else.
             if (bodyStateLookup != null
-                && rec.Points != null && rec.Points.Count > 0 && targetUT > rec.Points[rec.Points.Count - 1].ut
+                && rec.Points != null && rec.Points.Count > 0
+                && (targetUT > rec.Points[rec.Points.Count - 1].ut || targetUT < rec.Points[0].ut)
                 && OrbitAcrossShortHole.TryFind(rec, targetUT, out OrbitSegment acrossHole, out _, out int acrossHoleSection))
             {
                 OrbitAcrossShortHole.LogDrawn("KSCGhost", rec.RecordingId, rec.TrackSections, acrossHoleSection, acrossHole, targetUT);

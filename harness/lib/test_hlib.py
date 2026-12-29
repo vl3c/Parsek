@@ -5911,6 +5911,10 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # are isolated-only and the ordinary ceiling is zero. A two-cell pass by
         # construction (no run-time skip on this host), so it is pinned whole.
         "EVS-1-easy-vessel-switch-clicks": ("EasyVesselSwitch", 2),
+        # Three small replay faults on `eva2-lko-crewed`: three FLIGHT cells, one of them
+        # isolated-only (it records, warps and lowers the flown ship). No run-time skip on
+        # this host, so it is pinned whole. Authored 2026-12-29, never flown.
+        "H80-small-replay-faults": ("SmallReplayFaults", 3),
     }
 
     # Members whose category is only PARTLY batch-disabled, i.e. the ordinary path
@@ -5950,6 +5954,8 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
                                  # OSC-1: ordinary 2 of the 4 OrbitSpawnClearance
                                  # cells, isolated 4 (the rock and live-lookup cells).
                                  "OSC-1-orbit-spawn-clearance-lko",
+                                 # H80: ordinary 2 of its 3 cells, isolated 3.
+                                 "H80-small-replay-faults",
                                  # HV-1: H38's host and category, same 8-vs-46.
                                  "HV-1-harvest-route-analysis",
                                  "H38-logistics-isolated",
@@ -7272,6 +7278,8 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # Both EasyVesselSwitch cells take a part off the flown craft for a second ship, so
         # they need a real craft; the watch cell's ghost comes from the lane's own steps.
         "EasyVesselSwitch": "loaded-vessel",
+        # Two of the three SmallReplayFaults cells skip unless the flown ship is ORBITING.
+        "SmallReplayFaults": "orbiting",
     }
 
     # spec id -> the requirement THAT LANE's host is held to, consulted BEFORE
@@ -22940,7 +22948,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
 
 
 class PartParityPartModLanesShapeTests(unittest.TestCase):
-    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105 and PP-124 to PP-126 (todo PART-MOD-SUPPORT-PRIORITY): twelve groups of the pinned part mods on
+    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105, PP-116 and PP-124 to PP-126 (todo PART-MOD-SUPPORT-PRIORITY): the groups of the pinned part mods on
     modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
     narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
 
@@ -22959,15 +22967,17 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         "impact": "Impact",
         "flexible-docking": "FlexoDocking",
         "feline": "KerbetrotterLtd",
+        "neos": "NehemiahInc",
     }
     # Group -> (stowed lane number, states lane number). SCANsat has no part a states sweep plans;
-    # of KerBalloons only two plain service bays, and BLN-1 flies the balloon.
+    # of KerBalloons only two plain service bays, and BLN-1 flies the balloon. The one part of Orbital
+    # Material Science that moves has no button without a crew: PP-116's MepLab cells move a real one.
     # Flexible Docking's tubes have one skin, and a state case shows the stowed reference.
     NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
                "kpbs": (28, 29), "scansat": (46, None), "kas-ir": (48, 47),
                "hullcam": (51, 52), "canadarm": (100, 101), "impact": (91, 92),
                "flexible-docking": (None, 126), "kerballoons": (105, None),
-               "feline": (124, 125)}
+               "feline": (124, 125), "neos": (116, None)}
     # Authored, first flight owed: the lane leaves this set when it is marked LIVE-PROVEN.
     UNFLOWN: set = set()
 
@@ -23034,7 +23044,8 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
     def _pinned_folders(self, profile, pins):
         path = os.path.join(HARNESS_ROOT, "provision", "profiles", profile + ".toml")
         mods = load_toml(path)["optionalMods"]
-        return {f for m in mods if m.get("pin") for f in pins[m["pin"]]["gamedataFolders"]}
+        # A sweep filters by the first folder; a pin may name folders inside one (NehemiahInc).
+        return {f.split("/")[0] for m in mods if m.get("pin") for f in pins[m["pin"]]["gamedataFolders"]}
 
     def test_each_lane_pins_its_own_label_and_a_states_lane_its_counts_line(self):
         for number, name, _source, axis in self._lanes():

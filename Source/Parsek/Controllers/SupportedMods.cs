@@ -111,6 +111,7 @@ namespace Parsek
             Mod("Tundra Exploration", "TundraExploration", Module("ModuleTundraDecoupler"),
                 Module("ModuleTundraAnchoredDecoupler"),
                 Module(GhostMeshSwitches.TundraSoot, "selectedIndex", "toggleSoot", "ObjectNames")),
+            Mod("Orbital Material Science", "NE_Science", Module(MepLabArm.ModuleName)),
             Mod("Flexible Docking", "FlexibleDocking", Module(ModPartModuleTable.FlexoTubeModuleName)),
             Mod("Firespitter", "Firespitter", Module("FSwheel"), Module("FSanimateGeneric"),
                 Module(ModPartModuleTable.FirespitterEngineModuleName, "maxRPM", "powerProduction", "engineBrake"),

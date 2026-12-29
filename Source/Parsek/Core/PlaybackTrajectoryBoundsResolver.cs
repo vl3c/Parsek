@@ -181,9 +181,43 @@ namespace Parsek
             // Recording widens that via ExplicitStartUT, but never shrinks inside the
             // playable payload window, so StartUT remains ordered at-or-before payload start.
             if (TryGetGhostPlayablePayloadBounds(traj, out double activationStartUT, out _))
-                return activationStartUT;
+            {
+                double leadInUT = ResolveOrbitLeadInStartUT(traj);
+                return leadInUT < activationStartUT ? leadInUT : activationStartUT;
+            }
 
             return traj.StartUT;
+        }
+
+        /// <summary>The longest stretch before a recording's first orbit that is flown on that orbit, seconds.</summary>
+        internal const double OrbitLeadInMaxSeconds = 30.0;
+
+        /// <summary>
+        /// The start of a recording that holds nothing for its first moments and then a coast (todo
+        /// GHOST-OF-A-DEPLOYED-PART-COMES-LATE: a lander undocked in orbit whose first
+        /// 16 s are missing): the ship is drawn from there on, on the orbit its recording begins with
+        /// (<c>OrbitAcrossShortHole</c>), instead of coming late. NaN for every other recording: one that
+        /// begins with samples or on the ground, has flat points before its first section, starts more
+        /// than <see cref="OrbitLeadInMaxSeconds"/> before it, or is debris, which has a coverage rule
+        /// of its own. Pure.
+        /// </summary>
+        internal static double ResolveOrbitLeadInStartUT(IPlaybackTrajectory traj)
+        {
+            List<TrackSection> sections = traj?.TrackSections;
+            if (sections == null || sections.Count == 0 || traj.IsDebris)
+                return double.NaN;
+            TrackSection first = sections[0];
+            if (first.referenceFrame != ReferenceFrame.OrbitalCheckpoint || !HasPlayablePayload(first)
+                || first.environment == SegmentEnvironment.SurfaceMobile
+                || first.environment == SegmentEnvironment.SurfaceStationary
+                || first.environment == SegmentEnvironment.Atmospheric)
+                return double.NaN;
+            if (traj.Points != null && traj.Points.Count > 0 && traj.Points[0].ut < first.startUT)
+                return double.NaN;
+            double startUT = traj.StartUT;
+            return startUT < first.startUT && first.startUT - startUT <= OrbitLeadInMaxSeconds
+                ? startUT
+                : double.NaN;
         }
 
         private static bool TryGetPlayableTrackSectionPayloadBounds(

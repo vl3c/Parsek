@@ -524,6 +524,18 @@ downloadUrl = "https://github.com/Nils277/FelineUtilityRovers/releases/download/
 sha256 = "e52852ac862f3c80104cb1951f40111ca65572c2f3acef3439b546654f267df3"
 gamedataFolders = ["KerbetrotterLtd"]
 
+[orbitalmaterialscience]
+# Orbital Material Science (NEOS) 0.10.0 (mwerle, GPL-3.0): station labs, the MEP-825 with its platform
+# and robot arm, and their experiments (todo NEOS-PLATFORM-NOT-ON-REPLAYS). The digest is CKAN's too, and
+# the DLL decompiles to the source of the tag, 2026-12-28. Left out of the zip: KEES (needs Kerbal
+# Inventory System), Kemini (patches the stock Mk1 pod) and its ModuleManager. 17715920 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.10.0"
+downloadUrl = "https://github.com/mwerle/OrbitalMaterialScience/releases/download/0.10.0/NehemiahEngineeringOrbitalScience_0.10.0.0_20260521094716.zip"
+sha256 = "0fac420d7ccf3f1cf28af136514516a9eeeed5a2c69571d04f077d71abb5035d"
+gamedataFolders = ["NehemiahInc/OMS", "NehemiahInc/MultiPurposeParts", "NehemiahInc/KerbalLifeScience", "NehemiahInc/NE_Science_Common"]
+
 # ---------------------------------------------------------------------------
 # Part packs of modded-planes, modded-rockets and modded-bluedog (2026-12-22, todo
 # PART-PACK-SUPPORT). Every zip hashed to the digest below when it was downloaded, and its
