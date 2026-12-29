@@ -58,9 +58,9 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-93 | modded-procedural | `pp93` (Decoupler Shroud's own decoupler as placed), `pp93s` (every stock, ReStock+ and mod decoupler with a top node in each shroud shape, `skins=shaped`) | read list |
 | PP-66 | modded-usi | `pp66` (USI Exploration Pack, Freight Transport Technologies, Karbonite, Kerbal Foundries, since 2026-12-28 also Asteroid Recycling, Malemute, Nuclear and Sounding Rockets, stowed, every skin) | read list |
 | PP-67 | modded-usi | `pp67` (PP-66's mods, deployed states) | read list |
-| PP-68 | modded-usi | `pp68` (PP-66's mods, motion) | no |
+| PP-68 | modded-usi | `pp68` (PP-66's mods, motion) | read list |
 | PP-69 | modded-usi | `pp69` (PP-66's mods, effects) | read list |
-| PP-77 | modded-usi | `pp77` (the engines of PP-66's mods that need air or water, over the KSC and in the sea off it) | no |
+| PP-77 | modded-usi | `pp77` (the engines of PP-66's mods that need air or water, over the KSC and in the sea off it) | read list |
 | PP-78 | modded-sterling | `pp78` (Sterling Systems, Fuel Tanks Plus, Munar Industries, Rational Resources Parts, Knes, stowed, every skin), `pp78pad` (Modular Launch Pads, stowed, base skin) | read list |
 | PP-79 | modded-sterling | `pp79`, `pp79pad` (PP-78's mods, deployed states) | read list |
 | PP-80 | modded-sterling | `pp80`, `pp80pad` (PP-78's mods, motion) | read list |
@@ -165,9 +165,6 @@ Not armed on 2026-12-29:
 - PP-11: has bands and its newest flight passes them; the owner arms it.
 - PP-55: eleven of its engines fire in pulses, and ship and replay flash alike but not at the same
   moment; which cases fail changes with every flight (read 2026-12-29).
-- PP-68: 14 habitats and cradles could not be set up on its last flight and were prepared since.
-- PP-77: last flown before 2026-12-28, when the sweep learned to leave an unlit engine's plume mesh
-  out, so a list from that flight would excuse fails that are gone. Both: fly once, then pin.
 
 Why the first lanes stay report-only (2026-12-11):
 

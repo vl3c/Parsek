@@ -40,6 +40,15 @@
         "ranger.sifter--default--deployed--9118d83c": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null}
       }
     },
+    "pp68": {
+      "runs": ["2026-12-29_1958_PP-68-part-parity-usi-motion"],
+      "writtenUtc": "2026-12-29T20:18:41Z",
+      "cases": 93,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
     "pp69": {
       "runs": ["2026-12-29_1354_PP-69-part-parity-usi-fx", "2026-12-29_1429_PP-69-part-parity-usi-fx"],
       "writtenUtc": "2026-12-29T17:34:49Z",
@@ -147,6 +156,51 @@
       "fails": {
         "usi.orion--default--burn-full--eb3f707b": {"color-blob": 28.6, "fx:cross-section": 3.6, "fx:direction": 1.9, "fx:lateral": 1.1, "fx:length": 1.3, "fx:origin": 3.3, "fx:width": 1.1, "shape-blob": 196.6},
         "usi.orion--default--burn-low--2ce09054": {"color-blob": 6.0, "fx:colour": 4.6, "fx:direction": 5.9, "fx:width": 1.9, "shape-blob": 269.7}
+      }
+    },
+    "pp77": {
+      "runs": ["2026-12-25_1521_PP-77-part-parity-usi-air-sea", "2026-12-29_2006_PP-77-part-parity-usi-air-sea"],
+      "writtenUtc": "2026-12-29T20:19:22Z",
+      "cases": 37,
+      "notRun": [],
+      "judged": {
+        "ka.jet.propfan.01--default--burn-full--air--13b32a46": ["event:smoke", "start:smoke"],
+        "ka.jet.propfan.01--default--burn-low--air--00e2c095": ["event:smoke", "start:smoke"],
+        "ka.jet.propfan.02--default--burn-full--air--d7407217": ["event:smoke", "start:smoke"],
+        "ka.jet.propfan.02--default--burn-low--air--7e2537c2": ["event:smoke", "start:smoke"],
+        "ka.jet.propfan.03--default--burn-full--air--0f905634": ["event:smoke", "start:smoke"],
+        "ka.jet.propfan.03--default--burn-low--air--c93677a3": ["event:smoke", "start:smoke"],
+        "ka.jet.radial.01--default--burn-full--air--6b2f1bd5": ["event:smoke", "start:smoke"],
+        "ka.jet.radial.01--default--burn-low--air--b7f3a218": ["event:smoke", "start:smoke"],
+        "ka.jet.stack.01--default--burn-full--air--400e0880": ["event:smoke", "start:smoke"],
+        "ka.jet.stack.01--default--burn-low--air--d6ecd72f": ["event:smoke", "start:smoke"],
+        "ker.sabre--default--burn-full--air--482aa9e3": ["event:flame", "start:flame"],
+        "ker.sabre--default--burn-low--air--b783280e": ["event:flame", "start:flame"],
+        "lfka.jet.propfan.01--default--burn-full--air--91e9df1c": ["event:smoke", "start:smoke"],
+        "lfka.jet.propfan.01--default--burn-low--air--761e3c1b": ["event:smoke", "start:smoke"],
+        "lfka.jet.propfan.02--default--burn-full--air--17786ad1": ["event:smoke", "start:smoke"],
+        "lfka.jet.propfan.02--default--burn-low--air--f549cc04": ["event:smoke", "start:smoke"],
+        "lfka.jet.propfan.03--default--burn-full--air--463d068e": ["event:smoke", "start:smoke"],
+        "lfka.jet.propfan.03--default--burn-low--air--c061672d": ["event:smoke", "start:smoke"],
+        "lfka.jet.radial.01--default--burn-full--air--22becca3": ["event:smoke", "start:smoke"],
+        "lfka.jet.radial.01--default--burn-low--air--dc281cce": ["event:smoke", "start:smoke"],
+        "lfka.jet.stack.01--default--burn-full--air--cd8e4422": ["event:smoke", "start:smoke"],
+        "lfka.jet.stack.01--default--burn-low--air--c3fe7b61": ["event:smoke", "start:smoke"],
+        "minisub.engine--default--burn-full--air--53756093": ["event:flame", "start:flame"],
+        "minisub.engine--default--burn-low--air--54d0fb1e": ["event:flame", "start:flame"],
+        "minisub.engine125--default--burn-full--air--cd2ca0e1": ["event:flame", "start:flame"],
+        "minisub.engine125--default--burn-low--air--194b7674": ["event:flame", "start:flame"],
+        "minisub.pod--default--rcs-fire--air--340f0ca8": ["event:smoke", "start:smoke"]
+      },
+      "why": {
+        "ka.jet.radial.01--default--burn-low*": "a thin wisp of smoke at low power in the open air, never the same twice; from afar ship and replay match",
+        "lfka.jet.radial.01--default--burn-low*": "a thin wisp of smoke at low power in the open air, never the same twice; from afar ship and replay match",
+        "minisub.pod*": "more than 24 thrusters on one part are not recorded apart, by choice, so the puffs start elsewhere (USI-FOUNDRIES-PARTS)"
+      },
+      "fails": {
+        "ka.jet.radial.01--default--burn-low--air--b7f3a218": {"fx:cross-section": 9.4},
+        "lfka.jet.radial.01--default--burn-low--air--dc281cce": {"fx:cross-section": 4.3},
+        "minisub.pod--default--rcs-fire--air--340f0ca8": {"fx:cross-section": 2.5, "fx:origin": 3.7}
       }
     }
   }

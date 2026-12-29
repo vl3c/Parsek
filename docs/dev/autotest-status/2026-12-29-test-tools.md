@@ -1,7 +1,7 @@
 # The mod packs' picture lanes gate, and four small repairs of the test tools
 
-No new lane. AST-1 to AST-4 and PP-141 flew green on it the same day (`2026-12-29_1600` to `_1629`); the
-flights still owed are at the end.
+No new lane. AST-1 to AST-4 and PP-141 flew green on it the same day (`2026-12-29_1600` to `_1629`); what
+else flew is below.
 
 - **65 picture lanes of mod packs are armed** (todo PARTPARITY-MOD-LANES-GREEN-ON-REAL-FAULTS). They
   only reported before and passed with real faults among their fails. Each label has a read list
@@ -37,4 +37,9 @@ flights still owed are at the end.
 - **PP-65 armed**, off `2026-12-29_1918` on 13092e1cd9: no fail in 28 cases. The 22 of 2026-12-25 were
   plume meshes of unlit engines, which the sweep leaves out since 2026-12-28.
 
-Owed: PP-68 and PP-77, each once, then their lists. PP-55 stays report-only: its pulse engines flash out of step with their replays.
+- **PP-68 and PP-77 armed**, off `2026-12-29_1958` and `_2006` on 13092e1cd9: neither has a fail. PP-68's 14
+  habitats that could not be set up before are now. PP-77's list holds two things that move by themselves or
+  are known: a wisp of smoke of the radial jets at low power, and where the puffs of the mini-sub pod's 25
+  thrusters start.
+
+No flight is owed. PP-55 stays report-only: its pulse engines flash out of step with their replays.
