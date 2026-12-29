@@ -533,6 +533,10 @@ namespace Parsek.Tests
             Assert.Equal(4, Count(Read("ParsekFlightGhostPositioner.Orbit.cs"), "OrbitJoinOffset(\n") + Count(Read("ParsekFlightGhostPositioner.Orbit.cs"), "OrbitJoinOffset(OrbitJoinOf(traj)")
                 + Count(Read("ParsekFlightGhostPositioner.Orbit.cs"), "OrbitJoinOffset(new OrbitJoinRequest"));
             Assert.Equal(1, Count(Read("ParsekFlightGhostPositioner.Checkpoint.cs"), "OrbitJoinOffset(OrbitJoinOf(traj)"));
+            // A rival's flight is no Recording: cast to one, it would silently get no join.
+            Assert.Equal(2, Count(Read("ParsekFlightGhostPositioner.Orbit.cs"), "new OrbitJoinRequest {"));
+            Assert.Equal(2, Count(Read("ParsekFlightGhostPositioner.Orbit.cs"), "raj as IOrbitsJoinPoints, PastEnd = true, Next = next }"));
+            Assert.Contains("=> new OrbitJoinRequest { Rec = traj as IOrbitsJoinPoints };", Read("ParsekFlightGhostPositioner.OrbitJoin.cs"));
             Assert.Contains("rawOrbitPos + e.orbitJoinOffset + orbitContinuityOffset", Read("ParsekFlightPlaybackHost.cs"));
             Assert.Contains("Positioner.PastEndJoinOffset(rec, segment, orbit, body, pos, evalUT)", Read("FarWatchController.Gaps.cs"));
             Assert.Contains("request.PointsMoved = anchorCount > 0 && Rendering.RenderSessionState.HasAnchors(request.Rec.RecordingId)",

@@ -103,6 +103,19 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>See <see cref="RivalPauses"/>; the header alone has the ship's files opened.</summary>
+        [Fact]
+        public void APieceOfAFlightThatWentOnLater_KnowsWhen()
+        {
+            ana.Fly(RaceFolderBuilder.Flight("first", 500, 600).WithChainId("chain").WithChainIndex(0),
+                RaceFolderBuilder.Flight("then", 900, 1000).WithChainId("chain").WithChainIndex(1)).Share("2026-12-22T20:00:00Z");
+            new RivalCacheBuilder(ana).WriteTo(folder);
+
+            RivalFlight[] pieces = Build().Flights.Where(f => f.Header.ChainId == "chain").ToArray();
+
+            Assert.Equal(new[] { (600.0, 900.0), (1000.0, 1000.0) }, pieces.Select(f => (f.FlightEndUT, f.EndUT)));
+        }
+
         /// <summary>A flight so long that several of its ships are under way has one place for each.</summary>
         [Fact]
         public void EachShipThatFliesALoopAtOnce_IsAShip()

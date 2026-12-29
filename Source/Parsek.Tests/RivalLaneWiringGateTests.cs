@@ -32,6 +32,7 @@ namespace Parsek.Tests
             "Source/Parsek/RaceWorld/RivalLaneFrame.cs",
             "Source/Parsek/RaceWorld/RivalLoopShip.cs",
             "Source/Parsek/RaceWorld/RivalMapPresence.cs",
+            "Source/Parsek/RaceWorld/RivalPauses.cs",
             "Source/Parsek/RaceWorld/RivalPlaces.cs",
             PolicyFile,
             "Source/Parsek/RaceWorld/RivalSeams.cs",
@@ -105,6 +106,8 @@ namespace Parsek.Tests
         {
             string lane = Read(LaneFile);
             Assert.Contains("engine.MayBuildGhost = slot => room.Take(", lane);
+            // A ship that waits in a pause of its flight makes room as well.
+            Assert.Contains("leftover: places.IsLoop(slot) || places.Flights[slot].IsDrawnOnAt(now));", lane);
             int begin = lane.IndexOf("room.Begin(own + rivals);", StringComparison.Ordinal);
             Assert.True(begin >= 0 && begin < lane.IndexOf("engine.UpdatePlayback(", StringComparison.Ordinal));
         }
