@@ -3116,7 +3116,11 @@ The owner's optional rule: "first to get there wins, no one-upping". It is the c
 choice at creation and off by default; normally a first can be retaken by reaching it at an
 earlier game date, and one second earlier is enough (owner, 2026-11-15; 6.6). Under the
 rule, a flight your game had seen blocks you however much earlier you fly. It is the answer
-for groups that dislike a seen date being beaten by one second. With no server and no
+for groups that dislike a seen date being beaten by one second. Create says under the switch what it does as it is
+set, and Join says the same where the rule is on (owner, 2026-12-29): off, "Once your rival hits a milestone or achievement first, rewinding and
+flying earlier can take back first place! This allows players who joined later to compete."; on, "Once your rival hits
+a milestone or achievement first, it is theirs! Rewinding and flying earlier cannot take back first place. Players who join later can only be first
+where nobody has been yet." With no server and no
 trusted clock, the rule is
 stated so that every machine computes it from the files alone, without any real-time stamp:
 
@@ -3666,7 +3670,9 @@ with no flight behind it, a quietly replaced history. What it does not catch, sa
 - somebody writing as a player whose game is no longer running to heal it (taking over a
   seat that went quiet), or copying another player's flight files into their own folder and
   claiming the flight. Both are closed by signed standings (step A), and the second is also
-  visible without them: the same flight appears under two names.
+  visible without them: the same flight appears under two names;
+- a made-up row for a new end of the game (7.10) that names another player as its maker: any one player's file can move the end;
+- a name made to look like another player's, with letters that look the same.
 
 **Hardening, for later, in order of value.**
 

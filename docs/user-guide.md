@@ -538,7 +538,7 @@ Besides the steps at each planet and moon, there are extra milestones: finding a
 
 Point at a milestone to read its date to the second, the ship, why it brings no points if it does not, and how to see that flight. Point at the line under a name to read what is different there.
 
-**No retakes** is a choice of the creator. With it on, flying earlier does not take a first back once your game shows that a rival was there first. You then get the points of the next place.
+**No retakes** is a choice of the creator, off at first. With it off, you can take a first back from a rival: rewind and fly there at an earlier date. So players who joined later can compete too. With it on, a first is theirs once your game shows that they were there first: rewinding and flying earlier brings you only the points of the next place, and players who join later can only be first where nobody has been yet.
 
 ## Automatic Behaviors
 

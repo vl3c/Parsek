@@ -110,8 +110,8 @@ namespace Parsek
                 notes.Add(RaceSetupText.PartSet(set) + " counts in this game and you do not have it: you can still join, with fewer parts.");
             foreach (string set in uncountedPartSets)
                 notes.Add(RaceSetupText.PartSet(set) + " does not count in this game and you have it: a ship with one of its parts on board earns no points.");
-            if (view.Race.NoRetakes && Players.Exists(p => p.HasShared))
-                notes.Add("The others may have flown already, and there are no retakes: you can be 1st only where nobody has been yet.");
+            if (view.Race.NoRetakes)
+                notes.Add(RaceSetupText.NoRetakesMeans(true));
             if (otherModVersions.Count > 0)
                 notes.Add("Other versions of this game's mods: " + RaceSetupText.Few(otherModVersions)
                     + ". You can play; parts with other values do not score.");

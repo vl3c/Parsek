@@ -210,6 +210,7 @@ namespace Parsek.InGameTests
                 CheckSuits(-1);
                 CheckFits();
                 yield return Shot("r115-create-2");
+                yield return CheckNoRetakes(dialog);
                 Suits()[1].toggle.isOn = true;
                 yield return Frames(3);
                 yield return Shot("r115-create-2-second-suit");
@@ -361,6 +362,25 @@ namespace Parsek.InGameTests
             strict = Toggle(RaceSetupText.OthersRefused);
             InGameAssert.IsTrue(Toggle(RaceSetupText.OthersUnscored).toggle.isOn && !strict.toggle.isOn, "the choice is kept over Back");
             strict.toggle.isOn = true;
+            yield return Frames(3);
+        }
+
+        /// <summary>The line under the switch says what it does as it is set, and the page keeps its height.</summary>
+        private static IEnumerator CheckNoRetakes(RaceSetupDialog dialog)
+        {
+            RectTransform page = dialog.Popup.popupWindow.GetComponent<RectTransform>();
+            DialogGUIToggle rule = Toggle("No retakes");
+            InGameAssert.IsTrue(!rule.toggle.isOn && Shows(RaceSetupText.NoRetakesMeans(false)), "retakes are allowed at first, and the page says so");
+            float before = page.rect.height;
+            rule.toggle.isOn = true;
+            yield return Frames(3);
+            InGameAssert.IsTrue(Shows(RaceSetupText.NoRetakesMeans(true)) && !Shows(RaceSetupText.NoRetakesMeans(false)), "the line follows the switch");
+            float after = page.rect.height;
+            ParsekLog.Info(Tag, "no retakes: height=" + before + " then " + after);
+            InGameAssert.IsTrue(Mathf.Abs(after - before) < 0.5f, "the page jumped from " + before + " to " + after);
+            CheckFits();
+            yield return Shot("r115-create-2-no-retakes");
+            rule.toggle.isOn = false;
             yield return Frames(3);
         }
 

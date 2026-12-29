@@ -1303,8 +1303,8 @@ Singleplayer / Multiplayer before the career type selection".
     base game's parts always count. The installed ones are ticked at first (owner, 2026-12-22); one
     that is not installed is not ticked and says "(not installed)", and an installed one the creator
     unticks says "(installed, earns no points)", because the choice is final.
-  - The line under "no retakes" says both halves: a lead cannot be taken back, and someone who joins
-    late can win only firsts nobody has yet. The page says once that only the player's own name, color
+  - The line under "no retakes" follows the switch (owner, 2026-12-29; both texts in design 7.11): off, a rewind can
+    take a first back; on, it cannot, and someone who joins late can win only firsts nobody has yet. The page says once that only the player's own name, color
     and suit can change after Create.
   - No seat-count field (always four), no password field (anyone with the folder may join) and no test
     game field (only the test tools make a test game, R1-23).

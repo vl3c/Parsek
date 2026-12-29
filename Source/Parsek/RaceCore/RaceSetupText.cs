@@ -24,6 +24,16 @@ namespace Parsek
         internal const string NoGameplayMods = "This KSP has no gameplay mods, so only players without gameplay mods score.";
         internal const string NeverListed = "Mods that only change looks or show information are not listed: everyone may have them.";
         /// <summary>The two answers to who can play (owner, 2026-12-24), the strict one first (owner, 2026-12-29).</summary>
+        /// <summary>What "No retakes" does, as it is set (owner, 2026-12-29).</summary>
+        internal static string NoRetakesMeans(bool on)
+        {
+            return on
+                ? "Once your rival hits a milestone or achievement first, it is theirs! Rewinding and flying earlier cannot take back first place. "
+                    + "Players who join later can only be first where nobody has been yet."
+                : "Once your rival hits a milestone or achievement first, rewinding and flying earlier can take back first place! "
+                    + "This allows players who joined later to compete.";
+        }
+
         internal const string OthersRefused = "Only players with exactly these mods can play";
         internal const string OthersUnscored = "Others can play too, but do not score";
         internal const string OthersMeans = "Others are players with more or fewer gameplay mods, or with a changed tech tree, parts or physics. Everyone needs the same planets.";

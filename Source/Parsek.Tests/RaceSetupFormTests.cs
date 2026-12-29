@@ -397,11 +397,16 @@ namespace Parsek.Tests
         public void LateWithoutRetakes()
         {
             InMemoryRaceFolder shared = RaceJoinPlanTests.Shared(noRetakes: true);
-            Assert.DoesNotContain(Shown(shared).Notes(), note => note.Contains("no retakes"));
+            const string means = "Once your rival hits a milestone or achievement first, it is theirs! Rewinding and flying earlier cannot take back "
+                + "first place. Players who join later can only be first where nobody has been yet.";
+            Assert.Equal(means, RaceSetupText.NoRetakesMeans(true));
+            Assert.Equal("Once your rival hits a milestone or achievement first, rewinding and flying earlier can take back first place! "
+                + "This allows players who joined later to compete.", RaceSetupText.NoRetakesMeans(false));
+            Assert.Contains(means, Shown(shared).Notes());
+            Assert.DoesNotContain(means, Shown(RaceJoinPlanTests.Shared()).Notes());
             Assert.Contains("No retakes.", Shown(shared).Rules(mode => mode));
             shared.Files["players/" + RaceJoinPlanTests.CreatorId + "/standings/1.cfg"] = new byte[] { 1 };
             RaceJoinForm form = Shown(shared);
-            Assert.Contains(form.Notes(), note => note == "The others may have flown already, and there are no retakes: you can be 1st only where nobody has been yet.");
 
             // Starting over as somebody who has shared takes his flights out; as another it costs nothing.
             Assert.Contains("Everything Vera has flown", RaceJoinForm.StartOverWarning(form.Players[0]));

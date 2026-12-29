@@ -162,13 +162,22 @@ namespace Parsek
                 WhiteLabel("Click one. Your kerbals wear this suit, and your ships and orbits show in this color."),
                 SuitRow(create.Look, look => create.Look = look, look => null),
                 new DialogGUIToggle(create.NoRetakes, "No retakes", on => create.NoRetakes = on, RowWidth, ControlHeight),
-                WhiteLabel("Once your game shows that a rival was first, flying earlier does not take it back. "
-                    + "Whoever joins late can be 1st only where nobody has been yet."),
+                NoRetakesLine(),
                 new DialogGUIToggle(create.AllowTeleportTest, RaceSetupText.TeleportSwitch, on => create.AllowTeleportTest = on, RowWidth, ControlHeight),
                 WhiteLabel(RaceSetupText.TeleportMeans),
                 WhiteLabel(RaceSetupText.DaysOf(calendar) + ", as your KSP is set. Only your own name, color and suit can change after you press Create."),
                 BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Create", () => CreateNow(null))),
             };
+        }
+
+        /// <summary>It follows the switch above it. Three lines are kept for it, the longer text's, so the page does not jump.</summary>
+        private DialogGUILabel NoRetakesLine()
+        {
+            DialogGUILabel line = WhiteLabel(() => RaceSetupText.NoRetakesMeans(create.NoRetakes));
+            // Until the label's first update.
+            line.OptionText = RaceSetupText.NoRetakesMeans(create.NoRetakes);
+            line.size = new Vector2(-1f, 51f);
+            return line;
         }
 
         // ---- what the buttons do ----
