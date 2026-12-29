@@ -204,6 +204,12 @@ namespace Parsek
             return step;
         }
 
+        /// <summary>
+        /// Takes the particles removed after <see cref="Count"/> out of the frame's count. SmokeScreen counts
+        /// after Unity has dropped them; counted here, the same excess would be removed twice.
+        /// </summary>
+        internal static void Uncount(int removed) => counted -= removed;
+
         /// <summary>0 thins nothing, n removes every n-th particle, -n keeps only every n-th.</summary>
         internal static int StepFor(int particles, int limit)
         {

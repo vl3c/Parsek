@@ -175,7 +175,8 @@ namespace Parsek
             int particles = system.particleCount;
             int thin = GhostSmokeScreenThinning.Count(Time.frameCount, particles, settings.particleLimit);
             if (particles <= GhostSmokeScreenThinning.Floor) thin = 0;
-            if (thin != 0 || NeedsParticlePass(fresh, spread)) UpdateParticles(dt, fresh, spread, thin);
+            if (thin != 0 || NeedsParticlePass(fresh, spread))
+                GhostSmokeScreenThinning.Uncount(UpdateParticles(dt, fresh, spread, thin));
         }
 
         private bool NeedsParticlePass(int fresh, bool spread)
@@ -268,10 +269,12 @@ namespace Parsek
         /// it: the terms read each particle's age in seconds, the plume's mean size and the multipliers
         /// of the moment, and particles of one plume live unequally long.
         /// </summary>
-        private void UpdateParticles(float dt, int fresh, bool spread, int thin)
+        /// <returns>How many particles it thinned away.</returns>
+        private int UpdateParticles(float dt, int fresh, bool spread, int thin)
         {
             int count = system.particleCount;
-            if (count == 0) return;
+            if (count == 0) return 0;
+            int removed = 0;
             ParticleSystem.Particle[] buffer = system.GetParticleBuffer();
             float meanSize = MeanSize;
             bool slows = !emitter.useWorldSpace && (now.keepAcross != 1f || now.keepAlong != 1f);
@@ -285,6 +288,7 @@ namespace Parsek
                 {
                     p.remainingLifetime = 0f;
                     buffer[i] = p;
+                    removed++;
                     continue;
                 }
                 if (spread && i >= firstFresh)
@@ -302,6 +306,7 @@ namespace Parsek
                 buffer[i] = p;
             }
             system.SetParticles(buffer, count);
+            return removed;
         }
 
         internal bool RecoloursEachParticle => colours != null;
@@ -327,6 +332,8 @@ namespace Parsek
             ParticleSystem.Particle[] buffer = system.GetParticleBuffer();
             for (int i = 0; i < particles; i++)
             {
+                // Thinned this frame; Unity drops it at its next step.
+                if (buffer[i].remainingLifetime <= 0f) continue;
                 float alpha = ((Color)buffer[i].startColor).a, size = buffer[i].GetCurrentSize(system);
                 if (alpha < low - 0.01f || alpha > high + 0.01f)
                     return $"alpha {alpha:F3} is outside {low:F3} to {high:F3}";

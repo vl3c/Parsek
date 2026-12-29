@@ -373,6 +373,26 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Thinning_HoldsTheLimit_WithoutRemovingAnExcessTwice()
+        {
+            // One plume of 3,000 particles that live 60 frames: 50 new ones a frame.
+            const int start = 2000000, limit = 1000;
+            int alive = 3000, lowest = int.MaxValue, last = 0;
+            for (int f = 0; f < 300; f++)
+            {
+                int step = GhostSmokeScreenThinning.Count(start + f, alive, limit), removed = 0;
+                for (int i = 0; i < alive; i++)
+                    if (step != 0 && GhostSmokeScreenThinning.RemovesNext(step)) removed++;
+                GhostSmokeScreenThinning.Uncount(removed);
+                last = alive - removed;
+                lowest = Math.Min(lowest, last);
+                alive = last - last / 60 + 50;
+            }
+            Assert.InRange(lowest, 900, 1100);
+            Assert.InRange(last, 900, 1100);
+        }
+
+        [Fact]
         public void Thinning_CountsAllPlumesOfAFrame_AndActsInTheNext()
         {
             const int far = 1000000;
