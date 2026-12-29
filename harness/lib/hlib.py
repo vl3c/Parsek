@@ -126,10 +126,11 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
 # Systems, SCANsat, KAS, Station Science, Infernal Robotics Next with its Canadarm and Kinematics packs,
 # HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Impact!, Dock Rotate,
-# KerBalloons and Feline Utility Rovers, the host of the
+# KerBalloons, Feline Utility Rovers, Haystack and Tracking Station Evolved, the host of the
 # mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105,
 # PP-124 and PP-125,
-# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of PP-120 and of BLN-1
+# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of PP-120, of BLN-1,
+# of PP-132 and of PP-133
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-parts also has Conformal Decals (with Shabby), drawn on a tank at the end of PP-51;
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
@@ -137,7 +138,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # LAUNCH-SITE-MOD-SUPPORT-PRIORITY);
 # modded-planes, modded-rockets and modded-bluedog are modded-restock plus one group of part
 # packs each (spaceplanes and aircraft; rockets; Bluedog Design Bureau), the hosts of the part
-# parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT).
+# parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT); modded-planes also has Kerbal Aircraft
+# Expansion, for PP-127 (todo KERBAL-AIRCRAFT-EXPANSION).
 # modded-discovery is stock-minimal plus ResearchBodies and Contract Configurator, the host
 # of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT) and, with a folder of test
 # contracts, of the contract pack lane CCR-1 (todo STRATEGIA-SUPPORT);
@@ -1616,7 +1618,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:591"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:601"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1658,7 +1660,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:961"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3177"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3196"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS

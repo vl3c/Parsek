@@ -762,8 +762,9 @@ Done:
   Karbonite, Kerbal Foundries, and Firespitter's own flaps, slats, air brake and tilting engines. In
   1.0.7 also Sterling Systems, Modular Launch Pads, Raidernick's seven packs, FASA, Knes, Fuel Tanks
   Plus, Munar Industries, Rational Resources Parts, Asteroid Recycling Technologies, Malemute, USI
-  Nuclear and Sounding Rockets, HabTech Robotics, and ReStock's ore converters. The
-  parts were compared with their ghosts; no whole flight with these packs is recorded yet.
+  Nuclear and Sounding Rockets, HabTech Robotics, Kerbal Aircraft Expansion, and ReStock's ore
+  converters. The parts were compared with their ghosts; no whole flight with these packs is recorded
+  yet.
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod and Minor Planets Expansion, with looped
   missions and supply routes at their bodies, Kronometer's calendar, Kerbal Konstructs launch sites,
   KSC Switcher; KSC Enhanced since 1.0.7.
@@ -784,6 +785,8 @@ Done:
 - **Physics Range Extender** - your recording stays on the ship you fly while the mod loads far ships,
   and its long range is off while the camera is away in a far watch or a Mission Rewatch (1.0.7).
 - **Easy Vessel Switch** - its click on another ship follows them too (1.0.7).
+- **Haystack and Tracking Station Evolved** - both ship lists show replays as the Tracking Station does,
+  and Haystack's Go and Terminate follow the rules of the stock controls (1.0.7).
 - **Career** - rewards a mod pays are kept once across a rewind. The science Kerbin Environmental
   Institute pays for the space center is one of them, booked without a long stop (1.0.7).
 - **SCANsat** - scanners unfold on replays, and after a rewind each part of a map returns on the

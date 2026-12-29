@@ -283,6 +283,7 @@ namespace Parsek.TestCommands
                         && n.position.magnitude < 100f)
                         sp.StackNodes.Add(n.id);
             sp.LightCount = prefab.GetComponentsInChildren<Light>(true).Length;
+            sp.PowerEffectLights = prefab.findFxGroup("power")?.lights?.Count ?? 0;
             sp.HasTransform = name => !string.IsNullOrEmpty(name) && prefab.FindModelTransform(name) != null;
             return sp;
         }

@@ -70,6 +70,7 @@ namespace Parsek
             bool comesWithTheGround = OrbitArrivalTurn.KeepsItsSide(lap, day);
             HashSet<string> touched = SurfaceCoupledBodiesOf(unit.Members, unit.LoopRiders, request.MemberIndices, request.Committed);
             MoonArrivalAim aim = null;
+            IMoonAim turnedAfterTheCut = null;
             string reason = null;
             for (int with = request.Settings.RidesPastMoons ? 1 : 0; with >= 0 && aim == null; with--)
             {
@@ -84,9 +85,16 @@ namespace Parsek
             }
             if (aim == null)
                 return reason;
-            // The ship is on its recorded orbit again before any time is left out.
+            // The ship is on its recorded orbit again before any time is left out. The clock never notices laps left out as the
+            // ground sees them.
             double cut = 0.0;
-            for (int c = 0; cuts != null && c < cuts.Count; c++)
+            if (plan.CutOverTheGround is GhostPlaybackLogic.LoopCut laps)
+            {
+                if (WhyLapsStay(request, unit, laps, aim) is string stay)
+                    return stay;
+                turnedAfterTheCut = new LevelOrbitAim(aim, target, laps.EndUT, LevelOrbitLaps.TurnedFurtherDegrees(laps, day), plan.CoastAfterTheCut);
+            }
+            else for (int c = 0; cuts != null && c < cuts.Count; c++)
             {
                 if (cuts[c].EndUT <= unit.RecordedArrivalUT)
                     continue;
@@ -111,7 +119,29 @@ namespace Parsek
             }
             aim.MetLaterBy = (shift, psi) => shift + timed.WaitSeconds(shift, psi);
             aim.PassedWithTurns = comesWithTheGround ? null : (Func<double, IReadOnlyList<double>>)timed.Turns;
-            plan.MoonAim = aim;
+            plan.MoonAim = turnedAfterTheCut ?? aim;
+            return null;
+        }
+
+        // Why laps cannot be left out as the ground sees them (LevelOrbitLaps); null when they can. Another ship in orbit then
+        // would need laps of its own.
+        private static string WhyLapsStay(
+            in LaunchPlanRequest request, in OrbitArrivalTurn.LandingEligibilityInputs unit,
+            in GhostPlaybackLogic.LoopCut cut, MoonArrivalAim aim)
+        {
+            if (aim.AimsBetween(cut.StartUT, double.PositiveInfinity))
+                return OrbitArrivalTurn.ReasonCutAtTarget;
+            uint? ship = null;
+            foreach (MoonTrip.Piece piece in MoonTripPieces.DrawnFrom(
+                cut.StartUT, request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices))
+            {
+                Recording rec = piece.Recording;
+                if (!(Math.Max(piece.FromUT, rec.StartUT) < cut.EndUT))
+                    continue;
+                if (ship.HasValue && rec.VesselPersistentId != ship)
+                    return "something else of the flight is in that orbit too";
+                ship = rec.VesselPersistentId;
+            }
             return null;
         }
     }

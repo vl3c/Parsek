@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Parsek
@@ -27,7 +28,7 @@ namespace Parsek
             LoopUnitSet units, in LoopUnit unit, double liveUT, IList<IPlaybackTrajectory> trajectories)
         {
             int substituted = 0;
-            for (int m = 0; units.BesideStations != null && trajectories != null && m < unit.MemberIndices.Length; m++)
+            for (int m = 0; (units.BesideStations != null || units.WaysOut != null) && trajectories != null && m < unit.MemberIndices.Length; m++)
             {
                 int i = unit.MemberIndices[m];
                 if (i < 0 || i >= trajectories.Count || trajectories[i] == null)
@@ -42,9 +43,38 @@ namespace Parsek
         }
 
         /// <summary><paramref name="flown"/>, what a copy of row <paramref name="index"/> plays, with its launch's coast from
-        /// a real station, or itself.</summary>
+        /// a real station and its own way on out of its last planet (<see cref="Reaim.PredictedWaysOut"/>), or itself.</summary>
         internal static IPlaybackTrajectory LeavingTrajectory(
             LoopUnitSet units, int index, IPlaybackTrajectory flown, double liveUT, long copyCycle)
-            => LeaveOf(units, index, liveUT, copyCycle)?.TrajectoryOf(flown) ?? flown;
+        {
+            IPlaybackTrajectory leaving = LeaveOf(units, index, liveUT, copyCycle)?.TrajectoryOf(flown) ?? flown;
+            return leaving != null && units?.WaysOut != null && units.TryGetUnitForMember(index, out LoopUnit unit)
+                ? WayOutOf(units, unit, leaving.RecordingId, leaving.OrbitSegments, ResolveReaimWindow(unit, liveUT, copyCycle))
+                    ?.TrajectoryOf(leaving) ?? leaving : leaving;
+        }
+
+        /// <summary>The way out of its last planet that launch <paramref name="launch"/> of <paramref name="unit"/> flies on the
+        /// orbits <paramref name="drawn"/> of row <paramref name="recordingId"/>, or null.</summary>
+        internal static Reaim.PredictedWaysOut.WayOut WayOutOf(
+            LoopUnitSet units, in LoopUnit unit, string recordingId, List<OrbitSegment> drawn, long launch)
+        {
+            double leavesUT = LeavesUTOf(units, unit, drawn, launch);
+            if (double.IsNaN(leavesUT) || !TryComputeCycleSpanEndLiveUT(unit, launch, out double endsUT))
+                return null;
+            return units.WaysOut.Known(drawn, launch, endsUT)
+                ?? (TryResolveLiveUTOfLaunch(unit, launch, leavesUT, out double liveUT)
+                    ? units.WaysOut.Make(recordingId, drawn, launch, endsUT, liveUT) : null);
+        }
+
+        /// <summary>Names the way out of launch <paramref name="launch"/> for a cache of what is made from it; 0 for none.</summary>
+        internal static ulong WayOutDigest(LoopUnitSet units, in LoopUnit unit, List<OrbitSegment> recorded, long launch)
+        {
+            double leavesUT = LeavesUTOf(units, unit, recorded, launch);
+            return !double.IsNaN(leavesUT) && TryResolveLiveUTOfLaunch(unit, launch, leavesUT, out double liveUT)
+                ? (ulong)BitConverter.DoubleToInt64Bits(liveUT) | 1UL : 0UL;
+        }
+
+        private static double LeavesUTOf(LoopUnitSet units, in LoopUnit unit, List<OrbitSegment> orbits, long launch)
+            => units?.WaysOut == null || launch < 0 || !unit.IsReaim || unit.DrawsEachLaunch ? double.NaN : units.WaysOut.LeavesUT(orbits);
     }
 }

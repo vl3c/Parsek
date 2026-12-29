@@ -62,7 +62,7 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "burn-full", "burn-low", "main-full", "main-low", "rcs-fire", "heat-medium", "heat-hot", "lit" },
                 PartParityFxRules.States);
             Assert.Equal("plume", PartParityFxRules.FamilyForArg("plume-main"));
-            Assert.Equal(new[] { "fx-reentry-camera", "fx-blackbody", "fx-ablator-char", "fx-needs-air", "fx-throttle-locked", "fx-no-light", "fx-needs-water" },
+            Assert.Equal(new[] { "fx-reentry-camera", "fx-blackbody", "fx-ablator-char", "fx-needs-air", "fx-throttle-locked", "fx-no-light", "fx-needs-water", "fx-engine-cannot-start" },
                 PartParityFxRules.ExclusionReasons);
             Assert.Equal(new[] { "fx-side-a", "fx-side-b", "fx-bottom", "fx-far" }, PartParityFxRules.Views);
             Assert.Equal("light", PartParityFxRules.FamilyForArg("plate"));
@@ -830,6 +830,24 @@ namespace Parsek.Tests
             foreach (string id in new[] { null, "ctl-empty", "ctl-fx-plume-off", "ctl-fx-plume-short", "ctl-fx-smoke-dropped" })
                 Assert.Equal(PartParityFxRules.Samples, PartParityFxRules.SampleRounds(id));
             Assert.True(PartParityFxRules.SampleRounds("ctl-fx-real-vs-real") <= PartParityFxRules.MaxSamples);
+        }
+
+        [Fact]
+        public void AnEngineStockCannotStart_HasNoPlumeCases()
+        {
+            // KAX's jump jet: a light on the power effect, an air-breathing ModuleEngines and a heat glow.
+            PartParityStatePart part = Part("KAXjumpJet",
+                Mod(0, "ModuleEngines", "ModuleEngines", "PROPELLANT.name=IntakeAir"), Mod(1, "ModuleAnimateHeat"));
+            Assert.Contains("burn-full/air", Words(Enumerate(part)));
+            part.PowerEffectLights = 1;
+            PartParityFxEnumeration r = Enumerate(part);
+            Assert.Equal(new[] { "heat-medium/alone", "heat-hot/alone" }, Words(r));
+            PartParityFxExclusion e = Assert.Single(r.Exclusions);
+            Assert.Equal("fx-engine-cannot-start", e.Reason);
+            Assert.True(PartParityFxRules.ExclusionApplies(e, true));
+            // ModuleEnginesFX has no such groups.
+            part.Modules[0] = Mod(0, "ModuleEnginesFX", "ModuleEnginesFX,ModuleEngines", "PROPELLANT.name=IntakeAir");
+            Assert.Contains("burn-full/air", Words(Enumerate(part)));
         }
 
         [Fact]
