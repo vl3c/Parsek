@@ -581,7 +581,7 @@ The mod keeps each unloaded ship's tanks as an amount, a rate and a clock in its
 
 ---
 
-## USI-KONSTRUCTION-AND-MKS: what replays miss of USI Konstruction and MKS [READ 2026-12-28 from their source; mod support, low; owner go 2026-12-28 ("The same, plus shipyard-built ships"); motions and the shipyard link BUILT 2026-12-28; PP-148 and PP-150 green 2026-12-29 (08f435dacb); PP-149 green 2026-12-29 (132e8cf529); PP-66 and PP-69 fly again]
+## USI-KONSTRUCTION-AND-MKS: what replays miss of USI Konstruction and MKS [READ 2026-12-28 from their source; mod support, low; owner go 2026-12-28 ("The same, plus shipyard-built ships"); motions and the shipyard link BUILT 2026-12-28; PP-148 and PP-150 green 2026-12-29 (08f435dacb); PP-149 green 2026-12-29 (132e8cf529)]
 
 Details: `mod-compatibility-notes.md`, "Umbra Space Industries".
 
@@ -600,7 +600,8 @@ Details: `mod-compatibility-notes.md`, "Umbra Space Industries".
   - PP-69 (135 of 142 match): the Orion had no charges aboard, so only the ghost blasted (now loaded with them). `MKS.SkyCrane` at 30%: the flame is 5 and 6 px beside the real one's, on the two ghosts and in the two views to different sides, with 20 particles of 0.06 s: chance. `MKS.LightGlobe`: the lamp of the folded globe did not light in the test.
   - PP-67 again (build b98d944a08, run 2026-12-29_1122): 154 of 166 match, 3 warn (wheels), 9 fail, none left unprepared, the wide leg matches. Six fails are the empty deploy clips above, the seventh the ballast tank's caps (todo USI-FOUNDRIES-PARTS). The last two only turn: Karbonite's scanner, and the habitat ring, compared for the first time. The whole ring stood 68.4 and 119.1 degrees off, same size and place. That is its angle and nothing else: the clip's own 30 s for a turn gives the real ring's angle and both of the replay's, and the two times they imply agree to 0.03 s. At the start of a recording the ring's angle is not known (the mod does not save it), so it is taken from the game's clock. The judge no longer reads either part's turn as a difference (`SPIN_TRANSFORMS`); by it, 156 match and 7 fail.
   - PP-69 on the merged build (132e8cf529, run 2026-12-29_1150): PASS, 135 of 142 match, 2 warn, 3 fail, 2 not set up. New: nothing. The two Orion cases are the test's (USI-PULSE-ENGINES-NO-BLASTS). Known: the few large puffs of `KA.Engine.625.02`, the thrusters the test cannot fire on `FTT.Engine.375.02`, the unlit lamp of `MKS.LightGlobe`, the chance of `MKS.SkyCrane` at 30%.
-  - PP-66 waits for its next flight, PP-69 for one with a staged Orion. PP-67 on the merged build (132e8cf529, run 2026-12-29_1142) is the same, the ballast tank a warning.
+  - PP-66 again (build a86b26839c, run 2026-12-29_1233): PASS, 459 of 469 match, 6 warn (wheels), 4 fail, all four known (both repulsors' glow, the head of `KA.DetectionArray.01`, a rod of `KA.SolarCollector`). The two orbital shipyards match.
+  - PP-69 flies once more, with a staged Orion. PP-67 on the merged build (132e8cf529, run 2026-12-29_1142) is the same, the ballast tank a warning.
 - Order: the weld first (built, KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP), then the MKS motions and the arms and frames (built), then the shipyard link as its own PR (built).
 
 ---
