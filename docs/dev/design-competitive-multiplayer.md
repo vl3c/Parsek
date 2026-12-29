@@ -224,7 +224,7 @@ These are binding. Quotes are the owner's words.
   cheating" (7.2).
 - What a game whose tree or counted parts differ from that table does is a creator setting,
   "allow play without scoring" ("we should have an option 'allow play without scoring'"),
-  ticked by default (decision card) and fixed after creation. Ticked, nothing is blocked
+  ticked by default (decision card; since 2026-12-29 the strict choice is made at first) and fixed after creation. Ticked, nothing is blocked
   ("without scoring, i think everyone can use whatever they want, right?"): one warning
   before the load, no flight scores while the tree differs, a flight with a changed counted
   part scores 0, and a node bought under the other tree stops the save scoring for good.
@@ -1582,12 +1582,12 @@ shared, so it says this and refuses nothing.
   checkbox for each one installed here, with its title, version and how many parts it has, all ticked at
   first. The page says that only players with exactly these mods score, and that helpers like Kerbal Engineer
   and visual mods are never listed because anyone may use them;
-- on the same page, what happens to players who differ (owner, 2026-12-24), one of two: "Others can play too, but
-  do not score", chosen at first, or "Only players with exactly these mods can play". It covers the tech
+- on the same page, what happens to players who differ (owner, 2026-12-24), one of two: "Only players with exactly
+  these mods can play", first and chosen at first (owner, 2026-12-29), or "Others can play too, but do not score". It covers the tech
   tree, the counted parts, the physics settings and the planets as well ("Play without scoring" below). It holds
   for the creator too: a mod they have and did not tick says beside its box that they do not score while they
-  have it, when no mod is ticked; else that they have to tick or remove it, and in the strict game that they have to
-  remove it, and then Next names it instead of going on;
+  have it, when no mod is ticked and others may play too; else that they have to tick or remove it, and then Next names it
+  instead of going on, with the ways out: tick it, remove it, or, when no mod is ticked, let others play too;
 - which part sets count, one checkbox per set: Making History, Breaking Ground and ReStock+
   (owner, 2026-11-15). The base game's parts always count, and so do those of the game's mods. A player whose game lacks a
   ticked set simply has fewer parts to build with. The sets the creator has installed are
@@ -1776,8 +1776,8 @@ mod's extra branch), a counted part this install lacks (13.B), and a planet the 
 have.
 
 **Play without scoring.** What a difference does, one of the gameplay mods included, is the creator's choice on
-the page of the mods: "Others can play too, but do not score" (On, chosen at first) or "Only players with
-exactly these mods can play" (Off). It is the setting "Allow play without scoring" (owner, 2026-11-15: "we
+the page of the mods: "Only players with exactly these mods can play" (Off, chosen at first; owner,
+2026-12-29) or "Others can play too, but do not score" (On). It is the setting "Allow play without scoring" (owner, 2026-11-15: "we
 should have an option 'allow play without scoring'"; put this way on 2026-12-24):
 
 - **Off:** no race is created from the game, the game does not join, and the race save does not
@@ -1788,7 +1788,7 @@ should have an option 'allow play without scoring'"; put this way on 2026-12-24)
   and the player fixes their mods and plays on. A check that found no difference but could not read
   everything refuses a create or a join only: a save the player has loads after the warning below, which
   then says that the game could not be compared.
-- **On**, the default (owner, 2026-11-15): nothing is blocked ("without scoring, i think everyone
+- **On** (chosen at first from 2026-11-15 to 2026-12-29; a race file that does not say means On): nothing is blocked ("without scoring, i think everyone
   can use whatever they want, right?"). Before the create, the join or the load one warning says
   what differs, and that from now on this game's flights do not score while it differs and a tech
   node bought meanwhile stops the save scoring for good; Continue or Cancel, and Cancel leaves the
@@ -4466,7 +4466,7 @@ S8 is about to run (listed again at the end of 13.C).
 | Branch | Where does the work land? | DECIDED 2026-11-15: on one long-lived `multiplayer` branch with sub-branches; main stays clean until one final merge (14) |
 | Tech tree | How is the tech tree locked? | DECIDED 2026-11-15: every player scores under one tree; in the first build it is always the stock tree of the race content table Parsek ships (decision card "Always the stock tree"). CHANGED 2026-12-24 (decision card "Yes, parts and tech tree"): a game with a ticked gameplay mod has the creator's tree, captured at creation; without one it is the stock tree still. The card "Refuse to join or load" answered earlier on 2026-11-15 is now the Off state of the row Play without scoring (7.2) |
 | Content table | What is the tree and part list compared with? | DECIDED 2026-11-15: one versioned reference table shipped with Parsek: the stock tree, and for every part of the base game, both expansions and ReStock+, its name, node, entry cost and a fingerprint of its gameplay values ("a reference list ... that locks part names and their stock values, same as for the tech tree nodes, so there's no cheating"); generated by a dev tool from a clean install; frozen per game (7.2). Since 2026-12-24 a game with gameplay mods brings a table of its own, made from the shipped one and the creator's KSP |
-| Play without scoring | What does a game that differs from the table do? | DECIDED 2026-11-15: a creator setting, "allow play without scoring", ticked by default (decision card), fixed after creation. On: nothing is blocked; one warning, Continue or Cancel, before the create, join or load; flights recorded while the tree differs, and flights carrying a counted part with changed values, score 0; a node bought while the tree differs stops the save scoring from that date for good; the player shows as not scoring. Off: no race is created from the game, it does not join and the save does not load, with one message naming what differs. Parts of a set that is not ticked score 0 by what flew in both states, and no launch or research button is blocked in either. EXTENDED 2026-12-24: it is a choice on the page of the mods, "Others can play too, but do not score" or "Only players with exactly these mods can play", and other gameplay mods than the game's are one more difference it governs (7.2) |
+| Play without scoring | What does a game that differs from the table do? | DECIDED 2026-11-15: a creator setting, "allow play without scoring", ticked by default (decision card; since 2026-12-29 the strict choice is made at first, owner), fixed after creation. On: nothing is blocked; one warning, Continue or Cancel, before the create, join or load; flights recorded while the tree differs, and flights carrying a counted part with changed values, score 0; a node bought while the tree differs stops the save scoring from that date for good; the player shows as not scoring. Off: no race is created from the game, it does not join and the save does not load, with one message naming what differs. Parts of a set that is not ticked score 0 by what flew in both states, and no launch or research button is blocked in either. EXTENDED 2026-12-24: it is a choice on the page of the mods, "Others can play too, but do not score" or "Only players with exactly these mods can play", and other gameplay mods than the game's are one more difference it governs (7.2) |
 | Gameplay mods | Which mods may a game be played with? | DECIDED 2026-12-24: the ones the creator ticks on a page of their own ("a new page with the list of all gameplay-altering mods with a checkbox for each"), all installed ones ticked at first (the designer's choice, as for the part sets), fixed afterwards. Their parts and tree score (decision card "Yes, parts and tech tree"), for each player who has exactly these gameplay mods. Everybody else may play without scoring or cannot play, as the creator chooses ("if players want to enforce playing with the same mods, they can do that. If they want to be relaxed and just allow other supported mods with scoring disabled, they can do that also"), which replaces the card "Cannot play until removed" of minutes before as the only answer. Kerbal Engineer and visual mods are never listed; Trajectories is (7.2) |
 | Part sets | Which parts count? | DECIDED 2026-11-15: the base game's parts always; the creator ticks Making History, Breaking Ground and ReStock+ separately at creation, fixed afterwards; a player without a ticked set has fewer parts (decision card "One checkbox per set", replacing the single "allow extra supported parts" toggle). The expansions are no longer always counted. The default: DECIDED 2026-12-22 (decision card "The ones the creator has installed"): the sets the creator has installed are ticked at first (7.2) |
 | Q-27 | May players in one race mix ReStock and stock? | DECIDED 2026-12-22 (decision card "Both versions count"): yes. Anyone joins, with or without ReStock; ReStock's and ReStock+'s versions of stock parts score like stock's own, and small differences such as side-mounted engines or moved attach points are accepted (7.2, 7.15) |
@@ -4530,7 +4530,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | A flight that starts carrying an uncounted part, or gains one later, gets one screen message naming the parts; the window counts the installed parts that do not count; nothing is marked in the editor | 7.12, 7.13 |
 | A part whose mod is neither the game's nor a ticked set does not count whatever it does | 7.12 |
 | What a gameplay mod is: a folder of `GameData` that Parsek's list names as one, or one it does not know whose configs or patches touch parts, the tree, resources, experiments, upgrades or planets; a folder it cannot judge is named and never held against a player | 7.2 |
-| Relaxed is the choice made at first; the strict one also covers the tree, the parts, the physics settings and the planets; a creator who ticks some of their gameplay mods and leaves another in is refused by its name | 7.2 |
+| Strict is the choice made at first (owner, 2026-12-29; relaxed before); it also covers the tree, the parts, the physics settings and the planets; a creator who ticks some of their gameplay mods and leaves another in is refused by its name | 7.2 |
 | A game with gameplay mods brings its table as a file of its own, named by its hash; the physics settings and the stock planets stay the shipped table's, and the ladder does not grow | 6.1, 7.2 |
 
 Settled on 2026-12-22 by the review of the plan. Each follows from an owner ruling already given,

@@ -360,12 +360,15 @@ namespace Parsek.InGameTests
             ParsekLog.Info(Tag, "mods page: rows=" + ticks.Count + " mods=" + string.Join(",", mods.Select(m => m.FolderName).ToArray()));
             InGameAssert.AreEqual(mods.Count, ticks.Count, "one tick for each gameplay mod");
             InGameAssert.IsTrue(ticks.All(t => t.toggle.isOn), "every mod is ticked at first");
-            InGameAssert.IsTrue(relaxed.toggle.isOn && !strict.toggle.isOn, "others can play without scoring at first");
+            InGameAssert.IsTrue(strict.toggle.isOn && !relaxed.toggle.isOn, "only players with exactly these mods can play at first");
+            InGameAssert.IsTrue(Ticks().IndexOf(strict) < Ticks().IndexOf(relaxed), "the choice made at first stands first");
             InGameAssert.IsTrue(mods.Count > 0 ? Shows(RaceSetupText.GameplayMods) : Shows(RaceSetupText.NoGameplayMods), "the page says what a tick does");
             CheckFits();
             yield return Shot("r128-create-mods");
             if (mods.Count == 0)
                 yield break;
+            relaxed.toggle.isOn = true;
+            yield return Frames(3);
             string mixed = RaceSetupText.Reasons[RaceSetupReasons.ModsMixed];
             if (mods.Count > 1)
             {

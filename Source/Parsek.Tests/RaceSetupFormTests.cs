@@ -36,7 +36,7 @@ namespace Parsek.Tests
             Assert.Equal(sets, request.PartSets);
             Assert.False(request.AlternateSites);
             Assert.False(request.NoRetakes);
-            Assert.True(request.AllowUnscoredPlay);
+            Assert.False(request.AllowUnscoredPlay);
             Assert.True(request.AllowTeleportTest);
             Assert.Null(request.EndRealTime);
             Assert.Null(request.SaveName);
@@ -50,7 +50,7 @@ namespace Parsek.Tests
             RaceSetupForm form = Filled("making-history", "restock-plus");
             form.Look = 3;
             form.NoRetakes = true;
-            form.AllowUnscoredPlay = false;
+            form.AllowUnscoredPlay = true;
             form.AllowTeleportTest = false;
             form.AlternateSites = true;
             form.End = " 2027-01-31 20:00 ";
@@ -69,7 +69,7 @@ namespace Parsek.Tests
             Assert.Equal("C:\\Sync\\Race", plan.SharedFolderPath);
             Assert.Equal(3, plan.Look);
             Assert.True(race.NoRetakes && race.AlternateSites);
-            Assert.False(race.AllowUnscoredPlay);
+            Assert.True(race.AllowUnscoredPlay);
             Assert.False(race.AllowTeleportTest);
             Assert.Equal(new[] { "making-history", "breaking-ground" }, race.PartSets);
             Assert.Equal(new DateTime(2027, 1, 31, 20, 0, 0, DateTimeKind.Local).ToUniversalTime(), race.EndRealTime);
@@ -104,6 +104,7 @@ namespace Parsek.Tests
         public void EveryGameplayModIsTicked_AndAnUntickedOneHoldsThePage()
         {
             RaceSetupForm form = Filled();
+            form.AllowUnscoredPlay = true;
             Assert.Equal(new[] { "CommunityTechTree", "MechJeb2" }, form.Mods.Select(m => m.FolderName));
             Assert.True(form.Mods.TrueForAll(form.HasMod));
             Assert.Null(form.ModsProblem());
@@ -119,10 +120,14 @@ namespace Parsek.Tests
             Assert.Null(form.ModsProblem());
             form.SetMod(form.Mods[0], true);
             form.AllowUnscoredPlay = false;
-            Assert.Equal("MechJeb 2 2.14.3.0 (1 part)\n(remove it before you press Create)", form.ModLabel(mech));
-            Assert.Equal("This KSP has gameplay mods that are not in this game: MechJeb 2. Remove them from GameData and restart KSP.",
+            Assert.Equal("MechJeb 2 2.14.3.0 (1 part)\n(tick it, or remove it before you press Create)", form.ModLabel(mech));
+            Assert.Equal("This KSP has gameplay mods that are not in this game: MechJeb 2. Tick them, or remove them from GameData and restart KSP.",
                 form.ModsProblem());
             Assert.Equal(new[] { "CommunityTechTree" }, Request(form).Mods);
+            form.SetMod(form.Mods[0], false);
+            Assert.Equal("This KSP has gameplay mods that are not in this game: Community Tech Tree, MechJeb 2. "
+                + "Tick them, let others play too, or remove them from GameData and restart KSP.", form.ModsProblem());
+            form.SetMod(form.Mods[0], true);
             form.SetMod(mech, true);
             Assert.Null(form.ModsProblem());
         }

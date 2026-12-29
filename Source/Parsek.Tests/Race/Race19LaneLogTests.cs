@@ -222,8 +222,8 @@ namespace Parsek.Tests.Race
                 case "CreateMods":
                     Assert.Empty(game.Create.Mods);
                     parts.AddRange(new[] { text(RaceSetupText.NoGameplayMods),
-                        Part(UiSetupPartKind.Choice, RaceSetupText.OthersUnscored, on: game.Create.AllowUnscoredPlay),
-                        Part(UiSetupPartKind.Choice, RaceSetupText.OthersRefused, on: !game.Create.AllowUnscoredPlay), button("Back"), button("Cancel"), button("Next") });
+                        Part(UiSetupPartKind.Choice, RaceSetupText.OthersRefused, on: !game.Create.AllowUnscoredPlay),
+                        Part(UiSetupPartKind.Choice, RaceSetupText.OthersUnscored, on: game.Create.AllowUnscoredPlay), button("Back"), button("Cancel"), button("Next") });
                     break;
                 case "CreateRules":
                     parts.AddRange(new[] { Part(UiSetupPartKind.Choice, "No retakes", on: game.Create.NoRetakes),

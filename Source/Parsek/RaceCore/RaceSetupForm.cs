@@ -22,10 +22,10 @@ namespace Parsek
         internal bool AlternateSites;
         internal bool NoRetakes;
         /// <summary>
-        /// Whether players whose KSP differs from the game's may play without scoring (owner, 2026-12-24). On at first,
-        /// as it was before the gameplay mods were part of it (owner, 2026-11-15).
+        /// Whether players whose KSP differs from the game's may play without scoring (owner, 2026-12-24). Off at first
+        /// (owner, 2026-12-29); a file that does not say still means on (<see cref="RaceManifest.AllowUnscoredPlay"/>).
         /// </summary>
-        internal bool AllowUnscoredPlay = true;
+        internal bool AllowUnscoredPlay;
         /// <summary>On at first (owner, 2026-12-26).</summary>
         internal bool AllowTeleportTest = true;
 
@@ -89,18 +89,20 @@ namespace Parsek
         {
             return RaceModCheck.WithVersion(mod)
                 + (mod.Parts == 0 ? "" : mod.Parts == 1 ? " (1 part)" : " (" + RaceSetupText.Number(mod.Parts) + " parts)")
-                + (HasMod(mod) ? "" : !AllowUnscoredPlay ? "\n(remove it before you press Create)"
-                    : TickedMods().Count > 0 ? "\n(tick it, or remove it before you press Create)" : "\n(you do not score while you have it)");
+                + (HasMod(mod) ? "" : TickedMods().Count > 0 || !AllowUnscoredPlay ? "\n(tick it, or remove it before you press Create)" : "\n(you do not score while you have it)");
         }
 
         /// <summary>
         /// Null when Create can go on with these ticks, else what it would say. A creator who may play without scoring is
-        /// asked at Create.
+        /// asked at Create. A reason of the strict rule is for joiners too, who cannot tick anything, so the creator's ways out are
+        /// said here.
         /// </summary>
         internal string ModsProblem()
         {
             string reason = RaceModCheck.CheckCreator(TickedMods().ConvertAll(m => (RaceGameMod)m), Mods, AllowUnscoredPlay);
-            return reason == null ? null : RaceSetupText.ForReason(reason);
+            return reason == null ? null
+                : reason.StartsWith(RaceSetupReasons.ModsNotAllowed, StringComparison.Ordinal) ? RaceSetupText.CreatorsMods(reason, TickedMods().Count > 0)
+                : RaceSetupText.ForReason(reason);
         }
 
         private List<RaceInstalledMod> TickedMods() => Mods.FindAll(HasMod);

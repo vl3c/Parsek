@@ -23,9 +23,9 @@ namespace Parsek
         internal const string GameplayMods = "Tick the gameplay mods of this game. Only players with exactly these mods score, and the parts of the mods count.";
         internal const string NoGameplayMods = "This KSP has no gameplay mods, so only players without gameplay mods score.";
         internal const string NeverListed = "Mods that only change looks or show information are not listed: everyone may have them.";
-        /// <summary>The two answers to who can play, relaxed first (owner, 2026-12-24).</summary>
-        internal const string OthersUnscored = "Others can play too, but do not score";
+        /// <summary>The two answers to who can play (owner, 2026-12-24), the strict one first (owner, 2026-12-29).</summary>
         internal const string OthersRefused = "Only players with exactly these mods can play";
+        internal const string OthersUnscored = "Others can play too, but do not score";
         internal const string OthersMeans = "Others are players with more or fewer gameplay mods, or with a changed tech tree, parts, physics or planets.";
         /// <summary>The creator's switch for practice by teleport, what it means, and what a joiner reads of it (owner, 2026-12-26).</summary>
         internal const string TeleportSwitch = "Allow teleport test mode";
@@ -130,6 +130,17 @@ namespace Parsek
             return reason.EndsWith(" " + RaceSetupReasons.LeftBehind, StringComparison.Ordinal)
                 ? text.Replace(NothingLeft, "") + " Some of its files could not be removed; KSP.log names them."
                 : text;
+        }
+
+        /// <summary>
+        /// <see cref="RaceSetupReasons.ModsNotAllowed"/> as the creator reads it. Letting others play too helps only while
+        /// <paramref name="anyTicked"/> is false: then the game has no mods, and he plays without scoring.
+        /// </summary>
+        internal static string CreatorsMods(string reason, bool anyTicked)
+        {
+            return Reasons[RaceSetupReasons.ModsNotAllowed] + reason.Substring(RaceSetupReasons.ModsNotAllowed.Length)
+                + (anyTicked ? ". Tick them, or remove them from GameData and restart KSP."
+                    : ". Tick them, let others play too, or remove them from GameData and restart KSP.");
         }
 
         /// <summary>How many differences a text names; the others are counted.</summary>

@@ -126,7 +126,7 @@ namespace Parsek
             parts.Add(WhiteLabel(RaceSetupText.NeverListed));
             parts.Add(new DialogGUILabel("Players who differ:", true));
             parts.Add(new DialogGUIVerticalLayout(false, true, 4f, new RectOffset(), TextAnchor.UpperLeft,
-                new DialogGUIToggleGroup(OthersToggle(true, RaceSetupText.OthersUnscored), OthersToggle(false, RaceSetupText.OthersRefused))));
+                new DialogGUIToggleGroup(OthersToggle(false, RaceSetupText.OthersRefused), OthersToggle(true, RaceSetupText.OthersUnscored))));
             parts.Add(WhiteLabel(RaceSetupText.OthersMeans));
             parts.Add(BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Next", LeaveCreateMods)));
             return parts;

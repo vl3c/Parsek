@@ -441,7 +441,7 @@ The owner's rulings of 2026-11-15 changed these plan points (each plan cites the
 - The creator's choices: game name, mode, the full stock difficulty panel (presets as the fallback,
   Q-17), an optional end date, "no retakes" and shared launch sites both off by default, the part
   sets (the ones the creator has installed are ticked at first, owner, 2026-12-22) and "allow play
-  without scoring" (ticked by default), always four seats, no password, settings fixed after
+  without scoring" (off at first since 2026-12-29, owner), always four seats, no password, settings fixed after
   creation (R1-15, R1-17, R1-18). A player may change their own difficulty mid-game and a mark
   names the changed settings (R3E-15, R6-05), apart from the progression settings, which are locked
   (R1-21, design 7.12). A player who stops keeps the seat and points; nobody can be removed
@@ -449,7 +449,7 @@ The owner's rulings of 2026-11-15 changed these plan points (each plan cites the
 - One reference table shipped with Parsek (`race-content-1`) holds the stock tech tree and the parts
   of the base game, Making History, Breaking Ground and ReStock+ with their gameplay values; the
   tree is always the stock tree in the first build (other trees come later). The creator setting
-  "allow play without scoring", ticked by default and fixed after creation, decides what a game
+  "allow play without scoring", fixed after creation and off at first since 2026-12-29 (owner; ticked before), decides what a game
   whose tree or counted-part values differ does: off, it does not create, join or load; on, one
   warning, and its flights and the nodes it buys do not score. Nothing else is blocked. One checkbox
   per part set (base always counted; the creator's installed ones ticked at first, owner,
