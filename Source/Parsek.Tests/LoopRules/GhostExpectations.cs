@@ -22,14 +22,14 @@ namespace Parsek.Tests.LoopRules
         private const int MostLaunches = 8;
         // Points further apart than this say nothing between them of a ship under way: an orbit does, or the product.
         private const double SparseSeconds = 60.0;
+        // One recording may end this long before the next one of its ship begins and the two still are one flight.
+        private const double LongestSeam = 1.0;
 
         private sealed class Moment
         {
             internal long Frame;
             internal double UT;
             internal string Mission;
-            /// <summary>The recording the camera follows.</summary>
-            internal string Watched;
             internal RouteRuns Route;
             /// <summary>The body each ghost of the frame was read over. The game counts a place from another one than the recording
             /// near an edge of space and on an aimed arc.</summary>
@@ -180,8 +180,8 @@ namespace Parsek.Tests.LoopRules
                         break;
                     case "f":
                         rewatch = Number(r, "rewatch") == 1.0;
-                        if (Number(r, "all") == 1.0 && Add(r) is Moment framed)
-                            framed.Watched = Text(r, "watch");
+                        if (Number(r, "all") == 1.0)
+                            Add(r);
                         break;
                     case "g" when Text(r, "tree") == tree:
                         Moment of = Add(r);
@@ -325,21 +325,60 @@ namespace Parsek.Tests.LoopRules
                 PutRecorded(line, rec.RecordingId, ut);
                 to.WriteLine(line.End());
             }
-            Coasting(m);
+            foreach ((Recording rec, Recording next) in Waits)
+                if (m.UT > rec.EndUT + 1e-5 && m.UT < next.StartUT - 1e-5 && Rest(rec, m.UT, out string on, out Vector3d stands))
+                {
+                    GhostSampleLog.Line line = new GhostSampleLog.Line("rest").Put("n", m.Frame).Put("ut", m.UT, "F6").Put("id", rec.RecordingId).Put("next", next.RecordingId)
+                        .Put("ends", rec.TerminalStateValue.ToString());
+                    // Without the mark the game may put the real ship there instead of a ghost, unless the two are one mission.
+                    if (rec.TreeId != next.TreeId && rec.TerminalSpawnSupersededByRecordingId == null)
+                        line.Put("real", 1);
+                    Put(line, "", on, stands);
+                    to.WriteLine(line.End());
+                }
         }
 
-        // The game flies a watched ship on along the orbit its recording ended on until the next recording of it begins: the orbit stored
-        // at its end, which the end spawn would use. It is not always the last segment, and over weeks the two drift metres apart. Which
-        // one it is comes from the product; where the ship is on it does not.
-        private void Coasting(Moment m)
+        // Between two flights a ship is drawn where it was left (route-and-loop-rules.md, "The ship is always drawn"): the recordings that
+        // end with the ship standing or in orbit, each with the one that takes the same ship on, which may be of another mission.
+        private List<(Recording Rec, Recording Next)> Waits =>
+            waits ?? (waits = WaitsOf(RecordingStore.CommittedRecordings).Where(w => recordings.ContainsKey(w.Rec.RecordingId)).ToList());
+        private List<(Recording Rec, Recording Next)> waits;
+
+        internal static List<(Recording Rec, Recording Next)> WaitsOf(IEnumerable<Recording> all)
         {
-            if (m.Watched == null || !recordings.TryGetValue(m.Watched, out Recording rec) || rec.TerminalStateValue != TerminalState.Orbiting || !(m.UT > rec.EndUT)
-                || !ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, false, out OrbitSegment on, out _, out _, false, world.BridgeBodyOf) || !world.Has(on.bodyName))
-                return;
-            var line = new GhostSampleLog.Line("coast").Put("n", m.Frame).Put("ut", m.UT, "F6").Put("id", rec.RecordingId);
-            Put(line, "", on.bodyName, Ground(world, on.bodyName, world.OrbitPos(on, m.UT), m.UT));
-            to.WriteLine(line.End());
+            List<Recording> flown = all.Where(r => !r.IsDebris).ToList();
+            var found = new List<(Recording, Recording)>();
+            foreach (Recording rec in flown.Where(r => r.TerminalStateValue == TerminalState.Landed || r.TerminalStateValue == TerminalState.Splashed || r.TerminalStateValue == TerminalState.Orbiting))
+            {
+                List<Recording> same = flown.Where(r => r != rec && (VesselLaunchIdentity.RecordingsShareLaunch(rec, r) || r.RecordingId == rec.TerminalSpawnSupersededByRecordingId)).ToList();
+                // Two recordings of one ship at one time: one of them was flown again, and nothing here says which one counts.
+                if (same.Exists(r => r.StartUT < rec.EndUT - LongestSeam && r.EndUT > rec.StartUT + LongestSeam))
+                    continue;
+                Recording next = same.Where(r => r.EndUT > rec.EndUT).OrderBy(r => r.StartUT).FirstOrDefault();
+                if (next != null && next.StartUT > rec.EndUT + LongestSeam)
+                    found.Add((rec, next));
+            }
+            return found;
         }
+
+        // Where a ship is after the end of its recording: on the ground where that ended, or on the orbit stored at its end, which the end
+        // spawn would use. That is not always the last segment, and over weeks the two drift metres apart. Which one it is comes from the
+        // product; where the ship is on it does not.
+        private bool Rest(Recording rec, double ut, out string body, out Vector3d at)
+        {
+            if (rec.TerminalStateValue != TerminalState.Orbiting)
+                return Raw(rec, rec.EndUT, out body, out at, out _, out _);
+            (body, at) = (null, Vector3d.zero);
+            if (!coasts.TryGetValue(rec.RecordingId, out OrbitSegment? on))
+                coasts[rec.RecordingId] = on = ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, false, out OrbitSegment chosen, out _, out _, false, world.BridgeBodyOf)
+                    && world.Has(chosen.bodyName) ? chosen : (OrbitSegment?)null;
+            if (on == null)
+                return false;
+            (body, at) = (on.Value.bodyName, Ground(world, on.Value.bodyName, world.OrbitPos(on.Value, ut), ut));
+            return true;
+        }
+
+        private readonly Dictionary<string, OrbitSegment?> coasts = new Dictionary<string, OrbitSegment?>(StringComparer.Ordinal);
 
         private static GhostSampleLog.Line Line(Moment m, string id, long? cycle, double ut)
         {
