@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Parsek.Reaim;
 using Xunit;
 using Xunit.Abstractions;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
@@ -100,7 +101,7 @@ namespace Parsek.Tests.LoopRules
                     Assert.True(away < 100.0, string.Format(IC, "launch {0} is {1:F0} m from {2} 12 s after the undock", undock.Launch, away, undock.Event.Name));
                 }
             Assert.True(looked >= 4, "no undock looked at");
-            Assert.All(Costs(), c => Assert.InRange(c, 0.0, StationApproachCoast.MaxCostMetersPerSecond));
+            Assert.All(Costs(), c => Assert.InRange(c, 0.0, default(SpeedLimits).Aiming));
         }
 
         // What the log says each coast cost.
@@ -230,7 +231,7 @@ namespace Parsek.Tests.LoopRules
             StationLeaveCoast leave = Solve(0.005, 1500.0, false, out string reason);
             Assert.True(leave != null, reason);
             Assert.False(leave.FliesFree);
-            Assert.InRange(leave.CostMetersPerSecond, 0.1, StationApproachCoast.MaxCostMetersPerSecond);
+            Assert.InRange(leave.CostMetersPerSecond, 0.1, default(SpeedLimits).Aiming);
             Assert.InRange(leave.GapMeters, 3900.0, 4500.0);
             Assert.InRange(leave.JoinUT, 1010.0 + StationApproachCoast.ShortestCoastSeconds, 2510.0);
         }

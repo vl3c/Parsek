@@ -52,10 +52,14 @@ Not released yet.
   them from cabin to cabin, on EVA, in an outside seat and back aboard. (KERBAL-EYES-OUTSIDE)
 - **BonVoyage is supported:** replays show the drives your rovers made while you were away, once you
   have visited them again. (BONVOYAGE-DRIVES-NOT-RECORDED)
+- **After a rewind, a ship that stood on another ship is back on top of it,** if that one is still
+  there and has not moved. New flights only. (SHIP-STANDING-ON-A-SHIP-MOVED-OFF)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **New flights in larger systems and planet packs are cut into recordings at the right places,** as
   in stock. (RESCALED-SYSTEMS-SUPPORT)
+- **Loops and supply routes jump less in a rescaled system such as JNSQ:** the speed they may spend
+  on aiming grows with the planets. Stock stays the same. (RESCALED-SYSTEMS-SUPPORT)
 - **Feline Utility Rovers look right on replays:** covers, mounts, tank labels, rotors, each lamp
   on its own switch, and the hitch that bends with a trailer. (FELINE-ROVER-PARTS)
 - **Physics Range Extender is supported:** your recording stays on your ship, and its long range is

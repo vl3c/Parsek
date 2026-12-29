@@ -770,7 +770,7 @@ Done:
   packs is recorded yet.
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod and Minor Planets Expansion, with looped
   missions and supply routes at their bodies, Kronometer's calendar, Kerbal Konstructs launch sites,
-  KSC Switcher; KSC Enhanced since 1.0.7.
+  KSC Switcher; KSC Enhanced and larger stock systems (Sigma Dimensions, 2.5 times) since 1.0.7.
 - **Faster terrain** (1.0.7) - BurstPQS builds the ground; landed ships and replays on it were
   flown on the Mun. Together with Parallax it is not flown yet.
 - **Production while you are away** (1.0.7) - Background Resource Processing: routes read a far-away
@@ -821,7 +821,7 @@ Not supported yet: the README's table "Not supported yet" is the player's list, 
 owner, 2026-12-28: "we may support them in the future but not yet". But for the rescaled systems, nothing is built or
 tested for these, and each waits for the owner's word:
 
-- **Other star systems and planet packs** - ranked in the planet list. Rescaled stock systems (JNSQ) come first and are in work.
+- **Other star systems and planet packs** - ranked in the planet list. JNSQ, a larger stock system, comes first and is in work.
 - **Interstellar** - KSP Interstellar Extended, Kerbal Powers Interstellar.
 - **Warp drives and burns in time warp** - Alcubierre, Blueshift, FTL Drive, Persistent Thrust, Background Thrust.
 - **Building and colonies away from the space center** - except what is picked above.
