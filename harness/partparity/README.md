@@ -99,7 +99,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-62 | modded-stations | `pp62` (HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit, Universal Storage 2, stowed, every skin) | read list |
 | PP-63 | modded-stations | `pp63` (PP-62's packs, deployed states) | read list |
 | PP-64 | modded-stations | `pp64` (PP-62's packs, motion) | read list |
-| PP-65 | modded-stations | `pp65` (PP-62's packs, plumes, thrusters, heat glow, lamps) | no |
+| PP-65 | modded-stations | `pp65` (PP-62's packs, plumes, thrusters, heat glow, lamps) | read list |
 | PP-70 | modded-planes | `pp70` (Firespitter, motion: flap, slat, air brake, tilting engines, control surfaces) | read list |
 | PP-71 | modded-planes | `pp71` (Firespitter, deployed states of the same parts) | read list |
 | PP-127 | modded-planes | `pp127` (Kerbal Aircraft Expansion: propellers and rotors in air), `pp127st` (the whole mod, stowed, every skin), `pp127fx` (its electric propeller and heat glow in orbit) | read list |
@@ -162,12 +162,11 @@ Not armed on 2026-12-29:
 - PP-11: has bands and its newest flight passes them; the owner arms it.
 - PP-55: eleven of its engines fire in pulses, and ship and replay flash alike but not at the same
   moment; which cases fail changes with every flight (read 2026-12-29).
-- PP-65: last flown before 2026-12-28, when the sweep learned to leave an unlit engine's plume mesh
-  out, so a list from that flight would excuse fails that are gone. Fly it once, then pin.
 - PP-35: read on 2026-12-29 (`2026-12-29_1707`); the sweep had not told its ghosts the planet, so the
   Voyager scan platform stood still. Fixed; fly it once more, then pin.
 - PP-68: 14 habitats and cradles could not be set up on its last flight and were prepared since.
-- PP-77: last flown before 2026-12-28, as PP-65. Both: fly once, then pin.
+- PP-77: last flown before 2026-12-28, when the sweep learned to leave an unlit engine's plume mesh
+  out, so a list from that flight would excuse fails that are gone. Both: fly once, then pin.
 
 Why the first lanes stay report-only (2026-12-11):
 
