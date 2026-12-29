@@ -48,6 +48,62 @@ namespace Parsek.Tests
             try { Directory.Delete(tempDir, true); } catch (Exception) { }
         }
 
+        // catches: a held relay that gave no signal, flight recorder design 15.6 rule 15. Only the ships of the ghost
+        // chains were offered; those a rewind or a Re-Fly holds were drawn and silent.
+        [Fact]
+        public void HeldShips_AreOfferedToCommNet_AChainsAndARewinds_EachOnce()
+        {
+            ParsekFlight host = NewHost();
+            host.vesselGhoster = new VesselGhoster();
+            var copy = new ConfigNode("VESSEL");
+            Assert.True(host.vesselGhoster.TrackHeldVesselWithoutLiveVessel(HeldPid, "Relay", copy));
+            host.reFlyInvokeHolds[HeldPid] = new ChainClaimedVessel { Pid = HeldPid, LaunchGuid = "g", FirstClaimUT = 900 };
+            host.reFlyInvokeHolds[77u] = new ChainClaimedVessel { Pid = 77u, FirstClaimUT = 900 };    // no copy of it
+
+            var offered = new List<GhostCommNetCandidate>();
+            host.PlaybackHost.OfferHeldShipsToCommNet(offered, 100);
+            GhostCommNetCandidate one = Assert.Single(offered);
+            Assert.Equal("chain:" + HeldPid, one.Key);
+            Assert.Same(copy, one.ChainSnapshot);
+            Assert.Equal("Relay", one.VesselName);
+            Assert.Equal("g", one.LaunchGuid);
+            Assert.True(one.Eligibility.Eligible);
+            Assert.Equal(900.0, one.EndUT);
+
+            // A chain that holds the same ship offers it first; the rewind's hold adds no second node.
+            host.activeGhostChains[HeldPid] = new GhostChain
+            {
+                OriginalVesselPid = HeldPid, GhostStartUT = 100, SpawnUT = 2000,
+                Links = new List<ChainLink> { new ChainLink { ut = 800, claimedVesselPid = HeldPid } },
+            };
+            offered.Clear();
+            host.PlaybackHost.OfferHeldShipsToCommNet(offered, 100);
+            Assert.Single(offered);
+
+            offered.Clear();
+            host.activeGhostChains.Clear();
+            host.PlaybackHost.OfferHeldShipsToCommNet(offered, 900);
+            Assert.False(Assert.Single(offered).Eligibility.Eligible);    // from its flight on, the recording relays
+        }
+
+        [Fact]
+        public void HeldShips_OfARewind_RelayInTheTrackingStation_UnlessTheShipIsThere()
+        {
+            RewindVesselHold.Hold Hold(uint pid, ConfigNode copy) => new RewindVesselHold.Hold
+            {
+                Entry = new ReFlyHoldEntry { Pid = pid, LaunchGuid = "g" + pid, FirstClaimUT = 900 },
+                VesselName = "Relay " + pid, Snapshot = copy,
+            };
+            var holds = new List<RewindVesselHold.Hold>
+                { Hold(1, new ConfigNode("VESSEL")), Hold(2, new ConfigNode("VESSEL")), Hold(3, null), null };
+            var offered = new List<GhostCommNetCandidate>();
+            GhostCommNetHeldShips.AddRewindHolds(offered, holds, (pid, guid) => pid == 2 && guid == "g2", 100);
+            GhostCommNetCandidate one = Assert.Single(offered);
+            Assert.Equal(1u, one.VesselPid);
+            Assert.Equal("Relay 1", one.VesselName);
+            Assert.True(one.Eligibility.Eligible);
+        }
+
         // ---- helpers ----
 
         private const uint HeldPid = 4242u;

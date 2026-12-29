@@ -887,5 +887,8 @@ namespace Parsek
         /// claim on the held pid is released, so the vessel comes back at their end.
         /// </summary>
         public List<string> FlyingRecordingIds = new List<string>();
+
+        internal ChainClaimedVessel ToClaim() =>
+            new ChainClaimedVessel { Pid = Pid, LaunchGuid = LaunchGuid, FirstClaimUT = FirstClaimUT };
     }
 }
