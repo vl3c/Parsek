@@ -739,7 +739,8 @@ Done:
   1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, Utility Weight, PicoPort, KSPCommunityFixes.
 - **Scorch marks, soot and dust** (1.0.7) - Losket's marks grow on a replayed ship along its flight.
 - **Skins and paint** - the texture sets and colours of Textures Unlimited show on replays, as with
-  ReStock Recolour, and paint changed in flight changes on them too (1.0.7).
+  ReStock Recolour, and paint changed in flight changes on them too; so does the Technicolor paint of
+  ReStockPBR's parts (1.0.7).
 - **Robotics, links and stations** - Infernal Robotics Next arms move, walk and spin on replays; KAS links and
   docks are recorded as KSP sees them; its pipes, cables and hoses and the lines and cables of KSP
   Tethers are drawn on replays (1.0.7); ships and motors that
