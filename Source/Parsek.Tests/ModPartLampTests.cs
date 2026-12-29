@@ -384,7 +384,7 @@ namespace Parsek.Tests
             Assert.Equal(9f, GhostVisualBuilder.ReadNavFloat(part, node, "Range", 9f));
             Assert.Equal(part.Color, GhostVisualBuilder.ReadNavVector(part, node, "Color", Vector3.one));
             node.AddValue("FlashOn", "0.5");
-            node.AddValue("Color", "0,0.5,1");
+            node.AddValue("Color", "(0, 0.5, 1)");
             Assert.Equal(0.5f, GhostVisualBuilder.ReadNavFloat(part, node, "FlashOn", 9f));
             Assert.Equal(new Vector3(0f, 0.5f, 1f), GhostVisualBuilder.ReadNavVector(part, node, "Color", Vector3.one));
         }

@@ -1317,6 +1317,10 @@ namespace Parsek
         /// <summary>The part that moves when it is not the one the events name (JointTurn: the events
         /// name the part with the turning node); 0 = <see cref="partPersistentId"/>.</summary>
         public uint movingPartPid;
+        /// <summary>A trailer hitch: the bend its three channels share; null for every other servo.</summary>
+        public HitchGhostInfo hitch;
+        /// <summary>The one of a hitch's three channels that has the <see cref="followers"/>.</summary>
+        public RoboticGhostInfo hitchLead;
 
         /// <summary>The still frame of a joint on which the whole part moves, or null.</summary>
         public Transform JointPivot => infernalJoint != null ? infernalJoint.pivot : turnPivot;
@@ -1555,6 +1559,8 @@ namespace Parsek
         /// <summary>Breaking Ground servo parts by PART index, for ServoFollowerPlanner.</summary>
         /// <summary>Parts whose docking port can turn (GhostVisualBuilder.NoteTurningPort).</summary>
         public readonly List<int> turningPortIndices = new List<int>();
+        /// <summary>PART indices of the trailer hitches (<see cref="HitchBend"/>).</summary>
+        public readonly List<int> hitchIndices = new List<int>();
         public Dictionary<int, ServoAttachConfig> servoAttachConfigsByPartIndex =
             new Dictionary<int, ServoAttachConfig>();
         /// <summary>S3: accumulated across parts, merged into one container at CompleteTimelineGhostBuild.</summary>
