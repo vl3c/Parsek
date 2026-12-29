@@ -234,7 +234,7 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "stock-nofixes",
                                            "modded-minor-planets", "modded-sterling",
                                            "modded-raidernick", "modded-terrain",
-                                      "modded-strategia", "modded-range", "modded-ferram", "modded-lights",
+                                           "modded-strategia", "modded-range", "modded-ferram", "modded-lights",
                                            "modded-background", "modded-cryo")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
