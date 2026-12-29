@@ -21,6 +21,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~LINE-BLINK-ON-A-LEG-SHORTER-THAN-A-FRAME: a test flight reports a blinking map line where one frame was longer than the stretch that draws no orbit line~~ [FOUND 2026-12-29 in a flight of the owner's career on the Steam copy; test tooling only; FIXED 2026-12-29, unit tests]
+
+- Seen once in an 85 minute lane, at a warp falling from 1000x, with the map closed. The ship was on a flown stretch of 26 s, which the trajectory line draws and the orbit line leaves out; the next frame came 40 s later, on the orbit behind it. Off and on again within two frames reads as a blink, but no line was on the screen at all.
+- Fix: `MapRenderTrace.ResolveTracedPathReturnExempt`. It needs the window the line comes on in to start after the moment it went dark, and a map that was closed all the while. With the map open nothing changed: there the trajectory line has to be painted on every dark frame.
+- Same flight, the maker of these lanes: behind an undock the game stays with the vessel the watch was started on, a lander there, so the way home of the mother ship was not seen on the first loop. The lane now starts the watch again on the ship it goes on with, its dry check says where a watch may stay behind, and a plan `bodies` visits only the edges of space, the landings and the end. The plans `pilot`, `warp` and `ends` no longer write a log line for every ghost and frame (1.45 of 1.57 GB); what the comparison says of two flown missions is the same without them.
+
 ## ~~LOOP-SHIP-STANDS-PAST-LAST-PLANET: a looped ship that leaves its last planet for good stands still in space from the edge of its space on~~ [FOUND 2026-12-29 in the owner's career, flown on a test copy; mission loops, medium; FIXED 2026-12-29, flown in lane FFL-151]
 
 - Seen: a looped flight past two planets whose recording ends on the way out of the second one. From the edge of that planet's space the ship stood still, beside the ships of the later launches, to the end of its predicted orbit. In the rewatch of the same flight it flew on.
