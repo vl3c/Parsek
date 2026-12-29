@@ -347,11 +347,35 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## GHOST-B9-COLOUR-BY-NAME: a part colour that B9PartSwitch takes by name shows as the default on replays [FOUND 2026-12-28 by reading Moldavite Machines, not seen in the game; mod parts, visual, small; OPEN]
+## ~~GHOST-B9-COLOUR-BY-NAME: a part colour that B9PartSwitch takes by name shows as the default on replays~~ [FOUND 2026-12-28 by reading Moldavite Machines, not seen in the game; mod parts, visual, small; FIXED 2026-12-28, unit tests; picture check green 2026-12-29, PP-109]
 
-- A B9PartSwitch choice can colour a material (`MATERIAL` with a `COLOR`). PR 3945 teaches the ghost colours written as hex digits or numbers; a colour's name is still left out, and the sweeps flag the part `skin-not-modelled:b9`.
+- A B9PartSwitch choice can colour a material (`MATERIAL` with a `COLOR`). PR 3945 taught the ghost colours written as hex digits or numbers; a colour's name was left out, and the sweeps flagged the part `skin-not-modelled:b9`.
 - Moldavite Machines' supply tanks mark their contents with three bands coloured that way (`Avocado`, `Ocean`, `BabyBlue` and others from `MMGH_COLORS`).
-- Fix idea: the names B9PartSwitch's `ColorParser` takes: Unity's `Color`, stock KSP's `XKCDColors` and its own resource colours. Built with the four JadeOfMaar packs, which start when PR 3945 has merged (part plan section 11).
+- Fix: `GhostB9Subtypes.TryNamedColor` takes the names B9PartSwitch's `ColorParser` takes: its own nine resource colours, stock KSP's `XKCDColors`, Unity's `Color`. Tests: `GhostB9SubtypesTests`.
+
+---
+
+## ~~PARTS-WITH-TWO-VARIANT-CHOICES: a part with two variant choices shows only the first one on replays~~ [FOUND 2026-12-29 by PP-109 on Impulse Party's scoops; mod parts, visual, small; FIXED 2026-12-29, unit tests; picture check green 2026-12-29, PP-109]
+
+- What should happen: each `ModulePartVariants` of a part shows its own choice, as stock does (each module's `OnStart` applies its own).
+- What happened: the ghost read the first module only, so everything the second one hides was drawn, and the part's own `moduleVariantName`, which stock takes from the LAST module (`PartLoader`), was looked up in the first.
+- Fix: `GhostVisualBuilder.ResolveSeveralVariantModules` reads every module's own `selectedVariant` (absent means the first choice) and the object rules are applied in module order. Texture rules of several modules are applied in the same order; stock's later module instead copies the plain materials over an earlier one's, which no part read so far shows. A part with one module goes the old way. The sweep gets a case per choice of a further module (`variant2=Red`) and proves it against that module.
+- Not followed: a stored part in an inventory slot keeps the first name found (`VesselSnapshotOps.ResolveStoredPartVariantName`), which only tells stacks apart.
+
+---
+
+## ~~JADEOFMAAR-PACKS: Mk2 Lobes, Moldavite Machines, Tea Kettle RCS and Impulse Party on replays~~ [owner's go 2026-12-28; DONE 2026-12-29, two faults fixed, PP-109 to PP-111 green]
+
+- Asked by the owner 2026-12-28 ("All four, plus the rim colours", part plan section 11). By reading, their parts need nothing but colours by name (entry above); verdicts in the compatibility notes, "JadeOfMaar's part packs".
+- First flights 2026-12-29 (runs `2026-12-29_0334`, `_0339`, `_0346` at c0ff5776): the greenhouses, tanks, thruster blocks of Tea Kettle and the parts of Mk2 Lobes match, rims and bands too. What differed:
+  - Impulse Party's scoops showed the blue and the red glow at once. They have two `ModulePartVariants` (glass on or off, glow blue or red) and the ghost read the first only. Entry PARTS-WITH-TWO-VARIANT-CHOICES.
+  - Impulse Party's engines in any colour but red burned on replays with the red effects alone: the B9PartSwitch choice loads a `runningEffectName` into the engine, which the ghost did not read. Fixed (`GhostEngineEffectNames.WithSubtypeRules`); the `SterlingParts` cell `EveryChosenFlameIsOnTheGhost` builds each choice.
+  - The same engines in the game also show the colours that are not chosen, engine off too: no module names those effect groups, and stock switches an effect off only through the module that plays it (`ModelMultiParticleFX.OnEvent`, decompiled; every effect model starts with `emit` on). A fault of the mod; a replay shows the effects the engine plays. PP-110 reads it as `missing-fx`. At 30 % throttle its colour (0.04 to 0.07) and size measures (width about 0.76, cross-section 0.61) differ too, for the same reason: stock and the replay shorten the chosen colour's glow by its `energy` curve (0.61 at 30 %), while the four others stay at full length and number. At full throttle all are alike in size, and only `missing-fx` is left.
+  - Mk2 Lobes' thruster block has no puffs in the game or on replays: its config names `Mk2Lobes/FX/RCS/soyuzShock` and `soyuzWide`, which the zip does not hold.
+  - No fault: Tea Kettle's second and third heat option warn `skin-not-modelled:b9` for a System Heat number that changes no look; the opening of three dish shields reads 0.157 where 0.150 is the limit and looks the same in the pictures.
+- Flown again 2026-12-29 at 3749db78 (runs `2026-12-29_0606`, `_0624`): the scoops match in both their choices, `SterlingParts` 8 of 8, and what is left is the mods' own as listed above.
+- With ReStock, Impulse Party's scoops, power cores and dishes (14 parts) use ReStock's converter animation, which replays follow (`GhostConverterClips`) but the state and motion sweeps do not plan; PP-109 runs the `SterlingParts` cells for them. The strutjet's air mode of Mk2 Lobes is judged by no lane: it gives no thrust below Mach 1, and the test holds the part still.
+- Impulse Party gives every part titled as a nose or a cockpit a `ModuleAblator` that changes nothing visible, so the other packs of the install stay comparable.
 
 ---
 

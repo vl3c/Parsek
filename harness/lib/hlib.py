@@ -157,7 +157,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # USI-FOUNDRIES-PARTS), and since 2026-12-28 four more USI packs.
 # modded-sterling is modded-compat plus Sterling Systems, Modular Launch Pads, Fuel Tanks Plus,
 # Munar Industries, Rational Resources Parts and Knes, the host of the part parity lanes PP-78 to
-# PP-81; modded-raidernick is modded-restock plus the seven Raidernick packs and FASA, the host of
+# PP-81, and four packs of JadeOfMaar, PP-109 to PP-111 (todo JADEOFMAAR-PACKS); modded-raidernick is modded-restock plus the seven Raidernick packs and FASA, the host of
 # PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS).
 # modded-realplume is stock-minimal plus SmokeScreen, RealPlume and its stock configs, the host of
 # the part parity lanes PP-86 and PP-87 (todo REALPLUME-SUPPORT).

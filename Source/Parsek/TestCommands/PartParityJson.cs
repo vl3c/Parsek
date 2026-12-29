@@ -18,6 +18,10 @@ namespace Parsek.TestCommands
         internal string Real;
         internal string Snapshot;
         internal string Ghost;
+
+        /// <summary>Which of the part's <c>ModulePartVariants</c> modules a variant proof reads, in
+        /// config order. Not written: the case's skin (<c>variant2=...</c>) names it.</summary>
+        internal int VariantModule;
     }
 
     /// <summary>A framing box in part space: centre and half-extents, metres.</summary>

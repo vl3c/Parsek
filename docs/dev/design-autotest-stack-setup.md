@@ -587,7 +587,9 @@ Fuel Tanks Plus 2.2.1.1, Munar Industries 0.9.7.1, the part folder of Rational R
 its own subfolders of it. The `modularlaunchpads` pin also owns StagedAnimation and CommunityCategoryKit,
 which its zip bundles. It has ReStock, whose converters its lanes check too, and Waterfall, which Knes
 needs. Zips 0.48 GB. `test_provlib.ModdedSterlingProfileTests` asserts every other key equal to
-modded-compat's. kRPC port base 50460. Lanes PP-78 to PP-81.
+modded-compat's. kRPC port base 50460. Lanes PP-78 to PP-81. Since the same day also four packs of
+JadeOfMaar (todo JADEOFMAAR-PACKS): Mk2 Lobes 0.9.6, Moldavite Machines 1.5.1, Tea Kettle RCS 1.4 and
+Impulse Party 0.6.1, one pin and one folder each, zips 0.04 GB more, lanes PP-109 to PP-111.
 
 `modded-raidernick.toml` (2026-12-28, same todo) is `modded-restock` plus the seven Raidernick packs
 (Soviet Rockets 3.11, US Rockets 1.5.0, Soviet Spacecraft 1.8.9, Salyut Stations 3.8, Skylab 1.8.7,

@@ -20,7 +20,8 @@ namespace Parsek.TestCommands
         internal string ModuleId;
 
         /// <summary>The B9 module's position among the part's B9 modules in prefab order (the
-        /// MODULE node the authoring writes into); -1 for a variant.</summary>
+        /// MODULE node the authoring writes into); for a variant of a part's second or later
+        /// <c>ModulePartVariants</c>, that module's position among them; -1 for any other.</summary>
         internal int ModuleIndex = -1;
 
         /// <summary>The VARIANT or SUBTYPE name the case authors.</summary>
@@ -119,14 +120,15 @@ namespace Parsek.TestCommands
             return list;
         }
 
-        /// <summary>The VARIANT names of the part's first <c>ModulePartVariants</c> node, in
-        /// config order, empty and duplicate (case-insensitive) names dropped.</summary>
-        internal static List<string> VariantNames(ConfigNode partConfig)
+        /// <summary>The VARIANT names of the part's first (or <paramref name="moduleIndex"/>-th)
+        /// <c>ModulePartVariants</c> node, in config order, empty and duplicate (case-insensitive)
+        /// names dropped.</summary>
+        internal static List<string> VariantNames(ConfigNode partConfig, int moduleIndex = 0)
         {
             var names = new List<string>();
             List<ConfigNode> nodes = ModuleNodes(partConfig, VariantsModule);
-            if (nodes.Count == 0) return names;
-            foreach (ConfigNode v in nodes[0].GetNodes("VARIANT"))
+            if (nodes.Count <= moduleIndex) return names;
+            foreach (ConfigNode v in nodes[moduleIndex].GetNodes("VARIANT"))
                 AddUniqueIgnoreCase(names, v?.GetValue("name"));
             return names;
         }
@@ -160,6 +162,8 @@ namespace Parsek.TestCommands
         /// <item>every VARIANT of the <c>ModulePartVariants</c> node other than
         /// <paramref name="baseVariant"/> (case-insensitive), in config order; none when the part
         /// has no live variant module (<paramref name="baseVariant"/> null);</item>
+        /// <item>then, per further <c>ModulePartVariants</c> node, every VARIANT its base case does not
+        /// show, as <c>variant2=&lt;name&gt;</c>, the first module left at its base;</item>
         /// <item>then, per <c>ModuleB9PartSwitch</c> module in prefab order, EVERY one of its
         /// SUBTYPEs, the default included (the base case authors no subtype, so the default's own
         /// case is the one that proves the authoring), each with every other module left at its
@@ -179,6 +183,21 @@ namespace Parsek.TestCommands
                 {
                     if (string.Equals(v, baseVariant, StringComparison.OrdinalIgnoreCase) || !taken.Add(v)) continue;
                     options.Add(new PartParitySkinOption { Module = VariantsModule, Value = v, Skin = v, Ordinal = ordinal++ });
+                }
+            }
+            List<ConfigNode> variantModules = ModuleNodes(partConfig, VariantsModule);
+            for (int k = 1; !string.IsNullOrEmpty(baseVariant) && k < variantModules.Count; k++)
+            {
+                List<string> names = VariantNames(partConfig, k);
+                // The base case leaves the module at index 0: the first VARIANT with a baseVariant key,
+                // the implicit base without one.
+                for (int i = string.IsNullOrEmpty(variantModules[k].GetValue("baseVariant")) ? 0 : 1; i < names.Count; i++)
+                {
+                    options.Add(new PartParitySkinOption
+                    {
+                        Module = VariantsModule, ModuleIndex = k, Value = names[i], Ordinal = ordinal++,
+                        Skin = "variant" + (k + 1).ToString(CultureInfo.InvariantCulture) + B9SkinSeparator + names[i],
+                    });
                 }
             }
             foreach (PartParityB9Module m in B9Modules(partConfig))
@@ -322,11 +341,23 @@ namespace Parsek.TestCommands
                 + (c.Shaped > 0 ? " shaped=" + c.Shaped.ToString(CultureInfo.InvariantCulture) : string.Empty);
 
         /// <summary>The variant the real side is authored with: the option's own VARIANT, else
-        /// the part's base variant (a B9 case leaves the variant at its base).</summary>
+        /// the part's base variant (a B9 case, and a case of a further variant module, leave the
+        /// first variant module at its base).</summary>
         internal static string RealVariant(PartParitySkinOption option, string baseVariant)
-            => option != null && option.Module == VariantsModule ? option.Value : baseVariant;
+            => option != null && option.Module == VariantsModule && option.ModuleIndex < 1 ? option.Value : baseVariant;
 
         // ----- authoring -----
+
+        /// <summary>Writes a variant of a part's second or later <c>ModulePartVariants</c> into that
+        /// module's MODULE node, where stock saves it. False (nothing written) for any other option.</summary>
+        internal static bool AuthorFurtherVariant(ConfigNode partNode, PartParitySkinOption option)
+        {
+            if (option == null || option.Module != VariantsModule || option.ModuleIndex < 1) return false;
+            List<ConfigNode> nodes = ModuleNodes(partNode, VariantsModule);
+            if (option.ModuleIndex >= nodes.Count) return false;
+            nodes[option.ModuleIndex].SetValue("selectedVariant", option.Value, true);
+            return true;
+        }
 
         /// <summary>
         /// Writes a B9 option into an authored PART node (the MODULE nodes in prefab order,
@@ -371,7 +402,11 @@ namespace Parsek.TestCommands
         internal static PartParitySkinProof NewProof(PartParitySkinOption option, string realVariant, IList<PartParityB9Module> b9Modules)
         {
             if (option != null)
-                return new PartParitySkinProof { Module = option.Module, ModuleId = option.ModuleId, Requested = option.Value };
+                return new PartParitySkinProof
+                {
+                    Module = option.Module, ModuleId = option.ModuleId, Requested = option.Value,
+                    VariantModule = option.Module == VariantsModule ? Math.Max(0, option.ModuleIndex) : 0,
+                };
             if (realVariant != null)
                 return new PartParitySkinProof { Module = VariantsModule, Requested = realVariant };
             if (b9Modules != null && b9Modules.Count > 0)
@@ -390,7 +425,8 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// The skin the snapshot (<c>TryBackupSnapshot</c>'s PART node) carries for the proof's
-        /// module: the part's <c>moduleVariantName</c> for a variant; the
+        /// module: the part's <c>moduleVariantName</c> for a variant, or on a part with several
+        /// variant modules the module's own <c>selectedVariant</c> (absent at index 0); the
         /// <see cref="B9SubtypeKey"/> of the B9 MODULE node whose <c>moduleID</c> is the proof's
         /// (the first B9 node when the proof names none); the size factor the ghost builder reads for
         /// a resize module. Null when absent.
@@ -403,7 +439,12 @@ namespace Parsek.TestCommands
             if (ProceduralPartShape.KindOfModule(proof.Module) != ProceduralPartKind.None)
                 return PartParityShapeRules.ReadBack(proof.Module, proof.Requested,
                     (module, key) => GhostPartScale.FindModule(snapshotPart, module)?.GetValue(key));
-            if (proof.Module == VariantsModule) return snapshotPart.GetValue("moduleVariantName");
+            if (proof.Module == VariantsModule)
+            {
+                List<ConfigNode> modules = ModuleNodes(snapshotPart, VariantsModule);
+                return modules.Count < 2 ? snapshotPart.GetValue("moduleVariantName")
+                    : proof.VariantModule < modules.Count ? modules[proof.VariantModule].GetValue("selectedVariant") : null;
+            }
             if (proof.Module != B9Module) return null;
             ConfigNode node = FindB9Node(ModuleNodes(snapshotPart, B9Module), proof.ModuleId);
             return node != null ? node.GetValue(B9SubtypeKey) : null;
@@ -432,7 +473,10 @@ namespace Parsek.TestCommands
             if (proof == null || applied == null) return null;
             if (ProceduralPartShape.KindOfModule(proof.Module) != ProceduralPartKind.None)
                 return applied.proceduralShape ? proof.Requested : null;
-            if (proof.Module == VariantsModule) return applied.variantName;
+            if (proof.Module == VariantsModule)
+                return proof.VariantModule < 1 ? applied.variantName
+                    : applied.variantNames != null && proof.VariantModule < applied.variantNames.Count
+                        ? applied.variantNames[proof.VariantModule] : null;
             if (proof.Module != B9Module || applied.b9Subtypes == null || applied.b9Subtypes.Count == 0)
                 return null;
             GhostAppliedB9Subtype match = null;

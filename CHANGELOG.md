@@ -22,6 +22,10 @@ Not released yet.
   upright, and is let out or bursts where yours did. (KERBALLOONS-SUPPORT)
 - **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
   doors, panels, paint. Ten smaller part packs work too. (STERLING-AND-SMALL-PACKS)
+- **Moldavite Machines' supply tanks show their coloured bands on replays.**
+  (GHOST-B9-COLOUR-BY-NAME)
+- **Impulse Party's engines burn in the colour you chose on replays,** and its scoops glow blue or
+  red, not both. (PARTS-WITH-TWO-VARIANT-CHOICES)
 - **RealPlume's engine plumes look right on replays:** wide and thin in space, short and bright at
   the pad, also in flights you recorded before. (REALPLUME-SUPPORT)
 - **With ReStock, ore converters open and run on replays,** also in flights you recorded before.

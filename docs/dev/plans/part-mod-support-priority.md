@@ -74,7 +74,8 @@ Foundries (the packs from TweakScale on part by part, not in a whole flight). Al
 flown: RealChute canopies, in a recorded flight too (RCH-1), and Firefly's flames on ghosts (PP-73
 to PP-76), and RealChute landings of abandoned stages (ASR-11). Handled in code but not flown: the
 classic TweakScale, StageRecovery. Built and flown 2026-12-28 (PP-66 to PP-69, PP-78 to PP-85): the
-mods of section 9 marked so, ReStock's ore converters with them.
+mods of section 9 marked so, ReStock's ore converters with them. Built 2026-12-28, flown 2026-12-29 (PP-109
+to PP-111): Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (section 11).
 
 ## 3. The ranked list
 
@@ -386,7 +387,7 @@ part packs". In order of use:
 
 | Mods | CKAN downloads | Work |
 | --- | --- | --- |
-| Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (without Blueshift) | 0.004M / 0.04M / 0.01M / 0.004M | Small: their 50 parts join the picture sweeps of one install. The rim colours of Moldavite Machines come with PR 3945, the bands of its supply tanks need colours by name (todo GHOST-B9-COLOUR-BY-NAME) |
+| Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (without Blueshift) | 0.004M / 0.04M / 0.01M / 0.004M | DONE 2026-12-29, flown again after two fixes (todo ~~JADEOFMAAR-PACKS~~, install `modded-sterling`, lanes PP-109 to PP-111). The rim colours of Moldavite Machines came with PR 3945, the bands of its supply tanks with these packs (todo GHOST-B9-COLOUR-BY-NAME) |
 | Rational Resources | 0.10M | Its parts: section 9. The intake air fault, which supported mods met too, is fixed (~~ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO~~) |
 | Psi Wedge | 0.02M | With the Wild Blue packs (row "Pathfinder, Mk-33, MOLE, Psi Wedge" above); no go yet |
 | Airline Kuisine, Deep Sky Core, Thor Tech, SABR3, The Spice, Kipard Skylon, Panel Party, Measurizer, Plume Party | up to 0.08M | Nothing to build by reading; no lane suggested, most are for KSP 1.11 or older. The warp drives of The Spice are not supported |

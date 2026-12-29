@@ -1737,6 +1737,46 @@ downloadUrl = "https://github.com/AstroWell/Knes/releases/download/v1.9.9/Knes_1
 sha256 = "e09033b94d93d36261b4ddc46095a9c370de5257a9143d775d594d541c242bbe"
 gamedataFolders = ["Knes"]
 
+[mk2lobes]
+# Mk2 Lobes 0.9.6 (JadeOfMaar): rounded Mk2 fuselage halves, a strutjet and two VTOL engines. CC-BY-
+# NC-SA-4.0. 4040831 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.9.6"
+downloadUrl = "https://github.com/JadeOfMaar/Mk2Lobes/releases/download/0.9.6/Mk2Lobes-0.9.6.zip"
+sha256 = "91516ab50c89af3611bf775588e976143edb5969d2d45b84605095f12c9ebef0"
+gamedataFolders = ["Mk2Lobes"]
+
+[moldavitemachines]
+# Moldavite Machines 1.5.1 (JadeOfMaar): greenhouses, bioreactors and supply tanks. CC-BY-NC-SA. The
+# zip also holds MoldaviteMachinesKerbalism, left out. 11192823 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.5.1"
+downloadUrl = "https://github.com/JadeOfMaar/MoldaviteMachines/releases/download/1.5.1/MoldaviteMachines-1.5.1.zip"
+sha256 = "ad06acda6a16378e5d93b9cbb87f9fef093119dc1edb1c0f5e7fc43441bd8214"
+gamedataFolders = ["MoldaviteMachines"]
+
+[teakettlercs]
+# Tea Kettle RCS 1.4 (JadeOfMaar): two steam thruster blocks. MIT. 1911445 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.4"
+downloadUrl = "https://github.com/JadeOfMaar/TeaKettleRCS/releases/download/1.4/TeaKettleRCS_1.4.zip"
+sha256 = "33f2e9c2f04540a6d7c9c850586176761abd9ac6a4c0f52fd5ae8448fb28ba5f"
+gamedataFolders = ["TeaKettleRCS"]
+
+[impulseparty]
+# Impulse Party 0.6.1 (JadeOfMaar): impulse engines, power cores, scoops and dishes. CC-BY-NC-ND.
+# Its Shields.cfg adds a hidden ModuleAblator to parts titled as a nose or a cockpit. The zip also
+# holds ImpulseParty_KerbalismShieldTest, left out. 25575792 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.1"
+downloadUrl = "https://github.com/JadeOfMaar/ImpulseParty/releases/download/0.6.1/ImpulseParty_0.6.1.zip"
+sha256 = "c77b8a9e8608f26532ae8d54235c3fddd497c85cdfa26d7684afea15ee71e3b3"
+gamedataFolders = ["ImpulseParty"]
+
 [bdanimationmodules]
 # BDAnimationModules 0.6.7.1 (Raidernick), the plugin of the seven packs below. CC-BY-SA-2.0. Its folder
 # is named BahaSP.

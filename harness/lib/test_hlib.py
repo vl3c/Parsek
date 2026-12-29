@@ -23142,7 +23142,7 @@ class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
     # Install -> first lane number, (label suffix, source), run steps per kind and label, batch.
     INSTALLS = {
         "sterling": (78, (("", STERLING), ("pad", "ModularLaunchPads")),
-                     ((3, 2), (3, 4), (4, 3), (4,)), ("SterlingParts", 7)),
+                     ((3, 2), (3, 4), (4, 3), (4,)), ("SterlingParts", 8)),
         "raidernick": (82, (("", RAIDERNICK),), ((2,), (3,), (4,), (4,)), ("RaidernickParts", 4)),
     }
 
@@ -23205,13 +23205,83 @@ class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
                                 sum(int(s.get("budget", 0) or 0) for s in steps))
 
     def test_the_batches_have_the_pinned_number_of_cells(self):
-        for category, cells, name in (("SterlingParts", 7, "SterlingPartGhostTests.cs"),
+        for category, cells, name in (("SterlingParts", 8, "SterlingPartGhostTests.cs"),
                                       ("RaidernickParts", 4, "RaidernickPartGhostTests.cs")):
             with open(os.path.join(REPO_ROOT, "Source", "Parsek", "InGameTests", name),
                       encoding="utf-8") as fh:
                 text = fh.read()
             self.assertIn('Category = "%s"' % category, text)
             self.assertEqual(cells, text.count("[InGameTest("), category)
+
+
+class PartParityJadeLanesShapeTests(unittest.TestCase):
+    """PP-109 to PP-111 on modded-sterling (todo JADEOFMAAR-PACKS): four packs of JadeOfMaar,
+    stowed, deployed and moving in one lane, effects in orbit, and the engines that need air."""
+
+    SOURCE = "ImpulseParty,Mk2Lobes,MoldaviteMachines,TeaKettleRCS"
+    LKO, PAD = "fixtures/saves/eva2-lko-crewed", "fixtures/saves/b1-pad-craft"
+    # Lane -> fixture, (label, sweep arguments, reset arguments, run steps, source), planned kinds.
+    LANES = {
+        "PP-109-part-parity-jade-looks.toml": (LKO, (
+            ("pp109", {"skins": "all"}, {}, 2, SOURCE),
+            ("pp109st", {"states": "all"}, {}, 2, SOURCE),
+            ("pp109mo", {"motion": "all"}, {"motion": "all"}, 2, SOURCE)),
+            (("state", "states", "none"), ("motion", "motion", "none"))),
+        "PP-110-part-parity-jade-fx.toml": (LKO, (
+            ("pp110", {"fx": "all"}, {}, 2, SOURCE),), (("fx", "fx", "none"),)),
+        "PP-111-part-parity-jade-air.toml": (PAD, (
+            ("pp111", {"contexts": "air", "fx": "all"}, {"contexts": "air", "fx": "all"}, 1,
+             "Mk2Lobes"),), (("fx", "fx", "air"),)),
+    }
+
+    def test_each_lane_sweeps_the_packs_in_resumable_steps(self):
+        for name, (save, labels, planned) in self.LANES.items():
+            with self.subTest(lane=name):
+                self._check(name, save, labels, planned)
+
+    def _check(self, name, save, labels, planned):
+        spec = load_spec(name)
+        self.assertEqual("modded-sterling", spec["instanceProfile"])
+        self.assertEqual("operator", spec["tier"])
+        self.assertEqual(save, spec["fixture"]["saveTemplate"])
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        self.assertEqual([row[0] for row in labels], partparity.sweep_labels(spec))
+        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        steps = spec["driver"]["steps"]
+        lines = []
+        for label, sweep, reset, count, source in labels:
+            sweeps = [s for s in steps if s["cmd"] == hlib.PARTPARITY_VERB
+                      and s["args"]["label"] == label]
+            self.assertEqual(dict(reset, label=label, op="reset"), sweeps[0]["args"])
+            self.assertEqual(count, len(sweeps[1:]))
+            for step in sweeps[1:]:
+                self.assertEqual(540, step["budget"])
+                self.assertEqual(dict(sweep, label=label, op="run", source=source, controls="true",
+                                      maxSeconds="480"), step["args"])
+            lines.append("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
+                         "label=%s done=true next=78 cases=78 complete=78 crashed=0 "
+                         "setupFaults=0 controls=ok wall=301.4" % (label, label))
+            lines.append("[Parsek][INFO][TestCommands] partparitysweep complete label=%s "
+                         "elapsed=301.4s label=%s done=true next=78" % (label, label))
+        for kind, argument, contexts in planned:
+            lines.append("[Parsek][INFO][PartParity] %s cases: %s=all contexts=%s install=61 (a=1)"
+                         % (kind, argument, contexts))
+        if save == self.PAD:
+            lines.append("[Parsek][INFO][PartParity] case mk2l-engvtf--default--burn-full--air--"
+                         "0c14133b: held in the air at lat=-0.09000 lon=-74.53000 alt=1600m "
+                         "(fell 1.00m before the hold")
+        batch = [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"]
+        self.assertEqual(["SterlingParts"] if "looks" in name else [], batch)
+        if batch:
+            lines.append("BATCH_COMPLETE v1 total=8 passed=8 failed=0 skipped=0 "
+                         "category=SterlingParts scene=FLIGHT")
+        required = spec["expectations"]["logContracts"]["required"]
+        self.assertEqual(len(lines), len(required))
+        for pin, line in zip(required, lines):
+            self.assertRegex(line, pin)
+        self.assertNotRegex(lines[0].replace("crashed=0", "crashed=1"), required[0])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                sum(int(s.get("budget", 0) or 0) for s in steps))
 
 
 class PartParityRealPlumeLanesShapeTests(unittest.TestCase):
