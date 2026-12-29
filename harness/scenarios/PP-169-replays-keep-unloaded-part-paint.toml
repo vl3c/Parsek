@@ -2,7 +2,8 @@ schema = 1
 id = "PP-169-replays-keep-unloaded-part-paint"
 # =====================================================================================
 # PP-169: REPLAYED SHIPS KEEP THEIR PAINT WHEN A MOD UNLOADED THE TEXTURES OF THEIR PARTS.
-# AUTHORED 2026-12-29 (todo KOE-STRIPS-GHOST-PART-TEXTURES). Never flown.
+# AUTHORED 2026-12-29 (todo KOE-STRIPS-GHOST-PART-TEXTURES). LIVE-PROVEN 2026-12-29:
+# run 2026-12-29_1527 PASS on d1161da018, first flight, 77 s, 431 parts.
 #
 # THE MOD IS NOT INSTALLED (owner's rule: only mods whose whole source can be read). The in-game
 # cell brings a stand-in that does to a part what Kerbal OverEngineering does: it empties the texture
@@ -19,9 +20,9 @@ id = "PP-169-replays-keep-unloaded-part-paint"
 # measured. 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "Never flown (todo KOE-STRIPS-GHOST-PART-TEXTURES). On eva2-lko-crewed, the textures of every part in turn are taken off its prefab and out of the game database, as Kerbal OverEngineering does with parts that are on no ship: the ghost built next has the same paint as before, and without Parsek's request to the database it has none."
+description = "LIVE-PROVEN 2026-12-29 (2026-12-29_1527, 77 s; todo KOE-STRIPS-GHOST-PART-TEXTURES). On eva2-lko-crewed, the textures of every part in turn are taken off its prefab and out of the game database, as Kerbal OverEngineering does with parts that are on no ship: the ghost built next has the same paint as before, and without Parsek's request to the database it has none."
 instanceProfile = "stock-minimal"
-tags = ["PP-169", "ghost-visual", "ingame-batch", "kerbin", "sandbox"]
+tags = ["PP-169", "flown", "ghost-visual", "ingame-batch", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
