@@ -1205,7 +1205,7 @@ namespace Parsek
                             justReset: justReset,
                             bodyChanged: bodyChanged,
                             suppressionLifted: iconRevealed)
-                        && !frameRegimeChanged && !MapRenderTrace.IsJumpStepInTurningFrame(framePair, frame, timeJumpFrame)
+                        && !frameRegimeChanged && !MapRenderTrace.IsJumpStepInTurningFrame(framePair, frame, timeJumpFrame, stepSpansTimeJump)
                         // Skip a HIDDEN icon: its proto position may still jump (stock propagates a
                         // phantom orbit) but it is not DRAWN, so it is not a visible teleport - only flag
                         // teleports the user can actually see (matches the icon-off-orbit guard).
@@ -1335,7 +1335,7 @@ namespace Parsek
                     bool offOrbitAngle = MapRenderTrace.IsIconOffOrbit(
                         angleIconVsOrbitEff, MapRenderTrace.IconOffOrbitMinAngleDeg);
                     bool timeJumpSettling = offOrbitAngle
-                        && MapRenderTrace.IsTimeJumpSettleFrame(frame, MapRenderTrace.LastTimeJumpFrame());
+                        && MapRenderTrace.IsSettlingAfterLastTimeJump(frame, currentUT);
                     if (timeJumpSettling)
                     {
                         ParsekLog.VerboseRateLimited("MapRenderTrace", "icon-off-orbit-timejump-settle",
@@ -1641,7 +1641,7 @@ namespace Parsek
                 step, dPos, deltaUT, previous.HistorySpeed, escape, conicMaxSpeed,
                 previous.SampleUT, sampleUTNow, frame, foShiftFrame, justReset, iconSuppressedNow,
                 suppressionLifted, bodyChanged,
-                MapRenderTrace.IsTimeJumpSettleFrame(frame, MapRenderTrace.LastTimeJumpFrame()));
+                MapRenderTrace.IsSettlingAfterLastTimeJump(frame, currentUT));
             if (verdict.Jump && PassesJumpRateLimit(pid, realtime))
             {
                 MapRenderTrace.EmitAnomaly(
@@ -1688,8 +1688,8 @@ namespace Parsek
             if (hasPose)
                 misplaced = (worldPos - (placement.Body.position + placement.BodyRelative)).magnitude;
             double tolerance = MapRenderTrace.PlacedIconPoseToleranceMeters(worldPos.magnitude);
-            bool timeJumpSettling = MapRenderTrace.IsTimeJumpSettleFrame(
-                frame, MapRenderTrace.LastTimeJumpFrame());
+            // The jump's mixed frames last until its first fixed update.
+            bool timeJumpSettling = MapRenderTrace.IsSettlingAfterLastTimeJump(frame, currentUT);
             if (!MapRenderTrace.IsPlacedIconOffPose(
                     hasPose, misplaced, tolerance, frame, foShiftFrame, timeJumpSettling)
                 || !PassesOffOrbitRateLimit(pid, realtime))

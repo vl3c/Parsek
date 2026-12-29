@@ -11,7 +11,7 @@ id = "FFL-23-duna-lander-mother-ship"
 # before Kerbin's edge stood at the end of the old wait there; the ship flies through both stops now. The launches are
 # 24,888,402.6, 44,587,457.9 and 64,113,352.0.
 #
-# RE-TIMED 2026-12-29, not flown again yet: the four laps before the lander is let go are left out (level orbit, within one lap).
+# RE-TIMED 2026-12-29, RE-FLOWN GREEN `2026-12-29_0151`: the four laps before the lander is let go are left out (level orbit, within one lap).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 11, example 37 of the simulator): two ships of the same mission that part
 # and meet again stay together as recorded, and laps are added or trimmed for both at once. Until 2026-12-24 a launch left

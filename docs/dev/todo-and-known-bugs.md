@@ -1154,7 +1154,13 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS: a looped landing from a level orbit flies up to 10 laps before it comes down~~ [FOUND 2026-12-28 on made-up flights, computed; mission loops and supply routes, re-aim, medium; FIXED 2026-12-28, lane FFL-150 not flown yet]
+## ~~TRACER-JUMP-TURN-READ-A-FRAME-LATE: the map tracer reports an icon jump two frames after a time jump from the launch pad~~ FIXED 2026-12-29, unit tests on the lane's line; lane FFL-8 to fly again [FILED 2026-12-29 from lane FFL-8 `2026-12-29_0145`; map render tracer, low, test tooling only]
+
+- Was: `icon-teleport` with dPos 3,128,021 m and `frameRot=3.8116`, while the icon moved 257 m on the screen's world. The 3,128 km are Kerbin's turn over the 228 s jumped, at the ship's 47,000 km.
+- Why: stock turns an icon for the new clock at once (`Orbit.UpdateFromUT` through `Planetarium.ZupAtT`), but `Planetarium.InverseRotAngle`, from which the check takes the turn, only on the next fixed update (`CelestialBody.CBUpdate`). The check left one frame after the jump unjudged. Here that frame passed without a fixed update, so the turn was read on the second one. Chance of the frame times, not of the flight: the other two launches of the run had their fixed update in time. A second case of TRACER-JUMP-FRAME-TURN-FALSE-TELEPORT.
+- Fix: in a turning frame the step that spans the jump is not judged either, whichever frame it ends on (`MapRenderTrace.IsJumpStepInTurningFrame`); the off-orbit checks wait for the fixed update the same way (`IsTimeJumpSettling`). The step after it is judged as before. `TimeJumpSettleFrameTests`.
+
+## ~~LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS: a looped landing from a level orbit flies up to 10 laps before it comes down~~ [FOUND 2026-12-28 on made-up flights, computed; mission loops and supply routes, re-aim, medium; FIXED 2026-12-28, lane FFL-150 green `2026-12-29_0140`]
 
 - Rule (owner, 2026-12-23 19:16 and 23:15): about one lap; more only where a landing needs it, and from a level orbit a ship lands within one lap.
 - Made-up landings on Duna with 30 laps in the orbit before them: past Ike from a level orbit of 100 km 8 laps stayed, of 60 km 4, of 200 km 2; without Ike 8 at 100 km and 5 at 60 km. Tilted by 20 degrees 8 stay at 100 km, which the rule allows.

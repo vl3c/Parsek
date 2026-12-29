@@ -7,4 +7,4 @@ The flight is made up (`kerbin-past-ike-duna-laps-landing` of `ForgedFlights`); 
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FFL-150-past-ike-laps-duna-landing-loop | operator by the calibration discipline (stock-minimal) | **NOT FLOWN YET.** Two launches: four edges of Ike's space with no jump, the moment the laps are left out followed at 1x, and the landing followed over its last change of recordings | D9 fast-forward, D11 reaim-lambert |
+| FFL-150-past-ike-laps-duna-landing-loop | operator by the calibration discipline (stock-minimal; tag `flown`) | **LIVE-PROVEN 2026-12-29 `2026-12-29_0140`** (PASS attempt 1, 275 s, 0c944cda63; both landings 43 m, the cut at a gap of 0 m). Two launches: four edges of Ike's space with no jump, the moment the laps are left out followed at 1x, and the landing followed over its last change of recordings | D9 fast-forward, D11 reaim-lambert |

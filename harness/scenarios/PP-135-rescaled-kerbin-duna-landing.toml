@@ -4,7 +4,7 @@ id = "PP-135-rescaled-kerbin-duna-landing"
 # PLANETS 2.5 TIMES LARGER: A LOOPED LANDING ON DUNA MEETS IT ON THREE LAUNCHES (TODO RESCALED-SYSTEMS-SUPPORT).
 # AUTHORED 2026-12-28. LIVE-PROVEN the same day, run 2026-12-28_1927 (PASS attempt 1). READ IT FIRST of the lanes of the install `modded-rescale`: it reads the numbers.
 #
-# RE-TIMED 2026-12-29, not flown again yet: the laps round Duna are left out (level orbit, lands within one lap), so it arrives 2.5 hours later.
+# RE-TIMED 2026-12-29, RE-FLOWN GREEN `2026-12-29_0159`: the laps round Duna are left out (level orbit, lands within one lap), so it arrives 2.5 hours later.
 #
 # RULES (docs/dev/route-and-loop-rules.md): planet to planet, one launch per true window, aimed at the planet, down at
 # the recorded place. Nothing in them is a stock size but the limits in m/s of rule G9, which this flight stays under.

@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-150-past-ike-laps-duna-landing-loop"
 # =====================================================================================
 # A LOOPED FLIGHT PAST IKE THAT CIRCLED DUNA 30 TIMES BEFORE IT LANDED COMES DOWN WITHIN ONE LAP, AND MEETS IKE.
-# AUTHORED 2026-12-29, NOT FLOWN YET. Flown dry by `ReplayLaneSpecTests` (todo LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS).
+# AUTHORED 2026-12-29, FLOWN GREEN on its first flight `2026-12-29_0140` (275 s). Flown dry by `ReplayLaneSpecTests` (todo LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS).
 #
 # RULE (docs/dev/route-and-loop-rules.md, owner 2026-12-23 23:15): from a level orbit a ship lands within one lap. Until 1.0.7
 # eight of the laps stayed, so that Ike and the landing place both fitted.
@@ -17,7 +17,7 @@ id = "FFL-150-past-ike-laps-duna-landing-loop"
 # recorded place, 6,203,641 and 6,760,611 s after the launch: the camera goes with it over the last change of rows.
 # A RED MEANS: at Ike's edge, the cut has moved the ship against Ike; on the deviation of the watch, what follows the cut is
 # turned wrongly. A step at the cut writes a ghost sample `jump`, read offline (`tools/compare_ghost_samples.py`): up to 100 m is
-# known, `LevelOrbitLandingTests` holds it to 300 m.
+# known, `LevelOrbitLandingTests` holds it to that.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FFL-143 lands past Ike with no laps, FFL-8 circles with no Ike; one boot, two launches.   2 waits: explicit-UT.
@@ -26,9 +26,9 @@ id = "FFL-150-past-ike-laps-duna-landing-loop"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-past-ike-duna-laps-landing) from the pad past Ike into 30 laps round Duna and down, looped for two launches: Ike is met, all but part of one lap is left out with no jump, and the ship lands on its place."
+description = "FLOWN GREEN 2026-12-29. A made-up flight (preset forged-kerbin-past-ike-duna-laps-landing) from the pad past Ike into 30 laps round Duna and down, looped for two launches: Ike is met, all but part of one lap is left out with no jump, and the ship lands on its place."
 instanceProfile = "stock-minimal"
-tags = ["FFL-150", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "kerbin", "duna", "ike", "landing", "past-a-moon", "far-watch", "ghost-samples", "map-render"]
+tags = ["FFL-150", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "kerbin", "duna", "ike", "landing", "past-a-moon", "far-watch", "ghost-samples", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

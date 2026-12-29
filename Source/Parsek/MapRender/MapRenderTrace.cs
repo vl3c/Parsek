@@ -994,16 +994,49 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: does a conic icon step end on a time jump's settle frame in a turning world frame? The
-        /// clock has moved but <c>Planetarium.InverseRotAngle</c> has not, so the turn read for the pair
-        /// is not the turn the positions carry (lane V3S: 3.81 degrees, 229 s of Kerbin's spin, read as 0).
-        /// Such a step is not judged; one that stays wrong is reported by the off-orbit check.
+        /// Pure: does a sample still sit in a time jump's mixed body frames? Its settle frames
+        /// (<see cref="IsTimeJumpSettleFrame"/>), and every later frame, up to
+        /// <see cref="TimeJumpStepSpanFrameWindow"/>, whose clock is still the one the jump left: no
+        /// fixed update has run since, so <c>Planetarium.Zup</c> is still the pre-jump one. At 1x a frame
+        /// shorter than 0.02 s can pass without a fixed update.
+        /// </summary>
+        internal static bool IsTimeJumpSettling(
+            int currentFrame, double currentUT, int lastTimeJumpFrame, double lastTimeJumpPostUT)
+        {
+            if (IsTimeJumpSettleFrame(currentFrame, lastTimeJumpFrame))
+                return true;
+            return lastTimeJumpFrame != int.MinValue
+                && currentFrame >= lastTimeJumpFrame
+                && (long)currentFrame - lastTimeJumpFrame <= TimeJumpStepSpanFrameWindow
+                && Math.Abs(currentUT - lastTimeJumpPostUT) <= TimeJumpClockMatchToleranceSeconds;
+        }
+
+        /// <summary><see cref="IsTimeJumpSettling"/> against the last recorded jump.</summary>
+        internal static bool IsSettlingAfterLastTimeJump(int currentFrame, double currentUT)
+        {
+            LastTimeJumpClocks(out _, out double postJumpUT);
+            return IsTimeJumpSettling(currentFrame, currentUT, LastTimeJumpFrame(), postJumpUT);
+        }
+
+        /// <summary>
+        /// Pure: does a conic icon step carry a time jump's turn of a turning world frame on one side
+        /// only? Stock (decompiled 1.12.5) turns the two at different moments:
+        /// <c>Orbit.UpdateFromUT</c> places an icon with <c>Planetarium.ZupAtT(UT)</c>, turned for the
+        /// new clock at once, while <c>Planetarium.InverseRotAngle</c>, which the pair's turn is read
+        /// from, moves only in <c>CelestialBody.CBUpdate</c> on the next fixed update. So the step that
+        /// ends on a settle frame can move with no turn read (lane V3S: 3.81 degrees, 229 s of Kerbin's
+        /// spin, read as 0), and the first step after a fixed update reads the turn with no move. That
+        /// step is the one that spans the jump (<paramref name="stepSpansTimeJump"/>, from
+        /// <see cref="ResolveIconStepDeltaUT"/>) and ends after the settle frames when a frame passed
+        /// without a fixed update (lane FFL-8: two frames after the jump). Neither is judged; an icon
+        /// that stays wrong is reported by the off-orbit check.
         /// </summary>
         internal static bool IsJumpStepInTurningFrame(
-            RotatingFrameCompensation.PairKind framePair, int currentFrame, int lastTimeJumpFrame)
+            RotatingFrameCompensation.PairKind framePair, int currentFrame, int lastTimeJumpFrame,
+            bool stepSpansTimeJump)
         {
             return framePair == RotatingFrameCompensation.PairKind.Rotating
-                && IsTimeJumpSettleFrame(currentFrame, lastTimeJumpFrame);
+                && (stepSpansTimeJump || IsTimeJumpSettleFrame(currentFrame, lastTimeJumpFrame));
         }
 
         /// <summary>
