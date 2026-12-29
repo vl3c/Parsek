@@ -308,6 +308,15 @@ namespace Parsek
                 if (plan.Clip(tour.LineUntilUT(index), ref start, ref until))
                     drawn[index] = new GhostPlaybackLogic.LoopUnit.MemberWindow(start, until);
             }
+            return AimsAtItsMoons(tour, committed, partings, meetsMoonsBesideTheGround, out reason) ? tour : null;
+        }
+
+        // The paths to the moons that a turn alone does not lead to. False when one of a side of a long wait is out of reach.
+        private static bool AimsAtItsMoons(MissionTour tour, IReadOnlyList<Recording> committed, TourPartings partings, bool meetsMoonsBesideTheGround, out string reason)
+        {
+            reason = null;
+            TourPlan plan = tour.Plan;
+            TourBodyMemo known = tour.Bodies;
             if (plan.WayOn != null)
             {
                 foreach (TourPlan side in new[] { plan.WayThere.Plan, plan })
@@ -315,7 +324,7 @@ namespace Parsek
                         && side.MoonAims[0].ShareInReach(side.Pieces[0]) >= LeastShareInReach))
                     {
                         reason = ReasonMoonNotAimedAt;
-                        return null;
+                        return false;
                     }
             }
             else if (plan.WayThere?.Moon != null && known.Source is IBodyInfo around && known.Find(plan.WayThere.Moon) is TourBody stopsAt
@@ -353,7 +362,7 @@ namespace Parsek
                     tour.DigestWithoutStations = ReaimWindowDigest.Mix(tour.DigestWithoutStations, -plan.Pieces.Count - 1);
                 }
             }
-            return tour;
+            return true;
         }
 
         // Where the ship was by its samples, from the centre of the body.
