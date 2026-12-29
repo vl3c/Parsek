@@ -2648,7 +2648,9 @@ orbit up to the next piece, stands on the ground for as long as it lasts, and st
 
 Fix: `RivalPauses` finds these pauses in the mission's tree file and tells the piece when its flight goes on; as its files are opened it
 is drawn on by the same three rules, in flight, on the map and in the Tracking Station, and the next piece takes over the ghost as at a cut
-(`RivalSeams`). A craft that leaves the body's reach in the pause is drawn to its edge. Not in a looped flight, whose launches are told
+(`RivalSeams`). A craft that leaves the body's reach in the pause is drawn to its edge, and one in a pause gives way to flights under way.
+No pause is seen where a piece in between cannot be played here. Not told: a stand of up to 5 seconds after an orbit that comes down with no
+sample at its end, and after a piece that was committed as destroyed and flown on. Not in a looped flight, whose launches are told
 by their owner's game. Proof: `RivalPausesTests`.
 
 ---

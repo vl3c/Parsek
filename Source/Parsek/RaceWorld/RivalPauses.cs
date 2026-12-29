@@ -28,6 +28,8 @@ namespace Parsek
         internal static void Find(List<RivalFlightHeader> mission)
         {
             var chains = new Dictionary<(string, int), List<int>>();
+            // A piece that this game cannot play does not say which chain it is of.
+            List<RivalFlightHeader> notPlayable = mission.FindAll(h => !h.Playable);
             for (int i = 0; i < mission.Count; i++)
             {
                 RivalFlightHeader header = mission[i];
@@ -45,7 +47,8 @@ namespace Parsek
                     RivalFlightHeader ending = mission[chain[k]], next = mission[chain[k + 1]];
                     double pause = next.StartUT - ending.EndUT;
                     if (next.ChainIndex == ending.ChainIndex || !(pause > SeamCarry.MaxGapSeconds) || double.IsInfinity(pause)
-                        || ending.TerminalStateValue == TerminalState.Destroyed)
+                        || ending.TerminalStateValue == TerminalState.Destroyed
+                        || notPlayable.Exists(h => h.StartUT < next.StartUT && h.EndUT > ending.EndUT))
                         continue;
                     ending.GoesOnUT = next.StartUT;
                     mission[chain[k]] = ending;

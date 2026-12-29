@@ -108,6 +108,32 @@ namespace Parsek.Tests
                 mission.Where(h => h.GoesOnUT.HasValue).Select(h => (h.RecordingId, h.GoesOnUT)));
         }
 
+        /// <summary>The ship was elsewhere in between, and nobody here can say where.</summary>
+        [Fact]
+        public void APieceThatThisGameCannotPlay_IsNoPause()
+        {
+            RivalFlightHeader broken = Header("broken", 900, 5000, 0, null);
+            broken.Playable = false;
+            var mission = new List<RivalFlightHeader> { Header("first", 100, 200, 0), broken, Header("last", 9000, 9100, 2), Header("end", 9900, 9950, 3) };
+            RivalPauses.Find(mission);
+            Assert.Equal(new double?[] { null, null, 9900, null }, mission.Select(h => h.GoesOnUT));
+        }
+
+        /// <summary>A pause may last for years: such a ship gives way to one that launches.</summary>
+        [Fact]
+        public void AShipInAPause_IsOpenedAfterTheFlights()
+        {
+            RivalFlightHeader standing = Header("a", 100, Ends);
+            standing.GoesOnUT = 90000;
+            var paused = new RivalFlight(standing);
+            RivalFlight soon = RivalPlaybackPolicyTests.RivalFlightHeaderOnly("bo", "soon", 1020, 2000);
+            Assert.False(paused.IsDrawnOnAt(Ends));
+            Assert.True(paused.IsDrawnOnAt(1000));
+            var into = new List<RivalFlight>();
+            RivalLaneFrame.SelectOpens(new[] { paused, soon }, 1000, 30, p => true, 5, into);
+            Assert.Equal(new[] { soon, paused }, into);
+        }
+
         // ------------------------------------------------------------------ how it gets through
 
         [Fact]

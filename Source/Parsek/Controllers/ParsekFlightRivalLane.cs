@@ -120,7 +120,7 @@ namespace Parsek
                 lane.LoopTurnBackBodiesOf = engine.LoopTurnBackBodiesOf;
                 engine.MayBuildGhost = slot => room.Take(
                     engine.TryGetGhostState(slot, out GhostPlaybackState state) && GhostPlaybackEngine.IsBuiltOrBuilding(state),
-                    leftover: places.IsLoop(slot) || places.Flights[slot].IsLeftoverAt(now));
+                    leftover: places.IsLoop(slot) || places.Flights[slot].IsDrawnOnAt(now));
                 seams = new RivalSeams(places.Flights, places.ShipOf, RecordingSidecarStore.ConfigNodesEquivalent);
                 engine.ResolveSeamHandoverPair = seams.PairOf;
                 engine.ResolvePartsCarriedOn = new RivalBreakups(places.Flights, places.ShipOf).PartsCarriedOn;

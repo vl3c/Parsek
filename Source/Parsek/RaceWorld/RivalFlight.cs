@@ -333,6 +333,10 @@ namespace Parsek
         /// <summary>Whether the flight is over and what it left still stands.</summary>
         internal bool IsLeftoverAt(double ut) => header.LeftoverUntilUT.HasValue && ut > flightEndUT && ut <= endUT;
 
+        /// <summary>Whether it is drawn past its own end, as what it left or in a pause of its recording
+        /// (<see cref="RivalPauses"/>): it gives way to flights under way.</summary>
+        internal bool IsDrawnOnAt(double ut) => ut > flightEndUT && ut <= endUT;
+
         /// <summary>The names, each once, of the parts of this craft that this install lacks and the ghost
         /// is drawn without. Empty, never null.</summary>
         internal IReadOnlyList<string> MissingParts => missingParts;

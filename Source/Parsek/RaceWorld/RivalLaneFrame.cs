@@ -100,7 +100,7 @@ namespace Parsek
         /// <summary>
         /// Fills <paramref name="into"/> with at most <paramref name="max"/> flights whose payload is
         /// wanted now, the most urgent first: a flight already under way, then the one that starts
-        /// soonest, and what a flight left behind after both; equals keep their order in the list. The same
+        /// soonest, and what a flight left behind or a ship in a pause after both; equals keep their order in the list. The same
         /// test as the flags', so a flight that is hidden, unplayable or over is never opened.
         /// </summary>
         internal static void SelectOpens(
@@ -129,7 +129,7 @@ namespace Parsek
         }
 
         private static double SecondsUntilStart(RivalFlight flight, double ut)
-            => flight.IsLeftoverAt(ut) ? double.PositiveInfinity : Math.Max(0.0, flight.StartUT - ut);
+            => flight.IsDrawnOnAt(ut) ? double.PositiveInfinity : Math.Max(0.0, flight.StartUT - ut);
 
         private static RivalLaneVerdict Judge(
             RivalFlight flight, double ut, double leadSeconds, Func<string, bool> isShown, Func<RivalFlight, bool> isNear)
