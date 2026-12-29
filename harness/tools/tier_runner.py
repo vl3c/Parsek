@@ -230,7 +230,7 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # only), modded-realplume (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only)
 # modded-seamless (stock-minimal plus Seamless, operator lanes SML-1 to SML-3 only)
 # modded-funding (stock-minimal plus the budget mods, operator lane FMP-1 only) and
-# modded-scrapyard (stock-minimal plus ScrapYard, operator lane PP-170 only) are last.
+# modded-scrapyard (stock-tree plus ScrapYard, operator lane PP-170 only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",

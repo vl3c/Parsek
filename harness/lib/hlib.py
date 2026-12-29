@@ -181,7 +181,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
 # modded-funding is stock-minimal plus State Funding, Bureaucracy, Mission Controller 3 and what they
-# need, the host of the lane FMP-1 (todo CALENDAR-MODS-MONEY). modded-scrapyard is stock-minimal
+# need, the host of the lane FMP-1 (todo CALENDAR-MODS-MONEY). modded-scrapyard is stock-tree
 # plus ScrapYard, the host of the lane PP-170 (todo SCRAPYARD-PARTS-LOST-AFTER-A-REWIND).
 # modded-starship is modded-restock plus Starship Expansion Project and its launch tower, the host
 # of the part parity lanes PP-121, PP-122 and PP-163 (todo STARSHIP-EXPANSION-REPLAY).

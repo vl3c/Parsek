@@ -2284,7 +2284,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   Pasiphae Launch Systems, operator lane PP-141 only), then `modded-seamless` (stock-minimal plus
   Seamless, operator lanes SML-1 to SML-3 only), then `modded-funding` (stock-minimal plus State Funding,
   Bureaucracy and Mission Controller 3, operator lane FMP-1 only), then `modded-scrapyard`
-  (stock-minimal plus ScrapYard, operator lane PP-170 only); inside that, spec file order. A test pins that every
+  (stock-tree plus ScrapYard, operator lane PP-170 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local

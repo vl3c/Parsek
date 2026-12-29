@@ -669,11 +669,11 @@ need. It is a profile of its own because the mods pay and charge in every career
 `test_provlib.ModdedFundingProfileTests` asserts every other key equal to stock-minimal's. kRPC port
 base 50660. Lane FMP-1.
 
-`modded-scrapyard.toml` (2026-12-29, todo SCRAPYARD-PARTS-LOST-AFTER-A-REWIND) is `stock-minimal`
-plus one pinned mod, ScrapYard 2.2.1.0-prerelease from GitHub, which needs only ModuleManager. It is
-a profile of its own because the mod puts a module on every part and keeps the parts of every
+`modded-scrapyard.toml` (2026-12-29, todo SCRAPYARD-PARTS-LOST-AFTER-A-REWIND) is `stock-tree`
+plus one pinned mod, ScrapYard 2.2.1.0-prerelease from GitHub, which needs only ModuleManager. The stock
+tech tree is there because the lane launches the Jumping Flea in a career. It is a profile of its own because the mod puts a module on every part and keeps the parts of every
 recovered ship. `test_provlib.ModdedScrapYardProfileTests` asserts every other key equal to
-stock-minimal's. kRPC port base 50880. Lane PP-170.
+stock-tree's. kRPC port base 50880. Lane PP-170.
 
 `modded-starship.toml` (2026-12-28, todo STARSHIP-EXPANSION-REPLAY) is `modded-restock` plus Starship
 Expansion Project 3.4.0 (about 1.8 GB unpacked) and Starship Launch Expansion 0.5, the launch tower. The

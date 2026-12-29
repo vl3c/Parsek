@@ -3,16 +3,19 @@ name = "modded-scrapyard"
 baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
 instanceDir = "automation/modded-scrapyard" # created by CLONE
 
-# modded-scrapyard = stock-minimal PLUS ScrapYard, a store of used parts and a count of builds,
+# modded-scrapyard = stock-tree PLUS ScrapYard, a store of used parts and a count of builds,
 # PINNED in pins.toml (todo SCRAPYARD-PARTS-LOST-AFTER-A-REWIND; owner go 2026-12-29). It is a
 # profile of its own because the mod puts a module on every part and stores every recovered ship.
 #
-# EVERY other key is stock-minimal's: test_provlib.ModdedScrapYardProfileTests asserts it.
+# The base is stock-tree because its lane launches the Jumping Flea in a career: ProbesBeforeCrew moves
+# the Flea's pod off the start node, and stock then refuses the launch (PP-170 `2026-12-29_2119`).
+#
+# EVERY other key is stock-tree's: test_provlib.ModdedScrapYardProfileTests asserts it.
 devSourcedMods = [
   "000_Harmony", "ModuleManager.4.2.3.dll",
   "000_ClickThroughBlocker", "001_ToolbarControl",
   "KSPCommunityFixes",
-  "CommunityDeltaVMaps", "CommunityTechTree", "ProbesBeforeCrew",
+  "CommunityDeltaVMaps",
 ]
 
 stackComponents = ["krpc", "testingtools", "mechjeb2", "krpc_mechjeb", "parsek"]
@@ -23,7 +26,7 @@ required = true
 pin = "scrapyard"
 reason = "Owner go 2026-12-29: ScrapYard 2.2.1.0-prerelease; lane PP-170."
 
-# Same settings as stock-minimal; see that profile for the reasons.
+# Same settings as stock-tree; see that profile for the reasons.
 [settings]
 PHYSICS_FRAME_DT_LIMIT = "0.03"
 FRAMERATE_LIMIT = "60"

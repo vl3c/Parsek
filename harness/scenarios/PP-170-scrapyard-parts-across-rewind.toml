@@ -4,7 +4,7 @@ id = "PP-170-scrapyard-parts-across-rewind"
 # PP-170: SCRAPYARD'S USED PARTS AND BUILD COUNTS ACROSS A REWIND (todo
 # SCRAPYARD-PARTS-LOST-AFTER-A-REWIND; game actions design 3.16).
 #
-# THE HOST. `career-pad-craft` on `modded-scrapyard` (stock-minimal plus ScrapYard).
+# THE HOST. `career-pad-craft` on `modded-scrapyard` (stock-tree plus ScrapYard).
 #
 # WHY A USED PART GETS ONTO A SHIP HERE. The recovered pad Flea was saved without the mod, so
 # ScrapYard keeps its eight parts under the ids of the save, which are the ids in `Jumping Flea.craft`.
@@ -13,7 +13,8 @@ id = "PP-170-scrapyard-parts-across-rewind"
 # The FrameProbe step is that second. A ship launched from new parts gets new ids at the launch.
 #
 # PLAN (UTs are the plan):
-#   10    the pad Flea is recovered: 8 parts in the store, 1 recovery each.
+#   10    the pad Flea is recovered: 8 parts in the store, 1 recovery each. basicScience is researched
+#         (45 of 100 science): the probe core of mission Z is on that node in the stock tech tree.
 #   100   mission Z: a new probe on the pad, recorded to 130, committed, recovered: 9 parts.
 #   300   mission A: the Flea from the 8 used parts, recorded to 330, committed, recovered: the 8 are
 #         back with 2 recoveries each. 9 parts, 17 recoveries. The Tracking Station visit logs the store.
@@ -29,7 +30,7 @@ id = "PP-170-scrapyard-parts-across-rewind"
 #     (the mod's `_autoApplyInventory`, or stock gave the craft new part ids). Test problem, not Parsek.
 #   - Fewer than 8 held back: the mod compares ids AND dry costs, so a part can fall out by its cost.
 #
-# STATUS: NOT FLOWN YET (docs/dev/autotest-status/2026-12-29-scrapyard.md).
+# STATUS: NOT FLOWN GREEN YET; two INVALID tries on a stock-minimal base, whose tech tree locks the Flea (docs/dev/autotest-status/2026-12-29-scrapyard.md).
 # FAST-LANE CHECKLIST: seam only, explicit-UT waits, recordings 30 s, warps at up to 10x; no mission.
 # =====================================================================================
 tier = "operator"
@@ -50,6 +51,7 @@ steps = [
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
   { cmd = "KscMarkerRecover", args = { pid = "2905720181" },                               expect = "OK", budget = 60 },
   { cmd = "MissionMark",    args = { label = "pp170-pad-recovered" },                      expect = "OK" },
+  { cmd = "KscAction",      args = { action = "research-node", node = "basicScience" },    expect = "OK", budget = 60 },
   { cmd = "WarpToUT",       args = { ut = "100", maxRate = "10" },                         expect = "OK", budget = 120 },
   # ---- mission Z: a probe of new parts ----
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },         expect = "OK", budget = 120 },
