@@ -7,18 +7,27 @@ id = "GEN-4-bluedog-apollo-pod"
 # watched from the pad to the orbit. The six ships are GEN-1 to GEN-3 (stock and Making
 # History) and GEN-4 to GEN-6 (Bluedog, Tantares, SpaceY).
 #
-# THE SHIP: 31 parts, 21 of them Bluedog's, 36.5 t: the Apollo pod with a Gemini escape tower,
-# an E-1 core with four SR19 solid boosters, an LR87 upper stage, stock tanks and chutes.
-# Delta-v: boosters and core 1398 m/s, core alone 397, upper stage 2377 in vacuum; about 680
-# m/s are left over. It lies in the host save as `Ships/VAB/GEN-4.craft` and is KEPT, never
-# made again: the tool's answer to a seed hangs on the number of CPU cores and on the part
-# models it finds (seed 41, crew 1, 4 boosters, engines, boosters, pod, tower and decouplers
-# from Bluedog Design Bureau).
+# THE SHIP: 31 parts, 21 of them Bluedog's, 52.4 t: the Apollo pod with a Gemini escape tower,
+# an RD-180 core with four SR19 solid boosters, an LR91 upper stage, stock tanks and chutes.
+# Delta-v: boosters and core 2488 m/s, upper stage 2679 in vacuum; about 1300 to 1500 m/s
+# should be left in orbit. It lies in the host save as `Ships/VAB/GEN-4.craft` and is KEPT,
+# never made again: the tool's answer to a seed hangs on the number of CPU cores and on the
+# part models it finds (seed 5, crew 1, 4 boosters, margin 0.8, engines, boosters, pod, tower
+# and decouplers from Bluedog Design Bureau, less the decouplers named below).
 #
 # THE ESCAPE TOWER GOES right after the upper stage lights. MechJeb counts it as a separation
 # motor (fixed throttle, on the decoupler of its own stage, and `ActivatesEvenIfDisconnected`,
 # which every part has unless its config says no), so the fuel in it does not hold the
 # staging. GEN-1's first flight dropped it 1 s after the core.
+#
+# ITS DECOUPLERS ARE PICKED BY HAND. MechJeb asks before each stage whether a decoupler would
+# drop an engine that still burns, and it sees only stock's own decoupler modules. Some
+# Bluedog decouplers stage through a module of the mod (`ModuleBdbDecouplerAnimation`, for one
+# `bluedog_BigG_Decoupler`) with the stock one's staging off. The first GEN-4 had one: on
+# 2026-12-29 (run `2026-12-29_1143`, INVALID) MechJeb lit the upper stage within a second
+# after the boosters went, with the first stage attached and burning, dropped that stage with
+# fuel in it, and the ship ran dry 83 m/s short of an orbit through its highest point. Never
+# give this ship such a part.
 #
 # WHAT IT PROVES: each of the 31 parts is drawn on the replay (`Ghost built: 31/31`, none
 # without a prefab), the stages the flight dropped are recorded and leave the replay too, and
