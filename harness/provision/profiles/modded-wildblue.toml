@@ -1,0 +1,56 @@
+schema = 1
+name = "modded-wildblue"
+baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
+instanceDir = "automation/modded-wildblue"   # created by CLONE
+
+# modded-wildblue = stock-minimal PLUS the Mark One Laboratory Extensions (MOLE) and Pathfinder of
+# Wild Blue Industries, the install of the Wild Blue lanes (todo WILD-BLUE-LAB-SCIENCE-TWICE, owner
+# go 2026-12-28). Both zips carry the same shared 0WBI* folders, byte for byte, so the [mole] pin
+# owns those. Pathfinder's WBIPlayMode.cfg is left out: only the older WildBlueTools reads it.
+# EVERY other key is stock-minimal's: test_provlib.ModdedWildBlueProfileTests asserts it.
+devSourcedMods = [
+  "000_Harmony", "ModuleManager.4.2.3.dll",
+  "000_ClickThroughBlocker", "001_ToolbarControl",
+  "KSPCommunityFixes",
+  "CommunityDeltaVMaps", "CommunityTechTree", "ProbesBeforeCrew",
+]
+
+stackComponents = ["krpc", "testingtools", "mechjeb2", "krpc_mechjeb", "parsek"]
+
+[[optionalMods]]
+name = "MOLE"
+required = true
+pin = "mole"
+reason = "Owner go 2026-12-28: MOLE 1.31.2 with the Wild Blue plugins, pinned in pins.toml; lane WBI-1."
+
+[[optionalMods]]
+name = "Pathfinder"
+required = true
+pin = "pathfinder"
+reason = "Owner go 2026-12-28: Pathfinder 1.45.1, pinned in pins.toml; lane WBI-1."
+
+# Same settings as stock-minimal; see that profile for the reasons.
+[settings]
+PHYSICS_FRAME_DT_LIMIT = "0.03"
+FRAMERATE_LIMIT = "60"
+QUALITY_PRESET = "0"
+TEXTURE_QUALITY = "3"
+SHADOWS_QUALITY = "0"
+AERO_FX_QUALITY = "0"
+TERRAIN_SHADER_QUALITY = "0"
+UI_SCALE = "1.0"
+FULLSCREEN = "False"
+SCREEN_RESOLUTION_WIDTH = "1280"
+SCREEN_RESOLUTION_HEIGHT = "720"
+SIMULATE_IN_BACKGROUND = "True"
+AUTOSTRUT_SYMMETRY = "False"
+CONIC_PATCH_DRAW_MODE = "3"
+CHECK_FOR_UPDATES = "False"
+MASTER_VOLUME = "0"
+SHIP_VOLUME = "1"
+AMBIENCE_VOLUME = "0"
+MUSIC_VOLUME = "0"
+UI_VOLUME = "0"
+VOICE_VOLUME = "0"
+MAX_VESSELS_BUDGET = "250"
+DECLUTTER_KSC = "True"
