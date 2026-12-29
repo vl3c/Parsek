@@ -89,7 +89,7 @@ namespace Parsek.Patches
         }
 
         /// <summary><see cref="Decide"/> over the live game. <paramref name="reFlyPath"/> names
-        /// the button to the Re-Fly gate (<see cref="HaystackGo"/> asks too).</summary>
+        /// the button to the Re-Fly gate (<see cref="HaystackGo"/> and <see cref="KerbalAlarmClockSwitch"/> ask too).</summary>
         internal static PressPath DecideLive(Vessel target, string reFlyPath, bool log = true)
         {
             bool live = target != null;

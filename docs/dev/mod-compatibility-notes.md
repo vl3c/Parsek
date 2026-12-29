@@ -1427,10 +1427,23 @@ Tracking Station Evolved 1.0.9.2 (linuxgurugamer, after DMagic's Better Tracking
 
 **Status:** read, with one in-game cell (`TrackingStationEvolved`, skips without the mod); lane PP-133 on `modded-parts`, green 2026-12-28 (2026-12-28_2318).
 
+## Kerbal Alarm Clock - the "Jump to Ship" button
+Todo KAC-JUMP-TO-SHIP-SKIPS-GATES, Kerbal Alarm Clock 3.14.2.7 (linuxgurugamer, MIT), read 2026-12-28 from its source and decompiled.
+
+**The one path that skipped the switch rules.** Its alarm window calls `JumpToVessel(ship)`. In flight that stores the ship in the private static `vesselToJumpTo`, and the next `RepeatingWorker` (ten times a second) calls `FlightGlobals.SetActiveVessel`. In any other scene it saves `KACJumpToShip`, loads it and calls `FlightDriver.StartAndFocusVessel(game, index)`, the index taken from the live `FlightGlobals.Vessels`, where each ghost before the ship moves it one place on.
+
+**What Parsek does.** The rules of the stock alarm dialog's Jump. In flight `KerbalAlarmClockSwitchPatch` reads the stored ship at the start of the worker and decides as for Kerbal Engineer: refused for a ship outside a Re-Fly, refused in a Mission Rewatch, a ghost opens the watch, else the merge / discard step and the switch intent; a ship that may not be switched to, or was already, is dropped. Elsewhere `KerbalAlarmClockJumpPatch` refuses a ghost, a ship outside a Re-Fly and a ship held for a later flight, else takes the ghosts off the list and arms the scene's Fly intent. A refused press does nothing, as with the stock controls; the mod's button cannot be greyed.
+
+**When the mod changes.** The static and the two methods are found by name at load. If one is gone: one warning, no patch, and the button skips the rules as before.
+
+**Log** (tag `KerbalAlarmClock`): `Kerbal Alarm Clock found: version=`, `Kerbal Alarm Clock Jump to Ship targetPid= route= modSwitches= intentArmed=` (flight), `... targetPid= scene= decision=` (elsewhere).
+
+**Status:** xUnit-proven (`KerbalAlarmClockSwitchPatchTests`), in-game cell `KerbalAlarmClockSwitch` (1, FLIGHT, skips without the mod); lane KAC-1 on `modded-parts`, live-proven `2026-12-28_1518`.
+
 ## Flight and cockpit mods read on 2026-12-28
 Read from their public source after the owner's question; none of them was flown with Parsek except where a lane is named. Nothing of them is copied.
 
-- **Kerbal Alarm Clock 3.14.2.7.** Alarms live in the mod's own scenario module, so after a rewind they are those of the save it goes back to, and later ones ring again. A ringing alarm drops the time warp, which a replay and a rewatch jump already allow for. Its Jump to Ship button is the one gap (todo KAC-JUMP-TO-SHIP-SKIPS-GATES).
+- **Kerbal Alarm Clock 3.14.2.7.** Alarms live in the mod's own scenario module, so after a rewind they are those of the save it goes back to, and later ones ring again. A ringing alarm drops the time warp, which a replay and a rewatch jump already allow for. Its Jump to Ship button was the one gap, see the section above.
 - **Kerbal Joint Reinforcement, Continued 3.9.1.0 and Next 4.2.28.** Both add joints between the parts of loaded ships and write nothing to the save. Replays have no parts and get none. An added joint that breaks reaches stock's `PartJoint.OnJointBreak` on the same part, which takes the part off, so the break Parsek records is a real one. For the first moments after a ship loads its parts are held unbreakable. Nothing to build.
 - **Docking Port Alignment Indicator 6.13.1.0.** Reads the target and the active ship's ports, never switches ships, and saves only the port's name with the part. It lists ports of loaded ships only, so a replay on the map is a target without ports. Nothing to build.
 - **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to a seat in another part is put back in his own when stock's Transfer would refuse him (`CrewFreeIvaSeatPatch`, log tag `ModCrew`: `FreeIva found: version=`; todo FREEIVA-SEAT-MOVES-A-HELD-KERBAL; in-game cell `FreeIvaSeat`, lane CRM-1 on `modded-parts`, green 2026-12-29). FreeIva's release has every name its source has at that tag, and no network, process or native calls; it was not built and compared.
@@ -1487,17 +1500,17 @@ DeepFreeze Updated 1.33.0.3 (linuxgurugamer, after JPLRepo's original; CC-BY-NC-
 **Status:** read from the public source; both plugins in the GitHub release were compared with a build of that source and are the same code. Not flown.
 
 ## Losket - scorch, soot and dust on parts (read on 2026-12-28)
-Read from its public source (Wylgrif/Losket, MIT, version 1.2.4 of 2026-12-25) after the owner's question. Not every file was read in full: its windows, storms, ground, hull and heat shield tile code were only searched. The GitHub release zip is the file CKAN lists (same sha256) and holds one DLL, one shader bundle, configs and textures. The DLL is the code of the tagged source (built, decompiled and compared; only the version stamp differs) and the configs have the same text. The bundle holds the source's four shaders with the same settings and passes; their compiled code was not compared. Not flown with Parsek, and not supported yet.
+Read from its public source (Wylgrif/Losket, MIT, version 1.2.4 of 2026-12-25) after the owner's question. Not every file was read in full: its windows, storms, ground, hull and heat shield tile code were only searched. The GitHub release zip is the file CKAN lists (same sha256) and holds one DLL, one shader bundle, configs and textures. The DLL is the code of the tagged source (built, decompiled and compared; only the version stamp differs) and the configs have the same text. The bundle holds the source's four shaders with the same settings and passes; their compiled code was not compared. Support was built the same day, after the owner's "Yes, all three marks".
 
 - **What it does.** It adds three modules to every part but kerbals, asteroids and comets: reentry scorch, engine soot and dust. Each keeps its totals with the part and draws them with an extra see-through copy of the part's mesh and a shader of its own. It needs only ModuleManager.
 - **No clash found.** No Harmony patches and no network use. It writes no files but its own style presets, and works on the parts of loaded ships only, so it leaves replays alone. Dust lowers what a real solar panel makes, which changes nothing Parsek writes down that was found.
-- **Replays show clean parts.** A ghost is built from the part's prefab and runs no modules. The numbers are not lost: a recording keeps the part's `MODULE` nodes in its start and end snapshots, so a flight recorded with the mod installed could show its marks once support is built.
+- **How replays show the marks.** Nothing new is recorded. A recording keeps each part's `MODULE` nodes in the ships it saves: at its start, at its end, and at the start of every piece that came off or docked on the way. Those are the fixed points (`GhostMarkPlan`), so flights recorded earlier with the mod show marks too. In between, `GhostMarkPath` reads when they were laid down off the recorded flight: scorch by the mod's own heating formula, soot by the time the engines burned, dust by the time they burned under 100 m above the ground, without the stand on the pad. All pieces of one row are read as one flight. A mark hangs on the replay's time alone, so a loop, a jump and a rewatch start clean again.
+- **The mod draws them.** `LosketBinding` calls the installed version's own overlay (`LosketOverlayRig`) by name on the ghost's meshes, so nothing of it is copied. When a version lacks a member, ghosts stay clean with one warning. The marks are children of the hull meshes and go with their stage. `GhostMarks` sets the shader's flow direction and rest pose in the part's own axes, so a turning ghost costs nothing.
+- **The limits.** Nothing is drawn beyond 2.5 km, at the Space Center or in the Tracking Station; real ships show no marks there either. A ship that was destroyed or not kept has no end ship: its scorch comes from the formula at the mod's normal rate, soot and dust stay as last known. Marks an engineer or the weather took off go at the next saved ship, not at their real moment. A start ship that is a copy of the end ship (old recordings) is told by the heat and burn time of the flight between and starts clean. On a moving mesh (a door, a flap) the marks keep the place they had when they were last set, and a fairing built in flight has none. On a looped flight to another planet whose arrival is moved in time, marks laid down at the arrival come that much late.
 - **Career, by reading.** Rewind and Re-Fly load a save, and the marks are in it. A ship Parsek puts back at the end of a recording comes from the end snapshot, with its marks. The mod itself cleans a ship on the pad (except scorch painted in the editor), and says recovery cleans too.
 - **Recordings get bigger with the mod installed, supported or not.** Estimated with made-up values in the snapshots of two test ships: about 40 bytes for a clean part and 300 for a part with all three marks. A snapshot of 68 parts went from 17 KB to 20 KB clean and 38 KB fully marked.
 
-How replays could show the marks, with the sizes and the open points: todo LOSKET-MARKS-ON-REPLAYS.
-
-**Status:** read from the source; nothing built, nothing flown.
+**Status:** built 2026-12-28 on version 1.2.4, unit tests (`GhostMarkTests`); LIVE-PROVEN 2026-12-29 by lane PP-151 (`modded-realchute`, `2026-12-29_1215`): ship and ghost have the same marks to the pixel, and 300 growing marks on five ghosts cost under 0.4 ms a frame.
 
 ## Crew Light (read on 2026-12-28)
 Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after the owner's question. The code in the GitHub release is the code in the repository (decompiled and compared with a build of the source). Not flown with Parsek. Nothing to build for the mod itself.
@@ -1600,13 +1613,13 @@ It does not use the stock crew transfer, so Parsek stands on the mod's own metho
 ## Ship Manifest, TRP-Hire, Crew R&R - crew mods
 Nothing read in the three touches replays.
 
-- **Ship Manifest 6.0.8.0** (PapaJoesSoup): the same gaps as Crew Manifest above. It can also spend reserved money on a hire, and it can take a kerbal out of a ship in orbit, who is free from then on. Cargo it pumps between docked ships counts for supply routes as stock's transfer does.
-- **TRP-Hire 0.6.11.1** (linuxgurugamer): its hires are paid for but have no row, so after a rewind the money goes again and the kerbals do not come back. It can spend reserved money.
+- **Ship Manifest 6.0.8.0** (PapaJoesSoup): supported like Crew Manifest above: its Add, Fill, transfers and roster editor refuse or pass over a held kerbal, and a kerbal it makes gets a free hire row. One made in its editor gets the name the player typed: the mod renames him before he is in the roster, which stock refuses, and with his hire row he can't be renamed later. Its Hire keeps off reserved money. A kerbal it takes out of a ship in orbit is free from then on. Cargo it pumps between docked ships counts for supply routes as stock's transfer does.
+- **TRP-Hire 0.6.11.1** (linuxgurugamer): supported: its Hire keeps off reserved money, its price is one row on the timeline under its name, and each kerbal has a hire row, so after a rewind both come back on their date.
 - **Crew R&R 1.1.11.5** (linuxgurugamer): works with Parsek as it is. Held kerbals are swapped for their stand-ins in the crew dialog, and rest times go back with a rewind.
 
-What to build is in the todo CREW-MODS-SKIP-THE-KERBAL-RULES.
+What was built is in the todo CREW-MODS-SKIP-THE-KERBAL-RULES.
 
-**Status:** read from the public source, not flown. The GitHub releases have the hashes CKAN lists; decompiled, they make the same crew, hire and money calls as the source. The rest of their code was not compared.
+**Status:** read from the public source; lanes CRM-2 (Ship Manifest, run 2026-12-29_1242) and CRM-3 (the hires of both mods, run 2026-12-29_1329) are green, 2026-12-29. The GitHub releases have the hashes CKAN lists; decompiled, they make the same crew, hire and money calls as the source. The rest of their code was not compared.
 
 ## KerbalFX BlastFX - separators it removes
 BlastFX 0.8.1 (assembly `KerbalFX.BlastFX`, config `DespawnDetachedRingVessel = true`) takes a lone stack separator out of the game about a second after it comes off: parts named `Separator_*`, `restock-separator-*` or with the `TS-` prefix. It calls `Vessel.Die` directly, so nothing explodes. Parsek names no mod here: any loaded vessel that goes with no part of it dying first ends quietly in the replay (`BackgroundRecorder.IsRemovalWithoutExplosion`, key `quietEnd`), and an older recording of such a separator is told by its part name and its length (`RemovedPieceEnding.IsRemovedSeparatorEnd`). BlastFX's own pyro ring and vacuum explosion are not drawn on ghosts.
@@ -1717,7 +1730,8 @@ from the decompiled Waterfall 0.11:
   at all when real; its ghost keeps the recovered particles.
 - A mesh of the plume model the config pack turned off with a brightness of 0 (`CylinderMesh` in about half
   the packs' core effects) is not drawn: Waterfall draws it black every frame.
-- A ghost's plume moves with it at a chain seam (a spool up runs on), starts at the engine's power after a loop or a hidden
+- A ghost's plume moves with it at a chain seam (a spool up or a flame that dies down runs on, checked by the
+  `GhostSeamHandover` cells), starts at the engine's power after a loop or a hidden
   stretch, and is skipped by the distance fidelity pass (`Waterfall_FX_` subtrees).
 
 ## ReStock - engine glow, lamp patterns (and KSPCommunityFixes)

@@ -21,6 +21,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~SEAM-CHECK-READS-PLUMES-IN-MOTION: the in-game check of the ghost hand-over calls every burning Waterfall engine a difference~~ [FOUND 2026-12-29 by lane SGH-2, red on 45 of 209 seams; test code, low; FIXED 2026-12-29, unit tests, lane SGH-2 green (`2026-12-29_1215`, 209 of 209 alike)]
+
+- Seen: where one recording of a ship ends and the next begins, the handed-over ghost differed from one built anew, only in Waterfall plumes. In the made-up flight the Swivel's plume and light were still on where the new ghost's were off, or brighter; in the career the tails of the Pug and Terrier plumes had another size.
+- The game is right. A plume goes on where it was and dies down or spools up at its engine's rate, as on the real engine; a new ghost has no flame before and starts at the recorded power (`docs/dev/mod-compatibility-notes.md`, Waterfall; `GhostPlaybackLogic.ResetHandedOverNumbers`). The tail sizes are the flicker: each ghost draws it from its own row of random numbers.
+- Since PR 3487 (2026-12-23), which draws the plumes. The check is from 2026-12-17 and the one lane that flies it with Waterfall, SGH-2, was last flown then; SGH-1's install has none.
+- Fix, in the check alone (`GhostPlumeSeamCheck`): no engine plume's throttle may jump in the frame of the seam or stand still while its engine has another power, and what the two ghosts show is compared with both plumes at the end of their ramps and on the same random numbers. A mesh whose plume is dark on both is compared for being dark, not for the size its last flame left.
+- Tests: `WaterfallPlumeTests.TheSeamCheck_*`, lane SGH-2, which now also requires `plumes=` to count some.
+
 ## ~~STARSHIP-EXPANSION-REPLAY: Starship Expansion Project and Starship Launch Expansion on replays~~ [owner's go 2026-12-28; DONE 2026-12-29, PP-121, PP-122 and PP-163 green; mods, ghosts, medium]
 
 What was wrong, by reading both mods' source: the ship's flaps and the tower's arms stood still, the booster's middle engines and the hot staging ring burned without a flame, and engines taken off a booster cluster were drawn.
@@ -851,12 +859,12 @@ Built 2026-12-28, the mod's own methods (unit tests; lane CRM-1 on `modded-parts
 
 ---
 
-## CREW-MODS-SKIP-THE-KERBAL-RULES: Ship Manifest and TRP-Hire get past Parsek's rules for kerbals; Crew R&R does not [FOUND 2026-12-28 by reading the mods' source, not seen in the game; mod support, low; owner go 2026-12-28, in a pull request of its own after CREW-MANIFEST-SKIPS-THE-KERBAL-RULES; OPEN]
+## ~~CREW-MODS-SKIP-THE-KERBAL-RULES~~: Ship Manifest and TRP-Hire get past Parsek's rules for kerbals; Crew R&R does not [FOUND 2026-12-28 by reading the mods' source, not seen in the game; mod support, low; owner go 2026-12-28, in a pull request of its own after CREW-MANIFEST-SKIPS-THE-KERBAL-RULES; FIXED 2026-12-29, lanes CRM-2 (2026-12-29_1242) and CRM-3 (2026-12-29_1329) green]
 
 **Ship Manifest 6.0.8.0** (github.com/PapaJoesSoup/ShipManifest). Its roster and transfer windows call `Part.AddCrewmember` / `RemoveCrewmember` themselves, as Crew Manifest does, and it has the same gaps:
 
 - A held kerbal boards with the roster's Add (anywhere, not only on the pad) or with Fill Crew (`GetNextOrNewKerbal`; its button is off by default), and changes parts with a transfer started in its window (`TransferCrew`). A transfer started with stock's button is refused first: Parsek's prefix is on `CrewTransfer.Create`, the mod takes over later, at `onCrewTransferSelected`.
-- Edit renames an Available kerbal or changes his trait (`ModKerbal.SubmitChanges`), held ones too. Create, and Fill Crew with nobody available, make a kerbal with no row.
+- Edit renames an Available kerbal or changes his trait (`ModKerbal.SubmitChanges`), held ones too. Create, and Fill Crew with nobody available, make a kerbal with no row. Create also loses the typed name (`ChangeName` before `AddCrewMember`, refused by stock); without Parsek the player edits him afterwards, but the hire row blocks that. So `ShipManifestEditPatch.Postfix` gives him the typed name before the row is filed (found by CRM-2's first flight, 2026-12-29_1220).
 - Remove takes a kerbal out of the ship in orbit too, on by default. He is Available at once, and the recording reads him as free since the change under CREW-MANIFEST-SKIPS-THE-KERBAL-RULES (it read him as dead).
 - Hire calls stock's `HireApplicant`, so the hire block and the row work, but not the reserved money check, which stands on the Astronaut Complex button only (`AstronautComplexHireRecruitPatch`). The mod can spend money a later flight needs.
 - It fires `onVesselChange` for the ship that is already active, after a transfer or a fill.
@@ -869,7 +877,15 @@ Built 2026-12-28, the mod's own methods (unit tests; lane CRM-1 on `modded-parts
 
 **Crew R&R 1.1.11.5** (github.com/linuxgurugamer/CrewRandR) needs nothing. It empties and fills the crew dialog itself, held kerbals included, but hands the plan to `RefreshCrewLists`, where `CrewAutoAssignPatch` swaps held kerbals for their stand-ins. A resting kerbal has the status 9001 while the crew dialog is open only; a stand-in who rests cannot be placed then, so his seat is left empty. Rest times are in the mod's own save node and go back with a rewind.
 
-Direction, one place for these mods, Crew Manifest and FreeIva: a scope like `ModMoneyScope`, opened by a prefix (found by name) on each mod method that touches the crew and closed by its finalizer. Inside a scope, and only there:
+**Built (2026-12-28).** The scope of Crew Manifest (`CrewModScopePatch`) also stands on eight Ship Manifest methods and on TRP-Hire's `kHire`, each found by name.
+
+- Ship Manifest (`ShipManifestPatches.cs`): Add and both transfer starts are refused for a held kerbal, the one a full part would give back included. Fill passes over held kerbals. The roster editor refuses a new name or profession for a kerbal of the timeline. Hire asks the hire block and the reserved money check. The mod's own later steps of a transfer it was allowed to start are left alone.
+- TRP-Hire (`TrpHirePatch.cs`): refused when a later cost needs the money, with the price from the mod's own `costMath`. The price is one cost row, "TRP-Hire: hiring", and each kerbal gets a hire row at 0. This replaces point 3's shared sum: the money has one row, so nothing can count twice.
+- Ship Manifest is patched when the first Space Center or flight is up, not at the start of the program (`PatchWhenAGameIsUpAttribute`). Harmony compiles what it patches, and that runs the static fields of the types used: the roster window's constructor throws while the mod has no texts, and the mod is then dead for the session (review, 2026-12-28, shown with the real mod under mono). TRP-Hire's static texts are stock ones, loaded by then; the other mods' methods use no such type.
+- A made kerbal's row, for both mods, is the free hire row Crew Manifest's kerbals get.
+- Both mods are pinned in `modded-parts`, not `modded-compat`: no other lane of that install opens the Astronaut Complex.
+
+Direction it was built from, one place for these mods, Crew Manifest and FreeIva: a scope like `ModMoneyScope`, opened by a prefix (found by name) on each mod method that touches the crew and closed by its finalizer. Inside a scope, and only there:
 
 1. `KerbalRoster.GetNextAvailableKerbal` passes over held and lost kerbals.
 2. `ProtoCrewMember.ChangeName`, the type and `KerbalRoster.SetExperienceTrait` (the trait itself is a plain field) refuse a change to a kerbal `KerbalsModule.ShouldBlockDismissal` protects.
@@ -888,11 +904,12 @@ A mod's Add and transfer methods are refused at their entry instead (`ShouldAllo
 
 ---
 
-## KAC-JUMP-TO-SHIP-SKIPS-GATES: Kerbal Alarm Clock's Jump to Ship button skips Parsek's switch rules, and from the Tracking Station it can open the wrong ship [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; OPEN]
+## ~~KAC-JUMP-TO-SHIP-SKIPS-GATES~~: Kerbal Alarm Clock's Jump to Ship button skips Parsek's switch rules, and from the Tracking Station it can open the wrong ship [FOUND 2026-12-28 by reading the mod's source, not seen in the game; FIXED 2026-12-28 (1.0.7), unit test, lane KAC-1 green, run `2026-12-28_1518`; mod support, low]
 
 - Kerbal Alarm Clock 3.14.2.7, `KerbalAlarmClock_WindowAlarm.JumpToVessel`. In flight it stores the ship in the private static `vesselToJumpTo`, and the next `RepeatingWorker` calls `FlightGlobals.SetActiveVessel`: no Re-Fly check, no merge / discard step, no switch intent. A far watch and a Mission Rewatch are covered (`CameraDroneSwitchTokenPatch`).
 - Outside flight it saves `KACJumpToShip`, loads it and calls `FlightDriver.StartAndFocusVessel(game, index)`, the index taken from the live `FlightGlobals.Vessels`. The save has no ghosts (`GhostMapPresence.StripFromSave`), the live list has them, so each ghost before the ship in the list opens the ship one place further on. A ship held for a later flight can be flown, too.
-- Direction: the rules stock's alarm dialog has (`AlarmJumpSwitchPatch`): a prefix on the mod's own method, found by name as `KerbalEngineerSwitchPatch` is; in flight `PrepareOwnedVesselSwitch`, elsewhere `DecideLive` and `PrepareNonFlightSwitch`. One pull request, one lane after KER-1, the mod in `modded-parts`.
+- Fix: the rules of the stock alarm dialog's Jump. In flight `KerbalAlarmClockSwitchPatch` reads the stored ship at the start of the worker and decides as `KerbalEngineerSwitchPatch` does; elsewhere `KerbalAlarmClockJumpPatch` refuses or strips the ghosts and arms the Fly intent before the mod saves (`AlarmJumpSwitchPatch.DecideLive`, `PrepareNonFlightSwitch`). An intent is cleared again when the mod could not save. Another shape of the mod: one warning, no patch.
+- Compatibility notes: "Kerbal Alarm Clock".
 
 ---
 
@@ -920,22 +937,17 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". What t
 
 ---
 
-## LOSKET-MARKS-ON-REPLAYS: with the mod Losket, a replayed ship stays clean where the real one was scorched, sooty or dusty [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, visual; owner go 2026-12-28 "Yes, all three marks", after the current bug fixes; OPEN]
+## ~~LOSKET-MARKS-ON-REPLAYS: with the mod Losket, a replayed ship stays clean where the real one was scorched, sooty or dusty~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question; mod support, visual; owner go 2026-12-28 "Yes, all three marks"; DONE, LIVE-PROVEN 2026-12-29 by lane PP-151 (`2026-12-29_1215`)]
 
-What the mod does and what works today is in `mod-compatibility-notes.md`, "Losket". The plan, all from reading:
+What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing new is recorded and no save changes.
 
-- **Where the marks come from.** The totals the mod saved in the snapshots: the start, the end, and the fresh start snapshot of each piece that separated, undocked or docked. Old recordings made with the mod gain marks and files do not grow. A total that is lower at the end than at the start (an engineer cleaned the part, water or wind took the dust off) has no known moment: leave it out or keep the start value.
-- **When they appear.** Scorch: one heat curve for the whole flight, summed once along the recorded path when the ghost is built, never frame by frame (the reentry effect skips frames in warp, out of range and after a jump). The mod counts `1.83e-4 * sqrt(density) * speed^3` above 5000, from 200 m/s up. Soot grows while the recorded engines run, dust while they run low over the ground. An even blend over time is wrong: landing dust would show on the way out. The marks then hang on the time alone, so a loop, a jump and a rewatch start again from the marks at the start.
-- **Pieces of one flight.** The optimizer copies the start snapshot to the second piece and moves the end snapshot to the last, so the curve has to run over the whole row of pieces.
-- **A start snapshot that is really the end.** Where the start was not captured, `GhostVisualSnapshot` is a copy of the end snapshot and cannot be told apart (`GhostVisualBuilder.SnapshotBaselineTrustedForBuildType`). Such a ghost would leave the pad scorched.
-- **No end snapshot** (destroyed, recovered, replay only, and with automatic merge any ending but landed, splashed, orbiting or escaping): scorch can come from the path with the mod's formula. Which parts were shielded, how hot they got and the player's scorching rate (0.1 to 10) are then not known, and soot and dust stay as at the start. The copy in memory is also dropped once the end has passed, so read the saved file before taking null for "no end".
-- **Drawing.** The mod's own overlay code by reflection, as with Firefly's flames; it has no interface for other mods, so a new version can break it, and ghosts then stay clean with one warning. `LosketOverlayRig.CreateForTiles` takes a part and a list of renderers. It uses the part's whole transform and its `partInfo` (for the place a moving mesh had when it was marked), so a stand-in must sit at the root of the ghost part and carry one; not tried. It does not filter meshes (canopies, flames, glows, interiors) as the mod does for its own parts, and it clears earlier overlays under the same mesh, so three kinds of marks need care. Else write the shader values ourselves; the license allows it.
-- **A ship that turns.** The mod gives the shader the direction of the marks in world space and sends it again every frame, with a matrix for a mesh that moved. Without that the scorch slides round the hull. By reading, giving the direction and `_WorldToRest` in the part's own space would spare most of it; not tried.
-- **What every overlay must respect.** The hull walkers (`GhostNotHull`), the owner of every material made (`GhostAssetOwner`) and the reduced ghost (`ReduceGhostFidelity`).
-- **Cost.** One more drawn copy of each mesh for each kind of mark, up to three. Not measured. Only on the nearest ghosts.
-- **Other visual mods.** The overlay goes on last, over the final material: the mod picks its Deferred shader by that material. Its author lists Deferred, ReStock and Textures Unlimited (1.6.0.26 and later) as tested. Textures Unlimited swaps the material itself, so the two share no code, only the order.
-- **Not advised for now: recording marks as they form.** 100 parts with 10 steps each are 1000 part events, 28 KB before compression, for one number per step. Soot and dust also keep a direction, a color and more (8 to 13 numbers), so several times that.
-- Size: two pull requests (scorch with the drawing, then soot and dust) and a test install with the mod. First measure the frame cost; if it is too high, only nearby replays show marks.
+- Code: `GhostMarkState` (what a saved part holds), `GhostMarkPath` (when along the flight), `GhostMarkPlan` and `GhostMarkSource` (each part's marks at any moment, kept per recording until the store changes), `GhostMarkLook` (the mod's shader parameters), `LosketBinding` (the mod's drawing by name), `GhostMarkBuilder` (when the ghost is built) and `GhostMarks` (on the ghost).
+- Cost, by design: one more drawn copy of a mesh for each kind of mark it ever wears; a still mark is not touched again, a growing one is written in steps of 1 % of cover, and at most 24 marks a frame are set up anew. Measured 2026-12-29 (PP-151, five ghosts with 300 marks): a frame is 16.78 ms without marks, 16.82 with still and 16.81 with growing ones, the marks' own share 0.007 and 0.330 ms; the first ghost takes 41 ms to build, a later one 19. So `GhostMarks.MaxDistanceMeters` stays 2.5 km.
+- First flight 2026-12-29_1121: a ghost's marks had no direction, spot, flow or dust colour. Stock writes a part module's vectors and rotations as `(x, y, z)` (`BaseField.GetStringValue`) and `GhostMarkPart` read only `x,y,z`; it reads both now.
+- Second flight 2026-12-29_1142: ship and ghost look the same in the pictures; soot lacked the part's tile settings (`_TileSeed`), which the mod hands over and its shader does not use for soot. `GhostMarkLook.Fill` sets them now.
+- The mod wants a `Part`. One stands on the hidden ghost part for the length of the call and never wakes; the first cell checks that the game's list of parts stays as it was.
+- Tests: `GhostMarkTests`; in game the category `ReplayMarks`: a marked ship beside its ghost (every shader value, then pictures after the ghost has turned), an entry with a dropped stage, the cost.
+- Together with Textures Unlimited (its owner's go is of 2026-12-28): the marks go on last, over the final material, and share only that order.
 
 ---
 

@@ -490,6 +490,88 @@ namespace Parsek.Tests
             Near(0.22, set.controllers[1].values[0]);
         }
 
+        private static GhostPlaybackState PlumeGhost(EngineGhostInfo engine, out WaterfallPlumeSet set)
+        {
+            WaterfallPlumeModulePlan plan = Terrier();
+            plan.controllers[1].responseRateUp = plan.controllers[1].responseRateDown = 1f;
+            set = Build(plan, engine);
+            GhostWaterfallPlumes plumes = GhostWaterfallPlumes.From(new List<WaterfallPlumeSet> { set });
+            plumes.hidden = false;
+            return new GhostPlaybackState { waterfallPlumes = plumes };
+        }
+
+        // The in-game check of a seam hand-over (lanes SGH-1, SGH-2) compares both plumes once their ramps are over.
+        [Theory]
+        [InlineData(0.6f)]
+        [InlineData(0f)]
+        public void TheSeamCheck_FindsAHandedOverPlumeLikeAFreshOne_OnceBothAreSettled(float powerAfterTheSeam)
+        {
+            var engine = new EngineGhostInfo { currentPower = 1f };
+            GhostPlaybackState handed = PlumeGhost(engine, out WaterfallPlumeSet ranOn);
+            for (int i = 0; i < 7; i++) WaterfallPlumeEval.Update(ranOn, Frame());
+            engine.currentPower = powerAfterTheSeam;
+            GhostPlaybackState built = PlumeGhost(new EngineGhostInfo { currentPower = powerAfterTheSeam }, out WaterfallPlumeSet fresh);
+            WaterfallPlumeEval.Update(ranOn, Frame());
+            WaterfallPlumeEval.Update(fresh, Frame());
+            Near(0.98, Bright(ranOn));
+            Near(powerAfterTheSeam, Bright(fresh));
+
+            InGameTests.GhostPlumeSeamCheck.Align(handed, built);
+            WaterfallPlumeEval.Update(ranOn, Frame());
+            WaterfallPlumeEval.Update(fresh, Frame());
+            Assert.Equal(Bright(fresh), Bright(ranOn));
+            bool dark = powerAfterTheSeam == 0f;
+            Assert.Equal(dark, InGameTests.GhostPlumeSeamCheck.IsDark(ranOn.instances[0]));
+            Assert.Equal(dark, InGameTests.GhostPlumeSeamCheck.IsDark(fresh.instances[0]));
+            if (!dark) Assert.Equal(Other(fresh, WaterfallDriveTarget.Float).last.x, Other(ranOn, WaterfallDriveTarget.Float).last.x);
+        }
+
+        [Fact]
+        public void TheSeamCheck_NamesAPlumeThatReadsAnotherEngine()
+        {
+            GhostPlaybackState handed = PlumeGhost(new EngineGhostInfo { currentPower = 1f }, out WaterfallPlumeSet ranOn);
+            GhostPlaybackState built = PlumeGhost(new EngineGhostInfo(), out WaterfallPlumeSet fresh);
+            InGameTests.GhostPlumeSeamCheck.Align(handed, built);
+            WaterfallPlumeEval.Update(ranOn, Frame());
+            WaterfallPlumeEval.Update(fresh, Frame());
+            Assert.False(InGameTests.GhostPlumeSeamCheck.IsDark(ranOn.instances[0]));
+            Assert.True(InGameTests.GhostPlumeSeamCheck.IsDark(fresh.instances[0]));
+        }
+
+        [Theory]
+        [InlineData(false, 0)]
+        [InlineData(true, 1)]
+        public void TheSeamCheck_NamesAPlumeThatJumpsAtTheSeam(bool startsAnew, int named)
+        {
+            var engine = new EngineGhostInfo { currentPower = 1f };
+            GhostPlaybackState state = PlumeGhost(engine, out WaterfallPlumeSet set);
+            WaterfallPlumeEval.Update(set, Frame());
+            InGameTests.GhostPlumeSeamCheck.Inputs before = InGameTests.GhostPlumeSeamCheck.Read(state);
+            Assert.Equal(1f, Assert.Single(before.values));
+            engine.currentPower = 0f;
+            if (startsAnew) GhostPlaybackLogic.SnapWaterfallPlumes(state);
+            WaterfallPlumeEval.Update(set, Frame());
+            var differences = new List<string>();
+            InGameTests.GhostPlumeSeamCheck.CheckRunsOn(before, state, 0.02f, differences);
+            Assert.Equal(named, differences.Count);
+            InGameTests.GhostPlumeSeamCheck.CheckMoves(before, "seam", differences);
+            Assert.Equal(named, differences.Count);
+
+            // One that no frame moves any more, with its engine off.
+            engine.currentPower = 1f;
+            set.snap = true;
+            WaterfallPlumeEval.Update(set, Frame());
+            before = InGameTests.GhostPlumeSeamCheck.Read(state);
+            InGameTests.GhostPlumeSeamCheck.CheckMoves(before, "seam", differences);
+            Assert.Equal(named, differences.Count);
+            engine.currentPower = 0f;
+            InGameTests.GhostPlumeSeamCheck.CheckMoves(before, "seam", differences);
+            Assert.Equal(++named, differences.Count);
+
+            InGameTests.GhostPlumeSeamCheck.CheckRunsOn(before, new GhostPlaybackState(), 0.02f, differences);
+            Assert.Equal(named + 1, differences.Count);
+        }
+
         [Fact]
         public void AMeshNoIntensityDrives_IsStillDrivenWhileTheRestIsDark()
         {

@@ -939,6 +939,19 @@ downloadUrl = "https://github.com/jrbudda/KerbalEngineer/releases/download/1.1.9
 sha256 = "821e5b8a4af1c4af87b1e6aadd02ee9662be78ab3343844f9711c324aa3c2a3a"
 gamedataFolders = ["KerbalEngineer"]
 
+[kerbalalarmclock]
+# Kerbal Alarm Clock 3.14.2.7 (linuxgurugamer, MIT): its "Jump to Ship" button (todo
+# KAC-JUMP-TO-SHIP-SKIPS-GATES). It needs ToolbarControl and ClickThroughBlocker, both dev-sourced
+# on this profile, and adds no parts. The checksum is also CKAN's.
+# Zip layout confirmed at the download of 2026-12-28: GameData/TriggerTech/KerbalAlarmClock/ only.
+# 1484655 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.14.2.7"
+downloadUrl = "https://github.com/linuxgurugamer/KerbalAlarmClock/releases/download/3.14.2.7/KerbalAlarmClock-1.12.5-3.14.2.7.zip"
+sha256 = "cdc06631ce478de4656d309ed04df08a2ebeb19e1d3b7fe79b221e38c1e04410"
+gamedataFolders = ["TriggerTech"]
+
 [kerballoons]
 # KerBalloons Continued 0.6.0.1 (linuxgurugamer/KerballoonsReinflated, MIT): balloons that lift a ship
 # through the air of Kerbin, Duna, Eve and Laythe, parachutes and service bays (todo KERBALLOONS-SUPPORT,
@@ -988,6 +1001,28 @@ version = "0.2.20.2"
 downloadUrl = "https://github.com/FirstPersonKSP/FreeIva/releases/download/0.2.20.2/FreeIva-0.2.20.2.zip"
 sha256 = "d5c2efb437dd2c05095d34adb6df33485d6dce15a66b79f2d012fb8af3133f73"
 gamedataFolders = ["FreeIva"]
+
+[shipmanifest]
+# Ship Manifest 6.0.8.0 (PapaJoesSoup, CC-BY-NC-SA-4.0): moves, fills, edits and hires crew and pumps
+# resources (todo CREW-MODS-SKIP-THE-KERBAL-RULES). It needs no other mod and has no parts. The
+# checksum is also CKAN's. 728720 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "6.0.8.0"
+downloadUrl = "https://github.com/PapaJoesSoup/ShipManifest/releases/download/6.0.8.0/ShipManifest-6.0.8.0_20230428190356.zip"
+sha256 = "298f9a141d0d1bb51d07c2238a8f998cd831e3177f3ef415281a8da9367d0173"
+gamedataFolders = ["ShipManifest"]
+
+[trphire]
+# TRP-Hire 0.6.11.1 (linuxgurugamer/PHS, MIT): replaces the applicant list of the Astronaut Complex
+# with a hire of up to 20 kerbals at one price (todo CREW-MODS-SKIP-THE-KERBAL-RULES). It needs no
+# other mod and has no parts. The checksum is also CKAN's. 34482 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.11.1"
+downloadUrl = "https://github.com/linuxgurugamer/PHS/releases/download/0.6.11.1/TRP-Hire-1.12.5-0.6.11.1.zip"
+sha256 = "333076b22cbd23baeb3e2bf1dc1c68efb8bd46852306051e66209d0a8b7601f2"
+gamedataFolders = ["TRP-Hire"]
 
 [dockrotate]
 # Dock Rotate 1.12.1.57 (peteletroll, MIT; file name 1.12.5.57): turns docked ships and motor parts
@@ -2142,3 +2177,13 @@ version = "1.4.0.0"
 downloadUrl = "https://github.com/S4mpsa/ksp-seamless/releases/download/v1.4.0.0/Seamless_1.4.0.0.zip"
 sha256 = "e685b6784ea21b98828d6a120fe61e7a09230c137878624f40162832c24d240c"
 gamedataFolders = ["Seamless"]
+
+[losket]
+# Losket 1.2.4 (Wylgrif, code MIT): scorch, soot and dust on parts (GhostMarks). The zip is the one CKAN
+# lists, and its DLL is the tagged source (built and compared 2026-12-28). It needs only Module Manager.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.2.4"
+downloadUrl = "https://github.com/Wylgrif/Losket/releases/download/v1.2.4/Losket1.2.4.zip"
+sha256 = "6c160eb666640f17c9eb2b58ddc4dee0e9afe7e3786df436a08af2164a23dcdd"
+gamedataFolders = ["Losket"]

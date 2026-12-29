@@ -191,6 +191,8 @@ namespace Parsek.Tests
             // Found again on the next frame: the rigs are components of the ghost that moves.
             { "ghostKerbals", Decision.Reset },
             { "kerbalAlone", Decision.Reset },
+            // The same: its curves run over the whole row, so the next piece reads on from them.
+            { "marks", Decision.Reset },
             { "hadVisibleRenderersLastFrame", Decision.Reset },
             { "appearanceCount", Decision.Reset },
             { "initialRelativeActivationHiddenPrimed", Decision.Reset },

@@ -33,7 +33,7 @@ namespace Parsek
         // switch-intent Fly patch is "vessel switch recording", not "ghost vessels".
         private static readonly (string[] prefixes, string feature)[] FeatureRules =
         {
-            (new[] { "SwitchIntent", "MapFocusObject", "KscVesselMarkerFly", "AlarmJump", "AlarmAppSwitchTo", "ConsoleSwitch", "KerbalEngineerSwitch", "EasyVesselSwitchClick", "Haystack" }, "vessel switch recording"),
+            (new[] { "SwitchIntent", "MapFocusObject", "KscVesselMarkerFly", "AlarmJump", "AlarmAppSwitchTo", "ConsoleSwitch", "KerbalEngineerSwitch", "KerbalAlarmClock", "EasyVesselSwitchClick", "Haystack" }, "vessel switch recording"),
             (new[] { "KerbalEngineerWatch" }, "Kerbal Engineer's numbers while watching"),
             (new[] { "Ghost", "MapNodeRefreshHide", "FlightStateGhostBudget", "SunLateUpdateGuard", "ClaimedVesselDisposal", "ClaimedVesselLaunchSite", "CheatRendezvousTarget", "CheatCometKill" }, "ghost vessels"),
             (new[] { "Tech", "RnD", "RDTech", "PartListTooltip" }, "tech tree reservations"),
@@ -46,7 +46,7 @@ namespace Parsek
             (new[] { "Contract", "MissionControl" }, "contract reservations"),
             (new[] { "Strategy", "Administration" }, "strategy reservations"),
             (new[] { "CrewRecovery" }, "money paid for a recovered crew"),
-            (new[] { "Kerbal", "Crew", "AstronautComplex", "ActiveCrewCount", "FlightEvaSpawn" }, "crew reservations"),
+            (new[] { "Kerbal", "Crew", "AstronautComplex", "ActiveCrewCount", "FlightEvaSpawn", "ShipManifest", "TrpHire" }, "crew reservations"),
             (new[] { "ScienceSubject", "ScienceLab", "ProgressReward", "RecoveryScope", "DeployedScienceSubmit", "SentinelDetection", "ProgressSoiChange", "ProgressSituationChange", "OrbitalSurveyCredit", "FreeTechUnlock", "MilestoneKindCapture" }, "science and milestone rewards"),
             (new[] { "RecoveryPayoutScope", "RecoveryFundsEffectScope" }, "vessel recovery funds"),
             (new[] { "FxMongerGhostVolume" }, "the volume of explosions on ghosts"),

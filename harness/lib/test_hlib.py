@@ -11646,8 +11646,11 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-163-part-parity-starship-air.toml": "tier=operator by PURPOSE, NOT debt: PP-87's shape on modded-starship (todo STARSHIP-EXPANSION-REPLAY): Starship Expansion Project's engines burning in air over the KSC beside their Parsek ghosts, over 2 source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only, but its flame pins gate. LIVE-PROVEN 2026-12-29",
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
         "IVA-1-cabin-view-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the cabin view of a watched ship on stock-minimal (todo IVA-VIEW-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1345); owed: the ordinary promotion call",
+        "KAC-1-kerbal-alarm-clock-jump-to-ship.toml": "tier=operator by the calibration discipline, NOT debt: Kerbal Alarm Clock's Jump to Ship button on modded-parts takes the switch rules in flight and from the Tracking Station (todo KAC-JUMP-TO-SHIP-SKIPS-GATES). LIVE-PROVEN 2026-12-28 (run 2026-12-28_1518)",
         "KER-1-kerbal-engineer-switch-to-target.toml": "tier=operator by the calibration discipline, NOT debt: Kerbal Engineer's Switch to Target button on modded-parts takes the switch rules (todo KER-SWITCH-TO-TARGET-SKIPS-GATES). LIVE-PROVEN 2026-12-25 (run 2026-12-25_1452)",
         "CRM-1-crew-manifest-kerbal-holds.toml": "tier=operator by the calibration discipline, NOT debt: the mods Crew Manifest and FreeIva on modded-parts follow the kerbal holds (todos CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, FREEIVA-SEAT-MOVES-A-HELD-KERBAL, owner request 2026-12-28). LIVE-PROVEN 2026-12-29 (run 2026-12-29_0858); owed: the ordinary promotion call",
+        "CRM-2-ship-manifest-kerbal-holds.toml": "tier=operator by the calibration discipline, NOT debt: the mod Ship Manifest on modded-parts follows the kerbal holds (todo CREW-MODS-SKIP-THE-KERBAL-RULES, owner request 2026-12-28). LIVE-PROVEN 2026-12-29 (run 2026-12-29_1242); owed: the ordinary promotion call",
+        "CRM-3-crew-mod-hires.toml": "tier=operator by the calibration discipline, NOT debt: the hires of the mods Ship Manifest and TRP-Hire on modded-parts keep off reserved money and are on the timeline (todo CREW-MODS-SKIP-THE-KERBAL-RULES, owner request 2026-12-28). LIVE-PROVEN 2026-12-29 (run 2026-12-29_1329); owed: the ordinary promotion call",
         "PP-132-haystack-go-and-terminate.toml": "tier=operator by the calibration discipline, NOT debt: Haystack's list, Go and Terminate on modded-parts follow the rules (todo HAYSTACK-LIST-SKIPS-THE-RULES). PASS 2026-12-28_2315",
         "PP-133-tracking-station-evolved-list.toml": "tier=operator by the calibration discipline, NOT debt: Tracking Station Evolved's list on modded-parts shows replays and ships as stock's does. PASS 2026-12-28_2318",
         "TRJ-1-trajectories-off-in-watch.toml": "tier=operator by the calibration discipline, NOT debt: the Trajectories mod on modded-parts is off in a Mission Rewatch and in a near watch and back after each (todo TRAJECTORIES-OFF-IN-WATCH, owner request 2026-12-24). AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (run 2026-12-25_0137); owed: the ordinary promotion call",
@@ -22939,7 +22942,9 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                     "IRConnectionSystem", "DockingFunctions", "IRKinematics", "Trajectories", "CameraTools",
                     # Two still parts (Engineer7500, EngineerChip), read, not swept.
                     "KerbalEngineer",
-                    "EasyVesselSwitch", "CrewManifest", "FreeIva", "HaystackContinued", "TrackingStationEvolved",
+                    # Kerbal Alarm Clock, no parts.
+                    "TriggerTech",
+                    "EasyVesselSwitch", "CrewManifest", "FreeIva", "ShipManifest", "TRP-Hire", "HaystackContinued", "TrackingStationEvolved",
                     # Its motors turn beside their ghosts in PP-120's cells.
                     "DockRotate",
                     # A decal alone in space explodes; the PartOverlays cells put them on a tank.
@@ -24776,7 +24781,8 @@ class AlarmJumpSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string VesselKey = "%s";' % hlib.ALARMJUMP_VESSEL_KEY, text)
         self.assertIn('internal const string PidKey = "%s";' % hlib.ALARMJUMP_PID_KEY, text)
         self.assertIn('internal const string JumpKey = "%s";' % hlib.ALARMJUMP_JUMP_KEY, text)
-        for value in hlib.ALARMJUMP_JUMP_VALUES:
+        self.assertIn('internal const string ClockKey = "%s";' % hlib.ALARMJUMP_CLOCK_KEY, text)
+        for value in hlib.ALARMJUMP_JUMP_VALUES + hlib.ALARMJUMP_CLOCK_VALUES:
             self.assertIn('= "%s";' % value, text)
         self.assertEqual(list(hlib.ALARMJUMP_REASONS),
                          StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
@@ -24813,6 +24819,7 @@ class AlarmJumpSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"vessel": "WP Orbital Station", "jump": "always"}))
         self.assertEqual([], v(0, {"pid": "4242"}))
         self.assertEqual([], v(0, {"pid": 4242, "jump": "never"}))
+        self.assertEqual([], v(0, {"vessel": "WP Orbital Station", "clock": "kac"}))
         # A pid an earlier step answered (MRW-3: Rewatch op=status otherVesselPid) is checked
         # when it resolves; a malformed reference is still refused.
         self.assertEqual([], v(0, {"pid": "${st.otherVesselPid}", "jump": "always"}))
@@ -24822,7 +24829,8 @@ class AlarmJumpSourceSyncTests(unittest.TestCase):
                             ({"pid": "0"}, "alarmjump-pid-arg-invalid"),
                             ({"pid": "x1"}, "alarmjump-pid-arg-invalid"),
                             ({"pid": "4294967296"}, "alarmjump-pid-arg-invalid"),
-                            ({"vessel": "A", "jump": "Always"}, "alarmjump-jump-arg-invalid")):
+                            ({"vessel": "A", "jump": "Always"}, "alarmjump-jump-arg-invalid"),
+                            ({"vessel": "A", "clock": "KAC"}, "alarmjump-clock-arg-invalid")):
             with self.subTest(args=args):
                 errs = v(2, args)
                 self.assertEqual(1, len(errs), errs)

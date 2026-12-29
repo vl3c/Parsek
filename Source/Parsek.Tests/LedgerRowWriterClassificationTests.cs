@@ -94,6 +94,7 @@ namespace Parsek.Tests
                 ["InGameTests/RuntimeTests.cs::AddCommittedOverlayFixture"] = new[] { Stock },
                 ["InGameTests/IncompleteBallisticRuntimeTests.cs::ReFlyFromSpannedRecording_PreservesLaunchRowAndTombstonesPostRewindCrew"] = new[] { Stock },
                 ["InGameTests/StockUiFacilityMenuTests.cs::AddCommittedFacilityUpgradeRow"] = new[] { Stock },
+                ["InGameTests/CrewModHireInGameTests.cs::SaveUp"] = new[] { Stock },
                 ["InGameTests/ReFlyRecoveryBundleRuntimeTest.cs::ReFlyMergeRetiresRecoveryBundleAndStopsCareerLogReassert"] = new[] { Stock, Stock, Stock, Stock, Stock },
                 ["InGameTests/DiscardEconomyPreservationInGameTest.cs::RunSeededDiscardScenario"] = new[] { Stock },
                 ["InGameTests/ContractReachedOutcomeInGameTest.cs::ReachedCommittedOutcomeBlocksDeadlineExpiryAndFail"] = new[] { Stock },
