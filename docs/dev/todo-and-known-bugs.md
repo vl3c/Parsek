@@ -39,12 +39,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~TURNED-PORT-VISITS: a looped ship or supply ship docks where the port was, not where it has been turned to since~~ [FOUND 2026-12-28 by reading the code; loops and routes, visual, low; BUILT 2026-12-28, lane LSD-28 not flown yet]
+## ~~TURNED-PORT-VISITS: a looped ship or supply ship docks where the port was, not where it has been turned to since~~ [FOUND 2026-12-28 by reading the code; loops and routes, visual, low; DONE 2026-12-29, lane LSD-28 green (`2026-12-29_0417`), LSD-24 green again (`2026-12-29_0511`)]
 
 - The visitor was drawn relative to the station as one body, and a station counts as moved by its orbit alone. So after the player turned the part of the station that carries the port (KSP's port rotation, Dock Rotate, any servo), the visitor came to the port's old place and hung there beside it.
 - The design: a route always docks with the real station, "on its port up to the undock", and a loop meets the real one while it has not left its orbit. So both belong on the port as it stands now (`route-and-loop-rules.md`, "A port that was turned since").
 - Fix: near the port the station's pose is moved with the port before the recorded offset goes on it (`StationDockPort`, `StationPortTurn`; contract in the ghost trajectory rendering design, "A port turned since the recording"). No timing, hold or delivery changes.
 - Tests: `StationDockPortTests` (the port is found at the dock and the undock on four recorded flights; a half turn), `SplitRuleV4JudgmentTests.TurnedPort` (a ship cut in two beside the station) and lane LSD-28, LSD-24's drive with the port put on the hub's side by the new `[[fixture.partPose]]`, flown dry by `DockedHoldTests`.
+
+---
+
+## LOOP-SHIP-STEPS-1-M-AT-A-SHORT-COAST: a looped ship steps 1.3 m where a coast of 0.7 s goes over to its samples [FOUND 2026-12-29 in the log of lane LSD-28; ghosts and loops, visual, very low; OPEN]
+
+- Seen on `minmus-station-recorded`, 92 m from the station and two seconds after the docking ship first appears: `stretch Lead->HandOver ... seamJump=1.32m distance=92.40m`. The same number stands in LSD-24's run of 2026-12-25, so it has nothing to do with a turned port. At the station both runs show 0.00 m.
+- Where: the ship's recording begins with one sample, a coast from 279489.49 to 279490.17, then samples. Computed without the game, the ship steps 1.316 m at the end of that coast, and 16 m, about as far from the station as before, where the first sample's section ends (279489.17). No log measures the second; it is not known whether the game draws it.
+- Same family as REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT, whose fix (`OrbitPointJoin`) did not remove it here. Why is open; a first sample written late would explain both numbers (the ship flies 130 m/s).
 
 ---
 

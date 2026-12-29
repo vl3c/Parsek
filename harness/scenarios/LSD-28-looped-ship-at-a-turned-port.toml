@@ -3,7 +3,7 @@ id = "LSD-28-looped-ship-at-a-turned-port"
 tier = "operator"
 # =====================================================================================
 # LSD-28: A LOOPED SHIP DOCKS WITH, STANDS ON AND LEAVES THE STATION'S PORT AS IT STANDS NOW, NOT WHERE IT WAS WHEN
-# THE FLIGHT WAS RECORDED (todo TURNED-PORT-VISITS). AUTHORED 2026-12-28, NOT YET FLOWN.
+# THE FLIGHT WAS RECORDED (todo TURNED-PORT-VISITS). AUTHORED 2026-12-28, FLOWN GREEN `2026-12-29_0417`.
 #
 # HOST AND DRIVE: LSD-24's, step for step (`minmus-station-recorded`, times and reasons there), with one picture more
 # while docked. What differs is the station: `[[fixture.partPose]]` stands its port on the side of the hub, a quarter
@@ -18,12 +18,16 @@ tier = "operator"
 # A RED MEANS: `ghostToStation` near 2.97: drawn where the port was. No `station port turned`: the port was not found on
 # the live station, or stock put it back. The line once only: the ship leaves from the recorded place.
 #
+# FIRST FLIGHT `2026-12-29_0417` at 1f1d8929 (PASS, 279 s wall): moved=1.96m turned=90.0deg on the way in and out, `dock reached`
+# ghostToStation=3.28m recorded=2.97m, HandOver->Final seamJump=0.00m, and the picture shows the ship on the side port. Its
+# maxSeamJump=1.32m, 92 m out, is not the port's: LSD-24 has it too (todo LOOP-SHIP-STEPS-1-M-AT-A-SHORT-COAST).
+#
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: LSD-24's save and drive. 2 explicit-UT waits only. 3 one stretch of 155 s at 1x, the length of what is
 #     looked at. 4 no burn. 5 one jump, 279,401 game s at up to 100000x. 6 a seam lane; retry once. 7 exact recording
 #     count. 8 tier operator (expected wall about 5 min). 9 flight_efficiency.py owed.
 # =====================================================================================
-description = "NOT YET FLOWN. LSD-28 a looped ship at a station whose port was turned by 90 degrees since the recording (todo TURNED-PORT-VISITS): on minmus-station-recorded it comes in to the port as it stands now, stands on it while docked and leaves from it."
+description = "FLOWN GREEN `2026-12-29_0417`. LSD-28 a looped ship at a station whose port was turned by 90 degrees since the recording (todo TURNED-PORT-VISITS): on minmus-station-recorded it comes in to the port as it stands now, stands on it while docked and leaves from it."
 instanceProfile = "stock-minimal"
 tags = ["LSD28", "missions", "loop", "docking", "station", "minmus"]
 
