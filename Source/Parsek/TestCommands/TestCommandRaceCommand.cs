@@ -15,6 +15,10 @@ namespace Parsek.TestCommands
     /// where every player stands. It starts nothing itself; <c>sync now=true</c> first asks for a poll,
     /// as Sync now in Settings does. <c>offline</c> and <c>online</c> (T-19, single-phase) hold the
     /// exchange off every shared folder and let it back, also before a race is joined; no file is touched.
+    /// <c>clock ahead=</c> (R7-16, single-phase) moves the clock a multiplayer game reads, so that an end date passes
+    /// without the wait for it. <c>press button=</c> (R7-16, two-phase) waits until the open multiplayer dialog has
+    /// that button and presses it, as the player does; for "Stop here" it answers at the main menu. It also presses the button
+    /// of the welcome window of a new career (<see cref="WelcomeButton"/>), because no multiplayer dialog comes over it.
     /// </summary>
     internal static class TestCommandRaceCommand
     {
@@ -28,9 +32,16 @@ namespace Parsek.TestCommands
         internal const string ActionSync = "sync";
         internal const string ActionOffline = "offline";
         internal const string ActionOnline = "online";
+        internal const string ActionClock = "clock";
+        internal const string ActionPress = "press";
+        internal const string AheadKey = "ahead";
+        internal const string ButtonKey = "button";
+
+        /// <summary><c>dialog=</c> of KSP's welcome window of a new career (stock's <c>ScenarioNewGameIntro</c>), and its one button.</summary>
+        internal const string WelcomeDialog = "ScenarioNewGameIntro", WelcomeButton = "Thanks, I've got it";
 
         /// <summary>The action vocabulary, in wire spelling; exact and case-sensitive.</summary>
-        internal static readonly string[] KnownActions = { ActionStatus, ActionSetFolder, ActionSync, ActionOffline, ActionOnline };
+        internal static readonly string[] KnownActions = { ActionStatus, ActionSetFolder, ActionSync, ActionOffline, ActionOnline, ActionClock, ActionPress };
 
         /// <summary>Shared with <c>RouteCommand</c> and <c>KscAction</c>.</summary>
         internal const string MissingArgReason = "missing-arg";
@@ -47,6 +58,15 @@ namespace Parsek.TestCommands
 
         /// <summary>ERROR: the exchange was not done within the verb's budget, or never reached the shared folder.</summary>
         internal const string SyncTimeoutReason = "racecommand-sync-timeout";
+
+        /// <summary>REJECTED: <c>ahead=</c> is no whole number of seconds from 0 to <see cref="MostSecondsAhead"/>.</summary>
+        internal const string AheadInvalidReason = "racecommand-ahead-arg-invalid";
+
+        /// <summary>A year: a stage ends half a year ahead at most.</summary>
+        internal const int MostSecondsAhead = 366 * 86400;
+
+        /// <summary>ERROR: no multiplayer dialog with that button, which can be pressed, came up within the verb's budget.</summary>
+        internal const string PressTimeoutReason = "racecommand-press-timeout";
 
         /// <summary>
         /// The exchange looks once a second for something the player did
@@ -144,6 +164,37 @@ namespace Parsek.TestCommands
                 add("lookChanged", Bool(status.Clash.LookChanged));
             }
             add("nameTaken", Bool(status.NameTaken));
+        }
+
+        /// <summary>False when <c>ahead=</c> cannot be used.</summary>
+        internal static bool TryParseAhead(string raw, out TimeSpan ahead)
+        {
+            int seconds;
+            bool reads = int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out seconds) && seconds <= MostSecondsAhead;
+            ahead = TimeSpan.FromSeconds(reads ? seconds : 0);
+            return reads;
+        }
+
+        /// <summary>The OK payload of <c>action=clock</c>, with the time the game reads from now on.</summary>
+        internal static List<KeyValuePair<string, string>> BuildClockPayload(TimeSpan ahead, DateTime now)
+        {
+            return new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("action", ActionClock),
+                new KeyValuePair<string, string>("ahead", Int((int)ahead.TotalSeconds)),
+                new KeyValuePair<string, string>("now", RaceTimestamp.Format(now)),
+            };
+        }
+
+        /// <summary>The OK payload of <c>action=press</c>. The button's text is last: it has spaces.</summary>
+        internal static List<KeyValuePair<string, string>> BuildPressPayload(string dialog, string button)
+        {
+            return new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("action", ActionPress),
+                new KeyValuePair<string, string>("dialog", dialog),
+                new KeyValuePair<string, string>("button", button),
+            };
         }
 
         /// <summary>The OK payload of <c>action=set-folder</c>. The path is left out, as above.</summary>

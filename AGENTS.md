@@ -29,6 +29,7 @@ This file (`.claude/CLAUDE.md`) is canonical. The repo-root `AGENTS.md` (read na
     - The Parsek menus key row in stock's Settings Input page (2026-12-14).
     - The Start New window, Singleplayer or Multiplayer, in front of stock's own new game window (2026-12-22).
     - The race setup dialog behind its Multiplayer choice (2026-11-14, 2026-12-22): one stock popup per page.
+    - The dialog at the end of a multiplayer stage (2026-12-28): a page of the same popup, at the Space Center, once for each end date and from `What next...` in the Space Race window.
     - The Space Race window (2026-11-14), in FLIGHT and SPACECENTER of a race save only.
 - **House style for docs and comments: plain ASCII, no em dashes, no emoji.** Comments explain constraints, not history.
 - **Never write output files to the umbrella root (or into the repo tree).** A captured console (`provision.py` / `run.py` / unittest stdout), a mutation-sweep report, a decompile dump or any other ad-hoc output goes under `<umbrella>/logs/<kind>/`: console captures in `logs/console/<YYYY-MM-DD>/<label>.log` (from a worktree's `harness/`: `mkdir -p ../../logs/console/$(date +%F) && python run.py --id X > ../../logs/console/$(date +%F)/X-run1.log 2>&1`), whole-run snapshots in `logs/flights/<label>/`, others in `logs/mutation/`, `logs/decompile/`. `> ../../x.log` from `harness/` lands in the umbrella root itself.

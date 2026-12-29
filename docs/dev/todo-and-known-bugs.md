@@ -3480,7 +3480,7 @@ the game's own function (`ScienceUtil.GetExperimentBiome`), not from the terrain
 ## MP-RACE-END: the Space Race window and a message name the winner when the end date has passed [BUILT 2026-12-23, branch `mp/r6-07-final-board`; multiplayer R6-07, R6-08, design 7.10, 7.13]
 
 What: the window shows the real time left. After the end it opens on the final board, with the winner or the joint
-winners above it, and `Now` shows the present one. "The game has ended: Ana wins" is said once per
+winners above it, and `Now` shows the present one. "The game has ended: so far Ana leads" (or `Ana wins` when everybody has synced since) is said once per
 player, also weeks late; a share from before the end that arrives later is told only when it changes who holds
 what. A first that changes hands after the end sends no message, nor does a player who is new then (2026-12-28).
 A real hour before the end, and when it passes, one message each, in every scene and in a flight (owner, 2026-12-28;
@@ -3492,7 +3492,22 @@ Gates: `RaceMessagesTests`, `RaceEndNoticesTests`, `RaceBoardPresentationTests`,
 
 ---
 
-## MP-CLOCK-SET-BACK-AFTER-END: a PC clock set back after the end date can change who won [OPEN, waits for the stages; multiplayer, design 7.10]
+## MP-STAGES: a multiplayer game goes on after a win, with a new end date and a winner for each stage [BUILT 2026-12-29, branch `mp/r7-16-stages`; multiplayer R7-16, design 7.10, cases 19a to 19h; flown 2026-12-29 (RACE-57)]
+
+What: at the Space Center a dialog says once for each end who leads or won, and offers `Play another stage`, `Play on without points` and `Stop here`. The winner is final when
+everybody has synced since the end or the next stage starts, whichever comes first. A stage starts when two players have chosen it; the first proposes its end, 7 days to half a year
+ahead. A later stage is won by the points gained in it. What was finished before an end counts for that stage whenever it arrives, and one message says when that changes who won. The
+Ranking tab has the finished stages with their winners and the leader of the whole game, and `What next...` opens the dialog again. Standings carry `COUNTS`, `NEXT`, `STAGES` and
+`stopped` (design 6.1).
+
+Flown 2026-12-29: RACE-57 (its folder check rerun after a correction), RACE-14, RACE-41, RACE-9, RACE-10, GUI-4 (`autotest-status/2026-12-29-multiplayer-stages.md`).
+Owed: the final boards of RACE-35 with the dialog in the place of the message; they fly with its next campaign.
+
+Gates: `RaceStagesTests`, `RaceStagesTwoPcTests`, `RaceEndNoticesTests`, `RaceSetupFlowTests`, `RaceSetupDialogTests`, `RaceMessagesTests`, `SpaceRaceTextTests`, `Race57LaneLogTests`.
+
+---
+
+## MP-CLOCK-SET-BACK-AFTER-END: a PC clock set back after the end date can change who won [OPEN, smaller since the stages; multiplayer, design 7.10]
 
 Found by reading on 2026-12-28, not reproduced in the game.
 
@@ -3500,8 +3515,9 @@ Found by reading on 2026-12-28, not reproduced in the game.
   board takes that share, with all that was flown since, as the player's last one before the end (`KeepRule.LastBeforeEnd`: the highest
   share number stamped before the end), so the winner can change for good.
 - It needs no bad will: when a clock that ran fast is set right, `RaceSync.Export` shares again by itself to correct its stamp.
-- Why it waits: extending a finished game (the stages) will close a stage by naming each player's counted share, which takes away most of
-  this. Whether the rest is worth a change is decided after that (coordinator, 2026-12-28).
+- What the stages took away (MP-STAGES, 2026-12-29): once a player's game knows that the next stage has started, its word on which of its
+  shares counts for the finished one stands, whatever the clock says. Left: a game that nobody goes on with, and a player who has not synced since the end, is offline
+  and has a clock set back. The change below is a later item of its own (coordinator, 2026-12-28).
 - The rule worked out on paper, its limits and the tests to write are in the handoff `multiplayer-stages`, section "A PC clock set back must
   not change a finished stage".
 - For that change: the Space Race window counts down by `DateTime.UtcNow` (`SpaceRaceWindowUI.cs`, `SpaceRaceWindowUI.Tabs.cs`), the messages

@@ -94,6 +94,9 @@ namespace Parsek
                 next.PrevHash = inputs.Mirror.Standings[latest.Seq];
             }
             inputs.Memory.Rivals.AddReceipts(ports, PlayerOf(inputs), next);
+            AddStages(ports, inputs, next, now);
+            if (changes.Count == 0 && next.Counts != null && latest?.Counts == null)
+                next.ShareNote = NoteAfterEnd;
             // Read back before anything is written: a standing that no reader takes helps nobody.
             byte[] bytes = StandingCodec.Write(next, inputs.RaceFormat);
             Standing back;
@@ -142,6 +145,7 @@ namespace Parsek
             inputs.Mirror.Add(back, RaceHash.Proof256(bytes));
             inputs.Mirror.HighestSeq = next.Seq;
             inputs.Memory.HasWritten = true;
+            inputs.Memory.Extension = null;
             // They are in the standing now: the same kind of change later is a new one, with its own time.
             foreach (string change in changes)
                 inputs.Memory.FirstSeenUtc.Remove(change);
@@ -161,7 +165,7 @@ namespace Parsek
                 RaceTimestamp.Format(next.ExportedRealTime), next.ShareNote ?? "none",
                 next.Milestones.Count, milestones.WithoutFlight, milestones.LeftOut,
                 next.Game.Mods != null ? next.Game.Mods.nodes.Count : 0,
-                next.Leftovers.Count, next.Flags.Count, next.Loops.Count));
+                next.Leftovers.Count, next.Flags.Count, next.Loops.Count) + (next.Stopped ? " stopped=true" : ""));
             return null;
         }
 

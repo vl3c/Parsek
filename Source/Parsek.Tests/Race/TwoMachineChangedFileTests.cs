@@ -340,7 +340,7 @@ namespace Parsek.Tests.Race
         private void DeleteOldFiles()
         {
             Dictionary<int, Standing> standings = SameFilesSameBoardPropertyTests.StandingsOf(players[Ana]);
-            KeepRule kept = KeepRule.For(standings.Keys, LastBeforeEnd(standings), seq => standings[seq]);
+            KeepRule kept = RaceFinals.Keep(standings.Keys, LastBeforeEnd(standings), seq => standings[seq]);
             foreach (string path in players[Ana].Files().Keys)
             {
                 string file = path.Substring(path.LastIndexOf('/') + 1);
@@ -621,7 +621,7 @@ namespace Parsek.Tests.Race
                     BeforeEnd = of(LastBeforeEnd(standings)),
                 };
             }).OrderBy(p => p.PlayerId, StringComparer.Ordinal).ToList();
-            return SameFilesSameBoardPropertyTests.BoardOf(RaceBoard.Compute(race.Manifest, records, null), RaceFinal.Compute(race.Manifest, records, null, now));
+            return SameFilesSameBoardPropertyTests.BoardOf(RaceBoard.Compute(race.Manifest, records, null), RaceFinals.Only(race.Manifest, records, null, now));
         }
 
         private static string Difference(string expected, string actual)

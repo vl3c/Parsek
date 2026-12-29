@@ -36,6 +36,8 @@ namespace Parsek
         internal Standing BeforeEnd;
         /// <summary>One of the rival's older standings by its number; null when it is not here.</summary>
         internal Func<int, Standing> Kept;
+        /// <summary>The SHA-256 of one of the rival's standings by its number; null when it was never seen here.</summary>
+        internal Func<int, string> ProofOf;
         /// <summary>
         /// When this PC first took a standing of the rival with this number or a higher one, up to
         /// <see cref="BeforeEnd"/>'s, in UTC by its own clock; null when it does not know.

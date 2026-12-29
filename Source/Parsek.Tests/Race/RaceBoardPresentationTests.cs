@@ -404,22 +404,22 @@ namespace Parsek.Tests.Race
                 LadderId = RaceFormat.LadderStandard1, EndRealTime = End, Calendar = RaceCalendar.Write(GameCalendar.StockKerbin),
                 SiteTableId = RaceFormat.SiteTableKerbinEquator1,
             };
-            RaceFinal final = RaceFinal.Compute(race, players, null, End);
+            List<RaceFinal> final = RaceFinals.All(race, players, null, End);
             RaceBoard now = new BoardFixture().Reached(Ana, "Mun/Landing", Day(42)).Reached(Bogdan, "Mun/Landing", Day(20)).Board();
 
-            SpaceRaceView shown = RaceBoardPresentation.Build(now, race, Ana, _ => true, final, true);
+            SpaceRaceView shown = RaceBoardPresentation.Build(now, race, Ana, _ => true, final);
             Assert.True(shown.IsFinal);
             Assert.Equal("day 42", Text(shown, "Mun/Landing", Ana));
             Assert.Equal("", Text(shown, "Mun/Landing", Bogdan));
             Assert.Equal("Final", SpaceRaceText.TimeLeft(shown, End));
             Assert.Equal("Ana wins with 31 points.", SpaceRaceText.Winner(shown));
 
-            shown = RaceBoardPresentation.Build(now, race, Ana, _ => true, final);
+            shown = RaceBoardPresentation.Build(now, race, Ana, _ => true, final, null, 0);
             Assert.False(shown.IsFinal);
             Assert.Equal("day 20", Text(shown, "Mun/Landing", Bogdan));
             Assert.Equal("Ana wins with 31 points.", SpaceRaceText.Winner(shown));
 
-            shown = RaceBoardPresentation.Build(now, race, Ana, _ => true, null, true);
+            shown = RaceBoardPresentation.Build(now, race, Ana, _ => true);
             Assert.False(shown.IsFinal);
             Assert.Null(shown.Winners);
         }
@@ -427,10 +427,12 @@ namespace Parsek.Tests.Race
         [Fact]
         public void TheWinners_AreNamed()
         {
-            var view = new SpaceRaceView { Winners = new List<RacePlayerBlock>() };
+            var view = new SpaceRaceView();
+            var winners = new List<RacePlayerBlock>();
+            view.Stages.Add(new RaceStageView { Stage = 1, IsSettled = true, Winners = winners });
             Assert.Equal("Nobody has points.", SpaceRaceText.Winner(view));
             foreach (string name in new[] { "Ana", "Carol", "Dan <3" })
-                view.Winners.Add(new RacePlayerBlock { DisplayName = name, Points = RacePoints.FromWhole(19).Share(2) });
+                winners.Add(new RacePlayerBlock { DisplayName = name, Gained = RacePoints.FromWhole(19).Share(2) });
             Assert.Equal("Joint winners: Ana, Carol and Dan <3, 9.50 points each.", SpaceRaceText.Winner(view));
         }
     }

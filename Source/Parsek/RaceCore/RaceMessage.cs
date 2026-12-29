@@ -8,6 +8,8 @@ namespace Parsek
         internal readonly string Text;
         /// <summary>The place of that player's look in <see cref="RaceLookTable"/>; -1 for a message in stock's own color.</summary>
         internal readonly int Look;
+        /// <summary>It says who won at an end, for the first time: the dialog there says it too (design 7.10).</summary>
+        internal bool IsResult;
 
         internal RaceMessage(string text, int look = -1)
         {

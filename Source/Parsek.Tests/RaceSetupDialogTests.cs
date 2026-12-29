@@ -43,7 +43,15 @@ namespace Parsek.Tests
         [InlineData("JoinSeat", "Back", "JoinFolder")]
         [InlineData("JoinFolder", "Back", "Multiplayer")]
         [InlineData("JoinSeat", "Started", "Closed")]
+        [InlineData("Closed", "WhatNext", "StageEnd")]
+        [InlineData("StageEnd", "NewStage", "NewStage")]
+        [InlineData("NewStage", "Back", "StageEnd")]
+        [InlineData("NewStage", "Saved", "Closed")]
+        [InlineData("StageEnd", "Stop", "Stopping")]
+        [InlineData("Stopping", "Stopped", "Closed")]
         // An act that is not on the page does nothing.
+        [InlineData("StageEnd", "Stopped", "StageEnd")]
+        [InlineData("Stopping", "Back", "Stopping")]
         [InlineData("Closed", "Load", "Closed")]
         [InlineData("Closed", "Back", "Closed")]
         [InlineData("StartNew", "Load", "StartNew")]
@@ -226,6 +234,20 @@ namespace Parsek.Tests
             protected override bool AskedToLoad()
             {
                 return false;
+            }
+
+            internal bool SaveFails;
+            internal readonly List<string> Left = new List<string>();
+
+            protected override bool TrySaveGame()
+            {
+                Left.Add("save");
+                return !SaveFails;
+            }
+
+            protected override void GoToMainMenu()
+            {
+                Left.Add("menu");
             }
 
             internal string Question;
@@ -655,6 +677,172 @@ namespace Parsek.Tests
             Assert.Equal(RaceSetupPage.Closed, dialog.Page);
             Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
             Assert.Contains(log, l => l.Contains("[ERROR][StartNew] Setup page ChangeFolder could not be shown: "));
+        }
+
+        // ---- at the end of a stage (R7-16)
+
+        /// <summary>A game that ended an hour ago.</summary>
+        /// <param name="rivalsEnd">The end of the next stage that a rival chose; null for a game of one player.</param>
+        private Shown AtTheEnd(out RaceSession session, DateTime? rivalsEnd = null)
+        {
+            RaceFreeze.ResetForTesting();
+            ParsekLog.ScreenMessageSinkForTesting = (text, seconds) => log.Add("shown: " + text);
+            ConfigNode race = InMemoryRaceFolder.RaceCfg();
+            race.SetValue("endRealTime", RaceTimestamp.Format(DateTime.UtcNow.AddHours(-1)), true);
+            InMemoryRaceFolder own = new InMemoryRaceFolder().With("local.cfg", InMemoryRaceFolder.LocalCfg()).With("race.cfg", race);
+            if (rivalsEnd.HasValue)
+            {
+                string rival = InMemoryRaceFolder.PlayerId('2');
+                Standing standing;
+                DateTime end = RaceTimestampOf(race.GetValue("endRealTime"));
+                Assert.True(StandingCodec.TryRead(Generators.StandingBuilder.Bytes(Generators.StandingBuilder.Node(1, null, RaceTimestamp.Format(DateTime.UtcNow), rival)), out standing, out _));
+                standing.Counts = new StandingCounts { At = end };
+                standing.Next = new StageChoice { From = end, To = rivalsEnd.Value };
+                own.Files["rivals/" + rival + "/standings/" + RaceFileNames.Standing(1)] = StandingCodec.Write(standing, 1);
+                own.With("rivals/index.cfg", "indexVersion = 1\nRIVAL\n{\nplayerId = " + rival + "\nfolder = " + rival + "\n}\n");
+            }
+            session = RaceSession.Open(RaceSessionTests.Link(), own);
+            var memory = new SyncMemory();
+            session.Sync.TakesResult = () => true;
+            session.StartSync(new FakePublicState(memory.Files), null, memory, null, default(StandingGame), false, false, null);
+            Steps(session);
+            return new Shown(session, own, own);
+        }
+
+        private static DateTime RaceTimestampOf(string text)
+        {
+            DateTime utc;
+            Assert.True(RaceTimestamp.TryParse(text, out utc));
+            return utc;
+        }
+
+        private static void Steps(RaceSession session)
+        {
+            for (int i = 0; i < 20; i++)
+                session.Sync.Step();
+        }
+
+        [Fact]
+        public void PlayAnotherStage_SetsTheEnd_AndTheDialogGoes()
+        {
+            RaceSession session;
+            // The rival's date is too near by now, so this player sets one, which starts the stage at once.
+            Shown dialog = AtTheEnd(out session, DateTime.UtcNow.AddDays(3));
+            // The dialog says who won, so no message does.
+            Assert.DoesNotContain(log, l => l.StartsWith("shown: The game has ended"));
+            Assert.Contains(log, l => l.Contains("Message left to the dialog: The game has ended"));
+            Assert.True(session.Sync.IsAskDue);
+            session.Sync.NoteAsked();
+            Assert.False(session.Sync.IsAskDue);
+
+            dialog.AskWhatNext();
+            Assert.Equal(RaceSetupPage.StageEnd, dialog.Page);
+            dialog.WatchStages();
+            Assert.Equal(1, dialog.Opened);
+            dialog.PlayAnotherStage();
+            foreach (string wrong in new[] { "", "soon", RaceSetupText.EndToOffer(DateTime.Now.AddDays(-27)), "2099-01-01 20:00" })
+            {
+                dialog.StartStage(wrong);
+                Assert.Equal(RaceSetupPage.NewStage, dialog.Page);
+                Assert.NotEqual(" ", dialog.changeAnswer);
+            }
+            dialog.StartStage(RaceSetupText.EndToOffer(DateTime.Now));
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Empty(dialog.Standing);
+            Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+            Steps(session);
+            Assert.True(session.Sync.CurrentEnd > DateTime.UtcNow);
+            Assert.Contains(log, l => l.StartsWith("shown: The next stage has started and ends on "));
+            Assert.Null(session.Runtime.View().Winners);
+            // Nothing to ask while a stage runs.
+            dialog.AskWhatNext();
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+        }
+
+        [Fact]
+        public void AStageThatSomebodyElseStarts_ClosesTheDialog()
+        {
+            RaceSession session;
+            Shown dialog = AtTheEnd(out session, DateTime.UtcNow.AddDays(30));
+            dialog.AskWhatNext();
+            Assert.True(session.Sync.Choose(DateTime.UtcNow.AddDays(20)));
+            Steps(session);
+            dialog.WatchStages();
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Empty(dialog.Standing);
+        }
+
+        /// <summary>One click for the date that the rival proposed.</summary>
+        [Fact]
+        public void PlayAnotherStage_AcceptsTheRivalsEnd()
+        {
+            RaceSession session;
+            DateTime end = DateTime.UtcNow.Date.AddDays(30);
+            Shown dialog = AtTheEnd(out session, end);
+            dialog.AskWhatNext();
+            dialog.PlayAnotherStage();
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Steps(session);
+            Assert.Equal(end, session.Sync.CurrentEnd);
+            Assert.Null(session.Runtime.View().Winners);
+        }
+
+        /// <summary>Alone the choice waits for another player, and "Play on" takes it back.</summary>
+        [Fact]
+        public void AChoice_WaitsForAnotherPlayer_AndPlayOnTakesItBack()
+        {
+            RaceSession session;
+            Shown dialog = AtTheEnd(out session);
+            dialog.AskWhatNext();
+            dialog.PlayAnotherStage();
+            Assert.Equal(RaceSetupPage.NewStage, dialog.Page);
+            dialog.StartStage(RaceSetupText.EndToOffer(DateTime.Now));
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Steps(session);
+            Assert.NotNull(session.Sync.OwnChoice);
+            Assert.NotNull(session.Runtime.View().Winners);
+            dialog.AskWhatNext();
+            dialog.PlayOn();
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Steps(session);
+            Assert.Null(session.Sync.OwnChoice);
+            Assert.Contains(log, l => l.Contains("stage chosen: ") && l.Contains("to=<none>"));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void StopHere_SyncsAndSavesFirst_ThenLeaves(bool saveFails)
+        {
+            RaceSession session;
+            Shown dialog = AtTheEnd(out session);
+            dialog.SaveFails = saveFails;
+            dialog.AskWhatNext();
+            dialog.Press(RaceSetupAct.Stop);
+            dialog.WatchStages();
+            Assert.Empty(dialog.Left);
+            Steps(session);
+            Assert.Contains(log, l => l.Contains("exported seq=2"));
+            dialog.WatchStages();
+            Assert.Equal(saveFails ? new[] { "save" } : new[] { "save", "menu" }, dialog.Left);
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Steps(session);
+            // Who could not leave plays on, and the others wait for him again.
+            Assert.Equal(saveFails, log.Exists(l => l.Contains("exported seq=3")));
+            Assert.Equal(saveFails, log.Contains("shown: " + SpaceRaceText.NotSaved));
+        }
+
+        [Fact]
+        public void StopHere_CanBeCalledOff()
+        {
+            RaceSession session;
+            Shown dialog = AtTheEnd(out session);
+            dialog.AskWhatNext();
+            dialog.Press(RaceSetupAct.Stop);
+            dialog.Press(RaceSetupAct.Escape);
+            Steps(session);
+            Assert.DoesNotContain(log, l => l.Contains("exported seq=2"));
+            Assert.Empty(dialog.Left);
         }
 
         [Fact]

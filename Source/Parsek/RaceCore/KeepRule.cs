@@ -5,8 +5,8 @@ namespace Parsek
 {
     /// <summary>
     /// Which of a player's shared files are kept (design 6.3, "What is kept"): the last standings, the last one
-    /// before the race's end, and the ones in which a date of these two (the newest and the last before the end)
-    /// first appeared. The files of flights and missions only for the newest few and the last before the end:
+    /// before the race's end, those that count at the ends before it, and the ones in which a date of these (of the
+    /// last standings only the newest) first appeared. The files of flights and missions only for the newest few and the last before the end:
     /// an older standing is there for its dates, which open no flight.
     /// </summary>
     internal sealed class KeepRule
@@ -47,24 +47,29 @@ namespace Parsek
 
         /// <param name="seqs">The number of every standing there.</param>
         /// <param name="lastBeforeEnd"><see cref="LastBeforeEnd"/>.</param>
+        /// <param name="counted">Those that count at an end the game went on from (<see cref="RaceStages.CountedOf"/>).</param>
+        /// <param name="keptAfter"><see cref="RaceStages.KeptAfter"/>.</param>
         /// <param name="read">A standing by its number; null when it cannot be read.</param>
         /// <returns>Null when one that decides cannot be read: then nothing is known to be of no use.</returns>
-        internal static KeepRule For(IEnumerable<int> seqs, int lastBeforeEnd, Func<int, Standing> read)
+        internal static KeepRule For(IEnumerable<int> seqs, int lastBeforeEnd, ICollection<int> counted, int? keptAfter, Func<int, Standing> read)
         {
             var rule = new KeepRule();
             var newestFirst = new SortedSet<int>(seqs, Comparer<int>.Create((a, b) => b.CompareTo(a)));
             int place = 0;
             foreach (int seq in newestFirst)
             {
-                if (place < StandingsKept || seq == lastBeforeEnd)
+                bool isCounted = counted.Contains(seq);
+                if (place < StandingsKept || seq == lastBeforeEnd || isCounted || seq > keptAfter)
                     rule.Names.Add(RaceFileNames.Standing(seq));
-                if (place < StandingsWithFiles || seq == lastBeforeEnd)
+                bool hasFiles = place < StandingsWithFiles || seq == lastBeforeEnd;
+                if (hasFiles || isCounted)
                 {
                     Standing standing = read(seq);
                     if (standing == null)
                         return null;
-                    rule.AddFiles(standing);
-                    if (place == 0 || seq == lastBeforeEnd)
+                    if (hasFiles)
+                        rule.AddFiles(standing);
+                    if (place == 0 || seq == lastBeforeEnd || isCounted)
                         standing.Milestones.ForEach(m => rule.Names.Add(RaceFileNames.Standing(m.Since)));
                 }
                 place++;

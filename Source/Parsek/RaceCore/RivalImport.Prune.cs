@@ -115,17 +115,29 @@ namespace Parsek
             seqs.Sort();
             int beforeEnd = LastBeforeEnd(rival)?.Seq ?? 0;
             // The same standings give the same answer without being read again; Keep forgets it for a new one.
-            string of = string.Join(" ", seqs) + "/" + beforeEnd.ToString(CultureInfo.InvariantCulture);
+            List<int> counted = Stages.CountedOf(rival.PlayerId);
+            int? keptAfter = Stages.KeptAfter(rival.PlayerId);
+            string of = string.Format(CultureInfo.InvariantCulture, "{0}/{1}/{2}/{3}", string.Join(" ", seqs), beforeEnd, string.Join(" ", counted), keptAfter);
             if (rival.KeptOf != of)
-                rival.Kept = KeepRule.For(seqs, beforeEnd, seq => KeptOf(rival, seq));
+                rival.Kept = KeepRule.For(seqs, beforeEnd, counted, keptAfter, seq => KeptOf(rival, seq));
             rival.KeptOf = of;
             return rival.Kept;
         }
 
-        /// <summary>The standing that counts at the race's end, which can be the one in effect; null with none, or without an end.</summary>
+        /// <summary>
+        /// The standing that counts at the current end, which can be the one in effect; null with none, or without an end. It is the one
+        /// that the rival's own newest standing names; a later one from before the end is of another computer that wrote in the rival's name.
+        /// </summary>
         private Standing LastBeforeEnd(RivalState rival)
         {
-            return IsAfterEnd(rival.Shared) ? rival.BeforeEnd : self.EndRealTime.HasValue ? rival.Shared : null;
+            StandingCounts counts = rival.Shared?.Counts;
+            if (counts != null && counts.At == Stages.CurrentEnd)
+            {
+                Standing named = counts.Share.Seq > 0 && rival.Witness.ProofOf(counts.Share.Seq) == counts.Share.Proof ? KeptOf(rival, counts.Share.Seq) : null;
+                if (named != null || counts.Share.Seq == 0)
+                    return named;
+            }
+            return IsAfterEnd(rival.Shared) ? rival.BeforeEnd : Stages.CurrentEnd.HasValue ? rival.Shared : null;
         }
 
         /// <summary>A standing of the cache by its number; null when it is not here or does not read. Each is read once in a visit of the save.</summary>

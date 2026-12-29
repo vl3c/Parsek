@@ -93,6 +93,7 @@ namespace Parsek
         private static void AddPublicState(ConfigNode node, Standing s, bool withSince)
         {
             node.AddValue(KeyFrontierUT, Number(s.FrontierUT));
+            AddStages(node, s);
             ConfigNode look = node.AddNode(NodeLook);
             look.AddValue(RaceManifestCodec.KeyDisplayName, s.Look.DisplayName);
             look.AddValue(RaceManifestCodec.KeyLook, Number(s.Look.Look));

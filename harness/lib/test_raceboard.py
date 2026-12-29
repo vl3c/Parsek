@@ -574,7 +574,7 @@ class SourceSyncTests(unittest.TestCase):
                 (("Controllers", "ParsekRaceBoot.cs"), '"Gate: cleared at main menu"'),
                 (("RaceWorld", "RaceSyncDriver.cs"),
                  '"Final board: " + final.Describe() + " held " + final.Board.HoldersText()'),
-                (("RaceCore", "RaceFinal.cs"), 'return "winners=" + '),
+                (("RaceCore", "RaceFinal.cs"), 'string text = "winners=" + '),
                 (("RaceCore", "RaceFinal.cs"), '+ " cutoffs=" + string.Join(",", counting)'),
                 (("RaceCore", "RaceBoard.cs"), ".Append(Math.Floor(row.HeldUT).ToString("),
                 (("GameActions", "GameStateStore.cs"),

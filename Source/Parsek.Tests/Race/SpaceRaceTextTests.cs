@@ -154,7 +154,12 @@ namespace Parsek.Tests.Race
             Assert.InRange(timeline.Rows.Sum(r => r.Lines * 20 + 2), 100, 430);
         }
 
-        /// <summary>The table's rows are 20 px high; the title, the tabs, the end line, the players and the frame take less than 200 px.</summary>
+        /// <summary>The table's rows are 20 px high; the title, the tabs, the end line, the players and the frame take 253 px.</summary>
+        private static IEnumerable<RaceLineView> RowsInView(GuiMockState state, SpaceRaceView view)
+        {
+            return view.Lines.Take((state.RectH - 253) / 20);
+        }
+
         [Fact]
         public void TheWordsOfThePicturesOfTheTable_AreInView()
         {
@@ -162,7 +167,7 @@ namespace Parsek.Tests.Race
             foreach (GuiMockState state in GuiMockCatalogue.All.Where(s => s.Id.StartsWith("spacerace.board.", StringComparison.Ordinal)))
             {
                 SpaceRaceView view = state.Build().SpaceRace.View;
-                string[] inView = view.Lines.Take((state.RectH - 200) / 20).Where(l => l.Cells != null).SelectMany(l => l.Cells)
+                string[] inView = RowsInView(state, view).Where(l => l.Cells != null).SelectMany(l => l.Cells)
                     .Where(c => c.Date != null).Select(c => SpaceRaceText.DateWord(c.Date.Entry)).ToArray();
                 foreach (string word in GuiMockWitness.DateWordsOf(view, state.Covers))
                 {
@@ -171,6 +176,31 @@ namespace Parsek.Tests.Race
                 }
             }
             Assert.True(seen >= 4);
+        }
+
+        /// <summary>
+        /// The game refuses a picture without the texts that tell it from the others, and only rows in view are drawn, so a longer
+        /// table needs a higher picture.
+        /// </summary>
+        [Fact]
+        public void WhatThePicturesOfTheTableAreToldApartBy_IsInView()
+        {
+            var below = new List<string>();
+            int seen = 0;
+            foreach (GuiMockState state in GuiMockCatalogue.All.Where(s => s.Id.StartsWith("spacerace.board.", StringComparison.Ordinal)))
+            {
+                GuiMockPayload payload = state.Build();
+                Func<IEnumerable<RaceLineView>, string[]> texts = lines => GuiMockWitness.SpaceRaceTexts(payload.SpaceRace, lines).Select(t => t.Value).ToArray();
+                string[] all = texts(payload.SpaceRace.View.Lines), inView = texts(RowsInView(state, payload.SpaceRace.View));
+                foreach (string witness in GuiMockWitness.Expected(payload, state.Tab, state.Covers).Where(all.Contains))
+                {
+                    seen++;
+                    if (!inView.Contains(witness))
+                        below.Add(state.Id + ": " + witness);
+                }
+            }
+            Assert.True(below.Count == 0, "below the window: " + string.Join(", ", below));
+            Assert.True(seen >= 10, seen + " texts");
         }
 
         /// <summary>catches: a one-letter mark that comes back into a text of the window.</summary>

@@ -211,8 +211,16 @@ namespace Parsek
         /// <summary>As the last run of the exchange worked it out, in this scene or an earlier one of this save.</summary>
         internal RaceBoard Board => Session.Sync.Board;
 
-        /// <summary>The board at the race's end, worked out with <see cref="Board"/>; null while the race goes on.</summary>
-        internal RaceFinal Final => Session.Sync.Final;
+        /// <summary>The boards at the ends that have passed, worked out with <see cref="Board"/>; null before it.</summary>
+        internal IReadOnlyList<RaceFinal> Finals => Session.Sync.Finals;
+
+        /// <summary>What the Space Race window shows; null without a board.</summary>
+        /// <param name="stage"><see cref="RaceBoardPresentation.Build"/>.</param>
+        internal SpaceRaceView View(int? stage = null)
+        {
+            return Board == null || Session.Manifest == null ? null
+                : RaceBoardPresentation.Build(Board, Session.Manifest, Session.Link.PlayerId, IsRivalShown, Finals, Session.Sync.CurrentEnd, stage);
+        }
 
         /// <summary>
         /// Reads the shared folder now, on the calling thread. For the automation seam only: a folder

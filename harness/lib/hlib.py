@@ -1415,6 +1415,10 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     with now=true it first asks for a poll, and it answers offline too.
     #   RaceCommand action=offline | online (T-19), SINGLE-PHASE, also with no race: every shared
     #     folder reads as gone to the exchange until `online`, across loads (`changed=`).
+    #   RaceCommand action=clock ahead=<seconds> (R7-16), SINGLE-PHASE: the clock a multiplayer game
+    #     reads goes that far ahead of the PC's, so that an end date passes without the wait.
+    #   RaceCommand action=press button=<text> (R7-16), in a running race, TWO-PHASE: waits for that
+    #     button in the open multiplayer dialog and presses it.
     "RaceCommand",
     # ADDITIVE (77 -> 78 implemented, reserved unchanged at 4), multiplayer plan R1-10:
     #   RaceSetup action=create race= name= folder= mode= preset= [look= sites= noRetakes=
@@ -4511,8 +4515,8 @@ UISETUP_FROM_VALUES: Tuple[str, ...] = ("startNew", "settingsCheck", "settingsFo
 UISETUP_THEN_GAME = "Game"
 UISETUP_THEN_VALUES: Tuple[str, ...] = (
     "Closed", "StartNew", "Multiplayer", "CreateGame", "CreateMods", "CreateRules",
-    "JoinFolder", "JoinSeat", "Continue", "ChangeFolder", "ChangePlayer", "StartOver", "Move",
-    "StockNewGame", UISETUP_THEN_GAME)
+    "JoinFolder", "JoinSeat", "Continue", "ChangeFolder", "ChangePlayer",
+    "StageEnd", "NewStage", "Stopping", "StartOver", "Move", "StockNewGame", UISETUP_THEN_GAME)
 UISETUP_READS: Dict[str, Tuple[str, ...]] = {
     "open": (UISETUP_FROM_KEY,), "read": (), "type": (UISETUP_LABEL_KEY, UISETUP_TEXT_KEY),
     "pick": (UISETUP_LABEL_KEY,), "press": (UISETUP_LABEL_KEY,), "escape": ()}
@@ -7099,15 +7103,23 @@ SETVESSELORBIT_REASONS: Tuple[str, ...] = (
 # RaceCommand: mirrored from TestCommands/TestCommandRaceCommand.cs (RaceCommandSourceSyncTests).
 # `action` is not a closed-arg row (RouteCommand and KscAction own the key too).
 RACECOMMAND_VERB = "RaceCommand"
-RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status", "set-folder", "sync", "offline", "online")
+RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status", "set-folder", "sync", "offline", "online",
+                                        "clock", "press")
 # Each action's own args; every one of them is REQUIRED.
 RACECOMMAND_ACTION_KEYS: Dict[str, Tuple[str, ...]] = {"status": (), "set-folder": ("path",),
-                                                 "sync": (), "offline": (), "online": ()}
+                                                 "sync": (), "offline": (), "online": (),
+                                                 "clock": ("ahead",), "press": ("button",)}
 # sync's one optional arg: it asks for a poll first, as Sync now in Settings does. Lowercase only.
 RACECOMMAND_NOW_KEY = "now"
 RACECOMMAND_NOW_VALUE = "true"
 RACECOMMAND_NOW_INVALID_REASON = "racecommand-now-arg-invalid"
 RACECOMMAND_NO_RACE_REASON = "racecommand-no-race"
+# clock's arg: whole seconds, a year at most.
+RACECOMMAND_AHEAD_KEY = "ahead"
+RACECOMMAND_MOST_SECONDS_AHEAD = 366 * 86400
+RACECOMMAND_AHEAD_INVALID_REASON = "racecommand-ahead-arg-invalid"
+# press's ERROR: no multiplayer dialog with that button, ready to be pressed, came up in 60 s.
+RACECOMMAND_PRESS_TIMEOUT_REASON = "racecommand-press-timeout"
 # sync: a flight leaves the shared folder alone, so there is nothing to wait for. Its other
 # refusals are RaceSetup's folder-missing and race-frozen (followed by why).
 RACECOMMAND_IN_FLIGHT_REASON = "racecommand-in-flight"
@@ -7140,6 +7152,12 @@ def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
         if not step_args.get(key):
             errors.append("driver.steps[%d].args.%s: %s action=%s REQUIRES it; the seam answers "
                           "REJECTED missing-arg" % (index, key, RACECOMMAND_VERB, action))
+    ahead = step_args.get(RACECOMMAND_AHEAD_KEY)
+    if action == "clock" and ahead and not (re.match(r"^[0-9]{1,8}$", str(ahead))
+                                            and int(ahead) <= RACECOMMAND_MOST_SECONDS_AHEAD):
+        errors.append("driver.steps[%d].args.%s: %r must be whole seconds, %d at most; the seam answers "
+                      "REJECTED %s" % (index, RACECOMMAND_AHEAD_KEY, ahead, RACECOMMAND_MOST_SECONDS_AHEAD,
+                                       RACECOMMAND_AHEAD_INVALID_REASON))
     for key in sorted(step_args):
         if key == RACECOMMAND_NOW_KEY and action == "sync":
             if step_args[key] != RACECOMMAND_NOW_VALUE:
@@ -18049,6 +18067,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "racecommand-no-race": "driver-gate",
     "racecommand-in-flight": "driver-gate",
     "racecommand-now-arg-invalid": "driver-arg",
+    "racecommand-ahead-arg-invalid": "driver-arg",
     "other-race": "driver-gate",
     "own-files-unreadable": "driver-gate",
     "local-format-newer": "driver-gate",

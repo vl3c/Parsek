@@ -12,12 +12,12 @@ namespace Parsek.Tests.Race
     public class RaceEndNoticesTests : IDisposable
     {
         private static readonly DateTime End = new DateTime(2026, 12, 30, 19, 0, 0, DateTimeKind.Utc);
-        private const string Passed = "Time is up: the end date of this game has passed. The next sync names the winner";
+        private const string Passed = "Time is up: the end date of this game has passed. The next sync shows the result";
         private RaceEndNotices notices = new RaceEndNotices();
 
         private static string Soon(string left, DateTime end)
         {
-            return "This game ends in " + left + ", at " + end.ToLocalTime().ToString("HH:mm") + ". Only what is synced by then counts";
+            return "This game ends in " + left + ", at " + end.ToLocalTime().ToString("HH:mm") + ". Only what you have finished by then counts";
         }
 
         private string At(double secondsToEnd, bool inFlight = true, DateTime? end = null)
@@ -114,8 +114,25 @@ namespace Parsek.Tests.Race
         public void AGameWithoutAnEnd_SaysNothing()
         {
             Assert.Null(notices.Look(null, End, true));
-            Assert.Null(RaceEndNotices.CurrentEnd(null));
-            Assert.Equal(End, RaceEndNotices.CurrentEnd(new RaceManifest { EndRealTime = End }));
+            Assert.Null(RaceEndNotices.CurrentEnd(null, null));
+            Assert.Equal(End, RaceEndNotices.CurrentEnd(new RaceManifest { EndRealTime = End }, null));
+        }
+
+        // catches: the dialog before the result is known, twice for one end, and not at the next one.
+        [Fact]
+        public void WhatNext_IsAskedOnceForEachEnd_WhenTheResultIsKnown()
+        {
+            DateTime second = End.AddDays(30);
+            Assert.False(notices.IsAskDue(null));
+            Assert.False(notices.IsAskDue(End));
+            notices.NoteResult(End);
+            Assert.True(notices.IsAskDue(End));
+            Assert.False(notices.IsAskDue(second));
+            notices.NoteAsked(End);
+            Assert.False(notices.IsAskDue(End));
+            Assert.True(notices.IsUnsaved);
+            notices.NoteResult(second);
+            Assert.True(notices.IsAskDue(second));
         }
 
         // ------------------------------------------------------------------ in the game

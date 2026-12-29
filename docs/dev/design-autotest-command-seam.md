@@ -6627,10 +6627,11 @@ are driver-gate, the arg reasons driver-arg. Pure half `TestCommandSetVesselOrbi
 and the shared folder without a window to look at.
 
 **Grammar.** `cmd=RaceCommand action=status`, `cmd=RaceCommand action=set-folder path=<absolute
-path>`, `cmd=RaceCommand action=sync [now=true]`, or `cmd=RaceCommand action=offline|online`. `action=` required
-(`missing-arg`), exact and case-sensitive (`unknown-action`); both are driver-arg, and so are `missing-arg path` and
-`racecommand-now-arg-invalid` (`now=` with another value than `true`).
-SINGLE-PHASE but for `sync`, `RequiresGameLoaded`, default 60 s budget. World-mutating tail role, because
+path>`, `cmd=RaceCommand action=sync [now=true]`, `cmd=RaceCommand action=offline|online`,
+`cmd=RaceCommand action=clock ahead=<seconds>` or `cmd=RaceCommand action=press button=<text>`. `action=` required
+(`missing-arg`), exact and case-sensitive (`unknown-action`); both are driver-arg, and so are `missing-arg` with
+`path`, `ahead` or `button`, `racecommand-now-arg-invalid` (`now=` with another value than `true`) and `racecommand-ahead-arg-invalid`.
+SINGLE-PHASE but for `sync` and `press`, `RequiresGameLoaded`, default 60 s budget. World-mutating tail role, because
 `set-folder` writes; `recording` post-mission role.
 
 **`set-folder`.** In a running race it names the shared folder again, as the player does in Settings
@@ -6673,6 +6674,18 @@ before a race is joined, so that the new race save never sees a rival. `RaceSetu
 `set-folder` read the folder by themselves and are not held; `sync` runs into its timeout, `sync now=true` does not. After
 `online` the exchange looks again with the next scene, the next poll (a minute) or `sync now=true`. OK payload: `action`,
 `changed`.
+
+**`clock` (R7-16).** Sets how far the clock a multiplayer game reads (`RaceClock`) is ahead of the PC's: whole seconds, 0 to a year. The end of a
+game is a real date, so this lets it pass without a wait of days. It holds for the process, across loads, and `ahead=0` takes it back. The game's dates, stock's clock and
+the files' own times are not touched; what is shared meanwhile is stamped with the moved time, so only a lane's own folder may see it. OK payload: `action`, `ahead`, `now` (the time the
+game reads from now on). REJECTED `racecommand-ahead-arg-invalid` for anything else.
+
+**`press` (R7-16, TWO-PHASE).** Waits until an open popup of the setup dialog (its name begins with `ParsekRaceSetup`) has a button with exactly this text that
+can be pressed, then runs that button's own code, as a click does: `Play another stage`, `Choose`, `Play on without points`, `Stop here`. A greyed button is waited for like
+one that is not there. `Stop here` answers once the main menu is up. OK payload: `action`, `dialog` (the popup's name), `button`; the log line comes before
+what the button does. REJECTED: `racecommand-no-race`. ERROR: `racecommand-press-timeout` after 60 s. Buttons of the Space Race window are none of a
+popup, and it does not press them. It also presses the one button of KSP's welcome window of a new career
+(`button=Thanks, I've got it`, `dialog=ScenarioNewGameIntro`), because the dialog at the end of a stage does not come over another window.
 
 **`status`.** Read-only. It reads the
 shared folder's `race.cfg` and each `players/<player id>/player.cfg` once, on the main thread, and

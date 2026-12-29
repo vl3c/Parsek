@@ -76,6 +76,8 @@ namespace Parsek
         private const float HeadHeight = 26f, BarHeight = 5f, HeadGap = 4f, WorldGap = 5f, DayPad = 2f;
         private const float DayColumnWidth = 98f, StripPad = 6f, StripBoxWidth = 38f;
         private const int StripRows = 3;
+        /// <summary>More stages than these scroll.</summary>
+        private const int StageRows = 4;
         /// <summary>A window lower than this shows the list alone.</summary>
         private const float LeastHeightWithStrip = 330f;
         /// <summary>A half of the strip narrower than this names no other player; the hover does.</summary>
@@ -104,6 +106,7 @@ namespace Parsek
         }
 
         private readonly Dictionary<object, LineTexts> lineTexts = new Dictionary<object, LineTexts>();
+        private Vector2 stageScroll;
         private readonly HashSet<string> shutWorlds = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<long> turnedSpans = new HashSet<long>();
         private bool showLaunches = true;
@@ -234,6 +237,8 @@ namespace Parsek
 
         private void DrawColumns()
         {
+            if (tab == SpaceRaceTab.Ranking && SpaceRaceText.HasStages(view))
+                DrawStages();
             if (tab == SpaceRaceTab.Ranking)
                 Text(GUILayoutUtility.GetRect(0f, RowHeight, GUILayout.ExpandWidth(true)), new GUIContent(SpaceRaceText.Rule, SpaceRaceText.RuleHover), cell);
             Rect body = GUILayoutUtility.GetRect(0f, 0f, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
@@ -272,7 +277,7 @@ namespace Parsek
                 right -= word;
                 Word(new Rect(right, line.y, word, line.height), SpaceRaceText.PointsWord, cell);
             }
-            string points = player.Points.ToShort();
+            string points = columns[seat].Points.ToShort();
             float width = big.CalcSize(new GUIContent(points)).x;
             right -= width;
             Word(new Rect(right, line.y, width, line.height), points, bigRight);
@@ -400,6 +405,46 @@ namespace Parsek
 
         // ------------------------------------------------------------------ Ranking
 
+        /// <summary>The leader of the whole game, and a line for every stage that is over: a click shows the board as it stood then.</summary>
+        private void DrawStages()
+        {
+            int shown = Math.Min(StageRows, view.Stages.Count);
+            Rect all = GUILayoutUtility.GetRect(0f, (1 + shown) * RowHeight + StripPad, GUILayout.ExpandWidth(true));
+            all.height -= StripPad;
+            if (Event.current.type == EventType.Layout)
+                return;
+            Fill(all, new Color(0f, 0f, 0f, PanelAlpha));
+            Text(new Rect(all.x, all.y, all.width, RowHeight), new GUIContent(SpaceRaceText.WholeGame(view), SpaceRaceText.WholeGameHover), bold);
+            var list = new Rect(all.x, all.y + RowHeight, all.width, shown * RowHeight);
+            bool scrolls = shown < view.Stages.Count;
+            float width = scrolls ? list.width - ScrollbarWidth() : list.width;
+            // The newest is the first.
+            stageScroll = GUI.BeginScrollView(list, stageScroll, new Rect(0f, 0f, width, view.Stages.Count * RowHeight), false, scrolls);
+            for (int i = 0; i < view.Stages.Count; i++)
+            {
+                RaceStageView ended = view.Stages[view.Stages.Count - 1 - i];
+                bool isShown = view.ShownStage == ended.Stage;
+                var at = new Rect(0f, i * RowHeight, width, RowHeight);
+                if (isShown)
+                    Fill(at, LitColor);
+                Text(at, StageText(ended, isShown, width), cell);
+                if (GUI.Button(at, GUIContent.none, GUIStyle.none))
+                    ShowBoard(isShown ? 0 : ended.Stage);
+            }
+            GUI.EndScrollView();
+        }
+
+        private GUIContent StageText(RaceStageView ended, bool isShown, float width)
+        {
+            // As in TextOf of a player.
+            if (HasNoWidths)
+                return GUIContent.none;
+            GUIContent text;
+            if (!texts.TryGetValue(ended, out text))
+                texts[ended] = text = new GUIContent(Shortened(SpaceRaceText.StageLine(ended), width - CellInset, cell), SpaceRaceText.StageLineHover(ended, isShown));
+            return text;
+        }
+
         private void DrawRanking(Rect body)
         {
             bool hasStrip = body.height >= LeastHeightWithStrip && ranking.FlyOn.Count + ranking.GoBack.Count > 0;
@@ -409,7 +454,7 @@ namespace Parsek
                 DrawStrip(new Rect(body.x, body.yMax - height, body.width, height));
                 body.height -= height + SpaceRaceSeats.Gap;
             }
-            float head = HeadHeight + BarHeight + HeadGap + 2f * RowHeight;
+            float head = HeadHeight + BarHeight + HeadGap + (view.RanksByGained ? 3f : 2f) * RowHeight;
             var list = new Rect(body.x, body.y + head, body.width, Mathf.Max(0f, body.height - head - 2f));
             scrollViewHeight = list.height;
             float high = RowHeight;
@@ -436,7 +481,7 @@ namespace Parsek
         {
             if (seat >= ranking.Columns.Count)
             {
-                if (view.Winners == null)
+                if (view.Winners == null && !view.IsFinal)
                     Word(line, Shortened(SpaceRaceText.FreePlaceHint, line.width, muted), muted);
                 return;
             }
@@ -447,7 +492,13 @@ namespace Parsek
                 {
                     Name = new GUIContent(Shortened(SpaceRaceText.FlownTo(player, builtOn, Fits(line.width, muted)), line.width, muted), SpaceRaceText.FlownToHover(player)),
                     Day = Shortened(SpaceRaceText.Synced(player, DateTime.Now), line.width, muted),
+                    Points = view.RanksByGained ? SpaceRaceText.InWholeGame(player, Fits(line.width, muted)) : null,
                 };
+            if (text.Points != null)
+            {
+                Word(line, text.Points, muted);
+                line.y += RowHeight;
+            }
             Text(line, text.Name, muted);
             line.y += RowHeight;
             Word(line, text.Day, muted);

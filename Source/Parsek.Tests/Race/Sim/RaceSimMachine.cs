@@ -223,6 +223,7 @@ namespace Parsek.Tests.Race.Sim
         internal List<FakePublicState.Flight> Flights = new List<FakePublicState.Flight>();
         /// <summary>Why a mission cannot be read, by its id.</summary>
         internal readonly Dictionary<string, string> Held = new Dictionary<string, string>();
+        internal readonly List<PublicMilestone> Milestones = new List<PublicMilestone>();
         internal bool InReFly;
         /// <summary>The flights the player took back: discarded, replaced, or not in the older save that is played on.</summary>
         internal readonly HashSet<string> TakenBack = new HashSet<string>(StringComparer.Ordinal);
@@ -307,6 +308,8 @@ namespace Parsek.Tests.Race.Sim
         }
 
         internal bool InScene => driver != null;
+        /// <summary>The scene's; null outside one.</summary>
+        internal RaceSyncDriver Driver => driver;
         internal bool InFlight { get; private set; }
         /// <summary>The save is loaded, and its scenes follow each other.</summary>
         internal bool IsLoaded { get; private set; }
@@ -324,9 +327,13 @@ namespace Parsek.Tests.Race.Sim
             Held.Clear();
         }
 
-        /// <summary>From the main menu: what the last game remembered is gone.</summary>
+        /// <summary>What <c>local.cfg</c> has of what the player was told; null before the first.</summary>
+        private ConfigNode told;
+
+        /// <summary>From the main menu: what the last game remembered is gone, but for what the save's files say.</summary>
         internal void NewGame()
         {
+            told = memory?.Told?.Write() ?? told;
             IsLoaded = false;
             driver = null;
             memory = new SyncMemory();
@@ -373,7 +380,7 @@ namespace Parsek.Tests.Race.Sim
             driver.OnSessionStart(source, Clock, transport, new SyncInputs
             {
                 SharedThrough = SharedThrough,
-                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = Race, KnownBodies = KnownBodies, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
+                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = Race, Told = RaceTold.Read(told), KnownBodies = KnownBodies, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
                 Look = new StandingLook { DisplayName = Name, Look = Settles ? local.Look : Seat, SiteSlot = Site }, LastStandingDigest = local.LastStandingDigest,
             });
             IsLoaded = true;
@@ -411,6 +418,8 @@ namespace Parsek.Tests.Race.Sim
         {
             own.Flights.Clear();
             own.Flights.AddRange(Flights);
+            own.Milestones.Clear();
+            own.Milestones.AddRange(Milestones);
             own.Pending = Flies;
             own.Vessel = Vessel;
             own.Discards = Discards;

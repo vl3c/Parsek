@@ -39,6 +39,9 @@ namespace Parsek
             Folders = folders;
         }
 
+        /// <summary>When the game ends now: the players may have gone on from the end in its file.</summary>
+        internal DateTime? EndRealTime => RaceStages.Of(Race.EndRealTime, Folders.Newest).CurrentEnd;
+
         /// <summary>The gameplay mods every player of the game has.</summary>
         internal ICollection<RaceGameMod> Mods => RaceModCheck.ModsOf(Race.ContentTableId);
 

@@ -982,10 +982,10 @@ namespace Parsek.TestCommands
                 return;
             }
             // RaceCommand action=sync, in the .RaceCommand.cs partial: the race's exchange has
-            // nothing left to do.
+            // nothing left to do; or action=press: the button is there.
             if (completionVerb == TestCommandRaceCommand.Verb)
             {
-                TryCompleteRaceSync(now);
+                TryCompleteRaceCommand(now);
                 return;
             }
             // PartParitySweep, in the .PartParitySweep.cs partial: the step's coroutine

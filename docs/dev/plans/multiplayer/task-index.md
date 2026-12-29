@@ -474,7 +474,7 @@ In the order to build them.
 | R7-12 | Rivals' loops and supply routes are drawn (eleven pull requests) | XL | the final merge of 1.0.6 | - | - | sees the list | RACE-43, RACE-44, RACE-45, RACE-46, RACE-47, RACE-48, RACE-49, RACE-50, RACE-51, RACE-53, RACE-58, RACE-59, RACE-4 | - | parts 1 and 2 merged #3886, #3888; loops between planets #3893, to stations #3896; supply routes #3898; stations on tilted orbits #3900, RACE-49 #3903; a start at a station #3904; bases on the ground and docks on the way #3907; long stays docked #3909; RACE-50, RACE-51 and no blink between recordings #3912; ships that hurry to their station #3921; ships led along their station's orbit #3934; the last shapes: branch `mp/r7-12-last-shapes` |
 | R7-14 | Small things left over from the review | S | R7-04, R7-10 | - | - | - | - | RACE-7 | - | merged #3889 |
 | R7-15 | Achievements as extra entries of the scoring table | M | R7-12 | - | - | ruled | RACE-54 | - | merged #4009 |
-| R7-16 | The game goes on after a win: stages | L | the end-date messages | - | - | ruled | a lane, pictures | - | open |
+| R7-16 | The game goes on after a win: stages | L | the end-date messages | - | - | ruled | RACE-57, pictures | - | branch `mp/r7-16-stages` |
 
 Total without A.12: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 224 merged, 11 spikes
 flown, 16 left in 15 pull requests; the P2a-01 specification is the one that is none of these.
