@@ -207,6 +207,40 @@ namespace Parsek.Tests
             Assert.Equal(expected, KrashPractice.ResolveEditorClock(scene, saveUT, clockUT));
         }
 
+        // catches: the late clock left standing under KSPCommunityFixes, whose prefix makes
+        // GetUniversalTime answer from the loaded save in the editor (run 2026-12-29_1548).
+        [Fact]
+        public void RestoreEditorClock_SeesTheClockItselfWhenGetUniversalTimeAnswersFromTheSave()
+        {
+            Planetarium prior = Planetarium.fetch;
+            var harmony = new HarmonyLib.Harmony("parsek.tests.krash-editor-clock");
+            try
+            {
+                Planetarium clock = BackgroundRecorderCharacterizationSupport.Alive<Planetarium>();
+                clock.time = 1500.0;
+                Planetarium.fetch = clock;
+                harmony.Patch(typeof(Planetarium).GetMethod(nameof(Planetarium.GetUniversalTime)),
+                    prefix: new HarmonyLib.HarmonyMethod(typeof(KrashPracticeTests), nameof(AnswerFromTheSave)));
+
+                KrashPractice.RestoreEditorClock(GameScenes.EDITOR, 409.75);
+
+                Assert.Equal(409.75, clock.time);
+                Assert.Contains(logLines, l => l.Contains("[INFO][OffTimeline]")
+                    && l.Contains("Editor clock put back to the loaded save's: 1500.00 -> 409.75"));
+            }
+            finally
+            {
+                harmony.UnpatchAll("parsek.tests.krash-editor-clock");
+                Planetarium.fetch = prior;
+            }
+        }
+
+        private static bool AnswerFromTheSave(ref double __result)
+        {
+            __result = 409.75;
+            return false;
+        }
+
         // ---- the price ----
 
 #pragma warning disable CS0649

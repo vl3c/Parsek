@@ -66,8 +66,9 @@ namespace Parsek
         /// <summary>
         /// Pure: the clock to put back in a scene that keeps the last flight's (the editor), or
         /// NaN when it stands. Stock dates the loaded game by its flight state, but the editor
-        /// never sets the clock from it, so after a practice the clock would still read the
-        /// practice's end and everything done in the editor would be dated ahead of the career.
+        /// never sets the clock from it (<c>Game.Load</c> loads the flight state only where
+        /// <c>HighLogic.LoadedSceneHasPlanetarium</c>), so after a practice the clock would still
+        /// read the practice's end, in the editor and in the OnLoad of the scene after it.
         /// </summary>
         internal static double ResolveEditorClock(GameScenes scene, double loadedSaveUT, double clockUT)
         {
@@ -81,7 +82,12 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static void RestoreEditorClock(GameScenes scene, double loadedSaveUT)
         {
-            double before = Planetarium.GetUniversalTime();
+            // The field, not GetUniversalTime: KSPCommunityFixes makes that answer from the loaded
+            // save in the editor, which hides the clock the next scene's OnLoad still reads.
+            Planetarium planetarium = Planetarium.fetch;
+            if (planetarium == null)
+                return;
+            double before = planetarium.time;
             double target = ResolveEditorClock(scene, loadedSaveUT, before);
             if (double.IsNaN(target))
                 return;

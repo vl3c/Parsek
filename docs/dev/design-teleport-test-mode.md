@@ -284,8 +284,11 @@ cause of the off-timeline state above; sections 1 (rules 3 and 5) and 3 hold for
 - The end is KRASH's load of an unmarked save in the same folder: the Cold return of section 4. The
   return check does not compare ledger rows for a practice (`equal=` judges recordings and trees):
   KRASH writes its save before it pays the ship's price in, so memory holds rows the save rightly lacks.
-- The return goes to the editor, where stock never sets the clock from the loaded save.
-  `KrashPractice.RestoreEditorClock` does, before anything of that load dates a row.
+- The return goes to the editor, where stock never sets the clock from the loaded save (`Game.Load`
+  loads the flight state only in the flight, Space Center and Tracking Station scenes).
+  `KrashPractice.RestoreEditorClock` does, before anything of that load dates a row. It reads
+  `Planetarium.time` itself: with KSPCommunityFixes `GetUniversalTime` answers from the save in the
+  editor, while the clock under it still stands at the practice's end for the next scene's OnLoad.
 - A game opened on a practice queues its notice, and the notice is dropped when KRASH has put its save
   back before the scene settles (`OffTimelineMode.IsNoticeCurrent`).
 - `KrashPriceScopePatch` opens the money scope around the frame in which KRASH takes its price

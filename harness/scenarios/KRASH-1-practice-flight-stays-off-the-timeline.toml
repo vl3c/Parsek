@@ -23,7 +23,9 @@ id = "KRASH-1-practice-flight-stays-off-the-timeline"
 #               back, Parsek returns with it: same timeline, the funds the practice started with.
 #   old save    the save made in practice 1, loaded after the practice ended (KRASHRevert is gone):
 #               Parsek stays off; then a save of the timeline: Parsek is back.
-#   real flight launched, recorded, committed; the ledger ground truth.
+#   real flight launched, recorded, committed, recovered; then the ledger ground truth on a new ship
+#               that is not recorded (a committed ship is recorded again when the test batch loads its
+#               save, and the test skips while a recorder runs).
 #
 # FIRST THINGS TO READ if the first flight reds:
 #   - `krashpractice timeout`: which op, scene and running= it stood in. For op=start the KRASH
@@ -31,12 +33,16 @@ id = "KRASH-1-practice-flight-stays-off-the-timeline"
 #   - `equal=false`: compare `Timeline left by the practice flight` with the check line.
 #   - no `KRASH takes its price`: the funds after the return were not those at the start, so KRASH
 #     took nothing.
+#   - no `Editor clock put back`: KSPCommunityFixes makes `GetUniversalTime` answer from the save in
+#     the editor, so `ut=4xx` on the op=end line does not show the clock itself; that line does.
 #   - boot 2 without `reason=marked save loaded`: stock saves `persistent` about 15 frames into every
 #     flight (`FlightDriver.PostInit`), so the killed practice's save must carry Parsek's mark.
 #
 # FAST LANE: no mission, one warp on the pad, one flight for five questions; retry once.
 # STATUS: AUTHORED 2026-12-28, not green yet. `2026-12-29_1531` stopped at the first GoToEditor
 # (the save had no `Settings Probe`; its row in shared-ships.toml is new), before any practice.
+# `2026-12-29_1548` did every step and missed two lines: `Editor clock put back` (a Parsek fault,
+# fixed) and `result: hardFailures=0` (this lane's: no new ship before the ledger test).
 # =====================================================================================
 tier = "operator"
 description = "KRASH practice flights in a career (todo KRASH-PRACTICE-JOINS-THE-TIMELINE): on career-earned-ksc with KRASH installed, a practice flight is started, saved, restarted and ended, and a second one is cut off by killing KSP; Parsek is off in both, the committed timeline and the clock are as before after each, only KRASH's price is taken, a save made in the practice stays off when it is loaded later, and the next real flight is recorded."
@@ -89,6 +95,10 @@ steps = [
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "Recover",        args = { pid = "1100000001" },                                 expect = "OK", budget = 120 },
+  # ---- the ground truth, on a ship nothing records ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },         expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
   { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
   { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
@@ -145,8 +155,8 @@ forbidden = [
 ]
 
 [runtime]
-# Four LoadGames 1200 + five KrashPractice 1200 + two editor visits and a launch 420 +
-# StartRecording 180 + CommitTree 120 + three SaveGame 360 + WarpToUT 120 + RunTests 540, plus a
+# Four LoadGames 1200 + five KrashPractice 1200 + three editor visits and two launches 720 +
+# StartRecording 180 + CommitTree 120 + Recover 120 + three SaveGame 360 + WarpToUT 120 + RunTests 540, plus a
 # second boot of the game and short steps.
 budgetSeconds = 5400
 
