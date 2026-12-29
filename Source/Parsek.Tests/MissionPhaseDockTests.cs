@@ -238,6 +238,20 @@ namespace Parsek.Tests
             Assert.Equal(2500000, plan.Phases[4].EndUT, 6);
         }
 
+        // catches: a station so close to the ship's own solar orbit that a small burn reaches it, read as
+        // on the way because the ship left it later with a large one.
+        [Fact]
+        public void StationNearTheShipsSolarOrbit_ThenAWiderOrbit_IsAStay()
+        {
+            ProfilePiece p = Fire(new ProfilePiece("near").Cp(0, 2000, "Kerbin", LkoSma, LkoEcc), 2000, 60)
+                .Cp(2060, 90000, "Kerbin", -4000000, 1.17)
+                .Cp(90000, 1000000, "Sun", 14200000000, 0.05);
+            p = Fire(p, 1000000, 60, "Sun").Cp(1000060, 3500000, "Sun", 14000000000, 0.03);
+            p = Fire(p, 3500000, 60, "Sun").Cp(3500060, 6500000, "Sun", 18000000000, 0.2)
+                .Ends(TerminalState.Orbiting, "Sun", 18000000000, 0.2, 6500000);
+            Reads("Orbit,Transfer,Orbit,Rendezvous,Docked,Orbit", Analyze(p, Dock(1500000), Undock(2500000)));
+        }
+
         // catches: three laps flown docked round Kerbin read as the way back from the Mun, because a
         // later burn restarted the count of laps.
         [Fact]
@@ -295,11 +309,11 @@ namespace Parsek.Tests
             Reads("Unclassified,Docked,Orbit", Analyze(p, Dock(100), Undock(4000)));
         }
 
-        // catches: a tug that leaves ending the hover's word on the ship still docked, whichever of
-        // the two undocks; a name the undock does not share with any dock ends the last one's.
+        // catches: a tug that leaves ending the hover's word on the ship still docked; and the other
+        // way, a hover naming a tug that docked to our partner and was left behind with it.
         [Theory]
         [InlineData("B", "Flown docked together with A.")]
-        [InlineData("A", "Flown docked together with B.")]
+        [InlineData("A", "")]
         [InlineData("Renamed", "Flown docked together with A.")]
         public void Hover_NamesTheShipThatStayed(string left, string said)
         {

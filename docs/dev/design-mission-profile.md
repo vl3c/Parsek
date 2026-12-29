@@ -665,8 +665,9 @@ same day). `Docked` is a stay like an orbit, so the rules of 4.8.3 hold for it. 
 5. A dock on the way (in a Transfer, an Ascent, a Descent) is an event of that leg. It opens no
    `Docked`, and the leg goes on.
 6. The hover of a section that is not `Docked` says who flew along: `Flown docked together with
-   Lander.`, or `Docked together with Lander for part of it.` With two ships docked, the undock of one
-   leaves the other named.
+   Lander.`, or `Docked together with Lander for part of it.` With two ships docked, one that
+   docked later and leaves again keeps the first named; when the first leaves, neither is named, because
+   the later one may have left with it.
 
 In analyzer terms (`MissionPhaseAnalyzer.Docks.cs`, `ApplyDockMarks`): the line's phases are read as if
 it had never docked, and each dock is laid over them. A dock in a Transfer, Injection, Ascent,
@@ -951,7 +952,8 @@ The rules, in the order they apply. (ii) is decided for a visit before (i) looks
     candidate arrival maneuver (next point), no 0.75 REVOLUTIONS and no burn that moved the
     semi-major axis by more than 5 % (`DockApproachRelSma`: a ship that flew to its partner's orbit).
     Such a dock is read past, unless what follows shows a stay after all: 0.75 REVOLUTIONS before the
-    arrival maneuver found later (laps flown docked count), or a burn over 5 % between the dock and
+    arrival maneuver found later (laps flown docked count), an arrival maneuver that widens the orbit
+    (it left the partner; an arrival brakes), or a burn over 5 % between the dock and
     the next body.
   - The candidate start of the stay is the end of the first maneuver in that stretch that changes
     the semi-major axis by more than `BurnCorrectionRelSma` (elements on both sides; it leaves the

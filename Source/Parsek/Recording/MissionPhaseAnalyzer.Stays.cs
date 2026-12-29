@@ -378,6 +378,9 @@ namespace Parsek
         private static bool DockedOnTheWay(Ctx ctx, Visit v, int start, double dock, StretchRead on)
         {
             if (on.Candidate != null && on.RevsBeforeCandidate >= WentAroundRevolutions) return false;
+            // The arrival brakes into the stay; a burn that widens the orbit left the dock.
+            if (on.Candidate != null && on.End != StretchEnd.SoiChange
+                && SemiMajorAxisOf(on.Candidate.After) > SemiMajorAxisOf(on.Candidate.Before)) return false;
             double until = on.End == StretchEnd.SoiChange ? double.PositiveInfinity : dock;
             for (int i = start; i <= v.Last && ctx.Items[i].Start < until - 1e-6; i++)
             {
@@ -399,10 +402,11 @@ namespace Parsek
         {
             if (!m.Before.HasShape || !m.After.HasShape) return false;
             bool m0 = !m.Before.HasElements, m1 = !m.After.HasElements;
-            double a0 = m0 ? m.Before.Measured.SemiMajorAxis : m.Before.Elements.semiMajorAxis;
-            double a1 = m1 ? m.After.Measured.SemiMajorAxis : m.After.Elements.semiMajorAxis;
-            return SmaChangeBeyondCorrection(a0, m0, a1, m1, relative);
+            return SmaChangeBeyondCorrection(SemiMajorAxisOf(m.Before), m0, SemiMajorAxisOf(m.After), m1, relative);
         }
+
+        private static double SemiMajorAxisOf(ProfileOrbit o)
+            => o.HasElements ? o.Elements.semiMajorAxis : o.Measured.SemiMajorAxis;
 
         /// <summary>The semi-major axis test of <c>ChangesSemiMajorAxis</c>; a measured value
         /// (<paramref name="m0"/> / <paramref name="m1"/>) is moved 1 % either way and the change

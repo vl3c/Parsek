@@ -108,8 +108,10 @@ namespace Parsek
         }
 
         // Which ship was docked to the line's from when to when. An undock ends the span of the
-        // partner it names, so with two ships docked the one that stays is still joined; a name
-        // no docked ship has (a rename while docked) ends the last one's.
+        // partner it names and of every ship docked after it: a tug that leaves again keeps the
+        // earlier partner joined, but whether a later ship stayed here or left on that partner is
+        // not in the anchors, and a hover must not name a ship left behind. A name no docked ship
+        // has (a rename while docked) ends the last one's.
         private static void ReadJoinedSpans(Ctx ctx)
         {
             var open = new List<ProfileJoinedSpan>();
@@ -131,8 +133,8 @@ namespace Parsek
             int i = string.IsNullOrEmpty(undock.RefName) ? -1
                 : open.FindLastIndex(s => string.Equals(s.Partner, undock.RefName, StringComparison.Ordinal));
             if (i < 0) i = open.Count - 1;
-            open[i].EndUT = undock.UT;
-            open.RemoveAt(i);
+            for (int k = i; k < open.Count; k++) open[k].EndUT = undock.UT;
+            open.RemoveRange(i, open.Count - i);
         }
     }
 }
