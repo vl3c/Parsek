@@ -30,7 +30,7 @@ rule stands with its reasons in the design doc that owns it, marked NOT BUILT YE
 | 4 stand-ins | game actions design 9.4.1 |
 | 6 a kerbal who flies again | rewind design 1.8, rule 10 |
 | 7, 8 a ship comes back where it stood | flight recorder design 13.4 |
-| 10 Unfinished Flights | rewind design 1.9 |
+| 10 Unfinished Flights | rewind design 1.9; BUILT 2026-12-29, lanes RF-37 to RF-40 |
 | 13 a jump stops at an alarm (BUILT 2026-12-29) | flight recorder design 14.6.1 |
 | 14 alarms after a rewind; 38, 19 waiting ships | flight recorder design 14.1, "What a rewind changes" |
 | 24 a pushed station | `../route-and-loop-rules.md`, "When a station counts as moved" |
@@ -269,7 +269,7 @@ of S5-G5.
 
 ### 10. A station visit leaves an unfinished flight (S5-G2)
 
-**YES, "A. Only crashed or falling ships"** (owner, 2026-12-29 20:00). To be built. The rule: rewind design 1.9. The
+**YES, "A. Only crashed or falling ships"** (owner, 2026-12-29 20:00). BUILT 2026-12-29. The rule: rewind design 1.9. The
 "proposed rule" below is the withdrawn one.
 
 - His words, 2026-12-29 18:35, "Let's talk": a ship that was flown and interacted should be sealed by itself, but he must

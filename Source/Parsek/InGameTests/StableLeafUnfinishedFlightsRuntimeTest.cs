@@ -128,15 +128,22 @@ namespace Parsek.InGameTests
                 EffectiveState.ResetCachesForTesting();
 
                 var members = UnfinishedFlightsGroup.ComputeMembers();
-                AssertContainsMember(members, orbiting, "Orbiting non-focus probe should be unfinished");
+                AssertDoesNotContainMember(members, orbiting,
+                    "A probe left safely in orbit is not listed (design 1.9)");
+                InGameAssert.IsTrue(EffectiveState.IsUnfinishedFlight(orbiting),
+                    "The orbiting probe's flight must stay open");
+                InGameAssert.AreEqual(
+                    RecordingsTableUI.ReFlyColumnAction.FlySealSafeEnding,
+                    RecordingsTableUI.ResolveReFlyColumnAction(orbiting),
+                    "The orbiting probe should show Fly and Seal on its own row");
                 AssertContainsMember(members, subOrbital, "SubOrbital non-focus probe should be unfinished");
                 AssertDoesNotContainMember(members, eva,
                     "An EVA kerbal is never an Unfinished Flight (Re-Fly is for vessel separations only)");
                 AssertDoesNotContainMember(members, focus, "Focused Orbiting slot should stay forward-only");
                 AssertDoesNotContainMember(members, debris, "Debris/non-controllable slot should stay forward-only");
                 AssertDoesNotContainMember(members, landed, "Stable Landed vessel should stay forward-only");
-                InGameAssert.AreEqual(2, CountSyntheticMembers(members, suffix),
-                    "Synthetic fixture should contribute exactly two Unfinished Flight rows");
+                InGameAssert.AreEqual(1, CountSyntheticMembers(members, suffix),
+                    "Synthetic fixture should contribute exactly one Unfinished Flight row");
 
                 RewindPoint resolvedRp;
                 int resolvedSlot;
@@ -167,16 +174,16 @@ namespace Parsek.InGameTests
                 members = UnfinishedFlightsGroup.ComputeMembers();
                 AssertContainsMember(members, landed,
                     "Stashed Landed slot should enter Unfinished Flights");
-                InGameAssert.AreEqual(3, CountSyntheticMembers(members, suffix),
+                InGameAssert.AreEqual(2, CountSyntheticMembers(members, suffix),
                     "Stashed Landed slot should add one synthetic Unfinished Flight row");
 
                 InGameAssert.IsTrue(
                     RecordingsTableUI.TryResolveUnfinishedFlightRewindPoint(orbiting, out resolvedRp, out resolvedSlot),
-                    "Orbiting member should resolve to a Rewind Point route");
+                    "Orbiting probe should resolve to a Rewind Point route");
                 InGameAssert.AreEqual(rp, resolvedRp,
                     "Route should resolve the synthetic Rewind Point");
                 InGameAssert.AreEqual(1, resolvedSlot,
-                    "Orbiting member should resolve slot 1");
+                    "Orbiting probe should resolve slot 1");
 
                 InGameAssert.IsFalse(RewindPointReaper.IsReapEligible(rp, scenario.RecordingSupersedes),
                     "RP should not reap while stable-leaf CP slots remain unsealed");
@@ -186,11 +193,11 @@ namespace Parsek.InGameTests
                 UnfinishedFlightSealHandler.SavePersistentForTesting = () => true;
 
                 InGameAssert.IsTrue(UnfinishedFlightSealHandler.TrySeal(orbiting, out reason),
-                    "Sealing the orbiting member should succeed");
+                    "Sealing the orbiting probe should succeed");
                 InGameAssert.AreEqual(MergeState.Immutable, orbiting.MergeState,
                     "Seal must flip the slot's effective tip to Immutable (closed)");
-                AssertDoesNotContainMember(UnfinishedFlightsGroup.ComputeMembers(), orbiting,
-                    "Sealed orbiting slot should drop from Unfinished Flights");
+                InGameAssert.IsFalse(EffectiveState.IsUnfinishedFlight(orbiting),
+                    "Sealed orbiting slot should be closed");
                 InGameAssert.AreEqual(1, scenario.RewindPoints.Count,
                     "RP should remain while other CP slots are still open");
 
