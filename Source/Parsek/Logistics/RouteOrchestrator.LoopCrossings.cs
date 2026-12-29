@@ -162,6 +162,16 @@ namespace Parsek.Logistics
                 unitOpt = ResolveLoopUnit(route, currentUT) ?? unitOpt;
             GhostPlaybackLogic.LoopUnit unit = CursorClock(unitOpt.Value, currentUT, out double clockUT);
             bool handingOver = unitOpt.Value.EarlierRun != null;
+            // A tour finds its launches a few at a time, and the part found so far may lack launches before now. Cursors
+            // counted on another list would pay for runs that never flew, so they wait and owe what came due meanwhile.
+            if (!handingOver && unit.Launches.IsBeingWorkedOut(clockUT) && !CursorsCountTheseLaunches(route, unit, clockUT))
+            {
+                skipped++;
+                ParsekLog.VerboseRateLimited(Tag, "loop-launches-searched-" + route.Id,
+                    $"LoopRoute: route {ShortIdForLog(route)} its launches are still being worked out, " +
+                    $"lastObserved={route.LastObservedLoopCycleIndex.ToString(IC)} stays - nothing is paid until then", 5.0);
+                return false;
+            }
 
             // W1 landings PR M: a looped landing whose arrival hold did not fit its cadence now
             // flies every k-th window. Cursors counted on another clock (a route saved before the
@@ -972,6 +982,25 @@ namespace Parsek.Logistics
             else
                 ParsekLog.Verbose(Tag, line);
             return moved > 0;
+        }
+
+        /// <summary>
+        /// True when the route's cursors are known to count the launches of <paramref name="unit"/>, of which only the first
+        /// are worked out so far: it has flown none yet, or the launch that was up when it last looked is still that launch.
+        /// A seed still to come and a stamp of another clock need the launches up to now. Changes nothing.
+        /// </summary>
+        internal static bool CursorsCountTheseLaunches(Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        {
+            if (route.CursorSeedPending)
+                return false;
+            LaunchTimings launches = unit.Launches;
+            if (route.HasBackingClock)
+                return !launches.IsListed && RouteLoopClock.SameLoopCadence(route.BackingCadenceSeconds, unit.CadenceSeconds);
+            if (!route.HasCountedLaunch)
+                return HasNoConsumedCursor(route);
+            if (!launches.TryGetActive(Math.Min(route.CountedUntilUT, currentUT), out long at))
+                at = -1L;
+            return at == route.CountedLaunch && (at < 0 || launches.LaunchUT(at).Equals(route.CountedLaunchUT));
         }
 
         // What the cursors were read against at this tick (Route.CountedLaunch). A list with no launch yet leaves

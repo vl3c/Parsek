@@ -46,6 +46,10 @@ Not released yet.
   same on replays. (PASIPHAE-AVALANCHE)
 - **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
   (STERLING-AND-SMALL-PACKS)
+- **A supply route past several planets no longer delivers a run that never flew** while its next
+  launches are still being worked out. (ROUTE-PAID-WHILE-ITS-LAUNCHES-ARE-SEARCHED)
+- **Supply routes deliver every resource you can pump by hand,** also a mod's that does not flow by
+  itself. (ROUTE-REFUSES-CARGO-STOCK-MOVES)
 - **Supply routes no longer count a mod's heat, stored charge or intake gas as cargo,** just like
   electricity. (STERLING-AND-SMALL-PACKS)
 - **Flexible Docking's tubes move on replays:** out, bent to the other port while docked, and back.

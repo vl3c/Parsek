@@ -101,10 +101,11 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - The lane's first flight (`2026-12-29_0823`) was red on two false alarms of the map tracer, both from two launches on one map: `icon-teleport` when the recording's own icon went over to the newer launch, and `parity-drift` when the older launch's orbit was held to the newer one's. The tracer now asks which launch an icon stands for (`design-map-ts-render-tracer.md`, "Loops with several launches under way"). The lane also warped with the map open, where ghosts are not hidden; it closes the map first now.
 - Left: what a loop's first run keeps of its fall is not on the map once the loop begins, as before.
 
-## ROUTE-OLDER-SHIP-GONE-WHILE-THE-NEWEST-STAYS-HOME: with one ship on a supply route, one still flying on after its last dock vanishes while the next launch is held [FOUND 2026-12-29 by reading; supply routes between planets, visual, low; OPEN]
+## ~~ROUTE-OLDER-SHIP-GONE-WHILE-THE-NEWEST-STAYS-HOME~~: with one ship on a supply route, one still flying on after its last dock vanishes while the next launch is held [FOUND 2026-12-29 by reading; supply routes between planets, visual, low; CLOSED 2026-12-29: no route has such a ship]
 
-- While the newest launch stays home (its station gone or full), the whole flight of a route with one ship is left out of the scenes (`MissionLoopUnitBuilder.WaitingOwners`). A ship of a launch before it that has made its last dock and flies on goes too, until the next launch leaves.
-- A fix hides the held launch alone: which launches stayed home is known since LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP (`LaunchTimings.StayedHome`).
+- A route draws its flight from the launch to the last dock (`RouteBackingMission`), so its ship never flies on after it. A launch before the newest one is still drawn only where a row has a predicted orbit past that dock (`GhostPlaybackLogic.DrawsOlderLaunches`).
+- Tried 2026-12-29 on every made-up flight that makes a route (151) and on the 29 recorded saves whose longest flight does: none has such a row.
+- What is left by reading: a stage dropped on the way, on an orbit predicted past the last dock, would go while the next launch is held. The flight it belongs to is over by then.
 
 ## ~~GHOST-COMPARE-FAR-SHIPS-AND-NEW-GHOSTS: the comparison of a flown loop called two right things a fault~~ [FOUND and FIXED 2026-12-29; test tooling, no fault of the game]
 
@@ -445,11 +446,11 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## ROUTE-TWO-SHIPS-LEAVE-AT-ONCE: a supply route with several ships sends two of them at the same moment [FOUND 2026-12-29 by a test, computed, not seen in the game; supply routes, low, OPEN]
+## ~~ROUTE-TWO-SHIPS-LEAVE-AT-ONCE~~: a supply route with several ships sends two of them at the same moment [FOUND 2026-12-29 by a test, computed, not seen in the game; supply routes, low; CLOSED 2026-12-29: built this way on purpose]
 
-- Which: the made-up route `duna-station-ike-station-kerbin-station` (from a station at Duna over one at Ike to one at Kerbin), in stock and in a system 2.5 times larger, by the rules of 1.0.6 and of 1.0.7 alike. Its first launches in stock are at 46,291,253 s, twice, 91,498,273 s, twice, 136,378,205 s, twice, 179,949,786 s and 181,258,138 s. In JNSQ it happens once in nine.
-- What should happen: one ship for each window (owner, 2026-12-24 11:15).
-- Cause, not proven: each of the three ships looks for the next moment its stations stand right from its own window on, and two of them find the same one. How often other routes do it has not been counted.
+- Which: the made-up route `duna-station-ike-station-kerbin-station` (from a station at Duna over one at Ike to one at Kerbin), in stock and in larger systems.
+- One ship for each window is kept: each of the two waits docked at the second station for its own window to Kerbin. They leave Duna together because Duna's station, Ike and Ike's station line up only every 68 to 92 days on the average, and two windows can have the same such moment before them (built 2026-12-25, archived text in `done/todo-and-known-bugs-v14.md`).
+- Each is checked against the cargo and the room on its own, one after the other in the order of their windows (`ShipLaunches.TogetherSeconds`, test `TwoShipsThatLeaveTogether_AreCheckedOneAfterTheOther`).
 
 ---
 
@@ -467,11 +468,13 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## ROUTE-PAID-WHILE-ITS-LAUNCHES-ARE-SEARCHED: a route whose launch list changed is paid by the part found so far [FOUND 2026-12-28 in a review, by reading and one computed route; small; OPEN]
+## ~~ROUTE-PAID-WHILE-ITS-LAUNCHES-ARE-SEARCHED~~: a route whose launch list changed was paid by the part found so far [FOUND 2026-12-28 in a review, by reading and one computed route; small; FIXED 2026-12-29 (1.0.7), unit tests]
 
-- A route past other planets has its launches searched a few at a time. `RouteOrchestrator.ReconcileCursorClock` moves the delivery cursors onto a changed list only when the search has come as far as now (`IsBeingWorkedOut`, else it returns at once), but the tick goes on and reads docks from the part that is there with the old cursors, so a run that never flew can be paid.
-- Seen with the grown speed limits on a route that ran (2.5 times larger, past Eve to a Duna station), when the new limits took its past launches along. Since those come only from the date of the update on, the launches before it keep their numbers, and the same route is paid right while the search still runs (tried 2026-12-28, 2.5 times and JNSQ). What else changes the list of a running route like that is not worked out.
-- Fix idea: a tick that finds the list still being worked out pays nothing until it is.
+- A route past other planets has its launches searched a few at a time. `RouteOrchestrator.ReconcileCursorClock` moves the delivery cursors onto a changed list only when the search has come as far as now, but the tick went on and read docks from the part found so far with the old cursors, so a run that never flew was paid.
+- Also, by the tests: cursors to be set anew (after "every N" was changed, a rewind, a long stretch without a unit) were set to the last dock found so far, and those that counted the plain clock were cut down to it; every launch found later was then paid as one still owed.
+- Fix: while the launches up to now are still being worked out, a route whose cursors are not known to count this list waits (`CursorsCountTheseLaunches`): no payment, no launch check, cursors as they are. A route that goes on with the list it counts is not held up. What comes due meanwhile is paid once the search is done.
+- A flight with several ships never said that its launches were still being searched (`ShipLaunches.IsBeingWorkedOut`), so a launch of it found after its time also left unchecked.
+- Tests: `RouteCargoUnderWayTests.AChangedList_IsPaidOnlyOnceItIsWorkedOut`, `CursorsToBeSetAnew_WaitForTheLaunchesUpToNow`, `CursorsOfThePlainClock_WaitForTheLaunchesUpToNow` (red without the wait), `TheListTheRouteCounts_IsPaidWhileTheNextLaunchIsWorkedOut`, `SeveralShips_AreBeingWorkedOutUntilOneOfThemHasALaunchAhead`.
 
 ---
 
@@ -846,13 +849,12 @@ Impact! (linuxgurugamer/kerbal-impact 1.9.2), read from its source and from deco
 - By the decompiled `ModuleRCSFX` the real plume probably stays on as well, because nothing switches its effects off. Then the replay shows what the player saw. Look in the game first.
 - Fix idea, if the real plume stops: count a thruster as active only while `rcs.enabled`, in `FlightRecorder.CheckRcsState`, `BackgroundRecorder` and `PartStateSeeder`.
 
-## ROUTE-REFUSES-CARGO-STOCK-MOVES: a route lists a resource it then never delivers [FOUND 2026-12-28 by reading the code after the owner's question on Dang It!, not seen in the game; supply routes, mods only, low; OPEN, touches a route rule]
+## ~~ROUTE-REFUSES-CARGO-STOCK-MOVES~~: a route listed a resource it then never delivered [FOUND 2026-12-28 by reading the code after the owner's question on Dang It!, not seen in the game; supply routes, mods only, low; FIXED 2026-12-29 (1.0.7), unit tests]
 
-- What should happen: a route delivers what was moved while docked (`docs/parsek-logistics-supply-routes-design.md`, rule 5).
-- What happens: the cargo list takes every resource that really moved (`RouteAnalysisEngine.BuildResourceDeliveryManifest`), but `RouteOrchestrator.ShouldDeliverToResource` refuses every `NO_FLOW` one, in delivery, debit and the room check. A route with only such cargo would read its destination as full and hold.
-- The design doc gives "as the stock transfer does" as the reason. The decompiled stock transfer (`UIPartActionWindow`) asks only that `resourceTransferMode` is not `NONE`. A resource with `NO_FLOW` and `PUMP` does move by hand.
-- Known case: Dang It!'s SpareParts without Community Resource Pack. With that pack the resource has transfer `NONE`, stock refuses to move it, and no other `NO_FLOW` resource of the pack can be pumped.
-- Fix idea: ask for the transfer mode instead of the flow mode, in the code, the design doc and the tests that pin the refusal.
+- A route delivers what was moved while docked (`docs/parsek-logistics-supply-routes-design.md`, rule 5), "as the stock transfer does".
+- The cargo list takes every resource that really moved (`RouteAnalysisEngine.BuildResourceDeliveryManifest`), but delivery, debit and the room check refused every `NO_FLOW` one. A route with only such cargo read its destination as full and held.
+- The decompiled stock transfer (`UIPartActionWindow`) asks only that `resourceTransferMode` is not `NONE`, so a `NO_FLOW` resource that can be pumped does move by hand. Known case: Dang It!'s SpareParts without the Community Resource Pack.
+- Fix: a resource is refused only when stock never moves it, neither by flow nor by hand (`RouteOrchestrator.StockMovesResource`). What was delivered before still is. A closed tank is skipped as before.
 
 ## ~~CREW-MANIFEST-SKIPS-THE-KERBAL-RULES~~: with the mod Crew Manifest, kerbals can be seated, moved, renamed, revived and made past Parsek's rules [FOUND 2026-12-28 by reading the mod's source; mod support, low; owner go 2026-12-28; FIXED 2026-12-28 (1.0.7), unit tests, lane CRM-1 green (2026-12-29_0858)]
 

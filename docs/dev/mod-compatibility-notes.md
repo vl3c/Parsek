@@ -347,7 +347,7 @@ Read from its public source (linuxgurugamer/DangIt, GPL-3.0) in 0.7.21.1 after t
 - **On the replay:** a failed engine goes out, a burst tyre and its repair show, a part that explodes is gone. A leak, a drained battery and a dead reaction wheel have nothing to show. The red glow, the alarm and the messages belong to the moment and are not replayed. A failed lamp goes dark (todo LOST-LAMP-STAYS-LIT). Two cosmetic gaps are open: a thruster that fails while firing (todo FAILED-THRUSTER-KEEPS-ITS-PLUME) and a failed antenna, which breaks off on the replay while the real one still stands (`deployState` is set to BROKEN and the model is left alone).
 - **A failure drops the time warp,** as an alarm of Kerbal Alarm Clock does, which a replay and a rewatch jump already allow for.
 - **Money, science and reputation** are not touched. The room for spare parts makes a part cost a little more at launch.
-- **Spare parts on a supply route.** With Community Resource Pack installed stock's transfer refuses them, so no route can carry them. Without it stock moves them by hand and a route does not (todo ROUTE-REFUSES-CARGO-STOCK-MOVES).
+- **Spare parts on a supply route.** With Community Resource Pack installed stock's transfer refuses them, so no route can carry them. Without it stock moves them by hand and a route delivers them (todo ROUTE-REFUSES-CARGO-STOCK-MOVES, 1.0.7).
 
 ## Oh Scrap! and ScrapYard (read on 2026-12-28)
 
