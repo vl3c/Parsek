@@ -2024,7 +2024,7 @@ race mark, vessels stand on it, and a load must find it where the save left it. 
   Has the later joiner launched already, both keep the site and each is told once: it only means
   that their ghosts overlap on the pad.
 - *The same color:* the later joiner's color is changed to the first free one, with one
-  on-screen message; the suit stays. A color is cosmetic and lives outside the save file (6.1), so this is
+  on-screen message; the suit stays, and so does a color or suit he picked in Settings in the same visit. A color is cosmetic and lives outside the save file (6.1), so this is
   safe at any time; it shows from the next load.
 
 A fifth player folder (five simultaneous joins) is ignored by every game. The creator, the player of

@@ -1710,6 +1710,31 @@ namespace Parsek.Tests
             Assert.Equal(1, Exported());
         }
 
+        /// <summary>Change player writes the file while the driver holds what the visit began with.</summary>
+        [Theory]
+        [InlineData("3", "2", "1", "2")]
+        [InlineData("2", "0", "2", "0")]
+        [InlineData("2", null, "2", null)]
+        public void ALookPickedInTheSameVisit_StaysWhenTheColorsClash(string color, string suit, string colorAfter, string suitAfter)
+        {
+            race.Players[1].Look.Look = 3;
+            race.Players[1].Fly(RaceFolderBuilder.Flight("b3", 180, 190)).Share("2026-12-22T19:00:00Z");
+            WriteShared();
+            RaceSyncDriver driver = Begin();
+            ConfigNode local;
+            Assert.True(RaceCfgText.TryParse(folder.Files["local.cfg"], out local, out _));
+            local.SetValue("look", color, true);
+            if (suit != null)
+                local.SetValue("suit", suit, true);
+            folder.With("local.cfg", local);
+            while (driver.Step()) { }
+            driver.Stop();
+            Assert.Single(messages);
+            Assert.True(RaceCfgText.TryParse(folder.Files["local.cfg"], out local, out _));
+            Assert.Equal(colorAfter, local.GetValue("look"));
+            Assert.Equal(suitAfter, local.GetValue("suit"));
+        }
+
         [Fact]
         public void TheEarlierJoiner_KeepsTheLook()
         {
