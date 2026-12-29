@@ -842,6 +842,17 @@ downloadUrl = "https://github.com/ihsoft/KAS/releases/download/1.12/KAS_v1.12.zi
 sha256 = "364afce908d952be3db7e311e2f78ddcef98b06b4a4a4789fe344b64edd95eb6"
 gamedataFolders = ["KAS"]
 
+[ksptethers]
+# KSP Tethers 1.1.0 (CritZit): safety lines of kerbals on EVA and cables between ships (todo
+# KSP-TETHERS-NOT-ON-REPLAYS). MIT. The digest is the one CKAN records. Needs only ModuleManager.
+# 96193 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.1.0"
+downloadUrl = "https://github.com/CritZitGaming/KSP-Tethers/releases/download/v1.1.0/KSPTethers-1.1.0.zip"
+sha256 = "697cb62390d097a47987944e15b5254ddaf42de5b96bae97a164ce4a607e4227"
+gamedataFolders = ["KSPTethers"]
+
 [hullcamvds]
 # HullcamVDS Continued 0.2.2.6 (linuxgurugamer, GPLv3): cameras mounted on parts, and a NavCam on
 # stock's docking ports (todo HULLCAM-CAMERAS-IN-WATCH). It needs ModuleManager (dev install).
@@ -1384,6 +1395,18 @@ version = "0.3.4"
 downloadUrl = "https://github.com/Phantomical/BackgroundResourceProcessing/releases/download/v0.3.4/BackgroundResourceProcessing.zip"
 sha256 = "6be891d106e9be3e75b935a29a63f106fc73416a4caa9200c1d1e245cdc8c9c0"
 gamedataFolders = ["BackgroundResourceProcessing"]
+
+[bonvoyage]
+# BonVoyage 1.5.1.4 (LisiasT's edition): rovers and boats with an order drive while the player is
+# away; on modded-background (2026-12-28, todo BONVOYAGE-DRIVES-NOT-RECORDED). GPL-3.0, source read
+# at the tag and the release's DLL compared with it. Needs ModuleManager. The zip is a release
+# asset of the repository; its name is the author's. 179132 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.5.1.4"
+downloadUrl = "https://github.com/net-lisias-ksp/BonVoyage/releases/download/RELEASE/1.5.1.4/BonVoyage-1.5.1.4-SpaceDock.zip"
+sha256 = "3ab72eabe281c2f181454534de1b58eaec6913c5786975a1772088945186c839"
+gamedataFolders = ["BonVoyage"]
 
 [kopernicus]
 # Kopernicus release 257; the dev install's 247 is too old for BurstPQS. LGPL-3.0. 1055059 bytes.

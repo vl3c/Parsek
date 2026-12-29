@@ -8,6 +8,12 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **KSP Tethers is supported:** kerbals' safety lines and cables between ships are drawn on replays
+  of new flights. On EVA the Y key is the mod's. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **KAS links are drawn on replays:** pipes, winch cables and hoses between two ships, or to the
+  kerbal who carries the connector. New flights only. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **With FreeIva, Y in the cabin view no longer opens the Parsek windows** as well as leaving the
+  seat. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
   the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
 - **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
@@ -24,6 +30,8 @@ Not released yet.
   and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
 - **V also shows a replay through the eyes of a kerbal** on EVA or in an outside seat, in Watch and
   Rewatch. (KERBAL-EYES-OUTSIDE)
+- **BonVoyage is supported:** replays show the drives your rovers made while you were away, once you
+  have visited them again. (BONVOYAGE-DRIVES-NOT-RECORDED)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **New flights in larger systems and planet packs are cut into recordings at the right places,** as

@@ -175,8 +175,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # (todo PHYSICS-RANGE-EXTENDER-SUPPORT).
 # modded-ferram is modded-restock plus Ferram Aerospace Research and what it needs, the host of
 # the lanes FERR-1, FERR-2, PP-88 and PP-90 (todo FERRAM-CHUTES-AND-FLAPS).
-# modded-background is stock-minimal plus Background Resource Processing and KSPBurst with its
-# compiler, the host of the lane PP-130 (todo BACKGROUND-RESOURCE-PROCESSING).
+# modded-background is stock-minimal plus Background Resource Processing, KSPBurst with its
+# compiler and BonVoyage, the host of the lanes PP-130 and PP-131 (todos
+# BACKGROUND-RESOURCE-PROCESSING, BONVOYAGE-DRIVES-NOT-RECORDED).
 # modded-rescale is stock-minimal plus Sigma Dimensions (with Kopernicus) and the stock planets 2.5
 # times larger, the host of the lanes PP-135 and PP-136 (todo RESCALED-SYSTEMS-SUPPORT).
 # modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
@@ -1341,7 +1342,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     `op=status` at once. While a watch runs every other state-mutating verb but a
     #     SaveGame to a residual name, WarpToUT, AlarmJump and EnterMapView / ExitMapView /
     #     MapCamera is REJECTED `far-watch-active` (a Mission Rewatch also lets RunTests
-    #     through, and EnterWatchMode on the ghost already watched, to frame the camera).
+    #     and MenusKey through, and EnterWatchMode on the ghost already watched, to frame the
+    #     camera).
     "FarWatch",
     # ADDITIVE (66 -> 68 implemented, reserved unchanged at 4), the Tracking Station route:
     # the IN-SESSION Space Center <-> Tracking Station scene change a player makes, which

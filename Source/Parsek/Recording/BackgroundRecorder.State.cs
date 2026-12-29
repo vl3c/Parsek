@@ -78,6 +78,8 @@ namespace Parsek
             public HashSet<uint> ragdollParts = new HashSet<uint>();
             /// <summary>The motion last recorded per kerbal pid (see FlightRecorder.evaMotionTracks).</summary>
             public readonly Dictionary<uint, EvaMotionTrack> evaMotionTracks = new Dictionary<uint, EvaMotionTrack>();
+            /// <summary>The lines and cables this vessel's recording has as hanging (see FlightRecorder.cableRecorder).</summary>
+            public readonly CableRecorder cableRecorder = new CableRecorder();
             public HashSet<uint> lightsOn = new HashSet<uint>();
             public HashSet<uint> blinkingLights = new HashSet<uint>();
             public Dictionary<uint, float> lightBlinkRates = new Dictionary<uint, float>();

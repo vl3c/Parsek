@@ -33,7 +33,7 @@ const HOW = {
   "own-ship":
     "The two ships of the mission stay together as recorded. Laps are added or left out for both at once.",
   "past-a-far-moon":
-    "Launches when the planet and the moon it passes are both in place. The path near the moon keeps its shape, then the ship circles until the station or the landing place is in place.",
+    "Launches when the planet and the moon it passes are both in place. The path near the moon keeps its shape, then the ship circles until the station is in place.",
   "fits-no-rule":
     "Keeps every pass as recorded and aims new arcs between them. Flies every launch with corners of at most 10 degrees and speeds within 1,000 m/s, or the best one of 20 years.",
   "moons-of-jool":
@@ -62,8 +62,11 @@ const LOOP = {
   "moon-to-far-moon":
     "Leaves when the first moon is back in place, on a new path aimed so that the second moon and the stations are in place on arrival.",
   "past-a-far-moon":
-    "Launches when the planet and the moon it passes are both in place, at the moment from which the way down ends at the station or on the landing place.",
+    "Launches when the planet and the moon it passes are both in place, at the moment from which the way down ends at the station.",
 };
+// the same for a way straight down to the ground, for routes and loops
+const PASS_DOWN =
+  "Launches when the planet and the moon it passes are both in place, at the moment from which the way down ends on the landing place. The path near the moon keeps its shape, turned as a whole, and the ship does not circle before it lands.";
 const TILTED = {
   back: "Leaves when the station and the moon stand as in the flight. The whole path is turned to where the moon is now, with a change of plane on the way.",
 };
@@ -115,7 +118,7 @@ function methods(R) {
     return {
       l,
       id,
-      plan: (own(l) && tilt(l) && l.c.k1 ? TILTED.back : (loops() && LOOP[id]) || HOW[id]) + switched(l) + besides(R, l, i),
+      plan: (own(l) && tilt(l) && l.c.k1 ? TILTED.back : id == "past-a-far-moon" && l.Y.g ? PASS_DOWN : (loops() && LOOP[id]) || HOW[id]) + switched(l) + besides(R, l, i),
       ...game(R, l, i, id),
     };
   });

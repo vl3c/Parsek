@@ -238,6 +238,23 @@ Background Resource Processing (Phantomical, MIT, read at 0.3.4; the release mat
 
 **Status:** Supported (owner go 2026-12-28). Unit tests on stand-ins (`BackgroundResourceBridgeTests`) and lane PP-130 on `modded-background`, live-proven 2026-12-28.
 
+## BonVoyage (rovers and boats that drive while you are away)
+
+BonVoyage (net-lisias-ksp, GPL-3.0, read at 1.5.1.4; the release matches the source) drives an unloaded, landed or floating ship, or a kerbal, to a target the player picks. It needs ModuleManager. Parsek reads it by name (`BonVoyageBridge`) and never moves a ship itself.
+
+- **How it drives.** `BonVoyage.Instance.BVControllers` holds one `BVController` per ship with its part module, made at the start of a flight, Space Center or Tracking Station scene and nowhere else. Once per real second it moves each unloaded ship with an order (`active`) along `path`, whose corners stand every `PathFinder.StepSize` = 1000 m, straight in between, and writes the ship's place, `distanceTravelled` and the clock `lastTimeUpdated` into the save. A loaded ship is never moved.
+- **What Parsek records.** Recordings hold loaded ships only, so without help a replay stands where the player left the rover and jumps to where the player found it again. `AwayDriveLog` looks at the controllers once per real second and keeps the start, the path's corners, the stops and the end, about one point per kilometre, in the save node `AWAY_DRIVES` (additive).
+- **Where the drive goes** (`AwayDriveInsert`, at the commit of the next visit; a committed recording is never changed). A visit that starts a recording of its own gets the drive as another recording before it: committed ship, drive, visit. The drive has no Fly or Stash button and no crew end state, and a visit that is dropped leaves the drive in the log. A visit that flies the committed recording on, or a ship of the same flight that drove off in the background, gets the drive into the hole where nothing was sampled.
+- **What it looks like.** The ship stands on the ground at its own height over the terrain, nose along the way, tilted with the slope.
+- **Orders.** An order given, changed or cancelled during a visit leaves no trace in a recording, so it counts as a change of its own and the visit is kept (`SwitchSegmentNoOpClassifier`). The change is kept in the same save node until the visit is committed, so a quickload does not lose it.
+- **Ships Parsek puts back.** The mod makes controllers at a scene's start only, so a ship put back with an order would stand until the next scene. Parsek makes the controller at once (`StartController`, with the mod's own `Create`).
+- **Loads.** The log belongs to the loaded world: a cold load (F9 and every Load menu are cold) takes the save's copy, every other load (a revert, a rewind, a scene change) forgets the points after the loaded world's UT (`LoadStateCategory.AwayDrives`), since the ship drives that stretch again.
+- **A time jump** does not stop a drive: the rover drives through the skipped time, as a ship in orbit flies on.
+- **A route's depot on a drive.** The route waits while the depot stands more than 100 m from its place and goes on when it is back (`RouteBaseGate`, which reads the live ship's place, the one the mod writes; read, not flown with the mod).
+- The mod's option to leave time warp when a ship arrives is its own; Parsek does not touch it.
+
+**Status:** Supported (owner go 2026-12-28). Unit tests on stand-ins (`AwayDriveTests`) and lane PP-131 on `modded-background`, green 2026-12-28 (`2026-12-28_2159`).
+
 ## Physics range mods (PhysicsRangeExtender and the like) - ghost map vessels
 
 A ghost map vessel (the one-part ProtoVessel behind a ghost's stock map icon) is kept unloaded
@@ -799,9 +816,11 @@ Three link sources never dock (`allowCoupling = false`): `KAS.TB60`, `KAS.PCB1` 
 
 Supply routes. A route needs a docking port or a claw, so a stop joined by a docked KAS pipe is refused (`ConnectionProducerClassifier`, kind `Unknown`). Resources pumped through an attached hose are no delivery.
 
-Known gaps. KAS draws its pipes, cables and hoses at run time from the two ends, so a replay shows the two ends and not what joins them. The CH-1 cable hook's model plays its own clip (`Lock`) when it appears and no module drives it, so the real hook ends with its hasp 1.6 cm further in than the replay's (todo KAS-CH1-HASP-POSE).
+Known gaps. A connector that hangs loose from its winch or lies on the ground is not drawn on replays (it has no part at its end), nor is the small ball at the ends of a hose; when the pipe or winch is on a real ship nobody recorded, its parked pipe or connector stays visible beside the drawn one. The CH-1 cable hook's model plays its own clip (`Lock`) when it appears and no module drives it, so the real hook ends with its hasp 1.6 cm further in than the replay's (todo KAS-CH1-HASP-POSE).
 
-**Status:** in-game cells `KasLinks` (4, FLIGHT, each skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23).
+**Status:** in-game cells `KasLinks` (4, FLIGHT, each skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23). Its links on replays: built 2026-12-28, in-game cells `GhostKasLinks` (4), lane PP-118 (green 2026-12-28).
+
+**On replays** (`docs/parsek-flight-recorder-design.md` 4.17). `KasRead` reads each link its mod draws, from the source module's `isLinked`, `linkTarget` and `linkRenderer.isStarted`; `KasLinkVisual` draws it from the prefab of the source part. A telescopic pipe is a copy of the `srcPartJoint` tree in the part's model, posed like `KASRendererTelescopicPipe.UpdateLinkLengthAndOrientation`; a cable or hose is a straight tube with a copy of the connector, posed like `KASRendererPipe` (KAS keeps those straight too, slack or not). `KASRendererBezierPipe` is in no part of KAS 1.12 and would be drawn straight.
 
 ## Flexible Docking - docking tubes that bend to the other port
 Todo FLEXIBLE-DOCKING-TUBE, version 8.0.1.1 (DMagic, now linuxgurugamer, MIT, needs ModuleManager), read in full 2026-12-28 from its source. Three parts (0.625, 1.25 and 2.5 m) with one module, `FlexoTube`, a subclass of stock's `ModuleDockingNode`. Stock's docking events and Parsek's dock recording see it as a docking port.
@@ -824,26 +843,27 @@ Todo FLEXIBLE-DOCKING-TUBE, version 8.0.1.1 (DMagic, now linuxgurugamer, MIT, ne
 **Status:** xUnit (`FlexoTubeTests`). In-game cells `FlexoTube` (2, FLIGHT, each skips without the mod) pass in lane PP-126 on `modded-parts` (run `2026-12-28_2123`), which also photographs the parts beside their ghosts. In the picture comparison, report only, all meshes pair and `dmFlexoTubeJr` passes, `dmFlexoTubeSr` warns (`event:color-blob-px:side-b=249`) and `dmFlexoTube` fails (`start:color-blob-px:side-a=377`). On `dmFlexoTube` the length, folds and end rings look the same and the shade differs slightly; the cause was not traced.
 
 ## KSP Tethers - EVA lines and cables between ships
-KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are not drawn on replays (todo KSP-TETHERS-NOT-ON-REPLAYS). Not flown.
+KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are recorded and drawn on replays (`docs/parsek-flight-recorder-design.md` 4.17, todo KSP-TETHERS-NOT-ON-REPLAYS).
 
-A kerbal gets a reel on the backpack. It clips to a part or another kerbal, by itself when he steps out of a hatch in space (on by default), and his end can be clipped to a second ship, which leaves a cable between two parts. A cable can also be strung in the editor.
+A kerbal gets a reel on the backpack. It clips to a part or another kerbal with Y (once to aim and click, twice for the nearest part), and his end can be clipped to a second ship, which leaves a cable between two parts. A cable can also be strung in the editor.
 
 | What happens in the game | What KSP and Parsek see |
 | --- | --- |
 | A line or cable holds | a joint between the two bodies (a force with Principia), only when it is taut. No `Part.Couple`, no dock event, still two ships. The pull is in the recorded paths, so both ends move right on a replay |
-| Its look | a rope worked out frame by frame and drawn as a tube. Nothing of it is in a part's model, so the replay shows both ends and nothing between them |
+| Its look | a rope worked out frame by frame and drawn as a tube. Nothing of it is in a part's model, so Parsek records its ends and length and draws a curve of its own between the ghosts, with the mod's materials; the mod's rope needs colliders and every frame before it |
 | Its save data | a kerbal's line in his own part module (`ModuleKerbalTether`: the other part by `persistentId` and `flightID`, the clip point, the length); cables in the mod's scenario module (`TetherScenario`, one `CABLE` node each) |
 | Time warp, a ship on rails | the joint is taken off and put back afterwards, starting at the distance the ends then have |
 
-- **Replayed ships are left alone.** The mod clips to real `Part`s only. A ghost has no part and no collider, so it cannot be clipped to, pulled or draped over. The auto clip listens to stock's `onCrewOnEva`, which a replay never fires.
+- **Replayed ships are left alone.** The mod clips to real `Part`s only. A ghost has no part and no collider, so it cannot be clipped to, pulled or draped over. The auto clip (below) listens to stock's `onCrewOnEva`, which a replay never fires.
+- **Its automatic clip does nothing in KSP 1.12.5.** The mod means to clip a line by itself to a kerbal who leaves a hatch in space (on by default). `TetherFlightAddon.Start` adds a static method to `GameEvents.onCrewOnEva`, and stock's `EventData<T>.EvtDelegate` constructor reads `evt.Target.GetType()` (decompiled), which is null for a static method: a `NullReferenceException` in the log at every flight scene, and no line. Seen in the game 2026-12-28 (run `2026-12-28_1825`), not a Parsek fault. The player clips by hand.
 - **Rewind and Re-Fly.** The cables are those of the save it goes back to. The mod drops a cable between ships within 5 seconds, without a message, once the part at one end exists nowhere (a ship Parsek took out of that save). A kerbal's line lets go after 20 seconds, with a message.
 - **A ship or kerbal Parsek puts back at the end of its recording normally comes without its cable.** The parts get new ids (`VesselSpawner.RegenerateVesselIdentity`; a ship carried over a rewind, or a real ship a recording had taken over (`VesselGhoster`), keeps its ids), so the kerbal's line finds no part and lets go. A cable between ships is in the mod's own save node, not with the ship. A cable strung in the editor is not strung again either (`cableMade` is saved as true).
 - **Rare fault, the wrong ship.** The mod knows a part by its `persistentId`, which a new launch of the same craft can carry again. A line or cable still looking for its old part then takes the new ship's. It comes free by itself when the two are much further apart than its length.
-- **The Y key.** Both mods use Y by default. On EVA one press starts the clip and also opens or closes the Parsek windows. Either key can be changed (stock Input settings, or the mod's Keys tab).
+- **The Y key.** Both mods use Y by default. On EVA the press is the mod's and the Parsek windows stay as they are (`ModSharedKeys`); the toolbar button still opens them. Either key can be changed (stock Input settings, or the mod's Keys tab). FreeIva's Y (out of and into a seat) is kept the same way in the cabin view.
 - **Supplies.** The line tops up the suit's electric charge and life support and takes waste back; a cable between ships shares supplies only when switched on. Money and the timeline are not touched. As with a KAS hose, what flows through a cable is no supply route delivery.
 - **Safety.** The source has no network access, starts no program and writes one file, its own settings in `GameData/KSPTethers/PluginData`. The release zip has the SHA-256 CKAN lists, and its DLL is the one in the repository. That DLL was not compared with a build of the source; its texts and names match the source.
 
-**Status:** read from the source only, nothing built.
+**Status:** built 2026-12-28. Install `modded-parts`, in-game category `GhostCables`, lane PP-117 (green 2026-12-28). Gaps: the replayed rope goes through a hull the real one lay over, a released line does not reel in, none is drawn in the Space Center view, and a ship Parsek puts back comes without its cable.
 
 ## Station Science - labs and long experiments
 Version 2.6.2.1 (CKAN MOARStationScience, linuxgurugamer/StationScience, GPL-3; needs ModuleManager and SpaceTuxLibrary). Parts and results read 2026-12-23; the whole source, the contracts, visits and routes read 2026-12-28. The GitHub download carries the source's files, and its DLL decompiles to the same code as a build of the source. No network access, no file writes, no Harmony patches. SpaceTuxLibrary was not read.
