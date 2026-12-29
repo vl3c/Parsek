@@ -680,8 +680,11 @@ namespace Parsek
             // VesselTerminated row, so the next flight scene does not read the vanished
             // vessel as a spawn death and spawn it again. The pending-tree stamp below cannot
             // reach a committed recording.
+            var crewAboard = new List<string>();
+            foreach (ProtoCrewMember pcm in pv.GetVesselCrew())
+                if (pcm != null) crewAboard.Add(pcm.name);
             LedgerOrchestrator.OnRealVesselTerminated(
-                now, pv.persistentId, launchGuid, identity.DisplayName);
+                now, pv.persistentId, launchGuid, identity.DisplayName, crewAboard);
 
             // A mod's ship list (Haystack) can terminate during a flight: a ship the running
             // flight records gets the same ending there.

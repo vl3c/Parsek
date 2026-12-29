@@ -1330,6 +1330,38 @@ namespace Parsek
         /// </summary>
         public uint RecoveredVesselPid;
 
+        /// <summary>
+        /// On a <see cref="GameActionType.VesselTerminated"/> row: whether stock's crew respawn
+        /// was on when the player terminated the ship, the policy its crew went Missing under
+        /// (decompiled <c>SpaceTracking.OnVesselDeleteConfirm</c>), in
+        /// <see cref="CrewRespawnSeconds"/> the respawn time and in <see cref="LostCrew"/> who was
+        /// aboard. Null on a row written before the stamp, of a ship with nobody aboard and on
+        /// every other type; the crew's hold then ends at the termination. Additive keys, written
+        /// only when set; no schema bump.
+        /// </summary>
+        public bool? CrewRespawns;
+
+        /// <summary>
+        /// The kerbals aboard the terminated ship, pipe-separated, with <see cref="CrewRespawns"/>.
+        /// The owner recording's crew rows also name a kerbal who left in a cabin of his own, or
+        /// the owner of a seat a stand-in flew in: neither went Missing.
+        /// </summary>
+        public string LostCrew;
+
+        /// <summary>Seconds from the termination to the crew's return; NaN without <see cref="CrewRespawns"/>.</summary>
+        public double CrewRespawnSeconds = double.NaN;
+
+        internal const string CrewRespawnsKey = "crewRespawn";
+        internal const string CrewRespawnSecondsKey = "crewRespawnSec";
+        internal const string LostCrewKey = "lostCrew";
+
+        /// <summary>Whether <see cref="LostCrew"/> names the kerbal.</summary>
+        internal bool LosesKerbal(string kerbalName)
+        {
+            return !string.IsNullOrEmpty(kerbalName) && !string.IsNullOrEmpty(LostCrew)
+                && Array.IndexOf(LostCrew.Split('|'), kerbalName) >= 0;
+        }
+
         // ---- Lost ship fields (VesselDestroyed) ----
 
         /// <summary>
@@ -1743,8 +1775,18 @@ namespace Parsek
                     SerializeKerbalRecovered(node);
                     break;
                 case GameActionType.VesselRecovered:
+                    SerializeVesselRecovered(node);
+                    break;
                 case GameActionType.VesselTerminated:
                     SerializeVesselRecovered(node);
+                    if (CrewRespawns.HasValue)
+                    {
+                        node.AddValue(CrewRespawnsKey, CrewRespawns.Value.ToString());
+                        if (!double.IsNaN(CrewRespawnSeconds))
+                            node.AddValue(CrewRespawnSecondsKey, CrewRespawnSeconds.ToString("R", IC));
+                        if (!string.IsNullOrEmpty(LostCrew))
+                            node.AddValue(LostCrewKey, LostCrew);
+                    }
                     break;
                 case GameActionType.VesselDestroyed:
                     SerializeVesselRecovered(node);
@@ -1950,8 +1992,17 @@ namespace Parsek
                     DeserializeKerbalRecovered(node, a);
                     break;
                 case GameActionType.VesselRecovered:
+                    DeserializeVesselRecovered(node, a);
+                    break;
                 case GameActionType.VesselTerminated:
                     DeserializeVesselRecovered(node, a);
+                    if (bool.TryParse(node.GetValue(CrewRespawnsKey), out bool crewRespawns))
+                    {
+                        a.CrewRespawns = crewRespawns;
+                        if (double.TryParse(node.GetValue(CrewRespawnSecondsKey), NumberStyles.Float, IC, out double respawnSeconds))
+                            a.CrewRespawnSeconds = respawnSeconds;
+                        a.LostCrew = node.GetValue(LostCrewKey);
+                    }
                     break;
                 case GameActionType.VesselDestroyed:
                     DeserializeVesselRecovered(node, a);
