@@ -2651,7 +2651,7 @@ Fix idea: where a part ends on a sample of another body and an orbit of the laun
 
 ---
 
-## ~~MP-RIVAL-CONTINUATION-COAST: a rival's ship is gone for a moment between two pieces of its flight~~ [BUILT 2026-12-29, not flown; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
+## ~~MP-RIVAL-CONTINUATION-COAST: a rival's ship is gone for a moment between two pieces of its flight~~ [BUILT 2026-12-29, flown green (RACE-60); found joining main 1.0.7 into `multiplayer`, 2026-12-27]
 
 A flight whose recording is in pieces can have time between two of them that nobody recorded. The player's own ship coasts on its
 orbit up to the next piece, stands on the ground for as long as it lasts, and stands anywhere else for up to 5 seconds
@@ -2669,7 +2669,7 @@ No pause is seen where a piece in between cannot be played here. Not told: a sta
 sample at its end, and after a piece that was committed as destroyed and flown on. Not in a looped flight, whose launches are told
 by their owner's game. Proof: `RivalPausesTests`; in the game the lane `RACE-60`: on its first flight both pauses were drawn in every
 frame and both next pieces took over, and it was red on another fault, SEAM-FIRST-FRAME-HELD-BACK. Its second flight (`2026-12-29_0640`) saw the
-same without that fault, and was red on a step the lane did not have; the next flight is owed.
+same without that fault, and was red on a step the lane did not have. Its third (`2026-12-29_1428`) is green: no blank frame, both jumps 0.00 m.
 
 ---
 
@@ -2684,7 +2684,7 @@ ghosts as well, up to 0.02 s of flight: 40 m in a low orbit, nothing on the grou
 Fix: a ghost that takes over at such a change (`spawnedAtChainSeam`) is drawn at the present. A new ghost keeps the rule, so does debris that was hidden
 on its seed bridge, and so does a later round of a loop: the flag outlives the round, and such a round starts anew. Not changed: a kerbal who leaves a seat
 (`spawnedAtSeatDismount`), whose first frame is held the same way. Proof: `GhostPlaybackEngineTests`, `GhostSeamHandoverTests`; in the game RACE-60, run
-`2026-12-29_0640`: 0.00 m over 2143 frames (that run is red on a step the lane did not have).
+`2026-12-29_0640`: 0.00 m over 2143 frames (that run is red on a step the lane did not have), and green in `2026-12-29_1428`: 0.00 m over 2137 frames.
 
 ---
 
