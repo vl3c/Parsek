@@ -150,8 +150,8 @@ namespace Parsek
                 });
                 return null;
             }
-            StationLap lap = live.Found && planet.HasValue ? StationLap.TryRead(live.Elements, planet.Value, passUT) : null;
-            if (lap == null || lap.MissShare > StationLap.MaxMissShare)
+            StationLap lap = LapAt(read.Meeting, live, planet, passUT);
+            if (lap == null || lap.StretchedShare > StationLap.MaxMissShare)
                 return "no turn of the flight follows the orbit of one";
             ties.Add(new TourTie
             {

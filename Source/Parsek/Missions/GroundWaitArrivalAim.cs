@@ -51,7 +51,7 @@ namespace Parsek
             this.passes = passes;
             this.waitAtTheEdge = waitAtTheEdge;
             bodies = new TurnedBodies(planet.BodyName, null) { Axis = lap.Axis };
-            onlyTurns = lap.MissShare <= StationLap.MaxMissShare ? null : new[] { ReaimPlaybackResolver.NextToNoTurnDeg };
+            onlyTurns = lap.StretchedShare <= StationLap.MaxMissShare ? null : new[] { ReaimPlaybackResolver.NextToNoTurnDeg };
         }
 
         /// <summary>

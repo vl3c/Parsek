@@ -33,6 +33,10 @@ namespace Parsek.Reaim
         /// <summary>The worst miss of a turn, as a share of the distance.</summary>
         internal double MissShare { get; private set; }
 
+        /// <summary><see cref="MissShare"/> without what a push since the recorded flight made of it: that never stops a flight
+        /// (<see cref="Missions.StationOrbitMatch.MostPushMetersPerSecond"/>), and the coast to the station takes it up.</summary>
+        internal double StretchedShare { get; private set; }
+
         private StationLap(double eccentricity, double recordedMean, int direction)
         {
             this.eccentricity = eccentricity;
@@ -44,10 +48,11 @@ namespace Parsek.Reaim
         /// <summary>Reads the station from its live orbit (stored elements); null when that is no closed orbit.
         /// <paramref name="passUT"/> is when it passes the place the flight docked at. The planet's pole is asked first,
         /// and an orbit it does not carry is turned about its own normal, unless <paramref name="aboutThePole"/>: an arrival
-        /// that comes down to the ground can turn no other way. Pure.</summary>
+        /// that comes down to the ground can turn no other way. <paramref name="pushedShare"/> is how much of its
+        /// distance from the planet's centre a push since the recorded flight may account for. Pure.</summary>
         internal static StationLap TryRead(
             in OrbitSegment orbit, in TrajectoryMath.BoundaryFrame.BodyRotation planet, double passUT,
-            bool aboutThePole = false)
+            bool aboutThePole = false, double pushedShare = 0.0)
         {
             if (!(orbit.eccentricity < 1.0) || double.IsNaN(passUT)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, planet.GravParameter, out TwoBodyOrbit path)
@@ -56,12 +61,14 @@ namespace Parsek.Reaim
             double mean = orbit.meanAnomalyAtEpoch + 2.0 * Math.PI * ((passUT - orbit.epoch) / path.Period % 1.0);
             var pole = new StationLap(orbit.eccentricity, mean, Math.Cos(orbit.inclination * Degree) < 0.0 ? -1 : 1);
             pole.MissShare = pole.WorstMissShare(path, passUT, new Vector3d(0.0, 0.0, 1.0));
-            if (aboutThePole || pole.MissShare <= LaunchStation.MaxMissShare)
+            pole.StretchedShare = pole.MissShare - pushedShare;
+            if (aboutThePole || pole.StretchedShare <= LaunchStation.MaxMissShare)
                 return pole;
             Vector3d normal = TrajectoryMath.AxisTurn.OrbitNormal(orbit.inclination, orbit.longitudeOfAscendingNode);
             var own = new StationLap(orbit.eccentricity, mean, 1)
                 { Axis = new LaunchTurnAxis(normal, planet.InitialRotationDeg, 0.0) };
             own.MissShare = own.WorstMissShare(path, passUT, normal);
+            own.StretchedShare = own.MissShare - pushedShare;
             return own;
         }
 
