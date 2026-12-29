@@ -19,7 +19,7 @@ namespace Parsek.Reaim
         internal const double FitsCornerDeg = 10.0;
 
         // What a moon out of reach counts for: such a launch does not fit, and is better than none.
-        private const double OutOfReachDeg = 2.0 * FitsCornerDeg;
+        internal const double OutOfReachDeg = 2.0 * FitsCornerDeg;
 
         /// <summary>The years a loop may wait for a launch that fits, and those of a trip between two planets that line up less
         /// often than once in the first (Jool and Eeloo: every 34 years).</summary>

@@ -503,6 +503,45 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("Clamped altitude for SPLASHED spawn #4 (Lander): 6.0 -> 0"));
         }
 
+        // The deck of the same flight, both ending at the scene change, and the plane put back first.
+        // Red before: it went to the sea level and the deck was put round it.
+        [Theory]
+        [InlineData("due", true)]
+        [InlineData("ended after it", false)]
+        [InlineData("another flight", false)]
+        [InlineData("another ship", false)]
+        [InlineData("sank", false)]
+        [InlineData("given up", false)]
+        [InlineData("put back and gone", false)]
+        [InlineData("flew on", false)]
+        public void FloatingDeckOfTheSameFlight_StillToBePutBack_KeepsTheRecordedHeight(string deck, bool keeps)
+        {
+            SeaWorld(View(CrateGuid, CratePid));
+            Recording plane = OnFloatingDeck(Note());
+            var below = new Recording
+            {
+                RecordingId = "deck", TreeId = plane.TreeId, VesselName = "Deck", VesselPersistentId = DeckPid,
+                RecordedVesselGuid = DeckGuid, ExplicitStartUT = 100, ExplicitEndUT = 200.5,
+                TerminalStateValue = TerminalState.Splashed,
+            };
+            switch (deck)
+            {
+                case "ended after it": below.ExplicitEndUT = 260; break;
+                case "another flight": below.TreeId = "tree-deck"; break;
+                case "another ship": below.RecordedVesselGuid = CrateGuid; break;
+                case "sank": below.TerminalStateValue = TerminalState.Destroyed; break;
+                case "given up": below.SpawnAbandoned = true; break;
+                case "put back and gone": below.VesselSpawned = true; break;
+                case "flew on": below.ChildBranchPointId = "bp"; break;
+            }
+            Commit(below);
+            Assert.Equal(keeps ? 6 : 0, VesselSpawner.ResolveSplashedEndAltitude(
+                plane, "Kerbin", Lat, Lon, 6, -200, 4, "test"));
+            Assert.Contains(logLines, l => l.Contains("Splashed end on a ship") && l.Contains(keeps
+                ? "keepsHeight=True verdict=TouchedShipDue reason=the ship below is put back after this one, rec=deck"
+                : "keepsHeight=False verdict=TouchedShipGone"));
+        }
+
         [Fact]
         public void SplashedWithoutANote_GoesToTheSeaAndNeverReadsTheWorld()
         {
@@ -586,6 +625,17 @@ namespace Parsek.Tests
                 && r.AppliesTo(new[] { r.moduleName }) && !string.IsNullOrEmpty(r.stateField));
             Assert.Contains(row.stateField, StandingShipPose.KeysOf(new object(), row.moduleName, new[] { row.moduleName }));
         }
+
+        private sealed class SmokePipeStub
+        {
+            public string animationName = "rise";
+        }
+
+        /// <summary>The smoke of Pathfinder's pipe moves no collider; the pipe does.</summary>
+        [Fact]
+        public void KeysOf_TheSmokePipe_LeavesTheSmokeOut()
+            => Assert.Equal(new[] { "isDeployed" }, StandingShipPose.KeysOf(
+                new SmokePipeStub(), ModPartModuleTable.CoolingTower, new[] { ModPartModuleTable.CoolingTower }));
 
         // -- What is saved -----------------------------------------------------------
 

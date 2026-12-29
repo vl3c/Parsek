@@ -8,6 +8,12 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **After a rewind a tourist goes home for good when his tour ends again,** instead of staying in
+  the save. (TOURIST-LEFT-AFTER-REWOUND-TOUR)
+- **After a rewind the crew of a ship you terminated stays away as long as the first time,** or for
+  good with crew respawn off. (TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND)
+- **KRASH is supported:** a practice flight stays off your timeline, and only what KRASH charges
+  for it stays in your career. (KRASH-PRACTICE-JOINS-THE-TIMELINE)
 - **Losket is supported:** replayed ships get scorched, sooty and dusty along the flight as the real
   ones did, also in flights you recorded earlier with it. (LOSKET-MARKS-ON-REPLAYS)
 - **Procedural Tiled Heatshield is supported:** replayed ships wear their heat shield tiles, which
@@ -16,8 +22,12 @@ Not released yet.
   flights, and a kerbal put back keeps the line. Y is the mod's on EVA. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **KAS links are drawn on replays:** pipes, winch cables and hoses between two ships, or to the
   kerbal who carries the connector. New flights only. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **With Kerbal OverEngineering, replayed ships keep the paint of their stock parts.** The mod
+  itself is not tested with Parsek. (KOE-STRIPS-GHOST-PART-TEXTURES)
 - **With FreeIva, Y in the cabin view no longer opens the Parsek windows** as well as leaving the
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **On replays an engine's flame and smoke fade out when it stops,** as on the real ship, instead of
+  vanishing at once. RCS puffs too. (GHOST-FLAME-GONE-AT-ENGINE-STOP)
 - **After high warp or a load every looped and supply ship on its way is drawn again,** not only the
   one that left last. (LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP)
 - **Struts and fuel lines keep their base on replays** when the ship at their other end leaves.
@@ -52,20 +62,32 @@ Not released yet.
   same on replays. (PASIPHAE-AVALANCHE)
 - **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
   (STERLING-AND-SMALL-PACKS)
+- **A supply route past several planets no longer delivers a run that never flew** while its next
+  launches are still being worked out. (ROUTE-PAID-WHILE-ITS-LAUNCHES-ARE-SEARCHED)
+- **Supply routes deliver every resource you can pump by hand,** also a mod's that does not flow by
+  itself. (ROUTE-REFUSES-CARGO-STOCK-MOVES)
 - **Supply routes no longer count a mod's heat, stored charge or intake gas as cargo,** just like
   electricity. (STERLING-AND-SMALL-PACKS)
 - **USI's Orion and Medusa nuclear pulse engines flash and shake on replays,** with every charge
   they throw. (USI-PULSE-ENGINES-NO-BLASTS)
 - **Flexible Docking's tubes move on replays:** out, bent to the other port while docked, and back.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
+- **Replays show the skins and paint of Textures Unlimited,** also in recordings you made before;
+  paint you change in flight, as with Lazy Painter, in new ones. (TEXTURES-UNLIMITED-SUPPORT)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
   and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
+- **MOLE, Pathfinder and Psi Wedge laboratories no longer pay twice after a rewind,** nor for the
+  time a Parsek time jump skips. (WILD-BLUE-LAB-SCIENCE-TWICE)
 - **V shows a replay through the eyes of each kerbal**, in Watch and Rewatch. The view stays with
   them from cabin to cabin, on EVA, in an outside seat and back aboard. (KERBAL-EYES-OUTSIDE)
 - **BonVoyage is supported:** replays show the drives your rovers made while you were away, once you
   have visited them again. (BONVOYAGE-DRIVES-NOT-RECORDED)
 - **After a rewind, a ship that stood on another ship is back on top of it,** if that one is still
   there and has not moved. New flights only. (SHIP-STANDING-ON-A-SHIP-MOVED-OFF)
+- **After a Re-Fly the replay keeps the dropped ship's first half second,** which was sometimes
+  missing. (REFLY-CUT-REFUSED-JUST-AFTER-THE-SEPARATION)
+- **Launch clamps and debris that KSP cleans up at the Space Center are paid for once,** however
+  often you Re-Fly or rewind. (REFLY-PAYS-CLEANED-UP-DEBRIS-TWICE)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **New flights in larger systems and planet packs are cut into recordings at the right places,** as
@@ -80,6 +102,8 @@ Not released yet.
   rotors turn at their speed. (INFERNAL-ROBOTICS-CONNECTION-PACKS)
 - **Supply routes accept docks made with its latching arm ends and berthing rings.**
   (INFERNAL-ROBOTICS-CONNECTION-PACKS)
+- **MOLE, Pathfinder and Mk-33 look right on replays:** workshops, variants, logo panels, lamps,
+  the landing and brake lights, and the smoke pipe. (WILD-BLUE-LOOKS-ON-REPLAYS)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 - **Starship Expansion Project and its launch tower move on replays:** flaps, tower arms, the whole
@@ -96,6 +120,14 @@ Not released yet.
   is back. It used to deliver to an empty spot. (ROUTE-SERVES-A-BASE-DRIVEN-AWAY)
 - **A replayed ship no longer steps back for one frame where one recording ends and the next
   begins,** up to 40 m in low orbit when you fly close beside it. (SEAM-FIRST-FRAME-HELD-BACK)
+- **A ship that undocks in orbit is on the replay from the undock on.** One lander came 16 seconds
+  late, also in flights you already have. (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
+- **Cabin lights you switch on another ship nearby are on the replay too,** not only those of the
+  ship you fly. New flights only. (CABIN-LIGHTS-OF-THE-OTHER-SHIP)
+- **With an orbit decay mod, the ship you fly sinks on the replay as it did during time warp.** New
+  flights only. (FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT)
+- **In a Mission Rewatch the camera keeps its view when a switch to another ship fails.**
+  (REWATCH-SWITCH-TO-COASTING-PROBE-FAILS)
 - **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
   after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
 - **A supply route that was running switches itself back on after a Re-Fly** to before you made it,
@@ -118,6 +150,8 @@ Not released yet.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way
   out, and Ike on the way past Duna or down to it. (LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT)
+- **A looped or supply ship that stops at the Mun or Minmus on its way to another planet waits**
+  there for its window and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **Supply routes fly like loops here too: they meet Ike at Duna and make a big burn far from any
   planet.** A ship under way at the update keeps its path. (ROUTES-KEEP-RULES-OF-1-0-6)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.
@@ -214,8 +248,10 @@ Not released yet.
   station it left. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
 - **A supply ship that comes a few seconds late to its last dock now reaches the port** when its way
   in is long enough to make that up. (LOOP-BACK-TO-THE-SAME-STATION)
-- **A supply ship on its way between two moons no longer jumps** when you move a station there: it
-  flies on along its path. (ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION)
+- **A supply ship on its way no longer jumps** when you move a station of a moon it flies between,
+  or the one it left for another planet. (ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION)
+- **The arrival shown for a supply route to another planet is the ship's real one,** also with waits
+  or cut laps on the way. (ROUTE-ARRIVAL-LEFT-OUT-LAPS)
 - **A ghost in orbit no longer stands still for the last seconds of its recording.**
   (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **A landed ghost near you stays on the ground until its flight goes on,** however long the pause
@@ -298,6 +334,8 @@ Not released yet.
   transition mods do. (REWATCH-HELD-SCENE-LOAD)
 - **Seamless is supported:** its camera moves stay, except where Parsek asks or reloads at once:
   Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
+- **Orbital Material Science is supported:** the platform and robot arm of its MEP-825 lab move on
+  replays, jams and repairs too. (NEOS-PLATFORM-NOT-ON-REPLAYS)
 
 ## 1.0.6
 

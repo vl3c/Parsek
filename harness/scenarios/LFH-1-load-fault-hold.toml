@@ -3,7 +3,7 @@ id = "LFH-1-load-fault-hold"
 # TIER = operator. LIVE-PROVEN 2026-12-05_1433 (PASS attempt 1, 87 s, mismatches=0) on its first
 # flight, DLL built from e543063b4 (branch `claude/project-thread-inommr`), stock-minimal copy
 # lease. Owed: the operator -> daily promotion call (PPB-3's cheap shape), a
-# `flight_efficiency.py` check, and arming the report-only structure block.
+# `flight_efficiency.py` check.
 tier = "operator"
 #
 # WHAT THIS SPEC IS FOR (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER, PR #3045). A Cold
@@ -136,14 +136,17 @@ forbidden = [
   "\\[Ledger\\] [^\\n]*held verbatim \\([0-9]+ row\\(s\\)\\), nothing loaded from it",
 ]
 
-# Report-only reading of the produced save (the final, normal save after the retry): the
+# The produced save (the final, normal save after the retry): the
 # fixture's one committed tree of two recordings, and no rewind rows.
 [expectations.rewind]
+gating        = true  # with the block below
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
+# ARMED 2026-12-29 (todo LANE-REVIEW-LEFTOVERS) off `2026-12-27_0022` and `2026-12-27_0429`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 trees          = { min = 1, max = 1 }
 recordings     = { min = 3, max = 3 }

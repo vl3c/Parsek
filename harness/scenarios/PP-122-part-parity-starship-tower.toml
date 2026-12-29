@@ -27,8 +27,8 @@ tier = "operator"
 # one.
 #
 # GATES. The instrument gates (controls, press, completeness, the Python recompute) gate. The
-# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The log
+# part verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a fail
+# that is not on it, or that grew, reds the lane. The log
 # pins, per label: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line;
 # the `motion cases:` and `state cases:` lines, one tower piece that reached its pose with its
 # event written, and no `[Parsek][ERROR]`.
@@ -45,7 +45,7 @@ tier = "operator"
 # press, and two pictures compared a real piece one frame past its target with a replay that stands
 # at it. The check handles both now (design-part-ghost-parity.md D.13).
 # LIVE-PROVEN 2026-12-29_0903 on 82f71fe4e, 214 s, all 13 cases pass.
-description = "LIVE-PROVEN 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Launch Expansion on modded-starship: the launch tower's trolley, arms, pushers and stabilizers moved for real in LKO and photographed live beside their Parsek ghosts, then their end poses, in one source-filtered PartParitySweep step each, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), and the ModPartPoses batch."
+description = "LIVE-PROVEN 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Launch Expansion on modded-starship: the launch tower's trolley, arms, pushers and stabilizers moved for real in LKO and photographed live beside their Parsek ghosts, then their end poses, in one source-filtered PartParitySweep step each, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list), and the ModPartPoses batch."
 instanceProfile = "modded-starship"
 tags = ["part-parity", "ghost-visual", "modded-starship", "PP-122"]
 
@@ -88,8 +88,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

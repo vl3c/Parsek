@@ -259,6 +259,7 @@ namespace Parsek.Tests.LoopRules
 
             AddExamples();
             AddTours();
+            AddByWayOfAMoon();
         }
     }
 }

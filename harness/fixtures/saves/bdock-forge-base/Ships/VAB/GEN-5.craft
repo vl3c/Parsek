@@ -1,8 +1,8 @@
 ship = GEN-5
 version = 1.12.5
-description = Made by KSP Ship Generator. Mission: Low Kerbin orbit and back (1 kerbal). Total delta-v 5820 m/s (vacuum), launch TWR 2.43. Mass 48.2 t, 48 parts.
+description = Made by KSP Ship Generator. Mission: Low Kerbin orbit and back (1 kerbal). Total delta-v 5758 m/s (vacuum), launch TWR 2.41. Mass 48.6 t, 48 parts.
 type = VAB
-size = 4.078,18.6425,4.078
+size = 4.078,17.387588,4.078
 steamPublishedFileId = 0
 persistentId = 1160130428
 rot = 0,0,0,1
@@ -113,9 +113,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = octans.les.s0.1_4293073650
+	link = LaunchEscapeSystem_4293073650
 	attN = top,andromeda.crew.s1.2_4293073648_0|-0.1875|0_0|1|0_0|-0.1875|0_0|1|0
-	attN = bottom,octans.les.s0.1_4293073650_0|-0.225|0_0|-1|0_0|-0.225|0_0|-1|0
+	attN = bottom,LaunchEscapeSystem_4293073650_0|-0.225|0_0|-1|0_0|-0.225|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -128,12 +128,12 @@ PART
 }
 PART
 {
-	part = octans.les.s0.1_4293073650
+	part = LaunchEscapeSystem_4293073650
 	partName = Part
 	persistentId = 197923901
-	pos = 0,17.2425,0
+	pos = 0,16.615044,0
 	attPos = 0,0,0
-	attPos0 = 0,-2.225,0
+	attPos0 = 0,-1.597544,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = -1,0,0,0
@@ -152,7 +152,7 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	attN = bottom,lk.v2.fuselage.s0.1_4293073649_0|-2|0_0|-1|0_0|-2|0_0|-1|0
+	attN = bottom,lk.v2.fuselage.s0.1_4293073649_0|-1.372544|0_0|-1|0_0|-1.372544|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -700,6 +700,22 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModuleEnginesFX
+		isEnabled = True
+		thrustPercentage = 99
+		stagingEnabled = True
+		EVENTS
+		{
+		}
+		ACTIONS
+		{
+		}
+		UPGRADESAPPLIED
+		{
+		}
+	}
 }
 PART
 {
@@ -1167,7 +1183,7 @@ PART
 	{
 		name = ModuleEnginesFX
 		isEnabled = True
-		thrustPercentage = 62.5
+		thrustPercentage = 63.5
 		stagingEnabled = True
 		EVENTS
 		{
@@ -1486,7 +1502,7 @@ PART
 	{
 		name = ModuleEnginesFX
 		isEnabled = True
-		thrustPercentage = 62.5
+		thrustPercentage = 63.5
 		stagingEnabled = True
 		EVENTS
 		{
@@ -1805,7 +1821,7 @@ PART
 	{
 		name = ModuleEnginesFX
 		isEnabled = True
-		thrustPercentage = 62.5
+		thrustPercentage = 63.5
 		stagingEnabled = True
 		EVENTS
 		{
@@ -2124,7 +2140,7 @@ PART
 	{
 		name = ModuleEnginesFX
 		isEnabled = True
-		thrustPercentage = 62.5
+		thrustPercentage = 63.5
 		stagingEnabled = True
 		EVENTS
 		{

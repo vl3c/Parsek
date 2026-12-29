@@ -20,21 +20,12 @@ namespace Parsek
         /// <param name="sets">The tracking set collections to populate.</param>
         /// <param name="cachedEngines">Pre-cached engine module list (may be null).</param>
         /// <param name="cachedRcsModules">Pre-cached RCS module list (may be null).</param>
-        /// <param name="seedColorChangerLights">If true, also seeds ColorChanger-based cabin lights
-        /// (FlightRecorder polls these; BackgroundRecorder does not). This flag is about
-        /// TRANSITION events only: since M1 the ghost's initial cabin-light state rides the
-        /// snapshot (GhostVisualBuilder.TryParseSnapshotPartBaseline reads
-        /// ModuleColorChanger.animState, and background split children capture their own
-        /// fresh snapshot), so a false flag no longer means "the ghost spawns dark". Do not
-        /// remove it: it still keeps the background recorder from emitting LightOn/LightOff
-        /// events for a module it does not poll.</param>
         /// <param name="logTag">Log subsystem tag ("Recorder" or "BgRecorder").</param>
         internal static void SeedPartStates(
             Vessel v,
             PartTrackingSets sets,
             List<(Part part, ModuleEngines engine, int moduleIndex)> cachedEngines,
             List<(Part part, ModuleRCS rcs, int moduleIndex)> cachedRcsModules,
-            bool seedColorChangerLights,
             string logTag)
         {
             if (v == null || v.parts == null) return;
@@ -53,7 +44,7 @@ namespace Parsek
                 SeedParachutes(p, sets, logTag);
                 SeedRealChuteCanopies(p, sets, logTag);
                 if (!SeedDeployables(p, sets, logTag)) poselessDeployables++;
-                SeedLights(p, sets, seedColorChangerLights, logTag);
+                SeedLights(p, sets, logTag);
                 SeedGear(p, sets, logTag);
 
                 var cargo = p.FindModuleImplementing<ModuleCargoBay>();
@@ -382,7 +373,7 @@ namespace Parsek
         }
 
         private static void SeedLights(Part p, PartTrackingSets sets,
-            bool seedColorChangerLights, string logTag)
+            string logTag)
         {
             bool hasModuleLight = false;
             var light = p.FindModuleImplementing<ModuleLight>();
@@ -415,7 +406,7 @@ namespace Parsek
             }
 
             // ColorChanger-based cabin lights (only if no ModuleLight to avoid double-counting)
-            if (seedColorChangerLights && !hasModuleLight)
+            if (!hasModuleLight)
             {
                 for (int m = 0; m < p.Modules.Count; m++)
                 {

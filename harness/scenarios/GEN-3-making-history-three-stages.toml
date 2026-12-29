@@ -9,10 +9,10 @@ id = "GEN-3-making-history-three-stages"
 #
 # THE SHIP: 18 parts, 20.1 t: the Mk2 pod on three stages one above the other (Bobcat, Kodiak,
 # Cheetah), no boosters, no escape tower. Making History parts in the main. Delta-v: 992, 1424
-# and 1855 m/s in vacuum; 480 to 700 m/s should be left in orbit. It lies in the host save as
-# `Ships/VAB/GEN-3.craft` and is KEPT, never made again: the tool's answer to a seed hangs on
-# the number of CPU cores and on the part models it finds (seed 11, crew 2, style Saturn V,
-# margin 0.3, escape tower off, engines, tanks and pod from Making History).
+# and 1855 m/s in vacuum; 1037 m/s were left in orbit on its first flight. It lies in the host
+# save as `Ships/VAB/GEN-3.craft` and is KEPT, never made again: the tool's answer to a seed
+# hangs on the number of CPU cores and on the part models it finds (seed 11, crew 2, style
+# Saturn V, margin 0.3, escape tower off, engines, tanks and pod from Making History).
 #
 # WHAT IT PROVES: each of the 18 parts is drawn on the replay (`Ghost built: 18/18`, none
 # without a prefab), the stages the flight dropped are recorded and leave the replay too, and
@@ -31,14 +31,19 @@ id = "GEN-3-making-history-three-stages"
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse: no lane flies this ship, and the ship is
 # the point. (2) the waits are keyed on the replay's start and the flight's own mark. (3) park
 # dwell 30 game s, LABX-1's; 8 s at 1x for the picture. (4) burns at MechJeb's own pace, the
-# replay at up to 10x. (5) no b5 coast. (6) retry `none`. (7) the count window is wide until
-# the first flight. (8) tier operator until a p50 exists. (9) flight_efficiency.py owed. NEVER
-# FLOWN.
+# replay at up to 10x. (5) no b5 coast. (6) retry `none`. (7) the count is the 2026-12-29
+# flight's 4 (two recordings of the ship and two dropped stages) or 5: the second stage is
+# still climbing when its recording ends near 70 km, and is cut in two if it gets past that.
+# (8) tier operator until a p50 exists; that flight took 335 s. (9) of its 336 game s of
+# mission, 305 were the climb and 30 the park dwell; nothing to save. LIVE-PROVEN 2026-12-29
+# (run `2026-12-29_1446`, main f031ecb03a, PASS on this ship's first flight): orbit 107.3 x
+# 92.2 km, 1037 m/s left, crew of two aboard, 18/18 parts on the replay. The pictures show the
+# whole ship in the climb and the same upper stage and pod in orbit as in the real flight.
 # =====================================================================================
 tier = "operator"
 description = "Generated ship 3 of 6: Making History ship of three stages in a line (18 parts) flies to a 100 km orbit under MechJeb, is recorded and committed, and its replay is watched from the pad to the orbit with every part drawn."
 instanceProfile = "stock-minimal"
-tags = ["GEN", "generated-ship", "rewatch", "ghost-visual", "mechjeb", "screenshots"]
+tags = ["GEN", "generated-ship", "rewatch", "ghost-visual", "mechjeb", "screenshots", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-forge-base"
@@ -111,8 +116,9 @@ minSafePeriapsisMeters      = 75000
 allowedAnomalies = []
 
 [expectations.recordings]
-# The ship plus its dropped stages; to be pinned from the first flight.
-count = { min = 2, max = 30 }
+# Measured on the first flight: two recordings of the ship and two dropped stages. 5 if the
+# second stage passes 70 km before its recording ends.
+count = { min = 4, max = 5 }
 
 [expectations.logContracts]
 required = [

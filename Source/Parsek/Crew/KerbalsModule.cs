@@ -183,8 +183,9 @@ namespace Parsek
         /// ledger row, or (<see cref="IsTermination"/>) the closure a
         /// <see cref="GameActionType.VesselTerminated"/> row adds for the crew aboard its owner
         /// recording. A termination ends the hold only: it is never a recovery (no
-        /// <see cref="TryFindRecordedRecoveryInScope"/> match, no reward), and stock's own
-        /// Missing -> respawn handling takes the kerbal from there. Or (<see cref="IsTakenOut"/>)
+        /// <see cref="TryFindRecordedRecoveryInScope"/> match, no reward). The kerbal went Missing
+        /// at it, so a row that names him as aboard (<see cref="GameAction.LosesKerbal"/>) loses him
+        /// until his respawn, or for good with respawn off, as a recorded death does. Or (<see cref="IsTakenOut"/>)
         /// the closure of a kerbal a crew mod took out of the ship alive: he is free once that
         /// recording is over.
         /// </summary>
@@ -195,6 +196,9 @@ namespace Parsek
             public bool IsKscRetirement;
             public bool IsTermination;
             public bool IsTakenOut;
+            /// <summary>The <see cref="GameActionType.VesselTerminated"/> row behind a termination, with
+            /// who was aboard and the respawn policy; null on every other closure.</summary>
+            public GameAction TerminatedRow;
             /// <summary>Ends the hold of <see cref="OwnerRecordingId"/> alone, never another recording's.</summary>
             public bool OwnHoldOnly;
         }

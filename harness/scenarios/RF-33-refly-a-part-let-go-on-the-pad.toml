@@ -1,0 +1,118 @@
+schema = 1
+id = "RF-33-refly-a-part-let-go-on-the-pad"
+# =====================================================================================
+# RF-33: A PART LET GO ON THE PAD STANDS WHERE IT WAS LET GO WHEN YOU FLY IT.
+#
+# In gameplay terms: a ship stands on the pad for some seconds and lets go of a probe stand without
+# starting. The player then re-flies the stand from the split. It should stand on the pad as it did.
+#
+# WHAT MAY BREAK (todo REFLY-PAD-PART-SINKS-DURING-THE-HOLD, read from stock's code, never seen). The
+# rewind point is saved one frame after the split. The pad's deck does not count as ground, so the
+# stand is stored FLYING, with a good orbit because physics had started. Stock keeps a loaded FLYING
+# ship packed for 25 frames (Vessel.PhysicsHoldExpired) and moves it along that orbit: about 1 m down,
+# into the deck. MRW-26 and RF-32 let the stand go in the first second, with no usable orbit, and take
+# the repair instead (Rewind/RewindPointOrbitRepair.cs), so they do not show this.
+#
+# READ AFTER THE FLIGHT: the stand's `alt` and `sit` in the saves rf33-01-loaded and rf33-02-settled
+# against the rewind point's own save. A stand that sank a little without breaking passes the contracts.
+#
+# HOST: cs-career-mun4 and its CS Flea Probe, as RF-32.
+# FAST-LANE CHECKLIST: 1 no host lets a part go on the pad after physics starts. 2 explicit-UT waits
+# only. 3 15 s for physics to settle, 8 s and 10 s to see the stand rest. 4-5 n/a. 6 none. 7 applied
+# where known. 8 operator. 9 owed.
+#
+# STATUS: LIVE-PROVEN 2026-12-29 (`2026-12-29_1628`, 128 s). The stand touches the pad, so it is stored
+# LANDED and loads at exactly the stored height: the fall above does not happen to a part that stands.
+# =====================================================================================
+tier = "operator"
+description = "A part let go on the pad is re-flown: on cs-career-mun4 a CS Flea Probe stands on the pad for 15 s, drops its probe stand without starting and is saved; the stand is re-flown from the split. It is stored with a usable orbit, so the pad repair does not run, and it must come through the load in one piece where it was let go."
+instanceProfile = "stock-tree"
+tags = ["RF-33", "flown", "career", "refly", "refly-merge", "rewind", "launch-pad", "controlled-child",
+        "unfinished-flights", "editor", "kerbin"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+
+  # ---- the ship stands for 15 s, lets the stand go, and is saved ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "185815", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" },      expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185823", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },     label = "h0",            expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rf33-00-first" },                             expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rf33-committed" },                           expect = "OK" },
+
+  # ---- the Re-Fly of the stand ----
+  { cmd = "InvokeRewind",   args = { rp = "${h0.rp0}", slot = "1" },                       expect = "OK", budget = 300 },
+  # THE FLIGHT-READY WAIT (REFLY-LANES-JUMP-BEFORE-FLIGHT-READY, RF-3's order).
+  { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rf33-01-loaded" },                            expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rf33-loaded" },                              expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185830", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "inspect", part = "probeCoreSphere.v2" },    expect = "OK" },
+  { cmd = "PartAction",     args = { button = "inspect", part = "fuelTankSmallFlat" },     expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rf33-02-settled" },                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rf33-settled" },                             expect = "OK" },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "rf33-merged" },                              expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D9  = ["rewind-to-separation", "supersede-relation"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 34, the ship, the stand and the attempt (37 in the first flight).
+count = { min = 37, max = 37 }
+
+[expectations.logContracts]
+required = [
+  # The premise: let go once physics runs, two ships, one point, the stand flown again from it.
+  "RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=1858(?:1[5-9]|2[0-2])\\.[\\s\\S]*?MISSIONMARK label=rf33-committed ut=[\\s\\S]*?Invocation complete: sess=\\S+ rp=\\1 slot=1 activePid=[1-9][0-9]*[\\s\\S]*?MISSIONMARK label=rf33-loaded ut=",
+  # THE CLAIM: both parts of the stand are there after the load, and it is merged.
+  "MISSIONMARK label=rf33-loaded ut=(?:(?!MISSIONMARK label=rf33-settled )[\\s\\S])*?partaction applied button=inspect (?:(?!MISSIONMARK label=rf33-settled )[\\s\\S])*?partaction applied button=inspect ",
+  "MISSIONMARK label=rf33-settled ut=[\\s\\S]*?answermergedialog (?:complete )?choice=merge result=committed[\\s\\S]*?MISSIONMARK label=rf33-merged ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The other case: the stand had no usable orbit and was held in place by the repair.
+  "Re-Fly stored orbit unusable",
+  "had a NaN Orbit and was removed",
+  # Nothing of the stand breaks in the Re-Fly.
+  "(?s)MISSIONMARK label=rf33-committed .*?Exploded!!",
+  "partaction (?:rejected|error)",
+  "invokerewind refused",
+  "warptout refused reason=",
+]
+
+[runtime]
+budgetSeconds = 3600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

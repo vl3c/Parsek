@@ -74,6 +74,11 @@ namespace Parsek
                 ? ModPartStateRead.Off : read;
         }
 
+        /// <summary>The state a recording that starts now begins with
+        /// (<see cref="ModPartModuleRow.stateLagsClip"/>).</summary>
+        internal ModPartStateRead ReadSeedState()
+            => row.stateLagsClip && state != null ? row.Classify(state.ReadText(module)) : ReadState();
+
         /// <summary>Whether one of the panels is still in sight on the part. The module unparents a
         /// panel it throws and switches off the ones of a part that starts without them.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -181,7 +186,7 @@ namespace Parsek
         private static bool HasTableModule(Part p)
         {
             for (int m = 0; p.Modules != null && m < p.Modules.Count; m++)
-                if (p.Modules[m] != null && ModPartModuleTable.Covers(p.Modules[m].moduleName))
+                if (p.Modules[m] != null && ModPartModuleTable.Covers(p.Modules[m].moduleName, p.partInfo?.name))
                     return true;
             return false;
         }
@@ -542,7 +547,7 @@ namespace Parsek
         /// <see cref="ModPartModuleRow.clipSpeedIsState"/> row and names no clip.</summary>
         internal static bool IsOneWay(ModPartModuleRow row, object module)
             => (row.oneWayField != null && ReadsTrue(module, row.oneWayField))
-                || (row.clipSpeedIsState && string.IsNullOrEmpty(ModPartMember.ReadText(module, row.clipField)));
+                || (row.clipSpeedIsState && string.IsNullOrEmpty(DeployClipOf(row, module)));
 
         /// <summary>The second clip the module's deploy plays with its first
         /// (<see cref="ModPartModuleRow.secondClipField"/>); null for none.</summary>
@@ -965,7 +970,7 @@ namespace Parsek
                 if (e.row.family == ModPartStateFamily.Lamp)
                     seeded = ModPartLamps.Check(e, partName, sets.lamps, 0.0);
                 else if (e.row.family != ModPartStateFamily.HeatGlow)
-                    seeded = CheckState(e.row, e.ReadState(), p.persistentId, e.moduleIndex, partName, sets, 0.0);
+                    seeded = CheckState(e.row, e.ReadSeedState(), p.persistentId, e.moduleIndex, partName, sets, 0.0);
                 else if (TryReadGlow(e.module, out float glow))
                     seeded = FlightRecorder.CheckAnimateHeatTransition(
                         FlightRecorder.EncodeEngineKey(p.persistentId, e.moduleIndex), p.persistentId, partName,

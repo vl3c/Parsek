@@ -1,0 +1,37 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-stations",
+  "labels": {
+    "pp62": {
+      "runs": ["2026-12-25_0230_PP-62-part-parity-stations-stowed", "2026-12-26_1218_PP-62-part-parity-stations-stowed"],
+      "writtenUtc": "2026-12-29T15:12:50Z",
+      "cases": 768,
+      "notRun": [],
+      "judged": {},
+      "why": {
+        "usradialtanks*": "the mod's food and water tanks stand inside its oxygen tank; which label wins a pixel is chance"
+      },
+      "fails": {
+        "usradialtanks--default--82a3b262": {"color-blob": 3.4}
+      }
+    },
+    "pp63": {
+      "runs": ["2026-12-25_0204_PP-63-part-parity-stations-states", "2026-12-25_0304_PP-63-part-parity-stations-states"],
+      "writtenUtc": "2026-12-29T15:12:50Z",
+      "cases": 135,
+      "notRun": ["usdoubleprobecore--default--deployed--67124ef2", "ussingleprobecore--default--deployed--c934dc4f"],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp64": {
+      "runs": ["2026-12-25_0412_PP-64-part-parity-stations-motion", "2026-12-25_0516_PP-64-part-parity-stations-motion"],
+      "writtenUtc": "2026-12-29T15:12:50Z",
+      "cases": 98,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    }
+  }
+}

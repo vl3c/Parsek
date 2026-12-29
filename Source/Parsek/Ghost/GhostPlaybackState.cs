@@ -198,6 +198,8 @@ namespace Parsek
         // S3: gimbals / control surfaces / sun-tracking pivots discovered at build time. Null when
         // the craft carries none, which is the common case and costs one null check per frame.
         internal SynthesizedMotionGhostInfos synthesizedMotionInfos;
+        // The parts painted during the flight, each made at its first repaint; null for none.
+        internal Dictionary<uint, GhostRepaintInfo> repaints;
         // S3 attitude derivative. The ghost's APPLIED world rotation on the previous synthesis
         // frame, and the UT it was applied at. Deliberately the applied TRANSFORM and never a
         // TrajectoryPoint.rotation read out of a flat Points list: in a RELATIVE track section that
@@ -247,6 +249,11 @@ namespace Parsek
         /// thrust starts consumed in one walk puff once (GhostPlaybackLogic.TryClaimEvaJetpackPuffBurst).
         /// </summary>
         internal double evaJetpackPuffBurstWalkUT = double.NaN;
+        /// <summary>
+        /// Playback UT of the last part-event walk since an engine or thruster stopped and left its
+        /// particles to fade (GhostPlaybackLogic.KeepOrClearStoppedFx); NaN when nothing was left.
+        /// </summary>
+        internal double stoppedFxFadeUT = double.NaN;
         public Dictionary<uint, HeatGhostInfo> heatInfos;
         // Every heat info's nozzle glows, flat; null when the ghost has none.
         internal List<NozzleGlowInfo> nozzleGlows;
@@ -456,6 +463,7 @@ namespace Parsek
             wheelDamageInfos = null;
             activeDeployableTransitions = null;
             synthesizedMotionInfos = null;
+            repaints = null;
             prevSynthRotation = Quaternion.identity;
             prevSynthUT = double.NaN;
             smoothedAngularVelocity = Vector3.zero;
@@ -473,6 +481,7 @@ namespace Parsek
             evaJetpackPlumeInfo = null;
             evaJetpackPlumeUnavailable = false;
             evaJetpackPuffBurstWalkUT = double.NaN;
+            stoppedFxFadeUT = double.NaN;
             evaJetpackDeployed = false;
             evaJetpackThrusting = false;
             evaRagdoll = false;

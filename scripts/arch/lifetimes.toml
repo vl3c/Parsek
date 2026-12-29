@@ -285,6 +285,7 @@ offTimelineEntryRecordings = "process: the committed recording count the telepor
 offTimelineEntryTrees = "process: the committed tree count the teleport entry reload left the timeline with, compared and reset by the Cold return load"
 offTimelineEntryLedgerActions = "process: the ledger row count the teleport entry reload left the timeline with, compared and reset by the Cold return load"
 offTimelineReturnCheckPending = "load-transition: armed by the OnLoad that returns to the timeline and consumed by that same load's finally"
+offTimelineReturnCheckSkipsLedger = "load-transition: set and consumed with offTimelineReturnCheckPending; the return from a practice flight does not compare ledger rows"
 onLoadInProgress = "scoped: OnLoad's own in-progress flag"
 PersistentSavePathOverrideForTesting = "test-hook"
 s_instance = "scene: the live scenario instance"
@@ -763,6 +764,11 @@ reason = "generated asteroid / comet ghost meshes keyed on part, prefab URL, see
 name = "Parsek.ProceduralPartCopy"
 default = "process"
 reason = "hidden copies of procedural parts, each a pure function of its key (part and saved shape fields), capped at MaxCopies, and the pose cache names of those copies"
+
+[[type]]
+name = "Parsek.GhostPaintStore"
+default = "process"
+reason = "the materials of painted parts, one set per look, each a pure function of its key (part prefab and the saved skin and colours), capped at MaxLooks"
 
 [[type]]
 name = "Parsek.GhostDecalCopies"
@@ -1338,6 +1344,7 @@ waterfallPlumePlanCache = "process: the Waterfall plume plan per part name and s
 waterfallTemplateCache = "process: Waterfall's shared template node per templateName, looked up once in the config database, cleared with ClearAnimateHeatCache"
 waterfallModelCache = "process: the Waterfall effect model prefab per path, looked up once in the model database, cleared with ClearAnimateHeatCache"
 laterNamesakesCache = "process: per part model the transforms whose name an earlier one has, prefab-derived, cleared with ClearAnimateHeatCache"
+namesakeMaterialsCache = "process: per part model the renderers whose material a variant replaces by its first namesake, prefab-derived, cleared with ClearAnimateHeatCache"
 waterfallShaderLookup = "process: reflection cache of Waterfall's ShaderLoader.GetShader"
 waterfallShaderLookupResolved = "process: resolve-once latch for that reflection cache"
 
@@ -1516,6 +1523,11 @@ default = "scoped"
 reason = "open while stock's Strategy.Activate or Deactivate runs, closed by the patch's Postfix and Finalizer"
 
 [[type]]
+name = "Parsek.Patches.KrashCompat"
+default = "process"
+reason = "KRASH's members found by name when the patch is applied; the mod does not change while the game runs"
+
+[[type]]
 name = "Parsek.Patches.StrategiaCompat"
 reason = "Strategia's money scopes; ModMoneyScope holds the open one"
 [type.fields]
@@ -1616,7 +1628,7 @@ targetedVessels = "scene: the vessels targeted this frame, rebuilt on the first 
 [[type]]
 name = "Parsek.OffTimelineMode"
 default = "process"
-reason = "the teleport test mode's off-timeline state (design-teleport-test-mode.md 5): keyed by save folder, set and cleared by OnLoad's off-timeline step and by the main-menu transition; it lives while its game is loaded, across that game's scene changes and loads, like the backup hold"
+reason = "the off-timeline state of the teleport test mode and of a KRASH practice flight, with its cause and the count of its notices (design-teleport-test-mode.md 5 and 14): keyed by save folder, set and cleared by OnLoad's off-timeline step and by the main-menu transition; it lives while its game is loaded, across that game's scene changes and loads, like the backup hold"
 
 [[type]]
 name = "Parsek.CheatTeleportTestMode"
@@ -1826,3 +1838,9 @@ reason = "the answer for the ship Haystack's Go button shows, keyed on the ship 
 name = "Parsek.Patches.HaystackTerminate"
 default = "process"
 reason = "the answer for the ship Haystack's Terminate button shows, keyed as HaystackGo's"
+
+[[type]]
+name = "Parsek.EmptiedPartTextures"
+reason = "which texture belongs in which slot of the part prefabs, for a mod that unloads them"
+[type.fields]
+slotsByPrefab = "process: read once at the first main menu; the prefabs are loaded once with the game"

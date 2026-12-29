@@ -134,6 +134,12 @@ namespace Parsek.TestCommands
         /// (<c>event=</c>): one a mod adds to the part itself or to a module of its own
         /// (DeepFreeze's "Freeze &lt;kerbal&gt;", USI's <c>CryoFreeze</c>).</summary>
         Menu,
+        /// <summary>The Transmit button of a Wild Blue laboratory's results window
+        /// (<c>WBIBasicScienceLab.TransmitResults()</c>, found by name, MOLE 1.31.2 source): it
+        /// sends the science the laboratory holds through the ship's antenna.</summary>
+        WildBlueTransmit,
+        /// <summary>Paints a part with Textures Unlimited's own methods (<see cref="RepaintPress"/>).</summary>
+        Repaint,
     }
 
     /// <summary>One module reading of the target part for the <c>state=</c> answer field: plain
@@ -144,7 +150,7 @@ namespace Parsek.TestCommands
         internal enum ReadingKind
         {
             Converter, Lab, Experiment, AnimationGroup, Radiator, Engine, Servo, Rotor, Chute,
-            Deployable, WheelDamage,
+            Deployable, WheelDamage, WildBlueLab,
         }
 
         internal ReadingKind Kind;
@@ -153,6 +159,7 @@ namespace Parsek.TestCommands
         internal float StoredScience;
         internal float DataStored;
         internal int Count;
+        internal double ClockUT;
 
         internal static PartActionModuleReading Converter(string converterName, bool active)
             => new PartActionModuleReading { Kind = ReadingKind.Converter, Name = converterName, Flag = active };
@@ -206,6 +213,14 @@ namespace Parsek.TestCommands
         /// <c>breakwheel</c> press only.</summary>
         internal static PartActionModuleReading WheelDamage(bool damaged)
             => new PartActionModuleReading { Kind = ReadingKind.WheelDamage, Flag = damaged };
+
+        /// <summary>A Wild Blue laboratory's science waiting to be sent and the UT its running
+        /// cycle counts from.</summary>
+        internal static PartActionModuleReading WildBlueLab(float science, double cycleStartUT)
+            => new PartActionModuleReading
+            {
+                Kind = ReadingKind.WildBlueLab, StoredScience = science, ClockUT = cycleStartUT,
+            };
     }
 
     /// <summary>The warp context of a press, read right after it: the target vessel's
@@ -270,6 +285,10 @@ namespace Parsek.TestCommands
     /// <c>event-arg-unexpected</c>, and an event that is not there or not live
     /// <c>event-unavailable</c>.</para>
     ///
+    /// <para><c>wildbluetransmit</c> calls the method behind the Transmit button of a Wild Blue
+    /// laboratory's results window (<c>TransmitResults</c>; no part-menu event sends it); a part
+    /// without such a laboratory is <c>event-unavailable</c>.</para>
+    ///
     /// <para><b>Packed vessels.</b> Nothing here refuses a PACKED (on-rails) vessel: it is still
     /// loaded and its part modules and events still exist, so a press in rails warp runs the same
     /// KSPEvent a player's PAW click runs then. Stock applies it at once (the converter's
@@ -279,7 +298,7 @@ namespace Parsek.TestCommands
     /// <para><b>Grammar.</b> <c>cmd=PartAction button=undock|decouple|controlfrom|deploy|retract|
     /// startconverter|stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|
     /// activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|
-    /// takedata|collectall|takeall|menu [part=&lt;part name&gt;] [event=&lt;event name&gt;] [converter=&lt;ConverterName&gt;] [all=true] [pid=&lt;persistentId&gt;]
+    /// takedata|collectall|takeall|jettison|wildbluetransmit|menu|repaint [part=&lt;part name&gt;] [event=&lt;event name&gt;] [converter=&lt;ConverterName&gt;] [all=true] [pid=&lt;persistentId&gt;]
     /// [partPid=&lt;part persistentId&gt;] [resource=&lt;resource name&gt;] [amount=&lt;units&gt;]
     /// [expectSnapshot=true|false rec=&lt;recordingId&gt; tolerance=&lt;abs&gt;]</c>. The three snapshot
     /// args are for <c>inspect</c> only (<c>snapshot-arg-unexpected</c> elsewhere, and for
@@ -467,6 +486,8 @@ namespace Parsek.TestCommands
         internal const string TakeAllToken = "takeall";
         internal const string JettisonToken = "jettison";
         internal const string MenuToken = "menu";
+        internal const string WildBlueTransmitToken = "wildbluetransmit";
+        internal const string RepaintToken = "repaint";
 
         /// <summary>The <c>event=</c> of every takedata (the experiment's EVA "Take Data") and of
         /// every takeall (the container's, the same event name).</summary>
@@ -524,7 +545,7 @@ namespace Parsek.TestCommands
             LabTransmitToken, InspectToken, RadiatorOnToken, RadiatorOffToken, ActivateToken,
             ExplodeToken, ChuteToken, RunTestToken, TransferToken, ServoMaxToken, ServoMinToken,
             RotorOnToken, RotorOffToken, RotorBrakeToken, BreakPanelToken, BreakWheelToken,
-            TakeDataToken, CollectAllToken, TakeAllToken, JettisonToken, MenuToken,
+            TakeDataToken, CollectAllToken, TakeAllToken, JettisonToken, WildBlueTransmitToken, MenuToken, RepaintToken,
         };
 
         /// <summary>The <c>event=</c> of every labprocess: the results dialog page's own lab
@@ -708,6 +729,8 @@ namespace Parsek.TestCommands
                 case TakeAllToken: kind = PartActionKind.TakeAll; return null;
                 case JettisonToken: kind = PartActionKind.Jettison; return null;
                 case MenuToken: kind = PartActionKind.Menu; return null;
+                case WildBlueTransmitToken: kind = PartActionKind.WildBlueTransmit; return null;
+                case RepaintToken: kind = PartActionKind.Repaint; return null;
                 default: return ButtonArgInvalidReason;
             }
         }
@@ -747,6 +770,8 @@ namespace Parsek.TestCommands
                 case PartActionKind.TakeAll: return TakeAllToken;
                 case PartActionKind.Jettison: return JettisonToken;
                 case PartActionKind.Menu: return MenuToken;
+                case PartActionKind.WildBlueTransmit: return WildBlueTransmitToken;
+                case PartActionKind.Repaint: return RepaintToken;
                 default: return "unknown";
             }
         }
@@ -1316,7 +1341,8 @@ namespace Parsek.TestCommands
         /// <c>chute:state=&lt;deploymentState&gt;</c> (<c>ModuleParachute.deploymentState</c>,
         /// <c>ACTIVE</c> when armed; a RealChute module gives one such segment per canopy, its
         /// <c>depState</c>, which stays <c>STOWED</c> until the canopy opens); after a break button only, a deployable
-        /// <c>deployable:state=&lt;deployState&gt;</c> and a wheel <c>wheel:damaged=0|1</c>. Invariant culture;
+        /// <c>deployable:state=&lt;deployState&gt;</c> and a wheel <c>wheel:damaged=0|1</c>; a Wild Blue
+        /// laboratory <c>wildblue:science=&lt;F2&gt; cycleStart=&lt;F1&gt;</c> after its converter segment. Invariant culture;
         /// empty for no readings.
         /// </summary>
         internal static string FormatState(IList<PartActionModuleReading> readings)
@@ -1355,6 +1381,10 @@ namespace Parsek.TestCommands
                         parts.Add("rotor:engaged=" + (r.Flag ? "1" : "0")
                             + " rpmLimit=" + r.StoredScience.ToString("F2", ic)
                             + " torqueLimit=" + r.DataStored.ToString("F2", ic));
+                        break;
+                    case PartActionModuleReading.ReadingKind.WildBlueLab:
+                        parts.Add("wildblue:science=" + r.StoredScience.ToString("F2", ic)
+                            + " cycleStart=" + r.ClockUT.ToString("F1", ic));
                         break;
                     case PartActionModuleReading.ReadingKind.Chute:
                         parts.Add("chute:state=" + (r.Name ?? string.Empty));

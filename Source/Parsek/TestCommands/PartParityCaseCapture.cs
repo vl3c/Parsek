@@ -187,7 +187,7 @@ namespace Parsek.TestCommands
             Vessel real = wc.Real;
             var sets = new PartTrackingSets();
             PartStateSeeder.SeedPartStates(real, sets, FlightRecorder.CacheEngineModules(real),
-                FlightRecorder.CacheRcsModules(real), seedColorChangerLights: true, logTag: PartParitySweepRunner.Tag);
+                FlightRecorder.CacheRcsModules(real), logTag: PartParitySweepRunner.Tag);
             var names = new Dictionary<uint, string>();
             foreach (Part p in real.parts)
                 if (p != null && !names.ContainsKey(p.persistentId)) names[p.persistentId] = p.partInfo?.name ?? "unknown";
@@ -195,9 +195,16 @@ namespace Parsek.TestCommands
             List<PartEvent> seeds = PartStateSeeder.EmitSeedEvents(sets, names, seedUT, PartParitySweepRunner.Tag, real);
             wc.SeedEvents = seeds.Count;
 
-            Action<ConfigNode> mutate = wc.ControlId == TestCommandPartParitySweep.ControlWrongSkin && wc.GhostVariant != null
-                ? (Action<ConfigNode>)(snap => SetSnapshotVariant(snap, wc.GhostVariant))
-                : null;
+            Action<ConfigNode> mutate = null;
+            if (wc.ControlId == TestCommandPartParitySweep.ControlWrongSkin && wc.GhostPaint != null)
+                mutate = snap =>
+                {
+                    bool painted = PartParityPaintRules.Author(snap.GetNode("PART"), wc.GhostPaint);
+                    ParsekLog.Verbose(PartParitySweepRunner.Tag,
+                        $"case {wc.CaseId}: ghost snapshot painted={(painted ? "true" : "false")} paint={wc.GhostPaint.Value} the real part stays as built");
+                };
+            else if (wc.ControlId == TestCommandPartParitySweep.ControlWrongSkin && wc.GhostVariant != null)
+                mutate = snap => SetSnapshotVariant(snap, wc.GhostVariant);
             string recId = "pp-" + Guid.NewGuid().ToString("N").Substring(0, 8);
             if (!GhostCoOrbitalRig.TryBuildGhostFromLiveVessel(real, recId, "ParsekPartParity_" + wc.CaseId,
                     seeds, mutate, out GhostCoOrbitalRig.LiveGhost live, out string fail))
@@ -776,6 +783,8 @@ namespace Parsek.TestCommands
                         Array.ConvertAll(PartParitySkinRules.ScaleFactors, PartParitySkinRules.FormatScale)) + " times its prefab size"
                 : a.Skins == PartParitySkinSelection.Shaped
                     ? "each procedural part in each shape of PartParityShapeRules"
+                : a.Skins == PartParitySkinSelection.Painted
+                    ? "each part with a Textures Unlimited module in the paint of PartParityPaintRules"
                     : "the base skin of each part only"));
         }
 

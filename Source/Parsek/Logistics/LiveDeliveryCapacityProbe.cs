@@ -593,9 +593,9 @@ namespace Parsek.Logistics
                 PartResource pr = p.Resources.Get(resourceName);
                 if (pr == null) continue;
                 // Capacity must match what the writer will actually fill —
-                // closed tanks and NO_FLOW resources are non-deliverable.
-                ResourceFlowMode mode = pr.info != null ? pr.info.resourceFlowMode : ResourceFlowMode.ALL_VESSEL;
-                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, mode)) continue;
+                // closed tanks and unmovable resources are non-deliverable.
+                bool moves = RouteOrchestrator.StockMovesResource(pr.info);
+                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, moves)) continue;
                 double free = pr.maxAmount - pr.amount;
                 if (free > 0.0) total += free;
             }
@@ -608,9 +608,9 @@ namespace Parsek.Logistics
             if (pv == null || pv.protoPartSnapshots == null) return 0.0;
             double total = 0.0;
 
-            // NO_FLOW is a per-resource definition — look it up once and
+            // Movable is a per-resource definition — look it up once and
             // either return 0 immediately or reuse the mode in the loop.
-            ResourceFlowMode mode = RouteOrchestrator.LookupResourceFlowMode(resourceName);
+            bool moves = RouteOrchestrator.StockMovesResource(resourceName);
 
             for (int i = 0; i < pv.protoPartSnapshots.Count; i++)
             {
@@ -624,7 +624,7 @@ namespace Parsek.Logistics
                     if (!string.Equals(prs.resourceName, resourceName, StringComparison.Ordinal)) continue;
                     // Mirror the writer-side gate so probe capacity and
                     // actual transferable stay symmetric.
-                    if (!RouteOrchestrator.ShouldDeliverToResource(prs.flowState, mode)) continue;
+                    if (!RouteOrchestrator.ShouldDeliverToResource(prs.flowState, moves)) continue;
                     double free = prs.maxAmount - prs.amount;
                     if (free > 0.0) total += free;
                 }

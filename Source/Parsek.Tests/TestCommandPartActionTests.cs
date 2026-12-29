@@ -83,6 +83,8 @@ namespace Parsek.Tests
         [InlineData("runtest", "RunTest")]
         [InlineData("transfer", "Transfer")]
         [InlineData("jettison", "Jettison")]
+        [InlineData("wildbluetransmit", "WildBlueTransmit")]
+        [InlineData("repaint", "Repaint")]
         public void ParseButton_AcceptsTheClosedVocabulary(string raw, string expected)
         {
             Assert.Null(TestCommandPartAction.ParseButton(raw, out PartActionKind kind));
@@ -118,7 +120,7 @@ namespace Parsek.Tests
                 "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
                 "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
                 "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-                "collectall", "takeall", "jettison", "menu" },
+                "collectall", "takeall", "jettison", "wildbluetransmit", "menu", "repaint" },
                 TestCommandPartAction.ButtonValues);
             foreach (string v in TestCommandPartAction.ButtonValues)
                 Assert.Null(TestCommandPartAction.ParseButton(v, out _));
@@ -596,6 +598,17 @@ namespace Parsek.Tests
             {
                 System.Threading.Thread.CurrentThread.CurrentCulture = saved;
             }
+        }
+
+        [Fact]
+        public void FormatState_ReadsAWildBlueLaboratory_AfterItsConverter()
+        {
+            Assert.Equal("Lab Time:active=1;wildblue:science=12.00 cycleStart=355.8",
+                TestCommandPartAction.FormatState(new[]
+                {
+                    PartActionModuleReading.Converter("Lab Time", true),
+                    PartActionModuleReading.WildBlueLab(12f, 355.83),
+                }));
         }
 
         [Fact]

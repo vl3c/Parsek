@@ -30,6 +30,18 @@ namespace Parsek.Tests
             Assert.False(PartParitySweepPlan.SkinsShowTheSameObjects(Skin(("a", true)), Skin()));
         }
 
+        [Fact]
+        public void TheWrongSkinControl_TakesThePaintOfASwitchAndNotOneThatNeedsAVariant()
+        {
+            var plain = new PartParitySkinOption { Value = "Dark" };
+            var switched = new PartParitySkinOption { Value = "loud", Paint = new List<PartParityPaintField>() };
+            var byVariant = new PartParitySkinOption
+                { Value = "loud", Paint = new List<PartParityPaintField>(), PaintedVariant = "Gold" };
+            Assert.Same(switched, PartParitySweepPlan.WrongPaint(new[] { plain, switched }));
+            Assert.Null(PartParitySweepPlan.WrongPaint(new[] { plain, byVariant }));
+            Assert.Null(PartParitySweepPlan.WrongPaint(new PartParitySkinOption[0]));
+        }
+
         [Theory]
         [InlineData("Squad", "Squad", "longAntenna")]
         [InlineData("VenStockRevamp", "Squad", "commDish")]

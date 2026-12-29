@@ -755,8 +755,7 @@ namespace Parsek
         /// silently never runs stock's <c>PartTest.OnFinished</c>, so the part its accept lent
         /// would stay buildable. Takes one experimental count back when it is this contract's own
         /// (<see cref="ContractAcceptWorldEffects.ShouldReturnExperimentalPart"/>). Called once the
-        /// contract is off the active list. Tourists are left alone: a rewind keeps a tour's
-        /// passenger Assigned (owner answer 2026-10-25). Returns true when a count was taken back.
+        /// contract is off the active list. Returns true when a count was taken back.
         /// </summary>
         internal static bool ReturnExperimentalPartOfClosedContract(Contract contract, string logPrefix)
         {
@@ -774,6 +773,58 @@ namespace Parsek
                     $"{logPrefix}: taking back the experimental part of ended contract '{id}' threw: {ex.Message}");
                 return false;
             }
+        }
+
+        /// <summary>
+        /// The tourist half of a silently closed contract (stock's <c>TourismContract.OnFinished</c>
+        /// does not run): his tour is over, so he leaves the roster, unless a committed flight still
+        /// holds him (owner answer 2026-10-25: he stays a passenger until it ends) or he is aboard
+        /// a ship (<see cref="KerbalsModule.DecideTourDeparture"/>).
+        /// </summary>
+        internal static void SendTouristsOfClosedContractHome(Contract contract, string logPrefix)
+        {
+            var tour = contract as global::FinePrint.Contracts.TourismContract;
+            if (tour == null)
+                return;
+            try
+            {
+                SendTouristsHomeCore(tour, logPrefix);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag,
+                    $"{logPrefix}: sending the tourists of ended contract '{tour.ContractGuid}' home threw: {ex.Message}");
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void SendTouristsHomeCore(global::FinePrint.Contracts.TourismContract tour, string logPrefix)
+        {
+            KerbalsModule kerbals = LedgerOrchestrator.Kerbals;
+            KerbalsModule.DepartTourists(
+                HighLogic.CurrentGame != null ? HighLogic.CurrentGame.CrewRoster : null, tour.Tourists, name => true,
+                kerbals != null ? (Func<string, bool>)kerbals.IsReservedNow : null,
+                ReadCrewAboardAnyVessel, $"{logPrefix}: contract '{tour.ContractGuid}' ended");
+        }
+
+        /// <summary>
+        /// The tourists of stock's own tour contracts whose tour is over
+        /// (<see cref="KerbalsModule.TouristsWhoseTourIsOver"/>); null while stock's contracts are
+        /// not loaded, when nobody can say.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static HashSet<string> ReadTouristsWhoseTourIsOver()
+        {
+            List<Contract> current, finished;
+            if (!TryReadLoadedContractLists(out current, out finished))
+                return null;
+            var tours = new List<KeyValuePair<bool, IEnumerable<string>>>();
+            foreach (List<Contract> list in new[] { current, finished })
+                if (list != null)
+                    foreach (Contract c in list)
+                        if (c is global::FinePrint.Contracts.TourismContract tour)
+                            tours.Add(new KeyValuePair<bool, IEnumerable<string>>(tour.IsFinished(), tour.Tourists));
+            return KerbalsModule.TouristsWhoseTourIsOver(tours);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
