@@ -11,6 +11,8 @@ id = "FFL-23-duna-lander-mother-ship"
 # before Kerbin's edge stood at the end of the old wait there; the ship flies through both stops now. The launches are
 # 24,888,402.6, 44,587,457.9 and 64,113,352.0.
 #
+# RE-TIMED 2026-12-29, not flown again yet: the four laps before the lander is let go are left out (level orbit, within one lap).
+#
 # RULES (docs/dev/route-and-loop-rules.md, section 11, example 37 of the simulator): two ships of the same mission that part
 # and meet again stay together as recorded, and laps are added or trimmed for both at once. Until 2026-12-24 a launch left
 # out all but one lap of the mother ship's wait, 76 of 77 here, and with them the lander's landing, its stay and its climb
@@ -73,20 +75,20 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+89654}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+89666}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: 60 s before the edge Sun to Duna, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6139510}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6139522}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6139750}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6139762}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6151060}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6151072}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6151300}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6151312}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: half way through the stay on the ground, 100 s before the dock and 300 s after it.
   { cmd = "MissionMark", args = { label = "ffl23-ground-0" }, expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6309177}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6309189}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6309145}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6309157}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl23-dock-0" }, expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6415120}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6415132}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6415088}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6415100}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl23-docked-0" }, expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6415520}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6415532}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6415488}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6415500}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl23-end-0" }, expect = "OK" },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "8f9ead7bab40467c1228db2137a69678" }, label = "s1", expect = "OK", budget = 300 },
@@ -96,20 +98,20 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+89654}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+89666}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: 60 s before the edge Sun to Duna, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6631148}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6631160}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6631388}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6631400}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6642696}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6642708}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6642936}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6642948}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: half way through the stay on the ground, 100 s before the dock and 300 s after it.
   { cmd = "MissionMark", args = { label = "ffl23-ground-1" }, expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6800816}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6800828}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6800782}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6800794}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl23-dock-1" }, expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6906758}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6906770}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6906725}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6906737}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl23-docked-1" }, expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6907158}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6907170}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6907125}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6907137}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl23-end-1" }, expect = "OK" },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "8f9ead7bab40467c1228db2137a69678" }, label = "s2", expect = "OK", budget = 300 },
@@ -119,20 +121,20 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+89654}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+89666}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: 60 s before the edge Sun to Duna, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+6639808}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6639820}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+6640048}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6640060}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+6651354}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6651366}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+6651594}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6651606}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: half way through the stay on the ground, 100 s before the dock and 300 s after it.
   { cmd = "MissionMark", args = { label = "ffl23-ground-2" }, expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+6809476}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6809488}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+6809440}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6809452}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl23-dock-2" }, expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+6915419}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6915431}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+6915383}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6915395}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl23-docked-2" }, expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+6915819}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6915831}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+6915783}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6915795}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl23-end-2" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]

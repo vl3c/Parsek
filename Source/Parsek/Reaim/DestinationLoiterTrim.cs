@@ -321,7 +321,7 @@ namespace Parsek.Reaim
             var result = new DestinationLoiterTrimResult
             {
                 Applied = true,
-                DestinationKeepRevs = (int)Math.Max(1.0, Math.Floor((run.EndUT - run.StartUT - cut.LengthSeconds) / run.PeriodSeconds)),
+                DestinationKeepRevs = (int)((run.EndUT - run.StartUT - cut.LengthSeconds) / run.PeriodSeconds),
                 DestinationWholeRevs = run.WholeRevs,
                 DestinationCut = cut,
                 HasDestinationCut = true,

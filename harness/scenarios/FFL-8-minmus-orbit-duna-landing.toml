@@ -7,8 +7,8 @@ id = "FFL-8-minmus-orbit-duna-landing"
 # the same day: PASS (6e5d7b508, attempt 1 of its first flight, the same batch as FFL-7).
 #
 # RULES (docs/dev/route-and-loop-rules.md, sections 9 and 10): the ship leaves when Minmus stands where the path needs
-# it, one launch per window, and lands on the recorded place: it goes round Duna until that place has turned under it.
-# Each launch reaches Duna at another moment of Duna's day, so each waits its own time there.
+# it, one launch per window, and lands on the recorded place. RE-TIMED 2026-12-29, not flown again yet: from a level orbit it lands within one lap (owner
+# 2026-12-23 23:15), so each launch arrives when that place comes round, and no lap is flown twice.
 #
 # THE FLIGHT IS MADE UP. `minmus-orbit-duna-landing` of `ForgedFlights`: two laps round Minmus, Duna, three laps, down,
 # 4 rows. No recording of ours leaves a moon and lands on another planet. The preset
@@ -17,7 +17,7 @@ id = "FFL-8-minmus-orbit-duna-landing"
 #
 # WHAT IT PROVES, on launch 0, 1 and 2:
 #   1. No step at the edge of Minmus nor at Kerbin's.
-#   2. The ship comes down on its recorded place, 5,878,864, 5,935,304 and 5,887,984 s after its launch: three waits.
+#   2. The ship comes down on its recorded place, 5,878,787, 5,869,785 and 5,888,043 s after its launch.
 #      The far watch goes with it over the last change of rows. A landing out of place is a camera that jumps.
 # Duna's edge is not asked for: while the flight waits, the ship is drawn on ahead of its clock, and the count of
 # crossings reads the clock.
@@ -71,10 +71,10 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+88680}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+88692}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: beside the ship from 300 s before its landing on Duna.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5878564}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5878487}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "ab1d3bab3c66360fc4041105e0a6e31f", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5878854}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5878777}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
@@ -91,10 +91,10 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+88680}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+88692}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: beside the ship from 300 s before its landing on Duna.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5935004}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5869485}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "ab1d3bab3c66360fc4041105e0a6e31f", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5935294}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5869775}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
@@ -111,10 +111,10 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+88680}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+88692}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: beside the ship from 300 s before its landing on Duna.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5887684}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5887743}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "ab1d3bab3c66360fc4041105e0a6e31f", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5887974}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5888033}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },

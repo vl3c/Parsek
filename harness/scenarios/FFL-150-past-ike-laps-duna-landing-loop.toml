@@ -1,0 +1,162 @@
+schema = 1
+id = "FFL-150-past-ike-laps-duna-landing-loop"
+# =====================================================================================
+# A LOOPED FLIGHT PAST IKE THAT CIRCLED DUNA 30 TIMES BEFORE IT LANDED COMES DOWN WITHIN ONE LAP, AND MEETS IKE.
+# AUTHORED 2026-12-29, NOT FLOWN YET. Flown dry by `ReplayLaneSpecTests` (todo LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS).
+#
+# RULE (docs/dev/route-and-loop-rules.md, owner 2026-12-23 23:15): from a level orbit a ship lands within one lap. Until 1.0.7
+# eight of the laps stayed, so that Ike and the landing place both fitted.
+#
+# THE FLIGHT IS MADE UP: `kerbin-past-ike-duna-laps-landing` of `ForgedFlights`: pad, close past Ike, 30 laps round Duna at 100 km,
+# down, 5 rows. The preset `forged-kerbin-past-ike-duna-laps-landing` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair`.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to; `ReplayLaneSpecTests` prints the new ones when they move.
+#
+# WHAT IT PROVES, on launch 0 and 1: 1. no step where the ship comes into Ike's space and leaves it. 2. The laps are left out as
+# the ground sees them: 91,585 s, all but part of one lap. On launch 0 the ship is followed over that moment. 3. It lands on its
+# recorded place, 6,203,641 and 6,760,611 s after the launch: the camera goes with it over the last change of rows.
+# A RED MEANS: at Ike's edge, the cut has moved the ship against Ike; on the deviation of the watch, what follows the cut is
+# turned wrongly. A step at the cut writes a ghost sample `jump`, read offline (`tools/compare_ghost_samples.py`): up to 100 m is
+# known, `LevelOrbitLandingTests` holds it to 300 m.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-143 lands past Ike with no laps, FFL-8 circles with no Ike; one boot, two launches.   2 waits: explicit-UT.
+#   3 dwells: 12 s at 1x a stop, 33 s round the cut, 29 s for each landing at 10x.                     4/5 not applicable.
+#   6 fail fast: retry "none", deterministic.   7 windows: exact recording count.   8 tier: operator; expected wall about 380 s.
+#   9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-past-ike-duna-laps-landing) from the pad past Ike into 30 laps round Duna and down, looped for two launches: Ike is met, all but part of one lap is left out with no jump, and the ship lands on its place."
+instanceProfile = "stock-minimal"
+tags = ["FFL-150", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "kerbin", "duna", "ike", "landing", "past-a-moon", "far-watch", "ghost-samples", "map-render"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-past-ike-duna-laps-landing"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "9883016db4e569c1c9b431fc665c039a", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "9883016db4e569c1c9b431fc665c039a" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Duna to Ike, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6175070}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6175082}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6175310}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6175322}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Ike to Duna, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6180223}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6180235}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6180463}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6180475}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  # Launch 0: beside the ship over the moment the laps are left out (+6201352.5).
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6201330}" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "9883016db4e569c1c9b431fc665c039a", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6201347}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl150-before-the-cut" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6201363}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl150-after-the-cut" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl150-cut" }, expect = "OK" },
+  # Launch 0: beside the ship from 300 s before its landing.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6203342}" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "9883016db4e569c1c9b431fc665c039a", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6203632}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "9883016db4e569c1c9b431fc665c039a" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Duna to Ike, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6732039}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6732051}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6732279}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6732291}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Ike to Duna, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6737192}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6737204}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6737432}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6737444}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  # Launch 1: beside the ship from 300 s before its landing.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6760311}" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "9883016db4e569c1c9b431fc665c039a", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6760601}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["reaim-lambert"]
+D14 = ["kerbin", "duna", "ike", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 5, max = 5 }
+
+[expectations.logContracts]
+required = [
+  "\\[GhostSamples\\] sampling follow=9883016db4e569c1c9b431fc665c039a file=parsek-ghost-samples\\.jsonl",
+  "missionconfig applied: mission='[^']*' tree=9883016db4e569c1c9b431fc665c039a loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Kerbin->Duna via Sun; ",
+  "laps left out over the ground: from=[0-9.]+ seconds=9158[45]\\.[0-9] on Duna",
+  "ARRIVAL HOLD dest=Duna kind=rotation keepRevs=[01]/29 cutLen=91585s ",
+  "lands on Duna past Ike: the ships are aimed at Ike [^\\r\\n]* and laps left out over the ground, which comes round with the landing place",
+  "landing turn ELIGIBLE \\(Kerbin->Duna\\)",
+  "\\[FarWatch\\] follow body=Duna recordingBody=Duna match=True rec=#[0-9]+ ",
+  # The last change of rows, 24 s above the ground, on each launch.
+  "(?:at loopUT=1086329[0-9]\\.[\\s\\S]*?){2}",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Duna to=Ike verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Ike to=Duna verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Duna to=Ike verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Ike to=Duna verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "from=Duna to=Ike verdict=(jump|unmeasured)",
+  "from=Ike to=Duna verdict=(jump|unmeasured)",
+  "farwatch rejected reason=",
+  "\\[GhostSamples\\] stopped: ",
+  "ghost deviation over the watch samples=0 ",
+  "maxGhostDevM=[0-9]{5,}",
+  "landing place: [^\\r\\n]* way=edge-wait ",
+  "reaim window fell back faithful",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+ghostSamples = "9883016db4e569c1c9b431fc665c039a"
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
