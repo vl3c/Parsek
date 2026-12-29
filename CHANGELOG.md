@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Procedural Tiled Heatshield is supported:** replayed ships wear their heat shield tiles, which
+  glow and darken in reentry and open with doors and flaps. (TILED-HEAT-SHIELDS)
 - **KSP Tethers is supported:** kerbals' safety lines and cables between ships are drawn on replays
   of new flights. On EVA the Y key is the mod's. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **KAS links are drawn on replays:** pipes, winch cables and hoses between two ships, or to the

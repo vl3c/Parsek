@@ -1473,6 +1473,8 @@ namespace Parsek
         public bool fireHiddenForIsolation;
         // Firefly's entry strength before the planet's multiplier, smoothed (GhostFireflyFx).
         public float fireflyStrength;
+        // The ghost's heat shield tiles, which glow and soot with the same heat; null without any.
+        public GhostTiledShip tiledShip;
         // Counts the times this ghost started its flight over: smoke of the last run is dropped.
         public int fireRestarts;
     }
@@ -1538,6 +1540,8 @@ namespace Parsek
         public string rootName;
         public GameObject root;
         public Transform visualsRoot;
+        /// <summary>Lays the heat shield tiles of a ship that has some, null for any other.</summary>
+        public GhostTiledShip tiledShip;
         public ConfigNode snapshotNode;
         public ConfigNode[] partNodes;
         public int nextPartIndex;
