@@ -123,7 +123,7 @@ namespace Parsek.Tests
         {
             Vessel v = MakeVessel("wing", Panel("a"), Panel("b", Out));
             var sets = new PartTrackingSets();
-            PartStateSeeder.SeedPartStates(v, sets, null, null, false, "Recorder");
+            PartStateSeeder.SeedPartStates(v, sets, null, null, "Recorder");
             Assert.Equal(new[] { FlightRecorder.EncodeEngineKey(v.parts[0].persistentId, 1) }, sets.deployedAnimateGenericModules);
             Assert.Empty(sets.extendedDeployables);
         }
@@ -136,7 +136,7 @@ namespace Parsek.Tests
         {
             Vessel v = MakeVessel("wing", Panel("a"), Panel("b", now));
             var sets = new PartTrackingSets();
-            PartStateSeeder.SeedPartStates(v, sets, null, null, false, "Recorder");
+            PartStateSeeder.SeedPartStates(v, sets, null, null, "Recorder");
             var snapshot = new ConfigNode("VESSEL");
             snapshot.AddNode(Saved("RETRACTED", saved, v.parts[0].persistentId));
             var events = new List<PartEvent>();

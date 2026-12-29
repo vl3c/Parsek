@@ -102,6 +102,14 @@ Not released yet.
   is back. It used to deliver to an empty spot. (ROUTE-SERVES-A-BASE-DRIVEN-AWAY)
 - **A replayed ship no longer steps back for one frame where one recording ends and the next
   begins,** up to 40 m in low orbit when you fly close beside it. (SEAM-FIRST-FRAME-HELD-BACK)
+- **A ship that undocks in orbit is on the replay from the undock on.** One lander came 16 seconds
+  late, also in flights you already have. (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
+- **Cabin lights you switch on another ship nearby are on the replay too,** not only those of the
+  ship you fly. New flights only. (CABIN-LIGHTS-OF-THE-OTHER-SHIP)
+- **With an orbit decay mod, the ship you fly sinks on the replay as it did during time warp.** New
+  flights only. (FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT)
+- **In a Mission Rewatch the camera keeps its view when a switch to another ship fails.**
+  (REWATCH-SWITCH-TO-COASTING-PROBE-FAILS)
 - **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
   after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
 - **A supply route that was running switches itself back on after a Re-Fly** to before you made it,
