@@ -188,6 +188,26 @@ namespace Parsek.Tests
             Assert.Equal((PlacedUT + 60.0, 5.0e8), (loopUT, liveUT));
         }
 
+        // catches: the held part's planet turn asked for at the frame's time again, which puts it off its place
+        // in launches that change their laps, and a ghost built in the hold's first frame stamped with it.
+        [Fact]
+        public void Loop_TheHeldPartIsPlacedAsAtTheLiveTimeOfItsFirstSample()
+        {
+            string ghost = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost");
+            string units = SourceScanText.ReadCode(System.IO.Path.Combine(ghost, "GhostPlaybackEngine.LoopUnits.cs"));
+            int hold = units.IndexOf("HoldPlacedPartOfLoop(i, traj, unitCycle, state, ref spanLoopUT, ref drawnLiveUT)", StringComparison.Ordinal);
+            Assert.True(hold > 0);
+            int turn = units.IndexOf("unit.Launches.PlanetTurnSeconds(", hold, StringComparison.Ordinal);
+            Assert.True(turn > hold);
+            Assert.StartsWith("drawnLiveUT, spanLoopUT,",
+                units.Substring(turn + "unit.Launches.PlanetTurnSeconds(".Length).TrimStart());
+            string scope = SourceScanText.ReadCode(System.IO.Path.Combine(ghost, "GhostPlaybackEngine.LoopTurnBack.cs"));
+            int move = scope.IndexOf("void MoveLoopTurnBackLiveUT(", StringComparison.Ordinal);
+            Assert.True(move > 0);
+            Assert.Contains("loopTurnBackScopeLiveUT = liveUT;", scope.Substring(move, Math.Min(400, scope.Length - move)));
+        }
+
         [Fact]
         public void Engine_NoHoldWithoutTheHostOrForAnAirborneFirstSample()
         {

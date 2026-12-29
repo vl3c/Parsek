@@ -811,7 +811,8 @@ class _Comparison(object):
             return False
         end, there = before[-1], self.bodies.place(before[-1])
         # On the ground at its end: a ship frozen on its orbit or in the air stays a fault.
-        if len(before) < 2 or before[-2]["body"] != end["body"] or _apart(self.bodies.place(before[-2]), there) > PARKED_SPEED * (end["rut"] - before[-2]["rut"]):
+        earlier = next((x for x in reversed(before) if x["rut"] < end["rut"]), None)      # two frames can share one moment
+        if earlier is None or earlier["body"] != end["body"] or _apart(self.bodies.place(earlier), there) > PARKED_SPEED * (end["rut"] - earlier["rut"]):
             return False
         return all(g["id"] == end["id"] == frame.get("watch") and g["body"] == end["body"]
                    and _apart(self.bodies.place(g), there) <= PLACE_METERS + self._bend(end)[0] for g in drawn if g.get("on"))

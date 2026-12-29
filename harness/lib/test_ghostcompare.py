@@ -367,10 +367,16 @@ class GhostCompareTests(unittest.TestCase):
     def test_a_ship_the_watch_does_not_hold_may_not_be_drawn_after_its_end(self):
         self.assertEqual(gc.FAULT, self.ship(self.held(POD))["verdict"])
 
-    def parked(self, off=0.0, watched=SHIP, onward=True, a=52, b=56):
+    def parked(self, off=0.0, watched=SHIP, onward=True, a=52, b=56, twice=False):
         """The replay's ship lands at 50, nothing records it from 52 to 56, and its next recording goes on from there."""
         after = "e" * 32
         next(e for e in self.run_.e if e.get("kind") == "ship" and e["ship"] == SHIP)["recordings"].append(after)
+        if twice:                                      # the last moment is calculated for two frames
+            x = self.run_.expected(1, SHIP, a - 1, a)[-1]
+            f = next(r for r in self.run_.s if r["k"] == "f" and r["n"] == x["n"])
+            g = next(r for r in self.run_.ghosts(1, SHIP) if r["n"] == x["n"])
+            self.run_.e += [dict(next(r for r in self.run_.e if r.get("k") == "at" and r["n"] == x["n"]), n=9999), dict(x, n=9999)]
+            self.run_.s += [dict(f, n=9999), dict(g, n=9999)]
         gap = self.run_.expected(1, SHIP, a, b if onward else 1e9)
         gone = {id(x) for x in gap}
         self.run_.e = [e for e in self.run_.e if id(e) not in gone]
@@ -391,7 +397,7 @@ class GhostCompareTests(unittest.TestCase):
         self.assertIn("stands where its recording ended until the next one begins", [a["what"] for a in said["said"]])
 
     def test_a_ship_between_two_recordings_off_its_place_not_watched_in_the_air_or_with_no_next_one_may_not_be_drawn(self):
-        for case in ({"off": 50.0}, {"watched": POD}, {"onward": False}, {"a": 32, "b": 36}):
+        for case in ({"off": 50.0}, {"watched": POD}, {"onward": False}, {"a": 32, "b": 36}, {"a": 32, "b": 36, "twice": True}):
             self.run_ = Run()
             said = self.parked(**case)
             self.assertEqual(gc.FAULT, said["verdict"], case)
