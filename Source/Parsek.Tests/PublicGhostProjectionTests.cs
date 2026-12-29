@@ -660,7 +660,7 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// Procedural Parts 2.8.0, Procedural Fairings 6.8.1 and B9-PWings-Modified 0.46.1: the shape key the
+        /// Procedural Parts 2.8.0, Procedural Fairings 6.8.1, B9-PWings-Modified 0.46.1 and Decoupler Shroud 0.9.2: the shape key the
         /// ghost builder makes of the shared craft is the owner's own, and no other text of the modules is in it.
         /// </summary>
         [Theory]
@@ -674,6 +674,11 @@ namespace Parsek.Tests
         [InlineData((int)ProceduralPartKind.FairingSide, "ProceduralFairingSide",
             "maxRad = 1.7;cylEnd = 4;noseHeightRatio = 2;inlineHeight = 0;meshPos = 0,1,0;meshRot = 0,0,0,1;usePreset = True;shapePreset = Conic")]
         [InlineData((int)ProceduralPartKind.Wing, "WingProcedural", "sharedBaseLength = 4;sharedColorEdgeHue = 0.2;mirrorTexturing = True")]
+        [InlineData((int)ProceduralPartKind.DecouplerShroud, ProceduralPartShape.ShroudModuleName,
+            "nSides = 24;shroudEnabled = True;topWidth = 1.25;botWidth = 2.5;thickness = 0.1;height = 2;vertOffset = -0.1;"
+            + "textureName = LogoHawk7;turdRecolor = False;shroudFlagURL = Squad/Flags/default;segments = 3;collPerSegment = 4;"
+            + "jettisoned = False;invisibleShroud = False")]
+        [InlineData((int)ProceduralPartKind.DecouplerShroud, ProceduralPartShape.DecouplerSizeModuleName, "diameter = 3.75")]
         public void AProceduralPart_KeepsItsShape(int kind, string module, string fields)
         {
             string main = ((ProceduralPartKind)kind) == ProceduralPartKind.ProceduralPart && module != "ProceduralPart"
@@ -742,6 +747,27 @@ namespace Parsek.Tests
                 Assert.Contains(kept, shared);
             Assert.DoesNotContain("4242", shared);
             Assert.DoesNotContain("77", shared);
+        }
+
+        /// <summary>A rival's thrown shroud does not show, also in the moment when the decoupler has fired and the
+        /// mod has not thrown it yet: what <c>ShowsShroud</c> reads of the part and its decoupler is shared.</summary>
+        [Theory]
+        [InlineData("False", "ModuleDecouple", "False", "top, 0", true)]
+        [InlineData("False", "ModuleDecouple", "True", "top, 0", true)]
+        [InlineData("False", "ModuleDecouple", "False", "top, -1", true)]
+        [InlineData("False", "ModuleDecouple", "True", "top, -1", false)]
+        [InlineData("False", "USDecouple", "True", "InnerNode, -1", false)]
+        [InlineData("True", "ModuleDecouple", "True", "top, -1", false)]
+        [InlineData("True", "ModuleDecouple", "False", "top, 0", false)]
+        public void AThrownShroud_IsGoneFromTheSharedCraftToo(string jettisoned, string decoupler, string fired, string node, bool shown)
+        {
+            string own = Snapshot("PART\n{\nname = ring\nattN = bottom, 0\nattN = " + node + "\nMODULE\n{\nname = " + decoupler
+                + "\nisDecoupled = " + fired + "\n}\nMODULE\n{\nname = " + ProceduralPartShape.ShroudModuleName
+                + "\nshroudEnabled = True\nsegments = 2\njettisoned = " + jettisoned + "\ninvisibleShroud = False\n}\n}");
+            string shared = Project(own, out string reason);
+            Assert.Null(reason);
+            Assert.Equal(shown, ProceduralPartShape.ShowsShroud(Craft(own).GetNodes("PART")[0]));
+            Assert.Equal(shown, ProceduralPartShape.ShowsShroud(Craft(shared).GetNodes("PART")[0]));
         }
 
         /// <summary>The builder on the other PC makes what the numbers say, so one no part needs stays here.</summary>

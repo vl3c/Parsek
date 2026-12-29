@@ -85,7 +85,17 @@ namespace Parsek
                 case "noseConeSegments":
                 case "cornerCount":
                 case "nbRods":
+                // Decoupler Shroud 0.9.2: shells, their sides, and the rings of points on each. The rings are
+                // not saved by the mod, but stock loads any field of a module that a file names.
+                case "segments":
+                case "nSides":
+                case "collPerSegment":
+                case "outerEdgeLoops":
+                case "topEdgeLoops":
                     return HoldsBadNumber(text, 1, MaxShapeCount);
+                // The mod divides the size of its own decoupler by it. Not saved either.
+                case "modelSize":
+                    return HoldsBadNumber(text, 0.01, MaxShapeNumber);
                 // Of a tiled heat shield: which of its tiles are lost, a number below a million.
                 case "seed":
                     return HoldsBadNumber(text, 0, MaxAbsNumber);
@@ -116,7 +126,7 @@ namespace Parsek
         /// <summary>
         /// Whether a mod builds the part's look from the numbers this module saves: Procedural Parts,
         /// Procedural Fairings, B9 Procedural Wings, Procedural Tiled Heatshield (which stops at 60000
-        /// tiles by itself) and Conformal Decals. The names of <c>ProceduralPartShape</c>,
+        /// tiles by itself), Conformal Decals and Decoupler Shroud. The names of <c>ProceduralPartShape</c>,
         /// <c>GhostTilePlan</c> and <c>GhostDecalPlan</c>, which the module that shares a craft may not call.
         /// </summary>
         internal static bool IsProceduralShapeModule(string moduleName)
@@ -134,6 +144,8 @@ namespace Parsek
                 case "ModuleConformalDecal":
                 case "ModuleConformalFlag":
                 case "ModuleConformalText":
+                case "ModuleDecouplerShroud":
+                case "ModuleDecouplerScaler":
                     return true;
                 default:
                     return moduleName != null && moduleName.StartsWith("ProceduralShape", StringComparison.Ordinal);

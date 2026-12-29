@@ -356,9 +356,11 @@ namespace Parsek
         private static readonly HashSet<string> ShapeNames = new HashSet<string>(StringComparer.Ordinal)
         {
             "shapeName", "textureSet", "selectedShape", "selectedBellName", "fairingTextureSet", "mode", "shapePreset",
-            // Procedural Tiled Heatshield, then Conformal Decals.
+            // Procedural Tiled Heatshield, Conformal Decals, then the flag on a Decoupler Shroud, whose
+            // paint is a textureName too.
             "pattern", "finish", "hullForm", "rccMode", "textureName",
-            "flagUrl", "fontName", "fillColor", "outlineColor"
+            "flagUrl", "fontName", "fillColor", "outlineColor",
+            "shroudFlagURL"
         };
 
         private static HashSet<string> FieldsOf(string moduleName)

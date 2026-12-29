@@ -5015,7 +5015,8 @@ Decided in it:
 - **What only decides how a part looks is shared; what tells ships or launches apart is not** (2026-12-29, with the
   part mods main 1.0.7 took in). Shared: a lamp's reach, angle and blinking, a test weight's and a balloon's size, the
   turns a control surface leaves out, which engines and covers a booster has (names of the model's objects with a yes or
-  no, nothing else), how a part is attached (`attm`), and a tiled heat shield's and a decal's own numbers. Not shared, with
+  no, nothing else), how a part is attached (`attm`), a tiled heat shield's and a decal's own numbers, and a Decoupler Shroud with its paint
+  and flag. Not shared, with
   what a player sees: the words typed on a text decal (the decal shows its default word), and `dockUId`, the flight's own
   number of the part a port is docked to (the ghost takes the port's parent, so a docked port turns as it did, except on a
   craft whose root was changed after the dock).
