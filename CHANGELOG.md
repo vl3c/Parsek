@@ -12,12 +12,16 @@ Not released yet.
   two places. The crew list says it before you seat them. (DESIGN-REVIEW-2026-12-23)
 - **A free stand-in comes only for a kerbal who is at home but booked for a later flight,** until
   that kerbal is real again. For one who is away you hire. (DESIGN-REVIEW-2026-12-23)
+- **Unfinished Flights lists only ships that crashed or are still falling.** A ship left safely in
+  orbit keeps Fly and Seal on its own row. (DESIGN-REVIEW-2026-12-23)
 - **After a rewind a ship comes back without the stored parts a supply route brought later,** and
   with those it took, like its fuel. (DESIGN-REVIEW-2026-12-23)
 - **After a rewind a tourist goes home for good when his tour ends again,** instead of staying in
   the save. (TOURIST-LEFT-AFTER-REWOUND-TOUR)
 - **After a rewind the crew of a ship you terminated stays away as long as the first time,** or for
   good with crew respawn off. (TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND)
+- **A rewind, a warp back or a Re-Fly keeps all your alarms,** and an alarm for a ship that is not
+  back yet points at it again when it returns. (DESIGN-REVIEW-2026-12-23)
 - **KRASH is supported:** a practice flight stays off your timeline, and only what KRASH charges
   for it stays in your career. (KRASH-PRACTICE-JOINS-THE-TIMELINE)
 - **Losket is supported:** replayed ships get scorched, sooty and dusty along the flight as the real

@@ -142,7 +142,7 @@ namespace Parsek.Tests
         public void Hide_PolicyGate_IsClassifierOnly_NoDepthCheck()
         {
             // Source-inspection regression pinning the follow-up: the row hide write must
-            // gate on IsUnfinishedFlight(rec) alone, with no `unfinishedFlightRowDepth > 0`
+            // gate on IsListedUnfinishedFlight(rec) alone, with no `unfinishedFlightRowDepth > 0`
             // prefix, otherwise normal-list RP-backed rows silently bypass the refuse path.
             // DrawRecordingRow hands a changed Archive checkbox to ApplyRecordingArchiveToggle,
             // so the gate reads both bodies: the row must dispatch there and nowhere write the
@@ -176,8 +176,8 @@ namespace Parsek.Tests
                 problems.Add("DrawRecordingRow does not dispatch to ApplyRecordingArchiveToggle(rec, hidden)");
             if (row.IndexOf("rec.Hidden =", StringComparison.Ordinal) >= 0)
                 problems.Add("DrawRecordingRow writes rec.Hidden itself");
-            if (helper.IndexOf("EffectiveState.IsUnfinishedFlight(rec)", StringComparison.Ordinal) < 0)
-                problems.Add("the helper does not consult EffectiveState.IsUnfinishedFlight(rec)");
+            if (helper.IndexOf("EffectiveState.IsListedUnfinishedFlight(rec)", StringComparison.Ordinal) < 0)
+                problems.Add("the helper does not consult EffectiveState.IsListedUnfinishedFlight(rec)");
             if (helper.IndexOf("rec.Hidden = hidden;", StringComparison.Ordinal) < 0)
                 problems.Add("the helper does not write rec.Hidden = hidden");
             if (helper.IndexOf("unfinishedFlightRowDepth", StringComparison.Ordinal) >= 0)
@@ -215,7 +215,7 @@ namespace Parsek.Tests
                 + "            }\n            return false;\n        }\n";
             const string helper =
                 "        internal void ApplyRecordingArchiveToggle(Recording rec, bool hidden)\n        {\n"
-                + "            if (IsArchiveRefusedForUnfinishedFlight(hidden, EffectiveState.IsUnfinishedFlight(rec)))\n"
+                + "            if (IsArchiveRefusedForUnfinishedFlight(hidden, EffectiveState.IsListedUnfinishedFlight(rec)))\n"
                 + "            {\n                ParsekLog.Warn(\"UnfinishedFlights\", $\"rec={rec.RecordingId ?? \"<no-id>\"}\");\n            }\n"
                 + "            else\n            {\n                rec.Hidden = hidden;\n            }\n        }\n";
             Assert.Empty(FindRowHidePolicyProblems(row + helper));
@@ -225,8 +225,8 @@ namespace Parsek.Tests
             Assert.Single(FindRowHidePolicyProblems(
                 row.Replace("return false;", "rec.Hidden = hidden; return false;") + helper));
             Assert.Single(FindRowHidePolicyProblems(
-                row + helper.Replace("EffectiveState.IsUnfinishedFlight(rec)",
-                    "true /* EffectiveState.IsUnfinishedFlight(rec) */")));
+                row + helper.Replace("EffectiveState.IsListedUnfinishedFlight(rec)",
+                    "true /* EffectiveState.IsListedUnfinishedFlight(rec) */")));
             Assert.Single(FindRowHidePolicyProblems(
                 row + helper.Replace("hidden, EffectiveState", "hidden && unfinishedFlightRowDepth > 0, EffectiveState")));
             Assert.Single(FindRowHidePolicyProblems(
@@ -306,7 +306,7 @@ namespace Parsek.Tests
                 + "            IReadOnlyList<Recording> committed, int memberCount, bool newAllHidden)\n        {\n"
                 + "                // Same guard as the per-row control: this used to skip\n"
                 + "                // IsArchiveRefusedForUnfinishedFlight(newAllHidden, ...) and the\n"
-                + "                // EffectiveState.IsUnfinishedFlight(committed[idx]) count behind it,\n"
+                + "                // EffectiveState.IsListedUnfinishedFlight(committed[idx]) count behind it,\n"
                 + "                // and never reached BuildGroupArchiveRefusedMessage(groupName, n).\n"
                 + "                foreach (int idx in descendants)\n"
                 + "                    committed[idx].Hidden = newAllHidden;\n"
@@ -363,7 +363,7 @@ namespace Parsek.Tests
             foreach (string token in new[]
                      {
                          "IsArchiveRefusedForUnfinishedFlight(newAllHidden",
-                         "EffectiveState.IsUnfinishedFlight(committed[idx])",
+                         "EffectiveState.IsListedUnfinishedFlight(committed[idx])",
                          "BuildGroupArchiveRefusedMessage(groupName",
                      })
             {

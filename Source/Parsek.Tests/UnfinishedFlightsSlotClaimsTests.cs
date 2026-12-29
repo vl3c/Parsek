@@ -120,7 +120,7 @@ namespace Parsek.Tests
                 }
 
             List<Recording> expected = EffectiveState.ComputeERS()
-                .Where(r => EffectiveState.IsUnfinishedFlight(r)).ToList();
+                .Where(r => EffectiveState.IsListedUnfinishedFlight(r)).ToList();
             IReadOnlyList<Recording> members = UnfinishedFlightsGroup.ComputeMembers();
             Assert.Equal(expected, members);
 
@@ -128,6 +128,8 @@ namespace Parsek.Tests
             foreach (Recording rec in RecordingStore.CommittedRecordings)
             {
                 Assert.Equal(EffectiveState.IsUnfinishedFlight(rec), EffectiveState.IsUnfinishedFlight(rec, claims));
+                Assert.Equal(EffectiveState.IsListedUnfinishedFlight(rec),
+                    EffectiveState.IsListedUnfinishedFlight(rec, claims));
                 Assert.Equal(EffectiveState.IsChainMemberOfUnfinishedFlight(rec),
                     EffectiveState.IsChainMemberOfUnfinishedFlight(rec, claims));
                 Assert.Equal(RecordingsTableUI.ResolveReFlyColumnAction(rec),

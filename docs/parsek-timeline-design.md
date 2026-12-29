@@ -73,7 +73,7 @@ Each committed recording contributes:
 - A **launch event** at `rec.StartUT` with vessel name and MET duration. EVA recordings show `EVA: Kerbal from Vessel (MET 5s)`.
 - A **spawn event** at `rec.EndUT` with vessel situation context: `Spawn: Vessel (Landed on Mun)`. Boarded EVA kerbals show `Board: Kerbal (Vessel)`.
 - A **crew death entry** per dead kerbal (bug #229) at `rec.EndUT`, read from `Recording.CrewEndStates`: `Lost: Bob Kerman (Vessel)`. The end states are keyed by the owner of each seat; the row names the kerbal who sat there (`KerbalsModule.WhoSatInSeatOf`: a stand-in's death is the stand-in's, and the respawn it names is his), and the crew in a launch row's hover are the kerbals who flew.
-- A **separation entry** at the staging split point. A re-flyable slot emits an `UnfinishedFlightSeparation` row (`Unfinished Flight: Booster`) that carries Fly/Seal buttons so the player can re-fly the sibling or close the slot directly from the timeline; a post-merge or non-re-flyable split emits a plain `Separation` row (`Separation: Booster`) with only `Go to`. A split point is a branch point where a part came off (`JointBreak`, `Undock`, `Breakup`; `TimelineBuilder.IsSeparationBranchPointType`): a switch continuation, a dock, a board, an EVA or a placed part is not one and draws no plain `Separation` row (an `UnfinishedFlightSeparation` row follows the Unfinished Flight classifier alone).
+- A **separation entry** at the staging split point. A listed Unfinished Flight (crashed, falling, or a landing only predicted; rewind design 1.9) emits an `UnfinishedFlightSeparation` row (`Unfinished Flight: Booster`) that carries Fly/Seal buttons so the player can re-fly the sibling or close the slot directly from the timeline. A ship left safely in orbit or on an escape path whose slot is still open emits a plain `Separation` row (`Separation: Probe`) that carries the same Fly/Seal (`TimelineEntry.OffersReFly`); it is a Details row, and the Re-Fly view shows it. A post-merge or non-re-flyable split emits a plain `Separation` row with only `Go to`. A split point is a branch point where a part came off (`JointBreak`, `Undock`, `Breakup`; `TimelineBuilder.IsSeparationBranchPointType`): a switch continuation, a dock, a board, an EVA or a placed part is not one and draws no plain `Separation` row (a row with Fly/Seal follows the Unfinished Flight classifier alone).
 - Debris recordings and hidden recordings are skipped.
 
 **2. Game actions** (`EffectiveState.ComputeELS()` over `Ledger.Actions`)
@@ -189,7 +189,7 @@ TimelineBuilder.Build(
 
 `currentMode` drives mode-based visibility: the initial funds and reputation seeds are hidden in sandbox and mission modes, and in science mode only the science seed shows. Three collectors run, then the merged list is stable-sorted by UT and post-processed: `CompactAdjacentMilestoneEntries` merges same-milestone rows within a 0.1s tolerance, `CompactCheatEntries` folds each run of cheat rows into one (section 4.4), and de-dup passes drop EVA-branch crew-reshuffle actions (bug #228), repeated crew assignments of one crew stay (all but the earliest listable row), legacy `CrewRemoved` events (stock's automatic roster cleanup) and legacy events that already appear as ledger actions.
 
-**Recording Collector** - emits `RecordingStart` (with MET duration, EVA detection, parent vessel resolution) and `VesselSpawn` at EndUT (with terminal state and VesselSituation), plus a `CrewDeath` row per dead kerbal (bug #229) and a `UnfinishedFlightSeparation` / `Separation` row at each staging split point. Skips archived (`Recording.Hidden`) and debris recordings, always: archive is managed only in the Recordings tab. Chain recordings show full chain duration. EVA detection via `EvaCrewName` or single-crew vessel name match.
+**Recording Collector** - emits `RecordingStart` (with MET duration, EVA detection, parent vessel resolution) and `VesselSpawn` at EndUT (with terminal state and VesselSituation), plus a `CrewDeath` row per dead kerbal (bug #229) and a `UnfinishedFlightSeparation` / `Separation` row at each staging split point. Skips archived (`Recording.Hidden`) and debris recordings: archive is managed only in the Recordings tab. The one row an archived recording still gets is its `Unfinished Flight:` row, when the ship was lost after it was archived (rewind design 1.9). Chain recordings show full chain duration. EVA detection via `EvaCrewName` or single-crew vessel name match.
 
 **Game Action Collector** - maps every action into its bucket, humanizes display text (science subjects, tech nodes, milestones, strategies, crew assignments with vessel name), classifies as Action or Event via `IsPlayerAction`, demotes ineffective T1 entries to T2, resolves vessel name from RecordingId.
 
@@ -294,8 +294,8 @@ target's key, which is visible in both modes). Zones, top to bottom:
 
 **Zone 1: Filter area** - two or three rows on one six-cell grid; every button has the cell's
 width and every row is left-aligned, so a row of fewer than six buttons leaves empty cells on the
-right. There is no archive control: recordings archived in the Recordings tab never appear on the
-Timeline (section 3).
+right. There is no archive control: recordings archived in the Recordings tab do not appear on the
+Timeline, a listed Unfinished Flight apart (section 3).
 
 - Row 1: the one-at-a-time view group - `Overview` / `Details`, the two action views
   (`Rewind/FF`, `Re-Fly`) that restrict the list to rows carrying those buttons, and `Career`.
