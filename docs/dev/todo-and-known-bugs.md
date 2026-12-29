@@ -2518,7 +2518,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ~~ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION~~: a supply route's ship under way between two planets jumped when the station it had left was moved [FOUND 2026-12-27 with the entry above, no game; supply routes, low; FIXED 2026-12-29, unit tests; lane FFL-159 authored, not flown yet]
+## ~~ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION~~: a supply route's ship under way between two planets jumped when the station it had left was moved [FOUND 2026-12-27 with the entry above, no game; supply routes, low; FIXED 2026-12-29, unit tests; lane FFL-159 green on its first flight (`2026-12-29_1635`)]
 
 - What was seen, with no game, a station moved on by 60 degrees of its orbit at 5% and at 40% of the run. The station the ship had LEFT: 326 to 460 km (Kerbin station to Duna), 625 to 1,156 (Jool), 3,578 to 4,237 (Minmus station to Duna), 8,600 to 9,000 (Mun station to Ike), and back on the same path by the arrival. The station AHEAD: 10 to 200 km (Duna), up to 1,403 (Ike) and 3,991 (Jool). Deliveries and launches were not touched.
 - Fix for the station it left: from its undock on the ship is drawn as it left, to the end of its run (`MissionLoopUnitBuilder.KeepsTheWayOut`, `LoopUnit.ShipOnItsWay`). Only what is drawn asks for it. The next launches leave from where the station is.

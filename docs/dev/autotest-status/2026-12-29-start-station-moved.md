@@ -9,4 +9,4 @@ searched).
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FFL-159-start-station-moved-behind-the-ship-route | operator by the calibration discipline (stock-minimal) | **AUTHORED 2026-12-29, NEVER FLOWN.** A supply route from a Kerbin station to a Duna station: the start station is moved 60 degrees on after the undock, the ship flies on as it left, docks with the real station at the same instant and is paid once | D10 delivery, resource-cargo; D11 reaim-lambert; D14 kerbin, duna, sandbox, scene-flight, scene-ksc, warp-rails |
+| FFL-159-start-station-moved-behind-the-ship-route | operator by the calibration discipline (stock-minimal) | **GREEN on its first flight 2026-12-29 (`2026-12-29_1635`, 272 s).** A supply route from a Kerbin station to a Duna station: the start station is moved 60 degrees on after the undock, the ship flies on as it left, docks with the real station at the same instant and is paid once | D10 delivery, resource-cargo; D11 reaim-lambert; D14 kerbin, duna, sandbox, scene-flight, scene-ksc, warp-rails |

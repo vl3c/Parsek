@@ -3,7 +3,7 @@ id = "FFL-159-start-station-moved-behind-the-ship-route"
 tier = "operator"
 # =====================================================================================
 # THE STATION A SUPPLY SHIP LEFT FOR DUNA IS MOVED BEHIND IT: THE SHIP FLIES ON AS IT LEFT AND DOCKS IN TIME.
-# AUTHORED 2026-12-29, NEVER FLOWN (todo ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION).
+# GREEN on its first flight, 2026-12-29_1635, 272 s (todo ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION).
 #
 # RULES (docs/dev/route-and-loop-rules.md): when a station is moved, the ship under way flies on along its path and the next launches
 # go by where the station is now. The station the ship is still to dock with at another planet it follows.
@@ -27,7 +27,7 @@ tier = "operator"
 #   2 explicit-UT waits only.                  3 dwells: 15 s and 25 s at 1x round the move, 20 s at the dock.
 #   4 one jump, 5.6 million game s at 100000x. 5 no burn, no coast.
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
-#   8 tier operator; expected wall about 350 s. 9 flight_efficiency.py owed after the first green flight.
+#   8 tier operator; measured wall 272 s. 9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 description = "A made-up flight (preset forged-kerbin-station-duna-station) from a station round Kerbin to one round Duna, run as a supply route: the station it left is moved 60 degrees on while the ship is on its way, the ship flies on as it left and docks with the real station round Duna in time, 10 LiquidFuel (todo ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION)."
 instanceProfile = "stock-minimal"
