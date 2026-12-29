@@ -71,6 +71,7 @@ namespace Parsek
                 UpdateKerBalloons(state, currentUT);
                 // A lamp lit from the start blinks, and a helmet lamp minds the distance, without events too.
                 UpdateBlinkingLights(state, currentUT);
+                UpdateModLamps(state, currentUT);
                 return;
             }
             if (state.ghost == null)
@@ -196,6 +197,7 @@ namespace Parsek
             UpdateParachuteCanopyAim(state, currentUT);
             // Same again: a pure function of the recorded UTs, so a second call writes nothing.
             UpdateNozzleGlows(state, currentUT);
+            UpdateModLamps(state, currentUT);
             UpdateKerBalloons(state, currentUT);
         }
 
@@ -492,10 +494,11 @@ namespace Parsek
                         ApplyHeatStateWithOutcome(state, evt, HeatLevel.Cold));
                     break;
                 case PartEventType.LightOn:
-                    RecordLightPowerEvent(tally, state, evt, on: true);
-                    break;
                 case PartEventType.LightOff:
-                    RecordLightPowerEvent(tally, state, evt, on: false);
+                    if (TryApplyModLampEvent(state, evt, trajectoryStartUT, out GhostPartEventOutcome lampOutcome))
+                        tally.Record(evt.eventType, GhostPartEventSurface.Light, evt.partPersistentId, lampOutcome);
+                    else
+                        RecordLightPowerEvent(tally, state, evt, on: evt.eventType == PartEventType.LightOn);
                     break;
                 case PartEventType.LightBlinkEnabled:
                     tally.Record(
@@ -1667,13 +1670,15 @@ namespace Parsek
             }
             GameObject fx = GhostVisualBuilder.SpawnDecoupleBurstFx(
                 t, choice.DecouplerPartName, choice.Module.FxGroupName, out string failure);
+            bool flash = !(state.lastRenderDistance > ModLampLightMaxDistance)
+                && GhostVisualBuilder.SpawnDecouplerFlash(t, choice.DecouplerPartName);
             ParsekLog.Verbose("DecoupleFx",
                 $"Decoupler fired: '{state.vesselName}' decoupler pid={choice.DecouplerPid} " +
                 $"part='{choice.DecouplerPartName}' module={choice.Module.ModuleName} " +
                 $"node={choice.Module.ExplosiveNodeId} omni={(choice.Module.IsOmni ? "T" : "F")} " +
                 $"child pid={childPid} parent pid={choice.ParentPid} " +
                 $"reason={GhostDecoupleBurst.ReasonWord(choice.Reason)}{fire} ut={ut} " +
-                (fx != null ? "burst=played" : $"burst=none ({failure})"));
+                (fx != null ? "burst=played" : $"burst=none ({failure})") + (flash ? " flash=lit" : ""));
         }
 
         // Unity's frame clock, kept out of the method a headless test enters.

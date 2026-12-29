@@ -266,6 +266,8 @@ class PinnedModArtifactTests(unittest.TestCase):
                         ["SCANsat"]),
             "kas": ("1.12", "364afce908d952be3db7e311e2f78ddcef98b06b4a4a4789fe344b64edd95eb6",
                     ["KAS"]),
+            "ksptethers": ("1.1.0", "697cb62390d097a47987944e15b5254ddaf42de5b96bae97a164ce4a607e4227",
+                           ["KSPTethers"]),
             "stationscience": ("2.6.2.1", "082ff48c7a1b5975396715df10522a967f84948b205165df734ebd2d4fb9c05b",
                                ["StationScience"]),
             "infernalroboticsnext": ("3.1.22", "7e5819e06909c86e7cc117fb89582727ee9b8dfe169882e12835fa1929c59052",
@@ -685,6 +687,25 @@ class PinnedModArtifactTests(unittest.TestCase):
             self.assertEqual((version, sha, folders),
                              (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
             self.assertEqual(["modded-strategia.toml"],
+                             [n for n in names if any(o.get("pin") == key
+                                                      for o in _load("profiles/" + n).get("optionalMods", []))], key)
+
+    def test_the_light_mod_pins_are_the_builds_whose_source_was_read(self):
+        want = {
+            "aviationlights": ("4.2.1.2", "b8c90cb293bdab0fb22671716c6705977e22f9fa09fd47f914f6e4e9f336f8d0",
+                               ["AviationLights"]),
+            # The zip's old ModuleManager stays out.
+            "surfacelights": ("1.19", "918d83f055df172e6517f2fd74b0799b3d15eceb31f9be8c17b651e55c746ef1",
+                              ["SurfaceLights"]),
+            "enginelightrelit": ("1.6.4.1", "b4d14ca4dd5a36b556289c52df04ebf33c86c316ff090c860d7a7d9fa6008f88",
+                                 ["EngineLightRelit"]),
+        }
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertEqual(["modded-lights.toml"],
                              [n for n in names if any(o.get("pin") == key
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
 

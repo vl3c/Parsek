@@ -283,6 +283,7 @@ MissionTripStop                         cut 1
 MissionVesselNaming                     core
 MissionVesselRowBuilder                 core
 MissionsWindowUI                        core
+ModPartLamps                            core
 ModPartModulePoll                       core
 ModPartPoses                            core
 ModProgressKeeper                       cut 3

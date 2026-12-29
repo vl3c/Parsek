@@ -281,7 +281,8 @@ namespace Parsek
                         break;
                     case PartEventType.LightOn:
                         lightPowerStates[key] = BuildTransientState(
-                            evt, active: true, value: 0f, seedEventType: PartEventType.LightOn);
+                            evt, active: true, value: ModPartModuleTable.IsNumberedLamp(evt.moduleIndex) ? evt.value : 0f,
+                            seedEventType: PartEventType.LightOn);
                         break;
                     case PartEventType.LightOff:
                         lightPowerStates[key] = BuildTransientState(
@@ -850,7 +851,7 @@ namespace Parsek
         {
             // Robotics are module-scoped like engines/RCS (one part can carry several
             // servos, each with its own robotic ordinal), not pid-collapsed like the
-            // light family. Deployables are too: each module of a part moves its own clip.
+            // blink family. Deployables are too: each module of a part moves its own clip.
             // Parachutes are canopy-scoped: a RealChute part carries several canopies, each event
             // naming its canopy in moduleIndex (a stock chute's is always 0, so its key orders
             // exactly as the bare pid did).
@@ -860,6 +861,8 @@ namespace Parsek
                 // One part can hold several clips, each event naming its slot in moduleIndex.
                 || evt.eventType == PartEventType.ModuleClipPlayed
                 || evt.eventType == PartEventType.ModulePoseSet
+                // A part can hold several lamps, the stock one under module 0.
+                || TransientVisualStateFamily(evt.eventType) == 6
                 || TransientVisualStateFamily(evt.eventType) == 3
                 || GhostPlaybackLogic.IsParachutePartEvent(evt.eventType))
                 return FlightRecorder.EncodeEngineKey(evt.partPersistentId, evt.moduleIndex);

@@ -168,6 +168,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # with the orbit decay mod of lane PP-134.
 # modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
+# modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights and Engine Lighting
+# Relit, the host of the lane PP-123 (todo MOD-LIGHTS-ON-REPLAYS).
 # modded-range is stock-minimal plus Physics Range Extender, the host of the lanes PP-98 and PP-99
 # (todo PHYSICS-RANGE-EXTENDER-SUPPORT).
 # modded-ferram is modded-restock plus Ferram Aerospace Research and what it needs, the host of
@@ -189,7 +191,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-minor-planets", "modded-sterling",
                                       "modded-raidernick", "modded-terrain",
                                       "modded-strategia", "modded-range", "modded-ferram",
-                                      "modded-background", "modded-rescale", "modded-cryo")
+                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -1339,7 +1341,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     `op=status` at once. While a watch runs every other state-mutating verb but a
     #     SaveGame to a residual name, WarpToUT, AlarmJump and EnterMapView / ExitMapView /
     #     MapCamera is REJECTED `far-watch-active` (a Mission Rewatch also lets RunTests
-    #     through, and EnterWatchMode on the ghost already watched, to frame the camera).
+    #     and MenusKey through, and EnterWatchMode on the ghost already watched, to frame the
+    #     camera).
     "FarWatch",
     # ADDITIVE (66 -> 68 implemented, reserved unchanged at 4), the Tracking Station route:
     # the IN-SESSION Space Center <-> Tracking Station scene change a player makes, which

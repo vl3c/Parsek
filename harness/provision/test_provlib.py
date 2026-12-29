@@ -298,7 +298,7 @@ class ModdedFerramProfileTests(unittest.TestCase):
 
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
-    PP-100, PP-101, PP-105, PP-120, PP-126, SCN-1, TRJ-1, KER-1, EVS-1, BLN-1) is modded-restock
+    PP-100, PP-101, PP-105, PP-120, PP-126, SCN-1, TRJ-1, KER-1, EVS-1, BLN-1, PP-117, PP-118) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
@@ -311,7 +311,8 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "hullcamvds", "trajectories", "cameratools", "kerbalengineer",
              "easyvesselswitch",
              "impact", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
-             "kerballoons"]
+             "kerballoons",
+             "ksptethers"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -800,6 +801,27 @@ class ModdedStrategiaProfileTests(unittest.TestCase):
         for key in set(sm) | set(ms):
             if key not in ("name", "instanceDir", "optionalMods"):
                 self.assertEqual(sm.get(key), ms.get(key), key)
+
+
+class ModdedLightsProfileTests(unittest.TestCase):
+    """modded-lights (todo MOD-LIGHTS-ON-REPLAYS) is stock-minimal plus EXACTLY three light mods."""
+
+    def test_it_adds_exactly_the_three_light_mods_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-lights.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, ml = loaded
+        self.assertEqual([("AviationLights", "aviationlights"),
+                          ("EngineLightRelit", "enginelightrelit"),
+                          ("SurfaceLights", "surfacelights")],
+                         [(o["name"], o.get("pin")) for o in ml["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in ml["optionalMods"]))
+        self.assertEqual("modded-lights", ml["name"])
+        self.assertEqual("automation/modded-lights", ml["instanceDir"])
+        for key in set(sm) | set(ml):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), ml.get(key), key)
 
 
 class ModdedBackgroundProfileTests(unittest.TestCase):

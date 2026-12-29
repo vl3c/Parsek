@@ -190,6 +190,7 @@ namespace Parsek
             ResetConverterClips(state);
             ResetModClips(state);
             ResetModPoses(state);
+            ResetModLamps(ModLampsOf(state));
         }
 
         /// <summary>A walk from the first event (a spawn, a scrub back, a loop cycle) starts over
