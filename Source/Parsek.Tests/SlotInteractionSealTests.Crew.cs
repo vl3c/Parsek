@@ -208,6 +208,47 @@ namespace Parsek.Tests
             Assert.True(CrewClaim(a, "k_ship", out claim, rewindUT: 50, bp: "bp_break", others: NextFlight("b", Bob)));
         }
 
+        // The ship's recording is cut at 40 by the real optimizer pass, before the breakup at 50: the
+        // breakup's parent link moves to a later piece, while the slot keeps the first one's id.
+        // catches: the survivor's slot closing over a kerbal who had left with the piece.
+        [Fact]
+        public void Crew_ABreakupAfterAnOptimizerCut_StillTakesThePiecesKerbalsOffTheShip()
+        {
+            Recording ship = Aboard(Rec("k_ship", "tree_k", 1u, null, 10, 100, TerminalState.Destroyed), Jeb, Bob);
+            ship.TrackSections.Add(CutSection(SegmentEnvironment.Atmospheric, 10, 40));
+            ship.TrackSections.Add(CutSection(SegmentEnvironment.ExoBallistic, 40, 100));
+            ship.Points.Clear();
+            foreach (TrackSection section in ship.TrackSections) ship.Points.AddRange(section.frames);
+            RecordingTree a = Tree("tree_k", ship,
+                Aboard(Rec("k_piece", "tree_k", 2u, null, 50, 60, TerminalState.Destroyed, parentBp: "bp_break"), Bob));
+            a.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp_break", UT = 50, Type = BranchPointType.Breakup,
+                ParentRecordingIds = new List<string> { "k_ship" },
+                ChildRecordingIds = new List<string> { "k_piece" },
+            });
+            Commit(a);
+            CommittedListOptimizer.RunOptimizationPass();
+
+            Assert.NotEqual("k_ship", a.BranchPoints[0].ParentRecordingIds[0]);
+            SlotInteractionSeal.SealingClaim claim;
+            Assert.False(CrewClaim(a, "k_ship", out claim, rewindUT: 50, bp: "bp_break", others: NextFlight("b", Bob)));
+            Assert.True(CrewClaim(a, "k_ship", out claim, rewindUT: 50, bp: "bp_break", others: NextFlight("j", Jeb)));
+            Assert.True(CrewClaim(a, "k_piece", out claim, rewindUT: 50, bp: "bp_break", others: NextFlight("b", Bob)));
+        }
+
+        private static TrackSection CutSection(SegmentEnvironment environment, double startUT, double endUT)
+        {
+            var frames = new List<TrajectoryPoint>();
+            for (double ut = startUT; ut <= endUT; ut += 5)
+                frames.Add(new TrajectoryPoint { ut = ut, bodyName = "Kerbin", altitude = ut * 1750 });
+            return new TrackSection
+            {
+                environment = environment, referenceFrame = ReferenceFrame.Absolute,
+                startUT = startUT, endUT = endUT, frames = frames,
+            };
+        }
+
         // ---------------------------------------------------------------- the gates
 
         // catches: the Unfinished Flights row and the start gate offering the closed crash, and the

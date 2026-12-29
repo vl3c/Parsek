@@ -138,14 +138,15 @@ namespace Parsek
                 bool ownSeparation = !string.IsNullOrEmpty(rewindBranchPointId)
                     && string.Equals(bp.Id, rewindBranchPointId, StringComparison.Ordinal);
                 if (!ownSeparation && !(bp.UT <= rewindUT)) continue;
-                if (!IsParentOrEarlierSegment(bp, origin, slotTree)) continue;
+                if (!IsParentOnOwnChain(bp, origin, slotTree)) continue;
                 for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
                 {
                     string childId = bp.ChildRecordingIds[c];
                     Recording child;
                     if (string.IsNullOrEmpty(childId)
                         || string.Equals(childId, origin.RecordingId, StringComparison.Ordinal)
-                        || !slotTree.Recordings.TryGetValue(childId, out child) || child == null)
+                        || !slotTree.Recordings.TryGetValue(childId, out child) || child == null
+                        || AreOnOneChain(child, origin))
                         continue;
                     IReadOnlyList<string> left = fliersOf(child);
                     for (int i = 0; left != null && i < left.Count; i++)
@@ -164,7 +165,11 @@ namespace Parsek
                 origin?.TreeId), rp.UT, rp.BranchPointId, CurrentFliers);
         }
 
-        private static bool IsParentOrEarlierSegment(BranchPoint bp, Recording origin, RecordingTree tree)
+        /// <summary>The split's parent is the origin or another segment of its chain. A later one
+        /// counts too: when the optimizer cuts the origin's recording before the separation, the
+        /// separation's parent link moves to the later piece and the slot keeps the first one's id.
+        /// </summary>
+        private static bool IsParentOnOwnChain(BranchPoint bp, Recording origin, RecordingTree tree)
         {
             for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
             {
@@ -173,11 +178,14 @@ namespace Parsek
                 if (string.Equals(parentId, origin.RecordingId, StringComparison.Ordinal)) return true;
                 Recording parent;
                 if (tree.Recordings.TryGetValue(parentId, out parent)
-                    && Recording.IsEarlierChainSegment(parent, origin))
+                    && AreOnOneChain(parent, origin))
                     return true;
             }
             return false;
         }
+
+        private static bool AreOnOneChain(Recording a, Recording b)
+            => Recording.IsEarlierChainSegment(a, b) || Recording.IsEarlierChainSegment(b, a);
 
         private static string FirstOfTheSlot(
             IReadOnlyList<string> aboard, HashSet<string> slotCrew, RecordingTree tree, Recording rec,
