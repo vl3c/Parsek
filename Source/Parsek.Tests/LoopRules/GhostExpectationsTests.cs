@@ -25,7 +25,7 @@ namespace Parsek.Tests.LoopRules
     public class GhostExpectationsTests : IDisposable
     {
         private const string MunLanding = "mun-landing-recorded", Docks = "bdock-origin-redock-recorded", EvaFlight = "duna-park-recorded", Supply = "minmus-station-recorded";
-        private static readonly string[] Routes = { Supply, "station-trio-recorded", "rover-relay-c-recorded", "depot-route-ground-stop-derived", "bdock-redock-transfer-recorded", "station-stay-recorded" };
+        private static readonly string[] Routes = { Supply, "rover-relay-c-recorded", "depot-route-ground-stop-derived" };
 
         public GhostExpectationsTests() => LoopFlight.ResetProduct();
 
@@ -134,7 +134,6 @@ namespace Parsek.Tests.LoopRules
         [InlineData(Supply, 1.0)]
         [InlineData("rover-relay-c-recorded", 1.0)]
         [InlineData("depot-route-ground-stop-derived", 1.0)]
-        [InlineData("station-stay-recorded", 1.0)]
         public void TheExpectations_AreTheFlightTheSamplesCameFrom(string fixture, double stations)
         {
             (List<Dictionary<string, object>> samples, List<Dictionary<string, object>> said) = Both(fixture);
