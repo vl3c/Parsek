@@ -122,8 +122,16 @@ namespace Parsek
                 return "one is " + read.Match.Class;
             StationLiveOrbit live = source.ReadStationOrbit(read.Candidate.StationPid, read.Candidate.StationGuid);
             TrajectoryMath.BoundaryFrame.BodyRotation? planet = source.BodyRotationOf(read.Meeting.BodyName);
-            // The orbits were compared somewhere on the way in: it passes the dock, and the undock, as long after that as it did then.
+            // The orbits were compared somewhere on the way in: it passes the dock as long after that as it did then. So it does the
+            // undock, but for a pushed station, which by then has gained or lost what its other lap makes over the time docked.
             double passUT = read.Match.PassUT + (recordedUT - read.Candidate.UT);
+            if (recordedUT > read.Candidate.UT)
+            {
+                double gained = read.Match.BiasSeconds - StationOriginLock.BiasWhenLeft(
+                    read, recordedUT, request.Tree, request.MemberWindowByIndex, source);
+                if (Math.Abs(gained) >= StationUndock.LeastPushedSeconds)
+                    passUT += gained;
+            }
             string dock = request.Mission.Id + "|" + recordedUT.ToString("R", CultureInfo.InvariantCulture);
             // Round the Sun it is flown to like a planet, whatever its orbit.
             if (request.Bodies is ITourBodies known && known.Find(read.Meeting.BodyName) is TourBody around && around.Parent == null)

@@ -13,9 +13,6 @@ namespace Parsek
         // Less than this moves no ship by more than a few metres.
         private const double LeastUndockSeconds = 0.002;
 
-        // Of a supply route (StationUndock.ForAPushOnly): what the way from the station to the ship's own path takes up.
-        private const double LeastPushedSeconds = 1.0;
-
         // The seconds the stays that end before `untilUT` add to the recorded flight, on top of the changed laps in
         // `later`. The launch leaves `offset` after the recorded one. `fill`: gets each stay's own.
         private double LadderUndockSeconds(
@@ -74,7 +71,7 @@ namespace Parsek
                 : MissionPeriodicity.SignedPhaseWrap(undock.BiasSeconds - s.BiasSeconds, s.PeriodSeconds);
             if (undock.ForAPushOnly)
             {
-                if (!(Math.Abs(drift) >= LeastPushedSeconds))
+                if (!(Math.Abs(drift) >= StationUndock.LeastPushedSeconds))
                     return 0.0;
                 error = 0.0;
             }

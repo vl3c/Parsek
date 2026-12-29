@@ -29,6 +29,9 @@ namespace Parsek
         public int Place;
         public double PlaceLapSeconds;
 
+        /// <summary>A station less out of step than this was not pushed: the way from it to the ship's own path takes that up.</summary>
+        internal const double LeastPushedSeconds = 1.0;
+
         // At the ends of a stay the ship comes and goes.
         private const double EdgeSeconds = 1.0;
 
