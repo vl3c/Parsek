@@ -102,6 +102,8 @@ namespace Parsek.InGameTests
                 AddEvent(rec, t0 + 10.0, PartEventType.EngineIgnited, 1f);
                 GhostBuildResult build = GhostVisualBuilder.BuildTimelineGhostFromSnapshot(rec, "ParsekTest_Plume");
                 if (build?.root == null) continue;
+                // A ghost is built switched off, and an emitter on a switched-off object never runs.
+                build.root.SetActive(true);
                 var state = new GhostPlaybackState { ghost = build.root, vesselName = rec.VesselName };
                 GhostPlaybackLogic.PopulateGhostInfoDictionaries(state, build);
                 Play(rec, state, t0 + 11.0);
