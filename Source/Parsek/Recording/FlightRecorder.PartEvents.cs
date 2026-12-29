@@ -275,8 +275,8 @@ namespace Parsek
 
             bool hasChute = p.FindModuleImplementing<ModuleParachute>() != null;
             bool hasRealChute = PartStatePoller.FindRealChuteModule(p) != null;
-            var evtType = ClassifyPartDeathWithRealChute(
-                p.persistentId, hasChute, parachuteStates, hasRealChute, realChuteCanopyStates);
+            var evtType = JointWeld.DeathEvent(p.persistentId, ClassifyPartDeathWithRealChute(
+                p.persistentId, hasChute, parachuteStates, hasRealChute, realChuteCanopyStates));
 
             PartEvents.Add(BuildDestroyedPartEvent(
                 p.persistentId, p.partInfo?.name, Planetarium.GetUniversalTime(), evtType));
@@ -441,6 +441,11 @@ namespace Parsek
                     $"breakForce={breakForce.ToString("F1", CultureInfo.InvariantCulture)} " +
                     $"ut={jointBreakUT.ToString("F2", CultureInfo.InvariantCulture)}, skipping " +
                     $"(reason=root-part: the root has no parent to separate from)");
+                return;
+            }
+            if (JointWeld.HangsAgain)
+            {
+                JointWeld.LogBreakSkipped("Recorder", joint.Child.persistentId, RecordingVesselId);
                 return;
             }
             if (DockedEndSwitchCall.IsRunningOn(joint.Child.vessel.persistentId))
@@ -1091,7 +1096,8 @@ namespace Parsek
         /// interesting and the #263 boring-tail trim is defeated.
         /// </para>
         /// <para>
-        /// The prune is silent — no synthetic event for a departed pid. See
+        /// The prune is silent — no synthetic event for a departed pid, but for a docked part that was
+        /// turning (<see cref="JointTurnPoll.EndTurnsOfPartsGone"/>): its angle is what it left with. See
         /// <see cref="PruneDepartedTrackingKeys"/> for why it measures survival against
         /// <c>Vessel.parts</c> as well as the rebuilt caches, and why engine/RCS state is moved to
         /// <see cref="DepartedEngineThrottles"/> rather than dropped.
@@ -1125,8 +1131,11 @@ namespace Parsek
                 }
             }
 
+            HashSet<uint> surviving = CollectSurvivingTrackedPartPids(v);
+            JointTurnPoll.EndTurnsOfPartsGone(jointTurns, surviving, activeRoboticKeys, lastRoboticPosition,
+                Planetarium.GetUniversalTime(), ActivePollSink);
             var pruned = PruneDepartedTrackingKeys(
-                CollectSurvivingTrackedPartPids(v),
+                surviving,
                 activeEngineKeys, lastThrottle, allEngineKeys,
                 activeRcsKeys, lastRcsThrottle, rcsActiveFrameCount,
                 activeRoboticKeys, lastRoboticPosition, lastRoboticSampleUT,
@@ -1898,6 +1907,14 @@ namespace Parsek
             return events;
         }
 
+        /// <summary>Docked parts that turn against each other (<see cref="JointTurn"/>). Their keys
+        /// live in the servo containers, so a turn is closed with the servos.</summary>
+        private void CheckJointTurnState(Vessel v)
+        {
+            JointTurnPoll.Poll(v, jointTurns, activeRoboticKeys, lastRoboticPosition,
+                Planetarium.GetUniversalTime(), ActivePollSink);
+        }
+
         private void CheckRoboticState(Vessel v)
         {
             if (cachedRoboticModules == null) return;
@@ -1999,6 +2016,7 @@ namespace Parsek
             lastRoboticPosition = new Dictionary<ulong, float>();
             lastRoboticSampleUT = new Dictionary<ulong, double>();
             roboticMotionWindows = new Dictionary<ulong, RoboticMotionWindow>();
+            jointTurns = new JointTurnState();
             loggedRoboticModuleKeys = new HashSet<ulong>();
             loggedForeignCachedModuleKeys.Clear();
             departedEngineThrottles.Clear();

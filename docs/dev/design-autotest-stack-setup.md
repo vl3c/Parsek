@@ -423,7 +423,7 @@ worktree before a campaign flight, since two worktrees' builds never hash the sa
 four libraries Parsek needs in `devSourcedMods` (Harmony, ModuleManager, ClickThroughBlocker,
 ToolbarControl): no `KSPCommunityFixes`, which every other profile carries and which replaces stock code
 Parsek reads, and none of the config-only mods. Every other key is stock-minimal's, which
-`test_provlib.StockNoFixesProfileTests` asserts. kRPC port base 50420. Lanes NCF-1 to NCF-3 (green
+`test_provlib.StockNoFixesProfileTests` asserts. kRPC port base 50420. Lanes NCF-1 to NCF-4 (the first three green
 2026-12-25). Provision it with `provision.py --profile stock-nofixes` from the same worktree as
 `stock-minimal`, as `stock-tree` above.
 
@@ -454,11 +454,10 @@ profile of its own because the patch removes stock `ModuleParachute` from those 
 which would change what the modded-restock lanes photograph. kRPC port base 50120. The D17
 registry dimension stays `modded-compat`'s.
 
-`modded-parts.toml` (2026-12-21, todo PART-MOD-SUPPORT-PRIORITY) is `modded-restock` plus its
+`modded-parts.toml` (2026-12-21, todo PART-MOD-SUPPORT-PRIORITY) is `modded-restock` plus
 pinned optional mods: TweakScale Rescaled, Station Parts Expansion Redux, SystemHeat, the eight
 Near Future packs, DMagic Orbital Science and Kerbal Planetary Base Systems (both 2026-12-22), SCANsat with
-KSPTextureLoader, KAS, Station Science and Infernal Robotics Next with its two plugins (2026-12-23), Impact! and
-Feline Utility Rovers (both 2026-12-28), appended after modded-restock's own, and its own `instanceDir`
+KSPTextureLoader, KAS, Station Science and Infernal Robotics Next with its two plugins (2026-12-23), HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Impact!, Dock Rotate and Feline Utility Rovers (2026-12-24 to 2026-12-28), appended after modded-restock's own, and its own `instanceDir`
 (`automation/modded-parts`); every other key is modded-restock's, which
 `test_provlib.ModdedPartsProfileTests` asserts key for key. The base is modded-restock rather than
 modded-compat because both carry B9PartSwitch and KSPCommunityFixes and the only difference is

@@ -983,6 +983,26 @@ Known gaps, none worth its own code today:
 
 **Status:** xUnit-proven (`DockingPortModulesTests`, `DockedEndSwitchTests`). In-game cells `InfernalArms` (3, FLIGHT, skip without the mods), lane PP-101; the Canadarm parts beside their ghosts, lane PP-100. Both green 2026-12-28, PP-101 on its second flight: the first one compared the hinge part of the walked arm, which the mod turns with its other half, instead of the two halves the player sees.
 
+## Dock Rotate - docked ships and motors that turn
+Todo DOCK-ROTATE-TURNS, owner go 2026-12-28, version 1.12.1.57 (github.com/peteletroll/DockRotate, MIT). Read 2026-12-28 from its source; the release DLL, decompiled, matches it. The recording and the replay are those of KSP's own port rotation: `docs/dev/dock-undock-recording-structure.md` 2.3.
+
+The mod puts `ModuleDockRotate` on every docking port and has motor parts with `ModuleNodeRotate`, which turn what hangs on one of their attach nodes (or themselves, when they hang by that node). Both turn the real parts against each other, smoothly or in steps, without a limit.
+
+| | |
+|---|---|
+| A turn from either port, smooth, stepped, endless or with counter-rotation | recorded and replayed |
+| Snap and auto-snap | the same turns, so nothing of their own |
+| A motor (`MotorPoint`, or any part with `ModuleNodeRotate`), also one that is turned itself | recorded and replayed |
+| A motor that turns a strut's end or a part on its surface node | recorded and replayed: the node is found by the name or the partner the mod saved |
+| Its struts and autostruts | nothing: it relaxes and restores them itself, and a ghost has none |
+| A weld (an engineer on EVA, "WELD") | no separation and no explosion; the ports are gone on the replay, with a gap where they were |
+| Turning during time warp on rails | the mod stops a turn before the ship goes on rails |
+| KSP's own rotation on the same port | the mod refuses to turn a port whose stock angle is not zero; both are recorded alike |
+
+Safe to install beside Parsek: it changes no save data of ours, and a ghost carries no modules it could turn. Its weld (`JointWelder`) is patched by name (`Patches/DockRotateWeldPatches.cs`); with another version whose names differ, the main menu notice says that flight recording may miss it.
+
+**Status:** xUnit-proven (`JointTurnTests`, `JointWeldTests`). In-game category `DockRotate` (4, FLIGHT, skips without the mod) on `modded-parts`, lane PP-120, green 2026-12-28 (`2026-12-28_2148`).
+
 ## KerBalloons Continued - balloons
 Todo KERBALLOONS-SUPPORT, version 0.6.0.1 (linuxgurugamer/KerballoonsReinflated, MIT), read 2026-12-28 from its source; the DLL of the GitHub release decompiles to it. It needs B9PartSwitch, Toolbar Controller, ClickThroughBlocker and SpaceTuxLibrary. All names and rules are in `Recording/KerBalloonModule.cs`.
 

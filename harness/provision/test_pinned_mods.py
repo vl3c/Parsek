@@ -280,6 +280,8 @@ class PinnedModArtifactTests(unittest.TestCase):
                            ["IRCanadarm"]),
             "irkinematics": ("1.0.307", "53bf047677181252c04a46dfee23d06542201d9d54e8e248b07092ffc0295a9e",
                              ["IRKinematics"]),
+            "dockrotate": ("1.12.1.57", "bd8168fc57b02fd5664c373c4772fccca61db194745901b1fe70326787df5aff",
+                           ["DockRotate"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]

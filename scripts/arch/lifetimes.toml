@@ -1560,6 +1560,11 @@ default = "scoped"
 reason = "opened around one ModuleGrappleNode.Grapple call by ClawGrabScopePatch's Prefix (or by KerbalEVA.OnGrapple just before it), closed by its Finalizer; counts only in the frame it opened in"
 
 [[type]]
+name = "Parsek.JointWeld"
+default = "scoped"
+reason = "opened around one call of Dock Rotate's JointWelder (staticizeJoints, destroy) by the DockRotateWeld patches' Prefix, closed by their Finalizer"
+
+[[type]]
 name = "Parsek.EvaConstructionPickupScope"
 default = "scoped"
 reason = "opened around one EVAConstructionModeEditor.PickupPart call by EvaConstructionPickupScopePatch's Prefix, closed by its Finalizer"
