@@ -151,19 +151,21 @@ namespace Parsek.Tests
             Assert.Null(ModMoneyScope.CurrentReason);
         }
 
-        // Two ships of one name are two recoveries; the launch id keeps them apart and stays hidden.
+        // Two ships of one name are two recoveries; the root part's id keeps them apart and stays
+        // hidden. A ship that splits off again in a Re-Fly has that id again (its Vessel.id is new).
         [Fact]
-        public void RecoveryReason_IsOnePerLaunch_AndReadsWithoutTheId()
+        public void RecoveryReason_IsOnePerShip_AndReadsWithoutTheId()
         {
-            string a = KerbalKonstructsCompat.RecoveryReason("Flea", Guid.NewGuid().ToString("N"));
-            string b = KerbalKonstructsCompat.RecoveryReason("Flea", Guid.NewGuid().ToString("N"));
+            string a = KerbalKonstructsCompat.RecoveryReason("Flea", 4000000000u);
+            string b = KerbalKonstructsCompat.RecoveryReason("Flea", 17u);
+            Assert.Equal(a, KerbalKonstructsCompat.RecoveryReason("Flea", 4000000000u));
             Assert.NotEqual(a, b);
             Assert.Equal("Kerbal Konstructs: recovery of Flea", ModMoneyScope.DisplayReason(a));
             Assert.Equal("Kerbal Konstructs: recovery of Flea",
-                KerbalKonstructsCompat.RecoveryReason("Flea", null));
+                KerbalKonstructsCompat.RecoveryReason("Flea", 0u));
             // A ship's own name may hold a number sign.
             Assert.Equal("Kerbal Konstructs: recovery of Flea #2",
-                ModMoneyScope.DisplayReason(KerbalKonstructsCompat.RecoveryReason("Flea #2", null)));
+                ModMoneyScope.DisplayReason(KerbalKonstructsCompat.RecoveryReason("Flea #2", 0u)));
             Assert.Null(ModMoneyScope.DisplayReason(null));
 
             GameAction row = LiveOnlyIncome.BuildChangeRow(StockPool.Funds, 500.0, 10.0, a);

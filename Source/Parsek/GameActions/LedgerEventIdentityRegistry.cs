@@ -425,8 +425,10 @@ namespace Parsek
                     "contract guid + accept (legacy source: the advance rides ContractAccept)",
                     LedgerIdentityRule.AsRecorded, F + " (no producer writes this source)"),
                 Enforced(GameActionType.FundsEarning, FundsEarningSource.Recovery.ToString(),
-                    "owner recording + launch guid", LedgerIdentityRule.AsRecorded,
-                    F + " (one paired recovery row per owner)"),
+                    "owner recording + launch guid; the root part's flightID for debris no recording covers",
+                    LedgerIdentityRule.AsRecorded,
+                    F + " (one paired recovery row per owner; a refund of uncovered debris is counted once by "
+                    + "LiveOnlyIncome.DecideAbsorb)"),
                 Enforced(GameActionType.FundsEarning, FundsEarningSource.Milestone.ToString(),
                     "progress node id (legacy source: milestone rewards ride MilestoneAchievement)",
                     LedgerIdentityRule.AsRecorded, F + " (no producer writes this source)"),

@@ -66,10 +66,12 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - As before, on purpose: recordings without the note; a ship that is not loaded when its recording ends; a walkback; a tower whose arms stand differently after the rewind than when the ship was set down (it counts as moved); a mod's moving part whose module saves no state (it cannot be compared).
 - Flown: SOS-1 `2026-12-29_1133`, both probes back at 0.000 m from their place; SB-1, SB-2 and TSS-3 green on the same code. SOS-1's first flight did not reach the feature: stock's ground joint (`Vessel.AddRBAnchor`) pulled the test's probe off the deck. Not flown: a Starship on its tower's arms, a ship on a floating ship.
 
-## SHIP-ON-FLOATING-SHIP-GAPS: two rare cases of a ship on a floating ship go to the wrong height [FOUND 2026-12-29 by reading the code, not seen in the game; vessel spawn, low; OPEN]
+## ~~SHIP-ON-FLOATING-SHIP-GAPS: two rare cases of a ship on a floating ship go to the wrong height~~ [FOUND 2026-12-29 by reading the code, not seen in the game; vessel spawn, low; FIXED 2026-12-29, unit tests, not flown]
 
 - A Landed ship (on wheels or legs) that is moved aside from a floating ship follows the height of the sea floor (`ReFloorNudgedSurfaceSpawnAltitude`), so it can be put on the sea floor.
 - A ship that stood on a floating ship of its OWN flight, both ending at the same moment: the upper one can be put back first. The lower one is not there yet, so the upper goes to sea level, and the lower one, exempt as a ship of the same flight, is put round it.
+- Fix, first case: a Landed ship that its end place says stood on another ship, over the sea, goes to the sea level with its lowest part 1 m above it (`VesselSpawner.StoodOnFloatingShip`). Recordings from before the note (1.0.7) still follow the sea floor.
+- Fix, second case: the upper ship keeps its height when the ship below is of the same flight, ended at most 1 s later and is still to be put back (`StoodOnShipVerdict.TouchedShipDue`). Tests: `WalkbackSpotHeightTests.ShipMovedOffAFloatingShip_GoesToTheSeaLevel`, `StandingShipTests.FloatingDeckOfTheSameFlight_StillToBePutBack_KeepsTheRecordedHeight`.
 
 ---
 
@@ -488,12 +490,13 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## WAITING-FLIGHT-RESTAMPS-A-COMMITTED-SHIP: recovering or terminating another ship of a mission while its new flight waits for the merge can rewrite that ship's committed recording [FOUND 2026-12-28 by reading the code in the review of PR 4003, not seen; missions committed before split rule 4 only, low; OPEN]
+## ~~WAITING-FLIGHT-RESTAMPS-A-COMMITTED-SHIP: recovering or terminating another ship of a mission while its new flight waits for the merge can rewrite that ship's committed recording~~ [FOUND 2026-12-28 by reading the code in the review of PR 4003, not seen; missions committed before split rule 4 only, low; CLOSED 2026-12-29, not worth building]
 
 - A flight that continues a committed mission runs in a copy of its tree. While that copy waits for its merge, `ParsekScenario.UpdateRecordingsForTerminalEvent` writes the ending on every row of the ship, the unchanged committed ones too, and the commit puts the copy's rows over the committed ones (`TreeCommitService.MergeTreeRecordingsIntoCommitted`). Rows of split rule 4 are put back by the later-flight append; older ones are not.
 - The same case in a running flight (`ParsekFlight.EndTerminatedVessel`) leaves them alone (`keepCommitted`). Here the row the flight itself continued has a committed id too and must keep its new ending, so the two have to be told apart first.
 - Checked 2026-12-29, left open as very hard to reach. In the Tracking Station and at the Space Center no flight waits: every load outside flight commits it (`AutoCommitPendingTreeOutsideFlight`), and stock loads the ships after the scenarios (decompiled `Game.Load`). In flight stock offers no Terminate or Recover for another ship. Left are Haystack's Terminate while the merge question stands (whether its window takes clicks then is not tested), and the frames between a quicksave's load and flight ready, where stock can clean up debris at the Space Center.
 - For a fix: skip a row with a committed twin when its recorded data does not run past the twin's chain (as `IsCommittedTreeFlownAgain` measures it) and it is not the slot of a Re-Fly. A recovery's money must then be booked at once for such a row: `HasPendingLedgerRecordingForVessel` leaves it to the commit, which pairs it only with a row that ends Recovered.
+- Closed 2026-12-29. No stock control reaches it, only missions committed before split rule 4 can be touched, and what is written is the ending the ship really had. The fix has to tell the flown row from the committed ones and book a recovery's money at another moment, which risks more than it saves. The notes above are for the day a flight shows it.
 
 ---
 
@@ -790,10 +793,11 @@ Not flown: the original Strategia (same effect code, last built for 1.10), Massi
 
 ---
 
-## KK-RECOVERY-MONEY-NAMED-BY-SHIP: Kerbal Konstructs' extra recovery money can be paid twice after a Re-Fly, when the ship split off after the rewind point [FILED 2026-12-28 with STRATEGIA-SUPPORT, read from the code, not seen; career with mods, low; OPEN]
+## ~~KK-RECOVERY-MONEY-NAMED-BY-SHIP: Kerbal Konstructs' extra recovery money can be paid twice after a Re-Fly, when the ship split off after the rewind point~~ [FILED 2026-12-28 with STRATEGIA-SUPPORT, read from the code, not seen; career with mods, low; FIXED 2026-12-29 before a release had it, unit tests]
 
 - `KerbalKonstructsCompat.RecoveryReason` tells recoveries apart by the ship's id (`Vessel.id`). A ship that undocks or decouples after the rewind point gets a new id when that part of the flight is flown again, so its second recovery is another payment and not a repeat. The crew's recovery reputation had the same fault and is now named by the kerbal and `Part.missionID`, which every part keeps from its launch (`CrewRecoveryScope`).
 - Direction: name the money by the root part's `missionID` and the ship's name, and check two ships of one launch with the same name.
+- Fix: the money is named by the root part's `flightID` (`RecoveryDispatchScope.ReadRootFlightId`), which stock draws for every part at launch and saves with it. It tells two ships of one launch with one name apart, which `missionID` does not. Mission Controller's fee for a lost stage had the same fault and the same fix. Tests: `KerbalKonstructsTests.RecoveryReason_IsOnePerShip_AndReadsWithoutTheId`, `PayingModTests`.
 
 ---
 
@@ -820,11 +824,12 @@ Known gaps: that section.
 
 ---
 
-## CONTRACT-PACK-ACCEPT-EFFECTS: a contract pack's contract the timeline puts back does not do again what it did when accepted [FILED 2026-12-28 with STRATEGIA-SUPPORT, read from the code, not seen; career with contract packs, low; OPEN]
+## ~~CONTRACT-PACK-ACCEPT-EFFECTS: a contract pack's contract the timeline puts back does not do again what it did when accepted~~ [FILED 2026-12-28 with STRATEGIA-SUPPORT, read from the code, not seen; career with contract packs, low; CLOSED 2026-12-29, not worth building]
 
 - After a rewind to before the accept, Parsek rebuilds the contract from its saved node when its date comes. The mod's behaviours that act on the accept do not run again: `SpawnVessel` / `SpawnKerbal` / `SpawnPassengers` create nothing, and values an `Expression` behaviour stored in the mod's `PersistentDataStore` stay as at the rewind point, so a later contract that reads them can be offered or refused wrongly.
 - Stock's own rescue and repair contracts have this rebuilt (`KspStatePatcher.ContractAcceptEffects`); a pack's would need the mod's `OnAccepted` behaviours run without paying.
 - The same for Orbital Material Science's Kemini contract, which on accept makes an experiment part that is not bought yet experimental (`KeminiExperimentContract.OnAccepted`). Parsek does that again for stock's `PartTest` only, so the part is missing until it is bought.
+- Closed 2026-12-29. A fix would run a mod's own code a second time, and nothing tells which of its effects pay, send a message or create a ship a second time; a wrong guess doubles money, which is worse than the missing kerbal. Nobody has met the case, and a contract that cannot be flown can be declined. It stays a known limit in `mod-compatibility-notes.md`. A pack that players do meet it with gets its own entry, for that one behaviour.
 
 ---
 
@@ -1272,11 +1277,14 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 ---
 
-## REFLY-PAYS-CLEANED-UP-DEBRIS-TWICE: a Re-Fly to before stock's clean-up of debris at the Space Center pays the refund again [FILED 2026-12-27 with LAUNCH-CLAMP-REFUND-UNLEDGERED; career, a few hundred funds, low; read from the code, not seen; OPEN]
+## ~~REFLY-PAYS-CLEANED-UP-DEBRIS-TWICE: a Re-Fly to before stock's clean-up of debris at the Space Center pays the refund again~~ [FILED 2026-12-27 with LAUNCH-CLAMP-REFUND-UNLEDGERED; career, a few hundred funds, low; read from the code, not seen; FIXED 2026-12-29, unit tests]
 
 - A Re-Fly loads a world in which the clamps (or other debris landed at the KSC) still stand. Stock cleans them up and pays again, and the first refund's row is still in the timeline.
 - Only a merged Re-Fly counts both. The attempt's payment is tagged to the attempt and gets no row of its own (`RecoveryDispatchScope.DecideOutsideTheFlight`), so after the merge it comes back as a `StockPoolAdjustment`, as it did before the first refund had a row. Discard and Retry leave nothing of it.
 - A departure note (`UnrecordedDepartures`) would remove such debris from the restored world, but debris is left out of those notes on purpose (`UnrecordedDepartures.SkipReason`), and nothing was checked about stock cleaning up a vessel Parsek holds. Both need a decision.
+- Checked 2026-12-29: worse than filed. Discard and a plain rewind to before the clean-up pay again too: that payment falls outside the Re-Fly, got an untagged row of its own, and the rows added up.
+- Fix: the refund of debris no recording covers names the piece by its root part's `flightID`, which is the same after every load, and all refunds of one piece count once, the largest amount standing (`GameAction.RecoveredPartId`, `LiveOnlyIncome.Absorb`). A merged Re-Fly books its own as such rows. No vessel is removed from the restored world, so nothing changes for stock's clean-up. A refund a recording owns (a dropped stage recovered later) goes by its recording and carries no such name. A refund stock pays after the attempt's last sample, before its commit, is booked too. Design: game actions, "The same debris is paid for once". Tests: `LaunchClampRefundTests`.
+- Left as it is: the Timeline lists each of the rows at the amount stock paid, as for mod income; rows written before the fix have no name and still add up.
 
 ---
 
@@ -1870,11 +1878,12 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## REFLY-CUT-REFUSED-JUST-AFTER-THE-SEPARATION: a re-flown ship can lose the first half second of its old flight [FOUND 2026-12-27 in two flights of lane RVT-1; older than 1.0.7; Re-Fly, visual, low; OPEN]
+## ~~REFLY-CUT-REFUSED-JUST-AFTER-THE-SEPARATION: a re-flown ship can lose the first half second of its old flight~~ [FOUND 2026-12-27 in two flights of lane RVT-1; older than 1.0.7; Re-Fly, visual, low; FIXED 2026-12-29, unit tests; lane RVT-1 to be flown again]
 
 - A Re-Fly merge keeps the old recording up to the rewind point and replaces the rest. The rewind point is saved about 0.5 s after the separation, so that kept piece is very short. Inside a section, `RecordingOptimizer.SplitAtUT` refuses the cut when fewer than two body-fixed samples lie before it, and `RecordingTreeSplitter` then replaces the whole recording ("falling back to whole-recording supersede"). A later replay shows nothing of the dropped ship for that half second.
 - At a section's edge the same cut is allowed and keeps a piece with one sample. Which of the two happens depends on one physics frame. Evidence on the PC: `automation\results-archive\2026-12-27_0845_RVT-1-revert-then-fly-it-again` (refused) and `2026-12-27_0940_...` (cut).
 - Why the check is there: a piece with one body-fixed sample cannot be drawn by the parent-anchored path, which needs two. An idea is to give the head a second sample at the cut, interpolated from its neighbours, and to do the same at a section's edge.
+- Fix: a half with one body-fixed sample gets a second one at the cut, blended from the samples on both sides of it, inside a section (`RecordingOptimizer.TryAddSampleAtCut`) and at a section's edge (`CloseHeadAtSectionEdge`). Only a half with none is still refused. Recordings already merged keep what they have. Tests: `RecordingOptimizerSplitAtUTTests`, "Two body-fixed samples per half". RVT-1 now demands the 38 rows of a cut that worked.
 
 ---
 
@@ -2012,6 +2021,9 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 - Such a part is stored FLYING with a good orbit. Stock keeps a loaded FLYING ship packed for 25 frames (`Vessel.PhysicsHoldExpired`) and moves it along that orbit, which is a fall of about 1 to 5 m; a stand on the pad is about 1 m above it.
 - To see it: a lane that lets the part go some seconds after the start, while the ship still stands, and re-flies the part. If it happens, the same repair (LANDED until physics starts) fits, with the stored height above the terrain as the condition.
+- Read again 2026-12-29: likelier than it sounds. The point is saved one frame after the split, so the part is stored where it was let go, FLYING. A part standing on the pad's deck keeps reading FLYING (`Vessel.Landed` does not count the deck, seen in RW-11's first flight). So every part let go on the pad once physics runs should fall about 1 m on its Re-Fly, not only one still in the air. In 25 frames at 60 per second that is about 0.9 m.
+- Lane RF-33 does this (written 2026-12-29, not flown yet). The fix waits for what it shows.
+- What the fix must not do: hold a part that was let go by a ship rolling along the runway. "A ship of the split stands on the ground" is true for that one too, so the stored speed over the ground has to be small as well.
 
 ---
 
@@ -2652,19 +2664,20 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules, and what it filed [RESUMED by the owner 2026-12-29; 20 bugs and the full-station rule FIXED and merged; 14 rules NEED THE OWNER'S DECISION, see `docs/dev/plans/plan-design-review-2026-12-23.md`; faults and texts left below]
+## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules, and what it filed [RESUMED by the owner 2026-12-29; 20 bugs and the full-station rule FIXED and merged; 8 more rules ANSWERED 2026-12-29 and to be built, 7 STILL NEED THE OWNER'S DECISION, see `docs/dev/plans/plan-design-review-2026-12-23.md`; faults and texts left below, all agreed]
 
 - Every design doc was read against main 141c21762 as a player would live it, and each finding was checked a second time by a reviewer who did not write it. Write-ups and second checks: project files, `design-review-2026-12-23/` (`findings/`, `verify/`; `verify/` wins where they differ). Ids below are theirs. Paths are under `Source/Parsek`.
 - Compared again with main c0fbd8c63e on 2026-12-29, items and design docs both (by reading; about 90 doc lines corrected). The plan holds the state of each item.
-- Decided or known already, do not file again: a landed depot replaced by a newer ship (S7-G6; the owner's words of 2026-12-13 say otherwise, plan item 34 asks him), the Log follows the loop checkboxes (S9-G5), no ghost switch in Basic (S12-G2), reserved money cannot pay for the same upgrade earlier (S3-G4) nor for a launch after a rewind, also when the timeline could repay it (S3-G3; owner ruling 2026-12-23: no purchase or launch takes funds below 0), and the price of a rolled-out ship that a rewind removes stays charged (X2-G3: a saved purchase is never taken off the timeline).
+- Decided or known already, do not file again: a landed depot replaced by a newer ship (S7-G6; kept, owner 2026-12-29), the Log follows the loop checkboxes (S9-G5), no ghost switch in Basic (S12-G2), reserved money cannot pay for the same upgrade earlier (S3-G4) nor for a launch after a rewind, also when the timeline could repay it (S3-G3; owner ruling 2026-12-23: no purchase or launch takes funds below 0), and the price of a rolled-out ship that a rewind removes stays charged (X2-G3: a saved purchase is never taken off the timeline).
 
 Bugs that wait for an answer of the owner
 
 - X2-G1: a Re-Fly can save a kerbal who has already flown again, so he is in two places and the later ship comes back with an empty seat. The 2026-11-30 seal is built for vessels only (`Rewind/SlotInteractionSeal.cs`); that ruling names contacts only, so sealing on "has flown again" is the owner's to decide. By reading, a kerbal a crew mod took out of a ship alive (possible since 2026-12-28) has the same way in; not traced to the end.
-- S2-G2, second half: a lander whose spot is taken near the player is not placed at all (its path is too short to walk back). Side step instead. It is the same placement function and the same rulings (2026-09-23, 2026-10-01) as the base-module question under Rules.
+- S2-G2, second half: a lander whose spot is taken near the player is not placed at all (its path is too short to walk back). Side step instead: the owner's yes of 2026-12-29, with the base modules (plan items 7 and 8), so no answer is missing any more. Not built.
 
-Faults found or confirmed on 2026-12-29, no question open
+Faults found or confirmed on 2026-12-29, no question open (the owner on the list: "sounds right")
 
+- X1-G2, what is left of it: a rewind takes out of a ship the fuel and ore a route had brought, but stored parts a route brought stay aboard and can then exist twice. Owner, 2026-12-29: "we restore the state of the ship at that particular moment". `Logistics` chain tip cargo (`ChainTipRouteCargo`, `RetiredRouteCargo`): the rows carry no parts. Low to medium, size S to M.
 - S2-G4: after a rewind to before its flight ended, a ship that is recovered or terminated later is missing in flight from the end of its flight until that day, and relays nothing. Against the owner's ruling Q2 of 2026-12-11. The ghost that waits for a next flight (PRs 4050, 4051, 4065) should wait for the removal date too. Medium, size M.
 - A held relay gives no signal: after a rewind, a relay satellite that a later saved flight flies, recovers or terminates is drawn in flight but is no relay until that flight starts, against flight recorder design 15.6 rule 15. `DriveGhostCommNet` (`Controllers/ParsekFlightPlaybackHost.cs`) offers only the ships of `activeGhostChains`, never `reFlyInvokeHolds`. Medium, size S, needs a lane; build it with S2-G4.
 - S5-G7: Switch To on the map does nothing during a Re-Fly and is not greyed (rewind design, "Switching during a session", "Not built yet"; the Tracking Station Fly button is named there too). `Patches/RewatchMapFocusPatch.cs` does it for a rewatch. Low, size S.
@@ -2693,17 +2706,18 @@ Left by bugs that are fixed and archived (small)
 
 Rules: the game does what was decided; the owner chooses. NONE of the open ones below is approved. The numbered questions, with today's behaviour, the proposed rule, what speaks against it and the code it touches, are in `docs/dev/plans/plan-design-review-2026-12-23.md` (38 items, X2-G1 and the second half of S2-G2 included, compared again on 2026-12-29); write his answers there and here.
 
-- Open, the owner's to decide: X1-G2 a rewind empties tanks routes had filled; S7-G2 a route comes back paused after a plain rewind (decided for a Re-Fly 2026-12-27, ROUTE-PAUSED-AFTER-A-REFLY); X1-G3 and X1-G4 alarms across rewinds and jumps; S4-G2 when a stand-in is given (his level stays 0, X1-G5 dropped after review); S2-G2 base modules moved 15 m apart, and the lander above; S5-G2 a station visit leaves an unfinished flight; S8-G4 a flight that only took cargo is offered as a route; S7-G6 a base built later takes over a lost depot's route; ships that wait for a saved flight are not in the Tracking Station (plan item 38).
-- Open, small: S4-G3, S8-G6 (one drift limit for both checks). S8-G5 is a text now: the rule for a closed tank stays, the route names it.
-- Settled: ~~S5-G1~~ (2026-12-27, ROUTE-NOT-OFFERED-OPEN-REFLY), ~~S9-G1~~ (2026-12-25, LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES), ~~S14-G2~~ (2026-12-28, KERBAL-REPLAY-ANIMATIONS), ~~S5-G4~~ (2026-12-26, STASH-BUTTON-BECOMES-FLY), ~~X2-G4~~ (No, 2026-12-27, PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN), ~~S9-G3~~ (docs line), ~~S11-G6~~ (written down as a limit). S2-G3 (a time jump makes no ore, fuel or science) stays as designed unless he objects.
+- Answered 2026-12-29, to be built, one PR each: ships that wait for a saved flight are listed in the Tracking Station and relay there (plan item 38, with S2-G4); S2-G2 a ship comes back exactly where it stood, beside it only when that very place is taken, never left out; S4-G3 a kerbal who flew can be fired once home and not needed by a later saved flight; S7-G2 a route comes back running after a plain rewind too; S8-G4 no route offer for a flight that only took cargo.
+- Answered 2026-12-29, nothing to build: X1-G2 what a route brought is taken out at a rewind, as today (stored parts: the fault above); S7-G6 a base built later takes over a lost depot's route, as today.
+- Open, the owner's to decide: X1-G3 and X1-G4 alarms across rewinds and jumps; S4-G2 when a stand-in is given (his level stays 0, X1-G5 dropped after review); X2-G1 above; S5-G2 a station visit leaves an unfinished flight; S2-G3 whether a time jump is working time for drills, refineries and labs, as a time warp is in stock (he took it to be so); S8-G6 the details of his wider limit for a pushed station (5 m/s, 5 km of AP or PE). S8-G5 is a text now: the rule for a closed tank stays, the route names it.
+- Settled: ~~S5-G1~~ (2026-12-27, ROUTE-NOT-OFFERED-OPEN-REFLY), ~~S9-G1~~ (2026-12-25, LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES), ~~S14-G2~~ (2026-12-28, KERBAL-REPLAY-ANIMATIONS), ~~S5-G4~~ (2026-12-26, STASH-BUTTON-BECOMES-FLY), ~~X2-G4~~ (No, 2026-12-27, PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN), ~~S9-G3~~ (docs line), ~~S11-G6~~ (written down as a limit).
 
-Texts, small (one yes covers all, plan section 4): S1-G2, S6-G2, S8-G5, S15-G1, X1-G6, S2-G6, S4-G6, S5-G5, S5-G8, S6-G3, S7-G4, S9-G7, S10-G2, S11-G4, S11-G5, S12-G3, S12-G4, S12-G6 (red only), S13-G1, S13-G2.
+Texts, small (his yes to all, 2026-12-29; plan section 4): S1-G2, S6-G2, S8-G5, S15-G1, X1-G6, S2-G6, S4-G6, S5-G5, S5-G8, S6-G3, S7-G4, S9-G7, S10-G2, S11-G4, S11-G5, S12-G3, S12-G4, S12-G6 (red only), S13-G1, S13-G2.
 
 The flights that proved the fixes: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## PROJECT-REVIEW-2026-12-22: the whole-project review and what it filed [FILED 2026-12-22 on the owner's request; tracking entry, OPEN until the small items are done or dropped]
+## ~~PROJECT-REVIEW-2026-12-22: the whole-project review and what it filed~~ [FILED 2026-12-22 on the owner's request; tracking entry; CLOSED 2026-12-29, the last small items are dropped]
 
 - 28 areas were read at main 43cb1a1 and the serious findings checked again, many with a failing headless test. Nothing was flown, no fix was built. The write-ups (`findings/`), the second checks (`verify/`, they win where the two differ) and one failing-test patch per tested id are kept on the owner's PC in `docs/handoff/done/project-review-2026-12-22/`. "Test `X`" below is `verify/X.patch`, which fails on main. Paths are under `Source/Parsek`, line numbers are about, at 43cb1a1.
 - Filed as entries: CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI, DOCK-MARK-SURVIVES-UNDONE-DOCK, CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED, TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING, BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE, LEFT-SHIP-CRASH-PREDICTED-LATE, SAVE-LOCKED-FILE-DROPS-FLIGHT, LOAD-UNREADABLE-FILE-DROPS-RECORDING, FOLDER-NAME-DOUBLE-SLASH, REFLY-DIALOG-ESC-LOCKS-CONTROLS, MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS, TS-FLY-SKIPS-SCENE-SETUP, LOOK-AT-SHIP-STOPS-ITS-RECORDING, FLY-INTENT-EXPIRES-ON-SLOW-LOAD, SPAWN-BELOW-ZERO-ALTITUDE, CREWLESS-EVA-SPAWN, SPAWN-BOX-IGNORES-ROTATION, ROUTE-SHORT-PART-PICKUP, LOOP-TIMED-FROM-REPLACED-ATTEMPT, SPLIT-FILES-FALSE-VESSEL-BUILD, ONE-DEATH-PENALTY-PER-FLIGHT, PRE-PARSEK-SCIENCE-FORGOTTEN, CLEANUP-RECOVERY-PAYS-PLAYER, CONTRACT-CLOSE-SKIPS-CLEANUP, WARP-LOSES-DEADLINE-PENALTY, REWIND-LOSES-OPEN-CREW-XP, REWATCH-COPY-EDGE-CASES, MISSING-MOD-DISABLES-REWIND-POINT, REWIND-SAVES-REREAD-EACH-MINUTE, CONTRACT-SNAPSHOTS-LEFT-BEHIND, REWIND-FAILURE-LEFTOVERS, SECOND-REFLY-SHOWS-FIRST-ATTEMPT, DATE-LINE-LONGITUDE-AVERAGED, CUT-BRINGS-BACK-REMOVED-PARTS, EDIT-FIELD-CLICK-AWAY, LOGISTICS-LOCKS-CAMERA, TIMELINE-ROWS-NOT-FOUND, PLAYER-TEXTS-DEVELOPER-WORDS, WATCH-CAMERA-ON-NEWEST-COPY, MAP-COPY-BOOKKEEPING, MAP-COPIES-ON-NEWEST-ORBIT, REAIM-MAP-LEG-TURN-LEFTOVERS, TS-MARKER-CLICK-DOES-NOT-FOCUS, LOOP-RESET-KEEPS-OLD-COLOURS, PER-FRAME-COSTS-2026-12-22, RECORDINGS-WINDOW-SLOW-REFLY.
@@ -2722,6 +2736,13 @@ Small items, listed only here ("once" = read once, not checked again):
 - Windows and upkeep
   - From GUI-14: the 26 px period field of a looped mission needs a look in the game; `RecordingsTableUI.ScrollToRecording` has only test callers and goes with the dead code.
   - ARC-3 (once): the old flight preview can never start; see DEAD-CODE-TEST-ONLY-METHODS-PARKED. ARC-4 (once): this file and `autotest-status.md` need a scripted rotation. Refactors: `findings/ARC.md`.
+
+Dropped 2026-12-29, with the entry:
+
+- GAP3-1: version 4 of the split rule is frozen, so the sort can only change with a new version. Whoever writes that version reads `design-split-rule-v4.md`, not this list.
+- The period field: the owner judges the windows in the game and has not named it.
+- `ScrollToRecording`: kept on purpose, decided 2026-11-14 (`done/research/test-only-methods-2026-11-14.md`). ARC-3: decided in that same pass.
+- ARC-4: each branch writes its own file in `autotest-status/` since then, and finished entries of this file are archived by hand at a release.
 
 ---
 

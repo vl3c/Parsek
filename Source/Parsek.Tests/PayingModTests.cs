@@ -360,10 +360,10 @@ namespace Parsek.Tests
         [Fact]
         public void CostsAloneScope_LeavesAPaymentToStock()
         {
-            int before = ModMoneyScope.Open(MissionControllerStagePatch.CleanupReason("g"), costsAlone: true);
+            int before = ModMoneyScope.Open(MissionControllerStagePatch.CleanupReason(17u), costsAlone: true);
             Assert.Null(ModMoneyScope.ReasonFor(TransactionReasons.VesselRecovery, 900));
             Assert.Null(ModMoneyScope.ReasonFor(TransactionReasons.VesselRecovery, 0));
-            Assert.Equal("Mission Controller: lost stage cleanup #g",
+            Assert.Equal("Mission Controller: lost stage cleanup #part17",
                 ModMoneyScope.ReasonFor(TransactionReasons.VesselRecovery, -900));
             ModMoneyScope.CloseTo(before);
             ModMoneyScope.Open("next");
