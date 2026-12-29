@@ -18,6 +18,8 @@ namespace Parsek.Tests.LoopRules
         private const string PastEveToMoho = "kerbin-past-eve-burn-moho", PastEveToDuna = "kerbin-past-eve-burn-duna";
         // Some 12 years after these flights end: later than the launches the tests ask of 1.0.6.
         private const double LaterUT = 1.4e8;
+        // While the second launch by the rules of 1.0.6 of the loop PastEveToMoho is under way.
+        private const double InTheSecondOldRunUT = 1.3e8;
         private readonly LoopWorld world;
         private readonly List<string> log = new List<string>();
 
@@ -127,10 +129,10 @@ namespace Parsek.Tests.LoopRules
         // without the burn that it lacks it.
         [Theory]
         [InlineData(1, 2)]
-        [InlineData(2, 1)]
+        [InlineData(2, 0)]
         public void ALoopThatRan_MakesTheBurnFromItsNextLaunchOn(int launchesBefore, int launchesAfter)
         {
-            LoopFlight l = LoopThatRan(out List<LaunchTable.Launch> old, out _, launchesBefore);
+            LoopFlight l = LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT, launchesBefore);
             LoopCheckReport report = LoopCheck.Run(l, launchesBefore + launchesAfter);
             for (int launch = 0; launch < launchesBefore; launch++)
                 Assert.Equal(old[launch].UT, report.Launches.Single(x => x.Launch == launch + 1).LaunchUT, 3);
@@ -138,6 +140,19 @@ namespace Parsek.Tests.LoopRules
                 Assert.Contains("is not made", ToldOf(report, launch));
             for (int launch = launchesBefore + 1; launch <= launchesBefore + launchesAfter; launch++)
                 Assert.Equal("", ToldOf(report, launch));
+            if (launchesBefore == 2)
+                Assert.InRange(InTheSecondOldRunUT, old[1].UT, loadUT);
+        }
+
+        // The case above that goes on after two old launches, without the search for the old ones: the two together take over 10 s.
+        [Fact]
+        public void ALoopWithTwoRunsBehindIt_MakesTheBurnInTheThird()
+        {
+            LoopFlight l = Loop(PastEveToMoho, m => m.LoopRules107FromUT = InTheSecondOldRunUT).Reload(InTheSecondOldRunUT);
+            LoopCheckReport report = LoopCheck.Run(l, 3);
+            Assert.True(report.Launches.Single(x => x.Launch == 2).LaunchUT < InTheSecondOldRunUT);
+            Assert.Contains("is not made", ToldOf(report, 2));
+            Assert.Equal("", ToldOf(report, 3));
         }
 
         // catches: old launches on a loop switched on today; a burn that changes no launch, on which the tests above say nothing.

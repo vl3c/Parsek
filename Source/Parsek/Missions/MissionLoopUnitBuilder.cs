@@ -260,6 +260,8 @@ namespace Parsek
                 built, trees, committed, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode, forceFaithful,
                 supersedes, unitsByOwner, ownerByIndex);
             var units = new GhostPlaybackLogic.LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, ships);
+            if (bodyInfo is Parsek.Reaim.ITourBodies known)
+                units = units.WithWaysOut(new Parsek.Reaim.PredictedWaysOut(known));
             return bodyInfo is IStationGeometrySource stations
                 ? units.WithBesideStations(new BesideStationPaths(stations, trees, RowsOf(committed, ships))) : units;
         }

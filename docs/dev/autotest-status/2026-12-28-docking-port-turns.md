@@ -4,7 +4,7 @@ Branch `claude/project-thread-wz0sse`, todos DOCKING-PORT-TURNS and DOCK-ROTATE-
 host: the cells spawn two docked ships beside Kerbal X, turn them the way the game or the mod does, and
 hold the ghost of the recorded turn beside them. `modded-parts` now pins Dock Rotate (1.12.1.57), which puts its
 module on every docking port there; that install is provisioned again before PP-120. Not covered: a mouse
-on the port's slider, and a loop or supply route that visits a turned port (todo TURNED-PORT-VISITS).
+on the port's slider, and a loop or supply route that visits a turned port (LSD-28).
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

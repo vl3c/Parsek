@@ -423,6 +423,8 @@ RewindWritePersistentForTesting = "test-hook"
 name = "Parsek.SpawnIdentityMap"
 default = "save"
 reason = "persisted in VESSEL_NAMES with the link rows: VesselNameStore.Load clears it (ClearLinkState) and decodes SPAWN_IDS; the neighbour indexes are rebuilt from the rows after every change"
+[type.fields]
+Version = "process: change counter that a cache of port numbers (StationDockPort) keys on"
 
 [[type]]
 name = "Parsek.VesselNameStore"
@@ -809,6 +811,16 @@ arcLogStates = "process: log-only state per ghost map vessel pid (the arc lines'
 name = "Parsek.TestCommands.EvaMoveInputPatch"
 default = "scoped"
 reason = "the EvaMove seam verb's input drive (automation only, Prepare-gated): armed by one EvaMove step's applier, disarmed by its completion, its reset and the addon's two-phase clear"
+
+[[type]]
+name = "Parsek.TestCommands.AutomationHeldLoadPatch"
+default = "scoped"
+reason = "the Rewatch seam's hold= mode (automation only, Prepare-gated): armed by one op=start, disarmed when it has held its one load and set again by the next start"
+
+[[type]]
+name = "Parsek.GhostSmokeScreenThinning"
+default = "process"
+reason = "the particle count of the replays' SmokeScreen plumes, keyed by Unity's frame number: a count from any but the frame before is ignored"
 
 [[type]]
 name = "Parsek.TestCommands.CycleKeyInputPatch"
@@ -1329,6 +1341,9 @@ WatchedLineEndForTesting = "test-hook"
 PhysicsWarpRatesForTesting = "test-hook"
 FrameBoundRealSForTesting = "test-hook"
 EndingWarpLockForTesting = "test-hook"
+ReassertFlightStartForTesting = "test-hook"
+DisarmFlightStartForTesting = "test-hook"
+EnteringOuterTimeoutForTesting = "test-hook"
 NextShipRowsForTesting = "test-hook"
 NextShipTransferForTesting = "test-hook"
 WatchedBodyForTesting = "test-hook"
@@ -1696,6 +1711,12 @@ reason = "the paths of a unit's windows, worked out from the terms they are aske
 [type.fields]
 kept = "process: at most 256, found again only by equal terms (orbits, times and room), so a load can never read another save's"
 keptInOrder = "process: the terms of kept in the order they came, for which one goes first"
+
+[[type]]
+name = "Parsek.Logistics.EnergyResources"
+reason = "which resources are never route cargo"
+[type.fields]
+scoopedResources = "process: the resources the loaded parts' intakes scoop, read once; parts never change after the game has loaded"
 
 [[type]]
 name = "Parsek.AwayDriveLog"

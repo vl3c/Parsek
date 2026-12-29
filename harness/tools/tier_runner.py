@@ -222,9 +222,10 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # PP-88 and PP-90 only), modded-lights (stock-minimal plus three light mods, operator lane PP-123
 # only), modded-background (stock-minimal plus Background Resource Processing
 # and BonVoyage, operator lanes PP-130 / PP-131 only),
-# modded-rescale (stock-minimal with planets 2.5 times larger, operator lanes PP-135 to PP-138 only)
-# and modded-cryo (stock-minimal plus DeepFreeze and USI Life Support, operator lane FRZ-1 only)
-# are last.
+# modded-rescale (stock-minimal with planets 2.5 times larger, operator lanes PP-135 to PP-138 only),
+# modded-cryo (stock-minimal plus DeepFreeze and USI Life Support, operator lane FRZ-1 only)
+# and modded-realplume (stock-minimal plus RealPlume, operator
+# lanes PP-86 and PP-87 only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",
@@ -234,7 +235,7 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-b9aero", "modded-stations", "modded-usi",
                                            "stock-nofixes",
                                            "modded-minor-planets", "modded-sterling",
-                                           "modded-raidernick", "modded-terrain",
+                                           "modded-raidernick", "modded-realplume", "modded-terrain",
                                            "modded-strategia", "modded-range", "modded-ferram",
                                            "modded-lights", "modded-background", "modded-rescale", "modded-cryo")
 
