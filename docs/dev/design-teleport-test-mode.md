@@ -288,7 +288,7 @@ cause of the off-timeline state above; sections 1 (rules 3 and 5) and 3 hold for
   loads the flight state only in the flight, Space Center and Tracking Station scenes).
   `KrashPractice.RestoreEditorClock` does, before anything of that load dates a row. It reads
   `Planetarium.time` itself: with KSPCommunityFixes `GetUniversalTime` answers from the save in the
-  editor, while the clock under it still stands at the practice's end for the next scene's OnLoad.
+  editor, while the clock under it still stands at the practice's end for the Space Center's OnLoad.
 - A game opened on a practice queues its notice, and the notice is dropped when KRASH has put its save
   back before the scene settles (`OffTimelineMode.IsNoticeCurrent`).
 - `KrashPriceScopePatch` opens the money scope around the frame in which KRASH takes its price

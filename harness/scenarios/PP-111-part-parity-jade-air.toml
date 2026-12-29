@@ -18,8 +18,8 @@ tier = "operator"
 # `done=false` the run reads INVALID(parity-incomplete): add run steps, never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
-# verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md.
+# verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a fail that is
+# not on it, or that grew, reds the lane.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: no other lane has a pad host on this install.
 # (2) No game-time wait.
@@ -29,7 +29,7 @@ tier = "operator"
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
 # AUTHORED 2026-12-28, flown 2026-12-29.
-description = "Flown 2026-12-29 (todo JADEOFMAAR-PACKS): part ghost parity of the Mk2 Lobes VTOL turbofan, which burns intake air, on modded-sterling, held over the KSC showcase band beside its Parsek ghost, over one resumable source-filtered contexts=air PartParitySweep step, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "Flown 2026-12-29 (todo JADEOFMAAR-PACKS): part ghost parity of the Mk2 Lobes VTOL turbofan, which burns intake air, on modded-sterling, held over the KSC showcase band beside its Parsek ghost, over one resumable source-filtered contexts=air PartParitySweep step, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-sterling"
 tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-111"]
 
@@ -65,8 +65,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

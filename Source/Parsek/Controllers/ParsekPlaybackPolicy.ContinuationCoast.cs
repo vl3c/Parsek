@@ -898,24 +898,24 @@ namespace Parsek
         /// <summary>
         /// The watch's call into the shared continuation core
         /// (<see cref="GhostCommNetMath.ResolveContinuationTakeover(Recording, IReadOnlyList{Recording}, GhostChain, IReadOnlyDictionary{string, TimelineInactiveReason}, out Recording)"/>,
-        /// no ghost chain): does a later recording of the same vessel own this recording's
-        /// continuation, and when and with which recording does it take over? Scoped as map
-        /// presence and CommNet scope it: only a tip whose terminal spawn a later recording
-        /// superseded (<see cref="GhostCommNetMath.ContinuationOwnsTerminalSpawn"/>). The core
+        /// with a ghost chain's claims only when that chain refused the end spawn): does a later
+        /// recording of the same vessel own this recording's continuation, and when and with which recording does it take over? Scoped as map
+        /// presence and CommNet scope it: only a tip whose end a later recording owns
+        /// (<see cref="GhostPlaybackLogic.LaterFlightOwnsTheEnd"/>) or whose end spawn a ghost chain refused
+        /// (<see cref="GhostCommNetMath.ContinuationOwnsTerminalSpawn"/>). The core
         /// skips timeline-inactive carriers (<see cref="GhostCommNetMath.IsContinuationCarrierCandidate"/>);
         /// the watch also hands it only recordings playback draws and that are in the Effective
         /// Recording Set (<see cref="IsCoastTakeoverCandidate"/>), so a watch never waits on a
         /// hidden, superseded, rewind-retired, uncommitted or Re-Fly-suppressed recording.
         /// </summary>
-        private bool TryResolveCoastTakeover(Recording rec, IReadOnlyList<Recording> committed,
-            out double takeoverUT, out int takeoverIndex, out string reason)
+        private bool TryResolveCoastTakeover(Recording rec, bool endSpawnLeftToGhostChain,
+            IReadOnlyList<Recording> committed, out double takeoverUT, out int takeoverIndex, out string reason)
         {
             takeoverUT = double.NaN;
             takeoverIndex = -1;
-            bool superseded = !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId);
             bool owns = GhostCommNetMath.ContinuationOwnsTerminalSpawn(
-                false,
-                superseded,
+                endSpawnLeftToGhostChain,
+                GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec),
                 GhostPlaybackLogic.HasSpawnableTerminal(rec),
                 GhostPlaybackLogic.IsContinuationOwnershipLeaf(rec),
                 rec.IsDebris,
@@ -926,8 +926,18 @@ namespace Parsek
                 reason = "terminal spawn not owned by a later recording";
                 return false;
             }
+            // Without the mark a real vessel of the ship may stand there (one Parsek did not put back): it is the
+            // ship until the later flight.
+            if (string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
+                && GhostPlaybackLogic.RealVesselExistsForRecording(rec))
+            {
+                reason = "a real vessel of it is already there";
+                return false;
+            }
             HashSet<string> effectiveIds = CurrentCoastEffectiveIds();
             var inactive = CurrentTimelineInactiveRecordingReasons(committed);
+            GhostChain chain = endSpawnLeftToGhostChain
+                ? GhostChainWalker.FindIntermediateLinkChain(host.activeGhostChains, rec) : null;
             coastCandidateScratch.Clear();
             int excluded = 0;
             for (int i = 0; i < committed.Count; i++)
@@ -937,12 +947,12 @@ namespace Parsek
                     continue;
                 if (ReferenceEquals(other, rec) || IsCoastTakeoverCandidate(other, effectiveIds, inactive))
                     coastCandidateScratch.Add(other);
-                if (!ReferenceEquals(other, rec) && IsPotentialCoastCarrier(rec, other)
+                if (!ReferenceEquals(other, rec) && IsPotentialCoastCarrier(rec, other, chain)
                     && !IsCoastTakeoverCandidate(other, effectiveIds, inactive))
                     excluded++;
             }
             ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
-                rec, coastCandidateScratch, null, inactive, out Recording carrier);
+                rec, coastCandidateScratch, chain, inactive, out Recording carrier);
             if (takeover.Kind != ContinuationTakeoverKind.HoldUntil || carrier == null)
             {
                 reason = excluded > 0
@@ -968,15 +978,14 @@ namespace Parsek
         /// <summary>
         /// A recording the core would consider as a carrier of <paramref name="rec"/>'s vessel
         /// before its candidacy filter: the recording its terminal spawn is superseded by, or
-        /// another recording of the same launch. Used only to count what the filters left out.
+        /// another recording of the same launch, or the joined ship of a docking the ghost chain claims.
+        /// Used only to count what the filters left out.
         /// </summary>
-        private static bool IsPotentialCoastCarrier(Recording rec, Recording other)
+        private static bool IsPotentialCoastCarrier(Recording rec, Recording other, GhostChain chain)
         {
             if (other == null || string.Equals(other.RecordingId, rec.RecordingId, StringComparison.Ordinal))
                 return false;
-            return (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
-                    && string.Equals(other.RecordingId, rec.TerminalSpawnSupersededByRecordingId, StringComparison.Ordinal))
-                || VesselLaunchIdentity.RecordingsShareLaunch(rec, other);
+            return GhostCommNetMath.CarriesTheVesselOn(rec, other) || GhostCommNetMath.IsJoinedShipOfAClaim(chain, rec, other);
         }
 
         /// <summary>
@@ -1044,7 +1053,8 @@ namespace Parsek
                 return false;
 
             string why;
-            if (!TryResolveCoastTakeover(rec, committed, out double takeoverUT, out int takeoverIndex, out why))
+            if (!TryResolveCoastTakeover(rec, evt.Flags.endSpawnLeftToGhostChain, committed,
+                    out double takeoverUT, out int takeoverIndex, out why))
             {
                 LogNoContinuationCoast(evt.Index, rec, watched, why);
                 return false;

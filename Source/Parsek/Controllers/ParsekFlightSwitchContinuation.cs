@@ -1669,6 +1669,8 @@ namespace Parsek
                     newVessel.persistentId,
                     newVessel.vesselName ?? "<unnamed>",
                     switchUT.ToString("R", CultureInfo.InvariantCulture)));
+            // A ship a base built and nobody flew yet can start here too, by Fly or Switch To.
+            host.SurfaceCapture.LinkShipyardOfStartedShip(newVessel);
             return true;
         }
 

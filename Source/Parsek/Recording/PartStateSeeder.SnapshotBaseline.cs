@@ -456,8 +456,8 @@ namespace Parsek
                 baseline.cargoBayOpen = null;
             }
             ReadSnapshotModPartModules(
-                modules, partNode.GetValue("name"), hasDedicatedAnimateHandler && !modPosesInStockPlace,
-                !hasDedicatedAnimateHandler, baseline);
+                partNode, modules, hasDedicatedAnimateHandler && !modPosesInStockPlace, !hasDedicatedAnimateHandler,
+                baseline);
             ReadSnapshotEngineModeClip(modules, baseline);
             // Several surfaces on one part: each starts where its own module was saved.
             if (!hasEarlierDeployableFamily && baseline.deployModuleStates == null && surfaceStates?.Count > 1)
@@ -524,9 +524,11 @@ namespace Parsek
         /// before a standalone ModuleAnimateGeneric, a light module stands where the colour changer does.
         /// </summary>
         private static void ReadSnapshotModPartModules(
-            ConfigNode[] modules, string partName, bool stockDeployFamily, bool readsGenerics, SnapshotPartBaseline baseline)
+            ConfigNode partNode, ConfigNode[] modules, bool stockDeployFamily, bool readsGenerics,
+            SnapshotPartBaseline baseline)
         {
             if (!HasTableModule(modules)) return;
+            string partName = partNode.GetValue("name");
             List<string> names = SnapshotModuleNames(modules);
             bool deploys = false;
             for (int i = 0; i < modules.Length; i++)
@@ -537,6 +539,7 @@ namespace Parsek
                         names, i, rows[r].family, stockDeployFamily, out ModPartModuleRow row))
                     {
                         ReadSnapshotModPartModule(modules[i], row, baseline, ref deploys);
+                        if (row.family == ModPartStateFamily.Level) ReadSnapshotFillLevels(partNode, row, baseline);
                         ReadSnapshotModPoses(modules[i], row, ModPartPoses.FirstOrdinal(names, i), baseline);
                         if (row.family == ModPartStateFamily.Lamp && row.IsLampOf(partName)
                             && row.ReadSaved(modules[i]) == ModPartStateRead.On)
@@ -621,6 +624,26 @@ namespace Parsek
                     || !TryParseSnapshotFloat(module.GetValue(row.clips[c].levelField), out float number)) continue;
                 if (baseline.modClipNumbers == null) baseline.modClipNumbers = new List<KeyValuePair<int, float>>();
                 baseline.modClipNumbers.Add(new KeyValuePair<int, float>(c, number - row.clips[c].levelStart));
+            }
+        }
+
+        /// <summary>A clip that follows the tank stands where the saved RESOURCE nodes say.</summary>
+        private static void ReadSnapshotFillLevels(ConfigNode partNode, ModPartModuleRow row, SnapshotPartBaseline baseline)
+        {
+            double amount = 0.0, most = 0.0;
+            foreach (ConfigNode resource in partNode.GetNodes("RESOURCE"))
+            {
+                if (!TryParseSnapshotFloat(resource.GetValue("amount"), out float held)
+                    || !TryParseSnapshotFloat(resource.GetValue("maxAmount"), out float max)) continue;
+                amount += held;
+                most += max;
+            }
+            float? level = ModPartModulePoll.FillLevel(amount, most);
+            for (int c = 0; level.HasValue && c < row.clips.Length; c++)
+            {
+                if (!row.clips[c].fillLevel) continue;
+                if (baseline.modClipNumbers == null) baseline.modClipNumbers = new List<KeyValuePair<int, float>>();
+                baseline.modClipNumbers.Add(new KeyValuePair<int, float>(c, level.Value));
             }
         }
 
@@ -843,10 +866,12 @@ namespace Parsek
             // Wheel robotics (suspension / steering / motor) are continuous-motion
             // families with no meaningful persisted pose: deliberately no baseline.
             // An Infernal Robotics servo's pose is a sum of saved fields, read by
-            // InfernalRoboticsServo.TryReadSaved, so it has no one key either.
+            // InfernalRoboticsServo.TryReadSaved, so it has no one key either; a Konstruction servo's
+            // is the first number in a list.
             if (!FlightRecorder.IsRoboticModuleName(moduleName)
                 || FlightRecorder.IsWheelRoboticModuleName(moduleName)
-                || InfernalRoboticsServo.IsServoModuleName(moduleName))
+                || InfernalRoboticsServo.IsServoModuleName(moduleName)
+                || KonstructionServo.IsServoModuleName(moduleName))
                 return false;
 
             if (string.Equals(moduleName, "ModuleRoboticServoRotor", System.StringComparison.Ordinal))
@@ -875,7 +900,7 @@ namespace Parsek
         /// baseline exactly where it is most likely right. Any recorded robotic event
         /// overrides it anyway.
         /// </summary>
-        private static bool TryParseSnapshotRoboticPose(
+        internal static bool TryParseSnapshotRoboticPose(
             ConfigNode moduleNode, string moduleName, string partName, string partPid, int ordinal,
             out float pose)
         {
@@ -890,6 +915,9 @@ namespace Parsek
                 pose = ir.JointValue;
                 return true;
             }
+
+            if (KonstructionServo.IsServoModuleName(moduleName))
+                return KonstructionServo.TryReadDeltas(moduleNode.GetValue(KonstructionServo.DeltasField), out pose);
 
             if (!TryResolveSnapshotRoboticPoseKey(moduleName, out string persistedKey))
                 return false;

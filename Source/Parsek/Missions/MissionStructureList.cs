@@ -1137,6 +1137,13 @@ namespace Parsek
                 ? StructureLocationFormatter.AtRecording(locRec, locRec.StartUT)
                 : StructureLocationFormatter.AtRecording(locRec, bp.UT);
 
+            // The row is the ship's: the base's own row reads "Built a ship".
+            if (bp.IsShipyardBuild)
+            {
+                eventWord = ProfileLabels.BuiltBare;
+                partner = JoinVesselNames(ctx, bp.ChildRecordingIds, null);
+            }
+
             string full = string.IsNullOrEmpty(partner) ? eventWord : eventWord + " (" + partner + ")";
             string label = full.Length <= EventCellCharBudget ? full : eventWord + " (...)";
             steps.Add(new StructureStep

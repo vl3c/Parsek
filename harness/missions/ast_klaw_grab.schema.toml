@@ -78,7 +78,7 @@ required = false
 type = "number"
 min = 0.0
 
-# The approach give-up (fail fast: a missed approach is a FLAKE, the retry flies again).
+# The approach give-up over all tries (fail fast: a FLAKE, the retry policy flies again).
 [params.approachTimeoutSeconds]
 required = true
 type = "number"
@@ -87,6 +87,24 @@ min = 0.0
 # Fail fast on a missed grab: the target nearer than this for 3 frames with nothing
 # captured (0 = off). Set it below the lane's own capture distances.
 [params.missDistanceMeters]
+required = false
+type = "number"
+min = 0.0
+
+# KG-RETREAT: how many times a miss (or an approach that comes no nearer) backs away to
+# retreatDistanceMeters at retreatSpeed and tries again; 0 = the first miss fails. All tries
+# share approachTimeoutSeconds.
+[params.approachRetries]
+required = false
+type = "number"
+min = 0.0
+
+[params.retreatDistanceMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.retreatSpeed]
 required = false
 type = "number"
 min = 0.0

@@ -566,7 +566,7 @@ class PinnedModArtifactTests(unittest.TestCase):
         self.assertEqual({"modded-stations.toml"}, holders)
 
     def test_the_usi_and_kerbal_foundries_pins_carry_ckans_digests(self):
-        # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.
+        # Downloaded 2026-12-24 (Konstruction and MKS 2026-12-28), each hashing to CKAN's recorded digest.
         usi = "UmbraSpaceIndustries/"
         want = {
             "usiexploration": ("112.0.1", "438bb531167116a14c74e394f231cae7f8064d0ba26c96c7b62012d91d0e551c",
@@ -576,6 +576,10 @@ class PinnedModArtifactTests(unittest.TestCase):
                                  [usi + "FTT", usi + "Kontainers", usi + "ReactorPack", usi + "USICore"]),
             "karbonite": ("112.0.1", "42a8013962d95a6d888740477fcddb5d534d80c2204185b89a9ddac22b604030",
                           [usi + "Karbonite", usi + "KarbonitePlus"]),
+            "konstruction": ("112.0.1", "2b18042bb826fdb5412e73df78c6c7c9b2c7df2d0168c86de05b388326ee0133",
+                             [usi + "Konstruction", usi + "Akita"]),
+            "mks": ("112.0.1", "ae27a4e88873cc9e8c3b31eb1bed9a4317b669841acfdfd3f3db214bacbd00dd",
+                    [usi + "MKS", usi + "Karibou", usi + "WOLF"]),
             "usitools": ("112.0.1", "5c2c44fe7a840677982d12a3207c1f63d61501fdb03d3efd73ee31a1a7c87c24",
                          ["000_USITools"]),
             "kerbalfoundries": ("2.4.8.18", "9eee70f6e0175af4a3ba62430a2bc87ec30b079216192208b92589818e59debc",
@@ -738,6 +742,14 @@ class PinnedModArtifactTests(unittest.TestCase):
         # One install without Textures Unlimited and one with it.
         self.assertEqual({"modded-procedural.toml", "modded-usi.toml"}, holders)
 
+    def test_extraplanetary_launchpads_is_our_own_build_and_never_downloaded(self):
+        # Built 2026-12-28 from the public source at the tag the URL names; the URL is not that zip.
+        pin = self.pins["extraplanetarylaunchpads"]
+        self.assertEqual(("6.99.3", "114cf452c03ca08f9c40d7a748e5fa7c1addffbdc18189fd42830238ad6208ea",
+                          ["ExtraplanetaryLaunchpads"], True),
+                         (pin["version"], pin["sha256"], pin["gamedataFolders"], pin["seedOnly"]))
+        self.assertTrue(pin["downloadUrl"].startswith("https://github.com/taniwha/"))
+
     def test_the_launch_site_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.
         want = {
@@ -768,10 +780,10 @@ class PinnedModArtifactTests(unittest.TestCase):
 
     def test_the_ksc_enhanced_packs_are_seeded_never_downloaded(self):
         seeded = {k for k, pin in self.pins.items() if isinstance(pin, dict) and pin.get("seedOnly")}
-        self.assertEqual({"kscenhanced", "stockalikestructures", "ordinarykonstruction",
-                          "tundraspacecenter"}, seeded)
+        packs = {"kscenhanced", "stockalikestructures", "ordinarykonstruction", "tundraspacecenter"}
+        self.assertEqual(packs | {"extraplanetarylaunchpads"}, seeded)
         self.assertEqual(seeded, {a.comp for a in provlib.all_pinned_artifacts(self.pins) if a.seed_only})
-        self.assertEqual(seeded, {a.comp for a in provlib.pinned_mod_artifacts(
+        self.assertEqual(packs, {a.comp for a in provlib.pinned_mod_artifacts(
             self.pins, _load("profiles/modded-sites.toml")) if a.seed_only})
 
     def test_the_hidden_planet_pins_carry_ckans_digests(self):
@@ -794,6 +806,28 @@ class PinnedModArtifactTests(unittest.TestCase):
                          [n for n in names if any(o.get("pin") == "researchbodies"
                                                   for o in _load("profiles/" + n).get("optionalMods", []))])
 
+    def test_the_funding_mod_pins_are_the_builds_whose_source_was_read(self):
+        want = {
+            "statefundingcontinued": ("0.6.19.1", "a0ed39fe6fb4e4b1fdfc8cbde922f8de7fe974e21012d32f2a279f772317901e",
+                                      ["StateFunding"]),
+            "bureaucracy": ("1.8.14", "82ebcb602be455900e7acd8701ec0533927b3e451a8536964acd605fd8a9bcda",
+                            ["Bureaucracy"]),
+            "missioncontroller": ("3.4.1", "c6b57e3f93d1d2c472e481d9f6201c4bf34fc14a0952b7f6a30f7a0470345a5f",
+                                  ["Missioncontroller"]),
+            "flighttracker": ("3.0.0.3", "0e1c9dc23eaee5b8fc11d142e7d1a18be76a65a6dc65bbfb332a8cd703dc09ae",
+                              ["FlightTracker"]),
+            "kerbalchangelog": ("1.4.2", "1b657e1618fc732ab607db03a8ab2769ef9ce63b31f2d75a4234f732e5b48b26",
+                                ["KerbalChangelog"]),
+        }
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertEqual(["modded-funding.toml"],
+                             [n for n in names if any(o.get("pin") == key
+                                                      for o in _load("profiles/" + n).get("optionalMods", []))], key)
+
     def test_the_strategia_pins_are_the_builds_whose_source_was_read(self):
         want = {
             "restrategia": ("2.0.0", "983e9635716d1fbd29e67843ea6dc7466b4016fda766190d2fdd1694d5ba23af",
@@ -806,7 +840,10 @@ class PinnedModArtifactTests(unittest.TestCase):
             pin = self.pins[key]
             self.assertEqual((version, sha, folders),
                              (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
-            self.assertEqual(["modded-strategia.toml"],
+            users = ["modded-strategia.toml"]
+            if key == "custombarnkit":  # Bureaucracy needs it too
+                users.insert(0, "modded-funding.toml")
+            self.assertEqual(users,
                              [n for n in names if any(o.get("pin") == key
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
 

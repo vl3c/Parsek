@@ -11,15 +11,16 @@ tier = "operator"
 # config names a rope the model does not have, and only the editor's code writes the right name into
 # a craft, so a part spawned from the prefab starts without it. That is the mod's, not Parsek's.
 #
-# GATES. The instrument gates gate; the part verdicts are REPORT-ONLY, a difference is a finding
-# to file in docs/dev/todo-and-known-bugs.md.
+# GATES. The instrument gates gate; the part verdicts gate against the read list
+# (`harness/partparity/read-<profile>.json`): a fail that is not on it, or that grew, reds the
+# lane.
 #
 # FAST-LANE CHECKLIST (harness/README.md). 1 PP-51's host and steps. 2 one explicit-UT WarpToUT on
 # rails. 3 the time box is the measurement. 4/5 no burns, no coasts. 6 retry "none". 7 recording
 # count pinned at 0. 8 tier operator. 9 flight_efficiency.py owed.
 #
 # LIVE-PROVEN 2026-12-28 (`2026-12-28_1812`, 16 cases, no part warning, no setup fault).
-description = "LIVE-PROVEN 2026-12-28 (todo KERBALLOONS-SUPPORT): every part of KerBalloons Continued 0.6.0.1 stowed, in every look, beside its Parsek ghost in LKO on modded-parts, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-28 (todo KERBALLOONS-SUPPORT): every part of KerBalloons Continued 0.6.0.1 stowed, in every look, beside its Parsek ghost in LKO on modded-parts, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-parts"
 tags = ["part-parity", "ghost-visual", "modded-parts", "kerballoons", "PP-105", "flown"]
 
@@ -60,8 +61,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

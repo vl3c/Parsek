@@ -1,0 +1,341 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-sterling",
+  "labels": {
+    "pp109": {
+      "runs": ["2026-12-29_0334_PP-109-part-parity-jade-looks", "2026-12-29_0606_PP-109-part-parity-jade-looks"],
+      "writtenUtc": "2026-12-29T15:12:44Z",
+      "cases": 241,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp109mo": {
+      "runs": ["2026-12-29_0334_PP-109-part-parity-jade-looks", "2026-12-29_0606_PP-109-part-parity-jade-looks"],
+      "writtenUtc": "2026-12-29T15:12:44Z",
+      "cases": 4,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp109st": {
+      "runs": ["2026-12-29_0334_PP-109-part-parity-jade-looks", "2026-12-29_0606_PP-109-part-parity-jade-looks"],
+      "writtenUtc": "2026-12-29T15:12:44Z",
+      "cases": 19,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp110": {
+      "runs": ["2026-12-29_0339_PP-110-part-parity-jade-fx", "2026-12-29_0624_PP-110-part-parity-jade-fx"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 17,
+      "notRun": [],
+      "judged": {
+        "impp.impengmk2--default--burn-full--1d302509": ["event:flame", "start:flame"],
+        "impp.impengmk2--default--burn-low--2883f74a": ["event:flame", "start:flame"],
+        "impp.impengs1--default--burn-full--6eb2b861": ["event:flame", "start:flame"],
+        "impp.impengs1--default--burn-low--b0b907d2": ["event:flame", "start:flame"],
+        "impp.impengs2--default--burn-full--d50a4468": ["event:flame", "start:flame"],
+        "impp.impengs2--default--burn-low--7ab0543d": ["event:flame", "start:flame"],
+        "impp.impengs3--default--burn-full--d4f8c85b": ["event:flame", "start:flame"],
+        "impp.impengs3--default--burn-low--bc90a2b4": ["event:flame", "start:flame"],
+        "mk2l-engsj--default--burn-full--3721151f": ["event:flame", "start:flame"],
+        "mk2l-engsj--default--burn-low--41140848": ["event:flame", "start:flame"],
+        "mk2l-engsj--default--main-full--80b7f1af": ["event:flame", "start:flame"],
+        "mk2l-engsj--default--main-low--398d58f8": ["event:flame", "start:flame"],
+        "mk2l-engvas--default--burn-full--61785820": ["event:flame", "start:flame"],
+        "mk2l-engvas--default--burn-low--373c5025": ["event:flame", "start:flame"],
+        "teakettlercsbrick--default--rcs-fire--5edbc679": ["event:flame", "start:flame"],
+        "teakettlercsdiamond--default--rcs-fire--3c531bee": ["event:flame", "start:flame"]
+      },
+      "why": {
+        "impp.*": "the mod shows the glow colours that are not chosen as well, engine off too; the replay shows the chosen one (JADEOFMAAR-PACKS)",
+        "mk2l-rcs*": "no puffs in the game or on the replay: its config names effects the mod does not ship (JADEOFMAAR-PACKS)"
+      },
+      "fails": {
+        "impp.impengmk2--default--burn-full--1d302509": {"missing-fx:FX/SCBlazeMk2Blue<FXNode": null, "missing-fx:FX/SCGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Yellow<FXNode": null, "missing-fx:FX/STSparklesMk2Blue<FXNode": null, "missing-fx:FX/STSparklesMk2Yellow<FXNode": null, "missing-fx:FX/SWConeS1Pink<FXNode": null, "missing-fx:FX/SWFumeMk2Pink<FXNode": null},
+        "impp.impengmk2--default--burn-low--2883f74a": {"fx:colour": 1.2, "missing-fx:FX/SCBlazeMk2Blue<FXNode": null, "missing-fx:FX/SCGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Yellow<FXNode": null, "missing-fx:FX/STSparklesMk2Blue<FXNode": null, "missing-fx:FX/STSparklesMk2Yellow<FXNode": null, "missing-fx:FX/SWConeS1Pink<FXNode": null, "missing-fx:FX/SWFumeMk2Pink<FXNode": null},
+        "impp.impengs1--default--burn-full--6eb2b861": {"missing-fx:FX/SCBlazeS1Blue<FXNode": null, "missing-fx:FX/SCGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Yellow<FXNode": null, "missing-fx:FX/STSparklesS1Blue<FXNode": null, "missing-fx:FX/STSparklesS1Yellow<FXNode": null, "missing-fx:FX/SWConeS1Pink<FXNode": null, "missing-fx:FX/SWFumeS1Pink<FXNode": null},
+        "impp.impengs1--default--burn-low--b0b907d2": {"missing-fx:FX/SCBlazeS1Blue<FXNode": null, "missing-fx:FX/SCGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Yellow<FXNode": null, "missing-fx:FX/STSparklesS1Blue<FXNode": null, "missing-fx:FX/STSparklesS1Yellow<FXNode": null, "missing-fx:FX/SWConeS1Pink<FXNode": null, "missing-fx:FX/SWFumeS1Pink<FXNode": null},
+        "impp.impengs2--default--burn-full--d50a4468": {"missing-fx:FX/SCBlazeS2Blue<FXNode": null, "missing-fx:FX/SCGlowS2Blue<FXNode": null, "missing-fx:FX/STGlowS2Blue<FXNode": null, "missing-fx:FX/STGlowS2Yellow<FXNode": null, "missing-fx:FX/STSparklesS2Blue<FXNode": null, "missing-fx:FX/STSparklesS2Yellow<FXNode": null, "missing-fx:FX/SWConeS2Pink<FXNode": null, "missing-fx:FX/SWFumeS2Pink<FXNode": null},
+        "impp.impengs2--default--burn-low--7ab0543d": {"fx:colour": 1.0, "missing-fx:FX/SCBlazeS2Blue<FXNode": null, "missing-fx:FX/SCGlowS2Blue<FXNode": null, "missing-fx:FX/STGlowS2Blue<FXNode": null, "missing-fx:FX/STGlowS2Yellow<FXNode": null, "missing-fx:FX/STSparklesS2Blue<FXNode": null, "missing-fx:FX/STSparklesS2Yellow<FXNode": null, "missing-fx:FX/SWConeS2Pink<FXNode": null, "missing-fx:FX/SWFumeS2Pink<FXNode": null},
+        "impp.impengs3--default--burn-full--d4f8c85b": {"missing-fx:FX/SCBlazeS3Blue<FXNode": null, "missing-fx:FX/SCGlowS3Blue<FXNode": null, "missing-fx:FX/STGlowS3Blue<FXNode": null, "missing-fx:FX/STGlowS3Yellow<FXNode": null, "missing-fx:FX/STSparklesS3Blue<FXNode": null, "missing-fx:FX/STSparklesS3Yellow<FXNode": null, "missing-fx:FX/SWConeS3Pink<FXNode": null, "missing-fx:FX/SWFumeS3Pink<FXNode": null},
+        "impp.impengs3--default--burn-low--bc90a2b4": {"missing-fx:FX/SCBlazeS3Blue<FXNode": null, "missing-fx:FX/SCGlowS3Blue<FXNode": null, "missing-fx:FX/STGlowS3Blue<FXNode": null, "missing-fx:FX/STGlowS3Yellow<FXNode": null, "missing-fx:FX/STSparklesS3Blue<FXNode": null, "missing-fx:FX/STSparklesS3Yellow<FXNode": null, "missing-fx:FX/SWConeS3Pink<FXNode": null, "missing-fx:FX/SWFumeS3Pink<FXNode": null},
+        "mk2l-rcs--default--rcs-fire--e055d83e": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null}
+      }
+    },
+    "pp111": {
+      "runs": ["2026-12-29_0346_PP-111-part-parity-jade-air"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 6,
+      "notRun": ["mk2l-engsj--default--burn-full--air--284cfa8c", "mk2l-engsj--default--burn-low--air--fc449e2b"],
+      "judged": {
+        "mk2l-engvtf--default--burn-full-m2--air--a053c1d1": ["event:flame", "start:flame"],
+        "mk2l-engvtf--default--burn-low-m2--air--1ac3d84a": ["event:flame", "start:flame"]
+      },
+      "why": {},
+      "fails": {}
+    },
+    "pp78": {
+      "runs": ["2026-12-28_1655_PP-78-part-parity-sterling-stowed"],
+      "writtenUtc": "2026-12-29T15:12:51Z",
+      "cases": 2279,
+      "notRun": ["strl-eng-375-ccgc--variantstructure-off--e4c05ca0", "strl-eng-375-ccgc--variantstructure-on--01cbf5fc"],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp78pad": {
+      "runs": ["2026-12-28_1655_PP-78-part-parity-sterling-stowed"],
+      "writtenUtc": "2026-12-29T15:12:51Z",
+      "cases": 188,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp79": {
+      "runs": ["2026-12-28_1554_PP-79-part-parity-sterling-states", "2026-12-29_0057_PP-79-part-parity-sterling-states"],
+      "writtenUtc": "2026-12-29T15:12:51Z",
+      "cases": 213,
+      "notRun": [],
+      "judged": {},
+      "why": {
+        "x.knes.l3s.engine.viking5*": "without its skin the test finds no shroud to compare; its pictures match (STERLING-AND-SMALL-PACKS)",
+        "x.knes.mrk.*": "lamp and colour changer switched together (compatibility notes)",
+        "x.knes.mrk.sm*": "two faces in one plane, different in every picture (STERLING-AND-SMALL-PACKS)"
+      },
+      "fails": {
+        "x.knes.l3s.engine.viking5--bare--jettisoned--stacked--650a14ee": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
+        "x.knes.mrk.cargo--default--lit--ea5ba360": {"color-blob": 3.5},
+        "x.knes.mrk.pod--default--lit--c18da907": {"color-blob": 5.5},
+        "x.knes.mrk.pod.rescue--default--lit--ae1f7f56": {"color-blob": 5.5},
+        "x.knes.mrk.sm.cargo--default--stowed--stacked--4e9ca227": {"color-blob": 2.1},
+        "x.knes.mrk.sm.extended--default--stowed--stacked--54316160": {"color-blob": 3.4}
+      }
+    },
+    "pp79pad": {
+      "runs": ["2026-12-28_1554_PP-79-part-parity-sterling-states", "2026-12-29_0057_PP-79-part-parity-sterling-states"],
+      "writtenUtc": "2026-12-29T15:12:51Z",
+      "cases": 335,
+      "notRun": ["am.mlp.generalcrewelevator2--default--deployed-m6--1d2fc160", "am.mlp.saturntowerbase--default--deployed-m2--c9a85d7a", "am.mlp.saturntowerbase--default--deployed-m4--121bd894", "am.mlp.saturntowerbasesquare--default--deployed-m2--5e6bfe09", "am.mlp.saturntowerbasesquare--default--deployed-m4--629525eb", "am.mlp.shuttlelauncherrss--default--deployed--37ae583c"],
+      "judged": {},
+      "why": {
+        "am.mlp.generaltowerswingarm*": "the arm's umbilical plug starts 0.3 m off: two resting clips on one layer (compatibility notes)"
+      },
+      "fails": {
+        "am.mlp.generaltowerswingarm--default--deployed-m9--dcf7651f": {"shape-blob": 4.5},
+        "am.mlp.generaltowerswingarmlarge--default--deployed-m9--e5c611da": {"shape-blob": 2.2},
+        "am.mlp.generaltowerswingarmmedium--default--deployed-m9--fbedccc8": {"shape-blob": 2.0}
+      }
+    },
+    "pp80": {
+      "runs": ["2026-12-28_2034_PP-80-part-parity-sterling-motion"],
+      "writtenUtc": "2026-12-29T15:12:51Z",
+      "cases": 122,
+      "notRun": ["knes.hera.grapple--default--motion-deployed--7ab2802b", "strl-fuelcell-125--default--motion-deployed--9d74fa92", "strl-fuelcell-250--default--motion-deployed--204866e3", "strl-fuelcell-375--default--motion-deployed--0a61cb01", "strl-fuelcell-500--default--motion-deployed--fc29f1e3", "strl-fuelcell-cube--default--motion-deployed--819643cd", "strl-fuelcell-lug--default--motion-deployed--1e7b5cbc", "strl-fuelcell-mk2--default--motion-deployed--f712731e", "strl-preh-125--default--motion-deployed--90a19481", "strl-preh-250--default--motion-deployed--52da7354", "strl-preh-375--default--motion-deployed--5d62ed4e"],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp80pad": {
+      "runs": ["2026-12-28_2034_PP-80-part-parity-sterling-motion"],
+      "writtenUtc": "2026-12-29T15:12:51Z",
+      "cases": 87,
+      "notRun": ["am.mlp.shuttlelauncherfssbase--default--motion-deployed-m6--9e41c458", "am.mlp.shuttlelauncherfssbase--default--motion-deployed-m8--61b8382e"],
+      "judged": {},
+      "why": {
+        "am.mlp.generaltowerswingarm*": "the arm's umbilical plug starts 0.3 m off, which pulls the average the test times (STERLING-AND-SMALL-PACKS)"
+      },
+      "fails": {
+        "am.mlp.generaltowerswingarm--default--motion-deployed-m11--daa02a3f": {"motion:curveShapeDev": 1.5, "motion:lagS": 1.4},
+        "am.mlp.generaltowerswingarm--default--motion-deployed-m9--863810e8": {"motion:curveShapeDev": 1.5, "motion:lagS": 1.6}
+      }
+    },
+    "pp81": {
+      "runs": ["2026-12-28_2153_PP-81-part-parity-sterling-fx", "2026-12-28_2232_PP-81-part-parity-sterling-fx"],
+      "writtenUtc": "2026-12-29T15:12:51Z",
+      "cases": 94,
+      "notRun": ["rrenginesrb.rt10--white--burn-low--d051f552"],
+      "judged": {
+        "knes.booster.p80--default--burn-full--0ec3bec4": ["event:flame", "start:flame"],
+        "knes.engine.eps--default--burn-full--8b20de6c": ["event:flame", "start:flame"],
+        "knes.engine.eps--default--burn-low--19071cb1": ["event:flame", "start:flame"],
+        "knes.engine.vulcain--shroud--burn-full--9c13ce18": ["event:flame", "start:flame"],
+        "knes.engine.vulcain--shroud--burn-low--5573c60d": ["event:flame", "start:flame"],
+        "knes.engine.zebulon--shroud--burn-full--89613bff": ["event:flame", "start:flame"],
+        "knes.engine.zebulon--shroud--burn-low--13a8e6a8": ["event:flame", "start:flame"],
+        "knes.escapetower.small--basic--burn-full--396f9e54": ["event:flame", "start:flame"],
+        "knes.hermes--mk1--rcs-fire--ae716066": ["event:flame", "start:flame"],
+        "knes.hermes.engine.mk91--default--burn-full--9d4b05c8": ["event:flame", "start:flame"],
+        "knes.hermes.engine.mk91--default--burn-low--6311461d": ["event:flame", "start:flame"],
+        "knes.hermes.hrm--default--rcs-fire--a29085f1": ["event:flame", "start:flame"],
+        "knes.monoprop.engine.srf--default--burn-full--16ff6837": ["event:flame", "start:flame"],
+        "knes.monoprop.engine.srf--default--burn-low--899e19f0": ["event:flame", "start:flame"],
+        "knes.service.module.viking.09375--basic--burn-full--8cf38a92": ["event:flame", "start:flame"],
+        "knes.service.module.viking.09375--basic--burn-low--b357c08f": ["event:flame", "start:flame"],
+        "knes.service.module.viking.09375--basic--rcs-fire--d0bd308e": ["event:flame", "start:flame"],
+        "knes.utility.safesystem.1875--default--burn-full--b6d98e67": ["event:flame", "start:flame"],
+        "rrenginefoof-250b--default--burn-full--7bbf8d77": ["event:flame", "start:flame"],
+        "rrenginefoof-250b--default--burn-low--1ec4a830": ["event:flame", "start:flame"],
+        "rrenginenerva-r--white--burn-full--dd0b0b16": ["event:flame", "start:flame"],
+        "rrenginenerva-r--white--burn-low--e093a1a3": ["event:flame", "start:flame"],
+        "strl-eng-1000-bcam--default--burn-full--3e42cf75": ["event:flame", "start:flame"],
+        "strl-eng-1000-bcam--default--burn-low--6bc2d1b6": ["event:flame", "start:flame"],
+        "strl-eng-125-thnsh-01--default--burn-full--c773de5a": ["event:flame", "start:flame"],
+        "strl-eng-125-thnsh-01--default--burn-low--001a1de7": ["event:flame", "start:flame"],
+        "strl-eng-250-thnozbell--default--burn-full--98133bcc": ["event:flame", "start:flame"],
+        "strl-eng-250-thnozbell--default--burn-low--5bb73f91": ["event:flame", "start:flame"],
+        "strl-eng-375-ccgc--default--burn-full--e9c366c4": ["event:flame", "start:flame"],
+        "strl-eng-375-ccgc--default--burn-low--13407799": ["event:flame", "start:flame"],
+        "strl-eng-375-mcf--default--burn-full-m1--4dd60eb3": ["event:flame", "start:flame"],
+        "strl-eng-375-mcf--default--burn-full-m2--f85d4efe": ["event:flame", "start:flame"],
+        "strl-eng-375-mcf--default--burn-low-m1--f05fb114": ["event:flame", "start:flame"],
+        "strl-eng-375-mcf--default--burn-low-m2--bddfa295": ["event:flame", "start:flame"],
+        "strl-eng-375-ocgc--default--burn-full--c3351a60": ["event:flame", "start:flame"],
+        "strl-eng-375-ocgc--default--burn-low--0b0e1565": ["event:flame", "start:flame"],
+        "strl-eng-500-icf--default--burn-full--07ecde08": ["event:flame", "start:flame"],
+        "strl-eng-500-icf--default--burn-low--ad1f8d5d": ["event:flame", "start:flame"],
+        "strl-rcs-062-thnr-01--default--rcs-fire--87284d3b": ["event:flame", "start:flame"],
+        "tpdecoupler3m--ftptitan--burn-full--1bf6ed4f": ["event:flame", "start:flame"],
+        "x.knes.cora.engine.sl--default--burn-full--7de55c44": ["event:flame", "start:flame"],
+        "x.knes.cora.engine.sl--default--burn-low--e3061c19": ["event:flame", "start:flame"],
+        "x.knes.diamant.aileron.b--basic--burn-full--1f7b1181": ["event:flame", "start:flame"],
+        "x.knes.diane.engine.125--shroud--burn-full--480fd5e7": ["event:flame", "start:flame"],
+        "x.knes.diane.engine.125--shroud--burn-low--69faff80": ["event:flame", "start:flame"],
+        "x.knes.l3s.l140--basic--burn-full--1abb680a": ["event:flame", "start:flame"],
+        "x.knes.l3s.l140--basic--burn-low--96e90977": ["event:flame", "start:flame"],
+        "x.knes.l3s.l33.engine--default--burn-full--76e9b8d4": ["event:flame", "start:flame"],
+        "x.knes.l3s.p120e--basic--burn-full--a15bdfd9": ["event:flame", "start:flame"],
+        "x.knes.l3s.pap--default--burn-full--3c3ca1cb": ["event:flame", "start:flame"],
+        "x.knes.l3s.separatron--default--burn-full--8c87299b": ["event:flame", "start:flame"],
+        "x.knes.mireille.engine.09375--default--burn-full--a2773807": ["event:flame", "start:flame"],
+        "x.knes.mireille.engine.09375--default--burn-low--c3816320": ["event:flame", "start:flame"],
+        "x.knes.mrk.pod.rescue--default--burn-full--f5241162": ["event:flame", "start:flame"],
+        "x.knes.mrk.pod.rescue--default--burn-low--62e0213f": ["event:flame", "start:flame"],
+        "x.knes.mrk.pod.rescue--default--rcs-fire--988f99fe": ["event:flame", "start:flame"],
+        "x.knes.mrk.sm.rescue--default--burn-full--6903ec33": ["event:flame", "start:flame"],
+        "x.knes.mrk.thruster--default--burn-full--59c8d795": ["event:flame", "start:flame"],
+        "x.knes.mrk.thruster--default--rcs-fire--24734eeb": ["event:flame", "start:flame"],
+        "x.knes.topaze.booster.0625--basic--burn-full--a1db4fa3": ["event:flame", "start:flame"],
+        "x.knes.veronique.engine.03125--default--burn-full--3edc3f75": ["event:flame", "start:flame"],
+        "x.knes.veronique.engine.03125--default--burn-low--ca69a1b6": ["event:flame", "start:flame"],
+        "x.knes.vesta.engine.0625--default--burn-full--403c2592": ["event:flame", "start:flame"],
+        "x.knes.vesta.engine.0625--default--burn-low--fd79998f": ["event:flame", "start:flame"]
+      },
+      "why": {
+        "rrenginemet*": "a disc in the nozzle its model lights by itself (compatibility notes)",
+        "rrrcsquadcold*": "it has no effect on either side (STERLING-AND-SMALL-PACKS)",
+        "strl-preh-375*": "another module of the part writes the overheating glow too (compatibility notes)",
+        "strl-shl-wrap*": "another module of the part writes the overheating glow too (compatibility notes)",
+        "x.knes.l3s.separatron*": "faint sparks seen from right behind the nozzle (STERLING-AND-SMALL-PACKS)"
+      },
+      "fails": {
+        "rrenginemet--default--burn-full--2406d0bb": {"color-blob": 142.2},
+        "rrenginemet--default--burn-low--3a56a194": {"color-blob": 142.2},
+        "rrrcsquadcold--default--rcs-fire--8ea2430a": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
+        "strl-preh-375--default--heat-hot--c19af32f": {"color-blob": 384.1},
+        "strl-preh-375--default--heat-medium--aa019fe3": {"color-blob": 384.0},
+        "strl-shl-wrap-mk3adap--default--heat-medium--fbd256a4": {"color-blob": 712.9},
+        "strl-shl-wrap-mk3cockpit--default--heat-medium--66d7265f": {"color-blob": 204.3},
+        "x.knes.l3s.separatron--default--burn-full--8c87299b": {"fx:colour": 1.5, "fx:cross-section": 1.3}
+      }
+    },
+    "pp95": {
+      "runs": ["2026-12-29_1215_PP-95-part-parity-five-packs-states", "2026-12-29_1345_PP-95-part-parity-five-packs-states"],
+      "writtenUtc": "2026-12-29T15:12:53Z",
+      "cases": 74,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp95d": {
+      "runs": ["2026-12-29_1215_PP-95-part-parity-five-packs-states", "2026-12-29_1345_PP-95-part-parity-five-packs-states"],
+      "writtenUtc": "2026-12-29T15:12:53Z",
+      "cases": 26,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp95w": {
+      "runs": ["2026-12-29_1215_PP-95-part-parity-five-packs-states", "2026-12-29_1345_PP-95-part-parity-five-packs-states"],
+      "writtenUtc": "2026-12-29T15:12:53Z",
+      "cases": 4,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp96": {
+      "runs": ["2026-12-29_1223_PP-96-part-parity-five-packs-motion-fx"],
+      "writtenUtc": "2026-12-29T15:12:53Z",
+      "cases": 21,
+      "notRun": ["letbay2moct1--default--motion-open--3505c9a2", "letbay2moct2--default--motion-open--9b674843"],
+      "judged": {},
+      "why": {
+        "letleg2*": "its time is read short once stock's suspension pulls the foot up (HEAT-CONTROL-AND-FOUR-PACKS)"
+      },
+      "fails": {
+        "letleg2--default--motion-deployed--ea7d5b3a": {"motion:durationRatio": 1.1}
+      }
+    },
+    "pp96fx": {
+      "runs": ["2026-12-29_1223_PP-96-part-parity-five-packs-motion-fx"],
+      "writtenUtc": "2026-12-29T15:12:54Z",
+      "cases": 10,
+      "notRun": ["letpod2m4k--default--lit--plate--1992b03e"],
+      "judged": {
+        "kare.eng.ntj.mk2--default--burn-full--2f2b12d0": ["event:flame", "start:flame"],
+        "kare.eng.ntj.mk2--default--burn-low--152936b5": ["event:flame", "start:flame"],
+        "kare.eng.ntj.s2--default--burn-full--0e1a2533": ["event:flame", "start:flame"],
+        "kare.eng.ntj.s2--default--burn-low--8bc004dc": ["event:flame", "start:flame"],
+        "modifiedprobercsblock--default--rcs-fire--64d9739f": ["event:flame", "start:flame"],
+        "probercsblock--default--rcs-fire--fb3a1a7c": ["event:flame", "start:flame"],
+        "ratobottle--default--burn-full--fbf33391": ["event:flame", "start:flame"]
+      },
+      "why": {},
+      "fails": {}
+    },
+    "pp97": {
+      "runs": ["2026-12-29_1233_PP-97-part-parity-three-packs-air"],
+      "writtenUtc": "2026-12-29T15:12:54Z",
+      "cases": 6,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp97fx": {
+      "runs": ["2026-12-29_1233_PP-97-part-parity-three-packs-air"],
+      "writtenUtc": "2026-12-29T15:12:54Z",
+      "cases": 10,
+      "notRun": [],
+      "judged": {
+        "kare.eng.ntj.mk2--default--burn-full--air--665b5873": ["event:flame", "event:smoke", "start:flame", "start:smoke"],
+        "kare.eng.ntj.mk2--default--burn-low--air--266edb7e": ["event:flame", "start:flame"],
+        "kare.eng.ntj.s1a--default--burn-full--air--ec04789e": ["event:smoke", "start:smoke"],
+        "kare.eng.ntj.s1b--default--burn-full--air--9fc5858f": ["event:flame", "event:smoke", "start:flame", "start:smoke"],
+        "kare.eng.ntj.s1b--default--burn-low--air--5c03d7ea": ["event:flame", "start:flame"],
+        "kare.eng.ntj.s2--default--burn-full--air--a177cba0": ["event:flame", "event:smoke", "start:flame", "start:smoke"],
+        "kare.eng.ntj.s2--default--burn-low--air--ac8c50cf": ["event:flame", "start:flame"]
+      },
+      "why": {},
+      "fails": {}
+    },
+    "pp97mo": {
+      "runs": ["2026-12-29_1233_PP-97-part-parity-three-packs-air"],
+      "writtenUtc": "2026-12-29T15:12:54Z",
+      "cases": 6,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    }
+  }
+}

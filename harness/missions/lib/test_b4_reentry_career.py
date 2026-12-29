@@ -475,6 +475,23 @@ class RunnerSetterTests(unittest.TestCase):
         self.assertTrue(any("from an earlier flight of this KSP copy: turned off" in l
                             for l in self.lines), self.lines)
 
+    def test_an_autostage_limit_left_by_an_earlier_flight_is_set_back_before_the_engage(self):
+        self.control._ascent = _FakeAscent()
+        self.control._ascent.staging_controller.autostage_limit = 1
+        self.control.perform(Action(mlib.ACTION_MJ_ENGAGE_ASCENT))
+        self.assertEqual(0, self.control._ascent.staging_controller.autostage_limit)
+        self.assertTrue(self.control._ascent.enabled)
+        self.assertTrue(any("autostage_limit was 1 from an earlier flight of this KSP copy: "
+                            "set back to 0" in l for l in self.lines), self.lines)
+
+    def test_an_autostage_limit_that_cannot_be_read_does_not_withhold_the_engage(self):
+        self.control._ascent = _FakeAscent()
+        del self.control._ascent.staging_controller
+        self.control.perform(Action(mlib.ACTION_MJ_ENGAGE_ASCENT))
+        self.assertTrue(self.control._ascent.enabled)
+        self.assertTrue(any("autostage_limit left as it is" in l for l in self.lines),
+                        self.lines)
+
 
 if __name__ == "__main__":
     unittest.main()

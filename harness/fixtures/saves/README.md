@@ -1102,6 +1102,18 @@ drift-gated by `harness/tools/build_career_pad_craft_purchase.py` (`--check`) an
 `harness/lib/test_career_pad_craft_purchase.py`; no `AddOns` copy (seam-only lanes). Host of
 `RW-23-strategy-part-purchase-rebuy` and `RW-24-strategy-slot-needed-after-rewind`.
 
+## career-pad-craft-funding-mods (GAME Mode = CAREER, 1 VESSEL, derived from career-pad-craft)
+
+`career-pad-craft`'s `persistent.sfs` with two nodes added and nothing changed (State Funding's
+difficulty settings and its scenario data, the answer to its government window), the source's
+`persistent.loadmeta` byte for byte, and Bureaucracy's `BureaucracySettings.cfg`. Both mods get a
+budget period of nine minutes (they pay at UT 540, 1080 and 1620), so a replay in orbit can be under
+way when one ends. Bureaucracy's own data is left out on purpose: its first budget is then the one of
+a career that gets the mod. Built and drift-gated by
+`harness/tools/build_career_pad_craft_funding_mods.py` (`--check`) and
+`harness/lib/test_career_pad_craft_funding_mods.py`; no `AddOns` copy (seam-only lane). Host of
+`FMP-1-funding-mods-paid-once-after-rewind`.
+
 ## career-gs1-two-stage-pad (GAME Mode = CAREER, 1 VESSEL, derived from fresh-career + gs1-two-stage-pad)
 
 `career-pad-craft`'s recipe with a different donor: `harness/tools/build_career_gs1_two_stage_pad.py`
@@ -2163,6 +2175,15 @@ Recorded by lane `MINE-17-launched-miner-mining-start-clamp` on `miner-rover-pad
 as a launch with 40 Ore aboard, mines for half an hour, docks with the Ore depot, hands everything over and
 undocks. 4 recordings in one committed tree; the route the lane made is not in it. Harvested with
 `--keep-parsek`.
+
+### rover-two-flights-unmarked (GAME Mode = SANDBOX, recorded, one line edited)
+
+The host of `FW-44-landed-ship-stands-with-no-mark`: a mining rover recorded on the ground (UT 31.5 to 54.9),
+left there, and taken again from the Tracking Station (300.2 to 340.0), with a second rover 120 m north to
+look on from. It is `fw43-rewound.sfs` of lane `FW-43-landed-ship-stands-until-its-next-flight` (run
+`2026-12-29_0535`) without the line `terminalSpawnSupersededBy` of the first recording. A save of 1.0.4 can
+hold two flights like this, with the switch link and no mark. The rewind save is pruned and its name cleared,
+as every harvest does. Gated by `harness/lib/test_rover_two_flights_unmarked.py`.
 
 ### depot-route-ground-stop-derived (GAME Mode = SANDBOX, derived from depot-route-recorded)
 

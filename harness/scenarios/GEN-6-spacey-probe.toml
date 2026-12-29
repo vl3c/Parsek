@@ -9,13 +9,15 @@ id = "GEN-6-spacey-probe"
 #
 # THE SHIP: 31 parts, 45.7 t: an RGU relay probe under a 2.5 m fairing, a SpaceY Moa core with
 # four SpaceY solid boosters, a SpaceY Kiwi upper stage, the rest stock. Delta-v: boosters and
-# core 966 m/s, core alone 1595, upper stage 3167 in vacuum; about 2000 m/s should be left in
-# orbit. It lies in the host save as `Ships/VAB/GEN-6.craft` and is KEPT, never made again:
-# the tool's answer to a seed hangs on the number of CPU cores and on the part models it finds
-# (seed 46, no crew, satellite, 4 boosters, margin 0.35, engines and boosters from SpaceY).
+# core 966 m/s, core alone 1595, upper stage 3167 in vacuum; 1664 m/s were left in orbit. It
+# lies in the host save as `Ships/VAB/GEN-6.craft` and is KEPT, never made again: the tool's
+# answer to a seed hangs on the number of CPU cores and on the part models it finds (seed 46,
+# no crew, satellite, 4 boosters, margin 0.35, engines and boosters from SpaceY).
 #
-# THE FAIRING opens when the upper stage has lit: MechJeb's height and heat limits know only
-# the Procedural Fairings mod, so a stock fairing goes at the next press.
+# THE FAIRING is opened by the mission at 65 km, in the coast (`openFairingAltitudeMeters`).
+# MechJeb's own height and heat limits know only the Procedural Fairings mod: left to itself
+# it opens a stock fairing half a second after the upper stage lights. GEN-2 was lost that way
+# on 2026-12-29.
 #
 # WHAT IT PROVES: each of the 31 parts is drawn on the replay (`Ghost built: 31/31`, none
 # without a prefab), the stages the flight dropped are recorded and leave the replay too, so
@@ -35,14 +37,19 @@ id = "GEN-6-spacey-probe"
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse: no lane flies this ship, and the ship is
 # the point. (2) the waits are keyed on the replay's start and the flight's own mark. (3) park
 # dwell 30 game s, LABX-1's; 8 s at 1x for the picture. (4) burns at MechJeb's own pace, the
-# replay at up to 10x. (5) no b5 coast. (6) retry `none`. (7) the count window is wide until
-# the first flight. (8) tier operator until a p50 exists. (9) flight_efficiency.py owed. NEVER
-# FLOWN.
+# replay at up to 10x. (5) no b5 coast. (6) retry `none`. (7) the count is pinned to the first
+# flight's 7: two recordings of the ship, four boosters and the core. (8) tier operator until
+# a p50 exists; the first flight took 571 s. (9) of its 392 game s of mission, 358 were the
+# climb and 30 the park dwell; nothing to save. LIVE-PROVEN 2026-12-29 (run `2026-12-29_1521`,
+# PASS on its first flight): orbit 106.1 x 93.3 km, 1664 m/s left, 31/31 parts on the replay.
+# The mission opened the fairing at 65 km and it opens on the replay too. The pictures show
+# the whole ship in the climb and the same bare probe and upper stage in orbit as in the real
+# flight.
 # =====================================================================================
 tier = "operator"
 description = "Generated ship 6 of 6: SpaceY probe with four solid boosters and a fairing (31 parts) flies to a 100 km orbit under MechJeb, is recorded and committed, and its replay is watched from the pad to the orbit with every part drawn."
 instanceProfile = "modded-rockets"
-tags = ["GEN", "generated-ship", "rewatch", "ghost-visual", "mechjeb", "screenshots", "modded-rockets"]
+tags = ["GEN", "generated-ship", "rewatch", "ghost-visual", "mechjeb", "screenshots", "flown", "modded-rockets"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-forge-base"
@@ -86,6 +93,7 @@ steps = [
 craftName                   = "GEN-6"
 launchSite                  = "LaunchPad"
 parkAttached                = true
+openFairingAltitudeMeters   = 65000
 minCrew                     = 0
 launchTimeoutSeconds        = 300
 launchSettleDebounceFrames  = 3
@@ -113,8 +121,8 @@ minSafePeriapsisMeters      = 75000
 allowedAnomalies = []
 
 [expectations.recordings]
-# The ship plus its dropped stages; to be pinned from the first flight.
-count = { min = 2, max = 30 }
+# Measured on the first flight: two recordings of the ship, four boosters and the core.
+count = { min = 7, max = 7 }
 
 [expectations.logContracts]
 required = [

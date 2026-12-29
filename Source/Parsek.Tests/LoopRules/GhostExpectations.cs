@@ -341,16 +341,20 @@ namespace Parsek.Tests.LoopRules
         // Between two flights a ship is drawn where it was left (route-and-loop-rules.md, "The ship is always drawn"): the recordings that
         // end with the ship standing or in orbit, each with the one that takes the same ship on, which may be of another mission.
         private List<(Recording Rec, Recording Next)> Waits =>
-            waits ?? (waits = WaitsOf(RecordingStore.CommittedRecordings).Where(w => recordings.ContainsKey(w.Rec.RecordingId)).ToList());
+            waits ?? (waits = WaitsOf(RecordingStore.CommittedRecordings, RecordingStore.CommittedTrees.SelectMany(t => t.BranchPoints)).Where(w => recordings.ContainsKey(w.Rec.RecordingId)).ToList());
         private List<(Recording Rec, Recording Next)> waits;
 
-        internal static List<(Recording Rec, Recording Next)> WaitsOf(IEnumerable<Recording> all)
+        internal static List<(Recording Rec, Recording Next)> WaitsOf(IEnumerable<Recording> all, IEnumerable<BranchPoint> branches = null)
         {
+            // A docking names the ship docked with, and the joined ship may fly on as the other one.
+            List<BranchPoint> docks = (branches ?? new BranchPoint[0]).Where(b => b.Type == BranchPointType.Dock && b.TargetVesselPersistentId != 0).ToList();
+            bool Joins(Recording ship, Recording joined) => docks.Exists(b => b.Id == joined.ParentBranchPointId && b.TargetVesselPersistentId == ship.VesselPersistentId
+                && !VesselLaunchIdentity.GuidsConclusivelyDiffer(b.TargetVesselGuid, ship.RecordedVesselGuid));
             List<Recording> flown = all.Where(r => !r.IsDebris).ToList();
             var found = new List<(Recording, Recording)>();
             foreach (Recording rec in flown.Where(r => r.TerminalStateValue == TerminalState.Landed || r.TerminalStateValue == TerminalState.Splashed || r.TerminalStateValue == TerminalState.Orbiting))
             {
-                List<Recording> same = flown.Where(r => r != rec && (VesselLaunchIdentity.RecordingsShareLaunch(rec, r) || r.RecordingId == rec.TerminalSpawnSupersededByRecordingId)).ToList();
+                List<Recording> same = flown.Where(r => r != rec && (VesselLaunchIdentity.RecordingsShareLaunch(rec, r) || r.RecordingId == rec.TerminalSpawnSupersededByRecordingId || Joins(rec, r))).ToList();
                 // Two recordings of one ship at one time: one of them was flown again, and nothing here says which one counts.
                 if (same.Exists(r => r.StartUT < rec.EndUT - LongestSeam && r.EndUT > rec.StartUT + LongestSeam))
                     continue;

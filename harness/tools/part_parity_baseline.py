@@ -4,6 +4,7 @@
     python harness/tools/part_parity_baseline.py check --label pp1 DIR
     python harness/tools/part_parity_baseline.py spread DIR_A DIR_B
     python harness/tools/part_parity_baseline.py accepted [--profile P] DIR [DIR ...]
+    python harness/tools/part_parity_baseline.py read --label pp81 [--why CASES=TEXT ...] DIR [DIR ...]
 
 Each DIR is one sweep directory holding ``manifest.json`` and the ``<caseId>.part.json``
 sidecars: a harvested ``harness/results/<runId>_partparity/<label>/`` or the archived
@@ -20,7 +21,13 @@ sweep against the committed files, exit 1 on a red. ``spread`` measures the run-
 movement of every baselined measure between two sweeps of one label (the basis of the
 drift tolerances). ``accepted`` lists the unaccepted fail reasons of the sweeps given.
 
-Stdlib only. Writes only the baseline file it was asked to write.
+``read`` pins the label's section of ``harness/partparity/read-<profile>.json``, the gate of a
+label that has no bands (``partparityread``): the fails of the newest flight given (the last
+DIR), after somebody looked at each. ``--why 'part--*=reason'`` gives the reason of the cases
+that match; reasons the section already has are kept. It refuses, exit 3, and lists the cases
+while a failing one has none. ``check`` uses that section when the label has no baseline.
+
+Stdlib only. Writes only the file it was asked to write.
 """
 
 from __future__ import annotations
@@ -39,6 +46,7 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 import partparity as pp  # noqa: E402
+import partparityread as ppr  # noqa: E402
 
 DEFAULT_BASELINE_DIR = os.path.join(os.path.dirname(_HERE), pp.BASELINE_DIR_NAME)
 EXIT_UNACCEPTED = 3
@@ -77,9 +85,34 @@ def render_baseline(doc: Dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def merge_section(doc: Optional[Dict], profile: str, label: str, section: Dict) -> Dict:
-    """The baseline document with ``label``'s section replaced (other labels kept)."""
-    out = {"schema": pp.BASELINE_SCHEMA, "profile": profile, "labels": {}}
+def render_read(doc: Dict) -> str:
+    """The read list's text: one line for each reason, failing case and effects case."""
+    def table(name: str, rows: Dict, last: bool) -> List[str]:
+        keys = sorted(rows)
+        if not keys:
+            return ['      "%s": {}%s' % (name, "" if last else ",")]
+        return ['      "%s": {' % name] + [
+            "        %s: %s%s" % (json.dumps(k), json.dumps(rows[k], sort_keys=True),
+                                  "," if i < len(keys) - 1 else "") for i, k in enumerate(keys)
+        ] + ["      }%s" % ("" if last else ",")]
+    lines = ["{", '  "schema": %s,' % json.dumps(doc["schema"]),
+             '  "profile": %s,' % json.dumps(doc["profile"]), '  "labels": {']
+    labels = sorted(doc["labels"])
+    for i, label in enumerate(labels):
+        s = doc["labels"][label]
+        lines.append("    %s: {" % json.dumps(label))
+        lines += ["      %s: %s," % (json.dumps(k), json.dumps(s[k]))
+                  for k in ("runs", "writtenUtc", "cases", "notRun")]
+        lines += table("judged", s["judged"], False) + table("why", s["why"], False) \
+            + table("fails", s["fails"], True)
+        lines.append("    }%s" % ("," if i < len(labels) - 1 else ""))
+    return "\n".join(lines + ["  }", "}"]) + "\n"
+
+
+def merge_section(doc: Optional[Dict], profile: str, label: str, section: Dict,
+                  schema: str = pp.BASELINE_SCHEMA) -> Dict:
+    """The document with ``label``'s section replaced (other labels kept)."""
+    out = {"schema": schema, "profile": profile, "labels": {}}
     if isinstance(doc, dict) and isinstance(doc.get("labels"), dict):
         out["labels"].update(doc["labels"])
     out["labels"][label] = section
@@ -229,12 +262,19 @@ def load_accepted(base_dir: str) -> List["pp.AcceptedEntry"]:
 
 
 def load_baseline(base_dir: str, profile: str) -> Optional[Dict]:
-    path = os.path.join(base_dir, pp.baseline_file_name(profile))
+    return _load(os.path.join(base_dir, pp.baseline_file_name(profile)), profile, pp.validate_baseline)
+
+
+def load_read(base_dir: str, profile: str) -> Optional[Dict]:
+    return _load(os.path.join(base_dir, ppr.read_file_name(profile)), profile, ppr.validate_read)
+
+
+def _load(path: str, profile: str, validate) -> Optional[Dict]:
     if not os.path.isfile(path):
         return None
     with open(path, "r", encoding="utf-8") as fh:
         doc = json.load(fh)
-    errors = pp.validate_baseline(doc, profile)
+    errors = validate(doc, profile)
     if errors:
         raise ValueError("%s: %s" % (path, "; ".join(errors[:5])))
     return doc
@@ -274,37 +314,86 @@ def claimed_atlases(sidecars: Dict[str, Optional[Dict]]) -> Tuple[str, ...]:
     return tuple(names)
 
 
-def cmd_write(args) -> int:
+def _read_runs(args) -> Tuple[Optional[List[Tuple[str, Dict, Dict]]], Optional[str]]:
+    """The flights of one label that may be pinned, and their profile; (None, None) after
+    saying why one may not."""
     runs = []
     profile = None
-    accepted = load_accepted(args.baseline_dir)
-    unaccepted: List[str] = []
     for d in args.dirs:
         manifest, sidecars = read_sweep_dir(d)
-        if manifest.get("label") != args.label:
-            print("part_parity_baseline: %s is label %s, not %s" % (d, manifest.get("label"), args.label),
-                  file=sys.stderr)
-            return EXIT_USAGE
         p = _profile(manifest, args.profile)
-        if profile is not None and p != profile:
-            print("part_parity_baseline: %s is profile %s, the others %s" % (d, p, profile),
-                  file=sys.stderr)
-            return EXIT_USAGE
+        why = None
+        if manifest.get("label") != args.label:
+            why = "is label %s, not %s" % (manifest.get("label"), args.label)
+        elif profile is not None and p != profile:
+            why = "is profile %s, the others %s" % (p, profile)
+        elif not (manifest.get("progress") or {}).get("complete"):
+            why = "is not a complete sweep"
+        else:
+            problems = list(pp.check_controls(manifest, sidecars).problems)
+            # The archive keeps no atlases, so completeness is checked as if they were present.
+            problems += pp.check_completeness(manifest, sidecars, (), (),
+                                              claimed_atlases(sidecars)).problems
+            if problems:
+                why = "cannot be pinned: %s" % "; ".join(problems[:5])
+        if why:
+            print("part_parity_baseline: %s %s" % (d, why), file=sys.stderr)
+            return None, None
         profile = p
-        if not (manifest.get("progress") or {}).get("complete"):
-            print("part_parity_baseline: %s is not a complete sweep" % d, file=sys.stderr)
-            return EXIT_USAGE
-        verdicts = _judge(sidecars, manifest)
-        problems = list(pp.check_controls(manifest, sidecars).problems)
-        # The archive keeps no atlases, so completeness is checked as if they were present.
-        problems += pp.check_completeness(manifest, sidecars, (), (), claimed_atlases(sidecars)).problems
-        if problems:
-            print("part_parity_baseline: %s cannot be pinned: %s" % (d, "; ".join(problems[:5])),
-                  file=sys.stderr)
-            return EXIT_USAGE
-        for cid, fr in pp.unaccepted_fails(verdicts, profile, accepted, sidecars):
-            unaccepted.append(accepted_skeleton(cid, profile, fr))
         runs.append((run_id_of(d), manifest, sidecars))
+    return runs, profile
+
+
+def _write_text(path: str, text: str) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
+    os.replace(tmp, path)
+
+
+def _stamp() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def cmd_read(args) -> int:
+    runs, profile = _read_runs(args)
+    if runs is None:
+        return EXIT_USAGE
+    if profile is None:
+        print("part_parity_baseline: no profile (pass --profile)", file=sys.stderr)
+        return EXIT_USAGE
+    doc = load_read(args.baseline_dir, profile)
+    why = dict((((doc or {}).get("labels") or {}).get(args.label) or {}).get("why") or {})
+    for item in args.why or []:
+        pattern, _, text = item.partition("=")
+        if not pattern or not text.strip():
+            print("part_parity_baseline: --why wants CASES=TEXT, got %r" % item, file=sys.stderr)
+            return EXIT_USAGE
+        why[pattern] = text.strip()
+    section, silent = ppr.build_read_section(runs, why, _stamp())
+    if silent:
+        print("part_parity_baseline: %d failing case(s) without a reason; look at each picture, "
+              "fix the ghost or say why it stays (--why 'CASES=TEXT'):" % len(silent), file=sys.stderr)
+        for cid in silent:
+            print("  %s: %s" % (cid, ", ".join(sorted(section["fails"][cid]))))
+        return EXIT_UNACCEPTED
+    path = os.path.join(args.baseline_dir, ppr.read_file_name(profile))
+    _write_text(path, render_read(merge_section(doc, profile, args.label, section, ppr.READ_SCHEMA)))
+    print("part_parity_baseline: wrote %s label=%s runs=%s cases=%d fails=%d notRun=%d"
+          % (path, args.label, ",".join(section["runs"]), section["cases"], len(section["fails"]),
+             len(section["notRun"])))
+    return 0
+
+
+def cmd_write(args) -> int:
+    accepted = load_accepted(args.baseline_dir)
+    runs, profile = _read_runs(args)
+    if runs is None:
+        return EXIT_USAGE
+    unaccepted = [accepted_skeleton(cid, profile, fr) for _r, manifest, sidecars in runs
+                  for cid, fr in pp.unaccepted_fails(_judge(sidecars, manifest), profile, accepted,
+                                                     sidecars)]
     if profile is None:
         print("part_parity_baseline: no profile (pass --profile)", file=sys.stderr)
         return EXIT_USAGE
@@ -321,15 +410,10 @@ def cmd_write(args) -> int:
     hashes = {m.get("dllHash") for _r, m, _s in runs}
     if len(hashes) > 1:
         print("part_parity_baseline: note: the runs carry %d different DLL hashes" % len(hashes))
-    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    section = pp.build_baseline_section(runs, stamp)
+    section = pp.build_baseline_section(runs, _stamp())
     doc = merge_section(load_baseline(args.baseline_dir, profile), profile, args.label, section)
-    os.makedirs(args.baseline_dir, exist_ok=True)
     path = os.path.join(args.baseline_dir, pp.baseline_file_name(profile))
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(render_baseline(doc))
-    os.replace(tmp, path)
+    _write_text(path, render_baseline(doc))
     banded = sum(1 for e in section["cases"].values() if e["views"])
     print("part_parity_baseline: wrote %s label=%s runs=%s cases=%d banded=%d fxBanded=%d"
           % (path, args.label, ",".join(section["runs"]), len(section["cases"]), banded,
@@ -353,8 +437,12 @@ def cmd_check(args) -> int:
     profile = _profile(manifest, args.profile)
     doc = load_baseline(args.baseline_dir, profile) if profile else None
     section = (doc or {}).get("labels", {}).get(label) if doc else None
-    gate = pp.gate_sweep(label, profile, manifest, sidecars, _judge(sidecars, manifest),
-                         section, load_accepted(args.baseline_dir))
+    verdicts = _judge(sidecars, manifest)
+    read = ((load_read(args.baseline_dir, profile) or {}).get("labels") or {}).get(label) \
+        if section is None and profile else None
+    gate = ppr.gate_read(label, profile, manifest, sidecars, verdicts, read) if read is not None \
+        else pp.gate_sweep(label, profile, manifest, sidecars, verdicts, section,
+                           load_accepted(args.baseline_dir))
     counts = gate.counts()
     print("part_parity_baseline: check label=%s profile=%s gate=%s %s"
           % (label, profile, "ok" if gate.ok else "red",
@@ -420,8 +508,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     a = sub.add_parser("accepted", help="TOML skeletons for every unaccepted fail reason")
     a.add_argument("--profile")
     a.add_argument("dirs", nargs="+")
+    r = sub.add_parser("read", help="pin a label's read list from flights somebody looked at")
+    r.add_argument("--label", required=True)
+    r.add_argument("--profile")
+    r.add_argument("--why", action="append", metavar="CASES=TEXT",
+                   help="the reason of the failing cases that match (fnmatch); may repeat")
+    r.add_argument("dirs", nargs="+")
     args = ap.parse_args(argv)
-    return {"write": cmd_write, "check": cmd_check, "spread": cmd_spread,
+    return {"write": cmd_write, "read": cmd_read, "check": cmd_check, "spread": cmd_spread,
             "accepted": cmd_accepted}[args.cmd](args)
 
 

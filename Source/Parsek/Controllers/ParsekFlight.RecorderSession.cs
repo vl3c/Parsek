@@ -478,6 +478,11 @@ namespace Parsek
                 return;
             }
             if (data.host != null && GhostMapPresence.IsGhostOrDroneVessel(data.host.persistentId)) return;
+            if (ShipyardBuilds.IsAttaching(data.host))
+            {
+                ParsekLog.Info(ShipyardBuilds.Tag, $"Built craft on its way to its dock: {data.from} to {data.to} is no launch");
+                return;
+            }
             double currentUT = Planetarium.GetUniversalTime();
             bool suppressLaunchAutoRecordForTimeJump =
                 TimeJumpManager.IsTimeJumpLaunchAutoRecordSuppressed(
@@ -1495,6 +1500,7 @@ namespace Parsek
 
             uint pid = BorrowedFocus.FlownVessel() != null ? BorrowedFocus.FlownVessel().persistentId : 0;
             ParsekLog.Info("Flight", $"StartRecording succeeded: pid={pid}, tree={activeTree != null}");
+            SurfaceCapture.LinkShipyardOfStartedShip(FlightRecorder.FindVesselByPid(pid));
             RecorderStateLog.RecState("StartRecording:post", CaptureRecorderState());
         }
 

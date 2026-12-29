@@ -213,7 +213,11 @@ namespace Parsek.Tests
             string onSwitch = Method(Code("ParsekFlight.SwitchContinuation.cs"),
                 "internal void OnVesselSwitchComplete(Vessel newVessel)");
             int shots = onSwitch.IndexOf("RecordFiredShots(\"vessel-switch\")", StringComparison.Ordinal);
-            Assert.InRange(shots, 0, onSwitch.IndexOf("TransitionToBackground(", StringComparison.Ordinal));
+            Assert.InRange(shots, 0, onSwitch.IndexOf("MoveLiveRecorderToBackground(", StringComparison.Ordinal));
+            string farBuild = Method(Code("ParsekFlight.SwitchContinuation.cs"),
+                "internal void LeaveRecordedShipyardBeforeStockSaves(Vessel ship)");
+            shots = farBuild.IndexOf("RecordFiredShots(", StringComparison.Ordinal);
+            Assert.InRange(shots, 0, farBuild.IndexOf("MoveLiveRecorderToBackground(", StringComparison.Ordinal));
 
             string flush = Method(Code("ParsekFlightSplitBrancher.cs"), "internal bool FlushPendingSplits(");
             Assert.InRange(flush.IndexOf("RecordFiredShots(reason, parentRecorderHint)", StringComparison.Ordinal), 0,

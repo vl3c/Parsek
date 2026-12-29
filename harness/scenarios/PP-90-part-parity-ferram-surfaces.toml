@@ -24,7 +24,7 @@ tier = "operator"
 # or answers done at once.
 #
 # GATES. The instrument gates (controls, press, completeness, the Python recompute) gate. The
-# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`). The log pins: the
+# part verdicts are gated by the read list. The log pins: the
 # run-step line with `crashed=0` and `controls=ok`, the applier's OK line, the `motion cases:`
 # line, one flap and one spoiler that reached their pose, and no `[Parsek][ERROR]`.
 #
@@ -37,7 +37,7 @@ tier = "operator"
 # LIVE-PROVEN 2026-12-28 (run `2026-12-28_1629`, PASS, 335 s): fifteen surfaces, 30 cases, each one
 # "pass" with no pixel apart at its end; a flap takes 9.60 s, a spoiler 0.73 s, on both sides alike.
 # The first run step did them all in 233 s.
-description = "Part ghost parity of Ferram Aerospace Research's flaps and spoilers on modded-ferram (todo FERRAM-CHUTES-AND-FLAPS): every stock control surface, which Ferram gave its own module, pressed for real as a flap and as a spoiler in LKO and photographed live through its motion beside its Parsek ghost at the same time and progress, over two resumable PartParitySweep motion=module-pose steps, then the ModPartPoses in-game category; judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "Part ghost parity of Ferram Aerospace Research's flaps and spoilers on modded-ferram (todo FERRAM-CHUTES-AND-FLAPS): every stock control surface, which Ferram gave its own module, pressed for real as a flap and as a spoiler in LKO and photographed live through its motion beside its Parsek ghost at the same time and progress, over two resumable PartParitySweep motion=module-pose steps, then the ModPartPoses in-game category; judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-ferram"
 tags = ["part-parity", "ghost-visual", "ferram", "modded-ferram", "flown", "PP-90"]
 
@@ -78,8 +78,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

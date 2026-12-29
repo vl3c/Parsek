@@ -546,7 +546,7 @@ namespace Parsek.Tests
             };
         }
 
-        private static string Read(string rel)
+        internal static string Read(string rel)
         {
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek"));

@@ -252,6 +252,9 @@ namespace Parsek.Tests.LoopRules
                 Assert.StartsWith("e17577", next.RecordingId);
                 Assert.NotEqual(rec.TreeId, next.TreeId);
                 Assert.DoesNotContain(GhostExpectations.WaitsOf(all.Where(r => r.TreeId == rec.TreeId)), w => w.Rec == rec);
+                // An older save has the docking and no mark.
+                rec.TerminalSpawnSupersededByRecordingId = null;
+                Assert.Equal(next, GhostExpectations.WaitsOf(all, RecordingStore.CommittedTrees.SelectMany(t => t.BranchPoints)).Single(w => w.Rec == rec).Next);
             }
         }
 
