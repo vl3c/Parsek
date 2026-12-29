@@ -24,6 +24,8 @@ namespace Parsek
         // the place of those on the ground. Lifetime: the map vessels' own (cleared beside them).
         private static readonly HashSet<uint> heldShipPids = new HashSet<uint>();
         private static readonly Dictionary<uint, HeldShipPlace> heldShipPlaces = new Dictionary<uint, HeldShipPlace>();
+        // Ghost pid -> the listed ship's own pid. Lifetime: beside heldShipPlaces.
+        private static readonly Dictionary<uint, uint> heldShipPidByGhostPid = new Dictionary<uint, uint>();
         private static readonly List<uint> heldShipScratch = new List<uint>();
 
         /// <summary>The surface place of the held ship drawn by ghost <paramref name="ghostPid"/>, when it stands on one.</summary>
@@ -36,6 +38,7 @@ namespace Parsek
         {
             heldShipPids.Clear();
             heldShipPlaces.Clear();
+            heldShipPidByGhostPid.Clear();
         }
 
         /// <summary>
@@ -78,13 +81,13 @@ namespace Parsek
         /// <summary>The recording that names the held ship ghost <paramref name="ghostPid"/> stands for, or null.</summary>
         internal static Recording RecordingOfHeldShipGhost(uint ghostPid)
         {
+            if (!heldShipPidByGhostPid.TryGetValue(ghostPid, out uint shipPid))
+                return null;
             IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
             for (int i = 0; i < holds.Count; i++)
             {
                 ReFlyHoldEntry entry = holds[i]?.Entry;
-                if (entry != null && heldShipPids.Contains(entry.Pid)
-                    && vesselsByChainPid.TryGetValue(entry.Pid, out Vessel vessel)
-                    && !ReferenceEquals(vessel, null) && vessel.persistentId == ghostPid)
+                if (entry != null && entry.Pid == shipPid)
                     return FindRecordingOfHeldShip(entry.Pid, entry.LaunchGuid, RecordingStore.CommittedRecordings);
             }
             return null;
@@ -222,6 +225,7 @@ namespace Parsek
             }
 
             vesselsByChainPid[pid] = vessel;
+            heldShipPidByGhostPid[vessel.persistentId] = pid;
             lifecycleCreatedThisTick++;
             if (pose.Landed)
             {

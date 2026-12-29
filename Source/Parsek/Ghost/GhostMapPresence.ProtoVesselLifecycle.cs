@@ -269,6 +269,7 @@ namespace Parsek
             vesselPidToRecordingId.Remove(ghostPid);
             heldShipPids.Remove(chainPid);
             heldShipPlaces.Remove(ghostPid);
+            heldShipPidByGhostPid.Remove(ghostPid);
             vesselsByChainPid.Remove(chainPid);
             lastKnownByChainPid.Remove(chainPid);
             lifecycleDestroyedThisTick++;
