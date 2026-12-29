@@ -1088,19 +1088,31 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS: a looped landing from a level orbit flies up to 10 laps before it comes down [FOUND 2026-12-28 on made-up flights, computed; mission loops and supply routes, re-aim, medium; OPEN, a change of its own]
+## ~~LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS: a looped landing from a level orbit flies up to 10 laps before it comes down~~ [FOUND 2026-12-28 on made-up flights, computed; mission loops and supply routes, re-aim, medium; FIXED 2026-12-28, lane FFL-150 not flown yet]
 
 - Rule (owner, 2026-12-23 19:16 and 23:15): about one lap; more only where a landing needs it, and from a level orbit a ship lands within one lap.
-- Made-up landings on Duna with 30 laps in the orbit before them: past Ike from a level orbit of 100 km 8 laps stay, of 60 km 4, of 200 km 2; without Ike 8 at 100 km and 5 at 60 km. Tilted by 20 degrees 8 stay at 100 km, which the rule allows.
-- Cause: `DestinationLoiterTrim.SolveTrimAndHold` looks for the number of laps with the shortest wait and never asks whether the orbit is level.
-- Not a fault: lane V3S keeps 6 laps, its orbit is tilted by 29.6 degrees and stretched (0.85).
+- Made-up landings on Duna with 30 laps in the orbit before them: past Ike from a level orbit of 100 km 8 laps stayed, of 60 km 4, of 200 km 2; without Ike 8 at 100 km and 5 at 60 km. Tilted by 20 degrees 8 stay at 100 km, which the rule allows.
+- Cause: `DestinationLoiterTrim.SolveTrimAndHold` looked for the number of laps with the shortest wait and never asked whether the orbit is level.
+- Fix: a landing whose way in turns waits nowhere, so from a level orbit (`LowOrbitWait.IsLevel`, 2 degrees) no whole lap stays. Whether the way in turns is known last, so the unit is worked out once unseen (`MissionLoopUnitBuilder.LandsWithinALap`); one that does not turn keeps its laps.
+- Past a moon whole laps would leave the moon behind. There, from a round and level orbit, laps are left out as the ground sees them (`Missions/LevelOrbitLaps.cs`), and what is flown after the cut is turned back by what the ground turns meanwhile (`Missions/LevelOrbitAim.cs`). Holds for Ike and for a moon with a lap of its own (the Mun: the capture burn was drawn 797 km off, now the path is even to 43 m).
+- Left: a step of up to 235 m at the cut where the orbit is tilted by under a degree (200 km); laps stay when another ship of the mission is in that orbit, and past a moon from a level orbit that is stretched by more than 2%.
+- Timing changes at a loop's or route's next launch; the ship under way finishes as it left (ruling 2026-12-23 21:04).
+- Not a fault: lane V3S keeps 6 laps, its orbit is tilted by 29.6 degrees and stretched (0.85); lane V3P keeps 2, tilted by 2.02 degrees.
+- Tests: `LoopRules/LevelOrbitLandingTests`, four rows of the forged matrix.
 
 ---
 
-## LOOP-LEAVES-IKE-WITH-A-CORNER-FROM-A-HIGH-ORBIT: a looped landing on Duna past Ike turns sharply as it leaves Ike's space [FOUND 2026-12-28 on a made-up flight, computed; mission loops and supply routes, re-aim, low; OPEN]
+## ~~LOOP-LEAVES-IKE-WITH-A-CORNER-FROM-A-HIGH-ORBIT: a looped landing on Duna past Ike turns sharply as it leaves Ike's space~~ [FOUND 2026-12-28 on a made-up flight, computed; mission loops and supply routes, re-aim, low; FIXED 2026-12-28 with the entry above]
 
-- Past Ike into a level orbit of 200 km round Duna and down: a corner of 137.6 degrees as it leaves Ike's space on every launch, and 30.5 degrees with a step of 251 m/s as it comes in. From 60 and 100 km there is none.
-- Cause not looked for yet. Mend it with the entry above: the laps left out decide how the ship comes back from Ike.
+- Past Ike into a level orbit of 200 km round Duna and down: a corner of 137.6 degrees as it left Ike's space on every launch, and 30.5 degrees with a step of 251 m/s as it came in. From 60 km 14 degrees.
+- Cause: whole laps are not whole days of Duna, so Ike stood elsewhere than the ship had left it. With laps left out over the ground the corners at Ike are at most 6 degrees. From a tilted orbit whole laps stay, and with them a corner for some lap counts.
+
+---
+
+## LOOP-LANDING-PAST-MINMUS-JUMPS-AT-ITS-CAPTURE: a looped flight home past Minmus into a tilted orbit jumps where it brakes into that orbit [FOUND 2026-12-28 on a made-up flight, computed; mission loops, re-aim, visual, low; OPEN]
+
+- Duna, past Minmus, 30 laps round Kerbin at 150 km tilted by 6 degrees, landing: the ship steps 1,274 km where its capture burn begins, on every launch.
+- Cause: the burn is drawn over the ground, and the laps left out after it are no whole number of Kerbin's days, so the ground stands elsewhere before the cut than after it. From a level orbit past the Mun the same step (797 km) is gone, see LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS.
 
 ---
 

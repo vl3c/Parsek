@@ -178,8 +178,8 @@ Not released yet.
   that fuel. (ROUTE-REFINED-CARGO-FRAME-RESIDUE)
 - **A looped landing that passes a moon on its way in no longer goes through the planet,** also when
   it let go a probe or a stage. (LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET)
-- **A looped mission that starts in a level orbit lands within one lap,** on its recorded place.
-  (LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS)
+- **A looped or route ship lands from a level orbit within one lap,** on its recorded place, also on
+  another planet past its moon. (LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS)
 - **A replayed kerbal who leaves an outside seat is no longer shown twice for a moment,** in the
   seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
 - **A looped trip past other planets now makes the big burn you made far from any planet.** Its
