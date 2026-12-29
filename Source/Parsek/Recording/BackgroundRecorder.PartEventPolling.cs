@@ -79,8 +79,8 @@ namespace Parsek
 
         /// <summary>
         /// Polls all part event types for a background vessel in loaded/physics mode.
-        /// Fifteen of the Check*State wrappers below run the same loop as FlightRecorder's
-        /// through <see cref="PartStatePoller"/>; engine, RCS, light, robotic and EVA keep a
+        /// Sixteen of the Check*State wrappers below run the same loop as FlightRecorder's
+        /// through <see cref="PartStatePoller"/>; engine, RCS, robotic and EVA keep a
         /// background loop of their own because the two recorders poll them differently.
         ///
         /// Part Event Coverage Audit (BackgroundRecorder vs FlightRecorder):
@@ -271,43 +271,8 @@ namespace Parsek
         private void CheckLightState(Vessel v, BackgroundVesselState state,
             Recording treeRec, double ut)
         {
-            if (v == null || v.parts == null) return;
-
-            for (int i = 0; i < v.parts.Count; i++)
-            {
-                Part p = v.parts[i];
-                if (p == null) continue;
-
-                var light = p.FindModuleImplementing<ModuleLight>();
-                if (light == null)
-                {
-                    if (!PartStatePoller.PollKerbalLamp(p, state.lightsOn, ut, treeRec.PartEvents, "BgRecorder"))
-                        PartStatePoller.PollRemovedLamp(p, state.lightsOn, state.blinkingLights,
-                            state.lightBlinkRates, reusableEventBuffer, ut, BindPollSink(state, treeRec));
-                    continue;
-                }
-
-                var evt = FlightRecorder.CheckLightTransition(
-                    p.persistentId, p.partInfo?.name ?? "unknown", light.isOn, state.lightsOn, ut);
-                if (evt.HasValue)
-                {
-                    treeRec.PartEvents.Add(evt.Value);
-                    ParsekLog.Verbose("BgRecorder", $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                        $"pid={evt.Value.partPersistentId} (bg vessel {state.vesselPid})");
-                }
-
-                reusableEventBuffer.Clear();
-                FlightRecorder.CheckLightBlinkTransition(
-                    p.persistentId, p.partInfo?.name ?? "unknown",
-                    light.isBlinking, light.blinkRate,
-                    state.blinkingLights, state.lightBlinkRates, ut, reusableEventBuffer);
-                for (int e = 0; e < reusableEventBuffer.Count; e++)
-                {
-                    treeRec.PartEvents.Add(reusableEventBuffer[e]);
-                    ParsekLog.Verbose("BgRecorder", $"Part event: {reusableEventBuffer[e].eventType} '{reusableEventBuffer[e].partName}' " +
-                        $"pid={reusableEventBuffer[e].partPersistentId} val={reusableEventBuffer[e].value.ToString("F2", CultureInfo.InvariantCulture)} (bg vessel {state.vesselPid})");
-                }
-            }
+            PartStatePoller.PollLights(v, state.lightsOn, state.blinkingLights, state.lightBlinkRates,
+                reusableEventBuffer, ut, BindPollSink(state, treeRec));
         }
 
         private void CheckGearState(Vessel v, BackgroundVesselState state,

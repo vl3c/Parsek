@@ -1092,10 +1092,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The active recorder's light poll: ModuleLight on / off and blink edges, and on a part
+        /// The light poll of both recorders: ModuleLight on / off and blink edges, and on a part
         /// with no ModuleLight the first toggleable ModuleColorChanger (cabin lights) as
         /// LightOn / LightOff; on a kerbal his helmet lamp. A lamp whose module was removed goes dark
-        /// (<see cref="PollRemovedLamp"/>). The background recorder keeps its own loop, without the cabin lights.
+        /// (<see cref="PollRemovedLamp"/>).
         /// <paramref name="eventBuffer"/> is the caller's scratch list for the blink edges.
         /// </summary>
         internal static void PollLights(Vessel v, HashSet<uint> lightsOn, HashSet<uint> blinkingLights,
