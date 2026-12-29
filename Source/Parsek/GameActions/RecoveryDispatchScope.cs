@@ -254,6 +254,8 @@ namespace Parsek
                 // CrewSensitiveComplete(ProtoVessel), REPLAY-MANNED-UPGRADE-LOST) belongs to the
                 // same recording as the milestone.
                 case GameStateEventType.MilestoneKindAdded:
+                // Another mod's own progress a recovery makes (ScrapYard stores the ship's parts).
+                case GameStateEventType.ModProgressMade:
                     return true;
                 case GameStateEventType.FundsChanged:
                 case GameStateEventType.ReputationChanged:

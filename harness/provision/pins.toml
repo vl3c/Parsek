@@ -851,6 +851,18 @@ downloadUrl = "https://github.com/malkuth1974/MissionController2/releases/downlo
 sha256 = "c6b57e3f93d1d2c472e481d9f6201c4bf34fc14a0952b7f6a30f7a0470345a5f"
 gamedataFolders = ["Missioncontroller"]
 
+[scrapyard]
+# ScrapYard 2.2.1.0-prerelease (zer0Kerbal, 2021-09-25), MIT at that tag (todo
+# SCRAPYARD-PARTS-LOST-AFTER-A-REWIND). The newest build on GitHub; CKAN's 2.2.2.1 comes from SpaceDock
+# only and holds the same plugin source. Needs ModuleManager only. Source read at the tag before the pin.
+# The sha256 is NOT KNOWN YET: the zeros refuse the install until the zip has been hashed. 116003 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.2.1.0-prerelease"
+downloadUrl = "https://github.com/zer0Kerbal/ScrapYard/releases/download/2.2.1.0-prerelease/ScrapYard-2.2.1.0-prerelease.zip"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+gamedataFolders = ["ScrapYard"]
+
 [flighttracker]
 # FlightTracker 3.0.0.3 (severedsolo), MIT: Bureaucracy needs it for the bonus of a returning crew.
 # Source read before the pin; hash equal to CKAN's recorded digest. 8166 bytes.

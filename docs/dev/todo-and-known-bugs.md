@@ -1225,11 +1225,12 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 - Fix: a change that is not a gain pairs with no request and leaves it waiting (`LedgerRecoveryFundsPairing.IsGain`). A commit that finds only a charge writes no row (`HasRecoveryChargeNear`), as before. Stock's own payout is never negative, and a zero change is not recorded.
 - Tests: the four `SmallRecoveryFundsTests.ModCharge*` cells, `AddVesselRecoveryCostActionsCharacterizationTests` (V03, V04), `GameStateRecorderLedgerTests.OnVesselRecoveryFunds_NonPositiveDelta_WritesNoRowAndLeavesTheRequestWaiting`.
 
-## SCRAPYARD-PARTS-LOST-AFTER-A-REWIND: with ScrapYard, used parts recovered after the rewind date do not return, and parts a later flight used can be used again [FOUND 2026-12-28 by reading the mod's source after the owner's question on Oh Scrap!, not seen in the game; mod support, low; OPEN, needs the owner's go]
+## ~~SCRAPYARD-PARTS-LOST-AFTER-A-REWIND: with ScrapYard, used parts recovered after the rewind date do not return, and parts a later flight used can be used again~~ [FOUND 2026-12-28 by reading the mod's source; owner's go 2026-12-29 "take care of it once and for all"; mod support, low; BUILT 2026-12-29, lane PP-170 not flown yet]
 
-- What should happen: a mod's own progress goes back with a rewind and each piece returns on its date (owner, 2026-12-23; game actions design 3.16).
-- What happens: ScrapYard keeps its inventory (`PartInventory`) and its build counts (`PartTracker`) in its scenario node, which a rewind takes from the older save. No adapter puts them back.
-- Fix idea: an `IModProgressAdapter` with one row for each part stored or taken and each build. `MergeIntoLive` only adds today; a part a later flight takes must leave the inventory on that date.
+- **What should happen:** a mod's own progress goes back with a rewind and each piece returns on its date (owner, 2026-12-23; game actions design 3.16). A part a later flight takes is reserved for it, as money is.
+- **What happened:** ScrapYard keeps its inventory (`PartInventory`) and its build counts (`PartTracker`) in its scenario node, which a rewind takes from the older save. Nothing put them back or held a part back.
+- **Fix:** two adapters of `ModProgressKeeper` that also read the rows after the clock (`IModTimelineAdapter`): `ScrapYardPartsAdapter` (each part stored, taken or sold, in one order of states) and `ScrapYardBuildsAdapter` (each build, dated). Harmony looks around the mod's recovery and rollout handlers date the rows; a recovery's row belongs to the recovered flight. Parsek's own clean-up of a duplicate ship no longer puts its parts into the store. `ScrapYardTests`, in-game category `ScrapYard`.
+- **Known limits, no work planned:** `mod-compatibility-notes.md` "Oh Scrap! and ScrapYard".
 
 ## KRASH-PRACTICE-JOINS-THE-TIMELINE: a practice flight of the mod KRASH is committed like a real one [FOUND 2026-12-28 by reading the mod's source, stock and our code after the owner's question, not seen in the game; mod support; OPEN, needs the owner's go]
 
