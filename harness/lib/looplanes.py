@@ -8,8 +8,11 @@ instead of warping: above 50x the flight view hides ghosts, so a fast coast show
 
 What the shape rests on (all from the code of the seam and the far watch):
   - the ghost of a launch exists only from liftoff on, so the watch starts 2 s after it;
-  - a watch is over when no copy flies, and no jump is allowed while it runs, so it is stopped before the end of the launch,
-    and before every jump, and started again a few seconds after it; a rewatch cannot jump at all;
+  - no jump is allowed while a watch runs, so it is stopped before every jump and started again a few seconds after it; a rewatch
+    cannot jump at all;
+  - when the watched flight ends the watch holds for 3 s of game time (GhostPlayback.OverlapExplosionHoldSeconds), whether another
+    launch or another ship is under way or not, so a launch is left inside that time: later the stop is refused, or the watch is
+    on another copy. A rewatch leaves by itself at its end, so the lane waits across it and asks for no stop;
   - the ship watched limits the warp and is the only one certain to be close enough to be drawn, so the lane presses the
     Watch button of another ship when the next events are that one's.
 """
@@ -22,10 +25,15 @@ import watchlane
 
 BEFORE, AFTER = 5.0, 5.0          # 1x on each side of an event, inside ghostcompare.EVENT_SECONDS
 JOIN_SECONDS = 15.0               # a shorter coast than this between two stops is flown at 1x too
-# How long before its end a pass is left. A dock or a landing can be the end itself (CLG-4 left 3 s before its docks, so they were not seen).
-# A rewatch counts five real seconds down to its end and leaves by itself then, and a stop that comes later is refused; a far watch holds
-# for some seconds after the end. A wait comes back 0.2 s early and the stop is read 0.1 to 0.3 s after that (CLG-1, CLG-3, CLG-4).
-REWATCH_ENDS, WATCH_ENDS = 1.5, 0.5
+# The last seconds of a pass are flown at 1x: a rewatch wants 3 s at 1x and then counts 5 down to its end.
+LAST = 8.0
+# How long after its end a launch is left: the middle of the 3 s the watch holds. A wait comes back 0.2 s early and the stop is read 0.1 to
+# 0.4 s after that (CLG-1, CLG-3, CLG-4).
+WATCH_OVER = 1.5
+# The last picture of a rewatch is taken before this, and then one wait goes across the end. Its clock is that of the Space Center after the
+# return, which is past any recording, so a second wait would be refused. A rewatch whose ship is destroyed leaves 10 s after the end: the
+# 5 s its watch holds, then the 5 s it counts down (MRW-9).
+REWATCH_ENDS, REWATCH_OVER, REWATCH_LEAVES = 1.5, 20.0, 420
 SEEN_AFTER = 3.0                  # a landing or a dock stays in view this long after it, so a ship is not left earlier
 TENTH = 0.1                       # waits are written in tenths of a second: what is shorter than one is no wait of its own
 SHOT_ROOM = 2.0                   # a picture in the last window of a pass is taken this long before it is over
@@ -42,6 +50,7 @@ LEAD = 1.0                        # a watch starts this long before the stop; it
 SETTLE = 5.0
 SEEN_UP_TO = 50                   # the fastest warp that still draws them (ghostcompare.MESH_WARP)
 JUMP_FROM = 25.0                  # shorter than this a jump gains nothing
+AGAIN = 60.0                      # a watch that goes on over the next launch of its ship starts this long before it
 MIDDLE_FROM, MIDDLE = 3000.0, 5.0 # a coast that is jumped over is looked at once in its middle, when it is this long
 FLOWN = ("Liftoff", "Landing", "Into", "OutOf", "Dock", "Undock", "BurnStart", "BurnEnd", "End")
 
@@ -64,8 +73,9 @@ JUMPED = Style(jump=JUMP_FROM, unseen=True, middles=True)
 # What each launch decides anew: where it meets the ground, a station or another body. The rest repeats the launch before it.
 MEETS = ("Landing", "Into", "OutOf", "Dock", "Undock", "JointDock", "JointUndock")
 PLACES = Style(only=("Liftoff",) + MEETS, jump=JUMP_FROM)
+ENDS = Style(only=(), jump=JUMP_FROM)
 # plan -> the rewatch, the first launch, the later ones
-PLANS = {"warp": (WARPED, WARPED, WARPED), "pilot": (WARPED, WARPED, JUMPED), "short": (Style(without=BURNS), JUMPED, PLACES)}
+PLANS = {"warp": (WARPED, WARPED, WARPED), "pilot": (WARPED, WARPED, JUMPED), "short": (Style(without=BURNS), JUMPED, PLACES), "ends": (ENDS, ENDS, ENDS)}
 
 Ship = collections.namedtuple("Ship", "id name kerbal stage start end recordings")
 Window = collections.namedtuple("Window", "a b events rut")
@@ -89,6 +99,10 @@ class Mission(object):
         self.events = [r for r in own if r["kind"] == "event"]
         if not self.ships:
             raise ValueError("mission %s has no ship" % number)
+        self.untimed = {}                 # launch -> its events the calculated flight has no time for
+        for e in self.events:
+            if e["liveUT"] is None and e["event"] in FLOWN:
+                self.untimed.setdefault(e["launch"], []).append("the end" if e["event"] == "End" else "%s %s" % (e["event"], e["body"] or ""))
         self.start = min(s.start for s in self.ships)
         self.end = max(s.end for s in self.ships if not s.stage)
 
@@ -122,26 +136,39 @@ class Mission(object):
         return any(e["event"] in ("Dock", "Undock") for e in self.events)
 
     def length(self, launch=None):
-        return self.end - self.start if launch is None else launch["endUT"] - launch["launchUT"]
+        """A launch lasts until the last End its rows have a time for: past a planet that is long after the last recorded moment."""
+        if launch is None:
+            return self.end - self.start
+        own = [e["lastLiveUT"] or e["liveUT"] for e in self.events if e["launch"] == launch["launch"] and e["event"] == "End" and e["liveUT"] is not None]
+        return max(own + [launch["endUT"]]) - launch["launchUT"]
+
+    def flown(self, most):
+        """The launches a lane follows: StartLoopPlayback goes to the next one of the recorded ship after the pass before is over."""
+        out = []
+        for la in self.launches:
+            if len(out) < most and (not out or la["launchUT"] > out[-1]["launchUT"] + self.length(out[-1])):
+                out.append(la)
+        return out
+
+    def relaunch(self, launch):
+        """When, in seconds of this launch, the same ship leaves again: a watch started after that is of the new launch. It never does
+        before the last recorded moment, so that is the answer where the rows hold no later launch."""
+        return next((la["launchUT"] for la in self.launches if la["launchUT"] > launch["launchUT"]), launch["endUT"]) - launch["launchUT"]
 
 
 def taken(events, style):
     return [e for e in events if (style.only is None or e.kind in style.only) and e.kind not in style.without]
 
 
-def ends(launch):
-    return REWATCH_ENDS if launch is None else WATCH_ENDS
-
-
-def windows(events, length, before):
+def windows(events, length, stop):
     """The stretches flown at 1x: around every event, joined when little lies between them. The end is left to the lane."""
-    out, stop = [], length - before
+    out = []
     # An event that lasts, as a ship that waits at its place does: only its two ends are flown at 1x.
     two = [e._replace(last=e.at) for e in events if e.last - e.at > JOIN_SECONDS] + [e._replace(at=e.last) for e in events if e.last - e.at > JOIN_SECONDS]
     for e in sorted([e for e in events if e.last - e.at <= JOIN_SECONDS] + two, key=lambda e: (e.at, e.last)):
         # The watch leaves a ship that ends before it does so, and takes the settling time to be on another one.
         a, b = max(0.0, e.at - BEFORE - (SETTLE if e.kind == "End" else 0.0)), min(stop, e.last + AFTER)
-        if e.kind == "End" and e.at > stop or a >= stop:
+        if e.kind == "End" and e.at > length - 1.0 or a >= stop:
             continue
         if out and a - out[-1].b < JOIN_SECONDS:
             out[-1] = Window(out[-1].a, max(out[-1].b, b), out[-1].events + [e], out[-1].rut)
@@ -245,7 +272,7 @@ def _jumps_to_launches(lane):
 def _with_middles(wins, jumps):
     out, now = [], 0.0
     for w in wins:
-        if w.a - now >= MIDDLE_FROM and jumps(w.a - now) and w.rut is not None:
+        if w.a - now >= MIDDLE_FROM and jumps(now, w.a) and w.rut is not None:
             back = 0.5 * (w.a - now)
             out.append(Window(w.a - back, w.a - back + MIDDLE, [], w.rut - back))
         out.append(w)
@@ -254,15 +281,16 @@ def _with_middles(wins, jumps):
 
 
 def pass_steps(mission, base, short, tag, launch=None, style=WARPED, tree=""):
-    """(steps, seconds at 1x, estimated seconds) from the start of a pass to shortly before its end."""
+    """(steps, seconds at 1x, estimated seconds) from the start of a pass to shortly after its end."""
     length, loop, step = mission.length(launch), launch is not None, watchlane._step
-    stops = windows(taken(mission.pass_events(launch), style), length, ends(launch))
+    stop = length + WATCH_OVER if loop else length - REWATCH_ENDS
+    stops = windows(taken(mission.pass_events(launch), style), length, stop)
     now, slow, cost, steps = 2.0 if loop else 0.0, 0.0, 0.0, []
-    watch, shots, end = _Watch(mission), {id(w) for w in _spread(stops, SHOTS)}, length - ends(launch)
-    end = Window(end - 6.0, end, [], mission.end - ends(launch) - 6.0)
+    watch, shots = _Watch(mission), {id(w) for w in _spread(stops, SHOTS)}
+    end, again = Window(length - LAST, stop, [], mission.end - LAST), mission.relaunch(launch) if loop else 0.0
 
-    def jumps(coast):
-        return loop and style.jump is not None and coast >= style.jump and (not style.unseen or rate_for(coast) > SEEN_UP_TO)
+    def jumps(a, b):
+        return loop and style.jump is not None and b - a >= style.jump and (not style.unseen or rate_for(b - a) > SEEN_UP_TO) and b < again
 
     def to_ship(rec):
         # A rewatch has only the button of the Recordings table; a launch is left and watched again, as after a jump.
@@ -272,6 +300,10 @@ def pass_steps(mission, base, short, tag, launch=None, style=WARPED, tree=""):
                 step("FarWatch", {"op": "start", "mode": "follow", "rec": rec}, budget=120)]
 
     wins = stops + [end]
+    if loop and style.jump is not None and AGAIN < again <= end.a:
+        # No jump goes past the next launch of the ship: one goes to shortly before it, and the rest is warped under that watch.
+        a = again - AGAIN
+        wins = sorted(wins + [Window(a, a + MIDDLE, [], mission.end - length + a)], key=lambda w: w.a)
     if style.middles:
         wins = _with_middles(wins, jumps)
     for i, w in enumerate(wins):
@@ -282,7 +314,7 @@ def pass_steps(mission, base, short, tag, launch=None, style=WARPED, tree=""):
             after = wins[i + 1] if i + 1 < len(wins) and wins[i + 1].events else None
             starts = max(w.a - LEAD, now + SETTLE) if loop else w.a
             rec = watch.press(w, max(e.rut for e in after.events) if after else w.rut, w.rut + starts - w.a)
-        if jumps(w.a - now):
+        if jumps(now, w.a):
             steps.append(step("FarWatch", {"op": "stop"}, budget=120))
             if mission.docks():
                 steps.append(_wait(base, now + UNLOAD, 1, slow_budget(UNLOAD)))
@@ -339,6 +371,9 @@ def pass_steps(mission, base, short, tag, launch=None, style=WARPED, tree=""):
                 slowly(w.b)
         if edge:
             steps.append(step("ExitMapView", budget=60))
+    if not loop:
+        steps.append(_wait(base, length + REWATCH_OVER, 1, REWATCH_LEAVES))
+        slow, cost = slow + REWATCH_ENDS, cost + REWATCH_ENDS
     return steps, slow, cost
 
 
@@ -356,7 +391,7 @@ START_SAVE = "clg-start"
 def passes(lane):
     """(launch or None for the rewatch, how it is flown) of every pass."""
     rewatch, first, later = PLANS[lane.plan]
-    return ([(None, rewatch)] if lane.rewatch else []) + [(la, later if i else first) for i, la in enumerate(lane.mission.launches[:lane.launches])]
+    return ([(None, rewatch)] if lane.rewatch else []) + [(la, later if i else first) for i, la in enumerate(lane.mission.flown(lane.launches))]
 
 
 def lane_steps(lane):
@@ -385,7 +420,7 @@ def _mission_steps(lane, name, prefix):
         out += [step("LoadGame", {"save": "${runSave}", "name": name, "scene": "spacecenter"}, budget=STEP_CAP)] + quiet
         out += ["the rewatch" + (" of " + lane.short if prefix else ""), step("Rewatch", {"op": "start", "tree": lane.tree}, budget=420, label=prefix + "rw")]
         s, a, b = pass_steps(m, prefix + "rw.startUT", lane.short, "rw", None, passes(lane)[0][1])
-        out += s + [step("Rewatch", {"op": "status"}), step("Rewatch", {"op": "stop"}, budget=420, label=prefix + "out")]
+        out += s + [step("Rewatch", {"op": "status"})]
         slow, cost = slow + a, cost + b + LOAD + REWATCH_IN + REWATCH_OUT
     load = {"save": "${runSave}", "name": name}
     if lane.focus:
@@ -415,15 +450,15 @@ def _mission_steps(lane, name, prefix):
             elif before > 0.0:
                 out += [_wait(base, to - before - TO_LAUNCH, rate_for(before), coast_budget(before)) for to in chunks(0.0, before)]
                 cost += before / rate_for(before) + 30
-            now = launch["endUT"] + AFTER
+            now = launch["launchUT"] + m.length(launch) + AFTER
         else:
             base = "%ss%d.relaunchUt" % (prefix, i)
             out.append(step("StartLoopPlayback", {"tree": lane.tree}, budget=300, label="%ss%d" % (prefix, i)))
         out += [_wait(base, 2.0, 1, 102), step("FarWatch", {"op": "start", "tree": lane.tree, "mode": "follow"}, budget=120)]
         s, a, b = pass_steps(m, base, lane.short, "l%d" % i, launch, style, lane.tree)
         out += s + [step("FarWatch", {"op": "stop"}, budget=120), step("FarWatch", {"op": "status"}), step("MissionMark", {"label": mark(lane, i)})]
-        out.append(_wait(base, m.length(launch) + AFTER, 1, slow_budget(WATCH_ENDS + AFTER)))
-        slow, cost = slow + a + WATCH_ENDS + AFTER, cost + b + TO_LAUNCH + WATCH_IN + WATCH_OUT + WATCH_ENDS + AFTER
+        out.append(_wait(base, m.length(launch) + AFTER, 1, slow_budget(AFTER)))
+        slow, cost = slow + a + AFTER - WATCH_OVER, cost + b + TO_LAUNCH + WATCH_IN + WATCH_OUT + AFTER - WATCH_OVER
     return out, slow, cost
 
 
@@ -439,15 +474,15 @@ def log_contracts(lane):
                  # The watch ended by itself: a ghost came within 150 km of the ship in focus.
                  r"\[FarWatch\] FarWatch transition [^\n]*reason=GhostNearShip"]
     if lane.rewatch:
-        required += [r"\[Rewatch\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+        required += [r"\[Rewatch\] Adopted drone=[0-9]+ member=[0-9a-z_]+", r"\[Rewatch\] Leave reason=MissionEnded",
                      r"\[Rewatch\] Return restore folder=[^ \n]+ restored=[0-9]+ deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True "]
         forbidden += [r"\[Rewatch\] Return restore [^\n]*verified=False", r"\[Rewatch\] Aborted phase="]
     if lane.route:
-        required += [r"LoopRoute: route [^ \r\n]+ cycle=cycle-%d FIRED full cycle " % i for i in range(len(lane.mission.launches[:lane.launches]))]
+        required += [r"LoopRoute: route [^ \r\n]+ cycle=cycle-%d FIRED full cycle " % i for i in range(len(lane.mission.flown(lane.launches)))]
         forbidden += [r"LoopRoute: route [^ \r\n]+ cycle=cycle-[0-9]+ BLOCKED", "routecommand rejected", "routecommand refused"]
     else:
         required += [r"missionconfig applied: mission='[^']*' tree=%s loop=True [^\r\n]*unitBuilt=True " % one.tree for one in every]
-    required += [r"[\s\S]*".join("MISSIONMARK label=" + mark(one, i) for i in range(len(one.mission.launches[:one.launches]))) for one in every]
+    required += [r"[\s\S]*".join("MISSIONMARK label=" + mark(one, i) for i in range(len(one.mission.flown(one.launches)))) for one in every]
     return required, forbidden
 
 
@@ -460,7 +495,7 @@ def build(lane):
     out = ["schema = 1", "id = " + s(lane.id),
            "# GENERATED by harness/tools/make_loop_lane.py from the event table of the calculated check; change the tool, not this file.",
            *("# Mission %d, tree %s: %s, launches %d, plan %s." % (
-               one.mission.number, one.tree, "its rewatch" if one.rewatch else "no rewatch", len(one.mission.launches[:one.launches]), one.plan) for one in every),
+               one.mission.number, one.tree, "its rewatch" if one.rewatch else "no rewatch", len(one.mission.flown(one.launches)), one.plan) for one in every),
            "# Estimated %.0f s after the main menu, of it %.0f s at 1x." % (cost, slow),
            "# The ghosts are compared offline: tools/compare_ghost_samples.py (harness/README.md, Ghost samples of any lane).",
            'tier = "operator"',
@@ -481,13 +516,17 @@ def build(lane):
 
 def uncovered(lane):
     """The dry check: events a pass is flown for that no 1x stretch of the lane holds, places a ship comes to with no watch on,
-    waits that would go back in time, and watches of a recording that is not there at that time."""
+    ends that are not watched at 1x from before to after them or have no time, waits that would go back in time, and watches of a
+    recording or a launch that is not there at that time."""
     said = []
     for one in (lane,) + tuple(lane.others):
         for launch, style in passes(one):
             name = "%s: %s" % (one.short, "the rewatch" if launch is None else "launch %d" % launch["launch"])
-            now, slow, watching, seen = 0.0 if launch is None else 2.0, [], True, []
-            clock = sorted((at, e.rut) for e in one.mission.pass_events(launch) for at in {e.at, e.last}) + [(one.mission.length(launch), one.mission.end)]
+            now, slow, watching, seen, close = 0.0 if launch is None else 2.0, [], True, [], []
+            length, again = one.mission.length(launch), float("inf") if launch is None else one.mission.relaunch(launch)
+            if launch is not None:
+                said += ["%s: %s has no time" % (name, what) for what in dict.fromkeys(one.mission.untimed.get(launch["launch"], []))]
+            clock = sorted((at, e.rut) for e in one.mission.pass_events(launch) for at in {e.at, e.last}) + [(length, one.mission.end)]
             for st in pass_steps(one.mission, "x", one.short, "x", launch, style, one.tree)[0]:
                 if st["cmd"] == "FarWatch" and st["args"].get("rec"):
                     # The lane counts from the event it starts the watch for, which is the next one.
@@ -497,6 +536,9 @@ def uncovered(lane):
                         said.append("%s: the watch at %.1f is of %s, which is not there then" % (name, now, part["recording"][:8]))
                 if st["cmd"] == "FarWatch":
                     watching = st["args"]["op"] == "start"
+                    if watching and now > again:
+                        said.append("%s: the watch at %.1f is of the next launch, which has left by then%s" % (
+                            name, now, " for all the rows say: calculate one launch more" if launch is one.mission.launches[-1] else ""))
                 if st["cmd"] not in ("WarpToUT", "TimeJump"):
                     continue
                 to = float(st["args"]["ut"].split("+")[1].rstrip("}"))
@@ -505,17 +547,21 @@ def uncovered(lane):
                 if watching and st["cmd"] == "WarpToUT":
                     seen.append((now, to))
                 if st["args"].get("maxRate") == "1":
-                    if slow and slow[-1][1] == now:
-                        slow[-1] = (slow[-1][0], to)
-                    else:
-                        slow.append((now, to))
+                    for held in (slow, close) if watching else (slow,):
+                        if held and held[-1][1] == now:
+                            held[-1] = (held[-1][0], to)
+                        else:
+                            held.append((now, to))
                 now = to
-            stop = one.mission.length(launch) - ends(launch)
+            stop = length + 1.0
+            for what, a, b in (("before", length - 5.0, length - 1.0), ("after", length, stop)):
+                if not any(x <= a and b <= y for x, y in close):
+                    said.append("%s: no watched stop at 1x just %s its end at %.1f" % (name, what, length))
             for e in taken(one.mission.pass_events(launch), style):
                 for at in {e.at, e.last}:
                     if e.kind in MEETS and not all(any(a <= t <= b + TENTH for a, b in seen) for t in (max(at - 3.0, 2.0), min(at - 0.5, stop), min(at + SEEN_AFTER, stop))):
                         said.append("%s: %s %s at %.1f is not watched" % (name, e.kind, e.body or "", at))
-                    if at >= stop - 1.0 or any(a <= max(at - 4.0, 2.0) and (at + 4.0 <= b or b >= stop - 0.1) for a, b in slow):
+                    if any(a <= max(at - 4.0, 2.0) and min(at + 4.0, stop) <= b for a, b in slow):
                         continue
                     said.append("%s: %s %s at %.1f is not in a 1x stretch" % (name, e.kind, e.body or "", at))
     return said
@@ -537,6 +583,9 @@ def watched(spec, tree, start, launches):
         elif cmd == "Rewatch" and args["op"] == "stop":
             rewatch = on = False
         elif cmd == "StartLoopPlayback" and args["tree"] == tree:
+            # A launch that left while the one before was still followed is not gone to (Mission.flown).
+            while left and now is not None and out and not out[-1][3] and left[0] <= out[-1][1] - WATCH_OVER:
+                left.pop(0)
             now = base[st["label"] + ".relaunchUt"] = left.pop(0) if left else float("inf")
         elif cmd == "FarWatch" and args["op"] in ("start", "stop"):
             on = args["op"] == "start"

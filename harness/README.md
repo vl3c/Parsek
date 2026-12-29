@@ -1461,7 +1461,7 @@ what its events drop or destroy; a recording without that count in the expectati
 the counts are `not measured`. **Hidden as too far away** is a fault for the watched ship and for one that should stand inside the range of
 a mesh (50 km, read from `ParsekConfig.cs`) from the scene, else `not measured`; a ghost whose mesh is off has no place. A gap counts from the last frame a ghost was seen in to the
 next one. A replay whose expected place the test project could only take from the product's own positioner (beside a real
-station) says so in a note. A note is also the end of a flight when it was watched to 16 s before it or nearer: a watch counts
+station) says so in a note. A note is also a ship that is still drawn at its end while the watch holds it there, and the end of a flight when it was watched to 16 s before it or nearer: a watch counts
 down to the end, so a lane leaves some seconds before, and the report says how many seconds nobody saw. Each launch needs good
 samples on both sides of its own liftoffs, landings, docks, undocks and edges of space; a burn, or a whole recording, that
 only another launch of the same samples was watched for is a note (`seen in another pass only`). The rewatch speaks for no
@@ -1480,6 +1480,7 @@ time that launch has it. `--plan` says what each pass stops for:
 | `short` (default, 2 launches) | every event but the burns; warped | every event; a coast that would fly above 50x is jumped, with one look at its middle when it is over 3000 s | liftoff, landing, dock, undock, edges of space and the end; every coast over 25 s is jumped |
 | `pilot` (3) | every event; warped | every event; warped | as `short`'s launch 1 |
 | `warp` (3) | every event; warped | the same | the same |
+| `ends` (2) | none | the end; the way there is jumped | the same |
 
 A jump loses nothing the comparison could read, because ghosts are hidden above 50x. It is not possible in a rewatch, and
 not while a watch runs, so the lane leaves the watch, jumps to 6 s before the stop, waits 5 s at 1x until the ship in focus stands still on its legs (a watch
@@ -1487,10 +1488,15 @@ is refused while it moves over the ground) and watches again (about 6 s, 8 s mor
 a mission that docks: a real station that is still loaded would stay where it stands). A watch names the recording its ship
 has at that moment; the dry check finds one that is asked for before it begins. Several `--mission` numbers make one lane
 that flies them in one boot, each from the save as it was; `--boot-minutes 45` shares all missions out that way.
-A pass is left 0.5 s before its end (a rewatch 1.5 s, because it leaves by itself), so a dock or a landing
-that is the end is seen too.
+Every pass is watched at 1x from 8 s before its end to after it. When the watched flight ends the watch holds for 3 s of game
+time, also while other ships of the flight are under way or the next launch leaves, so a launch is left 1.5 s after its end; then the lane waits at 1x to
+5 s after it without a watch. A rewatch counts down and leaves by itself at its end: the lane waits across that and never asks it to stop (that would be
+refused), so nothing of it is seen after its end. The end is the last one the rows give a time for. Past a planet it can lie months after the last recorded
+moment and after the next launch of the same ship: the last jump then goes to a minute before that launch (before the last recorded moment, where the rows hold no later
+launch) and the rest is warped under one watch, because a watch started later would be of the new launch, and the lane goes on with the first launch after that end. Where the rows have no time for it the tool
+says "the end has no time" and writes no lane.
 `--estimate` prints the time of every mission in the rows. The tool checks a lane before it writes it (every event a pass is
-flown for in a 1x stretch, a watch on before and after every landing, dock, undock and edge of space, waits in order, a valid spec, the save of the launch there for a rewatch). A committed fixture cut
+flown for in a 1x stretch, every end watched at 1x just before and just after it, a watch on before and after every landing, dock, undock and edge of space, waits in order, a valid spec, the save of the launch there for a rewatch). A committed fixture cut
 from a flight has no such save: `--no-rewatch`. A flight a supply route was made from cannot be looped by hand, so stage a career with
 `stage_local_fixture.py --drop-routes` and give that staged copy as `--save-dir`. `--resumes` is for a ship in focus whose recording goes on after a load. Lanes go to
 `scenarios/local/`, which git ignores: a lane of a private save is not committed. `--focus-pid` names the ship the loop is

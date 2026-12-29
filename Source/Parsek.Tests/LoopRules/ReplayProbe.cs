@@ -190,6 +190,11 @@ namespace Parsek.Tests.LoopRules
 
         private readonly Dictionary<int, (double, double, double)> memberTimes = new Dictionary<int, (double, double, double)>();
 
+        /// <summary>Whether a ship is looked for past the timing of its flight too, on the predicted ending of its recording:
+        /// in the wait for the next launch and beside later ones. Off, a launch is over for the tables where nobody recorded any
+        /// more of it.</summary>
+        internal bool FollowsPredictedEndings;
+
         /// <summary>One member's ghosts: none, the running copy, the early next one, or both.</summary>
         internal void Member(int i, double live, List<ProbeGhost> shown)
         {
@@ -218,8 +223,14 @@ namespace Parsek.Tests.LoopRules
 
             const GhostPlaybackLogic.UnitMemberRenderDecision Render = GhostPlaybackLogic.UnitMemberRenderDecision.Render;
             // GhostPlaybackEngine.UpdateNonUniformFall, for a ship that waits for the others of its flight.
-            if (GhostPlaybackLogic.StaysAfterTheSpan(unit, i))
+            bool stays = GhostPlaybackLogic.StaysAfterTheSpan(unit, i);
+            if (stays || FollowsPredictedEndings)
                 GhostPlaybackLogic.TryExtendRenderIntoFall(unit, i, live, start, end, cycle, ref decision, ref loopUT);
+            if (FollowsPredictedEndings && !stays && !unit.LaunchHoldEngaged && GhostPlaybackLogic.MemberHasLoopFall(unit, end)
+                && !GhostPlaybackLogic.IsDescentDrivenMember(unit, i))
+                for (long c = Math.Max(0, GhostPlaybackLogic.OldestDrawnFallCycle(cycle)); c < cycle; c++)
+                    if (GhostPlaybackLogic.TryComputeFallLoopUT(unit, c, live, out double fallUT) && fallUT >= start && fallUT <= end)
+                        shown.Add(CopyOf(i, live, fallUT, c));
             var ctx = new FrameContext { currentUT = live };
             bool descent = unit.HasDescentTrigger && unit.IsDescentMember(i);
             if (descent)
@@ -259,7 +270,7 @@ namespace Parsek.Tests.LoopRules
                 return;
             shown.Add(Place(i, live, loopUT, cycle, GhostPlaybackLogic.PrimaryCopyCycle,
                 GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(parent, live, loopUT, units, i),
-                unit.RelaunchSchedule == null ? unit.LaunchCutForCycle(cycle)?.ForIndex(i) : null, default(StartStationPhase)));
+                unit.TakesLaunchCut ? unit.LaunchCutForCycle(cycle)?.ForIndex(i) : null, default(StartStationPhase)));
         }
 
         // GhostPlaybackEngine.UpdateUnitMemberSelfOverlap and UpdateOverlapPlayback: a mission launched again before it is
@@ -358,12 +369,16 @@ namespace Parsek.Tests.LoopRules
         // GhostPlaybackEngine.UpdateBoundaryOverlapSecondary.
         private ProbeGhost NextCopy(int i, double live, double loopUT, long cycle)
         {
-            ProbeGhost g = Place(i, live, loopUT, cycle, cycle,
-                unit.RelaunchSchedule == null ? GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT, cycle, i) : 0.0,
-                unit.LaunchCutForCycle(cycle)?.ForIndex(i), default(StartStationPhase));
+            ProbeGhost g = CopyOf(i, live, loopUT, cycle);
             g.NextCopy = true;
             return g;
         }
+
+        // A copy of a launch that is not the one the unit's clock is on.
+        private ProbeGhost CopyOf(int i, double live, double loopUT, long cycle)
+            => Place(i, live, loopUT, cycle, cycle,
+                unit.TakesLaunchCut ? GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT, cycle, i) : 0.0,
+                unit.LaunchCutForCycle(cycle)?.ForIndex(i), default(StartStationPhase));
 
         internal ProbeGhost Place(int i, double live, double ut, long cycle, long copyCycle, double shift, LaunchCutClock cut,
             StartStationPhase startStation, double approachLead = double.NaN)
