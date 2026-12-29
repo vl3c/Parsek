@@ -6,8 +6,14 @@ day (16:37 his time). On his word ("make sure to check the design documents but 
 there are discrepancies") six more agents then compared the design docs with the code, area by area; what they corrected
 here is marked "second check". Last, two Fable agents reviewed every suggestion critically, apart from each other, also
 on his word; their objections were checked against the code and changed items 4, 6, 7, 8, 9, 11, 13 to 16, 27, 34 and
-38. A second, corrected list went to him that evening. NOTHING marked **NEEDS VLAD'S DECISION** is approved, and nothing
-of it is built before he answers it.
+38. A second, corrected list went to him that evening, as a review document with a "Your call" box per question.
+
+ANSWERED the same afternoon (17:23 to 17:45 his time, in that document): YES to 38, 7 with 8, 20, 15, 23, 34 and to all
+texts (33, 36); YES to 24 with a wider limit of his own; NO to 5; the faults 11, 19, 22 and 27 "sounds right". His words
+stand in each item. STILL OPEN, asked again more clearly at 17:50 on his word ("create a new document with the questions
+i have not answered stated clearly"): 4, 6, 10, 13, 14, the details of 24, and item 2, which he took to be "same as
+stock, right?" and which is not. NOTHING marked **NEEDS VLAD'S DECISION** is approved, and nothing of it is built before
+he answers it.
 
 The review read every design doc against the code as a player would live it (main 141c21762), and each finding was
 checked a second time by a reviewer who did not write it (main e771fcc79). It was asked for by Vlad on 2026-12-22. The
@@ -30,57 +36,75 @@ tests, M several files with a lane, L a design of its own.
 
 ## 1. All items at a glance
 
-14 items need his answer (12 questions: 7 with 8 and 13 with 14 are one each), 4 are faults, 7 are texts, 3 stay as they
-are unless he objects, 10 are settled. "List" is the number in the SECOND message of 2026-12-29; the first one (16:37)
-had other numbers and called 7, 10 and 23 faults, which they are not.
+8 items are answered with a yes or a no, 7 still need his answer (24 in its details only), 4 are faults and 7 are texts he
+agreed to, 2 stay as they are, 10 are settled. "List" is the number in the SECOND message of 2026-12-29 (the first one,
+16:37, had other numbers); "new" is the number in the document of 17:50 with the questions still open.
 
 | No. | List | Question or topic | Ids | Recommended | Size | State |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | | Offer a cargo flight as a route at once? | S5-G1 | | | DECIDED 2026-12-27, built |
-| 2 | keep | Does a time jump count as warp for drills, refineries and labs? | S2-G3 | Keep: no | | Follows the design; he may object |
+| 2 | keep, new 6 | Does a time jump count as warp for drills, refineries and labs? | S2-G3 | Yes, like stock | M | **NEEDS VLAD'S DECISION** (2026-12-29: "same as stock, right?"; it is not) |
 | 3 | | Does a new loop fly one copy at a time? | S9-G1 | | | DECIDED 2026-12-25, built 2026-12-27 |
-| 4 | 4 | Is a stand-in given only when a rewind makes him needed? | S4-G2, X1-G5 | Yes; he stays a rookie | M | **NEEDS VLAD'S DECISION** |
-| 5 | 9 | Does free route cargo stay in a ship that a rewind brings back? | X1-G2 | Yes, depot cargo is still taken out | S to M | **NEEDS VLAD'S DECISION** (changes 2026-10-07) |
-| 6 | 5 | Is a crash closed for Re-Fly once one of its kerbals has flown again? | X2-G1 | Yes | S to M | **NEEDS VLAD'S DECISION** (the price; the rule follows 2026-11-30) |
-| 7 | 2 | Is a lander whose spot is taken put down beside it instead of left out? | S2-G2 (second half) | Yes, with 8 | M | **NEEDS VLAD'S DECISION** (replaces 2026-09-23) |
-| 8 | 2 | Do base modules come back exactly where they stood? | S2-G2 | Yes, if nothing stands in that exact place | S to M | **NEEDS VLAD'S DECISION** |
+| 4 | 4, new 1 | Is a stand-in given only when a rewind makes him needed? | S4-G2, X1-G5 | Yes, until the last saved flight has ended; he stays a rookie | M | **NEEDS VLAD'S DECISION** |
+| 5 | 9 | Does free route cargo stay in a ship that a rewind brings back? | X1-G2 | (was: yes) | S | **NO, 2026-12-29**: what a route brought is taken out, as today; stored parts too, which is not built |
+| 6 | 5, new 2 | Is a crash closed for Re-Fly once one of its kerbals has flown again? | X2-G1 | Yes, with a note on the kerbal's row first | S to M | **NEEDS VLAD'S DECISION** (the price; the rule follows 2026-11-30) |
+| 7 | 2 | Is a lander whose spot is taken put down beside it instead of left out? | S2-G2 (second half) | Yes, with 8 | M | **YES, 2026-12-29** (replaces 2026-09-23) |
+| 8 | 2 | Do base modules come back exactly where they stood? | S2-G2 | Yes, if nothing stands in that exact place | S to M | **YES, 2026-12-29** |
 | 9 | later | A looped mission grows when its ship flies again | S9-G2 | Build the ruled short wait first, then look again | M | POSTPONED, no question now |
-| 10 | 6 | Is a ship no longer listed as unfinished because it undocked from a station? | S5-G2 | Yes | M | **NEEDS VLAD'S DECISION** |
-| 11 | fix | "Docked" swallows the whole trip | S11-G1 | Docked ends where the joined ships leave together | M | FAULT |
+| 10 | 6, new 3 | Is a ship no longer listed as unfinished because it undocked from a station? | S5-G2 | Yes | M | **NEEDS VLAD'S DECISION** |
+| 11 | fix | "Docked" swallows the whole trip | S11-G1 | Docked ends where the joined ships leave together | M | FAULT, "sounds right" 2026-12-29 |
 | 12 | | Do replayed kerbals stand, walk and run? | S14-G2 | | | DECIDED 2026-12-28, built |
-| 13 | 7 | Does a jump name the first alarm it passes? | X1-G4 | Yes, one line in the existing question | S | **NEEDS VLAD'S DECISION** |
-| 14 | 7 | Does the alarm list survive a rewind? | X1-G3 | Yes, at once | M | **NEEDS VLAD'S DECISION** |
-| 15 | 10 | Does a route come back running after a plain rewind too? | S7-G2 | Yes, as after a Re-Fly | S | Re-Fly: yes, 2026-12-27, built. Plain rewind: **NEEDS VLAD'S DECISION** |
+| 13 | 7, new 5 | Does a jump name the first alarm it passes? | X1-G4 | Yes, one line in the existing question | S | **NEEDS VLAD'S DECISION** |
+| 14 | 7, new 4 | Does the alarm list survive a rewind? | X1-G3 | Yes, at once | M | **NEEDS VLAD'S DECISION** |
+| 15 | 10 | Does a route come back running after a plain rewind too? | S7-G2 | Yes, as after a Re-Fly | S | **YES, 2026-12-29** for the plain rewind; for a Re-Fly yes 2026-12-27, built |
 | 16 | texts | A closed tank reads as "out of fuel" or "full" | S8-G5 | Keep the rule, name the closed tank | S | TEXT, item 33 |
 | 17 | texts | Parsek stays off after a teleport and a Revert to Launch | S6-G2 | One message | S | TEXT, item 33 |
 | 18 | texts | `]` saves the flight for good | S1-G2 | Say it in the message | S | TEXT, item 33 |
-| 19 | fix | A ship recovered later is missing until that day | S2-G4 | It stays a ghost until then | M | FAULT, built with 38 |
-| 20 | 3 | May a kerbal who flew be fired? | S4-G3 | Yes, once home and not needed later | S | **NEEDS VLAD'S DECISION** |
+| 19 | fix | A ship recovered later is missing until that day | S2-G4 | It stays a ghost until then | M | FAULT, "sounds right" 2026-12-29, built with 38 |
+| 20 | 3 | May a kerbal who flew be fired? | S4-G3 | Yes, once home and not needed later | S | **YES, 2026-12-29** |
 | 21 | | Stash | S5-G4 | | | DECIDED 2026-12-26, built |
-| 22 | fix | Switch To during a Re-Fly says nothing | S5-G7 | Grey it with the reason | S | FAULT |
-| 23 | 11 | Is a flight that only took cargo still offered as a route? | S8-G4 | No | S | **NEEDS VLAD'S DECISION** |
-| 24 | 8 | How far may a station drift before its routes stop? | S8-G6 | One limit, 2 m/s (about 2.5 km in low orbit) | S | **NEEDS VLAD'S DECISION** |
+| 22 | fix | Switch To during a Re-Fly says nothing | S5-G7 | Grey it with the reason | S | FAULT, "sounds right" 2026-12-29 |
+| 23 | 11 | Is a flight that only took cargo still offered as a route? | S8-G4 | No | S | **NOT OFFERED, 2026-12-29** (his yes to "no offer") |
+| 24 | 8, new 7 | How far may a station drift before its routes stop? | S8-G6 | One limit, 5 m/s (6 km in low orbit) | S to M | **CHANGED, 2026-12-29**: up to 5 m/s and 5 km; the details **NEED VLAD'S DECISION** |
 | 25 | | The period field of a loop with a launch window | S9-G3 | | | SETTLED, a docs line |
 | 26 | | Unticking also removes from Log and Profile | S9-G5 | | | SETTLED 2026-10-01, a hover in item 33 |
-| 27 | fix | "Joined by" message on every loop | S10-G3 | None on a repeat | S | FAULT |
+| 27 | fix | "Joined by" message on every loop | S10-G3 | None on a repeat | S | FAULT, "sounds right" 2026-12-29 |
 | 28 | | Hiding a mission's ghosts in Basic | S12-G2 | | | SETTLED, a hover in item 33 |
 | 29 | texts | A mission with a damaged file disappears silently | S15-G1 | Count it in the message that exists | S | TEXT, item 33 |
 | 30 | texts | The date the player came from | X1-G6 | Name it in the two questions | S | TEXT, item 33 |
 | 31 | | A pilot killed on the pad is alive after a rewind | X2-G4 | | | ANSWERED NO 2026-12-27 |
 | 32 | keep | A linked route waits for its partner | S8-G2 (second half) | Keep | | Follows the design; he may object |
-| 33 | texts | Wrong or unclear texts | section 4 | Correct all | S each | TEXT |
-| 34 | 12 | May a base built later take over a lost depot's route? | S7-G6 | Yes, as today | | **NEEDS VLAD'S DECISION** (his words of 2026-12-13 say no) |
+| 33 | texts | Wrong or unclear texts | section 4 | Correct all | S each | TEXT, **YES to all, 2026-12-29** |
+| 34 | 12 | May a base built later take over a lost depot's route? | S7-G6 | Yes, as today | | **YES, 2026-12-29** (replaces his words of 2026-12-13); nothing to build |
 | 35 | | A ship already flying at the install | N9 | | | SETTLED |
-| 36 | texts | Five outdated lines of `CLAUDE.md` | S15-D2, D3, D8 | Correct them | S | TEXT |
+| 36 | texts | Five outdated lines of `CLAUDE.md` | S15-D2, D3, D8 | Correct them | S | TEXT, **YES, 2026-12-29** |
 | 37 | | "Going back and forward changes nothing" as the main rule | | | S + M | SETTLED (the check exists); work left in section 6 |
-| 38 | 1 | Is a ship that waits for a saved flight shown in the Tracking Station, in orbit and landed? | | Yes, as a ghost that also relays | M | **NEEDS VLAD'S DECISION** (replaces 2026-10-22 and 2026-11-16) |
+| 38 | 1 | Is a ship that waits for a saved flight shown in the Tracking Station, in orbit and landed? | | Yes, as a ghost that also relays | M | **YES, 2026-12-29** (replaces 2026-10-22 and 2026-11-16) |
 
 Items 5, 14, 15, 19 and 38 are one idea: what the player had or set is not lost by a rewind.
 
-## 2. Needs his decision
+## 2. His decisions, and what still needs one
 
+Answered: 5, 7 with 8, 15, 20, 23, 34, 38, and 24 but for its details. Still open: 2, 4, 6, 10, 13, 14, 24 (details).
 What matters most to a player, best first (order of the second message): 38, 7 with 8, 20, 4, 6, 10, 14 with 13, 24, 5,
 and in one line each 15, 23, 34.
+
+### 2. Drills, refineries and labs in a time jump (S2-G3)
+
+**NEEDS VLAD'S DECISION** (moved here from "stays as it is": on 2026-12-29 he wrote "same as stock, right?")
+
+- Stock: `BaseConverter.GetDeltaTime` works off the whole time since a converter last ran, in slices of 6 hours, when its
+  ship is loaded. So a base left working has produced for all of a time warp when the player comes back to it.
+- Today: a Parsek jump moves that clock by the time skipped (`ConverterJumpPolicy`), so the base has made nothing for it.
+  Supply routes do deliver in the same jump (his ruling of 2026-12-16, "a time jump delivers like warp"), and a ship that
+  would crash in it is lost "like normal warp" (2026-12-22).
+- Proposed rule: like stock, the skipped time is working time. A ship that only appears during the jump keeps the tanks
+  its recording ended with and catches nothing up (his ruling of 2026-10-17 stays).
+- Against: flight recorder design 15.7 says "A Parsek time jump [...] is not production time"; no dated ruling of his
+  says it for a ship that was there all along. PRs 3992, 3998 and 4016 built on it, for mods too.
+- For the build: undoes the shift for ships that exist before the jump, stock and mod clocks alike; keep the one for
+  ships put back in it. Lanes LAB-1, MINE-9, LAB-5 and PP-130 change. The open fault WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP
+  goes away with a yes. Size: M.
 
 ### 4. Free stand-ins without any rewind (S4-G2 and X1-G5)
 
@@ -89,9 +113,11 @@ and in one line each 15, 23, 34.
 - Today: leave three kerbals on a station, never rewind, and Parsek still makes three free stand-ins. Leave those on a
   station too and they get stand-ins of their own (since 2026-12-23), and so on: free crew without end, also above the
   Astronaut Complex limit, because a kerbal and his stand-ins count as one (game actions design 9.13).
-- Proposed rule: a stand-in is given only while a saved flight still ahead takes a kerbal who would otherwise be home.
-  When that flight launches, an unused stand-in leaves; one who flew is greyed out, as he is today when the original
-  comes home, and can be fired. One who is flying at that moment finishes his flight first.
+- Proposed rule (corrected 2026-12-29; the first wording let him leave at the saved flight's launch, 15 s after a rewind
+  to it): after a rewind a stand-in covers a kerbal until the kerbal's last saved flight has played to its end, a later
+  recovery included. Then he is home, or aboard his ship, which is real again, and the stand-in goes: an unused one is
+  gone, one who flew is greyed out and can be fired, one who is flying finishes his flight first. Nobody stands in for a
+  kerbal aboard a real ship, a stand-in the player sends out included.
 - Why: "a free hired kerbal" was his own reason against stand-ins for tourists (2026-10-24), rescued kerbals
   (2026-11-30) and kerbals not hired yet. Game actions design 9.4 gives them free because "the reservation is a Parsek
   artifact, not a player choice"; a kerbal the player parks without a rewind is his choice. No dated ruling of his on
@@ -101,16 +127,23 @@ and in one line each 15, 23, 34.
 - DROPPED: the second half, a stand-in with the level of his kerbal (X1-G5). The two reviewers of 2026-12-23 were for
   it, both Fable reviews against: it is the same veteran twice on the same days, once more with each rewind, and it
   needs a hidden "borrowed" mark. Design 9.4 stays: "0 XP (level 0), as with any new kerbal."
-- For the build: the launch of a saved flight becomes a moment that matters again, and the clock passes crew rows
-  without a recalculation in flight (game actions design, todo LEDGER-CLOCK-CROSSING-STALL): take the stand-in out at
-  the next recalculation. None for a launch that is seconds away (a rewind lands 15 s before it).
+- For the build (second opinion, 2026-12-29, by reading): change only the holds without an end (crew still aboard,
+  `KerbalsModule.Walk.cs`): cover while the clock is before the end of the kerbal's last crew row. A hold with an end
+  keeps today's rule. A ship given up (`SpawnAbandoned`) keeps its cover. "Needs cover" becomes a test of its own beside
+  "held" in `EnsureChainDepth`, `ResolveActiveChainIndex`, `StandInSeatCount`, `ResolveHeldStandInReplacement`;
+  `ComputeNextReleaseUT` counts the end of the last flight. Keep the slot and its names. Lanes that launch crewed twice
+  without a rewind rely on the free crew: 77 fixture saves hold stand-ins.
 - Code: `KerbalsModule.Roster.cs` (`ApplyToRoster`, `TryCreateGeneratedStandIn`), `KerbalsModule.HoldClock.cs`,
   `KerbalsModule.Walk.cs`. Design: game actions doc 9.3 (row STRANDED), 9.4, 9.11, 9.13 and the table at its top; user
   guide "crew" (line 138) and 394, 474, 486. Size: M.
 
 ### 5. A rewind empties tanks that routes had filled (X1-G2)
 
-**NEEDS VLAD'S DECISION** (changes his ruling of 2026-10-07)
+**NO** (owner, 2026-12-29 17:37): "when we rewind, we restore the state of the ship at that particular moment - so if it
+was half empty, it goes back to being half empty, and requires the routes to play out to fill it back up". Today's taking
+out stays, for every kind of origin. What does not follow the rule yet is a fault: stored parts a route brought stay
+aboard ("Stored-part inventory is not adjusted", flight recorder design 12.5). Build that (size S to M). The text below is
+the proposal he turned down.
 
 - Today: a route filled a ship, the ship flew to Duna, the player rewinds to before the delivery. When the ship comes
   back, the delivered fuel is taken out, down to zero, also what it had already burned. It can come back with a crew and
@@ -137,6 +170,17 @@ and in one line each 15, 23, 34.
 
 **NEEDS VLAD'S DECISION** on the price; the rule completes his ruling of 2026-11-30 (rewind design 1.8)
 
+- His idea, 2026-12-29 17:30: "analyze if we can block the respawn until that re-fly is sealed - and if this solves the
+  problem". Checked by a second reader: it works. The catch: a lost kerbal has no stand-in and still counts toward the
+  crew limit (5 at the first level), so a beginner who loses three of four has one pilot and one hire left until he finds
+  Seal; and it needs the rule below anyway, for kerbals who leave a piece alive (a terminated ship, a crew mod) and for
+  saves of today. Asked again as A (he comes back as the game's respawn setting says, his row in the crew list says
+  before he is seated that flying him closes the crash, and Parsek does not seat him by itself while another is free) or
+  B (lost until sealed).
+- For B: only a crash that is really listed with a Seal button may hold him (`UnfinishedFlightClassifier`, not
+  `EffectiveState`, which counts open slots that are not listed), nobody with a later saved flight, and
+  `ReFlyMergeDominance`, `CrewRespawnTimerPatch` and `VesselSpawner.CrewRoster` must agree.
+
 - Today: a kerbal dies in a crash, respawns and flies again. The player re-flies the crash and saves him. He is now in
   two places, and the later ship comes back with an empty seat. By reading, the same can happen to a kerbal a crew mod
   took out of a ship alive (possible since 2026-12-28).
@@ -159,7 +203,7 @@ and in one line each 15, 23, 34.
 
 ### 7 and 8. Where a ship comes back when something is in the way (S2-G2)
 
-**NEEDS VLAD'S DECISION**, one question (it replaces his ruling of 2026-09-23 for landers)
+**YES** (owner, 2026-12-29, "Your call: Yes"; it replaces his ruling of 2026-09-23 for landers)
 
 - Today, 7: near the player, a lander that comes back to a taken spot is not placed until the next scene load, and
   nothing says so: its last recording starts at touchdown, so the walk back along its path has nowhere to go. After a
@@ -212,7 +256,7 @@ and in one line each 15, 23, 34.
 
 ### 13 and 14. Alarms across rewinds and jumps (X1-G4, X1-G3)
 
-**NEEDS VLAD'S DECISION**, one question
+**NEEDS VLAD'S DECISION**, two questions since 2026-12-29 17:33 ("split these in two separate questions")
 
 - Today, 14: after a Rewind, Warp back or Re-Fly the alarm list is the one of the old save. Alarms set later are gone
   for good, although the ship they were set for returns on its day with its planned manoeuvre.
@@ -240,8 +284,8 @@ and in one line each 15, 23, 34.
 
 ### 15. A route comes back paused after a plain rewind (S7-G2)
 
-**DECIDED FOR A RE-FLY (owner, 2026-12-27: "yes", it comes back running if it was running). The plain rewind STILL NEEDS
-VLAD'S DECISION.**
+**YES** (owner, 2026-12-29, "Your call: Yes" for the plain rewind; for a Re-Fly 2026-12-27: "yes", it comes back running
+if it was running).
 
 - Today: rewind to before a route was created and it returns on its date, paused. The message says "available again and
   paused". A route made before that date comes back as it was in the save of that date.
@@ -255,7 +299,7 @@ VLAD'S DECISION.**
 
 ### 20. A kerbal who flew can never be fired (S4-G3)
 
-**NEEDS VLAD'S DECISION**
+**YES** (owner, 2026-12-29, "Your call: Yes")
 
 - Today: a kerbal a saved flight names can never be fired, and the text names an end date long past. Without any rewind
   too. Careers at the crew limit cannot make room.
@@ -273,7 +317,8 @@ VLAD'S DECISION.**
 
 ### 23. A flight that only took cargo becomes a route (S8-G4)
 
-**NEEDS VLAD'S DECISION** (the design allows it in so many words)
+**YES, no offer** (owner, 2026-12-29, "Your call: Yes" to "no route offer for a flight that only picked up cargo"; the
+design allowed it in so many words)
 
 - Today: a flight that only took fuel from a station is offered as a route; each run drains the station and nothing
   arrives. Offered more often since 2026-12-27, because the offer comes right at the save.
@@ -290,7 +335,22 @@ VLAD'S DECISION.**
 
 ### 24. How far a station may drift (S8-G6)
 
-**NEEDS VLAD'S DECISION** (his limits of 2026-12-10, distance, and 2026-12-12, speed, judge the same push differently)
+**CHANGED** (owner, 2026-12-29 17:36; "Your call: Yes" with these words): "we really need some better design and margins
+for this, because i docked with a station and docking pushes the station a bit - this is normal in gameplay; also while
+docking some players turn RCS on in the station which changes its orbit a bit.. so maybe we should accept up to 5 m/s
+changes and +/- 5km changes in orbital parameters AP/PE". The details below **NEED VLAD'S DECISION** (asked at 17:50).
+
+- His two numbers agree in low orbit and part higher up. A push of 5 m/s moves AP or PE by up to 6.2 km at 100 km over
+  Kerbin, 8.3 km at 250 km, 69 km at 2,863 km, 8.6 km at 30 km over the Mun; 5 km is a push of 4 m/s at 100 km and of
+  0.4 m/s at 2,863 km, which one docking gives.
+- Proposed rule: one limit, 5 m/s for all pushes since the recorded flight together, for the speed and, through
+  `ComputeMoveLimitMeters`, for the distance. Round moons so small that this is much (Gilly, 20 m/s) 5% of the speed
+  instead of 2% (`StationMoveToleranceSpeedShare`), so 1 m/s there. Beyond it the route waits and says how far off the
+  station is (S7-G4).
+- Other way, asked with it: no limit of its own; the route follows the station as long as its coast can be aimed for
+  under 100 m/s.
+- Before it ships: a lane that pushes a station by nearly 5 m/s and sees the aimed coast meet it, for a loop and a route.
+  The text below is the question as first put.
 
 - Today: a route holds when its station is more than about 500 m off its recorded orbit in low Kerbin orbit (that is a
   push of 0.4 m/s) or more than 2 m/s (round small moons 2% of its speed) different in speed. A push of 1.3 m/s, one
@@ -306,7 +366,8 @@ VLAD'S DECISION.**
 
 ### 34. A lost depot's route and a base built later (S7-G6)
 
-**NEEDS VLAD'S DECISION** (moved here from "stays as it is": his words say the opposite of the game)
+**YES, as the game has it** (owner, 2026-12-29 17:40: "yes, if we build something there, it can take the route cargo"; it
+replaces his words of 2026-12-13). Nothing to build; the design docs say so since then.
 
 - Today: when a depot on the ground is lost, any suitable ship within 100 m takes its route over, one built later
   included, and a message names it. Since 2026-12-29 a base that was only driven away keeps its route (PR 4018).
@@ -319,9 +380,9 @@ VLAD'S DECISION.**
 
 ### 38. Ships that wait for a saved flight look lost
 
-**NEEDS VLAD'S DECISION** (would replace his ruling of 2026-10-22: "hidden outside flight until its committed flight's
-own ghost appears"; the newer one of 2026-11-29, "every visible ghost keeps a Tracking Station row", points the other
-way)
+**YES** (owner, 2026-12-29, "Your call: Yes"). It replaces his ruling of 2026-10-22 ("hidden outside flight until its
+committed flight's own ghost appears") and the gap of 2026-11-16 and follows the one of 2026-11-29, "every visible ghost
+keeps a Tracking Station row".
 
 - Today (corrected by the second check): after a rewind, a ship that waits for a saved flight is not in the Tracking
   Station and not at the Space Center, in orbit or on the ground. In flight it is drawn. One exception: a ship in orbit
@@ -340,8 +401,10 @@ way)
 
 ## 3. Faults: the game does less than a rule he gave or the design
 
-He was told on 2026-12-29 that these will be fixed without a question. Built one PR each, after he has seen the list.
-The new faults of section 7 belong here too.
+He was told on 2026-12-29 that these will be fixed without a question and answered "sounds right" (17:42) to the ship
+recovered later, the silent relay, the crew of a terminated ship, Switch To, Docked and "joined by". Built one PR each.
+The new faults of section 7 belong here too; he asked for the wait of a looped ship and the period line to be explained,
+which was done in the review document.
 
 ### 19. A ship recovered years later is missing until that day (S2-G4)
 
@@ -457,7 +520,8 @@ them, because every session follows that file. Then copy it to `AGENTS.md` and r
 
 He was told so on 2026-12-29.
 
-- **2. Time jumps make no ore, fuel or science (S2-G3).** Flight recorder design 15.7: "A Parsek time jump [...] is not
+- **2. Time jumps make no ore, fuel or science (S2-G3).** NOT KEPT AS SETTLED: asked again on 2026-12-29 (section 2). The
+  case for keeping it: Flight recorder design 15.7: "A Parsek time jump [...] is not
   production time"; the user guide says it since 2026-12-23. His ruling of 2026-10-17 says the same for a ship that
   appears in a jump, and his go of 2026-12-28 covers a mod lab that a jump pays (todo
   WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP, filed as a fault). PRs 3992, 3998 and 4016 built on the rule. Said against it on

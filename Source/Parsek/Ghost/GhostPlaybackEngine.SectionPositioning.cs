@@ -1021,7 +1021,10 @@ namespace Parsek
             IPlaybackTrajectory flown, double playbackUT, out OrbitSegment orbit, out int orbitIndex)
             => OrbitAcrossShortHole.TryFind(
                 SectionsAroundShortHole(flown), flown?.OrbitSegments, playbackUT, out orbit, out orbitIndex, out _,
-                OrbitAcrossShortHole.LeftOnOf(flown));
+                OrbitAcrossShortHole.LeftOnOf(flown), LeadInStartOf(flown));
+
+        private static double LeadInStartOf(IPlaybackTrajectory flown)
+            => PlaybackTrajectoryBoundsResolver.ResolveOrbitLeadInStartUT(flown is Reaim.ReaimedTrajectory window ? window.Inner : flown);
 
         private static List<TrackSection> SectionsAroundShortHole(IPlaybackTrajectory flown)
             => flown is Reaim.ReaimedTrajectory window ? window.Inner?.TrackSections : flown?.TrackSections;
@@ -1035,7 +1038,8 @@ namespace Parsek
         {
             List<TrackSection> sections = SectionsAroundShortHole(flown);
             if (!OrbitAcrossShortHole.TryFind(sections, flown?.OrbitSegments, playbackUT,
-                    out OrbitSegment orbit, out _, out int orbitSection, OrbitAcrossShortHole.LeftOnOf(flown)))
+                    out OrbitSegment orbit, out _, out int orbitSection, OrbitAcrossShortHole.LeftOnOf(flown),
+                    LeadInStartOf(flown)))
                 return false;
             OrbitAcrossShortHole.LogDrawn("Engine", flown.RecordingId, sections, orbitSection, orbit, playbackUT);
             positioner.PositionFromOrbit(index, flown, state, playbackUT);

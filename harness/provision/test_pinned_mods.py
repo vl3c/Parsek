@@ -262,6 +262,9 @@ class PinnedModArtifactTests(unittest.TestCase):
                                            ["PlanetaryBaseInc", "CommunityCategoryKit"]),
             "felineutilityrovers": ("1.3.6", "e52852ac862f3c80104cb1951f40111ca65572c2f3acef3439b546654f267df3",
                                     ["KerbetrotterLtd"]),
+            "orbitalmaterialscience": ("0.10.0", "0fac420d7ccf3f1cf28af136514516a9eeeed5a2c69571d04f077d71abb5035d",
+                                       ["NehemiahInc/OMS", "NehemiahInc/MultiPurposeParts",
+                                        "NehemiahInc/KerbalLifeScience", "NehemiahInc/NE_Science_Common"]),
             "ksptextureloader": ("1.0.47", "e431912830f8aabf432c9f842fa08297946a50fa135242e65ff880ea1d8d22f9",
                                  ["KSPTextureLoader"]),
             "scansat": ("22.3", "103b4f4d2a9dc3a4840cf685d366a69440509caa78ab54a00194edde6efad1ca",
@@ -846,6 +849,16 @@ class PinnedModArtifactTests(unittest.TestCase):
             self.assertEqual(users,
                              [n for n in names if any(o.get("pin") == key
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
+
+    def test_the_krash_pin_is_the_build_whose_source_was_read(self):
+        pin = self.pins["krash"]
+        self.assertEqual(("0.5.34.2", "5644d64f3ef55b9659bef250020c666feaf1321b2728fd8dfb020dee32b5c239",
+                          ["KRASH"]),
+                         (pin["version"], pin["sha256"], pin["gamedataFolders"]))
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        self.assertEqual(["modded-krash.toml"],
+                         [n for n in names if any(o.get("pin") == "krash"
+                                                  for o in _load("profiles/" + n).get("optionalMods", []))])
 
     def test_the_seamless_pin_is_the_build_whose_source_was_read(self):
         pin = self.pins["seamless"]

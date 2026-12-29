@@ -210,7 +210,7 @@ namespace Parsek.InGameTests
                 double startUT = Planetarium.GetUniversalTime();
                 var sets = new PartTrackingSets();
                 PartStateSeeder.SeedPartStates(real, sets, FlightRecorder.CacheEngineModules(real),
-                    FlightRecorder.CacheRcsModules(real), seedColorChangerLights: true, logTag: Tag);
+                    FlightRecorder.CacheRcsModules(real), logTag: Tag);
                 var modules = ModPartModulePoll.Cache(real, Tag);
                 var buffer = new List<PartEvent>();
                 var sink = new PartParityPollSink();

@@ -538,7 +538,7 @@ Point release maturing the re-aim / looping engine and expanding Supply Routes i
 - **Looped missions** - launches at the true transfer windows, gravity assists, starts and landings on moons, docks with the real station, and landers that rejoin their mother ship.
 - **Several ships on their way at once, and tours of several moons.**
 - **IVA camera and hull cameras** - V in a watch shows the cabin with the kerbals in their recorded seats, and HullcamVDS Continued's cameras.
-- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Ferram Aerospace Research's parachutes, flaps and spoilers, Infernal Robotics Next with its arm packs, Flexible Docking, KerBalloons Reinflated, Feline Utility Rovers, Starship Expansion with its launch tower, SCANsat, ResearchBodies, Strategia, State Funding, Bureaucracy, Mission Controller 3, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
+- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Ferram Aerospace Research's parachutes, flaps and spoilers, Infernal Robotics Next with its arm packs, Flexible Docking, KerBalloons Reinflated, Feline Utility Rovers, Orbital Material Science, Starship Expansion with its launch tower, SCANsat, ResearchBodies, Strategia, KRASH, State Funding, Bureaucracy, Mission Controller 3, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
 - **Install in a running career** - contracts, buildings, tech and science are taken over at the install date.
 - **Recording** - parts dropped on purpose are recorded whatever their size, and replayed ships move without jumps during long coasts.
 - **Performance** - fewer freezes in large careers, in flight, at the end of a time warp and with Parsek's windows open.
@@ -741,7 +741,8 @@ Done:
 - **Robotics, links and stations** - Infernal Robotics Next arms move, walk and spin on replays; KAS links and
   docks are recorded as KSP sees them; its pipes, cables and hoses and the lines and cables of KSP
   Tethers are drawn on replays (1.0.7); ships and motors that
-  Dock Rotate turns do so on replays; Station Science needs nothing; the shots of Impact!'s gun fly
+  Dock Rotate turns do so on replays; Station Science needs nothing; the MEP-825 lab of Orbital
+  Material Science moves its platform and arm on replays (1.0.7); the shots of Impact!'s gun fly
   on replays and its large spectrometer unfolds (1.0.7).
 - **Balloons** (1.0.7) - KerBalloons Reinflated: a replayed balloon fills, grows as it climbs, and
   is let out or bursts.
@@ -796,6 +797,8 @@ Done:
   and Haystack's Go and Terminate follow the rules of the stock controls (1.0.7).
 - **Career** - rewards a mod pays are kept once across a rewind. The science Kerbin Environmental
   Institute pays for the space center is one of them, booked without a long stop (1.0.7).
+- **KRASH** - a practice flight stays off the timeline, and only its price stays in the career
+  (1.0.7).
 - **SCANsat** - scanners unfold on replays, and after a rewind each part of a map returns on the
   date it was scanned (1.0.6). The shared part serves any mod that keeps its own progress.
 - **ResearchBodies** - after a rewind a found planet is hidden again until the date it was found,

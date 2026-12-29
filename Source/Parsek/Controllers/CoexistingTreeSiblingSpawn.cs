@@ -91,6 +91,9 @@ namespace Parsek
         TouchedShipGone = 5,
         /// <summary>A ship touched at the end is there, but moved, turned or changed its pose since.</summary>
         TouchedShipMoved = 6,
+        /// <summary>A ship touched at the end is of the same flight, ended no later, and is about to
+        /// be put back: its turn just comes after this one's.</summary>
+        TouchedShipDue = 7,
     }
 
     /// <summary>
@@ -190,6 +193,10 @@ namespace Parsek
         /// </summary>
         internal const double StoodOnShipSidewaysToleranceMeters = 0.3;
         internal const double StoodOnShipHeightToleranceMeters = 0.2;
+
+        /// <summary>How much later the ship below may end and still count as put back with the one on
+        /// it: the ships of one flight end at the scene change, each at its own last sample.</summary>
+        internal const double StoodOnShipDueToleranceSeconds = 1.0;
 
         /// <summary>How far a noted ship may have turned, whatever that moves where the spawning ship's
         /// root part stands: 0.2 m at 10 m from it, so its hull stays clear of the deck's too.</summary>
@@ -521,6 +528,8 @@ namespace Parsek
         /// Pure: whether a ship put at <paramref name="place"/> stands again on the ship it stood on
         /// when its recording ended: <see cref="ClassifyStoodOnShip"/> with no blocker to judge. Exempt
         /// means yes: the place is the recorded end and a touched ship is there unmoved.
+        /// <see cref="StoodOnShipVerdict.TouchedShipDue"/> means it will: both ships end at the same
+        /// moment, and the one below is only put back after this one.
         /// </summary>
         internal static StoodOnShipVerdict ClassifyPlaceOnShip(
             Recording spawning, SpawningMemberKind spawningKind, SurfacePosition place,
@@ -531,8 +540,34 @@ namespace Parsek
                 return StoodOnShipVerdict.NotApplicable;
             SurfacePosition end = spawning.TerminalPosition.Value;
             reason = WhyEndedElsewhere(end, place, bodyRadius);
-            return reason != null ? StoodOnShipVerdict.EndedElsewhere
-                : ClassifyTouchedShips(end, world, recordings, bodyRadius, out reason);
+            if (reason != null) return StoodOnShipVerdict.EndedElsewhere;
+            StoodOnShipVerdict verdict = ClassifyTouchedShips(end, world, recordings, bodyRadius, out reason);
+            Recording due = verdict == StoodOnShipVerdict.TouchedShipGone
+                ? FindTouchedShipDue(spawning, recordings) : null;
+            if (due == null) return verdict;
+            reason = "the ship below is put back after this one, rec=" + due.RecordingId;
+            return StoodOnShipVerdict.TouchedShipDue;
+        }
+
+        // The recording of a touched ship that Parsek still has to put back: same flight, same launch
+        // Guid, stays on the surface past its end, and that end is not after the spawning ship's.
+        private static Recording FindTouchedShipDue(Recording spawning, IEnumerable<Recording> recordings)
+        {
+            if (recordings == null || string.IsNullOrEmpty(spawning.TreeId)) return null;
+            foreach (Recording r in recordings)
+            {
+                if (r == null || ReferenceEquals(r, spawning) || r.VesselSpawned || r.SpawnAbandoned
+                    || r.SpawnedVesselPersistentId != 0
+                    || !string.Equals(r.TreeId, spawning.TreeId, StringComparison.Ordinal)
+                    || (r.TerminalStateValue != TerminalState.Landed && r.TerminalStateValue != TerminalState.Splashed)
+                    || !PersistsPastEnd(r)
+                    || !(r.EndUT <= spawning.EndUT + StoodOnShipDueToleranceSeconds))
+                    continue;
+                foreach (StandingShipNote note in spawning.TerminalPosition.Value.standingShips)
+                    if (note.touching && VesselLaunchIdentity.GuidsPositivelySameIdentity(note.guid, r.RecordedVesselGuid))
+                        return r;
+            }
+            return null;
         }
 
         /// <summary>
@@ -550,7 +585,7 @@ namespace Parsek
                 ? body.Radius : double.NaN;
             StoodOnShipVerdict verdict = ClassifyPlaceOnShip(spawning, kind, place,
                 StandingShipCapture.ReadWorld(), EffectiveState.ComputeERS(), radius, out string reason);
-            bool stands = verdict == StoodOnShipVerdict.Exempt;
+            bool stands = verdict == StoodOnShipVerdict.Exempt || verdict == StoodOnShipVerdict.TouchedShipDue;
             ParsekLog.InfoRateLimited(Tag,
                 "splashed-on-ship-" + verdict + "-" + spawning.RecordingId + "-" + (site ?? "?"),
                 string.Format(IC,

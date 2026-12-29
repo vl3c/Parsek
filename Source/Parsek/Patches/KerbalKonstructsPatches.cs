@@ -126,10 +126,10 @@ namespace Parsek.Patches
         }
 
         /// <summary>Pure: the ledger reason of the extra recovery payment for one vessel.</summary>
-        internal static string RecoveryReason(string vesselName, string launchGuid)
+        internal static string RecoveryReason(string vesselName, uint rootFlightId)
         {
             return ModMoneyScope.BuildVesselReason(
-                ModName, "recovery of " + (string.IsNullOrEmpty(vesselName) ? "a vessel" : vesselName), launchGuid);
+                ModName, "recovery of " + (string.IsNullOrEmpty(vesselName) ? "a vessel" : vesselName), rootFlightId);
         }
 
         /// <summary>The site's name, or null when the mod's object has no such field.</summary>
@@ -351,7 +351,7 @@ namespace Parsek.Patches
             if (__0 == null)
                 return;
             __state = ModMoneyScope.Open(KerbalKonstructsCompat.RecoveryReason(
-                Recording.ResolveLocalizedName(__0.vesselName), VesselLaunchIdentity.ReadLaunchGuid(__0)));
+                Recording.ResolveLocalizedName(__0.vesselName), RecoveryDispatchScope.ReadRootFlightId(__0)));
         }
 
         static void Finalizer(int __state)
