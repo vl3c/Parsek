@@ -39,11 +39,16 @@ namespace Parsek
         /// Ready move's covering segment or recorded-pair orbit.</summary>
         internal OrbitSegment Segment;
         internal CelestialBody Body;
-        /// <summary>A Ready move's reference from T1 on: the spawner's own terminal-orbit
-        /// resolve (the click estimate until frame F+1 replaces it).</summary>
+        /// <summary>The reference from T1 on. A Leaves move: <see cref="Segment"/> again. A
+        /// Ready move: the spawner's own terminal-orbit resolve (the click estimate until frame
+        /// F+1 replaces it). A stop at an alarm: the reference's coast at the alarm.</summary>
         internal OrbitSegment EndSegment;
         internal CelestialBody EndBody;
         internal string EndSeedSource;
+        /// <summary>The jump ends at an alarm before the moment its Warp is for (flight recorder
+        /// design 14.6.1): the group is placed beside the ghost, which goes on; no spawn and no
+        /// departure follows, so the watch is over once every ship is unpacked.</summary>
+        internal bool StopsAtAlarm;
         /// <summary>A Ready move: the placed distance from the player's vessel to the
         /// reference's spawn spot (metres, after the slide).</summary>
         internal double ExpectedSpawnDistance = double.NaN;
@@ -271,6 +276,7 @@ namespace Parsek
         private const string PlacementTag = "TimeJump";
         internal const string PlacementKindLeaves = "Leaves";
         internal const string PlacementKindReady = "Ready";
+        internal const string PlacementKindAlarmStop = "AlarmStop";
 
         /// <summary>Fixed updates the click holds stock's unpack (the placement re-holds 10).</summary>
         internal const int PlacementArmHoldFixedUpdates = 60;
@@ -383,9 +389,55 @@ namespace Parsek
             if (active == null || !TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation))
                 return MoveGateVerdict.Pass;
             double t1 = ResolveJumpLeadTarget(departureUT, currentUT);
+            JumpEnd end = JumpAlarmStop.Preview(currentUT, t1);
+            if (end.StopsAtAlarm)
+                return EvaluateAlarmStopMoveGate(rec, currentUT, end.UT, active);
             TryBuildLeavesPlacementPlan(rec, currentUT, t1, departureUT, active,
                 captureAttitude: false, drawnRefWorldT0: null, out _, out MoveGateVerdict verdict);
             return verdict;
+        }
+
+        /// <summary>The scan's gate for a Warp that an alarm at <paramref name="stopUT"/> will
+        /// end early: the move the click will make, not the one to the row's own moment.</summary>
+        private static MoveGateVerdict EvaluateAlarmStopMoveGate(
+            Recording rec, double currentUT, double stopUT, Vessel active)
+        {
+            TryBuildAlarmStopPlacementPlan(rec, currentUT, stopUT, active,
+                forClick: false, drawnRefWorldT0: null, out _, out MoveGateVerdict verdict);
+            return verdict;
+        }
+
+        /// <summary>
+        /// Builds the group and the gate verdict for a Warp that ends at an alarm (flight
+        /// recorder design 14.6.1): the Leaves operation and gates with T1 = just before the
+        /// alarm. The ghost only coasts there, so both its states come from its own recorded
+        /// coast (<see cref="TimeJumpReference.TryResolveReadyT0"/>); a Ready row's recording may
+        /// be on another segment by then, with up to 2 m/s of its own burns between.
+        /// </summary>
+        internal static bool TryBuildAlarmStopPlacementPlan(
+            Recording rec, double t0, double stopUT, Vessel active, bool forClick,
+            Vector3d? drawnRefWorldT0, out PlacementPlan plan, out MoveGateVerdict verdict)
+        {
+            plan = null;
+            if (active == null || active.orbit == null || active.mainBody == null)
+            {
+                verdict = new MoveGateVerdict { Refusal = MoveRefusal.Degenerate, Detail = "frame=no-active" };
+                return false;
+            }
+            if (!TimeJumpReference.TryResolveReadyT0(rec, t0, t0, quiet: !forClick,
+                    out OrbitSegment seg0, out CelestialBody body0, out _, out string reason0))
+            {
+                verdict = new MoveGateVerdict { Refusal = MoveRefusal.Degenerate, Detail = "frame=" + reason0 };
+                return false;
+            }
+            if (!TimeJumpReference.TryResolveReadyT0(rec, stopUT, t0, quiet: !forClick,
+                    out OrbitSegment seg1, out CelestialBody body1, out _, out string reason1))
+            {
+                verdict = new MoveGateVerdict { Refusal = MoveRefusal.Degenerate, Detail = "frame=alarm-" + reason1 };
+                return false;
+            }
+            return TryBuildCoastPlacementPlan(rec, PlacementKindAlarmStop, t0, stopUT, stopUT, active,
+                forClick, drawnRefWorldT0, seg0, body0, seg1, body1, out plan, out verdict);
         }
 
         /// <summary>
@@ -414,9 +466,22 @@ namespace Parsek
                 };
                 return false;
             }
+            return TryBuildCoastPlacementPlan(rec, PlacementKindLeaves, t0, t1, departureUT, active,
+                captureAttitude, drawnRefWorldT0, seg, body, seg, body, out plan, out verdict);
+        }
 
-            bool refT0Ok = TimeJumpReference.TryEvaluate(seg, body, t0, out Vector3d rRef0, out Vector3d vRef0);
-            bool refT1Ok = TimeJumpReference.TryEvaluate(seg, body, t1, out Vector3d rRef1, out Vector3d vRef1);
+        /// <summary>The shared body of a Leaves move and of a stop at an alarm: the reference
+        /// stays a ghost, so no spawn needs room.</summary>
+        private static bool TryBuildCoastPlacementPlan(
+            Recording rec, string kind, double t0, double t1, double departureUT, Vessel active,
+            bool captureAttitude, Vector3d? drawnRefWorldT0,
+            OrbitSegment seg0, CelestialBody body0, OrbitSegment seg1, CelestialBody body1,
+            out PlacementPlan plan, out MoveGateVerdict verdict)
+        {
+            plan = null;
+            bool refT0Ok = TimeJumpReference.TryEvaluate(seg0, body0, t0, out Vector3d rRef0, out Vector3d vRef0);
+            bool refT1Ok = TimeJumpReference.TryEvaluate(seg1, body1, t1, out Vector3d rRef1, out Vector3d vRef1);
+            bool sameBody = ReferenceEquals(body0, body1);
             LocalFrame f0 = default(LocalFrame);
             LocalFrame f1 = default(LocalFrame);
             bool frameOk = refT0Ok && refT1Ok
@@ -434,19 +499,19 @@ namespace Parsek
                 MemberInsideAtmosphere = memberInAtmo,
                 MemberInsideAtmosphereName = memberInAtmoName,
                 ReferenceInsideAtmosphereT0 = refT0Ok
-                    && TimeJumpPlacement.IsInsideAtmosphere(body.atmosphere, rRef0.magnitude - body.Radius, body.atmosphereDepth),
+                    && TimeJumpPlacement.IsInsideAtmosphere(body0.atmosphere, rRef0.magnitude - body0.Radius, body0.atmosphereDepth),
                 ReferenceInsideAtmosphereT1 = refT1Ok
-                    && TimeJumpPlacement.IsInsideAtmosphere(body.atmosphere, rRef1.magnitude - body.Radius, body.atmosphereDepth),
+                    && TimeJumpPlacement.IsInsideAtmosphere(body1.atmosphere, rRef1.magnitude - body1.Radius, body1.atmosphereDepth),
                 ActiveBody = active.mainBody.name,
-                ReferenceBodyT0 = body.name,
-                ReferenceBodyT1 = body.name,
-                BurnDeltaV = frameOk
-                    ? TimeJumpPlacement.EstimateBurnDeltaV(rRef0, vRef0, rRef1, vRef1, body.gravParameter)
+                ReferenceBodyT0 = body0.name,
+                ReferenceBodyT1 = body1.name,
+                BurnDeltaV = frameOk && sameBody
+                    ? TimeJumpPlacement.EstimateBurnDeltaV(rRef0, vRef0, rRef1, vRef1, body0.gravParameter)
                     : 0.0,
                 FrameDegenerate = !frameOk,
             };
 
-            if (frameOk && ReferenceEquals(body, active.mainBody))
+            if (frameOk && sameBody && ReferenceEquals(body1, active.mainBody))
             {
                 var placed = new List<PlacedBody>(members.Count);
                 for (int i = 0; i < members.Count; i++)
@@ -462,7 +527,7 @@ namespace Parsek
                         Name = m.Name,
                     });
                 }
-                List<PlacedBody> others = CollectDestinationOthers(members, body, t1);
+                List<PlacedBody> others = CollectDestinationOthers(members, body1, t1);
                 inputs.DestinationTaken = TimeJumpPlacement.TryFindDestinationConflict(
                     placed, others, DestinationPaddingMeters, out inputs.DestinationBlocker,
                     out inputs.DestinationGap);
@@ -476,15 +541,18 @@ namespace Parsek
             {
                 RecordingId = rec.RecordingId,
                 VesselName = rec.VesselName,
-                Kind = PlacementKindLeaves,
-                Segment = seg,
-                Body = body,
+                Kind = kind,
+                StopsAtAlarm = kind == PlacementKindAlarmStop,
+                Segment = seg0,
+                Body = body0,
+                EndSegment = seg1,
+                EndBody = body1,
                 T0 = t0,
                 T1 = t1,
                 DepartureUT = departureUT,
                 Members = members,
             };
-            CompletePlanAtClick(plan, active, body, rRef0, vRef0, captureAttitude, drawnRefWorldT0);
+            CompletePlanAtClick(plan, active, body0, rRef0, vRef0, captureAttitude, drawnRefWorldT0);
             return true;
         }
 
@@ -522,6 +590,9 @@ namespace Parsek
         {
             if (active == null || !TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation))
                 return MoveGateVerdict.Pass;
+            JumpEnd end = rec != null ? JumpAlarmStop.Preview(currentUT, rec.EndUT) : default(JumpEnd);
+            if (end.StopsAtAlarm)
+                return EvaluateAlarmStopMoveGate(rec, currentUT, end.UT, active);
             TryBuildReadyPlacementPlan(rec, currentUT, active, forClick: false,
                 drawnRefWorldT0: null, out _, out MoveGateVerdict verdict);
             return verdict;
@@ -832,6 +903,21 @@ namespace Parsek
                         drawnRefWorldT0: drawn, out p, out v));
         }
 
+        /// <summary>
+        /// Frame F of a Real Spawn Control Warp that ends at an alarm: the clock goes to
+        /// <paramref name="stopUT"/> and the group is placed beside the ghost there, which goes on.
+        /// Same contract as <see cref="TryStartLeavesPlacementJump"/>.
+        /// </summary>
+        internal static bool TryStartAlarmStopPlacementJump(
+            Recording rec, double stopUT, Vessel active, FlightRecorder recorder,
+            Func<Vector3d?> drawnReference, out MoveGateVerdict verdict)
+        {
+            return TryStartPlacementJumpCore(rec, stopUT, recorder, drawnReference, out verdict,
+                (double t0, Vector3d? drawn, out PlacementPlan p, out MoveGateVerdict v) =>
+                    TryBuildAlarmStopPlacementPlan(rec, t0, stopUT, active, forClick: true,
+                        drawnRefWorldT0: drawn, out p, out v));
+        }
+
         private static bool TryStartPlacementJumpCore(
             Recording rec, double t1, FlightRecorder recorder, Func<Vector3d?> drawnReference,
             out MoveGateVerdict verdict, PlacementPlanBuilder buildPlan)
@@ -1083,7 +1169,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The reference in frame F+1 (plan 1.3 step 6). Leaves: its segment. Ready: the
+        /// The reference in frame F+1 (plan 1.3 step 6). Leaves and a stop at an alarm: its
+        /// segment at T1. Ready: the
         /// spawner's own terminal-orbit resolve at this UT, so the group is placed against the
         /// orbit the spawn will build (plan Step 2 item 1), logged against the click estimate.
         /// </summary>
@@ -1093,11 +1180,11 @@ namespace Parsek
         {
             rRef1 = Vector3d.zero;
             vRef1 = Vector3d.zero;
-            refBody = plan.Body;
+            refBody = plan.EndBody;
             reason = null;
             if (!plan.IsReady)
             {
-                if (TimeJumpReference.TryEvaluate(plan.Segment, plan.Body, placeUT, out rRef1, out vRef1))
+                if (TimeJumpReference.TryEvaluate(plan.EndSegment, plan.EndBody, placeUT, out rRef1, out vRef1))
                     return true;
                 reason = "reference-frame-degenerate";
                 return false;
@@ -1142,9 +1229,7 @@ namespace Parsek
         private static bool TryEvaluateReferenceAfterPlacement(
             PlacementPlan plan, double ut, out Vector3d r, out Vector3d v)
         {
-            if (plan.IsReady)
-                return TimeJumpReference.TryEvaluate(plan.EndSegment, plan.EndBody, ut, out r, out v);
-            return TimeJumpReference.TryEvaluate(plan.Segment, plan.Body, ut, out r, out v);
+            return TimeJumpReference.TryEvaluate(plan.EndSegment, plan.EndBody, ut, out r, out v);
         }
 
         /// <summary>
@@ -1249,7 +1334,7 @@ namespace Parsek
 
             TickReadySpawnCheck(plan, active, now, pendingUnpack);
 
-            if (!plan.IsReady && !plan.DepartureChecked && now >= plan.DepartureUT)
+            if (!plan.IsReady && !plan.StopsAtAlarm && !plan.DepartureChecked && now >= plan.DepartureUT)
             {
                 plan.DepartureChecked = true;
                 double refDistance = drawn.HasValue && active != null
@@ -1263,7 +1348,7 @@ namespace Parsek
             }
 
             bool timedOut = now > Math.Max(plan.DepartureUT, plan.PlaceUT) + PlacementWatchTimeoutSeconds;
-            bool referenceChecked = plan.IsReady ? plan.SpawnChecked : plan.DepartureChecked;
+            bool referenceChecked = IsReferenceChecked(plan);
             if ((pendingUnpack == 0 && referenceChecked) || timedOut)
             {
                 watchedPlacement = null;
@@ -1272,6 +1357,15 @@ namespace Parsek
                         "Placement watch complete: ref={0} ut={1:F2} reason={2} unpackPending={3}",
                         plan.RecordingId ?? "(null)", now, timedOut ? "timeout" : "done", pendingUnpack));
             }
+        }
+
+        /// <summary>Pure: the watched jump has nothing left to see of its reference. A stop at an
+        /// alarm has nothing from the start: the spawn or the departure belongs to a later Warp.</summary>
+        internal static bool IsReferenceChecked(PlacementPlan plan)
+        {
+            if (plan.StopsAtAlarm)
+                return true;
+            return plan.IsReady ? plan.SpawnChecked : plan.DepartureChecked;
         }
 
         /// <summary>

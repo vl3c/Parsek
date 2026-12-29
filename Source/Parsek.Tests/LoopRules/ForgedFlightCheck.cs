@@ -125,7 +125,7 @@ namespace Parsek.Tests.LoopRules
                         At("sample", p.ut, p.bodyName, world.SurfaceOffset(p.bodyName, p.latitude, p.longitude, p.altitude, p.ut), own);
                     if (s.referenceFrame != ReferenceFrame.Relative) continue;
                     // A probe it has just let go is still where the ship is.
-                    if (f.Committed.Exists(x => x.RecordingId == s.anchorRecordingId && x.VesselPersistentId == ForgeWriter.ProbePid))
+                    if (f.Committed.Exists(x => x.RecordingId == s.anchorRecordingId && ForgeWriter.IsProbe(x)))
                     {
                         foreach (TrajectoryPoint p in s.frames)
                             At("beside the probe", p.ut, s.bodyFixedFrames[0].bodyName,

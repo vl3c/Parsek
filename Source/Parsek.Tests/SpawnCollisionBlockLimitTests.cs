@@ -8,7 +8,6 @@ namespace Parsek.Tests
     /// Tests for the collision block limit (bug #110 fix):
     /// - <see cref="VesselSpawner.ShouldAbandonCollisionBlockedSpawn"/> pure method
     /// - <see cref="SpawnWarningUI.FormatChainStatus"/> walkback-exhausted variant
-    /// - <see cref="SpawnWarningUI.ComputeGhostLabelText"/> walkback-exhausted variant
     /// </summary>
     [Collection("Sequential")]
     public class SpawnCollisionBlockLimitTests : IDisposable
@@ -88,7 +87,7 @@ namespace Parsek.Tests
                 WalkbackExhausted = true
             };
 
-            string status = SpawnWarningUI.FormatChainStatus(chain, "TestVessel");
+            string status = SpawnWarningUI.FormatChainStatus(chain, "TestVessel", ParsekTimeFormat.PrintGameDate);
 
             // Operator ruling 2026-10-01: an exhausted chain-tip walkback keeps retrying.
             Assert.Equal("Spawn blocked -- spot occupied, appears when it clears", status);
@@ -110,7 +109,7 @@ namespace Parsek.Tests
                 WalkbackExhausted = false
             };
 
-            string status = SpawnWarningUI.FormatChainStatus(chain, "TestVessel");
+            string status = SpawnWarningUI.FormatChainStatus(chain, "TestVessel", ParsekTimeFormat.PrintGameDate);
 
             Assert.Contains("waiting for clearance", status);
             Assert.DoesNotContain("walkback exhausted", status);
@@ -130,49 +129,10 @@ namespace Parsek.Tests
                 WalkbackExhausted = true
             };
 
-            string status = SpawnWarningUI.FormatChainStatus(chain, "TestVessel");
+            string status = SpawnWarningUI.FormatChainStatus(chain, "TestVessel", ParsekTimeFormat.PrintGameDate);
 
-            Assert.Contains("spawns at UT=18500", status);
+            Assert.StartsWith("Ghost until ", status);
             Assert.DoesNotContain("walkback exhausted", status);
-        }
-
-        // ────────────────────────────────────────────────────────────
-        //  ComputeGhostLabelText — walkback exhausted
-        // ────────────────────────────────────────────────────────────
-
-        [Fact]
-        public void ComputeGhostLabelText_BlockedAndWalkbackExhausted_ShowsBlockedNotAbandoned()
-        {
-            string label = SpawnWarningUI.ComputeGhostLabelText(
-                "TestVessel", 18500.0, false, true, true);
-
-            // Operator ruling 2026-10-01: the spawn is still retrying, nothing is abandoned.
-            Assert.Equal("TestVessel\nGhost -- spawn blocked", label);
-            Assert.DoesNotContain("abandoned", label);
-            Assert.Contains(logLines, l => l.Contains("[SpawnWarning]")
-                && l.Contains("ComputeGhostLabelText")
-                && l.Contains("walkbackExhausted=True"));
-        }
-
-        [Fact]
-        public void ComputeGhostLabelText_BlockedNotExhausted_ShowsBlocked()
-        {
-            string label = SpawnWarningUI.ComputeGhostLabelText(
-                "TestVessel", 18500.0, false, true, false);
-
-            Assert.Contains("spawn blocked", label);
-            Assert.DoesNotContain("abandoned", label);
-        }
-
-        [Fact]
-        public void ComputeGhostLabelText_DefaultParam_BackwardCompatible()
-        {
-            // Existing callers without the isWalkbackExhausted param should still work
-            string label = SpawnWarningUI.ComputeGhostLabelText(
-                "TestVessel", 18500.0, false, true);
-
-            Assert.Contains("spawn blocked", label);
-            Assert.DoesNotContain("abandoned", label);
         }
 
         // ────────────────────────────────────────────────────────────

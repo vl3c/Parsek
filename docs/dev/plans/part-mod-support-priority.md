@@ -263,7 +263,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | The rest of Umbra Space Industries: Konstruction, MKS, Life Support, Alcubierre warp drive | 0.34M to 0.58M | READ 2026-12-28 (compatibility notes, "Umbra Space Industries"). BUILT and flown green 2026-12-29 on the owner's go: Konstruction (welds, arms, shipyard frames), the MKS habitat ring and tank, and ships built by Konstruction or Extraplanetary Launchpads (todos KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP and USI-KONSTRUCTION-AND-MKS, install `modded-usi`, lanes PP-147 to PP-150). MKS colonies are not covered; the warp drive advised against |
 | Losket (marks, no parts) | not looked up | DONE 2026-12-29 (todo LOSKET-MARKS-ON-REPLAYS, install `modded-realchute`, lane PP-151; how, and the limits: compatibility notes, "Losket"). |
 | RealPlume | 1.10M | BUILT 2026-12-28 (section 9) |
-| Resurfaced with Technicolor (shaders and a paint tool); ReStockPBR (alpha, not on CKAN); MirrorShields (one mirror part) | 0.24M / none / 0.09M | READ 2026-12-28 (compatibility notes, same names). No clash found. MirrorShields needs nothing. Technicolor paint, which ReStockPBR puts on most stock and ReStock parts, is missing on replays: owner's go 2026-12-28, after step 1 of Textures Unlimited (todo TECHNICOLOR-PAINT-ON-REPLAYS) |
+| Resurfaced with Technicolor (shaders and a paint tool); ReStockPBR (alpha, not on CKAN); MirrorShields (one mirror part) | 0.24M / none / 0.09M | READ 2026-12-28 (compatibility notes, same names). No clash found. MirrorShields needs nothing. Technicolor paint, which ReStockPBR puts on most stock and ReStock parts, shows on replays: owner's go 2026-12-28, DONE 2026-12-29, flown green in PP-113 and PP-114 (todo TECHNICOLOR-PAINT-ON-REPLAYS) |
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
 
 Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It works beside Parsek by
@@ -358,7 +358,7 @@ spawns keeps its paint.
      paints it on a throwaway copy of the part, once per look; the store keeps the materials and every
      ghost with that look shares them. The store knows no mod.
    - This mod's reader (`TexturesUnlimitedPaint`) goes BEFORE the B9PartSwitch and variant rules, because
-     the mod paints as the part loads. Technicolor's (todo TECHNICOLOR-PAINT-ON-REPLAYS) reads config only
+     the mod paints as the part loads. Technicolor's (`TechnicolorPaint`, `SharedCopy`) reads config only
      and goes AFTER them; a mesh on which those rules made a material for one ghost gets its values
      written there and stays out of the store. Losket's marks go on last.
    - The rules copy a shared material before they change it, so a stored one is never written on.

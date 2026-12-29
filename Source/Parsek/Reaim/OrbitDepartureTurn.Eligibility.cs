@@ -38,7 +38,7 @@ namespace Parsek.Reaim
         internal const string ReasonLaunchDataAfterExit = "launch-data-after-exit";
         /// <summary>A recording of the mission holds launch-side data drawn neither on an orbit nor on
         /// the ground (a Relative section with no body-fixed cover, an unrecorded coast).</summary>
-        internal const string ReasonPieceNotTurnable = OrbitArrivalTurn.ReasonPieceNotTurnable;
+        internal const string ReasonPieceNotTurnable = "piece-not-turnable";
         /// <summary>The same for a dropped stage, or one not drawn on this unit's clock.</summary>
         internal const string ReasonDebrisNotTurnable = OrbitArrivalTurn.ReasonDebrisNotTurnable;
         /// <summary>A member or dropped stage falls on past the loop's span: its separate falling

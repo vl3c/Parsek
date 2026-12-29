@@ -783,39 +783,6 @@ namespace Parsek
             return double.IsInfinity(min) ? 0.0 : min;
         }
 
-        // The mission's TIMING span in seconds = (max trimmed recorded end - min trimmed start) over
-        // the COMMITTED loop members, computed via the SAME
-        // MissionMemberWindows.ComputeTrimmedMemberWindows + ComputeTimingSpanEndUT the loop
-        // builder derives its span from - so the period cell's effective-cadence display matches
-        // the cadence actually running, including interval-level start/end trims.
-        // Returns 0 when no committed member is included (no overlap; cell shows the raw period).
-        private double MissionSpanSeconds(
-            MissionThroughLineView view, Mission mission, IReadOnlyList<Recording> committed)
-        {
-            if (view == null || committed == null)
-                return 0.0;
-            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, mission.TreeId);
-            if (tree == null)
-                return 0.0;
-
-            var windows = MissionMemberWindows.ComputeTrimmedMemberWindows(
-                view, GetCompositionRoots(tree), committed, mission.ExcludedIntervalKeys,
-                GetCountingIndex(committed), out _, out _);
-
-            double min = double.PositiveInfinity;
-            foreach (var w in windows.Values)
-                if (w.StartUT < min) min = w.StartUT;
-            double max = MissionMemberWindows.ComputeTimingSpanEndUT(windows, committed, out _);
-            if (double.IsInfinity(min) || double.IsInfinity(max))
-                return 0.0;
-            // A loop that leaves docked time out, or whole laps before its landing, repeats over the run it plays.
-            if (mission.LoopPlayback
-                && TryResolveMissionUnit(tree, committed, mission.ExcludedIntervalKeys, out GhostPlaybackLogic.LoopUnit unit)
-                && (GhostPlaybackLogic.CarriesStaticCuts(unit) || unit.LapsLeftOutSeconds > 0.0))
-                return GhostPlaybackLogic.PlayedSpanSeconds(unit);
-            return System.Math.Max(0.0, max - min);
-        }
-
         private readonly InputSnapshot missionOrderInputs = new InputSnapshot();
         private List<(Mission mission, int index)> missionOrder;
 

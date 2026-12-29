@@ -1249,7 +1249,7 @@ namespace Parsek
         /// hide/destroy block this check deliberately runs above.</para>
         ///
         /// <para><b>Not called from the self-overlap branch</b> (edge case 20): overlap instances
-        /// already accept reduced fidelity, and one ScreenMessage per staggered instance would be
+        /// already accept reduced fidelity, and one log line per staggered instance would be
         /// noise. Documented limitation, not an oversight.</para>
         /// </summary>
         private void TryEmitSeamMarker(

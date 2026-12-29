@@ -544,7 +544,30 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         # Conformal Decals, on modded-parts, and Starship Expansion Project need Shabby too.
-        self.assertEqual({"modded-avalanche.toml", "modded-parts.toml", "modded-starship.toml"}, holders)
+        # So do Deferred and Resurfaced.
+        self.assertEqual({"modded-avalanche.toml", "modded-parts.toml", "modded-pbr.toml",
+                          "modded-starship.toml"}, holders)
+
+    def test_the_restockpbr_pins_leave_the_second_harmony_out(self):
+        # Downloaded 2026-12-28 and 2026-12-29; Deferred hashes to CKAN's digest, ReStockPBR is not on CKAN.
+        want = {
+            "deferred": ("1.3.5.0", "2edeff1db6beee70b72d8a616e54f036bd49399867f908d0a575205b4f07365b"),
+            "resurfaced": ("1.3", "293badec52d4f8205fa8dab43f5b392c958e1eafb713af815e331a543be6d20b"),
+            "restockpbr": ("0.0.6", "e6166a3f70bbecff873fa3a6760f7f675b612e20c54d88eaa1ea048d0084f1be"),
+        }
+        for key, (version, sha) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha), (pin["version"], pin["sha256"]), key)
+            self.assertTrue(pin["downloadUrl"].startswith("https://github.com/"), key)
+        # Both zips carry a 0Harmony.dll in Technicolor's plugin folder, ReStockPBR's test builds beside it.
+        self.assertEqual(["ReStockPBR", "ReStockPlusPBR"], self.pins["restockpbr"]["gamedataFolders"])
+        taken = self.pins["resurfaced"]["gamedataFolders"]
+        self.assertEqual(["Technicolor/Plugins/Technicolor.dll"], [f for f in taken if "Plugins" in f])
+        self.assertNotIn("Technicolor", taken)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-pbr.toml"}, holders)
 
     def test_the_station_pack_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.

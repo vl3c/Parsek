@@ -65,7 +65,9 @@ namespace Parsek
         /// </summary>
         internal void DrawStandingGhost(int i, IPlaybackTrajectory traj, GhostPlaybackState state, double currentUT)
         {
-            if (positioner == null || !HasLoadedGhostVisuals(state))
+            if (positioner == null || state == null
+                || (!HasLoadedGhostVisuals(state)
+                    && !TryLoadGhostKeptPastEnd(i, traj, state, ReadStandingGhostDistances(i, traj, state))))
                 return;
             state.anchorRetiredThisFrame = false;
             PositionGhostAtRecordingEndpoint(i, traj, state);
@@ -90,11 +92,61 @@ namespace Parsek
                     + " ut=" + currentUT.ToString("F1", CultureInfo.InvariantCulture), 5.0);
         }
 
-        private bool IsStandingGhostTooFar(int i, IPlaybackTrajectory traj, GhostPlaybackState state)
+        /// <summary>
+        /// Registers a ghost with no model for a recording that is over: the ship waits there for its next flight,
+        /// but no ghost of it reached the end in this scene. Its distance is unknown until the first reading: the
+        /// field's own 0 would pass for near, and Watch would leave the player's ship with no check that it is safe.
+        /// </summary>
+        internal GhostPlaybackState KeepGhostWithoutModel(int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags flags)
+        {
+            GhostPlaybackState state = CreatePendingSpawnState(traj, traj.EndUT, PendingSpawnLifecycle.None, flags);
+            state.lastDistance = double.MaxValue;
+            ghostStates[i] = state;
+            return state;
+        }
+
+        /// <summary>
+        /// Is the model of a ghost kept past its end there, built now, as the ship was at its end, when
+        /// <paramref name="renderDistance"/> is within the render range? It stays hidden until the caller places it.
+        /// </summary>
+        internal bool TryLoadGhostKeptPastEnd(int i, IPlaybackTrajectory traj, GhostPlaybackState state, double renderDistance)
+        {
+            if (HasLoadedGhostVisuals(state))
+                return true;
+            if (positioner == null || state == null || double.IsNaN(renderDistance)
+                || positioner.ApplyZoneRendering(i, state, traj, renderDistance, traj.EndUT, lastFrameProtectedIndex).hiddenByZone
+                || !TryReserveSpawnSlot(i, "kept-past-end"))
+                return false;
+            if (LoadKeptGhostOverrideForTesting != null)
+                LoadKeptGhostOverrideForTesting(i, state);
+            else
+                EnsureGhostVisualsLoaded(i, traj, state, traj.EndUT, "near a ghost kept past its end");
+            if (!HasLoadedGhostVisuals(state))
+                return false;
+            ParsekLog.Info("Engine", string.Format(CultureInfo.InvariantCulture,
+                "Kept ghost built near the player: #{0} \"{1}\" id={2} endUT={3:F1} distance={4:F0}m",
+                i, traj.VesselName, traj.RecordingId ?? "(none)", traj.EndUT, renderDistance));
+            return true;
+        }
+
+        // Stands in for the model build of a kept ghost.
+        internal Action<int, GhostPlaybackState> LoadKeptGhostOverrideForTesting;
+
+        /// <summary>
+        /// Reads how far a standing ghost is from the player's ship and from the camera's anchor, with a model or
+        /// without: the Watch controls judge its range by the first. Returns the second.
+        /// </summary>
+        internal double ReadStandingGhostDistances(int i, IPlaybackTrajectory traj, GhostPlaybackState state)
         {
             double renderDistance = ResolvePlaybackDistance(i, traj, state, traj.EndUT, lastFrameActiveVesselPos);
             CachePlaybackDistances(state, ResolvePlaybackActiveVesselDistance(
                 i, traj, state, traj.EndUT, lastFrameActiveVesselPos), renderDistance);
+            return renderDistance;
+        }
+
+        private bool IsStandingGhostTooFar(int i, IPlaybackTrajectory traj, GhostPlaybackState state)
+        {
+            double renderDistance = ReadStandingGhostDistances(i, traj, state);
             ZoneRenderingResult zone = positioner.ApplyZoneRendering(
                 i, state, traj, renderDistance, traj.EndUT, lastFrameProtectedIndex);
             if (!zone.hiddenByZone)

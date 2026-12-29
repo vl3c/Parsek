@@ -674,9 +674,6 @@ namespace Parsek
                     return TransferResult(line, p);
                 case ProfilePhaseKind.Reentry:
                     return ReentryResult(p);
-                case ProfilePhaseKind.Docked:
-                    return p.Anchor != null && p.Anchor.OwnShipAbsorbed
-                        ? "own ship absorbed into the partner" : "partner absorbed";
                 case ProfilePhaseKind.SuborbitalHop:
                 case ProfilePhaseKind.Flight:
                 case ProfilePhaseKind.AtmosphericFlyby:
@@ -688,6 +685,9 @@ namespace Parsek
                     return double.IsNaN(p.DriveDistance) ? "" : ProfileLabels.Distance(p.DriveDistance) + " driven";
                 case ProfilePhaseKind.Unclassified:
                     return p.UnclassifiedReason ?? "";
+                // The label names the partner; which ship KSP kept is no news to the player
+                // (owner, 2026-12-29).
+                case ProfilePhaseKind.Docked:
                 case ProfilePhaseKind.Rendezvous:
                 case ProfilePhaseKind.SurfaceStay:
                 case ProfilePhaseKind.EvaSurface:
@@ -767,10 +767,6 @@ namespace Parsek
                     return double.IsNaN(e.SurfaceAltitude) ? "landed" : "landed " + ProfileLabels.Distance(e.SurfaceAltitude);
                 case ProfileEventKind.Splashdown:
                     return "splashed";
-                case ProfileEventKind.Docking:
-                    return e.Anchor != null && e.Anchor.OwnShipAbsorbed ? "own ship absorbed into the partner" : "partner absorbed";
-                case ProfileEventKind.Undocking:
-                    return "own ship resumes";
                 default:
                     return "";
             }

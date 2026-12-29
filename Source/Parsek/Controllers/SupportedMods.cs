@@ -228,6 +228,9 @@ namespace Parsek
                 Type(TexturesUnlimitedPaint.TextureSetType, "name", TexturesUnlimitedPaint.EnableMethod,
                     TexturesUnlimitedPaint.DefaultColoursField, TexturesUnlimitedPaint.MaterialsField),
                 Type(TexturesUnlimitedPaint.MaterialType, "mode")),
+            Mod("Technicolor", "Technicolor", Module(TechnicolorPaint.ModuleName),
+                Type(TechnicolorPaint.SavedZoneType, TechnicolorPaint.SavedNameKey, TechnicolorPaint.PrimaryKey,
+                    TechnicolorPaint.SecondaryKey)),
             Mod("TweakScale", "Scale", Module(GhostPartScaleFields.ModuleName,
                 // Rescaled saves the factor, the original mod the size and the default size.
                 GhostPartScaleFields.FactorKey + "|" + GhostPartScaleFields.SizeKey,

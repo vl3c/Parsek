@@ -699,7 +699,7 @@ namespace Parsek.InGameTests
         // ==================================================================
 
         [InGameTest(Category = Category,
-            Description = "The go-back rewind exit's two components against the live route event log and store: RouteEventLog.RetireFutureRouteActionsAtRewind retires post-cutoff route events in place, then the SHARED RouteRewindClassifier.ReconcileStoreAtRewind (the exact HandleRewindOnLoad call shape) dormants post-cutoff routes and reconciles kept ones from the surviving events")]
+            Description = "The go-back rewind exit's two components against the live route event log and store: RouteEventLog.RetireFutureRouteActionsAtRewind retires post-cutoff route events in place, then the SHARED RouteRewindClassifier.ReconcileStoreAtRewind (the exact HandleRewindOnLoad call shape) dormants post-cutoff routes, marks a running one to run again, and reconciles kept ones from the surviving events")]
         public void GoBackSeamComponents_RetireInPlace_ThenSharedStoreReconcile()
         {
             double liveUT = RequireLiveContext(requireScenario: false);
@@ -754,12 +754,15 @@ namespace Parsek.InGameTests
                     cutoffUT,
                     keptActions,
                     logTag: "Route",
-                    logPrefix: "InGameGoBackSeam");
+                    logPrefix: "InGameGoBackSeam",
+                    runningRoutesRunWhenBack: true);
 
                 InGameAssert.IsFalse(RouteStore.TryGetRoute(futureId, out _),
                     "Post-cutoff-created route stayed committed across the go-back reconcile");
                 InGameAssert.IsTrue(DormantContains(futureId),
                     "Post-cutoff-created route not dormanted by the go-back reconcile");
+                InGameAssert.IsTrue(futureRoute.RunsWhenBack,
+                    "A route that was running before the rewind is not marked to run again when it comes back");
 
                 Route kept;
                 InGameAssert.IsTrue(RouteStore.TryGetRoute(keptId, out kept),

@@ -13,16 +13,22 @@ namespace Parsek.Display
         internal List<OrbitSegment> Transfer;
         internal string TransferBody;
         internal List<OrbitSegment> Coasts;
+        // The launch's own path between the planets of a tour, and whose it is.
+        internal ILaunchPath Path;
+        internal string RecordingId;
 
-        internal bool Any => Transfer != null || Coasts != null;
+        internal bool Any => Transfer != null || Coasts != null || Path != null;
 
-        /// <summary>True when one of them flies the leg (<see cref="IsLegSupersededByReaimedConic"/>). Pure.</summary>
+        /// <summary>True when one of them flies the leg (<see cref="IsLegSupersededByReaimedConic"/>), or the launch is
+        /// on its own way between two planets there (<see cref="ILaunchPath.FliesAnArcAt"/>): a burn at a planet the
+        /// launch no longer passes by was recorded far from the ship, whatever body it was recorded at. Pure.</summary>
         internal bool Supersedes(
             List<OrbitSegment> recorded, string legBodyName, double legStartUT, double legEndUT)
             => IsLegSupersededByReaimedConic(
                     Transfer, recorded, TransferBody, legBodyName, legStartUT, legEndUT)
                 || (Coasts != null && IsLegSupersededByReaimedConic(
-                    Coasts, recorded, legBodyName, legBodyName, legStartUT, legEndUT));
+                    Coasts, recorded, legBodyName, legBodyName, legStartUT, legEndUT))
+                || (Path != null && Path.FliesAnArcAt(RecordingId, 0.5 * (legStartUT + legEndUT)));
 
         /// <summary>
         /// PURE (todo LOOP-SUN-LEG-DRAWN-OFF-PATH): is this recorded non-orbital leg replaced by a

@@ -104,18 +104,24 @@ namespace Parsek.Logistics
         /// <param name="kind">The evaluator's failure kind, as recorded on the hold.</param>
         /// <param name="detail">The evaluator's raw reason token, as recorded on the hold.</param>
         /// <param name="shortfall">The recorded resource shortfall (0 when none was measured).</param>
+        /// <param name="closedTank">The closed tank that explains the hold, which its clause then
+        /// names, or null for the hold's own clause.</param>
         internal static string BuildBlockedMessage(
             string routeName,
             string routeId,
             RouteDispatchEvaluator.EligibilityFailureKind kind,
             string detail,
-            double shortfall)
+            double shortfall,
+            RouteClosedTank? closedTank = null)
         {
             // DescribeHold returns null ONLY for the None kind, which the blocked
             // branch cannot produce (a blocked cycle always carries a failure kind);
             // the null-coalesce is the belt-and-braces path so the toast never reads
             // "did not run: ." if a future kind slips through as None.
-            string why = LogisticsHoldPresentation.DescribeHold(kind, detail, shortfall)
+            string why = (closedTank.HasValue
+                    ? LogisticsHoldPresentation.DescribeClosedTank(kind, detail, closedTank.Value, compact: false)
+                    : null)
+                ?? LogisticsHoldPresentation.DescribeHold(kind, detail, shortfall)
                 ?? LogisticsHoldClauses.SendOnceNotEligible;
             return "Send: route '" + DisplayName(routeName, routeId) + "' did not run - "
                 + why + " - route is now Paused";

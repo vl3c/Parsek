@@ -35,21 +35,21 @@ namespace Parsek
         // ---- T1.5 tooltip texts (one place, so the UI and the tests read the same string) ----
 
         /// <summary>
-        /// The include checkbox. This is the F2 fix: the checkbox writes the mission's LOOP-UNIT
-        /// membership (Mission.ExcludedIntervalKeys) and does NOT hide a ghost, which is what
-        /// every player assumes it does.
+        /// The include checkbox. This is the F2 fix: the checkbox writes the mission's own
+        /// selection (Mission.ExcludedIntervalKeys), which its loop, its Log and its Profile
+        /// read; it does NOT hide the first run's ghost, which is what every player assumes it
+        /// does. Wording: owner, 2026-12-29.
         /// </summary>
         internal const string IncludeCheckboxTooltip =
-            "Include this segment in the mission's loop unit. Does not hide the ghost - " +
-            "playback is controlled per recording (Recordings tab).";
+            "Part of this mission's loop, Log and Profile. Its first flight still plays.";
 
         /// <summary>
         /// The T2.2 per-vessel include checkbox: expands to the vessel's own explicit interval
         /// keys (loop-unit membership, no cascade onto separated children, no ghost hiding).
         /// </summary>
         internal const string VesselIncludeCheckboxTooltip =
-            "Include this vessel's segments in the mission's loop unit. A partly-included " +
-            "vessel is completed first; click again to exclude it all. Does not hide the ghost.";
+            IncludeCheckboxTooltip + " A partly-included vessel is completed first; click " +
+            "again to exclude it all.";
 
         /// <summary>
         /// The chapter header row's tri-state include toggle - the only tri-state control in
@@ -59,9 +59,8 @@ namespace Parsek
         /// click, because the marker is the only way the mixed state shows.
         /// </summary>
         internal const string ChapterIncludeCheckboxTooltip =
-            "Include this chapter's segments in the mission's loop unit; [~] means only some " +
-            "are. One click drops the whole chapter, the next brings all of it back. Does not " +
-            "hide the ghost.";
+            "Part of this mission's loop, Log and Profile; [~] means only some of it is. One " +
+            "click drops the whole chapter, the next brings all of it back. Its first flight still plays.";
 
         /// <summary>
         /// The ship row's rename hint (owner ruling 2026-12-04): double-clicking one of the
@@ -123,9 +122,10 @@ namespace Parsek
         internal const string ProfileButtonTooltip =
             "The mission's phases: orbits, burns, transfers, landings, docking and EVA, with the numbers.";
 
+        // The loop's rule for missions that share a flight is told when it happens, by
+        // BuildLoopMovedScreenMessage (owner, 2026-12-29).
         internal const string LoopToggleTooltip =
-            "Loop this mission as one unit. At most one looping mission per recording tree - " +
-            "enabling this clears the loop on any mission that shares its recordings.";
+            "Fly this mission again and again as a ghost. It costs nothing and earns nothing.";
 
         // The mission's collapse caret (line 2 of the Missions tab's # column, under the index):
         // the house expand-caret glyphs, down while the mission's vessel rows show and right
@@ -158,13 +158,21 @@ namespace Parsek
         internal const string MissionSummaryTooltip =
             "Mission span, duration, vessel and crew counts, how it ended, and the next launch.";
 
-        // The four loop-period cell states (T1.5): one line naming the state the cell is in.
+        // The loop-period cell's states (T1.5): one line naming the state the cell is in.
         internal const string PeriodTooltipLoopOff =
             "Loop off - the stored period is shown but nothing relaunches.";
+        internal const string PeriodTooltipAutoLoopOff =
+            "Loop off - on auto, one ship will fly after the other.";
+        // {0} is the time between two launches. Auto and the 10 s a mission is made with ask for no
+        // copies, so neither reads Settings > Looping: that is for loops of single recordings.
         internal const string PeriodTooltipAuto =
-            "Auto period - inherited from Settings > Looping.";
-        internal const string PeriodTooltipClamped =
-            "Period raised to fit the overlap cap - the mission is longer than the period you asked for.";
+            "Auto: one ship flies after the other, a launch about every {0}.";
+        internal const string PeriodTooltipNotSet =
+            "No period set: one ship flies after the other, a launch about every {0}.";
+        internal const string PeriodTooltipCapped =
+            "A launch every {0}, not the shorter period you set: at most {1} ships of a loop fly at once.";
+        internal const string PeriodTooltipLinesUp =
+            "A launch about every {0}, not the period you set: each waits until the flight lines up again.";
         internal const string PeriodTooltipLocked =
             "Period locked to the launch / transfer window - set by physics, not editable.";
 
@@ -943,24 +951,64 @@ namespace Parsek
 
         // ===================== T1.5 - the state tooltips =====================
 
+        /// <summary>What the editable loop-period cell shows.</summary>
+        internal enum LoopPeriodState
+        {
+            /// <summary>Nothing launches: the period the player set, for later.</summary>
+            LoopOff,
+            /// <summary>The period the player set, which is the one flown.</summary>
+            AsSet,
+            /// <summary>The time between two launches of a loop whose period nobody set.</summary>
+            OneAfterOther,
+            /// <summary>The flown time, longer than the set one: more ships than allowed would be up at once.</summary>
+            Capped,
+            /// <summary>The flown time, not the set one: each launch waits for its place.</summary>
+            LinesUp,
+        }
+
         /// <summary>
-        /// The one-line state name for the loop-period cell (T1.5): which of its states the
-        /// player is looking at. Pure.
-        /// <para>The <c>locked</c> parameter is gone (2026-09-11): the only production call
-        /// site passed literal <c>false</c>, so the <see cref="PeriodTooltipLocked"/> branch
-        /// here could never fire. That constant is NOT dead - a route-owned mission's
-        /// period renders as the label "locked" carrying it directly
-        /// (<c>UI/MissionsWindowUI.cs:4046</c>), which is a different control from the
-        /// unit button this tooltip is attached to.</para>
+        /// Which one it is, from the time between two launches the countdown beside it counts
+        /// (<paramref name="flownSeconds"/>, NaN with no launch known). Pure.
         /// </summary>
-        internal static string BuildPeriodStateTooltip(
-            bool loopEnabled, bool auto, bool raisedByOverlapCap)
+        internal static LoopPeriodState ResolveLoopPeriodState(
+            bool loopEnabled, bool nobodySetIt, double setSeconds, double flownSeconds, bool overlapsItself)
         {
             if (!loopEnabled)
-                return PeriodTooltipLoopOff;
-            if (raisedByOverlapCap)
-                return PeriodTooltipClamped;
-            return auto ? PeriodTooltipAuto : null;
+                return LoopPeriodState.LoopOff;
+            if (double.IsNaN(flownSeconds) || double.IsInfinity(flownSeconds) || flownSeconds <= 0.0)
+                return LoopPeriodState.AsSet;
+            if (nobodySetIt && !overlapsItself)
+                return LoopPeriodState.OneAfterOther;
+            if (!nobodySetIt && System.Math.Abs(flownSeconds - setSeconds) < 0.5)
+                return LoopPeriodState.AsSet;
+            return overlapsItself ? LoopPeriodState.Capped : LoopPeriodState.LinesUp;
+        }
+
+        /// <summary>True when the player set a period and another one is flown (the cell's amber). Pure.</summary>
+        internal static bool IsNotThePeriodSet(LoopPeriodState state)
+            => state == LoopPeriodState.Capped || state == LoopPeriodState.LinesUp;
+
+        /// <summary>True when the cell shows the flown time, not the period the player set. Pure.</summary>
+        internal static bool ShowsTheFlownTime(LoopPeriodState state)
+            => state == LoopPeriodState.OneAfterOther || IsNotThePeriodSet(state);
+
+        /// <summary>The hover of the cell's unit button: what the period beside it is, with the flown time
+        /// spelled out (<paramref name="flownText"/>); null for the one the player set. Pure.</summary>
+        internal static string BuildPeriodStateTooltip(LoopPeriodState state, bool auto, string flownText)
+        {
+            switch (state)
+            {
+                case LoopPeriodState.LoopOff:
+                    return auto ? PeriodTooltipAutoLoopOff : PeriodTooltipLoopOff;
+                case LoopPeriodState.OneAfterOther:
+                    return string.Format(auto ? PeriodTooltipAuto : PeriodTooltipNotSet, flownText);
+                case LoopPeriodState.Capped:
+                    return string.Format(PeriodTooltipCapped, flownText, GhostPlayback.MaxOverlapMissionInstances);
+                case LoopPeriodState.LinesUp:
+                    return string.Format(PeriodTooltipLinesUp, flownText);
+                default:
+                    return null;
+            }
         }
 
         /// <summary>
@@ -1121,7 +1169,8 @@ namespace Parsek
 
         /// <summary>
         /// The screen message for a loop that MOVED: enabling one mission's loop cleared the loop
-        /// on the missions named in <paramref name="clearedNames"/> (one loop per recording tree).
+        /// on the missions named in <paramref name="clearedNames"/>, which share a flight with it
+        /// (one loop per recording tree, <c>MissionStore.ClearLoopsConflictingWith</c>).
         /// Returns null when nothing was cleared, so the caller posts nothing. Pure.
         /// <para><see cref="ParsekLog.ScreenMessage"/> prefixes "[Parsek] ", so the text starts
         /// with the outcome.</para>
@@ -1133,15 +1182,15 @@ namespace Parsek
                 return null;
             string winner = string.IsNullOrEmpty(winnerName) ? "(mission)" : winnerName;
             var sb = new StringBuilder();
-            sb.Append("Loop moved to '").Append(winner).Append("' - one loop per recording tree (");
+            sb.Append("Loop moved to '").Append(winner).Append("'. It shares a flight with ");
             for (int i = 0; i < clearedNames.Count; i++)
             {
                 if (i > 0)
-                    sb.Append(", ");
+                    sb.Append(i == clearedNames.Count - 1 ? " and " : ", ");
                 string name = string.IsNullOrEmpty(clearedNames[i]) ? "(mission)" : clearedNames[i];
                 sb.Append('\'').Append(name).Append('\'');
             }
-            sb.Append(" unlooped)");
+            sb.Append(", so only one of them can loop.");
             return sb.ToString();
         }
     }

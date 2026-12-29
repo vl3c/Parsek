@@ -114,9 +114,10 @@ namespace Parsek.UI.Gallery
 
             into.Add(Roster(
                 "kerbals.roster.all-statuses",
-                "The overview: all six roster statuses in one table, which is the picture a "
+                "The overview: all seven roster statuses in one table, which is the picture a "
                 + "reviewer judging the status column needs.",
-                new[] { "RosterStatus.Lost", "RosterStatus.Retired", "RosterStatus.Reserved",
+                new[] { "RosterStatus.Lost", "RosterStatus.Dismissed",
+                        "RosterStatus.Retired", "RosterStatus.Reserved",
                         "RosterStatus.StandIn", "RosterStatus.Assigned",
                         "RosterStatus.Available" },
                 BuildAllStatusRoster));
@@ -205,6 +206,8 @@ namespace Parsek.UI.Gallery
             internal readonly Dictionary<string, KerbalsModule.KerbalReservation> reservations =
                 new Dictionary<string, KerbalsModule.KerbalReservation>(StringComparer.Ordinal);
             internal readonly List<string> retired = new List<string>();
+            internal readonly Dictionary<string, KerbalsModule.TimelineDismissal> dismissals =
+                new Dictionary<string, KerbalsModule.TimelineDismissal>(StringComparer.Ordinal);
             internal readonly List<KerbalsWindowUI.CrewEndStateEntry> endStates =
                 new List<KerbalsWindowUI.CrewEndStateEntry>();
             internal readonly Dictionary<string, string> missionNames =
@@ -247,6 +250,12 @@ namespace Parsek.UI.Gallery
                     ReservedUntilUT = untilUT,
                     IsPermanent = permanent,
                 };
+                return this;
+            }
+
+            internal RosterInputs DismissAt(string name, double dismissalUT)
+            {
+                dismissals[name] = new KerbalsModule.TimelineDismissal { UT = dismissalUT };
                 return this;
             }
 
@@ -306,7 +315,8 @@ namespace Parsek.UI.Gallery
 
                 KerbalsPresentation.RosterRowSet rows = KerbalsPresentation.BuildRosterRows(
                     roster, slots, reservations, retired, flights, activeIndexOf,
-                    KerbalsWindowUI.FormatRowDate);
+                    KerbalsWindowUI.FormatRowDate, dismissalOf: name =>
+                        dismissals.ContainsKey(name) ? dismissals[name] : (KerbalsModule.TimelineDismissal?)null);
 
                 return new KerbalsWindowUI.KerbalsViewModel
                 {
@@ -436,6 +446,9 @@ namespace Parsek.UI.Gallery
                 // Retired: a displaced stand-in whose owner came back.
                 .Kerbal("Dilbert Kerman", "Pilot")
                 .Retire("Dilbert Kerman")
+                // Dismissed: free now, and dismissed later on the timeline.
+                .Kerbal("Hadgan Kerman", "Engineer")
+                .DismissAt("Hadgan Kerman", 2_600_000.0)
                 // Lost: a permanently gone owner of a second slot.
                 .Slot("Gene Kerman", "Engineer", ownerGone: true)
                 .Reserve("Gene Kerman", double.PositiveInfinity, permanent: true)

@@ -25,11 +25,13 @@ namespace Parsek.Tests.Logistics
             ParsekLog.SuppressLogging = false;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             RouteStore.ResetForTesting();
+            RecordingStore.ResetForTesting();
         }
 
         public void Dispose()
         {
             RouteStore.ResetForTesting();
+            RecordingStore.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -261,8 +263,8 @@ namespace Parsek.Tests.Logistics
                 RouteAnalysisResult cut = Whole(tree);
                 if (trimmed.TrimRefusalReason == RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing)
                 {
-                    // A trimmed route may not end at a stop that only gives.
-                    Assert.Null(Assert.Single(cut.Stops).ResourceDeliveryManifest);
+                    // Neither may end at a stop that only gives.
+                    Assert.Equal(RouteAnalysisStatus.LastStopOnlyLoads, cut.Status);
                     continue;
                 }
                 Assert.Equal(cut.Status, trimmed.Status);
@@ -270,6 +272,115 @@ namespace Parsek.Tests.Logistics
                 for (int i = 0; i < cut.Stops.Count; i++)
                     Assert.Equal(cut.Stops[i].ResourceDeliveryManifest, trimmed.Stops[i].ResourceDeliveryManifest);
             }
+        }
+
+        // ----------------------------------------------------------------- a last stop that only loads
+
+        // catches (owner, 2026-12-29): a flight that only took cargo offered as a route, which
+        // would empty the depot every run and give nothing back.
+        [Fact]
+        public void OnlyTookCargo_IsNotOffered()
+        {
+            RecordingTree tree = LongFlight(1, k => false);
+            Sweep(new RouteTrimService.TrimOfferCache(RouteTrimService.SearchOffer), 1, new[] { tree },
+                out List<RouteCandidate> candidates, out List<RouteNearMiss> nearMisses);
+            Assert.Empty(candidates);
+            RouteNearMiss refused = Assert.Single(nearMisses);
+            Assert.Same(tree, refused.Tree);
+            Assert.Equal(RouteAnalysisStatus.LastStopOnlyLoads, refused.Status);
+            Assert.Equal("At its last stop this flight only took cargo aboard. "
+                + "A route must end at a stop that receives cargo.",
+                LogisticsRejectPresentation.DescribeNearMiss(refused.Status, refused.NotFinished, refused.RejectDetail));
+            Assert.Equal("Last stop received no cargo",
+                LogisticsNearMissPresentation.ShortReason(refused.Status, refused.NotFinished));
+            Assert.Contains(logLines, l => l.Contains("DeriveCandidates:") && l.Contains("lastStopOnlyLoads=1"));
+            // The announcement after the commit reads the same list.
+            Assert.Empty(RouteCandidateFinder.DeriveCandidates(new[] { tree }, new List<Route>()));
+
+            RouteAnalysisEngine.AnalyzeTree(tree);
+            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("the last stop only loads")
+                && l.Contains("window=w-1"));
+        }
+
+        // catches (owner, 2026-12-29): the whole flight offered though its last stop only loads,
+        // or nothing offered of it.
+        [Fact]
+        public void LastStopOnlyLoads_IsOfferedUpToTheLastDelivery()
+        {
+            RecordingTree tree = RouteTrimTests.BuildKscShuttleTree(
+                thirdStop: true, thirdWindow: RouteTrimTests.PickupOnlyAtC());
+            Sweep(new RouteTrimService.TrimOfferCache(RouteTrimService.SearchOffer), 1, new[] { tree },
+                out List<RouteCandidate> candidates, out List<RouteNearMiss> nearMisses);
+            RouteCandidate offer = Assert.Single(candidates);
+            Assert.Empty(nearMisses);
+            Assert.Equal("start=Default end=w-a", RouteTrimChoice.Describe(offer.OfferedTrim));
+            Assert.Equal(30.0, Ore(offer.Analysis.Stops[offer.Analysis.Stops.Count - 1].ResourceDeliveryManifest), 6);
+
+            // The Create Route window: the legs up to A ticked, and why the last one is refused.
+            RouteTrimSectionSet set = RouteTrimService.BuildSections(tree, Whole(tree), offer.OfferedTrim);
+            Assert.Equal(new[] { "w-b", "w-a" }, set.Rows.Where(row => row.Ticked).Select(row => row.WindowId));
+            bool[] all = set.Rows.Select(row => !row.AlwaysExcluded && row.Kind != Rows.DockedStop).ToArray();
+            RouteTrimSelection whole = RouteTrimService.SelectionToChoice(set.Rows, all);
+            Assert.True(RouteTrimChoice.IsDefaultChoice(whole.Choice));
+            RouteTrimPreview refused = RouteTrimService.Preview(tree, whole.Choice);
+            Assert.False(refused.Eligible);
+            Assert.Equal("A route must end at a stop that receives cargo.", refused.Sentence);
+        }
+
+        // catches (owner, 2026-12-29): a route made before the rule offered a second time, not
+        // readable in its Trim window, or given back whole once the player cut it.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void StoredRoute_WhoseLastStopOnlyLoads_StaysAsItWasMade(bool deliversEarlier)
+        {
+            RecordingTree tree = deliversEarlier
+                ? RouteTrimTests.BuildKscShuttleTree(thirdStop: true, thirdWindow: RouteTrimTests.PickupOnlyAtC())
+                : LongFlight(1, k => false);
+            RouteAnalysisResult whole = RouteAnalysisEngine.AnalyzeTree(
+                tree, RouteAnalysisLogMode.Quiet, storedWhole: true);
+            Assert.True(whole.IsEligible);
+            var node = new ConfigNode("ROUTE");
+            RouteBuilder.BuildRoute(whole, tree, RouteTrimTests.Inputs(), Game.Modes.SANDBOX,
+                initialStatus: RouteStatus.Paused, allowIntervalBelowTransit: true).Route.SerializeInto(node);
+            Route route = Route.DeserializeFrom(node);
+            int stops = route.Stops.Count;
+            Assert.Null(route.Stops[stops - 1].DeliveryManifest);
+
+            Sweep(new RouteTrimService.TrimOfferCache(RouteTrimService.SearchOffer), 1, new[] { tree },
+                out List<RouteCandidate> candidates, out List<RouteNearMiss> nearMisses, new[] { route });
+            Assert.Empty(candidates);
+            Assert.Empty(nearMisses);
+
+            RecordingStore.AddCommittedTreeForTesting(tree);
+            RouteTrimSectionSet set = RouteTrimService.BuildSections(route);
+            Assert.True(set.Rows[set.Rows.Count - 2].CanEndHere, set.Rows[set.Rows.Count - 2].EndRefusal);
+            RouteTrimPreview now = RouteTrimService.Preview(tree, null, storedWhole: true);
+            Assert.True(now.Eligible, now.RefusalDetail);
+            Assert.Equal(stops, now.Stops.Count);
+
+            var ctx = new RouteTrimApplyContext { Tree = tree, CurrentUT = 5000.0 };
+            Assert.True(RouteTrimService.Apply(route, null, ctx).Applied);
+            Assert.Equal(stops, route.Stops.Count);
+            if (!deliversEarlier)
+                return;
+            Assert.True(RouteTrimService.Apply(route, RouteTrimTests.EndAt("w-a"), ctx).Applied);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing,
+                RouteTrimService.Apply(route, null, ctx).RefusalDetail);
+        }
+
+        // The controls: load then deliver, and mine then deliver, are offered whole.
+        [Theory]
+        [InlineData("load-then-deliver")]
+        [InlineData("mine-then-deliver")]
+        public void LastStopReceivesCargo_IsOfferedWhole(string flight)
+        {
+            RecordingTree tree = flight == "load-then-deliver"
+                ? LongFlight(2, k => false)
+                : RouteHarvestStartTests.BuildMinedDeliveryTree();
+            Sweep(new RouteTrimService.TrimOfferCache(RouteTrimService.SearchOffer), 1, new[] { tree },
+                out List<RouteCandidate> candidates, out _);
+            Assert.Null(Assert.Single(candidates).OfferedTrim);
         }
 
         // ----------------------------------------------------------------- cost
@@ -354,7 +465,7 @@ namespace Parsek.Tests.Logistics
             Sweep(cache, 3, new[] { blocker, reloaded }, out found, out _);
             Assert.Empty(found);
 
-            Sweep(cache, 3, new RecordingTree[] { LongFlight(1, k => false) }, out _, out _);
+            Sweep(cache, 3, new RecordingTree[] { LongFlight(2, k => false) }, out _, out _);
             Assert.Equal(0, cache.Count);
         }
 

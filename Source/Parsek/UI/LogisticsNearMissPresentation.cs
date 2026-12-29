@@ -96,6 +96,7 @@ namespace Parsek
                 case RouteAnalysisStatus.FlowDoesNotClose: return "Cargo does not add up";
                 case RouteAnalysisStatus.MidRecordingStartTrimUnsupported: return "Starts between two docks";
                 case RouteAnalysisStatus.UnsupportedConnectionKind: return "Unsupported connection type";
+                case RouteAnalysisStatus.LastStopOnlyLoads: return "Last stop received no cargo";
                 default: return "Not eligible";
             }
         }

@@ -310,8 +310,8 @@ namespace Parsek.Tests
             Stands(Base, 700.0);
             RouteStationOrbitGate.ObserveHold(route, "r-backing");
             RouteStationOrbitGate.ObserveHold(route, "r-backing");
-            Assert.Equal(new[] { "Supply route Mun Run paused: Mun Base was moved away from its place on this route."
-                + " Put it back within 100 m of it to resume deliveries." }, messages);
+            Assert.Equal(new[] { "Supply route Mun Run paused: Mun Base was moved away from its place on this route"
+                + " (700 m away). Put it back within 100 m of it to resume deliveries." }, messages);
             messages.Clear();
             clock += StationLoopCancel.MinMessageSpacingSeconds;
             Stands(Base, 40.0);

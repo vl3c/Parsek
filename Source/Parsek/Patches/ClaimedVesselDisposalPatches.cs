@@ -43,7 +43,8 @@ namespace Parsek.Patches
         /// <summary>
         /// Greys the Tracking Station's Recover / Delete for the selected vessel when a
         /// committed future flight holds it, with the reason on their tooltips; takes the reason
-        /// off again otherwise (stock's own enable logic is left alone).
+        /// off again otherwise (stock's own enable logic is left alone). Fly alone is also greyed
+        /// for a ship the live Re-Fly refuses to switch to (<see cref="ReFlyFlyReason"/>).
         /// </summary>
         internal static void ApplyTrackingStationButtons(SpaceTracking tracking, string site)
         {
@@ -74,9 +75,25 @@ namespace Parsek.Patches
                     ClaimedVesselDisposalGate.LogBlocked("Tracking Station Fly (greyed)",
                         selected.persistentId, selected.vesselName, claiming);
             }
-            StockUiReasonTooltip.Sync(tracking.FlyButton, held, why, tracking, Surface + " Fly");
+            string flyWhy = held ? why : ReFlyFlyReason(selected, ReFlySwitchGate.PathTrackingStationFly);
+            if (flyWhy != null) Grey(tracking.FlyButton);
+            StockUiReasonTooltip.Sync(tracking.FlyButton, flyWhy != null, flyWhy, tracking, Surface + " Fly");
             StockUiReasonTooltip.Sync(tracking.RecoverButton, held, why, tracking, Surface + " Recover");
             StockUiReasonTooltip.Sync(tracking.DeleteButton, held, why, tracking, Surface + " Delete");
+        }
+
+        /// <summary>
+        /// Why a stock Fly outside flight is greyed during a Re-Fly (rewind design 6.11,
+        /// "Switching during a session"), null when it stays live. A session is met outside
+        /// flight when a save written during it is loaded cold: the load keeps a valid marker.
+        /// The click-blocks are the <c>FlyVessel</c> prefixes in <see cref="GhostTrackingFlyPatch"/>
+        /// and <see cref="KscVesselMarkerFlyPatch"/>, on the same gate and path. A ghost map
+        /// vessel's Fly has its own block.
+        /// </summary>
+        private static string ReFlyFlyReason(Vessel v, string path)
+        {
+            if (v == null || GhostMapPresence.IsGhostMapVessel(v.persistentId)) return null;
+            return ReFlySwitchGate.GreyReason(v.persistentId, path);
         }
 
         /// <summary>
@@ -150,7 +167,14 @@ namespace Parsek.Patches
                 if (__result == null || v == null) return;
                 if (ParsekGameModeGate.CheckInert("KscMarkerCreatePostfix")) return;
                 if (!ClaimedVesselDisposalGate.IsHeldLive(v, "KSC marker", out GhostChain claiming))
+                {
+                    string reFly = ReFlyFlyReason(v, ReFlySwitchGate.PathKscMarkerFly);
+                    Button refused = reFly != null ? ReadMarkerButton(__result, "FlyButton") : null;
+                    if (refused == null) return;
+                    refused.interactable = false;
+                    StockUiReasonTooltip.Sync(refused, true, reFly, __result, Surface + " KSC Fly");
                     return;
+                }
                 string why = ClaimedVesselDisposalGate.HoldSentence(claiming);
                 // Stock greys neither in Create for a held vessel; it greys Recover only in a
                 // mission that forbids recovery, and never touches Fly.
