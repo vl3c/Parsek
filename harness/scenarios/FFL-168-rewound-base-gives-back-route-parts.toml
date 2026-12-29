@@ -122,8 +122,9 @@ pairs = [
   { reference = "ffl168-before",    candidate = "ffl168-back" },
   { reference = "ffl168-delivered", candidate = "ffl168-again" },
 ]
-# Rovers A, B and C with one fuel and three kinds of stored part each, and the one route.
-minCompared = { vessels = 3, "vessels.resources" = 3, "vessels.storedParts" = 9, routes = 1 }
+# Rovers A, B and C with one fuel and three kinds of stored part each, and the one route. After
+# a run B holds only the science kit of its three kinds, so the second pair has 7, not 9.
+minCompared = { vessels = 3, "vessels.resources" = 3, "vessels.storedParts" = 7, routes = 1 }
 
 [expectations.logContracts]
 required = [

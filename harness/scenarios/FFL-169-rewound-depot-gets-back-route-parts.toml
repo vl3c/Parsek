@@ -20,7 +20,7 @@ tier = "operator"
 #
 # B'S ROOT PART. Cargo is put back into a ship only when the route names that ship for certain,
 # by a launch id or by its root part, never by the craft-baked persistentId alone. This host is
-# older than 1.0 and its dock windows name no root part, so `windowRootParts` writes the key a
+# older than 1.0 and its dock windows name no root part, so `windowRootParts` writes the keys a
 # recording of today has (harness/README.md). A needs none: the look the Logistics window takes
 # binds A's end to its own ids (IR-15), and finds nothing to change at B.
 #
@@ -35,7 +35,7 @@ tags = ["FFL-169", "logistics", "route", "multi-stop", "stored-parts", "rewind-t
 saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
 injectedRecordings = "none"
 craft              = []
-# The key a dock recorded since 1.0 has: which ship B is, by its root part (header).
+# What a dock recorded since 1.0 has: which ship B is, by its root part (header).
 windowRootParts    = [90564594]
 
 [driver]
@@ -110,8 +110,9 @@ pairs = [
   { reference = "ffl169-before",    candidate = "ffl169-back" },
   { reference = "ffl169-delivered", candidate = "ffl169-again" },
 ]
-# Rovers A, B and C with one fuel and three kinds of stored part each, and the one route.
-minCompared = { vessels = 3, "vessels.resources" = 3, "vessels.storedParts" = 9, routes = 1 }
+# Rovers A, B and C with one fuel and three kinds of stored part each, and the one route. After
+# a run B holds only the science kit of its three kinds, so the second pair has 7, not 9.
+minCompared = { vessels = 3, "vessels.resources" = 3, "vessels.storedParts" = 7, routes = 1 }
 
 [expectations.logContracts]
 required = [

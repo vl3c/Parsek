@@ -1080,14 +1080,14 @@ def apply_part_pose(text: str, entries: Sequence[Dict]) -> Tuple[str, List[str]]
 # ---------------------------------------------------------------------------
 
 # WHY IT EXISTS. Every dock window recorded since 1.0 names the root part of the vessel
-# it docked with (`endpointRootPartUId`), and a route's stop takes it from there. The
-# hosts recorded before 1.0 have windows without it, so their stops know a base by its
+# it docked with twice: `endpointRootPartUId` on the window, and `rootPartUId` in its
+# ENDPOINT_AT_DOCK node, which a route's stop is copied from. The hosts recorded before 1.0 have windows without it, so their stops know a base by its
 # persistentId alone. Parsek takes a route's cargo back out of a returning ship only when
 # the stop names that ship for certain (`ChainTipRouteCargo.IsPositiveEndpointMatch`: a
 # launch id or a root part id, never a bare persistentId), so on such a host the rule
 # cannot be flown (FFL-169). For each named pid, every window that docked with it gets the
-# root part `uid` of the one FLIGHTSTATE vessel with that persistentId: the key a
-# recording of today writes. A window that has the key already must say the same.
+# root part `uid` of the one FLIGHTSTATE vessel with that persistentId in both places, as
+# a recording of today writes. A key that is there already must say the same.
 WINDOW_ROOT_KEY = "windowRootParts"
 
 
@@ -1111,11 +1111,11 @@ def declared_window_root_parts(fixture: Any) -> List[int]:
 
 
 def apply_window_root_parts(text: str, pids: Sequence[int]) -> Tuple[str, List[str]]:
-    """Write `endpointRootPartUId` into the dock windows of the named vessels. Pure.
+    """Write the root part id into the dock windows of the named vessels. Pure.
 
     Returns (patchedText, notes). No pids returns the text UNCHANGED. Fails closed on a
     pid matching zero or several FLIGHTSTATE vessels, a vessel without a root part uid,
-    a pid no window docked with, or a window naming another root. Idempotent."""
+    a pid no window docked with, or a window without its endpoint or with another root. Idempotent."""
     if not pids:
         return text, []
     crlf = "\r\n" in text
@@ -1140,16 +1140,25 @@ def apply_window_root_parts(text: str, pids: Sequence[int]) -> Tuple[str, List[s
             raise LiveStatePatchError("windowRootParts: no dock window names vessel %d" % pid)
         # Bottom-up so an earlier insert cannot shift a later span.
         for window in reversed(windows):
-            before = get_value(lines, window, "endpointRootPartUId")
-            if before is not None and before != root:
+            docks = child_nodes(lines, window, "ENDPOINT_AT_DOCK")
+            if len(docks) != 1 or get_value(lines, docks[0], "vesselPersistentId") != str(pid):
                 raise LiveStatePatchError(
-                    "windowRootParts: window %s names root part %s, the vessel's is %s"
-                    % (get_value(lines, window, "windowId"), before, root))
-            if before is None:
-                at = next(i for i in range(window[0], window[1])
-                          if lines[i].strip() == "transferTargetPid = %d" % pid)
-                indent = lines[at][:len(lines[at]) - len(lines[at].lstrip())]
-                lines.insert(at + 1, "%sendpointRootPartUId = %s" % (indent, root))
+                    "windowRootParts: window %s has no ENDPOINT_AT_DOCK of vessel %d"
+                    % (get_value(lines, window, "windowId"), pid))
+            # The node stands below the window's own keys, so it goes first.
+            for node, after, key in (
+                    (docks[0], "vesselPersistentId", "rootPartUId"),
+                    (window, "transferTargetPid", "endpointRootPartUId")):
+                before = get_value(lines, node, key)
+                if before is not None and before != root:
+                    raise LiveStatePatchError(
+                        "windowRootParts: window %s names root part %s, the vessel's is %s"
+                        % (get_value(lines, window, "windowId"), before, root))
+                if before is None:
+                    at = next(i for i in range(node[0], node[1])
+                              if lines[i].strip() == "%s = %d" % (after, pid))
+                    indent = lines[at][:len(lines[at]) - len(lines[at].lstrip())]
+                    lines.insert(at + 1, "%s%s = %s" % (indent, key, root))
         notes.append("pid=%d endpointRootPartUId=%s windows=%d" % (pid, root, len(windows)))
     return ("\r\n" if crlf else "\n").join(lines), notes
 

@@ -22,7 +22,7 @@ RELAY_SFS = os.path.join(HARNESS_ROOT, "fixtures", "saves",
 B_PID = 90564594
 # A stands in this save under another number than its window has (IR-15's header).
 A_LIVE_PID = 4280917262
-KEY = "endpointRootPartUId = 549109006"
+KEYS = ["endpointRootPartUId = 549109006", "rootPartUId = 549109006"]
 
 
 class WindowRootPartsTests(unittest.TestCase):
@@ -43,23 +43,34 @@ class WindowRootPartsTests(unittest.TestCase):
     def test_no_pid_changes_nothing(self):
         self.assertEqual((self.text, []), savepatch.apply_window_root_parts(self.text, []))
 
-    def test_only_the_one_line_is_added(self):
+    def test_only_the_two_lines_are_added(self):
         patched, notes = savepatch.apply_window_root_parts(self.text, [B_PID])
         before = self.text.replace("\r\n", "\n").split("\n")
         after = patched.replace("\r\n", "\n").split("\n")
-        at = [i for i, line in enumerate(after) if line.strip() == KEY]
-        self.assertEqual(1, len(at))
+        at, seen = [], 0
+        for i, line in enumerate(after):
+            if seen < len(before) and line == before[seen]:
+                seen += 1
+            else:
+                at.append(i)
+        self.assertEqual(KEYS, [after[i].strip() for i in at])
         self.assertEqual("transferTargetPid = %d" % B_PID, after[at[0] - 1].strip())
-        self.assertEqual(before, after[:at[0]] + after[at[0] + 1:])
+        # The node a route's stop is copied from (RouteBuilder, window.EndpointAtDock).
+        self.assertEqual(["ENDPOINT_AT_DOCK", "{", "vesselPersistentId = %d" % B_PID],
+                         [line.strip() for line in after[at[1] - 3:at[1]]])
+        self.assertEqual(before, [line for i, line in enumerate(after) if i not in at])
         self.assertEqual(["pid=%d endpointRootPartUId=549109006 windows=1" % B_PID], notes)
         self.assertEqual(patched, savepatch.apply_window_root_parts(patched, [B_PID])[0])
 
     def test_what_does_not_fit_is_refused(self):
-        other = savepatch.apply_window_root_parts(self.text, [B_PID])[0].replace(
-            KEY, "endpointRootPartUId = 7")
-        for text, pid, reason in ((self.text, 12345, "found 0"),
-                                  (self.text, A_LIVE_PID, "no dock window"),
-                                  (other, B_PID, "names root part 7")):
+        patched = savepatch.apply_window_root_parts(self.text, [B_PID])[0]
+        for text, pid, reason in (
+                (self.text, 12345, "found 0"),
+                (self.text, A_LIVE_PID, "no dock window"),
+                (patched.replace(KEYS[0], "endpointRootPartUId = 7"),
+                 B_PID, "names root part 7"),
+                (patched.replace("\t" + KEYS[1], "\trootPartUId = 7"), B_PID, "names root part 7"),
+                (self.text.replace("ENDPOINT_AT_DOCK", "OTHER"), B_PID, "no ENDPOINT_AT_DOCK")):
             with self.subTest(reason=reason):
                 with self.assertRaises(savepatch.LiveStatePatchError) as caught:
                     savepatch.apply_window_root_parts(text, [pid])
