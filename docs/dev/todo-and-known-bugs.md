@@ -1474,6 +1474,16 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
+## ~~LOOP-LANE-LEAVES-BEFORE-THE-END: no lane of a followed mission saw the end of a pass~~ [FOUND 2026-12-29, owner: each pass is followed from start to finish; test tooling, no fault of the game; FIXED 2026-12-29]
+
+- `make_loop_lane.py` left a launch 0.5 s and a rewatch 1.5 s before the end, and its dry check left the end out, so it said nothing. In mission 44 the pass even ended at the last recorded moment, months before the real end: the rows had no time for its last `OutOf` and `End`, and they were dropped without a word.
+- Fix: a launch is left 1.5 s after its end (the watch holds 3 s there), a rewatch ends by itself, the last `End` with a time is the end of the pass, and the dry check tells an end nobody watches just before or just after it, and one without a time. `--plan ends` writes a short lane of the ends alone.
+- `compare_ghost_samples.py` called a ship held at its end by the watch a fault ("drawn when nothing of it may be", "the watched ship is not drawn"). It is a note now.
+- Open: missions 36, 41, 44 and 51 get no lane until the calculated check gives their last events a time. Where that end lies after the next launch of the same ship, the lane keeps one watch over that launch; no flight has shown yet that the watch stays on the earlier one.
+- Tests: `test_looplanes.py`, `test_ghostcompare.py`.
+
+---
+
 ## LOOP-CHECK-MAP-MISSES-THE-BRIDGED-COAST: the loop sweep says the map is 464 km off where it asks the wrong list [FOUND 2026-12-27 by the career loop sweep; test tooling, low; OPEN]
 
 - Mission 32, a ship round the Mun, 161 moments between recorded 3399384.7 and 3402683.6. For those 55 minutes, 1.2 laps, nothing was recorded, and the flight view draws the ship on the coast that bridges the hole (`CoastBridgePlayback`).

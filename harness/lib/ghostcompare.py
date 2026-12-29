@@ -68,6 +68,7 @@ CHORD_SECONDS = 5.0                        # the speeds of a burn are read over 
 # station or another body is decided anew for every launch, and is never excused.
 REPEATED = ("BurnStart", "BurnEnd", "Start", "End")
 WATCH_STARTS = 5.0                         # a watch can start only when the ghost of the launch exists, some seconds after it
+HOLDS_END = -2                             # the launch a watch is on ("wc") while it holds the ship at its end, 3 s (WatchModeController)
 LEAD_SECONDS = 15.0                        # a rewatch begins up to this long before the recording
 
 # The checks of the calculated flight that have to have passed for a kind of difference to be a planned one.
@@ -709,7 +710,8 @@ class _Comparison(object):
                     state = ("placeless" if best[0] == OK else "gone", "")
                 else:
                     waits = best[0] == OK and self._waits_at_its_start(fl, drawn[ship])
-                    state = ("waits", "") if waits else ("extra", "") if best[0] == OK else ("gone", "")
+                    held = best[0] == OK and frame.get("wc") == HOLDS_END and all(g["id"] == frame.get("watch") for g in drawn[ship] if g.get("on"))
+                    state = ("waits", "") if waits else ("held", "") if held else ("extra", "") if best[0] == OK else ("gone", "")
                 tracks[ship].append((key[1], frame["rt"], state[0], state[1], rut))
             for ship in tracks:
                 if ship not in wanted[key] and ship not in drawn:
@@ -740,6 +742,8 @@ class _Comparison(object):
                     rep.say(NOT_MEASURED if away else NOTE, "stretches with no mesh to see", track[i][3], seconds, None, "s", track[i][0], track[i][4])
                 elif state == "waits":
                     rep.say(NOTE, "stands at its start before the replay begins", "", seconds, LEAD_SECONDS, "s", track[i][0], track[i][4])
+                elif state == "held":
+                    rep.say(NOTE, "held at its end while it is watched", "", seconds, None, "s", track[i][0], track[i][4])
                 elif state == "placeless":
                     rep.say(NOT_MEASURED, "drawn where the calculated flight has no place for it", "", seconds, None, "s", track[i][0], track[i][4])
                 elif state in ("missing", "extra"):
@@ -795,7 +799,7 @@ class _Comparison(object):
             if f is None:
                 continue
             why = None
-            if f.get("far") == "Following":
+            if f.get("far") == "Following" and f.get("wc") != HOLDS_END:
                 g = None
                 if f.get("watch") is None:
                     why = "the watch is on no ship"
