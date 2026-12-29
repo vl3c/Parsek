@@ -231,9 +231,13 @@ namespace Parsek
             }
         }
 
+        /// <summary>Test seam for <see cref="ReadWorld"/>, which needs the running game.</summary>
+        internal static Func<List<StandingShipView>> WorldForTesting;
+
         /// <summary>Every ship of the world now, unloaded ones from their save; empty when KSP is not running.</summary>
         internal static List<StandingShipView> ReadWorld()
         {
+            if (WorldForTesting != null) return WorldForTesting();
             var views = new List<StandingShipView>();
             try
             {

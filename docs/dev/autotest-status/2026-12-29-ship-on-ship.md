@@ -3,7 +3,8 @@
 Todo SHIP-STANDING-ON-A-SHIP-MOVED-OFF, owner ruling 2026-12-28. The new in-game category `ShipOnShip` (two FLIGHT cells)
 stands a small probe on a flat tank on the grass, takes the end of its flight with the production code, removes it as a
 rewind does, and lets the end-of-recording spawn put it back. The decision, the note and what carries it are xUnit
-(`StandingShipTests`); only a live game has the colliders and the physics.
+(`StandingShipTests`); only a live game has the colliders and the physics. A ship on a floating ship (a Splashed end that keeps its height) is
+xUnit only.
 
 Owed: the first flight, then the pin of the tally whole. Fly with it, since they spawn landed ships beside others: SB-1,
 SB-2 and TSS-3 (two deliveries to one spot stay apart).

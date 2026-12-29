@@ -1636,7 +1636,8 @@ namespace Parsek
 
             // Safety net: clamp altitude for surface terminal states.
             // SPLASHED: the recorded depth, never above sea level and never into the sea floor
-            // (owner ruling 2026-11-17, ResolveSplashedSpawnAltitude).
+            // (owner ruling 2026-11-17), unless it stood on a ship that is still there
+            // (ResolveSplashedEndAltitude).
             // LANDED: trust the recorded altitude (it's where the vessel came to rest — the
             // terminal state proves it had settled). Only push UP if the recorded altitude is
             // below its recorded height over the current PQS terrain (the surface has shifted
@@ -1649,7 +1650,7 @@ namespace Parsek
             if (rec.TerminalStateValue == TerminalState.Splashed)
             {
                 double seaFloor = TryReadSeaFloorAltitude(endpointBodyName, lat, lon);
-                alt = ResolveSplashedSpawnAltitude(alt, seaFloor, index, rec.VesselName, "endpoint");
+                alt = ResolveSplashedEndAltitude(rec, endpointBodyName, lat, lon, alt, seaFloor, index, "endpoint");
             }
             else if (rec.TerminalStateValue == TerminalState.Landed)
             {
@@ -1732,6 +1733,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The altitude of a Splashed ship about to be put at the end of its recording, for every
+        /// spawn path: its recorded height when it stands there on a ship that is still there and has
+        /// not moved (stock calls a ship on a floating ship Splashed too,
+        /// <c>Part.LandedCollisionChecks</c>), else <see cref="ResolveSplashedSpawnAltitude"/>. The
+        /// overlap exemption asks the same question of the same place
+        /// (<see cref="CoexistingTreeSiblingSpawn.ClassifyPlaceOnShip"/>), so the two agree. A place the
+        /// ship is moved aside or walked back to is not the end and takes the plain rule. Stock loads
+        /// such a ship where it is saved: <c>Vessel.Load</c> and <c>GoOffRails</c> correct the height
+        /// of a Landed ship only.
+        /// </summary>
+        internal static double ResolveSplashedEndAltitude(
+            Recording rec, string bodyName, double lat, double lon, double alt, double seaFloorAltitude,
+            int index, string site)
+        {
+            var place = new SurfacePosition { body = bodyName, latitude = lat, longitude = lon, altitude = alt };
+            return CoexistingTreeSiblingSpawn.StandsOnShipStillThere(rec, place, site)
+                ? alt
+                : ResolveSplashedSpawnAltitude(alt, seaFloorAltitude, index, rec.VesselName, site);
+        }
+
+        /// <summary>
         /// The SPLASHED spawn altitude rule (owner ruling 2026-11-17, replacing #313's
         /// sea-level floor): a Splashed end spawns at its RECORDED depth, as its ghost replays
         /// it, so a submarine that ended 50 m down appears 50 m down and ghost and vessel agree.
@@ -1743,7 +1765,8 @@ namespace Parsek
         /// appear under water; a kerbal there now swims up from where he was recorded, which is
         /// what the ghost showed, and the floor keeps the case that can hurt (a spot shallower
         /// than the recorded depth after a walkback, a de-overlap nudge or a terrain change).
-        /// Shared by the endpoint, the collision walkback, the de-overlap and the chain tip.
+        /// The rule of the collision walkback and the de-overlap; the endpoint and the chain tip ask
+        /// <see cref="ResolveSplashedEndAltitude"/> first.
         /// </summary>
         internal static double ResolveSplashedSpawnAltitude(
             double alt, double seaFloorAltitude, int index, string vesselName, string site)

@@ -44,6 +44,8 @@ namespace Parsek.Tests
             ParsekScenario.ResetInstanceForTesting();
             EffectiveState.ResetCachesForTesting();
             VesselNameStore.ResetForTesting();
+            StandingShipCapture.WorldForTesting = null;
+            LiveVesselSnapshot.BodyResolverForTesting = null;
         }
 
         private static StandingPartPose Hinge(string rotation = "(0, 0, 0, 1)") => new StandingPartPose
@@ -428,6 +430,118 @@ namespace Parsek.Tests
             Assert.Equal(OverlapExemptionScope.None, Resolve(lander, World(View())));
             Assert.Contains(logLines, l => l.Contains("verdict=" + TreeSiblingOverlapVerdict.Displaced));
             Assert.DoesNotContain(logLines, l => l.Contains("stood on a ship"));
+        }
+
+        // -- On a floating ship --------------------------------------------------------
+
+        // A ship that ended Splashed with its root 6 m above the sea, on a deck 3 m above it.
+        private static Recording OnFloatingDeck(params StandingShipNote[] notes)
+        {
+            foreach (StandingShipNote n in notes) n.altitude = 3;
+            Recording plane = Lander(notes);
+            plane.TerminalStateValue = TerminalState.Splashed;
+            SurfacePosition end = plane.TerminalPosition.Value;
+            end.altitude = 6;
+            end.situation = SurfaceSituation.Splashed;
+            plane.TerminalPosition = end;
+            plane.VesselSnapshot = new ConfigNode("VESSEL");
+            plane.VesselSnapshot.AddValue("lat", Lat.ToString("R", CultureInfo.InvariantCulture));
+            plane.VesselSnapshot.AddValue("lon", Lon.ToString("R", CultureInfo.InvariantCulture));
+            plane.VesselSnapshot.AddValue("alt", "6");
+            return Commit(plane);
+        }
+
+        private static List<StandingShipView> SeaWorld(params StandingShipView[] ships)
+        {
+            CelestialBody kerbin = TestBodyRegistry.CreateBody("Kerbin", Radius, 3.5316e12);
+            LiveVesselSnapshot.BodyResolverForTesting = (string name, out CelestialBody body) =>
+            {
+                body = kerbin;
+                return name == "Kerbin";
+            };
+            foreach (StandingShipView v in ships) v.altitude += 3 - Alt;
+            var world = ships.ToList();
+            StandingShipCapture.WorldForTesting = () => world;
+            return world;
+        }
+
+        // What the flight's and the Space Center's end spawn, and the chain tip's, put the ship at;
+        // and whether the deck then blocks it there.
+        private static void AssertPutAt(Recording plane, double expectedAlt, OverlapExemptionScope expected)
+        {
+            VesselSpawner.ResolveSpawnPosition(plane, 4, plane.Points[0], out double lat, out double lon, out double alt);
+            Assert.Equal(Lat, lat);
+            Assert.Equal(expectedAlt, alt);
+            Assert.Equal(expectedAlt, VesselGhoster.ResolveChainTipSurfaceSpawnAltitude(
+                plane, false, "Kerbin", Lat, Lon, 6, -200, "chain tip 'plane'"));
+            Assert.Equal(expected, CoexistingTreeSiblingSpawn.ResolveExemption(plane, DeckPid, DeckGuid, "Deck", "Kerbin",
+                Lat, Lon, Radius, "landed-de-overlap",
+                spawnPlace: new SurfacePosition { body = "Kerbin", latitude = lat, longitude = lon, altitude = alt }));
+        }
+
+        [Fact]
+        public void FloatingDeckStillThere_KeepsTheRecordedHeightAndIsExempt()
+        {
+            SeaWorld(View());
+            AssertPutAt(OnFloatingDeck(Note()), 6, OverlapExemptionScope.StoodOnShip);
+            Assert.Contains(logLines, l => l.Contains("[INFO][SpawnCollision] Splashed end on a ship: site=endpoint")
+                && l.Contains("keepsHeight=True verdict=Exempt"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Clamped altitude for SPLASHED"));
+        }
+
+        [Theory]
+        [InlineData(1, 0, "TouchedShipMoved")]
+        [InlineData(0, 0.22, "TouchedShipMoved")]
+        [InlineData(0, -0.22, "TouchedShipMoved")]
+        [InlineData(double.NaN, 0, "TouchedShipGone")]
+        public void FloatingDeckMovedOrGone_GoesToTheSeaAndIsPushedAside(double north, double up, string why)
+        {
+            if (double.IsNaN(north)) SeaWorld(View(CrateGuid, CratePid));
+            else SeaWorld(View(northMeters: north, upMeters: up));
+            AssertPutAt(OnFloatingDeck(Note()), 0, OverlapExemptionScope.None);
+            Assert.Contains(logLines, l => l.Contains("keepsHeight=False verdict=" + why));
+            Assert.Contains(logLines, l => l.Contains("Clamped altitude for SPLASHED spawn #4 (Lander): 6.0 -> 0"));
+        }
+
+        [Fact]
+        public void SplashedWithoutANote_GoesToTheSeaAndNeverReadsTheWorld()
+        {
+            SeaWorld(View());
+            Recording plane = OnFloatingDeck();
+            StandingShipCapture.WorldForTesting = () => throw new InvalidOperationException("world read");
+            AssertPutAt(plane, 0, OverlapExemptionScope.None);
+            Assert.DoesNotContain(logLines, l => l.Contains("Splashed end on a ship"));
+        }
+
+        [Fact]
+        public void FloatingDeck_KeepsNoHeightAtAnyOtherPlace()
+        {
+            SeaWorld(View());
+            Recording plane = OnFloatingDeck(Note());
+            double At(double north, double alt) => VesselSpawner.ResolveSplashedEndAltitude(
+                plane, "Kerbin", Lat + north * DegPerMeter, Lon, alt, -200, 4, "test");
+            Assert.Equal(6, At(0, 6));
+            Assert.Equal(0, At(15, 6));
+            Assert.Equal(0, At(0, 20));
+            Assert.Equal(-5, At(0, -5));
+            Assert.Equal(0, At(0, double.NaN));
+            // Any other ship there that was not noted does not change the height; it forces the move.
+            SeaWorld(View(), View(CrateGuid, CratePid));
+            Assert.Equal(6, At(0, 6));
+        }
+
+        [Fact]
+        public void EverySplashedSpawnAtTheEnd_AsksTheSharedDecision()
+        {
+            string Code(string folder, string file) => SourceScanText.ReadCode(Path.Combine(SourceRoot(), folder, file));
+            string eor = Code("Controllers", "VesselSpawner.EndOfRecording.cs");
+            string ksc = Code("Controllers", "ParsekKSC.cs"), ghoster = Code("Ghost", "VesselGhoster.cs");
+            // The plain rule is asked by the shared decision, the walkback and the de-overlap, no more.
+            Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(eor, @"\bResolveSplashedSpawnAltitude\(").Count);
+            foreach (string code in new[] { ksc, ghoster }) Assert.DoesNotContain("ResolveSplashedSpawnAltitude(", code);
+            Assert.Contains("VesselSpawner.ResolveSpawnPosition(", ksc);
+            Assert.Contains("VesselSpawner.ResolveSpawnPosition(", ghoster);
+            Assert.Contains("VesselSpawner.ResolveSplashedEndAltitude(", ghoster);
         }
 
         // -- The pose ----------------------------------------------------------------

@@ -181,6 +181,12 @@ namespace Parsek
         /// unloaded, and <c>ProtoVessel</c> copies the same numbers. What is left is the settling
         /// when it comes off rails, which stock itself corrects from 0.1 m on
         /// (<c>Vessel.CheckGroundCollision</c>).
+        /// <para>The same limits hold afloat. Stock has no waves: <c>PartBuoyancy.FixedUpdate</c> takes
+        /// the depth from the altitude alone (nothing writes its <c>waterLevel</c> or
+        /// <c>Vessel.waterOffset</c>), and a packed Splashed ship is held like a landed one. What can
+        /// raise a deck is the weight of the ship that is not on it now: its tonnes over twice the
+        /// deck's square metres at the waterline (<c>PhysicsGlobals.BuoyancyScalar</c> 2), 0.13 m for
+        /// 15 t on 60 m2. A deck that comes up further would have the ship put inside it.</para>
         /// </summary>
         internal const double StoodOnShipSidewaysToleranceMeters = 0.3;
         internal const double StoodOnShipHeightToleranceMeters = 0.2;
@@ -482,26 +488,17 @@ namespace Parsek
             double candidateUT, out string reason, SurfacePosition? spawnPlace = null)
         {
             reason = null;
-            List<StandingShipNote> notes = spawning?.TerminalPosition?.standingShips;
-            if (notes == null || notes.Count == 0 || world == null || !double.IsNaN(candidateUT)
-                || spawningKind != SpawningMemberKind.Other
-                || (spawning.TerminalStateValue != TerminalState.Landed
-                    && spawning.TerminalStateValue != TerminalState.Splashed))
+            if (!HasUsableNote(spawning, spawningKind) || world == null || !double.IsNaN(candidateUT))
                 return StoodOnShipVerdict.NotApplicable;
 
             SurfacePosition end = spawning.TerminalPosition.Value;
+            List<StandingShipNote> notes = end.standingShips;
             if (!spawnPlace.HasValue && TryGetSiblingSpawnSpot(
                     spawning, out string spotBody, out double spotLat, out double spotLon, out double spotAlt))
                 spawnPlace = new SurfacePosition
                     { body = spotBody, latitude = spotLat, longitude = spotLon, altitude = spotAlt };
-            reason = !spawnPlace.HasValue || spawnPlace.Value.body != end.body ? "no place on the same body"
-                : WhyShifted(BodyPoint(end.latitude, end.longitude, end.altitude, bodyRadius),
-                    BodyPoint(spawnPlace.Value.latitude, spawnPlace.Value.longitude, spawnPlace.Value.altitude, bodyRadius));
-            if (reason != null)
-            {
-                reason = "the ship is not put where its recording ended: " + reason;
-                return StoodOnShipVerdict.EndedElsewhere;
-            }
+            reason = WhyEndedElsewhere(end, spawnPlace, bodyRadius);
+            if (reason != null) return StoodOnShipVerdict.EndedElsewhere;
 
             StandingShipView blocker = null;
             foreach (StandingShipView v in world)
@@ -516,11 +513,75 @@ namespace Parsek
             }
             reason = WhyNotUnmoved(blockerNote, blocker, end, bodyRadius);
             if (reason != null) return StoodOnShipVerdict.BlockerMoved;
-            if (blockerNote.touching) return StoodOnShipVerdict.Exempt;
+            return blockerNote.touching ? StoodOnShipVerdict.Exempt
+                : ClassifyTouchedShips(end, world, recordings, bodyRadius, out reason);
+        }
 
+        /// <summary>
+        /// Pure: whether a ship put at <paramref name="place"/> stands again on the ship it stood on
+        /// when its recording ended: <see cref="ClassifyStoodOnShip"/> with no blocker to judge. Exempt
+        /// means yes: the place is the recorded end and a touched ship is there unmoved.
+        /// </summary>
+        internal static StoodOnShipVerdict ClassifyPlaceOnShip(
+            Recording spawning, SpawningMemberKind spawningKind, SurfacePosition place,
+            IList<StandingShipView> world, IEnumerable<Recording> recordings, double bodyRadius, out string reason)
+        {
+            reason = null;
+            if (!HasUsableNote(spawning, spawningKind) || world == null)
+                return StoodOnShipVerdict.NotApplicable;
+            SurfacePosition end = spawning.TerminalPosition.Value;
+            reason = WhyEndedElsewhere(end, place, bodyRadius);
+            return reason != null ? StoodOnShipVerdict.EndedElsewhere
+                : ClassifyTouchedShips(end, world, recordings, bodyRadius, out reason);
+        }
+
+        /// <summary>
+        /// Live wrapper of <see cref="ClassifyPlaceOnShip"/>, the one decision that lets a Splashed ship
+        /// keep a height above the sea (<see cref="VesselSpawner.ResolveSplashedEndAltitude"/>). False,
+        /// silently and without reading the world, for a recording with no note.
+        /// </summary>
+        internal static bool StandsOnShipStillThere(Recording spawning, SurfacePosition place, string site)
+        {
+            List<StandingShipNote> notes = spawning?.TerminalPosition?.standingShips;
+            if (notes == null || notes.Count == 0) return false;
+            SpawningMemberKind kind = ClassifySpawningMember(
+                FindCommittedTree(RecordingStore.CommittedTrees, spawning.TreeId, out _), spawning);
+            double radius = LiveVesselSnapshot.TryResolveBodyByName(place.body, out CelestialBody body)
+                ? body.Radius : double.NaN;
+            StoodOnShipVerdict verdict = ClassifyPlaceOnShip(spawning, kind, place,
+                StandingShipCapture.ReadWorld(), EffectiveState.ComputeERS(), radius, out string reason);
+            bool stands = verdict == StoodOnShipVerdict.Exempt;
+            ParsekLog.InfoRateLimited(Tag,
+                "splashed-on-ship-" + verdict + "-" + spawning.RecordingId + "-" + (site ?? "?"),
+                string.Format(IC,
+                    "Splashed end on a ship: site={0} spawning='{1}' rec={2} alt={3:F2} keepsHeight={4} verdict={5} reason={6}",
+                    site ?? "?", Recording.ResolveLocalizedName(spawning.VesselName), spawning.RecordingId,
+                    place.altitude, stands, verdict, reason ?? "none"));
+            return stands;
+        }
+
+        private static bool HasUsableNote(Recording spawning, SpawningMemberKind spawningKind)
+            => spawning?.TerminalPosition?.standingShips?.Count > 0
+                && spawningKind == SpawningMemberKind.Other
+                && (spawning.TerminalStateValue == TerminalState.Landed
+                    || spawning.TerminalStateValue == TerminalState.Splashed);
+
+        private static string WhyEndedElsewhere(SurfacePosition end, SurfacePosition? place, double bodyRadius)
+        {
+            string why = !place.HasValue || place.Value.body != end.body ? "no place on the same body"
+                : WhyShifted(BodyPoint(end.latitude, end.longitude, end.altitude, bodyRadius),
+                    BodyPoint(place.Value.latitude, place.Value.longitude, place.Value.altitude, bodyRadius));
+            return why == null ? null : "the ship is not put where its recording ended: " + why;
+        }
+
+        // Exempt when any ship touched at the end is there unmoved, else what became of them.
+        private static StoodOnShipVerdict ClassifyTouchedShips(
+            SurfacePosition end, IList<StandingShipView> world, IEnumerable<Recording> recordings,
+            double bodyRadius, out string reason)
+        {
             var verdict = StoodOnShipVerdict.TouchedShipGone;
             reason = "no ship touched at the recording's end is there";
-            foreach (StandingShipNote note in notes)
+            foreach (StandingShipNote note in end.standingShips)
             {
                 if (!note.touching) continue;
                 foreach (StandingShipView v in world)
