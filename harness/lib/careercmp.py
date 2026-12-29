@@ -47,6 +47,18 @@ Facets (each name is stable: it appears in every report line and in a spec's
     or EPH, whose epoch differs by design).
   - ``ghostVessels``: the count of ghost map vessels saved in FLIGHTSTATE.
 
+Three more facets are compared only for a lane that asks for them (``also = [..]``
+in the block): a rewind and replay with no supply route in it never touches them,
+and what a vessel burned or generated between two saves is no fault.
+
+  - ``vessels.resources``: per vessel pair, the sum of each RESOURCE over the parts.
+    ElectricCharge and IntakeAir come and go on their own and are left out, as in
+    the route code.
+  - ``vessels.storedParts``: per vessel pair, how many of each part (name and
+    variant) its ModuleInventoryPart containers hold, whatever the slot.
+  - ``routes``: the supply routes of ParsekScenario by id: in use or put aside by a
+    rewind (dormant), ``status``, ``completedCycles``, ``skippedCycles``.
+
 Report lines are ASCII and greppable: ``<facet> <key>: ref=<x> cand=<y>``.
 
 Side-effect-free, stdlib only: no KSP, no filesystem.
@@ -79,6 +91,9 @@ FACET_KERBALS = "kerbals"
 FACET_CAREER_LOG = "kerbals.careerLog"
 FACET_VESSELS = "vessels"
 FACET_GHOST_VESSELS = "ghostVessels"
+FACET_VESSEL_RESOURCES = "vessels.resources"
+FACET_VESSEL_STORED_PARTS = "vessels.storedParts"
+FACET_ROUTES = "routes"
 
 FACETS: Tuple[str, ...] = (
     FACET_FUNDS, FACET_SCIENCE, FACET_REPUTATION, FACET_TECHS, FACET_FACILITIES,
@@ -86,6 +101,17 @@ FACETS: Tuple[str, ...] = (
     FACET_KERBALS,
     FACET_CAREER_LOG, FACET_VESSELS, FACET_GHOST_VESSELS,
 )
+
+# Compared only when the block names them in ``also``.
+OPT_IN_FACETS: Tuple[str, ...] = (
+    FACET_VESSEL_RESOURCES, FACET_VESSEL_STORED_PARTS, FACET_ROUTES,
+)
+ALL_FACETS: Tuple[str, ...] = FACETS + OPT_IN_FACETS
+
+# Drains and refills on its own (VesselSnapshotOps.ExtractStoredPartResourceManifest).
+UNCOMPARED_RESOURCES: Tuple[str, ...] = ("ElectricCharge", "IntakeAir")
+INVENTORY_MODULE = "ModuleInventoryPart"
+ROUTE_FIELDS: Tuple[str, ...] = ("status", "completedCycles", "skippedCycles")
 
 # Tolerances. Keys are overridable from the spec (`tolerances`); the vessel keys
 # are not facets but sub-measures of the `vessels` facet.
@@ -109,6 +135,7 @@ DEFAULT_TOLERANCES: Dict[str, float] = {
     TOL_VESSEL_ANGLE: 0.1,
     TOL_VESSEL_LATLON: 0.01,
     TOL_VESSEL_ALT: 5.0,
+    FACET_VESSEL_RESOURCES: 0.1,
 }
 
 SCENARIO_FUNDING = "Funding"
@@ -117,6 +144,7 @@ SCENARIO_REPUTATION = "Reputation"
 SCENARIO_FACILITIES = "ScenarioUpgradeableFacilities"
 SCENARIO_CONTRACTS = "ContractSystem"
 SCENARIO_PROGRESS = "ProgressTracking"
+SCENARIO_PARSEK = "ParsekScenario"
 
 # Contract states a player or the game SETTLED; every other state is stock's
 # random offer churn.
@@ -259,6 +287,8 @@ class Vessel:
     lon: Optional[float]
     alt: Optional[float]
     orbit: Dict[str, Optional[float]]
+    resources: Dict[str, float] = field(default_factory=dict)
+    stored_parts: Dict[str, int] = field(default_factory=dict)
 
     @property
     def on_surface(self) -> bool:
@@ -292,6 +322,8 @@ class CareerState:
     vessels: List[Vessel] = field(default_factory=list)
     ghost_vessels: int = 0
     space_objects: int = 0
+    has_parsek: bool = False
+    routes: Dict[str, Dict[str, str]] = field(default_factory=dict)
 
 
 def _flatten_progress(node: saveparse.SfsNode, prefix: str,
@@ -342,11 +374,42 @@ def _parse_kerbal(node: saveparse.SfsNode) -> Kerbal:
     )
 
 
+def _count_stored_parts(part: saveparse.SfsNode, into: Dict[str, int]) -> None:
+    for module in part.nodes_named("MODULE"):
+        stored = module.first("STOREDPARTS")
+        if module.value("name") != INVENTORY_MODULE or stored is None:
+            continue
+        for item in stored.nodes_named("STOREDPART"):
+            name = item.value("partName") or "(blank)"
+            if item.value("variantName"):
+                name += "/" + item.value("variantName")
+            quantity = _float(item.value("quantity"))
+            into[name] = into.get(name, 0) + (1 if quantity is None else int(quantity))
+
+
+def _parse_routes(scenario: saveparse.SfsNode) -> Dict[str, Dict[str, str]]:
+    routes: Dict[str, Dict[str, str]] = {}
+    for parent, held in (("ROUTES", "in use"), ("DORMANT_ROUTES", "dormant")):
+        node = scenario.first(parent)
+        for route in node.nodes_named("ROUTE") if node is not None else []:
+            entry = {k: route.value(k) or "" for k in ROUTE_FIELDS}
+            entry["held"] = held
+            routes[route.value("id") or "(blank)"] = entry
+    return routes
+
+
 def _parse_vessel(index: int, node: saveparse.SfsNode) -> Vessel:
     crew: List[str] = []
+    resources: Dict[str, float] = {}
+    stored_parts: Dict[str, int] = {}
     parts = node.nodes_named("PART")
     for part in parts:
         crew.extend(v for v in part.values_named("crew") if v)
+        for res in part.nodes_named("RESOURCE"):
+            name, amount = res.value("name") or "", _float(res.value("amount"))
+            if name and name not in UNCOMPARED_RESOURCES and amount is not None:
+                resources[name] = resources.get(name, 0.0) + amount
+        _count_stored_parts(part, stored_parts)
     orbit_node = node.first("ORBIT")
     orbit: Dict[str, Optional[float]] = {}
     if orbit_node is not None:
@@ -357,7 +420,8 @@ def _parse_vessel(index: int, node: saveparse.SfsNode) -> Vessel:
         sit=node.value("sit") or "", pid=node.value("persistentId") or "",
         crew=tuple(sorted(crew)), parts=len(parts),
         lat=_float(node.value("lat")), lon=_float(node.value("lon")),
-        alt=_float(node.value("alt")), orbit=orbit)
+        alt=_float(node.value("alt")), orbit=orbit,
+        resources=resources, stored_parts=stored_parts)
 
 
 def extract_career(root: saveparse.SfsNode) -> CareerState:
@@ -426,6 +490,11 @@ def extract_career(root: saveparse.SfsNode) -> CareerState:
         if tree is not None:
             _flatten_progress(tree, "", st.milestones)
 
+    parsek = _scenario(game, SCENARIO_PARSEK)
+    if parsek is not None:
+        st.has_parsek = True
+        st.routes = _parse_routes(parsek)
+
     roster = game.first("ROSTER")
     if roster is not None:
         st.has_roster = True
@@ -461,7 +530,7 @@ class CareerComparison:
     cand_ut: Optional[float] = None
 
     def all_mismatches(self) -> List[str]:
-        return [m for f in FACETS for m in self.mismatches.get(f, [])]
+        return [m for f in ALL_FACETS for m in self.mismatches.get(f, [])]
 
     def mismatch_count(self) -> int:
         return sum(len(v) for v in self.mismatches.values())
@@ -782,6 +851,40 @@ def _cmp_vessel_pair(out: List[str], label: str, r: Vessel, c: Vessel,
             add("LPE", rp, cp)
 
 
+def _cmp_vessel_cargo(cmp: CareerComparison, label: str, r: Vessel, c: Vessel,
+                      tol: Dict[str, float]) -> None:
+    """The opt-in cargo facets of one vessel pair (only those being compared)."""
+    if FACET_VESSEL_RESOURCES in cmp.mismatches:
+        for name in sorted(set(r.resources) | set(c.resources)):
+            rv, cv = r.resources.get(name), c.resources.get(name)
+            cmp.compared[FACET_VESSEL_RESOURCES] += 1
+            if abs((rv or 0.0) - (cv or 0.0)) > tol[FACET_VESSEL_RESOURCES]:
+                cmp.mismatches[FACET_VESSEL_RESOURCES].append(_line(
+                    FACET_VESSEL_RESOURCES, "%s.%s" % (label, name), rv, cv))
+    if FACET_VESSEL_STORED_PARTS in cmp.mismatches:
+        for name in sorted(set(r.stored_parts) | set(c.stored_parts)):
+            rn, cn = r.stored_parts.get(name, 0), c.stored_parts.get(name, 0)
+            cmp.compared[FACET_VESSEL_STORED_PARTS] += 1
+            if rn != cn:
+                cmp.mismatches[FACET_VESSEL_STORED_PARTS].append(_line(
+                    FACET_VESSEL_STORED_PARTS, "%s.%s" % (label, name), rn, cn))
+
+
+def _cmp_routes(cmp: CareerComparison, ref: CareerState, cand: CareerState) -> None:
+    for rid in sorted(set(ref.routes) | set(cand.routes)):
+        r, c = ref.routes.get(rid), cand.routes.get(rid)
+        cmp.compared[FACET_ROUTES] += 1
+        if r is None or c is None:
+            cmp.mismatches[FACET_ROUTES].append(_line(
+                FACET_ROUTES, rid, None if r is None else "present",
+                None if c is None else "present"))
+            continue
+        for key in ("held",) + ROUTE_FIELDS:
+            if r[key] != c[key]:
+                cmp.mismatches[FACET_ROUTES].append(_line(
+                    FACET_ROUTES, "%s.%s" % (rid, key), r[key], c[key]))
+
+
 def _cmp_vessels(cmp: CareerComparison, ref: CareerState, cand: CareerState,
                  tol: Dict[str, float]) -> None:
     out = cmp.mismatches[FACET_VESSELS]
@@ -803,21 +906,25 @@ def _cmp_vessels(cmp: CareerComparison, ref: CareerState, cand: CareerState,
         for n, (r, c) in enumerate(pairs, start=1):
             label = "%s#%d" % (base, n) if many else base
             _cmp_vessel_pair(out, label, r, c, tol)
+            _cmp_vessel_cargo(cmp, label, r, c, tol)
     cmp.compared[FACET_VESSELS] = compared
     cmp.info.append("vessels excluded (SpaceObject, random): ref=%d cand=%d"
                     % (ref.space_objects, cand.space_objects))
 
 
 def compare_careers(ref_text: Optional[str], cand_text: Optional[str],
-                    tolerances: Optional[Dict[str, float]] = None) -> CareerComparison:
-    """Diff two .sfs texts facet by facet. Never raises on malformed input: a
+                    tolerances: Optional[Dict[str, float]] = None,
+                    also: Sequence[str] = ()) -> CareerComparison:
+    """Diff two .sfs texts facet by facet, with the OPT_IN_FACETS named in
+    ``also``. Never raises on malformed input: a
     parse error is recorded in ``parse_errors`` and the facets are best-effort."""
     tol = dict(DEFAULT_TOLERANCES)
     for k, v in (tolerances or {}).items():
         if k in tol and isinstance(v, (int, float)) and not isinstance(v, bool):
             tol[k] = float(v)
-    cmp = CareerComparison(mismatches={f: [] for f in FACETS},
-                           compared={f: 0 for f in FACETS})
+    facets = compared_facets(also)
+    cmp = CareerComparison(mismatches={f: [] for f in facets},
+                           compared={f: 0 for f in facets})
     rp = saveparse.parse_sfs(ref_text)
     cp = saveparse.parse_sfs(cand_text)
     if not rp.ok:
@@ -852,14 +959,25 @@ def compare_careers(ref_text: Optional[str], cand_text: Optional[str],
     if _presence(cmp, (FACET_KERBALS, FACET_CAREER_LOG), ref.has_roster,
                  cand.has_roster, "ROSTER"):
         _cmp_kerbals(cmp, ref, cand, tol[TOL_KERBAL_EXPERIENCE])
-    if _presence(cmp, (FACET_VESSELS, FACET_GHOST_VESSELS), ref.has_flightstate,
+    cargo = tuple(f for f in (FACET_VESSEL_RESOURCES, FACET_VESSEL_STORED_PARTS) if f in facets)
+    if _presence(cmp, (FACET_VESSELS, FACET_GHOST_VESSELS) + cargo, ref.has_flightstate,
                  cand.has_flightstate, "FLIGHTSTATE"):
         _cmp_vessels(cmp, ref, cand, tol)
         cmp.compared[FACET_GHOST_VESSELS] = 1
         if ref.ghost_vessels != cand.ghost_vessels:
             cmp.mismatches[FACET_GHOST_VESSELS].append(_line(
                 FACET_GHOST_VESSELS, "count", ref.ghost_vessels, cand.ghost_vessels))
+    if FACET_ROUTES in facets and _presence(
+            cmp, (FACET_ROUTES,), ref.has_parsek, cand.has_parsek,
+            "scenario " + SCENARIO_PARSEK):
+        _cmp_routes(cmp, ref, cand)
     return cmp
+
+
+def compared_facets(also: Any) -> Tuple[str, ...]:
+    """The facets a block compares: every default one and the opt-in ones it names."""
+    asked = also if isinstance(also, (list, tuple)) else ()
+    return FACETS + tuple(f for f in OPT_IN_FACETS if f in asked)
 
 
 def format_comparison(cmp: CareerComparison) -> List[str]:
@@ -867,7 +985,7 @@ def format_comparison(cmp: CareerComparison) -> List[str]:
     lines: List[str] = []
     for err in cmp.parse_errors:
         lines.append("PARSE ERROR %s" % err)
-    for f in FACETS:
+    for f in [f for f in ALL_FACETS if f in cmp.mismatches]:
         ms = cmp.mismatches.get(f, [])
         state = "skipped" if f in cmp.skipped else ("%d mismatch(es)" % len(ms) if ms else "ok")
         lines.append("[%s] compared=%d %s" % (f, cmp.compared.get(f, 0), state))
@@ -886,6 +1004,7 @@ PAIRS_KEY = "pairs"
 KNOWN_KEY = "known"
 MIN_COMPARED_KEY = "minCompared"
 TOLERANCES_KEY = "tolerances"
+ALSO_KEY = "also"
 PAIR_REFERENCE_KEY = "reference"
 PAIR_CANDIDATE_KEY = "candidate"
 KNOWN_FACET_KEY = "facet"
@@ -898,7 +1017,7 @@ KNOWN_ITEM_KEY = "key"
 KNOWN_ADDED_KEY = "added"
 
 CAREER_COMPARE_BLOCK_KEYS: Tuple[str, ...] = (
-    GATING_KEY, PAIRS_KEY, KNOWN_KEY, MIN_COMPARED_KEY, TOLERANCES_KEY,
+    GATING_KEY, PAIRS_KEY, KNOWN_KEY, MIN_COMPARED_KEY, TOLERANCES_KEY, ALSO_KEY,
 )
 
 SAVE_FILE_SUFFIX = ".sfs"
@@ -955,6 +1074,13 @@ def validate_career_compare_expectations(block: Any) -> List[str]:
                     names.append(save_file_name(val))
             if len(names) == 2 and names[0] == names[1]:
                 errs.append("%s: reference and candidate name the same file %s" % (p, names[0]))
+    also = block.get(ALSO_KEY)
+    if also is not None and (not isinstance(also, list) or not also
+                             or any(f not in OPT_IN_FACETS for f in also)
+                             or len(set(also)) != len(also)):
+        errs.append("%s.%s: %r must list opt-in facets, each once (accepted: %s)"
+                    % (prefix, ALSO_KEY, also, list(OPT_IN_FACETS)))
+    facets = compared_facets(also)
     known = block.get(KNOWN_KEY)
     if known is not None:
         if not isinstance(known, list):
@@ -972,9 +1098,9 @@ def validate_career_compare_expectations(block: Any) -> List[str]:
                 if extra:
                     errs.append("%s: unknown key(s) %s" % (p, extra))
                 facet = entry.get(KNOWN_FACET_KEY)
-                if facet not in FACETS:
-                    errs.append("%s.%s: %r is not a facet (known facets: %s)"
-                                % (p, KNOWN_FACET_KEY, facet, list(FACETS)))
+                if facet not in facets:
+                    errs.append("%s.%s: %r is not a facet this block compares (compared: %s)"
+                                % (p, KNOWN_FACET_KEY, facet, list(facets)))
                 item = entry.get(KNOWN_ITEM_KEY)
                 if item is not None and (not isinstance(item, str) or not item.strip()):
                     errs.append("%s.%s: must be a non-empty string" % (p, KNOWN_ITEM_KEY))
@@ -985,7 +1111,7 @@ def validate_career_compare_expectations(block: Any) -> List[str]:
                     if item is not None:
                         errs.append("%s: %s and %s do not go together"
                                     % (p, KNOWN_ITEM_KEY, KNOWN_ADDED_KEY))
-                if facet in FACETS:
+                if facet in facets:
                     ident = (facet, item if isinstance(item, str) else None)
                     if ident in seen:
                         errs.append("%s.%s: %r listed twice" % (p, KNOWN_FACET_KEY, facet))
@@ -1001,9 +1127,9 @@ def validate_career_compare_expectations(block: Any) -> List[str]:
             errs.append("%s.%s: must be a table of facet = N" % (prefix, MIN_COMPARED_KEY))
         else:
             for facet, n in minc.items():
-                if facet not in FACETS:
-                    errs.append("%s.%s: %r is not a facet (known facets: %s)"
-                                % (prefix, MIN_COMPARED_KEY, facet, list(FACETS)))
+                if facet not in facets:
+                    errs.append("%s.%s: %r is not a facet this block compares (compared: %s)"
+                                % (prefix, MIN_COMPARED_KEY, facet, list(facets)))
                 if not isinstance(n, int) or isinstance(n, bool) or n < 0:
                     errs.append("%s.%s.%s: %r must be a non-negative int"
                                 % (prefix, MIN_COMPARED_KEY, facet, n))
@@ -1121,18 +1247,19 @@ def evaluate_career_compare(expectations: Optional[Dict],
     when unarmed, PASS / FAIL when ``gating = true``."""
     block = declared_career_compare_block(expectations) or {}
     gating = block.get(GATING_KEY) is True
+    facets = compared_facets(block.get(ALSO_KEY))
     # (facet, key prefix or None) -> todo id
     known: Dict[Tuple[str, Optional[str]], str] = {}
     added_max: Dict[str, int] = {}
     for entry in block.get(KNOWN_KEY) or []:
-        if isinstance(entry, dict) and entry.get(KNOWN_FACET_KEY) in FACETS:
+        if isinstance(entry, dict) and entry.get(KNOWN_FACET_KEY) in facets:
             item = entry.get(KNOWN_ITEM_KEY)
             item = item if isinstance(item, str) and item.strip() else None
             known[(entry[KNOWN_FACET_KEY], item)] = str(entry.get(KNOWN_TODO_KEY) or "")
             if entry.get(KNOWN_ADDED_KEY) is not None:
                 added_max[entry[KNOWN_FACET_KEY]] = entry[KNOWN_ADDED_KEY]
     minc = {k: v for k, v in (block.get(MIN_COMPARED_KEY) or {}).items()
-            if k in FACETS and isinstance(v, int) and not isinstance(v, bool)}
+            if k in facets and isinstance(v, int) and not isinstance(v, bool)}
     tols = block.get(TOLERANCES_KEY) or {}
 
     problems: List[str] = []
@@ -1151,10 +1278,10 @@ def evaluate_career_compare(expectations: Optional[Dict],
             rec.update({"status": "MISSING", "missing": missing})
             pairs_out.append(rec)
             continue
-        cmp = compare_careers(inp.reference_text, inp.candidate_text, tols)
+        cmp = compare_careers(inp.reference_text, inp.candidate_text, tols, facets)
         for err in cmp.parse_errors:
             problems.append("[%s] parse error %s" % (label, err))
-        for facet in FACETS:
+        for facet in facets:
             added = 0
             for m in cmp.mismatches.get(facet, []):
                 hit = _known_match(known, facet, m)
@@ -1172,7 +1299,7 @@ def evaluate_career_compare(expectations: Optional[Dict],
             if got < n:
                 problems.append("[%s] minCompared %s: compared %d < %d"
                                 % (label, facet, got, n))
-        for facet in FACETS:
+        for facet in facets:
             got = cmp.compared.get(facet, 0)
             compared_min[facet] = got if facet not in compared_min \
                 else min(compared_min[facet], got)
