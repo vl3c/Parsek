@@ -309,7 +309,7 @@ namespace Parsek.Tests
         public void TheScope_FilesBothCallsAsOneNamedCost_AndCloses()
         {
             KrashCompat.Charge charge = KrashCompat.OpenFor(1500.25, "p1");
-            string reason = ModMoneyScope.ReasonFor(TransactionReasons.Any);
+            string reason = ModMoneyScope.ReasonFor(TransactionReasons.Any, -300.0);
             Assert.Equal("KRASH: practice flight [p1]", reason);
             LiveOnlyIncome.CaptureModQuery(new StrategyConversionQuery { InputFunds = -300f }, 640.5, reason);
             LiveOnlyIncome.CaptureModQuery(new StrategyConversionQuery { InputFunds = -1200.25f }, 640.5, reason);
