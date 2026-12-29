@@ -1327,6 +1327,7 @@ waterfallPlumePlanCache = "process: the Waterfall plume plan per part name and s
 waterfallTemplateCache = "process: Waterfall's shared template node per templateName, looked up once in the config database, cleared with ClearAnimateHeatCache"
 waterfallModelCache = "process: the Waterfall effect model prefab per path, looked up once in the model database, cleared with ClearAnimateHeatCache"
 laterNamesakesCache = "process: per part model the transforms whose name an earlier one has, prefab-derived, cleared with ClearAnimateHeatCache"
+namesakeMaterialsCache = "process: per part model the renderers whose material a variant replaces by its first namesake, prefab-derived, cleared with ClearAnimateHeatCache"
 waterfallShaderLookup = "process: reflection cache of Waterfall's ShaderLoader.GetShader"
 waterfallShaderLookupResolved = "process: resolve-once latch for that reflection cache"
 
