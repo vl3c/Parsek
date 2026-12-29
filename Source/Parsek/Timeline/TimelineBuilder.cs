@@ -378,13 +378,15 @@ namespace Parsek
                 // Two flavours:
                 //
                 //   * UnfinishedFlightSeparation (T1, default-visible) —
-                //     shared classifier says the row is re-flyable.
+                //     the shared classifier lists the row as an Unfinished
+                //     Flight: it crashed, is falling, or its landing is predicted.
                 //     Renders with Fly/Seal buttons in the timeline so the
                 //     player can re-fly or close the slot directly from here.
                 //
                 //   * Separation (T2, detail-only) — formerly-UF rows
-                //     or non-UF tree-child split rows. Just label and GoTo
-                //     button; no Fly action.
+                //     or non-UF tree-child split rows: label and GoTo
+                //     button. A ship left safely in orbit whose flight is
+                //     still open (TimelineEntry.OffersReFly) keeps Fly / Seal.
                 //
                 // The choice is rebuilt on every cache refresh, so a UF
                 // entry morphs into a regular Separation the next rebuild
@@ -580,8 +582,11 @@ namespace Parsek
                 return false;
 
             RewindPoint ufRewindPoint;
-            bool isUf = EffectiveState.TryResolveUnfinishedFlight(rec, out ufRewindPoint, out _, rewindSlotClaims);
-            if (!separatedHere && !isUf)
+            bool offersReFly = EffectiveState.TryResolveUnfinishedFlight(
+                rec, out ufRewindPoint, out _, out bool isUf, rewindSlotClaims);
+            // Open but not listed: a ship left safely in orbit keeps Fly and Seal on a plain
+            // Separation row (rewind design 1.9), so the Re-Fly view holds every ship.
+            if (!separatedHere && !offersReFly)
                 return false;
 
             var sepType = isUf
@@ -590,7 +595,7 @@ namespace Parsek
             string displayText = isUf
                 ? TimelineEntryDisplay.GetUnfinishedFlightSeparationText(rec.VesselName)
                 : TimelineEntryDisplay.GetSeparationText(rec.VesselName);
-            double ut = isUf
+            double ut = offersReFly
                 ? ResolveUnfinishedFlightTimelineUT(ufRewindPoint, rec.StartUT)
                 : rec.StartUT;
             entries.Add(new TimelineEntry
@@ -603,11 +608,12 @@ namespace Parsek
                 DisplayColor = Color.white,
                 RecordingId = rec.RecordingId,
                 VesselName = rec.VesselName,
+                OffersReFly = offersReFly,
             });
 
             ParsekLog.Verbose("Timeline",
                 $"  +{(isUf ? "UF-Separation" : "Separation")} #{recordingIndex} '{rec.VesselName}' " +
-                $"UT={ut:F1} terminal={rec.TerminalStateValue} text=\"{displayText}\"");
+                $"UT={ut:F1} terminal={rec.TerminalStateValue} offersReFly={offersReFly} text=\"{displayText}\"");
 
             return true;
         }

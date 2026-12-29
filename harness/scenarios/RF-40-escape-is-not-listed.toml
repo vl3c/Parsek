@@ -1,0 +1,116 @@
+schema = 1
+id = "RF-40-escape-is-not-listed"
+tier = "operator"
+# =====================================================================================
+# RF-40: A SHIP ON ITS WAY OUT OF KERBIN'S PULL IS NOT CALLED UNFINISHED.
+# Owner ruling 2026-12-29 (rewind design 1.9). AUTHORED 2026-12-29, never flown.
+#
+# In gameplay terms: the player flies the crewed ship out of Kerbin's pull and drops a stage. An
+# escape path is stored as SubOrbital, the word of a falling ship, so the ship the player himself
+# flew stood under Unfinished Flights. It is safe: the list is empty, and its flight stays open,
+# with Fly and Seal on its row.
+#
+# HOST AND SPLIT: ASR-9's (`kerbin-escape-probe-stack`, UT 416.91, SOI exit 1800 s ahead): the
+# crewed Kerbal X stack on a Kerbin escape, its probe core let go by PartAction. The commit stamps
+# the crewed ship (slot 0, the one flown) SubOrbital on the open Kerbin conic, and follows the
+# probe (slot 1) to its orbit of the Sun, Orbiting: two safe endings of two kinds.
+# RED ON THE OLD BUILD: no `UnfinishedFlightListed=` line and the header reads (2).
+#
+# FAST-LANE CHECKLIST: 1 ASR-9 flies this split but rewinds the flight before any window opens on
+# it. 2 explicit UT. 3 dwell 13 s. 4, 5 none. 6 seam steps only. 7 count ASR-9's {2,3}. 8 operator
+# by the calibration discipline. 9 flight_efficiency.py after the first green flight. Wall time
+# estimate: 2 minutes.
+# =====================================================================================
+description = "The crewed ship is on its way out of Kerbin's pull and drops a stage that ends orbiting the Sun: neither is listed under Unfinished Flights, both stay open with Fly and Seal on their own rows and in the Timeline's Re-Fly view, and the rewind point survives a reload."
+instanceProfile = "stock-minimal"
+tags = ["RF-40", "rewind", "refly", "unfinished-flights", "escape", "controlled-child", "crewed", "ui", "scene-ksc", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-escape-probe-stack"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                          expect = "OK" },
+  { cmd = "PartAction",     args = { button = "decouple", part = "Decoupler.2", partPid = "2923926328" }, expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "430", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop and discard it.
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r1",          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf40-committed-${r1.count}-${r1.rp0slot0open}-${r1.rp0slot1open}-end" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rf40-committed" },                       expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "rf40-committed", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r2",          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf40-reloaded-${r2.count}-${r2.rp0slot0open}-${r2.rp0slot1open}-end" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "complexity", mode = "advanced" },         expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                 expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "missions" },             expect = "OK" },
+  { cmd = "UiAction",       args = { op = "rect", window = "missions", x = "0", y = "8", w = "1272", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "tab", window = "missions", tab = "recordings" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "expand", window = "missions", key = "all" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf40-recordings" },                  expect = "OK" },
+  { cmd = "DumpGuiTree",    args = { label = "rf40-recordings" },                     expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },             expect = "OK" },
+  { cmd = "UiAction",       args = { op = "tab", window = "timeline", tab = "refly" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf40-timeline" },                    expect = "OK" },
+  { cmd = "DumpGuiTree",    args = { label = "rf40-timeline" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "find", window = "timeline", text = "Fly" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "find", window = "timeline", text = "Separation: Kerbal X Probe" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf40-read" },                          expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D9  = ["rewind-to-separation"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 3 }
+
+[expectations.logContracts]
+required = [
+  # The premise: the flown ship is stored SubOrbital around Kerbin and its slot is open.
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=SubOrbital terminalOrbitBody=Kerbin\\b",
+  "CommitTree promoted (?:rec=\\S+ vessel='Kerbal X'|chain-tip rec=\\S+ \\(head=\\S+\\)) slot=0 rp=\\S+ reason=stableLeafUnconcluded to CommittedProvisional",
+  "MISSIONMARK label=rf40-committed-1-true-true-end ",
+  "MISSIONMARK label=rf40-reloaded-1-true-true-end ",
+  # THE SUBJECT.
+  "UnfinishedFlightListed=false rec=\\S+ reason=escaping terminal=SubOrbital ending=\\S+ rp=\\S+ slot=0\\b",
+  "UnfinishedFlightListed=false rec=\\S+ reason=safe terminal=Orbiting ending=\\S+ rp=\\S+ slot=1\\b",
+  "MISSIONMARK label=rf40-reloaded-[\\s\\S]*?Re-Fly #[0-9]+ \"Kerbal X\": showing Fly and Seal on a safely ended ship",
+  "MISSIONMARK label=rf40-reloaded-[\\s\\S]*?Re-Fly #[0-9]+ \"Kerbal X Probe\": showing Fly and Seal on a safely ended ship",
+  "uiaction find window=timeline text=Fly ctrl=\\w+ match=exact matches=[12] [\\s\\S]*?text=[^\\r\\n]*Separation: Kerbal X Probe[^\\r\\n]* ctrl=\\w+ match=\\w+ matches=1 [\\s\\S]*?MISSIONMARK label=rf40-read ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction (?:rejected|error|failed)",
+  "warptout refused",
+  "Reaped rp=",
+  "UnfinishedFlightListed=\\S+ rec=\\S+ reason=endingUnknown",
+  "UnfinishedFlightListed=true",
+]
+
+[runtime]
+budgetSeconds = 4200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

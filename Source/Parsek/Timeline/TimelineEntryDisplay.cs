@@ -296,7 +296,7 @@ namespace Parsek
             => ParsekTimeFormat.FormatDurationFull(seconds);
 
         /// <summary>
-        /// Display text for an Unfinished-Flight separation event:
+        /// Display text for the separation event of a listed Unfinished Flight:
         /// "Unfinished Flight: Booster Y" — the row keeps Fly and Seal
         /// buttons so the player can either re-fly the sibling directly
         /// from the timeline or close the slot. Once the player merges (or

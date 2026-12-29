@@ -3,6 +3,13 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-29, Unfinished Flights lists only crashed or falling ships (owner ruling, todo
+DESIGN-REVIEW-2026-12-23, `docs/parsek-rewind-to-separation-design.md` 1.9). No new control. A ship left in orbit
+or on an escape path is not in the folder; its own row keeps `Fly` + `Seal` with the hover of a safely ended ship,
+may be archived and keeps `Rewind`. On the Timeline it is `Separation: X`, not `Unfinished Flight: X`, with the same
+two buttons. The folder's hover begins `Crashed or falling flights`. The Re-Fly dialog can say
+`it was on an escape path`.
+
 SURFACE CHANGE 2026-12-28, a kerbal's own eyes in a watch (owner request, todo KERBAL-EYES-OUTSIDE,
 `docs/dev/design-far-watch.md` 7.11): wording only. The mode label and V message of the cabin view also
 name a kerbal on EVA or in an outside seat, `[EVA, Jebediah Kerman]` and `Camera: EVA, Jebediah Kerman`.
@@ -1281,8 +1288,8 @@ Notable control semantics in the body:
 | Loop toggle (header / folder) | `BulkSetLoopPlayback(..., applyAutoRange: false)`; a mission folder that absorbed its launched vessel's block writes those segments with `applyAutoRange: true` (`SplitAbsorbedLoopWrite`) | same route gate (over descendants plus absorbed segments); deliberately does NOT re-narrow the window for the rest |
 | Loop toggle (chain / block) | `BulkSetLoopPlayback(..., applyAutoRange: true)` | same glyph, different semantics, by design |
 | `Archive` header toggle | `GroupHierarchyStore.HideActive` | the one header toggle that writes NOTHING to a recording; it is a view filter |
-| per-row Archive toggle | `rec.Hidden` + `NotifyTimelineOfArchiveChange` | a hide is REFUSED with a Warn + ScreenMessage when the row is an Unfinished Flight (`IsArchiveRefusedForUnfinishedFlight`); an un-hide never is |
-| folder / block Archive toggle | writes every descendant `Hidden` | the same refusal when any member is an Unfinished Flight |
+| per-row Archive toggle | `rec.Hidden` + `NotifyTimelineOfArchiveChange` | a hide is REFUSED with a Warn + ScreenMessage when the row is a listed Unfinished Flight (`IsArchiveRefusedForUnfinishedFlight`); an un-hide never is |
+| folder / block Archive toggle | writes every descendant `Hidden` | the same refusal when any member is a listed Unfinished Flight |
 | folder header double-click | inline rename through `MissionGroupLink.RenameMissionGroup` | only a mission's root folder (`CanRenameFolder`); any other header only expands or collapses. No `G`, `S` or `X` since 2026-12-09, and recordings are never player-deletable |
 | `W` / `W*` | `flight.EnterWatchMode(ri)` | `IsWatchButtonEnabled`; the column draws only in flight |
 | `FF` / `R` | `ShowFastForwardConfirmation` / `ShowRewindConfirmation` | `RewindLauncher.CanFastForward` / `CanRewind`, refusal as the hover; `R` is suppressed entirely on an unfinished-flight row. SHOWN ONCE: a row under a folder / block that DREW the same target (same committed index) draws a blank cell (`IsTimeTargetShownByEnclosingRow`, `ResolveChildEnclosingTimeTargets`); Unfinished Flights resets the inherited targets, so its rows keep theirs |

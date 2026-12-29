@@ -733,7 +733,8 @@ namespace Parsek
             // warning. The recording's Hidden flag stays unchanged.
             // The gate is the classifier alone (no depth check) so normal-
             // list RP-backed rows refuse hide just like the virtual group
-            // rows. IsUnfinishedFlight is cheap (single RewindPoints scan)
+            // rows. A safe ship with an open slot is not listed and may be
+            // archived (design 1.9). The answer is cheap (single RewindPoints scan)
             // so the accept-side branch tolerates this per-row call.
             //
             // The direction is now part of the gate (finding P17, mirror
@@ -743,7 +744,7 @@ namespace Parsek
             // visible", and it is the only way back for a row an older build's
             // ungated group hide-all wrote Hidden over.
             if (IsArchiveRefusedForUnfinishedFlight(
-                    hidden, EffectiveState.IsUnfinishedFlight(rec)))
+                    hidden, EffectiveState.IsListedUnfinishedFlight(rec)))
             {
                 ParsekLog.Warn("UnfinishedFlights",
                     $"Hide refused for Unfinished Flight rec={rec.RecordingId ?? "<no-id>"} " +

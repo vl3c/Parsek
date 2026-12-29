@@ -280,10 +280,12 @@ namespace Parsek
         internal enum ReFlyColumnAction
         {
             None,
-            /// <summary>An unfinished flight: its slot is open.</summary>
+            /// <summary>A listed unfinished flight: its slot is open and it crashed, is falling, or
+            /// its landing is only predicted.</summary>
             FlySeal,
-            /// <summary>A safely ended ship (landed, splashed down, in orbit): its slot is closed,
-            /// and the same Fly and Seal are offered while its rewind point exists.</summary>
+            /// <summary>A safely ended ship (landed, splashed down, in orbit, on its way out): the
+            /// same Fly and Seal, while its rewind point exists. Its slot is closed, or open and
+            /// not listed (rewind design 1.9).</summary>
             FlySealSafeEnding
         }
 
@@ -296,7 +298,10 @@ namespace Parsek
             UnfinishedFlightRewindRoute route = ResolveUnfinishedFlightRewindRoute(
                 rec, out rp, out slotListIndex, out reason, claims);
             if (route != UnfinishedFlightRewindRoute.NotUnfinishedFlight)
-                return ReFlyColumnAction.FlySeal;
+                return route == UnfinishedFlightRewindRoute.Resolved
+                    && !EffectiveState.IsListedUnfinishedFlight(rec, claims)
+                    ? ReFlyColumnAction.FlySealSafeEnding
+                    : ReFlyColumnAction.FlySeal;
 
             return TryResolveSafeEndingRewindPoint(
                 rec, out rp, out slotListIndex, out reason, claims)
@@ -342,7 +347,7 @@ namespace Parsek
         {
             if (rec == null) return false;
             if (!ShouldSurfaceLaunchRewindButton(rec, now)) return false;
-            // Suppress only when THIS row is itself an unfinished flight: the
+            // Suppress only when THIS row is itself a listed unfinished flight: the
             // Rewind-to-Staging button (DrawUnfinishedFlightRewindButton) takes
             // over and offering rewind-to-launch alongside it would be a
             // footgun. We must NOT suppress when only some OTHER chain member
@@ -351,7 +356,7 @@ namespace Parsek
             // (TIP) carries the BP link, leaving the player no way to rewind
             // the mission to the pad. See bug: launch root recording with
             // chainIndex=0 + destroyed chain TIP at chainIndex=1.
-            if (EffectiveState.IsUnfinishedFlight(rec, claims)) return false;
+            if (EffectiveState.IsListedUnfinishedFlight(rec, claims)) return false;
             return true;
         }
 

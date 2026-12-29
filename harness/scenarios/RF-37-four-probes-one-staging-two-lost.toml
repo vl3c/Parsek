@@ -1,0 +1,158 @@
+schema = 1
+id = "RF-37-four-probes-one-staging-two-lost"
+tier = "operator"
+# =====================================================================================
+# RF-37: FOUR PROBES LET GO BY ONE STAGING, TWO LOST: THE LIST HOLDS THE TWO, ALL FOUR CAN BE
+# FLOWN AGAIN. Owner ruling 2026-12-29 (rewind design 1.9). AUTHORED 2026-12-29, never flown.
+#
+# In gameplay terms: a carrier in orbit lets go of four probes with one stage press; two of them
+# are lost, two stay in orbit. Unfinished Flights lists the two that were lost and nothing else.
+# The two in orbit show Fly and Seal on their own rows, and in the Timeline's Re-Fly view.
+#
+# HOST AND FLIGHT: SAT-1's (`satellite-carrier-lko`, GS-2's mission presses one stage), so the four
+# are children of one branch point and one rewind point with five slots. The two lost ones are
+# taken apart by PartAction explode from the outside in (KD-2's way): core, tank, decoupler.
+#
+# WHAT IT READS. `UnfinishedFlightListed=` (UnfinishedFlightClassifier.NeedsAttention) names each
+# open flight once with its verdict; the group's header carries the count; the Timeline's Re-Fly
+# view must hold four Fly buttons, two on Unfinished Flight rows and two on Separation rows.
+# RED ON THE OLD BUILD: no such line, the header reads (4) and all four are Unfinished Flight rows.
+#
+# FAST-LANE CHECKLIST: 1 SAT-1 flies this split but loses no probe and spends five minutes on a
+# rewind and a loop the list does not need. 2 explicit UT. 3 the mission's 15 s, then 8 s. 4, 5 none.
+# 6 the mission flakes at 60 s without a split. 7 count one above the prediction until measured.
+# 8 operator by the calibration discipline. 9 flight_efficiency.py after the first green flight.
+# Wall time estimate: 2.5 minutes.
+# =====================================================================================
+description = "One stage press lets go of four probes in low Kerbin orbit and two of them are lost: Unfinished Flights lists those two alone, while the two in orbit keep Fly and Seal on their own rows and in the Timeline's Re-Fly view, and the rewind point survives a reload with all four slots open."
+instanceProfile = "stock-minimal"
+tags = ["RF-37", "rewind", "refly", "unfinished-flights", "staging", "multi-child", "controlled-child", "ui", "scene-ksc", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/satellite-carrier-lko"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, removed as in SAT-1 and PRB-1.
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind    = "autopilot"
+mission = "gs2_orbital_probe_deploy"
+
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                          expect = "OK" },
+  { phase = "mission",                                                               expect = "MISSION-OK", budget = 300 },
+  # The background members are the four probes, by pid.
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "a",                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf37-released-${a.bg}-end" },          expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "probeCoreOcto2.v2", pid = "${a.bg0pid}" },    expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "fuelTank", pid = "${a.bg0pid}" },             expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "radialDecoupler1-2", pid = "${a.bg0pid}" },   expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "probeCoreOcto2.v2", pid = "${a.bg1pid}" },    expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "fuelTank", pid = "${a.bg1pid}" },             expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "radialDecoupler1-2", pid = "${a.bg1pid}" }, label = "lost", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${lost.ut+8}", maxRate = "1" },           expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop and discard it.
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r1",          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf37-committed-${r1.count}-${r1.rp0slot1open}-${r1.rp0slot2open}-${r1.rp0slot3open}-${r1.rp0slot4open}-end" }, expect = "OK" },
+  # ---- after a reload, at the Space Center ----
+  { cmd = "SaveGame",       args = { name = "rf37-committed" },                       expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "rf37-committed", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "r2",          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf37-reloaded-${r2.count}-${r2.rp0slot1open}-${r2.rp0slot2open}-${r2.rp0slot3open}-${r2.rp0slot4open}-end" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "complexity", mode = "advanced" },         expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "main" },                 expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "missions" },             expect = "OK" },
+  { cmd = "UiAction",       args = { op = "rect", window = "missions", x = "0", y = "8", w = "1272", h = "700" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "tab", window = "missions", tab = "recordings" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "expand", window = "missions", key = "all" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf37-recordings" },                  expect = "OK" },
+  { cmd = "DumpGuiTree",    args = { label = "rf37-recordings" },                     expect = "OK" },
+  { cmd = "UiAction",       args = { op = "find", window = "missions", text = "Unfinished Flights (2)" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "open", window = "timeline" },             expect = "OK" },
+  { cmd = "UiAction",       args = { op = "tab", window = "timeline", tab = "refly" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rf37-timeline" },                    expect = "OK" },
+  { cmd = "DumpGuiTree",    args = { label = "rf37-timeline" },                       expect = "OK" },
+  { cmd = "UiAction",       args = { op = "find", window = "timeline", text = "Fly" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "find", window = "timeline", text = "Unfinished Flight: Kerbal X Probe" }, expect = "OK" },
+  { cmd = "UiAction",       args = { op = "find", window = "timeline", text = "Separation: Kerbal X Probe" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf37-read" },                          expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[driver.missionParams]
+# SAT-1's values.
+settleSituations         = ["ORBITING"]
+settleDebounceFrames     = 3
+settleTimeoutSeconds     = 120
+deployTimeoutSeconds     = 60
+deployDebounceFrames     = 2
+postDeployDwellSeconds   = 15
+postDeployDebounceFrames = 3
+postDeployTimeoutSeconds = 180
+minSafePeriapsisMeters   = 75000
+siblingVesselName        = "Kerbal X Probe"
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D9  = ["rewind-to-separation"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The carrier and four probes; a break-up piece of a lost probe is allowed for until measured.
+count = { min = 5, max = 7 }
+
+# REPORT-ONLY until the first green flight.
+[expectations.recordings.structure]
+terminalStates = { Destroyed = { min = 2 }, Orbiting = { min = 3, max = 3 } }
+
+[expectations.logContracts]
+required = [
+  "RewindPoint begin: rp=\\S+ bp=\\S+ slots=5 controllablePids=5 focusSlot=0 ",
+  "MISSIONMARK label=rf37-released-4-end ",
+  # One rewind point, all four probes open, before and after the reload.
+  "MISSIONMARK label=rf37-committed-1-true-true-true-true-end ",
+  "MISSIONMARK label=rf37-reloaded-1-true-true-true-true-end ",
+  # THE SUBJECT: two different probes listed, two different probes not.
+  "UnfinishedFlightListed=true rec=(\\S+) reason=crashed terminal=Destroyed [\\s\\S]*?UnfinishedFlightListed=true rec=(?!\\1 )\\S+ reason=crashed terminal=Destroyed ",
+  "UnfinishedFlightListed=false rec=(\\S+) reason=safe terminal=Orbiting [\\s\\S]*?UnfinishedFlightListed=false rec=(?!\\1 )\\S+ reason=safe terminal=Orbiting ",
+  # What the windows show: the count, and Fly on both safe probes' own rows.
+  "MISSIONMARK label=rf37-reloaded-[\\s\\S]*?uiaction find window=missions text=[^\\r\\n]*Unfinished Flights \\(2\\) ",
+  "MISSIONMARK label=rf37-reloaded-[\\s\\S]*?Re-Fly #([0-9]+) \"Kerbal X Probe\": showing Fly and Seal on a safely ended ship[\\s\\S]*?Re-Fly #(?!\\1 )[0-9]+ \"Kerbal X Probe\": showing Fly and Seal on a safely ended ship",
+  # The Timeline's Re-Fly view: four Fly buttons, two and two.
+  "uiaction find window=timeline text=Fly ctrl=\\w+ match=exact matches=4 [\\s\\S]*?text=[^\\r\\n]*Unfinished Flight: Kerbal X Probe[^\\r\\n]* ctrl=\\w+ match=\\w+ matches=2 [\\s\\S]*?text=[^\\r\\n]*Separation: Kerbal X Probe[^\\r\\n]* ctrl=\\w+ match=\\w+ matches=2 [\\s\\S]*?MISSIONMARK label=rf37-read ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction (?:rejected|error|failed)",
+  "warptout refused",
+  "Reaped rp=",
+  "UnfinishedFlightListed=\\S+ rec=\\S+ reason=endingUnknown",
+  # A probe left in orbit on the list.
+  "UnfinishedFlightListed=true rec=\\S+ reason=\\S+ terminal=Orbiting",
+]
+
+[runtime]
+budgetSeconds = 4200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
