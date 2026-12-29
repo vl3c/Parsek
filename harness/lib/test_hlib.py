@@ -11627,7 +11627,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-50-part-parity-procedural-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-49's parts, reshaped, at work (todo PROCEDURAL-PART-SUPPORT): booster plumes, opened fairing shells, a jettisoned heat shield skirt and turning control surfaces beside their Parsek ghosts in LKO over three skins=shaped PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
         "PP-58-part-parity-b9aero-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the parts of B9 Aerospace, SXT Continued and Ven's Stock Revamp stowed in every skin beside their Parsek ghosts in LKO over four source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-59-part-parity-b9aero-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's and PP-15's shapes on modded-b9aero (todo B9-SXT-VEN-PARTS): PP-58's parts in every orbit state case and through their motion beside their Parsek ghosts in LKO over two PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
-        "PP-60-part-parity-b9aero-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-9's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the plumes, smoke, RCS puffs, glow and lamp light of PP-58's parts beside their Parsek ghosts in LKO over four resumable PartParitySweep fx=all steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
+        "PP-60-part-parity-b9aero-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-9's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the plumes, smoke, RCS puffs, glow and lamp light of PP-58's parts beside their Parsek ghosts in LKO over five resumable PartParitySweep fx=all steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-61-part-parity-b9aero-air.toml": "tier=operator by PURPOSE, NOT debt: PP-5's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the jets, propellers and parachutes of PP-58's parts beside their Parsek ghosts over the KSC from a pad host over three contexts=air PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-62-part-parity-stations-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-stations (todo STATION-PACKS): the parts of HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 stowed in every skin beside their Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-63-part-parity-stations-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's shape on modded-stations (todo STATION-PACKS): PP-62's packs in every orbit state case beside their Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
@@ -22245,7 +22245,10 @@ class PartParitySweepSourceSyncTests(unittest.TestCase):
                 ({"label": "pp7", "fx": "plume", "contexts": "stacked"}, "fx-arg-invalid"),
                 ({"label": "pp7", "fx": "Plume"}, "fx-arg-invalid"),
                 ({"label": "pp7", "fx": "plume,"}, "fx-arg-invalid"),
-                ({"label": "pp7", "fx": "light"}, "fx-arg-invalid")):
+                ({"label": "pp7", "fx": "light"}, "fx-arg-invalid"),
+                # The rockets held in the air: an air run's word, and alone.
+                ({"label": "pp7", "fx": "plume-air"}, "fx-arg-invalid"),
+                ({"label": "pp5fx", "fx": "plume,plume-air", "contexts": "air"}, "fx-arg-invalid")):
             with self.subTest(step=step):
                 errors = v(0, step)
                 self.assertEqual(1, len(errors), errors)
@@ -22254,6 +22257,7 @@ class PartParitySweepSourceSyncTests(unittest.TestCase):
         for fx in ("plume", "all", "plume,rcs", "plume-main", "plume,plume-main"):
             self.assertEqual([], v(0, {"label": "pp7", "fx": fx}))
             self.assertEqual([], v(0, {"label": "pp5fx", "fx": fx, "contexts": "air"}))
+        self.assertEqual([], v(0, {"label": "pp87", "fx": "plume-air", "contexts": "air"}))
         # fx=none is no FX run: a P6 step beside it validates as before.
         self.assertEqual([], v(0, {"label": "pp3", "fx": "none", "states": "all"}))
         self.assertEqual([], v(0, {"label": "pp5", "fx": "none", "states": "all", "contexts": "air"}))
@@ -23196,6 +23200,55 @@ class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
             self.assertEqual(cells, text.count("[InGameTest("), category)
 
 
+class PartParityRealPlumeLanesShapeTests(unittest.TestCase):
+    """PP-86 and PP-87 on modded-realplume (todo REALPLUME-SUPPORT): the stock engines' plumes in
+    orbit and in air, report-only."""
+
+    # Lane -> save, labels with their arguments and run steps, batch.
+    LANES = {
+        "PP-86-part-parity-realplume-orbit.toml": (
+            "eva2-lko-crewed", (("pp86", {"fx": "plume"}, 3),), ["SmokeScreenPlumes"]),
+        "PP-87-part-parity-realplume-air.toml": (
+            "b1-pad-craft", (("pp87", {"contexts": "air", "fx": "plume-air"}, 3),
+                             ("pp87jet", {"contexts": "air", "fx": "plume"}, 2)), []),
+    }
+
+    def test_each_lane_sweeps_the_stock_engines(self):
+        for name, (save, labels, batch) in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-realplume", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual("fixtures/saves/" + save, spec["fixture"]["saveTemplate"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual([label for label, _, _ in labels], partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                steps = spec["driver"]["steps"]
+                lines = ["[Parsek][INFO][PartParity] smokescreen limit 1000 -> 1000000"]
+                for label, kind, count in labels:
+                    sweeps = [s["args"] for s in steps if s["cmd"] == hlib.PARTPARITY_VERB
+                              and s["args"]["label"] == label]
+                    run = dict(kind, label=label, op="run", source="Squad,SquadExpansion",
+                               controls="true", maxSeconds="480")
+                    self.assertEqual([dict(kind, label=label, op="reset")] + [run] * count, sweeps)
+                    lines.append("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
+                                 "label=%s done=true next=78 cases=78 complete=78 crashed=0 "
+                                 "setupFaults=0 controls=ok wall=301.4" % (label, label))
+                    lines.append("[Parsek][INFO][TestCommands] partparitysweep complete label=%s "
+                                 "elapsed=301.4s label=%s done=true next=78" % (label, label))
+                lines += ["[Parsek][INFO][PartParity] fx cases: fx=%s contexts=%s install=61 (a=1)"
+                          % (kind["fx"], kind.get("contexts", "none")) for _, kind, _ in labels]
+                self.assertEqual(batch, [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"])
+                lines += ["BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=%s "
+                          "scene=FLIGHT" % c for c in batch]
+                required = spec["expectations"]["logContracts"]["required"]
+                self.assertEqual(len(lines), len(required))
+                for pin, line in zip(required, lines):
+                    self.assertRegex(line, pin)
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                        sum(int(s.get("budget", 0) or 0) for s in steps))
+
+
 class PartParityUsiAirSeaLaneShapeTests(unittest.TestCase):
     """PP-77 (todo USI-FOUNDRIES-PARTS): the engines of the USI packs and Karbonite that burn
     intake air or sea water, from a pad host, report-only."""
@@ -23641,7 +23694,7 @@ class PartParityB9AeroLanesShapeTests(unittest.TestCase):
             ["state cases: states=all contexts=none install=120 (",
              "motion cases: motion=all contexts=none install=120 ("]),
         "PP-60-part-parity-b9aero-fx.toml": ("eva2-lko-crewed", {
-            "pp60": ({"source": ALL, "fx": "all"}, 4, {"fx": "all"})},
+            "pp60": ({"source": ALL, "fx": "all"}, 5, {"fx": "all"})},
             ["fx cases: fx=all contexts=none install=120 ("]),
         "PP-61-part-parity-b9aero-air.toml": ("b1-pad-craft", {
             "pp61": (dict(AIR, source=ALL, fx="all"), 4, dict(AIR, fx="all")),

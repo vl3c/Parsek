@@ -1914,7 +1914,7 @@ profile whose lanes are done; a test session never uses it. Contract:
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-rescale 50680, modded-cryo 50700; copy k uses
+modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-realplume 50640, modded-rescale 50680, modded-cryo 50700; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2260,6 +2260,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-sterling` (modded-compat plus
   Sterling Systems, Modular Launch Pads and smaller packs, operator lanes PP-78 to PP-81 only), then
   `modded-raidernick` (modded-restock plus the Raidernick packs and FASA, operator lanes PP-82 to PP-85 only), then
+  `modded-realplume` (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only), then
   `modded-terrain` (stock-minimal plus BurstPQS and an orbit decay mod, operator lanes BPQ-1, BPQ-2 and PP-134
   only), then `modded-strategia` (stock-minimal plus ReStrategia, operator lanes SGA-1 / SGA-2 only), then
   `modded-range` (stock-minimal plus Physics Range Extender,
