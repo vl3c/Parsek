@@ -1118,6 +1118,25 @@ namespace Parsek
             return next;
         }
 
+        /// <summary>
+        /// Is a ghost of this ship still drawn although its recording is over: coasting or standing until the
+        /// ship's next recording, kept for a watch, or ended in this very frame? The stand-in ghost of a ship held
+        /// for a later flight yields to it, or the ship is seen twice. A loop's ghost shows an old flight, not the ship.
+        /// </summary>
+        internal bool DrawsShipPastItsEnd(uint pid, string launchGuid, double currentUT)
+        {
+            var committed = RecordingStore.CommittedRecordings;
+            for (int i = 0; pid != 0 && i < committed.Count; i++)
+            {
+                Recording rec = committed[i];
+                if (rec != null && rec.VesselPersistentId == pid && currentUT > rec.EndUT
+                    && !rec.LoopPlayback && !engine.IsLoopUnitMember(i) && engine.HasActiveGhost(i)
+                    && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(rec.RecordedVesselGuid, launchGuid))
+                    return true;
+            }
+            return false;
+        }
+
         private void BeginContinuationCoast(int index, Recording rec, GhostPlaybackState state, bool watched,
             int takeoverIndex, double takeoverUT, OrbitSegment segment, bool encode, string segmentSource,
             bool stands = false)

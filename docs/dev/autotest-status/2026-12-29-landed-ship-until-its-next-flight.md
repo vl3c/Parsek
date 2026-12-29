@@ -2,7 +2,8 @@
 
 A ship that landed and was taken on by a later flight vanished from the replay at the end of the first one (todo
 LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT). FW-22 and FW-24 fly the same hand-over in orbit; no lane had a landed ship. Its log
-patterns were read against sample lines. Owed: the first flight, and then the exact start of the second recording.
+patterns were read against sample lines. Owed: the first flight, and then the exact start of the second recording. CI-14
+(row in `2026-12-24-todo-close-out.md`) owes a flight too: it now forbids the stand-in ghost beside the coasting one.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

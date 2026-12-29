@@ -15,8 +15,8 @@ id = "FW-43-landed-ship-stands-until-its-next-flight"
 #
 # HOST `miner-rover-watched` (MINE-6, MINE-9): `Mining Rover RC` (pid 110406740, active) and
 # `Miner Watcher` (pid 3179797026) 120 m north of it, clock UT 30, nothing committed.
-#   31-60    A: the rover deploys its four drills; committed.
-#   60-300   the pause, nothing records.
+#   31-55    A: the rover deploys its four drills; committed.
+#   55-300   the pause, nothing records.
 #   300-340  B: a Tracking Station Fly onto the rover (FW-24's road); it retracts the drills.
 #            B is A's switch-continuation child and owns A's end spawn.
 #   Rewind to Launch on the tree, SaveGame, and both acts reload that save on the watcher.
@@ -32,7 +32,8 @@ id = "FW-43-landed-ship-stands-until-its-next-flight"
 # the census writes a line between 285 and it (its heartbeat is 10 s, the 1x stretch 15 s).
 #
 # FAST-LANE CHECKLIST: (1) FW-24 flies the same road in orbit, on a host with no landed ship.
-# (2) explicit-UT waits. (3) 1x: 30 s and 40 s of recording, 28 s and 35 s in act 1, 47 s in act 2.
+# (2) explicit-UT waits. (3) 1x: 25 s (under the 30 s from which an idle tail is trimmed) and 40 s of recording, 28 s and 27 s in act 1,
+# 39 s in act 2, which stop at 312, before the drills retract.
 # (4)(5) none. (6) retry none. (7) exact counts. (8) operator until measured, about 5 min
 # (four loads, a rewind). (9) owed. Takes no mouse and no focus.
 # =====================================================================================
@@ -59,7 +60,7 @@ steps = [
   # ---- A: the rover's first flight ----
   { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
   { cmd = "PartAction", args = { button = "deploy", part = "MiniDrill", all = "true" }, expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "60", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "55", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                   expect = "OK" },
@@ -96,12 +97,14 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },  expect = "OK" },
+  # LOAD-BEARING: the census writes nothing without it.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "42", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "fw43-un-start" },                 expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "70", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "WarpToUT",   args = { ut = "285", maxRate = "100" },              expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "fw43-un-pause" },                 expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "320", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "312", maxRate = "1" },                expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "fw43-un-done" },                  expect = "OK" },
   # ---- ACT 2: the same, watched ----
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "fw43-rewound", focusPid = "3179797026" }, expect = "OK", budget = 300 },
@@ -110,12 +113,14 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },  expect = "OK" },
+  # LOAD-BEARING: the census writes nothing without it.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "42", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "${ca.rec0tree}" },              expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "fw43-watch-start" },              expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "285", maxRate = "50" },               expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "fw43-watch-pause" },              expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "320", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "312", maxRate = "1" },                expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "fw43-watch-done" },               expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
@@ -159,7 +164,7 @@ forbidden = [
   "Continuation coast Release",
   "fallback to the end hold",
   "watch transfer refused",
-  # The first flight's end spawn is the second one's, whose end (340) no act reaches.
+  # The first flight's end spawn is the second one's, whose end (after 315) no act reaches.
   "MISSIONMARK label=fw43-un-start [\\s\\S]*essel spawn for #[0-9]+ \\(Mining Rover RC\\)",
   "MISSIONMARK label=fw43-watch-start (?:(?!MISSIONMARK label=fw43-watch-done )[\\s\\S])*?Exiting watch mode for recording",
 ]

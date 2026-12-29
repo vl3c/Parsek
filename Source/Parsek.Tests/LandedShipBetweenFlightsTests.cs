@@ -130,6 +130,10 @@ namespace Parsek.Tests
             Assert.False(ShownAt(2001));
             world.Distance = 300;
             Assert.True(ShownAt(4999));
+            // The stand-in ghost of a ship held for a later flight yields to the standing one.
+            Assert.True(policy.DrawsShipPastItsEnd(4242, Guid, 4999));
+            Assert.False(policy.DrawsShipPastItsEnd(4242, "dddddddd-0000-0000-0000-00000000000d", 4999));
+            Assert.False(policy.DrawsShipPastItsEnd(4243, Guid, 4999));
             // Nothing puts a standing ship on an orbit, and a watch stays on it.
             Assert.DoesNotContain(calls, c => c.StartsWith("position:") || c.StartsWith("endhold:")
                 || c.StartsWith("transfer:") || c == "exit-watch");
@@ -139,6 +143,7 @@ namespace Parsek.Tests
             policy.UpdateContinuationCoasts();
             Assert.False(engine.HasGhost(fi));
             Assert.Empty(policy.continuationCoasts);
+            Assert.False(policy.DrawsShipPastItsEnd(4242, Guid, 5000.1));
             Assert.Equal(watched ? new[] { "transfer:" + li } : new string[0], calls.Where(c => c.StartsWith("transfer:")));
         }
 
@@ -152,10 +157,17 @@ namespace Parsek.Tests
             ParsekPlaybackPolicy policy = ContinuationCoastSwitchChildTests.MakePolicy(
                 engine, () => 200.5, () => 10f, () => -1, calls, () => false);
 
+            // In the frame of the end the ghost is still up when the stand-in ghosts are decided.
+            Assert.True(policy.DrawsShipPastItsEnd(4242, Guid, 200.5));
+            Assert.False(policy.DrawsShipPastItsEnd(4242, Guid, 199));
+            first.LoopPlayback = true;
+            Assert.False(policy.DrawsShipPastItsEnd(4242, Guid, 200.5));
+            first.LoopPlayback = false;
             engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), 200.5, queueCompletion: true);
 
             Assert.False(engine.HasGhost(fi));
             Assert.Empty(policy.continuationCoasts);
+            Assert.False(policy.DrawsShipPastItsEnd(4242, Guid, 200.6));
         }
 
         // Recorded: a rover driven to its place, and 164 s later another one docks with it.
