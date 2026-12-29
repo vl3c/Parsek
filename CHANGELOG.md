@@ -48,8 +48,8 @@ Not released yet.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
   and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
-- **V also shows a replay through the eyes of a kerbal** on EVA or in an outside seat, in Watch and
-  Rewatch. (KERBAL-EYES-OUTSIDE)
+- **V shows a replay through the eyes of each kerbal**, in Watch and Rewatch. The view stays with
+  them from cabin to cabin, on EVA, in an outside seat and back aboard. (KERBAL-EYES-OUTSIDE)
 - **BonVoyage is supported:** replays show the drives your rovers made while you were away, once you
   have visited them again. (BONVOYAGE-DRIVES-NOT-RECORDED)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
@@ -208,6 +208,8 @@ Not released yet.
   (GHOST-STOWED-LAMP-LENS-LIT)
 - **The game's altimeter, speeds and throttle show the ship you watch** from far away or in a
   rewatch, not the camera. (WATCH-ALTIMETER-READS-THE-CAMERA)
+- **A hull camera or cabin view chosen with V stays on** when a ship you watch from far away comes
+  near your own ship.
 - **Kerbal Engineer shows the ship you watch from far away and in a Mission Rewatch,** or "--" where
   a replay has no number, such as delta-v. (KER-NUMBERS-OF-THE-CAMERA)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.
