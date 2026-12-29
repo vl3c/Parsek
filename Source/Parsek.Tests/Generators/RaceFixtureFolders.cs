@@ -226,7 +226,7 @@ namespace Parsek.Tests.Generators
                         goesOn, end, sma, ecc, periapsis, inOrbit).WithChainId("bob-tug").WithChainIndex(1))
                 .Reaches("Kerbin/Orbit", inOrbit, "bob-tug-1")
                 .Fly(OnTheGround("bob-camp-1", 50, 1400).WithChainId("bob-camp").WithChainIndex(0),
-                    OnTheGround("bob-camp-2", 1401.76, 1460).WithTerminalState((int)TerminalState.Landed).WithChainId("bob-camp").WithChainIndex(1))
+                    OnTheGround("bob-camp-2", 1401.76, 1460, landed: true).WithChainId("bob-camp").WithChainIndex(1))
                 .Share("2026-12-22T18:30:00Z");
             return race;
         }
@@ -251,13 +251,15 @@ namespace Parsek.Tests.Generators
         /// <summary>South of the launch pad of the stock space center, and outside the area that is kept free around it.</summary>
         internal const double CampSouthOfPadDegrees = 0.05;
 
-        private static RecordingBuilder OnTheGround(string id, double startUT, double endUT)
+        /// <param name="landed">It says that it ended there.</param>
+        private static RecordingBuilder OnTheGround(string id, double startUT, double endUT, bool landed = false)
         {
             double latitude = Math.Round(Site(0).PadLatitude - CampSouthOfPadDegrees, 6), longitude = Math.Round(Site(0).PadLongitude, 6), altitude = Site(0).GroundHeightMeters + 1;
-            return new RecordingBuilder("Bob Camp").WithRecordingId(id).WithGhostVisualSnapshot(VesselSnapshotBuilder.FlatProbeLander("Bob Camp", 7))
+            RecordingBuilder camp = new RecordingBuilder("Bob Camp").WithRecordingId(id).WithGhostVisualSnapshot(VesselSnapshotBuilder.FlatProbeLander("Bob Camp", 7))
                 .AddPoint(startUT, latitude, longitude, altitude).AddPoint(endUT, latitude, longitude, altitude)
                 .AddTrackSection(SegmentEnvironment.SurfaceStationary, ReferenceFrame.Absolute, TrackSectionSource.Active, startUT, endUT,
                     new List<TrajectoryPoint> { At(startUT), At(endUT) }, sampleRateHz: (float)(1.0 / (endUT - startUT)));
+            return landed ? camp.WithTerminalState((int)TerminalState.Landed).WithTerminalPosition("Kerbin", latitude, longitude, altitude) : camp;
 
             TrajectoryPoint At(double ut) => new TrajectoryPoint
             {
