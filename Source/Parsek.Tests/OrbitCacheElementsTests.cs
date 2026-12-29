@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.Serialization;
 using System.Text.RegularExpressions;
 using Parsek;
 using Parsek.Reaim;
@@ -8,9 +9,9 @@ using Xunit;
 
 namespace Parsek.Tests
 {
-    // The flight orbit cache is keyed by committed index and segment index, and a re-aimed loop
-    // member gets a new heliocentric segment every window at the same index. A cached orbit must
-    // only be reused while it was built from the segment it is asked for (todo
+    // The flight orbit cache finds an orbit by its leg (committed index and segment index) and its elements: a
+    // re-aimed loop member gets a new heliocentric segment every window at the same index. A cached orbit must
+    // only be reused for the segment it was built from (todo
     // REAIM-STALE-ORBIT-CACHE-SEAM-JUMP: windows 1+ of the looped Eve 3 drew window 0's conic,
     // 11 to 26 million km off Kerbin and Eve at the seams).
     public class OrbitCacheElementsTests
@@ -39,19 +40,63 @@ namespace Parsek.Tests
         [Fact]
         public void SameElements_AreCurrent()
         {
-            var sources = new Dictionary<long, OrbitCacheElements>();
+            var cache = new FlightOrbitCache();
             OrbitSegment seg = Helio(1.15e10, 30.0, 2000.0);
-            sources[4000002] = OrbitCacheElements.From(seg);
-            Assert.True(OrbitCacheElements.IsCurrent(sources, 4000002, seg));
+            Orbit orbit = BlankOrbit();
+            Assert.Equal(1, cache.Add(4000002, seg, orbit));
+            Assert.True(cache.TryGet(4000002, seg, out Orbit found));
+            Assert.Same(orbit, found);
         }
 
         [Fact]
-        public void MissingSource_IsNotCurrent()
+        public void NothingKept_IsNotCurrent()
         {
-            var sources = new Dictionary<long, OrbitCacheElements>();
-            Assert.False(OrbitCacheElements.IsCurrent(sources, 4000002, Helio(1.15e10, 30.0, 2000.0)));
-            Assert.False(OrbitCacheElements.IsCurrent(null, 4000002, Helio(1.15e10, 30.0, 2000.0)));
+            var cache = new FlightOrbitCache();
+            OrbitSegment seg = Helio(1.15e10, 30.0, 2000.0);
+            Assert.False(cache.TryGet(4000002, seg, out _));
+            cache.Add(4000003, seg, BlankOrbit());
+            Assert.False(cache.TryGet(4000002, seg, out _));
+            Assert.True(cache.Remove(4000003));
+            Assert.False(cache.TryGet(4000003, seg, out _));
+            cache.Add(4000002, seg, BlankOrbit());
+            cache.Clear();
+            Assert.False(cache.TryGet(4000002, seg, out _));
         }
+
+        // Two launches of one row that are under way together stand on the same leg in the same frame, each on an
+        // orbit of its own (todo LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT).
+        [Fact]
+        public void LaunchesOnOneLeg_EachKeepTheirOwnOrbit()
+        {
+            var cache = new FlightOrbitCache();
+            OrbitSegment older = Helio(2.6857e10, 30.0, 2000.0), newer = Helio(2.6625e10, 200.0, 2000.0);
+            Orbit ofOlder = BlankOrbit(), ofNewer = BlankOrbit();
+            cache.Add(4180029, older, ofOlder);
+            Assert.Equal(2, cache.Add(4180029, newer, ofNewer));
+            for (int frame = 0; frame < 3; frame++)
+            {
+                Assert.True(cache.TryGet(4180029, older, out Orbit first));
+                Assert.True(cache.TryGet(4180029, newer, out Orbit second));
+                Assert.Same(ofOlder, first);
+                Assert.Same(ofNewer, second);
+            }
+        }
+
+        [Fact]
+        public void PastTheMostOfALeg_TheOneNotUsedForLongestGoes()
+        {
+            var cache = new FlightOrbitCache();
+            for (int i = 0; i < FlightOrbitCache.KeptPerLeg; i++)
+                Assert.Equal(i + 1, cache.Add(7, Helio(1e10 + i, 30.0, 2000.0), BlankOrbit()));
+            Assert.True(cache.TryGet(7, Helio(1e10, 30.0, 2000.0), out _));
+            Assert.Equal(FlightOrbitCache.KeptPerLeg, cache.Add(7, Helio(2e10, 30.0, 2000.0), BlankOrbit()));
+            Assert.False(cache.TryGet(7, Helio(1e10 + 1, 30.0, 2000.0), out _));
+            for (int i = 0; i < FlightOrbitCache.KeptPerLeg; i++)
+                Assert.Equal(i != 1, cache.TryGet(7, Helio(1e10 + i, 30.0, 2000.0), out _));
+            Assert.True(cache.TryGet(7, Helio(2e10, 30.0, 2000.0), out _));
+        }
+
+        private static Orbit BlankOrbit() => (Orbit)FormatterServices.GetUninitializedObject(typeof(Orbit));
 
         [Theory]
         [InlineData("sma")]
@@ -77,8 +122,7 @@ namespace Parsek.Tests
                 case "epoch": b.epoch += 1.0; break;
                 case "body": b.bodyName = "Kerbin"; break;
             }
-            var sources = new Dictionary<long, OrbitCacheElements> { [7] = OrbitCacheElements.From(a) };
-            Assert.False(OrbitCacheElements.IsCurrent(sources, 7, b));
+            Assert.False(OrbitCacheElements.From(a).Matches(b));
         }
 
         // The span times and the attitude of a segment do not change the conic, so they do not
@@ -91,8 +135,7 @@ namespace Parsek.Tests
             b.startUT += 10.0;
             b.endUT += 10.0;
             b.isPredicted = true;
-            var sources = new Dictionary<long, OrbitCacheElements> { [7] = OrbitCacheElements.From(a) };
-            Assert.True(OrbitCacheElements.IsCurrent(sources, 7, b));
+            Assert.True(OrbitCacheElements.From(a).Matches(b));
         }
 
         // Two consecutive windows of the real resolver hand the same member the heliocentric leg at
@@ -146,9 +189,10 @@ namespace Parsek.Tests
 
             const long memberIndex = 400;
             long key = memberIndex * 10000 + 0;
-            var sources = new Dictionary<long, OrbitCacheElements> { [key] = OrbitCacheElements.From(seg0[0]) };
-            Assert.True(OrbitCacheElements.IsCurrent(sources, key, seg0[0]));
-            Assert.False(OrbitCacheElements.IsCurrent(sources, key, seg1[0]));
+            var cache = new FlightOrbitCache();
+            cache.Add(key, seg0[0], BlankOrbit());
+            Assert.True(cache.TryGet(key, seg0[0], out _));
+            Assert.False(cache.TryGet(key, seg1[0], out _));
         }
 
         // Every playback Orbit the flight positioner builds goes through the one cache helper that
@@ -161,10 +205,25 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek"));
             string text = StripLineComments(ParsekFlightGhostPositionerSourceFiles.ReadAll(sourceDir));
             Assert.Equal(1, Regex.Matches(text, @"new Orbit\(").Count);
-            Assert.Equal(1, Regex.Matches(text, @"host\.orbitCache\[[^\]]+\]\s*=").Count);
-            Assert.Equal(1, Regex.Matches(text, @"host\.orbitCacheSources\[[^\]]+\]\s*=").Count);
-            Assert.Contains("OrbitCacheElements.IsCurrent(host.orbitCacheSources, cacheKey, segment)", text);
-            Assert.Contains("host.orbitCacheSources?.Clear();", text);
+            Assert.Equal(1, Regex.Matches(text, @"orbitCache\.Add\(").Count);
+            Assert.Contains("host.orbitCache.TryGet(cacheKey, segment, out orbit)", text);
+            Assert.Contains("host.orbitCache?.Clear();", text);
+        }
+
+        // The place a ghost is given again at the end of the frame is on the orbit it was placed on, which it holds.
+        // Asked for by its leg, the older of two launches was drawn 80 million km away, on the newer one's orbit.
+        [Fact]
+        public void LateReapply_ReadsTheOrbitTheGhostWasPlacedOn()
+        {
+            string sourceDir = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek"));
+            string placed = StripLineComments(ParsekFlightGhostPositionerSourceFiles.ReadAll(sourceDir));
+            Assert.Equal(2, Regex.Matches(placed, @"\borbitCacheKey = ").Count);
+            Assert.Equal(2, Regex.Matches(placed, @"\borbitCacheKey = (?:cacheKey,\s+orbit = orbit|cp\.CacheKey,\s+orbit = cp\.Orbit),").Count);
+            string host = StripLineComments(SourceTextCache.ReadAllText(
+                Path.Combine(sourceDir, "Controllers", "ParsekFlightPlaybackHost.cs")));
+            Assert.Equal(2, Regex.Matches(host, @"Orbit orbit = e\.orbit;").Count);
+            Assert.DoesNotMatch(@"orbitCache\??\.TryGet", host);
         }
 
         // A resolve-only reader shares the engine's orbit cache key, so it must resolve the

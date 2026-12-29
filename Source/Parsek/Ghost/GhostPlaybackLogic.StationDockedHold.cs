@@ -110,6 +110,7 @@ namespace Parsek
                 DockUT = plan.DockUT,
                 ReanchoredFrames = plan.BesideFrames ?? plan.ReanchoredFrames,
                 IsTurnedRound = plan.IsTurnedRound,
+                Port = plan.Port,
             };
     }
 }

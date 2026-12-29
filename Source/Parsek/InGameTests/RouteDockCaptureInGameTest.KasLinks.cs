@@ -196,11 +196,12 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>Links the source head to the target head nearest to it and returns the source module.</summary>
-        private static PartModule LinkKasPipe(Part source, List<Part> targets, bool docked = false)
+        private static PartModule LinkKasPipe(Part source, List<Part> targets, bool docked = false,
+            string sourceModule = "KASLinkSourceInteractive", string linkType = KasLinkType)
         {
-            PartModule from = KasModule(source, "KASLinkSourceInteractive");
+            PartModule from = KasModule(source, sourceModule, linkType);
             Part nearest = targets.OrderBy(t => (t.transform.position - source.transform.position).sqrMagnitude).First();
-            PartModule to = KasModule(nearest, "KASLinkTargetBase");
+            PartModule to = KasModule(nearest, "KASLinkTargetBase", linkType);
             if (docked) SetKasDocked(from, true);
             MethodInfo link = from.GetType().GetMethods().First(m => m.Name == "LinkToTarget" && m.GetParameters().Length == 2);
             object actor = Enum.Parse(link.GetParameters()[0].ParameterType, "API");
@@ -210,11 +211,11 @@ namespace Parsek.InGameTests
             return from;
         }
 
-        private static PartModule KasModule(Part part, string moduleName)
+        private static PartModule KasModule(Part part, string moduleName, string linkType)
         {
             PartModule module = part.Modules.Cast<PartModule>().FirstOrDefault(m => m.moduleName == moduleName
-                && (string)KasValue(m, "cfgLinkType") == KasLinkType);
-            InGameAssert.IsNotNull(module, part.partInfo.name + " has no " + moduleName + " for " + KasLinkType);
+                && (string)KasValue(m, "cfgLinkType") == linkType);
+            InGameAssert.IsNotNull(module, part.partInfo.name + " has no " + moduleName + " for " + linkType);
             return module;
         }
 
@@ -253,6 +254,13 @@ namespace Parsek.InGameTests
                     nodes[i].SetValue("srfN", "srfAttach, 0", true);
                     nodes[i].SetValue("attm", "1", true);
                 }
+                return SpawnRig(nodes, label, type, offset, onLive);
+            }
+
+            /// <summary>Spawns the authored parts near the recorded ship and waits until they are live.</summary>
+            internal IEnumerator SpawnRig(
+                ConfigNode[] nodes, string label, VesselType type, double offset, Action<Vessel> onLive)
+            {
                 Orbit o = ActiveVessel.orbit;
                 ConfigNode vessel = ProtoVessel.CreateVesselNode(RunId + "-" + label, type,
                     new Orbit(o.inclination, o.eccentricity, o.semiMajorAxis, o.LAN, o.argumentOfPeriapsis,
@@ -264,7 +272,7 @@ namespace Parsek.InGameTests
                 while (wait.MoveNext()) yield return wait.Current;
                 if (live == null) InGameAssert.Skip("the " + label + " rig never loaded");
                 spawnedVessels.Add(live);
-                // KAS sets its link modules up at the end of the first frames, and Impact! its gun.
+                // KAS, Infernal Robotics and Impact! set their modules up in the first frames.
                 for (int i = 0; i < 10; i++) yield return null;
                 onLive(live);
             }

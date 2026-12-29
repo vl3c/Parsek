@@ -770,6 +770,8 @@ namespace Parsek
             state.fidelityReduced = true;
             GhostTiledShip tiled = state.ghost.GetComponentInChildren<GhostTiledShip>(true);
             if (tiled != null) tiled.Reduced = state.fidelityDisabledRenderers;
+            // Its part events may stop being drawn from here on, so nothing would switch these off.
+            DarkenModLamps(state);
             ParsekLog.Verbose("Visual",
                 $"ReduceFidelity: disabled {state.fidelityDisabledRenderers.Count}/{renderers.Length} renderers, "
                 + $"anchorDist={RenderingZoneManager.FormatDistanceForLog(state.lastDistance)}");

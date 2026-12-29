@@ -108,16 +108,17 @@ namespace Parsek
         private static bool TryBuildWithShorterStays(
             Mission mission, UnitBuild Build, out GhostPlaybackLogic.LoopUnit unit, out int[] memberArray)
         {
+            if (TryBuildRouteOfSeveralShips(mission, Build, out unit, out memberArray))
+                return true;
             if (!TryBuildOnItsClock(mission, Build, out unit, out memberArray))
                 return false;
             double fromUT = mission.LoopRules107FromUT;
             bool byStations = IsTimedByItsStations(unit);
             // With one date for both, the run at it was on the clock before 1.0.6, and is finished already. So is that of a
             // loop which leaves laps out before it lands or turns a landing that did not turn, and a tour's launches
-            // hand over by themselves. Of the routes only those from station to station were timed anew.
+            // hand over by themselves.
             if (fromUT <= mission.LoopTrueWindowsFromUT || !RanBefore(mission, unit, fromUT) || unit.LapsLeftOutSeconds > 0.0 || TurnsItsLandingSince107(unit)
-                || unit.RelaunchSchedule?.HandsOverItself == true
-                || (!byStations && TripTiming.KnowsItsStations(mission)))
+                || unit.RelaunchSchedule?.HandsOverItself == true)
                 return true;
             bool BuildAsBefore(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
                 => Build(timing.AsOf106().AsTrial(), out built, out members);
@@ -128,6 +129,17 @@ namespace Parsek
             if (!ran)
                 // The station readings a rebuild is asked by (StationLockMemo) are then those of the refused build.
                 return TryBuildOnItsClock(mission, Build, out unit, out memberArray);
+            // The windows that open while that one ship is under way have their ships too, so the launches themselves finish it.
+            // A loop that was no tour then has ships of another kind in the air, which are finished below.
+            if (unit.RelaunchSchedule?.FlightOfSeveralShips != null && before.RelaunchSchedule?.IsATourOfOneShip == true)
+            {
+                bool BuildFinishing(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
+                    => Build(timing.FinishingOneShip(), out built, out members);
+                if (!SuppressLogging)
+                    ParsekLog.Info("Mission",
+                        $"MissionLoopUnit: mission='{mission.Name}' a ship in every window hand-over from={fromUT.ToString("F1", CultureInfo.InvariantCulture)} finishes=run-under-way");
+                return TryBuildOnItsClock(mission, BuildFinishing, out unit, out memberArray);
+            }
             if (byStations ? SameTiming(before, unit) && TurnedWithStations(unit)?.LetsDockedStaysOut != true
                 : SameLaunchesFrom(before.At(fromUT), unit.At(fromUT), fromUT))
                 return true;
@@ -207,7 +219,7 @@ namespace Parsek
                 fromUT = mission.LoopRules107FromUT;
             // An update from 1.0.5 begins both. The rules of 1.0.7 also time a loop anew that none of the others does, and
             // say how many of its ships fly at once: an own ship that was read as a station, an interval nobody set.
-            bool rulesOf107Too = mission.LoopRules107FromUT <= fromUT && !TripTiming.KnowsItsStations(mission);
+            bool rulesOf107Too = mission.LoopRules107FromUT <= fromUT;
             bool timedBy106 = TimingRulesMatter(unit);
             if (!RanBefore(mission, unit, fromUT) || !(rulesOf107Too || timedBy106)
                 // A path changed since 1.0.7 may leave on the very clock a route saved with 1.0.6.

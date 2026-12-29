@@ -31,6 +31,7 @@ class RouteSimulatorTests(unittest.TestCase):
     def test_the_timing_rules_hold(self):
         for check in (
             ["examples.js"],
+            ["larger.js"],
             ["ground.js"],
             ["flown-lanes.js"],
             ["game.js"],

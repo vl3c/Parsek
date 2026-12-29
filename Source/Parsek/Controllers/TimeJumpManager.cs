@@ -442,7 +442,7 @@ namespace Parsek
                 return;
             }
 
-            Vessel v = FlightGlobals.ActiveVessel;
+            Vessel v = BorrowedFocus.FlownVessel();
             if (v == null)
             {
                 ParsekLog.Warn(Tag,

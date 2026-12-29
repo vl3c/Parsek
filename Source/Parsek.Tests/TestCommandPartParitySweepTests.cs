@@ -109,6 +109,7 @@ namespace Parsek.Tests
         [InlineData("filter", "", "filter-arg-invalid")]
         [InlineData("filter", "a/b", "filter-arg-invalid")]
         [InlineData("filter", "a b", "filter-arg-invalid")]
+        [InlineData("filter", "a,,b", "filter-arg-invalid")]
         [InlineData("source", "", "source-arg-invalid")]
         [InlineData("source", "Squad,,ReStock", "source-arg-invalid")]
         [InlineData("source", "Squad/x", "source-arg-invalid")]
@@ -170,6 +171,16 @@ namespace Parsek.Tests
         public void GlobMatch(string pattern, string text, bool expected)
         {
             Assert.Equal(expected, TestCommandPartParitySweep.GlobMatch(pattern, text));
+        }
+
+        [Theory]
+        [InlineData("mk1pod.v2,fuelTank*", "fuelTankSmall", true)]
+        [InlineData("mk1pod.v2,fuelTank*", "mk1pod.v2", true)]
+        [InlineData("mk1pod.v2,fuelTank*", "mk1pod", false)]
+        [InlineData(null, "mk1pod", true)]
+        public void FilterSelects_AnyGlobOfTheCsv(string filter, string part, bool expected)
+        {
+            Assert.Equal(expected, TestCommandPartParitySweep.FilterSelects(filter, part));
         }
 
         // ----- order, selection, sharding -----

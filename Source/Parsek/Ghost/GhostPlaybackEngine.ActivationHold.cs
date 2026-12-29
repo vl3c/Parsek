@@ -53,6 +53,11 @@ namespace Parsek
             if (activationLead <= 0.0 || activationLead > GhostPlayback.InitialVisibleFrameClampWindowSeconds)
                 return playbackUT;
 
+            // The ship goes on from the piece before it, drawn the frame before: held at its start it would step back for one
+            // frame, 20 m in a low orbit. The flag outlives a loop's first round; a later round starts anew.
+            if (state.spawnedAtChainSeam && state.loopCycleIndex < 0)
+                return playbackUT;
+
             return activationStartUT;
         }
 

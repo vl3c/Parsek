@@ -1203,6 +1203,27 @@ namespace Parsek.Logistics
             return null;
         }
 
+        /// <summary>The live vessel that carries the part <paramref name="rootPartUId"/> as one of its
+        /// own (the endpoint is docked to a ship whose name the pair took), or null. Allocates nothing.</summary>
+        internal static Vessel FindCarrying(uint rootPartUId)
+        {
+            List<Vessel> vessels = rootPartUId != 0u ? FlightGlobals.Vessels : null;
+            for (int i = 0; vessels != null && i < vessels.Count; i++)
+            {
+                Vessel v = vessels[i];
+                if (v == null || GhostMapPresence.IsGhostOrDroneVessel(v.persistentId))
+                    continue;
+                for (int p = 0; v.parts != null && p < v.parts.Count; p++)
+                    if (v.parts[p] != null && v.parts[p].flightID == rootPartUId)
+                        return v;
+                List<ProtoPartSnapshot> snaps = v.parts == null || v.parts.Count == 0 ? v.protoVessel?.protoPartSnapshots : null;
+                for (int p = 0; snaps != null && p < snaps.Count; p++)
+                    if (snaps[p] != null && snaps[p].flightID == rootPartUId)
+                        return v;
+            }
+            return null;
+        }
+
         private static Vessel ResolveByPid(uint pid)
         {
             try

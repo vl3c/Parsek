@@ -10,7 +10,10 @@ namespace Parsek
     ///
     /// Classification contract (from the decompile findings,
     /// docs/dev/research/claw-grapple-coupling-internals.md):
-    /// - a docking-port dock has ModuleDockingNode on BOTH endpoints;
+    /// - a docking-port dock has a docking port module on BOTH endpoints: stock's
+    ///   ModuleDockingNode, or IR ConnectionSystem's latching end, grapple fixture or
+    ///   berthing ring (<see cref="DockingPortModules"/>), whose docks are the same
+    ///   Part.Couple between two ports made for each other;
     /// - a claw couple has ModuleGrappleNode on EITHER endpoint (the grabbed side
     ///   is an arbitrary part: a PotatoRoid, a tank wall, a pod), and which side
     ///   is "from" depends on Vessel.GetDominantVessel, so both ends are tested;
@@ -47,7 +50,8 @@ namespace Parsek
 
         /// <summary>
         /// Live classification from the onPartCouple event parts.
-        /// FindModuleImplementing covers modded subclasses of the stock modules.
+        /// FindModuleImplementing covers modded subclasses of the stock claw module, and the
+        /// port check covers subclasses of the stock port.
         /// </summary>
         internal static RouteConnectionKind Classify(Part from, Part to)
         {
@@ -110,7 +114,7 @@ namespace Parsek
 
         private static bool HasDockingNode(Part part)
         {
-            return part != null && part.FindModuleImplementing<ModuleDockingNode>() != null;
+            return DockingPortModules.PartHasPort(part);
         }
 
         private static bool HasGrappleNode(Part part)

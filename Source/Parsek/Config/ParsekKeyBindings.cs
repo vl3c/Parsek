@@ -144,6 +144,12 @@ namespace Parsek
                 || SameKey(binding.secondary, other.secondary);
         }
 
+        /// <summary>Pure: whether either side of <paramref name="binding"/> is <paramref name="key"/>.</summary>
+        internal static bool HasKey(KeyBinding binding, KeyCode key)
+            => binding != null && key != KeyCode.None
+                && ((binding.primary != null && binding.primary.code == key)
+                    || (binding.secondary != null && binding.secondary.code == key));
+
         private static bool SameKey(KeyCodeExtended a, KeyCodeExtended b)
         {
             if (a == null || b == null || a.isNone || b.isNone)

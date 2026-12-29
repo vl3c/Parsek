@@ -6,7 +6,9 @@ instanceDir = "automation/modded-usi"   # created by CLONE
 # modded-usi = modded-restock PLUS four part mods with their own moving pieces (2026-12-24,
 # todo USI-FOUNDRIES-PARTS), all PINNED in pins.toml: USI Exploration Pack, Freight Transport
 # Technologies, Karbonite (with Karbonite Plus) and Kerbal Foundries. The part ghost parity
-# lanes PP-66 to PP-69 and PP-77 photograph their parts beside their ghosts.
+# lanes PP-66 to PP-69 and PP-77 photograph their parts beside their ghosts. Since 2026-12-28 also
+# Asteroid Recycling Technologies, Malemute Rover, USI Nuclear Rockets and USI Sounding Rockets with
+# Animated Decouplers (todo STERLING-AND-SMALL-PACKS): they need the same shared folders.
 #
 # WHAT THEY NEED. USITools, Firespitter, CommunityResourcePack and CommunityCategoryKit (the
 # USI packs), the USI core parts (Freight Transport, Karbonite; the freighttransport pin owns
@@ -126,6 +128,36 @@ name = "AblatorDecals"
 required = true
 pin = "proceduraltiledheatshield"
 reason = "Owner request 2026-12-28: Procedural Tiled Heatshield 2.0.0, its tiles on replays with Textures Unlimited; lane PP-140."
+
+[[optionalMods]]
+name = "AsteroidRecycling"
+required = true
+pin = "asteroidrecycling"
+reason = "Vlad 2026-12-28 (the small ones): Asteroid Recycling Technologies 112.0.1; lanes PP-66 to PP-69."
+
+[[optionalMods]]
+name = "MalemuteRover"
+required = true
+pin = "malemuterover"
+reason = "Vlad 2026-12-28 (the small ones): Malemute Rover 112.0.1; lanes PP-66 to PP-69."
+
+[[optionalMods]]
+name = "USINuclearRockets"
+required = true
+pin = "usinuclearrockets"
+reason = "Vlad 2026-12-28 (the small ones): USI Nuclear Rockets 112.0.1; lanes PP-66 to PP-69."
+
+[[optionalMods]]
+name = "SoundingRockets"
+required = true
+pin = "soundingrockets"
+reason = "Vlad 2026-12-28 (the small ones): USI Sounding Rockets 112.0.1; lanes PP-66 to PP-69."
+
+[[optionalMods]]
+name = "AnimatedDecouplers"
+required = true
+pin = "animateddecouplers"
+reason = "Sounding Rockets uses it for its payload fairings when it is there."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]
