@@ -3631,19 +3631,53 @@ same without that fault, and was red on a step the lane did not have. Its third 
 
 ---
 
-## MP-RIVAL-ROVER-GONE-AFTER-A-DRIVE: a rival's rover is gone from the end of a BonVoyage drive until its player's next visit [FOUND 2026-12-29 by reading, not seen in the game; needs main's BonVoyage support joined into `multiplayer`; OPEN]
+## ~~MP-RIVAL-ROVER-GONE-AFTER-A-DRIVE: a rival's rover is gone from the end of a BonVoyage drive until its player's next visit~~ [FOUND 2026-12-29 by reading, never seen in the game; CLOSED 2026-12-29 by reading, no test yet: main's PR 4051, joined into `multiplayer` with 1.0.7]
 
 Main stores a drive of the mod BonVoyage as a recording between two visits, without an ending and without a vessel snapshot
 (`AwayDriveInsert.AddDriveBefore`). In the run of lane PP-131 the drive ended at 1213.5 s and the visit began at 5005.0 s: 3791.5 s in
 which the rover stood there. `StandWindowQuery` finds no ship left behind without an ending or a snapshot that says "landed", and `RivalPauses` looks
 at the pieces of a chain only, not at a flight added later. By reading, the player's own replay drops the ghost at the end of the drive too:
 `TryStartContinuationCoast` wants an ending and an orbit. So this belongs to main first, and a drive that says it ended on the ground would do for rivals.
-Main's PR 4051 makes a drive's recording reach from visit to visit: it still has no ending, but no time is left open. Check this entry against it when
-`multiplayer` takes main in.
+**Closed by** main's PR 4051: a drive's recording now reaches from visit to visit (`AwayDriveInsert.StandBeforeAndAfter`): the rover stands
+where the drive ended until the visit begins. It still has no ending, but no time is left open, so a rival's rover has a flight to be drawn by all the
+while. Read, not flown: no lane has a rival with BonVoyage, and no test runs such a drive through the shared files.
 
 Not touched by it: every other flight added later. In 324 collected saves the piece before it has an ending (55 in orbit, 5 landed, 1 splashed),
 so the ship is shared as left behind. Test: `StandWindowQueryTests.APieceWithoutAnEnding_FlownOnMuchLater_StandsByItsSnapshotOnly` and, on a
 recorded flight with 3,349,028 s in between, `ARecordedShipFlownOnMuchLater_IsThereInBetween`.
+
+---
+
+## MP-RIVAL-MOD-LOOKS: what a rival's ship does not show of part mods [FOUND 2026-12-29 while joining main 1.0.7 into `multiplayer`; KNOWN LIMITS of 1.1.0]
+
+A player's own replays show these; a rival's do not. None changes a score, and the ship itself is there.
+
+- **Lines and cables** (KAS, KSP Tethers): a rival's ships stand without the cable between them. The shared file keeps the event and leaves its
+  text out (`PublicTrajectoryProjection.IsReplayed`), because the text names the other ship by its launch (`farShip`), which is not shared. To show
+  them the far end has to be told by the shared flight it belongs to.
+- **Scorch marks, soot and dust** (Losket): a rival's ship is always clean. The marks are worked out from the player's own recording
+  (`GhostMarkSource.For`), and what the mod saves on a part is not shared.
+- **The words of a text decal** (Conformal Decals): the decal shows its default word; font and colors are right. Words a player typed are not
+  shared, as with everything else they type outside names and flags.
+- **A docked port that turns, on a craft whose root was changed after the dock:** the turn is not shown (`dockUId` is not shared, see
+  MP-PUBLIC-GHOST).
+
+---
+
+## MP-CREW-MODS-IN-A-GAME: main's crew mods read against a multiplayer save [READ 2026-12-29, not flown; nothing to fix found, one choice open]
+
+- **DeepFreeze and USI Life Support:** a frozen kerbal's name does not leave the PC: the note on the snapshot (`PARSEK_FROZEN_CREW`) and the cryo
+  tank's own value are not among the shared keys, and a ship that carries such a name goes out as "Kerbal on EVA", because the names come from
+  `ExtractCrewFromSnapshot`, which lists the frozen too. Parsek frees and freezes only for ships it takes out or puts back itself, never for a rival's
+  ghost, which has another ship id than any on the mod's list.
+- **Ship Manifest, TRP-Hire, Crew Manifest, FreeIva:** the refusals ask the player's own timeline only, and a rival's kerbals are not in the
+  roster. A hire row carries no cheat mark, so it puts no mark on the shared standing.
+- **Ships put back** (`PutBackShips`): judged by ship number within 5 s or 60 frames; a rival's map ghost is left out before that
+  (`IsGhostOrDroneVessel` knows the rivals' too).
+- **Ledger:** the changes are a goal for Station Science's first contract, a mod's charge at a recovery, and a money check that warns less. No
+  money and no contract row is shared, and milestones are not read from these rows.
+- **Open:** the setup page lists DeepFreeze, USI Life Support and Ship Manifest as gameplay mods. TRP-Hire, which sells trained kerbals, has no line in
+  `RaceModCatalog`, no parts and no config that would tell, so players of one game may differ in it unnoticed. A line beside Monthly Budgets would do.
 
 ---
 
