@@ -737,6 +737,10 @@ namespace Parsek
                     OriginLock = originLock,
                     OriginRead = originRead,
                 };
+                SpeedLimits limits = request.Limits;
+                if (!SuppressLogging && !limits.AreStock)
+                    ParsekLog.VerboseRateLimited("Mission", "speed-limits|" + mission.Id,
+                        $"MissionLoopUnit: mission='{mission.Name}' its speed limits grow with the home planet: {limits}", 600.0);
                 request.StationsAtMoons = ReadStationsAtMoons(request);
                 LaunchPlanRequest read = request;
                 LaunchPlan asRecorded = launch;
@@ -814,7 +818,7 @@ namespace Parsek
                             $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} no station approach: " +
                             (approachReason ?? "?"));
                 }
-                AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo, launch.RelaunchSchedule);
+                AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo, launch.RelaunchSchedule, request.Limits);
                 stationApproach = AddDocksBackAtTheMoon(stationApproach, stationLock, request, launch);
                 stationApproach = AddLaterApproach(
                     stationApproach, launch, mission, tree, memberWindowByIndex, committed);
@@ -835,7 +839,7 @@ namespace Parsek
                 launch.Reaim = StampDepartureTurn(request, launch);
             EngageMoonTurn(request, launch);
             ChooseWindowPaths(request, launch);
-            AimWaysDown(launch.RelaunchSchedule, memberIndices, committed, tree, bodyInfo, mission);
+            AimWaysDown(launch.RelaunchSchedule, memberIndices, committed, tree, bodyInfo, mission, request.Limits);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the
@@ -857,7 +861,7 @@ namespace Parsek
                 foreach (LaunchPlan.PartedShip ship in launch.Parted)
                     ship.MemberWindows = WithSeams(WithDrawnTails(
                         ship.MemberWindows, structure, committed, indexById, ship.SpanEndUT + restSeconds, realStations, null, memberWindowByIndex), committed);
-            AddPartedUnits(launch, ownerIndex, timing, memberHiddenPartPids, out GhostPlaybackLogic.LoopUnit[] parted);
+            AddPartedUnits(launch, ownerIndex, timing, request.Limits, memberHiddenPartPids, out GhostPlaybackLogic.LoopUnit[] parted);
             if (parted != null)
             {
                 foreach (GhostPlaybackLogic.LoopUnit ship in parted)
@@ -939,7 +943,8 @@ namespace Parsek
                 leavesOutBases: (departureExtraction.BasesLeftOut > 0 && departureExtraction.Constraints.Count > 0)
                     || stationLock.BasesLeftOut > 0,
                 parted: parted,
-                lapsLeftOutSeconds: timing.LapsLeftOutSeconds);
+                lapsLeftOutSeconds: timing.LapsLeftOutSeconds,
+                limits: request.Limits);
             // Where copies of the flight overlap no scene asks for the real station: it would stand there twice.
             if (unit.HasStationTails && GhostPlaybackLogic.UnitMemberOverlaps(unit))
                 unit = unit.WithMemberWindows(DrawnWindows(stationsRecordedAgain: false));
@@ -2621,7 +2626,7 @@ namespace Parsek
             DestinationLoiterTrim.LevelOrbit? level = !request.LandsWithinALap ? null
                 : LevelOrbitLaps.Read(loiterRuns, plan.TargetBody, plan.RecordedArrivalUT, recordedDestSurfaceUT, request.Committed,
                     request.MemberWindowByIndex, bodyInfo, passedMoon != null
-                        && !CutsAfter(launchSideCuts, plan.RecordedArrivalUT));
+                        && !CutsAfter(launchSideCuts, plan.RecordedArrivalUT), request.Limits);
             return DestinationLoiterTrim.SolveTrimAndHold(
                 loiterRuns, launchSideCuts, destSet, destRotation, extraction.LaunchBodyName,
                 plan.TargetBody, plan.RecordedArrivalUT, recordedDestSurfaceUT,

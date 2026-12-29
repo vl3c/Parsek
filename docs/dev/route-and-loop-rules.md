@@ -339,9 +339,13 @@ is turned as a whole, or it is an arc round the Sun or a planet that is aimed an
   higher, so 100 m/s buys less there. Three limits are taken so many times as large as a low orbit round the home planet is faster than one round
   stock's Kerbin: the 100 m/s for aiming (G5, G8), the 700 m/s from which a burn between planets is kept (section 13) and the 1,000 m/s by which the speeds of
   a clean launch may differ ("Rare alignments", line 4). In JNSQ that is 1.63 times (163, 1,143 and 1,633 m/s), with stock's planets 2.5 times larger 1.58
-  times. In stock, with Outer Planets Mod and round a home that is smaller or within 5% of the same speed nothing changes. Shares (2%, 10%, 20%), angles, laps and the 2 m/s from
-  which a station counts as moved stay as they are, and years are those of the home planet. On the simulator since 2026-12-28 ("Stock 2.5 times
-  larger", "JNSQ"); NOT BUILT in the game yet, where the three are still stock's numbers.
+  times. In stock, with Outer Planets Mod and round a home that is smaller or within 5% of the same speed nothing changes. Shares (2%, 10%, 20%), angles, laps, the 2 m/s from
+  which a station counts as moved and the 100 m/s that tell flying beside a station round the Sun from passing it stay as they are, and years are those of the home planet. On the simulator since 2026-12-28 ("Stock 2.5 times
+  larger", "JNSQ") and in the game (`SpeedLimits`). A loop that ran before the update flies the run under way with stock's numbers and has
+  the grown ones from its next launch; no launch is skipped for it. One whose copies follow each other faster than one flight lasts shows them all on one
+  path, so it keeps stock's numbers until it is switched on again. A supply route does as a loop: the ship under way ends its run as it left, the next one has
+  the grown numbers, and no run is paid twice or lost. A route with several ships under way changes over launch by launch: each that has left ends its run as
+  it left.
 
 The simulator flies G1 to G7, and G9 for aiming. Only a ship that would wait more than 30 years for its window (Jool and Eeloo, Neidon and Plock) takes the cheapest path of those 30 years, which may be more than 20% off. Its orbits are round, so only a moon or a ground that has to be in place ever changes the flight time there. Not
 shown: the shares of G8, tilted and stretched stations in whole routes, and the tanks of a destination.
@@ -463,7 +467,7 @@ beyond what is said above. The moon then:
   the way, also past the Mun. The rest of the flight is turned back by what the ground turns in the time left out. No orbit
   is quite round and level, so the two ends are up to some kilometres apart; the next third of a lap is a coast aimed anew that takes
   this up, so nothing jumps. Where less than a sixth of a lap would be left for it, one lap more is flown. When another ship of the
-  mission is in that orbit too, or past a moon when the orbit is stretched by more than 2% or that coast would cost more than 100 m/s, laps stay as above.
+  mission is in that orbit too, or past a moon when the orbit is stretched by more than 2% or that coast would cost more than 100 m/s (G9), laps stay as above.
 - Another ship of the mission that is at the planet too, such as a probe or a stage let go on the way in, turns with the landing. They
   also do so when that ship names a recording its carrier has since flown on from, and when a stage let go flies out of the planet's space
   only after the end of the mission: it is then seen up to the edge of that space (2026-12-28; before,
@@ -910,7 +914,7 @@ not keep one side to its planet, so a direct landing there turns its way in; two
 that turns almost with its moon (Plock and Karen, 5 degrees apart in a year) would not be waited for, the way in is turned; 24 ships at once to Neidon and 52 to
 Plock would be too many, so every 2nd and every 3rd window is flown (G6). Eeloo is a moon of Sarnus there, so the 30 years count as in G3. Examples 59 to 71. No such route was flown in the game.
 
-**Larger planets** (12-28, G9). JNSQ and a system 2.5 times larger follow the same rules; only the three speeds of G9 grow. Examples 75 to 85. None was flown in the game.
+**Larger planets** (12-28, G9). JNSQ and a system 2.5 times larger follow the same rules; only the three speeds of G9 grow. Examples 75 to 85. At 2.5 times a looped landing on Duna, a loop to a Minmus station and base and a route from a Mun station to a Minmus station flew green (12-28, 12-29); JNSQ was not flown.
 
 Open before this check and still so, in their own sections: how far a ship may be moved sideways to a tilted station (2), a rest shorter than one lap of
 Station A (9), and what the 2% is measured on.

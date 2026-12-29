@@ -238,8 +238,10 @@ namespace Parsek
                 string windowPathMemberId = null,
                 bool leavesOutBases = false,
                 LoopUnit[] parted = null,
-                double lapsLeftOutSeconds = 0.0)
+                double lapsLeftOutSeconds = 0.0,
+                Parsek.Reaim.SpeedLimits limits = default)
             {
+                Limits = limits;
                 LapsLeftOutSeconds = lapsLeftOutSeconds;
                 this.parted = parted;
                 OwnerIndex = ownerIndex;
@@ -508,8 +510,8 @@ namespace Parsek
 
             /// <summary>The run in the air of a supply route as it is drawn, where a station was moved since it left: the same
             /// launches by the same numbers, on the path of that time. The launches, the cargo and the holds are this unit's
-            /// all the same, so only what draws asks for it (<see cref="At"/>). Null on every other unit.
-            /// Runtime-only, never persisted.</summary>
+            /// all the same, so only what draws asks for it (<see cref="At"/>). So is a loop's ship that was up when the speed limits grew
+            /// with the home planet and left its launches as they were. Null on every other unit. Runtime-only, never persisted.</summary>
             internal EarlierLoopRun ShipOnItsWay { get; }
 
             internal LoopUnit WithShipOnItsWay(EarlierLoopRun run) => new LoopUnit(this, run);
@@ -521,6 +523,10 @@ namespace Parsek
             /// <summary>The whole laps left out before the span, for a loop that begins in orbit and lands on the first
             /// pass (<c>MissionLoopUnitBuilder.FirstPassLanding</c>); 0 on every other unit. Runtime-only, never persisted.</summary>
             internal double LapsLeftOutSeconds { get; }
+
+            /// <summary>The speeds its launches are aimed by (<c>LaunchPlanRequest.Limits</c>): a run finished on the timing of an
+            /// earlier release has those of the stock system. Runtime-only, never persisted.</summary>
+            internal Parsek.Reaim.SpeedLimits Limits { get; }
 
             /// <summary>The unit whose clock runs at <paramref name="ut"/>: the one that finishes
             /// <see cref="EarlierRun"/> until that run ends, or draws <see cref="ShipOnItsWay"/>, else this one. Pure.</summary>

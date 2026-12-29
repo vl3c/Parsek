@@ -16,7 +16,7 @@ namespace Parsek.Reaim
     {
         /// <summary>A launch fits when no corner is larger and the speeds differ by no more in all
         /// (route-and-loop-rules.md, "Rare alignments" line 4).</summary>
-        internal const double FitsCornerDeg = 10.0, FitsSpeed = 1000.0;
+        internal const double FitsCornerDeg = 10.0;
 
         // What a moon out of reach counts for: such a launch does not fit, and is better than none.
         private const double OutOfReachDeg = 2.0 * FitsCornerDeg;
@@ -39,7 +39,8 @@ namespace Parsek.Reaim
         private const double LookedForNearer = 0.01;
         internal static readonly double[] AnyTime = { double.PositiveInfinity };
 
-        private const double FirstBound = 2.0 * FitsSpeed, LastBound = 60.0 * FitsSpeed;
+        private double FirstBound => 2.0 * plan.Limits.CleanLaunch;
+        private double LastBound => 60.0 * plan.Limits.CleanLaunch;
         private const double SpeedPerDegreeTooMuch = 200.0;
         private const double BestWithinLaps = 0.15;  // of the launch planet: two launches nearer than this are one
 
@@ -233,7 +234,7 @@ namespace Parsek.Reaim
             return Found;
         }
 
-        internal static bool Fits(TourAim aim) => aim.CornerDeg <= FitsCornerDeg && aim.SpeedMisfit <= FitsSpeed;
+        internal static bool Fits(TourAim aim) => aim.CornerDeg <= FitsCornerDeg && aim.SpeedMisfit <= aim.Limits.CleanLaunch;
 
         // What a launch costs, m/s: the speeds that do not fit, and what its corner is above the one that still fits, so
         // that of two launches as fast the one without a sharp corner wins.
@@ -284,7 +285,7 @@ namespace Parsek.Reaim
                     yield return null;
                 // On a flight past others only a launch that fits is worth the work: this one is one of many.
                 double rough = Rough(times);
-                if (tried > 0 && (plan.PassesOthers && rough > FitsSpeed || found != null && rough >= Score(found)))
+                if (tried > 0 && (plan.PassesOthers && rough > plan.Limits.CleanLaunch || found != null && rough >= Score(found)))
                     continue;
                 foreach (TourAim part in MakeExact(times, fromUT, burns))
                     if (part == null)

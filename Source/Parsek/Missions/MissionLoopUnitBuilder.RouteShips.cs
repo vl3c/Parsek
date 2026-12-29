@@ -35,7 +35,8 @@ namespace Parsek
             if (ships <= 1)
                 return false;
             bool asMany = PlannedShips(unit, out int windowsNow, out int strideNow) == ships && windowsNow == windows && strideNow == stride;
-            if (asMany && !TurnsItsLandingSince107(unit) && SameLaunchesFrom(before, unit, fromUT))
+            // Other speed limits aim the ships another way, also where they leave at the same times.
+            if (asMany && unit.Limits.AreStock && !TurnsItsLandingSince107(unit) && SameLaunchesFrom(before, unit, fromUT))
                 return true;
             double untilUT = double.PositiveInfinity;
             // With another number of ships the launches could not be counted on: it flies as it did until it is started again.

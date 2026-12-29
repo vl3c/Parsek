@@ -4553,7 +4553,17 @@ namespace Parsek
     {
         internal static readonly FlightGlobalsBodyInfo Instance = new FlightGlobalsBodyInfo();
 
+        // No game is loaded in a unit test: no body is known there, as in a scene without a body registry.
         private static CelestialBody Find(string bodyName)
+        {
+            try { return FindLive(bodyName); }
+            catch (TypeInitializationException) { return null; }
+            catch (System.Security.SecurityException) { return null; }
+            catch (MissingMethodException) { return null; }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static CelestialBody FindLive(string bodyName)
         {
             if (string.IsNullOrEmpty(bodyName) || FlightGlobals.Bodies == null)
                 return null;

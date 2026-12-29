@@ -415,7 +415,7 @@ namespace Parsek.Reaim
             ref RowArc r = ref row[at];
             row[at + 1].Least = double.PositiveInfinity;
             r.Least = double.PositiveInfinity;
-            for (int tried = at >= 2 && row[at - 2].Least < TourSearch.FitsSpeed ? 0 : 1; tried < 2 && !(r.Least < TourSearch.FitsSpeed); tried++)
+            for (int tried = at >= 2 && row[at - 2].Least < plan.Limits.CleanLaunch ? 0 : 1; tried < 2 && !(r.Least < plan.Limits.CleanLaunch); tried++)
             {
                 RowArc a = default;
                 if (tried == 0)
