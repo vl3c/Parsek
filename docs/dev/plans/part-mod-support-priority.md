@@ -342,7 +342,7 @@ packs and smaller part packs". The code is read and unit tested; the lanes are n
 ## 10. Textures Unlimited (rank 11), picked 2026-12-28
 
 Owner, 2026-12-28, on a decision card: "Yes, plus paint changed in flight". All three steps are built
-(lanes PP-142, PP-143, PP-157 and PP-158, in flight tests since 2026-12-29). Read from the source of Textures Unlimited 1.6.4.30 (KSPModStewards).
+(lanes PP-142, PP-143, PP-157 and PP-158, flown green 2026-12-29). Read from the source of Textures Unlimited 1.6.4.30 (KSPModStewards).
 todo TEXTURES-UNLIMITED-SUPPORT.
 
 **Rule: a replay shows the skin and the paint the ship had at that moment of the flight.** A
