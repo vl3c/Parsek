@@ -12,6 +12,7 @@ if HERE not in sys.path:
 
 import partparity as pp  # noqa: E402
 import partparityread as ppr  # noqa: E402
+import test_partparity as tp  # noqa: E402  (the effects case builder)
 import test_partparity_gate as tg  # noqa: E402  (the case builders; its classes stay there)
 from _fixture_corpus import load_toml  # noqa: E402
 
@@ -99,6 +100,60 @@ class ReadGateTests(unittest.TestCase):
     def test_a_crash_in_the_ghost_builder_reds(self):
         self.assertEqual([ppr.GATE_NEW_FAIL], self._kinds(
             {A: _colour(A, 5), B: tg._case(B, status=pp.SETUP_CRASHED)})[0])
+
+    def test_a_crash_reds_on_a_case_that_could_not_be_set_up_when_read(self):
+        section, _ = _section({A: _colour(A, 5), B: tg._case(B, status="setup-fault")})
+        self.assertEqual([ppr.GATE_NEW_FAIL], self._kinds(
+            {A: _colour(A, 5), B: tg._case(B, status=pp.SETUP_CRASHED)}, section)[0])
+        # And a list cannot be written over one without saying why.
+        _section_, silent = _section({A: tg._case(A), B: tg._case(B, status=pp.SETUP_CRASHED)}, why={})
+        self.assertEqual([B], silent)
+
+    def test_a_flame_that_goes_dark_on_both_sides_is_lost(self):
+        def case(**kw):
+            return dict(tp._fx_case(**kw)[0], caseId=A)
+        lit = case()
+        section, _ = _section({A: lit})
+        self.assertEqual(["event:flame", "event:smoke", "start:flame", "start:smoke"],
+                         section["judged"][A])
+        self.assertTrue(_gate({A: lit}, section).ok)
+        no_smoke = dict(tp.REAL_FX, smoke=tp.FX_DARK)
+        for real, gone in ((tp.NO_FX, "event:flame, event:smoke, start:flame, start:smoke"),
+                           (no_smoke, "event:smoke, start:smoke")):
+            g = _gate({A: case(real=real)}, section)
+            self.assertEqual(([], [pp.GATE_UNMEASURED]), (g.reds, tg._kinds(g.unmeasured)))
+            self.assertIn(gone, g.unmeasured[0].text())
+        # A layer that was dark when it was read owes nothing.
+        self.assertTrue(_gate({A: case(real=no_smoke)}, _section({A: case(real=no_smoke)})[0]).ok)
+
+    def test_an_effect_that_did_not_settle_is_lost_only_far_past_its_line(self):
+        def gate(lines, listed=None):
+            finding = pp.FxFinding("length", pp.VERDICT_WARN, "length", "length+", True, "lengthRatio", lines)
+            real = ppr.unsettled
+            ppr.unsettled = lambda _cv: {"fx:length": finding.severity}
+            try:
+                section, _ = _section({A: tg._case(A)})
+                if listed:
+                    section["fails"][A] = {"fx:length": listed}
+                return tg._kinds(_gate({A: tg._case(A)}, section).unmeasured)
+            finally:
+                ppr.unsettled = real
+        self.assertEqual([], gate(ppr.UNSETTLED_LINES))
+        self.assertEqual([pp.GATE_UNMEASURED], gate(ppr.UNSETTLED_LINES + 0.1))
+        self.assertEqual([], gate(8.0, listed=3.0))
+
+    def test_a_broken_list_does_not_validate(self):
+        def errors(**kw):
+            doc = {"schema": ppr.READ_SCHEMA, "profile": "p", "labels": {"pp99": dict(self.section, **kw)}}
+            return ppr.validate_read(doc, "p")
+        self.assertEqual([], errors())
+        for kw in ({"runs": 5}, {"runs": []}, {"notRun": [[B]]}, {"judged": None}, {"judged": {A: "x"}},
+                   {"fails": {A: {pp.GROUP_COLOR: None}}}, {"fails": {A: {}}}, {"cases": 0}):
+            self.assertTrue(errors(**kw), kw)
+
+    def test_a_listed_fail_without_a_size_does_not_cover_one_with_a_size(self):
+        section = dict(self.section, fails={A: {pp.GROUP_COLOR: None}})
+        self.assertEqual([ppr.GATE_NEW_FAIL], self._kinds({A: _colour(A, 5), B: tg._case(B)}, section)[0])
 
     def test_the_newest_flight_says_what_fails_and_an_older_one_only_how_far(self):
         section, _ = _section({A: _colour(A, 7), B: _colour(B, 9)}, {A: _colour(A, 5), B: tg._case(B)})

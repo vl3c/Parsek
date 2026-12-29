@@ -7,6 +7,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 11,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -15,6 +16,10 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 2,
       "notRun": [],
+      "judged": {
+        "liquidengine3.v2--shroud--burn-full--faf5d3b0": ["event:flame", "start:flame"],
+        "liquidengine3.v2--shroud--burn-low--95878215": ["event:flame", "start:flame"]
+      },
       "why": {},
       "fails": {}
     },
@@ -23,6 +28,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 3,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     }

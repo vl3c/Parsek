@@ -5,8 +5,9 @@ No new lane. Nothing here is flown yet; the flights owed are at the end.
 - **65 picture lanes of mod packs are armed** (todo PARTPARITY-MOD-LANES-GREEN-ON-REAL-FAULTS). They
   only reported before and passed with real faults among their fails. Each label has a read list
   (`harness/partparity/read-<profile>.json`): the fails of its newest flight with the reason each stays. A new
-  fail, one three times its size or a lost case reds. Tried on 253 archived sweeps: every newest flight
-  passes, 28 of 78 older ones red, nearly all on faults that were real then. Rows of those lanes that
+  fail, one three times its size, a lost case or a flame gone dark stops the lane. Tried on the archived
+  sweeps: 102 of 104 newest flights pass (PP-20 and PP-78 red on faults fixed since, or chance), 28 of
+  77 older ones do not, nearly all on faults that were real then. Rows of those lanes that
   say "report-only" describe their first flights. Rules: `../design-part-ghost-parity.md` Appendix I;
   the lanes left out: `harness/partparity/README.md`.
 - **PP-7's chance red** (`2026-12-29_1451`, the RV-1 vernier at 30 %): a flame of six particles starts
@@ -19,5 +20,5 @@ No new lane. Nothing here is flown yet; the flights owed are at the end.
 - **Five save checks armed** (todo LANE-REVIEW-LEFTOVERS): DBR-1 and LFH-1 (`rewind` and structure),
   ASR-3, ASR-4 and ASR-8 (structure), each off two matching flights; all 60 bounds red when inverted.
 
-Owed: AST-1 to AST-4; PP-141, then its list; PP-34, PP-35, PP-53, PP-54, PP-55 and PP-65, each once, then
-their lists.
+Owed: AST-1 to AST-4; PP-141, then its list; PP-34, PP-35, PP-53, PP-54 and PP-65, each once, then
+their lists. PP-55 stays report-only: its pulse engines flash out of step with their replays.

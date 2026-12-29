@@ -2554,11 +2554,13 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOPED-FLIGHTS-LONG-FRAMES: Parsek's own replay step takes 0.1 to 0.6 s in a single frame of some looped flights, once 5.6 s [FOUND 2026-12-29 by reading the `Frame gap:` lines of 392 test flights; performance, low; cause likely, not proven; OPEN]
+## LOOPED-FLIGHTS-LONG-FRAMES: the plan of a loop's launches is worked out in one frame, 0.1 to 0.6 s in some flights, once 5.6 s at the start of a loop [FOUND 2026-12-29 by reading the `Frame gap:` lines of 392 test flights; performance, low; cause found for FFL-132, OPEN]
 
-- Seen in `playback=` of the line, once or twice a flight and with no garbage collection: FFL-30, nineteen ships from Moho to Eeloo, 5.63 s (`2026-12-25_0538`); LSD-18 1.33 s (`2026-12-27_2328`); FFL-132 0.64 s twice (`2026-12-26_1723`); LP-17 0.24 s, CLG-2 0.20 s, FFL-97 0.15 s. The flags pass inside it takes under 2 ms. V10's 1.77 s (`2026-12-26_1052`) is the one case inside the flags pass.
-- S1.9's 0.6 to 1.2 s is another matter: 243 made-up ghosts built at once.
-- Likely: the plan of a loop's next launches, or of a route, is worked out in one frame. To check: the log lines just before each of these, then whether the plan can be made in steps as the disk check of the Rewatch buttons is.
+- FFL-132 (a route Duna, Ike, Kerbin; `2026-12-26_1723`) stands still for 0.6 s about every 79 s: 17:19:55, 17:21:13 and 17:22:33. The log inside the second one: `Mission loop units rebuilt (signature changed)`, and of its 0.63 s 0.10 lies before the arrival constraints and 0.43 between `BuildMissionStructure` and `longer than its windows ... flies ships=2`.
+- FFL-30 (nineteen ships from Moho to Eeloo, `2026-12-25_0538`) stands still for 5.6 s once, in the frame that starts the loop and jumps to its launch. The jump itself takes 34 ms of it, so the rest is before it, most likely the first plan.
+- Not Parsek's plan: LSD-18's 1.33 s (`2026-12-27_2328`) and V10's 1.77 s (`2026-12-26_1052`). Both have a `Log write stalled` line of the same length: the PC's disk kept the game waiting. The `playback=` number of a `Frame gap:` line includes such a wait, so look for that line first.
+- Not looked into: LP-17 0.24 s, CLG-2 0.20 s, FFL-97 0.15 s. S1.9's 0.6 to 1.2 s is another matter: 243 made-up ghosts built at once.
+- To do: measure the two stretches of FFL-132 with the route simulator's or a unit test's copy of that route, then make the search cheaper, or do it in steps as the disk check of the Rewatch buttons is. Ask first why its signature changes every 79 s; a plan that is still good need not be made again.
 
 ---
 

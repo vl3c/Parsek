@@ -7533,7 +7533,11 @@ the case, what fails, how far in fail lines, and why it stays. An armed lane the
 - **red** `grew`: a listed fail past three times the size it was read at, or 3 fail lines more,
   whichever is larger.
 - **red** `gone`: a listed case the sweep no longer plans, or fewer cases than when it was read.
-- **INVALID(parity-incomplete)** `unmeasured`: a case that was measured then and was not now.
+- **INVALID(parity-incomplete)** `unmeasured`: a case that was measured then and was not now; a flame or
+  smoke that was judged then and is dark on both sides now (the list keeps `<route>:<layer>` for each
+  effects case, in `judged`); an effect whose own two sample halves disagree and that reads 5 fail
+  lines or more. No effect of 1,650 cases read more than 3.2 that way, and over 1,578 pairs of flights
+  one judged flame went dark, in a flight where it was a fault.
 - **notes**: each listed fail with its reason (`read-fail`), and a listed one that no longer fails
   (`read-fail-gone`): pin the list again, or the fault can come back unseen.
 
@@ -7548,8 +7552,10 @@ failing case has no reason. The steps are in `harness/partparity/README.md`.
 **Measured** on 253 archived sweeps of 107 labels, 2026-12-21 to 2026-12-29. Two flights of one label
 with no change between them differ by next to nothing in these terms; 1.5 fail lines for a new fail gave
 chance reds (a sun-tracking panel one degree further, 1.6 lines), 2.0 did not. With the lists of
-2026-12-29 every label's newest flight passes. Of the 78 older ones 50 pass and 28 red, all but two or
-three on faults that were real then: the seven dark flames of Starship Expansion, the scoops of Moldavite
+2026-12-29 the newest flight of 102 labels passes. The other two red on purpose, on fails taken off
+their lists by hand: PP-20's foot pads, fixed after that flight, and PP-78's runway piece under KSP's
+green mouse-over highlight. Of the 77 older flights 49 pass and 28 do not, all but two or three on
+faults that were real then: the seven dark flames of Starship Expansion, the scoops of Moldavite
 Machines, the shrouds of Near Future Launch Vehicles, the 128 cases of the rocket packs.
 
 **Not yet:** 104 labels of 65 lanes are listed. The lanes left out and why: `harness/partparity/README.md`.

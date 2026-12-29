@@ -7,6 +7,7 @@
       "writtenUtc": "2026-12-29T15:12:50Z",
       "cases": 75,
       "notRun": ["bluedog.apollo.dockingspotlight--default--a0e93446", "bluedog.apollo.feetshield--default--00030768"],
+      "judged": {},
       "why": {},
       "fails": {}
     }

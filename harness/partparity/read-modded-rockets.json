@@ -7,6 +7,7 @@
       "writtenUtc": "2026-12-29T15:12:47Z",
       "cases": 1958,
       "notRun": ["te.cd2.pod.drogues--default--a146b7ee", "te.cd2.pod.mains--default--3ce8a685", "te2.19.f9.merlin.1d--top-base-off--e7f2a9ca", "te2.19.f9.merlin.1d--top-base-on--779deb8e"],
+      "judged": {},
       "why": {
         "aquila.sphere*": "small decals: the install draws blurrier textures on some runs (PART-PACK-SUPPORT)",
         "syl-*": "SpaceY's tank cones miss their pack's own colour patches (PART-PACK-SUPPORT)",
@@ -42,6 +43,7 @@
       "writtenUtc": "2026-12-29T15:12:47Z",
       "cases": 330,
       "notRun": ["te.18.dragonv2.pod.i4--default--deployed--da1a2e33"],
+      "judged": {},
       "why": {
         "alnair*": "a shroud stock hands to the part below keeps its rim light (PART-PACK-SUPPORT)",
         "andromeda*": "a shroud stock hands to the part below keeps its rim light (PART-PACK-SUPPORT)",

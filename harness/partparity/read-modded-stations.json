@@ -7,6 +7,7 @@
       "writtenUtc": "2026-12-29T15:12:50Z",
       "cases": 768,
       "notRun": [],
+      "judged": {},
       "why": {
         "usradialtanks*": "the mod's food and water tanks stand inside its oxygen tank; which label wins a pixel is chance"
       },
@@ -19,6 +20,7 @@
       "writtenUtc": "2026-12-29T15:12:50Z",
       "cases": 135,
       "notRun": ["usdoubleprobecore--default--deployed--67124ef2", "ussingleprobecore--default--deployed--c934dc4f"],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -27,6 +29,7 @@
       "writtenUtc": "2026-12-29T15:12:50Z",
       "cases": 98,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     }

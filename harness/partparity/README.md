@@ -121,7 +121,8 @@ declares `gating = true`, against one of two gates:
 - **read list** (`read-<profile>.json`, design Appendix I): the mod packs. The fails of a flight
   somebody looked at, each with its size and the reason it stays. A fail that is not on the list, a
   listed one three times its size, or a case that is gone reds the lane; a case that could be
-  measured then and not now makes it INVALID.
+  measured then and not now, or a flame that was judged and is dark on both sides now, makes it
+  INVALID.
 
 ## Arming a mod pack's lane, and moving its list
 
@@ -138,12 +139,25 @@ that takes a fail away leaves a `read-fail-gone` note; pin the list again after 
 that the fault cannot come back unseen. A label is on a list exactly when its lane is armed
 (`lib/test_hlib.py`, `lib/test_partparityread.py`).
 
+**A pull request that changes what an armed lane shows** (a new part, a new skin, a moved ghost)
+flies that lane, looks at each new fail, and accepts one in the same commit: run `read` on the new
+sweep directory with a `--why` for it; no other label is touched. A pull request with a new lane
+leaves it at `gating = false` until it has flown; nothing else in this folder has to change for it. A
+fail whose fault is fixed after the flight, or that was chance, is taken out of the written list by
+hand, so that it reds if it comes back (PP-20's foot pads and PP-78's green mouse-over highlight,
+2026-12-29).
+
+A fail that comes and goes by itself does not belong on a list: a list says "this always looks so".
+Leave the lane report-only until the sweep can compare the two at the same moment.
+
 Not armed on 2026-12-29:
 
 - PP-5, PP-6, PP-12: in the air or a burst, by design (below). PP-16 and PP-88: canopies move with
   the air. PP-8, PP-9, PP-10: the owner armed PP-7 alone of the effects lanes (2026-11-24).
 - PP-11: has bands and its newest flight passes them; the owner arms it.
-- PP-34, PP-35, PP-53, PP-54, PP-55, PP-65: last flown before 2026-12-28, when the sweep learned to
+- PP-55: eleven of its engines fire in pulses, and ship and replay flash alike but not at the same
+  moment; which cases fail changes with every flight (read 2026-12-29).
+- PP-34, PP-35, PP-53, PP-54, PP-65: last flown before 2026-12-28, when the sweep learned to
   leave an unlit engine's plume mesh out, so a list from those flights would excuse fails that are
   gone. PP-141: the sweep waits longer for a slow plume since 2026-12-29. Fly each once, then pin.
 - PP-66 to PP-69 and PP-77: with their own open pull request.

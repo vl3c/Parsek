@@ -7,6 +7,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 20,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -15,6 +16,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 4,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -23,6 +25,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 16,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -31,6 +34,7 @@
       "writtenUtc": "2026-12-29T15:12:46Z",
       "cases": 792,
       "notRun": ["m2x.chinelong--b9-chine-wingroot-long--23e3d497", "m2x.chinelong--b9-long-chine-cap--30536c04", "m2x.chineshort--b9-chine-wingroot-adapter--52a8f786", "m2x.chineshort--b9-chine-wingroot-short--e1b5891d", "m2x.chineshort--b9-short-chine-cap--7f1ccf9e"],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -39,6 +43,7 @@
       "writtenUtc": "2026-12-29T15:12:46Z",
       "cases": 234,
       "notRun": ["opt.vtol.egg--shell--a02b5ffc", "opt.vtol.heli1--default--4cbee15b", "opt.vtol.rudder1--default--6c87c539"],
+      "judged": {},
       "why": {
         "opt.vtol.hc1*": "the real part shows the plume of its unlit second mode at rest, a fault of the pack (PP-30-RED-PARTS)"
       },
@@ -51,6 +56,7 @@
       "writtenUtc": "2026-12-29T15:12:47Z",
       "cases": 242,
       "notRun": [],
+      "judged": {},
       "why": {
         "a.8m.cockpit*": "a renderer without a mesh (a collider): nothing to draw on either side",
         "k.*": "no difference in the pictures: the test has no pose to compare for this clip",
@@ -80,6 +86,7 @@
       "writtenUtc": "2026-12-29T15:12:50Z",
       "cases": 18,
       "notRun": ["fsbomberwingextender--default--motion-deployed--radial--eef926d3"],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -88,6 +95,7 @@
       "writtenUtc": "2026-12-29T15:12:50Z",
       "cases": 8,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     }

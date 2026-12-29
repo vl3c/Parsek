@@ -86,7 +86,7 @@ def render_baseline(doc: Dict) -> str:
 
 
 def render_read(doc: Dict) -> str:
-    """The read list's text: one line for each reason and each failing case."""
+    """The read list's text: one line for each reason, failing case and effects case."""
     def table(name: str, rows: Dict, last: bool) -> List[str]:
         keys = sorted(rows)
         if not keys:
@@ -103,7 +103,8 @@ def render_read(doc: Dict) -> str:
         lines.append("    %s: {" % json.dumps(label))
         lines += ["      %s: %s," % (json.dumps(k), json.dumps(s[k]))
                   for k in ("runs", "writtenUtc", "cases", "notRun")]
-        lines += table("why", s["why"], False) + table("fails", s["fails"], True)
+        lines += table("judged", s["judged"], False) + table("why", s["why"], False) \
+            + table("fails", s["fails"], True)
         lines.append("    }%s" % ("," if i < len(labels) - 1 else ""))
     return "\n".join(lines + ["  }", "}"]) + "\n"
 

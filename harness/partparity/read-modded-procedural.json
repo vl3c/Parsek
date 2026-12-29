@@ -7,6 +7,7 @@
       "writtenUtc": "2026-12-29T15:12:48Z",
       "cases": 27,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -15,6 +16,7 @@
       "writtenUtc": "2026-12-29T15:12:48Z",
       "cases": 94,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -23,6 +25,13 @@
       "writtenUtc": "2026-12-29T15:12:48Z",
       "cases": 5,
       "notRun": [],
+      "judged": {
+        "proceduraltanksrb--shape-cone--burn-full--f0dd3c51": ["event:flame", "start:flame"],
+        "proceduraltanksrb--shape-cylinder--burn-full--d87206dc": ["event:flame", "start:flame"],
+        "proceduraltanksrb--shape-pill--burn-full--ae8a1b31": ["event:flame", "start:flame"],
+        "proceduraltanksrb--shape-smooth-cone--burn-full--1237dccc": ["event:flame", "start:flame"],
+        "proceduraltanksrb--shape-vacuum-bell--burn-full--900382cd": ["event:flame", "start:flame"]
+      },
       "why": {},
       "fails": {}
     },
@@ -31,6 +40,7 @@
       "writtenUtc": "2026-12-29T15:12:48Z",
       "cases": 8,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -39,6 +49,7 @@
       "writtenUtc": "2026-12-29T15:12:48Z",
       "cases": 6,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -47,6 +58,7 @@
       "writtenUtc": "2026-12-29T15:12:53Z",
       "cases": 1,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -55,6 +67,7 @@
       "writtenUtc": "2026-12-29T15:12:53Z",
       "cases": 53,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     }

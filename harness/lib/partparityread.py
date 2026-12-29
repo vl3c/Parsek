@@ -4,9 +4,9 @@ Appendix I). Pure; ``run.py`` and ``tools/part_parity_baseline.py`` read and wri
 A mod pack's sweep has no baseline: a band for each view of thousands of cases would have to be
 flown twice for every pin. What it has is a flight whose fails somebody looked at.
 ``harness/partparity/read-<profile>.json`` keeps those fails for each label, each with its size
-and a reason. An armed lane reds on a fail that is not on the list, on a listed one that grew
-well past the size it was read at, and on a case that is gone; a case that could be measured then
-and cannot now makes the row INVALID.
+and a reason, and which flame and smoke layers it judged. An armed lane reds on a fail that is not
+on the list, on a listed one that grew well past the size it was read at, and on a case that is
+gone; a case or a layer that could be judged then and cannot now makes the row INVALID.
 
 A label with a baseline section keeps the band gate (``partparity.gate_sweep``).
 """
@@ -26,9 +26,14 @@ READ_SCHEMA = "parsek-part-parity-read/1"
 GROW_TIMES = 3.0
 GROW_LINES = 3.0
 NEW_LINES = 2.0
+# An effect whose own two sample halves disagree is no fail, whatever it reads (E.4). Past this
+# many fail lines it is no noise either: the most any of 1,650 effects cases read is 3.2.
+UNSETTLED_LINES = 5.0
 
 GATE_NEW_FAIL = "new-fail"
 GATE_GREW = "grew"
+# The ghost builder runs inside the guard a crash is caught by, so a crash is a fail like any other.
+FAIL_CRASHED = "crashed"
 READ_RED_KINDS: Tuple[str, ...] = (GATE_NEW_FAIL, GATE_GREW, pp.GATE_GONE)
 NOTE_READ_FAIL = "read-fail"
 NOTE_READ_FAIL_GONE = "read-fail-gone"
@@ -79,6 +84,8 @@ def fail_name(fr: "pp.FailReason", verdict: "pp.CaseVerdict") -> Tuple[str, Opti
 def case_fails(verdict: "pp.CaseVerdict", sidecar: Optional[Dict]) -> Dict[str, Optional[float]]:
     """Every fail of one case by name, with its largest size; empty for a case that passes, was
     not set up or is a reference. The same reasons the band gate reds on."""
+    if verdict.verdict == pp.VERDICT_ERROR and verdict.setup_status == pp.SETUP_CRASHED:
+        return {FAIL_CRASHED: None}
     if verdict.verdict in (pp.VERDICT_ERROR, pp.VERDICT_REFERENCE):
         return {}
     out: Dict[str, Optional[float]] = {}
@@ -87,6 +94,27 @@ def case_fails(verdict: "pp.CaseVerdict", sidecar: Optional[Dict]) -> Dict[str, 
         name, size = fail_name(fr, verdict)
         if name not in out or size is not None and size > (out[name] or 0.0):
             out[name] = size
+    return out
+
+
+def judged_layers(verdict: "pp.CaseVerdict") -> List[str]:
+    """``<route>:<layer>`` of each effects layer judged in some view: drawn, on either side. The
+    view is left out because a small flame is there in one flight's bottom view and not in the
+    next one's. An effect that goes dark on both sides differs in nothing and fails nothing."""
+    if verdict.fx is None or verdict.verdict in (pp.VERDICT_ERROR, pp.VERDICT_REFERENCE):
+        return []
+    return sorted({"%s:%s" % (e.route, e.layer) for e in verdict.fx.entries
+                   if not e.reference and e.verdict not in (pp.VERDICT_SKIPPED, pp.VERDICT_EMPTY)})
+
+
+def unsettled(verdict: "pp.CaseVerdict") -> Dict[str, float]:
+    """Every effects fail that the split-half rule holds at warn, by name with its largest size."""
+    out: Dict[str, float] = {}
+    for e in verdict.fx.entries if verdict.fx is not None else ():
+        for f in e.findings if not e.reference else ():
+            if f.capped and f.key:
+                name = pp.GROUP_FX_PREFIX + f.measure
+                out[name] = max(out.get(name, 0.0), f.severity)
     return out
 
 
@@ -113,16 +141,19 @@ def build_read_section(runs: Sequence[Tuple[str, Dict, Dict[str, Optional[Dict]]
     planned = planned_cases(manifest)
     fails: Dict[str, Dict[str, Optional[float]]] = {}
     not_run: List[str] = []
+    judged: Dict[str, List[str]] = {}
     for cid in planned:
         side = sidecars.get(cid)
         if not isinstance(side, dict):
             not_run.append(cid)
             continue
         cv = pp.judge_case(side)
-        if cv.verdict == pp.VERDICT_ERROR:
+        got = case_fails(cv, side)
+        if cv.verdict == pp.VERDICT_ERROR and not got:
             not_run.append(cid)
             continue
-        got = case_fails(cv, side)
+        if judged_layers(cv):
+            judged[cid] = judged_layers(cv)
         if got:
             fails[cid] = got
     for _r, _m, older in runs[:-1]:
@@ -135,10 +166,14 @@ def build_read_section(runs: Sequence[Tuple[str, Dict, Dict[str, Optional[Dict]]
     used = {p: t for p, t in why.items() if any(fnmatch.fnmatchcase(c, p) for c in fails)}
     section = {
         "runs": [r for r, _m, _s in runs], "writtenUtc": stamp, "cases": len(planned),
-        "notRun": sorted(not_run), "why": used,
+        "notRun": sorted(not_run), "judged": {c: judged[c] for c in sorted(judged)}, "why": used,
         "fails": {cid: {n: (None if s is None else round(s, 1)) for n, s in sorted(got.items())}
                   for cid, got in sorted(fails.items())}}
     return section, [cid for cid in sorted(fails) if not _reason(why, cid)]
+
+
+def _names(v: Any) -> bool:
+    return isinstance(v, list) and all(isinstance(x, str) for x in v)
 
 
 def validate_read(doc: Any, profile: Optional[str] = None) -> List[str]:
@@ -155,10 +190,13 @@ def validate_read(doc: Any, profile: Optional[str] = None) -> List[str]:
     for label, s in sorted(doc["labels"].items()):
         at = "read list %s" % label
         if not isinstance(s, dict) or not isinstance(s.get("fails"), dict) \
-                or not isinstance(s.get("why"), dict) or not isinstance(s.get("notRun"), list):
-            errors.append("%s has no fails / why / notRun" % at)
+                or not isinstance(s.get("why"), dict) or not _names(s.get("notRun")) \
+                or not isinstance(s.get("judged"), dict) \
+                or not all(_names(v) for v in s["judged"].values()):
+            errors.append("%s has no fails / why / notRun / judged" % at)
             continue
-        if not isinstance(s.get("cases"), int) or s["cases"] < 1 or not s.get("runs"):
+        if not isinstance(s.get("cases"), int) or s["cases"] < 1 \
+                or not _names(s.get("runs")) or not s["runs"]:
             errors.append("%s has no runs or case count" % at)
         for p, text in s["why"].items():
             if not isinstance(text, str) or not text.strip():
@@ -167,6 +205,8 @@ def validate_read(doc: Any, profile: Optional[str] = None) -> List[str]:
             if not isinstance(got, dict) or not got or not all(
                     v is None or pp._num(v) is not None for v in got.values()):
                 errors.append("%s/%s is not an object of fail sizes" % (at, cid))
+            elif any(got.get(g, 0) is None for g in (pp.GROUP_COLOR, pp.GROUP_SHAPE)):
+                errors.append("%s/%s lists a picture difference without its size" % (at, cid))
             if _reason(s["why"], cid) is None:
                 errors.append("%s/%s has no reason" % (at, cid))
     return errors
@@ -189,25 +229,31 @@ def gate_read(label: str, profile: Optional[str], manifest: Dict,
     planned = planned_cases(manifest)
     for cv in verdicts:
         cid, side = cv.case_id, sidecars.get(cv.case_id)
-        if cv.verdict == pp.VERDICT_ERROR:
+        if cv.verdict == pp.VERDICT_ERROR and cv.setup_status != pp.SETUP_CRASHED:
             text = ", ".join(cv.reasons[:2]) or "error"
             if cid in not_run:
                 notes.append(pp.GateFinding(pp.NOTE_SETUP_FAULT, cid, text))
-            elif cv.setup_status == pp.SETUP_CRASHED:
-                reds.append(pp.GateFinding(GATE_NEW_FAIL, cid, "crashed (the ghost builder runs "
-                                           "inside that guard): %s" % text))
             else:
                 lost.append(pp.GateFinding(pp.GATE_UNMEASURED, cid, text))
             continue
-        why_lost = pp.unmeasured_reason(side, manifest) if cid not in not_run else None
-        if why_lost:
-            lost.append(pp.GateFinding(pp.GATE_UNMEASURED, cid, why_lost))
         was = listed.get(cid) or {}
         now = case_fails(cv, side)
+        if FAIL_CRASHED not in now:
+            why_lost = pp.unmeasured_reason(side, manifest) if cid not in not_run else None
+            dark = sorted(set(section["judged"].get(cid) or ()) - set(judged_layers(cv)))
+            if dark:
+                why_lost = "effects judged when it was read, not now: %s" % ", ".join(dark)
+            if why_lost:
+                lost.append(pp.GateFinding(pp.GATE_UNMEASURED, cid, why_lost))
+            for name, size in sorted(unsettled(cv).items()):
+                if size > max(UNSETTLED_LINES, grow_limit(was.get(name) or 0.0)):
+                    lost.append(pp.GateFinding(pp.GATE_UNMEASURED, cid, "%s not settled at %.1f fail "
+                                               "lines" % (name, size)))
         for name, size in sorted(now.items()):
             text = name if size is None else "%s at %.1f fail lines" % (name, size)
-            if name in was:
-                if size is not None and was[name] is not None and size > grow_limit(was[name]):
+            # A listed fail without a size does not cover the same one with a size.
+            if name in was and (size is None or was[name] is not None):
+                if size is not None and size > grow_limit(was[name]):
                     reds.append(pp.GateFinding(GATE_GREW, cid, "%s, read at %.1f (limit %.1f)" % (
                         text, was[name], grow_limit(was[name]))))
                 else:

@@ -7,6 +7,7 @@
       "writtenUtc": "2026-12-29T15:12:44Z",
       "cases": 20,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -15,6 +16,7 @@
       "writtenUtc": "2026-12-29T15:12:44Z",
       "cases": 2,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -23,6 +25,7 @@
       "writtenUtc": "2026-12-29T15:12:44Z",
       "cases": 16,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -31,6 +34,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 63,
       "notRun": [],
+      "judged": {},
       "why": {
         "lynx.hoverenginerear*": "the mod turns the round housing half a turn when the part starts, seen on its blade seams (Feline Utility Rovers)"
       },
@@ -43,6 +47,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 33,
       "notRun": [],
+      "judged": {},
       "why": {
         "lynx.hoverenginerear*": "the mod turns the round housing half a turn when the part starts, seen on its blade seams (Feline Utility Rovers)"
       },
@@ -57,6 +62,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 3,
       "notRun": [],
+      "judged": {},
       "why": {
         "dmflexotube*": "a slightly different shade, same shape and folds; cause not traced (Flexible Docking)"
       },
@@ -69,6 +75,12 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 4,
       "notRun": [],
+      "judged": {
+        "liquidengine2.v2--scale-0.5--burn-full--f0b17ae0": ["event:flame", "start:flame"],
+        "liquidengine2.v2--scale-0.5--burn-low--ecfe82e5": ["event:flame", "start:flame"],
+        "liquidengine2.v2--scale-2--burn-full--5cb25e53": ["event:flame", "start:flame"],
+        "liquidengine2.v2--scale-2--burn-low--ee649a7c": ["event:flame", "start:flame"]
+      },
       "why": {},
       "fails": {}
     },
@@ -77,6 +89,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 4,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -85,6 +98,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 4,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -93,6 +107,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 2,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -101,6 +116,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 2,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -109,6 +125,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 2,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -117,6 +134,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 8,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -125,6 +143,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 2,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -133,6 +152,7 @@
       "writtenUtc": "2026-12-29T15:12:45Z",
       "cases": 8,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -141,6 +161,7 @@
       "writtenUtc": "2026-12-29T15:12:46Z",
       "cases": 1625,
       "notRun": [],
+      "judged": {},
       "why": {
         "sspx-adjusting-base*": "the real foot pads are still turning when the picture is taken, a few degrees (PART-MOD-SUPPORT-PRIORITY)",
         "sspx-attach-375-1*": "the mod's model draws three end cap rings in one place",
@@ -176,6 +197,7 @@
       "writtenUtc": "2026-12-29T15:12:46Z",
       "cases": 619,
       "notRun": ["nflv-cluster-mount-upper-5-2--shroudlength-black--5b814137", "nflv-cluster-mount-upper-5-2--shroudlength-white--fd6ce609", "orbital-engine-375--meshswitch-integrated--9ec7911e", "orbital-engine-375--meshswitch-none--bcea2237"],
+      "judged": {},
       "why": {
         "nflv-cargo-nose-75-1*": "a renderer without a mesh (a collider): nothing to draw on either side"
       },
@@ -188,6 +210,7 @@
       "writtenUtc": "2026-12-29T15:12:46Z",
       "cases": 705,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -196,6 +219,7 @@
       "writtenUtc": "2026-12-29T15:12:46Z",
       "cases": 110,
       "notRun": [],
+      "judged": {},
       "why": {
         "sspx-adjusting-base*": "the real foot pads are still turning when the picture is taken, a few degrees (PART-MOD-SUPPORT-PRIORITY)",
         "sspx-attach-375-1*": "the mod's model draws three end cap rings in one place",
@@ -212,6 +236,7 @@
       "writtenUtc": "2026-12-29T15:12:46Z",
       "cases": 78,
       "notRun": [],
+      "judged": {},
       "why": {
         "nflv-cargo-nose-75-1*": "a renderer without a mesh (a collider): nothing to draw on either side"
       },
@@ -224,6 +249,7 @@
       "writtenUtc": "2026-12-29T15:12:46Z",
       "cases": 59,
       "notRun": [],
+      "judged": {},
       "why": {
         "nfs-panel*": "probably the panel following the Sun between the two pictures; the cause was not noted when it was read (PP-25, 2026-12-22)",
         "pit-125*": "one colour spot in one view; the cause was not noted when it was read (PP-25, 2026-12-22)"
@@ -240,6 +266,7 @@
       "writtenUtc": "2026-12-29T15:12:46Z",
       "cases": 23,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -248,6 +275,7 @@
       "writtenUtc": "2026-12-29T15:12:46Z",
       "cases": 2,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -256,6 +284,7 @@
       "writtenUtc": "2026-12-29T15:12:46Z",
       "cases": 68,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -264,6 +293,7 @@
       "writtenUtc": "2026-12-29T15:12:46Z",
       "cases": 17,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -272,6 +302,7 @@
       "writtenUtc": "2026-12-29T15:12:47Z",
       "cases": 27,
       "notRun": [],
+      "judged": {},
       "why": {
         "scansat.scanner*": "its small folded arm is shaded slightly differently; similar is enough (owner ruling 2026-11-30)"
       },
@@ -284,6 +315,7 @@
       "writtenUtc": "2026-12-29T15:12:47Z",
       "cases": 7,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -292,6 +324,7 @@
       "writtenUtc": "2026-12-29T15:12:48Z",
       "cases": 110,
       "notRun": [],
+      "judged": {},
       "why": {
         "kas.ch1*": "its hasp stands in another pose (KAS-CH1-HASP-POSE)"
       },
@@ -304,6 +337,7 @@
       "writtenUtc": "2026-12-29T15:12:48Z",
       "cases": 23,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -312,6 +346,7 @@
       "writtenUtc": "2026-12-29T15:12:48Z",
       "cases": 1,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -320,6 +355,7 @@
       "writtenUtc": "2026-12-29T15:12:53Z",
       "cases": 12,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     },
@@ -328,6 +364,7 @@
       "writtenUtc": "2026-12-29T15:12:53Z",
       "cases": 1,
       "notRun": [],
+      "judged": {},
       "why": {},
       "fails": {}
     }
