@@ -1,0 +1,15 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-bluedog",
+  "labels": {
+    "pp75": {
+      "runs": ["2026-12-25_0252_PP-75-part-parity-bluedog-apollo-firefly", "2026-12-27_0220_PP-75-part-parity-bluedog-apollo-firefly"],
+      "writtenUtc": "2026-12-29T15:12:50Z",
+      "cases": 75,
+      "notRun": ["bluedog.apollo.dockingspotlight--default--a0e93446", "bluedog.apollo.feetshield--default--00030768"],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    }
+  }
+}

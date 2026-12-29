@@ -324,6 +324,65 @@ class KlawMachineTests(unittest.TestCase):
         self.assertEqual(st.phase, mlib.KLAW_HOLD)
         self.assertTrue(st.grabbed)
 
+    def _retrying(self, retries):
+        st = self._armed_approach(3.2)
+        return replace(st, params=replace(st.params, approach_retries=retries))
+
+    def _miss(self, st, ut):
+        for i in range(mlib.KLAW_MISS_FRAMES):
+            st, a = mlib.klaw_decide(st, _k(ut + i, pos=(0.0, 2.8, 0.0)))
+        return st, a
+
+    def test_a_miss_backs_away_and_closes_again(self):
+        st, a = self._miss(self._retrying(2), 130.0)
+        self.assertEqual((st.phase, st.retries, st.done), (mlib.KLAW_RETREAT, 1, False))
+        self.assertLess(a[0].translation[1], 0.0)
+        # Still inside the retreat distance: keeps backing away, and nothing counts as a miss.
+        for i in range(5):
+            st, a = mlib.klaw_decide(st, _k(133.0 + i, pos=(0.0, 3.0, 0.0),
+                                            vel=(0.0, 0.1, 0.0)))
+            self.assertEqual(st.phase, mlib.KLAW_RETREAT)
+            self.assertLess(a[0].translation[1], 0.0)
+        st, a = mlib.klaw_decide(st, _k(160.0, pos=(0.0, 10.1, 0.0), vel=(0.0, 0.4, 0.0)))
+        self.assertEqual(st.phase, mlib.KLAW_APPROACH)
+        self.assertGreater(a[0].translation[1], 0.0)
+        # The way out ends well after the turn round: that drift is no stall.
+        for ut, d in ((170.0, 11.0), (181.0, 11.5)):
+            st, _a = mlib.klaw_decide(st, _k(ut, pos=(0.0, d, 0.0), vel=(0.0, 0.05, 0.0)))
+            self.assertEqual((st.phase, st.retries), (mlib.KLAW_APPROACH, 1))
+        st, _a = mlib.klaw_decide(st, _k(190.0, part_count=11, pos=(NAN, NAN, NAN)))
+        self.assertEqual((st.phase, st.grabbed), (mlib.KLAW_HOLD, True))
+
+    def test_the_last_retry_missed_is_a_flake(self):
+        st, _a = self._miss(self._retrying(1), 130.0)
+        st, _a = mlib.klaw_decide(st, _k(160.0, pos=(0.0, 10.1, 0.0)))
+        st, a = self._miss(st, 200.0)
+        self.assertEqual(st.verdict, mlib.MISSION_FLAKE)
+        self.assertIn("missed the rock", st.flake_reason)
+        self.assertIn("retries=1", st.flake_reason)
+        self.assertEqual(a[0].translation, mlib.ZERO_TRANSLATION)
+
+    def test_an_approach_that_comes_no_nearer_backs_away(self):
+        # Stands against the rock outside the miss distance, creeping by millimetres.
+        st = self._retrying(2)
+        st, _a = mlib.klaw_decide(st, _k(130.0, pos=(0.0, 3.60, 0.0)))
+        st, _a = mlib.klaw_decide(st, _k(149.0, pos=(0.0, 3.58, 0.0)))
+        self.assertEqual(st.phase, mlib.KLAW_APPROACH)
+        st, _a = mlib.klaw_decide(st, _k(150.0, pos=(0.0, 3.57, 0.0)))
+        self.assertEqual((st.phase, st.retries), (mlib.KLAW_RETREAT, 1))
+
+    def test_all_tries_share_one_time_budget(self):
+        st, _a = self._miss(self._retrying(9), 130.0)
+        st, _a = mlib.klaw_decide(st, _k(160.0, pos=(0.0, 10.1, 0.0)))
+        self.assertEqual(st.phase, mlib.KLAW_APPROACH)
+        st, _a = mlib.klaw_decide(st, _k(412.0, pos=(0.0, 9.0, 0.0)))
+        self.assertEqual(st.verdict, mlib.MISSION_FLAKE)
+        self.assertIn("no capture within 300 s", st.flake_reason)
+        # A retreat that never gets clear ends on the same budget.
+        st, _a = self._miss(self._retrying(9), 130.0)
+        st, _a = mlib.klaw_decide(st, _k(412.0, pos=(0.0, 3.0, 0.0)))
+        self.assertEqual((st.verdict, st.flake_phase), (mlib.MISSION_FLAKE, mlib.KLAW_RETREAT))
+
     def test_the_miss_count_needs_frames_in_a_row(self):
         st = self._armed_approach(3.2)
         for i, d in enumerate((3.0, 3.0, 3.4, 3.0, 3.0, NAN)):
@@ -347,6 +406,7 @@ class KlawMachineTests(unittest.TestCase):
             if miss is not None:
                 self.assertTrue(2.77 < miss < 3.76, path)
                 found[os.path.basename(path)[:5]] = driver["mission"]
+                self.assertEqual(driver["missionParams"]["approachRetries"], 2, path)
         self.assertEqual({"AST-%d" % n: "ast_klaw_grab" for n in (1, 2, 3, 4)}, found)
 
     def test_a_receding_target_flakes_named(self):

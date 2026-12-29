@@ -235,6 +235,21 @@ namespace Parsek.Tests
                 Mod(1, "FSplanePropellerSpinner", "FSplanePropellerSpinner,PartModule", spinner));
 
         [Fact]
+        public void ASlowPlume_IsWaitedFor_BeforeTheGhostsAreBuilt()
+        {
+            // PP-141 2026-12-29: photographed 8 s into the 17 s of its growth, beside ghosts at full size.
+            PartParityStatePart part = Fan();
+            part.PlumeGrowthSeconds = throttle => throttle / 0.06;
+            PartParityFxOption Of(string state) => Enumerate(part).Cases.Single(k => k.State == state).FxOption;
+            Assert.Equal(1.0 / 0.06 + 1.0, PartParityFxRules.MinBurnSeconds(Of("burn-full")), 3);
+            Assert.Equal(0.3 / 0.06 + 1.0, PartParityFxRules.MinBurnSeconds(Of("burn-low")), 3);
+            // The wait ends; one the ignition curve alone draws has none.
+            Assert.Equal(31.0, PartParityFxRules.MinBurnSeconds(new PartParityFxOption { PlumeGrowthSeconds = 200.0 }));
+            part.IgnitionPlumeSeconds = 4.0;
+            Assert.Equal(0.0, PartParityFxRules.MinBurnSeconds(Of("burn-full")));
+        }
+
+        [Fact]
         public void AnIgnitionPlume_IsPhotographedAtOnce_AndTheLogSaysWhetherItStillShowed()
         {
             // PP-141 2026-12-29: a separation motor's 4 s flame was over before its photos.

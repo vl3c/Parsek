@@ -101,14 +101,14 @@ namespace Parsek.Tests
         /// rewind UT.</summary>
         private static Recording SeparatedTender(int beforeRewind)
         {
-            double[] uts = beforeRewind == 1
+            double[] uts = beforeRewind <= 1
                 ? new[] { SeparationUT, RewindUT, 105.0, 115.0 }
                 : new[] { SeparationUT, 100.25, RewindUT, 105.0, 115.0 };
             Recording rec = Rec("tender", TenderPid, uts);
             TrackSection section = rec.TrackSections[0];
             section.referenceFrame = ReferenceFrame.Relative;
             section.anchorRecordingId = "lab";
-            section.bodyFixedFrames = uts.Select(P).ToList();
+            section.bodyFixedFrames = uts.Skip(beforeRewind == 0 ? 1 : 0).Select(P).ToList();
             rec.TrackSections[0] = section;
             rec.ParentAnchorRecordingId = "lab";
             rec.ParentBranchPointId = SplitBp;
@@ -222,7 +222,7 @@ namespace Parsek.Tests
             // catches: the merge replacing the later pieces only, so the first stretch of the
             // old flight stays in the timeline beside the new one.
             ReFlySessionMarker marker = InstallFlight(
-                SeparatedTender(beforeRewind: 1), out ParsekScenario scenario, laterPid: laterPid);
+                SeparatedTender(beforeRewind: 0), out ParsekScenario scenario, laterPid: laterPid);
 
             var split = RecordingTreeSplitter.SplitOriginAtRewindUT(marker, scenario);
 
@@ -242,11 +242,13 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "tender", "tender-last", "tender-on" }, Replaced(scenario));
         }
 
-        [Fact]
-        public void FirstPieceCanBeCut_ItsStartStays_TheRestIsReplaced()
+        [Theory]
+        [InlineData(1)] // red before 2026-12-29: one sample before the rewind point refused the cut
+        [InlineData(2)]
+        public void FirstPieceCanBeCut_ItsStartStays_TheRestIsReplaced(int beforeRewind)
         {
             ReFlySessionMarker marker = InstallFlight(
-                SeparatedTender(beforeRewind: 2), out ParsekScenario scenario);
+                SeparatedTender(beforeRewind), out ParsekScenario scenario);
 
             var split = RecordingTreeSplitter.SplitOriginAtRewindUT(marker, scenario);
 
@@ -265,7 +267,7 @@ namespace Parsek.Tests
             // The mirror: the rewind point belongs to a LATER separation, which the ship flew
             // through. Its recording holds the flight before that separation and must stay.
             ReFlySessionMarker marker = InstallFlight(
-                SeparatedTender(beforeRewind: 1), out ParsekScenario scenario,
+                SeparatedTender(beforeRewind: 0), out ParsekScenario scenario,
                 rewindPointBp: "bp_later_separation");
 
             Assert.True(RecordingTreeSplitter.SplitOriginAtRewindUT(marker, scenario).Skipped);
@@ -346,7 +348,7 @@ namespace Parsek.Tests
         public void Reroot_WithoutARewindPointOrAncestor_LeavesTheRootAlone()
         {
             ReFlySessionMarker marker = InstallFlight(
-                SeparatedTender(beforeRewind: 1), out ParsekScenario scenario);
+                SeparatedTender(beforeRewind: 0), out ParsekScenario scenario);
             Assert.False(RecordingTreeSplitter.RerootWholeSupersedeAtSeparationPiece(
                 marker, null, scenario, "test"));
 

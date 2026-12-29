@@ -20,8 +20,8 @@ tier = "operator"
 # run reads INVALID(parity-incomplete): add run steps, never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute) gate. The
-# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The log
+# part verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a fail
+# that is not on it, or that grew, reds the lane. The log
 # pins, per label: the run-step line with `crashed=0` and `controls=ok`, the applier's OK
 # line; once, no `[Parsek][ERROR]`.
 #
@@ -32,7 +32,7 @@ tier = "operator"
 # Tier: operator. (9) flight_efficiency.py check owed after the first green flight.
 #
 # LIVE-PROVEN 2026-12-25 (2026-12-25_1406 PASS, 759 s).
-description = "LIVE-PROVEN 2026-12-25 (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero: every part stowed in every skin beside its Parsek ghost in LKO over four source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-25 (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero: every part stowed in every skin beside its Parsek ghost in LKO over four source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-b9aero"
 tags = ["part-parity", "ghost-visual", "modded-b9aero", "flown", "PP-58"]
 
@@ -81,8 +81,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

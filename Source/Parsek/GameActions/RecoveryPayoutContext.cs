@@ -168,6 +168,7 @@ namespace Parsek
         private const string DetailFundsEarnedKey = "fundsEarned";
         private const string DetailRecoveryFactorKey = "recoveryFactor";
         private const string DetailNotPayoutKey = "notPayout";
+        private const string DetailUncoveredPartKey = "uncoveredPart";
 
         /// <summary>
         /// The detail of a <c>FundsChanged(VesselRecovery)</c> that is a strategy effect, not
@@ -175,6 +176,26 @@ namespace Parsek
         /// dedup repair or commit-time recovery row takes an event carrying it.
         /// </summary>
         internal const string NotPayoutFundsEventDetail = DetailNotPayoutKey + "=strategyEffect";
+
+        /// <summary>
+        /// <paramref name="detail"/> with the id of the debris the refund is for
+        /// (<see cref="RecoveryDispatchScope.CurrentUncoveredPartId"/>); unchanged for 0.
+        /// </summary>
+        internal static string WithUncoveredPart(string detail, uint partFlightId)
+        {
+            if (partFlightId == 0u)
+                return detail;
+            string mark = DetailUncoveredPartKey + "=" + partFlightId.ToString(CultureInfo.InvariantCulture);
+            return string.IsNullOrEmpty(detail) ? mark : detail + ";" + mark;
+        }
+
+        /// <summary>The id <see cref="WithUncoveredPart"/> stamped, 0 when the detail has none.</summary>
+        internal static uint UncoveredPartOf(string detail)
+        {
+            uint id;
+            return uint.TryParse(ExtractDetailValue(detail, DetailUncoveredPartKey),
+                NumberStyles.None, CultureInfo.InvariantCulture, out id) ? id : 0u;
+        }
 
         /// <summary>True when the event detail marks a recovery-reason funds change that is not the payout.</summary>
         internal static bool IsNotPayoutFundsEventDetail(string detail)
@@ -415,6 +436,8 @@ namespace Parsek
             string rawName = ExtractDetailValue(detail, DetailRawVesselKey);
             if (!string.IsNullOrEmpty(normalizedName) || !string.IsNullOrEmpty(rawName))
                 return RecoveredVesselIdentity.FromNames(rawName, normalizedName);
+            if (UncoveredPartOf(detail) != 0u)
+                return default(RecoveredVesselIdentity);
 
             // Backward-compatible unit-test/legacy path: older recovery events used
             // detail as the plain vessel name, not key/value metadata.

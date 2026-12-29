@@ -29,8 +29,8 @@ tier = "operator"
 # steps (and 540 s each to the budget), never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute) gate.
-# The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The
+# The part verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a
+# fail that is not on it, or that grew, reds the lane. The
 # log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line,
 # and no `[Parsek][ERROR]`.
 #
@@ -42,7 +42,7 @@ tier = "operator"
 # (8) Tier: operator. (9) flight_efficiency.py check owed.
 #
 # LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134, PASS attempt 1, 181 s).
-description = "LIVE-PROVEN 2026-12-23 (todo SCANSAT-SCANNERS-AND-MAPS): part ghost parity of SCANsat 22.3 on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), then the ScanSatParts batch over its moving scanners."
+description = "LIVE-PROVEN 2026-12-23 (todo SCANSAT-SCANNERS-AND-MAPS): part ghost parity of SCANsat 22.3 on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list), then the ScanSatParts batch over its moving scanners."
 instanceProfile = "modded-parts"
 tags = ["part-parity", "ghost-visual", "modded-parts", "PP-46", "flown"]
 
@@ -89,8 +89,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [
