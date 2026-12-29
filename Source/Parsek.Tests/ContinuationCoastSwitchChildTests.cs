@@ -27,6 +27,7 @@ namespace Parsek.Tests
             ParsekLog.SuppressLogging = false;
             RecordingStore.ResetForTesting();
             GhostPlaybackLogic.ResetForTesting();
+            GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid => false);
             RewindContext.ResetForTesting();
             ParsekScenario.SetInstanceForTesting(null);
             EffectiveState.ResetCachesForTesting();
@@ -36,6 +37,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            GhostPlaybackLogic.ResetVesselExistsOverride();
             ParsekLog.ResetTestOverrides();
             RecordingStore.ResetForTesting();
             GhostPlaybackLogic.ResetForTesting();
@@ -87,12 +89,16 @@ namespace Parsek.Tests
 
         // ---- the policy, driven through the engine's real completion tail ----
 
-        [Fact]
-        public void WatchedEnd_SwitchChildAfterAGap_CoastsAndHandsOverOnce()
+        // marked: the end spawn names the later flight. Without the mark the switch link alone says it
+        // (a ship flown on before Parsek ever took a real vessel for the one it left).
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void WatchedEnd_SwitchChildAfterAGap_CoastsAndHandsOverOnce(bool marked)
         {
             Recording first, later;
             BuildSwitchTree(out first, out later, 1082, 1102, Guid, BranchPointType.VesselSwitchContinuation);
-            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            first.TerminalSpawnSupersededByRecordingId = marked ? later.RecordingId : null;
             int fi = IndexOf(first), li = IndexOf(later);
 
             double ut = 201.0;
@@ -129,12 +135,14 @@ namespace Parsek.Tests
             Assert.Empty(policy.continuationCoasts);
         }
 
-        [Fact]
-        public void WatchedEnd_SwitchChildWithoutAGap_NoCoast_PlainTransfer()
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void WatchedEnd_SwitchChildWithoutAGap_NoCoast_PlainTransfer(bool marked)
         {
             Recording first, later;
             BuildSwitchTree(out first, out later, 200, 300, Guid, BranchPointType.VesselSwitchContinuation);
-            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            first.TerminalSpawnSupersededByRecordingId = marked ? later.RecordingId : null;
             int fi = IndexOf(first), li = IndexOf(later);
 
             // The watch's own target search over the real tree finds the drawn child at the
@@ -157,12 +165,14 @@ namespace Parsek.Tests
                 && l.Contains("a later recording already carries the vessel at its end"));
         }
 
-        [Fact]
-        public void WatchedEnd_SwitchChildOfAnotherLaunch_NoCoast()
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void WatchedEnd_SwitchChildOfAnotherLaunch_NoCoast(bool marked)
         {
             Recording first, later;
             BuildSwitchTree(out first, out later, 1082, 1102, OtherGuid, BranchPointType.VesselSwitchContinuation);
-            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            first.TerminalSpawnSupersededByRecordingId = marked ? later.RecordingId : null;
             int fi = IndexOf(first);
 
             var calls = new List<string>();
@@ -178,12 +188,14 @@ namespace Parsek.Tests
             Assert.Contains(calls, c => c.StartsWith("endhold:", StringComparison.Ordinal));
         }
 
-        [Fact]
-        public void UnwatchedEnd_SwitchChildRetiredByARewind_NoCoast()
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void UnwatchedEnd_SwitchChildRetiredByARewind_NoCoast(bool marked)
         {
             Recording first, later;
             BuildSwitchTree(out first, out later, 1082, 1102, Guid, BranchPointType.VesselSwitchContinuation);
-            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            first.TerminalSpawnSupersededByRecordingId = marked ? later.RecordingId : null;
             int fi = IndexOf(first);
 
             var scenario = new ParsekScenario();
@@ -201,12 +213,14 @@ namespace Parsek.Tests
                 && l.Contains("left out"));
         }
 
-        [Fact]
-        public void UnwatchedEnd_SwitchChildSupersededByARelation_NoCoast()
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void UnwatchedEnd_SwitchChildSupersededByARelation_NoCoast(bool marked)
         {
             Recording first, later;
             BuildSwitchTree(out first, out later, 1082, 1102, Guid, BranchPointType.VesselSwitchContinuation);
-            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            first.TerminalSpawnSupersededByRecordingId = marked ? later.RecordingId : null;
             int fi = IndexOf(first);
 
             var scenario = new ParsekScenario();
@@ -228,12 +242,22 @@ namespace Parsek.Tests
 
         // ---- CommNet's gap hold reads the same takeover ----
 
-        [Fact]
-        public void CommNetHold_SwitchChildAfterAGap_HoldsUntilTheChildStarts()
+        // putBack: the child flies the ship Parsek put back, which has a PID and a guid of its own.
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        public void CommNetHold_SwitchChildAfterAGap_HoldsUntilTheChildStarts(bool marked, bool putBack)
         {
             Recording first, later;
-            BuildSwitchTree(out first, out later, 1082, 1102, Guid, BranchPointType.VesselSwitchContinuation);
-            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            BuildSwitchTree(out first, out later, 1082, 1102, putBack ? OtherGuid : Guid,
+                BranchPointType.VesselSwitchContinuation);
+            first.TerminalSpawnSupersededByRecordingId = marked ? later.RecordingId : null;
+            if (putBack)
+            {
+                later.VesselPersistentId = 777;
+                later.SwitchSegmentSessionId = "switch-1";
+            }
 
             var input = new GhostCommNetEligibilityInput
             {
@@ -249,6 +273,31 @@ namespace Parsek.Tests
                 first, RecordingStore.CommittedRecordings, null, null, out Recording carrier);
             Assert.Equal(ContinuationTakeoverKind.HoldUntil, takeover.Kind);
             Assert.Same(later, carrier);
+        }
+
+        // ---- the flight map keeps an orbiting one the same way ----
+
+        [Fact]
+        public void MapVessel_UnmarkedSwitchParent_WaitsForTheChildAndForNoSpawn()
+        {
+            Recording first, later;
+            BuildSwitchTree(out first, out later, 1082, 1102, Guid, BranchPointType.VesselSwitchContinuation);
+            first.VesselSnapshot = new ConfigNode("VESSEL");
+            var rows = RecordingStore.CommittedRecordings;
+
+            Assert.False(ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn(first, false));
+            Assert.True(ParsekPlaybackPolicy.ShouldRetainMapPresenceForContinuationHold(
+                first, false, false, 600, rows, out double until, out string carrier));
+            Assert.Equal(1082.0, until, 6);
+            Assert.Equal("later", carrier);
+            Assert.False(ParsekPlaybackPolicy.ShouldRetainMapPresenceForContinuationHold(
+                first, false, false, 1082, rows, out _, out _));
+
+            // Mirror: with no later flight the map waits for the real vessel.
+            first.ChildBranchPointId = null;
+            Assert.True(ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn(first, false));
+            Assert.False(ParsekPlaybackPolicy.ShouldRetainMapPresenceForContinuationHold(
+                first, false, false, 600, rows, out _, out _));
         }
 
         // ---- pure: the watched hold placement ----
@@ -386,9 +435,10 @@ namespace Parsek.Tests
 
         internal static ParsekPlaybackPolicy MakePolicy(GhostPlaybackEngine engine, Func<double> ut,
             Func<float> now, Func<int> watched, List<string> calls, Func<bool> laterDrawn,
-            Func<int, Recording, int> findNext = null)
+            Func<int, Recording, int> findNext = null, Dictionary<uint, GhostChain> chains = null)
         {
             var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
+            host.activeGhostChains = chains;
             return new ParsekPlaybackPolicy(engine, host)
             {
                 IsWarpActiveOverrideForTesting = () => false,

@@ -22,8 +22,8 @@ tier = "operator"
 # INVALID(parity-incomplete): add run steps, never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute, the press gate) gate. The
-# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no baseline, and
-# a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The two cells gate.
+# part verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a fail
+# that is not on it, or that grew, reds the lane. The two cells gate.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-52's host and steps. (2) The
 # one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the measurement.
@@ -32,7 +32,7 @@ tier = "operator"
 # lane of a mod install. (9) flight_efficiency.py check owed after the first green flight.
 #
 # AUTHORED 2026-12-28, LIVE-PROVEN the same day (run `2026-12-28_1754`).
-description = "LIVE-PROVEN 2026-12-28 (todo IMPACT-GUN-SHOTS): part ghost parity of Impact! 1.9.2 on modded-parts: every transforming part deployed beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), then the ImpactParts in-game cells, which fire the mod's gun twice from a recorded ship."
+description = "LIVE-PROVEN 2026-12-28 (todo IMPACT-GUN-SHOTS): part ghost parity of Impact! 1.9.2 on modded-parts: every transforming part deployed beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list), then the ImpactParts in-game cells, which fire the mod's gun twice from a recorded ship."
 instanceProfile = "modded-parts"
 tags = ["part-parity", "ghost-visual", "modded-parts", "flown", "PP-92"]
 
@@ -75,8 +75,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

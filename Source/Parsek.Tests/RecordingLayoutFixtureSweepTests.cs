@@ -219,6 +219,7 @@ namespace Parsek.Tests
             "minmus-kpark-duna-recorded",
             "moho2-landing-stock",
             "mun-duna-recorded",
+            "rover-two-flights-unmarked",
             "station-direct-recorded",
             "station-phasing-recorded",
             "station-stay-recorded",

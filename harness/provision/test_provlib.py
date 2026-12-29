@@ -353,8 +353,8 @@ class PartPackProfileTests(unittest.TestCase):
     PP-35), modded-procedural (todos PROCEDURAL-PART-SUPPORT and DECOUPLER-SHROUD-SUPPORT, PP-49, PP-50,
     PP-93 and PP-94),
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
-    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69) and modded-raidernick (todo
-    STERLING-AND-SMALL-PACKS, PP-82 to PP-85) and modded-starship
+    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69, and USI-KONSTRUCTION-AND-MKS, PP-147) and
+    modded-raidernick (todo STERLING-AND-SMALL-PACKS, PP-82 to PP-85) and modded-starship
     (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
@@ -376,7 +376,8 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
                        "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited",
                        "proceduraltiledheatshield", "asteroidrecycling", "malemuterover",
-                       "usinuclearrockets", "soundingrockets", "animateddecouplers"],
+                       "usinuclearrockets", "soundingrockets", "animateddecouplers", "konstruction", "mks",
+                       "extraplanetarylaunchpads"],
         "modded-raidernick": ["bdanimationmodules", "rnsovietrockets", "rnusrockets",
                               "rnsovietspacecraft", "rnsalyutstations", "rnskylab", "rnsovietprobes",
                               "rnusprobes", "texturesunlimited", "fasa"],
@@ -862,6 +863,29 @@ class ModdedStrategiaProfileTests(unittest.TestCase):
         for key in set(sm) | set(ms):
             if key not in ("name", "instanceDir", "optionalMods"):
                 self.assertEqual(sm.get(key), ms.get(key), key)
+
+
+class ModdedFundingProfileTests(unittest.TestCase):
+    """modded-funding (todo CALENDAR-MODS-MONEY) is stock-minimal plus EXACTLY the three mods that
+    pay on their own calendar and what they need."""
+
+    def test_it_adds_exactly_the_mods_and_their_dependencies_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-funding.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, mf = loaded
+        self.assertEqual([("SpaceTuxLibrary", "spacetuxlibrary"), ("KerbalChangelog", "kerbalchangelog"),
+                          ("FlightTracker", "flighttracker"), ("CustomBarnKit", "custombarnkit"),
+                          ("StateFunding", "statefundingcontinued"), ("Bureaucracy", "bureaucracy"),
+                          ("Missioncontroller", "missioncontroller")],
+                         [(o["name"], o.get("pin")) for o in mf["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mf["optionalMods"]))
+        self.assertEqual("modded-funding", mf["name"])
+        self.assertEqual("automation/modded-funding", mf["instanceDir"])
+        for key in set(sm) | set(mf):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mf.get(key), key)
 
 
 class ModdedLightsProfileTests(unittest.TestCase):

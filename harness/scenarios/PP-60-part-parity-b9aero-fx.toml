@@ -19,8 +19,8 @@ tier = "operator"
 # never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute, the press gate) gate. The
-# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The log
+# part verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a fail
+# that is not on it, or that grew, reds the lane. The log
 # pins, per label: the run-step line with `crashed=0` and `controls=ok`, the applier's OK
 # line, the `fx cases:` line; once, no `[Parsek][ERROR]`.
 #
@@ -32,7 +32,7 @@ tier = "operator"
 #
 # AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (2026-12-25_0450, 1721 s, 222 cases in four steps).
 # A fifth step since 2026-12-29: four ran out of time once, at 217 of the 222 cases.
-description = "LIVE-PROVEN 2026-12-25 (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero: engine plumes and smoke, RCS puffs, throttle and heat glow and lamp light beside their Parsek ghosts on a held test stand in LKO over five resumable source-filtered PartParitySweep fx=all steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-25 (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero: engine plumes and smoke, RCS puffs, throttle and heat glow and lamp light beside their Parsek ghosts on a held test stand in LKO over five resumable source-filtered PartParitySweep fx=all steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-b9aero"
 tags = ["part-parity", "ghost-visual", "modded-b9aero", "flown", "PP-60"]
 
@@ -74,8 +74,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

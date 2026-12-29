@@ -304,6 +304,9 @@ broken host never turns into a refused step or a run of setup faults. The manife
    nothing, and `PartParityDepthMaskEventGateTests` reds on any capture-path file (the sweep, its
    rig, the ghost builder; comments stripped) that names either event, `SetVariant` or
    `ApplyVariant`.
+   Konstruction's orbital shipyards get the same help for the same reason (`RepairRootFrames`): their
+   modules look a frame up in `OnAwake`, before stock has copied the root part's fields across, so a root
+   shipyard shows every frame. The lookup and the shipyard's `SetMeshVisibility` run once more.
 1. Collect the REAL renderer records (4.6) BEFORE any ghost exists, each with its part-local
    bounds (a `MeshRenderer`'s mesh bounds corners into part space; a `SkinnedMeshRenderer` from its
    world `bounds`, since its local bounds are often stale). Only rendered `MeshRenderer` /
@@ -1277,7 +1280,9 @@ reading (`ModPartModuleEntry.ReadState`) AND the deploy clip at its end, and the
 `ModPartModulePoll.Poll`, the recorders' own poll, which every state and motion case now runs. A row
 whose button sits on another module names both (`pressModules`), one that folds without a clip names
 the state text that ends its motion (`pressDoneValue`), and one that a lone part starts deployed names
-the saved values that stow it (`pressStowedValues`): the KSPWheel legs and landing gears. Neither
+the saved values that stow it (`pressStowedValues`): the KSPWheel legs and landing gears, and a
+`USIAnimation` whose price is saved as paid. An `animate-generic` module whose own deploy limit keeps its
+button from moving anything (`DeployLimitHoldsShut`: MKS's cradle legs) is saved at a limit of 50%. Neither
 committed part list has such a part, so the counts below stay.
 
 The counts were measured by S1 (2026-11-22) and are pinned by xUnit
@@ -1975,7 +1980,8 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
     part in `SPIN_TRANSFORMS` (by the sidecar's `part`, lower case: `orbitalscanner` ->
     `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`; B9's two jet pods -> `fan_holder`; `sxtvtolturbofan` ->
     `spinJETVTOL3`; `sxtnk12m` -> `propHub`, `propHub1`; the USI and Karbonite fans and
-    propellers, 15 parts, and Kerbal Aircraft Expansion's eleven, in the table itself), on a route whose ghost outcome is
+    propellers, 15 parts, Karbonite's scanner, the MKS habitat ring and Kerbal Aircraft Expansion's
+    eleven, in the table itself), on a route whose ghost outcome is
     `applied` (the ghost runs the loop; `no-info` is the flag's finding) or that an engine without
     exhaust names (below), the rule applies when the route
     has at least one transform entry and every entry is a renderer under a spinning transform
@@ -2500,7 +2506,8 @@ Engines (orbit, the PP-1 host `eva2-lko-crewed`):
   Technologies): its two engine modules shut the engine down in the tick it ignites unless the
   capacitor is full (`ModuleChargeableEngine`) or the reactor runs (`ModuleFusionEngine`). The
   first is authored charged, the second running with its fuels aboard (the cheat covers only what
-  `ModuleEngines` asks for), and the heat limits of a part without radiators are lifted.
+  `ModuleEngines` asks for), and the heat limits of a part without radiators are lifted. A USITools
+  pulse engine (`USI_PulseDrive`) burns without charges but blasts none: it carries the first of its list and is staged (the mod throws them on a staged part alone).
 - Press: KSPEvent `Activate` (P6's `BaseEvent.Invoke`). Real done: the recorder's ignition
   predicate holds, `currentThrottle` is within 0.01 of the request (jets spool,
   `useEngineResponseTime`), and the event route has recorded `EngineIgnited`. After it, an engine
@@ -2834,6 +2841,10 @@ pictures were taken on the ring, and the event ghost, posed at its last event pl
 either side. Such a case burns until 2 s past the swap (`DiscSwapSeconds`, in `MinBurnSeconds`; a
 swap over 30 s is not waited for), and its event ghost is posed no earlier than the real part's own
 time. A disc on one side and blades on the other stays a fail.
+
+Slow Waterfall plumes (2026-12-29, PP-141). Waterfall moves its throttle by a rate of its own, 17 s from
+dark to full on Pasiphae's upper stage engine, while the ghosts are built at the engine's full plume. Such
+a case burns until 1 s past that climb (`PlumeGrowthSeconds`, in `MinBurnSeconds`), 31 s at most.
 
 Acceptance (2026-11-23, stock-minimal, throwaway spec, one flight
 `2026-11-23_1014_PPS-10a-fx-f7-air-stock`, PASS attempt 1, DLL sha256 prefix 5059a943; evidence
@@ -3192,6 +3203,16 @@ same kind that is real:
   of short-lived particles holds few (the Swivel at full thrust about 43). Any other failing
   measure in the entry, a larger offset, a ghost that emits a different amount, a sidecar written
   before `fx.emission` existed and a flame whose emitters emit every frame keep every fail.
+- Few particle start (`fx_hold_few_particle_start`, flag `few-particle-start`; 2026-12-29, todo
+  PARTPARITY-FLAME-START-OF-SIX-PARTICLES). A flame of about six live particles starts at whichever
+  is newest. PP-7 `2026-12-29_1451` failed RV-1 at 30 % on `start:fx-side-a:flame:origin=-16.00px`,
+  1.36 fail lines: the real flame's two sample halves lie 3 px apart in that view and 16 px in the
+  other side view of the same flame, and over 15 flights the real start itself moved by 23 px. Its
+  emitters are KSP's old kind, which `fx.emission` does not count, so the sparse emitter rule never
+  saw them. An origin fail that is a flame entry's only fail reads warn when it is within both the
+  real side's largest half-to-half start difference in a side view of the route (plus 1 px, scaled
+  by the view) and the mean gap between two live particles (the real length over the fuller side's
+  count). Over 3,645 archived effects cases it changes this one reading.
 - Orbit smoke (`fx_orbit_smoke_unjudged`, owner decision 2026-12-11). In an orbit case (context
   not `air`) where both sides draw smoke (any envelope or core pixel) in some smoke view of a
   route, that route's smoke entries are measured and reported but not judged: each keeps its
@@ -3538,7 +3559,8 @@ SUPERSEDED 2026-12-23 for the engine and RCS cases (owner go 2026-12-22, todo GH
 a ghost now draws the part's own Waterfall plume, so the sweep writes `fx.reference = null` and those
 cases are judged like any other. The analyzer still reads `reference` in older sweeps. During the
 warm-up and the samples the driver runs the plume pass on the case's ghosts every frame
-(`PartParityFxDriver.AdvanceWaterfallPlumes`), as playback does. The profile and the rest of this
+(`PartParityFxDriver.AdvanceWaterfallPlumes`), as playback does; since 2026-12-29 also while the wave's
+other cases are pictured, or a pulse engine's ghost stands still and runs out of particles. The profile and the rest of this
 section stand. What follows is the rule as it was:
 
 Owner ruling 2026-11-21 (todo RESTOCK-GHOST-SKIRT-AND-CHUTE): no Waterfall on ghosts. On
@@ -7502,3 +7524,46 @@ their fixes:
   the mod-parts branch already holds PP-11. Fixed: H.4 says G's ids move up when P9 builds them.
 - The todo entry GHOST-DEPLOY-MOTION-TIMING-2026-11-26 pointed at Appendix G.6. Fixed (H.6).
 - Minor: M3 named the wrong file for the `DecideAdmission` call the hlib cell reads. Fixed (H.7).
+
+## Appendix I. The read list: the gate of a mod pack's lane (2026-12-29)
+
+Todo PARTPARITY-MOD-LANES-GREEN-ON-REAL-FAULTS. Until 2026-12-29 the lanes of the mod packs only
+reported, and PP-81 was green with 22 fails, 12 of them from three real faults. Bands (Appendix F)
+would need two flights for every pin of thousands of cases, and most of their numbers would say
+nothing. What a pack's lane has is one flight that somebody looked at.
+
+**The rule.** `harness/partparity/read-<profile>.json` keeps, for each label, the fails of that flight:
+the case, what fails, how far in fail lines, and why it stays. An armed lane then reads:
+
+- **red** `new-fail`: a fail that is not on the list. One with a size counts from 2 fail lines on;
+  under that it is a `just-over-line` note. A missing, hidden or extra mesh, a wrong skin, a missing or
+  one-sided effect, a failed ghost build and a crash have no size and red at once.
+- **red** `grew`: a listed fail past three times the size it was read at, or 3 fail lines more,
+  whichever is larger.
+- **red** `gone`: a listed case the sweep no longer plans, or fewer cases than when it was read.
+- **INVALID(parity-incomplete)** `unmeasured`: a case that was measured then and was not now; a flame or
+  smoke that was judged then and is dark on both sides now (the list keeps `<route>:<layer>` for each
+  effects case, in `judged`); an effect whose own two sample halves disagree and that reads 5 fail
+  lines or more. No effect of 1,650 cases read more than 3.2 that way, and over 1,578 pairs of flights
+  one judged flame went dark, in a flight where it was a fault.
+- **notes**: each listed fail with its reason (`read-fail`), and a listed one that no longer fails
+  (`read-fail-gone`): pin the list again, or the fault can come back unseen.
+
+The view and the route are not part of a fail's name: a difference just over its line shows in one view
+today and in the next one tomorrow. A mesh is named by the last two names of its path. A label with a
+baseline section keeps the bands; a label with neither reds an armed lane.
+
+**Writing one.** `tools/part_parity_baseline.py read --label L --why 'CASES=TEXT' <sweep dir>` takes what
+the newest flight shows; an older one given with it only widens the sizes. It writes nothing while a
+failing case has no reason. The steps are in `harness/partparity/README.md`.
+
+**Measured** on 253 archived sweeps of 107 labels, 2026-12-21 to 2026-12-29. Two flights of one label
+with no change between them differ by next to nothing in these terms; 1.5 fail lines for a new fail gave
+chance reds (a sun-tracking panel one degree further, 1.6 lines), 2.0 did not. With the lists of
+2026-12-29 the newest flight of 102 labels passes. The other two red on purpose, on fails taken off
+their lists by hand: PP-20's foot pads, fixed after that flight, and PP-78's runway piece under KSP's
+green mouse-over highlight. Of the 77 older flights 49 pass and 28 do not, all but two or three on
+faults that were real then: the seven dark flames of Starship Expansion, the scoops of Moldavite
+Machines, the shrouds of Near Future Launch Vehicles, the 128 cases of the rocket packs.
+
+**Not yet:** 104 labels of 65 lanes are listed. The lanes left out and why: `harness/partparity/README.md`.

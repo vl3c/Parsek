@@ -1067,6 +1067,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # changes one DIFFICULTY flag and the reputation pool of career-pad-craft, so it
         # carries the same ParsekScenario node.
         "career-pad-craft-purchase": True,
+        # career-pad-craft-funding-mods (harness/tools/build_career_pad_craft_funding_mods.py) adds
+        # State Funding's settings and data to career-pad-craft and changes nothing else.
+        "career-pad-craft-funding-mods": True,
         "gs1-two-stage-pad": True,
         # coalescer-pad is gs1-two-stage-pad byte for byte except two parts' stage
         # assignments (harness/tools/build_coalescer_pad.py), so it carries the same
@@ -2482,6 +2485,21 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "7ed44dc524b34656b3c60fb5cd998a91",
                              "1c5d890385d340dcb44bbb7c51ddc40e"],
             "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
+            "schemaGeneration": 4,
+        },
+        # --- TWO FLIGHTS OF ONE LANDED ROVER, NOT MARKED -------------------
+        # PROVENANCE: rover-two-flights-unmarked <- FW-43-landed-ship-stands-until-its-next-flight,
+        # run 2026-12-29_0535, its save after the rewind, minus one line (test_rover_two_flights_unmarked).
+        "rover-two-flights-unmarked": {
+            "trees": 1, "committedTrees": 1, "recordings": 2,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Landed": 2},
+            "branchPoints": {"VesselSwitchContinuation": 1},
+            "minAuthoritativeSidecars": 6,
+            "recordingIds": ["019042c3b8f347fd8c030a274e3372f3",
+                             "c0438749-c126-40aa-be93-f0c49b842508"],
+            "routes": NO_ROUTES_FACET,
             "schemaGeneration": 4,
         },
         # --- THE EVE (INWARD-TRANSFER) LOOP-VALIDATION FIXTURE ------------

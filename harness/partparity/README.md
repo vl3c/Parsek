@@ -13,101 +13,156 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 
 | Lane | Install | Labels | Armed |
 | --- | --- | --- | --- |
-| PP-1 | stock-minimal | `pp1` (stowed, every skin) | yes |
-| PP-3 | stock-minimal | `pp3` (deployed states) | yes |
+| PP-1 | stock-minimal | `pp1` (stowed, every skin) | bands |
+| PP-3 | stock-minimal | `pp3` (deployed states) | bands |
 | PP-5 | stock-minimal | `pp5`, `pp5fx`, `pp5mo` (in the air over KSC) | no |
-| PP-7 | stock-minimal | `pp7` (effects) | yes |
+| PP-7 | stock-minimal | `pp7` (effects) | bands |
 | PP-12 | stock-minimal | `pp12burst` (P9 bursts; the dust half dropped, see the spec) | no |
-| PP-14 | stock-minimal | `pp14` (motion) | yes |
-| PP-2 | modded-compat | `pp2` (stowed, every skin) | yes |
-| PP-4 | modded-compat | `pp4` (deployed states) | yes |
+| PP-14 | stock-minimal | `pp14` (motion) | bands |
+| PP-2 | modded-compat | `pp2` (stowed, every skin) | bands |
+| PP-4 | modded-compat | `pp4` (deployed states) | bands |
 | PP-6 | modded-compat | `pp6`, `pp6fx`, `pp6mo` (in the air over KSC) | no |
 | PP-8 | modded-compat | `pp8` (effects) | no |
 | PP-11 | modded-compat | `pp11` (mod parts) | no |
-| PP-15 | modded-compat | `pp15` (motion) | yes |
+| PP-15 | modded-compat | `pp15` (motion) | bands |
 | PP-9 | modded-restock | `pp9` (effects) | no |
 | PP-10 | modded-restock | `pp10` (effects in the air) | no |
 | PP-16 | modded-realchute | `pp16` (RealChute canopies in the air over KSC) | no |
-| PP-17 | modded-realchute | `pp17`, `pp17st`, `pp17rd` (RealChute parts stowed, every skin) | no |
-| PP-18 | modded-parts | `pp18tank`, `pp18rad`, `pp18lit0`, `pp18lit`, `pp18sol0`, `pp18sol`, `pp18whl0`, `pp18whl`, `pp18eng` (parts resized with TweakScale) | no |
-| PP-20 | modded-parts | `pp20` (Station Parts Expansion Redux, stowed, every skin) | no |
-| PP-21 | modded-parts | `pp21` (Near Future Construction, Launch Vehicles and Spacecraft, stowed, every skin) | no |
-| PP-22 | modded-parts | `pp22` (Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat, stowed, every skin) | no |
-| PP-23 | modded-parts | `pp23` (Station Parts Expansion Redux, deployed states) | no |
-| PP-24 | modded-parts | `pp24` (Near Future Construction, Launch Vehicles and Spacecraft, deployed states) | no |
-| PP-25 | modded-parts | `pp25` (Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat, deployed states) | no |
-| PP-26 | modded-parts | `pp26` (DMagic Orbital Science, stowed, every skin) | no |
-| PP-27 | modded-parts | `pp27` (DMagic Orbital Science, deployed states) | no |
-| PP-28 | modded-parts | `pp28` (Kerbal Planetary Base Systems, stowed, every skin) | no |
-| PP-29 | modded-parts | `pp29` (Kerbal Planetary Base Systems, deployed states) | no |
-| PP-30 | modded-planes | `pp30` (Mk2 / Mk3 Expansion, Mark IV, Airplane Plus, Firespitter, Interstellar Fuel Switch, stowed, every skin), `pp30opt` (OPT, stowed, base skin) | no |
-| PP-31 | modded-planes | `pp31` (all of PP-30's packs, deployed states) | no |
-| PP-32 | modded-rockets | `pp32` (Tantares, TantaresLV / SP / SAF, SpaceY, Tundra, Kerbal Reusability Expansion, stowed, every skin) | no |
-| PP-33 | modded-rockets | `pp33` (PP-32's packs, deployed states) | no |
+| PP-17 | modded-realchute | `pp17`, `pp17st`, `pp17rd` (RealChute parts stowed, every skin) | read list |
+| PP-18 | modded-parts | `pp18tank`, `pp18rad`, `pp18lit0`, `pp18lit`, `pp18sol0`, `pp18sol`, `pp18whl0`, `pp18whl`, `pp18eng` (parts resized with TweakScale) | read list |
+| PP-20 | modded-parts | `pp20` (Station Parts Expansion Redux, stowed, every skin) | read list |
+| PP-21 | modded-parts | `pp21` (Near Future Construction, Launch Vehicles and Spacecraft, stowed, every skin) | read list |
+| PP-22 | modded-parts | `pp22` (Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat, stowed, every skin) | read list |
+| PP-23 | modded-parts | `pp23` (Station Parts Expansion Redux, deployed states) | read list |
+| PP-24 | modded-parts | `pp24` (Near Future Construction, Launch Vehicles and Spacecraft, deployed states) | read list |
+| PP-25 | modded-parts | `pp25` (Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat, deployed states) | read list |
+| PP-26 | modded-parts | `pp26` (DMagic Orbital Science, stowed, every skin) | read list |
+| PP-27 | modded-parts | `pp27` (DMagic Orbital Science, deployed states) | read list |
+| PP-28 | modded-parts | `pp28` (Kerbal Planetary Base Systems, stowed, every skin) | read list |
+| PP-29 | modded-parts | `pp29` (Kerbal Planetary Base Systems, deployed states) | read list |
+| PP-30 | modded-planes | `pp30` (Mk2 / Mk3 Expansion, Mark IV, Airplane Plus, Firespitter, Interstellar Fuel Switch, stowed, every skin), `pp30opt` (OPT, stowed, base skin) | read list |
+| PP-31 | modded-planes | `pp31` (all of PP-30's packs, deployed states) | read list |
+| PP-32 | modded-rockets | `pp32` (Tantares, TantaresLV / SP / SAF, SpaceY, Tundra, Kerbal Reusability Expansion, stowed, every skin) | read list |
+| PP-33 | modded-rockets | `pp33` (PP-32's packs, deployed states) | read list |
 | PP-34 | modded-bluedog | `pp34saf`, `pp34psm`, `pp34sat`, `pp34gem`, `pp34sky`, `pp34cen`, `pp34pkm`, `pp34mer` (Bluedog Design Bureau parts with special modules, stowed, base skin), `pp34all` (every twentieth case of the mod, every skin) | no |
 | PP-35 | modded-bluedog | `pp35` (every sixth orbit state case of Bluedog Design Bureau), `pp35two` (its Skylab solar wings, one part with two panel clips) | no |
-| PP-46 | modded-parts | `pp46` (SCANsat, stowed, every skin) | no |
-| PP-47 | modded-parts | `pp47` (KAS, Station Science, Infernal Robotics Next, deployed states) | no |
-| PP-48 | modded-parts | `pp48` (the same three mods, stowed, every skin) | no |
-| PP-100 | modded-parts | `pp100` (IR-Canadarm, stowed, every skin) | no |
-| PP-101 | modded-parts | `pp101` (IR-Canadarm, lit lamps, then the InfernalArms in-game cells) | no |
-| PP-49 | modded-procedural | `pp49` (Procedural Parts, Procedural Fairings, B9 Procedural Wings as placed), `pp49s` (the same parts reshaped, `skins=shaped`; since 2026-12-28 also their decoupler with a Decoupler Shroud) | no |
-| PP-50 | modded-procedural | `pp50fx` (reshaped boosters' plumes), `pp50st` (deployed states, reshaped), `pp50mo` (turning control surfaces, reshaped) | no |
-| PP-93 | modded-procedural | `pp93` (Decoupler Shroud's own decoupler as placed), `pp93s` (every stock, ReStock+ and mod decoupler with a top node in each shroud shape, `skins=shaped`) | no |
+| PP-46 | modded-parts | `pp46` (SCANsat, stowed, every skin) | read list |
+| PP-47 | modded-parts | `pp47` (KAS, Station Science, Infernal Robotics Next, deployed states) | read list |
+| PP-48 | modded-parts | `pp48` (the same three mods, stowed, every skin) | read list |
+| PP-100 | modded-parts | `pp100` (IR-Canadarm, stowed, every skin) | read list |
+| PP-101 | modded-parts | `pp101` (IR-Canadarm, lit lamps, then the InfernalArms in-game cells) | read list |
+| PP-91 | modded-parts | `pp91` (Impact!, stowed, every skin) | read list |
+| PP-92 | modded-parts | `pp92` (Impact!, deployed states) | read list |
+| PP-49 | modded-procedural | `pp49` (Procedural Parts, Procedural Fairings, B9 Procedural Wings as placed), `pp49s` (the same parts reshaped, `skins=shaped`; since 2026-12-28 also their decoupler with a Decoupler Shroud) | read list |
+| PP-50 | modded-procedural | `pp50fx` (reshaped boosters' plumes), `pp50st` (deployed states, reshaped), `pp50mo` (turning control surfaces, reshaped) | read list |
+| PP-93 | modded-procedural | `pp93` (Decoupler Shroud's own decoupler as placed), `pp93s` (every stock, ReStock+ and mod decoupler with a top node in each shroud shape, `skins=shaped`) | read list |
 | PP-66 | modded-usi | `pp66` (USI Exploration Pack, Freight Transport Technologies, Karbonite, Kerbal Foundries, since 2026-12-28 also Asteroid Recycling, Malemute, Nuclear and Sounding Rockets, stowed, every skin) | no |
 | PP-67 | modded-usi | `pp67` (PP-66's mods, deployed states) | no |
 | PP-68 | modded-usi | `pp68` (PP-66's mods, motion) | no |
 | PP-69 | modded-usi | `pp69` (PP-66's mods, effects) | no |
 | PP-77 | modded-usi | `pp77` (the engines of PP-66's mods that need air or water, over the KSC and in the sea off it) | no |
-| PP-78 | modded-sterling | `pp78` (Sterling Systems, Fuel Tanks Plus, Munar Industries, Rational Resources Parts, Knes, stowed, every skin), `pp78pad` (Modular Launch Pads, stowed, base skin) | no |
-| PP-79 | modded-sterling | `pp79`, `pp79pad` (PP-78's mods, deployed states) | no |
-| PP-80 | modded-sterling | `pp80`, `pp80pad` (PP-78's mods, motion) | no |
-| PP-81 | modded-sterling | `pp81`, `pp81pad` (PP-78's mods, effects) | no |
-| PP-109 | modded-sterling | `pp109` (Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party, stowed, every skin), `pp109st` (deployed states), `pp109mo` (motion), then the SterlingParts in-game cells | no |
-| PP-110 | modded-sterling | `pp110` (PP-109's mods, effects) | no |
-| PP-111 | modded-sterling | `pp111` (the turbofan of Mk2 Lobes, which needs air, over the KSC) | no |
-| PP-82 | modded-raidernick | `pp82` (the seven Raidernick packs and FASA, stowed, every skin) | no |
-| PP-83 | modded-raidernick | `pp83` (PP-82's mods, deployed states) | no |
-| PP-84 | modded-raidernick | `pp84` (PP-82's mods, motion) | no |
-| PP-85 | modded-raidernick | `pp85` (PP-82's mods, effects) | no |
-| PP-86 | modded-realplume | `pp86` (the rocket engines of KSP and Making History with RealPlume's plumes, in orbit) | no |
-| PP-87 | modded-realplume | `pp87` (PP-86's engines in air, `fx=plume-air`), `pp87jet` (the engines that need air) | no |
+| PP-78 | modded-sterling | `pp78` (Sterling Systems, Fuel Tanks Plus, Munar Industries, Rational Resources Parts, Knes, stowed, every skin), `pp78pad` (Modular Launch Pads, stowed, base skin) | read list |
+| PP-79 | modded-sterling | `pp79`, `pp79pad` (PP-78's mods, deployed states) | read list |
+| PP-80 | modded-sterling | `pp80`, `pp80pad` (PP-78's mods, motion) | read list |
+| PP-81 | modded-sterling | `pp81`, `pp81pad` (PP-78's mods, effects) | read list |
+| PP-109 | modded-sterling | `pp109` (Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party, stowed, every skin), `pp109st` (deployed states), `pp109mo` (motion), then the SterlingParts in-game cells | read list |
+| PP-110 | modded-sterling | `pp110` (PP-109's mods, effects) | read list |
+| PP-111 | modded-sterling | `pp111` (the turbofan of Mk2 Lobes, which needs air, over the KSC) | read list |
+| PP-95 | modded-sterling | `pp95`, `pp95w`, `pp95d` (Heat Control, KARE, NRAP, Kerbonov, Lithobrake, stowed) | read list |
+| PP-96 | modded-sterling | `pp96`, `pp96fx` (PP-95's mods, motion and effects) | read list |
+| PP-97 | modded-sterling | `pp97`, `pp97fx`, `pp97mo` (PP-95's mods, in the air) | read list |
+| PP-82 | modded-raidernick | `pp82` (the seven Raidernick packs and FASA, stowed, every skin) | read list |
+| PP-83 | modded-raidernick | `pp83` (PP-82's mods, deployed states) | read list |
+| PP-84 | modded-raidernick | `pp84` (PP-82's mods, motion) | read list |
+| PP-85 | modded-raidernick | `pp85` (PP-82's mods, effects) | read list |
+| PP-86 | modded-realplume | `pp86` (the rocket engines of KSP and Making History with RealPlume's plumes, in orbit) | read list |
+| PP-87 | modded-realplume | `pp87` (PP-86's engines in air, `fx=plume-air`), `pp87jet` (the engines that need air) | read list |
 | PP-141 | modded-avalanche | `pp141` (Pasiphae's engines burning in air, `fx=plume-air`), `pp141sq` (KSP's boosters with Avalanche's flame and smoke), `pp141st` (Pasiphae stowed, every skin) | no |
-| PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | no |
-| PP-105 | modded-parts | `pp105` (KerBalloons Continued, stowed, every skin) | no |
-| PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | no |
-| PP-124 | modded-parts | `pp124` (Feline Utility Rovers, stowed, every skin) | no |
-| PP-125 | modded-parts | `pp125` (Feline Utility Rovers, deployed states) | no |
+| PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | read list |
+| PP-105 | modded-parts | `pp105` (KerBalloons Continued, stowed, every skin) | read list |
+| PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | read list |
+| PP-124 | modded-parts | `pp124` (Feline Utility Rovers, stowed, every skin) | read list |
+| PP-125 | modded-parts | `pp125` (Feline Utility Rovers, deployed states) | read list |
+| PP-126 | modded-parts | `pp126` (Flexible Docking, three docking tubes out) | read list |
 | PP-53 | modded-nertea | `pp53` (Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies, SpaceDust, stowed, every skin) | no |
 | PP-54 | modded-nertea | `pp54` (the same mods, deployed states) | no |
 | PP-55 | modded-nertea | `pp55` (the same mods, visual effects) | no |
-| PP-56 | modded-nertea | `pp56` (the same mods, motion) | no |
-| PP-58 | modded-b9aero | `pp58` (B9 Aerospace, HX, Legacy, stowed, every skin), `pp58sxt` (SXT Continued), `pp58sq` (the SXT parts built from a Squad model), `pp58ven` (Ven's Stock Revamp and the stock parts it re-models) | no |
-| PP-59 | modded-b9aero | `pp59` (PP-58's packs, deployed states), `pp59mo` (the same, live through their motion) | no |
-| PP-60 | modded-b9aero | `pp60` (PP-58's packs: plumes, RCS, glow, lamps in orbit) | no |
-| PP-61 | modded-b9aero | `pp61` (jets and propellers in air), `pp61st` (parachutes, semi and full), `pp61mo` (parachutes through their motion) | no |
-| PP-62 | modded-stations | `pp62` (HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit, Universal Storage 2, stowed, every skin) | no |
-| PP-63 | modded-stations | `pp63` (PP-62's packs, deployed states) | no |
-| PP-64 | modded-stations | `pp64` (PP-62's packs, motion) | no |
+| PP-56 | modded-nertea | `pp56` (the same mods, motion) | read list |
+| PP-58 | modded-b9aero | `pp58` (B9 Aerospace, HX, Legacy, stowed, every skin), `pp58sxt` (SXT Continued), `pp58sq` (the SXT parts built from a Squad model), `pp58ven` (Ven's Stock Revamp and the stock parts it re-models) | read list |
+| PP-59 | modded-b9aero | `pp59` (PP-58's packs, deployed states), `pp59mo` (the same, live through their motion) | read list |
+| PP-60 | modded-b9aero | `pp60` (PP-58's packs: plumes, RCS, glow, lamps in orbit) | read list |
+| PP-61 | modded-b9aero | `pp61` (jets and propellers in air), `pp61st` (parachutes, semi and full), `pp61mo` (parachutes through their motion) | read list |
+| PP-62 | modded-stations | `pp62` (HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit, Universal Storage 2, stowed, every skin) | read list |
+| PP-63 | modded-stations | `pp63` (PP-62's packs, deployed states) | read list |
+| PP-64 | modded-stations | `pp64` (PP-62's packs, motion) | read list |
 | PP-65 | modded-stations | `pp65` (PP-62's packs, plumes, thrusters, heat glow, lamps) | no |
-| PP-70 | modded-planes | `pp70` (Firespitter, motion: flap, slat, air brake, tilting engines, control surfaces) | no |
-| PP-71 | modded-planes | `pp71` (Firespitter, deployed states of the same parts) | no |
-| PP-127 | modded-planes | `pp127` (Kerbal Aircraft Expansion: propellers and rotors in air), `pp127st` (the whole mod, stowed, every skin), `pp127fx` (its electric propeller and heat glow in orbit) | no |
-| PP-90 | modded-ferram | `pp90` (Ferram Aerospace Research, every stock control surface as a flap and as a spoiler, motion) | no |
+| PP-70 | modded-planes | `pp70` (Firespitter, motion: flap, slat, air brake, tilting engines, control surfaces) | read list |
+| PP-71 | modded-planes | `pp71` (Firespitter, deployed states of the same parts) | read list |
+| PP-127 | modded-planes | `pp127` (Kerbal Aircraft Expansion: propellers and rotors in air), `pp127st` (the whole mod, stowed, every skin), `pp127fx` (its electric propeller and heat glow in orbit) | read list |
+| PP-90 | modded-ferram | `pp90` (Ferram Aerospace Research, every stock control surface as a flap and as a spoiler, motion) | read list |
+| PP-88 | modded-ferram | `pp88` (Ferram Aerospace Research, every stock chute, in the air) | no |
 | PP-73 | modded-bluedog | screenshots only (Firefly's flames, a real ship beside its ghost) | yes, 2026-12-25 |
 | PP-74 | modded-bluedog | screenshots only (FXC-1's reentry with Firefly) | yes, 2026-12-25 |
-| PP-75 | modded-bluedog | `pp75` (Bluedog's Apollo parts with Firefly installed, stowed, base skin) | yes, 2026-12-25 |
-| PP-121 | modded-starship | `pp121mo` (Starship Expansion Project, motion), `pp121st` (end poses, bays, lamps), `pp121fx` (engines, thrusters, lamps) | no |
-| PP-122 | modded-starship | `pp122mo` (Starship Launch Expansion's tower, motion), `pp122st` (the same, end poses and lamps) | no |
-| PP-163 | modded-starship | `pp163` (PP-121's engines in air, `fx=plume-air`) | no |
+| PP-75 | modded-bluedog | `pp75` (Bluedog's Apollo parts with Firefly installed, stowed, base skin) | read list |
+| PP-121 | modded-starship | `pp121mo` (Starship Expansion Project, motion), `pp121st` (end poses, bays, lamps), `pp121fx` (engines, thrusters, lamps) | read list |
+| PP-122 | modded-starship | `pp122mo` (Starship Launch Expansion's tower, motion), `pp122st` (the same, end poses and lamps) | read list |
+| PP-163 | modded-starship | `pp163` (PP-121's engines in air, `fx=plume-air`) | read list |
+| PP-123 | modded-lights | `pp123`, `pp123li`, `pp123en` (Aviation Lights, Surface Mounted Lights, Engine Lighting Relit) | read list |
 | FXC-1 | stock-minimal | screenshots only (reentry, splash) | no |
 | SPL-1 | stock-minimal | screenshots only (splash) | no |
 
 `python tools/parity_regen.py plan` prints this table from the committed specs, so it
 is the authority when the two disagree. Armed = the spec's `[expectations.partParity]`
-declares `gating = true` (pinned in `lib/test_hlib.py`, `PARTPARITY_ARMED_SPECS`).
+declares `gating = true`, against one of two gates:
 
-Why some lanes stay report-only (2026-12-11):
+- **bands** (`baseline-<profile>.json` + `accepted.toml`, design Appendix F; the lanes are pinned in
+  `lib/test_hlib.py`, `PARTPARITY_ARMED_SPECS`): the stock install and ReStock. A band for every
+  view of every case, from two or more flights.
+- **read list** (`read-<profile>.json`, design Appendix I): the mod packs. The fails of a flight
+  somebody looked at, each with its size and the reason it stays. A fail that is not on the list, a
+  listed one three times its size, or a case that is gone reds the lane; a case that could be
+  measured then and not now, or a flame that was judged and is dark on both sides now, makes it
+  INVALID.
+
+## Arming a mod pack's lane, and moving its list
+
+A new pack's lane starts with `gating = false`. Once its flight was looked at:
+
+```bash
+python tools/part_parity_baseline.py read --label pp81 --why 'hermes--*=nozzle fan of 16, todo X' <sweep dir>
+```
+
+The command names every failing case without a reason and writes nothing until each has one; the
+reasons of the last list are kept. "Not looked at" is not a reason: fix the ghost, or name the todo
+or the note that says why the difference stays. Then set `gating = true`, and commit both. A fix
+that takes a fail away leaves a `read-fail-gone` note; pin the list again after its flight, so
+that the fault cannot come back unseen. A label is on a list exactly when its lane is armed
+(`lib/test_hlib.py`, `lib/test_partparityread.py`).
+
+**A pull request that changes what an armed lane shows** (a new part, a new skin, a moved ghost)
+flies that lane, looks at each new fail, and accepts one in the same commit: run `read` on the new
+sweep directory with a `--why` for it; no other label is touched. A pull request with a new lane
+leaves it at `gating = false` until it has flown; nothing else in this folder has to change for it. A
+fail whose fault is fixed after the flight, or that was chance, is taken out of the written list by
+hand, so that it reds if it comes back (PP-20's foot pads and PP-78's green mouse-over highlight,
+2026-12-29).
+
+A fail that comes and goes by itself does not belong on a list: a list says "this always looks so".
+Leave the lane report-only until the sweep can compare the two at the same moment.
+
+Not armed on 2026-12-29:
+
+- PP-5, PP-6, PP-12: in the air or a burst, by design (below). PP-16 and PP-88: canopies move with
+  the air. PP-8, PP-9, PP-10: the owner armed PP-7 alone of the effects lanes (2026-11-24).
+- PP-11: has bands and its newest flight passes them; the owner arms it.
+- PP-55: eleven of its engines fire in pulses, and ship and replay flash alike but not at the same
+  moment; which cases fail changes with every flight (read 2026-12-29).
+- PP-34, PP-35, PP-53, PP-54, PP-65: last flown before 2026-12-28, when the sweep learned to
+  leave an unlit engine's plume mesh out, so a list from those flights would excuse fails that are
+  gone. PP-141: the sweep waits longer for a slow plume since 2026-12-29. Fly each once, then pin.
+- PP-66 to PP-69 and PP-77: with their own open pull request.
+
+Why the first lanes stay report-only (2026-12-11):
 
 - The FX labels in the air and on the modded installs (`pp5fx`, `pp6fx`, `pp8`, `pp9`,
   `pp10`) have no baseline. Two flights of the same build differ by thousands of colour

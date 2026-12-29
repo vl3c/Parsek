@@ -907,7 +907,8 @@ namespace Parsek
         /// vessel it ended as keeps existing, on rails at its end state, until that
         /// continuation takes it over (design 15.6 scenario 15)? Either the ghost-chain walker
         /// suppressed an otherwise ready spawn because a later claim continues the vessel, or
-        /// the terminal spawn was superseded by a continuation recording. The superseded case
+        /// a later recording owns the end (<see cref="GhostPlaybackLogic.LaterFlightOwnsTheEnd"/>).
+        /// The superseded case
         /// is checked structurally: a spawnable terminal on a leaf that is not debris or an
         /// undock branch, and has not spawned, been adopted or been destroyed.
         /// </summary>
@@ -992,7 +993,10 @@ namespace Parsek
                 // Two that start together: the one that flies on. A recording of a single sample
                 // draws nothing, so a watch that waits for it waits in vain.
                 bool together = untilCarrier >= 0 && Math.Abs(start - until) <= tol;
-                if (together ? end > untilEnd : start < until)
+                // A docking claims the vessel at the very time its own recording starts: the recording
+                // is what flies on, so it wins that tie too.
+                bool withClaim = untilCarrier < 0 && start <= until + tol;
+                if (together ? end > untilEnd : start < until || withClaim)
                 {
                     until = start;
                     untilEnd = end;
@@ -1087,8 +1091,10 @@ namespace Parsek
 
         /// <summary>
         /// The takeover UTs of <paramref name="rec"/>, into cleared lists: <paramref name="claims"/>
-        /// gets every link UT of <paramref name="chain"/> (none when null), <paramref name="carriers"/>
-        /// every other committed recording of the same launch and the superseding recording as
+        /// gets the UT of every link of <paramref name="chain"/> that claims the recording's own vessel
+        /// (<see cref="ClaimsTheVesselOf"/>; none when null), <paramref name="carriers"/>
+        /// every other committed recording of the same launch, the superseding recording and the joined
+        /// ship of a docking the chain claims (<see cref="IsJoinedShipOfAClaim"/>) as
         /// (activation start, EndUT), with the recording itself in <paramref name="carrierRecordings"/>
         /// at the same index when that list is given. Only carrier candidates
         /// (<see cref="IsContinuationCarrierCandidate"/>) are collected.
@@ -1130,9 +1136,9 @@ namespace Parsek
             if (chain != null && chain.Links != null)
             {
                 for (int i = 0; i < chain.Links.Count; i++)
-                    claims.Add(chain.Links[i].ut);
+                    if (ClaimsTheVesselOf(chain.Links[i], rec))
+                        claims.Add(chain.Links[i].ut);
             }
-            string supersededBy = rec.TerminalSpawnSupersededByRecordingId;
             int count = committed != null ? committed.Count : 0;
             for (int i = 0; i < count; i++)
             {
@@ -1142,9 +1148,7 @@ namespace Parsek
                 if (!string.IsNullOrEmpty(rec.RecordingId)
                     && string.Equals(other.RecordingId, rec.RecordingId, StringComparison.Ordinal))
                     continue;
-                bool isSuperseder = !string.IsNullOrEmpty(supersededBy)
-                    && string.Equals(other.RecordingId, supersededBy, StringComparison.Ordinal);
-                if (!isSuperseder && !VesselLaunchIdentity.RecordingsShareLaunch(rec, other))
+                if (!CarriesTheVesselOn(rec, other) && !IsJoinedShipOfAClaim(chain, rec, other))
                     continue;
                 if (!IsContinuationCarrierCandidate(other, timelineInactiveIds))
                 {
@@ -1159,12 +1163,67 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Is <paramref name="other"/> a recording of the vessel <paramref name="rec"/> ended as: one of the same
+        /// launch, the one its mark names, or the switch child that flies on the ship Parsek put back, which has
+        /// a PID of its own (<see cref="RecordingTree.ChildFliesVesselOn(Recording, Recording)"/>)? Whether it
+        /// comes later is the caller's question. Pure.
+        /// </summary>
+        internal static bool CarriesTheVesselOn(Recording rec, Recording other)
+        {
+            if (rec == null || other == null)
+                return false;
+            if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
+                && string.Equals(other.RecordingId, rec.TerminalSpawnSupersededByRecordingId, StringComparison.Ordinal))
+                return true;
+            // The same PID says nothing when the launch differs: a relaunch of the craft reuses it.
+            return VesselLaunchIdentity.RecordingsShareLaunch(rec, other)
+                || (other.VesselPersistentId != rec.VesselPersistentId && RecordingTree.ChildFliesVesselOn(rec, other));
+        }
+
+        /// <summary>
+        /// Does <paramref name="link"/> claim the vessel <paramref name="rec"/> records? A merged chain also holds the
+        /// links of the ship its tip flies on as, whose dockings say nothing about this one. Pure.
+        /// </summary>
+        internal static bool ClaimsTheVesselOf(ChainLink link, Recording rec)
+        {
+            if (rec == null)
+                return false;
+            return link.claimedVesselPid == 0
+                || (link.claimedVesselPid == rec.VesselPersistentId
+                    && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(link.recordedVesselGuid, rec.RecordedVesselGuid));
+        }
+
+        /// <summary>
+        /// Is <paramref name="other"/> the recording of the joined ship that starts where another ship docks with or
+        /// boards <paramref name="rec"/>'s vessel, by <paramref name="chain"/>'s claims, at its end or later?
+        /// The joined ship may fly on as the OTHER ship, so neither the launch nor
+        /// a switch link names it; the mark does, but a build before 1.0.6 left it out for a docking in the
+        /// background and for a ship Parsek had put back. Pure.
+        /// </summary>
+        internal static bool IsJoinedShipOfAClaim(GhostChain chain, Recording rec, Recording other)
+        {
+            if (chain == null || chain.Links == null || rec == null || other == null || string.IsNullOrEmpty(other.ParentBranchPointId))
+                return false;
+            for (int i = 0; i < chain.Links.Count; i++)
+            {
+                ChainLink link = chain.Links[i];
+                if (link.interactionType == "MERGE"
+                    && link.ut >= rec.EndUT - ContinuationTakeoverToleranceSeconds
+                    && ClaimsTheVesselOf(link, rec)
+                    && string.Equals(link.branchPointId, other.ParentBranchPointId, StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Collects the takeover UTs of <paramref name="rec"/> and resolves its continuation
         /// hold (<see cref="ResolveContinuationHoldUntilUT"/>). Claims: every link of
-        /// <paramref name="chain"/> (the ghost chain that suppressed its spawn; null when none).
+        /// <paramref name="chain"/> (the ghost chain that suppressed its spawn; null when none)
+        /// that claims its vessel.
         /// Carriers: every other committed recording of the same launch (baked pid AND a launch
-        /// guid that does not conclusively differ), and the recording its terminal spawn is
-        /// superseded by, each only when a carrier candidate
+        /// guid that does not conclusively differ), the recording its terminal spawn is
+        /// superseded by, and the joined ship of such a claim, each only when a carrier candidate
         /// (<see cref="IsContinuationCarrierCandidate"/> over <paramref name="timelineInactiveIds"/>). <paramref name="source"/> names what ends the hold.
         /// </summary>
         internal static bool TryResolveContinuationHold(
@@ -1213,7 +1272,7 @@ namespace Parsek
             input.ContinuationHoldUntilUT = 0.0;
             if (rec == null)
                 return;
-            bool superseded = !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId);
+            bool superseded = GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec);
             if (!chainIntermediateWouldSpawn && !superseded)
                 return;
 

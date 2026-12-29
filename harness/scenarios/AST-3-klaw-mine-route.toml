@@ -151,6 +151,7 @@ targetTimeoutSeconds   = 30
 standoffMeters         = 2
 approachTimeoutSeconds = 300
 missDistanceMeters     = 3.2  # a missed grab fails at once (AST-1's comment)
+approachRetries        = 2    # a miss backs away and closes again (AST-1's comment)
 holdSeconds            = 15
 drillSeconds           = 30
 drillPart              = "MiniDrill"

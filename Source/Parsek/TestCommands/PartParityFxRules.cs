@@ -75,6 +75,10 @@ namespace Parsek.TestCommands
         /// blades (<see cref="PartParityFxRules.DiscSwapSecondsFor"/>); 0 without such a disc.</summary>
         internal double DiscSwapSeconds;
 
+        /// <summary>How long the plume grows after the ignition to the case's throttle
+        /// (<see cref="WaterfallPlumePlan.GrowthSeconds"/>); 0 for a plume without Waterfall.</summary>
+        internal double PlumeGrowthSeconds;
+
         /// <summary>How long the plume shows after the ignition, when an ignition curve alone draws it
         /// (a separation motor of Avalanche); 0 for a plume that follows the engine. Such a case runs
         /// alone in its wave and is photographed at once, with no wait for a steady plume.</summary>
@@ -446,6 +450,12 @@ namespace Parsek.TestCommands
         internal const double DiscSwapPadSeconds = 2.0;
         internal const double MaxDiscSwapSeconds = 30.0;
 
+        /// <summary>The margin after a Waterfall plume has grown to its case's throttle, and the
+        /// longest such wait. The ghosts are built at the full plume, so a case built earlier compares
+        /// it with one still growing (PP-141).</summary>
+        internal const double PlumeGrowthPadSeconds = 1.0;
+        internal const double MaxPlumeGrowthSeconds = 30.0;
+
         /// <summary>The <c>currentThrottle</c> a plume's done signal reads within this of the request.</summary>
         internal const double ThrottleDoneTolerance = 0.01;
 
@@ -790,6 +800,8 @@ namespace Parsek.TestCommands
                 cases[i].NeedsWater = water;
                 cases[i].DiscSwapSeconds = DiscSwapSecondsFor(statePart, cases[i].EngineAccelerationSpeed);
                 cases[i].IgnitionPlumeSeconds = statePart.IgnitionPlumeSeconds;
+                if (!(statePart.IgnitionPlumeSeconds > 0.0))
+                    cases[i].PlumeGrowthSeconds = statePart.PlumeGrowthSeconds?.Invoke(cases[i].Throttle) ?? 0.0;
             }
             if (air || water)
                 r.Exclusions.Add(NotInOrbit(part, FamilyPlume, m, water ? ExcludeNeedsWater : ExcludeNeedsAir));
@@ -1040,7 +1052,9 @@ namespace Parsek.TestCommands
             double glow = o.MainThrottle && o.MainThrottleGlow ? MainThrottleGlowBurnSeconds : 0.0;
             double disc = o.DiscSwapSeconds > 0.0 && o.DiscSwapSeconds <= MaxDiscSwapSeconds
                 ? o.DiscSwapSeconds + DiscSwapPadSeconds : 0.0;
-            return Math.Max(glow, disc);
+            double growth = o.PlumeGrowthSeconds > 0.0
+                ? Math.Min(o.PlumeGrowthSeconds, MaxPlumeGrowthSeconds) + PlumeGrowthPadSeconds : 0.0;
+            return Math.Max(Math.Max(glow, disc), growth);
         }
 
         /// <summary>
