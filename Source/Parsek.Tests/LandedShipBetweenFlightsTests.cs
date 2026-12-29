@@ -307,6 +307,19 @@ namespace Parsek.Tests
             Assert.Equal(joins, GhostCommNetMath.IsJoinedShipOfAClaim(chain, first, joined));
         }
 
+        // The PID comes from the craft file, so a second launch of the craft can carry the same one.
+        [Theory]
+        [InlineData(true, Guid, true)]
+        [InlineData(true, null, true)]
+        [InlineData(true, "dddddddd-0000-0000-0000-00000000000d", false)]
+        [InlineData(false, Guid, false)]
+        public void Claim_CountsForTheShipItNames(bool samePid, string launch, bool counts)
+        {
+            Recording rec = Flight("first", 100, 200, TerminalState.Landed);
+            var link = new ChainLink { claimedVesselPid = samePid ? rec.VesselPersistentId : 777, recordedVesselGuid = launch };
+            Assert.Equal(counts, GhostCommNetMath.ClaimsTheVesselOf(link, rec));
+        }
+
         // catches: the map showing the ship twice, where it stands and on the orbit of its last flight.
         [Fact]
         public void StandingShip_ItsMapStandInYields()
