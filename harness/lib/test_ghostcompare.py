@@ -367,7 +367,7 @@ class GhostCompareTests(unittest.TestCase):
     def test_a_ship_the_watch_does_not_hold_may_not_be_drawn_after_its_end(self):
         self.assertEqual(gc.FAULT, self.ship(self.held(POD))["verdict"])
 
-    def rests(self, a=52, b=56, told=True, off=0.0, drawn=True, watched=SHIP, near=True, warp=1.0, seen=1e9):
+    def rests(self, a=52, b=56, told=True, off=0.0, drawn=True, watched=SHIP, near=True, warp=1.0, seen=1e9, real=False):
         """Nothing records the replay's ship between ``a`` and ``b``; its next recording goes on from there. The calculated flight
         names where it is until then, and the game draws it ``off`` metres from there, up to ``seen``."""
         after = "e" * 32
@@ -376,7 +376,7 @@ class GhostCompareTests(unittest.TestCase):
         gone = {id(x) for x in gap}
         self.run_.e = [e for e in self.run_.e if id(e) not in gone]
         if told:
-            self.run_.e += [{"k": "rest", "n": x["n"], "ut": x["ut"], "id": SHIP, "next": after, "body": x["body"], "lat": x["lat"], "lon": x["lon"], "alt": x["alt"]} for x in gap]
+            self.run_.e += [{"k": "rest", "n": x["n"], "ut": x["ut"], "id": SHIP, "next": after, "body": x["body"], "lat": x["lat"], "lon": x["lon"], "alt": x["alt"], **({"real": 1} if real else {})} for x in gap]
         for row in self.run_.expected(1, SHIP, b) + self.run_.ghosts(1, SHIP, b):
             row["id"] = after
         for f in self.run_.s:
@@ -390,7 +390,7 @@ class GhostCompareTests(unittest.TestCase):
 
     def test_between_two_recordings_a_ship_is_drawn_where_it_was_left_watched_or_not(self):
         # It stands from 52 on; from 32 on it is under way, on the orbit its recording ended on.
-        for case in ({}, {"watched": POD}, {"watched": None}, {"a": 32, "b": 36}):
+        for case in ({}, {"watched": POD}, {"watched": None}, {"a": 32, "b": 36}, {"real": True}):
             self.run_ = Run()
             said = self.rests(**case)
             self.assertEqual(gc.OK, said["verdict"], (case, said["said"]))
@@ -411,7 +411,7 @@ class GhostCompareTests(unittest.TestCase):
             self.assertIn(("not drawn", "between two of its recordings"), [(a["what"], a["why"]) for a in said["said"]], case)
 
     def test_but_only_where_it_could_be_seen(self):
-        for case in ({"near": False, "watched": POD}, {"warp": 100.0}, {"told": False}):
+        for case in ({"near": False, "watched": POD}, {"warp": 100.0}, {"told": False}, {"real": True}):
             self.run_ = Run()
             said = self.rests(drawn=False, **case)
             self.assertNotIn("not drawn", [a["what"] for a in said["said"]], case)

@@ -819,6 +819,8 @@ class _Comparison(object):
         away = self._away(g or {"id": rest["id"]}, frame, rest, key)
         if away != "near":
             return "unseen", "no watch was running" if away == "alone" else "too far away to be drawn"
+        if rest.get("real"):
+            return "unseen", "the real ship may stand there"
         return "missing", "between two of its recordings"
 
     def _waits_at_its_start(self, fl, drawn):

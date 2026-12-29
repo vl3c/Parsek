@@ -240,6 +240,21 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal("first>later", Of(taken, later));
         }
 
+        // catches: a rover that another mission's rover docks with later, called wrongly drawn while it waits, and not missed when it is gone.
+        [Fact]
+        public void AShipWaits_ForARecordingOfAnotherMission()
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight.Fixture(world, "rover-relay-recorded");
+                List<Recording> all = RecordingStore.CommittedRecordings.ToList();
+                (Recording rec, Recording next) = GhostExpectations.WaitsOf(all).Single(w => w.Rec.RecordingId.StartsWith("073a1e", StringComparison.Ordinal));
+                Assert.StartsWith("e17577", next.RecordingId);
+                Assert.NotEqual(rec.TreeId, next.TreeId);
+                Assert.DoesNotContain(GhostExpectations.WaitsOf(all.Where(r => r.TreeId == rec.TreeId)), w => w.Rec == rec);
+            }
+        }
+
         // catches: a place read in between along the ground, 34 m above the straight line the ship is drawn on low over a small moon.
         [Fact]
         public void BetweenTwoPoints_TheRecordedPlace_IsOnTheStraightLine()

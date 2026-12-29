@@ -330,14 +330,18 @@ namespace Parsek.Tests.LoopRules
                 {
                     GhostSampleLog.Line line = new GhostSampleLog.Line("rest").Put("n", m.Frame).Put("ut", m.UT, "F6").Put("id", rec.RecordingId).Put("next", next.RecordingId)
                         .Put("ends", rec.TerminalStateValue.ToString());
+                    // Without the mark the game may put the real ship there instead of a ghost, unless the two are one mission.
+                    if (rec.TreeId != next.TreeId && rec.TerminalSpawnSupersededByRecordingId == null)
+                        line.Put("real", 1);
                     Put(line, "", on, stands);
                     to.WriteLine(line.End());
                 }
         }
 
         // Between two flights a ship is drawn where it was left (route-and-loop-rules.md, "The ship is always drawn"): the recordings that
-        // end with the ship standing or in orbit, each with the one that takes the same ship on.
-        private List<(Recording Rec, Recording Next)> Waits => waits ?? (waits = WaitsOf(recordings.Values));
+        // end with the ship standing or in orbit, each with the one that takes the same ship on, which may be of another mission.
+        private List<(Recording Rec, Recording Next)> Waits =>
+            waits ?? (waits = WaitsOf(RecordingStore.CommittedRecordings).Where(w => recordings.ContainsKey(w.Rec.RecordingId)).ToList());
         private List<(Recording Rec, Recording Next)> waits;
 
         internal static List<(Recording Rec, Recording Next)> WaitsOf(IEnumerable<Recording> all)
