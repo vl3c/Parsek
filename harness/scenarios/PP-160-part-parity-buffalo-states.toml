@@ -40,6 +40,9 @@ craft = []
 [driver]
 kind = "seam"
 steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them: Wild Blue's
+  # tank module reads WBIOmniScenario when a ship is saved, and without it no snapshot of the part is made.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
   # No spawned case vessel may start a recording.
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
@@ -92,7 +95,7 @@ forbidden = [
 
 [runtime]
 # The step budgets, plus the slower boot of the modded install.
-budgetSeconds = 4020
+budgetSeconds = 4320
 
 [retry]
 policy = "none"
