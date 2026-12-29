@@ -131,6 +131,15 @@ namespace Parsek
             set("DepositColor", part.sootColor);
             set("Matte", part.matte ? 1f : 0f);
             set("MetalParts", part.tileMetalParts);
+            // Handed over for soot too, as the mod does, though its shader uses them for the tiles pattern alone.
+            set("TileSize", part.tileSize);
+            set("TileLeak", part.tileLeak);
+            set("TileBroken", part.tileBroken);
+            set("TileLength", part.tileLength);
+            set("TileFan", part.tileFan);
+            set("TileEdgeWear", part.tileEdgeWear);
+            set("TileStyle", part.tileStyle);
+            set("TileSeed", part.tileSeed);
             if (kind == GhostMarkKind.Soot)
             {
                 set("Pattern", 0f);
@@ -156,14 +165,6 @@ namespace Parsek
             set("TemperGain", part.temper);
             set("Wrap", Lerp(2f, 1.3f, s.steady));
             set("DirPower", Lerp(0.5f, 1.5f, s.steady));
-            set("TileSize", part.tileSize);
-            set("TileLeak", part.tileLeak);
-            set("TileBroken", part.tileBroken);
-            set("TileLength", part.tileLength);
-            set("TileFan", part.tileFan);
-            set("TileEdgeWear", part.tileEdgeWear);
-            set("TileStyle", part.tileStyle);
-            set("TileSeed", part.tileSeed);
             set("FreezePose", !part.unfolds || box.state == GhostMarkBox.Stowed);
             if (part.windowRange > 0f)
             {

@@ -401,12 +401,15 @@ namespace Parsek.Tests
         {
             GhostMarkPart part = GhostMarkPart.Read(PartNode(1, scorch: 2e7f, peak: 525));
             part.windowRange = 4f;
+            part.tileSeed = 3248f;
             part.scorchBox.state = GhostMarkBox.Stowed;
             foreach (GhostMarkKind kind in new[] { GhostMarkKind.Scorch, GhostMarkKind.Soot, GhostMarkKind.Dust })
             {
                 var given = new Dictionary<string, object>();
                 GhostMarkLook.Fill(kind, part, GhostMarkLook.Show(kind, part.totals), (name, value) => given[name] = value);
                 Assert.Empty(given.Keys.Except(GhostMarkLook.Fields));
+                // The part's style goes to scorch and soot alike, never to dust.
+                Assert.Equal(kind != GhostMarkKind.Dust, given.ContainsKey("TileSeed") && (float)given["TileSeed"] == 3248f);
                 if (kind != GhostMarkKind.Scorch) continue;
                 Near(1f - (float)Math.Exp(-1), (float)given["BurnMag"], 4);
                 Near(0.5f, (float)given["PeakTemp"], 3);
