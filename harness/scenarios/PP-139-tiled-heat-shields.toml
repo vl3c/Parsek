@@ -23,10 +23,10 @@ tier = "operator"
 # of this install runs a batch at both scenes. (2) No game-time wait. (3) Dwells: the glow cell's
 # 10 s, the frame measurement's 9 x 70 frames. (4)/(5) No burns, no coasts. (6) `[retry] policy =
 # "none"`. (7) Recording count pinned at 0. (8) Tier: operator, like every lane of a mod install.
-# (9) flight_efficiency.py check owed after the first green flight.
+# (9) 105 s of wall time in all, most of it the boot.
 #
-# NEVER FLOWN: the totals are pinned, the passed counts are open until the first flight.
-description = "AUTHORED 2026-12-28, first flight owed (todo TILED-HEAT-SHIELDS): the tiles of Procedural Tiled Heatshield on replays, without Textures Unlimited, on modded-procedural: a real tiled ship beside its ghost, doors, a dropped stage, reentry glow and soot, the cost of five replays, and a replay at the Space Center."
+# FLOWN GREEN 2026-12-29_0852. The passed counts are whole since.
+description = "LIVE-PROVEN 2026-12-29 (2026-12-29_0852; todo TILED-HEAT-SHIELDS): the tiles of Procedural Tiled Heatshield on replays, without Textures Unlimited, on modded-procedural: a real tiled ship beside its ghost, doors, a dropped stage, reentry glow and soot, the cost of five replays, and a replay at the Space Center."
 instanceProfile = "modded-procedural"
 tags = ["ghost-visual", "modded-procedural", "PP-139"]
 
@@ -64,7 +64,7 @@ count = { min = 0, max = 0 }
 batchVacuityOptOut = true
 batchVacuityOptOutReason = "one category batched twice in one boot, in FLIGHT and at SPACECENTER; one pattern requires both batch lines in order and each cell's own line is required"
 required = [
-  "(?s)BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=TiledShields scene=FLIGHT.*?BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=TiledShields scene=SPACECENTER",
+  "(?s)BATCH_COMPLETE v1 total=5 passed=4 failed=0 skipped=1 category=TiledShields scene=FLIGHT.*?BATCH_COMPLETE v1 total=5 passed=1 failed=0 skipped=4 category=TiledShields scene=SPACECENTER",
   "PASSED: TiledShieldGhostTests\\.TheGhostOfARealShipWearsItsTiles ",
   "PASSED: TiledShieldGhostTests\\.TilesGoWithThePartTheyAreOn ",
   "PASSED: TiledShieldGhostTests\\.TilesGlowInReentry ",

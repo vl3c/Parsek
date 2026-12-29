@@ -333,7 +333,7 @@ packs and smaller part packs". The code is read and unit tested; the lanes are n
 | KSP Tethers | not looked up | Its safety lines and ship cables were missing (todo KSP-TETHERS-NOT-ON-REPLAYS; owner go 2026-12-28, "The same, plus KAS pipes and cables") | Built 2026-12-28, lane PP-117 green |
 | KAS, already supported | 0.61M | Its pipes and cables were not drawn | Built 2026-12-28, lane PP-118 green |
 | Impact! (owner, 2026-12-28: "sure, even if i don't use it, its good to have it for other players") | not looked up | The shots of its gun are missing and its large spectrometer stays folded | Done 2026-12-28 (todo IMPACT-GUN-SHOTS), lanes PP-91 and PP-92 green |
-| Procedural Tiled Heatshield (owner, 2026-12-28: "we need to support this also") | not looked up | No tiles at all on a replayed ship | Built 2026-12-28 (todo TILED-HEAT-SHIELDS), lanes PP-139 and PP-140, first flights owed |
+| Procedural Tiled Heatshield (owner, 2026-12-28: "we need to support this also") | not looked up | No tiles at all on a replayed ship | Done 2026-12-29 (todo TILED-HEAT-SHIELDS), lanes PP-139 and PP-140 green |
 
 ## 10. Textures Unlimited (rank 11), picked 2026-12-28
 

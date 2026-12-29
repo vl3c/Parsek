@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## TILED-HEAT-SHIELDS: ships with the mod Procedural Tiled Heatshield replay without their tiles [2026-12-28, owner request the same day ("we need to support this also"); mods, ghost looks; BUILT, lanes PP-139 and PP-140 owe their first flight]
+## ~~TILED-HEAT-SHIELDS: ships with the mod Procedural Tiled Heatshield replay without their tiles~~ [2026-12-28, owner request the same day ("we need to support this also"); mods, ghost looks; BUILT, LIVE-PROVEN 2026-12-29 by lanes PP-139 (`2026-12-29_0852`) and PP-140 (`2026-12-29_0855`)]
 
 - What should happen: a replayed ship wears the tiles the player gave it.
 - What happened: the mod draws the tiles from its own part module, which a ghost does not have, so the hull was bare. By reading; not flown.
