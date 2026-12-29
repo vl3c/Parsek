@@ -477,7 +477,7 @@ namespace Parsek.Tests
             OrbitPointJoin his = Build(flight.OrbitSegments.Single(), flight);
             Assert.True(his.HasStart && his.HasEnd);
             Assert.InRange(his.StartOffset.magnitude, 250.0, 2000.0);
-            // His samples were lowered to the ground and raised again, so the last digits differ.
+            // By distance: stock's Vector3d.Equals says false for every other Vector3d, and Assert.Equal asks it.
             Assert.InRange((his.StartOffset - own.StartOffset).magnitude, 0.0, 1e-3);
             Assert.InRange((his.EndOffset - own.EndOffset).magnitude, 0.0, 1e-3);
 
@@ -500,7 +500,8 @@ namespace Parsek.Tests
             OrbitPointJoin join = Build(left, flight);
             Assert.InRange((Drawn(left, join, Split) - Place(rec.TrackSections[0].frames[10])).magnitude, 0.0, 0.01);
             Assert.InRange((Build(orbit, rec, pastEnd: true).StartOffset - join.StartOffset).magnitude, 0.0, 1e-3);
-            Assert.Equal(join.StartOffset, join.OffsetAt(orbit.endUT));
+            Assert.True(join.HasStart && !join.HasEnd, join.StartNote + " / " + join.EndNote);
+            Assert.InRange((join.OffsetAt(orbit.endUT) - join.StartOffset).magnitude, 0.0, 1e-6);
         }
 
         /// <summary>Past the end the limit is wider, where the last point is near: only for what was left, not for an orbit that was flown.</summary>

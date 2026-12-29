@@ -85,18 +85,27 @@ namespace Parsek.Tests.LoopRules
 
         // The station a flight left is drawn moved off its orbit onto the last samples of that flight (OrbitPointJoin), up to
         // 76 m in these fixtures, and the ship that docks with it goes along. Its owner docks with the vessel, on the orbit.
-        private Vector3d ShiftOfTheStation(RivalLoopShip ship, ParsekFlightGhostPositioner positioner, double ut)
+        // A ship on its way from one station to the next goes along with both: the first shift is that of the one it comes from.
+        private (Vector3d From, Vector3d To) ShiftsOfTheStations(RivalLoopShip ship, ParsekFlightGhostPositioner positioner, double ut)
         {
             RivalMove move = ship.At(ut).Move;
             if (stationSeen.Count == 0 || move.Flies == null)
-                return Vector3d.zero;
+                return (Vector3d.zero, Vector3d.zero);
             double clock = ClockUT(move.Told, move.Flies, ut);
             StandingLoopPart part = move.Flies.Parts.LastOrDefault(p => p.Beside > 0 && clock >= move.Told.UT + p.AfterSeconds && clock <= move.Told.UT + p.UntilSeconds);
-            string id = part.Beside == 0 ? null : move.Flies.Besides[part.Beside - 1].RecordingId;
-            return id != null && stationSeen.ContainsKey(id) ? StationSeen(positioner, id, ut, true) - StationSeen(positioner, id, ut, false) : Vector3d.zero;
+            if (part.Beside == 0)
+                return (Vector3d.zero, Vector3d.zero);
+            StandingLoopBeside to = move.Flies.Besides[part.Beside - 1];
+            return (to.From > 0 ? ShiftOf(move.Flies.Besides[to.From - 1].RecordingId) : Vector3d.zero, ShiftOf(to.RecordingId));
+
+            Vector3d ShiftOf(string id) => id != null && stationSeen.ContainsKey(id) ? StationSeen(positioner, id, ut, true) - StationSeen(positioner, id, ut, false) : Vector3d.zero;
         }
 
-        // How far off a ship is that may have taken any share of the shift: it takes it all at the dock and is eased into it before.
+        // How far off a ship is that may have taken any share of the shift: it takes it all at the dock and is eased into it before,
+        // from its own path or from the station it comes from.
+        private static double BesideTheShifts(Vector3d off, (Vector3d From, Vector3d To) shifts)
+            => Math.Min(BesideTheShift(off, shifts.To), BesideTheShift(off - shifts.From, shifts.To - shifts.From));
+
         private static double BesideTheShift(Vector3d off, Vector3d shift)
         {
             double share = shift.sqrMagnitude > 0.0 ? Math.Max(0.0, Math.Min(1.0, Vector3d.Dot(off, shift) / shift.sqrMagnitude)) : 0.0;
