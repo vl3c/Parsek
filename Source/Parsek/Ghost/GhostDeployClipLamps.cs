@@ -92,6 +92,8 @@ namespace Parsek
                 light.spotAngle = source.spotAngle;
                 light.cullingMask = source.cullingMask;
                 light.renderMode = source.renderMode;
+                light.cookie = source.cookie;
+                light.cookieSize = source.cookieSize;
                 light.shadows = LightShadows.None;
                 light.intensity = samples[i].stowed.x;
                 light.range = samples[i].stowed.y;

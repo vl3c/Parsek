@@ -1404,6 +1404,8 @@ namespace Parsek
         /// by <c>Atan2(x, z)</c> each frame (decompiled <c>ModuleDeployablePart.CalculateTracking</c>):
         /// with x mirrored every turn goes away from the target until the pivot points straight away
         /// from it (Heat Control's largest folding conformal radiator, whose model is scaled by -0.122).
+        /// Exact when x and z are both mirrored, or when the module has no offset of its own; with only
+        /// one of the two mirrored an own offset would count the other way round (no known part).
         /// </summary>
         internal static float StockTrackingOffset(SunTrackingGhostInfo s)
             => s.alignmentOffsetDegrees + (s.mirrored ? 180f : 0f);

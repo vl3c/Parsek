@@ -28,8 +28,8 @@ tier = "operator"
 # Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod install.
 # (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-28, NEVER FLOWN.
-description = "AUTHORED 2026-12-28, never flown (todo HEAT-CONTROL-AND-FOUR-PACKS): part ghost parity of Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies on modded-sterling: Lithobrake's parachutes half open, full and through their opening, and the jets of KARE and Kerbonov beside their Parsek ghosts in air at the pad, over 4 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# AUTHORED 2026-12-28, FLOWN 2026-12-29 (run 2026-12-29_1233): 16 pass, 6 warn.
+description = "Authored 2026-12-28, first flown 2026-12-29 (todo HEAT-CONTROL-AND-FOUR-PACKS): part ghost parity of Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies on modded-sterling: Lithobrake's parachutes half open, full and through their opening, and the jets of KARE and Kerbonov beside their Parsek ghosts in air at the pad, over 4 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-sterling"
 tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-97"]
 
