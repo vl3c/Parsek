@@ -188,7 +188,8 @@ namespace Parsek
                     if (pose.kind == ModPoseKind.ClipSpeed || pose.kind == ModPoseKind.Label || pose.kind == ModPoseKind.Emit
                         || !ModPartPoses.HasPose(pose, module) || ModPartPoses.ReadFlag(module, pose.offFlag))
                         continue;
-                    Add(ref keys, pose.targetField, pose.onlyWhileFlag);
+                    // A stopped joint keeps an old target: where it stands counts.
+                    Add(ref keys, pose.standField ?? pose.targetField, pose.onlyWhileFlag);
                 }
             }
             return keys;

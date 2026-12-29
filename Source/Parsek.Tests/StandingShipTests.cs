@@ -598,6 +598,18 @@ namespace Parsek.Tests
             => Assert.Equal(new[] { "isDeployed" }, StandingShipPose.KeysOf(
                 new SmokePipeStub(), ModPartModuleTable.CoolingTower, new[] { ModPartModuleTable.CoolingTower }));
 
+        private sealed class JointStub
+        {
+            public string rotationMeshName = "arm", meshTransformName = "boom";
+        }
+
+        /// <summary>Wild Blue's joints and booms can stop short of their target.</summary>
+        [Theory]
+        [InlineData("WBIRotationController", "currentRotationAngle")]
+        [InlineData("WBITranslationController", "currentPosition")]
+        public void KeysOf_AJointThatCanStopOnTheWay_IsWhereItStands(string module, string key)
+            => Assert.Equal(new[] { key }, StandingShipPose.KeysOf(new JointStub(), module, new[] { module }));
+
         // -- What is saved -----------------------------------------------------------
 
         [Fact]
