@@ -275,8 +275,8 @@ namespace Parsek
 
             bool hasChute = p.FindModuleImplementing<ModuleParachute>() != null;
             bool hasRealChute = PartStatePoller.FindRealChuteModule(p) != null;
-            var evtType = ClassifyPartDeathWithRealChute(
-                p.persistentId, hasChute, parachuteStates, hasRealChute, realChuteCanopyStates);
+            var evtType = JointWeld.DeathEvent(p.persistentId, ClassifyPartDeathWithRealChute(
+                p.persistentId, hasChute, parachuteStates, hasRealChute, realChuteCanopyStates));
 
             PartEvents.Add(BuildDestroyedPartEvent(
                 p.persistentId, p.partInfo?.name, Planetarium.GetUniversalTime(), evtType));
@@ -441,6 +441,16 @@ namespace Parsek
                     $"breakForce={breakForce.ToString("F1", CultureInfo.InvariantCulture)} " +
                     $"ut={jointBreakUT.ToString("F2", CultureInfo.InvariantCulture)}, skipping " +
                     $"(reason=root-part: the root has no parent to separate from)");
+                return;
+            }
+            if (JointWeld.HangsAgain)
+            {
+                JointWeld.LogBreakSkipped("Recorder", joint.Child.persistentId, RecordingVesselId);
+                return;
+            }
+            if (DockedEndSwitchCall.IsRunningOn(joint.Child.vessel.persistentId))
+            {
+                DockedEndSwitchCall.LogJointBreakSkipped("Recorder", joint.Child.persistentId, RecordingVesselId);
                 return;
             }
             if (!structuralJointBreak)
@@ -1086,7 +1096,8 @@ namespace Parsek
         /// interesting and the #263 boring-tail trim is defeated.
         /// </para>
         /// <para>
-        /// The prune is silent — no synthetic event for a departed pid. See
+        /// The prune is silent — no synthetic event for a departed pid, but for a docked part that was
+        /// turning (<see cref="JointTurnPoll.EndTurnsOfPartsGone"/>): its angle is what it left with. See
         /// <see cref="PruneDepartedTrackingKeys"/> for why it measures survival against
         /// <c>Vessel.parts</c> as well as the rebuilt caches, and why engine/RCS state is moved to
         /// <see cref="DepartedEngineThrottles"/> rather than dropped.
@@ -1120,8 +1131,11 @@ namespace Parsek
                 }
             }
 
+            HashSet<uint> surviving = CollectSurvivingTrackedPartPids(v);
+            JointTurnPoll.EndTurnsOfPartsGone(jointTurns, surviving, activeRoboticKeys, lastRoboticPosition,
+                Planetarium.GetUniversalTime(), ActivePollSink);
             var pruned = PruneDepartedTrackingKeys(
-                CollectSurvivingTrackedPartPids(v),
+                surviving,
                 activeEngineKeys, lastThrottle, allEngineKeys,
                 activeRcsKeys, lastRcsThrottle, rcsActiveFrameCount,
                 activeRoboticKeys, lastRoboticPosition, lastRoboticSampleUT,
@@ -1614,6 +1628,11 @@ namespace Parsek
                 out positionValue, out deadband, out sourceField);
         }
 
+        /// <summary>A servo recorded as a speed (<see cref="RoboticSpin"/>), not as angles.</summary>
+        internal static bool TurnsWithoutEnd(PartModule module, string moduleName)
+            => InfernalRoboticsServo.IsServoModuleName(moduleName)
+                && InfernalRoboticsServo.IsRotor(new PartModuleFieldValues(module), moduleName);
+
         private static string DescribeModuleFields(PartModule module)
         {
             if (module == null || module.Fields == null) return "<none>";
@@ -1641,6 +1660,8 @@ namespace Parsek
             internal double referenceUT = double.NaN;
             internal float referenceValue;
             internal double lastEvidenceUT = double.NaN;
+            /// <summary>What a servo turning without end has turned; see <see cref="RoboticSpin"/>.</summary>
+            internal readonly RoboticSpin spin = new RoboticSpin();
         }
 
         /// <summary>
@@ -1708,7 +1729,9 @@ namespace Parsek
         /// recorder so the two cannot drift: resolves the moving signal
         /// (<see cref="ResolveRoboticMovingSignal"/>) and the sample deadband
         /// (<see cref="ResolveRoboticSampleDeadband"/>), and runs the transition machine with the
-        /// rotor-rpm signal alone deciding a rotor's motion.
+        /// rotor-rpm signal alone deciding a rotor's motion. With <paramref name="spins"/> (an
+        /// Infernal Robotics servo in rotor mode) the angle is recorded as a speed instead
+        /// (<see cref="RoboticSpin"/>).
         /// </summary>
         internal static List<PartEvent> EvaluateRoboticPoll(
             ulong key, uint pid, int moduleIndex, string partName,
@@ -1717,8 +1740,19 @@ namespace Parsek
             HashSet<ulong> movingSet, Dictionary<ulong, float> lastPositionMap,
             Dictionary<ulong, double> lastSampleMap,
             Dictionary<ulong, RoboticMotionWindow> motionWindows, double sampleIntervalSeconds,
-            out string movingSource, out float sampleDeadband)
+            out string movingSource, out float sampleDeadband, bool spins = false)
         {
+            if (spins)
+            {
+                movingSource = RoboticSpin.MovingSource;
+                sampleDeadband = deadband;
+                if (!motionWindows.TryGetValue(key, out RoboticMotionWindow window) || window == null)
+                    motionWindows[key] = window = new RoboticMotionWindow();
+                // The angles its pose machine compares against are stale once it turned.
+                window.referenceUT = double.NaN;
+                return window.spin.Poll(key, pid, moduleIndex, partName, positionValue, ut,
+                    movingSet, lastPositionMap, lastSampleMap, sampleIntervalSeconds);
+            }
             ResolveRoboticMovingSignal(moduleName, sourceField, positionValue,
                 hasModuleFlag, moduleFlag, out bool movingSignal, out movingSource);
             sampleDeadband = ResolveRoboticSampleDeadband(movingSource, deadband, positionValue);
@@ -1873,6 +1907,14 @@ namespace Parsek
             return events;
         }
 
+        /// <summary>Docked parts that turn against each other (<see cref="JointTurn"/>). Their keys
+        /// live in the servo containers, so a turn is closed with the servos.</summary>
+        private void CheckJointTurnState(Vessel v)
+        {
+            JointTurnPoll.Poll(v, jointTurns, activeRoboticKeys, lastRoboticPosition,
+                Planetarium.GetUniversalTime(), ActivePollSink);
+        }
+
         private void CheckRoboticState(Vessel v)
         {
             if (cachedRoboticModules == null) return;
@@ -1973,6 +2015,7 @@ namespace Parsek
             lastRoboticPosition = new Dictionary<ulong, float>();
             lastRoboticSampleUT = new Dictionary<ulong, double>();
             roboticMotionWindows = new Dictionary<ulong, RoboticMotionWindow>();
+            jointTurns = new JointTurnState();
             loggedRoboticModuleKeys = new HashSet<ulong>();
             loggedForeignCachedModuleKeys.Clear();
             departedEngineThrottles.Clear();

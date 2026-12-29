@@ -62,7 +62,7 @@ namespace Parsek
 
     /// <summary>
     /// Pure rules for the mesh and texture switch modules that are not B9PartSwitch: Firespitter's
-    /// (Firespitter 7.17, also in Airplane Plus and SpaceY), Interstellar Fuel Switch's (3.30.0),
+    /// (Firespitter 7.17, also in Airplane Plus and SpaceY, and under other names in the Raidernick packs), Interstellar Fuel Switch's (3.30.0),
     /// Bluedog's mirrored parts (1.14.0), the logos and soot of Tundra's Falcon parts (7.2.0), Universal
     /// Storage 2's shapes, solar cells and details (4.0.4), HabTech2's roll-out array mounts (1.1.0) and the
     /// single engines of Starship Expansion Project's booster clusters (from its source, 2026-12),
@@ -77,6 +77,9 @@ namespace Parsek
         internal const string FsMeshSwitch = "FSmeshSwitch";
         internal const string FsTextureSwitch = "FStextureSwitch";
         internal const string FsTextureSwitch2 = "FStextureSwitch2";
+        /// <summary>The Raidernick packs' copies of Firespitter's two (BDAnimationModules, its source read).</summary>
+        internal const string BdFsMeshSwitch = "BDFSmeshSwitch";
+        internal const string BdFsTextureSwitch2 = "BDFStextureSwitch2";
         internal const string IfsMeshSwitch = "InterstellarMeshSwitch";
         internal const string IfsTextureSwitch = "InterstellarTextureSwitch";
         internal const string IfsTextureSwitch2 = "InterstellarTextureSwitch2";
@@ -97,6 +100,7 @@ namespace Parsek
             FsMeshSwitch, FsTextureSwitch, FsTextureSwitch2, IfsMeshSwitch, IfsTextureSwitch, IfsTextureSwitch2,
             BdbSymmetricalPart, TundraSoot, UsMeshSwitch, UsSolarSwitch, UsGreeble, UsAdvancedScience, HabTechUpgrades,
             StarshipEngineSet,
+            BdFsMeshSwitch, BdFsTextureSwitch2,
         };
 
         private static readonly char[] SemicolonOnly = { ';' };
@@ -134,6 +138,7 @@ namespace Parsek
             switch (name)
             {
                 case FsMeshSwitch:
+                case BdFsMeshSwitch:
                 case IfsMeshSwitch:
                     plan.Meshes.Add(MeshRule(name, config, saved));
                     break;
@@ -159,6 +164,7 @@ namespace Parsek
                         IsTrue(saved?.GetValue("greeblesActive") ?? config.GetValue("greeblesActive") ?? "True"), false);
                     break;
                 case FsTextureSwitch2:
+                case BdFsTextureSwitch2:
                     AddListedTextures(plan, name, config, saved, SemicolonOnly);
                     break;
                 case IfsTextureSwitch2:
@@ -172,7 +178,7 @@ namespace Parsek
 
         private static MeshSwitchRule MeshRule(string name, ConfigNode config, ConfigNode saved)
         {
-            bool firespitter = name == FsMeshSwitch;
+            bool firespitter = name == FsMeshSwitch || name == BdFsMeshSwitch;
             var rule = new MeshSwitchRule
             {
                 ModuleName = name, DropsMissingGroups = firespitter,

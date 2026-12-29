@@ -115,7 +115,7 @@ namespace Parsek
                 return false;
             }
 
-            Vessel activeVessel = FlightGlobals.ActiveVessel;
+            Vessel activeVessel = BorrowedFocus.FlownVessel();
             uint activeVesselPid = activeVessel != null ? activeVessel.persistentId : 0;
             if (activeVesselPid == 0 || GhostMapPresence.IsGhostOrDroneVessel(activeVesselPid))
                 return false;
@@ -571,7 +571,7 @@ namespace Parsek
         /// </summary>
         private void ConsumeFreshRecordingAfterDiscardedRestore(bool restoreScheduled)
         {
-            Vessel v = FlightGlobals.ActiveVessel;
+            Vessel v = BorrowedFocus.FlownVessel();
             ParsekScenario.ConsumeFreshRecordingAfterDiscard(
                 restoreScheduled,
                 recorderLive: recorder != null && recorder.IsRecording,
@@ -678,7 +678,7 @@ namespace Parsek
             uint refusedFreshRolloutPid = 0;
             while (UnityEngine.Time.time < deadline)
             {
-                var v = FlightGlobals.ActiveVessel;
+                var v = BorrowedFocus.FlownVessel();
                 if (v != null)
                 {
                     PendingRestoreTargetMatch match = MatchPendingRestoreTarget(
@@ -1600,9 +1600,9 @@ namespace Parsek
             // non-null active vessel so we can check whether it's in BackgroundMap.
             const float WaitBudgetSeconds = 3f;
             float deadline = UnityEngine.Time.time + WaitBudgetSeconds;
-            while (UnityEngine.Time.time < deadline && FlightGlobals.ActiveVessel == null)
+            while (UnityEngine.Time.time < deadline && BorrowedFocus.FlownVessel() == null)
                 yield return null;
-            bool waitTimedOut = FlightGlobals.ActiveVessel == null;
+            bool waitTimedOut = BorrowedFocus.FlownVessel() == null;
 
             // FRESH-LAUNCH-JOINS-RESTORED-COMMITTED-TREE: a vessel-switch reload never
             // lands on a NEW_FROM_FILE / NEW_FROM_CRAFT_NODE rollout, so an active
@@ -1613,7 +1613,7 @@ namespace Parsek
             // restore) and author its later dock as a same-tree merge. Refuse, exactly
             // as the quickload restore refuses a fresh rollout: the tree stays pending
             // and the launch gets its own tree on its first auto-record.
-            var candidate = FlightGlobals.ActiveVessel;
+            var candidate = BorrowedFocus.FlownVessel();
             if (candidate != null
                 && ShouldRefuseVesselSwitchRestoreForFreshRollout(
                     candidate.persistentId, SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid))
@@ -1674,7 +1674,7 @@ namespace Parsek
             EnsureBackgroundRecorderAttached("RestoreActiveTreeFromPendingForVesselSwitch");
 
             // Inspect the new active vessel for promotion.
-            var newActive = FlightGlobals.ActiveVessel;
+            var newActive = BorrowedFocus.FlownVessel();
             if (newActive == null)
             {
                 // Wait budget exhausted with no ActiveVessel: log Warn so playtest
@@ -2031,7 +2031,7 @@ namespace Parsek
         /// </summary>
         internal void SuppressCommittedSpawnedRestoreForActiveVessel(string reason)
         {
-            Vessel activeVessel = FlightGlobals.ActiveVessel;
+            Vessel activeVessel = BorrowedFocus.FlownVessel();
             BeginCommittedSpawnedRestoreSuppression(
                 ref committedSpawnedRestoreSuppressedPid,
                 activeVessel != null ? activeVessel.persistentId : 0u,

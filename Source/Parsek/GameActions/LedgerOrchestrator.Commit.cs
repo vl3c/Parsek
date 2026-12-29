@@ -64,7 +64,7 @@ namespace Parsek
 
         /// <summary>
         /// What <see cref="FileRecordingCommitRows"/> filed for one recording, carried to
-        /// the post-walk reconciliation (<see cref="CompleteRecordingCommitAfterWalk"/>).
+        /// the post-walk reconciliation (<see cref="CompleteRecordingCommitAfterWalk"/>, or for a tree <see cref="ReconcileTreeEarningsWindows"/>).
         /// </summary>
         internal struct FiledRecordingCommit
         {
@@ -81,7 +81,7 @@ namespace Parsek
         /// them to the ledger. Runs NO ledger walk: the caller walks once
         /// (<see cref="RecalculateAndPatch"/>) and then calls
         /// <see cref="CompleteRecordingCommitAfterWalk"/>. A tree commit files every
-        /// recording first and walks once (OPTIMIZER-SPLIT-RETAG-COMMIT-WALK-TRANSIENT-CLAMP):
+        /// recording first, walks once and calls <see cref="ReconcileTreeEarningsWindows"/> (OPTIMIZER-SPLIT-RETAG-COMMIT-WALK-TRANSIENT-CLAMP):
         /// a walk between two recordings of one batch sees the batch partly filed, while
         /// the live pools already hold all of it.
         /// </summary>
@@ -839,8 +839,7 @@ namespace Parsek
                     $"tree '{tree.TreeName}' before one ledger walk " +
                     $"(chainSegments={chainEndUTs.Count.ToString(CultureInfo.InvariantCulture)})");
                 RecalculateAndPatchAfterCommit(TreeCommitRecalcReason);
-                for (int i = 0; i < filedCommits.Count; i++)
-                    CompleteRecordingCommitAfterWalk(filedCommits[i]);
+                ReconcileTreeEarningsWindows(filedCommits);
             }
         }
 

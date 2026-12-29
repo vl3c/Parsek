@@ -225,7 +225,7 @@ namespace Parsek.Tests
                 .Where(f => !f.Contains("InGameTests") && !f.Contains("TestCommands")
                     && Path.GetFileName(f) != "SupportedMods.cs")
                 .Select(SourceScanText.ReadCode));
-            var literals = new HashSet<string>(Regex.Matches(code, "\"([A-Za-z_][A-Za-z0-9_.]*)\"").Cast<Match>()
+            var literals = new HashSet<string>(Regex.Matches(code, "\"([A-Za-z_][A-Za-z0-9_.+]*)\"").Cast<Match>()
                 .Select(m => m.Groups[1].Value));
             // The property B9 Part Switch saves as "currentSubtype", and the class of a RealChute canopy, which
             // is reached through the module's list.

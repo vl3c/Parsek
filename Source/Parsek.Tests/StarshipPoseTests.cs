@@ -176,8 +176,8 @@ namespace Parsek.Tests
                 => GhostVisualBuilder.TryParseSnapshotPartBaseline(WithDeploy(deploy));
             Assert.Equal(60f, Assert.Single(Read("True").modPoseTargets).Value);
             Assert.Equal(0f, Assert.Single(Read("False").modPoseTargets).Value);
-            // A flap saved without the flag says nothing.
-            Assert.Null(ModPartPoses.ReadTarget(Pose(Flap), "60", null));
+            // A flap saved without the flag is a stowed one, as the module loads it.
+            Assert.Equal(0f, ModPartPoses.ReadSaved(Pose(Flap), PartNode((Flap, "deployAngle", "60")).GetNode("MODULE")));
         }
 
         private static ConfigNode WithDeploy(string deploy)

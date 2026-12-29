@@ -15,8 +15,17 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # and Trajectories (2026-12-24, todo TRAJECTORIES-OFF-IN-WATCH; no parts, off until switched on),
 # and Camera Tools Continued (2026-12-24, todo CAMERA-TOOLS-IN-WATCH; no parts, idle until started),
 # and Kerbal Engineer Redux (2026-12-25, todo KER-SWITCH-TO-TARGET-SKIPS-GATES; two still parts,
-# its readouts are IMGUI, which the pictures hide).
-# The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52
+# its readouts are IMGUI, which the pictures hide),
+# and IR-Canadarm with IR-Kinematics (2026-12-28, todo INFERNAL-ROBOTICS-CONNECTION-PACKS),
+# Easy Vessel Switch (2026-12-28, todo EASY-VESSEL-SWITCH-SKIPS-GATES; no parts, idle until a key is held),
+# Impact! (2026-12-28, todo IMPACT-GUN-SHOTS; a gun, its shots and a large spectrometer),
+# Flexible Docking (2026-12-28, todo FLEXIBLE-DOCKING-TUBE)
+# Dock Rotate (2026-12-28, todo DOCK-ROTATE-TURNS; it adds its module to every docking port, which
+# turns nothing until asked, and has motor parts of its own)
+# KerBalloons Continued (2026-12-28, todo KERBALLOONS-SUPPORT),
+# and KSP Tethers (2026-12-28, todo KSP-TETHERS-NOT-ON-REPLAYS; no parts; it gives
+# every kerbal a line to clip on with Y, and adds a cable socket module to parts).
+# The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101 and PP-126
 # photograph their parts beside their ghosts; SCN-1 flies a SCANsat map across a rewind.
 #
 # DMAGIC AND KSPCOMMUNITYFIXES. The dev install supplies KSPCommunityFixes 1.41.1, and the
@@ -230,6 +239,18 @@ pin = "dockingfunctions"
 reason = "Owner request 2026-12-23: DockingFunctions 1.0.11, needed by IR-ConnectionSystem; lanes PP-47 / PP-48."
 
 [[optionalMods]]
+name = "IRCanadarm"
+required = true
+pin = "ircanadarm"
+reason = "Owner request 2026-12-28: IR-Canadarm 1.0.3, its arms, latching ends and grapple fixtures; lanes PP-100 / PP-101."
+
+[[optionalMods]]
+name = "IRKinematics"
+required = true
+pin = "irkinematics"
+reason = "Owner request 2026-12-28: IR-Kinematics 1.0.307, installed beside the arms; lanes PP-100 / PP-101."
+
+[[optionalMods]]
 name = "HullcamVDS"
 required = true
 pin = "hullcamvds"
@@ -251,7 +272,55 @@ reason = "Owner request 2026-12-24: Camera Tools Continued 1.37.1 in a Rewatch a
 name = "KerbalEngineer"
 required = true
 pin = "kerbalengineer"
-reason = "Todo KER-SWITCH-TO-TARGET-SKIPS-GATES 2026-12-25: Kerbal Engineer Redux 1.1.9.5, its Switch to Target button; lane KER-1."
+reason = "Todo KER-SWITCH-TO-TARGET-SKIPS-GATES 2026-12-25: Kerbal Engineer Redux 1.1.9.5, its Switch to Target button, and since 2026-12-28 its readouts in a watch (todo KER-NUMBERS-OF-THE-CAMERA); lanes KER-1 to KER-3."
+
+[[optionalMods]]
+name = "EasyVesselSwitch"
+required = true
+pin = "easyvesselswitch"
+reason = "Todo EASY-VESSEL-SWITCH-SKIPS-GATES 2026-12-28: Easy Vessel Switch 2.3, its switch and camera clicks; lane EVS-1."
+
+[[optionalMods]]
+name = "Impact"
+required = true
+pin = "impact"
+reason = "Owner request 2026-12-28: Impact! 1.9.2, its gun and its large spectrometer; lanes PP-91 / PP-92."
+
+[[optionalMods]]
+name = "Shabby"
+required = true
+pin = "shabby"
+reason = "2026-12-28: the shader loader Conformal Decals needs; no parts."
+
+[[optionalMods]]
+name = "ConformalDecals"
+required = true
+pin = "conformaldecals"
+reason = "2026-12-28: flags, texts and signs drawn on other parts; the PartOverlays cells, lane PP-51."
+
+[[optionalMods]]
+name = "FlexibleDocking"
+required = true
+pin = "flexibledocking"
+reason = "Owner request 2026-12-28: Flexible Docking 8.0.1.1, its docking tubes on replays; lane PP-126."
+
+[[optionalMods]]
+name = "DockRotate"
+required = true
+pin = "dockrotate"
+reason = "Owner request 2026-12-28: Dock Rotate 1.12.1.57, docked ships and motors turned by the mod; lane PP-120."
+
+[[optionalMods]]
+name = "KerBalloons"
+required = true
+pin = "kerballoons"
+reason = "Owner go 2026-12-28 (todo KERBALLOONS-SUPPORT): KerBalloons Continued 0.6.0.1, its balloons on replays; lane BLN-1."
+
+[[optionalMods]]
+name = "KSPTethers"
+required = true
+pin = "ksptethers"
+reason = "Owner go 2026-12-28: KSP Tethers 1.1.0, its lines and cables on replays; lane PP-117."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

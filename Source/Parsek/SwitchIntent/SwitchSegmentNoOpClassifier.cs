@@ -200,7 +200,9 @@ namespace Parsek
                     SegmentEventType t = segment.SegmentEvents[i].type;
                     // A held part is a preview; what the kerbal did with it (placed, attached,
                     // dropped) is recorded on its own, so holding one changes nothing by itself.
-                    if (t != SegmentEventType.TimeJump && !HeldPartTrack.IsHeldPartEvent(t))
+                    // A cable that already hung there is written down again when the visit starts.
+                    if (t != SegmentEventType.TimeJump && !HeldPartTrack.IsHeldPartEvent(t)
+                        && !CableTrack.IsRestatement(segment.SegmentEvents[i]))
                     {
                         keepReason = "segment-event:" + t;
                         return false;
@@ -215,9 +217,24 @@ namespace Parsek
                 return false;
             }
 
+            // A crew mod took a kerbal out of the ship: he is free from then on, and only this
+            // visit says so. Dropped, the saved flight would keep him aboard for good.
+            if (segment.CrewTakenOutAlive != null && segment.CrewTakenOutAlive.Count > 0)
+            {
+                keepReason = "crew-taken-out";
+                return false;
+            }
+
             // A lab paid science while the segment was being recorded.
             if (LabPaidScience(segment, double.NaN, "IsNoOpSegment", GameStateStore.Events, out keepReason))
                 return false;
+
+            // A drive order given, changed or cancelled (BonVoyage): the ship goes elsewhere because of this visit.
+            if (BonVoyageBridge.OrderChangedSince(segment, segment.StartUT))
+            {
+                keepReason = "drive-order";
+                return false;
+            }
 
             // A docking happened (redundant with the Docked part event + dock
             // child branch point, kept as a cheap defense).
@@ -374,7 +391,7 @@ namespace Parsek
                 {
                     SegmentEvent se = segment.SegmentEvents[i];
                     if (se.ut >= sinceUT && se.type != SegmentEventType.TimeJump
-                        && !HeldPartTrack.IsHeldPartEvent(se.type))
+                        && !HeldPartTrack.IsHeldPartEvent(se.type) && !CableTrack.IsRestatement(se))
                     {
                         keepReason = "segment-event:" + se.type;
                         return false;
@@ -394,9 +411,28 @@ namespace Parsek
                 }
             }
 
+            if (segment.CrewTakenOutAlive != null)
+            {
+                for (int i = 0; i < segment.CrewTakenOutAlive.Count; i++)
+                {
+                    if (segment.CrewTakenOutAlive[i] != null && segment.CrewTakenOutAlive[i].UT >= sinceUT)
+                    {
+                        keepReason = "crew-taken-out";
+                        return false;
+                    }
+                }
+            }
+
             // A lab paid science since the resume; a payout of the committed history does not count.
             if (LabPaidScience(segment, sinceUT, "IsNoOpResumeTail", GameStateStore.Events, out keepReason))
                 return false;
+
+            // A drive order given, changed or cancelled since the resume (BonVoyage).
+            if (BonVoyageBridge.OrderChangedSince(segment, sinceUT))
+            {
+                keepReason = "drive-order";
+                return false;
+            }
 
             // Any track section that extends past the resume anchor must be boring.
             if (segment.TrackSections != null)
@@ -582,7 +618,8 @@ namespace Parsek
         /// the recorder's own first poll comes a physics frame later.</item>
         /// <item>A mod pose the module works by itself (Firespitter's slats, by speed and angle of
         /// attack) does not count; a flap, air brake or tilt the player set does.</item>
-        /// <item>Cosmetic light / thermal-animation events never count.</item>
+        /// <item>Cosmetic light / thermal-animation events never count, nor does a mod part's
+        /// light that is an animation clip (<see cref="LightOnlyClips"/>).</item>
         /// </list>
         /// </summary>
         internal static bool IsMeaningfulPartEvent(PartEvent evt)
@@ -672,6 +709,7 @@ namespace Parsek
                 // Robotic motion - meaningful unless the module is a wheel.
                 case PartEventType.RoboticMotionStarted:
                 case PartEventType.RoboticPositionSample:
+                case PartEventType.RoboticSpinRate:
                     if (IsWheelRoboticEvent(evt, owner))
                     {
                         passive.WheelRobotic++;
@@ -683,6 +721,13 @@ namespace Parsek
                 // at the segment's start is the promotion's, as below.
                 case PartEventType.ModulePoseSet when ModPartPoses.IsAutomaticEvent(evt):
                     passive.AutomaticPoses++;
+                    return false;
+
+                // A mod part's lights that are an animation clip: cosmetic like the lights above,
+                // and a lab switches them by itself.
+                case PartEventType.DeployableExtended when LightOnlyClips.IsLightEvent(evt, owner):
+                case PartEventType.DeployableRetracted when LightOnlyClips.IsLightEvent(evt, owner):
+                    passive.LightClips++;
                     return false;
 
                 // Everything structural / geometry - meaningful, unless it is a promotion state
@@ -1046,13 +1091,15 @@ namespace Parsek
             public int JetpackSeeds;
             public int StateSeeds;
             public int AutomaticPoses;
+            public int LightClips;
             public int SurfaceSettleSections;
             public bool DisplacementMeasured;
             public bool DisplacementKnown;
             public double DisplacementMeters;
 
             public bool Any => WheelRobotic > 0 || StopTransitions > 0 || Ragdoll > 0
-                || JetpackSeeds > 0 || StateSeeds > 0 || AutomaticPoses > 0 || SurfaceSettleSections > 0;
+                || JetpackSeeds > 0 || StateSeeds > 0 || AutomaticPoses > 0 || LightClips > 0
+                || SurfaceSettleSections > 0;
         }
 
         private static void LogPassiveSignalsIgnored(
@@ -1064,7 +1111,7 @@ namespace Parsek
                 $"{check}: no-op despite passive signals rec={rec?.RecordingId ?? "<null>"} " +
                 $"sinceUT={(double.IsNaN(sinceUT) ? "none" : sinceUT.ToString("R", CultureInfo.InvariantCulture))} " +
                 $"wheelRobotic={passive.WheelRobotic} stopTransitions={passive.StopTransitions} " +
-                $"ragdoll={passive.Ragdoll} jetpackSeeds={passive.JetpackSeeds} stateSeeds={passive.StateSeeds} automaticPoses={passive.AutomaticPoses} settleSections={passive.SurfaceSettleSections} " +
+                $"ragdoll={passive.Ragdoll} jetpackSeeds={passive.JetpackSeeds} stateSeeds={passive.StateSeeds} automaticPoses={passive.AutomaticPoses} lightClips={passive.LightClips} settleSections={passive.SurfaceSettleSections} " +
                 $"surfaceMoveM={(passive.DisplacementKnown ? passive.DisplacementMeters.ToString("F2", CultureInfo.InvariantCulture) : "n/a")}");
         }
 

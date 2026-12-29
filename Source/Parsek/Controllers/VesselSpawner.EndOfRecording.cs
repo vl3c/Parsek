@@ -993,7 +993,8 @@ namespace Parsek
             {
                 if (rec.VesselSnapshot != null)
                 {
-                    int stripped = VesselSnapshotOps.StripAllCrewFromSnapshot(rec.VesselSnapshot);
+                    int stripped = VesselSnapshotOps.StripAllCrewFromSnapshot(rec.VesselSnapshot)
+                        + FrozenCrewSnapshot.Drop(rec.VesselSnapshot, name => true).Count;
                     ParsekLog.Info("Spawner",
                         $"Stripped {stripped} crew from spawn snapshot for destroyed recording " +
                         $"#{index} ({rec.VesselName}) — prevents crew death on spawn");

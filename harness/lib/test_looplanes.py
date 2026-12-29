@@ -337,6 +337,38 @@ class LoopLaneTests(unittest.TestCase):
                 self.assertEqual(("WarpToUT", "1"), (steps[i - 1]["cmd"], steps[i - 1]["args"]["maxRate"]))
                 self.assertRegex(steps[i - 1]["args"]["ut"], r"\+%g\}$" % (ln.mission.length(launch) - ll.WATCH_ENDS))
 
+    def test_a_landing_whose_stop_ends_with_the_pass_gets_no_wait_of_nothing(self):
+        # Its stop ended 0.04 s before the pass did: both waits were written with the same tenth of a second.
+        ln = lane(self.ends_with("Landing", ll.REWATCH_ENDS + ll.AFTER + 0.04))
+        w = [t for t, _ in waits(ll.pass_steps(ln.mission, "b", "x", "p")[0])]
+        self.assertEqual(sorted(set(w)), w)
+        self.assertEqual([], ll.uncovered(ln))
+
+    def test_the_tenths_a_wait_is_written_in_do_not_refuse_a_lane(self):
+        # The pass ends at 59999.53, its last wait is written as 59999.5.
+        own = self.ends_with("Landing", 1.7)
+        for r in own:
+            if r["kind"] == "launch":
+                r["endUT"] += 0.03
+        self.assertEqual([], ll.uncovered(lane(own, plan="pilot")))
+
+    def test_a_ship_that_lands_and_ends_soon_after_is_left_only_when_the_landing_was_seen(self):
+        own = rows()
+        for r in own:
+            if r["kind"] in ("part", "ship") and r[{"part": "recording", "ship": "ship"}[r["kind"]]] == LANDER:
+                r["recordedTo"] = T0 + 70000
+            if r["kind"] == "launch":
+                r["endUT"] += 10000
+        for n, at in ((1, 1e6), (2, 2e6 + 5000)):
+            like = next(r for r in own if r["kind"] == "event" and r["launch"] == n)
+            for kind, ship, t in (("Landing", SHIP, 59990.3), ("End", LANDER, 70000)):
+                own.append(dict(like, event=kind, ship=ship, recordedUT=T0 + t, liveUT=at + t, lastLiveUT=at + t))
+        ln = lane(own, plan="pilot")
+        self.assertEqual([], ll.uncovered(ln))
+        steps = [s for s in ll.pass_steps(ln.mission, "b", "x", "p", ln.mission.launches[0], ll.PLANS["pilot"][1], TREE)[0] if isinstance(s, dict)]
+        left = [waits([steps[i - 1]])[0][0] for i, s in enumerate(steps) if s["cmd"] == "FarWatch" and s["args"]["op"] == "stop" and steps[i - 1]["cmd"] == "WarpToUT"]
+        self.assertTrue([t for t in left if 59990.3 + ll.SEEN_AFTER <= t <= 60000 - ll.LEAVE_BEFORE], left)
+
     def test_the_dry_check_finds_a_dock_nobody_watches(self):
         ln, steps = lane(self.ends_with("Dock"), plan="pilot"), ll.pass_steps
         try:
@@ -423,6 +455,17 @@ class LoopLaneTests(unittest.TestCase):
         self.assertEqual("t2", tool.tree_of(sfs, [SHIP]))
         with self.assertRaises(ValueError):
             tool.tree_of(sfs, [LANDER])
+        # Of a mission that takes in another one's flight, neither tree is the one.
+        with self.assertRaises(ValueError):
+            tool.tree_of(sfs, [SHIP, STAGE])
+        # The load cuts a recording of it in two: the second half is in no file.
+        self.assertEqual("t2", tool.tree_of(sfs, [SHIP, LANDER]))
+
+    def test_a_watch_on_a_recording_the_load_names_anew_is_told(self):
+        sfs = "GAME\n{\nSCENARIO\n{\nname = ParsekScenario\nRECORDING_TREE\n{\nid = t\nRECORDING\n{\nrecordingId = %s\n}\n}\n}\n}\n" % SHIP
+        spec = '[driver]\nsteps = [{ cmd = "FarWatch", args = { op = "start", rec = "%s" } }, { cmd = "FarWatch", args = { op = "stop" } }, { cmd = "StopRecording" }]\n'
+        self.assertEqual([], tool.unnamed(sfs, spec % SHIP))
+        self.assertEqual([LANDER], tool.unnamed(sfs, spec % LANDER))
 
     def test_a_mission_whose_launch_save_is_gone_gets_no_rewatch(self):
         sfs = "GAME\n{\nSCENARIO\n{\nname = ParsekScenario\n%s}\n}\n" % "".join(

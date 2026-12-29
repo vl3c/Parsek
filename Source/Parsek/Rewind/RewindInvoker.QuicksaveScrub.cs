@@ -305,7 +305,9 @@ namespace Parsek
                 flightState.RemoveNode(remove[i]);
 
             result.VesselsRemoved = remove.Count;
-            result.CrewFreed = FreeCrewOfRemovedVessels(gameNode, remove, flightState.GetNodes("VESSEL"));
+            result.CrewFreed = FreeCrewOfRemovedVessels(gameNode, remove, flightState.GetNodes("VESSEL"))
+                + FrozenCrewReader.ReleaseInSave(
+                    gameNode, remove, flightState.GetNodes("VESSEL"), "Re-Fly save scrub").Count;
             SetOrAddValue(flightState, "activeVessel",
                 Math.Max(0, result.SelectedActiveIndex).ToString(CultureInfo.InvariantCulture));
             int sidecarSkipped;

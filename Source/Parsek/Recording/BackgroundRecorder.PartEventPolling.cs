@@ -40,6 +40,7 @@ namespace Parsek
         }
 
         private readonly BackgroundPartPollSink pollSink = new BackgroundPartPollSink();
+        private Func<uint, bool> isShipRecorded;
 
         private PartPollSink BindPollSink(BackgroundVesselState state, Recording treeRec)
         {
@@ -103,12 +104,14 @@ namespace Parsek
         ///     [x] CheckFairingState           - FairingJettisoned
         ///     [x] CheckRoboticState           - RoboticMotionStarted / RoboticPositionSample / RoboticMotionStopped
         ///                                       (wheel MOTOR spin excluded — derived from ground speed at playback)
+        ///     [x] CheckJointTurnState         - the same three events, for docked parts that turn (JointTurn)
         ///     [x] CheckConverterState         - ConverterActivated / ConverterDeactivated
         ///     [x] CheckWheelDamageState       - WheelBroken / WheelRepaired
         ///     [x] CheckModPartModuleState     - the modules of ModPartModuleTable: DeployableExtended / DeployableRetracted,
         ///                                       DeployableBroken, ShroudJettisoned, LightOn / LightOff, ThermalAnimation*,
         ///                                       ModuleSpinStarted / Stopped, ModuleClipPlayed,
         ///                                       ModulePoseSet
+        ///     [x] CableRecorder.Poll          - CableHeld / CableReleased (segment events, mod lines and cables)
         ///     [x] CheckEvaState               - EvaJetpackDeployed / EvaJetpackStowed / EvaRagdollStarted / EvaRagdollEnded /
         ///                                       EvaMotionChanged
         ///                                       (jetpack THRUST is flight-only by nature: a background
@@ -153,11 +156,14 @@ namespace Parsek
             CheckCargoBayState(v, state, treeRec, ut);
             CheckFairingState(v, state, treeRec, ut);
             CheckRoboticState(v, state, treeRec, ut);
+            CheckJointTurnState(v, state, treeRec, ut);
             CheckConverterState(v, state, treeRec, ut);
             CheckWheelDamageState(v, state, treeRec, ut);
             CheckEvaState(v, state, treeRec, ut);
+            if (isShipRecorded == null) isShipRecorded = pid => tree != null && tree.IsRecordingShip(pid);
+            bool cablesChanged = state.cableRecorder.Poll(v, isShipRecorded, treeRec.SegmentEvents, treeRec.SegmentEvents, ut, "BgRecorder");
 
-            if (treeRec.PartEvents.Count > prePartEventCount)
+            if (treeRec.PartEvents.Count > prePartEventCount || cablesChanged)
                 treeRec.MarkFilesDirty();
         }
 
@@ -181,6 +187,15 @@ namespace Parsek
         {
             PartStatePoller.PollDeployables(v, state.brokenDeployables, state.extendedDeployables,
                 ut, BindPollSink(state, treeRec), state.cachedModPartModules);
+        }
+
+        /// <summary>Docked parts that turn against each other (<see cref="JointTurn"/>); their keys
+        /// live in the servo containers, as in the flown recorder.</summary>
+        private void CheckJointTurnState(Vessel v, BackgroundVesselState state,
+            Recording treeRec, double ut)
+        {
+            JointTurnPoll.Poll(v, state.jointTurns, state.activeRoboticKeys, state.lastRoboticPosition, ut,
+                BindPollSink(state, treeRec));
         }
 
         /// <summary>
@@ -266,8 +281,9 @@ namespace Parsek
                 var light = p.FindModuleImplementing<ModuleLight>();
                 if (light == null)
                 {
-                    PartStatePoller.PollRemovedLamp(p, state.lightsOn, state.blinkingLights,
-                        state.lightBlinkRates, reusableEventBuffer, ut, BindPollSink(state, treeRec));
+                    if (!PartStatePoller.PollKerbalLamp(p, state.lightsOn, ut, treeRec.PartEvents, "BgRecorder"))
+                        PartStatePoller.PollRemovedLamp(p, state.lightsOn, state.blinkingLights,
+                            state.lightBlinkRates, reusableEventBuffer, ut, BindPollSink(state, treeRec));
                     continue;
                 }
 
@@ -517,7 +533,8 @@ namespace Parsek
                     hasMovingSignal, movingSignal, positionValue, deadband, ut,
                     state.activeRoboticKeys, state.lastRoboticPosition,
                     state.lastRoboticSampleUT, state.roboticMotionWindows,
-                    roboticSampleIntervalSeconds, out string movingSource, out _);
+                    roboticSampleIntervalSeconds, out string movingSource, out _,
+                    FlightRecorder.TurnsWithoutEnd(module, moduleName));
 
                 if (state.loggedRoboticModuleKeys.Add(key))
                     ParsekLog.Verbose("BgRecorder", FlightRecorder.FormatRoboticTrackingLine(

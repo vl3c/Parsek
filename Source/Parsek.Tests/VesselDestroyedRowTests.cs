@@ -57,6 +57,7 @@ namespace Parsek.Tests
             ParsekScenario.ResetInstanceForTesting();
             ParsekScenario.SetOnLoadInProgressForTesting(false);
             CrewReservationManager.ResetReplacementsForTesting();
+            PutBackShips.ResetForTesting();
         }
 
         public void Dispose()
@@ -78,6 +79,7 @@ namespace Parsek.Tests
             ParsekScenario.ResetInstanceForTesting();
             ParsekScenario.SetOnLoadInProgressForTesting(false);
             CrewReservationManager.ResetReplacementsForTesting();
+            PutBackShips.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -533,6 +535,61 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[Policy]") && l.Contains("Spawned vessel damaged:")
                 && l.Contains("spawn claim kept, no respawn"));
         }
+
+        // Outside flight: no flight watched the ship stand, so the moment it was put back decides.
+        // Red before the fix: every such loss read as a spawn death.
+        [Theory]
+        [InlineData(4.0, 200, false)]    // within 5 s
+        [InlineData(500.0, 26, false)]   // in time warp, at stock's first check
+        [InlineData(500.0, 200, true)]   // later
+        [InlineData(-100.0, 200, true)]  // the clock was turned back by a load meanwhile
+        public void OutsideFlight_APutBackShipLostLater_IsLostForGood(double seconds, int frames, bool lost)
+        {
+            Recording rec = CommitBase(putBack: true);
+            int frame = 1000;
+            PutBackShips.FrameForTesting = () => frame;
+            PutBackShips.Note(SpawnPid, LossUT - seconds);
+            frame += frames;
+
+            BaseDestroyedOutsideFlight();
+
+            Assert.Equal(lost ? 1 : 0, LossRows().Count());
+            Assert.Equal(lost, EffectiveState.IsTerminatedByLedgerRowLive(rec));
+            Assert.Contains(logLines, l => l.Contains("Recorded ship destroyed:")
+                && l.Contains(lost ? "row, nothing recording" : "not noted: spawn death"));
+        }
+
+        // Put back before the last game start or in an earlier flight: it has stood since.
+        [Fact]
+        public void OutsideFlight_AShipPutBackLongAgo_IsLostForGood()
+        {
+            CommitBase(putBack: true);
+            PutBackShips.FrameForTesting = () => 1000;
+
+            BaseDestroyedOutsideFlight();
+
+            Assert.Equal(BaseRec, Assert.Single(LossRows()).LostRecordingId);
+        }
+
+        [Fact]
+        public void PutBackShips_ForgetsAShipThatStands()
+        {
+            int frame = 1000;
+            PutBackShips.FrameForTesting = () => frame;
+            PutBackShips.Note(1u, 100);
+            frame += PutBackShips.FirstKillCheckFrames + 1;
+            PutBackShips.Note(2u, 200);
+
+            Assert.False(PutBackShips.IsFresh(1u, 101)); // dropped, though 1 s after its put-back
+            Assert.True(PutBackShips.IsFresh(2u, 201));
+        }
+
+        private static void BaseDestroyedOutsideFlight()
+            => ParsekScenario.NoteDepartureCore(SpawnPid, SpawnGuid, BaseName, "Base",
+                UnrecordedDepartures.KindDestroyed, "test",
+                ghost: false, rewinding: false, parsekRemoving: false, ut: LossUT,
+                departingPartUIds: null, isOwnVesselInWorld: (p, g) => false,
+                isFreshSpawn: PutBackShips.IsFresh);
 
         // Stock's order in one crash: pieces with nobody and no command part, or a crewed one that
         // is gone again before the root part dies.

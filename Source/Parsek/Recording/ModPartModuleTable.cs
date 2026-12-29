@@ -123,15 +123,16 @@ namespace Parsek
         /// <summary>Deploy rows: the module plays the clip on every animation of the model that holds it
         /// (one per shape the part can have), not on the first.</summary>
         internal bool everyAnimation;
-        /// <summary>Start-marked rows: the module plays its clip first and sets the flag after a wait, for
-        /// good, so a running clip is the on state too.</summary>
+        /// <summary>Start-marked rows: the module plays its clip first, for good, and sets the flag after a
+        /// wait or never, so a clip once seen running is the on state too.</summary>
         internal bool clipStartsState;
         /// <summary>The objects not shown while broken, and not until the first deploy or shroud
         /// jettison (<see cref="DeployableGhostInfo.stowedObjects"/>).</summary>
         internal string[] hiddenObjects;
 
         /// <summary>Deploy rows: the module's own button (KSPEvent) that deploys the part, which the
-        /// part ghost parity sweep presses (its family <c>mod-deploy</c>). Read by nothing else; null
+        /// part ghost parity sweep presses (its family <c>mod-deploy</c>); a name ending in "()" is a method of
+        /// a module without a button. Read by nothing else; null
         /// leaves the module out of the deployed and motion sweeps (exclusion <c>no-press</c>).</summary>
         internal string pressEvent;
         /// <summary>Parity sweep only: the modules whose button <see cref="pressEvent"/> is when the row's
@@ -174,6 +175,9 @@ namespace Parsek
         /// <summary>Shroud rows: the config field naming the panels' transform instead of
         /// <see cref="transformName"/>. Null for none.</summary>
         internal string transformField;
+        /// <summary>Shroud rows: the panels are made for the player's choice and most parts have none, so a
+        /// ghost without one is no miss.</summary>
+        internal bool builtPanels;
         /// <summary>Light rows with lamps of their own instead of one lit transform.</summary>
         internal ModLampRow[] lamps;
 
@@ -288,6 +292,8 @@ namespace Parsek
         internal string[] clipNames;
         /// <summary>True when the far end is "the second engine mode runs" rather than "an engine runs".</summary>
         internal bool secondMode;
+        /// <summary>The module plays the clip on every animation of the model that holds it, not on the first.</summary>
+        internal bool everyAnimation;
     }
 
     /// <summary>What moves a <see cref="ModClipRow"/>'s clip.</summary>
@@ -386,6 +392,11 @@ namespace Parsek
         /// <summary>The engine shroud and nozzle extension module of Nertea's mods and Bluedog.</summary>
         internal const string DeployableEngineModuleName = "ModuleDeployableEngine";
         internal const string AdjustableFairingModuleName = "ModuleSimpleAdjustableFairing";
+        /// <summary>KerBalloons' balloon. Its names stand here, not on KerBalloonModule: the table must stay
+        /// free of a reference to what reads it (the dependency knot gate).</summary>
+        internal const string KerBalloonModuleName = "ModuleKerBalloon";
+        internal const string KerBalloonInflatedField = "isInflated";
+        internal const string KerBalloonTransformField = "CFGballoonObject";
         internal const string FirespitterEngineModuleName = "FSengine";
         internal const string FirespitterRotorModuleName = "FSengineBladed";
         internal const string FirespitterWingModuleName = "FSwing";
@@ -395,8 +406,11 @@ namespace Parsek
         internal const string StarshipTowerModuleName = "ModuleSLEAnimate";
         /// <summary>The frame rate <c>FSwing</c>'s steps per frame are replayed at.</summary>
         internal const float WingFramesPerSecond = 60f;
+        internal const string FerramSurfaceModuleName = "FARControllableSurface";
         internal const string ScanSatModuleName = "SCANsat";
         internal const string WindTurbineModuleName = "ModulePETTurbine";
+        /// <summary>Flexible Docking's tube, a subclass of stock's <c>ModuleDockingNode</c>.</summary>
+        internal const string FlexoTubeModuleName = "FlexoTube";
 
         internal static readonly ModPartModuleRow[] Rows =
         {
@@ -552,6 +566,13 @@ namespace Parsek
             },
             NamedShroudRow("ModuleBdbJettison"),
             NamedShroudRow("ModuleBdbScuppers"),
+            // Decoupler Shroud, on every stack decoupler of an install that has the mod. No presentField: a
+            // decoupler without a shroud would then record one thrown off.
+            new ModPartModuleRow
+            {
+                moduleName = ProceduralPartShape.ShroudModuleName, family = ModPartStateFamily.Shroud,
+                stateField = "jettisoned", transformName = ProceduralPartShape.ShroudObjectName, builtPanels = true,
+            },
             // Tundra Exploration.
             TundraDecouplerRow("ModuleTundraDecoupler"),
             TundraDecouplerRow("ModuleTundraAnchoredDecoupler"),
@@ -570,8 +591,36 @@ namespace Parsek
                 clipField = "animationName", layerField = "layer", speedField = "customAnimationSpeed",
                 startMarked = true, ownClip = true,
             },
+            // The Raidernick packs' copy of it (BDAnimationModules): the same code under another name.
+            new ModPartModuleRow
+            {
+                moduleName = "BDFSanimateGeneric", family = ModPartStateFamily.Deploy, stateField = "reverseAnimation",
+                clipField = "animationName", layerField = "layer", speedField = "customAnimationSpeed",
+                startMarked = true, ownClip = true, pressEvent = "toggleEvent",
+            },
+            // Decouplers that play a clip as they let go, or first the clip and then let go. An anchored
+            // one plays it only in the second case, and only that sets animationComplete.
+            AnimatedDecouplerRow("BDAnimatedDec", "isDecoupled"),
+            AnimatedDecouplerRow("BDAnimDecAnchor", "animationComplete"),
+            AnimatedDecouplerRow("ModuleAnimatedDecoupler", "isDecoupled"),
+            AnimatedDecouplerRow("ModuleAnimatedAnchoredDecoupler", "animationComplete"),
+            // StagedAnimation (the arms and hold-downs of Modular Launch Pads): one clip, played when the part
+            // is staged. The module never sets hasPlayed, so a launch tower loaded again stands at rest.
+            new ModPartModuleRow
+            {
+                moduleName = "ModuleStagedAnimation", family = ModPartStateFamily.Deploy, stateField = "hasPlayed",
+                clipField = "animationName", layerField = "layer", startMarked = true, ownClip = true,
+                clipStartsState = true, pressEvent = "PlayStagedAnim()",
+            },
             FirespitterEngineRow(FirespitterEngineModuleName),
             FirespitterEngineRow(FirespitterRotorModuleName),
+            // Impact! (kerbal-impact). Only its large spectrometer names a clip; the flag flips at the press.
+            new ModPartModuleRow
+            {
+                moduleName = "Spectrometer", family = ModPartStateFamily.Deploy, stateField = "deployed",
+                clipField = "animationName", speedField = "customAnimationSpeed",
+                startMarked = true, ownClip = true, pressEvent = "DeployEvent",
+            },
             // USITools (USI Exploration Pack, Karbonite). isDeployed flips at the press. An airbag
             // empties four times slower than it fills. A float's clip is played to its buoyancy
             // slider at its pump's speed; the ghost plays it whole at full speed.
@@ -704,7 +753,7 @@ namespace Parsek
                 {
                     new ModPoseRow
                     {
-                        kind = ModPoseKind.TurnInParent, targetField = "deployAngle", whileFlag = "deploy",
+                        kind = ModPoseKind.TurnInParent, targetField = "deployAngle", onlyWhileFlag = "deploy",
                         transformField = "transformName", rangeField = "ctrlSurfaceRange",
                         steerField = "controlAuthority", rateField = "actuatorSpeed", spacingSeconds = 0.25,
                     },
@@ -724,6 +773,56 @@ namespace Parsek
                     {
                         kind = ModPoseKind.ClipSpeed, targetField = "ExtensionSpeed",
                         transformField = "AnimationName", spacingSeconds = 0.25,
+                    },
+                },
+            },
+            // Ferram Aerospace Research's control surface, which its configs put in the place of
+            // most parts' ModuleControlSurface. The target is a flap's step or a spoiler's brake angle with the side of
+            // the ship worked in; it is a property the module does not save. The transform turns by
+            // ctrlSurfFrac of it.
+            new ModPartModuleRow
+            {
+                moduleName = FerramSurfaceModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Turn, targetField = "AoAdesiredFlap", transformField = "transformName",
+                        sign = -1f, shareField = "ctrlSurfFrac", roundWhenXPointsBack = true,
+                        reachField = "maxdeflectFlap", reachSecondsField = "timeConstantFlap",
+                        otherReachFlag = "isSpoiler", otherReachSecondsField = "timeConstantSpoiler",
+                        steerRangeField = "maxdeflect", steerPitchField = "pitchaxis",
+                        steerYawField = "yawaxis", steerRollField = "rollaxis",
+                        unsetFlag = "justStarted", unsetGate = "isFlap",
+                        unsetMethods = new[] { "CalculateSurfaceFunctions", "AoAOffsetFromFlapDeflection" },
+                    },
+                },
+            },
+            // Flexible Docking. IsDeployed flips at the press on the way out and when the clip starts on the
+            // way in. Out, the head moves to the other port by itself and holds there while docked.
+            new ModPartModuleRow
+            {
+                moduleName = FlexoTubeModuleName, family = ModPartStateFamily.Deploy, stateField = "IsDeployed",
+                clipName = "Extend", startMarked = true, ownClip = true, pressEvent = "Deploy",
+            },
+            new ModPartModuleRow
+            {
+                moduleName = FlexoTubeModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    FlexoTubeAxis("targetYTransFrame", "lastYTransFrame", "TranslateYAxis", partner: 1),
+                    FlexoTubeAxis("targetXTransFrame", "lastXTransFrame", "TranslateXAxis", partner: 0),
+                    FlexoTubeAxis("targetYRotFrame", "lastYRotFrame", "RotateYAxis", partner: 3),
+                    FlexoTubeAxis("targetXRotFrame", "lastXRotFrame", "RotateXAxis", partner: 2),
+                },
+            },
+            // KerBalloons. Its size and its tilt follow the air and the ground below, so the state is all.
+            new ModPartModuleRow
+            {
+                moduleName = KerBalloonModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Balloon, targetField = KerBalloonInflatedField,
+                        transformField = KerBalloonTransformField,
                     },
                 },
             },
@@ -758,6 +857,7 @@ namespace Parsek
 
         // Near Future Aeronautics and Launch Vehicles.
         internal const string MultiStateEngineModuleName = "ModuleMultiStateEngine";
+        internal const string AnimatedEngineModuleName = "AnimatedEngine";
         internal const string PropSpinnerModuleName = "WBIPropSpinner";
         internal const string FirespitterPropellerModuleName = "FSplanePropellerSpinner";
         internal const string FirespitterTweakModuleName = "FSpropellerTweak";
@@ -783,6 +883,14 @@ namespace Parsek
                 moduleName = MultiStateEngineModuleName, clipNames = new[] { "OpenJet", "ReverseThrust" },
                 secondMode = true,
             },
+            // BDAnimationModules. The engine lights once the clip has run WaitForAnimation of its way; the
+            // events are the engine's, so the ghost's clip starts with the flame. It plays every animation of
+            // that name: the IUS nozzle's bars have one, its bell another (Raidernick's ius_top).
+            new ModEngineClipRow
+            {
+                moduleName = AnimatedEngineModuleName, clipField = "EngineAnimationName", clipNames = new string[0],
+                everyAnimation = true,
+            },
         };
 
         internal static bool TryGetEngineClipRow(string moduleName, out ModEngineClipRow row)
@@ -796,6 +904,17 @@ namespace Parsek
 
         internal const float SpinAcceleration = 1f;
         internal const float SpinCounterweightAcceleration = 2f;
+
+        // One axis of the tube's head, in frames of its clip away from the middle. The module steps two frames
+        // a drawn frame towards the other port and one on the way back, taken as 60 frames a second. Ten
+        // frames are at most 6 cm of shift and 0.6 degrees of tilt.
+        private static ModPoseRow FlexoTubeAxis(string saved, string live, string clip, int partner) => new ModPoseRow
+        {
+            kind = ModPoseKind.ClipPair, targetField = saved, liveField = live, clipName = clip, partner = partner,
+            clipFrames = 401, restValue = 200f, onlyWhileFlag = "IsDeployed", busyFlag = "moving",
+            savedStateField = "state", savedStateStart = "Docked", step = 10f, settleSeconds = 0.5,
+            rate = 120f, backRate = 60f, automatic = true,
+        };
 
         // A turbine closes a share of the gap to its speed each second: half way in 0.7 s.
         private static ModSpinBodyRow[] Rotor(float rate) => new[]
@@ -886,6 +1005,13 @@ namespace Parsek
             moduleName = moduleName, family = ModPartStateFamily.Deploy, stateField = "deployState",
             onValue = "EXTENDING|EXTENDED", offValue = "RETRACTED",
             clipField = "animationName", speedField = "animSpeed", startMarked = true, ownClip = true,
+        };
+
+        private static ModPartModuleRow AnimatedDecouplerRow(string moduleName, string stateField) => new ModPartModuleRow
+        {
+            moduleName = moduleName, family = ModPartStateFamily.Deploy, stateField = stateField,
+            clipField = "animationName", layerField = "layer", startMarked = true, ownClip = true,
+            clipStartsState = true, pressEvent = "Decouple",
         };
 
         private static ModPartModuleRow InflatableRow(string moduleName, string clip, float retractSpeed,
@@ -1016,8 +1142,14 @@ namespace Parsek
                         row.poses[i].leftFlag, row.poses[i].leftKnownFlag, row.poses[i].leftGate,
                         row.poses[i].leftTransformField, row.poses[i].leftFromField, row.poses[i].leftToField,
                         row.poses[i].rateField, row.poses[i].automaticFlag, row.poses[i].offFlag,
-                        row.poses[i].whileFlag, row.poses[i].rangeField, row.poses[i].steerField,
-                        row.poses[i].fullField, row.poses[i].fullSpeedField, row.poses[i].unitsFlag);
+                        row.poses[i].rangeField, row.poses[i].steerField,
+                        row.poses[i].fullField, row.poses[i].fullSpeedField, row.poses[i].unitsFlag,
+                        row.poses[i].liveField, row.poses[i].onlyWhileFlag, row.poses[i].busyFlag,
+                        row.poses[i].savedStateField,
+                        row.poses[i].shareField, row.poses[i].reachField, row.poses[i].reachSecondsField,
+                        row.poses[i].otherReachFlag, row.poses[i].otherReachSecondsField, row.poses[i].steerRangeField,
+                        row.poses[i].steerPitchField, row.poses[i].steerYawField, row.poses[i].steerRollField,
+                        row.poses[i].unsetFlag, row.poses[i].unsetGate);
             }
             if (TryGetEngineClipRow(moduleName, out ModEngineClipRow engine)) AddMembers(members, engine.clipField);
             return members;
@@ -1108,8 +1240,8 @@ namespace Parsek
     /// </summary>
     internal sealed class ModPartMember
     {
-        private const BindingFlags InstanceMembers =
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Static
+            | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
         private readonly FieldInfo field;
         private readonly PropertyInfo property;
@@ -1132,9 +1264,9 @@ namespace Parsek
             if (string.IsNullOrEmpty(name) || IsForbidden(name)) return null;
             for (Type t = type; t != null && t != typeof(object); t = t.BaseType)
             {
-                FieldInfo f = t.GetField(name, InstanceMembers);
+                FieldInfo f = t.GetField(name, Members);
                 if (f != null) return new ModPartMember(f, null);
-                PropertyInfo p = t.GetProperty(name, InstanceMembers);
+                PropertyInfo p = t.GetProperty(name, Members);
                 if (p != null && p.CanRead && p.GetIndexParameters().Length == 0) return new ModPartMember(null, p);
             }
             return null;
@@ -1149,18 +1281,23 @@ namespace Parsek
             => string.Equals(name, "OnStop", StringComparison.OrdinalIgnoreCase)
                 || name.EndsWith(".OnStop", StringComparison.OrdinalIgnoreCase);
 
-        /// <summary>The value as invariant text; null when it is null or cannot be read.</summary>
-        internal string ReadText(object instance)
+        /// <summary>The value; null when it is null or cannot be read.</summary>
+        internal object ReadValue(object instance)
         {
-            object value;
             try
             {
-                value = field != null ? field.GetValue(instance) : property.GetValue(instance, null);
+                return field != null ? field.GetValue(instance) : property.GetValue(instance, null);
             }
             catch (Exception)
             {
                 return null;
             }
+        }
+
+        /// <summary>The value as invariant text; null when it is null or cannot be read.</summary>
+        internal string ReadText(object instance)
+        {
+            object value = ReadValue(instance);
             if (value == null) return null;
             var formattable = value as IFormattable;
             return formattable != null && !(value is Enum)
@@ -1190,6 +1327,25 @@ namespace Parsek
             if (member?.field == null || !(member.field.GetValue(instance) is UnityEngine.Vector3 read)) return false;
             value = read;
             return true;
+        }
+
+        /// <summary>Calls a method of the module that takes nothing; false when it has none or it threw.</summary>
+        internal static bool Call(object instance, string method)
+        {
+            try
+            {
+                MethodInfo found = null;
+                for (Type t = instance?.GetType(); t != null && found == null; t = t.BaseType)
+                    found = t.GetMethod(method, Members, null, Type.EmptyTypes, null);
+                found?.Invoke(instance, null);
+                return found != null;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.VerboseRateLimited("Recorder", "mod-member-call-" + method,
+                    $"{instance.GetType().Name}.{method} threw {(ex.InnerException ?? ex).GetType().Name}", 60.0);
+                return false;
+            }
         }
 
         internal static bool TryReadFloat(object instance, string name, out float value)
