@@ -344,17 +344,10 @@ namespace Parsek.Reaim
             round = default(OrbitSegment);
             int at = plan.PieceAt(way.startUT);
             TourBody planet = bodies.Find(way.bodyName);
-            if (at < 0 || plan.PieceAt(leavesUT) != at || plan.Pieces[at].Station != null || planet == null || !string.Equals(planet.Parent, plan.Root, StringComparison.Ordinal)
-                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(way, planet.Mu, out TwoBodyOrbit orbit))
-                return false;
-            double liveUT = Aim.AnchorUT[at] + plan.Pieces[at].PlayedSinceAnchor(leavesUT);
-            orbit.GetStateAtUT(leavesUT, out Vector3d position, out Vector3d velocity);
-            planet.StateAt(liveUT, out Vector3d planetAt, out Vector3d planetVelocity);
-            if (!TwoBodyOrbit.TryCreate(planetAt + position, planetVelocity + velocity, plan.RootMu, liveUT, out orbit))
-                return false;
-            round = InRecordedTime(orbit, plan.Root, liveUT - leavesUT, leavesUT, untilUT);
-            round.isPredicted = true;
-            return true;
+            return at >= 0 && plan.PieceAt(leavesUT) == at && plan.Pieces[at].Station == null && planet != null
+                && string.Equals(planet.Parent, plan.Root, StringComparison.Ordinal)
+                && PredictedWaysOut.TryLeave(planet, plan.RootMu, way, leavesUT,
+                    Aim.AnchorUT[at] + plan.Pieces[at].PlayedSinceAnchor(leavesUT), untilUT, out round);
         }
 
         // Out of the last piece for good: on along the orbit the turned way out leads to, each later burn as strong and as

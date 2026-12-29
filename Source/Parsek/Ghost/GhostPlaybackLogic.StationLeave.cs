@@ -27,7 +27,7 @@ namespace Parsek
             LoopUnitSet units, in LoopUnit unit, double liveUT, IList<IPlaybackTrajectory> trajectories)
         {
             int substituted = 0;
-            for (int m = 0; units.BesideStations != null && trajectories != null && m < unit.MemberIndices.Length; m++)
+            for (int m = 0; (units.BesideStations != null || units.WaysOut != null) && trajectories != null && m < unit.MemberIndices.Length; m++)
             {
                 int i = unit.MemberIndices[m];
                 if (i < 0 || i >= trajectories.Count || trajectories[i] == null)
@@ -42,9 +42,13 @@ namespace Parsek
         }
 
         /// <summary><paramref name="flown"/>, what a copy of row <paramref name="index"/> plays, with its launch's coast from
-        /// a real station, or itself.</summary>
+        /// a real station and its own way on out of its last planet (<see cref="Reaim.PredictedWaysOut"/>), or itself.</summary>
         internal static IPlaybackTrajectory LeavingTrajectory(
             LoopUnitSet units, int index, IPlaybackTrajectory flown, double liveUT, long copyCycle)
-            => LeaveOf(units, index, liveUT, copyCycle)?.TrajectoryOf(flown) ?? flown;
+        {
+            IPlaybackTrajectory leaving = LeaveOf(units, index, liveUT, copyCycle)?.TrajectoryOf(flown) ?? flown;
+            return leaving != null && units?.WaysOut != null && units.TryGetUnitForMember(index, out LoopUnit unit)
+                ? units.WaysOut.TrajectoryOf(unit, leaving, ResolveReaimWindow(unit, liveUT, copyCycle)) : leaving;
+        }
     }
 }

@@ -236,19 +236,22 @@ namespace Parsek.Reaim
         // A ship is drawn on where the launch has no way for it: past the end of what was recorded, along its predicted orbits,
         // and one that was left when the ship of the tour went on. It stays on the orbit it is on there. Where the predicted
         // orbits lead out of the space of a planet they go round the root as it stood then: this launch leaves the planet at
-        // another time and turned, so its own orbit is worked out from there.
+        // another time and turned, so its own orbit is worked out from there. What they meet after that is not met by this launch.
         private void FlyOn(string recordingId, List<OrbitSegment> recorded, double until, List<OrbitSegment> segments)
         {
             if (segments.Count == 0 || recorded == null || recorded.Count == 0)
                 return;
-            OrbitSegment last = segments[segments.Count - 1];
             double untilUT = recorded[recorded.Count - 1].endUT;
+            int leaves = recorded.FindIndex(s => s.isPredicted && string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal));
+            int at = leaves > 0 ? segments.FindLastIndex(s => s.startUT < recorded[leaves].startUT) : -1;
+            OrbitSegment round = default(OrbitSegment);
+            bool goesOut = at >= 0 && string.Equals(recorded[leaves - 1].bodyName, segments[at].bodyName, StringComparison.Ordinal)
+                && launch.TryFlyOut(plan, tour.Bodies, segments[at], recorded[leaves].startUT, untilUT, out round);
+            if (goesOut)
+                segments.RemoveRange(at + 1, segments.Count - at - 1);
+            OrbitSegment last = segments[segments.Count - 1];
             if (!(untilUT > last.endUT) || !(recorded[recorded.Count - 1].isPredicted || GoesOn(recorded, until)))
                 return;
-            int leaves = recorded.FindIndex(s => s.isPredicted && s.startUT > last.startUT && string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal));
-            OrbitSegment round = default(OrbitSegment);
-            bool goesOut = leaves > 0 && string.Equals(recorded[leaves - 1].bodyName, last.bodyName, StringComparison.Ordinal)
-                && launch.TryFlyOut(plan, tour.Bodies, last, recorded[leaves].startUT, untilUT, out round);
             last.endUT = goesOut ? recorded[leaves].startUT : untilUT;
             segments[segments.Count - 1] = last;
             if (goesOut)

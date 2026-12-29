@@ -81,6 +81,20 @@ namespace Parsek.Tests.LoopRules
             return ship;
         }
 
+        /// <summary>The last third of the predicted orbit round the Sun is one past <paramref name="planet"/> instead.</summary>
+        internal static void MeetAnotherPlanet(Recording ship, TourBody planet)
+        {
+            OrbitSegment round = ship.OrbitSegments[ship.OrbitSegments.Count - 1];
+            double untilUT = round.endUT, meets = round.endUT = untilUT - GoesOnSeconds / 3.0;
+            ship.OrbitSegments[ship.OrbitSegments.Count - 1] = round;
+            var at = new Vector3d(0.5 * planet.SoiRadius, 0.0, 0.0);
+            if (!TwoBodyOrbit.TryCreate(at, new Vector3d(0.0, 1.2 * Math.Sqrt(2.0 * planet.Mu / at.magnitude), 0.0), planet.Mu, meets, out TwoBodyOrbit past))
+                throw new InvalidOperationException("no way past " + planet.Name);
+            OrbitSegment there = BallisticExtrapolator.CreateSegmentStoredFrame(past, planet.Name, meets, untilUT);
+            there.isPredicted = true;
+            ship.OrbitSegments.Add(there);
+        }
+
         /// <summary>The first wait of over 100 laps round Kerbin begins with 0.76 s on an orbit 20 cm higher, as in mission 20 of
         /// the career: a lap counted there is a millisecond longer than those the ship flew.</summary>
         internal static void LeaveTheFirstOrbitAtOnce(ForgedFlight f)
