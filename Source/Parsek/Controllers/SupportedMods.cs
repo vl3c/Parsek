@@ -334,6 +334,17 @@ namespace Parsek
                     ContractGoalKeyReader.StationExperimentBodyMethod)),
             Mod("ReStrategia", "ReStrategia", StrategiaEffects("ReStrategia")),
             Mod("Strategia", "Strategia", StrategiaEffects("Strategia")),
+            Mod(PayingMods.StateFundingMod, PayingMods.StateFundingAssemblies, PayingTypes(PayingMods.StateFundingMod,
+                Type(StateFundingReviewPeriodPatch.TypeName, StateFundingReviewPeriodPatch.TouchMethod,
+                    StateFundingReviewPeriodPatch.PeriodField + ":Int32"))),
+            Mod(PayingMods.BureaucracyMod, PayingMods.BureaucracyAssemblies, PayingTypes(PayingMods.BureaucracyMod,
+                Type(BureaucracyProbePatch.StatsTypeName, BureaucracyProbePatch.RecalcMethod),
+                Type(BureaucracyProbePatch.UtilitiesTypeName, "Instance", BureaucracyProbePatch.FirstBudgetField + ":Boolean"),
+                Type("Bureaucracy.CrewMember", "Name", BureaucracyRetirementPatch.DateField + ":Double"))),
+            Mod(PayingMods.MissionControllerMod, PayingMods.MissionControllerAssemblies, PayingTypes(PayingMods.MissionControllerMod,
+                MissionControllerReplayFilterPatch.ListMethods.Select(m => Type(m.Key, m.Value))
+                    .Concat(new[] { Type(MissionControllerStagePatch.TypeName, MissionControllerStagePatch.StageMethods
+                        .Concat(new[] { MissionControllerStagePatch.SceneExitMethod }).ToArray()) }).ToArray())),
             Mod("HullcamVDS", new[] { HullcamBridge.AssemblyName, "HullcamVDS" },
                 Type(HullcamBridge.CameraTypeName, "sCurrentCamera", "RestoreMainCamera", "CycleCamera", "Activate",
                     "UpdateCamera", "cameraName", "cameraTransformName", "cameraPosition", "cameraForward", "cameraUp",
@@ -459,6 +470,29 @@ namespace Parsek
                 .Select(g => Type(space + "." + g.Key,
                     (g.Key == StrategiaCompat.ExplorationType ? g.Concat(new[] { "explorationType" }) : g).ToArray()))
                 .ToArray();
+        }
+
+        /// <summary>The types with a paying method of one mod (<see cref="PayingMods.Methods"/>),
+        /// with the members their subjects read, and its <paramref name="others"/>.</summary>
+        private static SupportedModType[] PayingTypes(string mod, params SupportedModType[] others)
+        {
+            return PayingMods.Methods.Where(m => m.Mod == mod)
+                .GroupBy(m => m.TypeName, m => m.MethodName)
+                .Select(g => Type(g.Key, g.Concat(PayingMembers(g.Key)).ToArray()))
+                .Concat(others).ToArray();
+        }
+
+        private static string[] PayingMembers(string typeName)
+        {
+            switch (typeName)
+            {
+                case PayingMods.BudgetEventType: return new[] { "CompletionTime:Double" };
+                case "Bureaucracy.CurrencyEvent": return new[] { "Name:String" };
+                case "Bureaucracy.ScienceEvent": return new[] { "ScienceSubject:String" };
+                case BureaucracyRetirementPatch.TypeName:
+                    return new[] { BureaucracyRetirementPatch.RetireMethod, BureaucracyRetirementPatch.CrewField };
+                default: return new string[0];
+            }
         }
 
         private static SupportedMod Mod(string name, string assembly, params SupportedModType[] types)

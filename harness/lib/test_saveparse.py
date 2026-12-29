@@ -1067,6 +1067,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # changes one DIFFICULTY flag and the reputation pool of career-pad-craft, so it
         # carries the same ParsekScenario node.
         "career-pad-craft-purchase": True,
+        # career-pad-craft-funding-mods (harness/tools/build_career_pad_craft_funding_mods.py) adds
+        # State Funding's settings and data to career-pad-craft and changes nothing else.
+        "career-pad-craft-funding-mods": True,
         "gs1-two-stage-pad": True,
         # coalescer-pad is gs1-two-stage-pad byte for byte except two parts' stage
         # assignments (harness/tools/build_coalescer_pad.py), so it carries the same
