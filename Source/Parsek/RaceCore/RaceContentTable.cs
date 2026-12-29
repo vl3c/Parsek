@@ -144,6 +144,9 @@ namespace Parsek
     /// </summary>
     internal sealed class RaceContentTable
     {
+        /// <summary>More than any planet pack has; a table can come from another player.</summary>
+        internal const int MaxPlanets = 1000;
+
         internal const string BaseSet = "base";
         /// <summary>The parts of the gameplay mods of a game. They count in it like the base game's.</summary>
         internal const string GameSet = "game";
@@ -309,7 +312,8 @@ namespace Parsek
                     int values;
                     return RaceWorldValues.PhysicsNames.TryGetValue(cells[0], out values) && TryAddWorld(World.Physics, cells, values);
                 case "world":
-                    return TryAddWorld(World.Planets, cells, RaceWorldValues.PlanetValues.Length);
+                    return cells[0].Length > 0 && World.Planets.Count < MaxPlanets
+                        && TryAddWorld(World.Planets, cells, RaceWorldValues.PlanetValues.Length);
                 case "place":
                     RacePlanetPlace place;
                     if (!ofGame || World.Places.ContainsKey(cells[0]) || !RacePlanetPlace.TryRead(cells.Skip(1).ToArray(), out place))

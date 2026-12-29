@@ -26,7 +26,7 @@ namespace Parsek
         };
 
         /// <summary>
-        /// By planet, the <see cref="RacePlanetPlace.Ground"/> of each one a mod reshaped or added. One that is not in it
+        /// By planet, the <see cref="RacePlanetPlace.Terrain"/> of each one a mod reshaped or added. One that is not in it
         /// has KSP's own.
         /// </summary>
         /// <param name="kopernicus">The first config of that name, the one Kopernicus reads; null without the mod.</param>

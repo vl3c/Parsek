@@ -29,7 +29,7 @@ namespace Parsek.Tests
         {
             seen.Bodies[name] = RaceContentTable.BodyValues(8, 1, 5, 5, 6, 5, recovery);
             world.Planets[name] = new[] { 280000, 0.3, 57906, air, 1, 0, orbit, 0.03, 9.4 };
-            world.Places[name] = new RacePlanetPlace { Parent = parent, Ground = ground };
+            world.Places[name] = new RacePlanetPlace { Parent = parent, Terrain = ground };
         }
 
         /// <summary>A sun, Kerbin and the Mun, a gas giant with two moons, one of them with air, and an Eeloo that is one more.</summary>
@@ -83,7 +83,7 @@ namespace Parsek.Tests
             Assert.True(RaceContentTables.TryGet(RaceContentTables.CurrentId, out shipped));
             foreach (string planet in RacePlanetPlace.Stock.Keys.Where(p => p != "Sun" && p != "Kerbin"))
             {
-                Add(seen, world, planet + "2", "Sun", 1, recovery[planet], shipped.World.Planets[planet][3], RacePlanetPlace.Stock[planet].Ground);
+                Add(seen, world, planet + "2", "Sun", 1, recovery[planet], shipped.World.Planets[planet][3], RacePlanetPlace.Stock[planet].Terrain);
                 string own = Text(LadderStandard1.Rows.Where(r => r.Id.StartsWith(planet + "/", StringComparison.Ordinal) && IsAStep(r)));
                 List<LadderMilestone> rows = LadderWorlds.Rows(Table(seen, world));
                 Assert.Equal(own, Text(rows).Replace(planet + "2/", planet + "/"));

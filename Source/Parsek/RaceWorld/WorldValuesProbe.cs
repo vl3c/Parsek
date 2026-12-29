@@ -75,9 +75,9 @@ namespace Parsek
             // Decompiled CelestialBody: rotationAngle = initialRotation + 360 * UT / rotationPeriod.
             var place = new RacePlanetPlace { StartRotation = body.initialRotation };
             if (body.pqsController == null)
-                place.Ground = RacePlanetPlace.NoGround;
+                place.Terrain = RacePlanetPlace.NoGround;
             else if (grounds.TryGetValue(GameplayFingerprint.Clean(body.bodyName), out ground))
-                place.Ground = ground;
+                place.Terrain = ground;
             if (orbit == null)
                 return place;
             place.Parent = GameplayFingerprint.Clean(body.referenceBody.bodyName);

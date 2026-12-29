@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace Parsek
@@ -27,9 +28,9 @@ namespace Parsek
         /// <summary>The numbers of its config, as KSP holds them: degrees, but for the mean anomaly, which is in radians.</summary>
         internal double Lan, ArgumentOfPeriapsis, MeanAnomaly, Epoch, StartRotation;
         /// <summary><see cref="StockGround"/>, <see cref="NoGround"/> or a hash of what shapes it (<see cref="PlanetGround"/>).</summary>
-        internal string Ground = StockGround;
+        internal string Terrain = StockGround;
 
-        internal bool HasGround => Ground != NoGround;
+        internal bool HasGround => Terrain != NoGround;
 
         private static RacePlanetPlace At(string parent, double lan, double argumentOfPeriapsis, double meanAnomaly, double startRotation,
             string ground = StockGround)
@@ -37,7 +38,7 @@ namespace Parsek
             return new RacePlanetPlace
             {
                 Parent = parent, Lan = lan, ArgumentOfPeriapsis = argumentOfPeriapsis, MeanAnomaly = meanAnomaly, StartRotation = startRotation,
-                Ground = ground,
+                Terrain = ground,
             };
         }
 
@@ -69,7 +70,9 @@ namespace Parsek
         /// <summary>A line of a game's table, behind the planet's name.</summary>
         internal string AsLine()
         {
-            return string.Join("|", Parent, RaceWorldValues.LineOf(new[] { Lan, ArgumentOfPeriapsis, MeanAnomaly, Epoch, StartRotation }), Ground);
+            return string.Join("|", Parent, RaceWorldValues.LineOf(new[] { Lan, ArgumentOfPeriapsis, MeanAnomaly }),
+                // Seven digits, enough for the others, are minutes off where a pack starts years after KSP does.
+                Epoch.ToString("R", CultureInfo.InvariantCulture), RaceWorldValues.LineOf(new[] { StartRotation }), Terrain);
         }
 
         internal static bool TryRead(string[] cells, out RacePlanetPlace place)
@@ -104,11 +107,11 @@ namespace Parsek
             }
             if (!(Math.Abs(here.Epoch - inGame.Epoch) <= EpochToleranceSeconds))
                 yield return new[] { "epoch", RaceSetupText.Value(here.Epoch), RaceSetupText.Value(inGame.Epoch) };
-            if (here.Ground != inGame.Ground)
+            if (here.Terrain != inGame.Terrain)
                 yield return new[] { "ground", GroundWords(here), here.IsReshaped && inGame.IsReshaped ? "changed another way" : GroundWords(inGame) };
         }
 
-        private bool IsReshaped => Ground != StockGround && HasGround;
+        private bool IsReshaped => Terrain != StockGround && HasGround;
 
         private static string GroundWords(RacePlanetPlace place)
         {

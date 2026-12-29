@@ -1804,7 +1804,9 @@ orbit are others when one is a quarter of the way ahead. And it has a ground: Pa
 configs what moves the ground up or down and keeps a hash of it. Colors, clouds, trees and rocks are not in it, so a
 visual mod for the same planets keeps nobody out. A table from a game with mods has a `place` line for each planet; the shipped table has none
 and means KSP's own 17 places. **Known limits:** what is hidden in a height map picture is not read, only its name; a mod
-that changes the ground by code of its own, not by Kopernicus' configs, is not seen.
+that changes the ground by code of its own, not by Kopernicus' configs, is not seen. A visual mod that takes a planet's whole `LandControl`
+away counts as another ground, since that can lift it. A planet whose pack gives it another name after the start (Kopernicus' `cbNameLater`)
+has rows, but gives no points: KSP records its milestones under the first name (todo MP-PLANET-MODS). Outer Planets Mod does not do it.
 
 **Play without scoring.** What a difference does, one of the gameplay mods included, is the creator's choice on
 the page of the mods: "Only players with exactly these mods can play" (Off, chosen at first; owner,
@@ -3745,7 +3747,7 @@ and progression rules have their own known limits, each a candidate for later ha
   shows the mod (7.2, 7.12). One more of a kind the part has is a change;
 - the drag shape of a part is not compared: KSP keeps it in a file it writes itself
   (`PartDatabase.cfg`), different with ReStock's models, and a player can edit it there;
-- of a planet the terrain, the oceans and the shape of its air above sea level are not compared;
+- of a planet the oceans, the shape of its air above sea level and what is inside a height map picture are not compared (7.2);
 - a slider of the debug menu's physics screen moved while no flight is recorded is seen at the start of the next
   recording or at the next load; moved during a flight, within a second (7.12);
 - a player with ReStock builds with slightly other attach points and a few more side-mounted engines

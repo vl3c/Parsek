@@ -51,11 +51,11 @@ namespace Parsek.Tests
             Assert.Equal("first rotation,0,230", Differences(p => p.StartRotation = 0));
             Assert.StartsWith("place on its orbit,", Differences(p => p.MeanAnomaly = 1.2));
             Assert.Equal("epoch,100,0", Differences(p => p.Epoch = 100));
-            Assert.Equal("ground,changed by a mod,KSP's own", Differences(p => p.Ground = "0123456789abcdef"));
-            Assert.Equal("ground,none,KSP's own", Differences(p => p.Ground = RacePlanetPlace.NoGround));
+            Assert.Equal("ground,changed by a mod,KSP's own", Differences(p => p.Terrain = "0123456789abcdef"));
+            Assert.Equal("ground,none,KSP's own", Differences(p => p.Terrain = RacePlanetPlace.NoGround));
             RacePlanetPlace one = Copy("Mun"), other = Copy("Mun");
-            one.Ground = "0123456789abcdef";
-            other.Ground = "fedcba9876543210";
+            one.Terrain = "0123456789abcdef";
+            other.Terrain = "fedcba9876543210";
             Assert.Equal("ground,changed by a mod,changed another way", string.Join(",", RacePlanetPlace.Differences(one, other).Single()));
         }
 
@@ -66,6 +66,10 @@ namespace Parsek.Tests
             Assert.Equal("", Differences(p => p.Lan += 360.05));
             Assert.Equal("", Differences(p => p.MeanAnomaly -= 2 * Math.PI - 0.001));
             Assert.Equal("", Differences(p => p.Epoch = 0.5));
+            // A pack that starts years later: the game's file has the second.
+            RacePlanetPlace read, late = new RacePlanetPlace { Parent = "Sun", Epoch = 31542641.784 };
+            Assert.True(RacePlanetPlace.TryRead(late.AsLine().Split('|'), out read));
+            Assert.Empty(RacePlanetPlace.Differences(late, read));
             Assert.NotEqual("", Differences(p => p.Lan = double.NaN));
         }
 

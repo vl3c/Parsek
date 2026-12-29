@@ -4150,6 +4150,8 @@ the game was made on, and who has others cannot join or load. Added planets give
 
 - **Refused still:** a pack that changes Kerbin (a rescale), KSCSwitcher.
 - **Not seen:** a height map whose picture was changed under the same name; a mod that shapes the ground by code of its own.
+- **Open:** a planet renamed by Kopernicus' `cbNameLater` gives no points. The ladder names it by `bodyName`, the recorder by the object's name
+  (`GameStateRecorder.QualifyMilestoneId`). Found by the review of PR 4113, by reading.
 - **A game made before with planets of a mod** cannot exist: Kopernicus was refused.
 - Owed: the flights of RACE-62 (new), RACE-16 (moved to `modded-rescale`) and RACE-9 (KSP's own 17 places against a running game). Other packs
   than Outer Planets Mod are not tried.
