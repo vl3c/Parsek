@@ -21,6 +21,32 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~DOCKING-PORT-TURNS: ships turned at a docking port stayed unturned on the replay~~ [owner request 2026-12-28: "make sure we correctly record the stock docking port rotation"; ghosts, medium; DONE 2026-12-28, lanes PP-119 and NCF-4 green]
+
+- KSP 1.12 turns two docked ships against each other at the port (`ModuleDockingNode`: Rotation Locked off, then the angle). It moves the parts, never a servo, so no recorder saw it: the replay kept the ships as they stood when that recording began.
+- Built: the active and the background recorder read the angle on the parts themselves while a port says it turns, and write it as servo events under module numbers no servo has; the ghost turns the part and everything beyond it, and the rings of the ports. What counts as a turn, the numbers and the replay: `docs/dev/dock-undock-recording-structure.md` 2.3.
+- A visit that only turned a port is an action, like a servo's motion: the visit is kept. Settling after a dock is not one.
+- Older recordings do not turn: the angle is not in them.
+- Found by the first flight (`2026-12-28_1910`, 1 of 3 cells passed): with KSPCommunityFixes, the bug-fix mod our test installs carry, a turn at the port of the station's side was recorded whole but never ended, because that mod leaves the port's `IsRotating` on. Fixed: the end is read from the port's angle, and a ring's from the ring.
+- Lane PP-119 (`2026-12-28_2007`, 3 of 3), and NCF-4 without KSPCommunityFixes (`2026-12-28_2143`, 3 of 3): a turn at either port, an undock in the middle of a turn, a loop's next pass, and both recorders. The unit tests are `JointTurnTests`.
+
+---
+
+## DOCK-ROTATE-TURNS: the mod Dock Rotate's turns and welds on replays [owner go 2026-12-28; mod support, medium; BUILT 2026-12-28, lane PP-120 green (`2026-12-28_2148`, 4 of 4); a small rest OPEN]
+
+- What is supported and why: `docs/dev/mod-compatibility-notes.md`, "Dock Rotate". Same events and ghost code as DOCKING-PORT-TURNS.
+- OPEN, small: after a weld the replay shows the two ports gone and a gap where they were, until the next recording of that ship begins. The mod slides the parts together over 4 s; the recorder does not write that slide.
+
+---
+
+## TURNED-PORT-VISITS: a looped ship or supply ship docks where the port was, not where it has been turned to since [FOUND 2026-12-28 by reading the code, not seen; loops and routes, visual, low; OPEN]
+
+- Near a station the visitor is drawn relative to the station as one body (`route-and-loop-rules.md`, "Near a station the ghost is drawn relative to it"), and a station counts as moved by its orbit alone. So when the player turns the part of the station that carries the port after the recorded flight, by KSP's port rotation, Dock Rotate or any servo, the visitor still comes to the port's old place and hangs there beside it.
+- The design. A supply route always docks with the real station, "on its port up to the undock", so its ship belongs on the port as it stands now. A loop docks with the real station while that is where the recording left it, else with a ghost of it; a station with a turned port has not left its orbit, so the loop meets the real one, and its ship belongs on the port too. Deliveries, timing and holds are right in both.
+- Direction: draw the docked time, and the last metres before and after it, relative to the port's part instead of the station's root. The rule is written; nothing for the owner to decide, but a route or loop change goes on the simulator first.
+
+---
+
 ## ~~KERBALLOONS-SUPPORT: a KerBalloons balloon stays folded on a replay while the real one lifted the ship~~ [owner go 2026-12-28, "i want the baloons, they're cool"; mod support; DONE 2026-12-28, flown in BLN-1 and PP-105]
 
 - KerBalloons Continued 0.6.0.1 (github.com/linuxgurugamer/KerballoonsReinflated, MIT). Its one balloon part has a module of its own, `ModuleKerBalloon`, that scales and turns three objects of the model every physics frame. Parsek knew nothing of it, so a replayed ship rose with a folded balloon.
@@ -313,6 +339,20 @@ Flights recorded before it stay without cables. Needs the mod in a test install 
 - Unity's manual does not say that a volume set after `PlayOneShot` counts for the clip under way. It does: H30 measures it (`OneShotUnderWay_FollowsTheVolumeSetAfterIt`: the output falls to 0.25 of what it was at volume 0.25).
 - Not checked: whether stock's water splash effect, which a ghost also uses, brings a sound of its own. `FXMonger` plays none for it.
 - The setting's texts named RCS, decouplers and "events", which make no sound on a ghost (RCS sound is left out in `TryBuildAudioFX`; no decouple sound by owner ruling 2026-11-28). They now say engines and explosions.
+
+---
+
+## ~~ORBIT-DECAY-MODS-MOVE-REPLAYS: mods that lower orbits lower replays on the map too, and remove them~~ [FILED 2026-12-28 by reading, owner go the same day ("yes to all, each one separate"); mod support, small; DONE 2026-12-28, lane PP-134 green]
+
+- Space Weather and Atmospheric Orbital Decay and Orbital Decay - Next take every orbiting vessel for a ship, so a replay's marker sank and the first of them removed it. What each mod does: `mod-compatibility-notes.md`, "Orbit decay and station keeping mods".
+- **Fix:** `OrbitModFence.Gates` answers "not a ship" for markers and the far watch camera in each mod's own check, and `GhostVesselDiePatch` refuses any `Vessel.Die()` on them that is not Parsek's.
+- Proven by lane PP-134 with Space Weather and Atmospheric Orbital Decay 3.1.0 (`2026-12-28_2322`). The hooks for Orbital Keeper and Orbital Decay - Next are not flown.
+
+---
+
+## FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT: a mod that lowers the ship you fly during time warp is not seen on the replay until the warp ends [FILED 2026-12-28 by reading; replays with orbit decay mods, low]
+
+- `FlightRecorder` keeps the orbit from the moment the ship went on rails until it comes off them or changes its body. The ship then steps to its real place. The end orbit is right. A ship you do not fly has had the check since ~~UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT~~ (`BackgroundRecorder.MovedOrbit.cs`).
 
 ---
 
@@ -1300,6 +1340,16 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Fix: `CareerLoopSweepTests.Load` runs the same pass. It also cuts recordings in two (three cuts in that save), and a second half has a new id at every load and its ship from the first half. So the craft files are read before the pass, `--dry` takes samples and expectations from one load, a run is compared with the save it left behind, and `make_loop_lane.py` refuses a watch on a recording the save does not hold.
 - Also: a flight whose recording ends in the space of its last planet was read as one that passes that planet, by the way out of its predicted orbit, and its corner on the way in as "not measured" (`LoopCheck.Rules.cs`, `Edges`). It passes nothing there and is held to the rule for a way in.
 - Tests: `GhostExpectationsTests.OnAnOrbit_TheExpectedPlace_IsJoinedToThePointsBesideIt`, `TheDrySamples_OfASaveTheLoadCutsAnew_AreTheRecordingsTheExpectationsName`; `test_looplanes.py`.
+
+---
+
+## ~~LOOP-LANE-REFUSED-AT-THE-END-OF-A-PASS: no lane could be written for three of the 56 career missions~~ [FOUND 2026-12-29 writing the lanes of the other career missions; test tooling, no fault of the game; FIXED 2026-12-29]
+
+- `make_loop_lane.py --estimate` does not run the dry check, so the plan counted missions 6, 28 and 54 and nobody saw that their lanes were refused.
+- 6: the 1x stretch of the landing ended 0.04 s before the pass, and both waits were written with the same tenth of a second. A stretch shorter than a tenth gets no wait now.
+- 28: it lands 1.2 s before the last wait of the pass, which is written up to 0.05 s early. The dry check allows for a tenth.
+- 54: a ship's recording ends 9.8 s after it touches down while another ship of the flight goes on, and the watch left it 1.7 s after the landing. It stays 3 s after a landing or a dock now, and still leaves at least 3 s before the recording ends.
+- All 56 missions have a lane in both plans; only those of 6 and 54 changed. Tests: `test_looplanes.py`.
 
 ---
 

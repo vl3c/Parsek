@@ -153,7 +153,7 @@ class StockTreeProfileTests(unittest.TestCase):
 
 
 class StockNoFixesProfileTests(unittest.TestCase):
-    """stock-nofixes (todo NEXT-TESTS-TO-BUILD-2026-11-11, lanes NCF-1 to NCF-3) carries only
+    """stock-nofixes (todo NEXT-TESTS-TO-BUILD-2026-11-11, lanes NCF-1 to NCF-4) carries only
     what Parsek needs and the test stack, so a build that works only beside KSPCommunityFixes
     reds on it. Every other key is stock-minimal's."""
 
@@ -298,7 +298,7 @@ class ModdedFerramProfileTests(unittest.TestCase):
 
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
-    PP-100, PP-101, PP-105, PP-126, SCN-1, TRJ-1, KER-1, EVS-1, BLN-1) is modded-restock
+    PP-100, PP-101, PP-105, PP-120, PP-126, SCN-1, TRJ-1, KER-1, EVS-1, BLN-1) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
@@ -310,7 +310,8 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "ircanadarm", "irkinematics",
              "hullcamvds", "trajectories", "cameratools", "kerbalengineer",
              "easyvesselswitch",
-             "impact", "shabby", "conformaldecals", "flexibledocking", "kerballoons"]
+             "impact", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
+             "kerballoons"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -660,7 +661,8 @@ class ModdedSitesProfileTests(unittest.TestCase):
 
 class ModdedTerrainProfileTests(unittest.TestCase):
     """modded-terrain (todo BURSTPQS-SUPPORT, lanes BPQ-1 and BPQ-2) is stock-minimal plus EXACTLY
-    BurstPQS and what it needs: four pinned mods and the dev install's ModularFlightIntegrator."""
+    BurstPQS and what it needs (four pinned mods and the dev install's ModularFlightIntegrator) and
+    the orbit decay mod of lane PP-134."""
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -669,7 +671,8 @@ class ModdedTerrainProfileTests(unittest.TestCase):
     def test_it_adds_exactly_burstpqs_and_its_dependencies_to_stock_minimal(self):
         sm, mt = self._load("stock-minimal.toml"), self._load("modded-terrain.toml")
         self.assertEqual(["burstpqs", "kspburst", "kspburstcompiler", "kopernicus",
-                          "ksptextureloader"], [o.get("pin") for o in mt["optionalMods"]])
+                          "ksptextureloader", "spaceweatherdecay"],
+                         [o.get("pin") for o in mt["optionalMods"]])
         self.assertTrue(all(o["required"] for o in mt["optionalMods"]))
         self.assertEqual(sm["devSourcedMods"] + ["ModularFlightIntegrator"], mt["devSourcedMods"])
         self.assertEqual("modded-terrain", mt["name"])

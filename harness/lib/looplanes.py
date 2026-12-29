@@ -26,6 +26,8 @@ JOIN_SECONDS = 15.0               # a shorter coast than this between two stops 
 # A rewatch counts five real seconds down to its end and leaves by itself then, and a stop that comes later is refused; a far watch holds
 # for some seconds after the end. A wait comes back 0.2 s early and the stop is read 0.1 to 0.3 s after that (CLG-1, CLG-3, CLG-4).
 REWATCH_ENDS, WATCH_ENDS = 1.5, 0.5
+SEEN_AFTER = 3.0                  # a landing or a dock stays in view this long after it, so a ship is not left earlier
+TENTH = 0.1                       # waits are written in tenths of a second: what is shorter than one is no wait of its own
 SHOT_ROOM = 2.0                   # a picture in the last window of a pass is taken this long before it is over
 LEAVE_BEFORE = 3.0                # a ship that ends while others fly on is left this long before
 RATES = (5, 10, 50, 100, 1000, 10000, 100000)
@@ -273,7 +275,7 @@ def pass_steps(mission, base, short, tag, launch=None, style=WARPED, tree=""):
     if style.middles:
         wins = _with_middles(wins, jumps)
     for i, w in enumerate(wins):
-        if w.b <= now:
+        if w.b - now < TENTH:
             continue
         rec = None
         if w.events:
@@ -317,7 +319,8 @@ def pass_steps(mission, base, short, tag, launch=None, style=WARPED, tree=""):
         # Where the watched ship ends and others fly on, the watch goes to one of them before it is over.
         over = next((e for e in w.events if loop and e.kind == "End" and e.ship == watch.on.id and now + LEAVE_BEFORE + SETTLE < e.at < w.b), None)
         if over:
-            slowly(over.at - LEAVE_BEFORE - SETTLE)
+            met = max([e.last for e in w.events if e.kind in MEETS and e.ship == over.ship and e.last < over.at] or [0.0])
+            slowly(min(max(over.at - LEAVE_BEFORE - SETTLE, met + SEEN_AFTER + TENTH), over.at - LEAVE_BEFORE))
             on = watch.after_jump(over.rut - LEAVE_BEFORE, over.rut + 2.0)
             if on:
                 steps += to_ship(on)
@@ -510,7 +513,7 @@ def uncovered(lane):
             stop = one.mission.length(launch) - ends(launch)
             for e in taken(one.mission.pass_events(launch), style):
                 for at in {e.at, e.last}:
-                    if e.kind in MEETS and not all(any(a <= t <= b for a, b in seen) for t in (max(at - 3.0, 2.0), min(at - 0.5, stop), min(at + 3.0, stop))):
+                    if e.kind in MEETS and not all(any(a <= t <= b + TENTH for a, b in seen) for t in (max(at - 3.0, 2.0), min(at - 0.5, stop), min(at + SEEN_AFTER, stop))):
                         said.append("%s: %s %s at %.1f is not watched" % (name, e.kind, e.body or "", at))
                     if at >= stop - 1.0 or any(a <= max(at - 4.0, 2.0) and (at + 4.0 <= b or b >= stop - 0.1) for a, b in slow):
                         continue

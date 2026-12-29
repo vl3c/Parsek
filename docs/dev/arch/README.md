@@ -850,23 +850,23 @@ for instructions, and the leaks of the headless ones (`*`):
 | LogIO | 338 | 7% | 3% | 4% | 12,443 | 12% | 7% |  |
 | Trajectory * | 441 | 15% | 12% | 3% | 30,052 | 18% | 8% | 87 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,747 | 25% | 0% | 5 |
-| Missions * | 3,821 | 12% | 2% | 11% | 303,507 | 28% | 2% | 211 |
+| Missions * | 3,828 | 12% | 2% | 11% | 304,454 | 28% | 2% | 212 |
 | Reaim * | 1,510 | 9% | 3% | 6% | 99,031 | 29% | 9% | 98 |
 | GameActions | 3,098 | 21% | 10% | 11% | 214,920 | 31% | 16% |  |
 | SwitchIntent | 100 | 24% | 5% | 19% | 9,745 | 32% | 1% |  |
-| Recording | 5,127 | 22% | 14% | 8% | 392,860 | 33% | 19% |  |
+| Recording | 5,185 | 22% | 14% | 8% | 395,543 | 33% | 20% |  |
 | MapRender | 888 | 16% | 7% | 9% | 37,838 | 34% | 19% |  |
 | Rewind | 1,514 | 21% | 8% | 13% | 130,236 | 35% | 11% |  |
-| Logistics | 1,968 | 21% | 6% | 15% | 174,407 | 35% | 9% |  |
+| Logistics | 1,968 | 21% | 6% | 15% | 174,434 | 35% | 9% |  |
 | Crew | 514 | 24% | 17% | 7% | 39,031 | 37% | 21% |  |
 | Rendering | 220 | 24% | 15% | 9% | 17,634 | 44% | 20% |  |
 | Display | 400 | 24% | 18% | 6% | 35,372 | 48% | 42% |  |
-| Ghost | 6,064 | 34% | 23% | 11% | 452,324 | 56% | 43% |  |
 | UI | 2,589 | 36% | 23% | 13% | 144,024 | 56% | 39% |  |
-| Controllers | 5,913 | 43% | 28% | 14% | 434,472 | 63% | 46% |  |
+| Ghost | 6,084 | 34% | 23% | 11% | 453,831 | 56% | 43% |  |
+| Controllers | 5,913 | 43% | 28% | 14% | 434,595 | 63% | 46% |  |
 | Config | 124 | 36% | 16% | 20% | 4,032 | 66% | 13% |  |
-| Patches | 1,550 | 64% | 46% | 18% | 65,885 | 78% | 63% |  |
-At the pin: 415 leaks in 201 methods, 143 seam calls.
+| Patches | 1,578 | 64% | 46% | 19% | 66,648 | 78% | 62% |  |
+At the pin: 416 leaks in 202 methods, 144 seam calls.
 The live things leaked to most: `CelestialBody` 86, `Orbit` 69, `UnityEngine.Object` 61, `Vessel` 25, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `Planetarium` 6.
 
 **What is declared, and why.** The choice reads each module's description
