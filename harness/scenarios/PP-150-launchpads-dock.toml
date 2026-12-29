@@ -3,7 +3,10 @@ id = "PP-150-launchpads-dock"
 # =====================================================================================
 # PP-150: A SHIP BUILT AT AN EXTRAPLANETARY LAUNCHPADS DOCK IS RECORDED WITH ITS BASE.
 # AUTHORED 2026-12-28 (todo USI-KONSTRUCTION-AND-MKS; docs/dev/mod-compatibility-notes.md
-# "Umbra Space Industries"). NEVER FLOWN.
+# "Umbra Space Industries").
+#
+# FIRST FLIGHT 2026-12-29: PARSEK-FAIL(log-contract), the cell green: the check asked for a stop line
+# that is not due (recordingEndsInBackground below). No flight since.
 #
 # THE HOST. PP-147's save and install, `modded-usi`, with the one-part
 # `Settings Probe` in its VAB folder (shared-ships.toml). Extraplanetary Launchpads there is our own
@@ -21,7 +24,7 @@ id = "PP-150-launchpads-dock"
 # total. 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-28, NEVER FLOWN (todo USI-KONSTRUCTION-AND-MKS). On eva2-lko-crewed with Extraplanetary Launchpads, a base in orbit builds a craft at its dock: joining the dock starts no flight, and the ship let go is recorded in one tree with the base."
+description = "AUTHORED 2026-12-28, first flight red 2026-12-29, not flown since (todo USI-KONSTRUCTION-AND-MKS). On eva2-lko-crewed with Extraplanetary Launchpads, a base in orbit builds a craft at its dock: joining the dock starts no flight, and the ship let go is recorded in one tree with the base."
 instanceProfile = "modded-usi"
 tags = ["PP-150", "extraplanetary-launchpads", "shipyard", "modded-usi", "recording", "ingame-batch", "kerbin", "sandbox"]
 
@@ -50,6 +53,10 @@ D14 = ["kerbin", "sandbox", "scene-flight"]
 
 [expectations]
 allowedAnomalies = []
+# The base is being recorded when the ship is let go and takes the focus: its recorder goes to the
+# background, the ship goes on as the tree's other background member, and the cell drops the flight.
+# Nothing is stopped, so no stop line is due (FW-16's case). REC-003 only.
+recordingEndsInBackground = true
 
 [expectations.recordings]
 # Zero: the recordings the cells make are dropped at their end.
@@ -57,7 +64,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  # Never flown: the total is exact, the split is not pinned until the first green flight.
+  # Not green yet: the total is exact, the split is not pinned until the first green flight.
   "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LaunchpadsDock scene=FLIGHT",
   # The cell must pass, so a skip is red.
   "PASSED: ShipyardBuildInGameTests\\.ACraftBuiltAtADockIsNoLaunchUntilItIsLetGo ",

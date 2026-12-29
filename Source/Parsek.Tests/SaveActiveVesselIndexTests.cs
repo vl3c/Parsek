@@ -281,6 +281,9 @@ namespace Parsek.Tests
             Assert.True(sig >= 0, "OnVesselSwitchingToUnloaded not found");
             string body = SourceScanText.BraceMatchedBlock(prepared, prepared.IndexOf('{', sig));
             Assert.Contains("GhostMapPresence.RemoveAllGhostVesselsBeforeFarSwitch(to)", body);
+            // A ship built by a base that is being recorded: the base leaves the focus before the save.
+            Assert.Contains("if (Patches.KonstructionShipyardPatch.NoteBeforeStockSaves(to))", body);
+            Assert.Contains("LeaveRecordedShipyardBeforeStockSaves(to)", body);
         }
 
         private static string ReadSource(string relative)

@@ -93,6 +93,24 @@ namespace Parsek.Tests
             Assert.Equal(0f, ModPartModulePoll.CheckClipLevel(7, 0, "tank", 0f, levels, 2.0, ModClipEvents.FillStep)?.value);
         }
 
+        // catches: a quick fill that the replay draws over the clip's own 42 seconds (PP-148's first flight).
+        [Theory]
+        [InlineData(0.05f)]
+        [InlineData(0.6f)]
+        public void TheReplayStandsAtTheFillASecondLater_WhateverTheStep(float level)
+        {
+            var c = new ModClipGhostInfo
+            {
+                kind = ModClipKind.Held, followsFill = true, partPersistentId = 7, seconds = 41.63, returnSeconds = 41.63,
+            };
+            GhostPlaybackLogic.SetModClipLevel(c, level, 100.0, snap: false);
+            Assert.Equal(level / 2.0, GhostPlaybackLogic.ModClipPositionAt(c, 100.5), 5);
+            Assert.Equal(level, GhostPlaybackLogic.ModClipPositionAt(c, 101.0), 5);
+            GhostPlaybackLogic.SetModClipLevel(c, 0f, 200.0, snap: false);
+            Assert.Equal(level / 2.0, GhostPlaybackLogic.ModClipPositionAt(c, 200.5), 5);
+            Assert.Equal(0.0, GhostPlaybackLogic.ModClipPositionAt(c, 201.0), 5);
+        }
+
         [Fact]
         public void TheSnapshotTankStandsAtItsSavedFill()
         {

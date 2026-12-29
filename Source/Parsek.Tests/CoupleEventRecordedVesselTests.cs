@@ -249,6 +249,44 @@ namespace Parsek.Tests
             // is what proves the switch and the couple together (`Tree merge created: type=Dock`).
         }
 
+        // ---------------------------------------------------------------
+        // A Konstruction shipyard's ship gets the focus before it is loaded: stock saves, then reloads
+        // the flight scene (todo USI-KONSTRUCTION-AND-MKS, lane PP-149's first flight).
+        // ---------------------------------------------------------------
+
+        // catches: the save holds the base as the flown vessel, and the reload waits for it and hangs.
+        [UnityEntryFact]
+        public void ARecordedBaseThatBuiltAShip_GoesToTheBackgroundBeforeStockSaves()
+        {
+            ParsekFlight host = RecordingTugHost();
+            RecordingTree tree = host.activeTree;
+
+            host.LeaveRecordedShipyardBeforeStockSaves(Vessel(KerbalPid + 100u, true, null));
+
+            Assert.Null(host.recorder);
+            Assert.Null(tree.ActiveRecordingId);
+            Assert.Equal("tug", tree.BackgroundMap[TugPid]);
+            Assert.Null(tree.Recordings["tug"].TerminalStateValue);
+            Assert.Contains(logLines, l => l.Contains("[INFO][Shipyard]")
+                && l.Contains("The base's recording goes on in the background: rec=tug"));
+            // What the save then holds is what the reload resumes around the new ship.
+            Assert.Equal(ParsekScenario.LimboDispatchOutcome.VesselSwitchRestore,
+                ParsekScenario.ClassifyLimboDispatch(false, PendingTreeState.LimboVesselSwitch));
+        }
+
+        [UnityEntryFact]
+        public void ABaseWhoseDockIsStillBeingWritten_KeepsTheFlownRecording()
+        {
+            ParsekFlight host = RecordingTugHost();
+            host.pendingTreeDockMerge = true;
+
+            host.LeaveRecordedShipyardBeforeStockSaves(Vessel(KerbalPid + 100u, true, null));
+
+            Assert.NotNull(host.recorder);
+            Assert.Equal("tug", host.activeTree.ActiveRecordingId);
+            Assert.Contains(logLines, l => l.Contains("[WARN][Shipyard]") && l.Contains("stays the flown one"));
+        }
+
         [Fact]
         public void ClawPatch_NamesTheAbsorbedSideFromTheDockerSide()
         {

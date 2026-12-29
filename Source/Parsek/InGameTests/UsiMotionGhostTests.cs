@@ -120,6 +120,7 @@ namespace Parsek.InGameTests
             for (int i = 0; i < config.Length; i += 10)
             {
                 Transform t = GhostVisualBuilder.FindTransformRecursive(model, config[i]);
+                if (t == null) continue; // CompareArm
                 if (turns) t.Rotate(WayOf(config, i, value));
                 else t.Translate(WayOf(config, i, value), Space.Self);
             }
@@ -130,17 +131,24 @@ namespace Parsek.InGameTests
             RoboticGhostInfo info = null;
             state.roboticInfos?.TryGetValue(FlightRecorder.EncodeEngineKey(PartPid, ordinal), out info);
             string[] config = Config(servo);
-            if (info?.konstructionServo == null) return $"no servo {ordinal} on the ghost";
-            if (info.konstructionServo.ways.Count != config.Length / 10)
-                return $"servo {ordinal} moves {info.konstructionServo.ways.Count} of {config.Length / 10} transforms";
+            // The mod's gripper names two joints of the claw that its own model does not have: nothing moves
+            // there, in the game or on the ghost.
+            var joints = new List<(string name, Transform real)>();
             for (int i = 0; i < config.Length; i += 10)
             {
                 Transform real = GhostVisualBuilder.FindTransformRecursive(twin, config[i]);
-                Transform shown = info.konstructionServo.moved[i / 10].t;
+                if (real != null) joints.Add((config[i], real));
+            }
+            int drawn = info?.konstructionServo?.ways.Count ?? 0;
+            if (drawn != joints.Count) return $"servo {ordinal} moves {drawn} of {joints.Count} transforms";
+            for (int i = 0; i < joints.Count; i++)
+            {
+                Transform real = joints[i].real;
+                Transform shown = info.konstructionServo.moved[i].t;
                 float off = (real.localPosition - shown.localPosition).magnitude;
                 float turned = Quaternion.Angle(real.localRotation, shown.localRotation);
                 if (off > Metres || turned > Degrees)
-                    return string.Format(Ic, "{0}: '{1}' of servo {2} off {3:F4} by {4:F2} deg", when, config[i], ordinal, off, turned);
+                    return string.Format(Ic, "{0}: '{1}' of servo {2} off {3:F4} by {4:F2} deg", when, joints[i].name, ordinal, off, turned);
             }
             return null;
         }

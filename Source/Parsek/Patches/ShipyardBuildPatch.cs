@@ -99,17 +99,16 @@ namespace Parsek.Patches
 
         static void Finalizer() => building = null;
 
-        internal static void NoteBeforeStockSaves(Vessel ship)
-        {
-            if (building != null) NoteBuild(ship);
-        }
+        /// <summary>True when the focus goes to the ship of a build under way.</summary>
+        internal static bool NoteBeforeStockSaves(Vessel ship) => building != null && NoteBuild(ship);
 
-        private static void NoteBuild(Vessel ship)
+        private static bool NoteBuild(Vessel ship)
         {
             Vessel yard = building;
             building = null;
-            if (ParsekGameModeGate.CheckInert("KonstructionShipyardPatch.NoteBuild")) return; // S9 game-mode gate
+            if (ParsekGameModeGate.CheckInert("KonstructionShipyardPatch.NoteBuild")) return false; // S9 game-mode gate
             ShipyardMods.Note(ship, yard, "Konstruction");
+            return true;
         }
     }
 

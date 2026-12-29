@@ -3,7 +3,11 @@ id = "PP-147-konstruction-weld"
 # =====================================================================================
 # PP-147: TWO DOCKED SHIPS WELDED BY KONSTRUCTION STAY WHOLE IN A RECORDING AND ON ITS REPLAY.
 # AUTHORED 2026-12-28 (todo KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP; docs/dev/mod-compatibility-notes.md
-# "Umbra Space Industries"). NEVER FLOWN.
+# "Umbra Space Industries").
+#
+# FIRST FLIGHT 2026-12-29: PARSEK-FAIL(results), a fault of the test: at the loop's next pass it left
+# out ReactivateGhostPartHierarchyForLoopRewind, with which the engine brings hidden parts back, so a
+# docking port stayed hidden. Cell 1 does the engine's steps now. No flight since.
 #
 # THE HOST. PP-120's save, on `modded-usi`, which pins the mod (112.0.1).
 #
@@ -20,7 +24,7 @@ id = "PP-147-konstruction-weld"
 # operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-28, NEVER FLOWN (todo KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP). On eva2-lko-crewed with Konstruction, two docked ships welded at their construction ports stand on the replay as the real ones do before and after the weld, and a weld on the recorded ship and one in the background are recorded without a separation."
+description = "AUTHORED 2026-12-28, first flight red 2026-12-29, not flown since (todo KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP). On eva2-lko-crewed with Konstruction, two docked ships welded at their construction ports stand on the replay as the real ones do before and after the weld, and a weld on the recorded ship and one in the background are recorded without a separation."
 instanceProfile = "modded-usi"
 tags = ["PP-147", "konstruction", "docking", "modded-usi", "ghost-visual", "ingame-batch", "kerbin", "sandbox"]
 
@@ -58,7 +62,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  # Never flown: the total is exact, the split is not pinned until the first green flight.
+  # Not green yet: the total is exact, the split is not pinned until the first green flight.
   "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=KonstructionWeld scene=FLIGHT",
   # Each cell must pass, so a skip is red.
   "PASSED: KonstructionWeldTests\\.WeldedShipsAndTheirGhostMatch ",

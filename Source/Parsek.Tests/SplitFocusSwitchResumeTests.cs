@@ -158,7 +158,10 @@ namespace Parsek.Tests
         public void EveryFocusHandOffEmitsThePendingSplitBeforeTheFlush()
         {
             string onSwitch = PreparedMethodBody(FlightPath, "void OnVesselSwitchComplete(Vessel newVessel)");
-            AssertEmitsBeforeEachFlush(onSwitch, "OnVesselSwitchComplete", expectedFlushes: 2);
+            AssertEmitsBeforeEachFlush(onSwitch, "OnVesselSwitchComplete", expectedFlushes: 1);
+            IndexOrFail(onSwitch, "MoveLiveRecorderToBackground(");
+            string move = PreparedMethodBody(FlightPath, "private void MoveLiveRecorderToBackground(");
+            AssertEmitsBeforeEachFlush(move, "MoveLiveRecorderToBackground", expectedFlushes: 1);
 
             string bgFlush = PreparedMethodBody(FlightPath, "private void HandleTreeBackgroundFlush()");
             AssertEmitsBeforeEachFlush(bgFlush, "HandleTreeBackgroundFlush", expectedFlushes: 1);

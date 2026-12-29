@@ -689,7 +689,11 @@ the ship alone has not.
 
 Konstruction's ship is not loaded yet, so stock's `FlightGlobals.setActiveVessel` saves the game and
 reloads the flight scene (decompiled KSP 1.12.5). The build is noted before that save, on
-`onVesselSwitchingToUnloaded`, so a game quit right after the build still has the note. A craft finished at a
+`onVesselSwitchingToUnloaded`, so a game quit right after the build still has the note. A base that is being
+recorded goes to the background before that save too (`LeaveRecordedShipyardBeforeStockSaves`), as on a
+switch to a ship in sight: the reload resumes the flight the save holds, and with the base still its flown
+vessel it would wait for the base to come back. So the flight goes on around the new ship, and the base's
+recording goes on in it. A craft finished at a
 dock of Extraplanetary Launchpads stands free for a few frames and then couples to the dock: that is
 no launch and no ship yet; the undock that lets it go makes the ship.
 

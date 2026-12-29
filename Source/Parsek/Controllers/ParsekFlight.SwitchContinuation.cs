@@ -54,7 +54,60 @@ namespace Parsek
         internal void OnVesselSwitchingToUnloaded(Vessel from, Vessel to)
         {
             GhostMapPresence.RemoveAllGhostVesselsBeforeFarSwitch(to);
-            Patches.KonstructionShipyardPatch.NoteBeforeStockSaves(to);
+            if (Patches.KonstructionShipyardPatch.NoteBeforeStockSaves(to))
+                LeaveRecordedShipyardBeforeStockSaves(to);
+        }
+
+        /// <summary>
+        /// The base that just built a ship is being recorded, and stock saves and reloads the scene to
+        /// give the ship the focus. The reload resumes the tree that save holds, and with the base still
+        /// its flown vessel it would wait for the base to come back, which never happens. So the base
+        /// goes to the background before the save, as on a switch to a ship in sight; the reload then
+        /// resumes the tree around the new ship. Every other far switch settles its recording before it
+        /// (MapFocusObjectOnSelectPatch), and never gets here with one running.
+        /// </summary>
+        internal void LeaveRecordedShipyardBeforeStockSaves(Vessel ship)
+        {
+            if (activeTree == null || recorder == null || !recorder.IsRecording || recorder.IsBackgrounded
+                || recorder.RecordingVesselId == ship.persistentId)
+                return;
+            if (!CanPreTransitionForVesselSwitch())
+            {
+                ParsekLog.Warn(ShipyardBuilds.Tag, "The base's recording stays the flown one: a dock, a split or a "
+                    + "boarding is still being written; tree=" + activeTree.Id);
+                return;
+            }
+            SplitBrancher.RecordFiredShots("shipyard-build");
+            string baseRecordingId = activeTree.ActiveRecordingId;
+            MoveLiveRecorderToBackground("OnVesselSwitchingToUnloaded(shipyard)");
+            ParsekLog.Info(ShipyardBuilds.Tag, "The base's recording goes on in the background: rec="
+                + baseRecordingId + " tree=" + activeTree.Id + " ship='" + ship.vesselName + "'");
+        }
+
+        /// <summary>The flown vessel's recorder ends and its recording goes on in the background: the tree
+        /// has no flown vessel until something starts one.</summary>
+        private void MoveLiveRecorderToBackground(string reason, bool farWatchHandover = false)
+        {
+            SplitBrancher.EmitPendingSplitBeforeFocusLeaves(reason);
+            recorder.TransitionToBackground(farWatchHandover: farWatchHandover);
+            FlushRecorderToTreeRecording(recorder, activeTree);
+            CopyRewindSaveToRoot(activeTree, recorder, logTag: reason);
+
+            string oldRecId = activeTree.ActiveRecordingId;
+            Recording oldRec = null;
+            if (oldRecId != null && activeTree.Recordings.TryGetValue(oldRecId, out oldRec)
+                && oldRec.VesselPersistentId != 0)
+            {
+                activeTree.BackgroundMap[oldRec.VesselPersistentId] = oldRecId;
+            }
+            activeTree.ActiveRecordingId = null;
+            recorder.IsRecording = false;
+            uint oldPid = recorder.RecordingVesselId;
+            RecordingFinalizationCache cache = oldRec != null
+                ? recorder.GetFinalizationCacheForRecording(oldRec)
+                : recorder.FinalizationCache;
+            recorder = null;
+            backgroundRecorder?.OnVesselBackgrounded(oldPid, inheritedFinalizationCache: cache);
         }
 
         /// <summary>
@@ -202,28 +255,7 @@ namespace Parsek
                 && recorder != null && recorder.IsRecording && !recorder.IsBackgrounded
                 && recorder.RecordingVesselId != newVessel.persistentId)
             {
-                SplitBrancher.EmitPendingSplitBeforeFocusLeaves("OnVesselSwitchComplete(active)");
-                recorder.TransitionToBackground(farWatchHandover: newVesselIsDrone);
-                FlushRecorderToTreeRecording(recorder, activeTree);
-                CopyRewindSaveToRoot(activeTree, recorder,
-                    logTag: "OnVesselSwitch(active)");
-
-                // Add old vessel to BackgroundMap
-                string oldRecId = activeTree.ActiveRecordingId;
-                Recording oldRec = null;
-                if (oldRecId != null && activeTree.Recordings.TryGetValue(oldRecId, out oldRec)
-                    && oldRec.VesselPersistentId != 0)
-                {
-                    activeTree.BackgroundMap[oldRec.VesselPersistentId] = oldRecId;
-                }
-                activeTree.ActiveRecordingId = null;
-                recorder.IsRecording = false;
-                uint bgPid1 = recorder.RecordingVesselId;
-                RecordingFinalizationCache bgCache1 = oldRec != null
-                    ? recorder.GetFinalizationCacheForRecording(oldRec)
-                    : recorder.FinalizationCache;
-                recorder = null;
-                backgroundRecorder?.OnVesselBackgrounded(bgPid1, inheritedFinalizationCache: bgCache1);
+                MoveLiveRecorderToBackground("OnVesselSwitchComplete(active)", farWatchHandover: newVesselIsDrone);
                 Log($"Tree: onVesselSwitchComplete transitioned old recorder to background");
             }
             // OnPhysicsFrame already backgrounded the recorder (TransitionToBackgroundPending),

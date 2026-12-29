@@ -105,6 +105,7 @@ namespace Parsek
                 info.slot = c;
                 info.kind = clip.kind;
                 info.onlyWhileDeployed = clip.onlyWhileDeployed;
+                info.followsFill = clip.fillLevel;
                 info.limit = ModPartModulePoll.ResolveClipLimit(module, clip);
                 info.seconds = ResolveModPartClipSeconds(samples.seconds, clip.speedField, clip.speed, module);
                 info.returnSeconds = GhostPlaybackLogic.ModClipReturnSeconds(clip, samples.seconds, info.seconds);

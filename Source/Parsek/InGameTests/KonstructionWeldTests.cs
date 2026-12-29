@@ -82,7 +82,9 @@ namespace Parsek.InGameTests
                 PortsAreDrawn(ghost, ports, true, "before the weld");
                 JointTurnGhostTests.CompareAt(ghost, endUT, end, kept, "weld, after", Metres, Degrees);
                 PortsAreDrawn(ghost, ports, false, "after the weld");
+                // The engine's order at a cycle's start (ReusePrimaryGhostAcrossCycle).
                 GhostPlaybackLogic.ResetForLoopCycle(ghost.State, ghost.State.loopCycleIndex + 1);
+                GhostPlaybackLogic.ReactivateGhostPartHierarchyForLoopRewind(ghost.State);
                 GhostPlaybackLogic.ReapplySpawnTimeModuleBaselinesForLoopCycle(ghost.State, ghost.Recording);
                 JointTurnGhostTests.CompareAt(ghost, startUT, start, kept, "weld, next pass of a loop", Metres, Degrees);
                 PortsAreDrawn(ghost, ports, true, "in the next pass");

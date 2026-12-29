@@ -274,7 +274,7 @@ The mod keeps each unloaded ship's tanks as an amount, a rate and a clock in its
 
 ---
 
-## KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP: welding two docked ships with USI Konstruction reads as a separation, so the replay loses one half [FOUND 2026-12-28 by reading the mod's source and decompiled KSP, never seen in the game; mod support, low; owner go 2026-12-28; FIX BUILT 2026-12-28, lane PP-147 not flown yet]
+## KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP: welding two docked ships with USI Konstruction reads as a separation, so the replay loses one half [FOUND 2026-12-28 by reading the mod's source and decompiled KSP, never seen in the game; mod support, low; owner go 2026-12-28; FIX BUILT 2026-12-28, lane PP-147 red once 2026-12-29 by a fault of its test, waits for the next flight]
 
 - Why: `NodeUtilities.SwapLinks` gives the part behind the second port its new parent, then calls `PartJoint.DestroyJoint`, which fires `onPartJointBreak` before anything else. The recorder found a parent and the part's own attach joint, and wrote a Decoupled event, which hides the part and everything behind it.
 - Fix: the mod's weld is one call, so both recorders know a break inside it is no separation (`JointWeld`, as for Dock Rotate), and they write how far the weld moved the far half. The rule and its limits: `dock-undock-recording-structure.md` 2.3.
@@ -282,7 +282,7 @@ The mod keeps each unloaded ship's tanks as an amount, a rate and a clock in its
 
 ---
 
-## USI-KONSTRUCTION-AND-MKS: what replays miss of USI Konstruction and MKS [READ 2026-12-28 from their source; mod support, low; owner go 2026-12-28 ("The same, plus shipyard-built ships"); motions BUILT 2026-12-28, lane PP-148 not flown yet; the shipyard link BUILT 2026-12-28, lanes PP-149 and PP-150 not flown yet]
+## USI-KONSTRUCTION-AND-MKS: what replays miss of USI Konstruction and MKS [READ 2026-12-28 from their source; mod support, low; owner go 2026-12-28 ("The same, plus shipyard-built ships"); motions and the shipyard link BUILT 2026-12-28; lanes PP-148, PP-149 and PP-150 red on their first flights 2026-12-29, causes fixed the same day, wait for the next flights]
 
 Details: `mod-compatibility-notes.md`, "Umbra Space Industries".
 
@@ -293,6 +293,8 @@ Details: `mod-compatibility-notes.md`, "Umbra Space Industries".
 - ~~Shipyard builds: a ship built at a base is not linked to it, so a rewind lets the same parts be spent twice.~~ Built once for Konstruction and Extraplanetary Launchpads, by the owner's ruling of 2026-12-16: the ship is its own new flight from the build, the base joins it as a claimed member. The link is saved with the game, so it also holds for a ship whose first recording was thrown away and that is flown days later. Rules, code and limits: `docs/parsek-flight-recorder-design.md` 4.12. Simple Construction has no public code and stays out.
 - Extraplanetary Launchpads, not flown: pads and survey sites on the ground.
 - OPEN, rare, found by review 2026-12-28 (design 4.12, limits): two ways a built ship gets on record without its base, both only when the ship's own recording was thrown away. After a rewind to before the build the base then has the parts again, beside the ship. (1) `BackgroundRecorder.BranchMemberDock`: a member of a recorded flight that nobody is flying docks with the ship by itself. (2) `ParsekFlightSurfaceCapture.TryAdoptForeignConstructionPickup`: a kerbal pockets the ship whole after the player retyped it as debris. Fix: ask for the link there too (`LinkShipyardOfStartedShip`, `LinkShipyard`), as `CreateMergeBranch` and `AdoptForeignCargoPartner` do.
+- First flights, 2026-12-29. Two faults of Parsek, both fixed. ~~PP-149: a base that was being recorded when Konstruction built a ship left its flight hanging after the scene reload (stock's save still held the base as the flown vessel, the quickload restore waited for it, gave up and left the tree pending).~~ The base goes to the background before that save (`ParsekFlight.LeaveRecordedShipyardBeforeStockSaves`, design 4.12). ~~PP-148: the MKS tank's skin lagged behind a quick fill, because the replay played the clip's own 42 s.~~ It takes one second to each recorded fill (`ModClipGhostInfo.followsFill`).
+- The other three reds were the lanes' own: PP-147's test left out a step of the engine's loop restart, PP-148's asked the gripper for two joints its model does not have, PP-150's check asked for a stop line that is not due.
 - Order: the weld first (built, KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP), then the MKS motions and the arms and frames (built), then the shipyard link as its own PR (built).
 
 ---
