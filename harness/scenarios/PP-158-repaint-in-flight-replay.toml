@@ -2,7 +2,9 @@ schema = 1
 id = "PP-158-repaint-in-flight-replay"
 # =====================================================================================
 # PP-158: A SHIP PAINTED WHILE IT IS RECORDED, AND ITS REPLAY.
-# AUTHORED 2026-12-28, NEVER FLOWN (branch `claude/project-thread-cvvk61`, todo
+# AUTHORED 2026-12-28. Flown 2026-12-29_1520: both batches passed and the replay showed the paint of the
+# real ship; one pattern asked for paint on the capsule, which its variant does not take. Pattern moved to
+# the booster and the chute, not flown again yet (branch `claude/project-thread-cvvk61`, todo
 # TEXTURES-UNLIMITED-SUPPORT, step 3; docs/dev/mod-compatibility-notes.md "Textures Unlimited").
 #
 # THE HOST. KER-3's launch: `b1-pad-craft` (the Jumping Flea on the pad), whose capsule, booster and
@@ -99,10 +101,15 @@ batchVacuityOptOutReason = "two one-cell categories in one boot; one pattern req
 required = [
   # The counts run over the whole boot, so the second line holds the first batch's cell too.
   "(?s)BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=RepaintGhost scene=FLIGHT.*?BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RepaintRecording scene=FLIGHT",
-  # The capsule, magenta, then yellow, in the recording the replay plays.
-  "(?s)Part event: PartRepainted 'mk1pod\\.v2' pid=[0-9]+ ut=[0-9.]+ paint=TexturesUnlimited\\|KSPTextureSwitch 0 currentTextureSet=[^|\\r\\n]+\\|KSPTextureSwitch 0 persistentData=1,0,1,[^\\r\\n]*.*?Part event: PartRepainted 'mk1pod\\.v2' pid=[0-9]+ ut=[0-9.]+ paint=[^\\r\\n]*persistentData=1,0\\.9,0,.*?MISSIONMARK label=pp158-countdown ",
+  # The booster and the chute, magenta, then yellow, in the recording the replay plays. The capsule is
+  # painted too and is not required here: the fixture's one wears the variant Dark, and ReStock Recolour
+  # paints only the mesh of the black and white one (`mesh = Mk1PodBlackWhite`), so the real capsule
+  # stays dark and its replay repaints no mesh.
+  "(?s)Part event: PartRepainted 'solidBooster\\.sm\\.v2' pid=[0-9]+ ut=[0-9.]+ paint=TexturesUnlimited\\|KSPTextureSwitch 0 currentTextureSet=[^|\\r\\n]+\\|KSPTextureSwitch 0 persistentData=1,0,1,[^\\r\\n]*.*?Part event: PartRepainted 'solidBooster\\.sm\\.v2' pid=[0-9]+ ut=[0-9.]+ paint=[^\\r\\n]*persistentData=1,0\\.9,0,.*?MISSIONMARK label=pp158-countdown ",
+  "(?s)Part event: PartRepainted 'parachuteSingle' pid=[0-9]+ ut=[0-9.]+ paint=TexturesUnlimited\\|KSPTextureSwitch 0 currentTextureSet=[^|\\r\\n]+\\|KSPTextureSwitch 0 persistentData=1,0,1,[^\\r\\n]*.*?Part event: PartRepainted 'parachuteSingle' pid=[0-9]+ ut=[0-9.]+ paint=[^\\r\\n]*persistentData=1,0\\.9,0,.*?MISSIONMARK label=pp158-countdown ",
   # The replay puts both on, in the same order.
-  "(?s)MISSIONMARK label=pp158-countdown .*?GhostPaint repainted part='mk1pod\\.v2' pid=[0-9]+ meshes=[1-9][0-9]* ownMaterials=[0-9]+ paint=[^\\r\\n]*persistentData=1,0,1,.*?GhostPaint repainted part='mk1pod\\.v2' pid=[0-9]+ meshes=[1-9][0-9]* ownMaterials=[0-9]+ paint=[^\\r\\n]*persistentData=1,0\\.9,0,.*?MISSIONMARK label=pp158-done ",
+  "(?s)MISSIONMARK label=pp158-countdown .*?GhostPaint repainted part='solidBooster\\.sm\\.v2' pid=[0-9]+ meshes=[1-9][0-9]* ownMaterials=[0-9]+ paint=[^\\r\\n]*persistentData=1,0,1,.*?GhostPaint repainted part='solidBooster\\.sm\\.v2' pid=[0-9]+ meshes=[1-9][0-9]* ownMaterials=[0-9]+ paint=[^\\r\\n]*persistentData=1,0\\.9,0,.*?MISSIONMARK label=pp158-done ",
+  "(?s)MISSIONMARK label=pp158-countdown .*?GhostPaint repainted part='parachuteSingle' pid=[0-9]+ meshes=[1-9][0-9]* ownMaterials=[0-9]+ paint=[^\\r\\n]*persistentData=1,0,1,.*?GhostPaint repainted part='parachuteSingle' pid=[0-9]+ meshes=[1-9][0-9]* ownMaterials=[0-9]+ paint=[^\\r\\n]*persistentData=1,0\\.9,0,.*?MISSIONMARK label=pp158-done ",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] Repaint cell: parts=[1-9][0-9]* repainted=[1-9][0-9]* problems=0",
 ]
 forbidden = [

@@ -11634,7 +11634,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-142-part-parity-paint-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-49's shape on modded-paint (todo TEXTURES-UNLIMITED-SUPPORT): every part Textures Unlimited can paint in loud colours, the Making History panels in every variant and the pods as they come, beside their Parsek ghosts in LKO; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-28, flown once 2026-12-29 (INVALID, the wrong-skin control), to be flown again",
         "PP-143-part-parity-paint-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-142's painted parts at work (todo TEXTURES-UNLIMITED-SUPPORT): deployed, lit and jettisoned states, plumes and heat glow; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-28, never flown",
         "PP-157-part-parity-paint-procedural.toml": "tier=operator by PURPOSE, NOT debt: PP-49's shape on modded-paint (todo TEXTURES-UNLIMITED-SUPPORT, step 2): Procedural Parts, B9 Procedural Wings and Decoupler Shroud in loud colours and in every shape, and stock fairings with a test set; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-28, never flown",
-        "PP-158-repaint-in-flight-replay.toml": "tier=operator by PURPOSE, NOT debt: a launch painted while it is recorded and its rewatch, on the one install with Textures Unlimited (todo TEXTURES-UNLIMITED-SUPPORT, step 3), then repainted ghosts against ghosts built in the paint. AUTHORED 2026-12-28, never flown",
+        "PP-158-repaint-in-flight-replay.toml": "tier=operator by PURPOSE, NOT debt: a launch painted while it is recorded and its rewatch, on the one install with Textures Unlimited (todo TEXTURES-UNLIMITED-SUPPORT, step 3), then repainted ghosts against ghosts built in the paint. Flown once 2026-12-29, one pattern of its own wrong, due again",
         "PP-58-part-parity-b9aero-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the parts of B9 Aerospace, SXT Continued and Ven's Stock Revamp stowed in every skin beside their Parsek ghosts in LKO over four source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-59-part-parity-b9aero-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's and PP-15's shapes on modded-b9aero (todo B9-SXT-VEN-PARTS): PP-58's parts in every orbit state case and through their motion beside their Parsek ghosts in LKO over two PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-60-part-parity-b9aero-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-9's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the plumes, smoke, RCS puffs, glow and lamp light of PP-58's parts beside their Parsek ghosts in LKO over five resumable PartParitySweep fx=all steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
@@ -24065,22 +24065,31 @@ class RepaintInFlightLaneTests(unittest.TestCase):
         total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
         self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
         contracts = spec["expectations"]["logContracts"]
-        paint = ("TexturesUnlimited|KSPTextureSwitch 0 currentTextureSet=Restock_mk1pod_v2_Paint"
+        paint = ("TexturesUnlimited|KSPTextureSwitch 0 currentTextureSet=Restock_Paint"
                  "|KSPTextureSwitch 0 persistentData=%s;%s;%s")
         magenta, yellow = (paint % ((c,) * 3) for c in ("1,0,1,0.5,0,1", "1,0.9,0,0.5,0,1"))
-        event = "[Parsek][INFO][Recorder] Part event: PartRepainted 'mk1pod.v2' pid=7 ut=36.52 paint=%s"
-        shown = ("[Parsek][VERBOSE][GhostVisual] GhostPaint repainted part='mk1pod.v2' pid=7 meshes=3 "
+        event = "[Parsek][INFO][Recorder] Part event: PartRepainted '%s' pid=7 ut=36.52 paint=%s"
+        shown = ("[Parsek][VERBOSE][GhostVisual] GhostPaint repainted part='%s' pid=7 meshes=2 "
                  "ownMaterials=1 paint=%s")
+        parts = ("solidBooster.sm.v2", "parachuteSingle")
         batch = "BATCH_COMPLETE v1 total=%d passed=%d failed=0 skipped=0 category=%s scene=FLIGHT"
-        lines = [event % magenta, event % yellow, "MISSIONMARK label=pp158-countdown ut=1", shown % magenta, shown % yellow,
-                 "MISSIONMARK label=pp158-done ut=2",
+        lines = [event % (p, c) for c in (magenta, yellow) for p in parts]
+        lines += ["MISSIONMARK label=pp158-countdown ut=1"]
+        lines += [shown % (p, c) for c in (magenta, yellow) for p in parts]
+        lines += ["MISSIONMARK label=pp158-done ut=2",
                  "[Parsek][INFO][TestRunner] Repaint cell: parts=24 repainted=24 problems=0 sameLook=",
                  batch % (1, 1, "RepaintGhost"), batch % (2, 2, "RepaintRecording")]
         met = lambda text: [bool(re.search(p, text)) for p in contracts["required"]]
-        self.assertEqual([True] * 4, met("\n".join(lines)))
-        # A replay that misses the second paint, and one whose second paint was never recorded.
-        self.assertEqual([True, True, False, True], met("\n".join(lines[:4] + lines[5:])))
-        self.assertEqual([True, False, True, True], met("\n".join(lines[:1] + lines[2:])))
+        self.assertEqual([True] * 6, met("\n".join(lines)))
+        # For each part: a second paint never recorded, one the replay misses, one that reaches no mesh.
+        # The capsule's variant takes no paint (the spec says why), so nothing is required of it.
+        for i, part in enumerate(parts):
+            unrecorded = [n != 1 + i for n in range(6)]
+            unshown = [n != 3 + i for n in range(6)]
+            self.assertEqual(unrecorded, met("\n".join(l for l in lines if l != event % (part, yellow))))
+            self.assertEqual(unshown, met("\n".join(l for l in lines if l != shown % (part, yellow))))
+            bare = (shown % (part, yellow)).replace("meshes=2", "meshes=0")
+            self.assertEqual(unshown, met("\n".join(lines).replace(shown % (part, yellow), bare)))
         # Each of the ship's three paintable parts is pressed twice, outside the test batches, which put
         # the ship back as it was.
         presses = [s["args"]["part"] for s in spec["driver"]["steps"] if s.get("args", {}).get("button") == "repaint"]
