@@ -23,7 +23,8 @@ id = "FFL-151-kerbin-past-eve-out-of-moho-loop"
 #      million km that the ship stood on its own. The samples hold its place against the calculated one (compare_ghost_samples.py).
 #      The follow is never let go on the way: a jump or a warp over 50x drops the older of two ships that nobody watches.
 # A RED MEANS: at `orbitsOfLeg=2`, the two launches had no leg in common, or one took the other's orbit away; at
-# `maxGhostDevM`, launch 0's ship stood on launch 1's orbit; at `drawn on after`, no orbit round the Sun was worked out for a launch; at `follow body=Sun`, the ship is not drawn past the edge or
+# `maxGhostDevM`, launch 0's ship stood on launch 1's orbit, or the camera went to launch 1's place in the flight
+# (2026-12-29_0709: 10.6 million km); at `drawn on after`, no orbit round the Sun was worked out for a launch; at `follow body=Sun`, the ship is not drawn past the edge or
 # is drawn at Moho.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
