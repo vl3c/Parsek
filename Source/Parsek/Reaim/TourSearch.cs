@@ -426,7 +426,7 @@ namespace Parsek.Reaim
         private void ToTheLap(int a, double[] times, TourAim aim)
         {
             TourStay stay = plan.Arcs[a].Stay;
-            double recorded = plan.RecordedGap(a) + plan.PartOfALapSeconds(a, aim.FurtherRoundDeg[a]);
+            double recorded = plan.RecordedGap(a) + plan.PartOfALapSeconds(a, aim);
             long least = -(long)Math.Round(stay.MostCutSeconds / stay.LapSeconds);
             long near = Math.Max(least, (long)Math.Round((times[a + 1] - times[a] - recorded) / stay.LapSeconds)), best = near;
             int moves = Follows(a) ? a : a + 1;
@@ -602,9 +602,9 @@ namespace Parsek.Reaim
                 {
                     if (!plan.IsInOrbit(a))
                         continue;
-                    if (plan.Arcs[a].Stay.Round.HasValue)
+                    if (plan.Arcs[a].Stay.Round.HasValue || plan.Arcs[a].Stay.Left != null)
                     {
-                        double part = plan.RecordedGap(a) + plan.PartOfALapSeconds(a, aim.FurtherRoundDeg[a]), lap = plan.Arcs[a].Stay.LapSeconds;
+                        double part = plan.RecordedGap(a) + plan.PartOfALapSeconds(a, aim), lap = plan.Arcs[a].Stay.LapSeconds;
                         double was = gap[a], laps = Math.Round((was - part) / lap);
                         gap[a] = part + laps * lap;
                         if (gap[a] < plan.LeastGap(a) - TourAimer.StayRoundsSeconds)
