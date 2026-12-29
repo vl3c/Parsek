@@ -914,7 +914,7 @@ not keep one side to its planet, so a direct landing there turns its way in; two
 that turns almost with its moon (Plock and Karen, 5 degrees apart in a year) would not be waited for, the way in is turned; 24 ships at once to Neidon and 52 to
 Plock would be too many, so every 2nd and every 3rd window is flown (G6). Eeloo is a moon of Sarnus there, so the 30 years count as in G3. Examples 59 to 71. No such route was flown in the game.
 
-**Larger planets** (12-28, G9). JNSQ and a system 2.5 times larger follow the same rules; only the three speeds of G9 grow. Examples 75 to 85. None was flown in the game.
+**Larger planets** (12-28, G9). JNSQ and a system 2.5 times larger follow the same rules; only the three speeds of G9 grow. Examples 75 to 85. At 2.5 times a looped landing on Duna, a loop to a Minmus station and base and a route from a Mun station to a Minmus station flew green (12-28, 12-29); JNSQ was not flown.
 
 Open before this check and still so, in their own sections: how far a ship may be moved sideways to a tilted station (2), a rest shorter than one lap of
 Station A (9), and what the 2% is measured on.

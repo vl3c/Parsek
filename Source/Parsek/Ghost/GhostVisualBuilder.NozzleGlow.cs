@@ -142,7 +142,7 @@ namespace Parsek
         }
 
         /// <summary>Pure: the part node's <paramref name="ordinal"/>-th MODULE of that name, or null.</summary>
-        private static ConfigNode FindModuleNode(ConfigNode partNode, string moduleName, int ordinal)
+        internal static ConfigNode FindModuleNode(ConfigNode partNode, string moduleName, int ordinal)
         {
             ConfigNode[] modules = partNode?.GetNodes("MODULE");
             int seen = 0;

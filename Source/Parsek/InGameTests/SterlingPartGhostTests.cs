@@ -203,6 +203,46 @@ namespace Parsek.InGameTests
             }, Category);
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "Every engine whose B9 choice names a flame of its own (Impulse Party's colours) burns with it on its ghost")]
+        public void EveryChosenFlameIsOnTheGhost()
+        {
+            int choices = 0;
+            OnEveryPart("chosen flames", new[] { GhostB9Subtypes.ModuleName }, prefab =>
+            {
+                ConfigNode config = prefab.partInfo.partConfig, effects = config.GetNode("EFFECTS");
+                if (effects == null || WaterfallCompat.PartHasWaterfallModule(prefab)) return null;
+                foreach (ConfigNode b9 in config.GetNodes("MODULE"))
+                {
+                    if (b9.GetValue("name") != GhostB9Subtypes.ModuleName) continue;
+                    foreach (ConfigNode subtype in b9.GetNodes(GhostB9Subtypes.SubtypeNodeName))
+                        foreach (ConfigNode rule in subtype.GetNodes("MODULE"))
+                        {
+                            string group = rule.GetNode("DATA")?.GetValue(GhostB9Subtypes.RunningEffectKey);
+                            ConfigNode flame = group == null ? null : effects.GetNode(group);
+                            if (rule.GetNode("IDENTIFIER")?.GetValue("name") != GhostB9Subtypes.EngineFxModuleName
+                                || flame == null || !flame.HasNode("MODEL_MULTI_PARTICLE")) continue;
+                            choices++;
+                            string name = subtype.GetValue("name");
+                            int rules = 0;
+                            WithGhost(Fixture(prefab, Planetarium.GetUniversalTime(),
+                                (GhostB9Subtypes.ModuleName, GhostB9Subtypes.ModuleIdKey, b9.GetValue(GhostB9Subtypes.ModuleIdKey)),
+                                (GhostB9Subtypes.ModuleName, GhostB9Subtypes.SubtypeKey, name)), state =>
+                            {
+                                foreach (EngineGhostInfo info in state.engineInfos.Values)
+                                    if (info.effectNames.running == group)
+                                        rules += info.fxRules.FindAll(r => r.channel == GhostEngineFxPower.ResolveChannel(group,
+                                            info.effectNames.power, info.effectNames.running, info.effectNames.spool)).Count;
+                            });
+                            ParsekLog.Info("TestRunner", $"SterlingParts flame: {prefab.partInfo.name} {name} group={group} rules={rules}");
+                            if (rules == 0) return name + ": its flame '" + group + "' is not on the ghost";
+                        }
+                }
+                return null;
+            }, Category);
+            if (choices == 0) InGameAssert.Skip("no loaded engine has a B9 choice with a running effect of its own");
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "Every field and button Parsek reads from these mods' modules is on the module, so none is dropped in silence")]
         public void EveryFieldParsekReadsIsThere()
         {

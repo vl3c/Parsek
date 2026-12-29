@@ -231,12 +231,12 @@ and routes, 406 made-up flights each as a loop and as a route, against the same 
 | Step | What the player sees today | Work | State |
 | --- | --- | --- | --- |
 | 1 | A replayed ship on ground above 10 km can sink into it (in stock on Bop) | small | done 2026-12-28, stock ground in lane H43, scaled ground in PP-136 |
-| 2 | Some loops and routes to a moon with a station and a base jump 3 to 16 km at the edge of the moon's space, because the limits in m/s are stock speeds | small to medium: the rule, the simulator, then the code | built 2026-12-28 (rule G9, `SpeedLimits`), on the simulator first; not flown yet |
+| 2 | Some loops and routes to a moon with a station and a base jump 3 to 16 km at the edge of the moon's space, because the limits in m/s are stock speeds | small to medium: the rule, the simulator, then the code | built 2026-12-28 (rule G9, `SpeedLimits`), on the simulator first; flown green 2026-12-29 (PP-137, PP-138) |
 | 3 | Flights can be cut into rows at the wrong place when saved. Replays are right | medium: split rule version 5, which reads the bodies of the running game when a flight is saved | the owner's go 2026-12-28 ("Yes, both parts"); done the same day, proven in lane PP-136 |
-| 4 | Not known until 2026-12-28: nothing had been flown in a larger system | medium: a test install with Sigma Dimensions and Rescale at 2.5 times (small in memory), one lane with injected replays and two or three with made-up loops and routes | go given 2026-12-28; install `modded-rescale` and lanes PP-135 and PP-136 flown green the same day; PP-137 (a loop) and PP-138 (a route) came with step 2, not flown yet |
+| 4 | Not known until 2026-12-28: nothing had been flown in a larger system | medium: a test install with Sigma Dimensions and Rescale at 2.5 times (small in memory), one lane with injected replays and two or three with made-up loops and routes | go given 2026-12-28; install `modded-rescale` and lanes PP-135 and PP-136 flown green the same day; PP-137 (a loop) and PP-138 (a route) came with step 2, green 2026-12-29 |
 | 5 | Launches and landings recorded there, not made up | medium: the mission scripts have to read the air and the sizes from the game (70 km is written into `harness/missions/*.schema.toml`), and a rocket with more fuel | after step 4 |
 | 6 | JNSQ itself, on its own install | medium, slow and heavy: 4 GB, flown alone | after step 4 |
-| 7 | README: the mods in the Supported Mods table | small | when steps 3 and 4 are on main |
+| 7 | README: the mods in the Supported Mods table | small | Sigma Dimensions done with step 2; JNSQ after step 6 |
 
 Adding or removing a rescale in a game under way stays unsupported, as for every planet pack: saved flights keep the orbits of the old sizes.
 

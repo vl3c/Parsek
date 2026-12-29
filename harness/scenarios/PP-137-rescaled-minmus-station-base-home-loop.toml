@@ -3,9 +3,9 @@ id = "PP-137-rescaled-minmus-station-base-home-loop"
 tier = "operator"
 # =====================================================================================
 # PLANETS 2.5 TIMES LARGER: A LOOP ROUND A MINMUS STATION AND A BASE THAT NEEDS THE GROWN SPEED LIMITS (RULE G9).
-# AUTHORED 2026-12-28 (todo RESCALED-SYSTEMS-SUPPORT). FLOWN ONCE, 2026-12-29_0353: everything as said below but the second the
+# AUTHORED 2026-12-28 (todo RESCALED-SYSTEMS-SUPPORT). FLOWN GREEN 2026-12-29_0743 (643 s). On the first flight, _0353, the second the
 # made-up flight docks back at, 492241.62 on the PC and 492242.74 where the lane was written: the last digits of a number decide
-# that second (`ForgedFlightSteadyTests`), so the lane takes 492240 to 492244. To fly again. Flown dry by `ReplayLaneSpecTests`.
+# that second (`ForgedFlightSteadyTests`), so the lane takes 492240 to 492244. Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6 and G9): the ground of Minmus turns under the station, so the ship goes
 # round Minmus until the base is where it was recorded, and its way down begins where it then is. What that may cost is a
@@ -34,7 +34,7 @@ tier = "operator"
 # =====================================================================================
 description = "A made-up flight (preset forged-x25-kerbin-ground-minmus-station-base-station-home) in the stock system 2.5 times larger, looped: from the pad to a station round Minmus, down to a base, back to the station and home. On its third launch the way down needs 141 m/s, more than the stock limit of 100 and less than the 158 of the larger system (rule G9, todo RESCALED-SYSTEMS-SUPPORT)."
 instanceProfile = "modded-rescale"
-tags = ["PP-137", "forged-flight", "planet-pack", "rescaled-system", "modded-rescale", "player-loop", "loop-playback", "surface-base", "station", "docking", "landing", "seam-census", "kerbin", "minmus", "map-render"]
+tags = ["PP-137", "forged-flight", "planet-pack", "rescaled-system", "modded-rescale", "player-loop", "loop-playback", "surface-base", "station", "docking", "landing", "seam-census", "kerbin", "minmus", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
@@ -183,7 +183,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

@@ -97,7 +97,7 @@ required = [
   # The step planned an orbit run of its kind.
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
   # `total=` is exact; the rest is a pattern until the first flight.
-  "BATCH_COMPLETE v1 total=7 passed=[1-9][0-9]* failed=0 skipped=0 category=SterlingParts scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=8 passed=[1-9][0-9]* failed=0 skipped=0 category=SterlingParts scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

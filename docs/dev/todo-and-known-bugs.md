@@ -37,6 +37,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 - After a rewind to before a later flight, a ship in orbit keeps its icon in the Tracking Station until that flight takes over (`GhostMapPresence.TryDecideSuccessorTookOverPastEnd`). A landed one has no orbit for a ghost vessel, and its plain marker ends with the recording (`ParsekTrackingStation.ClassifyAtmosphericMarkerSkip`, `OutsideTimeRange`). The Space Center draws nothing past an end either. In flight the ship is drawn and marked.
 - A fix samples the marker at the recording's end while the same takeover lookup says the ship waits there. It is asked for every ended recording, so it needs a cache per store version.
 
+## ~~SEAM-FIRST-FRAME-HELD-BACK: a ghost steps back for one frame where one recording ends and the next begins~~ [FOUND 2026-12-29 by the multiplayer lane RACE-60; ghosts, low; FIXED 2026-12-29, unit tests, lane SGH-1 green (`2026-12-29_0653`)]
+
+- A ghost that appears within 0.02 s of the start of its recording is drawn at that start for its first frame (`GhostPlaybackEngine.ResolveVisiblePlaybackUT`, commit cf5e6dac32), so that a stage that has just come off does not appear ahead of the ship. The piece that goes on from another one got the same rule, though the ship was drawn at the present the frame before.
+- Seen: a tug at 2038 m/s was 21.59 m off for one frame, its piece starting at 2001.34 and the frame at 2001.35059. Up to 0.02 s of flight: 40 m in a low orbit, nothing on the ground.
+- Fix: a ghost that takes over at such a change (`spawnedAtChainSeam`) is drawn at the present. A new ghost keeps the rule, so does debris that was hidden on its seed bridge, and so does a later round of a loop: the flag outlives the round, and such a round starts anew. Not changed: a kerbal who leaves a seat (`spawnedAtSeatDismount`), whose first frame is held the same way.
+- Tests: `GhostPlaybackEngineTests`, `GhostSeamHandoverTests`; in the game the `GhostSeamHandover` cells (lanes SGH-1, SGH-2) check at which moment the handed-over ghost's first frame is drawn. The same lines are on the `multiplayer` branch (PR 4047).
+
 ## ~~LINE-BLINK-ON-A-LEG-SHORTER-THAN-A-FRAME: a test flight reports a blinking map line where one frame was longer than the stretch that draws no orbit line~~ [FOUND 2026-12-29 in a flight of the owner's career on the Steam copy; test tooling only; FIXED 2026-12-29, unit tests]
 
 - Seen once in an 85 minute lane, at a warp falling from 1000x, with the map closed. The ship was on a flown stretch of 26 s, which the trajectory line draws and the orbit line leaves out; the next frame came 40 s later, on the orbit behind it. Off and on again within two frames reads as a blink, but no line was on the screen at all.
@@ -62,16 +69,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cost, read from the code and not measured: a row that ends on predicted orbits without a way out is asked again every frame (`GhostPlaybackLogic.WayOutDigest`).
 - Tests: `TourShipsTests.APredictedWayOutOfTheLastPlanet_OfADirectFlight_GoesOnRoundTheSun`. Lane FFL-152.
 
-## SEAMLESS-NEVER-TRIED: rewinds, Re-Fly loads and Mission Rewatch have never been flown with the mod Seamless [FILED 2026-12-29; mod support, the owner plays with it since 2026-12-28; OPEN]
+## SEAMLESS-NEVER-TRIED: some loads have never been flown with the mod Seamless [FILED 2026-12-29; mod support, the owner plays with it since 2026-12-28; OPEN for Rewind to launch, Discard Re-Fly, the far watch and the map's switch dialogs]
 
 - Seamless 1.4 turns loading screens into camera moves. It takes over `HighLogic.LoadScene` (Harmony prefix), keeps the old scene open while its camera flies, and asks KSP for the scene later. It also hides the interface meanwhile, reads the next scene in the background, and switches to a craft in space without a reload (`inSceneSwitch`).
 - To check, because each loads a save or a scene: Rewind to launch, Re-Fly start and discard, Mission Rewatch in and out (its entry curtain and Seamless's card at once), the far watch, and the switch dialogs of the map. What Parsek has set up before a load now stands for seconds in the old scene.
-- Faults found by reading both sources: REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS (PR 4040). This entry is the flights.
-- Nothing wrong has been seen: the only flights with it on ended at their first load, by a fault of the test command (LOADGAME-READS-THE-MENU-IT-LEAVES).
+- Faults found by reading both sources: REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS, both fixed. This entry is the flights. Green 2026-12-29 on `modded-seamless`, SML-1 to SML-3: the Mission Rewatch in and out, a Re-Fly's start and its Merge / Discard exit, a switch to a far ship, a quit without saving and a Fly click. Open, no lane yet: Rewind to launch, Discard Re-Fly, the far watch and the switch dialogs of the map.
 
 ---
 
-## ~~REWATCH-HELD-SCENE-LOAD: a Mission Rewatch does not start when another mod holds its scene load back~~ [FILED 2026-12-29 from reading Seamless 1.4; rewatch, mod compatibility, high; FIXED 2026-12-29, MRW-33 and MRW-34 fly again after the order fix below]
+## ~~REWATCH-HELD-SCENE-LOAD: a Mission Rewatch does not start when another mod holds its scene load back~~ [FILED 2026-12-29 from reading Seamless 1.4; rewatch, mod compatibility, high; FIXED 2026-12-29 (PR 4040), flown green in MRW-33 and MRW-34 with the order fix below]
 
 - What the player saw: the Space Center stood still after Rewatch, and about five minutes later the save was put back. Any mod that refuses the first `HighLogic.LoadScene` and repeats it later does this; Parsek refused the repeat as a foreign load.
 - Fixed: the flight start waits for the repeat, survives a save made meanwhile, and gives up only after the 300 s it already had. The return asks for its load again until it goes through. `design-mission-rewatch.md` 6.1 and 11.23.
@@ -80,14 +86,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## SEAMLESS-HELD-SCENE-LOADS: four more things go wrong with the mod Seamless [FILED 2026-12-29 from reading Seamless 1.4 (github.com/S4mpsa/ksp-seamless); mod compatibility, medium; owner go 2026-12-29, in work after REWATCH-HELD-SCENE-LOAD]
+## ~~SEAMLESS-HELD-SCENE-LOADS: four more things go wrong with the mod Seamless~~ [FILED 2026-12-29 from reading Seamless 1.4 (github.com/S4mpsa/ksp-seamless); mod compatibility, medium; owner go 2026-12-29; FIXED 2026-12-29, flown green in SML-1 to SML-3 and, on steam-mirror, MRW-11]
 
-Seamless holds nearly every scene load for seconds and repeats it, so whatever Parsek ties to the frame of the click misses. Read in both sources, nothing flown.
+Seamless holds nearly every scene load for seconds and repeats it, so whatever Parsek ties to the frame of the click missed. Read in both sources.
 
-1. Leaving a flight without saving keeps the flight: `NoSaveSceneExit` matches the frame of the click only.
-2. The Merge / Discard question after a Re-Fly stands behind the mod's transition for up to 120 s.
-3. Seamless switches to a far ship in place, without a scene load; the recorder may go on with the old ship (inferred).
-4. A Fly click loses its link to the ship's recording when the load comes late.
+1. Leaving a flight without saving kept the flight. Fixed for any such mod: `NoSaveSceneExit` waits for the repeat of the held load; a save made in between ends the wait.
+2. The Merge / Discard question after a Re-Fly stood behind the mod's picture for up to 120 s. Fixed: a load Parsek asks about, and the load after the answer, go through at once.
+3. Seamless switches to a far ship in place, without a scene load, after Parsek closed the recording for that load; the recorder may go on with the ship that was left (inferred). Fixed: a far switch reloads the flight, as in stock, with no camera move.
+4. A Fly click lost its link to the ship's recording when the load came late. Fixed for any such mod: a FLIGHT load refused in the frame of the click counts as the click's load.
+
+The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. What is patched and why: `docs/dev/mod-compatibility-notes.md`, "Seamless".
 
 ---
 
@@ -137,14 +145,17 @@ Seamless holds nearly every scene load for seconds and repeats it, so whatever P
 - Small gaps, accepted: rotors that idle at zero power stand still on a replay (the recorder takes an engine without thrust for a stopped one; in the game they turn 3 times a second); the hover engines do not tilt while steering, as no engine gimbal follows the steering of a replay.
 - First flights (`2026-12-28_2258`, `2026-12-28_2301`): both lanes pass and every lamp glows as the real one. Four lit parts with two lamps differ in the picture because the sweep itself darkened the real one's windows: its repair of the stock colour leak took the cabin's own glow for a leak of the headlights. The repair now asks which lamp a surface belongs to (`docs/dev/design-part-ghost-parity.md`).
 - Known picture differences, no fault of the replay: the round housing of `Lynx.HoverengineRear` stands half a turn round (the mod turns it when the part starts, 2750 px on its blade seams), and wheels and the skid hang lower in free fall. Neither goes into `harness/partparity/accepted.toml`, which takes only cases of an install with a baseline.
-- PP-125 again with that repair (`2026-12-28_2355`): 29 of 33 states alike, the four lit parts among them; left are the known differences above. The hitch is FELINE-ROVER-HITCH.
+- PP-125 again with that repair (`2026-12-28_2355`): 29 of 33 states alike, the four lit parts among them; left are the known differences above. The hitch is FELINE-ROVER-HITCH, below.
 
 ---
 
-## FELINE-ROVER-HITCH: a trailer hitch of Feline Utility Rovers does not bend on a replay [FOUND 2026-12-28 by reading the mod's source; ghosts and recorder, medium; OPEN, a second PR]
+## ~~FELINE-ROVER-HITCH: a trailer hitch of Feline Utility Rovers does not bend on a replay~~ [FOUND 2026-12-28 by reading the mod's source; ghosts and recorder, medium; DONE 2026-12-29, lane PP-125 green]
 
-- `ModuleKerbetrotterHitch` (the active hitch and the bellowed joint) turns its two joints with the trailer; the ship is one vessel, so the trailer's parts stand rigid behind the rover on a replay and the bellows stay straight. The bend is saved as `rotation1` and `rotation2`.
-- Build it on the moving-part code of the Infernal Robotics packs (PR 3977), which carries attached parts along with a joint. The README says until then that a trailer hitch stays stiff.
+- `ModuleKerbetrotterHitch` (the active hitch and the bellowed joint) lets a trailer swing behind the rover; the ship is one vessel, so on a replay the trailer stood rigid behind it and the bellows stayed straight.
+- Fix: the bend is recorded on three servo channels of the hitch part, on the code of docked parts that turn (DOCKING-PORT-TURNS), and the ghost swings the part with everything below it, a second trailer included. How, how often and what counts as an action: `docs/dev/mod-compatibility-notes.md`, "Feline Utility Rovers".
+- The first flight with the new cell `AHitchBendsWithItsTrailer` (PP-125 `2026-12-29_0512`) was red: the swing itself matched the real ship within 0.3 degrees, but a hitch that stood bent in the saved ship was drawn with its two halves in line, 20 degrees off. Stock saves a persistent rotation or vector of a part module as "(x, y, z, w)", with brackets (`BaseField.GetStringValue`, decompiled), and `GhostVisualBuilder.TryParseQuaternion` / `TryParseVector3` read only the form without. Both now read both. That also mends the lamp colour a player chose for an Aviation Lights lamp (`ReadNavVector`), which fell back to the part's own colour. The cell now also runs the bend backwards from the ship saved while bent.
+- Not checked: RealChute's own reader of `originalSize` (`RealChuteGhostSpecReader.TryParseVector3`) reads the form without brackets only; look at how that mod writes it before changing it.
+- Flown green on PP-125 `2026-12-29_0632`, all seven cells: one hitch hung either way round and two trailers in a row, forwards and backwards.
 
 ---
 
@@ -323,7 +334,7 @@ Read from the source of all four mods and their library DockingFunctions, checke
 - FIXED 2026-12-28, loops and routes that step aside: a Minmus trip with a station and a base jumps 3 to 16 km at the edge of Minmus' space. Cause proven: the limit of 100 m/s for aiming was a stock speed, and speeds in a larger system are higher (JNSQ 1.6 times, 10 times larger 3.2). With 160 m/s the step is gone in JNSQ and at 2.5 times. DECIDED 2026-12-28: the 100, 700 and 1,000 m/s grow with the home planet's orbit speed (rule G9), on the simulator and in the game (`SpeedLimits`, asked through `LaunchPlanRequest.Limits`; a loop's ship under way at the update flies on by the stock ones and no launch is skipped, a loop whose copies follow each other faster than one flight lasts keeps them until it is switched on again, and a supply route takes them from its next launch, with every dock paid once, by the date of the other rules of 1.0.7, `Route.LoopRules107FromUT`; `SpeedLimitsTests`, `RouteSpeedLimitsHandOverTests`; 146 of the flights flown over the update as a route of 1.0.6 at 2.5 times: none paid twice or not at all). Not flown. Measured over the 406 flights, each as a loop and as a route, worse than stock before and after: JNSQ 29 and 25, 2.5 times 10 and 4, 10 times 34 and 26. The one that gets worse: a landing on Gilly at 2.5 times waits 5.8 days at the edge, as the same flight does in stock (4.2 days).
 - OPEN, cause not known: Duna station and base 10 times larger (165 km); from a Mun orbit to a Duna station and a landing at 2.5 times (52 km), the same trips from the Mun in JNSQ (waits of 953 and 1,402 s at the edge); from a Duna station to a base on Ike and back in JNSQ (not in place at the station); a landing from a tilted orbit at 2.5 times (waits 14 h); a route to an Ike station 10 times larger (seen beside its place for 15 s); a rare launch (Laythe and Tylo at 2.5 times).
 - Simulator, checked 2026-12-28 by a fresh agent (all numbered examples at stock, 2.5 times and JNSQ, as route and loop): the times between launches are right, the paths keep the parts and shapes of stock. All 32 bodies of the JNSQ table equal its own files (version 0.10.2, commit d868c8eb of its public repository, without Principia). Two faults, FIXED: in JNSQ the ship on a direct Minmus trip was drawn in a wrong place for moments (the place on a very stretched path did not settle; the views now share `kepE`), and a route past a moon straight down to the ground circled the planet first wherever that moon goes at its own pace (example 74 in larger systems, Eve past Gilly in stock), against "a replay never gets an orbit that was not flown". Such a way in is turned to the moon and the ground together, and the page now takes a path whose corner at the edge of the planet's space is at most 90 degrees and names it (loops had up to 180 there without a word; 89 at most in 40 launches now). `check/ground.js` and `check/larger.js` hold these. OPEN, small, at every size: straight out of a Moho base (example 54) some windows take a path up to 84, 156 and 240 m/s dearer than the cheapest one with a corner of at most 90 degrees (`turnedOut`), and a loop from a Minmus station to a Duna station up to 18, 29 and 26 m/s (only 12 laps of the moon each side are tried); past Gilly or Ike up to 20 m/s (`settle` tries one moment per lap of the moon). No window is skipped.
-- Test install `modded-rescale` (stock planets 2.5 times larger) with four lanes, the first two, both green 2026-12-28 on the first flight (`_1927`, `_1931`): PP-135 (a looped landing on Duna, and the bodies held to the table) and PP-136 (a flight on the pad, committed with split rule 5; the ground of every body). Two more, not flown yet: PP-137 (a loop round a Minmus station and a base whose third launch needs 141 m/s for its way down; by the stock limits it steps 5.4 km there) and PP-138 (a route from a Mun station to a Minmus station) fly with the grown limits.
+- Test install `modded-rescale` (stock planets 2.5 times larger) with four green lanes (2026-12-28 `_1927`, `_1931`; 2026-12-29 `_0743`, `_0754`): PP-135 (a looped landing on Duna, and the bodies held to the table) and PP-136 (a flight on the pad, committed with split rule 5; the ground of every body). With the grown limits: PP-137 (a loop round a Minmus station and a base whose third launch needs 141 m/s for its way down; by the stock limits it steps 5.4 km there) and PP-138 (a route from a Mun station to a Minmus station).
 - Not looked at in the game: far watch and Rewatch cameras, Space Center replays, a launch flown there.
 
 ---
@@ -360,11 +371,35 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## GHOST-B9-COLOUR-BY-NAME: a part colour that B9PartSwitch takes by name shows as the default on replays [FOUND 2026-12-28 by reading Moldavite Machines, not seen in the game; mod parts, visual, small; OPEN]
+## ~~GHOST-B9-COLOUR-BY-NAME: a part colour that B9PartSwitch takes by name shows as the default on replays~~ [FOUND 2026-12-28 by reading Moldavite Machines, not seen in the game; mod parts, visual, small; FIXED 2026-12-28, unit tests; picture check green 2026-12-29, PP-109]
 
-- A B9PartSwitch choice can colour a material (`MATERIAL` with a `COLOR`). PR 3945 teaches the ghost colours written as hex digits or numbers; a colour's name is still left out, and the sweeps flag the part `skin-not-modelled:b9`.
+- A B9PartSwitch choice can colour a material (`MATERIAL` with a `COLOR`). PR 3945 taught the ghost colours written as hex digits or numbers; a colour's name was left out, and the sweeps flagged the part `skin-not-modelled:b9`.
 - Moldavite Machines' supply tanks mark their contents with three bands coloured that way (`Avocado`, `Ocean`, `BabyBlue` and others from `MMGH_COLORS`).
-- Fix idea: the names B9PartSwitch's `ColorParser` takes: Unity's `Color`, stock KSP's `XKCDColors` and its own resource colours. Built with the four JadeOfMaar packs, which start when PR 3945 has merged (part plan section 11).
+- Fix: `GhostB9Subtypes.TryNamedColor` takes the names B9PartSwitch's `ColorParser` takes: its own nine resource colours, stock KSP's `XKCDColors`, Unity's `Color`. Tests: `GhostB9SubtypesTests`.
+
+---
+
+## ~~PARTS-WITH-TWO-VARIANT-CHOICES: a part with two variant choices shows only the first one on replays~~ [FOUND 2026-12-29 by PP-109 on Impulse Party's scoops; mod parts, visual, small; FIXED 2026-12-29, unit tests; picture check green 2026-12-29, PP-109]
+
+- What should happen: each `ModulePartVariants` of a part shows its own choice, as stock does (each module's `OnStart` applies its own).
+- What happened: the ghost read the first module only, so everything the second one hides was drawn, and the part's own `moduleVariantName`, which stock takes from the LAST module (`PartLoader`), was looked up in the first.
+- Fix: `GhostVisualBuilder.ResolveSeveralVariantModules` reads every module's own `selectedVariant` (absent means the first choice) and the object rules are applied in module order. Texture rules of several modules are applied in the same order; stock's later module instead copies the plain materials over an earlier one's, which no part read so far shows. A part with one module goes the old way. The sweep gets a case per choice of a further module (`variant2=Red`) and proves it against that module.
+- Not followed: a stored part in an inventory slot keeps the first name found (`VesselSnapshotOps.ResolveStoredPartVariantName`), which only tells stacks apart.
+
+---
+
+## ~~JADEOFMAAR-PACKS: Mk2 Lobes, Moldavite Machines, Tea Kettle RCS and Impulse Party on replays~~ [owner's go 2026-12-28; DONE 2026-12-29, two faults fixed, PP-109 to PP-111 green]
+
+- Asked by the owner 2026-12-28 ("All four, plus the rim colours", part plan section 11). By reading, their parts need nothing but colours by name (entry above); verdicts in the compatibility notes, "JadeOfMaar's part packs".
+- First flights 2026-12-29 (runs `2026-12-29_0334`, `_0339`, `_0346` at c0ff5776): the greenhouses, tanks, thruster blocks of Tea Kettle and the parts of Mk2 Lobes match, rims and bands too. What differed:
+  - Impulse Party's scoops showed the blue and the red glow at once. They have two `ModulePartVariants` (glass on or off, glow blue or red) and the ghost read the first only. Entry PARTS-WITH-TWO-VARIANT-CHOICES.
+  - Impulse Party's engines in any colour but red burned on replays with the red effects alone: the B9PartSwitch choice loads a `runningEffectName` into the engine, which the ghost did not read. Fixed (`GhostEngineEffectNames.WithSubtypeRules`); the `SterlingParts` cell `EveryChosenFlameIsOnTheGhost` builds each choice.
+  - The same engines in the game also show the colours that are not chosen, engine off too: no module names those effect groups, and stock switches an effect off only through the module that plays it (`ModelMultiParticleFX.OnEvent`, decompiled; every effect model starts with `emit` on). A fault of the mod; a replay shows the effects the engine plays. PP-110 reads it as `missing-fx`. At 30 % throttle its colour (0.04 to 0.07) and size measures (width about 0.76, cross-section 0.61) differ too, for the same reason: stock and the replay shorten the chosen colour's glow by its `energy` curve (0.61 at 30 %), while the four others stay at full length and number. At full throttle all are alike in size, and only `missing-fx` is left.
+  - Mk2 Lobes' thruster block has no puffs in the game or on replays: its config names `Mk2Lobes/FX/RCS/soyuzShock` and `soyuzWide`, which the zip does not hold.
+  - No fault: Tea Kettle's second and third heat option warn `skin-not-modelled:b9` for a System Heat number that changes no look; the opening of three dish shields reads 0.157 where 0.150 is the limit and looks the same in the pictures.
+- Flown again 2026-12-29 at 3749db78 (runs `2026-12-29_0606`, `_0624`): the scoops match in both their choices, `SterlingParts` 8 of 8, and what is left is the mods' own as listed above.
+- With ReStock, Impulse Party's scoops, power cores and dishes (14 parts) use ReStock's converter animation, which replays follow (`GhostConverterClips`) but the state and motion sweeps do not plan; PP-109 runs the `SterlingParts` cells for them. The strutjet's air mode of Mk2 Lobes is judged by no lane: it gives no thrust below Mach 1, and the test holds the part still.
+- Impulse Party gives every part titled as a nose or a cockpit a `ModuleAblator` that changes nothing visible, so the other packs of the install stay comparable.
 
 ---
 
@@ -794,6 +829,7 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 - **An engine's light is worked out from the recorded engine power and nozzle glow; nothing new is recorded.** It uses Engine Lighting Relit's own numbers from the part and the player's settings for the mod. The mod's random flicker is drawn at its mean. A decoupler that fires on a replay gives the mod's flash.
 - **Cost rule:** every one of these lights is off beyond 1 km from the camera (the lamps at the Space Center: as long as the ghost is drawn) and casts no shadow; a lamp's lens glows on. A replay lights its 8 strongest engines at most, and all replays together 24, the nearest replays first (`EngineLightBudget`).
 - A replay whose light mod was removed later builds as its parts are now, dark.
+- Follow-up 2026-12-29 (with FELINE-ROVER-HITCH): a colour the player chose for an Aviation Lights lamp was drawn as the part's own, because the ship saves it in brackets, "(r, g, b)", which `ReadNavVector`'s parser refused. It reads both forms now (`ANavLampsEditorSettings_ComeFromTheShip_ElseThePart`; no lane flies a changed colour).
 - Known gaps: the light stock itself hangs in the flame of its older engines stays out of replays, as without the mod (GHOST-ENGINE-EXHAUST-LIGHT-MISSING, owner ruling 2026-11-24); an Aviation Lights lamp that goes dark for want of electricity burns on; the range and beam a kerbal gives a Surface lamp during the flight are shown as the start of the recording has them; the mod dims its engine light for the pilot's inside view, a replay does not; engines and decouplers light up in the flight scene only.
 
 ---

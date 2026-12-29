@@ -245,7 +245,7 @@ on drift or partial failure.
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
   `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes`,
-  `modded-minor-planets`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-ferram`, `modded-lights`, `modded-background`, `modded-rescale` and `modded-cryo`.
+  `modded-minor-planets`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-ferram`, `modded-lights`, `modded-background`, `modded-rescale`, `modded-cryo` and `modded-seamless`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -587,7 +587,9 @@ Fuel Tanks Plus 2.2.1.1, Munar Industries 0.9.7.1, the part folder of Rational R
 its own subfolders of it. The `modularlaunchpads` pin also owns StagedAnimation and CommunityCategoryKit,
 which its zip bundles. It has ReStock, whose converters its lanes check too, and Waterfall, which Knes
 needs. Zips 0.48 GB. `test_provlib.ModdedSterlingProfileTests` asserts every other key equal to
-modded-compat's. kRPC port base 50460. Lanes PP-78 to PP-81.
+modded-compat's. kRPC port base 50460. Lanes PP-78 to PP-81. Since the same day also four packs of
+JadeOfMaar (todo JADEOFMAAR-PACKS): Mk2 Lobes 0.9.6, Moldavite Machines 1.5.1, Tea Kettle RCS 1.4 and
+Impulse Party 0.6.1, one pin and one folder each, zips 0.04 GB more, lanes PP-109 to PP-111.
 
 `modded-raidernick.toml` (2026-12-28, same todo) is `modded-restock` plus the seven Raidernick packs
 (Soviet Rockets 3.11, US Rockets 1.5.0, Soviet Spacecraft 1.8.9, Salyut Stations 3.8, Skylab 1.8.7,
@@ -673,6 +675,11 @@ Support zip) and USI Life Support 112.0.1, whose pin brings USITools and the Com
 a profile of its own because USI Life Support makes every crew need supplies and changes stock parts.
 `test_provlib.ModdedCryoProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
 50700. Lane FRZ-1.
+
+`modded-seamless.toml` (2026-12-29, todo SEAMLESS-HELD-SCENE-LOADS) is `stock-minimal` plus the pinned
+Seamless 1.4.0.0. It is a profile of its own because the mod holds back and repeats nearly every scene
+load. `test_provlib.ModdedSeamlessProfileTests` asserts every other key equal to stock-minimal's. kRPC
+port base 50840. Lanes SML-1 to SML-3.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder
@@ -1098,7 +1105,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-realplume 50640, modded-rescale 50680, modded-cryo 50700) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-realplume 50640, modded-rescale 50680, modded-cryo 50700, modded-seamless 50840) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

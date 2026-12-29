@@ -1914,7 +1914,7 @@ profile whose lanes are done; a test session never uses it. Contract:
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-realplume 50640, modded-rescale 50680, modded-cryo 50700; copy k uses
+modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-realplume 50640, modded-rescale 50680, modded-cryo 50700, modded-seamless 50840; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2258,7 +2258,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   Kerbal Foundries, operator lanes PP-66 to PP-69 and PP-77 only), then `stock-nofixes` (stock-minimal without
   KSPCommunityFixes, operator lanes NCF-1 to NCF-4 only), then `modded-minor-planets` (modded-planets plus
   Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-sterling` (modded-compat plus
-  Sterling Systems, Modular Launch Pads and smaller packs, operator lanes PP-78 to PP-81 only), then
+  Sterling Systems, Modular Launch Pads and smaller packs, operator lanes PP-78 to PP-81 and PP-109 to PP-111 only), then
   `modded-raidernick` (modded-restock plus the Raidernick packs and FASA, operator lanes PP-82 to PP-85 only), then
   `modded-realplume` (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only), then
   `modded-terrain` (stock-minimal plus BurstPQS and an orbit decay mod, operator lanes BPQ-1, BPQ-2 and PP-134
@@ -2269,7 +2269,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   lane PP-123 only), then `modded-background` (stock-minimal plus Background Resource
   Processing and BonVoyage, operator lanes PP-130 / PP-131 only), then `modded-rescale` (stock-minimal with the stock planets 2.5 times
   larger, operator lanes PP-135 / PP-136 only), then `modded-cryo` (stock-minimal plus
-  DeepFreeze and USI Life Support, operator lane FRZ-1 only); inside that, spec file order. A test pins that every
+  DeepFreeze and USI Life Support, operator lane FRZ-1 only), then `modded-seamless` (stock-minimal plus
+  Seamless, operator lanes SML-1 to SML-3 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local

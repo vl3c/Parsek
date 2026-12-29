@@ -762,12 +762,13 @@ Done:
   Karbonite, Kerbal Foundries, and Firespitter's own flaps, slats, air brake and tilting engines. In
   1.0.7 also Sterling Systems, Modular Launch Pads, Raidernick's seven packs, FASA, Knes, Fuel Tanks
   Plus, Munar Industries, Rational Resources Parts, Asteroid Recycling Technologies, Malemute, USI
-  Nuclear and Sounding Rockets, HabTech Robotics, Kerbal Aircraft Expansion, ReStock's ore converters
+  Nuclear and Sounding Rockets, HabTech Robotics, Kerbal Aircraft Expansion, Mk2
+  Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (without Blueshift), ReStock's ore converters
   and RealPlume's engine plumes. The parts were compared with their ghosts; no whole flight with these
   packs is recorded yet.
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod and Minor Planets Expansion, with looped
   missions and supply routes at their bodies, Kronometer's calendar, Kerbal Konstructs launch sites,
-  KSC Switcher; KSC Enhanced since 1.0.7.
+  KSC Switcher; KSC Enhanced and larger stock systems (Sigma Dimensions, 2.5 times) since 1.0.7.
 - **Faster terrain** (1.0.7) - BurstPQS builds the ground; landed ships and replays on it were
   flown on the Mun. Together with Parallax it is not flown yet.
 - **Production while you are away** (1.0.7) - Background Resource Processing: routes read a far-away
@@ -785,6 +786,7 @@ Done:
 - **Physics Range Extender** - your recording stays on the ship you fly while the mod loads far ships,
   and its long range is off while the camera is away in a far watch or a Mission Rewatch (1.0.7).
 - **Easy Vessel Switch** - its click on another ship follows them too (1.0.7).
+- **Seamless** - its camera moves stay, but for the loads that cannot wait (1.0.7).
 - **Haystack and Tracking Station Evolved** - both ship lists show replays as the Tracking Station does,
   and Haystack's Go and Terminate follow the rules of the stock controls (1.0.7).
 - **Career** - rewards a mod pays are kept once across a rewind. The science Kerbin Environmental
@@ -801,7 +803,7 @@ Done:
   frozen in his ship when it comes back (1.0.7).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-lights`, `modded-background`, `modded-rescale`, `modded-cryo`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-lights`, `modded-background`, `modded-rescale`, `modded-cryo`, `modded-seamless`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
 Picked by the owner on 2026-12-28, not built yet: 12 more jobs from a sorting of all CKAN mods for KSP 1.12
@@ -817,7 +819,7 @@ Not supported yet: the README's table "Not supported yet" is the player's list, 
 owner, 2026-12-28: "we may support them in the future but not yet". But for the rescaled systems, nothing is built or
 tested for these, and each waits for the owner's word:
 
-- **Other star systems and planet packs** - ranked in the planet list. Rescaled stock systems (JNSQ) come first and are in work.
+- **Other star systems and planet packs** - ranked in the planet list. JNSQ, a larger stock system, comes first and is in work.
 - **Interstellar** - KSP Interstellar Extended, Kerbal Powers Interstellar.
 - **Warp drives and burns in time warp** - Alcubierre, Blueshift, FTL Drive, Persistent Thrust, Background Thrust.
 - **Building and colonies away from the space center** - except what is picked above.

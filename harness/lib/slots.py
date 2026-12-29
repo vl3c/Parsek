@@ -65,6 +65,7 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-realplume": 50640,
     "modded-rescale": 50680,
     "modded-cryo": 50700,
+    "modded-seamless": 50840,
 }
 
 # Copies a profile may have (ports for copy k must fit the profile's block).

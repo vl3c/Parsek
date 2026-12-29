@@ -3,7 +3,7 @@ id = "PP-138-rescaled-mun-station-minmus-station-route"
 tier = "operator"
 # =====================================================================================
 # PLANETS 2.5 TIMES LARGER: A SUPPLY ROUTE FROM A STATION ROUND THE MUN TO ONE ROUND MINMUS DOCKS ON TWO LAUNCHES.
-# AUTHORED 2026-12-28 (todo RESCALED-SYSTEMS-SUPPORT). NEVER FLOWN. Flown dry by `RouteTimelineLaneTests`.
+# AUTHORED 2026-12-28 (todo RESCALED-SYSTEMS-SUPPORT). FLOWN GREEN 2026-12-29_0754 (509 s). Flown dry by `RouteTimelineLaneTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 7, between moons of one planet, and G9): the burns between the moons take
 # up the angle to where each station is, and what they may cost is a speed that grows with the home planet: 158 m/s here,
@@ -32,7 +32,7 @@ tier = "operator"
 # =====================================================================================
 description = "A made-up flight (preset forged-x25-mun-station-minmus-station) in the stock system 2.5 times larger, from a station round the Mun to one round Minmus, run as a supply route with the limits of that system (rule G9): no step at the edges of the two moons, and the ship docks at the live Minmus station on two launches running, 10 LiquidFuel each time (todo RESCALED-SYSTEMS-SUPPORT)."
 instanceProfile = "modded-rescale"
-tags = ["PP-138", "forged-flight", "planet-pack", "rescaled-system", "modded-rescale", "logistics", "route", "moon-to-moon", "aimed-coast", "seam-census", "station", "docking", "mun", "minmus", "map-render"]
+tags = ["PP-138", "forged-flight", "planet-pack", "rescaled-system", "modded-rescale", "logistics", "route", "moon-to-moon", "aimed-coast", "seam-census", "station", "docking", "mun", "minmus", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
