@@ -57,7 +57,7 @@ namespace Parsek.Patches
             }
             __state = new Stage
             {
-                Scope = ModMoneyScope.Open(CleanupReason(VesselLaunchIdentity.ReadLaunchGuid(__0.protoVessel)), costsAlone: true),
+                Scope = ModMoneyScope.Open(CleanupReason(VesselLaunchIdentity.ReadRootFlightId(__0.protoVessel)), costsAlone: true),
                 Vessel = __0.protoVessel,
                 FundsBefore = ReadFunds(),
             };
@@ -74,8 +74,8 @@ namespace Parsek.Patches
         }
 
         /// <summary>Pure: the reason of the fee for one lost stage.</summary>
-        internal static string CleanupReason(string launchGuid)
-            => ModMoneyScope.BuildVesselReason(PayingMods.MissionControllerMod, "lost stage cleanup", launchGuid);
+        internal static string CleanupReason(uint rootFlightId)
+            => ModMoneyScope.BuildVesselReason(PayingMods.MissionControllerMod, "lost stage cleanup", rootFlightId);
 
         /// <summary>Pure: whether the mod paid for the stage. Not when nothing is recorded
         /// (<see cref="MissionControllerSceneExitPatch"/>).</summary>

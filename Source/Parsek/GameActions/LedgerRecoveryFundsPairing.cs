@@ -746,6 +746,7 @@ namespace Parsek
                 FundsAwarded = (float)delta,
                 FundsSource = FundsEarningSource.Recovery,
                 DedupKey = dedupKey,
+                RecoveredPartId = RecoveryPayoutContextStore.UncoveredPartOf(matched.detail),
                 Sequence = sequence
             };
 
@@ -782,7 +783,7 @@ namespace Parsek
             return false;
         }
 
-        private static bool HasRecoveryActionForDedupKey(IReadOnlyList<GameAction> actions, string dedupKey)
+        internal static bool HasRecoveryActionForDedupKey(IReadOnlyList<GameAction> actions, string dedupKey)
         {
             if (string.IsNullOrEmpty(dedupKey))
                 return false;

@@ -623,6 +623,11 @@ namespace Parsek
                         when a.FundsSource == FundsEarningSource.Strategy:
                     return (a.RecordingId ?? "") + ":Strategy:" +
                            a.FundsAwarded.ToString("R", CultureInfo.InvariantCulture);
+                // One refund per piece of debris and payment: launch clamps are refunded in one
+                // frame, and a Re-Fly attempt's repeat may come at the very same UT.
+                case GameActionType.FundsEarning when a.RecoveredPartId != 0u:
+                    return (a.RecordingId ?? "") + ":part:" +
+                           a.RecoveredPartId.ToString(CultureInfo.InvariantCulture) + ":" + (a.DedupKey ?? "");
                 case GameActionType.FundsEarning: return a.RecordingId ?? "";
                 // FundsSpending: RecordingId alone collides when multiple KSC part
                 // purchases share a null/empty RecordingId. DedupKey is the part name
@@ -809,6 +814,7 @@ namespace Parsek
             }
 
             AddVesselBuildCostActions(result, recordingId, startUT, rec, firstFunds, buildCost, adoptionCandidate);
+            AddUncoveredDebrisRefundActions(result, recordingId, startUT, endUT, GameStateStore.Events, ledgerActions);
             consumesAwaitingStockPayout = AddVesselRecoveryCostActions(
                 result, recordingId, endUT, rec, ledgerActions);
 
@@ -877,6 +883,56 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Books the refunds stock paid during this recording for debris no recording covers
+        /// (the launch clamps, <see cref="RecoveryDispatchScope.UncoveredDebrisPartId"/>). Only a
+        /// Re-Fly attempt leaves any to its commit: its events are tagged to the attempt, so a
+        /// cancelled attempt takes them along; in any other flight the refund is booked at once.
+        /// The rows are untagged like those: the debris is no part of the recording, and a
+        /// recovery row that names it would read as this ship's recovery
+        /// (<see cref="RecoveredRecordingEvidence"/>). The walk counts one piece of debris once.
+        /// </summary>
+        internal static void AddUncoveredDebrisRefundActions(
+            List<GameAction> result, string recordingId, double startUT, double endUT,
+            IReadOnlyList<GameStateEvent> events, IReadOnlyList<GameAction> ledgerActions)
+        {
+            if (events == null || recordingId == null)
+                return;
+            int booked = 0;
+            double total = 0.0;
+            for (int i = 0; i < events.Count; i++)
+            {
+                GameStateEvent e = events[i];
+                if (e.eventType != GameStateEventType.FundsChanged || e.key != VesselRecoveryReasonKey
+                    || !string.Equals(e.recordingId ?? "", recordingId, StringComparison.Ordinal)
+                    || e.ut < startUT || e.ut > endUT || !(e.valueAfter > e.valueBefore))
+                    continue;
+                uint partId = RecoveryPayoutContextStore.UncoveredPartOf(e.detail);
+                if (partId == 0u)
+                    continue;
+                string dedupKey = BuildRecoveryEventDedupKey(e);
+                if (LedgerRecoveryFundsPairing.HasRecoveryActionForDedupKey(ledgerActions, dedupKey))
+                    continue;
+                double amount = e.valueAfter - e.valueBefore;
+                result.Add(new GameAction
+                {
+                    UT = e.ut,
+                    Type = GameActionType.FundsEarning,
+                    FundsAwarded = (float)amount,
+                    FundsSource = FundsEarningSource.Recovery,
+                    DedupKey = dedupKey,
+                    RecoveredPartId = partId,
+                    CaptureSequence = e.captureSequence,
+                });
+                booked++;
+                total += amount;
+            }
+            if (booked > 0)
+                ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "CreateVesselCostActions: booked {0} refund(s) of {1:F0} funds for debris no recording covers, "
+                    + "paid during '{2}'", booked, total, recordingId));
+        }
+
         /// <returns>True when the recovery branch read the pending stock-payout mark the
         /// caller then consumes.</returns>
         private static bool AddVesselRecoveryCostActions(
@@ -903,8 +959,8 @@ namespace Parsek
                         recoveryIdentity,
                         out GameStateEvent pairedRecoveryEvent,
                         out string pairedDedupKey,
-                        key => LedgerRecoveryFundsPairing.IsBookedByAnotherRow(
-                            ledgerActions, key, recordingId)))
+                        key => LedgerRecoveryFundsPairing.IsBookedByAnotherRow(ledgerActions, key, recordingId)
+                            || LedgerRecoveryFundsPairing.IsBookedByAnotherRow(result, key, recordingId)))
                 {
                     AddPairedRecoveryFundsAction(
                         result, recordingId, pairedRecoveryEvent, pairedDedupKey);

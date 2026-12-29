@@ -58,6 +58,10 @@ Not released yet.
   have visited them again. (BONVOYAGE-DRIVES-NOT-RECORDED)
 - **After a rewind, a ship that stood on another ship is back on top of it,** if that one is still
   there and has not moved. New flights only. (SHIP-STANDING-ON-A-SHIP-MOVED-OFF)
+- **After a Re-Fly the replay keeps the dropped ship's first half second,** which was sometimes
+  missing. (REFLY-CUT-REFUSED-JUST-AFTER-THE-SEPARATION)
+- **Launch clamps and debris that KSP cleans up at the Space Center are paid for once,** however
+  often you Re-Fly or rewind. (REFLY-PAYS-CLEANED-UP-DEBRIS-TWICE)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **New flights in larger systems and planet packs are cut into recordings at the right places,** as

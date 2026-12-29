@@ -1597,6 +1597,20 @@ namespace Parsek
         /// </summary>
         public float LiveOnlyAbsorbed;
 
+        /// <summary>
+        /// The refund of debris no recording of the running flight covers (todo
+        /// REFLY-PAYS-CLEANED-UP-DEBRIS-TWICE), on a <see cref="FundsEarningSource.Recovery"/>
+        /// row: the <c>flightID</c> of the recovered vessel's root part, which stock draws at
+        /// launch and saves with the part. A load to before the clean-up brings the same debris
+        /// back and stock pays it again, so the walk counts the rows of one id once
+        /// (<see cref="LiveOnlyIncome.DecideAbsorb"/>). 0 on every other row. Additive key
+        /// <see cref="RecoveredPartIdKey"/>, written only when set; no schema bump.
+        /// </summary>
+        public uint RecoveredPartId;
+
+        /// <summary>ConfigNode key for <see cref="RecoveredPartId"/>; absent reads 0.</summary>
+        internal const string RecoveredPartIdKey = "recoveredPart";
+
         // ================================================================
         // Serialization
         // ================================================================
@@ -2138,6 +2152,8 @@ namespace Parsek
             AddEnum(n, "fundsSource", (int)FundsSource);
             if (!string.IsNullOrEmpty(DedupKey))
                 n.AddValue("dedupKey", DedupKey);
+            if (RecoveredPartId != 0u)
+                n.AddValue(RecoveredPartIdKey, RecoveredPartId.ToString(IC));
         }
 
         private static void DeserializeFundsEarning(ConfigNode n, GameAction a)
@@ -2145,6 +2161,7 @@ namespace Parsek
             TryParseFloat(n, "fundsAwarded", out a.FundsAwarded);
             TryParseEnum(n, a, "fundsSource", out a.FundsSource);
             a.DedupKey = n.GetValue("dedupKey");
+            uint.TryParse(n.GetValue(RecoveredPartIdKey), NumberStyles.None, IC, out a.RecoveredPartId);
         }
 
         private void SerializeFundsSpending(ConfigNode n)

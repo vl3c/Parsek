@@ -1547,6 +1547,8 @@ namespace Parsek
         {
             var actions = GameStateEventConverter.ConvertEvents(
                 tagged, null, double.NegativeInfinity, double.PositiveInfinity);
+            AddUncoveredDebrisRefundActions(
+                actions, "", double.NegativeInfinity, double.PositiveInfinity, tagged, null);
             scienceActions = null;
             if (subjects.Count > 0)
             {

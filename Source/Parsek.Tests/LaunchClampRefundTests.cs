@@ -31,6 +31,7 @@ namespace Parsek.Tests
             GameStateStore.SuppressLogging = true;
             GameStateStore.ResetForTesting();
             LedgerOrchestrator.ResetForTesting();
+            StockShadowTakeBack.ResetForTesting();
             PostWalkActionReconciler.SetResourceTrackingAvailabilityForTesting(
                 fundsTracked: true, scienceTracked: null, reputationTracked: null);
             RecordingStore.ResetForTesting();
@@ -49,6 +50,7 @@ namespace Parsek.Tests
             GameStateRecorder.ResetForTesting();
             RecordingStore.ResetForTesting();
             LedgerOrchestrator.ResetForTesting();
+            StockShadowTakeBack.ResetForTesting();
             KspStatePatcher.ResetForTesting();
             RecordingStore.SuppressLogging = false;
             GameStateStore.ResetForTesting();
@@ -65,19 +67,21 @@ namespace Parsek.Tests
 
         // The stock order inside one ProtoVessel.Clean: Parsek's onVesselRecovered handler, then
         // stock's payment, whose FundsChanged reaches the recorder's Emit.
-        private static GameStateEvent CleanOneClamp(uint pid, double before, bool outsideTheFlight)
+        private static GameStateEvent CleanOneClamp(
+            uint pid, double before, bool outsideTheFlight, uint partId = 0u, double ut = UT)
         {
-            RecoveryDispatchScope.Open(Clamp(pid), pid, Route, outsideTheFlight);
+            RecoveryDispatchScope.Open(Clamp(pid), pid, Route, outsideTheFlight, partId);
             if (ParsekScenario.ShouldBookRecoveryFundsInFlight(pid, RecoveryDispatchScope.CurrentIsOutsideTheFlight))
                 LedgerOrchestrator.OnVesselRecoveryFunds(
-                    UT, Clamp(pid), quick: true, vesselType: VesselType.Debris,
+                    ut, Clamp(pid), quick: true, vesselType: VesselType.Debris,
                     payoutContext: null, dispatchPersistentId: pid,
                     outsideTheFlight: RecoveryDispatchScope.CurrentIsOutsideTheFlight);
             var evt = new GameStateEvent
             {
-                ut = UT,
+                ut = ut,
                 eventType = GameStateEventType.FundsChanged,
                 key = LedgerOrchestrator.VesselRecoveryReasonKey,
+                detail = GameStateRecorder.BuildVesselRecoveryFundsDetail(ut),
                 valueBefore = before,
                 valueAfter = before + 200.0
             };
@@ -171,6 +175,160 @@ namespace Parsek.Tests
             Assert.True(outside);
             CleanOneClamp(100, 5000.0, outside);
             Assert.True(string.IsNullOrEmpty(Assert.Single(RecoveryRows()).RecordingId));
+        }
+
+        [Theory]
+        [InlineData(VesselType.Debris, false, false, 42u)]
+        [InlineData(VesselType.Debris, true, false, 0u)]
+        [InlineData(VesselType.Debris, false, true, 0u)]
+        [InlineData(VesselType.Ship, false, false, 0u)]
+        public void OnlyDebrisNoRecordingCovers_IsCountedOnceByItsPart(
+            VesselType type, bool live, bool pending, uint expected)
+        {
+            Assert.Equal(expected, RecoveryDispatchScope.UncoveredDebrisPartId(type, 42u, live, pending));
+        }
+
+        // What the walk credits of every refund row.
+        private static double CreditedRefunds()
+        {
+            List<GameAction> sorted = RecoveryRows().OrderBy(a => a.UT).ToList();
+            foreach (GameAction a in sorted) a.LiveOnlyAbsorbed = a.TakeBackFunds = 0f;
+            LiveOnlyIncome.ApplyAbsorb(sorted, StockShadowTakeBack.BreakList,
+                StockShadowTakeBack.EligibleFromCaptureSequence);
+            return sorted.Sum(a => FundsModule.CreditedFundsEarning(a));
+        }
+
+        private static void LoadTheRewindPoint(LoadKind kind)
+        {
+            Assert.True(StockShadowTakeBack.NoteLoad(
+                kind, UT - 30.0, CaptureSequence.CurrentHighWater()));
+        }
+
+        // The rewind point is loaded again after a Discard, with no Re-Fly running: the clamps
+        // stand again and stock pays them again.
+        // MUTATION NOTE: without the part id on the row this credits 1200 instead of 400.
+        [Fact]
+        public void EveryLoadToBeforeTheCleanUp_PaysTheClampsAgain_AndTheyCountOnce()
+        {
+            for (int world = 0; world < 3; world++)
+            {
+                if (world > 0)
+                    LoadTheRewindPoint(LoadKind.DiscardReFly);
+                CleanOneClamp(100, 5000.0 + world, outsideTheFlight: true, partId: 9100u, ut: UT + world);
+                CleanOneClamp(101, 5200.0 + world, outsideTheFlight: true, partId: 9101u, ut: UT + world);
+            }
+
+            Assert.Equal(6, RecoveryRows().Count);
+            Assert.Equal(400.0, CreditedRefunds(), 3);
+            Assert.Contains(logLines, l => l.Contains("Counted once: reason=refund of debris 9100"));
+        }
+
+        // A second launch of the craft leaves other clamps: their refunds are money of their own.
+        [Fact]
+        public void TheClampsOfAnotherLaunch_AreNotTheSameDebris()
+        {
+            CleanOneClamp(100, 5000.0, outsideTheFlight: true, partId: 9100u);
+            LoadTheRewindPoint(LoadKind.PlainRewind);
+            CleanOneClamp(100, 5000.0, outsideTheFlight: true, partId: 9200u, ut: UT + 5.0);
+            Assert.Equal(400.0, CreditedRefunds(), 3);
+        }
+
+        private static Recording CommitTheAttempt()
+        {
+            var rec = new Recording { RecordingId = LiveRec, VesselName = "Station Lab" };
+            rec.Points.Add(new TrajectoryPoint { ut = UT - 30.0, funds = 5000.0 });
+            rec.Points.Add(new TrajectoryPoint { ut = UT + 60.0, funds = 5400.0 });
+            RecordingStore.AddCommittedInternal(rec);
+            return rec;
+        }
+
+        // A merged Re-Fly keeps what stock paid during it. The refunds are untagged rows, so none
+        // of them reads as the recovery of the re-flown ship.
+        [Fact]
+        public void AMergedReFly_BooksItsClampsRefunds_AndTheFirstFlightsCountOnce()
+        {
+            CleanOneClamp(100, 5000.0, outsideTheFlight: true, partId: 9100u);
+            CleanOneClamp(101, 5200.0, outsideTheFlight: true, partId: 9101u);
+            LoadTheRewindPoint(LoadKind.ReFlyStart);
+            ReFlyAwardTagging.InFlightProviderForTesting = () => true;
+            StartReFly();
+            GameStateEvent evt = CleanOneClamp(100, 5001.0, outsideTheFlight: false, partId: 9100u);
+            CleanOneClamp(101, 5201.0, outsideTheFlight: false, partId: 9101u);
+            Assert.Equal(LiveRec, evt.recordingId);
+            Assert.Equal(2, RecoveryRows().Count);
+
+            Recording rec = CommitTheAttempt();
+            List<GameAction> rows = LedgerOrchestrator.DeduplicateAgainstLedger(
+                LedgerOrchestrator.CreateVesselCostActions(LiveRec, UT - 30.0, UT + 60.0));
+            Assert.Equal(2, rows.Count);
+            Assert.All(rows, r => Assert.True(string.IsNullOrEmpty(r.RecordingId)));
+            Assert.All(rows, r => Assert.Equal(200f, r.FundsAwarded));
+            Assert.Equal(new[] { 9100u, 9101u }, rows.Select(r => r.RecoveredPartId));
+            Ledger.AddActions(rows, LedgerRowWriter.StockApplied);
+
+            Assert.Equal(400.0, CreditedRefunds(), 3);
+            rec.TerminalStateValue = TerminalState.Landed;
+            Assert.False(RecoveredRecordingEvidence.IsRecoveredByLedgerRow(rec, Ledger.Actions));
+
+            LedgerOrchestrator.ReconcileEarningsWindow(
+                GameStateStore.Events, rows, UT - 30.0, UT + 60.0, LiveRec);
+            Assert.DoesNotContain(logLines, l => l.Contains("missing earning channel"));
+
+            // A second commit of the same recording books nothing again.
+            Assert.Empty(LedgerOrchestrator.CreateVesselCostActions(LiveRec, UT - 30.0, UT + 60.0));
+        }
+
+        // The re-flown ship is recovered itself: its own payout is not mixed up with the clamps'.
+        [Fact]
+        public void AReFlownShipThatEndsRecovered_DoesNotTakeAClampsRefundForItsOwn()
+        {
+            ReFlyAwardTagging.InFlightProviderForTesting = () => true;
+            StartReFly();
+            CleanOneClamp(100, 5000.0, outsideTheFlight: false, partId: 9100u, ut: UT + 60.0);
+            Recording rec = CommitTheAttempt();
+            rec.TerminalStateValue = TerminalState.Recovered;
+            GameAction row = Assert.Single(LedgerOrchestrator.CreateVesselCostActions(LiveRec, UT - 30.0, UT + 60.0));
+            Assert.Equal(9100u, row.RecoveredPartId);
+            Assert.True(string.IsNullOrEmpty(row.RecordingId));
+        }
+
+        [Fact]
+        public void AnAttemptThatNeverBoundARecorder_StillBooksItsRefundsOnTheMerge()
+        {
+            ReFlyAwardTagging.InFlightProviderForTesting = () => true;
+            StartReFly();
+            CleanOneClamp(100, 5000.0, outsideTheFlight: false, partId: 9100u);
+            LedgerOrchestrator.FileRetiredReFlyProvisionalRows(LiveRec, ReputationSeedOrigin.NotYetCaptured, "test");
+            GameAction row = Assert.Single(RecoveryRows());
+            Assert.Equal(200f, row.FundsAwarded);
+            Assert.Equal(9100u, row.RecoveredPartId);
+        }
+
+        [Fact]
+        public void ThePartId_IsSavedWithTheRow_AndAbsentFromEveryOther()
+        {
+            CleanOneClamp(100, 5000.0, outsideTheFlight: true, partId: 4000000000u);
+            CleanOneClamp(101, 5200.0, outsideTheFlight: true);
+            var root = new ConfigNode("LEDGER");
+            foreach (GameAction a in RecoveryRows()) a.SerializeInto(root);
+            ConfigNode[] nodes = root.GetNodes("GAME_ACTION");
+            Assert.Equal("4000000000", nodes[0].GetValue(GameAction.RecoveredPartIdKey));
+            Assert.Null(nodes[1].GetValue(GameAction.RecoveredPartIdKey));
+            Assert.Equal(4000000000u, GameAction.DeserializeFrom(nodes[0]).RecoveredPartId);
+            Assert.Equal(0u, GameAction.DeserializeFrom(nodes[1]).RecoveredPartId);
+        }
+
+        [Fact]
+        public void TheEventsDetail_CarriesThePart_AndIsNeverReadAsAName()
+        {
+            string alone = RecoveryPayoutContextStore.WithUncoveredPart(null, 7u);
+            Assert.Equal(7u, RecoveryPayoutContextStore.UncoveredPartOf(alone));
+            Assert.False(RecoveryPayoutContextStore.ExtractIdentityFromFundsEventDetail(alone).HasName);
+            string named = RecoveryPayoutContextStore.WithUncoveredPart("vessel=Station%20Lab;pid=3", 7u);
+            Assert.Equal(7u, RecoveryPayoutContextStore.UncoveredPartOf(named));
+            Assert.Equal("Station Lab", RecoveryPayoutContextStore.ExtractIdentityFromFundsEventDetail(named).DisplayName);
+            Assert.Equal("Station Lab", RecoveryPayoutContextStore.WithUncoveredPart("Station Lab", 0u));
+            Assert.Equal(0u, RecoveryPayoutContextStore.UncoveredPartOf("Station Lab"));
         }
 
         // Dropped debris of the same name whose recording ends recovered at the clamps' moment.
