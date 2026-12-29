@@ -250,6 +250,34 @@ namespace Parsek.Tests
             Assert.True(EffectiveState.IsUnfinishedFlight(safe), "archiving a ship must not close its flight");
         }
 
+        // A ship archived while it was safe, then flown on and lost, is listed from then on.
+        // catches: a folder that counts a row it does not draw, and a Timeline without the crash.
+        [Theory]
+        [InlineData(TerminalState.Orbiting, false)]
+        [InlineData(TerminalState.Destroyed, true)]
+        public void ArchivedShip_IsShownOnceItIsListed(TerminalState laterEnding, bool shown)
+        {
+            Add("carrier", null, null, "bp_1", 0, 100);
+            Add("carrier_after", TerminalState.Orbiting, "bp_1", null, 100, 400);
+            Recording ship = Add("p1", TerminalState.Orbiting, "bp_1", "bp_switch", 100, 400);
+            Add("p1_on", laterEnding, "bp_switch", null, 500, 700);
+            tree.BranchPoints.Single(b => b.Id == "bp_switch").Type = BranchPointType.VesselSwitchContinuation;
+            Point("rp_1", "bp_1", 100, "carrier_after", "p1");
+            ship.Hidden = true;
+            Install();
+            GroupHierarchyStore.HideActive = true;
+
+            Assert.Equal(shown ? new[] { "p1" } : new string[0], Listed());
+            Assert.False(RecordingsTableUI.ShouldSkipRecordingRow(ship, null, inUnfinishedFlights: true));
+            Assert.True(RecordingsTableUI.ShouldSkipRecordingRow(ship, null), "its own row stays archived");
+            TimelineEntryType[] rows = TimelineBuilder.Build(
+                    RecordingStore.CommittedRecordings, new List<GameAction>(), new List<Milestone>(), _ => true)
+                .Where(e => e.RecordingId == "p1").Select(e => e.Type).ToArray();
+            Assert.Equal(shown
+                ? new[] { TimelineEntryType.UnfinishedFlightSeparation }
+                : new TimelineEntryType[0], rows);
+        }
+
         // The Rewind button gives way only on a listed row. catches: a ship on an escape path,
         // the launched one included, that lost its Rewind button to a list it is not on.
         [Theory]

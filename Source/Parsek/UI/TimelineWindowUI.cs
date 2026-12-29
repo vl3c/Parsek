@@ -893,8 +893,8 @@ namespace Parsek
             // Zone 2b: Time-Range Filter
             DrawTimeRangeFilterBar();
 
-            // Rebuild cache if dirty. Archived recordings never contribute rows here
-            // (TimelineBuilder skips Recording.Hidden), and an archive or un-archive in
+            // Rebuild cache if dirty. Archived recordings contribute no rows here
+            // (TimelineBuilder skips Recording.Hidden, a listed Unfinished Flight apart), and an archive or un-archive in
             // the Recordings tab invalidates this cache (NotifyTimelineOfArchiveChange).
             GameCalendar calendar = ParsekTimeFormat.Calendar;
             if (!calendar.Equals(cachedTimelineCalendar))

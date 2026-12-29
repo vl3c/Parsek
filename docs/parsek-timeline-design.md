@@ -189,7 +189,7 @@ TimelineBuilder.Build(
 
 `currentMode` drives mode-based visibility: the initial funds and reputation seeds are hidden in sandbox and mission modes, and in science mode only the science seed shows. Three collectors run, then the merged list is stable-sorted by UT and post-processed: `CompactAdjacentMilestoneEntries` merges same-milestone rows within a 0.1s tolerance, `CompactCheatEntries` folds each run of cheat rows into one (section 4.4), and de-dup passes drop EVA-branch crew-reshuffle actions (bug #228), repeated crew assignments of one crew stay (all but the earliest listable row), legacy `CrewRemoved` events (stock's automatic roster cleanup) and legacy events that already appear as ledger actions.
 
-**Recording Collector** - emits `RecordingStart` (with MET duration, EVA detection, parent vessel resolution) and `VesselSpawn` at EndUT (with terminal state and VesselSituation), plus a `CrewDeath` row per dead kerbal (bug #229) and a `UnfinishedFlightSeparation` / `Separation` row at each staging split point. Skips archived (`Recording.Hidden`) and debris recordings, always: archive is managed only in the Recordings tab. Chain recordings show full chain duration. EVA detection via `EvaCrewName` or single-crew vessel name match.
+**Recording Collector** - emits `RecordingStart` (with MET duration, EVA detection, parent vessel resolution) and `VesselSpawn` at EndUT (with terminal state and VesselSituation), plus a `CrewDeath` row per dead kerbal (bug #229) and a `UnfinishedFlightSeparation` / `Separation` row at each staging split point. Skips archived (`Recording.Hidden`) and debris recordings: archive is managed only in the Recordings tab. The one row an archived recording still gets is its `Unfinished Flight:` row, when the ship was lost after it was archived (rewind design 1.9). Chain recordings show full chain duration. EVA detection via `EvaCrewName` or single-crew vessel name match.
 
 **Game Action Collector** - maps every action into its bucket, humanizes display text (science subjects, tech nodes, milestones, strategies, crew assignments with vessel name), classifies as Action or Event via `IsPlayerAction`, demotes ineffective T1 entries to T2, resolves vessel name from RecordingId.
 
@@ -294,8 +294,8 @@ target's key, which is visible in both modes). Zones, top to bottom:
 
 **Zone 1: Filter area** - two or three rows on one six-cell grid; every button has the cell's
 width and every row is left-aligned, so a row of fewer than six buttons leaves empty cells on the
-right. There is no archive control: recordings archived in the Recordings tab never appear on the
-Timeline (section 3).
+right. There is no archive control: recordings archived in the Recordings tab do not appear on the
+Timeline, a listed Unfinished Flight apart (section 3).
 
 - Row 1: the one-at-a-time view group - `Overview` / `Details`, the two action views
   (`Rewind/FF`, `Re-Fly`) that restrict the list to rows carrying those buttons, and `Career`.

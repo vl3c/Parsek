@@ -205,7 +205,7 @@ Columns:
 - **Watch** (flight only) - "W" / "W*" button. See Watch Mode below.
 - **Rewind** - "R" (rewind) for past/active recordings with a rewind save; "FF" (fast-forward) for future recordings. The button is disabled if the operation is currently not safe; hover for the reason. Each target is offered once: a row under a folder that already offers the same R or FF leaves its own cell blank.
 - **Re-Fly** - **Fly** and **Seal** for a separated vessel. See Rewind to Separation above.
-- **Archive** - per-row archive toggle. The header checkbox controls whether archived recordings are filtered out of the table (checked, default) or shown (unchecked). Archived recordings still play as ghosts, still apply their career effects, still spawn vessels; the toggle only hides the row from this table.
+- **Archive** - per-row archive toggle. The header checkbox controls whether archived recordings are filtered out of the table (checked, default) or shown (unchecked). Archived recordings still play as ghosts, still apply their career effects, still spawn vessels; the toggle only hides the row from this table. A ship in the Unfinished Flights list cannot be archived, and one you archived while it was safe still shows up in that list if it crashes later.
 
 Click any sortable column header (#, Name, Phase, Site, Launch, Duration, Status) to sort by that column. Click again to reverse. The window is draggable and resizable.
 

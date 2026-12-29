@@ -291,7 +291,7 @@ namespace Parsek
             IReadOnlyList<RecordingSupersedeRelation> supersedes = null)
         {
             var rec = committed[ri];
-            if (ShouldSkipRecordingRow(rec, supersedes)) return false;
+            if (ShouldSkipRecordingRow(rec, supersedes, unfinishedFlightRowDepth > 0)) return false;
 
             // Cross-link: detect target row during draw pass
             TrackCrossLinkRow(rec);
@@ -558,16 +558,18 @@ namespace Parsek
         /// <summary>
         /// True when a leaf row draws nothing: the recording is inactive for display
         /// (superseded by the given relations, else the scenario's, or rewind-retired), or it
-        /// is archived while the Archive filter is on.
+        /// is archived while the Archive filter is on. A row of the Unfinished Flights folder is
+        /// never filtered: a safe ship may be archived, and once it crashes it is listed
+        /// (rewind design 1.9), so the folder must not count a row it does not draw.
         /// </summary>
         internal static bool ShouldSkipRecordingRow(Recording rec,
-            IReadOnlyList<RecordingSupersedeRelation> supersedes)
+            IReadOnlyList<RecordingSupersedeRelation> supersedes, bool inUnfinishedFlights = false)
         {
             if (IsInactiveForDisplay(
                     rec,
                     supersedes ?? CurrentRecordingSupersedesForDisplay(),
                     CurrentRecordingRewindRetirementsForDisplay())) return true;
-            if (rec.Hidden && GroupHierarchyStore.HideActive) return true;
+            if (rec.Hidden && GroupHierarchyStore.HideActive && !inUnfinishedFlights) return true;
             return false;
         }
 
