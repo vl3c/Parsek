@@ -82,7 +82,7 @@ The time jump is a specialized mechanism for **multi-vessel rendezvous configura
 
 16. **Visual honesty.** Planet rotation, sun angle, and star field change to reflect the new UT. The player sees that time passed. Only the local bubble geometry is preserved.
 
-17. **No persistent side effects.** The time jump is equivalent to a warp — it advances UT and processes the timeline, and drills, refineries and labs work for the time skipped, as in a stock warp (Section 15.7). By the owner ruling of 2026-12-29 a jump will also stop at an alarm (Section 14.6.1, not built yet). Rewind undoes it normally. Recordings are not modified.
+17. **No persistent side effects.** The time jump is equivalent to a warp — it advances UT and processes the timeline, and drills, refineries and labs work for the time skipped, as in a stock warp (Section 15.7). It ends at the first alarm that would stop a time warp (Section 14.6.1). Rewind undoes it normally. Recordings are not modified.
 
 18. **Game actions processed atomically.** All resource recalculation happens once at the target UT, same as warp exit.
 
@@ -2485,7 +2485,7 @@ Rover                 210 m   8.1 m/s   T- 1h 5m   Y1, D01, 01:05    Too fast  [
 
 **Chained jumps:** The player can perform multiple jumps in sequence. Each jump uses its own chosen ghost and moves whatever group is around the player at that click (including real vessels spawned by previous jumps).
 
-#### 14.6.1 A jump stops at an alarm (owner ruling 2026-12-29, "B. The jump stops there"; NOT BUILT YET)
+#### 14.6.1 A jump stops at an alarm (owner ruling 2026-12-29, "B. The jump stops there"; built 2026-12-29)
 
 His words: "do what the stock game does when time warping and encountering an alarm", "but also check how it affects special cases like "warp to real"".
 
@@ -2498,7 +2498,7 @@ His words: "do what the stock game does when time warping and encountering an al
 
 **Why.** His rulings treat a jump as a warp for routes (2026-12-16) and for crashes (2026-12-22). **Not taken:** one line in the question that names the first alarm. It leaves the alarm to ring late, after the moment it was set for, and Warp to Spawn and Real Spawn Control ask no question at all. The price: a second click.
 
-**For the build.** One function gives the end of a jump from now, the target and stock's alarm list. The callers: `ParsekFlightSpawnHost` (`WarpToRecordingEnd`, `WarpToDeparture`, `FastForwardToRecording` with its `pendingWatchAfterFFId`, `FastForwardToEventUT`), `ParsekTrackingStation` (Warp to Spawn and the handoff after it), `WarpToTimeConsumer`, `WarpToTimeController`, `MissionsWindowUI.Interact`, `RecordingsTableUI.RewindColumns`. An early stop in orbit uses the Leaves placement of `dev/design-realspawn-time-jump-move.md` 4 with the alarm as T1, its gates included.
+**As built.** `JumpAlarmStop.ForJump(entry, now, target)` gives every one of these jumps its end: the target, or 1 s before the first alarm that has not rung and is set to stop warp or pause the game. The second is there so that a jump in orbit has put the ships down before an alarm that pauses the game rings. Stock rings the alarm itself. When that alarm is due within the second, the press makes no jump. An alarm at the target or after it changes nothing. After a stop one message names the alarm (`Stopped at the alarm "Burn" (3h 20m)`) in place of the usual one. The jumps that ask a question first say there how far the clock will really go (`Time will advance by 3 hours and 20 minutes, to the alarm "Burn" on the way.`) and list only the ships lost up to that point; Warp to time backwards cannot know that before its rewind. In orbit the stop uses the placement of `dev/design-realspawn-time-jump-move.md` 4 with T1 = the stop, and the row is greyed by the gates of that move. In the Tracking Station the replay stays selected after a stop. Every jump that asks writes one `[JumpAlarm] Jump end (...)` line. **Not covered:** alarms of the mod Kerbal Alarm Clock, which keeps a list of its own; a jump passes them as before.
 
 ### 14.7 Time Jump Scenario Walkthroughs
 
@@ -2666,7 +2666,7 @@ Passive background processes (science lab processing, ore drilling, ISRU convers
 
 After the chain tip fires and the real vessel spawns, all passive processes resume normally from that point forward. Any new passive earnings are captured when the player eventually commits.
 
-**A jump is working time, like a stock warp (owner ruling 2026-12-29, "Like stock time warp").** The player's rule: drills, refineries and labs work for the whole time a Parsek jump skips (Fast Forward, warp to a time, Warp to Spawn, Real Spawn Control), on every ship that was there before it, near or far. A ship that only appears during the jump comes with the tanks and the clocks its recording ended with and catches nothing up (owner ruling 2026-10-17).
+**A jump is working time, like a stock warp (owner ruling 2026-12-29, "Like stock time warp").** The player's rule: drills, refineries and labs work for the whole time a Parsek jump skips, up to where it really ends when an alarm stops it (Fast Forward, warp to a time, Warp to Spawn, Real Spawn Control), on every ship that was there before it, near or far. A ship that only appears during the jump comes with the tanks and the clocks its recording ended with and catches nothing up (owner ruling 2026-10-17).
 
 - **Ships that were there.** Parsek leaves their clocks alone. Stock works off the time since a converter last ran, in slices of 6 hours at most (`BaseConverter.GetDeltaTime`): a loaded one on its next fixed updates, one farther away when its ship loads. Wild Blue's part clocks catch up the same way. Three mods get help from `ConverterJumpPolicy.Apply`, right after the clock moves: a loaded Orbital Material Science lab counts ticks, not the clock, so the jump is added to the work it owes; and Wild Blue's scenario module, which works for all unloaded ships off one clock, runs at once, so that a ship put back a moment later gets no share of the jump. For Background Resource Processing every unloaded ship is worked up to the new time at once, so that a route that stops there right after the jump finds what was made and no more.
 - **Ships put back.** Every jumped span since the last load is remembered. The spawn moves each work clock of the snapshot on by the part of those spans that lies after the clock and after the recording's end (`ConverterJumpPolicy.ApplyToSpawnSnapshot`): stock's `lastUpdateTime` and the clocks `ModClockKey` names. A mod that runs converters on unloaded ships starts from the tanks and the clock of the recording's end. A ship that never left the world (a stale chain tip taken away and put back in its place, a ghosting that failed) keeps its clock as it is.

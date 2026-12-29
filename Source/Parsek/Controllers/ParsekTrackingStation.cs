@@ -2342,7 +2342,11 @@ namespace Parsek
                     return;
                 }
 
-                double jumpDelta = recording.EndUT - currentUT;
+                JumpEnd end = JumpAlarmStop.ForJump("Warp to Spawn", currentUT, recording.EndUT);
+                // The ghost stays selected: the ship is not real yet, and the next press goes on.
+                if (end.AlarmDueNow)
+                    return;
+                double jumpDelta = end.UT - currentUT;
                 ParsekLog.Info(Tag,
                     string.Format(
                         CultureInfo.InvariantCulture,
@@ -2351,7 +2355,12 @@ namespace Parsek
                         currentUT,
                         recording.EndUT,
                         jumpDelta));
-                TimeJumpManager.ExecuteForwardJump(recording.EndUT);
+                TimeJumpManager.ExecuteForwardJump(end.UT);
+                if (end.StopsAtAlarm)
+                {
+                    JumpAlarmStop.AnnounceStop(end, currentUT);
+                    return;
+                }
                 ParsekLog.ScreenMessage(
                     string.Format(
                         CultureInfo.InvariantCulture,

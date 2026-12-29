@@ -258,8 +258,8 @@ Not released yet.
   (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **A landed ghost near you stays on the ground until its flight goes on,** however long the pause
   between two of its recordings. (SHIP-GONE-IN-A-CHAIN-PAUSE)
-- **A replayed ship left on the ground or in orbit stays there until its next flight starts,** where
-  it could vanish at the end of the first one. (LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT)
+- **A replayed ship left on the ground or in orbit stays there until its next flight starts,** also
+  when you come back to it from elsewhere. (LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT)
 - **The windows of a replayed mod pod no longer shine white** while it burns through the air.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
@@ -336,6 +336,8 @@ Not released yet.
   Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
 - **Orbital Material Science is supported:** the platform and robot arm of its MEP-825 lab move on
   replays, jams and repairs too. (NEOS-PLATFORM-NOT-ON-REPLAYS)
+- **Time jumps stop at alarms, as time warp does:** Fast-Forward, every Warp to and Real Spawn
+  Control end just before one; press again to go on. (DESIGN-REVIEW-2026-12-23)
 
 ## 1.0.6
 

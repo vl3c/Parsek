@@ -4363,6 +4363,13 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H45-stock-ui-overlay":      ("StockUiOverlay", 14, "SPACECENTER"),
         "H46-settings":              ("Settings", 5, "FLIGHT"),
         "H71-resource-topbar-ksc":   ("ResourceTopBar", 2, "SPACECENTER"),
+        # Time jumps that stop at an alarm (flight recorder design 14.6.1), one cell per scene and
+        # host over an injected preset. Authored 2026-12-29, never flown; each cell's only Skip is
+        # for a save without the lane's recording, so the tally is pinned whole.
+        "H81-jump-alarm-orbit":      ("JumpAlarmOrbit", 1, "FLIGHT"),
+        "H82-jump-alarm-landed":     ("JumpAlarmLanded", 1, "FLIGHT"),
+        "H83-jump-alarm-tracking-station": ("JumpAlarmTrackingStation", 1, "TRACKSTATION"),
+        "H84-jump-alarm-space-center": ("JumpAlarmSpaceCenter", 1, "SPACECENTER"),
         # H34's driver over `gloops-airshow-career` (H34's host converted to CAREER by
         # harness/tools/build_route_career.py). Same (category, scene), so the same
         # attribute derivation; the split is MEASURED at 2/0/45, H34's, off
@@ -5349,8 +5356,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # cell below cannot catch either, because it compares two sets that shrink
         # together. Same shape as CommittedBatchTallySourceSyncTests's
         # test_the_source_tree_is_actually_readable.
-        self.assertEqual(47, len(self.GROUP),
-                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 group is 47 "
+        self.assertEqual(51, len(self.GROUP),
+                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H84 group is 51 "
                          "specs; if it genuinely changed size, update this floor AND the "
                          "counts in docs/dev/autotest-ingame-category-inventory.md and "
                          "docs/dev/autotest-status.md in the same commit")
@@ -5589,6 +5596,12 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
                             # 2026-11-16: H59's batch reads the route ghost the
                             # `rover-route-recorded` template's committed tree drives.
                             "H59-surface-route-map-lines"}
+        # THE FOURTH SHAPE (2026-12-29). A PRESET member injects ONE named preset the cell looks
+        # for by its recording: without it the cell skips, and the whole tally pin reds.
+        preset_backed = {"H81-jump-alarm-orbit": "spawn-room",
+                         "H82-jump-alarm-landed": "spawn-control-target",
+                         "H83-jump-alarm-tracking-station": "leaves-departure",
+                         "H84-jump-alarm-space-center": "leaves-departure"}
         self.assertEqual(set(), corpus_backed & recorded_fixture,
                          "a member cannot be both corpus-backed and "
                          "recorded-fixture; the two rules contradict")
@@ -5603,6 +5616,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
                                        "%s must pin a non-zero corpus count - it is "
                                        "the only guard against a store walk over "
                                        "nothing" % sid)
+                elif sid in preset_backed:
+                    self.assertEqual(preset_backed[sid], fixture.get("injectedRecordings"))
+                    self.assertEqual({"min": 1, "max": 1}, count, sid)
                 elif sid in recorded_fixture:
                     self.assertEqual("none", fixture.get("injectedRecordings"),
                                      "%s carries its payload in the TEMPLATE; "
@@ -7280,6 +7296,10 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         "EasyVesselSwitch": "loaded-vessel",
         # Two of the three SmallReplayFaults cells skip unless the flown ship is ORBITING.
         "SmallReplayFaults": "orbiting",
+        # The orbit cell moves the flown ship beside the replay it orbits with; the landed one
+        # reads where the flown ship stands.
+        "JumpAlarmOrbit": "orbiting",
+        "JumpAlarmLanded": "loaded-vessel",
     }
 
     # spec id -> the requirement THAT LANE's host is held to, consulted BEFORE
