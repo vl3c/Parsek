@@ -752,11 +752,12 @@ Flights recorded before it stay without cables.
 
 ---
 
-## PHOTO-TOOL-SLOW-PLUME: the picture sweep photographs a Waterfall plume that is still growing [FOUND 2026-12-29 in PP-141; test tooling, no fault of the game, low; FIXED 2026-12-29, unit tests, PP-141 to be flown]
+## ~~PHOTO-TOOL-SLOW-PLUME: the picture sweep photographs a Waterfall plume that is still growing~~ [FOUND 2026-12-29 in PP-141; test tooling, no fault of the game, low; FIXED 2026-12-29, PP-141 flown green the same day]
 
 - Pasiphae's upper stage engine lets its plume follow the throttle at 0.005 a second for each of the 12 settings that read it, so the real plume needs about 17 s to full size. The sweep builds its ghost with the engine already burning, and such a ghost starts at the engine's power. PP-141's second flight took the picture 8.0 s after the ignition, with the real plume about half grown, and the case failed (seen from below 0.42 of the brightness). The first flight took it after 24.2 s and the two were alike (brightness 1.00, colour the same).
 - A replay is not affected: it steps the same slow growth from the recorded ignition, and only one that comes into view later starts at full size.
-- Fix: the sweep reads the slowest response rate off the plume's own settings (`WaterfallPlumePlan`) and `PartParityFxRules.MinBurnSeconds` burns until such a plume has grown, as it waits for a propeller disc. After PP-141's flight its read list can be pinned and the lane armed.
+- Fix: the sweep reads the slowest response rate off the plume's own settings (`WaterfallPlumePlan`) and `PartParityFxRules.MinBurnSeconds` burns until such a plume has grown, as it waits for a propeller disc.
+- Flown: PP-141 (`2026-12-29_1629`, PASS) burned that engine 16.4 s before its picture, and both its cases match. The lane is armed on its read list, with one listed fail: the smoke of `pasiphae.225.booster.long`, whose billows stand differently in every picture.
 
 ---
 
@@ -1201,11 +1202,12 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 ---
 
-## KLAW-LANES-MISS-THE-ROCK: the AST lanes' autopilot gives up just short of the asteroid [FOUND 2026-12-28; test autopilot, small; FIXED 2026-12-29, unit tests, AST-1 to AST-4 to be flown]
+## ~~KLAW-LANES-MISS-THE-ROCK: the AST lanes' autopilot gives up just short of the asteroid~~ [FOUND 2026-12-28; test autopilot, small; FIXED 2026-12-29, AST-1 to AST-4 flown green the same day]
 
 - Seen: 3 of the last 4 AST-4 attempts and AST-1 on 2026-12-22 and 2026-12-26 read INVALID. The probe creeps the last 0.3 m at 0.01 to 0.15 m/s and is given up on at about 3.2 m from the rock. AST-4 passed on its second attempt on 2026-12-28.
 - Where: `klaw_decide` and `missDistanceMeters` in `harness/missions/lib/mlib.py`. Not a Parsek fault.
 - Cause: the claw grabs only a hit within 3.6 degrees of straight on (stock `ModuleGrappleNode`), and the probe slid along the rock's slope without one. Fix: `klaw_decide` backs off and comes in again on another line before it calls the approach a miss.
+- Flown 2026-12-29: AST-1 (`_1600`), AST-2 (`_1606`), AST-3 (`_1611`) and AST-4 (`_1623`) PASS, each on its first flight. All four grabbed at the first approach (`retries: 0`), so the backing off itself is proven by its unit tests alone; a lane that needs it says `retries` in its mission result.
 
 ---
 
@@ -2654,6 +2656,13 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - Tests: `MapBurnLineTests`. Lanes FFL-31 (run 2026-12-29_1850: the burns at Eve and Duna drawn as flown) and FFL-33 (2026-12-29_1857: no burn of the pass left out), green.
 
 ---
+
+## BLUEDOG-DEPTH-MASKS-NOT-JUDGED: 22 pictures of Bluedog parts with an opening are taken and not judged [FOUND 2026-12-23 in PP-34; test tooling, no fault of the game seen, low; OPEN]
+
+- The pack hides what lies behind an opening (a docking port, a nozzle, an airlock) with a module of its own, `ModuleBdbDepthMask`. The sweep photographs each part alone, as the root of a ship, where such a mask does not work and hides the inside too. For ReStock's module `PartParityDepthMaskRepair` puts that right; Bluedog's has other members (`members-missing`), so the case ends as the setup fault `depth-mask-unrepaired`.
+- 20 cases of PP-34, the same in every flight since the first (`2026-12-23_0501`), and 2 of PP-35 on 2026-12-29 (`bluedog.mariner.louver`, not judged on 2026-12-25 either, and `bluedog.pioneer.mediumlouver`, which that sweep had for the first time). They are on the lanes' `notRun` lists, so a lane does not stop on them, and would not see a new fault on them either.
+- Looked at by eye 2026-12-29 (21 of the 22 pictures; the 22nd is the twin of another): part and replay are alike but for the view into the opening, where the replay shows the inside and the test's part a hole or the white mask itself.
+- Fix, if wanted: read the module's source for its member names and let the repair know them.
 
 ## LOOPED-FLIGHTS-LONG-FRAMES: the plan of a loop's launches is worked out in one frame, 0.1 to 0.6 s in some flights, once 5.6 s at the start of a loop [FOUND 2026-12-29 by reading the `Frame gap:` lines of 392 test flights; performance, low; cause found for FFL-132, OPEN]
 
