@@ -301,6 +301,10 @@ namespace Parsek
         public FloatCurve emissionCurve;
         public FloatCurve speedCurve;
         public float currentPower;
+        /// <summary>The engine's last recorded start or stop, and what was known of it when the
+        /// recording starts (kept only for a Waterfall ignition or flameout curve).</summary>
+        public GhostEngineEdge edge = GhostEngineEdge.Unknown;
+        public GhostEngineEdge startEdge = GhostEngineEdge.Unknown;
         /// <summary>The sources stock's own power rules size (<see cref="GhostPlaybackLogic.ApplyEngineFxRules"/>).</summary>
         public List<GhostEngineFxRule> fxRules = new List<GhostEngineFxRule>();
         /// <summary>The part PREFAB's engine module, read for its thrust curves only.</summary>

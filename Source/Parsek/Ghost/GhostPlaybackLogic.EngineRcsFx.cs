@@ -1057,7 +1057,10 @@ namespace Parsek
             foreach (var info in state.engineInfos.Values)
             {
                 if (info != null && info.partPersistentId == partPersistentId)
+                {
                     info.currentPower = 0f;
+                    info.edge = GhostEngineEdge.Unknown;
+                }
             }
         }
 

@@ -461,6 +461,31 @@ class ModdedRealPlumeProfileTests(unittest.TestCase):
                 self.assertEqual(base.get(key), prof.get(key), key)
 
 
+class ModdedAvalancheProfileTests(unittest.TestCase):
+    """modded-avalanche (todo PASIPHAE-AVALANCHE, lane PP-141) is stock-minimal plus the dev
+    install's B9PartSwitch and Waterfall and EXACTLY five pinned mods."""
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_is_stock_minimal_plus_the_two_mods_and_what_they_need(self):
+        base, prof = self._load("stock-minimal.toml"), self._load("modded-avalanche.toml")
+        self.assertEqual("modded-avalanche", prof["name"])
+        self.assertEqual("automation/modded-avalanche", prof["instanceDir"])
+        self.assertEqual(base["devSourcedMods"] + ["B9PartSwitch", "Waterfall"],
+                         prof["devSourcedMods"])
+        n = len(base.get("optionalMods", []))
+        self.assertEqual(base.get("optionalMods", []), prof["optionalMods"][:n])
+        added = prof["optionalMods"][n:]
+        self.assertEqual(["smokescreen", "shabby", "communityresourcepack", "avalanche", "pasiphae"],
+                         [o["pin"] for o in added])
+        self.assertTrue(all(o["required"] for o in added))
+        for key in set(base) | set(prof):
+            if key not in ("name", "instanceDir", "devSourcedMods", "optionalMods"):
+                self.assertEqual(base.get(key), prof.get(key), key)
+
+
 class ModdedB9AeroProfileTests(unittest.TestCase):
     """modded-b9aero (todo B9-SXT-VEN-PARTS, lanes PP-58 to PP-61) is modded-restock without
     ReStock and ReStockPlus, which Ven's Stock Revamp conflicts with, plus EXACTLY the three part

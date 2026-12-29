@@ -507,6 +507,34 @@ namespace Parsek.Tests
             Assert.Null(PartParitySkinRules.GhostSkin(B9("B9PartSwitchSize"), new GhostAppliedSkin { variantName = "Dark" }));
         }
 
+        // Pasiphae's nose cones carry two modules with one moduleID; PP-141 read the first for both.
+        [Fact]
+        public void TwoB9ModulesWithOneId_AreToldApartByTheirPlace()
+        {
+            var ids = new List<string> { "size", "meshSwitchStripe", "meshSwitchStripe" };
+            PartParitySkinProof Proof(string id, int index) => new PartParitySkinProof
+                { Module = PartParityCaseRules.B9ModuleName, ModuleId = id, ModuleIndex = index };
+            Assert.Equal(2, PartParitySkinRules.B9ModuleAt(ids, Proof("meshSwitchStripe", 2)));
+            Assert.Equal(1, PartParitySkinRules.B9ModuleAt(ids, Proof("meshSwitchStripe", 1)));
+            // No index, or one that names another module: the id decides.
+            Assert.Equal(1, PartParitySkinRules.B9ModuleAt(ids, Proof("meshSwitchStripe", -1)));
+            Assert.Equal(1, PartParitySkinRules.B9ModuleAt(ids, Proof("meshSwitchStripe", 0)));
+            Assert.Equal(0, PartParitySkinRules.B9ModuleAt(ids, Proof("size", 7)));
+            Assert.Equal(0, PartParitySkinRules.B9ModuleAt(ids, Proof(null, -1)));
+            Assert.Equal(-1, PartParitySkinRules.B9ModuleAt(ids, Proof("nope", 1)));
+            Assert.Equal(-1, PartParitySkinRules.B9ModuleAt(new List<string>(), Proof(null, 0)));
+
+            var applied = new GhostAppliedSkin
+            {
+                b9Subtypes = ids.ConvertAll(id => new GhostAppliedB9Subtype { moduleId = id, modelled = true }),
+            };
+            applied.b9Subtypes[1].subtype = "off";
+            applied.b9Subtypes[2].subtype = "ts";
+            var option = new PartParitySkinOption
+                { Module = PartParityCaseRules.B9ModuleName, ModuleId = "meshSwitchStripe", ModuleIndex = 2, Value = "ts" };
+            Assert.Equal("ts", PartParitySkinRules.GhostSkin(PartParitySkinRules.NewProof(option, null, null), applied));
+        }
+
         [Theory]
         [InlineData("ModulePartVariants", "Dark", "Dark", "")]
         [InlineData("ModulePartVariants", "Dark", "dark", "")]
