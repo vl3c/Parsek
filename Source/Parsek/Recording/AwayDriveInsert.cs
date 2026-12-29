@@ -12,8 +12,8 @@ namespace Parsek
     /// <item>a visit that flies a committed ship on starts where the drive ended, so the drive
     /// becomes a recording of its own between the two: the committed one is not changed, the
     /// visit starts where it did, and the drive goes when the visit goes. It reaches from the one
-    /// to the other, the ship standing before and after the drive: a replay shows no ship in the
-    /// time between two recordings of it on the ground;</item>
+    /// to the other, the ship standing before and after the drive: a drive has no end spawn that a
+    /// later flight could own, so no hold would keep its ghost past its end;</item>
     /// <item>a drive inside a recording that is not committed yet (the ship drove off while the
     /// player flew another one of the same flight) fills the hole in that recording.</item>
     /// </list>

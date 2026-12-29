@@ -383,21 +383,12 @@ A kerbal frozen by DeepFreeze, or by the CryoTank of USI Life Support, is in no 
 
 ---
 
-## LANDED-SHIP-GONE-BETWEEN-VISITS: the replay of a ship on the ground disappears between two visits to it [FOUND 2026-12-29 by reading the code while fixing BONVOYAGE-DRIVES-NOT-RECORDED, not seen in the game; replays, visual, medium; OPEN]
-
-- A rover, lander or base is recorded, left, and flown on later by a second recording. After a rewind its replay ends with the first recording, no real ship comes back there (it has a later recording), and it is drawn again only when the second one starts. In between the place is empty, for hours or years. In orbit this was solved: the replay flies on along its orbit to the later recording (WATCH-END-CONTINUATION-COAST, `done/todo-and-known-bugs-v12.md`; owner ruling there: the whole mission is one continuous replay).
-- Cause: `ParsekPlaybackPolicy.TryStartContinuationCoast` finds the later recording, then `TryResolveContinuationEndOrbit` refuses every end that is not `Orbiting` (`no orbit to coast on (terminal-not-orbiting)`), and the replay is destroyed. CommNet keeps the ship as a relay through the same time (`IsContinuationHoldableEnd`).
-- Direction: a ship that ended Landed or Splashed stands at its last place until the later recording draws it, through the same hold (hand-over, watch, map marker, warp hiding). To settle first: what a replay standing for years costs with many bases, and a scene entered in the middle of the time, which gets no coast in orbit either.
-- Not touched by it: a rover with a BonVoyage drive in between, whose drive now fills that time.
-
----
-
 ## ~~BONVOYAGE-DRIVES-NOT-RECORDED: a rover the mod BonVoyage drives while nobody flies it stood still on its replay and then jumped~~ [2026-12-28, owner go the same day ("yes to all, each one separate"); found by reading the mod's source at 1.5.1.4; BUILT 2026-12-28, unit tests, lane PP-131 live-proven the same day (`2026-12-28_2159`)]
 
 The mod moves unloaded ships along a path once per real second. What went wrong beside Parsek, and what is done now (`BonVoyageBridge`, `AwayDriveLog`, `AwayDriveInsert`; rules in `docs/parsek-flight-recorder-design.md` 5.4):
 
 - **The drive was on no recording.** It is logged while it happens and saved with the game; the commit of the next visit puts it into the timeline as a recording between the old one and the visit, or into the hole of a recording that is not committed yet. Committed recordings are not changed.
-- **The replay was gone from the end of the drive to the next visit** [found 2026-12-29 by reading, by the multiplayer work, not seen in the game: 3791 s in one save; FIXED the same day, unit tests, re-flight of PP-131 owed]. The drive's recording ended with the drive, and a replay on the ground ends with its recording. It now reaches from the end of the last visit to the start of the next, standing before and after the drive (`AwayDriveInsert.StandBeforeAndAfter`). With no time left open the drive needs no ending of its own.
+- **The replay was gone from the end of the drive to the next visit** [found 2026-12-29 by reading, by the multiplayer work, not seen in the game: 3791 s in one save; FIXED the same day, unit tests, re-flight of PP-131 owed]. The drive's recording ended with the drive, and a replay on the ground ends with its recording. It now reaches from the end of the last visit to the start of the next, standing before and after the drive (`AwayDriveInsert.StandBeforeAndAfter`). With no time left open the drive needs no ending of its own. A ship on the ground with no drive between two flights is LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT (PR 4050): its hold belongs to a recording whose ship was put back once, which a drive never is, so a drive that only said "landed" would not be held.
 - **A visit that only gave a drive order was dropped as "nothing changed".** An order given, changed or cancelled keeps the visit now.
 - **A rover put back after a rewind with an order stood still until the next scene change.** It gets the mod's controller at once.
 - Checked, nothing to do: after a rewind or a Re-Fly the mod's own state is in the loaded save; a time jump lets the drive go on, as a ship in orbit flies on.
