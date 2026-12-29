@@ -26,6 +26,8 @@ Not released yet.
   and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
 - **V also shows a replay through the eyes of a kerbal** on EVA or in an outside seat, in Watch and
   Rewatch. (KERBAL-EYES-OUTSIDE)
+- **BonVoyage is supported:** replays show the drives your rovers made while you were away, once you
+  have visited them again. (BONVOYAGE-DRIVES-NOT-RECORDED)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **New flights in larger systems and planet packs are cut into recordings at the right places,** as
