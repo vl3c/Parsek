@@ -60,6 +60,8 @@ Not released yet.
   planet or a moon. (REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT)
 - **A supply route waits when you drive its ground base more than 100 m away,** and goes on when it
   is back. It used to deliver to an empty spot. (ROUTE-SERVES-A-BASE-DRIVEN-AWAY)
+- **A replayed ship no longer steps back for one frame where one recording ends and the next
+  begins,** up to 40 m in low orbit when you fly close beside it. (SEAM-FIRST-FRAME-HELD-BACK)
 - **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
   after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
 - **A supply route that was running switches itself back on after a Re-Fly** to before you made it,
