@@ -40,6 +40,7 @@ namespace Parsek
             clone.spinningParts = new HashSet<uint>(source.spinningParts ?? new HashSet<uint>());
             clone.modClipLevels = new Dictionary<ulong, float>(source.modClipLevels ?? new Dictionary<ulong, float>());
             clone.modPoseTargets = new Dictionary<ulong, float>(source.modPoseTargets ?? new Dictionary<ulong, float>());
+            clone.modLamps = new Dictionary<ulong, float>(source.modLamps ?? new Dictionary<ulong, float>());
             clone.animateHeatLevels = new Dictionary<ulong, HeatLevel>(source.animateHeatLevels ?? new Dictionary<ulong, HeatLevel>());
             clone.activeEngineKeys = new HashSet<ulong>(source.activeEngineKeys ?? new HashSet<ulong>());
             clone.lastThrottle = new Dictionary<ulong, float>(source.lastThrottle ?? new Dictionary<ulong, float>());
@@ -244,6 +245,7 @@ namespace Parsek
 
             DiffModValues(before.modClipLevels, after.modClipLevels, PartEventType.ModuleClipPlayed, Emit);
             DiffModValues(before.modPoseTargets, after.modPoseTargets, PartEventType.ModulePoseSet, Emit);
+            ModPartLamps.Diff(before.modLamps, after.modLamps, Emit);
             DiffAnimateHeat(before, after, Emit);
             DiffEngines(before, after, Emit);
             DiffRcs(before, after, Emit);

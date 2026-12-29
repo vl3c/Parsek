@@ -34,6 +34,12 @@ namespace Parsek
         public Dictionary<uint, string> BackgroundMap
             = new Dictionary<uint, string>();
 
+        /// <summary>Is the ship with this persistentId recorded in this tree now, in focus or behind it?</summary>
+        internal bool IsRecordingShip(uint vesselPid)
+            => (BackgroundMap != null && BackgroundMap.ContainsKey(vesselPid))
+                || (!string.IsNullOrEmpty(ActiveRecordingId) && Recordings.TryGetValue(ActiveRecordingId, out Recording active)
+                    && active != null && active.VesselPersistentId == vesselPid);
+
         // Set of all vessel PIDs that appear anywhere in this tree's recordings.
         // This is archived-history membership, not a globally unique ownership claim.
         // Used by ghost skip logic to answer the tree-local question

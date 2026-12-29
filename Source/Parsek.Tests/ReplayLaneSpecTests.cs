@@ -264,6 +264,13 @@ namespace Parsek.Tests
                 string via = "same-vessel";
                 bool Live(int i) => watchedShip.Unit.MemberIndices.Contains(i) && watchedShip.Committed[i].StartUT <= head
                     && head < watchedShip.Unit.MemberEndUT(i, watchedShip.Committed[i].EndUT);
+                // Past the last recorded orbit the clock of the launch stands at its end, and the ship is on the predicted ones.
+                if ((at < 0 || head >= watchedShip.Unit.SpanEndUT) && watchedId != null && looping)
+                {
+                    ProbeGhost on = new ReplayProbe(m.World, m.Units, watchedShip.Committed, watchedShip.Unit) { FollowsPredictedEndings = true }
+                        .Flight(now).LastOrDefault(g => g.Placed && watchedShip.Committed[g.Member].RecordingId == watchedId);
+                    if (on.Body != null) (at, body) = (on.Member, on.Body);
+                }
                 if (at < 0 && watched < 0 && watchedId == null && looping) // the far watch starts on the lowest recording drawn
                     at = watchedShip.Unit.MemberIndices.OrderBy(i => i).Where(Live).DefaultIfEmpty(-1).First();
                 else if (watched >= 0 && (watchedId == null || at < 0) && looping && !Live(watched) && watchedShip.Unit.StationApproachOf(watched) == null)
@@ -278,9 +285,9 @@ namespace Parsek.Tests
                 }
                 if (at >= 0 && body == null)
                     body = watchedShip.BodyAt(watchedShip.Committed[at], Math.Max(head, watchedShip.Committed[at].StartUT));
-                if (at == watched || at < 0) return;
+                if (at < 0) return;
                 if (watched < 0) watchedGuid = VesselLaunchIdentity.NormalizeGuid(watchedShip.Committed[at].RecordedVesselGuid);
-                if (watched >= 0)
+                if (watched >= 0 && at != watched)
                 {
                     log.Add("[Parsek][INFO][CameraFollow] unit watch retarget owner=" + watchedShip.Unit.OwnerIndex.ToString(IC) + " member #"
                         + watched.ToString(IC) + "->#" + at.ToString(IC) + " at loopUT=" + head.ToString("F2", IC) + " via=" + via);

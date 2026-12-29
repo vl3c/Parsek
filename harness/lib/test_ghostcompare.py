@@ -350,6 +350,23 @@ class GhostCompareTests(unittest.TestCase):
         self.run_.s += late
         self.only("drawn when nothing of it may be", STAGE)
 
+    def held(self, watched=SHIP):
+        """The watch holds the ship where it ended for 2.5 s, as lane FFL-148 showed it: the launch it is on reads -2 then."""
+        last = self.run_.ghosts(2, SHIP)[-1]
+        for f in self.run_.frames(60, 62.6):
+            f.update(far="Following", watch=watched, wc=-2)
+            self.run_.s.append(dict(last, n=f["n"], ut=f["ut"], rut=T0 + 60))
+        return self.run_.compare()
+
+    def test_a_ship_the_watch_holds_at_its_end_is_a_note(self):
+        clean, report = self.run_.compare(), self.held()
+        self.assertEqual(clean["verdict"], report["verdict"])
+        self.assertEqual(clean["whole"], report["whole"])
+        self.assertIn("held at its end while it is watched", [a["what"] for a in self.ship(report)["said"]])
+
+    def test_a_ship_the_watch_does_not_hold_may_not_be_drawn_after_its_end(self):
+        self.assertEqual(gc.FAULT, self.ship(self.held(POD))["verdict"])
+
     def early(self, fl, off):
         """The ship is drawn in the 3 s before the first recorded moment, ``off`` metres from its start."""
         of = {r["n"]: r["fl"] for r in self.run_.e if r.get("k") == "at"}
@@ -760,6 +777,8 @@ class GhostCompareTests(unittest.TestCase):
         """Switched off as too far away, the scene ``scene`` metres above the ship, or not said where."""
         for f, x in zip(self.run_.frames(a, b), self.run_.expected(2, rec, a, b)):
             f["far"] = far
+            if far == "Idle":
+                f["watch"] = None
             if scene is not None:
                 f.update(sbody="Kerbin", slat=x["lat"], slon=x["lon"], salt=x["alt"] + scene)
         for g in self.run_.ghosts(2, rec, a, b):
@@ -769,10 +788,23 @@ class GhostCompareTests(unittest.TestCase):
     def test_hidden_as_too_far_away(self):
         for rec, scene, far, verdict in ((SHIP, 0.0, "Following", gc.FAULT), (SHIP, 5e5, "Following", gc.FAULT), (SHIP, None, "Following", gc.FAULT),     # the watched one
                                          (POD, 200.0, "Following", gc.FAULT), (POD, None, "Following", gc.FAULT), (POD, 5e5, "Following", gc.NOT_MEASURED),
-                                         (POD, 200.0, "Idle", gc.FAULT), (POD, 5e5, "Idle", gc.NOT_MEASURED)):
+                                         (POD, 200.0, "Idle", gc.FAULT), (POD, 5e5, "Idle", gc.NOT_MEASURED),
+                                         (POD, gc.MESH_RANGE - 1000.0, "Following", gc.FAULT), (POD, gc.MESH_RANGE + 1000.0, "Following", gc.NOT_MEASURED)):
             self.run_ = Run()
             self.hide(rec, 35, 44, scene, far)
             self.assertEqual(verdict, self.ship(self.run_.compare(), rec)["verdict"], (rec[:1], scene, far))
+
+    def test_the_watched_ship_is_never_too_far_away_in_the_near_watch_either(self):
+        self.hide(SHIP, 35, 44, 8e4)
+        for f in self.run_.frames(35, 44):
+            f["far"] = "Idle"
+        self.assertEqual(gc.FAULT, self.ship(self.run_.compare())["verdict"])
+
+    def test_the_range_of_a_mesh_is_the_games_own(self):
+        self.assertEqual(50000.0, gc.game_meters("LoopSimplifiedMeters"))
+        self.assertEqual(gc.MESH_RANGE, gc.game_meters("LoopSimplifiedMeters"))
+        with self.assertRaises(ValueError):
+            gc.game_meters("NoSuchMeters")
 
     def test_nobody_watches_between_two_watches(self):
         self.hide(POD, 35, 39, None, "Idle")

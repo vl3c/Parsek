@@ -912,6 +912,26 @@
         "2026-12-28T15:27:01Z": 390.0
       }
     },
+    "FFL-151-kerbin-past-eve-out-of-moho-loop": {
+      "last": 329.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 329.0,
+      "p95": 329.0,
+      "samples": {
+        "2026-12-29T03:32:49Z": 329.0
+      }
+    },
+    "FFL-152-kerbin-out-of-eve-loop": {
+      "last": 311.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 311.0,
+      "p95": 311.0,
+      "samples": {
+        "2026-12-29T04:10:18Z": 311.0
+      }
+    },
     "FLY-1-ts-fly-committed-clone": {
       "last": 66.0,
       "lastVsP50": 1.0,

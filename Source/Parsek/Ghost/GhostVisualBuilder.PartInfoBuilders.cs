@@ -922,7 +922,9 @@ namespace Parsek
             bool raiseLightVisualOnly, GhostPartScaleResult partSize)
         {
             ModuleLight lightModule = prefab.FindModuleImplementing<ModuleLight>();
-            if (lightModule == null)
+            // A module with a Lamp row builds its own lights (BuildModLamps).
+            if (lightModule == null
+                || ModPartModuleTable.TryGetRow(lightModule.moduleName, ModPartStateFamily.Lamp, out _))
                 return null;
 
             // Stock OnStart -> ModifyLightVector aims the lamp head whether or not the model
@@ -938,7 +940,8 @@ namespace Parsek
             // persisted colour, and its FixedUpdate brings their intensity to 1 (useAutoDim, which
             // its own first SetLightState turns on; the model's authored 1.2 to 2 never shows). A
             // Light of another name is not the module's and keeps what the model authored.
-            Color stockColor = ResolveLightOnColor(FindModuleNode(partNode, lightModule.moduleName),
+            ConfigNode savedLight = FindModuleNode(partNode, lightModule.moduleName);
+            Color stockColor = ResolveLightOnColor(savedLight,
                 lightModule.lightR, lightModule.lightG, lightModule.lightB);
             int stockDriven = 0, cookies = 0;
             Texture moduleCookie = ResolveReStockLightCookie(prefab, partName);
@@ -962,7 +965,8 @@ namespace Parsek
                 // A model may author range or intensity 0 for its light clip to raise (Ven's lamps,
                 // SXT's truck cabins). Stock's ModuleLight only stops that clip, so the real lamp
                 // casts no light either.
-                float clonedRange = srcLight.range;
+                float clonedRange = driven
+                    ? ResolveLightOverride(savedLight, LightRangeOverrideKey, srcLight.range) : srcLight.range;
 
                 if (raiseLightVisualOnly)
                 {
@@ -980,7 +984,8 @@ namespace Parsek
                 ghostLight.color = clonedColor;
                 ghostLight.intensity = clonedIntensity;
                 ghostLight.range = clonedRange;
-                ghostLight.spotAngle = srcLight.spotAngle;
+                ghostLight.spotAngle = driven
+                    ? ResolveLightOverride(savedLight, SpotAngleOverrideKey, srcLight.spotAngle) : srcLight.spotAngle;
                 ghostLight.cullingMask = srcLight.cullingMask;
                 ghostLight.cookie = driven && moduleCookie != null ? moduleCookie : srcLight.cookie;
                 ghostLight.cookieSize = srcLight.cookieSize;
@@ -1220,7 +1225,7 @@ namespace Parsek
             Transform modelRoot, Dictionary<Transform, Transform> cloneMap,
             uint persistentId, string partName)
         {
-            ConfigNode snapshotLight = FindModuleNode(partNode, "ModuleLight");
+            ConfigNode snapshotLight = FindModuleNode(partNode, lightModule.moduleName);
             info.lensOnColor = ResolveLightOnColor(snapshotLight,
                 lightModule.lightR, lightModule.lightG, lightModule.lightB);
 

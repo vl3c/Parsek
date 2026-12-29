@@ -405,7 +405,8 @@ namespace Parsek.Reaim
             {
                 if (ut >= segments[i].startUT
                     && (ut < segments[i].endUT || (i == segments.Count - 1 && ut <= segments[i].endUT)))
-                    return tour != null && segments[i].isPredicted;
+                    // A predicted orbit near a planet turns with what was flown there. One round the root is the launch's own.
+                    return tour != null && segments[i].isPredicted && !tour.IsBetweenPlanets(segments[i].bodyName);
             }
             if (!launchSideTurned && tour == null)
                 return true;
