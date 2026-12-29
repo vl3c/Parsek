@@ -121,6 +121,7 @@ namespace Parsek.Tests
             { "evaJetpackPlumeInfo", Decision.Carry },
             { "evaJetpackPlumeUnavailable", Decision.Carry },
             { "evaJetpackPuffBurstWalkUT", Decision.Reset },
+            { "stoppedFxFadeUT", Decision.Reset },
             { "heatInfos", Decision.Carry },
             { "nozzleGlows", Decision.Derive },
             { "nozzlePoses", Decision.Derive },

@@ -21,6 +21,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~GHOST-FLAME-GONE-AT-ENGINE-STOP: on a replay an engine's flame and smoke vanished the moment it stopped, on the real ship they fade out~~ [FOUND 2026-12-29 in the log of lane GEN-5 (run 2026-12-29_1531); ghosts, visual; FIXED 2026-12-29, unit tests, lane PP-173 green (`2026-12-29_1812`: three engines and a thruster block fade as the real ones, within 0.1 s)]
+
+- Real part (stock, decompiled): at power 0 `ModelMultiParticleFX.OnEvent` only sets `emit = false`, `PrefabParticleFX.OnEvent` and `FXGroup.setActive(false)` call `ParticleSystem.Stop()`. The particles already in the air live out their time. RCS thrusters use the same effect classes.
+- The replay stopped emitting, cleared every particle and switched the renderers off, all in one frame. Worst where the throttle pulses: MechJeb cuts and opens it for single physics ticks near its target height, so GEN-5's booster engines stop 11 times each in about 6 s, and the replayed flame blinked.
+- Why it cleared: against stop artifacts of Unity's own emission (d5a8887f5 for RCS, 9fb995a46 for engines, bug 18). Since bug 105 `KSPParticleEmitter` makes the particles and Unity's own emission is off, except on the old smoke trails, which have no such emitter; `StopEmitting` stops those too. So nothing is left to cure.
+- Fix: a recorded stop, or a nozzle a new mask leaves out, stops emitting and leaves the rest alone (`GhostPlaybackLogic.ResolveStoppedFxFadeUT`, `StopParticles`). A start in the middle of a fade plays on (`ResumeParticles`).
+- These still clear at once: a jump of the clock (`KeepOrClearStoppedFx`), a stop more than 1 s old when it is applied, a loop restart, hidden or distant effects, a part that is gone, and the hand-over to the next recording of the same ship.
+- Rule: `design-part-ghost-parity.md`, "After a stop". Tests: `StoppedFxFadeTests`, in-game `StoppedFxGhostTests`.
+
 ## ~~SEAM-CHECK-READS-PLUMES-IN-MOTION: the in-game check of the ghost hand-over calls every burning Waterfall engine a difference~~ [FOUND 2026-12-29 by lane SGH-2, red on 45 of 209 seams; test code, low; FIXED 2026-12-29, unit tests, lane SGH-2 green (`2026-12-29_1215`, 209 of 209 alike)]
 
 - Seen: where one recording of a ship ends and the next begins, the handed-over ghost differed from one built anew, only in Waterfall plumes. In the made-up flight the Swivel's plume and light were still on where the new ghost's were off, or brighter; in the career the tails of the Pug and Terrier plumes had another size.
