@@ -50,9 +50,11 @@ namespace Parsek
             string key = ProceduralPartCopy.CacheName(prefab);
             if (selfPlayedPoseCache.TryGetValue(key, out List<SelfPlayedPose> poses)) return poses;
             foreach (Animation own in modelRoot.GetComponentsInChildren<Animation>(true))
-                // A kerbal's body plays its own state machine's clips.
+                // A kerbal's body plays its own state machine's clips, and ModuleAnimationGroup.Start stops
+                // every animation of its part (KSP 1.12.5, decompiled).
                 if (own.playAutomatically && own.clip != null && !GoesRound(own.wrapMode) && !GoesRound(own.clip.wrapMode)
-                    && prefab.FindModuleImplementing<KerbalEVA>() == null && !IsClipNamed(prefab, own.clip.name))
+                    && prefab.FindModuleImplementing<KerbalEVA>() == null
+                    && prefab.FindModuleImplementing<ModuleAnimationGroup>() == null && !IsClipNamed(prefab, own.clip.name))
                 {
                     poses = poses ?? new List<SelfPlayedPose>();
                     SampleClipEnd(modelRoot, own, poses);
