@@ -70,6 +70,11 @@ These replace rule 13 of the flight recorder design (Section 2.3) and Section 14
    other way round (ruling Q7b).
 5. **Surface: nothing moves.** A landed or splashed player vessel keeps today's behaviour: the
    body carries both vessels, and the ghost spawns at its recorded end.
+6. **An alarm stops the jump** (owner ruling 2026-12-29, not built yet). A jump over an alarm that
+   would stop a time warp ends at that alarm. In orbit the group is placed beside the reference's
+   recorded state at that moment, by the operation and the gates of Section 4 with T1 = the alarm;
+   the reference stays a ghost and nothing spawns. The next Warp does the rest. The rule for all
+   jumps is the flight recorder design, Section 14.6.1.
 
 ---
 

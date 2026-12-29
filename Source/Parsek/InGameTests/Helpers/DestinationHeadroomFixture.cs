@@ -53,7 +53,7 @@ namespace Parsek.InGameTests.Helpers
         /// <summary>
         /// Ensures <paramref name="dest"/> has at least <paramref name="needed"/>
         /// free capacity for <paramref name="resourceName"/>, draining the MINIMUM
-        /// required from deliverable (flow-enabled, non-NO_FLOW) tanks in
+        /// required from deliverable (flow-enabled, movable) tanks in
         /// <c>vessel.parts</c> order.
         ///
         /// <para><paramref name="restoreSnapshot"/> carries the pre-drain amount of
@@ -124,10 +124,8 @@ namespace Parsek.InGameTests.Helpers
                     if (p == null || p.Resources == null) continue;
                     PartResource pr = p.Resources.Get(resourceName);
                     if (pr == null) continue;
-                    ResourceFlowMode mode = pr.info != null
-                        ? pr.info.resourceFlowMode
-                        : ResourceFlowMode.ALL_VESSEL;
-                    if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, mode)) continue;
+                    bool moves = RouteOrchestrator.StockMovesResource(pr.info);
+                    if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, moves)) continue;
                     tanks.Add(pr);
                     capacity += pr.maxAmount;
                     double room = pr.maxAmount - pr.amount;
@@ -139,7 +137,7 @@ namespace Parsek.InGameTests.Helpers
             {
                 skipReason =
                     $"Destination '{dest.vesselName}' has no deliverable {resourceName} tank " +
-                    "(none flow-enabled / all NO_FLOW); the delivery gate can never pass on this craft";
+                    "(none flow-enabled / all unmovable); the delivery gate can never pass on this craft";
                 return false;
             }
             if (capacity < needed)

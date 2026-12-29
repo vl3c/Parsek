@@ -1122,35 +1122,25 @@ namespace Parsek.Tests.Logistics
         // the live mutation. This test pins the policy seam itself: a future
         // refactor that turns the helper into `return true` blows up here.
         [Fact]
-        public void ShouldDeliverToResource_ClosedTank_ReturnsFalse()
+        public void ShouldDeliverToResource_NeedsAnOpenTankAndAResourceStockMoves()
         {
-            // flowState=false (closed tank), normal flow mode → blocked.
-            Assert.False(RouteOrchestrator.ShouldDeliverToResource(false, ResourceFlowMode.ALL_VESSEL));
-            Assert.False(RouteOrchestrator.ShouldDeliverToResource(false, ResourceFlowMode.STAGE_PRIORITY_FLOW));
-            // flowState=false is the dominant gate: even NO_FLOW + closed is still false.
-            Assert.False(RouteOrchestrator.ShouldDeliverToResource(false, ResourceFlowMode.NO_FLOW));
+            Assert.True(RouteOrchestrator.ShouldDeliverToResource(true, true));
+            Assert.False(RouteOrchestrator.ShouldDeliverToResource(false, true));
+            Assert.False(RouteOrchestrator.ShouldDeliverToResource(true, false));
+            Assert.False(RouteOrchestrator.ShouldDeliverToResource(false, false));
         }
 
-        // catches: a SolidFuel/EVAPropellant/Ablator delivery silently dumping
-        // into the destination — those are NO_FLOW per stock contract.
-        [Fact]
-        public void ShouldDeliverToResource_NoFlowResource_ReturnsFalse()
-        {
-            // NO_FLOW mode with open tank → still blocked.
-            Assert.False(RouteOrchestrator.ShouldDeliverToResource(true, ResourceFlowMode.NO_FLOW));
-        }
-
-        // catches: helper accidentally blocking the happy path (every normal
-        // resource on an open tank must remain deliverable).
-        [Fact]
-        public void ShouldDeliverToResource_OpenTank_NormalFlow_ReturnsTrue()
-        {
-            Assert.True(RouteOrchestrator.ShouldDeliverToResource(true, ResourceFlowMode.ALL_VESSEL));
-            Assert.True(RouteOrchestrator.ShouldDeliverToResource(true, ResourceFlowMode.STAGE_PRIORITY_FLOW));
-            Assert.True(RouteOrchestrator.ShouldDeliverToResource(true, ResourceFlowMode.STACK_PRIORITY_SEARCH));
-            Assert.True(RouteOrchestrator.ShouldDeliverToResource(true, ResourceFlowMode.ALL_VESSEL_BALANCE));
-            Assert.True(RouteOrchestrator.ShouldDeliverToResource(true, ResourceFlowMode.STAGE_STACK_FLOW));
-        }
+        // catches: a route that lists a mod's cargo stock pumps by hand (NO_FLOW with a transfer mode) and never delivers
+        // it; SolidFuel or Ablator put into a station; an ordinary resource refused.
+        [Theory]
+        [InlineData(ResourceFlowMode.NO_FLOW, ResourceTransferMode.PUMP, true)]
+        [InlineData(ResourceFlowMode.NO_FLOW, ResourceTransferMode.DIRECT, true)]
+        [InlineData(ResourceFlowMode.NO_FLOW, ResourceTransferMode.NONE, false)]
+        [InlineData(ResourceFlowMode.ALL_VESSEL, ResourceTransferMode.PUMP, true)]
+        [InlineData(ResourceFlowMode.STAGE_PRIORITY_FLOW, ResourceTransferMode.NONE, true)]
+        [InlineData(ResourceFlowMode.STACK_PRIORITY_SEARCH, ResourceTransferMode.PUMP, true)]
+        public void StockMovesResource_AsksForTheTransferToo(ResourceFlowMode flow, ResourceTransferMode transfer, bool moves)
+            => Assert.Equal(moves, RouteOrchestrator.StockMovesResource(flow, transfer));
 
         // catches: P2-4 regression — a successful delivery leaving a stale
         // NextEligibilityCheckUT on the route, blocking future ticks behind
