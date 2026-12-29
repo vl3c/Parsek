@@ -126,11 +126,11 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
 # Systems, SCANsat, KAS, Station Science, Infernal Robotics Next with its Canadarm and Kinematics packs,
 # HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Impact!, Dock Rotate,
-# KerBalloons, Feline Utility Rovers, Haystack and Tracking Station Evolved, the host of the
+# KerBalloons, Feline Utility Rovers, Haystack, Tracking Station Evolved, Crew Manifest and FreeIva, the host of the
 # mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105,
 # PP-124 and PP-125,
 # of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of PP-120, of BLN-1,
-# of PP-132 and of PP-133
+# of PP-132, of PP-133 and of CRM-1
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-parts also has Conformal Decals (with Shabby), drawn on a tank at the end of PP-51;
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
@@ -146,7 +146,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-procedural is modded-restock plus Procedural Parts, Procedural Fairings and B9
 # Procedural Wings, the host of the part parity lanes PP-49 and PP-50 (todo
 # PROCEDURAL-PART-SUPPORT), and Decoupler Shroud, the host of PP-93 and PP-94 (todo
-# DECOUPLER-SHROUD-SUPPORT).
+# DECOUPLER-SHROUD-SUPPORT); it and modded-usi also carry Procedural Tiled Heatshield, for PP-139
+# and PP-140 (todo TILED-HEAT-SHIELDS).
 # modded-b9aero is modded-restock without ReStock, plus B9 Aerospace, SXT Continued and Ven's
 # Stock Revamp, the host of the part parity lanes PP-58 to PP-61 (todo B9-SXT-VEN-PARTS).
 # modded-stations is modded-restock plus HabTech2, Planetside Exploration Technologies, Shuttle
@@ -163,6 +164,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # FASA, the host of PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS).
 # modded-realplume is stock-minimal plus SmokeScreen, RealPlume and its stock configs, the host of
 # the part parity lanes PP-86 and PP-87 (todo REALPLUME-SUPPORT).
+# modded-avalanche is stock-minimal plus B9PartSwitch, Waterfall, SmokeScreen, Shabby, Community
+# Resource Pack, Avalanche and Pasiphae Launch Systems, the host of the part parity lane PP-141
+# (todo PASIPHAE-AVALANCHE).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
 # Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
@@ -175,6 +179,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # with the orbit decay mod of lane PP-134.
 # modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
+# modded-starship is modded-restock plus Starship Expansion Project and its launch tower, the host
+# of the part parity lanes PP-121, PP-122 and PP-163 (todo STARSHIP-EXPANSION-REPLAY).
 # modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights and Engine Lighting
 # Relit, the host of the lane PP-123 (todo MOD-LIGHTS-ON-REPLAYS).
 # modded-range is stock-minimal plus Physics Range Extender, the host of the lanes PP-98 and PP-99
@@ -185,9 +191,11 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # compiler and BonVoyage, the host of the lanes PP-130 and PP-131 (todos
 # BACKGROUND-RESOURCE-PROCESSING, BONVOYAGE-DRIVES-NOT-RECORDED).
 # modded-rescale is stock-minimal plus Sigma Dimensions (with Kopernicus) and the stock planets 2.5
-# times larger, the host of the lanes PP-135 and PP-136 (todo RESCALED-SYSTEMS-SUPPORT).
+# times larger, the host of the lanes PP-135 to PP-138 (todo RESCALED-SYSTEMS-SUPPORT).
 # modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
+# modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-3 (todo
+# SEAMLESS-HELD-SCENE-LOADS).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
@@ -197,8 +205,9 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-stations", "modded-usi", "stock-nofixes",
                                       "modded-minor-planets", "modded-sterling",
                                       "modded-raidernick", "modded-realplume", "modded-terrain",
-                                      "modded-strategia", "modded-range", "modded-ferram",
-                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo")
+                                      "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
+                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
+                                      "modded-avalanche", "modded-seamless")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -1622,7 +1631,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:601"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:604"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1664,7 +1673,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:961"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3196"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3223"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS

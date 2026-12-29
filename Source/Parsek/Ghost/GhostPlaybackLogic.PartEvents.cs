@@ -88,15 +88,16 @@ namespace Parsek
             bool visibilityChanged = false;
             bool needsReentryMeshRebuild = false;
             bool audioPowerTouched = false;
-            HashSet<uint> placedTargetPartIds = null;
             // P8 step 1: allocated lazily on the first CONSUMED event, so the common
             // frame (cursor already caught up, loop body never entered) pays nothing.
             GhostPartEventApplyTally tally = null;
 
-            // The walk starts over (spawn, scrub, loop): the nozzle glows replay from the start too.
+            // The walk starts over (spawn, scrub, loop): the nozzle glows and the
+            // engines' start times replay from the start too.
             if (evtIdx == 0 && rec.PartEvents[0].ut <= currentUT)
             {
                 RestartNozzleGlows(state);
+                RestartEngineEdges(state);
                 RestartModPartMotion(state);
                 RestoreDeployClipHolds(state);
             }
@@ -144,9 +145,9 @@ namespace Parsek
                     ref visibilityChanged,
                     ref needsReentryMeshRebuild,
                     ref audioPowerTouched,
-                    ref placedTargetPartIds,
                     trajectoryStartUT);
                 ApplyNozzleGlowEvent(state, evt);
+                ApplyEngineEdgeEvent(state, evt, trajectoryStartUT);
                 ApplyEngineLinkedMods(state, evt, trajectoryStartUT);
                 ApplyDeployLinkedMods(state, evt, trajectoryStartUT);
                 if (evt.eventType == PartEventType.DockedEndSwitched)
@@ -166,7 +167,7 @@ namespace Parsek
             ArmUpcomingEndMarkedDeployMotions(recIdx, state, rec, currentUT);
             if (visibilityChanged)
                 RefreshGhostAfterPartVisibilityChange(
-                    state, ghost, placedTargetPartIds, ref needsReentryMeshRebuild);
+                    state, ghost, ref needsReentryMeshRebuild);
             UpdateBlinkingLights(state, currentUT);
             // Retained so every caller (flight preview, the KSC-scene ghost paths) keeps driving
             // continuous robotic motion exactly as before. The flight engine ALSO calls this from
@@ -248,7 +249,6 @@ namespace Parsek
             ref bool visibilityChanged,
             ref bool needsReentryMeshRebuild,
             ref bool audioPowerTouched,
-            ref HashSet<uint> placedTargetPartIds,
             double trajectoryStartUT = double.NaN)
         {
             switch (evt.eventType)
@@ -607,7 +607,6 @@ namespace Parsek
                             state,
                             logicalPartIds,
                             evt.partPersistentId,
-                            ref placedTargetPartIds,
                             ref visibilityChanged));
                     break;
                 case PartEventType.InventoryPartRemoved:
@@ -661,19 +660,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// After a walk that hid or showed a part: re-derives compound-part visibility, restores
-        /// the compound parts of placed targets, rebuilds the reentry meshes when anything moved,
+        /// After a walk that hid or showed a part: re-derives what shows by other parts,
+        /// rebuilds the reentry meshes when anything moved,
         /// and recentres the camera pivot on the parts still shown.
         /// </summary>
         internal static void RefreshGhostAfterPartVisibilityChange(
             GhostPlaybackState state,
             GameObject ghost,
-            HashSet<uint> placedTargetPartIds,
             ref bool needsReentryMeshRebuild)
         {
             if (RefreshCompoundPartVisibility(state))
-                needsReentryMeshRebuild = true;
-            if (RestoreCompoundPartsForPlacedTargets(state, placedTargetPartIds))
                 needsReentryMeshRebuild = true;
             if (needsReentryMeshRebuild)
                 GhostVisualBuilder.RebuildReentryMeshes(ghost, state.reentryFxInfo);
@@ -1572,16 +1568,12 @@ namespace Parsek
             GhostPlaybackState state,
             HashSet<uint> logicalPartIds,
             uint partPersistentId,
-            ref HashSet<uint> placedTargetPartIds,
             ref bool visibilityChanged)
         {
             bool carried = GhostCarriesPart(state, partPersistentId);
             SetGhostPartActive(state, partPersistentId, true);
             if (logicalPartIds != null)
                 logicalPartIds.Add(partPersistentId);
-            if (placedTargetPartIds == null)
-                placedTargetPartIds = new HashSet<uint>();
-            placedTargetPartIds.Add(partPersistentId);
             visibilityChanged = true;
             return InventoryApplyOutcome(carried);
         }

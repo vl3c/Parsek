@@ -238,8 +238,10 @@ namespace Parsek
                 string windowPathMemberId = null,
                 bool leavesOutBases = false,
                 LoopUnit[] parted = null,
-                double lapsLeftOutSeconds = 0.0)
+                double lapsLeftOutSeconds = 0.0,
+                Parsek.Reaim.SpeedLimits limits = default)
             {
+                Limits = limits;
                 LapsLeftOutSeconds = lapsLeftOutSeconds;
                 this.parted = parted;
                 OwnerIndex = ownerIndex;
@@ -508,8 +510,8 @@ namespace Parsek
 
             /// <summary>The run in the air of a supply route as it is drawn, where a station was moved since it left: the same
             /// launches by the same numbers, on the path of that time. The launches, the cargo and the holds are this unit's
-            /// all the same, so only what draws asks for it (<see cref="At"/>). Null on every other unit.
-            /// Runtime-only, never persisted.</summary>
+            /// all the same, so only what draws asks for it (<see cref="At"/>). So is a loop's ship that was up when the speed limits grew
+            /// with the home planet and left its launches as they were. Null on every other unit. Runtime-only, never persisted.</summary>
             internal EarlierLoopRun ShipOnItsWay { get; }
 
             internal LoopUnit WithShipOnItsWay(EarlierLoopRun run) => new LoopUnit(this, run);
@@ -521,6 +523,10 @@ namespace Parsek
             /// <summary>The whole laps left out before the span, for a loop that begins in orbit and lands on the first
             /// pass (<c>MissionLoopUnitBuilder.FirstPassLanding</c>); 0 on every other unit. Runtime-only, never persisted.</summary>
             internal double LapsLeftOutSeconds { get; }
+
+            /// <summary>The speeds its launches are aimed by (<c>LaunchPlanRequest.Limits</c>): a run finished on the timing of an
+            /// earlier release has those of the stock system. Runtime-only, never persisted.</summary>
+            internal Parsek.Reaim.SpeedLimits Limits { get; }
 
             /// <summary>The unit whose clock runs at <paramref name="ut"/>: the one that finishes
             /// <see cref="EarlierRun"/> until that run ends, or draws <see cref="ShipOnItsWay"/>, else this one. Pure.</summary>
@@ -1339,7 +1345,8 @@ namespace Parsek
             /// <summary>
             /// True in the flight scene's and the Tracking Station's sets: a member whose fall outlasts
             /// the span is drawn on their map as one copy per launch
-            /// (<see cref="MemberFallUsesOverlapSchedule"/>), as the flight engine draws its mesh. Only the
+            /// (<see cref="MemberFallUsesOverlapSchedule"/>, and <see cref="DrawsOlderLaunches"/> on a unit whose
+            /// cycles are not uniform), as the flight engine draws its mesh. Only the
             /// ghost map reads it. The Space Center (no map) leaves it false; its host draws the
             /// per-launch fall copies of a uniform unit's meshes by asking
             /// <see cref="MemberFallUsesOverlapSchedule"/> itself.
@@ -2354,7 +2361,8 @@ namespace Parsek
         /// the M4b phasing knob (or the member is a station approach's carrier sampled on its skewed
         /// clock) and a launch is active at <paramref name="currentUT"/>, or to a re-aimed loop past
         /// a cut parking orbit (<see cref="ResolveLaunchCutShiftSeconds"/>).
-        /// <paramref name="loopUT"/> must be the same span-clock loopUT the caller renders at.
+        /// <paramref name="loopUT"/> must be the same span-clock loopUT the caller renders at, or the moment an
+        /// older launch is at on its fall, which is answered for that launch (<see cref="AskTheLaunchDrawn"/>).
         /// The surface seam for map markers / tracking-station sampling (the flight engine computes
         /// the same value inline from the unit it already holds). <paramref name="riderIndex"/> names the
         /// debris drawn on the member's clock, -1 for the member itself. Pure.
@@ -2364,9 +2372,12 @@ namespace Parsek
         {
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit))
                 return 0.0;
+            // The cut shift reads the drawn moment itself: it may end with the span, short of the fall.
+            double drawnUT = loopUT;
+            AskTheLaunchDrawn(unit, committedIndex, ref currentUT, ref loopUT);
             if (unit.TakesLaunchCut)
                 return unit.LaunchCutAt(currentUT, riderIndex >= 0 ? riderIndex : committedIndex)
-                    ?.ShiftAt(loopUT) ?? 0.0;
+                    ?.ShiftAt(drawnUT) ?? 0.0;
             // A station approach's carrier is sampled on its skewed clock (ResolveStationApproachMapUT),
             // so its body-fixed samples turn back by the skew on a launch flown as recorded too.
             return unit.Launches.PlanetTurnSeconds(
@@ -3750,8 +3761,9 @@ namespace Parsek
             UnitMemberRenderDecision decision = DecideUnitMemberRenderAt(
                 unit, liveUT, memberStartUT, memberEndUT, out double loopUT, out long unitCycle, out _);
 
-            // A fall past the timing span is drawn through the wait between cycles and cut at the next
-            // relaunch (one copy on this seam). Inert on a unit with no fall.
+            // The newest launch's fall past the timing span is drawn through the wait between cycles. This seam
+            // answers for one launch: from the next relaunch on, the map draws the older one as a copy of its own
+            // (GhostMapPresence.TryGetOlderLaunchHeadUTs). Inert on a unit with no fall.
             TryExtendRenderIntoFall(
                 unit, i, liveUT, memberStartUT, memberEndUT, unitCycle, ref decision, ref loopUT);
             HoldAtSeam(unit, i, ref decision, ref loopUT);

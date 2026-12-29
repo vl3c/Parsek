@@ -299,7 +299,7 @@ class ModdedFerramProfileTests(unittest.TestCase):
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
     PP-100, PP-101, PP-105, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, BLN-1, PP-117, PP-118,
-    PP-132, PP-133) is modded-restock
+    PP-132, PP-133, CRM-1) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
@@ -311,7 +311,7 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "ircanadarm", "irkinematics",
              "hullcamvds", "trajectories", "cameratools", "kerbalengineer",
              "easyvesselswitch",
-             "impact", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
+             "impact", "crewmanifest", "freeiva", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
              "kerballoons",
              "ksptethers", "felineutilityrovers",
              "haystack", "trackingstationevolved"]
@@ -354,7 +354,8 @@ class PartPackProfileTests(unittest.TestCase):
     PP-93 and PP-94),
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
     (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69) and modded-raidernick (todo
-    STERLING-AND-SMALL-PACKS, PP-82 to PP-85) are each modded-restock plus EXACTLY
+    STERLING-AND-SMALL-PACKS, PP-82 to PP-85) and modded-starship
+    (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
 
@@ -368,16 +369,19 @@ class PartPackProfileTests(unittest.TestCase):
                            "kspcommunitypartmodules"],
         "modded-bluedog": ["bluedogdesignbureau", "fireflyapi", "firefly"],
         "modded-procedural": ["proceduralparts", "proceduralfairings", "b9proceduralwings",
-                              "routils", "serializationfix", "decouplershroud"],
+                              "routils", "serializationfix", "proceduraltiledheatshield",
+                              "decouplershroud"],
         "modded-stations": ["habtech2", "planetsideexploration", "shuttleorbiterkit",
                             "universalstorage2", None],
         "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
                        "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited",
-                       "asteroidrecycling", "malemuterover", "usinuclearrockets", "soundingrockets",
-                       "animateddecouplers"],
+                       "proceduraltiledheatshield", "asteroidrecycling", "malemuterover",
+                       "usinuclearrockets", "soundingrockets", "animateddecouplers"],
         "modded-raidernick": ["bdanimationmodules", "rnsovietrockets", "rnusrockets",
                               "rnsovietspacecraft", "rnsalyutstations", "rnskylab", "rnsovietprobes",
                               "rnusprobes", "texturesunlimited", "fasa"],
+        "modded-starship": ["starshiplaunchexpansion", "starshipexpansion",
+                            "kspcommunitypartmodules", "communityresourcepack", "shabby", None],
     }
     # GameData entries the packs need beside their own part folders.
     NEEDED = {
@@ -395,6 +399,8 @@ class PartPackProfileTests(unittest.TestCase):
                        "CommunityCategoryKit", "UmbraSpaceIndustries/USICore", "KSPWheel",
                        "000_TexturesUnlimited", "AnimatedDecouplers"},
         "modded-raidernick": {"BahaSP", "000_TexturesUnlimited", "FASA"},
+        "modded-starship": {"StarshipLaunchExpansion", "StarshipExpansionProject",
+                            "KSPCommunityPartModules", "CommunityResourcePack", "Shabby"},
     }
 
     def _load(self, name):
@@ -458,6 +464,31 @@ class ModdedRealPlumeProfileTests(unittest.TestCase):
         self.assertTrue(all(o["required"] for o in added))
         for key in set(base) | set(prof):
             if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(base.get(key), prof.get(key), key)
+
+
+class ModdedAvalancheProfileTests(unittest.TestCase):
+    """modded-avalanche (todo PASIPHAE-AVALANCHE, lane PP-141) is stock-minimal plus the dev
+    install's B9PartSwitch and Waterfall and EXACTLY five pinned mods."""
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_is_stock_minimal_plus_the_two_mods_and_what_they_need(self):
+        base, prof = self._load("stock-minimal.toml"), self._load("modded-avalanche.toml")
+        self.assertEqual("modded-avalanche", prof["name"])
+        self.assertEqual("automation/modded-avalanche", prof["instanceDir"])
+        self.assertEqual(base["devSourcedMods"] + ["B9PartSwitch", "Waterfall"],
+                         prof["devSourcedMods"])
+        n = len(base.get("optionalMods", []))
+        self.assertEqual(base.get("optionalMods", []), prof["optionalMods"][:n])
+        added = prof["optionalMods"][n:]
+        self.assertEqual(["smokescreen", "shabby", "communityresourcepack", "avalanche", "pasiphae"],
+                         [o["pin"] for o in added])
+        self.assertTrue(all(o["required"] for o in added))
+        for key in set(base) | set(prof):
+            if key not in ("name", "instanceDir", "devSourcedMods", "optionalMods"):
                 self.assertEqual(base.get(key), prof.get(key), key)
 
 
@@ -873,6 +904,24 @@ class ModdedBackgroundProfileTests(unittest.TestCase):
         for key in set(sm) | set(mb):
             if key not in ("name", "instanceDir", "optionalMods"):
                 self.assertEqual(sm.get(key), mb.get(key), key)
+
+
+class ModdedSeamlessProfileTests(unittest.TestCase):
+    """modded-seamless (todo SEAMLESS-HELD-SCENE-LOADS) is stock-minimal plus EXACTLY Seamless."""
+
+    def test_it_adds_exactly_the_mod_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-seamless.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, ms = loaded
+        self.assertEqual([("Seamless", "seamless", True)],
+                         [(o["name"], o.get("pin"), o["required"]) for o in ms["optionalMods"]])
+        self.assertEqual("modded-seamless", ms["name"])
+        self.assertEqual("automation/modded-seamless", ms["instanceDir"])
+        for key in set(sm) | set(ms):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), ms.get(key), key)
 
 
 class ModdedCryoProfileTests(unittest.TestCase):

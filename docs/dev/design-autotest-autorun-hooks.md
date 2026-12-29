@@ -547,7 +547,7 @@ exception stops the sampler with one warning, never the flight. One JSON object 
 | `k` | Content |
 | --- | --- |
 | `meta` | per flight scene: format `v`, `follow`, `save`, `step` |
-| `body` | per flight scene, every body as the game holds it: radius, `mu`, day, `turn0`, orbit (with a planet pack the calculation needs the game's own numbers) |
+| `body` | per flight scene, every body as the game holds it: radius, `mu`, day, `turn0`, `turnsBelow` (the height below which the game turns the world with it, so a recorded speed is one over the ground), orbit (with a planet pack the calculation needs the game's own numbers) |
 | `tree` | a followed mission, again when it changes: its `Mission` node and, for a supply route, its route node, as saved |
 | `f` | a frame: real and game time, `warp`, `rails`, `map`, `far` (far watch state), `rewatch`, the watched recording, camera distance and target, and where the scene is (`sbody`, `slat`, `slon`, `salt`: the ship in it, or the drone of a far watch). `all` = 1: every followed ghost in the scene is written on this frame, so one that is not there was not there |
 | `g` | a ghost on frame `n`: `id`, `rec` (the recording, when the row is a further ship), `tree`, `c` launch, `rut` recorded time drawn, `body`, and only while its mesh is on `lat`, `lon`, `alt`, `org` (a mesh that is off is not moved with the scene, so it has no place; metres from the floating origin: Unity's float grid there is `org * 2^-23`), `built`, `on`, `parts` drawn of `of`, `rend`, `seen`, `hid`, map icon and line, nearest real vessel, `why` it was written |

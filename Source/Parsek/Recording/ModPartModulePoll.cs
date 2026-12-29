@@ -735,8 +735,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Writes every pose target still waiting out its <see cref="ModPoseRow.settleSeconds"/>, dated where
-        /// it began. For the hand-over to the background recorder, which takes the live target as known.
+        /// Writes every pose target still waiting (<see cref="ModPoseRow.settleSeconds"/>,
+        /// <see cref="ModPoseRow.spacingSeconds"/>), dated where it was seen. For the hand-over to the background recorder, which takes the live target as known.
         /// </summary>
         internal static void WritePendingPoses(
             List<ModPartModuleEntry> cached, Dictionary<ulong, float> poseTargets, PartPollSink sink)

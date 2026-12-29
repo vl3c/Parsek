@@ -97,6 +97,14 @@ namespace Parsek
             }
         }
 
+        /// <summary>Draws the entry's primary, live or built inside the scope, as at another live time.</summary>
+        private void MoveLoopTurnBackLiveUT(GhostPlaybackState primary, double liveUT)
+        {
+            loopTurnBackScopeLiveUT = liveUT;
+            if (primary != null)
+                primary.loopTurnBackLiveUT = liveUT;
+        }
+
         /// <summary>The turn-back bodies index <paramref name="index"/> was last driven with, null for one
         /// that does not replay on a loop clock.</summary>
         internal LoopTurnBackBodies LoopTurnBackBodiesOf(int index)

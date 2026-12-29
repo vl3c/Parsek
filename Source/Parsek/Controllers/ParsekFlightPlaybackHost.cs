@@ -223,8 +223,8 @@ namespace Parsek
 
         private void ReapplyOrbitEntry(ref ParsekFlight.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
         {
-            Orbit orbit;
-            if (host.orbitCache.TryGetValue(e.orbitCacheKey, out orbit))
+            Orbit orbit = e.orbit;
+            if (orbit != null)
             {
                 // Keep the raw orbit position for rotation math
                 // (orbital frame derives radialOut from
@@ -339,8 +339,8 @@ namespace Parsek
             Vector3d targetPos = rawCheckpointPos;
             Quaternion targetRot = e.ghost.transform.rotation;
 
-            Orbit orbit;
-            if (host.orbitCache.TryGetValue(e.orbitCacheKey, out orbit))
+            Orbit orbit = e.orbit;
+            if (orbit != null)
             {
                 // FRAME: same world/world orbital-frame contract as the Orbit-mode
                 // block above (and as ComputeOrbitalRotation); the Zup velocity is
@@ -915,6 +915,7 @@ namespace Parsek
                 previewGhostState.SetInterpolated(interpResult);
                 GhostPlaybackLogic.ApplyPartEvents(-1, previewRecording, recordingTime, previewGhostState);
                 GhostPlaybackLogic.ApplyFlagEvents(previewGhostState, previewRecording, recordingTime);
+                previewGhostState.drawnUT = recordingTime;
                 GhostPlaybackLogic.UpdateWaterfallPlumes(previewGhostState);
                 host.engine.UpdateReentryFx(-1, previewGhostState, previewRecording.VesselName ?? "Preview", TimeWarp.CurrentRate);
             }
@@ -4066,9 +4067,7 @@ namespace Parsek
             for (int i = 0; i < heldOrbitGhostReleaseScratch.Count; i++)
             {
                 string id = heldOrbitGhostReleaseScratch[i];
-                if (host.orbitCache != null)
-                    host.orbitCache.Remove(heldOrbitGhosts[id].OrbitCacheKey);
-                host.orbitCacheSources?.Remove(heldOrbitGhosts[id].OrbitCacheKey);
+                host.orbitCache?.Remove(heldOrbitGhosts[id].OrbitCacheKey);
                 heldOrbitGhosts.Remove(id);
                 ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
                     "Held ghost released from its end orbit: id={0} ut={1:F1}", id, currentUT));
@@ -4454,10 +4453,8 @@ namespace Parsek
         {
             if (watchedHoldGhost == null)
                 return;
-            if (watchedHoldGhost.Placement == WatchedHoldPlacement.EndOrbit && host.orbitCache != null)
-                host.orbitCache.Remove(watchedHoldGhost.OrbitCacheKey);
             if (watchedHoldGhost.Placement == WatchedHoldPlacement.EndOrbit)
-                host.orbitCacheSources?.Remove(watchedHoldGhost.OrbitCacheKey);
+                host.orbitCache?.Remove(watchedHoldGhost.OrbitCacheKey);
             if (watchedHoldGhost.Placement != WatchedHoldPlacement.None)
                 ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
                     "Watched hold ghost released: id={0} ut={1:F1} reason={2}",

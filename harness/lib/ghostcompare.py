@@ -49,6 +49,7 @@ MESH_RANGE = game_meters("LoopSimplifiedMeters")
 TURN_METERS = 30.0                         # a second squared: more than a ship under way bends off a straight line
 JUMP_METERS = 100.0                        # GhostSampleLog.JumpMeters
 DOCK_GAP_METERS = 15.0                     # two reference points on the station are not the same point
+JUST_BUILT = "just built, its mesh comes on in a moment"
 BLINK_SECONDS = 1.0                        # Situations.SameMomentSeconds
 EYE_SECONDS = 0.4                          # shorter on the screen than this is not told apart from a loading ghost
 MESH_WARP = 50.0                           # above it the flight view hides ghosts (GhostPlaybackLogic.ShouldSuppressGhosts)
@@ -264,6 +265,10 @@ class _Comparison(object):
         for r in expected:
             if r.get("k") == "x":
                 self.x[(r["n"], r["ut"], r["id"], self._cycle(r))] = r
+        self.rests = collections.defaultdict(dict)  # frame -> recording -> where its ship waits for its next recording
+        for r in expected:
+            if r.get("k") == "rest":
+                self.rests[(r["n"], r["ut"])][r["id"]] = r
         self.g = collections.defaultdict(dict)     # frame -> (row id, cycle) -> sample
         for r in samples:
             if r.get("k") == "g" and r.get("why") != "gone" and (r["n"], r["ut"]) in self.flight_of:
@@ -271,9 +276,24 @@ class _Comparison(object):
                     # Files before 2026-12-28 hold a place for a mesh that is off: where the scene was, not the ghost.
                     r = {k: v for k, v in r.items() if k not in ("lat", "lon", "alt", "org")}
                 self.g[(r["n"], r["ut"])][(r["id"], self._cycle(r))] = r
+        self.building = self._just_built(samples)
         self._checks()
         self.reports = collections.OrderedDict()
         self.whole = []                            # answers about the run, not one ship
+
+    def _just_built(self, samples):
+        """The first lines of ghosts whose mesh is not switched on yet: the game holds it back for a moment. Only where the ghost's next
+        line comes within a second as the player sees it and says something of the mesh, on or why not; that line is judged itself."""
+        warp = {(r["n"], r["ut"]): max(1.0, r.get("warp") or 1.0) for r in samples if r.get("k") == "f"}
+        built, first = set(), {}
+        for r in sorted((r for r in samples if r.get("k") == "g"), key=lambda r: (r["ut"], r["n"])):
+            who = (r["id"], r.get("c"))
+            before = first.pop(who, None)
+            if before is not None and r.get("why") != "gone" and (r.get("on") or r.get("hid")) and r["ut"] - before[1] <= BLINK_SECONDS * warp.get(before, 1.0):
+                built.add(before + who)
+            if r.get("why") == "first" and not r.get("on") and not r.get("hid"):
+                first[who] = (r["n"], r["ut"])
+        return built
 
     def _cycle(self, row):
         replay = self.mode.get(self.flight_of.get((row["n"], row["ut"]))) == "replay"
@@ -345,6 +365,8 @@ class _Comparison(object):
             if away == "near":
                 return FAULT, "hidden as too far away, and it is not"
             return NOT_MEASURED, "no watch was running" if away == "alone" else "too far away to be drawn"
+        if g is not None and (g["n"], g["ut"], g["id"], g.get("c")) in self.building:
+            return NOT_MEASURED, JUST_BUILT
         return FAULT, "no ghost" if g is None else "its mesh is off" + (" (%s)" % g["hid"] if g.get("hid") else "")
 
     def _away(self, g, frame, x, key):
@@ -531,7 +553,8 @@ class _Comparison(object):
             if any(o.get("j") is not None and o["j"] <= tick for o in (x, y)):
                 continue       # which of two pieces is read there is for the place to say
             went = _less(self.bodies.place(r), self.bodies.place(before))
-            limit, unproven = JUMP_METERS / 2.0, 0.0
+            # A place is as fine as the game's numbers are that far from the scene.
+            limit, unproven = JUMP_METERS / 2.0 + ((before.get("org") or 0.0) + (r.get("org") or 0.0)) * 2.0 ** -22, 0.0
             if self.mode[fl] == "replay":
                 alone = _apart(went, _less(self._held_to(y), self._held_to(x)))
                 limit += sum((o.get("ease") or 0.0) + self._bend(o)[0] for o in (x, y))
@@ -699,22 +722,27 @@ class _Comparison(object):
             frame, drawn = self.frames[key], collections.defaultdict(list)
             for (rid, c), g in self.g.get(key, {}).items():
                 drawn[self._key(fl, rid, c)].append(g)
-            for ship in set(wanted[key]) | set(drawn):
+            rests = {self._key(fl, rid, None): x for rid, x in self.rests.get(key, {}).items()}
+            for ship in set(wanted[key]) | set(drawn) | set(rests):
                 must = [w for w in wanted[key][ship] if w[2].get("lat") is not None]
                 shows = [self._shown(g, frame, must[0][2] if must else None, key) for g in drawn[ship]] or [self._shown(None, frame)]
                 best = min(shows, key=lambda s: _WORSE[s[0]])
                 rut = wanted[key][ship][0][2]["rut"] if wanted[key][ship] else next((g["rut"] for g in drawn[ship]), None)
                 if must:
                     state = ("missing", best[1]) if best[0] == FAULT else ("unseen", best[1]) if best[0] == NOT_MEASURED else ("there", "")
+                    if best[1] == JUST_BUILT and tracks[ship] and tracks[ship][-1][2] == "missing":
+                        state = tracks[ship][-1][2:4]       # it was gone before: the time until its mesh is on belongs to that
                 elif wanted[key][ship]:
                     state = ("placeless" if best[0] == OK else "gone", "")
                 else:
                     waits = best[0] == OK and self._waits_at_its_start(fl, drawn[ship])
                     held = best[0] == OK and frame.get("wc") == HOLDS_END and all(g["id"] == frame.get("watch") for g in drawn[ship] if g.get("on"))
-                    state = ("waits", "") if waits else ("held", "") if held else ("extra", "") if best[0] == OK else ("gone", "")
+                    rests_there = best[0] == OK and self._rests_between_recordings(key, drawn[ship])
+                    absent = best[0] != OK and ship in rests and self._absent(drawn[ship], frame, rests[ship], key)
+                    state = ("waits", "") if waits else ("held", "") if held else ("rests", "") if rests_there else absent if absent else ("extra", "") if best[0] == OK else ("gone", "")
                 tracks[ship].append((key[1], frame["rt"], state[0], state[1], rut))
             for ship in tracks:
-                if ship not in wanted[key] and ship not in drawn:
+                if ship not in wanted[key] and ship not in drawn and ship not in rests:
                     tracks[ship].append((key[1], frame["rt"], "gone", "", None))
         # Every line of a ghost that was drawn, those between the regular frames and its last one too: a gap is as long as the time
         # between the last moment it was seen and the next one.
@@ -744,6 +772,8 @@ class _Comparison(object):
                     rep.say(NOTE, "stands at its start before the replay begins", "", seconds, LEAD_SECONDS, "s", track[i][0], track[i][4])
                 elif state == "held":
                     rep.say(NOTE, "held at its end while it is watched", "", seconds, None, "s", track[i][0], track[i][4])
+                elif state == "rests":
+                    rep.say(NOTE, "drawn where it was left until its next recording begins", "", seconds, None, "s", track[i][0], track[i][4])
                 elif state == "placeless":
                     rep.say(NOT_MEASURED, "drawn where the calculated flight has no place for it", "", seconds, None, "s", track[i][0], track[i][4])
                 elif state in ("missing", "extra"):
@@ -769,21 +799,49 @@ class _Comparison(object):
         """The real time of a line that has no frame of its own, between two that have one."""
         return a[1] + (b[1] - a[1]) * ((at[0] - a[0]) / (b[0] - a[0]) if b[0] > a[0] else 0.0)
 
+    def _rests_between_recordings(self, key, drawn):
+        """Between two of its recordings a ship of a replay stands where the first one ended, or flies on along the orbit stored there."""
+        for g in drawn:
+            if not g.get("on"):
+                continue
+            x = self.rests.get(key, {}).get(g["id"])
+            if x is None or g["body"] != x["body"]:
+                return False
+            if _apart(self.bodies.place(g), self.bodies.place(x)) > PLACE_METERS + (g.get("org") or 0.0) * 2.0 ** -22:
+                return False
+        return True
+
+    def _absent(self, drawn, frame, rest, key):
+        """A ship that is not drawn between two of its recordings: missing where the scene is near enough to see it."""
+        g = next(iter(drawn), None)
+        if (frame.get("warp") or 1.0) > MESH_WARP and not frame.get("map"):
+            return "unseen", "warp above 50x hides the mesh"
+        away = self._away(g or {"id": rest["id"]}, frame, rest, key)
+        if away != "near":
+            return "unseen", "no watch was running" if away == "alone" else "too far away to be drawn"
+        if rest.get("real"):
+            return "unseen", "the real ship may stand there"
+        return "missing", "between two of its recordings"
+
     def _waits_at_its_start(self, fl, drawn):
         """A rewatch begins some seconds before the recording: the first ship stands where it will start."""
         if self.mode[fl] != "replay":
             return False
         if fl not in self._starts:
             rows = [x for (n, ut, _, _), x in self.x.items() if self.flight_of.get((n, ut)) == fl and x.get("lat") is not None]
-            self._starts[fl] = min(rows, key=lambda x: x["rut"]) if rows else None
-        first = self._starts[fl]
+            first = min(rows, key=lambda x: x["rut"]) if rows else None
+            after = [x for x in rows if x["id"] == first["id"] and x["body"] == first["body"] and 0.0 < x["rut"] - first["rut"] <= 1.0] if first else []
+            # The first calculated moment is a step into the climb already: allow what the ship flies in the step after it.
+            flown = _apart(self.bodies.place(min(after, key=lambda x: x["rut"])), self.bodies.place(first)) if after else 0.0
+            self._starts[fl] = (first, flown)
+        first, flown = self._starts[fl]
         if first is None:
             return False
         for g in drawn:
             at = self.bodies.place(g)
             if g["id"] != first["id"] or at is None or g["body"] != first["body"] or not 0.0 <= first["rut"] - g["ut"] <= LEAD_SECONDS:
                 return False
-            if _apart(at, self.bodies.place(first)) > PLACE_METERS + self._bend(first)[0]:
+            if _apart(at, self.bodies.place(first)) > PLACE_METERS + self._bend(first)[0] + flown:
                 return False
         return True
 

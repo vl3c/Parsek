@@ -39,6 +39,11 @@ namespace Parsek.Tests
         private static readonly Dictionary<string, string> NewFlightLines = new Dictionary<string, string>
         {
             { "Map orbit reseed forced by a head at the start of its next conic: ", "Ghost/GhostMapPresence.FlightMapLifecycle.cs" },
+            { @"Orbit of another launch kept for the leg: cache=\S+ body=Moho [^\r\n]*orbitsOfLeg=2", "Controllers/ParsekFlightGhostPositioner.Orbit.cs" },
+            { @"Older launches drawn again: #\S+ [^\r\n]* added=1 oldest=0 newest=1 ", "Ghost/GhostPlaybackEngine.LoopFalls.cs" },
+            { @"warptout rate requested=[5-7] applied=[4-7] [\s\S]*Older launches drawn again: #[\s\S]*exec id=[0-9]+ cmd=LoadGame start[\s\S]*Older launches drawn again: #", "TestCommands/ParsekTestCommandAddon.WarpToUT.cs" },
+            { @"Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 [\s\S]*warptout rate requested=[5-7] ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
+            { @"Older launches on the map: rec=#[\s\S]*ParsekTrackingStation initialized[\s\S]*Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
         };
         private static readonly string[] FlownLanes =
         {
@@ -55,6 +60,8 @@ namespace Parsek.Tests
             ParsekLog.VerboseOverrideForTesting = true;
             // The lanes' patterns read these lines, and other test classes leave the builder silenced.
             MissionLoopUnitBuilder.SuppressLogging = false;
+            // Two lanes of one flight share its worked-out launches, and only the first would write them.
+            MissionLoopUnitBuilder.ForgetToursForTesting();
         }
 
         public void Dispose()
@@ -153,6 +160,7 @@ namespace Parsek.Tests
                 log.RemoveRange(said, log.Count - said);
                 log.AddRange(coasts);
                 ReaimPlaybackResolver.Shared.ResetForTesting(); // the windows it solved are solved again on the lane's steps
+                ParsekLog.ResetRateLimitsForTesting(); // and what it said of a launch is said again as the lane flies it
                 Assert.True(seen.Launches.All(l => l.WorstJumpMeters < 5.0), seen.Table());
                 foreach (AuditRow d in seen.Of(LoopEventKind.Dock).Where(d => m.Unit.StationApproachOf(d.Event.Member)?.StationPid == d.Event.StationPid))
                     (d.Event.StationPid == station ? docks : docksElsewhere).Add(d);
@@ -543,7 +551,7 @@ namespace Parsek.Tests
             foreach (string p in want)
                 if (NewFlightLines.TryGetValue(p, out string source))
                 {
-                    if (!SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine("..", "..", "..", "..", "Parsek", source))).Contains(p))
+                    if (!SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine("..", "..", "..", "..", "Parsek", source))).Contains(p.Split('\\', '[')[0]))
                         missing.Add("the game does not write " + p);
                 }
                 else if (FlightOnly.Any(p.StartsWith) && !p.Contains("seam-crossing"))

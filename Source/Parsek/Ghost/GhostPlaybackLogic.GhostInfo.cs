@@ -105,6 +105,7 @@ namespace Parsek
             PopulateRcsInfos(state, result);
             state.waterfallPlumes = result.waterfallPlumes;
             BindWaterfallPlumes(state);
+            BindEngineEdges(state, traj);
             PopulateRoboticInfos(state, result);
 
             // S3: no dictionary — every family is walked whole each frame and the lists are short

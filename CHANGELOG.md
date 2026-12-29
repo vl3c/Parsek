@@ -8,12 +8,20 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Procedural Tiled Heatshield is supported:** replayed ships wear their heat shield tiles, which
+  glow and darken in reentry and open with doors and flaps. (TILED-HEAT-SHIELDS)
 - **KSP Tethers is supported:** kerbals' safety lines and cables between ships are drawn on replays
   of new flights. On EVA the Y key is the mod's. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **KAS links are drawn on replays:** pipes, winch cables and hoses between two ships, or to the
   kerbal who carries the connector. New flights only. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **With FreeIva, Y in the cabin view no longer opens the Parsek windows** as well as leaving the
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **After high warp or a load every looped and supply ship on its way is drawn again,** not only the
+  one that left last. (LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP)
+- **Struts and fuel lines keep their base on replays** when the ship at their other end leaves.
+  (STRUT-GONE-WHEN-ITS-FAR-END-LEAVES)
+- **In looped missions a part a kerbal places stands there at once,** not a minute or two later.
+  (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
   the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
 - **Looped and supply ships dock at a turned port where it is now,** not where it was when you
@@ -30,6 +38,10 @@ Not released yet.
   has the size you gave it. (HEAT-CONTROL-AND-FOUR-PACKS)
 - **RealPlume's engine plumes look right on replays:** wide and thin in space, short and bright at
   the pad, also in flights you recorded before. (REALPLUME-SUPPORT)
+- **Separation motors with Waterfall flames burn on replays** from the moment the stage comes off,
+  also in flights you recorded before. (WATERFALL-CURVE-AT-SEPARATION)
+- **Pasiphae Launch Systems and Avalanche are supported:** parts, booster flames and smoke look the
+  same on replays. (PASIPHAE-AVALANCHE)
 - **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
   (STERLING-AND-SMALL-PACKS)
 - **Supply routes no longer count a mod's heat, stored charge or intake gas as cargo,** just like
@@ -38,14 +50,18 @@ Not released yet.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
   and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
-- **V also shows a replay through the eyes of a kerbal** on EVA or in an outside seat, in Watch and
-  Rewatch. (KERBAL-EYES-OUTSIDE)
+- **V shows a replay through the eyes of each kerbal**, in Watch and Rewatch. The view stays with
+  them from cabin to cabin, on EVA, in an outside seat and back aboard. (KERBAL-EYES-OUTSIDE)
 - **BonVoyage is supported:** replays show the drives your rovers made while you were away, once you
   have visited them again. (BONVOYAGE-DRIVES-NOT-RECORDED)
+- **After a rewind, a ship that stood on another ship is back on top of it,** if that one is still
+  there and has not moved. New flights only. (SHIP-STANDING-ON-A-SHIP-MOVED-OFF)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **New flights in larger systems and planet packs are cut into recordings at the right places,** as
   in stock. (RESCALED-SYSTEMS-SUPPORT)
+- **Loops and supply routes jump less in a rescaled system such as JNSQ:** the speed they may spend
+  on aiming grows with the planets. Stock stays the same. (RESCALED-SYSTEMS-SUPPORT)
 - **Feline Utility Rovers look right on replays:** covers, mounts, tank labels, rotors, each lamp
   on its own switch, and the hitch that bends with a trailer. (FELINE-ROVER-PARTS)
 - **Physics Range Extender is supported:** your recording stays on your ship, and its long range is
@@ -56,6 +72,8 @@ Not released yet.
   (INFERNAL-ROBOTICS-CONNECTION-PACKS)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
+- **Starship Expansion Project and its launch tower move on replays:** flaps, tower arms, the whole
+  booster plume, and engines you took off stay off. (STARSHIP-EXPANSION-REPLAY)
 - **Replays show the shrouds of the Decoupler Shroud mod,** and its own decoupler in the size you
   gave it, on flights you already have too. (DECOUPLER-SHROUD-SUPPORT)
 - **DeepFreeze, USI Life Support: a frozen kerbal no longer counts as dead.** They stay aboard and
@@ -78,6 +96,8 @@ Not released yet.
   interval. (LOOP-UNTOUCHED-INTERVAL-MISSES-WINDOWS)
 - **A looped flight that ends on the way out of a planet flies on round the Sun.** The ship stood
   still or jumped far away at the edge of its space. (LOOP-SHIP-STANDS-PAST-LAST-PLANET)
+- **With several looped or supply ships under way, each keeps to its own path.** An older one could
+  stand on the path of the one launched after it. (LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT)
 - **In a looped mission a depot you left and came back to stays in view in between,** unless the
   real one is there. (LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK)
 - **A looped ship no longer jumps a few hundred metres** where a wait of thousands of laps is
@@ -107,7 +127,9 @@ Not released yet.
 - **Tech a mod unlocks for free no longer costs you science,** now or later, for example with Tree
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
-  RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+  RasterPropMonitor, or float to a seat in another part. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **Crew Manifest is supported:** it can't seat, move or rename a kerbal a later flight needs, and a
+  kerbal it makes is still yours after a rewind. (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES)
 - **Light mods shine on replays:** Aviation Lights flash in the colour you chose, Surface Mounted
   Lights switch as they did, and Engine Lighting Relit's engines light up. (MOD-LIGHTS-ON-REPLAYS)
 - **Orbit decay mods leave replays on the map alone,** such as Space Weather and Atmospheric Orbital
@@ -192,6 +214,8 @@ Not released yet.
   (GHOST-STOWED-LAMP-LENS-LIT)
 - **The game's altimeter, speeds and throttle show the ship you watch** from far away or in a
   rewatch, not the camera. (WATCH-ALTIMETER-READS-THE-CAMERA)
+- **A hull camera or cabin view chosen with V stays on** when a ship you watch from far away comes
+  near your own ship.
 - **Kerbal Engineer shows the ship you watch from far away and in a Mission Rewatch,** or "--" where
   a replay has no number, such as delta-v. (KER-NUMBERS-OF-THE-CAMERA)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.
@@ -256,6 +280,8 @@ Not released yet.
   next. (PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN)
 - **Mission Rewatch starts and returns when another mod delays the loading screen,** as camera
   transition mods do. (REWATCH-HELD-SCENE-LOAD)
+- **Seamless is supported:** its camera moves stay, except where Parsek asks or reloads at once:
+  Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
 
 ## 1.0.6
 

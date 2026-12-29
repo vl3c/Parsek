@@ -65,6 +65,7 @@ namespace Parsek
     /// (Firespitter 7.17, also in Airplane Plus and SpaceY, and under other names in the Raidernick packs), Interstellar Fuel Switch's (3.30.0),
     /// Bluedog's mirrored parts (1.14.0), the logos and soot of Tundra's Falcon parts (7.2.0), Universal
     /// Storage 2's shapes, solar cells and details (4.0.4), HabTech2's roll-out array mounts (1.1.0) and the
+    /// single engines of Starship Expansion Project's booster clusters (from its source, 2026-12),
     /// objects Feline Utility Rovers never shows in flight (1.3.6; its switches are <see cref="ModPoseRow"/>s),
     /// from their decompiled <c>OnStart</c>. Each leaves the part
     /// prefab untouched and applies the saved choice when the part starts, so the ghost, which clones
@@ -93,6 +94,7 @@ namespace Parsek
         internal const string UsAdvancedScience = "USAdvancedScience";
         internal const string HabTechUpgrades = "ModuleHabTechSolarPanel";
         internal const string HabTechItem = "ModuleHabTechItem";
+        internal const string StarshipEngineSet = "ModuleSEPProceduralEngineGUI";
 
         internal const string KerbetrotterMeshHide = "ModuleKerbetrotterMeshHide";
         internal const string KerbetrotterEditorMesh = "ModuleKerbetrotterEditorMesh";
@@ -101,6 +103,7 @@ namespace Parsek
         {
             FsMeshSwitch, FsTextureSwitch, FsTextureSwitch2, IfsMeshSwitch, IfsTextureSwitch, IfsTextureSwitch2,
             BdbSymmetricalPart, TundraSoot, UsMeshSwitch, UsSolarSwitch, UsGreeble, UsAdvancedScience, HabTechUpgrades,
+            StarshipEngineSet,
             KerbetrotterMeshHide, KerbetrotterEditorMesh,
             BdFsMeshSwitch, BdFsTextureSwitch2,
         };
@@ -146,6 +149,9 @@ namespace Parsek
                     break;
                 case BdbSymmetricalPart:
                     plan.Meshes.Add(SideRule(config, saved));
+                    break;
+                case StarshipEngineSet:
+                    AddEngineSets(plan, config, saved);
                     break;
                 case TundraSoot:
                     AddSootAndDecals(plan, config, saved);
@@ -235,6 +241,43 @@ namespace Parsek
             if (string.IsNullOrEmpty(target?.Trim())) return;
             var rule = new MeshSwitchRule { ModuleName = name, EveryMatch = everyMatch, Selected = shown ? 0 : -1 };
             rule.Groups.Add(new List<string> { target.Trim() });
+            plan.Meshes.Add(rule);
+        }
+
+        /// <summary>
+        /// The engines and covers the player left on a booster cluster. The module saves a bool for each in
+        /// its <c>State</c> node: the names of the groups under <c>Keys</c>, and in the same order under
+        /// <c>Values</c> a node with an item a line. An engine's item name is its object's name; a cover's
+        /// ITEM names its own. A group the chosen ENGINETYPE does not list is off. Nothing saved: all on, as
+        /// the prefab.
+        /// </summary>
+        private static void AddEngineSets(GhostSwitchPlan plan, ConfigNode config, ConfigNode saved)
+        {
+            ConfigNode state = saved?.GetNode("State");
+            string[] groups = state?.GetNode("Keys")?.GetValues("key");
+            ConfigNode items = state?.GetNode("Values");
+            if (groups == null || items == null) return;
+            ConfigNode[] types = config.GetNodes("ENGINETYPE");
+            int chosen = ReadIndex("activeEngineType", config, saved);
+            ConfigNode type = chosen >= 0 && chosen < types.Length ? types[chosen] : null;
+            var hidden = new List<string>();
+            var shown = new List<string>();
+            for (int g = 0; g < groups.Length && g < items.nodes.Count; g++)
+            {
+                bool listed = type == null || Array.IndexOf(type.GetValues("engineSetName"), groups[g]) >= 0
+                    || Array.IndexOf(type.GetValues("customSelectableName"), groups[g]) >= 0;
+                ConfigNode cover = Array.Find(config.GetNodes("CUSTOMSELECTABLE"), n => n.GetValue("name") == groups[g]);
+                foreach (ConfigNode.Value item in items.nodes[g].values)
+                {
+                    ConfigNode part = cover == null ? null : Array.Find(cover.GetNodes("ITEM"),
+                        n => (n.GetValue("name") ?? n.GetValue("transformName")) == item.name);
+                    bool on = IsTrue(item.value) != IsTrue(part?.GetValue("invertTransformState"));
+                    (listed && on ? shown : hidden).Add(part?.GetValue("transformName") ?? item.name);
+                }
+            }
+            var rule = new MeshSwitchRule { ModuleName = StarshipEngineSet, EveryMatch = true, Selected = 1 };
+            rule.Groups.Add(hidden);
+            rule.Groups.Add(shown);
             plan.Meshes.Add(rule);
         }
 

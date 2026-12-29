@@ -303,7 +303,7 @@ per row:
 | Mods | What to look into |
 | --- | --- |
 | Dock Rotate | Turning docking ports on replays, and whether a stock port's own rotation is recorded correctly |
-| Starship Expansion Project, Starship Launch Expansion | Flaps and tower arms |
+| Starship Expansion Project, Starship Launch Expansion | DONE 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY, PP-121, PP-122, PP-163): flaps, tower arms, the booster's plumes |
 | Engine Lighting Relit, Surface Mounted Lights, Aviation Lights | Their own light modules |
 | Feline Utility Rovers | Its own part motions |
 | Buffalo 2, DSEV, Airships (Wild Blue) | After Mk-33, MOLE and Pathfinder |
@@ -329,10 +329,12 @@ packs and smaller part packs". The code is read and unit tested; the lanes are n
 | Raidernick's packs (Soviet Rockets, US Probes, Salyut Stations, Soviet Probes, US Rockets, Soviet Spacecraft, Skylab) | 0.13M to 0.25M | Picked looks, mesh choices and part animations of the packs' own modules were not replayed | BUILT 2026-12-28 (same todo, install `modded-raidernick`, lanes PP-82 to PP-85, flown 2026-12-28) |
 | Packs that probably work already: Fuel Tanks Plus, Knes, FASA, Munar Industries, Malemute, Asteroid Recycling and others | 0.09M to 0.33M | Nothing found in their files; Sounding Rockets' two payload fairings open with Animated Decouplers | READ 2026-12-28, with Rational Resources Parts, USI Nuclear Rockets and Sounding Rockets (same todo; pictures by PP-66 to PP-69, PP-78 to PP-85, flown 2026-12-28). HabTech Robotics is the part folder HabTech2 bundles, already covered |
 | RealPlume | 1.10M | Its plumes were drawn without their spread, colours and transparency, and read the air wrongly | BUILT 2026-12-28 (todo REALPLUME-SUPPORT, install `modded-realplume`, lanes PP-86 and PP-87, green 2026-12-29; gaps: compatibility notes, "RealPlume") |
+| Pasiphae Launch Systems, with Avalanche | not counted | Avalanche's smoke needs what RealPlume needed; the first flight found the flame of separation motors missing on replays | FIXED 2026-12-29 (todos PASIPHAE-AVALANCHE, WATERFALL-CURVE-AT-SEPARATION, install `modded-avalanche`, lane PP-141 green) |
 | Heat Control, KARE, NRAP, Kerbonov, Lithobrake Exploration Technologies | 0.66M, 0.02M, not counted, 0.03M, 0.17M | An NRAP test weight stood at the plain part's size; nothing found in the files of the other four | BUILT 2026-12-28 on the owner's requests of that day (todo HEAT-CONTROL-AND-FOUR-PACKS, install `modded-sterling`, lanes PP-95 to PP-97, flights owed; compatibility notes, same names) |
 | KSP Tethers | not looked up | Its safety lines and ship cables were missing (todo KSP-TETHERS-NOT-ON-REPLAYS; owner go 2026-12-28, "The same, plus KAS pipes and cables") | Built 2026-12-28, lane PP-117 green |
 | KAS, already supported | 0.61M | Its pipes and cables were not drawn | Built 2026-12-28, lane PP-118 green |
 | Impact! (owner, 2026-12-28: "sure, even if i don't use it, its good to have it for other players") | not looked up | The shots of its gun are missing and its large spectrometer stays folded | Done 2026-12-28 (todo IMPACT-GUN-SHOTS), lanes PP-91 and PP-92 green |
+| Procedural Tiled Heatshield (owner, 2026-12-28: "we need to support this also") | not looked up | No tiles at all on a replayed ship | Done 2026-12-29 (todo TILED-HEAT-SHIELDS), lanes PP-139 and PP-140 green |
 
 ## 10. Textures Unlimited (rank 11), picked 2026-12-28
 

@@ -400,7 +400,7 @@ namespace Parsek.TestCommands
             ControlPlateLightOff, ControlPlateLightOffPoint,
         };
 
-        /// <summary>An air FX run's controls: the solid booster held burning in the air.</summary>
+        /// <summary>An air FX run's controls: a rocket engine held burning in the air.</summary>
         internal static readonly string[] FxAirControlIds =
         {
             ControlEmpty, ControlGhostAbsent, ControlFxRealVsRealAir, ControlFxPlumeOffAir,

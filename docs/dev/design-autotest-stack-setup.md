@@ -245,7 +245,7 @@ on drift or partial failure.
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
   `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes`,
-  `modded-minor-planets`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-ferram`, `modded-lights`, `modded-background`, `modded-rescale` and `modded-cryo`.
+  `modded-minor-planets`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-ferram`, `modded-lights`, `modded-background`, `modded-rescale`, `modded-cryo`, `modded-avalanche` and `modded-seamless`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -543,7 +543,8 @@ the zip), with the libraries they need, ROUtils 1.2.0.0 and KSP Serialization Fi
 `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base
 50320. Lanes PP-49 and PP-50. Since 2026-12-28 it also carries Decoupler Shroud 0.9.2 (todo
 DECOUPLER-SHROUD-SUPPORT, zip 1 MB; its library SpaceTuxLibrary comes with modded-restock), lanes PP-93
-and PP-94.
+and PP-94. Since 2026-12-28 (todo TILED-HEAT-SHIELDS) also Procedural Tiled
+Heatshield 2.0.0, zip 20 MB: one part, which the source filters of the parity lanes leave out. Lane PP-139.
 
 `modded-nertea.toml` (2026-12-24, todo NERTEA-PARTS-2) is `modded-compat` plus Nertea's engine and tank
 packs, each pinned: Kerbal Atomics 1.3.4, Cryogenic Engines 2.0.8, Cryo Tanks 1.6.7 and Far Future
@@ -578,7 +579,8 @@ pin alone. Zips 0.28 GB, 0.37 GB unpacked with Firespitter. `test_provlib.PartPa
 key equal to modded-restock's. kRPC port base 50400. Lanes PP-66 to PP-69 and PP-77.
 Since 2026-12-28 (todo STERLING-AND-SMALL-PACKS) it also takes Asteroid Recycling Technologies, Malemute
 Rover, USI Nuclear Rockets and USI Sounding Rockets (all 112.0.1) and Animated Decouplers 1.5.0, 0.14 GB
-of zips more.
+of zips more. Since the same day also Procedural Tiled Heatshield 2.0.0 (todo TILED-HEAT-SHIELDS), which
+draws with Textures Unlimited when it is there, lane PP-140.
 
 `modded-sterling.toml` (2026-12-28, todo STERLING-AND-SMALL-PACKS) is `modded-compat` plus Sterling
 Systems 0.7 with the Community Resource Pack 112.0.1 and SystemHeat it needs, Modular Launch Pads 2.9.1,
@@ -634,6 +636,15 @@ carries it, and RealChute stays off this one. `test_provlib.ModdedFerramProfileT
 equal to modded-restock's. kRPC port base 50580; kRPC does not see Ferram's parachutes. Lanes FERR-1, FERR-2,
 PP-88 and PP-90.
 
+`modded-avalanche.toml` (2026-12-28, todo PASIPHAE-AVALANCHE) is `stock-minimal` plus the dev install's
+B9PartSwitch and Waterfall, and SmokeScreen 2.9.1.0, Shabby 0.4.2, Community Resource Pack 112.0.1,
+Avalanche 1.0.7 and Pasiphae Launch Systems 0.6.1, each pinned. An install of its own because Avalanche
+gives KSP's solid boosters Waterfall flames, and those boosters are control subjects of the FX sweeps
+on the other installs. No ReStock (Avalanche's configs for KSP's own boosters stand down beside it) and
+no StockWaterfallEffects (the LV-T45 stays the air controls' subject). Zips 50 MB.
+`test_provlib.ModdedAvalancheProfileTests` asserts every other key equal to stock-minimal's. kRPC port
+base 50720. Lane PP-141.
+
 `modded-minor-planets.toml` (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-planets` plus
 one pinned mod, Minor Planets Expansion 1.1.1 (pin `minorplanetsexpansion`, folder `MPE`, zip
 0.33 GB; configs and textures, no plugin), and its own `instanceDir`
@@ -650,6 +661,15 @@ ReStrategia 2.0.0 and the CustomBarnKit 1.1.23.1 and Contract Configurator 2.14.
 profile of its own because the mod removes stock's strategies, which the strategy lanes on
 `stock-minimal` use. `test_provlib.ModdedStrategiaProfileTests` asserts every other key equal to
 stock-minimal's. kRPC port base 50520. Lanes SGA-1 and SGA-2.
+
+`modded-starship.toml` (2026-12-28, todo STARSHIP-EXPANSION-REPLAY) is `modded-restock` plus Starship
+Expansion Project 3.4.0 (about 1.8 GB unpacked) and Starship Launch Expansion 0.5, the launch tower. The
+tower mod has no release zip on GitHub, so its pin takes the repository's own archive at one commit
+(16 MB); `gamedataRoot` names the folder inside it. The ship mod needs Shabby 0.4.2,
+KSPCommunityPartModules (`modded-rockets`' pin), CommunityResourcePack (`modded-sterling`'s pin) and the
+dev install's Waterfall.
+`test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base
+50540. Lanes PP-121, PP-122 and PP-163.
 
 `modded-lights.toml` (2026-12-28, todo MOD-LIGHTS-ON-REPLAYS) is `stock-minimal` plus three pinned light
 mods: Aviation Lights 4.2.1.2, Surface Mounted Lights 1.19 and Engine Lighting Relit 1.6.4.1. It is a
@@ -673,7 +693,7 @@ BurstPQS stays out. It is a profile of its own because every save flown on it ha
 flights of the `forged-x25-` presets are computed with the same numbers (`RescaledTable.TwoAndAHalf`,
 compared by `test_provlib.ModdedRescaleProfileTests`, which also asserts every other key equal to
 stock-minimal's). The first boot after a provision is slower: Kopernicus works out the far-away look of each
-resized body and keeps it in GameData. Zips 2 MB. kRPC port base 50680. Lanes PP-135 and PP-136.
+resized body and keeps it in GameData. Zips 2 MB. kRPC port base 50680. Lanes PP-135 to PP-138.
 
 `modded-cryo.toml` (2026-12-28, todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD) is `stock-minimal` plus three
 pinned mods: DeepFreeze Updated 1.33.0.3, the Background Resources 0.18.0.0 it needs (out of the TAC Life
@@ -681,6 +701,11 @@ Support zip) and USI Life Support 112.0.1, whose pin brings USITools and the Com
 a profile of its own because USI Life Support makes every crew need supplies and changes stock parts.
 `test_provlib.ModdedCryoProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
 50700. Lane FRZ-1.
+
+`modded-seamless.toml` (2026-12-29, todo SEAMLESS-HELD-SCENE-LOADS) is `stock-minimal` plus the pinned
+Seamless 1.4.0.0. It is a profile of its own because the mod holds back and repeats nearly every scene
+load. `test_provlib.ModdedSeamlessProfileTests` asserts every other key equal to stock-minimal's. kRPC
+port base 50840. Lanes SML-1 to SML-3.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder
@@ -1106,7 +1131,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-realplume 50640, modded-rescale 50680, modded-cryo 50700) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-realplume 50640, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-seamless 50840) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

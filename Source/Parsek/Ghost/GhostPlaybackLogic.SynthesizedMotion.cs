@@ -399,6 +399,7 @@ namespace Parsek
 
             DriveSynthesizedGimbals(state, synth, rate, deltaSeconds);
             DriveSynthesizedControlSurfaces(state, synth, rate, deltaSeconds);
+            if (synth.modPoses != null) SteerModPoses(synth, rate, IsGhostInAtmosphere(state), deltaSeconds);
             DriveSunTracking(state, synth, deltaSeconds);
         }
 

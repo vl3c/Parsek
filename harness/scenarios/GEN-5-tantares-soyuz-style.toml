@@ -7,20 +7,20 @@ id = "GEN-5-tantares-soyuz-style"
 # watched from the pad to the orbit. The six ships are GEN-1 to GEN-3 (stock and Making
 # History) and GEN-4 to GEN-6 (Bluedog, Tantares, SpaceY).
 #
-# THE SHIP: 40 parts, 18 of them from Tantares and TantaresLV, 23.7 t: the Andromeda capsule
-# with an Octans escape tower, an RD-107 core with four RD-108 boosters, a Castor aerospike
-# upper stage. Delta-v: boosters and core 760 m/s, core alone 1434, upper stage 2667 in
-# vacuum; with the tower kept about 1000 m/s are left over. It lies in the host save as
-# `Ships/VAB/GEN-5.craft` and is KEPT, never made again: the tool's answer to a seed hangs on
-# the number of CPU cores and on the part models it finds (seed 51, crew 1, style Soyuz,
-# engines, tanks, capsule and tower from Tantares and TantaresLV).
+# THE SHIP: 48 parts, 27 of them from Tantares and TantaresLV, 48.2 t: the Andromeda capsule
+# with an Octans escape tower, an RD-108 core with four RD-108 boosters, an RD-58 upper stage.
+# Delta-v: boosters and core 2230 m/s, upper stage 2430 in vacuum; about 1000 to 1200 m/s
+# should be left in orbit. It lies in the host save as `Ships/VAB/GEN-5.craft` and is KEPT,
+# never made again: the tool's answer to a seed hangs on the number of CPU cores and on the
+# part models it finds (seed 13, crew 1, style Soyuz, margin 0.5, engines, tanks, capsule and
+# tower from Tantares and TantaresLV).
 #
-# THE ESCAPE TOWER STAYS ON. MechJeb's staging does not count it as a separation motor and
-# never drops an engine that still has fuel, so the stages after it (the chutes and the pod's
-# decoupler) wait too. The ship reaches orbit with the tower on; the fuel figure above allows
-# for it.
+# THE ESCAPE TOWER GOES right after the upper stage lights. MechJeb counts it as a separation
+# motor (fixed throttle, on the decoupler of its own stage, and `ActivatesEvenIfDisconnected`,
+# which every part has unless its config says no), so the fuel in it does not hold the
+# staging. GEN-1's first flight dropped it 1 s after the core.
 #
-# WHAT IT PROVES: each of the 40 parts is drawn on the replay (`Ghost built: 40/40`, none
+# WHAT IT PROVES: each of the 48 parts is drawn on the replay (`Ghost built: 48/48`, none
 # without a prefab), the stages the flight dropped are recorded and leave the replay too, and
 # the flight goes through the commit, the rewind and the return without a Parsek error.
 #
@@ -30,7 +30,7 @@ id = "GEN-5-tantares-soyuz-style"
 # that. The replay half is RCH-1's.
 #
 # RED READING. A ship that does not reach orbit is the ship's or MechJeb's fault (driver
-# INVALID), never Parsek's. A `Ghost built:` line under 40 or a `no prefab` is Parsek's, or a
+# INVALID), never Parsek's. A `Ghost built:` line under 48 or a `no prefab` is Parsek's, or a
 # part the install does not have. The pictures (`gen5-real`, `gen5-climb`, `gen5-replay-orbit`) are
 # for the eye and decide nothing.
 #
@@ -42,7 +42,7 @@ id = "GEN-5-tantares-soyuz-style"
 # FLOWN.
 # =====================================================================================
 tier = "operator"
-description = "Generated ship 5 of 6: Tantares ship in the Soyuz style with four liquid boosters and an escape tower (40 parts) flies to a 100 km orbit under MechJeb, is recorded and committed, and its replay is watched from the pad to the orbit with every part drawn."
+description = "Generated ship 5 of 6: Tantares ship in the Soyuz style with four liquid boosters and an escape tower (48 parts) flies to a 100 km orbit under MechJeb, is recorded and committed, and its replay is watched from the pad to the orbit with every part drawn."
 instanceProfile = "modded-rockets"
 tags = ["GEN", "generated-ship", "rewatch", "ghost-visual", "mechjeb", "screenshots", "modded-rockets"]
 
@@ -126,7 +126,7 @@ required = [
   "(?s)(?:\\[Recorder\\] Part event: Decoupled '.*?){5}",
   "Silent full-fidelity auto-commit \\(scene-exit\\): tree='.+' recordings=[1-9][0-9]*",
   # The whole ship is drawn.
-  "(?s)\\[Rewatch\\] Rewinding mission=.*?\\[GhostVisual\\] Ghost built: 40/40 parts with visuals",
+  "(?s)\\[Rewatch\\] Rewinding mission=.*?\\[GhostVisual\\] Ghost built: 48/48 parts with visuals",
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
   "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
   # The stages leave the replay.

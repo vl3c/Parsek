@@ -467,6 +467,9 @@ namespace Parsek
 
             // Orbit fields
             public long orbitCacheKey;
+            // The orbit the ghost was placed on. The re-apply reads this one, never the kept orbits: another
+            // launch of the same row can stand on the same leg with an orbit of its own.
+            public Orbit orbit;
             public double orbitUT;
             // The coast lead the orbit was read with (LoopTurnBack.CoastLeadSeconds): the re-apply
             // reads the orbit at OrbitDrawUT, and orbitUT stays the recorded UT.
@@ -2463,6 +2466,8 @@ namespace Parsek
         internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;
         internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride, bool suppressAutoMode)
             => watchMode.ApplyCarriedWatchCameraModeForFarWatch(mode, userOverride, suppressAutoMode);
+        internal WatchMountedCamera ReadMountedCameraForFarWatch(out float fov) => watchMode.ReadMountedCameraForFarWatch(out fov);
+        internal void ResumeMountedCameraForFarWatch(WatchMountedCamera camera, float fov) => watchMode.ResumeMountedCameraForFarWatch(camera, fov);
 
         internal float ReadShipZoomForFarWatch(FlightCamera cam, Vessel ship)
             => watchMode.ReadShipZoom(cam, ship, "far-watch");
@@ -3460,7 +3465,8 @@ namespace Parsek
             switch (FarWatchShipLiveness.ChooseDistanceSource(running, ship != null))
             {
                 case FarWatchShipDistanceSource.EngineDistance:
-                    return gs.lastDistance > 0 ? gs.lastDistance : double.NaN;
+                    return gs.lastDistance > 0 && !FarWatchDecisions.IsUnknownDistance(gs.lastDistance)
+                        ? gs.lastDistance : double.NaN;
                 case FarWatchShipDistanceSource.NoShip:
                     ParsekLog.VerboseRateLimited("FarWatch", "ghost-ship-distance-no-ship",
                         string.Format(System.Globalization.CultureInfo.InvariantCulture,
@@ -3866,11 +3872,7 @@ namespace Parsek
         internal static Func<DateTime> NowProviderForTesting;
 
         // Cache to avoid reconstructing Orbit objects every frame
-        internal Dictionary<long, Orbit> orbitCache = new Dictionary<long, Orbit>();
-        // The elements each orbitCache entry was built from (same keys); a key whose segment
-        // changed under it (a re-aimed loop window) rebuilds instead of reusing the old conic.
-        internal readonly Dictionary<long, OrbitCacheElements> orbitCacheSources =
-            new Dictionary<long, OrbitCacheElements>();
+        internal FlightOrbitCache orbitCache = new FlightOrbitCache();
 
         // Tracks which (recording index, anchor PID) combos have been logged for loop-relative playback start.
         internal readonly HashSet<long> loggedRelativeStart = new HashSet<long>();
@@ -4006,6 +4008,9 @@ namespace Parsek
         internal string WatchedIdentityGuidForPolicy => watchMode != null
             ? watchMode.WatchedIdentityGuid
             : null;
+        internal int KerbalRowForWarpForPolicy(int watchedIndex, double currentUT) => watchMode != null
+            ? watchMode.KerbalRowForWarp(watchedIndex, currentUT)
+            : -1;
         internal string DescribeWatchFocusForLogs() => watchMode != null
             ? watchMode.DescribeWatchFocusForLogs()
             : "watch=uninitialized";

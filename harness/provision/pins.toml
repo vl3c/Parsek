@@ -966,6 +966,29 @@ downloadUrl = "https://github.com/ihsoft/EasyVesselSwitch/releases/download/2.3/
 sha256 = "420576178a60c8259f4d147cb3de2e483a0800fdcc2e663e9b5a3583d7bb9ed4"
 gamedataFolders = ["EasyVesselSwitch"]
 
+[crewmanifest]
+# Crew Manifest 6.5.2 (linuxgurugamer, MIT): fills, moves and edits the crew of the ship on the pad
+# (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES). It needs ToolbarController, ClickThroughBlocker (dev
+# install) and SpaceTuxLibrary (pinned here), and has no parts. 29702 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "6.5.2"
+downloadUrl = "https://github.com/linuxgurugamer/CrewManifest/releases/download/6.5.2/CrewManifest-1.12.5-6.5.2.zip"
+sha256 = "fc1cb2170acbc8bfe6da82836567931164ac38dae8c01dc812d9d9aab5c79dc1"
+gamedataFolders = ["CrewManifest"]
+
+[freeiva]
+# FreeIva 0.2.20.2 (FirstPersonKSP, GPL-2.0): a kerbal floats through the cabins and takes another
+# seat (todo FREEIVA-SEAT-MOVES-A-HELD-KERBAL). It needs ModuleManager (dev install), changes cabins
+# and adds one docking port patch, no parts. The checksum is also CKAN's. Named by the owner for the
+# test copies on 2026-12-28. 22696608 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.2.20.2"
+downloadUrl = "https://github.com/FirstPersonKSP/FreeIva/releases/download/0.2.20.2/FreeIva-0.2.20.2.zip"
+sha256 = "d5c2efb437dd2c05095d34adb6df33485d6dce15a66b79f2d012fb8af3133f73"
+gamedataFolders = ["FreeIva"]
+
 [dockrotate]
 # Dock Rotate 1.12.1.57 (peteletroll, MIT; file name 1.12.5.57): turns docked ships and motor parts
 # (todo DOCK-ROTATE-TURNS). Its ModuleManager patch adds ModuleDockRotate to every docking port; the
@@ -1322,6 +1345,30 @@ version = "112.0.1"
 downloadUrl = "https://github.com/UmbraSpaceIndustries/USITools/releases/download/v112.0.1/USITools_112.0.1.zip"
 sha256 = "5c2c44fe7a840677982d12a3207c1f63d61501fdb03d3efd73ee31a1a7c87c24"
 gamedataFolders = ["000_USITools"]
+
+[starshipexpansion]
+# Starship Expansion Project 3.4.0 (Kari1407), the ship and its booster. Art and plugin All
+# Rights Reserved, source to view only: nothing of it is in this repository. The plugin comes
+# only in the release zip; its code equals the source at the tag (compared 2026-12-28).
+# 647045991 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.4.0"
+downloadUrl = "https://github.com/Kari1407/Starship-Expansion-Project/releases/download/v3.4.0/Starship-Expansion-Project-3.4.0.zip"
+sha256 = "0c3f862f5766e6032962d0a2f9540108c225f09565f935e3f2d5bcfa17142779"
+gamedataFolders = ["StarshipExpansionProject"]
+
+[starshiplaunchexpansion]
+# Starship Launch Expansion 0.5 (SAMCG14), the launch tower. All Rights Reserved: nothing of it is
+# in this repository. GitHub has no release zip, so this is the repository's archive at the 0.5
+# commit; its plugin equals the source beside it (compared 2026-12-28). 16142248 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.5"
+downloadUrl = "https://codeload.github.com/SAMCG14/StarshipLaunchExpansion/zip/2ae58f0f9133c7ec56ee39ad0c074b859d44388c"
+sha256 = "150de5147babb341d88b3397639362ff8219e61b2d5059ed2943bfced8a670ae"
+gamedataRoot = "StarshipLaunchExpansion-2ae58f0f9133c7ec56ee39ad0c074b859d44388c/GameData"
+gamedataFolders = ["StarshipLaunchExpansion"]
 
 [kerbalfoundries]
 # Kerbal Foundries Continued 2.4.8.18 (shadowmage45): tracks, wheels, legs, landing gear and
@@ -2032,8 +2079,9 @@ sha256 = "2070bd2ecade35f11e45104d16da9af18175d8c3bd2cd04c099a5d6dff54df2b"
 gamedataFolders = ["UmbraSpaceIndustries/LifeSupport", "000_USITools", "CommunityResourcePack", "CommunityCategoryKit"]
 
 [shabby]
-# Shabby 0.4.2 (KSPModdingLibs, GPL-3.0): the shader loader [conformaldecals] needs; it uses the
-# Harmony that KSPCommunityFixes needs too. Zip layout read 2026-12-28. 28874 bytes.
+# Shabby 0.4.2 (KSPModdingLibs, GPL-3.0): the shader loader [conformaldecals], [starshipexpansion] and
+# [avalanche] need; it uses the Harmony that KSPCommunityFixes needs too. Zip layout read and the plugin
+# compared with its source 2026-12-28. 28874 bytes.
 mode = "release"
 kind = "gamedata-mod"
 version = "0.4.2"
@@ -2052,3 +2100,45 @@ downloadUrl = "https://git.offworld.city/drewcassidy/KSP-Conformal-Decals/releas
 sha256 = "f3262f7ca91a9a0093e40a65c805098e86c9034515e08db9456a5d958a5a1b40"
 gamedataFolders = ["ConformalDecals"]
 gamedataRoot = "ConformalDecals-0.4.2/GameData"
+
+[proceduraltiledheatshield]
+# Procedural Tiled Heatshield 2.0.0 (timduebi, MIT): heat shield tiles laid on the part the shield is
+# glued to (GhostTiledShip). Needs ModuleManager. Its optional/ folder stays in the zip. Checksum from
+# CKAN, met by a download 2026-12-28. 20292218 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.0"
+downloadUrl = "https://github.com/timduebi/Procedural-Tiled-Heatshields/releases/download/v2.0.0/AblatorDecals-2.0.0.zip"
+sha256 = "44f368ba50dd248bad4d479985163490556c80b0298dd3948da5f6e6205028f7"
+gamedataFolders = ["AblatorDecals"]
+
+[avalanche]
+# Avalanche 1.0.7 (Adiri), flames and smoke for the solid boosters of KSP and many part packs: configs,
+# a smoke model, sounds and a shader bundle, no plugin. CC-BY-NC-SA. The hash is CKAN's. 1377620 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.7"
+downloadUrl = "https://github.com/Adiri-KSP/Avalanche-Plumes/releases/download/v1.0.7/Avalanche_1.0.7.zip"
+sha256 = "8c339110f32d255f21c21f886efcf724b1900f2e05edd0216e81e051362de8fb"
+gamedataFolders = ["Avalanche"]
+
+[pasiphae]
+# Pasiphae Launch Systems 0.6.1 (Adiri), Ariane 6 style parts, no plugin. CC-BY-NC-SA. The hash is
+# CKAN's. 48278451 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.1"
+downloadUrl = "https://github.com/Adiri-KSP/Pasiphae-Launch-Systems/releases/download/v0.6.1/PLS_0.6.1.zip"
+sha256 = "e719f9eb42a2a724b61c680642c05e4e534221677fdeed442135992b09d2ba51"
+gamedataFolders = ["PasiphaeLaunchSystems"]
+
+[seamless]
+# Seamless 1.4.0.0 (S4mpsa), GPL-3.0: camera flights in place of the loading screens (todo
+# SEAMLESS-HELD-SCENE-LOADS). Source read before the pin; the release DLL was compared with a build
+# of it. Zip layout read 2026-12-29: 12 files, all in GameData/Seamless. 347404 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.4.0.0"
+downloadUrl = "https://github.com/S4mpsa/ksp-seamless/releases/download/v1.4.0.0/Seamless_1.4.0.0.zip"
+sha256 = "e685b6784ea21b98828d6a120fe61e7a09230c137878624f40162832c24d240c"
+gamedataFolders = ["Seamless"]

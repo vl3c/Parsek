@@ -205,6 +205,12 @@ a good first step before any other star systems". Read from source and computed;
 | Rescale! 1.0.2.8 | Configs for Sigma Dimensions, public domain, 2.5 to 10.6 times | stock bodies, larger |
 | JNSQ 0.10.2 | Its own system of 32 bodies with stock names and new ones (Lindor, Nara, Hamek and others), its own ground, a day of 12 h and a year of 365 days with Kronometer | about 2.7 times stock. 4 GB on disk, 16 GB of memory recommended |
 
+| MRKI 2.0.0 (KerbalHub, asked for by the owner 2026-12-28) | The stock bodies made again: configs and textures, no program of its own. Needs Kopernicus Expansion, Sigma Dimensions and NiakoUtils (public source, 477 lines, only a smoother height map) | Kerbin 1,602 km, the size of JNSQ's; 24 h days, 12 months. Stock size and 4 times larger are options. 5 GB on disk |
+
+**MRKI**, read and computed, not flown: safe, nothing to build for it, and what is open for JNSQ is open there too. New beside JNSQ: Bop and Pol go round backwards, Minmus circles
+inside the Mun's orbit, Tylo has air; the bodies keep their stock names and the Space Center its place. Of 407 made-up loops and routes, with the grown limits: 372 as in stock, 7 better,
+22 worse, 6 cannot be made up. Never add it to a game under way. No lane of its own: the install of step 4 covers the size.
+
 KSRSS and the "real date" add-on for JNSQ have no public source and stay out. Speeds grow with the square root of the size: a low orbit round
 Kerbin is 1.6 times faster in JNSQ and 2.5 times larger stock, 3.2 times at 10 times.
 
@@ -225,12 +231,12 @@ and routes, 406 made-up flights each as a loop and as a route, against the same 
 | Step | What the player sees today | Work | State |
 | --- | --- | --- | --- |
 | 1 | A replayed ship on ground above 10 km can sink into it (in stock on Bop) | small | done 2026-12-28, stock ground in lane H43, scaled ground in PP-136 |
-| 2 | Some loops and routes to a moon with a station and a base jump 3 to 16 km at the edge of the moon's space, because the limits in m/s are stock speeds | small to medium: the rule, the simulator, then the code | decided 2026-12-28 (rule G9), on the simulator; the code is next |
+| 2 | Some loops and routes to a moon with a station and a base jump 3 to 16 km at the edge of the moon's space, because the limits in m/s are stock speeds | small to medium: the rule, the simulator, then the code | built 2026-12-28 (rule G9, `SpeedLimits`), on the simulator first; flown green 2026-12-29 (PP-137, PP-138) |
 | 3 | Flights can be cut into rows at the wrong place when saved. Replays are right | medium: split rule version 5, which reads the bodies of the running game when a flight is saved | the owner's go 2026-12-28 ("Yes, both parts"); done the same day, proven in lane PP-136 |
-| 4 | Not known until 2026-12-28: nothing had been flown in a larger system | medium: a test install with Sigma Dimensions and Rescale at 2.5 times (small in memory), one lane with injected replays and two or three with made-up loops and routes | go given 2026-12-28; install `modded-rescale` and lanes PP-135 and PP-136 flown green the same day; PP-137 (a loop) and PP-138 (a route) come with step 2 |
+| 4 | Not known until 2026-12-28: nothing had been flown in a larger system | medium: a test install with Sigma Dimensions and Rescale at 2.5 times (small in memory), one lane with injected replays and two or three with made-up loops and routes | go given 2026-12-28; install `modded-rescale` and lanes PP-135 and PP-136 flown green the same day; PP-137 (a loop) and PP-138 (a route) came with step 2, green 2026-12-29 |
 | 5 | Launches and landings recorded there, not made up | medium: the mission scripts have to read the air and the sizes from the game (70 km is written into `harness/missions/*.schema.toml`), and a rocket with more fuel | after step 4 |
 | 6 | JNSQ itself, on its own install | medium, slow and heavy: 4 GB, flown alone | after step 4 |
-| 7 | README: the mods in the Supported Mods table | small | when steps 3 and 4 are on main |
+| 7 | README: the mods in the Supported Mods table | small | Sigma Dimensions done with step 2; JNSQ after step 6 |
 
 Adding or removing a rescale in a game under way stays unsupported, as for every planet pack: saved flights keep the orbits of the old sizes.
 
@@ -239,5 +245,6 @@ speeds too: 1,000 m/s for a turned way in past another planet, and 700 m/s from 
 not a ruling). The owner, 2026-12-28: one rule for the three, they grow with the speed of a low orbit round the home planet, so stock stays exactly as it is (G9).
 Measured on 406 made-up flights, each as a loop and as a route, how many are worse than in stock with the stock numbers and with the grown ones: JNSQ 29 and 25,
 2.5 times 10 and 4, 10 times 34 and 26. The 100 takes the jumps at Minmus away and a wait of 6.6 days at the edge before Gilly in JNSQ; the 1,000 some rare launches at 10 times;
-the 700 a wait of 83 days of a flight past Eve that burns on the way to Moho. One case gets worse: at 2.5 times a landing on Gilly then waits 5.8 days at the edge.
+the 700 a wait of 83 days of a flight past Eve that burns on the way to Moho. Two get worse, both at 2.5 times: a landing on Gilly then waits 5.8 days at the edge, as the same flight does in stock (4.2 days),
+and a loop to orbits of Laythe and Vall jumps at an edge (1.35 radii of that space), again as in stock (1.33).
 The 2 m/s from which a station counts as moved stays.

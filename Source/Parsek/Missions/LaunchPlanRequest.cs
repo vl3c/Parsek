@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Parsek.Reaim;
 
 namespace Parsek
 {
@@ -55,6 +56,17 @@ namespace Parsek
         public double LaunchNotBeforeUT;
 
         public IBodyInfo Bodies;
+        /// <summary>The speeds a launch may differ by, for this home planet; those of the stock system where the launches are
+        /// still timed without them (<see cref="LaunchSettings.LimitsOfHome"/>).</summary>
+        public SpeedLimits Limits => Settings.LimitsOfHome ? LimitsOf(Bodies) : default;
+
+        /// <summary>The same for a game with these bodies.</summary>
+        internal static SpeedLimits LimitsOf(IBodyInfo bodies)
+        {
+            string home = (bodies as ITourBodies)?.HomeName;
+            return home == null ? default : SpeedLimits.OfHome(bodies.GravParameter(home), bodies.Radius(home));
+        }
+
         public TransitedBodyRotationMode RotationMode;
         public bool ForceFaithful;
 

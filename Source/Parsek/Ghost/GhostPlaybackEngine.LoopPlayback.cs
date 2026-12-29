@@ -1162,6 +1162,8 @@ namespace Parsek
                 return;
 
             // Update overlap ghosts (older cycles)
+            AddMissingOlderCopies(
+                index, slotTraj, flags, ctx, lastCycle, duration, cycleDuration, playbackStartUT, scheduleStartUT, ends);
             UpdateExpireAndPositionOverlaps(index, slotTraj, flags, ctx, overlaps,
                 duration, cycleDuration, playbackStartUT, scheduleStartUT, suppressVisualFx,
                 keepCadence ? GhostPlaybackLogic.OldestDrawnFallCycle(lastCycle) : long.MinValue,
@@ -1346,6 +1348,7 @@ namespace Parsek
                     if (overlapLoadStatus == GhostVisualLoadStatus.Failed
                         || overlapLoadStatus == GhostVisualLoadStatus.Pending)
                         continue;
+                    GhostPlaybackLogic.MuteAllAudio(ovState); // overlap ghosts get no audio
                 }
 
                 GhostPlaybackLogic.ApplyDistanceLodFidelity(ovState, zoneResult.reduceFidelity);

@@ -160,6 +160,55 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Loop_HoldsThePartAtItsFirstSampleFromItsPlacementOn()
+        {
+            Recording member = PlacedMember();
+            var engine = new GhostPlaybackEngine(null);
+            engine.IsPlacedGroundPart = t => ReferenceEquals(t, member);
+
+            // The pass reaches the first sample 90.12 s from now: that is the live time it is drawn as at.
+            double loopUT = PlacedUT + 60.0, liveUT = 5.0e8;
+            var state = new GhostPlaybackState { loopTurnBackLiveUT = liveUT };
+            Assert.True(engine.HoldPlacedPartOfLoop(3, member, 2, state, ref loopUT, ref liveUT));
+            Assert.Equal(FirstSampleUT, loopUT);
+            Assert.Equal(5.0e8 + 90.12, liveUT, 4);
+            Assert.Equal(liveUT, state.loopTurnBackLiveUT);
+
+            // Before the placement and from the first sample on the loop's clock is its own.
+            foreach (double ut in new[] { PlacedUT - 1.0, FirstSampleUT, FirstSampleUT + 5.0 })
+            {
+                loopUT = ut;
+                liveUT = 5.0e8;
+                Assert.False(engine.HoldPlacedPartOfLoop(3, member, 2, null, ref loopUT, ref liveUT));
+                Assert.Equal((ut, 5.0e8), (loopUT, liveUT));
+            }
+
+            loopUT = PlacedUT + 60.0;
+            Assert.False(engine.HoldPlacedPartOfLoop(3, PlacedMember(), 2, null, ref loopUT, ref liveUT));
+            Assert.Equal((PlacedUT + 60.0, 5.0e8), (loopUT, liveUT));
+        }
+
+        // catches: the held part's planet turn asked for at the frame's time again, which puts it off its place
+        // in launches that change their laps, and a ghost built in the hold's first frame stamped with it.
+        [Fact]
+        public void Loop_TheHeldPartIsPlacedAsAtTheLiveTimeOfItsFirstSample()
+        {
+            string ghost = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost");
+            string units = SourceScanText.ReadCode(System.IO.Path.Combine(ghost, "GhostPlaybackEngine.LoopUnits.cs"));
+            int hold = units.IndexOf("HoldPlacedPartOfLoop(i, traj, unitCycle, state, ref spanLoopUT, ref drawnLiveUT)", StringComparison.Ordinal);
+            Assert.True(hold > 0);
+            int turn = units.IndexOf("unit.Launches.PlanetTurnSeconds(", hold, StringComparison.Ordinal);
+            Assert.True(turn > hold);
+            Assert.StartsWith("drawnLiveUT, spanLoopUT,",
+                units.Substring(turn + "unit.Launches.PlanetTurnSeconds(".Length).TrimStart());
+            string scope = SourceScanText.ReadCode(System.IO.Path.Combine(ghost, "GhostPlaybackEngine.LoopTurnBack.cs"));
+            int move = scope.IndexOf("void MoveLoopTurnBackLiveUT(", StringComparison.Ordinal);
+            Assert.True(move > 0);
+            Assert.Contains("loopTurnBackScopeLiveUT = liveUT;", scope.Substring(move, Math.Min(400, scope.Length - move)));
+        }
+
+        [Fact]
         public void Engine_NoHoldWithoutTheHostOrForAnAirborneFirstSample()
         {
             Recording member = PlacedMember();

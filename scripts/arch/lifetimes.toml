@@ -544,6 +544,8 @@ reason = "only the dropped-flight capture is tagged; the confirm-exit and arm fi
 droppedRecordings = "load-transition: captured by the cold reset before the drop, reaped once the save's lists are loaded"
 droppedTreeId = "load-transition: captured by the cold reset before the drop, reaped once the save's lists are loaded"
 droppedTreeName = "load-transition: captured by the cold reset before the drop, reaped once the save's lists are loaded"
+held = "scoped: set when another mod refuses the exit's load, ended by the next load that runs"
+heldDestination = "scoped: the scene of the refused load, read only while held is set"
 
 # --- Load intents and carries consumed by the next OnLoad ----------------------------
 
@@ -756,6 +758,16 @@ name = "Parsek.GhostDecalCopies"
 default = "process"
 reason = "hidden copies of decal parts, each a pure function of its key (part, saved look fields, subtype and flag), capped at MaxCopies while no ghost uses them, and the use counter that orders them"
 
+[[type]]
+name = "Parsek.GhostTileShop"
+default = "scene"
+reason = "the finished tile sets and hidden hull copies of tiled heat shields, the ghosts waiting for one, the use counter that orders the sets, and the mod's bound members; Empty lets go of every set no ghost shows and every hull at rest when a scene has loaded, and the caps bound them within it"
+
+[[type]]
+name = "Parsek.GhostTiledShip"
+default = "process"
+reason = "how many tile vertices all ghosts together recoloured in the current frame, started over with each frame"
+
 # --- Scene objects ---------------------------------------------------------------------
 
 [[type]]
@@ -816,6 +828,13 @@ reason = "the EvaMove seam verb's input drive (automation only, Prepare-gated): 
 name = "Parsek.TestCommands.AutomationHeldLoadPatch"
 default = "scoped"
 reason = "the Rewatch seam's hold= mode (automation only, Prepare-gated): armed by one op=start, disarmed when it has held its one load and set again by the next start"
+
+[[type]]
+name = "Parsek.Patches.Seamless"
+reason = "the frame of the last switch to a far ship, compared with the frame of the load it causes"
+[type.fields]
+FrameForTesting = "test-hook: the current frame"
+reloadSwitchFrame = "scoped: counts only in the frame it was set"
 
 [[type]]
 name = "Parsek.GhostSmokeScreenThinning"
@@ -1436,6 +1455,16 @@ default = "scoped"
 reason = "opened around one debug-menu contract Complete() by ContractDebugCompletePatch, closed by its Finalizer"
 
 [[type]]
+name = "Parsek.ModCrewScope"
+default = "scoped"
+reason = "todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES: opened by a Harmony prefix on a crew mod's method and closed by its Finalizer; the outermost close files the kerbals made and clears everything, so between those methods the depth is 0 and nothing is held"
+
+[[type]]
+name = "Parsek.Patches.CrewModScopePatch"
+default = "process"
+reason = "Moves: which of the crew mod's methods move a kerbal, filled once when Harmony applies the patch"
+
+[[type]]
 name = "Parsek.ModMoneyScope"
 default = "scoped"
 reason = "opened around one ResearchBodies, Kerbal Konstructs or Strategia method that pays or charges, closed by the patch's Finalizer"
@@ -1684,6 +1713,12 @@ name = "Parsek.VesselSpawner"
 reason = "only the missing-parts message latch is tagged"
 [type.fields]
 missingPartsAnnounced = "process: recording ids whose missing parts the player was told about; the installed parts change only with a game restart, so the message is once per ship and game start"
+
+[[type]]
+name = "Parsek.StandingShipCapture"
+reason = "the ship-on-ship rule keeps nothing; the note is in the recording and the world is read at each spawn"
+[type.fields]
+WorldForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.PutBackShips"

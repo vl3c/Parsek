@@ -700,7 +700,7 @@ namespace Parsek.TestCommands
             }
             double longest = 0.0;
             foreach (PartParityFxSide s in fx.Sides) longest = Math.Max(longest, s.LongestLifetime);
-            bool capped = now - fx.LastPrimeRealtime >= PartParityFxRules.PlateauCapFor(longest);
+            bool capped = PartParityFxRules.WarmUpOver(fx.Option, now - fx.LastPrimeRealtime, longest);
             if (!anyUnsettled) fx.WarmupDone = true;
             else if (capped)
             {
@@ -808,6 +808,7 @@ namespace Parsek.TestCommands
                             for (int idle = PartParityFxRules.IdleFramesAfterRound(i / PartParityFxRules.Views.Length); idle > 0; idle--)
                                 yield return new WaitForEndOfFrame();
                     }
+                    LogIgnitionPlume(wc);
                     PartParitySweepRunner.Guard(ctx, wc, "fx-measure", () => Measure(wc));
                     if (wc.Flags.Contains("exception-fx-sample") || wc.Flags.Contains("exception-fx-measure")
                         || wc.Flags.Contains("exception-fx-framing"))
@@ -844,13 +845,27 @@ namespace Parsek.TestCommands
             AdvanceWaterfallPlumes(wc);
         }
 
+        /// <summary>Whether a plume that only an ignition curve draws was still showing at the last sample.</summary>
+        private static void LogIgnitionPlume(WaveCase wc)
+        {
+            PartParityFxOption o = wc.Fx.Option;
+            if (!(o.IgnitionPlumeSeconds > 0.0)) return;
+            double since = PartParityFxRules.SecondsSinceIgnition(wc.State.Sink.Events, wc.Real.rootPart.persistentId,
+                o.RecorderKeyIndex, Planetarium.GetUniversalTime());
+            ParsekLog.Info(Tag, $"case {wc.CaseId}: " + PartParityFxRules.FormatIgnitionPlume(o.IgnitionPlumeSeconds, since));
+        }
+
         /// <summary>The per-frame plume and engine light pass playback runs on every drawn ghost, on the
         /// case's ghosts: a Waterfall plume flickers and ramps frame by frame, as the real one does.</summary>
         private static void AdvanceWaterfallPlumes(WaveCase wc)
         {
-            GhostPlaybackLogic.UpdateWaterfallPlumes(wc.Ghost?.State);
-            GhostPlaybackLogic.UpdateWaterfallPlumes(wc.State?.StartGhost?.State);
-            GhostPlaybackLogic.UpdateWaterfallPlumes(wc.Fx?.BrokenGhost?.State);
+            double ut = Planetarium.GetUniversalTime();
+            foreach (GhostPlaybackState state in new[] { wc.Ghost?.State, wc.State?.StartGhost?.State, wc.Fx?.BrokenGhost?.State })
+            {
+                if (state == null) continue;
+                state.drawnUT = ut;
+                GhostPlaybackLogic.UpdateWaterfallPlumes(state);
+            }
             GhostPlaybackLogic.UpdateEngineLights(wc.Ghost?.State);
             GhostPlaybackLogic.UpdateEngineLights(wc.State?.StartGhost?.State);
             GhostPlaybackLogic.UpdateEngineLights(wc.Fx?.BrokenGhost?.State);

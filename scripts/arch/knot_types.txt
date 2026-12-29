@@ -145,6 +145,9 @@ GhostRenderDirector                     core
 GhostRenderReconciler                   core
 GhostRenderTrace                        core
 GhostSampler                            cut 2
+GhostTileShieldTag                      with GhostTileShieldTag
+GhostTileShop                           with GhostTileShieldTag
+GhostTiledShip                          with GhostTileShieldTag
 GhostTrackingStationSelection           core
 GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
@@ -560,6 +563,8 @@ SplitMutationLedger                     core
 SplitParentLinks                        core
 SplitRuleV4                             core
 SplitSnapshot                           core
+StandingShipCapture                     core
+StandingShipPose                        core
 StationApproachCoast                    core
 StationApproachGuide                    cut 1
 StationApproachInversion                core
@@ -624,6 +629,7 @@ SwitchSegmentBuilder                    cut 3
 SwitchSegmentNoOpClassifier             core
 TerrainCacheBuckets                     cut 2
 TestRunnerUI                            cut 2
+Tiles                                   with GhostTileShieldTag
 TimeJumpManager                         core
 TimeJumpPlacement                       core
 TimeJumpReference                       core
