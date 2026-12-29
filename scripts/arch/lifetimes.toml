@@ -113,6 +113,21 @@ default = "process"
 reason = "accessors to KerbalEVA's protected fields, looked up once, and the names of those a KSP build lacks, logged once"
 
 [[type]]
+name = "Parsek.KspTethersRead"
+default = "process"
+reason = "the members of KSP Tethers, looked up once"
+
+[[type]]
+name = "Parsek.KasRead"
+default = "process"
+reason = "the members of KAS, looked up once, and its link modules on the loaded ships, found again whenever a loaded ship is another object or has another number of parts, so never kept over a load; one that is gone reads as null and is left out"
+
+[[type]]
+name = "Parsek.LiveCables"
+default = "process"
+reason = "the cables of all mods as last read: read again after 0.1 s of game time or a step back in it, so a load never sees the ones before it for longer"
+
+[[type]]
 name = "Parsek.GhostKerbalAnimator"
 reason = "moves the kerbals of a ghost"
 [type.fields]
@@ -196,6 +211,12 @@ GapBuildingsForTesting = "test-hook"
 GapStrategiesForTesting = "test-hook"
 GapRosterForTesting = "test-hook"
 GapLiveReputationForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.SpawnedHarvesterRestore"
+reason = "turns the drills of a ship Parsek puts back on again"
+[type.fields]
+harvesterModuleNameCache = "process: cache keyed by module class name; a loaded class never changes"
 
 [[type]]
 name = "Parsek.KspStatePatcher"
@@ -402,6 +423,8 @@ RewindWritePersistentForTesting = "test-hook"
 name = "Parsek.SpawnIdentityMap"
 default = "save"
 reason = "persisted in VESSEL_NAMES with the link rows: VesselNameStore.Load clears it (ClearLinkState) and decodes SPAWN_IDS; the neighbour indexes are rebuilt from the rows after every change"
+[type.fields]
+Version = "process: change counter that a cache of port numbers (StationDockPort) keys on"
 
 [[type]]
 name = "Parsek.VesselNameStore"
@@ -521,6 +544,8 @@ reason = "only the dropped-flight capture is tagged; the confirm-exit and arm fi
 droppedRecordings = "load-transition: captured by the cold reset before the drop, reaped once the save's lists are loaded"
 droppedTreeId = "load-transition: captured by the cold reset before the drop, reaped once the save's lists are loaded"
 droppedTreeName = "load-transition: captured by the cold reset before the drop, reaped once the save's lists are loaded"
+held = "scoped: set when another mod refuses the exit's load, ended by the next load that runs"
+heldDestination = "scoped: the scene of the refused load, read only while held is set"
 
 # --- Load intents and carries consumed by the next OnLoad ----------------------------
 
@@ -728,6 +753,11 @@ name = "Parsek.ProceduralPartCopy"
 default = "process"
 reason = "hidden copies of procedural parts, each a pure function of its key (part and saved shape fields), capped at MaxCopies, and the pose cache names of those copies"
 
+[[type]]
+name = "Parsek.GhostDecalCopies"
+default = "process"
+reason = "hidden copies of decal parts, each a pure function of its key (part, saved look fields, subtype and flag), capped at MaxCopies while no ghost uses them, and the use counter that orders them"
+
 # --- Scene objects ---------------------------------------------------------------------
 
 [[type]]
@@ -783,6 +813,23 @@ arcLogStates = "process: log-only state per ghost map vessel pid (the arc lines'
 name = "Parsek.TestCommands.EvaMoveInputPatch"
 default = "scoped"
 reason = "the EvaMove seam verb's input drive (automation only, Prepare-gated): armed by one EvaMove step's applier, disarmed by its completion, its reset and the addon's two-phase clear"
+
+[[type]]
+name = "Parsek.TestCommands.AutomationHeldLoadPatch"
+default = "scoped"
+reason = "the Rewatch seam's hold= mode (automation only, Prepare-gated): armed by one op=start, disarmed when it has held its one load and set again by the next start"
+
+[[type]]
+name = "Parsek.Patches.Seamless"
+reason = "the frame of the last switch to a far ship, compared with the frame of the load it causes"
+[type.fields]
+FrameForTesting = "test-hook: the current frame"
+reloadSwitchFrame = "scoped: counts only in the frame it was set"
+
+[[type]]
+name = "Parsek.GhostSmokeScreenThinning"
+default = "process"
+reason = "the particle count of the replays' SmokeScreen plumes, keyed by Unity's frame number: a count from any but the frame before is ignored"
 
 [[type]]
 name = "Parsek.TestCommands.CycleKeyInputPatch"
@@ -1025,6 +1072,11 @@ name = "Parsek.GhostRenderTrace"
 reason = "flight render tracing"
 [type.fields]
 ExpectedAttitudeSource = "scene: ParsekFlight.Start sets it and ParsekFlight.OnDestroy clears it"
+
+[[type]]
+name = "Parsek.EngineLightBudget"
+default = "process"
+reason = "the engine lights the ghosts of one frame wish for and the distance worked out from the frame before; keyed on Time.frameCount, and a frame that does not follow the last one starts over, so no load or scene change needs to clear it"
 
 [[type]]
 name = "Parsek.GhostTransientFxRecord"
@@ -1298,6 +1350,9 @@ WatchedLineEndForTesting = "test-hook"
 PhysicsWarpRatesForTesting = "test-hook"
 FrameBoundRealSForTesting = "test-hook"
 EndingWarpLockForTesting = "test-hook"
+ReassertFlightStartForTesting = "test-hook"
+DisarmFlightStartForTesting = "test-hook"
+EnteringOuterTimeoutForTesting = "test-hook"
 NextShipRowsForTesting = "test-hook"
 NextShipTransferForTesting = "test-hook"
 WatchedBodyForTesting = "test-hook"
@@ -1372,8 +1427,9 @@ refFieldsByType = "process: reflection cache per stock node type"
 
 [[type]]
 name = "Parsek.SplitRuleV4"
-reason = "the version-4 split rules; only the static below is tagged"
+reason = "the version-4 and version-5 split rules; only the statics below are tagged"
 [type.fields]
+judgedBy = "scoped: per thread; set by JudgeBy around the judgment of one line and cleared when that scope is disposed"
 activePass = "scoped: set by BeginPass at the start of one RunOptimizationPass and cleared by EndPass and the pass's finally (ForgetPass)"
 
 [[type]]
@@ -1543,6 +1599,11 @@ default = "scoped"
 reason = "opened around one ModuleGrappleNode.Grapple call by ClawGrabScopePatch's Prefix (or by KerbalEVA.OnGrapple just before it), closed by its Finalizer; counts only in the frame it opened in"
 
 [[type]]
+name = "Parsek.JointWeld"
+default = "scoped"
+reason = "opened around one call of Dock Rotate's JointWelder (staticizeJoints, destroy) by the DockRotateWeld patches' Prefix, closed by their Finalizer"
+
+[[type]]
 name = "Parsek.EvaConstructionPickupScope"
 default = "scoped"
 reason = "opened around one EVAConstructionModeEditor.PickupPart call by EvaConstructionPickupScopePatch's Prefix, closed by its Finalizer"
@@ -1634,6 +1695,12 @@ reason = "only the missing-parts message latch is tagged"
 missingPartsAnnounced = "process: recording ids whose missing parts the player was told about; the installed parts change only with a game restart, so the message is once per ship and game start"
 
 [[type]]
+name = "Parsek.PutBackShips"
+reason = "when Parsek put a ship into the world, to tell a failed spawn from a later loss outside flight"
+[type.fields]
+moments = "process: read only within 5 s or 60 frames of the entry and not by a clock behind it, and dropped by the next put-back after that"
+
+[[type]]
 name = "Parsek.SettledSceneNotices"
 reason = "the screen messages that wait for the next settled scene"
 [type.fields]
@@ -1653,3 +1720,57 @@ reason = "the paths of a unit's windows, worked out from the terms they are aske
 [type.fields]
 kept = "process: at most 256, found again only by equal terms (orbits, times and room), so a load can never read another save's"
 keptInOrder = "process: the terms of kept in the order they came, for which one goes first"
+
+[[type]]
+name = "Parsek.Logistics.EnergyResources"
+reason = "which resources are never route cargo"
+[type.fields]
+scoopedResources = "process: the resources the loaded parts' intakes scoop, read once; parts never change after the game has loaded"
+
+[[type]]
+name = "Parsek.AwayDriveLog"
+default = "save"
+reason = "Replace installs the save's drives on a cold load; a load back in time drops what lies after the loaded world's UT"
+
+[[type]]
+name = "Parsek.BonVoyageBridge"
+reason = "the types and members of the mod BonVoyage, and what its controllers of the loaded world were seen doing"
+[type.fields]
+resolved = "process: whether the mod was looked for"
+members = "process: the reflection handles of the mod's types, null without the mod"
+nextSampleRealtime = "scene: ResetForLoad on every load; the mod makes new controllers for each scene"
+orders = "scene: ResetForLoad on every load; the mod makes new controllers for each scene"
+driving = "scene: ResetForLoad on every load; the mod makes new controllers for each scene"
+
+[[type]]
+name = "Parsek.BorrowedFocus"
+default = "scene"
+reason = "the focus Physics Range Extender borrows for about two seconds and the ships it lifts; Reset drops them when the flight scene goes"
+
+[[type]]
+name = "Parsek.Patches.PhysicsRangeExtenderClipPatch"
+default = "scoped"
+reason = "true while a replay is watched, written again on every camera step of the mod"
+
+[[type]]
+name = "Parsek.FerramChuteRead"
+reason = "the words Ferram's parachute module saves its state in"
+[type.fields]
+translatedWords = "process: read once from the installed mod; the game's language is fixed while it runs"
+
+[[type]]
+name = "Parsek.BackgroundResourceBridge"
+reason = "the types and members of the mod Background Resource Processing; the loaded assemblies change only with a game restart"
+[type.fields]
+resolved = "process: whether the mod was looked for"
+members = "process: the reflection handles of the mod's three types, null without the mod"
+
+[[type]]
+name = "Parsek.Patches.HaystackGo"
+default = "process"
+reason = "the answer for the ship Haystack's Go button shows, keyed on the ship and RecordingStore.StateVersion and asked again after a second"
+
+[[type]]
+name = "Parsek.Patches.HaystackTerminate"
+default = "process"
+reason = "the answer for the ship Haystack's Terminate button shows, keyed as HaystackGo's"

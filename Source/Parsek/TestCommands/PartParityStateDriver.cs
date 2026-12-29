@@ -283,6 +283,8 @@ namespace Parsek.TestCommands
                         && n.position.magnitude < 100f)
                         sp.StackNodes.Add(n.id);
             sp.LightCount = prefab.GetComponentsInChildren<Light>(true).Length;
+            sp.PowerEffectLights = prefab.findFxGroup("power")?.lights?.Count ?? 0;
+            sp.IgnitionPlumeSeconds = GhostVisualBuilder.WaterfallIgnitionPlumeSeconds(prefab);
             sp.HasTransform = name => !string.IsNullOrEmpty(name) && prefab.FindModelTransform(name) != null;
             return sp;
         }
@@ -869,6 +871,13 @@ namespace Parsek.TestCommands
             if (m == null) { detail = "no module at " + idx.ToString(Ic); return PartParityStateRules.ActionMissing; }
             try
             {
+                if (eventName.EndsWith("()", StringComparison.Ordinal))
+                {
+                    var method = m.GetType().GetMethod(eventName.Substring(0, eventName.Length - 2), Type.EmptyTypes);
+                    if (method == null) { detail = "no method " + eventName; return PartParityStateRules.ActionMissing; }
+                    method.Invoke(m, null);
+                    return PartParityStateRules.ActionInvoked;
+                }
                 BaseEvent e = m.Events[eventName];
                 if (e == null) { detail = "no KSPEvent " + eventName; return PartParityStateRules.ActionMissing; }
                 if (!run.EventVisible.HasValue) run.EventVisible = e.guiActive && e.active;
@@ -1293,6 +1302,9 @@ namespace Parsek.TestCommands
             if (opt.Canopy >= 0)
                 sb.Append("depState[").Append(opt.Canopy.ToString(Ic)).Append("]=")
                   .Append(PartParityRealChute.CanopyState(part, opt.Canopy) ?? "null").Append(';');
+            // Ferram keeps its spoiler's target and its brake flag outside the KSPFields.
+            if (opt.Pose != null && opt.ModuleIndex < part.Modules.Count)
+                sb.Append(PartParityPoseRules.DescribeTarget(part.Modules[opt.ModuleIndex], opt.Pose));
             return sb.ToString();
         }
 
@@ -1443,6 +1455,12 @@ namespace Parsek.TestCommands
                 return;
             }
             run.StartGhost = g;
+            // The seeds say that an engine burns, not since when: as after a separation, the row before
+            // (the event route's own events) holds the ignition.
+            var before = new Recording { RecordingId = NewRecId(), ExplicitStartUT = run.SeedUT, ExplicitEndUT = t1 };
+            before.PartEvents.AddRange(run.StowedSeeds);
+            before.PartEvents.AddRange(run.Sink.Events);
+            GhostPlaybackLogic.BindEngineEdges(g.State, g.Recording, null, r => r == g.Recording ? before : null);
             Place(g, partT);
             List<double> primes = PartParityStateWave.StartRoutePrimeUTs(t1, run.SunTracker);
             GhostCoOrbitalRig.ApplySeedPrefix(g, primes[0]);
@@ -1586,6 +1604,13 @@ namespace Parsek.TestCommands
             {
                 case PartParityStateRules.FamilyLight:
                 case PartParityStateRules.FamilyCabinLight:
+                    ModLampGhostInfo lamp = GhostPlaybackLogic.ModLampOf(state, pid, 0);
+                    if (lamp != null)
+                    {
+                        g.HasInfo = true;
+                        g.On = lamp.on;
+                        break;
+                    }
                     bool has = opt.Family == PartParityStateRules.FamilyLight
                         ? state.lightInfos != null && state.lightInfos.ContainsKey(pid)
                         : HasCabinLight(state, pid);

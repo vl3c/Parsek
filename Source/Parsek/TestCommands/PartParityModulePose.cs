@@ -25,6 +25,15 @@ namespace Parsek.TestCommands
 
         /// <summary>The config field with the target the press ends at; null for a flag (1).</summary>
         internal string EndField;
+        /// <summary>What <see cref="EndField"/> is multiplied by.</summary>
+        internal float EndSign = 1f;
+
+        /// <summary>The word a second press of the same pose adds to the case's name; null for the first.</summary>
+        internal string Word;
+
+        /// <summary>The module's own method that works the target out, for one that does it only in its next
+        /// physics tick; called after the action.</summary>
+        internal string Refresh;
 
         /// <summary>The module's own clock: how far the pose is, in the target's units.</summary>
         internal string CurrentField;
@@ -35,6 +44,8 @@ namespace Parsek.TestCommands
 
         /// <summary>The module's <c>FixedUpdate</c> moves nothing unless its vessel is the active one.</summary>
         internal bool NeedsActiveVessel;
+        /// <summary>It moves nothing unless its vessel can be controlled, which a lone part cannot.</summary>
+        internal bool NeedsControl;
 
         /// <summary>Saved values the case part starts with, name then value.</summary>
         internal string[] Authored = new string[0];
@@ -75,7 +86,9 @@ namespace Parsek.TestCommands
 
         /// <summary>One entry per pose of the table; a pose without one is excluded <c>no-control</c>.
         /// The tilting engine works out its inversion on its first frame from the part's place relative
-        /// to the scene origin, which a case part's slot decides, so it is authored as worked out.</summary>
+        /// to the scene origin, which a case part's slot decides, so it is authored as worked out.
+        /// KerBalloons' balloon has none: this family follows one transform to an end, and the balloon moves
+        /// three without one. <c>KerBalloonGhostTests</c> holds it against the real part.</summary>
         internal static readonly PartParityPosePress[] Presses =
         {
             new PartParityPosePress
@@ -101,6 +114,21 @@ namespace Parsek.TestCommands
                 Action = "toggleVTOLAction", EndField = "deployedAngle", CurrentField = "currentAngle",
                 NeedsActiveVessel = true,
                 Authored = new[] { "invertSet", "True", "invertRotation", "False" },
+            },
+            // A lone part is its own reference, which Ferram reads as a flap that goes the positive way.
+            new PartParityPosePress
+            {
+                Module = ModPartModuleTable.FerramSurfaceModuleName, TargetField = "AoAdesiredFlap",
+                Action = "IncreaseDeflect", Repeat = true, EndField = "maxdeflectFlap",
+                CurrentField = "AoAcurrentFlap", Refresh = "AoAOffsetFromFlapDeflection", NeedsControl = true,
+                Authored = new[] { "isFlap", "True", "isSpoiler", "False", "flapDeflectionLevel", "0" },
+            },
+            new PartParityPosePress
+            {
+                Module = ModPartModuleTable.FerramSurfaceModuleName, TargetField = "AoAdesiredFlap", Word = "spoiler",
+                Action = "ActivateSpoiler", EndField = "maxdeflectFlap", EndSign = -1f,
+                CurrentField = "AoAcurrentFlap", Refresh = "AoAOffsetFromSpoilerDeflection", NeedsControl = true,
+                Authored = new[] { "isFlap", "False", "isSpoiler", "True", "flapDeflectionLevel", "0" },
             },
         };
 
@@ -145,22 +173,36 @@ namespace Parsek.TestCommands
                 for (int s = 0; s < row.poses.Length; s++)
                 {
                     ModPoseRow pose = row.poses[s];
+                    // No button moves a docking tube's head: only another port does.
+                    if (pose.kind == ModPoseKind.ClipPair)
+                    {
+                        excluded.Add(new KeyValuePair<PartParityStateModule, string>(m, PartParityStateRules.ExcludeNoControl));
+                        break;
+                    }
                     if (string.IsNullOrEmpty(m.Text(pose.transformField))) continue;
+                    // A choice made at the part's own menu has no action to press; in-game cells cover it.
+                    if (pose.IsChoice)
+                    {
+                        excluded.Add(new KeyValuePair<PartParityStateModule, string>(m, PartParityStateRules.ExcludeNoControl));
+                        continue;
+                    }
                     if (!Stands(part, m, pose.transformField, pose.fromField, pose.toField))
                     {
                         excluded.Add(new KeyValuePair<PartParityStateModule, string>(m, PartParityStateRules.ExcludeNoPose));
                         continue;
                     }
-                    PartParityPosePress press = FindPress(m.Name, pose.targetField);
-                    float target = press != null ? EndTarget(press, m.Text) : 0f;
-                    if (Math.Abs(target) < ModPartPoses.TargetEpsilon)
-                    {
+                    PartParityPosePress[] presses = Array.FindAll(Presses,
+                        p => p.Module == m.Name && p.TargetField == pose.targetField
+                             && Math.Abs(EndTarget(p, m.Text)) >= ModPartPoses.TargetEpsilon);
+                    if (presses.Length == 0)
                         excluded.Add(new KeyValuePair<PartParityStateModule, string>(m, PartParityStateRules.ExcludeNoControl));
-                        continue;
+                    foreach (PartParityPosePress press in presses)
+                    {
+                        float target = EndTarget(press, m.Text);
+                        cases.Add(Option(m, pose, press, first + s, target, left: false));
+                        if (pose.leftFlag != null && PartParityStateRules.ParseBool(m.Text(pose.leftGate), pose.leftGate == null))
+                            cases.Add(Option(m, pose, press, first + s, target, left: true));
                     }
-                    cases.Add(Option(m, pose, press, first + s, target, left: false));
-                    if (pose.leftFlag != null && PartParityStateRules.ParseBool(m.Text(pose.leftGate), pose.leftGate == null))
-                        cases.Add(Option(m, pose, press, first + s, target, left: true));
                 }
             }
             return cases;
@@ -173,9 +215,13 @@ namespace Parsek.TestCommands
             return true;
         }
 
+        /// <summary>The pose's own part of the refused-press check: its live target.</summary>
+        internal static string DescribeTarget(object module, PartParityPoseOption o)
+            => o.Row.targetField + "=" + (ModPartMember.ReadText(module, o.Row.targetField) ?? "null") + ";";
+
         /// <summary>The target a press ends at; 0 when its config cannot be read.</summary>
         internal static float EndTarget(PartParityPosePress press, Func<string, string> readText)
-            => press.EndField == null ? 1f : ModPartPoses.ParseTarget(readText(press.EndField)) ?? 0f;
+            => press.EndField == null ? 1f : press.EndSign * (ModPartPoses.ParseTarget(readText(press.EndField)) ?? 0f);
 
         private static PartParityStateOption Option(PartParityStateModule m, ModPoseRow row, PartParityPosePress press,
             int ordinal, float target, bool left)
@@ -190,7 +236,7 @@ namespace Parsek.TestCommands
         /// <summary>The pose part of a case's tiebreak, after <c>-m&lt;module&gt;</c>: <c>p&lt;ordinal&gt;</c>,
         /// and <c>l</c> for the left one (<c>deployed-m0p1l</c>). Empty for every other case.</summary>
         internal static string TiebreakSuffix(PartParityPoseOption pose)
-            => pose == null ? string.Empty : "p" + pose.Ordinal.ToString(Ic) + (pose.Left ? "l" : string.Empty);
+            => pose == null ? string.Empty : "p" + pose.Ordinal.ToString(Ic) + (pose.Left ? "l" : string.Empty) + pose.Press.Word;
 
         /// <summary>
         /// The saved values of the case part's module, name to value: every pose of the module at its rest,
@@ -304,18 +350,20 @@ namespace Parsek.TestCommands
 
     /// <summary>
     /// Runs a module's own <c>FixedUpdate</c> once a physics tick with its vessel reading as the active
-    /// one, for a module that moves nothing otherwise. Stock's <c>Vessel.isActiveVessel</c> compares
+    /// one, or as one that can be controlled, for a module that moves nothing otherwise. Stock's <c>Vessel.isActiveVessel</c> compares
     /// <c>FlightGlobals.ActiveVessel</c>, which returns the public field <c>FlightGlobals.fetch.activeVessel</c>
-    /// (decompiled). The field is set for the one call and put back; no vessel is switched and no event fires.
+    /// (decompiled), and <c>Part.isControllable</c> the vessel's private bool of that name. The field is set
+    /// for the one call and put back; no vessel is switched and no event fires.
     /// </summary>
     internal sealed class PartParityActiveVesselTick : MonoBehaviour
     {
         private PartModule module;
         private Action own;
         private string caseId;
+        private FieldInfo control;
         internal int Ticks { get; private set; }
 
-        internal static PartParityActiveVesselTick Attach(PartModule module, string caseId)
+        internal static PartParityActiveVesselTick Attach(PartModule module, string caseId, bool controlled)
         {
             MethodInfo method = module.GetType().GetMethod("FixedUpdate",
                 BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
@@ -327,9 +375,11 @@ namespace Parsek.TestCommands
             var tick = module.gameObject.AddComponent<PartParityActiveVesselTick>();
             tick.module = module;
             tick.caseId = caseId;
+            if (controlled) tick.control = typeof(Vessel).GetField("isControllable", BindingFlags.Instance | BindingFlags.NonPublic);
             tick.own = (Action)Delegate.CreateDelegate(typeof(Action), module, method);
             ParsekLog.Info(PartParitySweepRunner.Tag, $"case {caseId}: {module.moduleName}.FixedUpdate runs once a physics tick " +
-                "with the case vessel as FlightGlobals' active vessel for that call only (it moves nothing on any other vessel)");
+                (controlled ? "with the case vessel controllable" : "with the case vessel as FlightGlobals' active vessel") +
+                " for that call only (it moves nothing on any other vessel)");
             tick.Run();
             return tick;
         }
@@ -347,10 +397,12 @@ namespace Parsek.TestCommands
         {
             FlightGlobals globals = FlightGlobals.fetch;
             if (own == null || module == null || module.vessel == null || globals == null) return;
-            Vessel active = globals.activeVessel;
+            Vessel active = globals.activeVessel, vessel = module.vessel;
+            object before = control?.GetValue(vessel);
             try
             {
-                globals.activeVessel = module.vessel;
+                if (control != null) control.SetValue(vessel, true);
+                else globals.activeVessel = vessel;
                 own();
                 Ticks++;
             }
@@ -363,6 +415,7 @@ namespace Parsek.TestCommands
             finally
             {
                 globals.activeVessel = active;
+                control?.SetValue(vessel, before);
             }
         }
     }
@@ -401,7 +454,8 @@ namespace Parsek.TestCommands
             var p = new PartParityPoseRun { Module = ModuleOf(part, run.Option) };
             run.Pose = p;
             p.Moved = MovedTransform(part, p.Module, o);
-            if (p.Module != null && o.Press.NeedsActiveVessel) p.Tick = PartParityActiveVesselTick.Attach(p.Module, wc.CaseId);
+            if (p.Module != null && (o.Press.NeedsActiveVessel || o.Press.NeedsControl))
+                p.Tick = PartParityActiveVesselTick.Attach(p.Module, wc.CaseId, o.Press.NeedsControl);
             ParsekLog.Verbose(Tag, $"case {wc.CaseId}: pose ordinal={o.Ordinal.ToString(CultureInfo.InvariantCulture)} " +
                 $"{run.Option.Module}.{o.Row.targetField} moves '{(p.Moved != null ? p.Moved.name : "<none>")}' left={(o.Left ? "true" : "false")} " +
                 $"target={PartParityPoseRules.F(o.Target)} recorderEntries=" +
@@ -425,7 +479,7 @@ namespace Parsek.TestCommands
             => string.IsNullOrEmpty(name) ? null : part.FindModelTransform(name);
 
         private static float? ReadTarget(PartModule module, PartParityPoseOption o)
-            => ModPartPoses.ParseTarget(ModPartMember.ReadText(module, o.Row.targetField));
+            => ModPartPoses.ReadTarget(ModPartMember.Resolve(module, o.Row.targetField), module);
 
         /// <summary>The module's KSPAction; refused when the pose is not at its rest or did not leave it.</summary>
         internal static string Press(PartParityStateRun run, out string detail)
@@ -448,7 +502,11 @@ namespace Parsek.TestCommands
             {
                 Sample(p, Planetarium.GetUniversalTime());
                 int presses = PartParityPoseRules.PressUntilStill(o.Press.Repeat, () => ReadTarget(p.Module, o),
-                    () => action.Invoke(new KSPActionParam(KSPActionGroup.None, KSPActionType.Activate)));
+                    () =>
+                    {
+                        action.Invoke(new KSPActionParam(KSPActionGroup.None, KSPActionType.Activate));
+                        if (o.Press.Refresh != null) ModPartMember.Call(p.Module, o.Press.Refresh);
+                    });
                 p.PressedTarget = ReadTarget(p.Module, o) ?? float.NaN;
                 detail = $"{o.Row.targetField}={PartParityPoseRules.F(p.PressedTarget)} presses={presses.ToString(CultureInfo.InvariantCulture)}";
                 if (Math.Abs(p.PressedTarget - o.Target) < ModPartPoses.TargetEpsilon) return PartParityStateRules.ActionInvoked;

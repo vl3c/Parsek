@@ -164,6 +164,17 @@ namespace Parsek.Tests
             Assert.Same(effects, PristinePartFxResolver.ReadEffectsNode(part));
         }
 
+        private sealed class ModEngine : ModuleEngines { }
+
+        [Fact]
+        public void PlaysNoEffectsGroup_OnlyTheExactStockModuleEngines()
+        {
+            Assert.True(EngineFxBuilder.PlaysNoEffectsGroup(typeof(ModuleEngines)));
+            Assert.False(EngineFxBuilder.PlaysNoEffectsGroup(typeof(ModuleEnginesFX)));
+            Assert.False(EngineFxBuilder.PlaysNoEffectsGroup(typeof(ModEngine)));
+            Assert.False(EngineFxBuilder.PlaysNoEffectsGroup(null));
+        }
+
         [Fact]
         public void FilterEffectGroups_MatchingModuleGroups_ReturnsOnlySelectedGroups()
         {
@@ -281,6 +292,37 @@ namespace Parsek.Tests
             AssertVector3Close(new Vector3(1f, 2f, 3f), entry.localPos);
             Assert.Equal("10,20,30", entry.rawLocalRotation);
             Assert.Equal("?", entry.groupName);
+        }
+
+        // USI's BNTR-50 (PP-69, run 2026-12-28_1529): every node writes localPosition twice, and its
+        // MODEL_PARTICLE names a transform the model has seven of.
+        [Fact]
+        public void ModelFx_TakesTheLastOfARepeatedValue_AsStocksLoaderDoes()
+        {
+            var node = new ConfigNode("MODEL_PARTICLE");
+            node.AddValue("transformName", "thrustTransform");
+            node.AddValue("localPosition", "0, 0, 0.1");
+            node.AddValue("localPosition", "0, 0, 0.0");
+            Assert.True(EngineFxBuilder.TryReadModelFxConfigEntry("MODEL_PARTICLE", node, "running", out EngineFxBuilder.ModelFxConfigEntry entry));
+            AssertVector3Close(Vector3.zero, entry.localPos);
+            Assert.Null(GhostFxCurve.LastValue(node, "localRotation"));
+        }
+
+        [Theory]
+        [InlineData("MODEL_PARTICLE", 1)]
+        [InlineData("PREFAB_PARTICLE", 1)]
+        [InlineData("MODEL_MULTI_PARTICLE", 3)]
+        [InlineData("MODEL_MULTI_PARTICLE_PERSIST", 3)]
+        [InlineData("MODEL_MULTI_SHURIKEN_PERSIST", 3)]
+        public void OnlyASingleModelOrPrefabParticleHasOneMount(string type, int expected)
+        {
+            var mounts = new List<string> { "a", "b", "c" };
+            EngineFxBuilder.KeepStockMounts(type, mounts);
+            Assert.Equal(expected, mounts.Count);
+            Assert.Equal("a", mounts[0]);
+            var none = new List<string>();
+            EngineFxBuilder.KeepStockMounts(type, none);
+            Assert.Empty(none);
         }
 
         // Ven's LV-T15 writes PREFAB_PARTICLE's key on its MODEL_MULTI_PARTICLE nodes: PP-60 read
@@ -642,6 +684,23 @@ namespace Parsek.Tests
         public void IsRapierOwnTrail_OnlyTheRapiersOwnPrefab(string partName, string prefabName, bool expected)
         {
             Assert.Equal(expected, EngineFxBuilder.IsRapierOwnTrail(partName, prefabName));
+        }
+
+        // Only an entry read off an EFFECTS node carries curves; ProcessEnginePrefabFxEntries keeps one
+        // mount by that. A flame Parsek adds keeps every nozzle.
+        [Fact]
+        public void OnlyAnEffectsNodeEntryCarriesCurves()
+        {
+            var node = new ConfigNode("PREFAB_PARTICLE");
+            node.AddValue("prefabName", "fx_smokeTrail_light");
+            node.AddValue("transformName", "fxTransform");
+            var idle = new ConfigNode("idle");
+            idle.AddNode(node);
+            var entries = new List<(string prefabName, string transformName, Vector3 localOffset, Quaternion localRotation, bool hasLocalRotation, string groupName, GhostEngineFxCurves fxCurves)>();
+            EngineFxBuilder.ScanEffectsPrefabParticleEntries(new[] { idle }, new[] { "idle" }, entries);
+            Assert.NotNull(Assert.Single(entries).fxCurves);
+            Assert.True(EngineFxBuilder.TryAddRapierWhiteFlame(entries, 0, _ => true, null, out _));
+            Assert.Null(entries[1].fxCurves);
         }
 
         [Fact]

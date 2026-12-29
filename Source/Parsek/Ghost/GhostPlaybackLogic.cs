@@ -758,15 +758,18 @@ namespace Parsek
             state.fidelityDisabledRenderers = new List<Renderer>();
             for (int i = 0; i < renderers.Length; i++)
             {
-                // Keep every 4th renderer for a coarse silhouette
-                if (i % 4 == 0) continue;
+                // Keep every 4th renderer for a coarse silhouette, but no decal: its hull mesh may be off.
+                bool decal = renderers[i].name == GhostNotHull.DecalObjectName;
+                if (i % 4 == 0 && !decal) continue;
                 if (!renderers[i].enabled) continue;
                 // A Waterfall effect switches its own renderers every frame.
-                if (GhostVisualBuilder.IsUnderWaterfallFx(renderers[i].transform, state.ghost.transform)) continue;
+                if (!decal && GhostNotHull.IsUnderExtra(renderers[i].transform, state.ghost.transform)) continue;
                 renderers[i].enabled = false;
                 state.fidelityDisabledRenderers.Add(renderers[i]);
             }
             state.fidelityReduced = true;
+            // Its part events may stop being drawn from here on, so nothing would switch these off.
+            DarkenModLamps(state);
             ParsekLog.Verbose("Visual",
                 $"ReduceFidelity: disabled {state.fidelityDisabledRenderers.Count}/{renderers.Length} renderers, "
                 + $"anchorDist={RenderingZoneManager.FormatDistanceForLog(state.lastDistance)}");

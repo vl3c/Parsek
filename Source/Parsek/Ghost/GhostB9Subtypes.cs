@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using UnityEngine;
 
@@ -21,8 +22,8 @@ namespace Parsek
     }
 
     /// <summary>One material change of a SUBTYPE: a texture (a <c>TEXTURE</c> node, on its own or
-    /// inside a <c>MATERIAL</c>) or a <c>FLOAT</c> of a <c>MATERIAL</c>, on the renderers its
-    /// transform names pick.</summary>
+    /// inside a <c>MATERIAL</c>), or a <c>FLOAT</c> or a <c>COLOR</c> of a <c>MATERIAL</c>, on the
+    /// renderers its transform names pick.</summary>
     internal sealed class B9MaterialRule
     {
         /// <summary>The renderers on a matched transform (<c>transform</c>).</summary>
@@ -30,12 +31,14 @@ namespace Parsek
         /// <summary>The renderers on and below a matched transform (<c>baseTransform</c>).</summary>
         internal List<B9NameMatcher> BaseTransforms;
         internal string ShaderProperty;
-        /// <summary>The new texture's url; null for a float.</summary>
+        /// <summary>The new texture's url; null for a float and a colour.</summary>
         internal string TexturePath;
         internal bool IsNormalMap;
         /// <summary>When set, only a texture of this name (its last path part) is replaced.</summary>
         internal string CurrentTexture;
         internal float Value;
+        /// <summary>The new colour; null for a float and a texture.</summary>
+        internal Color? Color;
 
         /// <summary>Pure: whether a renderer is picked. <paramref name="path"/> is its transform's name,
         /// then its parents' up to, and without, the part's model root. No name at all picks every one.</summary>
@@ -103,7 +106,7 @@ namespace Parsek
         /// snapshot names a subtype the config does not have; the default is shown).</summary>
         internal string ResolutionPath;
         /// <summary>False when the shown subtype also carries rules the ghost does not model
-        /// (a <c>MODULE</c> that changes a look, a <c>COLOR</c> of a <c>MATERIAL</c>).</summary>
+        /// (a <c>MODULE</c> that changes a look, a <c>COLOR</c> the ghost cannot read).</summary>
         internal bool Modelled;
         internal readonly List<B9MaterialRule> MaterialRules = new List<B9MaterialRule>();
         internal readonly List<B9ModuleRule> ModuleRules = new List<B9ModuleRule>();
@@ -194,7 +197,7 @@ namespace Parsek
     /// textures and material floats go on the first material of the renderers they pick
     /// (<c>TextureSwitchInfo</c>, <c>MaterialModifierInfo</c>). A <c>MODULE</c> rule is given to the
     /// builders of the modules in <see cref="ModelledModules"/>; one on any other module that could
-    /// change a look, and a material colour, is not modelled: such a subtype is reported unmodelled.
+    /// change a look, and a colour B9 itself refuses, is not modelled: such a subtype is reported unmodelled.
     /// </summary>
     internal static class GhostB9Subtypes
     {
@@ -213,15 +216,25 @@ namespace Parsek
         internal static readonly string[] ModelledModules =
         {
             ModPartModuleTable.AdjustableFairingModuleName, ModPartModuleTable.DeployableEngineModuleName,
-            WaterfallLightFxPlan.ModuleName,
+            WaterfallLightFxPlan.ModuleName, GhostDecalPlan.DecalModuleName, GhostDecalPlan.FlagModuleName,
+            GhostDecalPlan.TextModuleName,
         };
 
-        /// <summary>Modules a MODULE rule changes no look of, unless it names an effect or a transform.</summary>
+        internal const string EngineFxModuleName = "ModuleEnginesFX";
+        internal const string RunningEffectKey = "runningEffectName";
+        internal const string PowerEffectKey = "powerEffectName";
+        internal const string SpoolEffectKey = "spoolEffectName";
+        internal const string DirectThrottleEffectKey = "directThrottleEffectName";
+
+        /// <summary>Modules a MODULE rule changes no look of, unless it names an effect or a transform.
+        /// The effect groups an engine plays are read (<c>GhostEngineEffectNames</c>).</summary>
         internal static readonly string[] LooklessModules =
         {
-            "ModuleEngines", "ModuleEnginesFX", "ModuleRCSFX", "ModuleGimbal", "ModuleResourceConverter",
+            "ModuleEngines", EngineFxModuleName, "ModuleRCSFX", "ModuleGimbal", "ModuleResourceConverter",
             "ModuleScienceExperiment", "ModuleResourceScanner", "ModuleEngineIgnitor", "ModuleDecouple", "ModuleCargoBay",
             "ModuleReactionWheel", "ModuleResourceIntake", "ModuleCommand", "ModuleGenerator", "ModuleCrossFeed", "ModuleToggleCrossfeed",
+            // A subtype sets the index of its size or planet; the limits the ghost reads are in the craft.
+            ModPartModuleTable.KerBalloonModuleName,
         };
 
         /// <summary>The shown subtype of every B9 module of the part config, in config order.
@@ -457,7 +470,8 @@ namespace Parsek
             foreach (ConfigNode m in subtype.GetNodes("MODULE"))
                 if (!IsModelledModuleRule(m)) return true;
             foreach (ConfigNode m in subtype.GetNodes("MATERIAL"))
-                if (m.HasNode("COLOR")) return true;
+                foreach (ConfigNode c in m.GetNodes("COLOR"))
+                    if (!TryParseColor(c.GetValue("color"), out _)) return true;
             return false;
         }
 
@@ -469,9 +483,14 @@ namespace Parsek
             if (Array.IndexOf(LooklessModules, name) < 0) return false;
             ConfigNode data = rule.GetNode("DATA");
             for (int i = 0; data != null && i < data.values.Count; i++)
-                if (NamesALook(data.values[i].name)) return false;
+                if (NamesALook(data.values[i].name)
+                    && !(name == EngineFxModuleName && IsEngineEffectKey(data.values[i].name))) return false;
             return true;
         }
+
+        private static bool IsEngineEffectKey(string field)
+            => field == RunningEffectKey || field == PowerEffectKey || field == SpoolEffectKey
+                || field == DirectThrottleEffectKey;
 
         private static bool NamesALook(string field)
             => field.IndexOf("effect", StringComparison.OrdinalIgnoreCase) >= 0
@@ -496,7 +515,7 @@ namespace Parsek
         }
 
         /// <summary>The subtype's material changes in B9's order: its TEXTURE nodes, then each
-        /// MATERIAL's FLOATs and TEXTUREs. A node without what it must name is left out.</summary>
+        /// MATERIAL's FLOATs, COLORs and TEXTUREs. A node without what it must name is left out.</summary>
         private static void AddMaterialRules(ConfigNode subtype, List<B9MaterialRule> into)
         {
             foreach (ConfigNode t in subtype.GetNodes("TEXTURE")) AddTextureRule(t, t, into);
@@ -513,8 +532,78 @@ namespace Parsek
                         ShaderProperty = property, Value = v,
                     });
                 }
+                foreach (ConfigNode c in m.GetNodes("COLOR"))
+                    if (TryParseColor(c.GetValue("color"), out Color color))
+                        into.Add(new B9MaterialRule
+                        {
+                            Transforms = Matchers(m, "transform"), BaseTransforms = Matchers(m, "baseTransform"),
+                            ShaderProperty = Trimmed(c.GetValue("shaderProperty")) ?? "_Color", Color = color,
+                        });
                 foreach (ConfigNode t in m.GetNodes("TEXTURE")) AddTextureRule(t, m, into);
             }
+        }
+
+        /// <summary>
+        /// Pure: a colour as B9 writes one (its <c>ColorParser</c>, source read): <c>#RGB</c>, <c>#RGBA</c>,
+        /// <c>#RRGGBB</c>, <c>#RRGGBBAA</c>, or three or four numbers of 0 to 1 with commas or spaces
+        /// between them, or a colour's name (<see cref="TryNamedColor"/>).
+        /// </summary>
+        internal static bool TryParseColor(string text, out Color color)
+        {
+            color = default;
+            text = Trimmed(text);
+            if (text == null) return false;
+            var parts = new float[4];
+            parts[3] = 1f;
+            if (text[0] == '#')
+            {
+                int digits = text.Length - 1;
+                bool one = digits == 3 || digits == 4;
+                if (!one && digits != 6 && digits != 8) return false;
+                int width = one ? 1 : 2;
+                for (int i = 0; i < digits / width; i++)
+                {
+                    if (!int.TryParse(text.Substring(1 + i * width, width), NumberStyles.AllowHexSpecifier,
+                        CultureInfo.InvariantCulture, out int value)) return false;
+                    parts[i] = value / (one ? 15f : 255f);
+                }
+            }
+            else if (TryNamedColor(text, out color)) return true;
+            else
+            {
+                string[] split = text.IndexOf(',') >= 0
+                    ? text.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                    : text.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (split.Length != 3 && split.Length != 4) return false;
+                for (int i = 0; i < split.Length; i++)
+                    if (!TryFloat(split[i], out parts[i]) || parts[i] < 0f || parts[i] > 1f) return false;
+            }
+            color = new Color(parts[0], parts[1], parts[2], parts[3]);
+            return true;
+        }
+
+        /// <summary>Pure: a colour B9 takes by name, case and all: a static colour of Unity's
+        /// <c>Color</c> or of stock's <c>XKCDColors</c>, or one of its own resource colours (its
+        /// <c>ColorParser</c> and <c>ResourceColors</c>, source read).</summary>
+        private static bool TryNamedColor(string name, out Color color)
+        {
+            switch (name)
+            {
+                case "ResourceColorLiquidFuel": color = new Color(0.749f, 0.655f, 0.376f); return true;
+                case "ResourceColorLqdHydrogen": color = new Color(0.6f, 0.8f, 1f); return true;
+                case "ResourceColorLqdMethane": color = new Color(0f, 0.749f, 0.561f); return true;
+                case "ResourceColorOxidizer": color = new Color(0.2f, 0.6f, 0.8f); return true;
+                case "ResourceColorMonoPropellant": color = new Color(1f, 1f, 0.8f); return true;
+                case "ResourceColorXenonGas": color = new Color(0.376f, 0.655f, 0.749f); return true;
+                case "ResourceColorElectricChargePrimary": color = new Color(1f, 1f, 0.2f); return true;
+                case "ResourceColorElectricChargeSecondary": color = new Color(0.188f, 0.188f, 0.188f); return true;
+                case "ResourceColorOre": color = new Color(0.251f, 0.188f, 0.125f); return true;
+            }
+            const BindingFlags statics = BindingFlags.Static | BindingFlags.Public;
+            PropertyInfo p = typeof(XKCDColors).GetProperty(name, statics) ?? typeof(Color).GetProperty(name, statics);
+            bool found = p != null && p.PropertyType == typeof(Color);
+            color = found ? (Color)p.GetValue(null, null) : default;
+            return found;
         }
 
         private static void AddTextureRule(ConfigNode texture, ConfigNode names, List<B9MaterialRule> into)

@@ -65,8 +65,13 @@ namespace Parsek
         {
             if (rec.PartEvents == null || rec.PartEvents.Count == 0)
             {
-                // A warm nozzle cools in a recording with no events (the KSC path reaches only here).
+                // A warm nozzle cools in a recording with no events (the KSC path reaches only here), and a
+                // balloon that was out from the start follows the air.
                 UpdateNozzleGlows(state, currentUT);
+                UpdateKerBalloons(state, currentUT);
+                // A lamp lit from the start blinks, and a helmet lamp minds the distance, without events too.
+                UpdateBlinkingLights(state, currentUT);
+                UpdateModLamps(state, currentUT);
                 return;
             }
             if (state.ghost == null)
@@ -88,16 +93,22 @@ namespace Parsek
             // frame (cursor already caught up, loop body never entered) pays nothing.
             GhostPartEventApplyTally tally = null;
 
-            // The walk starts over (spawn, scrub, loop): the nozzle glows replay from the start too.
+            // The walk starts over (spawn, scrub, loop): the nozzle glows and the
+            // engines' start times replay from the start too.
             if (evtIdx == 0 && rec.PartEvents[0].ut <= currentUT)
             {
                 RestartNozzleGlows(state);
+                RestartEngineEdges(state);
                 RestartModPartMotion(state);
                 RestoreDeployClipHolds(state);
             }
             // Same: the servos re-arm their interpolation segments from the replayed events.
             if (evtIdx == 0)
+            {
                 ClearRoboticSegments(state);
+                RestartDockedArms(state);
+                tree = state.partTree;
+            }
             // And the chutes: a canopy an earlier walk opened is stowed again before the replay.
             if (ShouldRestoreParachuteSpawnLookOnWalkRestart(evtIdx, state.parachuteEventsApplied))
                 RestoreParachuteSpawnLookForWalkRestart(state);
@@ -120,6 +131,9 @@ namespace Parsek
                     tally = new GhostPartEventApplyTally();
                     trajectoryStartUT = rec.StartUT;
                 }
+                // Joint events in a row are posed on the lifted arm; a burst or a part that comes off
+                // is drawn where the part stands.
+                if (!IsRoboticEventType(evt.eventType)) PlaceDockedArms(state);
                 ApplyOnePartEvent(
                     tally,
                     state,
@@ -135,8 +149,11 @@ namespace Parsek
                     ref placedTargetPartIds,
                     trajectoryStartUT);
                 ApplyNozzleGlowEvent(state, evt);
+                ApplyEngineEdgeEvent(state, evt, trajectoryStartUT);
                 ApplyEngineLinkedMods(state, evt, trajectoryStartUT);
                 ApplyDeployLinkedMods(state, evt, trajectoryStartUT);
+                if (evt.eventType == PartEventType.DockedEndSwitched)
+                    tree = state.partTree;
                 if (IsParachutePartEvent(evt.eventType))
                     state.parachuteEventsApplied = true;
                 if (evt.eventType == PartEventType.RoboticMotionStarted
@@ -145,6 +162,7 @@ namespace Parsek
                 evtIdx++;
             }
 
+            PlaceDockedArms(state);
             FinishPartEventWalk(recIdx, state, evtIdx, audioPowerTouched, tally);
             // A deploy whose event is still ahead may already be moving: stock's motion ended at
             // the event. Armed here, posed by UpdateActiveDeployables below.
@@ -182,6 +200,8 @@ namespace Parsek
             UpdateParachuteCanopyAim(state, currentUT);
             // Same again: a pure function of the recorded UTs, so a second call writes nothing.
             UpdateNozzleGlows(state, currentUT);
+            UpdateModLamps(state, currentUT);
+            UpdateKerBalloons(state, currentUT);
         }
 
         /// <summary>
@@ -427,20 +447,12 @@ namespace Parsek
                 // S7: evt.ut is the loop's phase origin, which is what makes a scrubbed or
                 // looping replay land on the SAME pose for the same recorded moment.
                 case PartEventType.ConverterActivated:
-                    tally.Record(
-                        evt.eventType,
-                        GhostPartEventSurface.ConverterLoop,
-                        evt.partPersistentId,
-                        ApplyConverterLoopStateWithOutcome(
-                            state, evt.partPersistentId, active: true, activeSinceUT: evt.ut));
-                    break;
                 case PartEventType.ConverterDeactivated:
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.ConverterLoop,
                         evt.partPersistentId,
-                        ApplyConverterLoopStateWithOutcome(
-                            state, evt.partPersistentId, active: false, activeSinceUT: evt.ut));
+                        ApplyConverterEvent(state, evt, trajectoryStartUT));
                     break;
                 // S4: all six EVA members share one applier so the plume gate lives in one
                 // place. The RAGDOLL pair gates the plume; the limp body itself is an EvaMotion.
@@ -485,10 +497,11 @@ namespace Parsek
                         ApplyHeatStateWithOutcome(state, evt, HeatLevel.Cold));
                     break;
                 case PartEventType.LightOn:
-                    RecordLightPowerEvent(tally, state, evt, on: true);
-                    break;
                 case PartEventType.LightOff:
-                    RecordLightPowerEvent(tally, state, evt, on: false);
+                    if (TryApplyModLampEvent(state, evt, trajectoryStartUT, out GhostPartEventOutcome lampOutcome))
+                        tally.Record(evt.eventType, GhostPartEventSurface.Light, evt.partPersistentId, lampOutcome);
+                    else
+                        RecordLightPowerEvent(tally, state, evt, on: evt.eventType == PartEventType.LightOn);
                     break;
                 case PartEventType.LightBlinkEnabled:
                     tally.Record(
@@ -574,11 +587,19 @@ namespace Parsek
                 case PartEventType.RoboticMotionStarted:
                 case PartEventType.RoboticPositionSample:
                 case PartEventType.RoboticMotionStopped:
+                case PartEventType.RoboticSpinRate:
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.Robotic,
                         evt.partPersistentId,
                         ApplyRoboticEvent(state, evt, currentUT));
+                    break;
+                case PartEventType.DockedEndSwitched:
+                    tally.Record(
+                        evt.eventType,
+                        GhostPartEventSurface.Robotic,
+                        evt.partPersistentId,
+                        ApplyDockedEndSwitchEvent(state, evt));
                     break;
                 case PartEventType.InventoryPartPlaced:
                     tally.Record(
@@ -1652,13 +1673,15 @@ namespace Parsek
             }
             GameObject fx = GhostVisualBuilder.SpawnDecoupleBurstFx(
                 t, choice.DecouplerPartName, choice.Module.FxGroupName, out string failure);
+            bool flash = !(state.lastRenderDistance > ModLampLightMaxDistance)
+                && GhostVisualBuilder.SpawnDecouplerFlash(t, choice.DecouplerPartName);
             ParsekLog.Verbose("DecoupleFx",
                 $"Decoupler fired: '{state.vesselName}' decoupler pid={choice.DecouplerPid} " +
                 $"part='{choice.DecouplerPartName}' module={choice.Module.ModuleName} " +
                 $"node={choice.Module.ExplosiveNodeId} omni={(choice.Module.IsOmni ? "T" : "F")} " +
                 $"child pid={childPid} parent pid={choice.ParentPid} " +
                 $"reason={GhostDecoupleBurst.ReasonWord(choice.Reason)}{fire} ut={ut} " +
-                (fx != null ? "burst=played" : $"burst=none ({failure})"));
+                (fx != null ? "burst=played" : $"burst=none ({failure})") + (flash ? " flash=lit" : ""));
         }
 
         // Unity's frame clock, kept out of the method a headless test enters.

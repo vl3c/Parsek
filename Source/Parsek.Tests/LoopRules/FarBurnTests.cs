@@ -18,6 +18,8 @@ namespace Parsek.Tests.LoopRules
         private const string PastEveToMoho = "kerbin-past-eve-burn-moho", PastEveToDuna = "kerbin-past-eve-burn-duna";
         // Some 12 years after these flights end: later than the launches the tests ask of 1.0.6.
         private const double LaterUT = 1.4e8;
+        // While the second launch by the rules of 1.0.6 of the loop PastEveToMoho is under way.
+        private const double InTheSecondOldRunUT = 1.3e8;
         private readonly LoopWorld world;
         private readonly List<string> log = new List<string>();
 
@@ -82,12 +84,13 @@ namespace Parsek.Tests.LoopRules
                 .Select(e => (e.ut, e.partPersistentId)));
         }
 
-        // A loop with the burn whose second launch, by the rules of 1.0.6, is under way as the save loads.
-        private LoopFlight LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT)
+        // A loop with the burn whose last launch by the rules of 1.0.6, the first or the one asked for, is under way as the save loads.
+        // To search for a launch takes 1 to 3 s, so each test asks for few.
+        private LoopFlight LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT, int launches = 1)
         {
             LoopFlight l = Loop(PastEveToMoho, m => m.LoopRules107FromUT = LaterUT);
-            old = LaunchTable.First(l.Unit, 2);
-            loadUT = old[1].UT + 0.4 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT);
+            old = LaunchTable.First(l.Unit, launches);
+            loadUT = old[launches - 1].UT + 0.4 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT);
             Assert.True(loadUT < LaterUT);
             Assert.Contains(log, x => x.Contains("farBurn=") && x.Contains("asOf106Until="));
             l.Mission.LoopRules107FromUT = loadUT;
@@ -100,17 +103,17 @@ namespace Parsek.Tests.LoopRules
         public void ALoopThatRan_FinishesItsRun_OnEveryRebuild()
         {
             LoopFlight l = LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT);
-            List<LaunchTable.Launch> now = LaunchTable.First(l.Unit, 3);
-            Assert.Equal(old.Select(x => x.UT), now.Take(2).Select(x => x.UT));
+            List<LaunchTable.Launch> now = LaunchTable.First(l.Unit, 2);
+            Assert.Equal(old.Select(x => x.UT), now.Take(1).Select(x => x.UT));
             Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit, loadUT, out double leftUT, out double endUT));
-            Assert.Equal(old[1].UT, leftUT, 3);
-            Assert.True(now[2].UT >= endUT);
+            Assert.Equal(old[0].UT, leftUT, 3);
+            Assert.True(now[1].UT >= endUT);
 
             Assert.True(l.Unit.RelaunchSchedule.HandsOverItself);
             l.Build();
             Assert.True(l.Unit.RelaunchSchedule.HandsOverItself);
             Assert.Null(l.Unit.EarlierRun);
-            Assert.Equal(now.Select(x => x.UT), LaunchTable.First(l.Unit, 3).Select(x => x.UT));
+            Assert.Equal(now.Select(x => x.UT), LaunchTable.First(l.Unit, 2).Select(x => x.UT));
         }
 
         // catches: another load that changes a launch.
@@ -119,19 +122,37 @@ namespace Parsek.Tests.LoopRules
         {
             LoopFlight l = LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT);
             MissionLoopUnitBuilder.ForgetToursForTesting();
-            Assert.Equal(old.Select(x => x.UT), LaunchTable.First(l.Reload(loadUT + 60.0).Unit, 2).Select(x => x.UT));
+            Assert.Equal(old.Select(x => x.UT), LaunchTable.First(l.Reload(loadUT + 60.0).Unit, 1).Select(x => x.UT));
         }
 
         // catches: a launch after the update that still leaves the burn out; the check itself, which has to say of a launch
         // without the burn that it lacks it.
-        [Fact]
-        public void ALoopThatRan_MakesTheBurnFromItsNextLaunchOn()
+        [Theory]
+        [InlineData(1, 2)]
+        [InlineData(2, 0)]
+        public void ALoopThatRan_MakesTheBurnFromItsNextLaunchOn(int launchesBefore, int launchesAfter)
         {
-            LoopCheckReport report = LoopCheck.Run(LoopThatRan(out _, out _), 4);
-            Assert.Contains("is not made", ToldOf(report, 1));
+            LoopFlight l = LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT, launchesBefore);
+            LoopCheckReport report = LoopCheck.Run(l, launchesBefore + launchesAfter);
+            for (int launch = 0; launch < launchesBefore; launch++)
+                Assert.Equal(old[launch].UT, report.Launches.Single(x => x.Launch == launch + 1).LaunchUT, 3);
+            for (int launch = 1; launch <= launchesBefore; launch++)
+                Assert.Contains("is not made", ToldOf(report, launch));
+            for (int launch = launchesBefore + 1; launch <= launchesBefore + launchesAfter; launch++)
+                Assert.Equal("", ToldOf(report, launch));
+            if (launchesBefore == 2)
+                Assert.InRange(InTheSecondOldRunUT, old[1].UT, loadUT);
+        }
+
+        // The case above that goes on after two old launches, without the search for the old ones: the two together take over 10 s.
+        [Fact]
+        public void ALoopWithTwoRunsBehindIt_MakesTheBurnInTheThird()
+        {
+            LoopFlight l = Loop(PastEveToMoho, m => m.LoopRules107FromUT = InTheSecondOldRunUT).Reload(InTheSecondOldRunUT);
+            LoopCheckReport report = LoopCheck.Run(l, 3);
+            Assert.True(report.Launches.Single(x => x.Launch == 2).LaunchUT < InTheSecondOldRunUT);
             Assert.Contains("is not made", ToldOf(report, 2));
             Assert.Equal("", ToldOf(report, 3));
-            Assert.Equal("", ToldOf(report, 4));
         }
 
         // catches: old launches on a loop switched on today; a burn that changes no launch, on which the tests above say nothing.
@@ -238,9 +259,9 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(-1.0, pushes.z, 3);
         }
 
-        // catches: a supply route whose launches move at the update, though its deliveries are counted by them.
+        // catches: a launch from before the update on the new path; a supply route that never takes the landings of 1.0.7.
         [Fact]
-        public void ARoute_AndTheLaunchesOf106_LeaveTheBurnOut()
+        public void TheLaunchesOf106_FollowNoRuleOf107_AndARouteTakesItsLandings()
         {
             var loop = new Mission("m", "t", "Loop");
             Assert.True(LaunchSettings.For(loop).KeepsFarBurns);
@@ -248,8 +269,16 @@ namespace Parsek.Tests.LoopRules
             Assert.False(LaunchSettings.For(loop, default(UnitTiming).AsOf106()).LandsWithItsProbes);
             Assert.False(LaunchSettings.For(loop, default(UnitTiming).AsOf106()).KeepsFarBurns);
             loop.IsRouteOwned = true;
-            Assert.False(LaunchSettings.For(loop).KeepsFarBurns);
-            Assert.False(LaunchSettings.For(loop).LandsWithItsProbes);
+            foreach (double fromUT in new[] { 0.0, double.NaN })
+            {
+                // Without a date it is a route as 1.0.6 has it.
+                loop.LoopRules107FromUT = fromUT;
+                LaunchSettings route = LaunchSettings.For(loop);
+                Assert.All(new[] { route.KeepsFarBurns, route.TurnsPastMoons, route.LandsWithItsProbes, route.RidesPastMoons, route.MeetsMoonsBesideTheGround },
+                    on => Assert.Equal(!double.IsNaN(fromUT), on));
+            }
+            loop.LoopRules107FromUT = 0.0;
+            Assert.False(LaunchSettings.For(loop, default(UnitTiming).AsOf106()).LandsWithItsProbes);
         }
     }
 }

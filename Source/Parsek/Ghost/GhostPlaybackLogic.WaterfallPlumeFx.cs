@@ -53,14 +53,15 @@ namespace Parsek
 
         /// <summary>
         /// One frame of a ghost's Waterfall plumes, from the engine and thruster powers its part
-        /// events set. Runs last in the unsuppressed tail; a ghost without plumes pays one compare.
+        /// events set, at the recorded UT the caller drew it at (<c>state.drawnUT</c>). Runs last in the
+        /// unsuppressed tail; a ghost without plumes pays one compare.
         /// </summary>
         internal static void UpdateWaterfallPlumes(GhostPlaybackState state)
         {
             GhostWaterfallPlumes plumes = state?.waterfallPlumes;
             if (plumes == null) return;
             long start = Stopwatch.GetTimestamp();
-            var frame = new WaterfallPlumeFrame { distance = state.lastRenderDistance };
+            var frame = new WaterfallPlumeFrame { distance = state.lastRenderDistance, ut = state.drawnUT };
             ReadWaterfallPlumeClock(ref frame);
             if (plumes.usesAir && RefreshEngineAir(state))
             {
@@ -86,7 +87,7 @@ namespace Parsek
         }
 
         /// <summary>Takes a ghost's plumes off the screen for a suppressed frame. The next drawn
-        /// frame starts them at the engines' powers, with no ramp and no second ignition.</summary>
+        /// frame starts them at the engines' powers, with no ramp.</summary>
         internal static void HideWaterfallPlumes(GhostPlaybackState state)
         {
             GhostWaterfallPlumes plumes = state?.waterfallPlumes;

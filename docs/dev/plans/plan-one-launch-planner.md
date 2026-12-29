@@ -45,8 +45,10 @@ The rules of each situation, with their dates and what is still open, are in
   as-flown in a dropdown, we just optimize the as-flown mission" (20:45Z).
 - Fuel, cargo, holding a run and the announced launch belong to the route. A loop pays no fuel.
 - Loops and routes that already run take the new timing from their next launch (21:04Z, section 6
-  question 2): no old clock is kept for loops switched on before 1.0.6, nor a new key on routes to
-  tell old from new. A run already under way is finished as it was started.
+  question 2): no old clock is kept for loops switched on before 1.0.6. A run already under way is finished as it was
+  started. This said until 2026-12-28 that a route gets no new key either: its saved clock told old from new.
+  That holds while a rule moves the launches. A rule of 1.0.7 that changes the path alone (a landing past Ike)
+  leaves them where they are, so a route saves the same date as a loop, `loopRules107FromUT`.
 - The simulator shows today's game and the planned path of a route. A change of a looped mission
   that the simulator does not show is described to the owner in words before it is built (19:25Z).
 
@@ -240,7 +242,8 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
     2026-12-24 for all of them.
 12. A landing from a level orbit: within one lap, on the first pass over the landing place (owner,
     2026-12-23 23:15Z), instead of laps for up to 56 days at Moho. Tilted orbits: see the rules file. Built 2026-12-27 for a
-    looped flight that begins in the orbit (`Missions/MissionLoopUnitBuilder.FirstPassLanding.cs`). Open: the
+    looped flight that begins in the orbit (`Missions/MissionLoopUnitBuilder.FirstPassLanding.cs`), and 2026-12-28 for
+    a landing on another planet, loops and routes, also past a moon of it (`Missions/LevelOrbitLaps.cs`). Open: the
     waits before a landing between two stations of one body, rows of owner `S5Landing`.
 13. A flight that circled round the other planet before it went on to its moon waits there for the moon
     (owner, 2026-12-24 10:57 and 2026-12-23 20:36). Built 2026-12-24 for the moon alone

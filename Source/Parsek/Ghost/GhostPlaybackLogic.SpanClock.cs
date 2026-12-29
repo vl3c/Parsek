@@ -87,8 +87,9 @@ namespace Parsek
                 internal MemberWindow(double startUT, double endUT) : this(startUT, endUT, double.NaN, null) { }
 
                 internal MemberWindow(double startUT, double endUT, double recordedEndUT, string nextRecordingId,
-                    double seamFromUT = double.NaN, double seamUntilUT = double.NaN)
+                    double seamFromUT = double.NaN, double seamUntilUT = double.NaN, LoopStationApproachPlan stationTail = null)
                 {
+                    StationTail = stationTail;
                     StartUT = startUT;
                     EndUT = endUT;
                     RecordedEndUT = recordedEndUT;
@@ -98,10 +99,10 @@ namespace Parsek
                 }
 
                 internal MemberWindow Held(double seamFromUT, double seamUntilUT)
-                    => new MemberWindow(StartUT, EndUT, RecordedEndUT, NextRecordingId, seamFromUT, seamUntilUT);
+                    => new MemberWindow(StartUT, EndUT, RecordedEndUT, NextRecordingId, seamFromUT, seamUntilUT, StationTail);
 
                 internal MemberWindow BeginningAt(double startUT)
-                    => new MemberWindow(System.Math.Min(EndUT, System.Math.Max(StartUT, startUT)), EndUT, RecordedEndUT, NextRecordingId, SeamFromUT, SeamUntilUT);
+                    => new MemberWindow(System.Math.Min(EndUT, System.Math.Max(StartUT, startUT)), EndUT, RecordedEndUT, NextRecordingId, SeamFromUT, SeamUntilUT, StationTail);
 
                 internal double StartUT { get; }
                 internal double EndUT { get; }
@@ -112,6 +113,10 @@ namespace Parsek
 
                 /// <summary>The recording that takes over at the end of the tail, null when the flight ends there.</summary>
                 internal string NextRecordingId { get; }
+
+                /// <summary>The station of another mission that the tail is of; null for every ship of the flight. Its tail is
+                /// drawn only while the real one is gone (<see cref="IsStationTailHidden"/>).</summary>
+                internal LoopStationApproachPlan StationTail { get; }
 
                 /// <summary>The member's last sample and the first one of the recordings that take its ship over a moment
                 /// later (<see cref="SeamCarry"/>); NaN for a member that does not end at a seam.</summary>
@@ -245,6 +250,7 @@ namespace Parsek
                 PhaseAnchorUT = phaseAnchorUT;
                 OverlapCadenceSeconds = overlapCadenceSeconds;
                 this.memberWindows = memberWindows;
+                HasStationTails = HasStationTail(memberWindows);
                 RelaunchSchedule = relaunchSchedule;
                 ReaimPlan = reaimPlan;
                 ReaimSchedule = reaimSchedule;
@@ -314,6 +320,13 @@ namespace Parsek
                 StationApproach = stationApproach;
                 StationsAsRecorded = stationsAsRecorded;
                 OwnShips = ownShips;
+            }
+
+            private LoopUnit(in LoopUnit from, IReadOnlyDictionary<int, MemberWindow> memberWindows)
+            {
+                this = from;
+                this.memberWindows = memberWindows;
+                HasStationTails = HasStationTail(memberWindows);
             }
 
             private LoopUnit(in LoopUnit from, int rowsMovedBy)
@@ -448,6 +461,12 @@ namespace Parsek
                 Ships = ships;
                 CadenceSeconds = own.CadenceSeconds / ships.Count;
                 Launches = new ShipLaunches(ships, CadenceSeconds);
+                if (!double.IsNaN(ships.PhaseAnchorBeforeUT))
+                {
+                    // Its numbers run on over the hand-over (FlightShips): there is no earlier clock left to count on first.
+                    PhaseAnchorUT = ships.PhaseAnchorBeforeUT;
+                    EarlierRun = null;
+                }
             }
 
             /// <summary>The ships of the flight when this unit counts the launches of all of them
@@ -755,6 +774,27 @@ namespace Parsek
                 nextRecordingId = has ? w.NextRecordingId : null;
                 return has;
             }
+
+            private static bool HasStationTail(IReadOnlyDictionary<int, MemberWindow> windows)
+            {
+                if (windows != null)
+                    foreach (KeyValuePair<int, MemberWindow> of in windows)
+                        if (of.Value.StationTail != null)
+                            return true;
+                return false;
+            }
+
+            /// <summary>Whether some member is a station of another mission that is drawn past the end of its recording.</summary>
+            internal bool HasStationTails { get; }
+
+            /// <summary>The station whose tail <paramref name="committedIndex"/> plays at <paramref name="loopUT"/>, past the end
+            /// of its recording; null for every other member and moment. Pure.</summary>
+            internal LoopStationApproachPlan StationTailAt(int committedIndex, double loopUT)
+                => HasStationTails && memberWindows.TryGetValue(committedIndex, out MemberWindow w) && loopUT > w.RecordedEndUT
+                    ? w.StationTail : null;
+
+            /// <summary>This unit, on the same clock, with its members drawn at other times. Pure.</summary>
+            internal LoopUnit WithMemberWindows(IReadOnlyDictionary<int, MemberWindow> windows) => new LoopUnit(this, windows);
 
             /// <summary>Earliest member's committed-recording index (owns the span clock).</summary>
             internal int OwnerIndex { get; }
@@ -1211,7 +1251,7 @@ namespace Parsek
                 Dictionary<int, int> ownerByIndex,
                 Dictionary<string, int> ownerByMissionId = null,
                 ShipUnits ships = null)
-                : this(unitsByOwner, ownerByIndex, ownerByMissionId, null, false, ships, null)
+                : this(unitsByOwner, ownerByIndex, ownerByMissionId, null, false, ships, null, null)
             {
             }
 
@@ -1222,7 +1262,8 @@ namespace Parsek
                 IReadOnlyList<IPlaybackTrajectory> standaloneLoopSource,
                 bool drawsFallCopies,
                 ShipUnits ships,
-                BesideStationPaths besideStations)
+                BesideStationPaths besideStations,
+                Parsek.Reaim.PredictedWaysOut waysOut)
             {
                 Ships = ships;
                 this.unitsByOwner = unitsByOwner ?? new Dictionary<int, LoopUnit>();
@@ -1231,6 +1272,7 @@ namespace Parsek
                 this.standaloneLoopSource = standaloneLoopSource;
                 this.drawsFallCopies = drawsFallCopies;
                 BesideStations = besideStations;
+                WaysOut = waysOut;
             }
 
             /// <summary>The flights of this set with several ships under way at once, and the rows of the
@@ -1241,6 +1283,10 @@ namespace Parsek
             /// <summary>Where the map draws this set's ships beside a real station; null for a set made without
             /// a view of the live vessels.</summary>
             internal BesideStationPaths BesideStations { get; }
+
+            /// <summary>The orbits round the root this set's ships go on along behind their recordings; null for a set made without
+            /// the bodies of a tour.</summary>
+            internal Parsek.Reaim.PredictedWaysOut WaysOut { get; }
 
             /// <summary>True when <paramref name="index"/> is drawn now by the unit of another ship of the flight of
             /// <paramref name="unit"/>: one that parted from its ship, or the one that ship parted from. Pure.</summary>
@@ -1284,7 +1330,11 @@ namespace Parsek
 
             /// <summary>This set with <see cref="BesideStations"/>.</summary>
             internal LoopUnitSet WithBesideStations(BesideStationPaths paths)
-                => new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, paths);
+                => new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, paths, WaysOut);
+
+            /// <summary>This set with <see cref="WaysOut"/>.</summary>
+            internal LoopUnitSet WithWaysOut(Parsek.Reaim.PredictedWaysOut ways)
+                => new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations, ways);
 
             /// <summary>
             /// True in the flight scene's and the Tracking Station's sets: a member whose fall outlasts
@@ -1302,7 +1352,7 @@ namespace Parsek
             {
                 return drawsFallCopies || unitsByOwner.Count == 0
                     ? this
-                    : new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, true, Ships, BesideStations);
+                    : new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, true, Ships, BesideStations, WaysOut);
             }
 
             /// <summary>
@@ -1332,7 +1382,7 @@ namespace Parsek
                 if (standaloneView != null && ReferenceEquals(committed, standaloneViewSource))
                     return standaloneView;
                 standaloneViewSource = committed;
-                standaloneView = new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, committed, drawsFallCopies, Ships, BesideStations);
+                standaloneView = new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, committed, drawsFallCopies, Ships, BesideStations, WaysOut);
                 return standaloneView;
             }
 
@@ -1454,7 +1504,7 @@ namespace Parsek
                     timed.Add(kv.Key, run?.Unit ?? kv.Value);
                 }
                 timedViewRuns = runs;
-                timedView = new LoopUnitSet(timed, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations);
+                timedView = new LoopUnitSet(timed, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations, WaysOut);
                 return timedView;
             }
 
@@ -1539,7 +1589,7 @@ namespace Parsek
                     if (kept.ContainsKey(kv.Value))
                         keptOwnerByIndex.Add(kv.Key, kv.Value);
                 }
-                return new LoopUnitSet(kept, keptOwnerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations);
+                return new LoopUnitSet(kept, keptOwnerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations, WaysOut);
             }
 
             /// <summary>
@@ -4876,6 +4926,36 @@ namespace Parsek
                 liveUT = hi;
                 return true;
             }
+        }
+
+        /// <summary>When launch <paramref name="launch"/> of <paramref name="unit"/> plays recorded time
+        /// <paramref name="loopUT"/>, whether or not it is in the air now: its waits and cuts included, and 1:1 past the end of
+        /// the timing. False when it has no launch, or never plays that time. To 1 ms. Pure.</summary>
+        internal static bool TryResolveLiveUTOfLaunch(in LoopUnit unit, long launch, double loopUT, out double liveUT)
+        {
+            if (!TryComputeCycleSpanEndLiveUT(unit, launch, out liveUT))
+                return false;
+            if (loopUT >= unit.SpanEndUT)
+            {
+                liveUT += loopUT - unit.SpanEndUT;
+                return true;
+            }
+            double lo = unit.Launches.LaunchUT(launch), hi = liveUT;
+            using (ParsekLog.SuppressScope())
+            {
+                if (double.IsNaN(lo) || !(loopUT >= unit.SpanStartUT) || !(hi > lo))
+                    return false;
+                for (int i = 0; i < 80 && hi - lo > 1e-3; i++)
+                {
+                    double mid = lo + (hi - lo) * 0.5;
+                    if (ReachedLoopUT(unit, mid, loopUT, launch))
+                        hi = mid;
+                    else
+                        lo = mid;
+                }
+            }
+            liveUT = hi;
+            return true;
         }
 
         // The search predicate of TryResolveLiveUTAtLoopUT: monotone in live time inside one cycle

@@ -479,6 +479,9 @@ namespace Parsek
             // Other mods' own progress (a SCANsat map) back on its dates; never throws.
             ModProgressKeeper.Tick(currentUT, ReadUnityRealtimeSinceStartupCore());
 
+            // Where BonVoyage drives the unloaded ships; never throws.
+            BonVoyageBridge.Tick(ReadUnityRealtimeSinceStartupCore());
+
             // One static read per frame; the fallback runs only when an OnLoad commit left its
             // KSP patch to a load walk that did not run (ONLOAD-COMMIT-WALK-PATCHES-THE-FUTURE).
             if (LedgerOrchestrator.IsLoadCommitPatchOwed)
@@ -572,6 +575,15 @@ namespace Parsek
                 return;
             }
 
+            // The folder is put back and this memory is the rewatch's rewound world: stock's
+            // Game.Updated() alone reaches here, and the body writes recordings and sidecars.
+            if (RewatchHooks.CallRefusesSaves())
+            {
+                ParsekLog.InfoRateLimited("Rewatch", "scenario-save-refused",
+                    "Parsek's part of a save skipped state=Returning: the save folder is already put back", 5.0);
+                return;
+            }
+
             var sw = Stopwatch.StartNew();
             int recordingCount = 0;
             int dirtyCount = 0;
@@ -656,6 +668,10 @@ namespace Parsek
                 // (todo LOOP-REPLAY-REPLANTS-REMOVED-FLAG).
                 savePhase = "removed-replay-flags";
                 RemovedReplayFlags.SaveInto(node);
+
+                // What ships drove while unloaded, until a recording shows it (BonVoyage).
+                savePhase = "away-drives";
+                SaveAwayDrives(node);
 
                 // When unrecorded vessels left the world, so a later rewind never pays one twice
                 // (todo REWIND-RESTORED-WORLD-PHASE-3 part B).
@@ -1556,6 +1572,11 @@ namespace Parsek
             ctx.Phase = "removed-replay-flags-load";
             LoadRemovedReplayFlags(node, earlyLoadKind);
 
+            // What the ships of the loaded world drove while unloaded (LoadReconcilePolicy,
+            // AwayDrives), by the same rule.
+            ctx.Phase = "away-drives-load";
+            LoadAwayDrives(node, earlyLoadKind);
+
             // The rescues whose stranded vessel waits for a Space Center or Tracking Station
             // visit describe the world of the save that lists them (LoadReconcilePolicy,
             // RescueAcceptDeferrals).
@@ -1723,6 +1744,7 @@ namespace Parsek
             // A flag the player removed after the rewind save's UT stands in its world
             // again (or replay plants it at its moment).
             ReconcileRemovedReplayFlagsAtLoad(LoadKind.PlainRewind, rewindWorldUT);
+            ReconcileAwayDrivesAtLoad(LoadKind.PlainRewind, rewindWorldUT);
             // The rewind save's stock state predates every later stock-held stamp.
             ForgetStockHeldVesselsAfterTimeTravel(LoadKind.PlainRewind, rewindWorldUT);
 
@@ -1920,6 +1942,8 @@ namespace Parsek
                 ResolveRowsHeldByLoadedState(refinedLoadKind, revertKind, node));
             // The same load forgets the player's flag removals after the loaded UT.
             ReconcileRemovedReplayFlagsAtLoad(refinedLoadKind, loadedWorldUT);
+            // And what unloaded ships drove after it.
+            ReconcileAwayDrivesAtLoad(refinedLoadKind, loadedWorldUT);
             // A stock revert forgets the unrecorded departures of the reverted flight.
             ReconcileUnrecordedDeparturesAtLoad(refinedLoadKind, loadedWorldUT, revertKind);
             // And it forgets every vessel stock held after the loaded UT (a predicted

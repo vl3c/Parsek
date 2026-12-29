@@ -7,6 +7,7 @@ namespace Parsek
 {
     // RealChute parts (RealChuteModule, no ModuleParachute): one canopy info per canopy, built
     // from the part config and the snapshot's module nodes with no RealChute assembly reference.
+    // Ferram's chutes (RealChuteFAR) build the same way, one canopy from the prefab's module.
     internal static partial class GhostVisualBuilder
     {
         /// <summary>
@@ -23,9 +24,12 @@ namespace Parsek
         {
             if (prefab == null || prefab.FindModuleImplementing<ModuleParachute>() != null)
                 return null;
-            if (PartStatePoller.FindRealChuteModule(prefab) == null)
+            PartModule chute = PartStatePoller.FindRealChuteModule(prefab);
+            if (chute == null)
                 return null;
-            RealChuteGhostSpec spec = RealChuteGhostSpecReader.Read(prefab.partInfo?.partConfig, partNode);
+            RealChuteGhostSpec spec = FerramChuteRead.IsModuleType(chute.GetType())
+                ? RealChuteGhostSpecReader.ReadFerram(chute)
+                : RealChuteGhostSpecReader.Read(prefab.partInfo?.partConfig, partNode);
             if (spec == null || spec.canopies.Count == 0)
                 return null;
 

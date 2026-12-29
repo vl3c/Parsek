@@ -160,6 +160,11 @@ namespace Parsek
         // See MapRenderTrace.ResolveWindowTransitionExempt.
         private readonly Dictionary<uint, MapRenderTrace.LineToggleVerdict> lastLineToggleVerdict =
             new Dictionary<uint, MapRenderTrace.LineToggleVerdict>();
+        // The clock at the last toggle, for a line that went dark for a TracedPath leg; NaN for any other toggle.
+        // Stamped at every toggle like the verdict. See MapRenderTrace.ResolveTracedPathReturnExempt.
+        private readonly Dictionary<uint, double> lastTracedPathDarkUT = new Dictionary<uint, double>();
+        // The last frame the map was open on.
+        private int lastMapOpenFrame = -1;
         // Pids whose CURRENT proto-orbit-line DARK WINDOW has had at least one frame that NOTHING
         // covered - the line read inactive and the trajectory polyline painted no line at all for that
         // recording. Membership is the blink predicate's dark-vs-not discriminator: a window that never
@@ -312,6 +317,7 @@ namespace Parsek
             lastLineToggleFrame.Clear();
             lastLineToggleBody.Clear();
             lastLineToggleVerdict.Clear();
+            lastTracedPathDarkUT.Clear();
             lineOffWindowUncovered.Clear();
             prevSampleUT.Clear();
             prevSampleFrame.Clear();
@@ -352,6 +358,9 @@ namespace Parsek
             int ghostCount = pids != null ? pids.Count : 0;
 
             int frame = Time.frameCount;
+            // Before the ghosts are read, so that this frame counts too.
+            if (MapView.MapIsEnabled)
+                lastMapOpenFrame = frame;
             double currentUT = CurrentUT();
             // Routed through the MapRenderTrace seam so the floating-origin
             // suppression frame honours FloatingOriginFrameOverrideForTesting.
@@ -413,6 +422,7 @@ namespace Parsek
                     lastLineToggleFrame.Remove(gone);
                     lastLineToggleBody.Remove(gone);
                     lastLineToggleVerdict.Remove(gone);
+                    lastTracedPathDarkUT.Remove(gone);
                     lineOffWindowUncovered.Remove(gone);
                     placedMotion.Remove(gone);
                 }
@@ -914,6 +924,12 @@ namespace Parsek
                     // offWindowCovered accounting asks, asked here on the dark edge.
                     polylineCovered: polylinePainted || polylineOwns,
                     mapWasOpen: mapWasOpen);
+                // The lit edge of the same handoff, for a leg the clock passed between two frames.
+                bool tracedPathReturnExempt = hasLastToggle
+                    && lastTracedPathDarkUT.TryGetValue(pid, out double darkUT)
+                    && MapRenderTrace.ResolveTracedPathReturnExempt(
+                        currentToggleVerdict, darkUT, lineIntent.LitFromUT,
+                        mapClosedSinceDark: lastMapOpenFrame < lastToggle);
                 if (MapRenderTrace.IsLineBlink(
                         toggled: true,
                         hasLastToggleFrame: hasLastToggle,
@@ -922,7 +938,8 @@ namespace Parsek
                         bodyChanged: toggleCrossedBody,
                         offWindowCovered: offWindowCovered,
                         windowTransitionExempt: windowTransitionExempt,
-                        tracedPathHandoffExempt: tracedPathHandoffExempt))
+                        tracedPathHandoffExempt: tracedPathHandoffExempt,
+                        tracedPathReturnExempt: tracedPathReturnExempt))
                 {
                     // The three coverage fields ride the line so a collected log states WHICH shape
                     // raised. READ THEM WITH lineActive/prevActive: on the RE-ACTIVATION edge
@@ -958,7 +975,7 @@ namespace Parsek
                             + "windowTransitionExempt={8} bodyChanged={9} toggleVerdict={10} "
                             + "priorToggleVerdict={11} intentReason={12} "
                             + "tracedPathHandoffExempt={13} intentHandoff={14} publishSurfaceRan={15} "
-                            + "mapWasOpen={16}",
+                            + "mapWasOpen={16} tracedPathReturnExempt={17}",
                             lineActive, prevLineActive, lastToggle, frame - lastToggle, bodyName,
                             offWindowCovered, polylinePainted, polylineOwns,
                             windowTransitionExempt, toggleCrossedBody,
@@ -974,10 +991,10 @@ namespace Parsek
                             hasFreshLineIntent
                                 ? lineIntent.Handoff.ToString()
                                 : "(no-fresh-intent)",
-                            publishSurfaceRan, mapWasOpen),
+                            publishSurfaceRan, mapWasOpen, tracedPathReturnExempt),
                         recId);
                 }
-                else if ((offWindowCovered || windowTransitionExempt || tracedPathHandoffExempt)
+                else if ((offWindowCovered || windowTransitionExempt || tracedPathHandoffExempt || tracedPathReturnExempt)
                          && hasLastToggle
                          && frame - lastToggle >= 0 && frame - lastToggle <= MapRenderTrace.LineBlinkFrameWindow)
                 {
@@ -1007,7 +1024,7 @@ namespace Parsek
                             + "windowTransitionExempt={8} bodyChanged={9} toggleVerdict={10} "
                             + "priorToggleVerdict={11} intentReason={12} "
                             + "tracedPathHandoffExempt={13} intentHandoff={14} publishSurfaceRan={15} "
-                            + "mapWasOpen={16}",
+                            + "mapWasOpen={16} tracedPathReturnExempt={17}",
                             lineActive, prevLineActive, lastToggle, frame - lastToggle, bodyName,
                             offWindowCovered, polylinePainted, polylineOwns,
                             windowTransitionExempt, toggleCrossedBody,
@@ -1017,7 +1034,7 @@ namespace Parsek
                             hasFreshLineIntent
                                 ? lineIntent.Handoff.ToString()
                                 : "(no-fresh-intent)",
-                            publishSurfaceRan, mapWasOpen),
+                            publishSurfaceRan, mapWasOpen, tracedPathReturnExempt),
                         recId);
                 }
                 lastLineToggleFrame[pid] = frame;
@@ -1026,6 +1043,8 @@ namespace Parsek
                 // pair, from whichever edge it is caught - can read it. Written unconditionally
                 // (including Other) so a stale verdict can never outlive its pair.
                 lastLineToggleVerdict[pid] = currentToggleVerdict;
+                lastTracedPathDarkUT[pid] = MapRenderTrace.TracedPathDarkUT(
+                    lineActive == "False", hasFreshLineIntent, lineIntent, currentUT);
             }
 
             // --- Tier-A FirstPosition (probe-derived MVP variant) ---
@@ -1205,7 +1224,7 @@ namespace Parsek
                             justReset: justReset,
                             bodyChanged: bodyChanged,
                             suppressionLifted: iconRevealed)
-                        && !frameRegimeChanged && !MapRenderTrace.IsJumpStepInTurningFrame(framePair, frame, timeJumpFrame)
+                        && !frameRegimeChanged && !MapRenderTrace.IsJumpStepInTurningFrame(framePair, frame, timeJumpFrame, stepSpansTimeJump)
                         // Skip a HIDDEN icon: its proto position may still jump (stock propagates a
                         // phantom orbit) but it is not DRAWN, so it is not a visible teleport - only flag
                         // teleports the user can actually see (matches the icon-off-orbit guard).
@@ -1335,7 +1354,7 @@ namespace Parsek
                     bool offOrbitAngle = MapRenderTrace.IsIconOffOrbit(
                         angleIconVsOrbitEff, MapRenderTrace.IconOffOrbitMinAngleDeg);
                     bool timeJumpSettling = offOrbitAngle
-                        && MapRenderTrace.IsTimeJumpSettleFrame(frame, MapRenderTrace.LastTimeJumpFrame());
+                        && MapRenderTrace.IsSettlingAfterLastTimeJump(frame, currentUT);
                     if (timeJumpSettling)
                     {
                         ParsekLog.VerboseRateLimited("MapRenderTrace", "icon-off-orbit-timejump-settle",
@@ -1641,7 +1660,7 @@ namespace Parsek
                 step, dPos, deltaUT, previous.HistorySpeed, escape, conicMaxSpeed,
                 previous.SampleUT, sampleUTNow, frame, foShiftFrame, justReset, iconSuppressedNow,
                 suppressionLifted, bodyChanged,
-                MapRenderTrace.IsTimeJumpSettleFrame(frame, MapRenderTrace.LastTimeJumpFrame()));
+                MapRenderTrace.IsSettlingAfterLastTimeJump(frame, currentUT));
             if (verdict.Jump && PassesJumpRateLimit(pid, realtime))
             {
                 MapRenderTrace.EmitAnomaly(
@@ -1688,8 +1707,8 @@ namespace Parsek
             if (hasPose)
                 misplaced = (worldPos - (placement.Body.position + placement.BodyRelative)).magnitude;
             double tolerance = MapRenderTrace.PlacedIconPoseToleranceMeters(worldPos.magnitude);
-            bool timeJumpSettling = MapRenderTrace.IsTimeJumpSettleFrame(
-                frame, MapRenderTrace.LastTimeJumpFrame());
+            // The jump's mixed frames last until its first fixed update.
+            bool timeJumpSettling = MapRenderTrace.IsSettlingAfterLastTimeJump(frame, currentUT);
             if (!MapRenderTrace.IsPlacedIconOffPose(
                     hasPose, misplaced, tolerance, frame, foShiftFrame, timeJumpSettling)
                 || !PassesOffOrbitRateLimit(pid, realtime))
@@ -2972,8 +2991,8 @@ namespace Parsek
         internal const string SkipOrbitChangesBeforeSeam = "orbit-changes-before-seam";
 
         /// <summary>
-        /// The recorded legs as the map draws them: pieces of one coast joined under the first piece's
-        /// epoch (<see cref="TrajectoryMath.CoalesceSameOrbitFragments"/>, what <c>ChainAssembler</c>
+        /// The recorded legs as the map draws them: pieces of one coast joined on the orbit
+        /// flown longest (<see cref="TrajectoryMath.CoalesceSameOrbitFragments"/>, what <c>ChainAssembler</c>
         /// feeds the drive). Compared piece by piece, a ghost on a later piece reads as drawn on
         /// another leg. Read-only, like the list it wraps.
         /// </summary>

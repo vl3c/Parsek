@@ -87,6 +87,20 @@ namespace Parsek.Patches
             if (ghost) return PressPath.LeaveToMod;
             return reFlyRefused ? PressPath.RefuseReFly : PressPath.FlightGates;
         }
+
+        /// <summary><see cref="Decide"/> over the live game. <paramref name="reFlyPath"/> names
+        /// the button to the Re-Fly gate (<see cref="HaystackGo"/> asks too).</summary>
+        internal static PressPath DecideLive(Vessel target, string reFlyPath, bool log = true)
+        {
+            bool live = target != null;
+            uint pid = live ? target.persistentId : 0u;
+            string visit = RewatchMapFocusGate.VisitTreeId();
+            bool missionGhost = live && visit != null
+                && RewatchMapFocusGate.ClassifyVessel(visit, target) == RewatchMapFocusKind.MissionGhost;
+            bool ghost = live && GhostMapPresence.IsGhostOrDroneVessel(pid);
+            bool reFlyRefused = live && visit == null && !ghost && ReFlySwitchGate.IsRefused(pid, reFlyPath, log);
+            return Decide(live, visit != null, missionGhost, ghost, reFlyRefused);
+        }
     }
 
     /// <summary>
@@ -99,6 +113,9 @@ namespace Parsek.Patches
     {
         private static readonly Type Core = AccessTools.TypeByName(KerbalEngineerSwitch.CoreTypeName);
         private static readonly KerbalEngineerSwitch Request = new KerbalEngineerSwitch(Core);
+
+        /// <summary>The mod's next <c>Update</c> switches ships.</summary>
+        internal static bool IsRequestPending => Request.CanRead && Request.IsPending;
 
         static bool Prepare(MethodBase original)
         {
@@ -124,17 +141,9 @@ namespace Parsek.Patches
             if (!HighLogic.LoadedSceneIsFlight) return;
 
             Vessel target = Request.Target;
-            bool live = target != null;
-            uint pid = live ? target.persistentId : 0u;
-            string visit = RewatchMapFocusGate.VisitTreeId();
-            bool missionGhost = live && visit != null
-                && RewatchMapFocusGate.ClassifyVessel(visit, target) == RewatchMapFocusKind.MissionGhost;
-            bool ghost = live && GhostMapPresence.IsGhostOrDroneVessel(pid);
-            bool reFlyRefused = live && visit == null && !ghost
-                && ReFlySwitchGate.IsRefused(pid, ReFlySwitchGate.PathKerbalEngineer);
-
+            uint pid = target != null ? target.persistentId : 0u;
             KerbalEngineerSwitch.PressPath route =
-                KerbalEngineerSwitch.Decide(live, visit != null, missionGhost, ghost, reFlyRefused);
+                KerbalEngineerSwitch.DecideLive(target, ReFlySwitchGate.PathKerbalEngineer);
             bool modSwitches = route == KerbalEngineerSwitch.PressPath.LeaveToMod;
             try
             {

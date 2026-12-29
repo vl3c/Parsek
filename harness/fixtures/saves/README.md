@@ -16,7 +16,7 @@ Each fixture is `persistent.sfs` + `persistent.loadmeta` + `AddOns/DistantObject
 (the derived-by-construction fixtures `coalescer-pad`, `career-earned-ksc`,
 `mun-escape-probe-stack`, `graze-high-probe-stack`, `graze-low-probe-stack`,
 `minmus-crossing-stack`, `mun-fall-target-stack`, `root-autostrut-stack`,
-`satellite-carrier-lko`, `docked-pair-one-key-lko`, `eva2-lko-descent`, `gs1-armed-chute-drop` and `gs1-low-chute-drop` carry no
+`satellite-carrier-lko`, `docked-pair-one-key-lko`, `eva2-lko-descent`, `eva2-lko-spectrometer`, `gs1-armed-chute-drop` and `gs1-low-chute-drop` carry no
 `AddOns/`; nothing in the harness reads it).
 No craft in flight, no active/offered contracts, no completed milestones, no unlocked
 tech beyond the mode default `start` node, all facilities at level 0, no Parsek footprint
@@ -861,6 +861,23 @@ empty inventory. Built and drift-gated by `harness/tools/build_eva2_lko_descent.
 and `harness/lib/test_eva2_lko_descent.py`; no `AddOns/`. Host of
 `EVA-25-cut-keeps-removed-part-off`.
 
+## frozen-crew-lko (GAME Mode = SANDBOX, 1 VESSEL, derived from eva2-lko-crewed)
+
+`FRZ Sleeper Ship` (pid 2710601000, active) on the source's 93 x 106 km orbit and clock: its Mk1-3 pod with
+20,000 charge, a DeepFreeze `CRY-1300Freezer` and a USI Life Support `USILS.CryoTank250` under it. Bob sits in
+the pod, Jebediah and Valentina in the freezer, Bill in the cryo tank, all awake. Opens only on an install
+with both mods (`modded-cryo`). Built and drift-gated by `harness/tools/build_frozen_crew_lko.py` (`--check`)
+and `harness/lib/test_frozen_crew_lko.py`; no `AddOns/`. Host of `FRZ-1-frozen-crew-across-rewind`.
+
+## eva2-lko-spectrometer (GAME Mode = SANDBOX, derived from eva2-lko-crewed)
+
+The source byte for byte, except its `Title` and the crewless `Kerbal X Probe` (pid 2614652043),
+which gains a 14th part: Station Science's Spectrometron (`StnSciSpectro`) on the free top node of its
+root decoupler, saved while its lights come on (`animTime = 0`, `animSpeed = 0.1`: lit 10 s after the
+ship loads, then switched off by the mod). It needs the mod, so it flies on `modded-parts`. Built and
+drift-gated by `harness/tools/build_eva2_lko_spectrometer.py` (`--check`) and
+`harness/lib/test_eva2_lko_spectrometer.py`; no `AddOns/`. Host of `PP-108-lab-lights-visit-discarded`.
+
 ## kerbin-splashdown-pod-in-air / kerbin-splashdown-pod-suborbital (GAME Mode = SANDBOX, derived from kerbin-splashdown-recorded)
 
 `kerbin-splashdown-recorded` byte for byte (every recording sidecar, the ParsekScenario node with the looped Kerbal X tree, `AddOns/`), except the save clock and the B4 capsule (`#autoLOC_501232`, mk1-3pod with Jebediah, parachute CUT). The clock (FLIGHTSTATE `UT`, the loadmeta `UT`, the capsule's `lastUT` and ORBIT `EPH`) moves to UT 21560, 24 s before the looped mission's anchor 21583.965183089826, so a `MissionConfig loop=true` sent first keeps that anchor and the chain members play with no `StartLoopPlayback` jump. `-pod-in-air`: the capsule lifted to 25 km straight above its landing spot at rest relative to the air (`sit = FLYING`; LAN turned with Kerbin so the apoapsis stays over the spot). `-pod-suborbital`: the capsule on an equatorial prograde arc, periapsis 60 km, apoapsis 106.4 km, through 71 km (h_safe) at UT 22490, its periapsis on the far side of Kerbin from the coast ghost (`sit = SUB_ORBITAL`, `lat` / `lon` / `alt` its place at UT 21560). Built and drift-gated by `harness/tools/build_far_watch_pod_fixtures.py` (`--check`) and `harness/lib/test_far_watch_pod_fixtures.py`, which re-derives the timeline and the ghost separation from the committed elements and the recording's points. Hosts of `FW-3-far-watch-refused-in-air` and `FW-4-far-watch-forced-return`.
@@ -1003,6 +1020,17 @@ False` override is not persistent, so the first save after it (the rewind point,
 snapshot) would bring the power back (decompiled, KSP 1.12.5; the builder header has the
 detail). Host of `MINE-11b-rover-ec-starved`. Built and drift-gated by
 `harness/tools/build_miner_rover_variants.py` (`--check`) and
+`harness/lib/test_miner_rover_variants.py`.
+
+## miner-rover-autopilot (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from miner-rover-landed)
+
+`miner-rover-landed` with one part appended to the miner: `BonVoyageModule`, the autopilot part of
+the mod BonVoyage, surface-attached on top of the FL-T200 (index 7) between the RTGs, without a
+drive order. Its PART block is the first RTG's with re-derived identities (seed
+`miner-rover-autopilot/part/v1`), the part cfg's mass and the mod's part module in place of the
+generator. Every other line of the miner, the `Observer Probe` and `loadmeta` are the base's. Only
+`modded-background` can load the rover. Host of `PP-131-bonvoyage-drive-while-away`. Built and
+drift-gated by `harness/tools/build_miner_rover_variants.py` (`--check`) and
 `harness/lib/test_miner_rover_variants.py`.
 
 ## gloops-airshow-hard (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid, derived from gloops-airshow)

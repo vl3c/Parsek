@@ -14,19 +14,30 @@ namespace Parsek
     /// click from staging. The intent is armed at the click instead, by
     /// <see cref="Patches.DockingNodeUndockIntentPatch"/> (a Prefix on <c>Undock()</c>); a
     /// staged port never arms it and keeps reading as a decouple.</para>
+    ///
+    /// <para>The ends of IR ConnectionSystem let go at the END of the frame of the click
+    /// (<c>DockingHelper.ExecuteUndockVessels</c>), so their note holds for
+    /// <see cref="EndOfFrameWindowSeconds"/> (<see cref="Patches.DockingHelperUndockPatch"/>).</para>
     /// </summary>
     internal static class DockingPortSeparation
     {
         private static uint armedPortPartPid;
         private static uint armedOtherPartPid;
         private static double armedUT = double.NaN;
+        private static double armedWindowSeconds;
+
+        /// <summary>Game time that can pass between a call and the end of its frame: several physics
+        /// steps of a slow frame, at physics warp too.</summary>
+        internal const double EndOfFrameWindowSeconds = 0.5;
 
         /// <summary>Arms the note for the port part and the part on its docking node.</summary>
-        internal static void ArmPreAttachedUndock(uint portPartPid, uint otherPartPid, double ut)
+        internal static void ArmPreAttachedUndock(
+            uint portPartPid, uint otherPartPid, double ut, double windowSeconds = 0.0)
         {
             armedPortPartPid = portPartPid;
             armedOtherPartPid = otherPartPid;
             armedUT = ut;
+            armedWindowSeconds = windowSeconds;
             ParsekLog.Verbose("DockUndockIntent",
                 $"Armed pre-attached Undock intent: portPid={portPartPid} otherPid={otherPartPid} " +
                 $"ut={ut.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)}");
@@ -35,17 +46,21 @@ namespace Parsek
         /// <summary>
         /// Pure decision: an <c>onPartDeCouple</c> part is a clicked pre-attached Undock when
         /// the note is armed at the same UT (Undock and its Part.decouple run synchronously in
-        /// one call) and the decoupling part is the port or the part on its docking node.
+        /// one call; <paramref name="windowSeconds"/> later at most where they do not) and the
+        /// decoupling part is the port or the part on its docking node.
         /// </summary>
         internal static bool MatchesPreAttachedUndock(
             uint armedPortPid, uint armedOtherPid, double armedAtUT,
-            uint decoupledPartPid, double ut)
+            uint decoupledPartPid, double ut, double windowSeconds = 0.0)
         {
             if (armedPortPid == 0 || decoupledPartPid == 0) return false;
-            if (armedAtUT != ut) return false;
+            if (!IsWithinWindow(armedAtUT, ut, windowSeconds)) return false;
             return decoupledPartPid == armedPortPid
                 || (armedOtherPid != 0 && decoupledPartPid == armedOtherPid);
         }
+
+        private static bool IsWithinWindow(double armedAtUT, double ut, double windowSeconds)
+            => armedAtUT == ut || (ut > armedAtUT && ut - armedAtUT <= windowSeconds);
 
         /// <summary>
         /// Consumes the note when <paramref name="decoupledPartPid"/> matches it. Returns true
@@ -55,9 +70,9 @@ namespace Parsek
         internal static bool TryConsumePreAttachedUndock(uint decoupledPartPid, double ut, string consumer)
         {
             if (armedPortPartPid == 0) return false;
-            bool sameUT = armedUT == ut;
+            bool sameUT = IsWithinWindow(armedUT, ut, armedWindowSeconds);
             bool match = MatchesPreAttachedUndock(
-                armedPortPartPid, armedOtherPartPid, armedUT, decoupledPartPid, ut);
+                armedPortPartPid, armedOtherPartPid, armedUT, decoupledPartPid, ut, armedWindowSeconds);
             ParsekLog.Verbose("DockUndockIntent",
                 $"{consumer}: decouple pid={decoupledPartPid} vs armed portPid={armedPortPartPid} " +
                 $"otherPid={armedOtherPartPid} sameUT={(sameUT ? "true" : "false")} " +
@@ -72,6 +87,7 @@ namespace Parsek
             armedPortPartPid = 0;
             armedOtherPartPid = 0;
             armedUT = double.NaN;
+            armedWindowSeconds = 0.0;
         }
     }
 }

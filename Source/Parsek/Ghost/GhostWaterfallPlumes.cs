@@ -60,8 +60,6 @@ namespace Parsek
         public int rcsModuleIndex = -1;
         /// <summary>Pushed: what the engine's own module last set.</summary>
         public float pushed;
-        public bool eventReady;
-        public float eventTime;
         public float speedX;
         public float speedY;
         public float seed;
@@ -100,6 +98,8 @@ namespace Parsek
     {
         public float deltaTime;
         public float now;
+        /// <summary>The recorded UT the ghost is drawn at; an ignition or flameout curve reads it.</summary>
+        public double ut;
         public float air;
         public float mach;
         /// <summary>Metres from the render camera; NaN unknown (drawn as near).</summary>
@@ -123,6 +123,11 @@ namespace Parsek
         /// <summary>The engines that burn in pulses, which set the plumes' custom controllers.</summary>
         public List<GhostPulseEngine> pulses = new List<GhostPulseEngine>();
         public bool usesAir;
+        /// <summary>A plume plays an ignition or flameout curve, so the engines' start and stop times
+        /// are kept (<see cref="GhostPlaybackLogic.BindEngineEdges(GhostPlaybackState, IPlaybackTrajectory)"/>).</summary>
+        public bool usesEngineEvents;
+        /// <summary>The recording the ghost replays begins at a split.</summary>
+        public bool startsAtSplit;
         public bool hidden;
         public bool hdr;
         // The cost line: the work since the last one.
@@ -139,7 +144,12 @@ namespace Parsek
             if (sets == null || (sets.Count == 0 && !any)) return null;
             var plumes = new GhostWaterfallPlumes { sets = sets, hidden = true };
             if (any) plumes.pulses = pulses;
-            for (int i = 0; i < sets.Count; i++) plumes.usesAir |= sets[i].plan.usesAir;
+            for (int i = 0; i < sets.Count; i++)
+            {
+                plumes.usesAir |= sets[i].plan.usesAir;
+                for (int c = 0; c < sets[i].controllers.Length; c++)
+                    plumes.usesEngineEvents |= sets[i].controllers[c].plan.input == WaterfallPlumeInput.EngineEvent;
+            }
             return plumes;
         }
     }
@@ -216,7 +226,7 @@ namespace Parsek
                         controller.values[0] = controller.pushed;
                         break;
                     case WaterfallPlumeInput.EngineEvent:
-                        moved = UpdateEvent(controller, frame.deltaTime, snap);
+                        moved = UpdateEvent(controller, frame.ut);
                         break;
                     case WaterfallPlumeInput.Rcs:
                         moved = UpdateRcs(controller, frame.deltaTime, snap);
@@ -261,37 +271,15 @@ namespace Parsek
             return true;
         }
 
-        // EngineEventController.CheckStateChange: the curve plays from 0 when the state turns true
-        // and stops past eventDuration; it can play again once the state has been false. A ghost
-        // that comes into view with its engine already running does not play the ignition.
-        private static bool UpdateEvent(WaterfallPlumeController controller, float dt, bool snap)
+        // EngineEventController.CheckStateChange: the curve plays from 0 when the engine starts (or
+        // stops) and the controller goes back to the curve's first value past eventDuration. Read at the
+        // recorded seconds since that moment; an engine whose start the recording does not hold plays none.
+        private static bool UpdateEvent(WaterfallPlumeController controller, double ut)
         {
-            bool running = controller.engine != null && controller.engine.currentPower > 0f;
-            bool on = controller.plan.onIgnition ? running : !running;
-            float at = 0f;
-            if (snap)
-            {
-                controller.eventReady = !on;
-                controller.eventTime = 0f;
-            }
-            else if (on)
-            {
-                if (controller.eventReady)
-                {
-                    at = controller.eventTime;
-                    controller.eventTime += dt;
-                    if (controller.eventTime > controller.plan.eventDuration)
-                    {
-                        controller.eventReady = false;
-                        controller.eventTime = 0f;
-                    }
-                }
-            }
-            else
-            {
-                controller.eventReady = true;
-                controller.eventTime = 0f;
-            }
+            EngineGhostInfo engine = controller.engine;
+            double age = engine != null
+                ? engine.edge.SecondsSince(controller.plan.onIgnition, ut) : double.NaN;
+            float at = age >= 0.0 && age <= controller.plan.eventDuration ? (float)age : 0f;
             float value = WaterfallLightFxPlan.EvaluateCurve(controller.plan.curve, at);
             if (Math.Abs(value - controller.values[0]) < Epsilon) return false;
             controller.values[0] = value;
