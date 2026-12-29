@@ -6,8 +6,9 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// TIMEJUMP-CONVERTER-POLICY-DIFFERS-BY-JUMP-KIND (TA-6): one converter policy for both
-    /// Parsek jump kinds, loaded and unloaded vessels alike.
+    /// What a Parsek time jump is for drills, refineries and labs: working time for a ship that was
+    /// there before it, nothing for one put back in it or after it (owner rulings 2026-12-29 and
+    /// 2026-10-17, todo DESIGN-REVIEW-2026-12-23 item 2).
     /// </summary>
     [Collection("Sequential")]
     public class ConverterJumpPolicyTests : IDisposable
@@ -117,7 +118,7 @@ namespace Parsek.Tests
             isru.AddValue("lastUpdateTime", "1829.9");
 
             int shifted = ConverterJumpPolicy.ShiftSpawnSnapshotModules(
-                vessel, Spans(60.0, 5500.0), 5500.0,
+                vessel, Spans(60.0, 5500.0), 5500.0, 1829.9,
                 n => n == "ModuleResourceHarvester" || n == "ModuleResourceConverter",
                 out double maxRemoved);
 
@@ -142,159 +143,30 @@ namespace Parsek.Tests
             Assert.Equal(0, ConverterJumpPolicy.JumpedSpanCount);
         }
 
-        [Fact]
-        public void LoadedConverter_AtJumpStart_EndsAtJumpTarget()
-        {
-            var outcome = ConverterJumpPolicy.ComputeShiftedTimestamp(
-                oldTime: 1000.0, preJumpUT: 1000.0, postJumpUT: 51000.0, out double newTime);
-
-            Assert.Equal(ConverterJumpPolicy.ShiftOutcome.Shifted, outcome);
-            Assert.Equal(51000.0, newTime);
-        }
-
-        [Fact]
-        public void UnloadedConverter_KeepsTheCatchUpItOwedBeforeTheJump()
-        {
-            // An unloaded miner last ran at 400 (600 s owed before the jump); the jump adds
-            // 50000 s that must not be production time. After the jump it still owes 600 s.
-            var outcome = ConverterJumpPolicy.ComputeShiftedTimestamp(
-                oldTime: 400.0, preJumpUT: 1000.0, postJumpUT: 51000.0, out double newTime);
-
-            Assert.Equal(ConverterJumpPolicy.ShiftOutcome.Shifted, outcome);
-            Assert.Equal(50400.0, newTime);
-            Assert.Equal(600.0, 51000.0 - newTime);
-        }
-
-        [Fact]
-        public void TimestampAheadOfTheClock_IsClampedToThePostJumpUT()
-        {
-            var outcome = ConverterJumpPolicy.ComputeShiftedTimestamp(
-                oldTime: 1200.0, preJumpUT: 1000.0, postJumpUT: 2000.0, out double newTime);
-
-            Assert.Equal(ConverterJumpPolicy.ShiftOutcome.Shifted, outcome);
-            Assert.Equal(2000.0, newTime);
-        }
-
-        [Fact]
-        public void NeverRanSentinel_IsLeftAlone()
-        {
-            var outcome = ConverterJumpPolicy.ComputeShiftedTimestamp(
-                oldTime: 0.0, preJumpUT: 1000.0, postJumpUT: 2000.0, out double newTime);
-
-            Assert.Equal(ConverterJumpPolicy.ShiftOutcome.NeverRan, outcome);
-            Assert.Equal(0.0, newTime);
-        }
-
+        // A ship out of range last ran its drill at 400 and its recording ended at 1000 (600 s it still
+        // owed then). Put back by a jump 1000 -> 51000 it owes those 600 s and nothing of the jump;
+        // a jump inside the recording (500 -> 700) was working time for it.
         [Theory]
-        [InlineData(1000.0, 1000.0)]
-        [InlineData(1000.0, 900.0)]
-        public void NoForwardJump_ChangesNothing(double pre, double post)
+        [InlineData(1000.0, 51000.0, 1000.0, 600.0)]
+        [InlineData(900.0, 51000.0, 1000.0, 600.0)]
+        [InlineData(500.0, 700.0, 1000.0, 50600.0)]
+        public void SpawnSnapshot_KeepsWhatTheShipOwedWhenItsRecordingEnded(
+            double pre, double post, double recordedUntil, double owed)
         {
-            var outcome = ConverterJumpPolicy.ComputeShiftedTimestamp(
-                oldTime: 500.0, preJumpUT: pre, postJumpUT: post, out double newTime);
+            var vessel = new ConfigNode("VESSEL");
+            ConfigNode drill = vessel.AddNode("PART").AddNode("MODULE");
+            drill.AddValue("name", "ModuleResourceHarvester");
+            drill.AddValue("lastUpdateTime", "400");
 
-            Assert.Equal(ConverterJumpPolicy.ShiftOutcome.NoJump, outcome);
-            Assert.Equal(500.0, newTime);
-        }
+            ConverterJumpPolicy.ShiftSpawnSnapshotModules(
+                vessel, Spans(pre, post), 51000.0, recordedUntil, name => true, out _);
 
-        [Fact]
-        public void ModuleSnapshot_WritesTheShiftedValueBackInvariantly()
-        {
-            var values = new ConfigNode("MODULE");
-            values.AddValue("name", "ModuleResourceHarvester");
-            values.AddValue("lastUpdateTime", "400.25");
-
-            var outcome = ConverterJumpPolicy.ShiftModuleSnapshot(
-                values, 1000.0, 51000.0, out double oldTime, out double newTime);
-
-            Assert.Equal(ConverterJumpPolicy.ShiftOutcome.Shifted, outcome);
-            Assert.Equal(400.25, oldTime);
-            Assert.Equal(50400.25, newTime);
-            Assert.Equal("50400.25", values.GetValue("lastUpdateTime"));
-        }
-
-        [Fact]
-        public void ModuleSnapshot_WithoutATimestamp_IsReportedNotInvented()
-        {
-            var values = new ConfigNode("MODULE");
-            values.AddValue("name", "ModuleResourceConverter");
-
-            var outcome = ConverterJumpPolicy.ShiftModuleSnapshot(
-                values, 1000.0, 2000.0, out _, out _);
-
-            Assert.Equal(ConverterJumpPolicy.ShiftOutcome.NoValue, outcome);
-            Assert.False(values.HasValue("lastUpdateTime"));
-        }
-
-        [Fact]
-        public void UnloadedVessel_ShiftsOnlyConverterModules()
-        {
-            var drill = new ConfigNode("MODULE");
-            drill.AddValue("lastUpdateTime", "900");
-            var lab = new ConfigNode("MODULE");
-            lab.AddValue("lastUpdateTime", "950");
-            // A non-converter that happens to persist a field of the same name must be untouched.
-            var other = new ConfigNode("MODULE");
-            other.AddValue("lastUpdateTime", "800");
-            var neverRan = new ConfigNode("MODULE");
-            neverRan.AddValue("lastUpdateTime", "0");
-
-            var modules = new List<KeyValuePair<string, ConfigNode>>
-            {
-                new KeyValuePair<string, ConfigNode>("ModuleResourceHarvester", drill),
-                new KeyValuePair<string, ConfigNode>("ModuleScienceConverter", lab),
-                new KeyValuePair<string, ConfigNode>("SomeModdedTimer", other),
-                new KeyValuePair<string, ConfigNode>("ModuleResourceConverter", neverRan),
-            };
-            var converters = new HashSet<string>
-            {
-                "ModuleResourceHarvester", "ModuleScienceConverter", "ModuleResourceConverter"
-            };
-            var tally = new ConverterJumpPolicy.JumpTally();
-
-            ConverterJumpPolicy.ShiftUnloadedVesselModules(
-                modules, converters.Contains, 1000.0, 11000.0, ref tally);
-
-            Assert.Equal("10900", drill.GetValue("lastUpdateTime"));
-            Assert.Equal("10950", lab.GetValue("lastUpdateTime"));
-            Assert.Equal("800", other.GetValue("lastUpdateTime"));
-            Assert.Equal("0", neverRan.GetValue("lastUpdateTime"));
-            Assert.Equal(2, tally.UnloadedShifted);
-            Assert.Equal(0, tally.LoadedShifted);
-            Assert.Equal(1, tally.NeverRan);
+            Assert.Equal(owed, 51000.0 - double.Parse(drill.GetValue("lastUpdateTime"), ic), 6);
         }
 
         // Mods whose labs keep a clock of their own (todo NEOS-LAB-WORKS-THROUGH-A-JUMP).
 
         private static bool NoConverter(string name) => false;
-
-        [Theory]
-        [InlineData("MPL_Module")]
-        [InlineData("MSL_Module")]
-        [InlineData("MEP_Module")]
-        [InlineData("Kemini_Module")]
-        [InlineData("KEES_Lab")]
-        public void UnloadedOrbitalMaterialScienceLab_KeepsOnlyTheWorkItOwedBeforeTheJump(string moduleName)
-        {
-            var working = new ConfigNode("MODULE");
-            working.AddValue("last_active", "900.5");
-            var resting = new ConfigNode("MODULE");
-            resting.AddValue("last_active", "0");
-            var tally = new ConverterJumpPolicy.JumpTally();
-
-            ConverterJumpPolicy.ShiftUnloadedVesselModules(
-                new List<KeyValuePair<string, ConfigNode>>
-                {
-                    new KeyValuePair<string, ConfigNode>(moduleName, working),
-                    new KeyValuePair<string, ConfigNode>(moduleName, resting),
-                },
-                NoConverter, 1000.0, 51000.0, ref tally);
-
-            Assert.Equal("50900.5", working.GetValue("last_active"));
-            Assert.Equal("0", resting.GetValue("last_active"));
-            Assert.Equal(1, tally.UnloadedShifted);
-            Assert.Equal(1, tally.NeverRan);
-        }
 
         [Fact]
         public void SpawnSnapshot_OrbitalMaterialScienceLab_GetsNoWorkForTheJump()
@@ -309,7 +181,7 @@ namespace Parsek.Tests
             other.AddValue("last_active", "1829.9");
 
             int shifted = ConverterJumpPolicy.ShiftSpawnSnapshotModules(
-                vessel, Spans(60.0, 5500.0), 5500.0, NoConverter, out double maxRemoved);
+                vessel, Spans(60.0, 5500.0), 5500.0, 1829.9, NoConverter, out double maxRemoved);
 
             Assert.Equal(1, shifted);
             Assert.Equal(3670.1, maxRemoved, 6);
@@ -317,50 +189,76 @@ namespace Parsek.Tests
             Assert.Equal("1829.9", other.GetValue("last_active"));
         }
 
-        private class TextClockLab
+#pragma warning disable CS0649, CS0414, IDE0044, IDE0052
+        // The shape of NE_Science.Lab: the clock is text, the work owed a private field of the base.
+        private abstract class Lab
         {
             public string last_active = "0";
+            private double owed_time = 0;
+            internal double Owed => owed_time;
         }
 
-        private sealed class DerivedTextClockLab : TextClockLab
+        private sealed class MPL_Module : Lab { }
+        private sealed class MSL_Module : Lab { }
+        private sealed class MEP_Module : Lab { }
+        private sealed class Kemini_Module : Lab { }
+        private sealed class KEES_Lab : Lab { }
+        private sealed class SomeOtherLab : Lab { }
+        private sealed class WBIOmniConverter { public string last_active = "900"; }
+#pragma warning restore CS0649, CS0414, IDE0044, IDE0052
+
+        public static IEnumerable<object[]> LabModules()
         {
+            yield return new object[] { new MPL_Module() };
+            yield return new object[] { new MSL_Module() };
+            yield return new object[] { new MEP_Module() };
+            yield return new object[] { new Kemini_Module() };
+            yield return new object[] { new KEES_Lab() };
         }
 
-        private sealed class NumberClockLab
+        // catches: a loaded lab of this mod gets nothing for a jump, because it counts fixed updates.
+        [Theory]
+        [MemberData(nameof(LabModules))]
+        public void LoadedOrbitalMaterialScienceLab_AtWork_OwesTheJump(object module)
         {
-            public double cycleStart = 0.0;
+            var lab = (Lab)module;
+            lab.last_active = "900.5";
+
+            Assert.True(ConverterJumpPolicy.OweJumpToLoadedLab(lab, 50000.0));
+            Assert.True(ConverterJumpPolicy.OweJumpToLoadedLab(lab, 100.0));
+
+            Assert.Equal(50100.0, lab.Owed);
+            Assert.Equal("900.5", lab.last_active);
         }
 
         [Fact]
-        public void LoadedModClock_KeptAsTextOrAsANumber_IsShifted()
+        public void LoadedLab_RestingGarbledOrUnknown_OwesNothing()
         {
-            var text = new DerivedTextClockLab { last_active = "900.5" };
-            var number = new NumberClockLab { cycleStart = 900.5 };
+            var resting = new MPL_Module();
+            var garbled = new MPL_Module { last_active = "never" };
+            var other = new SomeOtherLab { last_active = "900.5" };
+            var working = new MPL_Module { last_active = "900.5" };
 
-            Assert.Equal(ConverterJumpPolicy.ShiftOutcome.Shifted, ConverterJumpPolicy.ShiftLoadedModClock(
-                text, "last_active", 1000.0, 51000.0, out double oldTime, out double newTime));
-            Assert.Equal(900.5, oldTime);
-            Assert.Equal(50900.5, newTime);
-            Assert.Equal("50900.5", text.last_active);
-            Assert.Equal(ConverterJumpPolicy.ShiftOutcome.Shifted, ConverterJumpPolicy.ShiftLoadedModClock(
-                number, "cycleStart", 1000.0, 51000.0, out _, out _));
-            Assert.Equal(50900.5, number.cycleStart);
+            Assert.False(ConverterJumpPolicy.OweJumpToLoadedLab(resting, 50000.0));
+            Assert.False(ConverterJumpPolicy.OweJumpToLoadedLab(garbled, 50000.0));
+            Assert.False(ConverterJumpPolicy.OweJumpToLoadedLab(other, 50000.0));
+            Assert.False(ConverterJumpPolicy.OweJumpToLoadedLab(working, 0.0));
+            Assert.False(ConverterJumpPolicy.OweJumpToLoadedLab(new WBIOmniConverter(), 50000.0));
+            Assert.False(ConverterJumpPolicy.OweJumpToLoadedLab(null, 50000.0));
+
+            Assert.Equal(0.0, resting.Owed + garbled.Owed + other.Owed + working.Owed);
         }
 
-        [Fact]
-        public void LoadedModClock_RestingUnreadableOrMissing_IsUntouched()
+        // catches: a ship that was in the world until now, taken out and set back as it was, losing
+        // the work of an earlier jump.
+        [Theory]
+        [InlineData("Recording/ChainTipStaleVessel.cs")]
+        [InlineData("Ghost/VesselGhoster.cs")]
+        public void AShipSetBackAsItWas_KeepsItsClocks(string file)
         {
-            var resting = new TextClockLab();
-            var garbled = new TextClockLab { last_active = "never" };
-
-            Assert.Equal(ConverterJumpPolicy.ShiftOutcome.NeverRan, ConverterJumpPolicy.ShiftLoadedModClock(
-                resting, "last_active", 1000.0, 2000.0, out _, out _));
-            Assert.Equal("0", resting.last_active);
-            Assert.Equal(ConverterJumpPolicy.ShiftOutcome.Unparseable, ConverterJumpPolicy.ShiftLoadedModClock(
-                garbled, "last_active", 1000.0, 2000.0, out _, out _));
-            Assert.Equal("never", garbled.last_active);
-            Assert.Equal(ConverterJumpPolicy.ShiftOutcome.NoValue, ConverterJumpPolicy.ShiftLoadedModClock(
-                resting, "cycleStart", 1000.0, 2000.0, out _, out _));
+            string code = SourceScanText.StripCSharpComments(
+                System.IO.File.ReadAllText(FindParsekSourceFile(file)));
+            Assert.Contains("stayedInWorld: true", code);
         }
 
         [Fact]
