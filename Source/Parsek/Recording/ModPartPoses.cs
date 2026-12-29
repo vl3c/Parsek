@@ -16,6 +16,18 @@ namespace Parsek
         Turn,
         /// <summary>From one named transform's place to another's.</summary>
         Slide,
+        /// <summary>A held clip, blended half and half with the clip of another pose of the row
+        /// (<see cref="ModPoseRow.partner"/>) over the same transforms.</summary>
+        ClipPair,
+        /// <summary>A KerBalloons balloon with its rope and cap. The target is <see cref="KerBalloonModule"/>'s
+        /// state, read from several flags; <see cref="ModPoseRow.targetField"/> names the main one.</summary>
+        Balloon,
+        /// <summary>Of several groups of objects only the one the target counts is shown.</summary>
+        Show,
+        /// <summary>The place on its texture that a label shows, by the text of the target.</summary>
+        Label,
+        /// <summary>A clip held at the target, 0 to 1, while the part's own deploy clip is out.</summary>
+        Clip,
     }
 
     /// <summary>
@@ -80,6 +92,8 @@ namespace Parsek
         internal double settleSeconds;
         /// <summary>The config bool of a module that sets this target by itself, from the speed.</summary>
         internal string automaticFlag;
+        /// <summary>The module always moves this pose by itself, never at the player's word.</summary>
+        internal bool automatic;
         /// <summary>The live bool of a module that moves nothing in this install.</summary>
         internal string offFlag;
 
@@ -88,6 +102,79 @@ namespace Parsek
         /// arguments, nothing moves), or it would start with 0 and take the first tick for a press.</summary>
         internal string unsetFlag, unsetGate;
         internal string[] unsetMethods;
+
+        /// <summary>ClipPair: the clip, and the place in the row of the pose it is blended with.</summary>
+        internal string clipName;
+        internal int partner;
+        /// <summary>ClipPair: the module holds the clip at (rest + target) / this many frames.</summary>
+        internal int clipFrames;
+        /// <summary>The member read live instead of <see cref="targetField"/>: where the pose stands now, for a
+        /// module that works out a new target every frame.</summary>
+        internal string liveField;
+        /// <summary>What the fields read at the pose's rest; the recorded target counts from it.</summary>
+        internal float restValue;
+        /// <summary>The bool, live and saved, without which the pose is at its rest whatever its fields say.</summary>
+        internal string onlyWhileFlag;
+        /// <summary>The live bool while which the pose is at its rest.</summary>
+        internal string busyFlag;
+        /// <summary>The saved text whose start says the module goes back to the saved target after a load;
+        /// with another text it starts from its rest.</summary>
+        internal string savedStateField, savedStateStart;
+        /// <summary>A pose that is read while it moves: a change of this much counts at once, a smaller one
+        /// once it stood for <see cref="settleSeconds"/>. 0 for a pose read as a target.</summary>
+        internal float step;
+        /// <summary>Target units per second on the way to the rest; 0 when it is the same as out.</summary>
+        internal float backRate;
+
+        /// <summary>Show: <see cref="transformField"/> lists one group, which a set target shows. Else each name
+        /// of the list is a group and the target counts them from 0; a target past the last shows none.</summary>
+        internal bool oneGroup;
+        /// <summary>Label: the config field whose value the part's label modules repeat.</summary>
+        internal string groupField;
+        /// <summary>Clip: the config field with the place the clip stands at until the part first deploys.</summary>
+        internal string foldedField;
+
+        /// <summary>A Show, Label or Clip: its target is a choice of the player's that is not a turn or a
+        /// slide of one transform.</summary>
+        internal bool IsChoice => kind >= ModPoseKind.Show;
+
+        /// <summary>Pure: this pose's target from its live or saved text; null when it says none.</summary>
+        internal float? ReadTarget(string raw)
+            => kind != ModPoseKind.Label ? ParseTarget(raw)
+                : string.IsNullOrEmpty(raw) ? (float?)null : TextCode(raw.Trim());
+
+        /// <summary>Pure: a target from its live or saved text; null when it is neither a number nor a bool.</summary>
+        internal static float? ParseTarget(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return null;
+            if (bool.TryParse(raw.Trim(), out bool on)) return on ? 1f : 0f;
+            return float.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float number)
+                && !float.IsNaN(number) && !float.IsInfinity(number) ? number : (float?)null;
+        }
+
+        /// <summary>
+        /// Pure: a text as a number an event can carry: its 24-bit FNV-1a hash, which a float holds exactly,
+        /// never 0. The ghost compares it with the codes of the texts it knows, so no list has to be found
+        /// again by its order.
+        /// </summary>
+        internal static float TextCode(string text)
+        {
+            uint hash = 2166136261u;
+            unchecked
+            {
+                foreach (char c in text) hash = (hash ^ c) * 16777619u;
+            }
+            uint code = (hash >> 24) ^ (hash & 0xFFFFFFu);
+            return code == 0u ? 1f : code;
+        }
+    }
+
+    /// <summary>What one label module moves: the objects, the texture and its offset by the code of the choice.</summary>
+    internal sealed class ModPoseLabelRule
+    {
+        internal List<string> names;
+        internal string property;
+        internal readonly Dictionary<float, Vector2> offsets = new Dictionary<float, Vector2>();
     }
 
     /// <summary>One recorded pose of a covered module on a live vessel.</summary>
@@ -97,6 +184,11 @@ namespace Parsek
         internal int ordinal;
         internal ModPoseRow row;
         internal ModPartMember target;
+        /// <summary>A balloon's state, read from several members (<see cref="KerBalloonModule.BindState"/>);
+        /// null for every other pose.</summary>
+        internal Func<float?> readState;
+        /// <summary><see cref="ModPoseRow.onlyWhileFlag"/> and <see cref="ModPoseRow.busyFlag"/>; null for none.</summary>
+        internal ModPartMember onlyWhile, busy;
         /// <summary>A target not yet held for <see cref="ModPoseRow.settleSeconds"/>, and since when; NaN for none.</summary>
         internal float pendingTarget;
         internal double pendingSinceUT = double.NaN;
@@ -118,13 +210,42 @@ namespace Parsek
             return ordinal;
         }
 
-        /// <summary>Whether the module has the row's pose at all: its config names the transform.</summary>
+        /// <summary>Whether the module has the row's pose at all: its config names the transform. A clip
+        /// pair is the module's own and named in the row.</summary>
         internal static bool HasPose(ModPoseRow pose, object module)
-            => !string.IsNullOrEmpty(ModPartMember.ReadText(module, pose.transformField));
+            => pose.kind == ModPoseKind.ClipPair
+                || !string.IsNullOrEmpty(ModPartMember.ReadText(module, pose.transformField));
 
         internal static bool ReadFlag(object module, string field)
-            => field != null && string.Equals(
-                ModPartMember.ReadText(module, field), "True", StringComparison.OrdinalIgnoreCase);
+            => field != null && IsTrue(ModPartMember.ReadText(module, field));
+
+        /// <summary>The recorded value of the pose now; null when it cannot be read.</summary>
+        internal static float? Read(ModPartPoseEntry pose, object module)
+        {
+            if (pose.readState != null) return pose.readState();
+            if (pose.onlyWhile != null && !IsTrue(pose.onlyWhile.ReadText(module))
+                || pose.busy != null && IsTrue(pose.busy.ReadText(module))) return 0f;
+            return pose.row.kind == ModPoseKind.Label ? pose.row.ReadTarget(pose.target.ReadText(module))
+                : ReadTarget(pose.target, module) - pose.row.restValue;
+        }
+
+        /// <summary><see cref="ModPoseRow.ParseTarget"/>, which stands on the row so the row needs no recorder.</summary>
+        internal static float? ParseTarget(string raw) => ModPoseRow.ParseTarget(raw);
+
+        internal static bool IsTrue(string raw) => string.Equals(raw, "True", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Pure: the recorded value of a saved module's pose, as the module takes it up again after a
+        /// load. Null when it saves none.</summary>
+        internal static float? ReadSaved(ModPoseRow pose, ConfigNode module)
+        {
+            if (pose.kind == ModPoseKind.Balloon) return KerBalloonModule.StateInNode(module);
+            float? target = pose.ReadTarget(module.GetValue(pose.targetField));
+            if (!target.HasValue) return null;
+            if (pose.onlyWhileFlag != null && !IsTrue(module.GetValue(pose.onlyWhileFlag)?.Trim())) return 0f;
+            string state = pose.savedStateField == null ? null : module.GetValue(pose.savedStateField) ?? string.Empty;
+            return state != null && !state.StartsWith(pose.savedStateStart, StringComparison.Ordinal)
+                ? 0f : target - pose.restValue;
+        }
 
         /// <summary>The module's poses the recorder watches; null for none, with the name of a target member
         /// the module lacks in <paramref name="failure"/>.</summary>
@@ -136,25 +257,79 @@ namespace Parsek
             {
                 ModPoseRow pose = row.poses[i];
                 if (!HasPose(pose, module) || ReadFlag(module, pose.offFlag)) continue;
-                ModPartMember target = ModPartMember.Resolve(module, pose.targetField);
+                string field = pose.liveField ?? pose.targetField;
+                ModPartMember target = ModPartMember.Resolve(module, field);
                 if (target == null)
                 {
-                    failure = pose.targetField;
+                    failure = field;
                     continue;
                 }
+                Func<float?> readState = null;
+                if (pose.kind == ModPoseKind.Balloon
+                    && (readState = KerBalloonModule.BindState(module, out failure)) == null) continue;
                 if (entries == null) entries = new List<ModPartPoseEntry>();
-                entries.Add(new ModPartPoseEntry { ordinal = i, row = pose, target = target });
+                entries.Add(new ModPartPoseEntry
+                {
+                    ordinal = i, row = pose, target = target, readState = readState,
+                    onlyWhile = ModPartMember.Resolve(module, pose.onlyWhileFlag),
+                    busy = ModPartMember.Resolve(module, pose.busyFlag),
+                });
             }
             return entries;
         }
 
-        /// <summary>Pure: a target from its live or saved text; null when it is neither a number nor a bool.</summary>
-        internal static float? ParseTarget(string raw)
+        /// <summary>Pure: a Show's groups by the target that shows them.</summary>
+        internal static List<List<string>> GroupNames(ModPoseRow pose, string list)
         {
-            if (string.IsNullOrEmpty(raw)) return null;
-            if (bool.TryParse(raw.Trim(), out bool on)) return on ? 1f : 0f;
-            return float.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float number)
-                && !float.IsNaN(number) && !float.IsInfinity(number) ? number : (float?)null;
+            List<string> names = SplitNames(list);
+            return pose.oneGroup ? new List<List<string>> { new List<string>(), names }
+                : names.ConvertAll(name => new List<string> { name });
+        }
+
+        // The mod trims each name and keeps an empty one's place.
+        private static List<string> SplitNames(string list)
+            => new List<string>(Array.ConvertAll((list ?? string.Empty).Split(','), name => name.Trim()));
+
+        /// <summary>Pure: what the part's label modules of a contents group move, from the part config.</summary>
+        internal static List<ModPoseLabelRule> LabelRules(ConfigNode partConfig, string group)
+        {
+            var rules = new List<ModPoseLabelRule>();
+            foreach (ConfigNode module in partConfig != null ? partConfig.GetNodes("MODULE") : new ConfigNode[0])
+            {
+                if (module.GetValue("name") != ModPartModuleTable.KerbetrotterTextureShift
+                    || (module.GetValue("setupGroup") ?? string.Empty) != group) continue;
+                var rule = new ModPoseLabelRule
+                {
+                    names = SplitNames(module.GetValue("transformNames")), property = module.GetValue("textureName")?.Trim(),
+                };
+                foreach (ConfigNode setup in module.GetNodes("SETUP"))
+                {
+                    string id = setup.GetValue("ID");
+                    string[] offset = (setup.GetValue("Offset") ?? string.Empty).Split(',');
+                    if (string.IsNullOrEmpty(id)) continue;
+                    float? x = ParseTarget(offset[0]), y = offset.Length > 1 ? ParseTarget(offset[1]) : null;
+                    rule.offsets[ModPoseRow.TextCode(id.Trim())] = new Vector2(x ?? 0f, y ?? 0f);
+                }
+                if (!string.IsNullOrEmpty(rule.property)) rules.Add(rule);
+            }
+            return rules;
+        }
+
+        /// <summary>Pure over the snapshot: whether the part's own deploy clip is not fully out.</summary>
+        internal static bool IsDeployFolded(ConfigNode partNode)
+        {
+            ConfigNode deploy = partNode == null ? null
+                : Array.Find(partNode.GetNodes("MODULE"), m => m.GetValue("name") == "ModuleAnimateGeneric");
+            return deploy != null && !(ParseTarget(deploy.GetValue("animTime")) >= 0.999f);
+        }
+
+        /// <summary>One poll of one pose of a live module: the event it writes, if any.</summary>
+        internal static PartEvent? PollTarget(
+            ModPartPoseEntry entry, object module, uint pid, string partName, Dictionary<ulong, float> targets, double ut)
+        {
+            PartEvent? evt = CheckTarget(entry, Read(entry, module), pid, partName, targets, ut);
+            return evt.HasValue && entry.row.kind == ModPoseKind.Balloon
+                ? KerBalloonModule.WithDeflateShare(evt.Value, module, KerBalloonModule.LivePressure) : evt;
         }
 
         /// <summary>The live target; null when unread. A number is taken as it is: a plane has many of these
@@ -175,7 +350,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure over the entry and the targets: the event one reading writes, if any. A target that flips
+        /// Pure over the entry and the targets: the event one reading writes, if any. A pose read while it
+        /// moves writes one each <see cref="ModPoseRow.step"/>, and where it comes to stand. A target that flips
         /// and flips back within <see cref="ModPoseRow.settleSeconds"/> writes none, and one that stands is
         /// dated at the moment it was first seen, which the recorders' stable sort by UT puts in its place.
         /// </summary>
@@ -190,7 +366,12 @@ namespace Parsek
                 entry.pendingSinceUT = double.NaN;
                 return null;
             }
-            if (entry.row.settleSeconds <= 0.0) return Write(entry, read.Value, pid, partName, targets, ut);
+            if (entry.row.settleSeconds <= 0.0
+                || entry.row.step > 0f && Math.Abs(read.Value - last) >= entry.row.step)
+            {
+                entry.pendingSinceUT = double.NaN;
+                return Write(entry, read.Value, pid, partName, targets, ut);
+            }
             if (double.IsNaN(entry.pendingSinceUT) || entry.pendingTarget != read.Value)
             {
                 entry.pendingTarget = read.Value;
@@ -231,7 +412,7 @@ namespace Parsek
                 ModPoseRow row = e.poses[i].row;
                 if (ReadFlag(e.module, row.unsetFlag) && ReadFlag(e.module, row.unsetGate))
                     foreach (string method in row.unsetMethods) ModPartMember.Call(e.module, method);
-                float? target = ReadTarget(e.poses[i].target, e.module);
+                float? target = Read(e.poses[i], e.module);
                 if (!target.HasValue) continue;
                 SetTarget(targets, FlightRecorder.EncodeEngineKey(pid, e.poses[i].ordinal), target.Value);
                 if (Math.Abs(target.Value) >= TargetEpsilon) away++;
@@ -243,8 +424,8 @@ namespace Parsek
         internal static Func<string, int, bool> AutomaticPoseForTesting;
 
         /// <summary>
-        /// Whether the event is a pose its module moves by itself from the ship's speed and attitude, so it
-        /// says nothing of the player. Read from the part prefab; a part that is not installed answers false.
+        /// Whether the event is a pose its module moves by itself, from the ship's speed and attitude or from
+        /// where the other docking port is, so it says nothing of the player. Read from the part prefab; a part that is not installed answers false.
         /// </summary>
         internal static bool IsAutomaticEvent(PartEvent evt)
         {
@@ -279,7 +460,7 @@ namespace Parsek
                     continue;
                 int slot = ordinal - FirstOrdinal(moduleNames, m);
                 if (slot >= 0 && slot < row.poses.Length)
-                    return ReadFlag(moduleAt(m), row.poses[slot].automaticFlag);
+                    return row.poses[slot].automatic || ReadFlag(moduleAt(m), row.poses[slot].automaticFlag);
             }
             return false;
         }

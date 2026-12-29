@@ -678,7 +678,7 @@ namespace Parsek
             if (distanceOverrideForTesting != null)
                 return distanceOverrideForTesting(bgVessel);
 
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             if (active == null) return double.MaxValue;
             return Vector3d.Distance(active.transform.position, bgVessel.transform.position);
         }

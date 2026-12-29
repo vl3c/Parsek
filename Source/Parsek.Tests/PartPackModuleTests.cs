@@ -359,10 +359,14 @@ namespace Parsek.Tests
         [InlineData("selectedObject=1", "", "a,b,d", "a,b>d")]
         public void AFirespitterMeshSwitch_ShowsOneGroup(string config, string saved, string model, string expected)
         {
-            GhostSwitchPlan plan = GhostMeshSwitches.Resolve(
-                Part(Node("MODULE", "name=FSmeshSwitch|objects=a, b;c;d|" + config)),
-                Part(Node("MODULE", "name=FSmeshSwitch|" + saved)));
-            Assert.Equal(expected, Groups(Assert.Single(plan.Meshes), model));
+            // BDAnimationModules ships the same code under its own name.
+            foreach (string module in new[] { "FSmeshSwitch", "BDFSmeshSwitch" })
+            {
+                GhostSwitchPlan plan = GhostMeshSwitches.Resolve(
+                    Part(Node("MODULE", $"name={module}|objects=a, b;c;d|{config}")),
+                    Part(Node("MODULE", $"name={module}|{saved}")));
+                Assert.Equal(expected, Groups(Assert.Single(plan.Meshes), model));
+            }
         }
 
         [Theory]
@@ -453,11 +457,13 @@ namespace Parsek.Tests
                     Part(Node("MODULE", $"name={module.GetValue("name")}|selectedTexture={selected}")))
                 .Textures.Select(t => $"{t.ObjectName}:{t.ShaderProperty}={t.TexturePath}{(t.IsNormalMap ? "(n)" : "")}").ToArray();
 
-        [Fact]
-        public void AFirespitterTextureList_PaintsEveryObject()
+        [Theory]
+        [InlineData("FStextureSwitch2")]
+        [InlineData("BDFStextureSwitch2")]
+        public void AFirespitterTextureList_PaintsEveryObject(string name)
         {
             ConfigNode module = Node("MODULE",
-                "name=FStextureSwitch2|textureRootFolder=Pack/|objectNames=hull;tail|textureNames=red;sub\\blue|mapNames=n1;n2");
+                $"name={name}|textureRootFolder=Pack/|objectNames=hull;tail|textureNames=red;sub\\blue|mapNames=n1;n2");
             Assert.Equal(new[]
             {
                 "hull:_MainTex=Pack/sub/blue", "hull:_BumpMap=Pack/n2(n)", "tail:_MainTex=Pack/sub/blue", "tail:_BumpMap=Pack/n2(n)",
@@ -706,11 +712,32 @@ namespace Parsek.Tests
             Assert.Equal(0f, GhostFillClips.Position(null, "Fuel", 1.0, 1.0, _ => 0f));
         }
 
+        // ------------------------------------------------------------- clips beside a stock deploy
+
+        [Theory]
+        // The dish of Raidernick's Venera 1, whose model stands open.
+        [InlineData("BDFSanimateGeneric", "reverseAnimation=False", 0f)]
+        [InlineData("BDFSanimateGeneric", "reverseAnimation=True", 1f)]
+        [InlineData("BDFSanimateGeneric", "animTime=1", float.NaN)]
+        // A wheel's clip is the retraction.
+        [InlineData("FSwheel", "deploymentState=Deployed", 0f)]
+        [InlineData("FSwheel", "deploymentState=Retracted", 1f)]
+        // A one-shot clip that has not played leaves the model alone.
+        [InlineData("BDAnimatedDec", "isDecoupled=False", float.NaN)]
+        [InlineData("BDAnimatedDec", "isDecoupled=True", 1f)]
+        public void AClipBesideAStockDeploy_StandsAsSaved(string moduleName, string saved, float expected)
+        {
+            Assert.True(ModPartModuleTable.TryGetRow(moduleName, ModPartStateFamily.Deploy, out ModPartModuleRow row));
+            Assert.Equal(expected, GhostVisualBuilder.ClipPositionFromSave(row, Node("MODULE", "name=" + moduleName + "|" + saved)));
+            Assert.Equal(float.NaN, GhostVisualBuilder.ClipPositionFromSave(row, null));
+        }
+
         // ------------------------------------------------------------- B9 rules, nozzles, masks
 
         [Theory]
         [InlineData("name=ModuleEnginesFX", "maxThrust=10", true)]
-        [InlineData("name=ModuleEnginesFX", "runningEffectName=plume2", false)]
+        [InlineData("name=ModuleEnginesFX", "runningEffectName=plume2", true)]
+        [InlineData("name=ModuleEnginesFX", "flameoutEffectName=smoke", false)]
         [InlineData("name=ModuleGimbal", "gimbalTransformName=g2", false)]
         [InlineData("name=ModuleDeployableEngine", "EngineAnimationName=x", true)]
         [InlineData("name=ModuleSomethingElse", "a=b", false)]
@@ -741,6 +768,11 @@ namespace Parsek.Tests
             Assert.True(ModPartModuleTable.TryGetEngineClipRow("ModuleDeployableEngine", out ModEngineClipRow row));
             Assert.Equal("EngineAnimationName", row.clipField);
             Assert.Equal(new[] { "ShroudOpen" }, row.clipNames);
+            Assert.False(row.everyAnimation);
+            // Read in BDAnimationModules: SetUpAnimation takes every animation of the name, not the first
+            // (the bars and the bell of the IUS nozzle).
+            Assert.True(ModPartModuleTable.TryGetEngineClipRow("AnimatedEngine", out row));
+            Assert.True(row.everyAnimation);
         }
 
         [Fact]

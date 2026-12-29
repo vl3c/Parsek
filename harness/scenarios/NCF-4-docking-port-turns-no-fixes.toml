@@ -1,0 +1,78 @@
+schema = 1
+id = "NCF-4-docking-port-turns-no-fixes"
+# PP-119 ON STOCK KSP WITHOUT KSPCommunityFixes (todo DOCKING-PORT-TURNS). LIVE-PROVEN
+# 2026-12-28 (`2026-12-28_2143`, PASS, 221 s wall). PP-119's steps, host, cells and patterns, unchanged (a twin; when PP-119 moves, move
+# this). WHAT DIFFERS: that mod replaces the whole of stock's port turning
+# (`DockingPortRotationDriftAndFixes`), so PP-119 alone never shows KSP's own. Stock moves each port's
+# ring from that port and the joint from the child's, and clears `IsRotating` on both.
+#
+# IF A PORT NEVER STARTS TURNING HERE, look at stock first: it sets its rotation up on a spawned ship in
+# `OnStartFinished`, once, and only when the port's state machine already runs by then; the mod's
+# source says that this holds by chance. It held on the first flight.
+#
+# THE INSTALL WITNESS: `Load(Assembly): KSPCommunityFixes` is KSP's own line for the plugin it must NOT
+# load; hit, the wrong install flew and the run proves nothing.
+#
+# FAST-LANE CHECKLIST: PP-119's, item for item. Takes no mouse and no focus.
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-28 `2026-12-28_2143` (todo DOCKING-PORT-TURNS). PP-119's three cells of docked ships turned at their ports, on stock KSP without KSPCommunityFixes, which replaces all of stock's port turning."
+instanceProfile = "stock-nofixes"
+tags = ["NCF-4", "docking", "ghost-visual", "ingame-batch", "kerbin", "no-community-fixes", "sandbox", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned ship may start a recording by itself; the cells start theirs.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # PP-47's warp: rails, explicit UT, into the sunlit half of the orbit.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "DockingPortTurns" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: the recordings the cells make are dropped at their end.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=DockingPortTurns scene=FLIGHT",
+  # Each cell must pass, so a skip is red.
+  "PASSED: JointTurnGhostTests\\.ShipsTurnedAtEitherPortAndTheirGhostMatch ",
+  "PASSED: RouteDockCaptureInGameTest\\.UndockingInTheMiddleOfATurnEndsIt ",
+  "PASSED: RouteDockCaptureInGameTest\\.ATurnIsRecordedOnTheFlownShipAndInTheBackground ",
+  "JointTurn stock-ports first turn, half way: worst [0-9.]+ m [0-9.]+ deg rings=2 misses=0 ",
+  "JointTurn stock-ports second turn, half way: worst [0-9.]+ m [0-9.]+ deg rings=2 misses=0 ",
+  "JointTurn stock-ports second turn, end of the next pass: worst [0-9.]+ m [0-9.]+ deg rings=2 misses=0 ",
+  "JointTurn undock: ends with RoboticMotionStopped off=[0-9.-]+ events=[1-9][0-9]*",
+  "JointTurn recorded by the flown ship: [1-9][0-9]* events, ",
+  "JointTurn recorded by the ship in the background: [1-9][0-9]* events, ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Load\\(Assembly\\): [^\\r\\n]*KSPCommunityFixes",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

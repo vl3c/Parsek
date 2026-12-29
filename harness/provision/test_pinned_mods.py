@@ -65,7 +65,7 @@ class PinnedModPinTests(unittest.TestCase):
     def test_missing_table_wrong_kind_and_bad_folders_are_refused(self):
         self.assertIn("no [x] table", provlib.validate_pinned_mod_pin("x", None))
         self.assertIn("kind", provlib.validate_pinned_mod_pin("x", dict(self.GOOD, kind="release")))
-        for folders in ([], None, "PersistentRotation", ["a/b/c"], ["a\\b"], [".."], [""],
+        for folders in ([], None, "PersistentRotation", ["a/b/c/d"], ["a\\b"], [".."], [""],
                         ["a/.."], ["/a"], ["a/"], ["C:/a"], [3]):
             self.assertIsNotNone(
                 provlib.validate_pinned_mod_pin("x", dict(self.GOOD, gamedataFolders=folders)),
@@ -260,12 +260,16 @@ class PinnedModArtifactTests(unittest.TestCase):
                                      ["DMagicOrbitalScience"]),
             "kerbalplanetarybasesystems": ("1.6.16", "0799a3c538a779abe7505359e577d7cfe94fd63f9f2be53de5e4a78ac70cd058",
                                            ["PlanetaryBaseInc", "CommunityCategoryKit"]),
+            "felineutilityrovers": ("1.3.6", "e52852ac862f3c80104cb1951f40111ca65572c2f3acef3439b546654f267df3",
+                                    ["KerbetrotterLtd"]),
             "ksptextureloader": ("1.0.47", "e431912830f8aabf432c9f842fa08297946a50fa135242e65ff880ea1d8d22f9",
                                  ["KSPTextureLoader"]),
             "scansat": ("22.3", "103b4f4d2a9dc3a4840cf685d366a69440509caa78ab54a00194edde6efad1ca",
                         ["SCANsat"]),
             "kas": ("1.12", "364afce908d952be3db7e311e2f78ddcef98b06b4a4a4789fe344b64edd95eb6",
                     ["KAS"]),
+            "ksptethers": ("1.1.0", "697cb62390d097a47987944e15b5254ddaf42de5b96bae97a164ce4a607e4227",
+                           ["KSPTethers"]),
             "stationscience": ("2.6.2.1", "082ff48c7a1b5975396715df10522a967f84948b205165df734ebd2d4fb9c05b",
                                ["StationScience"]),
             "infernalroboticsnext": ("3.1.22", "7e5819e06909c86e7cc117fb89582727ee9b8dfe169882e12835fa1929c59052",
@@ -274,6 +278,12 @@ class PinnedModArtifactTests(unittest.TestCase):
                                    ["IRConnectionSystem"]),
             "dockingfunctions": ("1.0.11", "7eb519a54bb3998e357d2afe72baaceae7a2c50a681d3b8c21b328c0fe69d085",
                                  ["DockingFunctions"]),
+            "ircanadarm": ("1.0.3", "ea370bd5fbfbd6f1cdad566dafdf6574deb858d9007f64861c566e70c97e0c69",
+                           ["IRCanadarm"]),
+            "irkinematics": ("1.0.307", "53bf047677181252c04a46dfee23d06542201d9d54e8e248b07092ffc0295a9e",
+                             ["IRKinematics"]),
+            "dockrotate": ("1.12.1.57", "bd8168fc57b02fd5664c373c4772fccca61db194745901b1fe70326787df5aff",
+                           ["DockRotate"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]
@@ -283,8 +293,9 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         # modded-nertea takes SystemHeat alone, which Far Future Technologies needs, and
-        # modded-terrain KSPTextureLoader alone, which BurstPQS needs.
-        self.assertEqual({"modded-nertea.toml", "modded-parts.toml", "modded-terrain.toml"}, holders)
+        # modded-terrain and modded-rescale KSPTextureLoader alone, which Kopernicus needs.
+        self.assertEqual({"modded-nertea.toml", "modded-parts.toml", "modded-rescale.toml", "modded-sterling.toml",
+                          "modded-terrain.toml"}, holders)
         self.assertEqual(["ksptextureloader"], [
             o["pin"] for o in _load("profiles/modded-terrain.toml")["optionalMods"] if o.get("pin") in want])
         self.assertEqual(["systemheat"], [
@@ -297,21 +308,38 @@ class PinnedModArtifactTests(unittest.TestCase):
             "kspburstcompiler": ("1.7.4.11",
                                  "7a478961733855c2e8bdca9a88e8abc2ed4e43a20c8fa911d76de2ae209e13a5"),
             "kopernicus": ("1.12.1-257", "d90708b45df0dc704fae806ec4117cceb1de3e5439776846fd1ac287924ed8fe"),
+            # GitHub's digest, and the hash of the zip compared with its source on 2026-12-28.
+            "spaceweatherdecay": ("3.1.0", "18d862a667064b80a43778bda812e25be3317557dcec0a10380d4ab7eed6bb53"),
             "backgroundresourceprocessing": (
                 "0.3.4", "6be891d106e9be3e75b935a29a63f106fc73416a4caa9200c1d1e245cdc8c9c0"),
+            "bonvoyage": ("1.5.1.4", "3ab72eabe281c2f181454534de1b58eaec6913c5786975a1772088945186c839"),
         }
         for key, (version, sha) in want.items():
             pin = self.pins[key]
             self.assertEqual((version, sha), (pin["version"], pin["sha256"]), key)
             self.assertIsNone(provlib.validate_pinned_mod_pin(key, pin))
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
-        # Terrain and background take KSPBurst and its compiler, Ferram only KSPBurst; each has its own mod.
+        # Terrain and background take KSPBurst and its compiler, Ferram only KSPBurst, the larger planets Kopernicus; each has its own mod.
         holders = {pin: [n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                          if o.get("pin") == pin] for pin in want}
         terrain, background, ferram = "modded-terrain.toml", "modded-background.toml", "modded-ferram.toml"
-        self.assertEqual({"burstpqs": [terrain], "kopernicus": [terrain],
+        self.assertEqual({"burstpqs": [terrain], "kopernicus": ["modded-rescale.toml", terrain],
                           "kspburst": [background, ferram, terrain], "kspburstcompiler": [background, terrain],
-                          "backgroundresourceprocessing": [background]}, holders)
+                          "backgroundresourceprocessing": [background], "bonvoyage": [background],
+                          "spaceweatherdecay": [terrain]}, holders)
+
+    def test_the_rescale_pin_carries_ckans_digest_and_leaves_the_burst_helper_out(self):
+        pin = self.pins["sigmadimensions"]
+        self.assertEqual(("0.11.7", "84fd940dab5b3eeab757ddebdef5887d0ae90ade923cbdaff7ca31007f062588"),
+                         (pin["version"], pin["sha256"]))
+        self.assertIsNone(provlib.validate_pinned_mod_pin("sigmadimensions", pin))
+        names = ["SigmaDimensions/License.txt", "SigmaDimensions/Settings.cfg",
+                 "SigmaDimensions/Plugins/SigmaDimensions.dll",
+                 "SigmaDimensions/Plugins/SigmaDimensions_BurstPQS.dll",
+                 "SigmaDimensions/Configs/ReDimension/setDimensions.cfg"]
+        plan = provlib.plan_pinned_mod_install(names, pin["gamedataFolders"])
+        self.assertEqual([names[1], names[2], names[4]], [e for e, _ in plan])
+        self.assertEqual([], provlib.pinned_mod_missing_entries(plan, pin["gamedataFolders"]))
 
     def test_the_part_pack_pins_carry_the_downloaded_digests(self):
         # Pinned on 2026-12-22 from one download of each zip, hashed beside it.
@@ -368,6 +396,19 @@ class PinnedModArtifactTests(unittest.TestCase):
         # modded-usi takes it too, for the USI packs.
         self.assertEqual({"modded-planes.toml", "modded-rockets.toml", "modded-bluedog.toml",
                           "modded-b9aero.toml", "modded-usi.toml"}, holders)
+
+    def test_the_kerbal_aircraft_expansion_pin_goes_where_firespitter_is(self):
+        # Downloaded 2026-12-28 from the GitHub release and compared with the tagged source.
+        pin = self.pins["kerbalaircraftexpansion"]
+        self.assertEqual(
+            ("2.8.1.2", "48b783814cb3805a6c9dc871607dad3477574ad16539c36c73d59a09eeac47f2", ["KAX"]),
+            (pin["version"], pin["sha256"], pin["gamedataFolders"]))
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        pinned = {n: [o.get("pin") for o in _load("profiles/" + n).get("optionalMods", [])]
+                  for n in names}
+        holders = [n for n in names if "kerbalaircraftexpansion" in pinned[n]]
+        self.assertEqual(["modded-planes.toml"], holders)
+        self.assertIn("firespitter", pinned["modded-planes.toml"])
 
     def test_the_firefly_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-24, each hashing to CKAN's recorded digest (todo FIREFLY-ON-GHOSTS).
@@ -458,7 +499,48 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        self.assertEqual({"modded-b9aero.toml"}, holders)
+        # RealPlume's plumes and Avalanche's smoke are SmokeScreen's too.
+        self.assertEqual({"modded-b9aero.toml", "modded-realplume.toml", "modded-avalanche.toml"},
+                         holders)
+
+    def test_the_realplume_pins_carry_their_digests(self):
+        # Downloaded from KSP-RO's own releases 2026-12-28.
+        want = {
+            "realplume": ("13.3.2", "1b30da749575f8d8e010d3aa0d985f32da197e0941f562dad07606c47f679e1a",
+                          ["RealPlume"]),
+            "realplumestockconfigs": (
+                "4.0.8", "e4a6ac1771c9d20efc0a0a8e430d33ea1d2794892f30386946499bae9257b469",
+                ["RealPlume-Stock"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertTrue(pin["downloadUrl"].startswith("https://github.com/KSP-RO/"), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-realplume.toml"}, holders)
+
+    def test_the_avalanche_and_pasiphae_pins_carry_ckans_digests(self):
+        want = {
+            "shabby": ("0.4.2", "65a1bc1763c973623e6aad1452db913fb3ef1fb92d2854a199b95fdc71ba0031",
+                       ["Shabby"]),
+            "avalanche": ("1.0.7", "8c339110f32d255f21c21f886efcf724b1900f2e05edd0216e81e051362de8fb",
+                          ["Avalanche"]),
+            "pasiphae": ("0.6.1", "e719f9eb42a2a724b61c680642c05e4e534221677fdeed442135992b09d2ba51",
+                         ["PasiphaeLaunchSystems"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertTrue(pin["downloadUrl"].startswith("https://github.com/"), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        # Conformal Decals, on modded-parts, needs Shabby too.
+        self.assertEqual({"modded-avalanche.toml", "modded-parts.toml"}, holders)
 
     def test_the_station_pack_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.
@@ -509,7 +591,108 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        self.assertEqual({"modded-usi.toml"}, holders)
+        # modded-raidernick holds one of them, Textures Unlimited.
+        self.assertEqual({"modded-usi.toml", "modded-raidernick.toml"}, holders)
+
+    def test_the_jadeofmaar_pins_carry_ckans_digests(self):
+        # Downloaded 2026-12-28, each hashing to CKAN's recorded digest.
+        want = {
+            "mk2lobes": ("0.9.6", "91516ab50c89af3611bf775588e976143edb5969d2d45b84605095f12c9ebef0",
+                ["Mk2Lobes"]),
+            "moldavitemachines": ("1.5.1", "ad06acda6a16378e5d93b9cbb87f9fef093119dc1edb1c0f5e7fc43441bd8214",
+                ["MoldaviteMachines"]),
+            "teakettlercs": ("1.4", "33f2e9c2f04540a6d7c9c850586176761abd9ac6a4c0f52fd5ae8448fb28ba5f",
+                ["TeaKettleRCS"]),
+            "impulseparty": ("0.6.1", "c77b8a9e8608f26532ae8d54235c3fddd497c85cdfa26d7684afea15ee71e3b3",
+                ["ImpulseParty"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertIsNone(provlib.validate_pinned_mod_pin(key, pin))
+
+    def test_the_sterling_and_small_pack_pins_carry_ckans_digests(self):
+        # Downloaded 2026-12-28, each hashing to CKAN's recorded digest.
+        want = {
+            "sterlingcore": ("0.7", "a4b150d8253a02b62b718fe727ed5d4ab95cfde35d4732d99e357f5403b99038",
+                ["SterlingSystems/Agency"]),
+            "sterlingcommunication": ("0.7", "dc7e5ff54d75678780e676aefa7ce2da700ae909ed88341a9732b3f16b20e0dc",
+                ["SterlingSystems/Communication"]),
+            "sterlingelectrics": ("0.7", "fdca2d92807fd46037e8a5c8a0bba4fa1ac3d614ba89e1b3a48402e57bc9a1a5",
+                ["SterlingSystems/Electrics",
+                 "SterlingSystems/ElectricsFuelCell",
+                 "SterlingSystems/ElectricsPhotoVoltaic"]),
+            "sterlingengines": ("0.7", "f286e3691319510d62e08afd913b8980792a2f950a6e84da18a56e8b54a9fe4e",
+                ["SterlingSystems/Engines",
+                 "SterlingSystems/EnginesAntimatter",
+                 "SterlingSystems/EnginesFission",
+                 "SterlingSystems/EnginesFusion",
+                 "SterlingSystems/EnginesThermalNozzle"]),
+            "sterlingstructural": ("0.7", "779e9da210f9313ca21f0c1264814e03b6e96912f0a90ff3878d4ad23169f854",
+                ["SterlingSystems/Structural"]),
+            "sterlingtankage": ("0.7", "9192ba16e98010ad6db7c9f32220d16d2d62782f2570fdf71a66e46d9b51a823",
+                ["SterlingSystems/Tankage"]),
+            "sterlingthermals": ("0.7", "d78ae202fa18505dcc04e55ea79d31340b91df986db2be6cf0af832d6c9aae82",
+                ["SterlingSystems/Thermals",
+                 "SterlingSystems/ThermalsExotic",
+                 "SterlingSystems/ThermalsPower"]),
+            "sterlingutilities": ("0.7", "56ccb2e4efb9e90f7466523cced5be60048a9842f5bdcc3c489aaf5bbed6ccfd",
+                ["SterlingSystems/Utilities", "SterlingSystems/UtilitiesConstruction"]),
+            "sterlingworldpower": ("0.7", "df00a0ed669c8cd7158c868979d2bb7f3ac7f9bf4f86722c75b3c9823f72fb24",
+                ["SterlingSystems/WorldPower"]),
+            "communityresourcepack": ("112.0.1", "e6c264137c391bd96b2cdd996b163ec4d7f200eccee0b2555edaf8bae19db2ed",
+                ["CommunityResourcePack"]),
+            "modularlaunchpads": ("2.9.1", "ff7931a094437a661432ed4fc4998462b7157caa0c289e3086176247fc18a958",
+                ["ModularLaunchPads", "StagedAnimation", "CommunityCategoryKit"]),
+            "fueltanksplus": ("2.2.1.1", "7281d5f2d50af4b7c6caa53738ce6c695891a2b5e7f7629610abc69fe74c7aa7",
+                ["FuelTanksPlus"]),
+            "munarindustries": ("0.9.7.1", "71b41d1fecf08c7eb8e99b760471dd90e262dc209629fd7acece6b697c0de09f",
+                ["MunarIndustries"]),
+            "rationalresourcesparts": ("3.9", "edcc1fc28be81896274fada9ff8c14937d16fce3cf38341b78a52ae9b4367d5a",
+                ["RationalResourcesParts"]),
+            "knes": ("1.9.9", "e09033b94d93d36261b4ddc46095a9c370de5257a9143d775d594d541c242bbe",
+                ["Knes"]),
+            "bdanimationmodules": ("0.6.7.1", "4373608bea817a26e9695cf04f2290e3aa4b2030cb615082ce40f5e79328b9ef",
+                ["BahaSP"]),
+            "rnsovietrockets": ("3.11", "0bb5dea156339883d95d6f811a12abc9ea4971d92ba4afb2d83a28a19ccb3ddc",
+                ["RN_Soviet_Rockets"]),
+            "rnusrockets": ("1.5.0", "e66ba74b6348bfd03b4c2a1d6f28a632021ec4c278faf2da086125dbc3135ef0",
+                ["RN_US_Rockets"]),
+            "rnsovietspacecraft": ("1.8.9", "4ac9a376122ce243a4d821a1240dff8dd67f1ff205a2a63de4ccdbbaa3e0486d",
+                ["RN_Soyuz"]),
+            "rnsalyutstations": ("3.8", "35086234951855d639979a61a6b7bea3ced33ec5a563d1cbed791299f5032b50",
+                ["RN_Salyut"]),
+            "rnskylab": ("1.8.7", "ee853477752093610f0b1d699fecf024db78e463c2fbf2756b89313f6912010f",
+                ["RN_Skylab"]),
+            "rnsovietprobes": ("3.5", "d1d6d3e3e74c78000ac7dc082292c0570b699a414bdac43271657bb52b902fcb",
+                ["RN_Soviet_Probes"]),
+            "rnusprobes": ("0.88", "a964aecb118d8d83f549e11c3de3a113aaa1c0a1e60ffdcaef610c72028b71d4",
+                ["RN_US_Probes"]),
+            "fasa": ("7.2.7", "47474881ca5b643bc4495416f1be37ccf97cfb983eba05e39e3d4096380ac52c",
+                ["FASA"]),
+            "asteroidrecycling": ("112.0.1", "b1afe43f1ce36fcbf55819e64797238cafba903e31eecc0fdca037b373de42c8",
+                ["UmbraSpaceIndustries/ART"]),
+            "malemuterover": ("112.0.1", "ceb12e352b646b7bf9445fa9d2c17b5bfd0078426f519af085a0c4c73c0d96df",
+                ["UmbraSpaceIndustries/Malemute"]),
+            "usinuclearrockets": ("112.0.1", "56fcf81aa8a64f9553a60560b395745fb7c832495fbd99d812c51d9212f74090",
+                ["UmbraSpaceIndustries/NuclearRockets"]),
+            "soundingrockets": ("112.0.1", "7dc0e9cdf2df9fed0d157520c23241b122c9f5215ce2e86f56d0f05da01447c0",
+                ["UmbraSpaceIndustries/SoundingRockets"]),
+            "animateddecouplers": ("1.5.0", "41feed4ae9628a2170adf0185383417370d9828f915a3be34c4feb4e21805493",
+                ["AnimatedDecouplers"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertTrue(pin["downloadUrl"].startswith("https://github.com/"), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        # modded-avalanche takes the community resource pack, for Pasiphae's liquid hydrogen.
+        self.assertEqual({"modded-sterling.toml", "modded-raidernick.toml", "modded-usi.toml",
+                          "modded-avalanche.toml"}, holders)
 
     def test_the_launch_site_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.
@@ -580,6 +763,54 @@ class PinnedModArtifactTests(unittest.TestCase):
             self.assertEqual((version, sha, folders),
                              (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
             self.assertEqual(["modded-strategia.toml"],
+                             [n for n in names if any(o.get("pin") == key
+                                                      for o in _load("profiles/" + n).get("optionalMods", []))], key)
+
+    def test_the_seamless_pin_is_the_build_whose_source_was_read(self):
+        pin = self.pins["seamless"]
+        self.assertEqual(("1.4.0.0", "e685b6784ea21b98828d6a120fe61e7a09230c137878624f40162832c24d240c",
+                          ["Seamless"]), (pin["version"], pin["sha256"], pin["gamedataFolders"]))
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        self.assertEqual(["modded-seamless.toml"],
+                         [n for n in names if any(o.get("pin") == "seamless"
+                                                  for o in _load("profiles/" + n).get("optionalMods", []))])
+
+    def test_the_light_mod_pins_are_the_builds_whose_source_was_read(self):
+        want = {
+            "aviationlights": ("4.2.1.2", "b8c90cb293bdab0fb22671716c6705977e22f9fa09fd47f914f6e4e9f336f8d0",
+                               ["AviationLights"]),
+            # The zip's old ModuleManager stays out.
+            "surfacelights": ("1.19", "918d83f055df172e6517f2fd74b0799b3d15eceb31f9be8c17b651e55c746ef1",
+                              ["SurfaceLights"]),
+            "enginelightrelit": ("1.6.4.1", "b4d14ca4dd5a36b556289c52df04ebf33c86c316ff090c860d7a7d9fa6008f88",
+                                 ["EngineLightRelit"]),
+        }
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertEqual(["modded-lights.toml"],
+                             [n for n in names if any(o.get("pin") == key
+                                                      for o in _load("profiles/" + n).get("optionalMods", []))], key)
+
+    def test_the_frozen_kerbal_pins_are_the_builds_whose_source_was_read(self):
+        # Downloaded 2026-12-28; each hash equals CKAN's recorded digest.
+        want = {
+            "deepfreeze": ("1.33.0.3", "02dce49e33fbf10c92f490358a57927f40909e29f306737a80ca410c1d753893",
+                           ["REPOSoftTech/DeepFreeze"]),
+            "backgroundresources": ("0.18.0.0", "1a69554df40972b26f1bd39abc882e11bece2198a7f47b80313a37dea741d56b",
+                                    ["REPOSoftTech/BackgroundResources"]),
+            "usilifesupport": ("112.0.1", "2070bd2ecade35f11e45104d16da9af18175d8c3bd2cd04c099a5d6dff54df2b",
+                               ["UmbraSpaceIndustries/LifeSupport", "000_USITools",
+                                "CommunityResourcePack", "CommunityCategoryKit"]),
+        }
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertEqual(["modded-cryo.toml"],
                              [n for n in names if any(o.get("pin") == key
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
 

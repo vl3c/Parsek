@@ -201,6 +201,40 @@ namespace Parsek.Tests
                     2.0, TestCommandScene.MainMenu, currentGameNonNull: true, Budget));
         }
 
+        [Theory]
+        [InlineData((int)TestCommandScene.MainMenu, (int)TestCommandScene.SpaceCenter)]    // run 2026-12-28_2353: read as a failed load after 0.3 s
+        [InlineData((int)TestCommandScene.SpaceCenter, (int)TestCommandScene.SpaceCenter)] // would be answered OK by the scene it leaves
+        [InlineData((int)TestCommandScene.Flight, (int)TestCommandScene.Flight)]
+        public void DecideLoadCompletion_TheOldSceneStillOpen_SaysNothingAboutTheLoad(
+            int openScene, int expectedScene)
+        {
+            var open = (TestCommandScene)openScene;
+            var expected = (TestCommandScene)expectedScene;
+            Assert.Equal(LoadCompletionDecision.StillWaiting,
+                TestCommandLoadGame.DecideLoadCompletion(0.3, open, true, Budget, expected, sceneChangeSeen: false));
+            Assert.Equal(LoadCompletionDecision.LoadTimeout,
+                TestCommandLoadGame.DecideLoadCompletion(Budget, open, true, Budget, expected, sceneChangeSeen: false));
+            Assert.NotEqual(LoadCompletionDecision.StillWaiting,
+                TestCommandLoadGame.DecideLoadCompletion(0.3, open, true, Budget, expected, sceneChangeSeen: true));
+        }
+
+        [Fact]
+        public void TheAddonTellsTheCompletionWhetherKspLeftTheOldScene()
+        {
+            string addon = SourceScanText.NormalizeLineEndings(SourceScanText.ReadCode(System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                System.AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", "TestCommands", "ParsekTestCommandAddon.cs"))));
+            int cleared = addon.IndexOf("loadSceneChangeSeen = false;\n            if (TryPressStockLoadOfAWaitingSave", System.StringComparison.Ordinal);
+            Assert.True(cleared >= 0, "cleared before the first route that requests a scene");
+            foreach (string site in new[] { "OnSceneChangeRequested", "OnLevelWasLoaded" })
+            {
+                int at = addon.IndexOf("void " + site + "(", System.StringComparison.Ordinal);
+                Assert.Contains("loadSceneChangeSeen = true;",
+                    SourceScanText.BraceMatchedBlock(addon, addon.IndexOf('{', at)));
+            }
+            Assert.Contains("flightWait, loadSceneChangeSeen)", addon);
+        }
+
         [Fact]
         public void DecideLoadCompletion_MenuTakesPrecedenceOverTimeout()
         {

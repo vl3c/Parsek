@@ -106,9 +106,10 @@ namespace Parsek.Tests
             Near(2.0, GhostPlaybackLogic.ResolveEndMarkedMotionSeconds(2f, 1f, float.NaN), 6);
             // An unreadable clip is the 3 s default, as every deployable clip.
             Near(3.0, GhostPlaybackLogic.ResolveEndMarkedMotionSeconds(0f, 1f, 1f), 6);
-            // The 30 s clip clamp at half speed is the 60 s cap.
-            Near(60.0, GhostPlaybackLogic.ResolveEndMarkedMotionSeconds(100f, 0.5f, 1f), 6);
-            Near(60.0, GhostPlaybackLogic.ResolveEndMarkedMotionSeconds(30f, 0.1f, 1f), 6);
+            // The 120 s clip clamp at half speed is the 240 s cap; a launch tower's 100 s lift is under it.
+            Near(100.0, GhostPlaybackLogic.ResolveEndMarkedMotionSeconds(100f, 1f, 1f), 6);
+            Near(240.0, GhostPlaybackLogic.ResolveEndMarkedMotionSeconds(600f, 0.5f, 1f), 6);
+            Near(240.0, GhostPlaybackLogic.ResolveEndMarkedMotionSeconds(30f, 0.1f, 1f), 6);
         }
 
         [Fact]

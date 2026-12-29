@@ -32,27 +32,7 @@ namespace Parsek.InGameTests
         public void EveryFieldOfARowIsOnItsModule()
         {
             var modules = new List<string>(UniversalStorageModules) { Turbine };
-            OnEveryPart("station fields", modules.ToArray(), prefab =>
-            {
-                foreach (PartModule module in prefab.Modules)
-                {
-                    if (module == null || !modules.Contains(module.moduleName)) continue;
-                    ModPartModuleRow row = ModPartModuleTable.RowsOf(module.moduleName)[0];
-                    var fields = new List<string>
-                    {
-                        row.stateField, row.clipField, row.speedField, row.layerField, row.limitField, row.spinField,
-                        row.brokenField, row.breakObjectField,
-                    };
-                    foreach (ModClipRow clip in row.clips ?? new ModClipRow[0])
-                        fields.AddRange(new[] { clip.clipField, clip.speedField, clip.flagField, clip.flagPercentField, clip.levelField });
-                    if (module.moduleName == Turbine) fields.Add("rotationPivotName");
-                    foreach (string field in fields)
-                        if (field != null && ModPartMember.Resolve(module, field) == null)
-                            return $"{module.moduleName} has no {field}";
-                    if (module.Events[row.pressEvent] == null) return $"{module.moduleName} has no button {row.pressEvent}";
-                }
-                return null;
-            }, Category);
+            OnEveryPart("station fields", modules.ToArray(), prefab => RowFieldProblem(prefab, modules), Category);
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,

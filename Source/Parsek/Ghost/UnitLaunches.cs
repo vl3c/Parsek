@@ -172,8 +172,8 @@ namespace Parsek
         internal override bool TryGetActive(double ut, out long launch)
         {
             launch = -1L;
-            for (int s = 0; s < ships.Count; s++)
-                if (ships[s].Launches.TryGetActive(ut, out long own))
+            for (int s = 0; s < ships.Clocks; s++)
+                if (ships[s].Launches.TryGetActive(ut, out long own) && (own = Math.Min(own, ships.LastCycleOf(s))) >= 0L)
                     launch = Math.Max(launch, ships.LaunchOf(s, own));
             return launch >= 0L;
         }

@@ -188,6 +188,36 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(severalAtOnce, several);
         }
 
+        // While the real lander is in orbit there, 1.0.6 took it for a station and aimed the flight at the other planet alone, not there and
+        // back (a second ship it then had under way is not finished yet: todo LOOP-TOUR-HAND-OVER-DROPS-COPIES).
+        // catches: the recorded flight's ship gone at the update, or the run of a tour that never flew drawn instead; and a loop
+        // that goes on with one ship.
+        [Theory]
+        [InlineData(0.4)]
+        [InlineData(0.85)]
+        public void AFlightThereAndBack_ThatWaitedForItsOwnLander_FliesItsRunToTheEnd_AndThenAShipInEveryWindow(double share)
+        {
+            const string trip = "Duna and home";
+            double lasts = Fly(trip);
+            Recording own = RecordingStore.CommittedRecordings.Single(r => r.VesselPersistentId == MotherShip.LanderPid && r.TerminalStateValue == TerminalState.Docked);
+            world.AddStation(own.VesselPersistentId, own.RecordedVesselGuid, own.VesselName, RecordingStore.CommittedRecordings.Where(r => r.VesselPersistentId != MotherShip.LanderPid)
+                .SelectMany(r => r.OrbitSegments).Last(o => o.bodyName == "Duna" && o.startUT < own.EndUT && o.endUT > own.EndUT - 600.0));
+            LoopFlight l = LoopFlight.FromStore(world, trip).Loop(m => OneShipAtATimeTests.Every(m, LoopTiming.UntouchedLoopIntervalSentinel));
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.Equal(2, l.Ships);
+            double onUT = l.Mission.LoopAnchorUT;
+            LoopFlight old = AsItWas(l, false, onUT, onUT + 12.0 * lasts);
+            Assert.NotNull(old.Unit.EarlierRun?.Unit.ReaimPlan);
+            double loadUT = GhostPlaybackLogic.NextLoopLaunchUT(old.Unit, onUT + 3.0 * lasts) + share * lasts;
+
+            LoopFlight now = At(l, onUT, loadUT, loadUT);
+            Func<double, List<double>> before = Ships(old), after = Ships(now);
+            double under = Assert.Single(before(loadUT));
+            for (double dt = 1.0; dt < (1.0 - share) * lasts - 7200.0; dt += lasts / 23.0)
+                Assert.InRange(Assert.Single(after(loadUT + dt)) - under - dt, -1.0, 1.0);
+            Assert.Equal(2, Enumerable.Range(0, 60).Max(i => after(loadUT + (1.0 + i / 20.0) * lasts).Count));
+        }
+
         private ForgedFlight ForgeWaitThenJool() => ForgeAWait("waits, then Jool", Stop.Orbit("Jool", 2000e3, 2));
 
         private ForgedFlight ForgeAWait(string name, params Stop[] then)

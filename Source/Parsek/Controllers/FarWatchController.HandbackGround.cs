@@ -322,6 +322,19 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Idle, but the hand-back still has work on the player's ship: it waits on rails for its
+        /// ground, its settle check runs, or a switch or a warp rate is still to be given back.
+        /// Those steps read the active vessel, so the long range of Physics Range Extender, which
+        /// takes the focus for far landed ships, comes back only after them.
+        /// </summary>
+        internal bool HandbackIsUnfinished => HandbackHasWorkLeft(!ReferenceEquals(groundHoldVessel, null),
+            settleWatch.Armed, handbackWarpPending, !ReferenceEquals(postTeardownSwitchTarget, null));
+
+        /// <summary>Pure: see <see cref="HandbackIsUnfinished"/>.</summary>
+        internal static bool HandbackHasWorkLeft(bool groundHeld, bool settleArmed, bool warpPending, bool switchPending)
+            => groundHeld || settleArmed || warpPending || switchPending;
+
         private void DropGroundHold(string reason)
         {
             if (ReferenceEquals(groundHoldVessel, null))
