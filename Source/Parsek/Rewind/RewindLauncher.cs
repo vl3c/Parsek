@@ -830,6 +830,8 @@ namespace Parsek
                 // Parsek's time travel keeps the current difficulty settings (owner ruling Q1):
                 // captured before the load, installed before the game is written or started.
                 ConfigNode liveParameters = DifficultySettingsCarry.CaptureLive(messageLabel);
+                // A rewind keeps every alarm (owner ruling 2026-12-29).
+                AlarmCapture liveAlarms = AlarmCarry.CaptureLive(messageLabel);
                 // The pre-rewind world's ground-science clusters and crew, for the restored
                 // world this load lands in (todo REWIND-RESTORED-WORLD-PHASE-3).
                 PreRewindWorldCapture.CaptureLive(messageLabel, ReadPreRewindSpawnLineage,
@@ -901,6 +903,7 @@ namespace Parsek
                 DifficultySettingsCarry.ApplyTo(game, liveParameters, messageLabel);
                 LaunchCounterCarry.KeepHigher(game, HighLogic.CurrentGame, messageLabel);
                 RewindMissingScenarios.AddTo(game, messageLabel);
+                AlarmCarry.ApplyTo(game, liveAlarms, messageLabel);
 
                 // The Space Center start reloads persistent.sfs, not CurrentGame: put the rewind
                 // game there so the rewind lands in the rewind save's own world.

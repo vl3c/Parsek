@@ -277,6 +277,8 @@ namespace Parsek
                     $"saveFolder='{HighLogic.SaveFolder}'");
                 // Parsek's time travel keeps the current difficulty settings (owner ruling Q1).
                 ConfigNode liveParameters = DifficultySettingsCarry.CaptureLive("Re-Fly");
+                // A rewind keeps every alarm (owner ruling 2026-12-29).
+                AlarmCapture liveAlarms = AlarmCarry.CaptureLive("Re-Fly");
                 // The pre-rewind world's ground-science clusters and crew, for the restored
                 // world this load lands in (todo REWIND-RESTORED-WORLD-PHASE-3).
                 PreRewindWorldCapture.CaptureLive("Re-Fly", RewindLauncher.ReadPreRewindSpawnLineage,
@@ -323,6 +325,7 @@ namespace Parsek
                 DifficultySettingsCarry.ApplyTo(game, liveParameters, "Re-Fly");
                 LaunchCounterCarry.KeepHigher(game, HighLogic.CurrentGame, "Re-Fly");
                 RewindMissingScenarios.AddTo(game, "Re-Fly");
+                AlarmCarry.ApplyTo(game, liveAlarms, "Re-Fly");
                 int activeIdx = game.flightState != null ? game.flightState.activeVesselIdx : 0;
                 if (activeIdx < 0)
                     activeIdx = 0;

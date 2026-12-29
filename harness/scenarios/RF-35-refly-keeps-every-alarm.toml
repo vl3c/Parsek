@@ -1,0 +1,170 @@
+schema = 1
+id = "RF-35-refly-keeps-every-alarm"
+tier = "operator"
+# =====================================================================================
+# RF-35: A RE-FLY KEEPS EVERY ALARM (owner, 2026-12-29: "Keep all my alarms"; flight recorder
+# design 14.1). The player lets a tender go, deletes an alarm he set before that, and sets two: one
+# for much later, one on a maneuver of the lab. He commits and re-flies the tender from the split.
+# All three stand in the list at once: the deleted one is in the save the Re-Fly starts from, so it
+# comes back. The maneuver's waits for the lab through the merge and a load, and points at the lab
+# and its node again when the lab is back.
+#
+# WHAT COULD BREAK. The Re-Fly loads the rewind point's save, which holds one alarm. The lab is
+# still in that save and is taken out just after the load, so its alarm must let go of it then. The
+# rows that say whose the alarm is must live through the merge's save and a cold load.
+# WHY NOT THE OTHERS. RF-34 is the plain rewind; ESP-2, whose flight this is, has no alarm.
+#
+# HOST: `lab-lko-tender-rcs` (ESP-1's, ESP-2's), UT 355.83, science mode: the crewed lab LABX
+# Orbital Lab (pid 2200110055) with a tender on a docking port, about 95 km up.
+# NUMBERS. The split and the Re-Fly are ESP-2's: start at 359.0 to 359.3, undock at 360.1 to 360.5,
+# the rewind point about half a second later, the end at 500, the Re-Fly's at 385.
+# The alarms are 3000, 4000 and 5000 s after they are set, past every wait.
+# FAST-LANE CHECKLIST (harness/README.md): (1) no committed host has these alarms; (2)
+# explicit-UT waits; (3) no other dwell; (4)(5) no burn, no coast; (6) no retry; (7) the
+# recordings of the lane it copies; (8) operator until flown; (9) owed.
+# STATUS: AUTHORED 2026-12-29, NEVER FLOWN.
+# =====================================================================================
+description = "A tender is undocked from the orbiting lab, an alarm set before that is deleted and two are set, one on a maneuver of the lab; the Re-Fly of the tender has all three at once, and after the merge and a load the maneuver's points at the lab and its node again once the lab is back."
+instanceProfile = "stock-minimal"
+tags = ["RF-35", "alarms", "refly", "rewind-to-separation", "undock", "stash-slot",
+        "maneuver-node", "end-spawn", "merge", "kerbin", "science-mode"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # ---- one alarm before the split, so the rewind point's save holds it ----
+  { cmd = "Alarms", args = { op = "add", title = "rf35-before", dt = "4000" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "359.2", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "360.3", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "PartAction", args = { button = "undock" }, label = "und", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "372", maxRate = "1" }, expect = "OK", budget = 120 },
+  # ---- after the split: the first deleted, one for later, one on a maneuver of the lab ----
+  { cmd = "Alarms", args = { op = "delete", title = "rf35-before" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "add", title = "rf35-later", dt = "5000" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "add", title = "rf35-burn", dt = "3000", type = "maneuver" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "500", maxRate = "10" }, expect = "OK", budget = 240 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "rewindpoints" }, label = "r", expect = "OK" },
+  { cmd = "StashSlot", args = { rp = "${r.rp0}", slot = "0" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rf35-committed" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "list" }, expect = "OK" },
+  # ---- the dropped tender re-flown: the lab is in replay ----
+  { cmd = "MissionMark", args = { label = "rf35-refly" }, expect = "OK" },
+  { cmd = "InvokeRewind", args = { rp = "${r.rp0}", slot = "1" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles", args = { kind = "chains" }, expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "385", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rf35-flying" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "list" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rf35-merge" }, expect = "OK" },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" }, expect = "OK", budget = 180 },
+  { cmd = "SaveGame", args = { name = "rf35-merged" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "rf35-merged", focusPid = "${und.newPid}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rf35-reloaded" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "list" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rf35-wait" }, expect = "OK" },
+  # ---- the lab comes back at the end of its replay ----
+  { cmd = "WarpToUT", args = { ut = "490", maxRate = "10" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "505", maxRate = "10" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "520", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rf35-back" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "list", title = "rf35-burn" }, label = "b", expect = "OK" },
+  { cmd = "SaveGame", args = { name = "rf35-after" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "rf35-after", focusPid = "${b.pid}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "530", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rf35-aboard" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "list" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rf35-end" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D9  = ["rewind-to-separation"]
+D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc", "warp-1x", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED from ESP-2's first half: the lab, the tender, the merged attempt.
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  # --- before: the first is gone, two are left ---
+  "(?s)MISSIONMARK label=rf35-committed (?:(?!MISSIONMARK label=rf35-refly ).)*?alarms complete: op=list count=2 ",
+  "(?s)MISSIONMARK label=rf35-committed (?:(?!MISSIONMARK label=rf35-refly ).)*?alarms entry title='rf35-burn' alarmId=[0-9]+ type=AlarmTypeManeuver ut=[0-9.]+ pid=2200110055 ship=here node=true triggered=false",
+  # --- the Re-Fly: the save's own alarm is back, the later ones stay ---
+  "(?s)MISSIONMARK label=rf35-refly (?:(?!MISSIONMARK label=rf35-flying ).)*?\\[Alarms\\] Re-Fly: live alarms captured: alarms=2 withShip=1",
+  "(?s)MISSIONMARK label=rf35-refly (?:(?!MISSIONMARK label=rf35-flying ).)*?\\[Alarms\\] Re-Fly: alarms merged: total=3 saveOnly=1 both=0 nowOnly=2 onShip=[01] waiting=[01] armedAgain=0 landingUT=36[01]\\.",
+  "(?s)MISSIONMARK label=rf35-flying (?:(?!MISSIONMARK label=rf35-merge ).)*?alarms entry title='rf35-before' alarmId=[0-9]+ type=AlarmTypeRaw ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  "(?s)MISSIONMARK label=rf35-flying (?:(?!MISSIONMARK label=rf35-merge ).)*?alarms entry title='rf35-later' alarmId=[0-9]+ type=AlarmTypeRaw ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  "(?s)MISSIONMARK label=rf35-flying (?:(?!MISSIONMARK label=rf35-merge ).)*?alarms entry title='rf35-burn' alarmId=[0-9]+ type=AlarmTypeManeuver ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  # --- the merge and a load keep them, the ship still waited for ---
+  "(?s)MISSIONMARK label=rf35-merge .*?answermergedialog choice=merge result=committed",
+  "(?s)MISSIONMARK label=rf35-reloaded (?:(?!MISSIONMARK label=rf35-wait ).)*?alarms entry title='rf35-before' alarmId=[0-9]+ type=AlarmTypeRaw ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  "(?s)MISSIONMARK label=rf35-reloaded (?:(?!MISSIONMARK label=rf35-wait ).)*?alarms entry title='rf35-later' alarmId=[0-9]+ type=AlarmTypeRaw ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  "(?s)MISSIONMARK label=rf35-reloaded (?:(?!MISSIONMARK label=rf35-wait ).)*?alarms entry title='rf35-burn' alarmId=[0-9]+ type=AlarmTypeManeuver ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  # --- THE SUBJECT: the lab comes back and its alarm finds it and its node ---
+  "(?s)MISSIONMARK label=rf35-wait (?:(?!MISSIONMARK label=rf35-back ).)*?\\[Alarms\\] Alarm points at its ship again: alarmId=[0-9]+ ship pid 0 -> [1-9][0-9]* guid=[0-9a-f-]+ at=",
+  "(?s)MISSIONMARK label=rf35-back (?:(?!MISSIONMARK label=rf35-aboard ).)*?alarms entry title='rf35-burn' alarmId=[0-9]+ type=AlarmTypeManeuver ut=[0-9.]+ pid=[1-9][0-9]* ship=here node=false triggered=false",
+  "(?s)MISSIONMARK label=rf35-aboard (?:(?!MISSIONMARK label=rf35-end ).)*?alarms entry title='rf35-before' alarmId=[0-9]+ type=AlarmTypeRaw ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  "(?s)MISSIONMARK label=rf35-aboard (?:(?!MISSIONMARK label=rf35-end ).)*?alarms entry title='rf35-later' alarmId=[0-9]+ type=AlarmTypeRaw ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  "(?s)MISSIONMARK label=rf35-aboard (?:(?!MISSIONMARK label=rf35-end ).)*?alarms entry title='rf35-burn' alarmId=[0-9]+ type=AlarmTypeManeuver ut=[0-9.]+ pid=[1-9][0-9]* ship=here node=true triggered=false",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "keeping the live alarms failed",
+  "capturing the live alarms failed",
+  "Alarm ships not checked",
+  "alarms (?:rejected|error)",
+  "warptout refused",
+  "partaction (?:rejected|error)",
+  "stashslot (?:refused|rejected)",
+  "invokerewind refused",
+  "Single-controllable split: no RP",
+  "Missing rewind-point quicksave",
+  "listhandles kind=chains .* evaluated=false",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+]
+
+[runtime]
+# Three loads and the Re-Fly 300 each, three rails waits 240, the merge and the start 180, the
+# other waits, the commit and the saves 120 each.
+budgetSeconds = 3900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

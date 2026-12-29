@@ -355,6 +355,8 @@ namespace Parsek
             // Vessel name decisions re-applied when the committed set moved (vessel names
             // design 7.4). Inert with no decision.
             VesselNameStore.SelfHealTick(inFlight: false, realtime: Time.realtimeSinceStartup);
+            // Alarms kept across a rewind follow their ships (flight recorder design 14.1).
+            AlarmShipLinks.Tick(Time.realtimeSinceStartup);
 
             // Detect live recording commits (merge dialog, approval dialog) and force
             // an immediate lifecycle tick so proto-vessel ghosts appear without waiting

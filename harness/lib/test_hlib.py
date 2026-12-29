@@ -1318,7 +1318,9 @@ class SpecValidationRejectTests(unittest.TestCase):
         # Tracking Station and its Warp to Spawn button (TSW-1).
         # 80 / 4 after KrashPractice, an ADDITION by one: a KRASH practice flight started,
         # restarted and ended through KRASH's own calls (KRASH-1).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 80)
+        # 81 / 4 after Alarms, an ADDITION by one: alarms of the stock Alarm Clock added, deleted
+        # and read (RF-34 to RF-36).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 81)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -20717,6 +20719,68 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         errs = v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "ecc": "0.1"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
+
+
+class AlarmsSourceSyncTests(unittest.TestCase):
+    """`Alarms`. Reads OUTSIDE harness/: the verb, the op, type and ship tokens and the refusal
+    and error reasons (IN ORDER) of the comment-stripped TestCommands/TestCommandAlarms.cs, and
+    the applier's calls into stock's Alarm Clock."""
+
+    _source = CheatTeleportSourceSyncTests._source
+
+    def test_the_tokens_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandAlarms.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.ALARMS_VERB, text)
+        self.assertEqual(list(hlib.ALARMS_OP_KEYS["add"]),
+                         re.findall(r'const string [A-Za-z]+Key = "([a-z]+)";', text))
+        self.assertEqual(list(hlib.ALARMS_OPS), re.findall(r'case "([a-z]+)": request\.Op = ', text))
+        self.assertEqual(list(hlib.ALARMS_TYPES),
+                         re.findall(r'const string Type(?:Raw|Maneuver) = "([a-z]+)";', text))
+        self.assertEqual(list(hlib.ALARMS_SHIPS),
+                         re.findall(r'const string Ship(?:Active|None) = "([a-z]+)";', text))
+        self.assertEqual(list(hlib.ALARMS_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.ALARMS_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        for reason in hlib.ALARMS_REASONS:
+            arg = "-arg-" in reason
+            self.assertEqual("driver-arg" if arg else "driver-gate",
+                             hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+            self.assertEqual(arg, reason in hlib.DETERMINISTIC_SEAM_ERROR_REASONS, reason)
+
+    def test_the_applier_uses_stocks_own_calls(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.Alarms.cs")
+        self.assertIn("AlarmClockScenario.AddAlarm(alarm)", applier)
+        self.assertIn("AlarmClockScenario.DeleteAlarm(named)", applier)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.ALARMS_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(60.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING, hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator(self):
+        v = hlib.validate_alarms_step
+        for good in ({"op": "list"}, {"op": "list", "title": "a"}, {"op": "delete", "title": "a"},
+                     {"op": "add", "title": "a", "dt": "30"},
+                     {"op": "add", "title": "a", "dt": "30", "ship": "active"},
+                     {"op": "add", "title": "a", "dt": "30", "type": "maneuver"}):
+            self.assertEqual([], v(0, good), good)
+        for reason, bad in (
+                ("alarms-op-arg-missing", {}), ("alarms-op-arg-invalid", {"op": "drop"}),
+                ("alarms-title-arg-missing", {"op": "delete"}),
+                ("alarms-dt-arg-invalid", {"op": "add", "title": "a"}),
+                ("alarms-dt-arg-invalid", {"op": "add", "title": "a", "dt": "-1"}),
+                ("alarms-type-arg-invalid", {"op": "add", "title": "a", "dt": "1", "type": "soi"}),
+                ("alarms-ship-arg-invalid", {"op": "add", "title": "a", "dt": "1", "ship": "all"}),
+                ("alarms-ship-arg-invalid", {"op": "add", "title": "a", "dt": "1",
+                                             "type": "maneuver", "ship": "none"}),
+                ("silently ignored", {"op": "list", "dt": "1"})):
+            self.assertEqual(1, len(v(0, bad)), bad)
+            self.assertIn(reason, v(0, bad)[0])
 
 
 class KrashPracticeSourceSyncTests(unittest.TestCase):

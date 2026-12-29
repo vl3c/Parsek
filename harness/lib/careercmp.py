@@ -46,6 +46,11 @@ Facets (each name is stable: it appears in every report line and in a spec's
     splashed or prelaunch; else orbit REF / SMA / ECC / INC / LAN / LPE, never MNA
     or EPH, whose epoch differs by design).
   - ``ghostVessels``: the count of ghost map vessels saved in FLIGHTSTATE.
+  - ``alarms``: ``AlarmClockScenario`` ALARMS / ALARM by id (owner ruling
+    2026-12-29, a rewind keeps every alarm): type, title, description, whether it
+    rang, its ``ut`` (tolerance 1 s) and the ship it points at, by the ship's NAME
+    in that save, since a ship that returns after a rewind has a fresh pid.
+    ``<none>`` = no ship, ``<missing>`` = a pid no vessel of the save has.
 
 Report lines are ASCII and greppable: ``<facet> <key>: ref=<x> cand=<y>``.
 
@@ -79,12 +84,13 @@ FACET_KERBALS = "kerbals"
 FACET_CAREER_LOG = "kerbals.careerLog"
 FACET_VESSELS = "vessels"
 FACET_GHOST_VESSELS = "ghostVessels"
+FACET_ALARMS = "alarms"
 
 FACETS: Tuple[str, ...] = (
     FACET_FUNDS, FACET_SCIENCE, FACET_REPUTATION, FACET_TECHS, FACET_FACILITIES,
     FACET_CONTRACTS, FACET_MILESTONES, FACET_MILESTONES_UT, FACET_MILESTONES_DETAILS,
     FACET_KERBALS,
-    FACET_CAREER_LOG, FACET_VESSELS, FACET_GHOST_VESSELS,
+    FACET_CAREER_LOG, FACET_VESSELS, FACET_GHOST_VESSELS, FACET_ALARMS,
 )
 
 # Tolerances. Keys are overridable from the spec (`tolerances`); the vessel keys
@@ -102,6 +108,7 @@ DEFAULT_TOLERANCES: Dict[str, float] = {
     FACET_SCIENCE: 0.01,
     FACET_REPUTATION: 0.01,
     FACET_MILESTONES_UT: 1.0,
+    FACET_ALARMS: 1.0,
     TOL_KERBAL_EXPERIENCE: 0.01,
     TOL_FACILITY_LEVEL: 1e-6,
     TOL_VESSEL_SMA_REL: 1e-3,
@@ -117,6 +124,7 @@ SCENARIO_REPUTATION = "Reputation"
 SCENARIO_FACILITIES = "ScenarioUpgradeableFacilities"
 SCENARIO_CONTRACTS = "ContractSystem"
 SCENARIO_PROGRESS = "ProgressTracking"
+SCENARIO_ALARMS = "AlarmClockScenario"
 
 # Contract states a player or the game SETTLED; every other state is stock's
 # random offer churn.
@@ -130,6 +138,8 @@ RANDOM_KERBAL_TYPES: Tuple[str, ...] = ("Applicant", "Unowned")
 
 KERBAL_FIELDS: Tuple[str, ...] = ("type", "state", "trait", "experienceLevel")
 KERBAL_FLOAT_FIELDS: Tuple[str, ...] = ("experience",)
+
+ALARM_FIELDS: Tuple[str, ...] = ("type", "title", "description", "triggered")
 
 MILESTONE_UT_KEYS: Tuple[str, ...] = (
     "reached", "completed", "completedManned", "completedUnmanned",
@@ -292,6 +302,9 @@ class CareerState:
     vessels: List[Vessel] = field(default_factory=list)
     ghost_vessels: int = 0
     space_objects: int = 0
+    has_alarms: bool = False
+    # Alarm id -> (fields, ut).
+    alarms: Dict[str, Tuple[Dict[str, str], Optional[float]]] = field(default_factory=dict)
 
 
 def _flatten_progress(node: saveparse.SfsNode, prefix: str,
@@ -436,6 +449,18 @@ def extract_career(root: saveparse.SfsNode) -> CareerState:
                 continue
             k = _parse_kerbal(knode)
             st.kerbals[k.name] = k
+
+    clock = _scenario(game, SCENARIO_ALARMS)
+    if clock is not None:
+        st.has_alarms = True
+        ships = {v.value("persistentId"): v.value("name") or ""
+                 for v in (fs.nodes_named("VESSEL") if fs is not None else [])}
+        for holder in clock.nodes_named("ALARMS"):
+            for anode in holder.nodes_named("ALARM"):
+                pid = anode.value("vesselId") or "0"
+                fields = {k: anode.value(k) or "" for k in ALARM_FIELDS}
+                fields["ship"] = "<none>" if pid == "0" else ships.get(pid, "<missing>")
+                st.alarms[anode.value("id") or ""] = (fields, _float(anode.value("ut")))
     return st
 
 
@@ -808,6 +833,25 @@ def _cmp_vessels(cmp: CareerComparison, ref: CareerState, cand: CareerState,
                     % (ref.space_objects, cand.space_objects))
 
 
+def _cmp_alarms(cmp: CareerComparison, ref: CareerState, cand: CareerState,
+                tol: float) -> None:
+    out = cmp.mismatches[FACET_ALARMS]
+    ids = sorted(set(ref.alarms) | set(cand.alarms))
+    cmp.compared[FACET_ALARMS] = len(ids)
+    for aid in ids:
+        r, c = ref.alarms.get(aid), cand.alarms.get(aid)
+        if r is None or c is None:
+            out.append(_line(FACET_ALARMS, aid, r[0]["title"] if r else None,
+                             c[0]["title"] if c else None))
+            continue
+        for key in ALARM_FIELDS + ("ship",):
+            if r[0][key] != c[0][key]:
+                out.append(_line(FACET_ALARMS, "%s.%s" % (aid, key), r[0][key], c[0][key]))
+        if (r[1] is None) != (c[1] is None) or (
+                r[1] is not None and abs(r[1] - c[1]) > tol):
+            out.append(_line(FACET_ALARMS, "%s.ut" % aid, r[1], c[1]))
+
+
 def compare_careers(ref_text: Optional[str], cand_text: Optional[str],
                     tolerances: Optional[Dict[str, float]] = None) -> CareerComparison:
     """Diff two .sfs texts facet by facet. Never raises on malformed input: a
@@ -859,6 +903,9 @@ def compare_careers(ref_text: Optional[str], cand_text: Optional[str],
         if ref.ghost_vessels != cand.ghost_vessels:
             cmp.mismatches[FACET_GHOST_VESSELS].append(_line(
                 FACET_GHOST_VESSELS, "count", ref.ghost_vessels, cand.ghost_vessels))
+    if _presence(cmp, (FACET_ALARMS,), ref.has_alarms, cand.has_alarms,
+                 "scenario " + SCENARIO_ALARMS):
+        _cmp_alarms(cmp, ref, cand, tol[FACET_ALARMS])
     return cmp
 
 

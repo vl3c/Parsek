@@ -2611,8 +2611,10 @@ Applicant and Unowned kerbals are random and only counted), `kerbals.careerLog`
 `vessels` (FLIGHTSTATE vessels matched by name and type, duplicates paired by
 best orbit match; sit, crew, part count, then lat / lon / alt on the surface or
 REF / SMA / ECC / INC / LAN / LPE in flight, never MNA / EPH; ghost map vessels
-and SpaceObjects excluded) and `ghostVessels` (the count of ghost map vessels
-saved). The other tolerance keys are `kerbals.experience`, `facilities`,
+and SpaceObjects excluded), `ghostVessels` (the count of ghost map vessels
+saved) and `alarms` (the stock Alarm Clock by alarm id: type, title, description,
+whether it rang, its UT, 1 s, and the NAME of the ship it points at, `<none>` for
+no ship and `<missing>` for one the save does not hold). The other tolerance keys are `kerbals.experience`, `facilities`,
 `vessels.smaRel`, `vessels.ecc`, `vessels.angleDeg`, `vessels.latLonDeg` and
 `vessels.altM`.
 
