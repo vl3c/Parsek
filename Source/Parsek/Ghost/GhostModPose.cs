@@ -21,7 +21,7 @@ namespace Parsek
         /// <summary>Slide: the two ends are used and the angles are not.</summary>
         public bool slides;
         /// <summary>Show: each object with the value from which on it is in sight; null for the others.</summary>
-        public List<KeyValuePair<GameObject, float>> shown;
+        public List<KeyValuePair<GameObject, float>> shownFrom;
         /// <summary>The rotation the angle is added to: the rest of a Turn, else none.</summary>
         public Quaternion before = Quaternion.identity;
         public Vector3 baseAngles;
@@ -357,9 +357,9 @@ namespace Parsek
         private static void WriteModPose(ModPoseGhostInfo p, double value)
         {
             p.writtenValue = value;
-            if (p.shown != null)
+            if (p.shownFrom != null)
             {
-                foreach (KeyValuePair<GameObject, float> o in p.shown)
+                foreach (KeyValuePair<GameObject, float> o in p.shownFrom)
                     if (o.Key != null) o.Key.SetActive(ModPoseShows(o.Value, value));
                 return;
             }

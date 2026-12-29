@@ -221,7 +221,7 @@ namespace Parsek
             Dictionary<Transform, Transform> cloneMap, out string missing)
         {
             missing = null;
-            var info = new ModPoseGhostInfo { unitsPerSecond = pose.rate, shown = new List<KeyValuePair<GameObject, float>>() };
+            var info = new ModPoseGhostInfo { unitsPerSecond = pose.rate, shownFrom = new List<KeyValuePair<GameObject, float>>() };
             for (int m = 0; m < prefab.Modules.Count; m++)
             {
                 PartModule module = prefab.Modules[m];
@@ -234,9 +234,9 @@ namespace Parsek
                     continue;
                 }
                 if (info.transform == null) info.transform = t;
-                info.shown.Add(new KeyValuePair<GameObject, float>(t.gameObject, from));
+                info.shownFrom.Add(new KeyValuePair<GameObject, float>(t.gameObject, from));
             }
-            return info.shown.Count > 0 ? info : null;
+            return info.shownFrom.Count > 0 ? info : null;
         }
 
         /// <summary>What a Show, Label or Clip pose works on; null when the model has none of it.</summary>
