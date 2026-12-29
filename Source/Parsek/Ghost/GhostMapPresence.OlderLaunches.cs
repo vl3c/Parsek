@@ -180,6 +180,20 @@ namespace Parsek
                 companionInstancePids.Remove(vessel.persistentId);
         }
 
+        /// <summary>
+        /// True when an older launch of row <paramref name="recIdx"/> has a map vessel of its own that replays at loop
+        /// shift <paramref name="shift"/>: the launch the row's own vessel drew at that shift is still on the map.
+        /// </summary>
+        internal static bool AnOlderLaunchReplaysAtShift(int recIdx, double shift)
+        {
+            foreach (var kvp in overlapInstanceVessels)
+                if (kvp.Key.recIdx == recIdx && !ReferenceEquals(kvp.Value, null)
+                    && ghostOrbitEpochShift.TryGetValue(kvp.Value.persistentId, out double own)
+                    && System.Math.Abs(own - shift) <= OverlapShiftRefreshToleranceSeconds)
+                    return true;
+            return false;
+        }
+
         private static void LogOlderLaunches(
             int recIdx, Recording rec, double currentUT, long newest,
             int underWay, int created, int moved, int removed, int deferred, int noOrbit)

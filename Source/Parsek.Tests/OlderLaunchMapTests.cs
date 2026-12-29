@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
+using Parsek.Tests.LoopRules;
 using Parsek.Tests.MapRender;
 using Xunit;
 
@@ -219,6 +220,62 @@ namespace Parsek.Tests
             Assert.Equal(4711u, GhostMapPresence.GetGhostVesselPidForRecording(Core));
         }
 
+        // ---- the map checks know which launch an icon stands for ----
+
+        // Lane FFL-153's first flight (2026-12-29_0823), after its time jump: the recording's own icon went from launch 0 to
+        // launch 1, and launch 0 had an icon of its own in the same frame. The tracer called it a jump of 10.5 million km.
+        [Theory]
+        [InlineData(true, 73039401.8, 102030247.3, true, true)]
+        [InlineData(true, 73039401.8, 102030247.3, false, false)] // the ship it stood for is gone from the map
+        [InlineData(true, 102030247.3, 73039401.8, true, false)]  // back to an older launch
+        [InlineData(true, 73039401.8, 73039402.0, true, false)]   // the same launch
+        [InlineData(false, 0.0, 102030247.3, true, false)]
+        public void AnIconThatGoesToANewerLaunch_HasNotJumped(
+            bool hasPrevious, double before, double now, bool olderDrawn, bool expected)
+            => Assert.Equal(expected, MapRenderTrace.IsHandedToANewerLaunch(hasPrevious, before, now, olderDrawn));
+
+        [Fact]
+        public void AnOlderLaunch_IsFoundByTheShiftItReplaysAt()
+        {
+            var vessel = (Vessel)FormatterServices.GetUninitializedObject(typeof(Vessel));
+            vessel.persistentId = 4712;
+            GhostMapPresence.StoreOverlapCopy(Core, 0, StateVectorOrbitUpdateCharacterizationTests.Alive(vessel));
+            Assert.False(GhostMapPresence.AnOlderLaunchReplaysAtShift(Core, 0.0)); // it has no clock yet
+            GhostMapPresence.ghostOrbitEpochShift[4712] = 73039401.8;
+            Assert.True(GhostMapPresence.AnOlderLaunchReplaysAtShift(Core, 73039402.0));
+            Assert.False(GhostMapPresence.AnOlderLaunchReplaysAtShift(Core, 102030247.3));
+            Assert.False(GhostMapPresence.AnOlderLaunchReplaysAtShift(Core + 1, 73039401.8));
+        }
+
+        // The same flight in the Tracking Station: launch 0's orbit was held to launch 1's, 6.7 million km away.
+        [Fact]
+        public void TheCheckOfADrawnOrbit_KnowsTheOrbitsOfAnOlderLaunch()
+        {
+            string preset = ForgedSave.Prefix + RetouchedFlights.OutOfMoho;
+            using (var m = new ReplayLaneModel("pad-runway-pair", ForgedSave.TreeId(preset), forged: preset))
+            {
+                GhostPlaybackLogic.LoopUnitSet units = m.Units.WithFallCopies(); // as flight and the Tracking Station have it
+                GhostMapPresence.NoteMapLoopUnits(units);
+                Recording rec = m.Committed.Single(r => r.OrbitSegments.Any(s => s.isPredicted));
+                int row = m.Committed.IndexOf(rec);
+                double edge = rec.OrbitSegments.Single(s => s.isPredicted && s.bodyName == "Sun").startUT;
+                Assert.Equal(1L, LaunchTable.First(m.Unit, 2).Last().Cycle);
+                Assert.True(GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(m.Unit, 1, out double recordedTo));
+                double liveUT = recordedTo + edge - m.Unit.SpanEndUT + 1e6; // launch 1 has left Moho too
+                var heads = new List<(long cycle, double headUT)>();
+                Assert.True(GhostMapPresence.TryGetOlderLaunchHeadUTs(rec, row, units, liveUT, heads));
+                Assert.Equal(0, heads.Single().cycle);
+                double headUT = heads[0].headUT;
+
+                OrbitSegment drawn = TrajectoryMath.FindOrbitSegment(
+                    GhostMapPresence.ResolveCopyWindowSegments(row, rec, liveUT, units, 0), headUT).Value;
+                Assert.True(GhostMapPresence.TryGetOwnLegOfTheLaunch(row, rec, liveUT, headUT, out OrbitSegment? own, 0));
+                Assert.Equal(drawn.semiMajorAxis, own.Value.semiMajorAxis, 0);
+                Assert.True(GhostMapPresence.TryGetOwnLegOfTheLaunch(row, rec, liveUT, headUT, out OrbitSegment? newest));
+                Assert.True(Math.Abs(newest.Value.semiMajorAxis - drawn.semiMajorAxis) > 1e6, "the two launches fly one orbit");
+            }
+        }
+
         // ---- the turn of the body belongs to the launch that is drawn ----
 
         // Launch 0 leaves at 1000 with 1000 s of parking laps left out (its span ends at 2000), launch 1 at 2000 with
@@ -296,6 +353,10 @@ namespace Parsek.Tests
             Assert.Contains("TryGetOlderLaunchHeadUTs(", flight);
             Assert.Contains("TryGetOlderLaunchHeadUTs(rec, i, loopUnits, currentUT, tsOverlapHeadUtBuffer)",
                 Read("Controllers", "ParsekTrackingStation.cs"));
+            string probe = Read("MapRender", "MapRenderProbe.cs");
+            Assert.Contains("&& !WasHandedToANewerLaunch(pid, dPos)", probe);
+            Assert.Contains("prevLoopShift[pid] = GhostMapPresence.GetGhostOrbitEpochShift(pid);", probe);
+            Assert.Contains("GhostMapPresence.TryGetOverlapCycleForPid(pid, out int _, out long copyCycle)", probe);
         }
     }
 }

@@ -754,12 +754,15 @@ namespace Parsek
         /// True where the map draws member <paramref name="index"/> on orbits made for its launch and not on the recorded
         /// ones (a window of a re-aimed loop turns its launch orbits), read from the units the scene seeds its conics
         /// with. <paramref name="leg"/> is the one that covers recorded time <paramref name="recordedUT"/>, null for none.
+        /// <paramref name="copyCycle"/> names the launch when it is not the newest: each has orbits of its own.
         /// </summary>
         internal static bool TryGetOwnLegOfTheLaunch(
-            int index, Recording rec, double liveUT, double recordedUT, out OrbitSegment? leg)
+            int index, Recording rec, double liveUT, double recordedUT, out OrbitSegment? leg,
+            long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             leg = null;
-            List<OrbitSegment> drawn = ResolveEffectiveMapOrbitSegments(index, rec, liveUT, mapLoopUnits);
+            List<OrbitSegment> drawn = rec == null ? null : ResolveEffectiveMapOrbitSegments(
+                index, rec.RecordingId, rec.OrbitSegments, liveUT, mapLoopUnits, out long _, copyCycle);
             if (drawn == null || ReferenceEquals(drawn, rec.OrbitSegments))
                 return false;
             leg = TrajectoryMath.FindOrbitSegment(drawn, recordedUT);
@@ -1510,11 +1513,12 @@ namespace Parsek
         /// The recorded leg <paramref name="leg"/> of committed recording <paramref name="index"/> with the bounds of
         /// the piece of it that the launch in the air flies at <paramref name="recordedUT"/>: a launch aimed again on the
         /// way leaves only the rest of a coast as recorded. The leg itself for every other launch, and where the launch
-        /// flies another orbit.
+        /// flies another orbit. <paramref name="copyCycle"/> names the launch when it is not the newest.
         /// </summary>
-        internal static OrbitSegment PieceOfLegFlownAt(int index, Recording rec, OrbitSegment leg, double recordedUT)
+        internal static OrbitSegment PieceOfLegFlownAt(
+            int index, Recording rec, OrbitSegment leg, double recordedUT, long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
-            OrbitSegment? flown = AimedOrbitAt(index, rec, recordedUT, CurrentUTNow(), mapLoopUnits);
+            OrbitSegment? flown = AimedOrbitAt(index, rec, recordedUT, CurrentUTNow(), mapLoopUnits, copyCycle);
             if (flown.HasValue && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(flown.Value, leg))
             {
                 leg.startUT = flown.Value.startUT;

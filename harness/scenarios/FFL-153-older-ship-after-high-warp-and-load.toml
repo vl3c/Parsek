@@ -3,7 +3,7 @@ id = "FFL-153-older-ship-after-high-warp-and-load"
 # =====================================================================================
 # OF TWO LAUNCHES OF A LOOPED SHIP UNDER WAY, THE OLDER IS THERE AGAIN AFTER A TIME JUMP, A HIGH WARP, A LOAD AND IN THE
 # TRACKING STATION.
-# AUTHORED 2026-12-29, not flown yet (todo LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP). Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-29, PASS 2026-12-29_0927, 154 s; first flight 2026-12-29_0823 red on two false alarms of the map tracer (todo LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP). Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md, "The ship is always drawn"). Each of the four took the older ship away, and nothing gave it back.
 #
@@ -12,8 +12,8 @@ id = "FFL-153-older-ship-after-high-warp-and-load"
 # 6,234,908 s later; from there on both ships are round the Sun.
 #
 # WHAT IT PROVES, 80 s after launch 1 left Moho's space and later:
-#   1. after the jump there the flight scene draws launch 0's ship again, and the map has an icon for it;
-#   2. after 1,000,000 s at high warp, which takes the older ships' ghosts away, it does so again;
+#   1. after the jump there the map has an icon for launch 0's ship beside launch 1's;
+#   2. after 1,000,000 s at high warp in the flight view, which takes the older ships' ghosts away, the ship is drawn again;
 #   3. and again after a load in flight;
 #   4. the Tracking Station has an icon for it too.
 # NOT COVERED: where the older ship stands. Nobody watches it, so it is too far away for a mesh and the samples hold no place.
@@ -24,8 +24,8 @@ id = "FFL-153-older-ship-after-high-warp-and-load"
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FFL-151's flight; one boot. A lane of its own because that one never lets go of the older ship.   2 waits: explicit-UT.
 #   3 dwells at 1x: 5 x 10 s.   4/5 the rest by TimeJump, and one warp of 1,000,000 s that is the thing under test.
-#   6 fail fast: retry "none", deterministic.   7 windows: exact recording count.   8 tier: operator; expected wall about 250 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   6 fail fast: retry "none", deterministic.   7 windows: exact recording count.   8 tier: operator; p50 154 s.
+#   9 flight_efficiency.py: no mission stage, nothing to win back.
 # =====================================================================================
 tier = "operator"
 description = "A made-up flight (preset forged-kerbin-past-eve-out-of-moho) looped with two launches under way round the Sun: the older ship is drawn again after a time jump, a high warp, a load in flight and in the Tracking Station."
@@ -55,9 +55,11 @@ steps = [
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+35459934}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "CaptureScreenshot", args = { label = "ffl153-map-after-the-jump" }, expect = "OK" },
-  # A high warp takes the older ships' ghosts away.
+  # A high warp takes the older ships' ghosts away, but not with the map open.
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+36459934}", maxRate = "100000" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+36459944}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "ffl153-map-after-the-warp" }, expect = "OK" },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   # A load in flight, then the Tracking Station.
@@ -91,8 +93,8 @@ required = [
   "launch worked out: mission=\\S+ launch=1 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Eve-Moho ",
   "\\[Tour\\] drawn on after its last recorded orbit: recording=219a68e786b58ecbe270041b3767a8bf launch=[0-9.]+ body=Moho to=[0-9.]+ roundTheRoot=[0-9.]+",
   "Older launches drawn again: #\\S+ [^\\r\\n]* added=1 oldest=0 newest=1 ",
-  "Older launches drawn again: #[\\s\\S]*warptout rate requested=[5-7] applied=[4-7] [\\s\\S]*Older launches drawn again: #[\\s\\S]*exec id=[0-9]+ cmd=LoadGame start[\\s\\S]*Older launches drawn again: #",
-  "Older launches on the map: rec=#\\S+ [^\\r\\n]* newest=1 underWay=1 live=1 created=1 ",
+  "warptout rate requested=[5-7] applied=[4-7] [\\s\\S]*Older launches drawn again: #[\\s\\S]*exec id=[0-9]+ cmd=LoadGame start[\\s\\S]*Older launches drawn again: #",
+  "Older launches on the map: rec=#\\S+ [^\\r\\n]* newest=1 underWay=1 live=1 created=1 [\\s\\S]*warptout rate requested=[5-7] ",
   "Older launches on the map: rec=#[\\s\\S]*ParsekTrackingStation initialized[\\s\\S]*Older launches on the map: rec=#\\S+ [^\\r\\n]* newest=1 underWay=1 live=1 created=1 ",
 ]
 forbidden = [
