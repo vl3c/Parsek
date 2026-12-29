@@ -44,7 +44,7 @@ tier = "nightly"
 # What IS automatable is the PROOF surface those walkers read, and that is what
 # this spec gates.
 #
-# SPEC CHANGED 2026-12-29, NOT FLOWN SINCE: one step before the batch asks for a supply
+# SPEC CHANGED 2026-12-29 (flown `2026-12-29_1906` PASS): one step before the batch asks for a supply
 # route from the flight that docked (tree 8c677bba) and must be refused. The flight took
 # 15.77 LiquidFuel aboard at its one stop and delivered nothing, and a flight that only
 # took cargo is no route (owner, 2026-12-29; logistics design 5.3). Sealing is no gate any
