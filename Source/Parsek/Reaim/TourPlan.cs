@@ -34,15 +34,18 @@ namespace Parsek.Reaim
         internal double LapSeconds { get; private set; }
         private readonly double passUT;
         private readonly StationLap lap;
+        private readonly OrbitSegment? orbit;
 
         /// <summary>What a part that meets it turns about: the normal of its orbit where the planet's pole does not carry it;
         /// null for the pole.</summary>
         internal Vector3d? Axis => lap?.Axis?.Normal;
 
         /// <param name="passUT">When it passes the place the flight met it at.</param>
-        internal TourStation(uint pid, StationLap lap, double lapSeconds, double passUT)
+        /// <param name="orbit">Its orbit now; null where nothing asks how fast it goes.</param>
+        internal TourStation(uint pid, StationLap lap, double lapSeconds, double passUT, OrbitSegment? orbit = null)
         {
             Pid = pid;
+            this.orbit = orbit;
             this.lap = lap;
             LapSeconds = lapSeconds;
             this.passUT = passUT;
@@ -108,6 +111,17 @@ namespace Parsek.Reaim
         /// degrees of its clock, in (-180, 180]. Pure.</summary>
         internal double LagDeg(double liveUT, double turnDeg)
             => OrbitArrivalTurn.Wrap180(lap.ClockDegrees(OrbitArrivalTurn.Wrap180(turnDeg)) - (liveUT - passUT) % LapSeconds / LapSeconds * 360.0);
+
+        /// <summary>How fast a station round a planet or a moon went at the recorded time <paramref name="ut"/>, for one that passed at
+        /// <paramref name="recordedUT"/> where it passes at the time it was made with. False without its orbit. Pure.</summary>
+        internal bool TryVelocityAt(double recordedUT, double ut, double mu, out Vector3d velocity)
+        {
+            velocity = Vector3d.zero;
+            if (!orbit.HasValue || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit.Value, mu, out TwoBodyOrbit path))
+                return false;
+            path.GetStateAtUT(passUT + ut - recordedUT, out _, out velocity);
+            return true;
+        }
 
         /// <summary>True when the two readings of a station differ by so little that a launch meets it either way: what a live
         /// orbit trembles by must not move the launches found. Pure.</summary>
@@ -269,7 +283,9 @@ namespace Parsek.Reaim
         }
 
         /// <summary>The recorded time a launch is counted from in this piece: the entry, the exit of a first piece.</summary>
-        internal double AnchorUT => HasEntry ? EntryUT : ExitUT;
+        internal double AnchorUT => !double.IsNaN(CountedFromUT) ? CountedFromUT : HasEntry ? EntryUT : ExitUT;
+        /// <summary>Set where it is neither: on the way to a stop near home (<see cref="TourWayThere"/>).</summary>
+        internal double CountedFromUT = double.NaN;
 
         /// <summary>How long after the anchor the recorded instant <paramref name="recordedUT"/> is played.</summary>
         internal double PlayedSinceAnchor(double recordedUT)
@@ -380,6 +396,10 @@ namespace Parsek.Reaim
         /// <summary>The ground the wait is for, null without one.</summary>
         internal TourTie? LaunchGround { get; private set; }
 
+        /// <summary>The way to a stop at a moon of the first planet, which a launch may make last as long as the way on needs; the first
+        /// piece then begins in that stop. Null on every other flight.</summary>
+        internal TourWayThere WayThere { get; private set; }
+
         /// <summary>For each piece the moon its coasts are aimed at in every launch; null for a piece that is only turned.</summary>
         internal IReadOnlyList<TourMoonAim> MoonAims => moonAims;
         private TourMoonAim[] moonAims;
@@ -452,17 +472,18 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
-        /// The one moon that the first piece passes on its way out from the ground of its planet with no orbit to wait in
-        /// (<see cref="LowOrbit"/>): the launch site says the day, and the moon is then a few degrees off, which the coasts to and from it
-        /// make up for (rules file section 12, "no jump"). Null for any other piece.
+        /// The one moon that the first piece passes, or goes round, on its way out from the ground of its planet, where the coasts to and
+        /// from it have something to make up for (rules file section 12, "no jump"). With no orbit to wait in (<see cref="LowOrbit"/>) the
+        /// launch site says the day, and the moon is then a few degrees off. With one the moon says when, and stands as far round as it
+        /// has to, but where its orbit is stretched or tilted (Minmus) not as far out or as high. Null for any other piece.
         /// </summary>
         internal string MoonPastTheLaunchSite(int piece, ITourBodies bodies)
         {
             TourPiece at = Pieces[piece];
-            if (piece != 0 || !PassesAMoonAtHome || LowOrbit != null || at.HasEntry || at.Station != null || Pieces.Count > 1 && IsInOrbit(0))
+            if (piece != 0 || !PassesAMoonAtHome || WayThere != null || at.HasEntry || at.Station != null || Pieces.Count > 1 && IsInOrbit(0))
                 return null;
             string moon = null;
-            bool ground = false;
+            bool ground = LowOrbit != null;
             foreach (TourTie tie in at.Ties)
             {
                 if (tie.Ground && tie.Body == at.Planet)
@@ -472,10 +493,11 @@ namespace Parsek.Reaim
                 else
                     moon = tie.Body;
             }
-            return ground && moon != null && bodies.Find(moon)?.Parent == at.Planet ? moon : null;
+            TourBody passed = ground && moon != null ? bodies.Find(moon) : null;
+            return passed != null && passed.Parent == at.Planet && (LowOrbit == null || passed.StraysBy > NoticedShare * passed.SoiRadius) ? moon : null;
         }
 
-        /// <summary>True when the flight passes a moon of the planet it starts from: only its days suit then.</summary>
+        /// <summary>True when the flight passes a moon of the planet it starts from, or stops there: only its days suit then.</summary>
         internal bool PassesAMoonAtHome { get; private set; }
 
         /// <summary>
@@ -495,7 +517,7 @@ namespace Parsek.Reaim
 
         private const double LockedShare = 1e-3;
         // Tylo's orbit takes it 0.6% of its space off, Ike's 18%.
-        private const double NoticedShare = 0.01;
+        internal const double NoticedShare = 0.01;
 
         /// <summary>The planets whose weak passes were left out, in the order flown.</summary>
         internal IReadOnlyList<string> LeftOut { get; private set; }
@@ -538,7 +560,10 @@ namespace Parsek.Reaim
         /// made as long as a launch needs. <paramref name="leftThere"/> says of a planet and a time that another ship of the
         /// mission stays there from then on, so that the way there is not left out. With <paramref name="parted"/> the ship leaves another
         /// one at the start of the span: the first piece only says where from (<see cref="TourParting"/>), and the first orbit is
-        /// that one's. <paramref name="partings"/> are the ships that leave this one. Null with the reason when the flight has no such shape. Pure.
+        /// that one's. <paramref name="partings"/> are the ships that leave this one. With
+        /// <paramref name="waitsAtAMoonOfHome"/> a stop at a moon on the way out lasts as long as the way on needs
+        /// (<see cref="TourWayThere"/>), where <paramref name="placeAt"/> says where the ship was at a recorded time. Null with the reason
+        /// when the flight has no such shape. Pure.
         /// </summary>
         internal static TourPlan Read(
             IReadOnlyList<OrbitSegment> recorded, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
@@ -546,20 +571,28 @@ namespace Parsek.Reaim
             IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers = null,
             IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = null, Func<double, double, bool, bool> alone = null,
             Func<string, double, bool> leftThere = null, IReadOnlyList<TourTie> stations = null, TourShipPlaces ship = null, bool parted = false,
-            TourPartings partings = null, bool keepsFarBurns = true, bool lapsAsFlown = false, SpeedLimits limits = default)
+            TourPartings partings = null, bool keepsFarBurns = true, bool lapsAsFlown = false, SpeedLimits limits = default,
+            bool waitsAtAMoonOfHome = false, Func<string, double, Vector3d?> placeAt = null)
         {
-            partings = partings ?? new TourPartings();
-            var segments = new List<OrbitSegment>();
-            for (int i = 0; recorded != null && i < recorded.Count; i++)
-            {
-                OrbitSegment s = recorded[i];
-                s.startUT = Math.Max(s.startUT, spanStartUT);
-                s.endUT = Math.Min(s.endUT, spanEndUT);
-                // The orbit of the ship another one parts from may be known at that time alone.
-                if (!s.isPredicted && !string.IsNullOrEmpty(s.bodyName) && (s.endUT > s.startUT || parted && s.endUT == s.startUT && s.startUT == spanStartUT))
-                    segments.Add(s);
-            }
-            segments.SortCounted((a, b) => a.startUT != b.startUT ? a.startUT.CompareTo(b.startUT) : a.endUT.CompareTo(b.endUT));
+            TourPlan Once(bool splits, out string why) => ReadOnce(recorded, groundTouches, bodies, spanStartUT, spanEndUT, out why, moonsMetByOthers,
+                stands, alone, leftThere, stations, ship, parted, partings ?? new TourPartings(), keepsFarBurns, lapsAsFlown, limits, splits, placeAt);
+            // What is flown after the stop may be nothing a launch can time; then the flight is read as one of no stop.
+            TourPlan plan = waitsAtAMoonOfHome ? Once(true, out reason) : null;
+            if (plan == null)
+                plan = Once(false, out reason);
+            else
+                reason = null;
+            return plan;
+        }
+
+        private static TourPlan ReadOnce(
+            IReadOnlyList<OrbitSegment> recorded, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
+            ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers,
+            IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands, Func<double, double, bool, bool> alone,
+            Func<string, double, bool> leftThere, IReadOnlyList<TourTie> stations, TourShipPlaces ship, bool parted,
+            TourPartings partings, bool keepsFarBurns, bool lapsAsFlown, SpeedLimits limits, bool waitsAtAMoonOfHome, Func<string, double, Vector3d?> placeAt)
+        {
+            List<OrbitSegment> segments = FlownIn(recorded, spanStartUT, spanEndUT, parted);
             if (segments.Count == 0)
                 return Refuse(ReasonNoOrbits, out reason);
 
@@ -668,6 +701,15 @@ namespace Parsek.Reaim
                     if (at == 0 && !parted && piece.HasExit && segments[0].bodyName == planet && run.Exists(s => s.bodyName != planet))
                     {
                         plan.PassesAMoonAtHome = true;
+                        if (waitsAtAMoonOfHome && leadsOn && partings.At.Count == 0
+                            && TourWayThere.Split(plan, piece, run, groundTouches, moonsMetByOthers, stations, stands, alone, bodies, placeAt, out TourPiece onward) is TourWayThere way)
+                        {
+                            plan.WayThere = way;
+                            piece = onward;
+                        }
+                    }
+                    if (at == 0 && plan.PassesAMoonAtHome && plan.WayThere == null)
+                    {
                         plan.LowOrbit = LowOrbitBeforeTheMoon(piece, run, groundTouches, moonsMetByOthers, alone, bodies, partings)
                             ?? plan.LapsBeforeTheMoon(piece, run, groundTouches, moonsMetByOthers, alone, bodies, partings);
                         if (plan.LowOrbit != null)
@@ -703,7 +745,7 @@ namespace Parsek.Reaim
             if (!pieces[0].HasExit)
                 return Refuse(ReasonNeverLeft, out reason);
             for (int i = 0; stations != null && i < stations.Count; i++)
-                if (stations[i].Station.Body == null && !pieces.Exists(p => p.Ties.Exists(tie => tie.Station != null && tie.RecordedUT == stations[i].RecordedUT)))
+                if (stations[i].Station.Body == null && !pieces.Exists(p => HasTheDock(p, stations[i])) && !(plan.WayThere != null && HasTheDock(plan.WayThere.Piece, stations[i])))
                     return Refuse(ReasonStationFarOut, out reason);
             plan.Pieces = pieces;
             plan.Arcs = arcs;
@@ -718,9 +760,69 @@ namespace Parsek.Reaim
             return plan;
         }
 
+        // A ship's recorded orbits in a span, in order.
+        private static List<OrbitSegment> FlownIn(IReadOnlyList<OrbitSegment> recorded, double spanStartUT, double spanEndUT, bool parted)
+        {
+            var segments = new List<OrbitSegment>();
+            for (int i = 0; recorded != null && i < recorded.Count; i++)
+            {
+                OrbitSegment s = recorded[i];
+                s.startUT = Math.Max(s.startUT, spanStartUT);
+                s.endUT = Math.Min(s.endUT, spanEndUT);
+                // The orbit of the ship another one parts from may be known at that time alone.
+                if (!s.isPredicted && !string.IsNullOrEmpty(s.bodyName) && (s.endUT > s.startUT || parted && s.endUT == s.startUT && s.startUT == spanStartUT))
+                    segments.Add(s);
+            }
+            segments.SortCounted((a, b) => a.startUT != b.startUT ? a.startUT.CompareTo(b.startUT) : a.endUT.CompareTo(b.endUT));
+            return segments;
+        }
+
+        private static bool HasTheDock(TourPiece piece, TourTie dock) => piece.Ties.Exists(tie => tie.Station != null && tie.RecordedUT == dock.RecordedUT);
+
+        /// <summary>
+        /// The way to a stop at <paramref name="moon"/> as a plan of its own (<see cref="TourWayThere"/>): the part of
+        /// <paramref name="whole"/> up to <paramref name="untilUT"/>, which it is counted from. Its ground says nothing of its own when it
+        /// comes round with the moon (<paramref name="groundComesWithTheMoon"/>). Null when two things in it each want their own time. Pure.
+        /// </summary>
+        internal static TourPlan OfAWayThere(TourPlan flight, TourPiece whole, List<OrbitSegment> flown, double untilUT, string moon, bool groundComesWithTheMoon,
+            IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers, IReadOnlyList<TourTie> stations,
+            Func<double, double, bool, bool> alone, ITourBodies bodies)
+        {
+            var piece = new TourPiece { Planet = whole.Planet, UntilUT = untilUT, CountedFromUT = untilUT };
+            var plan = new TourPlan
+            {
+                LeftOut = new List<string>(), Limits = flight.Limits, Root = flight.Root, RootMu = flight.RootMu, StartUT = flight.StartUT, EndUT = untilUT,
+                lapsAsFlown = flight.lapsAsFlown, Recorded = Between(flown, piece), Pieces = new[] { piece }, Arcs = new TourArc[0],
+                FreeStart = new List<OrbitSegment>(), FreeEnd = new List<OrbitSegment>(), moonAims = new TourMoonAim[1], PassesAMoonAtHome = true,
+            };
+            var run = new List<OrbitSegment>(plan.Recorded);
+            var partings = new TourPartings();
+            var home = new List<KeyValuePair<string, double>>();
+            var there = new List<KeyValuePair<string, double>>();
+            for (int i = 0; groundTouches != null && i < groundTouches.Count; i++)
+                if (groundTouches[i].Value <= untilUT)
+                    (groundTouches[i].Key == moon ? there : home).Add(groundTouches[i]);
+            plan.LowOrbit = LowOrbitBeforeTheMoon(piece, run, home, moonsMetByOthers, alone, bodies, partings);
+            if (plan.LowOrbit != null)
+                plan.LaunchGround = GroundTie(FirstIn(home, piece));
+            List<KeyValuePair<string, double>> grounds = plan.LowOrbit != null ? NotIn(home, piece) : home;
+            if (!groundComesWithTheMoon)
+                grounds.AddRange(there);
+            if (ReadTiesAndCuts(plan, piece, run, piece.FromUT, grounds, moonsMetByOthers, stations, bodies, partings) != null
+                || !piece.Ties.TrueForAll(tie => tie.IsExact || tie.Body == moon) || !piece.Ties.Exists(tie => !tie.IsExact))
+                return null;
+            // Laps before a landing are kept: the ground goes on under them. And the clock cannot stand at a time a launch leaves out.
+            double comesUT = run.Find(s => s.bodyName == moon).startUT;
+            piece.Cuts.RemoveAll(cut => there.Count > 0 && cut.StartUT + cut.LengthSeconds > comesUT
+                || plan.LowOrbit != null && plan.LowOrbit.LeaveUT > cut.StartUT && plan.LowOrbit.LeaveUT <= cut.StartUT + cut.LengthSeconds);
+            flight.CountsLapsAnew |= plan.CountsLapsAnew;
+            return plan;
+        }
+
         /// <summary>The recorded times piece <paramref name="piece"/> is flown between. A recorded time before the span
-        /// belongs to the first piece, one after it to the last: a dropped stage may outlast the flight.</summary>
-        internal double FromUT(int piece) => Pieces[piece].FromUT;
+        /// belongs to the first piece, one after it to the last: a dropped stage may outlast the flight. The way to a stop near home
+        /// (<see cref="WayThere"/>) belongs to the first piece too.</summary>
+        internal double FromUT(int piece) => piece == 0 && WayThere != null ? double.NegativeInfinity : Pieces[piece].FromUT;
 
         internal double UntilUT(int piece) => Pieces[piece].UntilUT;
 
