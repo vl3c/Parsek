@@ -990,6 +990,16 @@ namespace Parsek
             return outside;
         }
 
+        /// <summary><see cref="RecoveryDispatchScope.UncoveredDebrisPartId"/> over the live and
+        /// pending trees.</summary>
+        internal static uint UncoveredDebrisPartId(
+            RecoveredVesselIdentity identity, uint vesselPid, VesselType vesselType, uint rootFlightId)
+        {
+            return RecoveryDispatchScope.UncoveredDebrisPartId(vesselType, rootFlightId,
+                ParsekFlight.LiveTreeRecordsVessel(identity, vesselPid),
+                HasPendingLedgerRecordingForVessel(identity, vesselPid));
+        }
+
         /// <summary>
         /// Pure: true when a recovery in the flight scene is booked at once: only inside stock's
         /// own recovery dispatch for this vessel (<paramref name="dispatchPid"/> non-zero), where

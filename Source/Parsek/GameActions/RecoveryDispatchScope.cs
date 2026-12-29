@@ -86,6 +86,8 @@ namespace Parsek
             /// <summary>Recovered during a flight that does not record it
             /// (<see cref="DecideOutsideTheFlight"/>).</summary>
             public bool OutsideTheFlight;
+            /// <summary><see cref="CurrentUncoveredPartId"/>.</summary>
+            public uint UncoveredPartId;
         }
 
         private static readonly List<Frame> frames = new List<Frame>();
@@ -110,6 +112,40 @@ namespace Parsek
             frames.Count > 0 && frames[frames.Count - 1].OutsideTheFlight;
 
         /// <summary>
+        /// The root part's <c>flightID</c> of the vessel the innermost open scope recovers, when
+        /// that is debris no recording of the live or pending flight covers
+        /// (<see cref="UncoveredDebrisPartId"/>); else 0. The refund's event and row carry it.
+        /// </summary>
+        internal static uint CurrentUncoveredPartId =>
+            frames.Count > 0 ? frames[frames.Count - 1].UncoveredPartId : 0u;
+
+        /// <summary>
+        /// The <c>flightID</c> of a stored vessel's root part, 0 when it has none. Stock draws it
+        /// for each part at launch (decompiled <c>ShipConstruction.GetUniqueFlightID</c>) and saves
+        /// it with the part, so it names one physical vessel also when that vessel splits off
+        /// again in a Re-Fly, which gives it a new <c>Vessel.id</c>.
+        /// </summary>
+        internal static uint ReadRootFlightId(ProtoVessel pv)
+        {
+            var parts = pv != null ? pv.protoPartSnapshots : null;
+            return parts != null && pv.rootIndex >= 0 && pv.rootIndex < parts.Count && parts[pv.rootIndex] != null
+                ? parts[pv.rootIndex].flightID : 0u;
+        }
+
+        /// <summary>
+        /// Pure (todo REFLY-PAYS-CLEANED-UP-DEBRIS-TWICE): the id a refund is counted once by, or
+        /// 0 for a vessel that is no debris or that a recording of the running flight covers (its
+        /// commit books it). Every load to before the clean-up brings such debris back and stock
+        /// pays it again; the id is stock's own and the same in every one of those worlds.
+        /// </summary>
+        internal static uint UncoveredDebrisPartId(
+            VesselType vesselType, uint rootFlightId, bool recordedByLiveTree, bool recordedByPendingTree)
+        {
+            return vesselType == VesselType.Debris && !recordedByLiveTree && !recordedByPendingTree
+                ? rootFlightId : 0u;
+        }
+
+        /// <summary>
         /// Pure (todo LAUNCH-CLAMP-REFUND-UNLEDGERED): true when a recovery in the flight scene
         /// belongs to no recording of the flight, live or pending. Decompiled KSP 1.12.5: the
         /// <c>FlightState</c> constructor calls <c>SetAutoClean("it was debris cluttering up
@@ -122,8 +158,8 @@ namespace Parsek
         /// <para>Never during a Re-Fly: what stock pays during an attempt belongs to the
         /// attempt (<see cref="ReFlyAwardTagging"/>). A cancelled attempt loads its rewind
         /// point again, where the clamps still stand and stock pays them again, and Discard and
-        /// Retry remove only the rows tagged to the attempt, so an untagged row would stay and
-        /// add up with every cancelled attempt.</para>
+        /// Retry remove only the rows tagged to the attempt. The attempt's commit books it
+        /// (<c>LedgerOrchestrator.AddUncoveredDebrisRefundActions</c>).</para>
         /// </summary>
         internal static bool DecideOutsideTheFlight(
             bool isFlightScene, bool recordedByLiveTree, bool recordedByPendingTree, bool reFlySessionLive)
@@ -178,13 +214,15 @@ namespace Parsek
                 return false;
             }
 
-            Open(identity, pid, route, ParsekScenario.IsRecoveryOutsideTheFlight(identity, pid));
+            Open(identity, pid, route, ParsekScenario.IsRecoveryOutsideTheFlight(identity, pid),
+                ParsekScenario.UncoveredDebrisPartId(identity, pid, pv.vesselType, ReadRootFlightId(pv)));
             return true;
         }
 
         /// <summary>Headless core of <see cref="TryOpen"/>.</summary>
         internal static void Open(
-            RecoveredVesselIdentity identity, uint persistentId, string route, bool outsideTheFlight = false)
+            RecoveredVesselIdentity identity, uint persistentId, string route, bool outsideTheFlight = false,
+            uint uncoveredPartId = 0u)
         {
             frames.Add(new Frame
             {
@@ -192,10 +230,12 @@ namespace Parsek
                 PersistentId = persistentId,
                 Route = route ?? "(none)",
                 OutsideTheFlight = outsideTheFlight,
+                UncoveredPartId = uncoveredPartId,
             });
             ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
-                "Recovery scope opened: route={0} {1} pid={2} depth={3} outsideTheFlight={4}",
-                route ?? "(none)", identity.FormatForLog(), persistentId, frames.Count, outsideTheFlight));
+                "Recovery scope opened: route={0} {1} pid={2} depth={3} outsideTheFlight={4} uncoveredPart={5}",
+                route ?? "(none)", identity.FormatForLog(), persistentId, frames.Count, outsideTheFlight,
+                uncoveredPartId));
             if (outsideTheFlight)
                 GameStateRecorder.EnterClockCauseScope(OutsideTheFlightCause(persistentId));
             // LEDGER-RECOVERY-RECALC-PER-SUBJECT: every ledger write the recovery makes (its

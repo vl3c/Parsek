@@ -99,7 +99,8 @@ and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1; K
 - **A recovery near an open site pays twice.** `KerbalKonstructs.OnProcessRecoveryProcessing` runs after
   stock's payout and adds the difference to the open site's recovery value under `VesselRecovery` when that
   site is nearer than the KSC. Parsek files the second amount as `Kerbal Konstructs: recovery of <ship>`,
-  one group per launch (the reason ends in the ship's launch id, which the player is not shown).
+  one group per ship (the reason ends in the root part's `flightID`, which the player is not shown; a
+  ship that splits off again in a Re-Fly keeps that number, while its own id is new).
 - **Copies of stock buildings keep the stock ground names.** Kerbal Konstructs can place a copy of any
   stock building (KSC Enhanced's pads and runway are copies). Its colliders carry the original's tag, and
   stock writes that tag into `landedAt` on contact (`Vessel.SetLandedAt`), so a plane on "KSC Runway 2"

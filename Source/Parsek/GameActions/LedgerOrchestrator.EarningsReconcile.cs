@@ -604,7 +604,10 @@ namespace Parsek
                     // crediting when !Effective. No TransformedFundsAwarded
                     // exists today; read raw FundsAwarded.
                     if (!a.Effective) break;
-                    deltas.EmittedFundsDelta += a.FundsAwarded;
+                    // A refund counted once (RecoveredPartId): AddTakeBackLegs adds back the part
+                    // stock paid that the walk left out.
+                    deltas.EmittedFundsDelta += a.RecoveredPartId != 0u
+                        ? a.FundsAwarded - a.TakeBackFunds : a.FundsAwarded;
                     break;
                 case GameActionType.FundsSpending:
                     deltas.EmittedFundsDelta -= a.FundsSpent;
