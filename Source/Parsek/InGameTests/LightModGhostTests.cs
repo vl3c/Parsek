@@ -34,7 +34,7 @@ namespace Parsek.InGameTests
         // =====================================================================================
 
         /// <summary>A craft: <paramref name="parts"/>[0] is the root, the rest sit round its side.</summary>
-        private static ConfigNode Author(Vessel anchor, IList<Part> parts, Action<ConfigNode, string> customize)
+        internal static ConfigNode Author(Vessel anchor, IList<Part> parts, Action<ConfigNode, string> customize)
         {
             List<uint> ids = GhostCoOrbitalRig.UniqueFlightIds(parts.Count);
             var nodes = new ConfigNode[parts.Count];
@@ -54,7 +54,7 @@ namespace Parsek.InGameTests
                     o.meanAnomalyAtEpoch, o.epoch, o.referenceBody), 0, nodes);
         }
 
-        private static IEnumerator Spawn(ConfigNode node, double alongTrack, string label, Action<Vessel> live)
+        internal static IEnumerator Spawn(ConfigNode node, double alongTrack, string label, Action<Vessel> live)
         {
             uint pid = GhostCoOrbitalRig.SpawnCoOrbital(node, FlightGlobals.ActiveVessel, alongTrack, label, Tag);
             InGameAssert.IsTrue(pid != 0, label + " could not be spawned");
@@ -67,7 +67,7 @@ namespace Parsek.InGameTests
             live(real);
         }
 
-        private static void RequireOrbit()
+        internal static void RequireOrbit()
         {
             Vessel active = FlightGlobals.ActiveVessel;
             if (active == null || active.situation != Vessel.Situations.ORBITING)
@@ -158,7 +158,7 @@ namespace Parsek.InGameTests
             return t;
         }
 
-        private static GhostCoOrbitalRig.LiveGhost Build(
+        internal static GhostCoOrbitalRig.LiveGhost Build(
             ConfigNode snapshot, Vessel real, List<PartEvent> events, double startUT, string label)
         {
             InGameAssert.IsTrue(GhostCoOrbitalRig.TryBuildGhostFromSnapshot(snapshot, "parsektest-" + label,
@@ -667,10 +667,10 @@ namespace Parsek.InGameTests
         // pictures
         // =====================================================================================
 
-        private const float GhostSide = 6f;
+        internal const float GhostSide = 6f;
 
         /// <summary>The ghost beside the real craft, turned the same way.</summary>
-        private static void Place(GhostCoOrbitalRig.LiveGhost ghost, Vessel real)
+        internal static void Place(GhostCoOrbitalRig.LiveGhost ghost, Vessel real)
         {
             Transform root = real.rootPart.transform;
             Transform mine = GhostVisualBuilder.FindGhostPartTransform(ghost.State.ghost, real.rootPart.persistentId);

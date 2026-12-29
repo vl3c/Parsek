@@ -21,6 +21,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~GHOST-FLAME-GONE-AT-ENGINE-STOP: on a replay an engine's flame and smoke vanished the moment it stopped, on the real ship they fade out~~ [FOUND 2026-12-29 in the log of lane GEN-5 (run 2026-12-29_1531); ghosts, visual; FIXED 2026-12-29, unit tests, lane PP-173 green (`2026-12-29_1812`: three engines and a thruster block fade as the real ones, within 0.1 s)]
+
+- Real part (stock, decompiled): at power 0 `ModelMultiParticleFX.OnEvent` only sets `emit = false`, `PrefabParticleFX.OnEvent` and `FXGroup.setActive(false)` call `ParticleSystem.Stop()`. The particles already in the air live out their time. RCS thrusters use the same effect classes.
+- The replay stopped emitting, cleared every particle and switched the renderers off, all in one frame. Worst where the throttle pulses: MechJeb cuts and opens it for single physics ticks near its target height, so GEN-5's booster engines stop 11 times each in about 6 s, and the replayed flame blinked.
+- Why it cleared: against stop artifacts of Unity's own emission (d5a8887f5 for RCS, 9fb995a46 for engines, bug 18). Since bug 105 `KSPParticleEmitter` makes the particles and Unity's own emission is off, except on the old smoke trails, which have no such emitter; `StopEmitting` stops those too. So nothing is left to cure.
+- Fix: a recorded stop, or a nozzle a new mask leaves out, stops emitting and leaves the rest alone (`GhostPlaybackLogic.ResolveStoppedFxFadeUT`, `StopParticles`). A start in the middle of a fade plays on (`ResumeParticles`).
+- These still clear at once: a jump of the clock (`KeepOrClearStoppedFx`), a stop more than 1 s old when it is applied, a loop restart, hidden or distant effects, a part that is gone, and the hand-over to the next recording of the same ship.
+- Rule: `design-part-ghost-parity.md`, "After a stop". Tests: `StoppedFxFadeTests`, in-game `StoppedFxGhostTests`.
+
 ## ~~SEAM-CHECK-READS-PLUMES-IN-MOTION: the in-game check of the ghost hand-over calls every burning Waterfall engine a difference~~ [FOUND 2026-12-29 by lane SGH-2, red on 45 of 209 seams; test code, low; FIXED 2026-12-29, unit tests, lane SGH-2 green (`2026-12-29_1215`, 209 of 209 alike)]
 
 - Seen: where one recording of a ship ends and the next begins, the handed-over ghost differed from one built anew, only in Waterfall plumes. In the made-up flight the Swivel's plume and light were still on where the new ghost's were off, or brighter; in the career the tails of the Pug and Terrier plumes had another size.
@@ -548,7 +557,7 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## ~~RENAMED-DRILL-STOPS-AFTER-A-REPLAY: a miner with a mod's own ground drills can stop mining when it is put back after its recording~~ [FOUND 2026-12-28 by reading MOLE's plugins, not seen in the game; mods, low; FIXED 2026-12-28, unit tests]
+## ~~RENAMED-DRILL-STOPS-AFTER-A-REPLAY: a miner with a mod's own ground drills can stop mining when it is put back after its recording~~ [FOUND 2026-12-28 by reading MOLE's plugins, not seen in the game; mods, low; FIXED 2026-12-28, unit tests, lane PP-155 authored]
 
 - `SpawnedHarvesterRestore` turns a miner's drills on again after Parsek puts the ship back, because stock switches them off while the ship settles. It found them by the exact module name `ModuleResourceHarvester`.
 - WBIResources (needed by MOLE and Pathfinder) renames that module on both stock drills to `WBIGoldStrikeDrill`, a subclass, so they were passed over and stayed off. MKS drills are `USI_Harvester`, a subclass too, with the same ground check (`ImpactTransform` set). Karbonite's are the same class but leave `ImpactTransform` out, so stock never switches them off for it and they were not affected.
@@ -573,22 +582,27 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## GEAR-LANDING-LIGHT-DARK-ON-REPLAYS: a landing light that is an animation on a landing gear, and a gear's brake light, stay dark on replays [FOUND 2026-12-28 by reading Mk-33's configs, not seen in the game; replays, low; OPEN]
+## ~~GEAR-LANDING-LIGHT-DARK-ON-REPLAYS: a landing light that is an animation on a landing gear, and a gear's brake light, stay dark on replays~~ [FOUND 2026-12-28 by reading Mk-33's configs, not seen in the game; replays, low; FIXED 2026-12-28 for Mk-33 with WILD-BLUE-LOOKS-ON-REPLAYS, lane PP-154 authored]
 
 - The recorder's animation poll skips every part that has a `ModuleWheelDeployment`, so that the gear's own fold is not recorded twice. Mk-33's nose and main gear carry their landing light as a second `ModuleAnimateGeneric` (`Mk33LandingLight`), which is skipped with it. The ghost builder skips such an animation as well (`GhostVisualBuilder.TryGetStandaloneAnimateGenericDeployAnimation`).
 - With WBIResources installed (always beside MOLE or Pathfinder) the same light is a `WBILight`, which Parsek does not read (todo WILD-BLUE-LOOKS-ON-REPLAYS).
-- `ModuleStatusLight`, which Mk-33 uses as a brake light, is read nowhere in Parsek. Whether a stock part uses it was not checked.
-- Fix: in the recorder and the ghost builder, skip only the animation that belongs to the gear. Record the light as a light, not as a deploy (see ANIMATED-LIGHT-COUNTS-AS-AN-ACTION).
+- `ModuleStatusLight`, which Mk-33 uses as a brake light, was read nowhere in Parsek. Whether a stock part uses it was not checked.
+- Fix: both are lamps with their own number on these two parts (`ModPartModuleRow.lampPartName`), so a switch is a light, not a deploy. A gear of another mod with such a light needs its part name there.
 
 ---
 
-## WILD-BLUE-LOOKS-ON-REPLAYS: parts of MOLE and Pathfinder, and Mk-33 with the Decals mod, look wrong on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; owner go 2026-12-28: second part of the Wild Blue support; OPEN]
+## WILD-BLUE-LOOKS-ON-REPLAYS: parts of MOLE, Pathfinder and Mk-33 looked wrong on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; owner go 2026-12-28; BUILT 2026-12-28, unit tests; PP-152 to PP-155 green 2026-12-29]
 
-- Wet workshops (`WBIWetWorkshop`): tank and workshop are drawn at once, and the conversion in flight is not recorded.
-- Station and drydock lights (`MOLEModuleLight`) and the lamps of Pathfinder and Mk-33 (`WBILight`, `WBIGaslight`) stay dark. The Skylab solar panel (`WBIModuleMirroredSolarPanel`) shows both sides.
-- Pathfinder: logo panels that are off (`WBIMeshToggle`, `meshesVisible` with the names in `objects`) are drawn; the smoke pipe (`WBICoolingTower`, a `WBIInflatablePartModule`) does not rise or steam; tracking dishes do not turn.
-- Mk-33 with Decals (`WBIDecal`, `WBIMeshSwitcher`): every tile set and decal is drawn, with the default picture.
-- Where each fits, and the size: compatibility notes, "Mk-33, MOLE, Pathfinder and the Wild Blue plugins".
+- Wrong before: a wet workshop drew tank and workshop at once, and its conversion was not recorded; all variants and logo panels were drawn; both sides of the Skylab solar panel showed; the lamps, Mk-33's landing and brake lights and the smoke pipe stayed dark or folded.
+- Fix: rows in `ModPartModuleTable` for each module, with the existing events ModulePoseSet and LightOn / LightOff, so no new event type. A lamp's ghost samples the module's own clip for the strength and colour of its lights. What each module replays: compatibility notes, "How the looks replay".
+- Found by the flights of 2026-12-29 and fixed:
+  - The wall of the MOBL in its white skin was white on replays and is grey on the real ship. Its model has two unlike materials called `MOLEWhite`. Stock's variants keep one material of each name, the first in the model, and write it to all others (`PartVariant.TryCopyMaterial`, `ModulePartVariants.ApplyVariant`, decompiled). The ghost of every part with variants now does the same (`GhostVisualBuilder.ApplyVariantNamesakeMaterials`).
+  - The Spyglass's cabin windows lit up with its spotlight. They are a stock colour changer with a switch of its own, and are now a lamp of their own (`ModPartModuleRow.lampPartName`). In a recording made before, they stay dark. A stock or modded part with both and no row still lights both by the spotlight.
+- OPEN, each small and cosmetic:
+  - Tracking dishes do not turn.
+  - MOLE's retired Corvette engine (hidden in the parts list) has two covers for two sizes, each with a `ModuleJettison`; its mesh switch hides one. `PartStatePoller.PollJettisons` reads the hidden one as thrown, and an event covers the whole part, so the replay shows neither. An engine of another mod with two covers would do the same.
+  - Mk-33 with Decals (`WBIDecal`, `WBIMeshSwitcher`): every tile set and decal is drawn, with the default picture. Logo panels show the default picture too.
+  - MOLE's retired Bigby Fairing (hidden in the parts list) has its texture on replays and none on the real ship. Stock's `ModuleProceduralFairing.onVariantApplied` writes an empty texture into the variant's first material when the config names no `BaseMaterialName` and the model has no mesh called `Base`. Its successor is right.
 
 ---
 
@@ -2435,12 +2449,14 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOP-START-STILL-WAITS-AT-THE-EDGE: a few looped launches from the ground still wait beside their planet [FILED 2026-12-24 with step 5.1 of `plan-one-launch-planner.md`; mission loops and supply routes, low; OPEN]
+## LOOP-START-STILL-WAITS-AT-THE-EDGE: a few looped launches from the ground still wait beside their planet, or step at a moon on the way [FILED 2026-12-24 with step 5.1 of `plan-one-launch-planner.md`; flights with a stop at a moon first FIXED 2026-12-29 (1.0.7), lanes FFL-155 and FFL-156 owed; mission loops and supply routes, low; OPEN: the rest]
 
 - What the player sees: the ship lifts off up to a day early and stands beside its planet, just inside its edge, until the window. The owner wants no such wait (2026-12-24 11:12 and 11:15). A start straight from the ground no longer does it: it lifts off at the hour that points it the right way (`Reaim/GroundLaunch.cs`, `plan-reaim-moon-launch.md` 19).
 - Left, each named in the log (`ground launch ... keeps whole days: reason=`): a flight that meets a station in orbit (`launch-station`; a base on the ground is none since 2026-12-25, nor a probe of its own since 2026-12-26) or passes a moon (`launch-moon`) of the launch planet on its way out, one with something recorded there after the ship left (`launch-data-after-exit`), one with a dropped stage that still falls when the mission ends (`fall-past-span`), and one that would skip a window for want of the day of room it needs (`no-room`). A flight from Moho's ground with its big burn round the Sun is not aimed at all (`loop=refused reason=launch-launch-day`). The run an older loop still finishes keeps its old times by rule.
+- FIXED 2026-12-29, a flight that lands or docks at the Mun or Minmus and then goes on to another planet (in the log `tour=Kerbin+stands@Minmus-...` or `+docked@`). It was timed for the other planet alone, so the ship stepped to the moon and back at its edge: by 10 times the size of the Mun's space, 41 of Minmus', and by up to 4 of Minmus' with a station there; some were not timed at all and stepped by 850. Now the way to the moon is a small flight of its own (`Reaim/TourWayThere.cs`), timed backwards from the way on: the ship waits at the moon, on the ground or docked. So is a plain orbit round Minmus on the way (`TourPlan.MoonPastTheLaunchSite`). Measured on 27 made-up flights to Duna, Moho, Eve, Jool and Eeloo: no step left on any edge, every dock and landing exact, a launch at every window. The ship under way at the update finishes as it left.
+- Still open there, seen on made-up flights, each as before: a station round Kerbin first and then the ground of Minmus (a step of 41 at Minmus and 1,600 km off at the station) or a Minmus station (not timed); two moons one after the other; a stretched station orbit round the moon (e 0.2); a station and then the ground of one moon; the ground of Minmus out of a low orbit tilted by 20 degrees; and the ground of Duna by way of Ike, which turn together, to Kerbin (one step the size of Duna's space at Duna's edge).
 - Fix: the first needs the station or the moon in the choice of the hour (as the starts at two moons have it), the last a stage that falls on past the end of the mission.
-- Tests: `GroundLaunchTests.AStartThatCannotTurnWithItsHour_KeepsWholeDays_AndSaysWhy`.
+- Tests: `GroundLaunchTests.AStartThatCannotTurnWithItsHour_KeepsWholeDays_AndSaysWhy`, `TourWayThereTests`, the rows of `ForgedMatrixTests.ByWayOfAMoon.cs`.
 
 ---
 
