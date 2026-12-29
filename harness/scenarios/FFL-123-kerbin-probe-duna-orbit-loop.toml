@@ -19,6 +19,7 @@ id = "FFL-123-kerbin-probe-duna-orbit-loop"
 #   1. No step at the edge of Kerbin (before the fix one of a whole sphere, 84,159 km, on every launch) nor of Duna.
 #   2. A far watch goes with the ship over the moment the probe leaves it, with no camera jump and `maxGhostDevM` under 10 km:
 #      the ship drawn beside its own probe is where the two parted.
+#   3. The probe goes on round its own orbit once the ship has left (todo LOOP-SHIP-LEFT-AT-HOME-JUMPS-AT-THE-ARRIVAL, 2026-12-29).
 # A RED MEANS: `reason=launch-station` or a jump at Kerbin's edge, the probe is read as a station again; a jump of the camera at
 # the undock, the ship and its probe are not turned alike.
 #
@@ -109,6 +110,7 @@ required = [
   "FastForwardToEventUT: jumping to UT=",
   "ENGAGED re-aim Kerbin->Duna via Sun; ",
   "ground launch turn ELIGIBLE \\(Kerbin\\)",
+  "left in orbit at Kerbin, goes on by itself: 1 \\[",
   "\\[FarWatch\\] follow body=Kerbin recordingBody=Kerbin match=True rec=#[0-9]+ ",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",

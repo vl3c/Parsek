@@ -72,7 +72,7 @@ namespace Parsek
         /// <summary>On a landing that passes a moon with a lap of its own: the turns of a window (by the shift of its arrival)
         /// that have the moon on the path as well as the landing place under it (<see cref="PassedMoonClock.Turns"/>). With
         /// any other turn the path is flown as it is, past where the moon was. Null for every other flight.</summary>
-        internal Func<double, IReadOnlyList<double>> PassedWithTurns { private get; set; }
+        internal Func<double, IReadOnlyList<double>> PassedWithTurns { get; set; }
 
         /// <summary>How a landing passes the moon on its way in.</summary>
         internal struct Passing

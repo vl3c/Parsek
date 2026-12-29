@@ -86,7 +86,7 @@ namespace Parsek
                 List<OrbitSegment> aimed = inner.PutInto(orbits, recordingId, pathDeg);
                 return aimed == null || pathDeg == 0.0 ? aimed
                     : OrbitArrivalTurn.TurnPieceSurface(
-                        owner.Flown(aimed, pathDeg), null, null, owner.planet, owner.furtherDeg, 0.0, fromUT: owner.fromUT).Segments;
+                        owner.Flown(aimed, pathDeg), null, owner.planet, owner.furtherDeg, fromUT: owner.fromUT).Segments;
             }
 
             public IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double pathDeg)
@@ -109,7 +109,7 @@ namespace Parsek
                     s.checkpoints != null && s.checkpoints.Exists(owner.Changes) ? s.WithLaunchOrbits(owner.Flown(s.checkpoints)) : s);
                 string fallsOn = OrbitArrivalTurn.GroundTailBody(flown.TerminalStateValue, flown.OrbitSegments);
                 OrbitArrivalTurn.TurnedPieceSurface surface = OrbitArrivalTurn.TurnPieceSurface(
-                    owner.Flown(flown.OrbitSegments), sections, null, owner.planet, owner.furtherDeg, 0.0, fallsOn, fromUT: owner.fromUT);
+                    owner.Flown(flown.OrbitSegments), sections, owner.planet, owner.furtherDeg, fallsOn, fromUT: owner.fromUT);
                 surface.Sections = surface.Sections ?? flown.TrackSections;
                 surface.Points = flown.Points;
                 if (fallsOn == null && string.Equals(flown.TerminalOrbitBody, owner.planet, StringComparison.Ordinal))

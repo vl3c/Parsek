@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Parsek.Logistics
 {
@@ -723,10 +724,22 @@ namespace Parsek.Logistics
         /// </summary>
         private static int ResolveUnloadedSlotCountFallback(ProtoPartSnapshot pps, int moduleIndex)
         {
+            return ResolvePrefabSlotCount(pps?.partName, pps?.partInfo, moduleIndex);
+        }
+
+        /// <summary>The same count for a part known by name only (a vessel snapshot that is not in the game yet).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static int ResolvePrefabSlotCount(string partName, int moduleIndex)
+        {
+            return ResolvePrefabSlotCount(partName, null, moduleIndex);
+        }
+
+        private static int ResolvePrefabSlotCount(string partName, AvailablePart partInfo, int moduleIndex)
+        {
             const int stockDefault = 9;
             try
             {
-                AvailablePart ap = pps.partInfo ?? PartLoader.getPartInfoByName(pps.partName);
+                AvailablePart ap = partInfo ?? PartLoader.getPartInfoByName(partName);
                 Part prefab = ap != null ? ap.partPrefab : null;
                 if (prefab == null || prefab.Modules == null) return stockDefault;
                 // Proto module order mirrors the prefab module order, so the
@@ -747,7 +760,7 @@ namespace Parsek.Logistics
             catch (Exception ex)
             {
                 ParsekLog.Verbose(Tag,
-                    $"ResolveUnloadedSlotCountFallback(part={pps?.partName ?? "<none>"}) threw " +
+                    $"ResolveUnloadedSlotCountFallback(part={partName ?? "<none>"}) threw " +
                     $"{ex.GetType().Name}: {ex.Message}; assuming {stockDefault.ToString(IC)}");
                 return stockDefault;
             }

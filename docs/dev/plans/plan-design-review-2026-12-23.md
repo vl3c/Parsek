@@ -70,7 +70,7 @@ tests, M several files with a lane, L a design of its own.
 | 2 | keep, new 6 | Does a time jump count as warp for drills, refineries and labs? | S2-G3 | Yes, like stock | M | **YES, 2026-12-29** ("Like stock time warp") |
 | 3 | | Does a new loop fly one copy at a time? | S9-G1 | | | DECIDED 2026-12-25, built 2026-12-27 |
 | 4 | 4, new 1 | Is a stand-in given only when a rewind makes him needed? | S4-G2, X1-G5 | Only for a kerbal who is at home and booked, until he is real again; he stays a rookie | M | **YES, 2026-12-29** (his own model; three boxes, all A), built |
-| 5 | 9 | Does free route cargo stay in a ship that a rewind brings back? | X1-G2 | (was: yes) | S | **NO, 2026-12-29**: what a route brought is taken out, as today; stored parts too, which is not built |
+| 5 | 9 | Does free route cargo stay in a ship that a rewind brings back? | X1-G2 | (was: yes) | S | **NO, 2026-12-29**: what a route brought is taken out, as today; stored parts too, built |
 | 6 | 5, new 2 | Is a crash closed for Re-Fly once one of its kerbals has flown again? | X2-G1 | Yes, with a note on the kerbal's row first | S to M | **YES, 2026-12-29** ("A. He comes back"), built |
 | 7 | 2 | Is a lander whose spot is taken put down beside it instead of left out? | S2-G2 (second half) | Yes, with 8 | M | **YES, 2026-12-29** (replaces 2026-09-23) |
 | 8 | 2 | Do base modules come back exactly where they stood? | S2-G2 | Yes, if nothing stands in that exact place | S to M | **YES, 2026-12-29** |
@@ -175,9 +175,9 @@ before it.
 
 **NO** (owner, 2026-12-29 17:37): "when we rewind, we restore the state of the ship at that particular moment - so if it
 was half empty, it goes back to being half empty, and requires the routes to play out to fill it back up". Today's taking
-out stays, for every kind of origin. What does not follow the rule yet is a fault: stored parts a route brought stay
-aboard ("Stored-part inventory is not adjusted", flight recorder design 12.5). Build that (size S to M). The text below is
-the proposal he turned down.
+out stays, for every kind of origin. What did not follow the rule was a fault: stored parts a route brought stayed
+aboard. BUILT 2026-12-29 (flight recorder design 12.5; lanes FFL-168 for the ship a route fills, FFL-169 for the one it
+loads at). The text below is the proposal he turned down.
 
 - Today: a route filled a ship, the ship flew to Duna, the player rewinds to before the delivery. When the ship comes
   back, the delivered fuel is taken out, down to zero, also what it had already burned. It can come back with a crew and
@@ -625,8 +625,8 @@ He was told so on 2026-12-29.
 - **37 (main rule).** He asked on 2026-11-29 that going back and forward changes nothing, and the automatic check exists
   since 2026-11-30: `careerCompare` (`harness/lib/careercmp.py`), lanes RFF-1, 2, 3, 6, 7 and 8; the review had missed
   it. Work left, no question: write the rule into section 2 of the flight recorder design with its named exceptions, and
-  widen the compare to tank contents, stored parts, routes and alarms, each together with its fix (items 5, 14, 15). It
-  reads only situation, crew, part count and place of a ship today.
+  widen the compare to alarms, together with item 14. Tank contents, stored parts and routes are read since 2026-12-29,
+  by a lane that asks for them (`also`, harness/README.md).
   Two more breaks of it, found on 2026-12-29 while career and crew faults were fixed: when the clock passes the date
   again after a rewind, a tourist whose tour is over stays in the save (the first time the game takes him off the
   roster), and the crew of a ship terminated in the Tracking Station is free at once (the first time they are missing
@@ -660,8 +660,8 @@ Filed in todo DESIGN-REVIEW-2026-12-23. None needs a decision.
   before a tourist's tour ended, does he leave the roster again when the clock passes that day, as he did the first time?
   ANSWERED 2026-12-29 20:00: "A. Yes, he leaves", once his contract is done, no saved flight needs him and he is aboard no
   ship. Built in PR 4086.
-- The before and after compare reads no tank contents, stored parts, routes or alarms (item 37). Widen it before items
-  5, 14 and 15 are built, so each starts from a red lane.
+- The before and after compare reads no alarms (item 37). Widen it before item 14 is built, so it starts from a red
+  lane. Tank contents, stored parts and routes: DONE 2026-12-29 with item 5.
 - About 90 doc lines in 21 files that no longer matched the game were corrected with this update.
 
 ## 8. Decided and done, do not ask again
