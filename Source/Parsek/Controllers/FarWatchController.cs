@@ -930,7 +930,10 @@ namespace Parsek
             if (!ok)
                 RequestEnd(FarWatchEndReason.WatchExit);
             else
+            {
                 RestoreSwitchCamera();
+                ResumeCarriedMountedCamera(idx);
+            }
         }
 
         private void UpdateSpawning()

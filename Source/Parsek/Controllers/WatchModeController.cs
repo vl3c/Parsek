@@ -92,6 +92,9 @@ namespace Parsek
         // logged dist=80568m. Mirrors the existing `watchNoTargetFrames`
         // safety-net pattern for the no-camera-target path.
         internal const int WatchExitCutoffDebounceFrames = 3;
+        /// <summary>Real seconds a watched ghost may have no readable distance before that counts as far
+        /// (as long as the view waits for a kerbal's next ghost).</summary>
+        internal const float UnreadDistanceWaitSeconds = KerbalFollowWaitSeconds;
         // Consecutive frames a watch session may spend with NO usable camera target
         // before it exits. Shared by both causes (ghost state / camera pivot gone, and
         // KSP-side FlightCamera infrastructure gone) via ClassifyWatchTargetLoss.
@@ -130,6 +133,7 @@ namespace Parsek
         private double lineageProtectionUntilUT = double.NaN;
         private float savedPivotSharpness = 0.5f;
         private int watchNoTargetFrames;               // consecutive frames with no valid camera target (safety net)
+        private float watchDistanceUnreadSinceReal = -1f; // real time the watched ghost's distance went unread, or -1
         private int watchCutoffConsecutiveFrames;      // consecutive frames the cached cutoff has tripped (debounce)
         private string watchCycleCursorRecordingId;    // W-key rotation cursor; persists across cycle presses and switching ExitWatchMode, cleared on full exit
 
@@ -474,6 +478,30 @@ namespace Parsek
             }
             watchCutoffConsecutiveFrames++;
             return ShouldExitWatchAfterCutoffDebounce(watchCutoffConsecutiveFrames);
+        }
+
+        /// <summary>
+        /// Called for every frame of the watched ghost with its cutoff distance: true while that
+        /// distance is unread and has been for less than <see cref="UnreadDistanceWaitSeconds"/>. A ghost
+        /// has no place for some frames where one recording ends and the next begins; past the wait it
+        /// counts as far, so a ghost that never gets a place does not hold the camera.
+        /// </summary>
+        internal bool WaitsForWatchDistance(double cutoffDistance)
+        {
+            if (!FarWatchDecisions.IsUnknownDistance(cutoffDistance))
+            {
+                watchDistanceUnreadSinceReal = -1f;
+                return false;
+            }
+            float now = RealtimeNow();
+            if (watchDistanceUnreadSinceReal < 0f)
+            {
+                watchDistanceUnreadSinceReal = now;
+                ParsekLog.VerboseRateLimited("Zone", "watch-distance-unread",
+                    $"Ghost #{watchedRecordingIndex} has no readable distance: the watch waits up to "
+                    + $"{UnreadDistanceWaitSeconds.ToString("F0", CultureInfo.InvariantCulture)} s for one", 1.0);
+            }
+            return now - watchDistanceUnreadSinceReal < UnreadDistanceWaitSeconds;
         }
 
         internal int WatchCutoffConsecutiveFramesForDiagnostics =>
@@ -1999,6 +2027,8 @@ namespace Parsek
                 // Another ship is a cut (7.7): no turn of the last picture runs on over it.
                 StopWatchCameraRoll("ghost-switch");
                 ParsekLog.Info("CameraFollow", $"Switching watch from #{watchedRecordingIndex} to #{index} \"{committed[index].VesselName}\"");
+                // The player's choice wins over the kerbal whose eyes are the view.
+                ResetKerbalFollow();
                 exitingForWatchSwitch = true;
                 try
                 {
@@ -2224,6 +2254,12 @@ namespace Parsek
                     distMeters = Vector3d.Distance(
                         gs.ghost.transform.position, BorrowedFocus.FlownVessel().transform.position);
                 }
+                if (FarWatchDecisions.IsUnknownDistance(distMeters))
+                {
+                    ParsekLog.Info("CameraFollow", $"EnterWatchMode refused: ghost #{index} "
+                        + $"\"{committed[index].VesselName}\" has no readable distance now");
+                    return false;
+                }
                 if (!IsWithinWatchEntryRange(distMeters))
                 {
                     float distKm = (float)(distMeters / 1000.0);
@@ -2283,6 +2319,7 @@ namespace Parsek
             watchEndHoldPendingActivationUT = double.NaN;
             watchNoTargetFrames = 0;
             watchCutoffConsecutiveFrames = 0;
+            watchDistanceUnreadSinceReal = -1f;
             lastLoggedWatchTargetMismatch = null;
             lastLoggedWatchFocusKey = null;
         }
@@ -2453,6 +2490,7 @@ namespace Parsek
             watchEndHoldPendingActivationUT = double.NaN;
             watchNoTargetFrames = 0;
             watchCutoffConsecutiveFrames = 0;
+            watchDistanceUnreadSinceReal = -1f;
             // watchCycleCursorRecordingId is NOT cleared here: a switching
             // ExitWatchMode (skipCameraRestore=true) called from inside
             // EnterWatchMode while the W-cycle is in flight must preserve the
@@ -3691,6 +3729,12 @@ namespace Parsek
         /// </summary>
         internal int FindNextWatchTarget(int currentIndex, Recording currentRec)
         {
+            // The kerbal whose eyes are the view comes before the ship he left. A launch of an
+            // overlapping mission is followed by TryFollowKerbal, which names its copy.
+            int kerbalRow = FindKerbalRow(currentIndex, out long? cycle);
+            if (kerbalRow >= 0 && kerbalRow != currentIndex && !cycle.HasValue)
+                return kerbalRow;
+
             var scenario = ParsekScenario.Instance;
             var supersedes = object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes;
             ParsekLog.VerboseRateLimited("Watch", "findNextWatch",
@@ -4029,9 +4073,19 @@ namespace Parsek
                 return;
             }
 
+            // The view through a kerbal's eyes goes where he goes (owner 2026-12-28).
+            if (TryFollowKerbal())
+                return;
+
             // A split the watched recording flies on past, where control left it (owner
             // 2026-12-19): the watch goes to the ship that took the controllers.
-            if (TryFollowControlAtContinuingSplit())
+            if (KerbalFollowOwnsSplits)
+            {
+                // Kept open while he changes rows: if the follow gives up, control decides that split after all.
+                if (!KerbalIsChangingRows)
+                    ResetControlSplitFollow(watchedRecordingId, CurrentUTNow());
+            }
+            else if (TryFollowControlAtContinuingSplit())
                 return;
 
             // Safety net: orphaned -2 state with invalid timer -- clear to -1 so

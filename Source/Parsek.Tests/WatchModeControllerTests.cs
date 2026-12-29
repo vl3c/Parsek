@@ -98,6 +98,36 @@ namespace Parsek.Tests
             Assert.Equal(1, ctrl.WatchCutoffConsecutiveFramesForDiagnostics);
         }
 
+        // catches (EVA-30 2026-12-29_0940): at the hatch a kerbal's ghost had no distance for ten frames,
+        // which the debounce of three frames read as far.
+        [Fact]
+        public void WaitsForWatchDistance_UnreadDistance_IsNotFarUntilTheWaitIsOver()
+        {
+            var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
+            var ctrl = new WatchModeController(host);
+            float now = 100f;
+            var previousRealtimeNow = WatchModeController.RealtimeNow;
+            WatchModeController.RealtimeNow = () => now;
+            try
+            {
+                for (int frame = 0; frame < 10; frame++, now += 0.02f)
+                    Assert.True(ctrl.WaitsForWatchDistance(double.MaxValue));
+                // A reading ends the wait, near or far; the next gap waits anew.
+                Assert.False(ctrl.WaitsForWatchDistance(25.0));
+                now = 104.9f;
+                Assert.True(ctrl.WaitsForWatchDistance(double.MaxValue));
+                now += WatchModeController.UnreadDistanceWaitSeconds - 0.1f;
+                Assert.True(ctrl.WaitsForWatchDistance(double.MaxValue));
+                now += 0.2f;
+                Assert.False(ctrl.WaitsForWatchDistance(double.MaxValue));
+                Assert.False(ctrl.WaitsForWatchDistance(400000.0));
+            }
+            finally
+            {
+                WatchModeController.RealtimeNow = previousRealtimeNow;
+            }
+        }
+
         [Fact]
         public void RegisterWatchCutoffSampleAndShouldExit_ConsecutiveCutoffFrames_ExitsAtThreshold()
         {

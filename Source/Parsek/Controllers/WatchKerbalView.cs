@@ -34,6 +34,7 @@ namespace Parsek
                     {
                         ModuleIndex = WatchMountedCamera.EyesModuleIndex,
                         Name = ViewName(part.GetValue("crew"), vesselName),
+                        Kerbal = part.GetValue("crew"),
                         NearClip = NearClip
                     }.WithEyeLens(lens)
                 });
