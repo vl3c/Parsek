@@ -44,7 +44,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - The visitor was drawn relative to the station as one body, and a station counts as moved by its orbit alone. So after the player turned the part of the station that carries the port (KSP's port rotation, Dock Rotate, any servo), the visitor came to the port's old place and hung there beside it.
 - The design: a route always docks with the real station, "on its port up to the undock", and a loop meets the real one while it has not left its orbit. So both belong on the port as it stands now (`route-and-loop-rules.md`, "A port that was turned since").
 - Fix: near the port the station's pose is moved with the port before the recorded offset goes on it (`StationDockPort`, `StationPortTurn`; contract in the ghost trajectory rendering design, "A port turned since the recording"). No timing, hold or delivery changes.
-- Tests: `StationDockPortTests` (the port is found at the dock and the undock on four recorded flights) and lane LSD-28, LSD-24's drive with the port put on the hub's side by the new `[[fixture.partPose]]`, flown dry by `DockedHoldTests`.
+- Tests: `StationDockPortTests` (the port is found at the dock and the undock on four recorded flights; a half turn), `SplitRuleV4JudgmentTests.TurnedPort` (a ship cut in two beside the station) and lane LSD-28, LSD-24's drive with the port put on the hub's side by the new `[[fixture.partPose]]`, flown dry by `DockedHoldTests`.
 
 ---
 

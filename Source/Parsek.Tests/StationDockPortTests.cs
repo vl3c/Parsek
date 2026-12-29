@@ -113,7 +113,7 @@ namespace Parsek.Tests
 
             Vector3d pos = stationPos;
             Quaternion rot = stationRot;
-            StationPortTurn.Apply(recPos, recRot, livePos, liveRot, weight, ref pos, ref rot);
+            StationPortTurn.Apply(recPos, livePos, StationPortTurn.WayRound(recRot, liveRot, default(Quaternion)), weight, ref pos, ref rot);
             LoopStationAnchor.ResolveLiveAnchoredPose(pos, rot, offset, recRot, out Vector3d ship, out Quaternion shipRot);
 
             float w = (float)weight;
@@ -123,6 +123,42 @@ namespace Parsek.Tests
             Assert.InRange((ship - expected).magnitude, 0.0, 1e-3);
             Assert.InRange(TrajectoryMath.ComputeQuaternionAngleDegrees(
                 TrajectoryMath.PureMultiply(stationRot, half), shipRot), 0f, 0.1f);
+        }
+
+        // catches: a port turned by half a circle on a loaded station, whose joints tremble: half way out the ship stands to
+        // one side of the station or the other, a hundred metres apart, and must not change sides from frame to frame.
+        [Theory]
+        [InlineData(0f, 0f, 1f)]
+        [InlineData(0f, 0f, -1f)]
+        [InlineData(0.6f, -0.8f, 0f)]
+        public void AHalfTurnKeepsToOneSide(float x, float y, float z)
+        {
+            var axis = new Vector3(x, y, z);
+            Quaternion last = default(Quaternion);
+            Vector3d? before = null;
+            foreach (float degrees in new[] { 160f, 175f, 179.99f, 180.01f, 179.9f, 180.4f, 180f, 185f, 176f, 160f })
+            {
+                last = StationPortTurn.WayRound(Q, TrajectoryMath.PureAngleAxis(degrees, axis), last);
+                Vector3d ship = HalfWayOut(last);
+                if (before.HasValue)
+                    Assert.InRange((ship - before.Value).magnitude, 0.0, 8.5);
+                before = ship;
+            }
+            // Met there first, with the noise either way: the same side.
+            Assert.InRange((HalfWayOut(StationPortTurn.WayRound(Q, TrajectoryMath.PureAngleAxis(179.99f, axis), default(Quaternion)))
+                - HalfWayOut(StationPortTurn.WayRound(Q, TrajectoryMath.PureAngleAxis(180.01f, axis), default(Quaternion)))).magnitude, 0.0, 0.1);
+            // Well past half a circle it is the shorter way.
+            Quaternion other = StationPortTurn.WayRound(Q, TrajectoryMath.PureAngleAxis(210f, axis), last);
+            Assert.InRange((HalfWayOut(other) - HalfWayOut(StationPortTurn.WayRound(Q,
+                TrajectoryMath.PureAngleAxis(-150f, axis), default(Quaternion)))).magnitude, 0.0, 0.1);
+        }
+
+        private static Vector3d HalfWayOut(Quaternion turn)
+        {
+            Vector3d pos = Vector3d.zero;
+            Quaternion rot = Q;
+            StationPortTurn.Apply(Vector3.zero, Vector3.zero, turn, 0.5, ref pos, ref rot);
+            return pos + (Vector3d)TrajectoryMath.PureRotateVector(rot, new Vector3(35f, 29f, 33f));
         }
 
         [Fact]
@@ -175,8 +211,7 @@ namespace Parsek.Tests
                     .FirstOrDefault(r => r.RecordingId != next.RecordingId);
                 if (station == null)
                     return;
-                List<TrackSection> beside = StationLeaveInversion.Derive(f.Tree, next, out _)?.Sections ?? next.TrackSections;
-                StationDockPort left = StationLeavePort.Find(f.Tree, next.RecordingId, station, beside);
+                StationDockPort left = StationLeavePort.Find(f.Tree, next.RecordingId, station);
                 output.WriteLine(name + " leave: " + (left == null ? "none" : left.PartPid.ToString(CultureInfo.InvariantCulture)));
                 Assert.NotNull(left);
                 Assert.Equal(plan.Port.PartPid, left.PartPid);

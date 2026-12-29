@@ -9,10 +9,10 @@ namespace Parsek
         /// Null when <paramref name="shipId"/>, with the pieces of its chain before it, did not begin at an undock
         /// from <paramref name="station"/>, or the recording has no place beside it. The place of the port is read from
         /// the station's own snapshot, taken right after the undock: the flight may have turned it while docked.
-        /// <paramref name="beside"/> are the ship's sections as they are drawn, turned round where they were recorded so
-        /// (<see cref="StationLeaveInversion"/>).
+        /// Where the ship stood docked is read from the first piece, whichever piece is asked for: a later one can begin
+        /// hundreds of metres out (the split rules cut at an engine burn beside the station).
         /// </summary>
-        internal static StationDockPort Find(RecordingTree tree, string shipId, Recording station, IReadOnlyList<TrackSection> beside)
+        internal static StationDockPort Find(RecordingTree tree, string shipId, Recording station)
         {
             Recording ship = First(tree, shipId);
             BranchPoint undock = string.IsNullOrEmpty(ship?.ParentBranchPointId) || tree.BranchPoints == null
@@ -22,10 +22,11 @@ namespace Parsek
                 || undock.ParentRecordingIds.Count == 0 || SnapshotAtStart(left) == null
                 || left.ParentBranchPointId != undock.Id
                 || !tree.Recordings.TryGetValue(undock.ParentRecordingIds[0] ?? "", out Recording pair) || pair == null
-                || !TryFirstOffset(beside, left.RecordingId, station.RecordingId, out Vector3d docked))
+                || !TryFirstOffset(StationLeaveInversion.Derive(tree, ship, out _)?.Sections ?? ship.TrackSections,
+                    left.RecordingId, station.RecordingId, undock.UT, out Vector3d docked))
                 return null;
             return new StationDockPort(
-                SnapshotAtStart(pair), UndockStationHalf.PartsOf(ship), SnapshotAtStart(left), docked);
+                SnapshotAtStart(pair), UndockStationHalf.PartsOf(ship), SnapshotAtStart(left), docked) { LeftUT = undock.UT };
         }
 
         /// <summary>The vessel as its recording began: the ghost's snapshot, or the vessel's own where the two are one.</summary>
@@ -45,9 +46,12 @@ namespace Parsek
             return rec;
         }
 
-        // Where the ship stood when it let go: its first place beside the station.
+        // How long after the undock its first place beside the station may be to count as the docked one.
+        private const double FirstSampleSeconds = 5.0;
+
+        // Where the ship stood when it let go: its first place beside the station, right after the undock.
         private static bool TryFirstOffset(
-            IReadOnlyList<TrackSection> beside, string stationId, string laterStationId, out Vector3d offset)
+            IReadOnlyList<TrackSection> beside, string stationId, string laterStationId, double undockUT, out Vector3d offset)
         {
             offset = Vector3d.zero;
             for (int i = 0; beside != null && i < beside.Count; i++)
@@ -57,6 +61,8 @@ namespace Parsek
                     || (section.anchorRecordingId != stationId && section.anchorRecordingId != laterStationId))
                     continue;
                 TrajectoryPoint first = section.frames[0];
+                if (first.ut > undockUT + FirstSampleSeconds)
+                    return false;
                 offset = new Vector3d(first.latitude, first.longitude, first.altitude);
                 return true;
             }

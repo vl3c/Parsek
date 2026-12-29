@@ -207,7 +207,7 @@ namespace Parsek.Tests.LoopRules
             Assert.True(port.TryRecordedPose(hub, out Vector3 recordedPos, out Quaternion recordedRot));
             Vector3d stationPos = Vector3d.zero;
             Quaternion stationRot = Quaternion.identity;
-            StationPortTurn.Apply(recordedPos, recordedRot, livePos, liveRot, 1.0, ref stationPos, ref stationRot);
+            StationPortTurn.Apply(recordedPos, livePos, StationPortTurn.WayRound(recordedRot, liveRot, default(Quaternion)), 1.0, ref stationPos, ref stationRot);
             Vector3d ship = stationPos + (Vector3d)TrajectoryMath.PureRotateVector(stationRot, offset);
             output.WriteLine("on the turned port: " + ship.x + ", " + ship.y + ", " + ship.z);
             // Straight out of the port, as far from it as recorded.

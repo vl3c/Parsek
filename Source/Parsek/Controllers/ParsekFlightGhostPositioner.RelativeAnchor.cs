@@ -312,7 +312,7 @@ namespace Parsek
             bool beside = SettleBesideStationHull(recordings, recordingId, station, sections, sectionIndex, targetUT, turnBack,
                 ref worldPos, ref worldRotation, out double liveWeight);
             if (beside)
-                TurnWithLeftPort(recordings, recordingId, station, sections, sectionIndex, targetUT, liveWeight,
+                TurnWithLeftPort(recordingId, station, sections, sectionIndex, targetUT, liveWeight,
                     ref worldPos, ref worldRotation);
             return beside;
         }

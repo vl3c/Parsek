@@ -43,6 +43,10 @@ namespace Parsek
 
         /// <summary>The place of the port among the live station's parts at the last read, a hint for the next.</summary>
         internal int LiveIndexHint = -1;
+        /// <summary>When the ship left this port; NaN for the port a ship docks at.</summary>
+        internal double LeftUT = double.NaN;
+        /// <summary>The turn at the last read, for the way round it takes (<see cref="StationPortTurn.WayRound"/>).</summary>
+        internal Quaternion LastTurn;
         /// <summary>The turn was logged; reset when the port is back.</summary>
         internal bool TurnLogged;
 
@@ -227,19 +231,53 @@ namespace Parsek
                 || TrajectoryMath.ComputeQuaternionAngleDegrees(recordedRot, liveRot) > StillDegrees;
 
         /// <summary>
+        /// The turn of the port on the station's root, with the sign that says which way round a part of it goes: the
+        /// shorter one. Near half a circle both are as short and noise would pick one anew every frame, with the ship on
+        /// the other side of the station, so there it keeps to the way of <paramref name="last"/> (all zero: none yet).
+        /// Pure.
+        /// </summary>
+        internal static Quaternion WayRound(Quaternion recordedRot, Quaternion liveRot, Quaternion last)
+        {
+            Quaternion q = TrajectoryMath.PureNormalize(
+                TrajectoryMath.PureMultiply(liveRot, TrajectoryMath.PureInverse(recordedRot)));
+            float side = q.w;
+            if (Math.Abs(q.w) < NearHalfTurnW)
+            {
+                side = q.x * last.x + q.y * last.y + q.z * last.z + q.w * last.w;
+                if (side == 0f)
+                    side = Math.Abs(q.x) > 0.5f ? q.x : Math.Abs(q.y) > 0.5f ? q.y : q.z;
+            }
+            return side < 0f ? new Quaternion(-q.x, -q.y, -q.z, -q.w) : q;
+        }
+
+        // Within about 11 degrees of half a circle.
+        private const float NearHalfTurnW = 0.1f;
+
+        // The share w of a turn, about its own axis and the way round its sign says.
+        private static Quaternion Part(Quaternion turn, float w)
+        {
+            double sin = Math.Sqrt((double)turn.x * turn.x + (double)turn.y * turn.y + (double)turn.z * turn.z);
+            if (sin < 1e-6)
+                return Quaternion.identity;
+            double half = Math.Atan2(sin, turn.w) * w;
+            float k = (float)(Math.Sin(half) / sin);
+            return new Quaternion(turn.x * k, turn.y * k, turn.z * k, (float)Math.Cos(half));
+        }
+
+        /// <summary>
         /// Moves the station's pose, <paramref name="stationPos"/> and <paramref name="stationRot"/>, so that a place
         /// recorded on it follows the port: with <paramref name="weight"/> 1 what stood on the recorded port stands on
-        /// the live one, with less it is that far on the way, turned about the port. Pure.
+        /// the live one, with less it is that far on the way, turned about the port by that share of
+        /// <paramref name="fullTurn"/> (<see cref="WayRound"/>). Pure.
         /// </summary>
         internal static void Apply(
-            Vector3 recordedPos, Quaternion recordedRot, Vector3 livePos, Quaternion liveRot, double weight,
+            Vector3 recordedPos, Vector3 livePos, Quaternion fullTurn, double weight,
             ref Vector3d stationPos, ref Quaternion stationRot)
         {
             if (!(weight > 0.0))
                 return;
             float w = (float)Math.Min(1.0, weight);
-            Quaternion turn = TrajectoryMath.PureSlerp(Quaternion.identity,
-                TrajectoryMath.PureMultiply(liveRot, TrajectoryMath.PureInverse(recordedRot)), w);
+            Quaternion turn = Part(fullTurn, w);
             Vector3 port = recordedPos + (livePos - recordedPos) * w;
             Vector3 shift = port - TrajectoryMath.PureRotateVector(turn, recordedPos);
             stationPos += TrajectoryMath.PureRotateVector(stationRot, shift);

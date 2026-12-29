@@ -12,8 +12,8 @@ namespace Parsek
     internal sealed partial class ParsekFlightGhostPositioner
     {
         // The port each ship leaves, null included, until the committed recordings change.
-        private readonly Dictionary<string, StationDockPort> leftPorts =
-            new Dictionary<string, StationDockPort>(StringComparer.Ordinal);
+        private readonly Dictionary<(string ship, string station), StationDockPort> leftPorts =
+            new Dictionary<(string ship, string station), StationDockPort>();
         private int leftPortsVersion = int.MinValue;
 
         /// <summary>Moves the station's pose with its port for a ship at <paramref name="offset"/> from the station's
@@ -29,7 +29,10 @@ namespace Parsek
             bool turned = StationPortTurn.IsTurned(recordedPos, recordedRot, livePos, liveRot);
             double weight = turned ? liveWeight * port.WeightAt(offset, recordedPos) : 0.0;
             if (weight > 0.0)
-                StationPortTurn.Apply(recordedPos, recordedRot, livePos, liveRot, weight, ref stationPos, ref stationRot);
+            {
+                port.LastTurn = StationPortTurn.WayRound(recordedRot, liveRot, port.LastTurn);
+                StationPortTurn.Apply(recordedPos, livePos, port.LastTurn, weight, ref stationPos, ref stationRot);
+            }
             if (turned == port.TurnLogged || (turned && !(weight > 0.0)))
                 return;
             port.TurnLogged = turned;
@@ -43,26 +46,25 @@ namespace Parsek
 
         /// <summary><see cref="TurnWithPort"/> for a ship that leaves <paramref name="station"/>: only on a loop or
         /// route whose ship is at that very station on this launch. A plain replay keeps to its recording, whose docked
-        /// pair stands beside it.</summary>
+        /// pair stands beside it. A loop that starts at the undock is asked about that instant, so every piece of the
+        /// ship gets the same answer.</summary>
         private void TurnWithLeftPort(
-            IReadOnlyDictionary<string, Recording> recordings, string recordingId, Recording station,
-            List<TrackSection> sections, int sectionIndex, double targetUT, double liveWeight,
+            string recordingId, Recording station, List<TrackSection> sections, int sectionIndex, double targetUT, double liveWeight,
             ref Vector3d worldPos, ref Quaternion worldRotation)
         {
             if (station == null || !(liveWeight > 0.0))
                 return;
-            StationDockPort port = LeftPortOf(recordingId, station, sections);
+            StationDockPort port = LeftPortOf(recordingId, station);
             if (port == null
                 || !LoopStationAnchor.TryInterpolateRelativeOffset(
                     sections[sectionIndex].frames, targetUT, out Vector3d offset, out _)
-                || VisitsLiveStation(recordingId, station,
-                    StationLeaveBlend.StretchStartUT(sections, sectionIndex, recordings)) != true)
+                || VisitsLiveStation(recordingId, station, port.LeftUT) != true)
                 return;
             TurnWithPort(station.VesselPersistentId, station.RecordedVesselGuid, port, offset, liveWeight,
                 ref worldPos, ref worldRotation);
         }
 
-        private StationDockPort LeftPortOf(string recordingId, Recording station, List<TrackSection> sections)
+        private StationDockPort LeftPortOf(string recordingId, Recording station)
         {
             recordingId = ShipRowId.Recorded(recordingId);
             if (leftPortsVersion != RecordingStore.StateVersion)
@@ -70,11 +72,11 @@ namespace Parsek
                 leftPorts.Clear();
                 leftPortsVersion = RecordingStore.StateVersion;
             }
-            string key = recordingId + "|" + station.RecordingId;
+            var key = (recordingId, station.RecordingId);
             if (leftPorts.TryGetValue(key, out StationDockPort port))
                 return port;
             if (TryFindRelativeAnchorFocusTree(recordingId, out RecordingTree tree))
-                port = StationLeavePort.Find(tree, recordingId, station, sections);
+                port = StationLeavePort.Find(tree, recordingId, station);
             leftPorts[key] = port;
             return port;
         }
