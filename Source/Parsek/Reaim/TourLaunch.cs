@@ -325,6 +325,24 @@ namespace Parsek.Reaim
                 drawn.Add(InRecordedTime(orbit, plan.Root, liveMinusRecorded, from, until));
         }
 
+        /// <summary>The orbit round the root of a ship that leaves the space of <paramref name="planet"/> along
+        /// <paramref name="way"/>: at <paramref name="leavesUT"/> of the recording, which is <paramref name="liveUT"/> of the
+        /// launch, up to <paramref name="untilUT"/> of the recording. Pure.</summary>
+        internal static bool TryLeave(
+            TourBody planet, double rootMu, in OrbitSegment way, double leavesUT, double liveUT, double untilUT, out OrbitSegment round)
+        {
+            round = default(OrbitSegment);
+            if (planet == null || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(way, planet.Mu, out TwoBodyOrbit orbit))
+                return false;
+            orbit.GetStateAtUT(leavesUT, out Vector3d position, out Vector3d velocity);
+            planet.StateAt(liveUT, out Vector3d planetAt, out Vector3d planetVelocity);
+            if (!TwoBodyOrbit.TryCreate(planetAt + position, planetVelocity + velocity, rootMu, liveUT, out orbit))
+                return false;
+            round = InRecordedTime(orbit, planet.Parent, liveUT - leavesUT, leavesUT, untilUT);
+            round.isPredicted = true;
+            return true;
+        }
+
         internal static OrbitSegment InRecordedTime(TwoBodyOrbit orbit, string root, double liveMinusRecorded, double from, double until)
         {
             orbit.Epoch -= liveMinusRecorded;
@@ -346,7 +364,7 @@ namespace Parsek.Reaim
             TourBody planet = bodies.Find(way.bodyName);
             return at >= 0 && plan.PieceAt(leavesUT) == at && plan.Pieces[at].Station == null && planet != null
                 && string.Equals(planet.Parent, plan.Root, StringComparison.Ordinal)
-                && PredictedWaysOut.TryLeave(planet, plan.RootMu, way, leavesUT,
+                && TryLeave(planet, plan.RootMu, way, leavesUT,
                     Aim.AnchorUT[at] + plan.Pieces[at].PlayedSinceAnchor(leavesUT), untilUT, out round);
         }
 

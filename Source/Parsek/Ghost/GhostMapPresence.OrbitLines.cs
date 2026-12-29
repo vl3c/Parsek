@@ -90,7 +90,7 @@ namespace Parsek
                 committedIndex, recordingId, recorded, liveCurrentUT, unit, copyCycle, out windowIndex);
             List<OrbitSegment> leaving = GhostPlaybackLogic.LeaveOf(loopUnits, committedIndex, liveCurrentUT, copyCycle)?.OrbitsOf(flown);
             long launch = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
-            leaving = loopUnits.WaysOut?.OrbitsOf(unit, recordingId, leaving ?? flown, launch) ?? leaving;
+            leaving = GhostPlaybackLogic.WayOutOf(loopUnits, unit, recordingId, leaving ?? flown, launch)?.Orbits ?? leaving;
             if (leaving == null || ReferenceEquals(leaving, flown))
                 return flown;
             if (windowIndex < 0 && !GhostPlaybackLogic.TryResolveCycle(unit, liveCurrentUT, copyCycle, out windowIndex))
@@ -1333,7 +1333,7 @@ namespace Parsek
             StationLeaveCoast leave = windowIndex < 0 ? null : GhostPlaybackLogic.LeaveOf(loopUnits, committedIndex, liveUT, copyCycle);
             flown = leave == null ? flown : unchecked(flown * 1099511628211UL ^ leave.Digest) | 1UL;
             ulong wayOut = windowIndex >= 0 && loopUnits?.WaysOut != null && loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
-                ? loopUnits.WaysOut.DigestOf(unit, recorded, windowIndex) : 0UL;
+                ? GhostPlaybackLogic.WayOutDigest(loopUnits, unit, recorded, windowIndex) : 0UL;
             return wayOut == 0UL ? flown : unchecked(flown * 1099511628211UL ^ wayOut) | 1UL;
         }
 

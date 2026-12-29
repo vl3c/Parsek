@@ -37,7 +37,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause: the predicted orbit round the Sun was played as recorded (`ReaimSegmentAssembler` leaves predicted orbits alone, `ReaimPlaybackResolver.AddTail` copies one that follows an orbit round a planet). The planet stands elsewhere on every launch.
 - Fix: `Reaim/PredictedWaysOut.cs` works the orbit out for each launch from the way out that launch draws, and puts it in place of the recorded one in the step that changes a launch's orbits last for flight and map (`GhostPlaybackLogic.LeavingTrajectory`, `GhostMapPresence.ResolveMapOrbitSegments`). Nothing is timed by it. Log: `[Reaim] drawn on round Sun from its own way out of`.
 - Left as it was: a stage or probe left behind at the planet the flight started from, whose predicted orbit leaves that planet. It now joins at the edge, but where the loop clock waits or leaves out laps after that, it stands still or jumps along its orbit round the Sun, as before. Read from the code, not seen.
-- Cost, read from the code and not measured: a row that ends on predicted orbits without a way out is asked again every frame (`PredictedWaysOut.DigestOf`).
+- Cost, read from the code and not measured: a row that ends on predicted orbits without a way out is asked again every frame (`GhostPlaybackLogic.WayOutDigest`).
 - Tests: `TourShipsTests.APredictedWayOutOfTheLastPlanet_OfADirectFlight_GoesOnRoundTheSun`. Lane FFL-152.
 
 ## SEAMLESS-NEVER-TRIED: rewinds, Re-Fly loads and Mission Rewatch have never been flown with the mod Seamless [FILED 2026-12-29; mod support, the owner plays with it since 2026-12-28; OPEN]
