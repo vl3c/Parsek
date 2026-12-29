@@ -50,9 +50,9 @@ tier = "operator"
 # (8) Tier: operator, about 300 s expected (PP-29: 218 s, and about 30 real parts are spawned here). (9) flight_efficiency.py check owed.
 #
 # NEVER FLOWN (authored 2026-12-28).
-description = "AUTHORED 2026-12-28, never flown (todo FELINE-ROVER-PARTS): part ghost parity of Feline Utility Rovers 1.3.6 on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-28 (todo FELINE-ROVER-PARTS): part ghost parity of Feline Utility Rovers 1.3.6 on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-parts"
-tags = ["part-parity", "ghost-visual", "modded-parts", "PP-125"]
+tags = ["part-parity", "ghost-visual", "modded-parts", "PP-125", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"

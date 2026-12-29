@@ -316,7 +316,7 @@ packs and smaller part packs". The code is read and unit tested; the lanes are n
 
 | Mod | CKAN downloads | What a player saw wrong | State |
 | --- | --- | --- | --- |
-| Feline Utility Rovers | 0.26M | Covers, tank labels, mounts and lamps in the wrong choice, hover rotors and the boat's propeller still, the bay docking port at the wrong height, a hitch that does not bend | In work (owner's go 2026-12-28): all but the hitch in a first PR (todo FELINE-ROVER-PARTS), the hitch in a second (todo FELINE-ROVER-HITCH) |
+| Feline Utility Rovers | 0.26M | Covers, tank labels, mounts and lamps in the wrong choice, hover rotors and the boat's propeller still, the bay docking port at the wrong height, a hitch that does not bend | DONE 2026-12-28 but for the hitch (todo FELINE-ROVER-PARTS, PP-124 and PP-125 green); the hitch comes in a second PR (todo FELINE-ROVER-HITCH) |
 | Sterling Systems | 0.60M, all its packages counted together | Its heat resource counted as supply route cargo, some glows did not change, and four solar dishes turned but did not tilt | BUILT 2026-12-28 (todo STERLING-AND-SMALL-PACKS, install `modded-sterling`, lanes PP-78 to PP-81, flown 2026-12-28) |
 | ReStock, already supported | 1.96M | Its two ore converters did not open on replays | BUILT 2026-12-28 (same todo); unfold, run and fold, also in older recordings |
 | Modular Launch Pads | 0.48M | Swing arms, umbilicals and hold-downs did not move at launch | BUILT 2026-12-28 (same todo, install and lanes) |
