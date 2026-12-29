@@ -1,5 +1,5 @@
 schema = 1
-id = "RACE-57-rivals-hurrying-ship"
+id = "RACE-58-rivals-hurrying-ship"
 tier = "operator"
 # =====================================================================================
 # A RIVAL'S LOOPED SHIP THAT HURRIES TO ITS STATION (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md, "ships
@@ -20,13 +20,13 @@ tier = "operator"
 # game's own export. The station's orbit is a little stretched and Dan's is round, so he is near it for about a minute around
 # each of two dates: 150 m behind it at 4363022 s and at 4363207 s (FlownLoopFoldersTests has the distances).
 #
-# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race57LaneLogTests (xUnit), as RACE-46 has it, with the metres between the ships
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race58LaneLogTests (xUnit), as RACE-46 has it, with the metres between the ships
 # measured from the folder's own orbits and samples. One of its defects is another folder: one whose launches say no hurry.
 #
 # PRE-REGISTERED READINGS:
-#   - `fromShip` of the ship near 17000 at `race57-own-way`: the launch is told or drawn without the hurry. A product defect.
+#   - `fromShip` of the ship near 17000 at `race58-own-way`: the launch is told or drawn without the hurry. A product defect.
 #   - `fromShip` of the station of 500 or more there: the teleport's date and the station's orbit do not agree (the lane's own).
-#   - the ship near at `race57-own-way` and far at `race57-beside`, or the other way: the hand-over jumps. A product defect.
+#   - the ship near at `race58-own-way` and far at `race58-beside`, or the other way: the hand-over jumps. A product defect.
 #   - `RaceRivalDock` skipped, or red for its 60 s: the batch began too late or too early (the lane's own).
 #
 # TIME. One boot, one new game, one launch, a jump on the pad, about 240 s at normal speed around the readings.
@@ -38,7 +38,7 @@ tier = "operator"
 # =====================================================================================
 description = "A rival's looped ship that hurries (multiplayer R7-12): Dan joins Ada's race and flies behind her station. At this launch her ship makes up 7.8 s on its way, comes to the station where its flight had it, docks without a jump and stays there."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-57", "career", "new-game", "editor", "teleport", "rivals", "loop", "ingame-batch"]
+tags = ["race", "RACE-58", "career", "new-game", "editor", "teleport", "rivals", "loop", "ingame-batch"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"
@@ -57,7 +57,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 60 },
-  { cmd = "MissionMark", args = { label = "race57-joined" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race58-joined" }, expect = "OK" },
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
 
@@ -67,23 +67,23 @@ steps = [
   { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "706841.1", inc = "0.089443", lan = "136.366039", axisUT = "4361105.9678" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "4363013", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
-  { cmd = "MissionMark", args = { label = "race57-own-way" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race58-own-way" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "4363024", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
-  { cmd = "MissionMark", args = { label = "race57-beside" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race58-beside" }, expect = "OK" },
 
   # ---- the dock; the cell gives up 60 s after it has found the two ----
   { cmd = "WarpToUT", args = { ut = "4363135", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "706646.1", inc = "0.089443", lan = "136.366039", axisUT = "4363093.9483" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "4363165", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "RunTests", args = { category = "RaceRivalDock" }, expect = "OK", budget = 240 },
-  { cmd = "MissionMark", args = { label = "race57-dock" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race58-dock" }, expect = "OK" },
   # The runner loads its save from before the cell again.
   { cmd = "WarpToUT", args = { ut = "4363230", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
-  { cmd = "CaptureScreenshot", args = { label = "race57-docked" }, expect = "OK" },
-  { cmd = "MissionMark", args = { label = "race57-docked" }, expect = "OK" },
-  { cmd = "SaveGame", args = { name = "race57-with-loop" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "race58-docked" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race58-docked" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "race58-with-loop" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -103,22 +103,22 @@ gating = true
 [expectations.logContracts]
 required = [
   # ---- he has the flight with all its files, and the ships of it ----
-  "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},1,\\d+,(\\d+)/\\1\\s[\\s\\S]*?MISSIONMARK label=race57-joined ut=",
-  "MISSIONMARK label=race57-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=\\d+ unplayable=0 [^\\n]* loopShips=[1-9]\\d*\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=\\d+ [^\\n]*loopShips=[1-9]\\d*\\s[\\s\\S]*?MISSIONMARK label=race57-own-way ut=",
+  "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},1,\\d+,(\\d+)/\\1\\s[\\s\\S]*?MISSIONMARK label=race58-joined ut=",
+  "MISSIONMARK label=race58-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=\\d+ unplayable=0 [^\\n]* loopShips=[1-9]\\d*\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=\\d+ [^\\n]*loopShips=[1-9]\\d*\\s[\\s\\S]*?MISSIONMARK label=race58-own-way ut=",
 
   # ---- on its own way it is near the station, and not 17 km behind ----
-  "MISSIONMARK label=race57-joined ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=ff8b4c50cb434320bb4559b06c44c4f9 player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=10[67]\\d{3} fromShip=(?:\\d{1,2}|[1-4]\\d\\d)\\s[\\s\\S]*?MISSIONMARK label=race57-own-way ut=",
-  "MISSIONMARK label=race57-joined ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=c13c233b877a4ce88d817c02bbc524cf/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=10[67]\\d{3} fromShip=(?:\\d{1,2}|[1-4]\\d\\d)\\s[\\s\\S]*?MISSIONMARK label=race57-own-way ut=",
+  "MISSIONMARK label=race58-joined ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=ff8b4c50cb434320bb4559b06c44c4f9 player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=10[67]\\d{3} fromShip=(?:\\d{1,2}|[1-4]\\d\\d)\\s[\\s\\S]*?MISSIONMARK label=race58-own-way ut=",
+  "MISSIONMARK label=race58-joined ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=c13c233b877a4ce88d817c02bbc524cf/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=10[67]\\d{3} fromShip=(?:\\d{1,2}|[1-4]\\d\\d)\\s[\\s\\S]*?MISSIONMARK label=race58-own-way ut=",
 
   # ---- beside the station it still is ----
-  "MISSIONMARK label=race57-own-way ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=ff8b4c50cb434320bb4559b06c44c4f9 player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=10[67]\\d{3} fromShip=(?:\\d{1,2}|[1-4]\\d\\d)\\s[\\s\\S]*?MISSIONMARK label=race57-beside ut=",
-  "MISSIONMARK label=race57-own-way ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=c13c233b877a4ce88d817c02bbc524cf/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=10[67]\\d{3} fromShip=(?:\\d{1,2}|[1-4]\\d\\d)\\s[\\s\\S]*?MISSIONMARK label=race57-beside ut=",
+  "MISSIONMARK label=race58-own-way ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=ff8b4c50cb434320bb4559b06c44c4f9 player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=10[67]\\d{3} fromShip=(?:\\d{1,2}|[1-4]\\d\\d)\\s[\\s\\S]*?MISSIONMARK label=race58-beside ut=",
+  "MISSIONMARK label=race58-own-way ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=c13c233b877a4ce88d817c02bbc524cf/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=10[67]\\d{3} fromShip=(?:\\d{1,2}|[1-4]\\d\\d)\\s[\\s\\S]*?MISSIONMARK label=race58-beside ut=",
 
   # ---- it docks, and the two are in one place ----
-  "MISSIONMARK label=race57-beside ut=[\\s\\S]*?RaceRivalDock OK: ship=c13c233b877a4ce88d817c02bbc524cf station=ff8b4c50cb434320bb4559b06c44c4f9 from=\\d{1,3} docked=(?:0\\.\\d\\d|1\\.00) [^\\n]*blank=0 [^\\n]*own=2905720181 away=\\d{2,3}\\s[\\s\\S]*?MISSIONMARK label=race57-dock ut=",
+  "MISSIONMARK label=race58-beside ut=[\\s\\S]*?RaceRivalDock OK: ship=c13c233b877a4ce88d817c02bbc524cf station=ff8b4c50cb434320bb4559b06c44c4f9 from=\\d{1,3} docked=(?:0\\.\\d\\d|1\\.00) [^\\n]*blank=0 [^\\n]*own=2905720181 away=\\d{2,3}\\s[\\s\\S]*?MISSIONMARK label=race58-dock ut=",
   "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalDock scene=FLIGHT",
-  "MISSIONMARK label=race57-dock ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=ff8b4c50cb434320bb4559b06c44c4f9 player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=10[67]\\d{3} fromShip=\\d{1,3}\\s[\\s\\S]*?MISSIONMARK label=race57-docked ut=",
-  "MISSIONMARK label=race57-dock ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=c13c233b877a4ce88d817c02bbc524cf/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=10[67]\\d{3} fromShip=\\d{1,3}\\s[\\s\\S]*?MISSIONMARK label=race57-docked ut=",
+  "MISSIONMARK label=race58-dock ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=ff8b4c50cb434320bb4559b06c44c4f9 player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=10[67]\\d{3} fromShip=\\d{1,3}\\s[\\s\\S]*?MISSIONMARK label=race58-docked ut=",
+  "MISSIONMARK label=race58-dock ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=c13c233b877a4ce88d817c02bbc524cf/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Kerbin iconAlt=10[67]\\d{3} fromShip=\\d{1,3}\\s[\\s\\S]*?MISSIONMARK label=race58-docked ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -26,8 +26,8 @@ shared folder").
 | `noretakes-seen-first` | `holder-gen2` with "No retakes": Bela's game had Ada's orbit when Bela shared the earlier one | `RaceFixtureFolders.NoRetakesSeenFirst` |
 | `pair-handshake` | One token file for the paired lanes; no race | by hand |
 | `rival-base-route` | Ada alone, with a supply route from her station 150 km up to her base and back, a ship each 14490 s from 115240 s on. The base stands 314 m north of the launch pad of the second space center and has the persistentId of a stock Jumping Flea (`RACE-51`) | `FlownLoopFolders` |
-| `rival-hurrying-loop` | Ada alone, with the flight of `station-stay-recorded` looped: at the second launch, 4350922.9 s, the ship hurries by 7.76 s to be at its station in time (`RACE-57`) | `FlownLoopFolders` |
-| `rival-led-in-route` | Ada alone, with a supply route from the flight of `duna-depot-undocked`: at the second launch, 102726398.7 s, the ship is led in along the orbit of its station round Duna (`RACE-58`) | `FlownLoopFolders` |
+| `rival-hurrying-loop` | Ada alone, with the flight of `station-stay-recorded` looped: at the second launch, 4350922.9 s, the ship hurries by 7.76 s to be at its station in time (`RACE-58`) | `FlownLoopFolders` |
+| `rival-led-in-route` | Ada alone, with a supply route from the flight of `duna-depot-undocked`: at the second launch, 102726398.7 s, the ship is led in along the orbit of its station round Duna (`RACE-59`) | `FlownLoopFolders` |
 | `rival-long-stay` | Ada alone, with a supply route between three stations on orbits tilted by 20 degrees, the first ship at 322256 s; it stays docked at the second for 34 minutes. That station has the persistentId of a stock Jumping Flea (`RACE-50`) | `FlownLoopFolders` |
 | `rival-station` | Ada alone: a station in orbit, a flight past the Mun, a lander on it with a flag; the station's mission is looped, a launch each turn of Kerbin from 22549 s on | `RaceFixtureFolders.RivalStation` |
 | `rival-tour-route` | Ada alone, with a supply route from her pad past Eve to her station round Duna: one launch, at 216489974 s, its orbits worked out for it (`RACE-53`) | `FlownLoopFolders` |

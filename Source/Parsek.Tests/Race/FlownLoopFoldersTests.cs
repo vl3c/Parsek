@@ -208,17 +208,17 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary>
-        /// The same of RACE-57 and RACE-58, whose stations are on slightly stretched orbits: the player's ship is on a round one, and beside
+        /// The same of RACE-58 and RACE-59, whose stations are on slightly stretched orbits: the player's ship is on a round one, and beside
         /// the station for about a minute after each teleport.
         /// </summary>
         [Theory]
-        [InlineData("RACE-57-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 0, 4363019.0, 230.0)]
-        [InlineData("RACE-57-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 0, 4363026.0, 230.0)]
-        [InlineData("RACE-57-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 1, 4363160.0, 1000.0)]
-        [InlineData("RACE-57-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 1, 4363213.0, 1000.0)]
-        [InlineData("RACE-58-rivals-ship-led-in", "rival-led-in-route", 3.0136321e11, 0, 109898261.0, 230.0)]
-        [InlineData("RACE-58-rivals-ship-led-in", "rival-led-in-route", 3.0136321e11, 1, 109898561.0, 230.0)]
-        [InlineData("RACE-58-rivals-ship-led-in", "rival-led-in-route", 3.0136321e11, 2, 109898751.0, 230.0)]
+        [InlineData("RACE-58-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 0, 4363019.0, 230.0)]
+        [InlineData("RACE-58-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 0, 4363026.0, 230.0)]
+        [InlineData("RACE-58-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 1, 4363160.0, 1000.0)]
+        [InlineData("RACE-58-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 1, 4363213.0, 1000.0)]
+        [InlineData("RACE-59-rivals-ship-led-in", "rival-led-in-route", 3.0136321e11, 0, 109898261.0, 230.0)]
+        [InlineData("RACE-59-rivals-ship-led-in", "rival-led-in-route", 3.0136321e11, 1, 109898561.0, 230.0)]
+        [InlineData("RACE-59-rivals-ship-led-in", "rival-led-in-route", 3.0136321e11, 2, 109898751.0, 230.0)]
         public void ThePlayersShip_IsNearTheStationForAWhile(string lane, string folder, double grav, int teleport, double at, double most)
         {
             StandingLoop loop = Told(folder).Loops.Single();
@@ -230,13 +230,13 @@ namespace Parsek.Tests.Race
             Assert.InRange((there - here).magnitude, 50.0, most);
         }
 
-        /// <summary>What RACE-57 and RACE-58 are for is in their folders: the ship that hurries, and the one that is led in.</summary>
+        /// <summary>What RACE-58 and RACE-59 are for is in their folders: the ship that hurries, and the one that is led in.</summary>
         [Fact]
         public void TheSecondLaunch_HurriesToItsStation()
         {
             StandingLoopLaunch launch = Told("rival-hurrying-loop").Loops.Single().Launches[1];
             Assert.Equal(4350922.87, launch.UT, 1);
-            List<StationHurry> hurries = launch.HurriesOf(Race57LaneLogTests.Ship);
+            List<StationHurry> hurries = launch.HurriesOf(Race58LaneLogTests.Ship);
             Assert.Equal(2, hurries.Count);
             Assert.InRange(hurries[0].Seconds, 7.5, 8.0);
             Assert.InRange(hurries[1].Seconds, -8.0, -7.5);
@@ -247,7 +247,7 @@ namespace Parsek.Tests.Race
         {
             StandingLoop loop = Told("rival-led-in-route").Loops.Single();
             Assert.Equal(102726398.73, loop.Launches[1].UT, 1);
-            StandingLoopWayShip ship = loop.LoopWays[loop.Launches[1].Way].Ships.Single(s => s.RecordingId == Race58LaneLogTests.Ship);
+            StandingLoopWayShip ship = loop.LoopWays[loop.Launches[1].Way].Ships.Single(s => s.RecordingId == Race59LaneLogTests.Ship);
             Assert.InRange(ship.Besides.Single().Along.Count, 3, 200);
         }
     }
