@@ -11,7 +11,9 @@ namespace Parsek
     /// <list type="bullet">
     /// <item>a visit that flies a committed ship on starts where the drive ended, so the drive
     /// becomes a recording of its own between the two: the committed one is not changed, the
-    /// visit starts where it did, and the drive goes when the visit goes;</item>
+    /// visit starts where it did, and the drive goes when the visit goes. It reaches from the one
+    /// to the other, the ship standing before and after the drive: a drive has no end spawn that a
+    /// later flight could own, so no hold would keep its ghost past its end;</item>
     /// <item>a drive inside a recording that is not committed yet (the ship drove off while the
     /// player flew another one of the same flight) fills the hole in that recording.</item>
     /// </list>
@@ -130,9 +132,12 @@ namespace Parsek
                     UT = visitStart, Latitude = first.latitude, Longitude = first.longitude,
                     Altitude = first.altitude, Clearance = first.recordedGroundClearance
                 });
-            if (!TryAttitude(parent, from, false, out TrajectoryPoint parked)) parked = first;
+            bool parkedPlace = TryAttitude(parent, from, false, out TrajectoryPoint parked);
+            if (!parkedPlace) parked = first;
 
             List<TrajectoryPoint> points = ToPoints(way, drive.BodyName, parked, look, visit);
+            bool stoodThere = parkedPlace && parked.bodyName == drive.BodyName && !Far(way[0], parked);
+            List<TrackSection> sections = StandBeforeAndAfter(points, stoodThere ? from : double.NaN, parked.rotation, visitStart);
             var rec = new Recording
             {
                 TreeId = tree.Id,
@@ -158,7 +163,7 @@ namespace Parsek
                 // Its crew stays aboard for the visit that follows; nothing ends here.
                 CrewEndStatesResolved = true
             };
-            rec.TrackSections.Add(ToSection(points));
+            rec.TrackSections.AddRange(sections);
             CopyStartLook(visit, rec, points[0].ut);
 
             var next = new BranchPoint
@@ -178,10 +183,41 @@ namespace Parsek
             tree.AddOrReplaceRecording(rec);
             rec.MarkFilesDirty();
             ParsekLog.Info(AwayDriveLog.Tag, string.Format(ic,
-                "Drive recorded: rec={0} vessel=\"{1}\" between parent={2} and visit={3} UT {4:F1} to {5:F1} points={6}",
+                "Drive recorded: rec={0} vessel=\"{1}\" between parent={2} and visit={3} UT {4:F1} to {5:F1} points={6}, driving from {7:F1} to {8:F1}",
                 rec.RecordingId, rec.VesselName, parent.RecordingId, visit.RecordingId,
-                points[0].ut, points[points.Count - 1].ut, points.Count));
+                points[0].ut, points[points.Count - 1].ut, points.Count, way[0].UT, way[way.Count - 1].UT));
             return rec;
+        }
+
+        /// <summary>
+        /// The sections of a drive with the ship standing at its first place from
+        /// <paramref name="fromUT"/> on (NaN: not known where it stood) and at its last one until
+        /// <paramref name="untilUT"/>. Adds the samples of the two stands to <paramref name="points"/>.
+        /// </summary>
+        private static List<TrackSection> StandBeforeAndAfter(List<TrajectoryPoint> points, double fromUT, Quaternion parkedRotation, double untilUT)
+        {
+            var sections = new List<TrackSection> { ToSection(points, SegmentEnvironment.SurfaceMobile) };
+            TrajectoryPoint start = points[0], end = points[points.Count - 1];
+            if (untilUT - end.ut > SameInstantSeconds)
+            {
+                TrajectoryPoint until = end;
+                until.ut = untilUT;
+                points.Add(until);
+                sections.Add(ToSection(new List<TrajectoryPoint> { end, until }, SegmentEnvironment.SurfaceStationary));
+            }
+            double wait = start.ut - fromUT;
+            if (wait > SameInstantSeconds)
+            {
+                // It turns its nose to the drive in the last second, not all through the wait.
+                TrajectoryPoint from = start, turns = start;
+                from.ut = fromUT;
+                turns.ut = start.ut - Math.Min(1.0, wait / 2.0);
+                from.rotation = turns.rotation = parkedRotation;
+                points.Insert(0, from);
+                points.Insert(1, turns);
+                sections.Insert(0, ToSection(new List<TrajectoryPoint> { from, turns, start }, SegmentEnvironment.SurfaceStationary));
+            }
+            return sections;
         }
 
         /// <summary>
@@ -223,7 +259,7 @@ namespace Parsek
                 List<TrajectoryPoint> points = ToPoints(way, drive.BodyName, parked,
                     rec.GhostVisualSnapshot ?? rec.VesselSnapshot, rec);
                 int at = rec.TrackSections.FindIndex(s => s.startUT > points[0].ut);
-                rec.TrackSections.Insert(at < 0 ? rec.TrackSections.Count : at, ToSection(points));
+                rec.TrackSections.Insert(at < 0 ? rec.TrackSections.Count : at, ToSection(points, SegmentEnvironment.SurfaceMobile));
                 double firstUT = points[0].ut, lastUT = points[points.Count - 1].ut;
                 rec.Points.RemoveAll(p => p.ut >= firstUT && p.ut <= lastUT);
                 int flatAt = rec.Points.FindIndex(p => p.ut > firstUT);
@@ -306,7 +342,7 @@ namespace Parsek
         private static bool Far(AwayDrivePoint a, TrajectoryPoint b)
             => Math.Abs(a.Latitude - b.latitude) > MovedDegrees || Math.Abs(a.Longitude - b.longitude) > MovedDegrees;
 
-        private static TrackSection ToSection(List<TrajectoryPoint> points)
+        private static TrackSection ToSection(List<TrajectoryPoint> points, SegmentEnvironment environment)
         {
             float low = float.MaxValue, high = float.MinValue;
             foreach (TrajectoryPoint p in points)
@@ -317,7 +353,7 @@ namespace Parsek
             double span = points[points.Count - 1].ut - points[0].ut;
             return new TrackSection
             {
-                environment = SegmentEnvironment.SurfaceMobile,
+                environment = environment,
                 referenceFrame = ReferenceFrame.Absolute,
                 startUT = points[0].ut,
                 endUT = points[points.Count - 1].ut,

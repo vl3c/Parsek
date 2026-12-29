@@ -295,6 +295,12 @@ namespace Parsek.TestCommands
         /// (<see cref="GlowReadsMainThrottle"/>).</summary>
         internal const string ArgPlumeMain = "plume-main";
 
+        /// <summary>The orbit plume cases of every rocket engine, held burning in the air instead
+        /// (<see cref="TakenIntoAir"/>). An air run plans only the engines that need air, and a plume
+        /// that reads the density (SmokeScreen, RealPlume) looks nothing alike at the pad and in
+        /// orbit. It stands alone, on an air run.</summary>
+        internal const string ArgPlumeAir = "plume-air";
+
         /// <summary><c>fx=all</c>: every word of <see cref="ArgWords"/>.</summary>
         internal const string ArgAllToken = "all";
 
@@ -303,7 +309,7 @@ namespace Parsek.TestCommands
 
         /// <summary>Every word an <c>fx=</c> csv may name, in canonical order: those of
         /// <c>fx=all</c>, then the ones a run asks for by name.</summary>
-        internal static readonly string[] ArgKnownWords = { ArgPlume, ArgRcs, ArgHeat, ArgPlate, ArgPlumeMain };
+        internal static readonly string[] ArgKnownWords = { ArgPlume, ArgRcs, ArgHeat, ArgPlate, ArgPlumeMain, ArgPlumeAir };
 
         /// <summary>The family an <c>fx=</c> word selects (<c>plate</c> selects the lamps); null
         /// for an unknown word.</summary>
@@ -316,6 +322,7 @@ namespace Parsek.TestCommands
                 case ArgHeat: return FamilyHeat;
                 case ArgPlate: return FamilyLight;
                 case ArgPlumeMain: return FamilyPlume;
+                case ArgPlumeAir: return FamilyPlume;
                 case ArgExplode: return FamilyExplode;
                 case ArgVesselExplode: return FamilyVesselExplode;
                 case ArgBurstCustom: return FamilyBurstCustom;
@@ -910,7 +917,8 @@ namespace Parsek.TestCommands
             bool family = false;
             foreach (string w in fxWords)
             {
-                if (!string.Equals(FamilyForArg(w), o.Family, StringComparison.Ordinal)) continue;
+                if (!string.Equals(FamilyForArg(w), o.Family, StringComparison.Ordinal)
+                    || string.Equals(w, ArgPlumeAir, StringComparison.Ordinal)) continue;
                 bool wantsMain = string.Equals(w, ArgPlumeMain, StringComparison.Ordinal);
                 if (wantsMain ? o.MainThrottle : !o.MainThrottle || o.MainThrottleGlow) { family = true; break; }
             }
@@ -918,6 +926,28 @@ namespace Parsek.TestCommands
             bool air = string.Equals(o.Context, PartParityStateRules.ContextAir, StringComparison.Ordinal);
             return air == airRun;
         }
+
+        /// <summary>The case an FX run plans for a key: the key itself when it is selected
+        /// (<see cref="KeySelected"/>), the same burn taken into the air for a rocket engine's orbit
+        /// plume under <c>plume-air</c>, else null.</summary>
+        internal static PartParityCaseKey PlannedKey(PartParityCaseKey key, IList<string> fxWords, bool airRun)
+        {
+            if (KeySelected(key, fxWords, airRun)) return key;
+            PartParityFxOption o = key?.FxOption;
+            return airRun && o != null && fxWords != null && fxWords.Contains(ArgPlumeAir)
+                   && o.Family == FamilyPlume && !o.MainThrottle && o.Context == PartParityStateRules.ContextAlone
+                ? TakenIntoAir(key) : null;
+        }
+
+        /// <summary>An orbit case held in the air. The key it came from keeps its context.</summary>
+        internal static PartParityCaseKey TakenIntoAir(PartParityCaseKey orbit)
+            => new PartParityCaseKey
+            {
+                Part = orbit.Part, Source = orbit.Source, Skin = orbit.Skin, SkinOrdinal = orbit.SkinOrdinal,
+                SkinOption = orbit.SkinOption, State = orbit.State, StateOption = orbit.StateOption,
+                Context = PartParityStateRules.ContextAir,
+                FxOption = orbit.FxOption.InContext(PartParityStateRules.ContextAir),
+            };
 
         // =====================================================================================
         // counts (the per-step Info line)
@@ -1586,13 +1616,7 @@ namespace Parsek.TestCommands
                 if (o.Context == context) return k;
                 if (airRun && orbit == null && o.Context == PartParityStateRules.ContextAlone) orbit = k;
             }
-            if (orbit == null) return null;
-            return new PartParityCaseKey
-            {
-                Part = orbit.Part, Source = orbit.Source, Skin = orbit.Skin, SkinOrdinal = orbit.SkinOrdinal,
-                SkinOption = orbit.SkinOption, State = orbit.State, StateOption = orbit.StateOption,
-                Context = context, FxOption = orbit.FxOption.InContext(context),
-            };
+            return orbit != null ? TakenIntoAir(orbit) : null;
         }
 
         /// <summary>The light type a control's subject must carry, or null for none.</summary>

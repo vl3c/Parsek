@@ -18,7 +18,7 @@ namespace Parsek
         internal const double PieceGapSeconds = 1.0;
 
         /// <summary>
-        /// Sets the hold on <paramref name="plan"/>, or leaves it without one: no recorded place on the live
+        /// Sets the port and the hold on <paramref name="plan"/>, or leaves it without one: no recorded place on the live
         /// station, or no docked piece among the members. Only pieces the approach hides while its station
         /// lives (<see cref="LoopStationApproachPlan.IsHiddenAfterDock"/>) are held over: another is drawn
         /// itself, with the ship in it.
@@ -31,7 +31,7 @@ namespace Parsek
             Recording carrier = committed[plan.CarrierIndex];
             BranchPoint dock = tree?.BranchPoints == null ? null
                 : StationApproachPlanBuilder.FindBranchPoint(tree, plan.DockBranchPointId);
-            if (dock == null || !GhostPlaybackLogic.TryGetDockOffset(plan, carrier, out _, out _))
+            if (dock == null || !GhostPlaybackLogic.TryGetDockOffset(plan, carrier, out Vector3d dockedAt, out _))
                 return;
 
             HashSet<uint> shipParts = UndockStationHalf.PartsOf(carrier);
@@ -39,6 +39,11 @@ namespace Parsek
             double end = plan.DockUT;
             var walked = new HashSet<string>(StringComparer.Ordinal);
             Recording piece = Children(tree, dock).Find(r => IsHiddenMember(plan, windows, committed, r));
+            if (piece != null)
+            {
+                ConfigNode pair = piece.GhostVisualSnapshot ?? piece.VesselSnapshot;
+                plan.Port = new StationDockPort(pair, shipParts, pair, dockedAt);
+            }
             while (piece != null && walked.Add(piece.RecordingId))
             {
                 int index = StationApproachPlanBuilder.FindMemberIndex(windows, committed, piece.RecordingId);
