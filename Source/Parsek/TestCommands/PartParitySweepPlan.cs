@@ -201,7 +201,8 @@ namespace Parsek.TestCommands
         /// show the same objects: Ven's Stock Revamp gives the tanks and pods a skin with a model of
         /// its own, and leaves the adapter and the nose cone alone. A part with a texture switch is passed
         /// over: Textures Unlimited paints one skin over all its variants. When every candidate has one, the
-        /// control takes two paints instead (<see cref="WrongPaint"/>).</summary>
+        /// control takes two paints instead (<see cref="WrongPaint"/>), as it does where a pack like ReStockPBR
+        /// took their colour variants away.</summary>
         internal static readonly string[] WrongSkinCandidates =
         {
             "fuelTank", "fuelTankSmallFlat", "fuelTankSmall", "mk1pod.v2", "probeCoreOcto.v2",
