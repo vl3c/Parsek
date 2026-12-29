@@ -119,6 +119,7 @@ namespace Parsek
                 }
                 else
                 {
+                    chosen.name = FirstNonEmptyConfigValue(config, "baseName");
                     chosen.path = "base-implicit";
                 }
                 found.Add(chosen);

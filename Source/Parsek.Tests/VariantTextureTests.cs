@@ -639,7 +639,7 @@ namespace Parsek.Tests
         {
             var part = new ConfigNode("PART");
             VariantModule(part, "B", ("A", "a=True"), ("B", "a=False"));
-            VariantModule(part, null, ("C", "a=True"));
+            VariantModule(part, null, ("C", "a=True")).AddValue("baseName", "Plain");
             var chosen = GhostVisualBuilder.ResolveSeveralVariantModules(part, null);
             Assert.Equal("B/base C/first-fallback", string.Join(" ", chosen.ConvertAll(c => c.name + "/" + c.path)));
             // The later module's rule for the same object stands.
@@ -648,6 +648,7 @@ namespace Parsek.Tests
             // Without a baseVariant key index 0 is the implicit base: the prefab's own look.
             chosen = GhostVisualBuilder.ResolveSeveralVariantModules(part, ScoopSnapshot("B", null, "C"));
             Assert.Null(chosen[1].node);
+            Assert.Equal("Plain", chosen[1].name);
             Assert.False(GhostVisualBuilder.MergeVariantGameObjectRules(chosen)["a"]);
         }
 

@@ -230,7 +230,8 @@ namespace Parsek.InGameTests
                             {
                                 foreach (EngineGhostInfo info in state.engineInfos.Values)
                                     if (info.effectNames.running == group)
-                                        rules += info.fxRules.FindAll(r => r.channel == GhostEngineFxChannel.Throttle).Count;
+                                        rules += info.fxRules.FindAll(r => r.channel == GhostEngineFxPower.ResolveChannel(group,
+                                            info.effectNames.power, info.effectNames.running, info.effectNames.spool)).Count;
                             });
                             ParsekLog.Info("TestRunner", $"SterlingParts flame: {prefab.partInfo.name} {name} group={group} rules={rules}");
                             if (rules == 0) return name + ": its flame '" + group + "' is not on the ghost";
