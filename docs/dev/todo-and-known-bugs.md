@@ -55,6 +55,26 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~REWATCH-HELD-SCENE-LOAD: a Mission Rewatch does not start when another mod holds its scene load back~~ [FILED 2026-12-29 from reading Seamless 1.4; rewatch, mod compatibility, high; FIXED 2026-12-29, MRW-33 and MRW-34 fly again after the order fix below]
+
+- What the player saw: the Space Center stood still after Rewatch, and about five minutes later the save was put back. Any mod that refuses the first `HighLogic.LoadScene` and repeats it later does this; Parsek refused the repeat as a foreign load.
+- Fixed: the flight start waits for the repeat, survives a save made meanwhile, and gives up only after the 300 s it already had. The return asks for its load again until it goes through. `design-mission-rewatch.md` 6.1 and 11.23.
+- The order fix: Parsek's `HighLogic.LoadScene` check was meant to run after every other mod's, but its priority sat on the patch class, where Harmony 2.2.1 ignores it. With Seamless on (MRW-11 on the Steam copy, `2026-12-29_0523`) it ran first and spent its one-time permission on the call Seamless then held. The same fault told a Fly click that its load had started when another mod had held it. The priority is on the methods now, in all three places that had it; tests `LoadSceneGate_RunsAfterAnotherModsRefusal`, `NoPatchClass_CarriesItsPriorityOnTheClass`.
+- Found on the way and fixed with it: while a rewatch returned, any scene load was let through, not only the return's own, and a save made before the return's load had run would have written the rewound game over the career.
+
+---
+
+## SEAMLESS-HELD-SCENE-LOADS: four more things go wrong with the mod Seamless [FILED 2026-12-29 from reading Seamless 1.4 (github.com/S4mpsa/ksp-seamless); mod compatibility, medium; owner go 2026-12-29, in work after REWATCH-HELD-SCENE-LOAD]
+
+Seamless holds nearly every scene load for seconds and repeats it, so whatever Parsek ties to the frame of the click misses. Read in both sources, nothing flown.
+
+1. Leaving a flight without saving keeps the flight: `NoSaveSceneExit` matches the frame of the click only.
+2. The Merge / Discard question after a Re-Fly stands behind the mod's transition for up to 120 s.
+3. Seamless switches to a far ship in place, without a scene load; the recorder may go on with the old ship (inferred).
+4. A Fly click loses its link to the ship's recording when the load comes late.
+
+---
+
 ## ~~GHOST-COMPARE-WRONG-MESH-RANGE: the comparison of a flown loop called far debris a fault~~ [FOUND and FIXED 2026-12-29; test tooling, no fault of the game]
 
 - `harness/lib/ghostcompare.py` expected a mesh up to 120 km from the watched ship. The game hides a ghost nobody watches from 50 km on (flight recorder design 11.4), and a stage dropped on the way up was hidden at 50.1 km in all four passes.

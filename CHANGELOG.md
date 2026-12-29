@@ -244,6 +244,8 @@ Not released yet.
   (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 - **A ship that came back after one rewind and was then lost outside flight stays lost** after the
   next. (PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN)
+- **Mission Rewatch starts and returns when another mod delays the loading screen,** as camera
+  transition mods do. (REWATCH-HELD-SCENE-LOAD)
 
 ## 1.0.6
 
