@@ -446,14 +446,14 @@ Flights recorded before it stay without cables.
 
 ---
 
-## REALPLUME-SUPPORT: RealPlume's engine plumes on replays [BUILT 2026-12-28 on the owner's go of that day; PP-86 and PP-87 green 2026-12-29; mods, ghosts, medium]
+## ~~REALPLUME-SUPPORT: RealPlume's engine plumes on replays~~ [owner's go 2026-12-28; DONE 2026-12-29, PP-86 and PP-87 green; mods, ghosts, medium]
 
 - What was wrong, read from RealPlume's configs and SmokeScreen's public source: the ghost drew RealPlume's plumes since B9-SXT-VEN-PARTS, but without the settings only RealPlume uses: the cone the particles leave in, their spread along and across the plume, the push that differs along and across it, the colour, brightness and transparency multipliers, the spreading of one frame's particles, and SmokeScreen's own settings file, whose `atmDensityExp` changes how every curve reads the air.
 - Fix: `GhostSmokeScreenPlume` reads them and `GhostSmokeScreenEmitter` applies them, particle by particle only on plumes that need it. Nothing new is recorded, so old recordings show it too. Facts and gaps: compatibility notes, "RealPlume".
 - Second fix, from the flights: SmokeScreen thins all plumes above 1,000 particles and the replays were not thinned, so a replay's booster or Mammoth plume was denser than the real one. Replays now follow the player's own limit, counted apart from the real ships (`GhostSmokeScreenThinning`). The picture sweeps lift the limit for both sides, because a wave burns several engines at once.
 - Tooling: the sweep word `fx=plume-air` holds the rocket engines' burns in the air (`design-part-ghost-parity.md` E.5).
 - PP-86 is green (`2026-12-29_0208`), 0 fails of 74. PP-87 with the limit lifted (`2026-12-29_0323`): 3 fails of 92, one fault. At sea level the particles of RealPlume's plume boundary shrink past size zero; SmokeScreen goes on drawing them, mirrored, as a faint dark tail past the flame, and our copy stopped at zero, so the replay had no tail. FIXED: `GhostSmokeScreenGrowth.Step` has no floor either (`autotest-status/2026-12-28-realplume.md`).
-- PP-87 on the fix (`2026-12-29_0424`): 0 fails. PP-60 (B9 in space, the same code, `2026-12-29_0345`): 192 pass, 8 warn, 12 fail, 10 error, every fail and error a known one of `done/todo-and-known-bugs-v14.md`. Owed: PP-61 (B9 in air).
+- PP-87 on the fix (`2026-12-29_0424`): 0 fails. PP-60 (B9 in space, the same code, `2026-12-29_0345`): 192 pass, 8 warn, 12 fail, 10 error, every fail and error a known one of `done/todo-and-known-bugs-v14.md`. PP-61 (B9 in air, `2026-12-29_0447`): 38 pass, 6 warn, 8 fail, 2 error of 54, parachutes as before; again all known ones, and the SABRE M's longer smoke trail of 2026-12-25 is gone with the particle limit.
 
 ---
 
