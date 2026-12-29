@@ -75,7 +75,7 @@ steps = [
   # ---- the dock; the cell gives up 60 s after it has found the two ----
   { cmd = "WarpToUT", args = { ut = "4363135", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "706646.1", inc = "0.089443", lan = "136.366039", axisUT = "4363093.9483" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "4363165", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "4363175", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "RunTests", args = { category = "RaceRivalDock" }, expect = "OK", budget = 240 },
   { cmd = "MissionMark", args = { label = "race58-dock" }, expect = "OK" },
   # The runner loads its save from before the cell again.

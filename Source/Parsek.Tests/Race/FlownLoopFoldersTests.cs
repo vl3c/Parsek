@@ -208,17 +208,14 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary>
-        /// The same of RACE-58 and RACE-59, whose stations are on slightly stretched orbits: the player's ship is on a round one, and beside
-        /// the station for about a minute after each teleport.
+        /// The same of RACE-58, whose station is on a slightly stretched orbit: the player's ship is on a round one, and beside the station
+        /// for about a minute after each teleport. Those of RACE-59 are measured by Race59LaneLogTests, with the station where it is drawn.
         /// </summary>
         [Theory]
         [InlineData("RACE-58-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 0, 4363019.0, 230.0)]
         [InlineData("RACE-58-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 0, 4363026.0, 230.0)]
         [InlineData("RACE-58-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 1, 4363160.0, 1000.0)]
         [InlineData("RACE-58-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 1, 4363213.0, 1000.0)]
-        [InlineData("RACE-59-rivals-ship-led-in", "rival-led-in-route", 3.0136321e11, 0, 109898261.0, 230.0)]
-        [InlineData("RACE-59-rivals-ship-led-in", "rival-led-in-route", 3.0136321e11, 1, 109898561.0, 230.0)]
-        [InlineData("RACE-59-rivals-ship-led-in", "rival-led-in-route", 3.0136321e11, 2, 109898751.0, 230.0)]
         public void ThePlayersShip_IsNearTheStationForAWhile(string lane, string folder, double grav, int teleport, double at, double most)
         {
             StandingLoop loop = Told(folder).Loops.Single();

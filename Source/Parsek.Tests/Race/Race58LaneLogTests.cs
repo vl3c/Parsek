@@ -30,7 +30,7 @@ namespace Parsek.Tests.Race
             ListRivals(4363024);
             Mark("race58-beside");
             OwnOrbit = own[1];
-            StationAt(4363165);
+            StationAt(4363175);
             // As the cell of RaceRivalDock.cs and the runner end a batch.
             string rest = "ship=" + Ship + " station=" + Station + " from=22 docked=0.67 frames=1300 handovers=0 blank=0 jump=0.00 own=" + FlownLoopFolders.JumpingFleaPid + " away=150";
             Typed("TestRunner", "RaceRivalDock measured: " + rest);

@@ -19,7 +19,8 @@ tier = "operator"
 #
 # THE FOLDER. FlownLoopFolders (xUnit) makes the route the game offers of the flight recorded in the game as
 # `duna-depot-undocked` and shares it by the game's own export. The station's orbit is a little stretched and Dan's is round, so
-# he is put 150 m behind it anew for each reading (FlownLoopFoldersTests has the distances).
+# he is put behind it anew for each reading, so that he is 150 m from it then (Race59LaneLogTests has the distances). The three
+# teleports are worked out with Duna's gravity to all its digits: with the rounded one he would be 60 m farther off in the game.
 #
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race59LaneLogTests (xUnit), as RACE-46 has it, with the metres between the ships
 # measured from the folder's own orbits and samples. One of its defects is another folder: one whose launches say no lead.
@@ -64,7 +65,7 @@ steps = [
   # ---- 500 s before the dock ----
   { cmd = "TimeJump", args = { ut = "109898210" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "109898215", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Duna", sma = "554829.7", inc = "0.639758", lan = "63.259041", axisUT = "109895681.6312" }, expect = "OK" },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Duna", sma = "554830.3", inc = "0.639758", lan = "63.259041", axisUT = "109895681.5431" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "109898260", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "race59-led" }, expect = "OK" },
@@ -72,7 +73,7 @@ steps = [
   # ---- 200 s before ----
   { cmd = "TimeJump", args = { ut = "109898530" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "109898535", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Duna", sma = "554773.1", inc = "0.639758", lan = "63.259041", axisUT = "109895680.7363" }, expect = "OK" },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Duna", sma = "554772.6", inc = "0.639758", lan = "63.259041", axisUT = "109895680.6564" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "109898560", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race59-close" }, expect = "OK" },
@@ -81,7 +82,7 @@ steps = [
   # ---- 10 s before, and docked: the run is over ----
   { cmd = "TimeJump", args = { ut = "109898715" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "109898720", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Duna", sma = "555092.7", inc = "0.639758", lan = "63.259041", axisUT = "109895677.4288" }, expect = "OK" },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Duna", sma = "555116.8", inc = "0.639758", lan = "63.259041", axisUT = "109895677.1069" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "109898750", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race59-beside" }, expect = "OK" },
