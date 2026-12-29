@@ -592,8 +592,8 @@ namespace Parsek.Tests
                 publishSurfaceRan: false, polylineCovered: false,
                 lastToggleFrame: 100, currentFrame: 105));
 
-            // (2) The LIT edge. The exemption is dark-edge only: the measured shape never relights, and
-            //     an ON arriving out of a handoff has not been measured, so it stays fail-closed.
+            // (2) The LIT edge. This exemption is dark-edge only; the return from a leg has its own rule
+            //     and its own proof (ResolveTracedPathReturnExempt, below).
             Assert.True(RaisesAfterHandoffExemption(
                 intentHandoff: Handoff.TracedPathOwned, priorToggle: Verdict.WindowExitOff,
                 publishSurfaceRan: false, polylineCovered: false,
@@ -660,6 +660,50 @@ namespace Parsek.Tests
                 lastToggleFrame: 100, currentFrame: 103,
                 bodyChanged: false, offWindowCovered: false,
                 windowTransitionExempt: false, tracedPathHandoffExempt: true));
+        }
+
+        // ---------------------------------------------------------------------------------
+        // The return from a TracedPath leg shorter than a frame (LINE-BLINK-ON-A-LEG-SHORTER-THAN-A-FRAME)
+        // ---------------------------------------------------------------------------------
+
+        // Measured: the line goes dark on frame 132579 at 267377345.06, inside a leg of 25.7 s. The next frame
+        // is 40 s later, on the conic that begins at 267377356.43. Map closed.
+        private const double DarkUT = 267377345.06, NextConicUT = 267377356.43;
+
+        private static MapRenderTrace.LineRenderIntent Dark(Handoff handoff = Handoff.TracedPathOwned, bool lineActive = false)
+            => new MapRenderTrace.LineRenderIntent { LineActive = lineActive, Handoff = handoff };
+
+        private static bool RaisesOnReturn(
+            double darkUT, double litFromUT = NextConicUT, Verdict lit = Verdict.InsideWindowOn, bool mapClosed = true)
+            => MapRenderTrace.IsLineBlink(
+                toggled: true, hasLastToggleFrame: true, lastToggleFrame: 132579, currentFrame: 132580,
+                tracedPathReturnExempt: MapRenderTrace.ResolveTracedPathReturnExempt(lit, darkUT, litFromUT, mapClosed));
+
+        [Fact]
+        public void ReturnFromALegTheClockPassed_MapClosed_IsExempt()
+        {
+            double darkUT = MapRenderTrace.TracedPathDarkUT(true, true, Dark(), DarkUT);
+            Assert.Equal(DarkUT, darkUT);
+            Assert.False(RaisesOnReturn(darkUT));
+        }
+
+        // catches: a real blink hidden by the rule for the return from a leg.
+        [Fact]
+        public void ReturnExemption_FailsClosedOnEveryConjunct()
+        {
+            // The line is back on the conic it went out on: a flicker.
+            Assert.True(RaisesOnReturn(DarkUT, litFromUT: DarkUT - 100.0));
+            Assert.True(RaisesOnReturn(DarkUT, litFromUT: DarkUT));
+            // The map was open at some moment since: the leg has to be painted (offWindowCovered).
+            Assert.True(RaisesOnReturn(DarkUT, mapClosed: false));
+            // Lit without a decision that measured the clock inside its bounds, or without bounds.
+            Assert.True(RaisesOnReturn(DarkUT, lit: Verdict.Other));
+            Assert.True(RaisesOnReturn(DarkUT, litFromUT: double.NaN));
+            // It did not provably go dark for a leg: another reason, no decision, one that disagrees, a read that failed.
+            Assert.True(RaisesOnReturn(MapRenderTrace.TracedPathDarkUT(true, true, Dark(Handoff.None), DarkUT)));
+            Assert.True(RaisesOnReturn(MapRenderTrace.TracedPathDarkUT(true, false, Dark(), DarkUT)));
+            Assert.True(RaisesOnReturn(MapRenderTrace.TracedPathDarkUT(true, true, Dark(lineActive: true), DarkUT)));
+            Assert.True(RaisesOnReturn(MapRenderTrace.TracedPathDarkUT(false, true, Dark(), DarkUT)));
         }
 
         // ---------------------------------------------------------------------------------

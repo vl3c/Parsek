@@ -1481,6 +1481,12 @@ time that launch has it. `--plan` says what each pass stops for:
 | `pilot` (3) | every event; warped | every event; warped | as `short`'s launch 1 |
 | `warp` (3) | every event; warped | the same | the same |
 | `ends` (2) | none | the end; the way there is jumped | the same |
+| `bodies` (2) | none | into and out of a body's space, landings and the end; the way there is jumped | the same |
+
+Behind an undock the watch is started again on the ship the lane goes on with, because the game stays with the vessel the watch
+was started on. No plan turns `ghostRenderTracing` on: its lines for every ghost and frame were nine tenths of a log of 1.6 GB, and
+the comparison reads none of them. The live check `loop-seam-teleport` needs that trace, so in these lanes the comparison alone
+looks for jumps.
 
 A jump loses nothing the comparison could read, because ghosts are hidden above 50x. It is not possible in a rewatch, and
 not while a watch runs, so the lane leaves the watch, jumps to 6 s before the stop, waits 5 s at 1x until the ship in focus stands still on its legs (a watch
@@ -1908,7 +1914,7 @@ profile whose lanes are done; a test session never uses it. Contract:
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-rescale 50680, modded-cryo 50700; copy k uses
+modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-realplume 50640, modded-rescale 50680, modded-cryo 50700; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2254,6 +2260,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-sterling` (modded-compat plus
   Sterling Systems, Modular Launch Pads and smaller packs, operator lanes PP-78 to PP-81 only), then
   `modded-raidernick` (modded-restock plus the Raidernick packs and FASA, operator lanes PP-82 to PP-85 only), then
+  `modded-realplume` (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only), then
   `modded-terrain` (stock-minimal plus BurstPQS and an orbit decay mod, operator lanes BPQ-1, BPQ-2 and PP-134
   only), then `modded-strategia` (stock-minimal plus ReStrategia, operator lanes SGA-1 / SGA-2 only), then
   `modded-range` (stock-minimal plus Physics Range Extender,
@@ -3848,6 +3855,7 @@ trusting the declaration. The CSV must be part names separated by bare commas.
 |---|---|---|---|---|
 | `[[fixture.crewInventory]]` | `kerbal`, `inventory` | `GAME / ROSTER / KERBAL / INVENTORY` of the named roster kerbal (a sibling of FLIGHTSTATE, loaded into the EVA kerbal when it leaves the vessel) | not exactly one ROSTER; the kerbal named zero or several times; not exactly one INVENTORY on the kerbal; an INVENTORY with no `inventory` key to rewrite | `crewInventory patched kerbal=... inventory <old>-><new> storedPartsDropped=N` |
 | `[[fixture.partInventory]]` | `pid`, `part`, `inventory` | the one `ModuleInventoryPart` MODULE on the FLIGHTSTATE vessel with that `persistentId`, on the part with that save name (the key is inserted beside `name = ModuleInventoryPart` when absent) | not exactly one FLIGHTSTATE vessel with the pid; not exactly one PART of that name on it; not exactly one `ModuleInventoryPart` on that part | `partInventory patched pid=... name=... part=... inventory <old, or ->-><new> storedPartsDropped=N` |
+| `[[fixture.partPose]]` | `pid`, `part`, `position`, `rotation` | `position` and `rotation` of the one PART of that save name on the FLIGHTSTATE vessel with that `persistentId`: a part that was turned or moved on its vessel since (a station's port, LSD-28) | not exactly one vessel with the pid; not exactly one PART of that name; the root, or a part others hang on; no `position` or `rotation` on it | `partPose patched pid=... name=... part=... position <old>-><new>`, and one for `rotation` |
 
 `partInventory` exists because a stock kerbal carries one Breaking Ground deployable at
 a time (2 slots, 40 L against 25-35 L per part): a cluster lane seeds a container (EVA-8
@@ -3855,7 +3863,7 @@ seeds the Mk1-3 pod) and the kerbal takes each part out with `EvaGroundScience
 action=take`. The container's slot count and volume are part-config properties the
 save does not carry, so the patch does not check them. A duplicate `kerbal`, or a
 duplicate (`pid`, `part`) pair, is INVALID-SPEC. `run.py::stage_fixture` applies the
-patches in the order `liveState`, `career`, `crewInventory`, `partInventory`, all on
+patches in the order `liveState`, `career`, `crewInventory`, `partInventory`, `partPose`, all on
 the staged copy. Contract and decompiled rationale: `harness/lib/savepatch.py`.
 
 ### The Tracking Station intro (`[fixture] trackingStationIntroDone = true`)

@@ -1263,7 +1263,8 @@ namespace Parsek
             bool bodyChanged = false,
             bool offWindowCovered = false,
             bool windowTransitionExempt = false,
-            bool tracedPathHandoffExempt = false)
+            bool tracedPathHandoffExempt = false,
+            bool tracedPathReturnExempt = false)
         {
             if (!toggled)
                 return false;
@@ -1289,6 +1290,10 @@ namespace Parsek
             // transition, not a flicker out and back. See ResolveTracedPathHandoffExempt - in particular
             // why the map-OPEN case must also prove the polyline actually covered the ghost.
             if (tracedPathHandoffExempt)
+                return false;
+            // The other edge of that handoff: the clock passed the whole traced leg with the map closed, and
+            // the line is back on the NEXT conic. See ResolveTracedPathReturnExempt.
+            if (tracedPathReturnExempt)
                 return false;
             int sinceLast = currentFrame - lastToggleFrame;
             return sinceLast >= 0 && sinceLast <= LineBlinkFrameWindow;
@@ -1444,6 +1449,31 @@ namespace Parsek
             /// condition IS <c>ShadowRenderDriver.IsTracedPathOwnedThisFrame</c>.</summary>
             TracedPathOwned,
         }
+
+        /// <summary>PURE: the clock at which the line went dark for a TracedPath leg, to be stamped at that
+        /// toggle; NaN for every other toggle. Proven the way <see cref="ResolveTracedPathHandoffExempt"/>
+        /// proves it: definitively dark, a fresh decision that agrees, and the handoff stamp.</summary>
+        internal static double TracedPathDarkUT(
+            bool lineDefinitivelyOff, bool hasFreshIntent, in LineRenderIntent intent, double currentUT)
+            => lineDefinitivelyOff && hasFreshIntent && !intent.LineActive
+                && intent.Handoff == LineHandoffKind.TracedPathOwned ? currentUT : double.NaN;
+
+        /// <summary>
+        /// PURE: is this LIT toggle the return from a TracedPath leg that the clock has PASSED, rather than a
+        /// flicker? The mirror of <see cref="ResolveTracedPathHandoffExempt"/> on the other edge: under high
+        /// warp a leg shorter than one frame is entered and left on consecutive frames (measured: a leg of
+        /// 26 s, 40 s a frame, todo LINE-BLINK-ON-A-LEG-SHORTER-THAN-A-FRAME).
+        ///
+        /// <para>Fail-closed on every conjunct: the line is lit on a clock its bounds cover
+        /// (<see cref="LineToggleVerdict.InsideWindowOn"/>); it went dark for a TracedPath leg
+        /// (<paramref name="darkUT"/>, NaN otherwise); the conic it is lit on BEGINS after that clock, so it is
+        /// the next one - a line that goes out and comes back on ONE conic is a flicker and raises; and the
+        /// map was closed on every frame in between. With the map open the question is whether the polyline
+        /// painted the leg, which <c>offWindowCovered</c> answers.</para>
+        /// </summary>
+        internal static bool ResolveTracedPathReturnExempt(
+            LineToggleVerdict currentToggle, double darkUT, double litFromUT, bool mapClosedSinceDark)
+            => currentToggle == LineToggleVerdict.InsideWindowOn && litFromUT > darkUT && mapClosedSinceDark;
 
         /// <summary>
         /// PURE: was this DARK toggle the Director's DESIGNED StockConic -&gt; TracedPath descent
@@ -2068,6 +2098,10 @@ namespace Parsek
             /// <see cref="WindowCoverage"/> (<see cref="RecordLineIntent"/>), so the source gates that
             /// pin that channel pin this one too.</summary>
             public LineHandoffKind Handoff;
+
+            /// <summary>Where the bounds that cover the clock begin, for an <c>Inside</c> decision; NaN for
+            /// every other. Consumed by <see cref="ResolveTracedPathReturnExempt"/>.</summary>
+            public double LitFromUT;
         }
 
         private static readonly Dictionary<string, LineRenderIntent> lineIntentByPid =
@@ -2079,7 +2113,8 @@ namespace Parsek
         internal static void RecordLineIntent(
             uint pid, bool lineActive, string drawIcons, string reason,
             RenderWindowCoverage windowCoverage = RenderWindowCoverage.Unknown,
-            LineHandoffKind handoff = LineHandoffKind.None)
+            LineHandoffKind handoff = LineHandoffKind.None,
+            double coveredFromUT = double.NaN)
         {
             if (!IsEnabled)
                 return;
@@ -2090,7 +2125,8 @@ namespace Parsek
                 DrawIcons = drawIcons,
                 Reason = reason,
                 WindowCoverage = windowCoverage,
-                Handoff = handoff
+                Handoff = handoff,
+                LitFromUT = windowCoverage == RenderWindowCoverage.Inside ? coveredFromUT : double.NaN
             };
         }
 

@@ -2472,6 +2472,12 @@ Engines (orbit, the PP-1 host `eva2-lko-crewed`):
   one Info line each way. In `ModuleEngines` the cheat sets the fuel fraction to 1 before
   `RequestPropellant` is reached, so a lone engine with no tank (and the ion engine's charge)
   burns. Global, but the host fires nothing.
+- SmokeScreen's particle limit: lifted to 1,000,000 for the step (`PartParitySmokeScreenLimit`),
+  restored in `StepContext.Cleanup`, one Info line each way. SmokeScreen thins every plume above
+  1,000 particles over all craft, and a wave burns several engines at once, so real plumes were
+  photographed thinner than one ship in play shows them. Ghosts built meanwhile read the lifted
+  value. The mod saves changed settings to its folder; the write is marked as saved, so the test
+  value stays out of it. The limit itself is checked by `PlumesAreThinnedOverTheLimit`.
 - Engines that need the player first (`PartParityFxEngineCharge`, nine of Far Future
   Technologies): its two engine modules shut the engine down in the tick it ignites unless the
   capacitor is full (`ModuleChargeableEngine`) or the reactor runs (`ModuleFusionEngine`). The
@@ -3319,8 +3325,10 @@ the sidecar carried it. Definitions, which a Python recompute transcribes:
   not apply). `liquidengine2.v2--default--burn-full--<hash>`,
   `turbojet--default--burn-low-m1--air--<hash>` (the D.1 same-word tiebreak),
   `spotlight1--default--lit--plate--<hash>`. Stowed, P6 state and P6 context ids cannot move.
-- Args: `fx=none|all|<csv of plume, rcs, heat, plate, plume-main>` (refused `fx-arg-invalid`; `all`
-  is the first four, `plume-main` is E.2's main-throttle cases of every engine), mirrored in
+- Args: `fx=none|all|<csv of plume, rcs, heat, plate, plume-main, plume-air>` (refused `fx-arg-invalid`;
+  `all` is the first four, `plume-main` is E.2's main-throttle cases of every engine; `plume-air`,
+  2026-12-28, stands alone with `contexts=air` and holds every rocket engine's two orbit burns in the
+  air, for plumes that read the density: RealPlume, B9), mirrored in
   hlib's `validate_part_parity_sweep_step`. With `fx=none` (the default) every run plans exactly
   what it plans today. A run with `fx=` plans ONLY the FX keys of its families (no stowed, no P6
   state case), filtered by `contexts=` (`air` plans the air-breathing plume cases, `none` the

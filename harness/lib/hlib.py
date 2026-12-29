@@ -159,6 +159,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Munar Industries, Rational Resources Parts and Knes, the host of the part parity lanes PP-78 to
 # PP-81; modded-raidernick is modded-restock plus the seven Raidernick packs and FASA, the host of
 # PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS).
+# modded-realplume is stock-minimal plus SmokeScreen, RealPlume and its stock configs, the host of
+# the part parity lanes PP-86 and PP-87 (todo REALPLUME-SUPPORT).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
 # Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
@@ -192,7 +194,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-procedural", "modded-nertea", "modded-b9aero",
                                       "modded-stations", "modded-usi", "stock-nofixes",
                                       "modded-minor-planets", "modded-sterling",
-                                      "modded-raidernick", "modded-terrain",
+                                      "modded-raidernick", "modded-realplume", "modded-terrain",
                                       "modded-strategia", "modded-range", "modded-ferram",
                                       "modded-lights", "modded-background", "modded-rescale", "modded-cryo")
 
@@ -1618,7 +1620,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:591"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:601"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1660,7 +1662,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:961"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3177"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3196"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -7681,7 +7683,8 @@ PARTPARITY_AIR_CONTEXT = "air"
 # beside it (FxCombinationValid). An fx= run with contexts=air holds its jets in the air and
 # meets the pad host rule (host-not-at-pad) like every air run.
 PARTPARITY_FX_VALUES: Tuple[str, ...] = ("plume", "rcs", "heat", "plate")
-PARTPARITY_FX_KNOWN_VALUES: Tuple[str, ...] = PARTPARITY_FX_VALUES + ("plume-main",)
+PARTPARITY_FX_KNOWN_VALUES: Tuple[str, ...] = PARTPARITY_FX_VALUES + ("plume-main", "plume-air")
+PARTPARITY_FX_PLUME_AIR = "plume-air"  # alone, with exactly contexts=air
 PARTPARITY_FX_ALL_TOKEN = "all"
 # P9 (design-part-ghost-parity.md Appendix G; PartParityFxRules.BurstArgWords / DustArgWords):
 # the fx= csv also names burst words (with exactly contexts=air) or the dust word (with
@@ -7929,7 +7932,8 @@ def _partparity_fx_kind(fx_text: str) -> Optional[str]:
 def _partparity_fx_combination_ok(step_args: Dict, fx_text: Optional[str] = None) -> bool:
     """FxCombinationValid: an fx= run names no states= and words of ONE kind; P8 words with
     at most contexts=air, burst words with exactly contexts=air, the dust word with exactly
-    contexts=ground (``none`` reads as absent, as the C# parse leaves it null; contexts= is
+    contexts=ground, ``plume-air`` alone with exactly contexts=air (``none`` reads as absent,
+    as the C# parse leaves it null; contexts= is
     canonicalised, so ``air,air`` is ``air``)."""
     states = str(step_args.get("states", PARTPARITY_NONE_TOKEN))
     contexts = str(step_args.get("contexts", PARTPARITY_NONE_TOKEN))
@@ -7941,6 +7945,8 @@ def _partparity_fx_combination_ok(step_args: Dict, fx_text: Optional[str] = None
         return named == {PARTPARITY_AIR_CONTEXT}
     if kind == "dust":
         return named == {PARTPARITY_GROUND_CONTEXT}
+    if fx_text is not None and PARTPARITY_FX_PLUME_AIR in fx_text.split(","):
+        return set(fx_text.split(",")) == {PARTPARITY_FX_PLUME_AIR} and named == {PARTPARITY_AIR_CONTEXT}
     return kind == "p8" and (not named or named == {PARTPARITY_AIR_CONTEXT})
 
 
@@ -10988,6 +10994,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # `[[fixture.partInventory]]` - a FLIGHTSTATE container part's stored parts, in
     # the same compact CSV form (the ground-science cluster lanes, 2026-09-28).
     errors.extend(savepatch.validate_part_inventory(fixture))
+    errors.extend(savepatch.validate_part_pose(fixture))
     # `trackingStationIntroDone = true` - sets stock's `tsComplete` so the Tracking
     # Station's first-visit intro lock (intro_TS, which holds TIMEWARP) is never set.
     errors.extend(savepatch.validate_ts_intro_done(fixture))

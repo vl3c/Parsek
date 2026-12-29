@@ -45,6 +45,7 @@ class PortTests(unittest.TestCase):
         # modded-nertea; modded-b9aero and modded-stations at the bases their brief of
         # 2026-12-24 gave them, stock-nofixes and
         # modded-minor-planets above them, then modded-sterling, modded-raidernick,
+        # modded-realplume,
         # modded-terrain, modded-strategia and the later ones; 50540 is modded-starship's).
         self.assertEqual(slots.PROFILE_PORT_BASE,
                          {"stock-minimal": 50000, "stock-tree": 50020,
@@ -63,7 +64,7 @@ class PortTests(unittest.TestCase):
                           "modded-terrain": 50500, "modded-strategia": 50520,
                           "modded-range": 50560, "modded-ferram": 50580,
                           "modded-lights": 50600,
-                          "modded-background": 50620,
+                          "modded-background": 50620, "modded-realplume": 50640,
                           "modded-rescale": 50680,
                           "modded-cryo": 50700})
         for profile, base in (("modded-planes", 50200), ("modded-rockets", 50220),
@@ -86,6 +87,8 @@ class PortTests(unittest.TestCase):
         self.assertEqual(slots.parse_slot_name("modded-sterling-2"), ("modded-sterling", 2))
         self.assertEqual(slots.krpc_ports("modded-raidernick", 1), (50480, 50481))
         self.assertEqual(slots.parse_slot_name("modded-raidernick-2"), ("modded-raidernick", 2))
+        self.assertEqual(slots.krpc_ports("modded-realplume", 1), (50640, 50641))
+        self.assertEqual(slots.parse_slot_name("modded-realplume-2"), ("modded-realplume", 2))
         self.assertEqual(slots.krpc_ports("modded-terrain", 1), (50500, 50501))
         self.assertEqual(slots.parse_slot_name("modded-terrain-2"), ("modded-terrain", 2))
         self.assertEqual(slots.krpc_ports("modded-range", 1), (50560, 50561))
