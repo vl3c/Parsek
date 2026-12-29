@@ -6268,7 +6268,8 @@ stored=<P/S or ->`; line `menuskey status key= menus= scene= stored=`.
 Center, the scenes whose host reads the key; no scene requirement kind names exactly those two,
 so the dispatcher row is `RequiresGameLoaded` and the executor refuses), `menuskey-not-windows`,
 `menuskey-window-not-found` (`driver-gate`); ERROR `menuskey-post-failed` when the key-down post
-failed. Pure half `TestCommandMenusKey`, applier `ParsekTestCommandAddon.MenusKey.cs`, natives
+failed. A far watch refuses the verb (`far-watch-active`); a Mission Rewatch lets it through
+(`IsAllowedDuringRewatch`), so F2 can clear the screen for a picture there. Pure half `TestCommandMenusKey`, applier `ParsekTestCommandAddon.MenusKey.cs`, natives
 `MenusKeyNative`, xUnit `TestCommandMenusKeyTests`, mirrored by `MenusKeySourceSyncTests`
 (`MENUSKEY_REASONS`, `MENUSKEY_PRESS_KEYS`, `validate_menus_key_step`).
 

@@ -307,6 +307,8 @@ namespace Parsek.Tests
             "Parsek.Patches.DockingHelperUndockPatch.Postfix",
             "Parsek.Patches.DockingHelperUndockPatch.Prefix",
             "Parsek.Patches.DockingNodeUndockIntentPatch.Prefix",
+            "Parsek.Patches.DockRotateWeldJointsPatch.Prefix",
+            "Parsek.Patches.DockRotateWeldPortPatch.Prefix",
             "Parsek.Patches.KerbalDismissalPatch.Prefix",
             "Parsek.Patches.KerbalHirePatch.Prefix",
             "Parsek.Patches.KerbalEngineerSwitchPatch.Prefix",

@@ -46,18 +46,20 @@ namespace Parsek.Tests
         [InlineData(SegmentEventType.CrossBodyTeleport, 10)]
         [InlineData(SegmentEventType.HeldPartPose, 11)]
         [InlineData(SegmentEventType.HeldPartReleased, 12)]
+        [InlineData(SegmentEventType.CableHeld, 13)]
+        [InlineData(SegmentEventType.CableReleased, 14)]
         public void SegmentEventType_HasExpectedIntValue(SegmentEventType type, int expected)
         {
             Assert.Equal(expected, (int)type);
         }
 
         [Fact]
-        public void SegmentEventType_AllValues_Contiguous_0_To_12()
+        public void SegmentEventType_AllValues_Contiguous_0_To_14()
         {
             var values = (SegmentEventType[])Enum.GetValues(typeof(SegmentEventType));
-            Assert.Equal(13, values.Length);
+            Assert.Equal(15, values.Length);
 
-            for (int i = 0; i < 13; i++)
+            for (int i = 0; i < 15; i++)
             {
                 Assert.True(Enum.IsDefined(typeof(SegmentEventType), i),
                     $"Expected SegmentEventType to have a value for integer {i}");

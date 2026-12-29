@@ -858,6 +858,10 @@ namespace Parsek
         public List<ModClipGhostInfo> modClips;
         /// <summary>The transforms mod modules move by code: flaps, slats, air brakes, tilting engines.</summary>
         public List<ModPoseGhostInfo> modPoses;
+        /// <summary>The lamps switched by number, each on its own.</summary>
+        public List<ModLampGhostInfo> modLamps;
+        /// <summary>The light each engine throws, with Engine Lighting Relit.</summary>
+        public List<EngineLightGhostInfo> engineLights;
         /// <summary>Parts whose connecting pieces follow the neighbours still on the ghost.</summary>
         public List<AttachedMeshGhostInfo> attachedMeshes;
         /// <summary>The parts whose wheels are KSPWheel's (Kerbal Foundries).</summary>
@@ -872,6 +876,8 @@ namespace Parsek
             && (modSpins == null || modSpins.Count == 0)
             && (modClips == null || modClips.Count == 0)
             && (modPoses == null || modPoses.Count == 0)
+            && (modLamps == null || modLamps.Count == 0)
+            && (engineLights == null || engineLights.Count == 0)
             && (attachedMeshes == null || attachedMeshes.Count == 0)
             && (kspWheels == null || kspWheels.parts.Count == 0);
     }
@@ -1301,6 +1307,16 @@ namespace Parsek
         /// part itself is one of <see cref="followers"/>.
         /// </summary>
         public InfernalJointGhostInfo infernalJoint;
+        /// <summary>Docked parts that turn (JointTurn): the still frame at the node, whose child
+        /// <see cref="servoTransform"/> is; null for every other servo and for a port's ring.</summary>
+        public Transform turnPivot;
+        /// <summary>The part that moves when it is not the one the events name (JointTurn: the events
+        /// name the part with the turning node); 0 = <see cref="partPersistentId"/>.</summary>
+        public uint movingPartPid;
+
+        /// <summary>The still frame of a joint on which the whole part moves, or null.</summary>
+        public Transform JointPivot => infernalJoint != null ? infernalJoint.pivot : turnPivot;
+        public uint MovingPartPid => movingPartPid != 0u ? movingPartPid : partPersistentId;
     }
 
     /// <summary>
@@ -1533,6 +1549,8 @@ namespace Parsek
         public List<RcsGhostInfo> rcsInfos = new List<RcsGhostInfo>();
         public List<RoboticGhostInfo> roboticInfos = new List<RoboticGhostInfo>();
         /// <summary>Breaking Ground servo parts by PART index, for ServoFollowerPlanner.</summary>
+        /// <summary>Parts whose docking port can turn (GhostVisualBuilder.NoteTurningPort).</summary>
+        public readonly List<int> turningPortIndices = new List<int>();
         public Dictionary<int, ServoAttachConfig> servoAttachConfigsByPartIndex =
             new Dictionary<int, ServoAttachConfig>();
         /// <summary>S3: accumulated across parts, merged into one container at CompleteTimelineGhostBuild.</summary>

@@ -238,6 +238,23 @@ Background Resource Processing (Phantomical, MIT, read at 0.3.4; the release mat
 
 **Status:** Supported (owner go 2026-12-28). Unit tests on stand-ins (`BackgroundResourceBridgeTests`) and lane PP-130 on `modded-background`, live-proven 2026-12-28.
 
+## BonVoyage (rovers and boats that drive while you are away)
+
+BonVoyage (net-lisias-ksp, GPL-3.0, read at 1.5.1.4; the release matches the source) drives an unloaded, landed or floating ship, or a kerbal, to a target the player picks. It needs ModuleManager. Parsek reads it by name (`BonVoyageBridge`) and never moves a ship itself.
+
+- **How it drives.** `BonVoyage.Instance.BVControllers` holds one `BVController` per ship with its part module, made at the start of a flight, Space Center or Tracking Station scene and nowhere else. Once per real second it moves each unloaded ship with an order (`active`) along `path`, whose corners stand every `PathFinder.StepSize` = 1000 m, straight in between, and writes the ship's place, `distanceTravelled` and the clock `lastTimeUpdated` into the save. A loaded ship is never moved.
+- **What Parsek records.** Recordings hold loaded ships only, so without help a replay stands where the player left the rover and jumps to where the player found it again. `AwayDriveLog` looks at the controllers once per real second and keeps the start, the path's corners, the stops and the end, about one point per kilometre, in the save node `AWAY_DRIVES` (additive).
+- **Where the drive goes** (`AwayDriveInsert`, at the commit of the next visit; a committed recording is never changed). A visit that starts a recording of its own gets the drive as another recording before it: committed ship, drive, visit. The drive has no Fly or Stash button and no crew end state, and a visit that is dropped leaves the drive in the log. A visit that flies the committed recording on, or a ship of the same flight that drove off in the background, gets the drive into the hole where nothing was sampled.
+- **What it looks like.** The ship stands on the ground at its own height over the terrain, nose along the way, tilted with the slope.
+- **Orders.** An order given, changed or cancelled during a visit leaves no trace in a recording, so it counts as a change of its own and the visit is kept (`SwitchSegmentNoOpClassifier`). The change is kept in the same save node until the visit is committed, so a quickload does not lose it.
+- **Ships Parsek puts back.** The mod makes controllers at a scene's start only, so a ship put back with an order would stand until the next scene. Parsek makes the controller at once (`StartController`, with the mod's own `Create`).
+- **Loads.** The log belongs to the loaded world: a cold load (F9 and every Load menu are cold) takes the save's copy, every other load (a revert, a rewind, a scene change) forgets the points after the loaded world's UT (`LoadStateCategory.AwayDrives`), since the ship drives that stretch again.
+- **A time jump** does not stop a drive: the rover drives through the skipped time, as a ship in orbit flies on.
+- **A route's depot on a drive.** The route waits while the depot stands more than 100 m from its place and goes on when it is back (`RouteBaseGate`, which reads the live ship's place, the one the mod writes; read, not flown with the mod).
+- The mod's option to leave time warp when a ship arrives is its own; Parsek does not touch it.
+
+**Status:** Supported (owner go 2026-12-28). Unit tests on stand-ins (`AwayDriveTests`) and lane PP-131 on `modded-background`, green 2026-12-28 (`2026-12-28_2159`).
+
 ## Physics range mods (PhysicsRangeExtender and the like) - ghost map vessels
 
 A ghost map vessel (the one-part ProtoVessel behind a ghost's stock map icon) is kept unloaded
@@ -776,9 +793,11 @@ Three link sources never dock (`allowCoupling = false`): `KAS.TB60`, `KAS.PCB1` 
 
 Supply routes. A route needs a docking port or a claw, so a stop joined by a docked KAS pipe is refused (`ConnectionProducerClassifier`, kind `Unknown`). Resources pumped through an attached hose are no delivery.
 
-Known gaps. KAS draws its pipes, cables and hoses at run time from the two ends, so a replay shows the two ends and not what joins them. The CH-1 cable hook's model plays its own clip (`Lock`) when it appears and no module drives it, so the real hook ends with its hasp 1.6 cm further in than the replay's (todo KAS-CH1-HASP-POSE).
+Known gaps. A connector that hangs loose from its winch or lies on the ground is not drawn on replays (it has no part at its end), nor is the small ball at the ends of a hose; when the pipe or winch is on a real ship nobody recorded, its parked pipe or connector stays visible beside the drawn one. The CH-1 cable hook's model plays its own clip (`Lock`) when it appears and no module drives it, so the real hook ends with its hasp 1.6 cm further in than the replay's (todo KAS-CH1-HASP-POSE).
 
-**Status:** in-game cells `KasLinks` (4, FLIGHT, each skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23).
+**Status:** in-game cells `KasLinks` (4, FLIGHT, each skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23). Its links on replays: built 2026-12-28, in-game cells `GhostKasLinks` (4), lane PP-118 (green 2026-12-28).
+
+**On replays** (`docs/parsek-flight-recorder-design.md` 4.17). `KasRead` reads each link its mod draws, from the source module's `isLinked`, `linkTarget` and `linkRenderer.isStarted`; `KasLinkVisual` draws it from the prefab of the source part. A telescopic pipe is a copy of the `srcPartJoint` tree in the part's model, posed like `KASRendererTelescopicPipe.UpdateLinkLengthAndOrientation`; a cable or hose is a straight tube with a copy of the connector, posed like `KASRendererPipe` (KAS keeps those straight too, slack or not). `KASRendererBezierPipe` is in no part of KAS 1.12 and would be drawn straight.
 
 ## Flexible Docking - docking tubes that bend to the other port
 Todo FLEXIBLE-DOCKING-TUBE, version 8.0.1.1 (DMagic, now linuxgurugamer, MIT, needs ModuleManager), read in full 2026-12-28 from its source. Three parts (0.625, 1.25 and 2.5 m) with one module, `FlexoTube`, a subclass of stock's `ModuleDockingNode`. Stock's docking events and Parsek's dock recording see it as a docking port.
@@ -801,26 +820,27 @@ Todo FLEXIBLE-DOCKING-TUBE, version 8.0.1.1 (DMagic, now linuxgurugamer, MIT, ne
 **Status:** xUnit (`FlexoTubeTests`). In-game cells `FlexoTube` (2, FLIGHT, each skips without the mod) pass in lane PP-126 on `modded-parts` (run `2026-12-28_2123`), which also photographs the parts beside their ghosts. In the picture comparison, report only, all meshes pair and `dmFlexoTubeJr` passes, `dmFlexoTubeSr` warns (`event:color-blob-px:side-b=249`) and `dmFlexoTube` fails (`start:color-blob-px:side-a=377`). On `dmFlexoTube` the length, folds and end rings look the same and the shade differs slightly; the cause was not traced.
 
 ## KSP Tethers - EVA lines and cables between ships
-KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are not drawn on replays (todo KSP-TETHERS-NOT-ON-REPLAYS). Not flown.
+KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are recorded and drawn on replays (`docs/parsek-flight-recorder-design.md` 4.17, todo KSP-TETHERS-NOT-ON-REPLAYS).
 
-A kerbal gets a reel on the backpack. It clips to a part or another kerbal, by itself when he steps out of a hatch in space (on by default), and his end can be clipped to a second ship, which leaves a cable between two parts. A cable can also be strung in the editor.
+A kerbal gets a reel on the backpack. It clips to a part or another kerbal with Y (once to aim and click, twice for the nearest part), and his end can be clipped to a second ship, which leaves a cable between two parts. A cable can also be strung in the editor.
 
 | What happens in the game | What KSP and Parsek see |
 | --- | --- |
 | A line or cable holds | a joint between the two bodies (a force with Principia), only when it is taut. No `Part.Couple`, no dock event, still two ships. The pull is in the recorded paths, so both ends move right on a replay |
-| Its look | a rope worked out frame by frame and drawn as a tube. Nothing of it is in a part's model, so the replay shows both ends and nothing between them |
+| Its look | a rope worked out frame by frame and drawn as a tube. Nothing of it is in a part's model, so Parsek records its ends and length and draws a curve of its own between the ghosts, with the mod's materials; the mod's rope needs colliders and every frame before it |
 | Its save data | a kerbal's line in his own part module (`ModuleKerbalTether`: the other part by `persistentId` and `flightID`, the clip point, the length); cables in the mod's scenario module (`TetherScenario`, one `CABLE` node each) |
 | Time warp, a ship on rails | the joint is taken off and put back afterwards, starting at the distance the ends then have |
 
-- **Replayed ships are left alone.** The mod clips to real `Part`s only. A ghost has no part and no collider, so it cannot be clipped to, pulled or draped over. The auto clip listens to stock's `onCrewOnEva`, which a replay never fires.
+- **Replayed ships are left alone.** The mod clips to real `Part`s only. A ghost has no part and no collider, so it cannot be clipped to, pulled or draped over. The auto clip (below) listens to stock's `onCrewOnEva`, which a replay never fires.
+- **Its automatic clip does nothing in KSP 1.12.5.** The mod means to clip a line by itself to a kerbal who leaves a hatch in space (on by default). `TetherFlightAddon.Start` adds a static method to `GameEvents.onCrewOnEva`, and stock's `EventData<T>.EvtDelegate` constructor reads `evt.Target.GetType()` (decompiled), which is null for a static method: a `NullReferenceException` in the log at every flight scene, and no line. Seen in the game 2026-12-28 (run `2026-12-28_1825`), not a Parsek fault. The player clips by hand.
 - **Rewind and Re-Fly.** The cables are those of the save it goes back to. The mod drops a cable between ships within 5 seconds, without a message, once the part at one end exists nowhere (a ship Parsek took out of that save). A kerbal's line lets go after 20 seconds, with a message.
 - **A ship or kerbal Parsek puts back at the end of its recording normally comes without its cable.** The parts get new ids (`VesselSpawner.RegenerateVesselIdentity`; a ship carried over a rewind, or a real ship a recording had taken over (`VesselGhoster`), keeps its ids), so the kerbal's line finds no part and lets go. A cable between ships is in the mod's own save node, not with the ship. A cable strung in the editor is not strung again either (`cableMade` is saved as true).
 - **Rare fault, the wrong ship.** The mod knows a part by its `persistentId`, which a new launch of the same craft can carry again. A line or cable still looking for its old part then takes the new ship's. It comes free by itself when the two are much further apart than its length.
-- **The Y key.** Both mods use Y by default. On EVA one press starts the clip and also opens or closes the Parsek windows. Either key can be changed (stock Input settings, or the mod's Keys tab).
+- **The Y key.** Both mods use Y by default. On EVA the press is the mod's and the Parsek windows stay as they are (`ModSharedKeys`); the toolbar button still opens them. Either key can be changed (stock Input settings, or the mod's Keys tab). FreeIva's Y (out of and into a seat) is kept the same way in the cabin view.
 - **Supplies.** The line tops up the suit's electric charge and life support and takes waste back; a cable between ships shares supplies only when switched on. Money and the timeline are not touched. As with a KAS hose, what flows through a cable is no supply route delivery.
 - **Safety.** The source has no network access, starts no program and writes one file, its own settings in `GameData/KSPTethers/PluginData`. The release zip has the SHA-256 CKAN lists, and its DLL is the one in the repository. That DLL was not compared with a build of the source; its texts and names match the source.
 
-**Status:** read from the source only, nothing built.
+**Status:** built 2026-12-28. Install `modded-parts`, in-game category `GhostCables`, lane PP-117 (green 2026-12-28). Gaps: the replayed rope goes through a hull the real one lay over, a released line does not reel in, none is drawn in the Space Center view, and a ship Parsek puts back comes without its cable.
 
 ## Station Science - labs and long experiments
 Version 2.6.2.1 (CKAN MOARStationScience, linuxgurugamer/StationScience, GPL-3; needs ModuleManager and SpaceTuxLibrary). Parts and results read 2026-12-23; the whole source, the contracts, visits and routes read 2026-12-28. The GitHub download carries the source's files, and its DLL decompiles to the same code as a build of the source. No network access, no file writes, no Harmony patches. SpaceTuxLibrary was not read.
@@ -853,6 +873,32 @@ Todo IMPACT-GUN-SHOTS. Version 1.9.2 (linuxgurugamer/kerbal-impact), read 2026-1
 Known gap. A result not yet sent or recovered, on a ship that belongs to an earlier mission, is lost by a rewind to before the crash; the contract's crash step goes back too. Science already sent stays.
 
 **Status:** xUnit-proven (`GunShotRecordingTests`, `PartPackModuleTests`). In-game cells `ImpactParts` (2, FLIGHT, each skips without the mod), lanes PP-91 (`2026-12-28_1730`) and PP-92 (`2026-12-28_1754`) on the `modded-parts` install, both green: every part and the unfolded spectrometer look right beside their ghosts, and both shots got a recording of their own.
+
+## Orbit decay and station keeping mods
+Read 2026-12-28 from their sources and against decompiled stock 1.12.5: Space Weather and Atmospheric Orbital Decay 3.1.0 (Aebestach), Orbital Keeper 2.3.3 (Aebestach), Orbital Decay - Next 1.0.0 (superheavybooster) and Station Keeping 0.2.3.2 (linuxgurugamer). The 3.1.0 release of the first matches its source at the tag (all 155 methods; no network access, no Harmony patch; writes only its own `Settings.cfg`; loads Kerbalism's files when that is installed). The other three downloads are not compared.
+
+What each did to a replay's marker on the map, which is a real unloaded vessel to every mod:
+
+- **Space Weather and Atmospheric Orbital Decay.** Lowered it (every frame in flight, the Tracking Station and the Space Center, below 10 atmosphere depths) and, once it was in the air, counted down 60 s and removed it with `Vessel.Die()`. A marker weighs almost nothing, so it fell fast. A changed orbit stayed wrong until the replay's next recorded orbit, because Parsek writes a marker's orbit only when its own recorded one changes.
+- **Orbital Decay - Next.** Lowered it in flight, below 3,000 km.
+- **Orbital Keeper.** Listed it among your ships and saved settings for it. It never moved it: a marker has no engine.
+- **Station Keeping.** Nothing. It acts on a click in the Tracking Station, and a marker has no engine or RCS to pay with.
+
+What Parsek does (todo ORBIT-DECAY-MODS-MOVE-REPLAYS):
+
+- `OrbitModFence.Gates` (`Patches/GhostOrbitModFencePatch.cs`): each of the first three mods asks one method of its own whether a vessel counts. For a replay's marker and the far watch camera Parsek answers no. Another mod of the kind is one row there. A method that is gone is named in the log.
+- `GhostVesselDiePatch`: `Vessel.Die()` on a marker or on the camera is refused unless Parsek itself removes it (`BeginGhostTeardown`), whichever mod asks. One log line per mod. A scene change or a load does not call `Die()`, so markers go with their scene as before.
+
+Your real ships sink and burn up as the mods intend:
+
+- **Station of a route or a loop.** The rule of `route-and-loop-rules.md`, "When a station counts as moved": more than about 500 m lower in low orbit holds the route until the station is back, and a loop goes on with a ghost of the station. Keep a route's station up. Orbital Keeper's default tolerance of 5% lets it sink much further than 500 m, so set a tighter one.
+- **Rewind.** The orbit is the one in the save of that time, and the mod lowers it again from there. The mods keep no progress of their own that a rewind misses.
+- **Recording.** A recorded ship you do not fly is recorded on the orbit the mod gives it (`BackgroundRecorder.MovedOrbit.cs`). The ship you fly keeps the orbit it had when the warp began: todo FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT.
+- **A ship put back** at the end of its recording gets its recorded orbit; nothing acts on it before that. One that then burns up at the Space Center or in the Tracking Station stays lost, also after a rewind.
+
+**Do not install Orbital Decay - Next.** By reading, its own faults, with or without Parsek: it is about 50 times stronger in time warp (one step per second of game time, sized by the warped physics step), it adds a world velocity to an orbit velocity, which tilts the orbit, and it divides by a mass that stock has probably not set on a ship that was never loaded, after which stock removes the ship for its broken orbit.
+
+**Status:** xUnit-proven (`OrbitModFenceTests`); in-game cells `OrbitMods` passed with Space Weather and Atmospheric Orbital Decay 3.1.0 installed (lane PP-134 green, `2026-12-28_2322`). The other two hooks are not flown.
 
 ## Kerbin Environmental Institute (KEI) - free science of the space center
 Version 1.2.10.7, read 2026-12-28 from its source and against decompiled stock 1.12.5. The compared parts of the GitHub download decompile to that source, and the zip has CKAN's hash. No network, no Harmony patch, no files written.
@@ -933,6 +979,26 @@ Known gaps, none worth its own code today:
 - HabTech2's arms get these ports from a patch of ConnectionSystem. The two are not on one test install together, so that pair is read, not flown.
 
 **Status:** xUnit-proven (`DockingPortModulesTests`, `DockedEndSwitchTests`). In-game cells `InfernalArms` (3, FLIGHT, skip without the mods), lane PP-101; the Canadarm parts beside their ghosts, lane PP-100. Both green 2026-12-28, PP-101 on its second flight: the first one compared the hinge part of the walked arm, which the mod turns with its other half, instead of the two halves the player sees.
+
+## Dock Rotate - docked ships and motors that turn
+Todo DOCK-ROTATE-TURNS, owner go 2026-12-28, version 1.12.1.57 (github.com/peteletroll/DockRotate, MIT). Read 2026-12-28 from its source; the release DLL, decompiled, matches it. The recording and the replay are those of KSP's own port rotation: `docs/dev/dock-undock-recording-structure.md` 2.3.
+
+The mod puts `ModuleDockRotate` on every docking port and has motor parts with `ModuleNodeRotate`, which turn what hangs on one of their attach nodes (or themselves, when they hang by that node). Both turn the real parts against each other, smoothly or in steps, without a limit.
+
+| | |
+|---|---|
+| A turn from either port, smooth, stepped, endless or with counter-rotation | recorded and replayed |
+| Snap and auto-snap | the same turns, so nothing of their own |
+| A motor (`MotorPoint`, or any part with `ModuleNodeRotate`), also one that is turned itself | recorded and replayed |
+| A motor that turns a strut's end or a part on its surface node | recorded and replayed: the node is found by the name or the partner the mod saved |
+| Its struts and autostruts | nothing: it relaxes and restores them itself, and a ghost has none |
+| A weld (an engineer on EVA, "WELD") | no separation and no explosion; the ports are gone on the replay, with a gap where they were |
+| Turning during time warp on rails | the mod stops a turn before the ship goes on rails |
+| KSP's own rotation on the same port | the mod refuses to turn a port whose stock angle is not zero; both are recorded alike |
+
+Safe to install beside Parsek: it changes no save data of ours, and a ghost carries no modules it could turn. Its weld (`JointWelder`) is patched by name (`Patches/DockRotateWeldPatches.cs`); with another version whose names differ, the main menu notice says that flight recording may miss it.
+
+**Status:** xUnit-proven (`JointTurnTests`, `JointWeldTests`). In-game category `DockRotate` (4, FLIGHT, skips without the mod) on `modded-parts`, lane PP-120, green 2026-12-28 (`2026-12-28_2148`).
 
 ## KerBalloons Continued - balloons
 Todo KERBALLOONS-SUPPORT, version 0.6.0.1 (linuxgurugamer/KerballoonsReinflated, MIT), read 2026-12-28 from its source; the DLL of the GitHub release decompiles to it. It needs B9PartSwitch, Toolbar Controller, ClickThroughBlocker and SpaceTuxLibrary. All names and rules are in `Recording/KerBalloonModule.cs`.
@@ -1461,6 +1527,35 @@ from the decompiled Waterfall 0.11:
   and the last two edges (`GhostConverterClips.ConverterClipAt`). Not shown: ReStock also folds a
   converter while the ship has no electricity, which nothing records, and the heat glow of
   `ModuleRestockHeatEffects`, which begins at 798 K.
+
+## Aviation Lights and Surface Mounted Lights
+
+Todo MOD-LIGHTS-ON-REPLAYS, read 2026-12-28 from the public source and the decompiled releases (Aviation Lights /L 4.2.1.2, Surface Mounted Lights 1.19), which agree. Both only add parts and light modules: nothing in either touches a save, a ship's state or the timeline.
+
+| Module | Recorded | Drawn |
+| --- | --- | --- |
+| `ModuleNavLight` (Aviation Lights) | `navLightSwitch`, one event per switch | a light made at `LightOffset`, with the colour, `Intensity`, `Range` and rhythm the ship saved; the lenses of `LensTransform`; the flashes from the playback time (`NavLampLit`) |
+| `ModuleLightEva` (Surface Mounted Lights, and by its patch every stock lamp) | as a stock lamp, lamp 0 | as a stock lamp, with the saved `lightRangeOverride` and `spotAngleOverride` when above 0 |
+| `ModuleMultiPointSurfaceLight` (its 4-way lamp, four of them) | `isOn` of each side | each side's own light; the shared lens shows the side switched last, as the real one does |
+
+- `ModuleNavLight` starts every pattern with its dark time. Double flash is dark, lit, dark for the lit time, lit; interval is dark and lit for the same `Interval`. The lens is black when dark and is tinted with the light's colour.
+- A lamp's number is its module's place on the part plus 1 (`ModPartLamps`), as the live part, the snapshot and the prefab list them alike. Adding a module of the table above to `ModPartModuleTable` later moves no number.
+- Known gaps: an Aviation Lights lamp out of electricity goes dark on the real ship, with its switch still on, and burns on in the replay. The range and the beam a kerbal changes during the flight are not recorded.
+
+**Status:** xUnit-proven (`ModPartLampTests`, both recorders over stand-in modules); every lamp right beside the real one in PP-123 (2026-12-28).
+
+## Engine Lighting Relit
+
+Todo MOD-LIGHTS-ON-REPLAYS, read 2026-12-28 from the public source and the decompiled release 1.6.4.1, which agree. A ModuleManager patch adds `EngineLightEffect` to every engine part and `tjs_DecouplerLight` to every decoupler. Neither saves anything or changes the ship.
+
+- **Engine light (`GhostEngineLights`):** one point light per engine part, made from the module on the part's prefab. Its strength, range, colour and place are the mod's formulas (`FixedUpdate`, `setIntensityFromExhaust`, `setIntensityFromEmissive`) over the power playback has given the ghost's engines and over the ghost's own nozzle glow (`FXModuleAnimateThrottle`). The mod's difficulty settings for power and range are read when the ghost is built.
+- The keys its configs write as `lightPower` and `lightRange` are read by nothing: the fields are `_lightPower` and `_lightRange`. A replay follows the mod, so they do nothing there either.
+- **Decoupler flash:** where the ghost's own decoupler burst plays, for `lightDuration` seconds, as bright as the ejection force over 30.
+- **How many:** at most 8 per ghost (the strongest) and 24 over all ghosts, nearest ghosts first, none beyond 1 km. The mod itself has no such limit.
+- Stock's own flame light stays out: older stock engines (Terrier, Swivel, Nerv and others with an `fx_exhaustLight_*` key) carry a second, weaker light in `FXGroup.lights`. The mod adds its light and leaves that one on. A replay has never drawn it, with or without the mod (GHOST-ENGINE-EXHAUST-LIGHT-MISSING, owner ruling 2026-11-24).
+- Not replayed: the random flicker (its mean is drawn), the fade of an eighth of a second at cut-off, and the dimming in the inside view. The Space Center has no engine lights, on real ships or on ghosts.
+
+**Status:** xUnit-proven (`EngineLightTests`), flown in PP-123 (2026-12-28): decoupler flashes as bright and wide as the mod's, and the light of five burning engines (Terrier, Swivel, Nerv, Dawn, Hammer) within 2% of its strength and range, in the same place and colour.
 
 ## IndicatorLights lamps on ghosts
 
