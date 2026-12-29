@@ -25,6 +25,9 @@ namespace Parsek.TestCommands
         /// <summary>Which of the part's <c>ModulePartVariants</c> modules a variant proof reads, in
         /// config order. Not written: the case's skin (<c>variant2=...</c>) names it.</summary>
         internal int VariantModule;
+
+        /// <summary>What a painted case wrote, for the read-back; not saved.</summary>
+        internal System.Collections.Generic.List<PartParityPaintField> Paint;
     }
 
     /// <summary>A framing box in part space: centre and half-extents, metres.</summary>

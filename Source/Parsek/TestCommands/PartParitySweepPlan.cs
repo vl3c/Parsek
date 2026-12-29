@@ -199,12 +199,24 @@ namespace Parsek.TestCommands
         /// <summary>Candidates for <c>ctl-wrong-skin</c>, the first loaded part with a non-base
         /// colour variant wins (<c>FairingGhostVisualMath.ChooseColourVariant</c>), when both skins
         /// show the same objects: Ven's Stock Revamp gives the tanks and pods a skin with a model of
-        /// its own, and leaves the last two alone.</summary>
+        /// its own, and leaves the adapter and the nose cone alone. A part with a texture switch is passed
+        /// over: Textures Unlimited paints one skin over all its variants. When every candidate has one, the
+        /// control takes two paints instead (<see cref="WrongPaint"/>).</summary>
         internal static readonly string[] WrongSkinCandidates =
         {
             "fuelTank", "fuelTankSmallFlat", "fuelTankSmall", "mk1pod.v2", "probeCoreOcto.v2",
             "Size3To2Adapter.v2", "rocketNoseCone.v3",
         };
+
+        /// <summary>Pure: the paint the wrong-skin control's ghost wears beside a real part left as built:
+        /// the painted case's option (<see cref="PartParityPaintRules"/>), null when the part has none or
+        /// when the paint needs a stock variant of its own.</summary>
+        internal static PartParitySkinOption WrongPaint(IEnumerable<PartParitySkinOption> options)
+        {
+            foreach (PartParitySkinOption o in options)
+                if (o.Paint != null && o.PaintedVariant == null) return o;
+            return null;
+        }
 
         /// <summary>Pure: whether two skins switch the same objects on and off.</summary>
         internal static bool SkinsShowTheSameObjects(
@@ -286,7 +298,7 @@ namespace Parsek.TestCommands
                 case TestCommandPartParitySweep.ControlGhostRot90: return ControlPodPart + ", ghost rotated 90 deg about +Y";
                 case TestCommandPartParitySweep.ControlGhostFlip: return ControlPodPart + ", ghost rotated 180 deg about +X";
                 case TestCommandPartParitySweep.ControlGhostMissingMesh: return ControlTankPart + ", a small cube planted on the real part's +X face that the ghost lacks";
-                case TestCommandPartParitySweep.ControlWrongSkin: return "colour-variant part, ghost built from a snapshot naming another variant";
+                case TestCommandPartParitySweep.ControlWrongSkin: return "colour-variant part, ghost built from a snapshot naming another variant (or, where every candidate has a texture switch, in the painted case's colours)";
                 default: return null;
             }
         }

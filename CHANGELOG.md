@@ -62,6 +62,8 @@ Not released yet.
   they throw. (USI-PULSE-ENGINES-NO-BLASTS)
 - **Flexible Docking's tubes move on replays:** out, bent to the other port while docked, and back.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
+- **Replays show the skins and paint of Textures Unlimited,** also in recordings you made before;
+  paint you change in flight, as with Lazy Painter, in new ones. (TEXTURES-UNLIMITED-SUPPORT)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
   and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
 - **V shows a replay through the eyes of each kerbal**, in Watch and Rewatch. The view stays with

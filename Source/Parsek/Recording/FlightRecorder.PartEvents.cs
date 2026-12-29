@@ -1117,6 +1117,7 @@ namespace Parsek
             cachedRcsModules = CacheRcsModules(v);
             cachedRoboticModules = CacheRoboticModules(v);
             cachedModPartModules = ModPartModulePoll.Cache(v, "Recorder");
+            paintPoll.Collect(v);
 
             // allEngineKeys drives the #298 EngineShutdown-sentinel seeding, so a welded-on engine
             // has to join it or a later split/promotion seed would omit its sentinel.
@@ -1989,6 +1990,7 @@ namespace Parsek
             modClipLevels.Clear();
             modPoseTargets.Clear();
             modLamps.Clear();
+            paintPoll.Forget();
             animateHeatLevels.Clear();
             loggedLadderClassificationMisses.Clear();
             loggedAnimationGroupClassificationMisses.Clear();
@@ -2013,6 +2015,7 @@ namespace Parsek
             rcsNozzleStates.Clear();
             loggedRcsModuleKeys.Clear();
             cachedModPartModules = ModPartModulePoll.Cache(v, "Recorder");
+            paintPoll.Collect(v);
             cachedRoboticModules = CacheRoboticModules(v);
             activeRoboticKeys = new HashSet<ulong>();
             lastRoboticPosition = new Dictionary<ulong, float>();
