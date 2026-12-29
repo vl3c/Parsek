@@ -772,7 +772,7 @@ Avalanche replaces the effects of solid boosters (KSP's own, Bluedog Design Bure
 | Smoke, in air only | the SmokeScreen plume |
 | The smoke's shader, loaded by Shabby | taken from the model, as the real part does |
 
-Beside ReStock, Avalanche's configs for KSP's own boosters stand down. It cannot be installed beside another booster pack for Waterfall (its readme names RSMP). Avalanche raises SmokeScreen's particle limit to 20,000 over all craft.
+Beside ReStock, Avalanche's configs for KSP's own boosters stand down. It cannot be installed beside another booster pack for Waterfall (its readme names RSMP). Avalanche raises SmokeScreen's particle limit to 20,000 over all craft, and replays follow that limit too ("RealPlume" above).
 
 Avalanche 1.0.7 names its smoke model `Avalanche/Templates/SmokeScreen/Adiri_FX/shadowSmoke`, while its repository holds it one folder higher. If the zip does too, the real boosters have no smoke either, and replays rightly show none. The game then logs `Cannot find model Avalanche/...` (SmokeScreen) and `Engine FX model not found: 'Avalanche/...'` (Parsek).
 

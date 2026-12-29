@@ -35,8 +35,8 @@ tier = "operator"
 # The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
 # baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. EXPECTED
 # findings: Pasiphae's fairing carries an engine module with no effect, which the sweep may report
-# as not modelled; Avalanche raises SmokeScreen's limit to 20,000 particles, so the limit
-# does not thin the live smoke here.
+# as not modelled. The sweep lifts SmokeScreen's limit (20,000 particles over all craft with
+# Avalanche) while it runs, for both sides, so no smoke is thinned here.
 #
 # The air controls run on the LV-T45 here, for the first time: a bad `ctl-fx-real-vs-real-air` is the
 # noise of its plume against itself, the instrument's fault and not a ghost's.
@@ -111,6 +111,8 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp141st op=run ok=true label=pp141st done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp141st elapsed=[0-9.]+s label=pp141st done=(true|false) ",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=plume-air contexts=air install=[1-9][0-9]* \\(",
+  # SmokeScreen's own particle limit is out of the way.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] smokescreen limit [0-9]+ -> 1000000",
   "cheatteleport direct: stock SetShipOrbit ran outside the player scope vessel=.* from=Kerbin to=Kerbin bodyIndex=[0-9]+ sma=750000 ut=",
   # Avalanche's smoke on a ghost of a Pasiphae booster and of KSP's own (header, "WHOSE FAULT").
   "\\[Parsek\\]\\[VERBOSE\\]\\[(EngineFx\\] cloned: 'pasiphae[._]225[._]booster[._](long|short)' midx=[0-9]+ group='SolidSmoke' type=MODEL_MULTI_SHURIKEN_PERSIST transform='[^']*' model='Avalanche/[^']+' systems=[1-9]|GhostVisual\\] +Engine FX model not found: 'Avalanche/[^']+' for 'pasiphae[._]225[._]booster[._](long|short)')",

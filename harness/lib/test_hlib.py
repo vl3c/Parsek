@@ -23285,6 +23285,7 @@ class PartParityPasiphaeLaneShapeTests(unittest.TestCase):
                       "[Parsek][INFO][TestCommands] partparitysweep complete label=%s elapsed=301.4s "
                       "label=%s done=true next=12" % (label, label)]
         lines += ["[Parsek][INFO][PartParity] fx cases: fx=plume-air contexts=air install=61 (a=1)",
+                  "[Parsek][INFO][PartParity] smokescreen limit 20000 -> 1000000",
                   "[Parsek][INFO][TestCommands] cheatteleport direct: stock SetShipOrbit ran outside "
                   "the player scope vessel=B1 from=Kerbin to=Kerbin bodyIndex=1 sma=750000 ut=52.1"]
         self.assertEqual(len(lines) + 2, len(required))
