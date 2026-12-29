@@ -1485,7 +1485,8 @@ time that launch has it. `--plan` says what each pass stops for:
 
 Behind an undock the watch is started again on the ship the lane goes on with, because the game stays with the vessel the watch
 was started on. No plan turns `ghostRenderTracing` on: its lines for every ghost and frame were nine tenths of a log of 1.6 GB, and
-the comparison reads none of them.
+the comparison reads none of them. The live check `loop-seam-teleport` needs that trace, so in these lanes the comparison alone
+looks for jumps.
 
 A jump loses nothing the comparison could read, because ghosts are hidden above 50x. It is not possible in a rewatch, and
 not while a watch runs, so the lane leaves the watch, jumps to 6 s before the stop, waits 5 s at 1x until the ship in focus stands still on its legs (a watch
