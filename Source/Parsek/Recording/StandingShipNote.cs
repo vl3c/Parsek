@@ -185,7 +185,7 @@ namespace Parsek
                 for (int i = 0; row.family == ModPartStateFamily.Pose && i < row.poses.Length; i++)
                 {
                     ModPoseRow pose = row.poses[i];
-                    if (pose.kind == ModPoseKind.ClipSpeed || pose.kind == ModPoseKind.Label
+                    if (pose.kind == ModPoseKind.ClipSpeed || pose.kind == ModPoseKind.Label || pose.kind == ModPoseKind.Emit
                         || !ModPartPoses.HasPose(pose, module) || ModPartPoses.ReadFlag(module, pose.offFlag))
                         continue;
                     Add(ref keys, pose.targetField, pose.onlyWhileFlag);

@@ -587,6 +587,17 @@ namespace Parsek.Tests
             Assert.Contains(row.stateField, StandingShipPose.KeysOf(new object(), row.moduleName, new[] { row.moduleName }));
         }
 
+        private sealed class SmokePipeStub
+        {
+            public string animationName = "rise";
+        }
+
+        /// <summary>The smoke of Pathfinder's pipe moves no collider; the pipe does.</summary>
+        [Fact]
+        public void KeysOf_TheSmokePipe_LeavesTheSmokeOut()
+            => Assert.Equal(new[] { "isDeployed" }, StandingShipPose.KeysOf(
+                new SmokePipeStub(), ModPartModuleTable.CoolingTower, new[] { ModPartModuleTable.CoolingTower }));
+
         // -- What is saved -----------------------------------------------------------
 
         [Fact]
