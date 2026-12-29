@@ -24,7 +24,9 @@ tier = "operator"
 # the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator. (9)
 # flight_efficiency.py check owed.
 #
-# NEVER FLOWN (authored 2026-12-28).
+# FLOWN ONCE (2026-12-29_1446, INVALID parity-controls): the wrong-skin control had no part whose
+# variants show under the paint, and the parts of Procedural Fairings were plain. Both fixed; the
+# next flight is the first to judge.
 description = "Todo TEXTURES-UNLIMITED-SUPPORT: part ghost parity of painted parts on modded-paint (Textures Unlimited, ReStock Recolour): every paintable part in loud colours, the Making History panels in every variant and the pods as they come, beside their Parsek ghosts in LKO over three PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-paint"
 tags = ["part-parity", "ghost-visual", "modded-paint", "PP-142"]

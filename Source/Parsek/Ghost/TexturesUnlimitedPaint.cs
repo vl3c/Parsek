@@ -58,6 +58,8 @@ namespace Parsek
         internal const string StockVariantModule = "ModulePartVariants";
         internal const string MaterialType = "KSPShaderTools.TextureSetMaterialData";
 
+        private const string KeyStart = "tu";
+
         private readonly List<KeyValuePair<PartModule, TexturesUnlimitedChoice>> switches
             = new List<KeyValuePair<PartModule, TexturesUnlimitedChoice>>();
         private readonly List<KeyValuePair<PartModule, TexturesUnlimitedChoice>> variants
@@ -109,6 +111,28 @@ namespace Parsek
             return paint == null ? null : KeyOf(paint.switches.ConvertAll(s => s.Value), new TexturesUnlimitedChoice[0], null);
         }
 
+        /// <summary>The reader for what is still missing on such a copy, or null: the set of its stock variant,
+        /// which the game applies after the copy's own skins (the bases and sides of Procedural Fairings).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static TexturesUnlimitedPaint ForShapedCopy(Part copy, ConfigNode partNode, string variantName)
+        {
+            TexturesUnlimitedPaint paint = For(copy, partNode, variantName);
+            return paint != null && paint.KeepVariantsOnly() ? paint : null;
+        }
+
+        // False when the variants alone paint nothing.
+        private bool KeepVariantsOnly()
+        {
+            switches.Clear();
+            LookKey = KeyOf(new TexturesUnlimitedChoice[0], variants.ConvertAll(v => v.Value), variant?.Name);
+            return LookKey != null;
+        }
+
+        /// <summary>Pure: one key for the skins a hidden copy wears and the look of its variant.</summary>
+        internal static string JoinLooks(string switchLook, string variantLook)
+            => switchLook == null || variantLook == null ? switchLook ?? variantLook
+                : switchLook + variantLook.Substring(KeyStart.Length);
+
         /// <summary>
         /// The reader for the panels of a stock fairing, or null when they keep the stock look. A
         /// <c>TUPartVariant</c> with <c>stockFairing</c> writes its set on the panels the fairing has at the moment
@@ -125,10 +149,8 @@ namespace Parsek
             var names = new List<string>();
             foreach (PartModule module in prefab.Modules) names.Add(module?.moduleName);
             if (!PanelsStandBeforeTheVariant(names)) return null;
-            paint.switches.Clear();
             paint.variants.RemoveAll(v => !(Field(v.Key, FairingField) is bool on && on));
-            paint.LookKey = KeyOf(new TexturesUnlimitedChoice[0], paint.variants.ConvertAll(v => v.Value), paint.variant?.Name);
-            return paint.LookKey == null ? null : paint;
+            return paint.KeepVariantsOnly() ? paint : null;
         }
 
         // ----- pure rules -----
@@ -179,7 +201,7 @@ namespace Parsek
         internal static string KeyOf(IList<TexturesUnlimitedChoice> switches, IList<TexturesUnlimitedChoice> variants,
             string variantName)
         {
-            var key = new StringBuilder("tu");
+            var key = new StringBuilder(KeyStart);
             bool any = Append(key, "set", switches);
             // Only a TUPartVariant set depends on the variant.
             var byVariant = new StringBuilder();

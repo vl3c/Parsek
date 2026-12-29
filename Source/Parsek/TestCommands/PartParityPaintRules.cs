@@ -143,7 +143,7 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>The proof's value on the ghost: <see cref="Label"/> when the look it wears
-        /// (<see cref="GhostAppliedSkin.paint"/>, null when the paint reached no mesh) holds every authored set
+        /// (<see cref="GhostAppliedSkin.paint"/>, null when the paint missed the ghost) holds every authored set
         /// and colour, else that look.</summary>
         internal static string GhostReads(IList<PartParityPaintField> fields, string look)
         {

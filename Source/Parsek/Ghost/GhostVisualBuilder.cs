@@ -1440,16 +1440,18 @@ namespace Parsek
             if (skinnedCloned > 0)
                 added = true;
 
-            // Paint before every rule below: the mod puts it on as the part loads. A hidden copy wears its own.
+            // Paint before every rule below: the mod puts it on as the part loads. A hidden copy wears its
+            // own skins already, and lacks the one of its stock variant.
             var paintedOver = new HashSet<Renderer>();
             IGhostPaintReader paint = proceduralShape
-                ? null : TexturesUnlimitedPaint.For(prefab, partNode, selectedVariantName);
+                ? TexturesUnlimitedPaint.ForShapedCopy(prefab, partNode, selectedVariantName)
+                : TexturesUnlimitedPaint.For(prefab, partNode, selectedVariantName);
             if (paint != null && GhostPaintStore.Apply(prefab, paint, cloneMap, partRoot.transform, partName,
                 persistentId, paintedOver))
             {
                 if (appliedSkin == null)
                     appliedSkin = new GhostAppliedSkin();
-                appliedSkin.paint = paint.LookKey;
+                appliedSkin.paint = TexturesUnlimitedPaint.JoinLooks(appliedSkin.paint, paint.LookKey);
             }
 
             ApplyB9TransformModifiers(b9Selections, modelRoot, cloneMap, partName, persistentId);

@@ -199,11 +199,12 @@ namespace Parsek.TestCommands
         /// <summary>Candidates for <c>ctl-wrong-skin</c>, the first loaded part with a non-base
         /// colour variant wins (<c>FairingGhostVisualMath.ChooseColourVariant</c>), when both skins
         /// show the same objects: Ven's Stock Revamp gives the tanks and pods a skin with a model of
-        /// its own, and leaves the last two alone.</summary>
+        /// its own, and leaves the adapter and the nose cone alone. A part with a texture switch comes last:
+        /// Textures Unlimited paints one skin over all its variants. The last candidate has none.</summary>
         internal static readonly string[] WrongSkinCandidates =
         {
             "fuelTank", "fuelTankSmallFlat", "fuelTankSmall", "mk1pod.v2", "probeCoreOcto.v2",
-            "Size3To2Adapter.v2", "rocketNoseCone.v3",
+            "Size3To2Adapter.v2", "rocketNoseCone.v3", "panel1",
         };
 
         /// <summary>Pure: whether two skins switch the same objects on and off.</summary>

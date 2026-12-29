@@ -69,7 +69,7 @@ namespace Parsek
             => cacheNames.Count > 0 && cacheNames.TryGetValue(part.GetInstanceID(), out string name)
                 ? name : part.partInfo?.name ?? part.name;
 
-        /// <summary>The Textures Unlimited look a hidden copy wears; null when nothing of it is painted.</summary>
+        /// <summary>The Textures Unlimited skins a hidden copy was loaded with; null when it has none.</summary>
         internal static string PaintOf(Part copy)
             => paints.TryGetValue(copy.GetInstanceID(), out string look) ? look : null;
 
@@ -168,22 +168,17 @@ namespace Parsek
         /// <summary>
         /// KSPTextureSwitch.OnLoad: Textures Unlimited paints a part while it loads, before any module above
         /// starts, and Decoupler Shroud asks the same module for the shroud's colours. Returns the look, null when
-        /// no mesh changed or the part's own mod draws over it.
+        /// the part has no such module or its own mod draws over it.
         /// </summary>
         private static string LoadPaint(Part copy, ConfigNode partNode)
         {
-            Renderer[] renderers = copy.GetComponentsInChildren<Renderer>(true);
-            Material[] before = Array.ConvertAll(renderers, r => r.sharedMaterial);
             int occurrence = 0;
             foreach (PartModule m in copy.Modules)
                 if (m != null && m.moduleName == TexturesUnlimitedPaint.SwitchModule)
                     // Without saved data (a recording older than the mod) the part's own first skin.
                     m.Load(ProceduralPartShape.SavedModule(partNode, m.moduleName, occurrence++) ?? new ConfigNode("MODULE"));
-            if (occurrence == 0 || ProceduralPartShape.DrawsOverPaint(partNode)) return null;
-            for (int i = 0; i < renderers.Length; i++)
-                if (!ReferenceEquals(renderers[i].sharedMaterial, before[i]))
-                    return TexturesUnlimitedPaint.SwitchLook(copy, partNode);
-            return null;
+            return occurrence == 0 || ProceduralPartShape.DrawsOverPaint(partNode)
+                ? null : TexturesUnlimitedPaint.SwitchLook(copy, partNode);
         }
 
         /// <summary>

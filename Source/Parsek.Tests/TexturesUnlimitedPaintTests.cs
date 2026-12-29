@@ -107,6 +107,22 @@ namespace Parsek.Tests
             Assert.NotEqual(GhostPaintStore.StoreKey("tank", 1, keys[0]), GhostPaintStore.StoreKey("tank", 2, keys[0]));
         }
 
+        // The base of a Procedural Fairing: the copy wears the skin of its decoupler shroud, the variant names the paint.
+        [Fact]
+        public void AHiddenCopysSkinsAndItsVariantsPaint_ReadAsOneLook()
+        {
+            var none = new TexturesUnlimitedChoice[0];
+            var paint = new TexturesUnlimitedChoice { SetName = "Ribbed", Colours = "1" };
+            var shroud = new TexturesUnlimitedChoice { SetName = "Shroud" };
+            string skins = TexturesUnlimitedPaint.KeyOf(new[] { shroud }, none, null);
+            string byVariant = TexturesUnlimitedPaint.KeyOf(none, new[] { paint }, "White");
+
+            Assert.Equal(Key("White", shroud, paint), TexturesUnlimitedPaint.JoinLooks(skins, byVariant));
+            Assert.Equal(skins, TexturesUnlimitedPaint.JoinLooks(skins, null));
+            Assert.Equal(byVariant, TexturesUnlimitedPaint.JoinLooks(null, byVariant));
+            Assert.Null(TexturesUnlimitedPaint.JoinLooks(null, null));
+        }
+
         // Stock starts a part's modules in order: the fairing spawns its panels, the variant is applied, and
         // the mod paints the panels it then finds.
         [Fact]

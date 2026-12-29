@@ -1366,8 +1366,9 @@ namespace Parsek.TestCommands
                         ModulePartVariants mv = e.Info.partPrefab.FindModuleImplementing<ModulePartVariants>();
                         ghostVariant = FairingGhostVisualMath.ChooseColourVariant(mv != null ? mv.GetVariantNames() : null, e.BaseVariant);
                         if (ghostVariant == null) continue;
-                        if (PartParitySweepPlan.SkinsShowTheSameObjects(
-                            SkinObjects(mv, e.BaseVariant), SkinObjects(mv, ghostVariant))) return n;
+                        if (!e.Info.partPrefab.Modules.Contains(TexturesUnlimitedPaint.SwitchModule)
+                            && PartParitySweepPlan.SkinsShowTheSameObjects(
+                                SkinObjects(mv, e.BaseVariant), SkinObjects(mv, ghostVariant))) return n;
                         if (fallback != null) continue;
                         fallback = n;
                         fallbackVariant = ghostVariant;
