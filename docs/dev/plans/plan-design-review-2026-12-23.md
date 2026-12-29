@@ -29,15 +29,14 @@ rule stands with its reasons in the design doc that owns it, marked NOT BUILT YE
 | 2 drills in a jump (BUILT 2026-12-29) | flight recorder design 15.7 |
 | 4 stand-ins | game actions design 9.4.1 |
 | 6 a kerbal who flies again | rewind design 1.8, rule 10 |
-| 7, 8 a ship comes back where it stood | flight recorder design 13.4 |
+| 7, 8 a ship comes back where it stood (BUILT 2026-12-29, with the text S2-G6) | flight recorder design 13.4 |
 | 10 Unfinished Flights | rewind design 1.9; BUILT 2026-12-29, lanes RF-37 to RF-40 |
 | 13 a jump stops at an alarm (BUILT 2026-12-29) | flight recorder design 14.6.1 |
 | 14 alarms after a rewind; 38, 19 waiting ships | flight recorder design 14.1, "What a rewind changes" |
 | 24 a pushed station | `../route-and-loop-rules.md`, "When a station counts as moved" |
 
-BUILT 2026-12-29, one PR of its own (it follows this text): 15, 20, 22, 23, 27, all texts (33, 36) except S2-G6 "Spawn
-blocked" (with item 7) and the crew
-words of S5-G5 (with item 6), and the period cell and the unknown span of section 7.
+BUILT 2026-12-29, one PR of its own (it follows this text): 15, 20, 22, 23, 27, all texts (33, 36) except the crew
+words of S5-G5 (with item 6; "Spawn blocked" of S2-G6 came with item 7), and the period cell and the unknown span of section 7.
 
 The review read every design doc against the code as a player would live it (main 141c21762), and each finding was
 checked a second time by a reviewer who did not write it (main e771fcc79). It was asked for by Vlad on 2026-12-22. The
@@ -72,8 +71,8 @@ tests, M several files with a lane, L a design of its own.
 | 4 | 4, new 1 | Is a stand-in given only when a rewind makes him needed? | S4-G2, X1-G5 | Only for a kerbal who is at home and booked, until he is real again; he stays a rookie | M | **YES, 2026-12-29** (his own model; three boxes, all A), built |
 | 5 | 9 | Does free route cargo stay in a ship that a rewind brings back? | X1-G2 | (was: yes) | S | **NO, 2026-12-29**: what a route brought is taken out, as today; stored parts too, built |
 | 6 | 5, new 2 | Is a crash closed for Re-Fly once one of its kerbals has flown again? | X2-G1 | Yes, with a note on the kerbal's row first | S to M | **YES, 2026-12-29** ("A. He comes back") |
-| 7 | 2 | Is a lander whose spot is taken put down beside it instead of left out? | S2-G2 (second half) | Yes, with 8 | M | **YES, 2026-12-29** (replaces 2026-09-23) |
-| 8 | 2 | Do base modules come back exactly where they stood? | S2-G2 | Yes, if nothing stands in that exact place | S to M | **YES, 2026-12-29** |
+| 7 | 2 | Is a lander whose spot is taken put down beside it instead of left out? | S2-G2 (second half) | Yes, with 8 | M | **YES, 2026-12-29** (replaces 2026-09-23); BUILT 2026-12-29 |
+| 8 | 2 | Do base modules come back exactly where they stood? | S2-G2 | Yes, if nothing stands in that exact place | S to M | **YES, 2026-12-29**; BUILT 2026-12-29 |
 | 9 | later | A looped mission grows when its ship flies again | S9-G2 | Build the ruled short wait first, then look again | M | POSTPONED, no question now |
 | 10 | 6, new 3 | Is a ship no longer listed as unfinished because it undocked from a station? | S5-G2 | The list shows only ships that crashed or are falling | M | **YES, 2026-12-29** ("A. Only crashed or falling ships") |
 | 11 | fix | "Docked" swallows the whole trip | S11-G1 | Docked ends where the joined ships leave together | M | FAULT, "sounds right" 2026-12-29 |
@@ -239,7 +238,8 @@ of S5-G5.
 
 ### 7 and 8. Where a ship comes back when something is in the way (S2-G2)
 
-**YES** (owner, 2026-12-29, "Your call: Yes"; it replaces his ruling of 2026-09-23 for landers)
+**YES** (owner, 2026-12-29, "Your call: Yes"; it replaces his ruling of 2026-09-23 for landers). BUILT 2026-12-29, way (b);
+"today" below is the day before. Lanes H85 to H88.
 
 - Today, 7: near the player, a lander that comes back to a taken spot is not placed until the next scene load, and
   nothing says so: its last recording starts at touchdown, so the walk back along its path has nowhere to go. After a
@@ -524,7 +524,7 @@ which was done in the review document.
 
 ### 33. Wrong or unclear texts
 
-BUILT 2026-12-29, all rows but two parts: "Spawn blocked" of S2-G6 waits for item 7 and the crew words of S5-G5 for item
+BUILT 2026-12-29, all rows but one part ("Spawn blocked" of S2-G6 came with item 7): the crew words of S5-G5 wait for item
 6. The final words are in the code and the GUI inventory; where the real cause or the space asked for it they differ a
 little from the table.
 

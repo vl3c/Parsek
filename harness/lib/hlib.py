@@ -692,6 +692,16 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # RP. Consumer:
                                         # TSS-3-two-deliveries-same-spot-ts.
                                         "spawn-stack",
+                                        # base-modules: TWO committed
+                                        # single-recording trees, "Base Module
+                                        # A" and "Base Module B", copies of
+                                        # miner-rover-landed's rover beside it,
+                                        # 6 and 12 m away, Landed 3,000 s after
+                                        # the save's clock.
+                                        # `--filter InjectBaseModules`. No RP.
+                                        # Consumer:
+                                        # H86-base-modules-back-while-away.
+                                        "base-modules",
                                         # spawn-missing-part: ONE committed
                                         # single-recording tree, "Missing Part
                                         # Lander", Landed on spawn-stack's
