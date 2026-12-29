@@ -19,6 +19,11 @@ control; one screen message producer leaves (3.14, **108**, was 109). What reads
 - The one-shot load notice also counts missions whose files could not be read (`1 recorded mission could not
   be read. ...`). The teleport question says when the game's difficulty options do not allow quickloading, and
   a Revert to Launch in that test mode posts the marked-save notice once.
+- Missions tab: the include, Loop and loop-moved texts say what the box does for the loop, the Log and the
+  Profile. Profile: a dock or undock row no longer claims who was absorbed or resumes, and an inferred orbit
+  says `no delta-v` only when the hover shows none.
+- Main window: the Settings, Logistics (its red state has its own hover) and Dismiss hovers; Settings: the
+  Advanced hover; Recordings: the Re-Fly header hover; the flight status row of a ghosted ship gives a date.
 - Deleted with its code: the in-world ghost label, which was never drawn.
 
 SURFACE CHANGE 2026-12-28, a kerbal's own eyes in a watch (owner request, todo KERBAL-EYES-OUTSIDE,
@@ -1005,14 +1010,14 @@ the rest.
 | `Real Spawn Control ({N})` | `Turn a recorded craft passing nearby into a real vessel.` | `InFlight && IsVisible(MainButtonSpawnControl)` | toggles the Real Spawn Control window; greyed when `NearbySpawnCandidates.Count == 0`, reason `No recorded craft is passing nearby` carried by `DisabledHoverEcho`; followed by its own gap |
 | `Timeline` | `Every recorded flight and career event on one clock.` | `IsVisible(MainButtonTimeline)` | toggles the Timeline |
 | `Missions` | `Your missions, and the recordings they are built from.` | `IsVisible(MainButtonRecordings)` | `ToggleRecordingsWindow()` |
-| `Logistics` | `Supply routes that repeat a delivery you already flew.` | `IsVisible(MainButtonLogistics)` | toggles the Logistics window; tinted red when `LogisticsButtonState.AnyRouteHardBroken` or `RouteLostEnd.Any`, else cyan while a Supply Route candidate banner is pending (broken outranks the hint) |
+| `Logistics` | `Supply routes that repeat a delivery you already flew.`; while the button is red `A supply route cannot deliver. Open to see which one.` (`LogisticsButtonState.Tooltip`, the same value as the tint) | `IsVisible(MainButtonLogistics)` | toggles the Logistics window; tinted red when `LogisticsButtonState.AnyRouteHardBroken` or `RouteLostEnd.Any`, else cyan while a Supply Route candidate banner is pending (broken outranks the hint) |
 | `Kerbals` | `Who is reserved, flying or retired on timeline.` | `IsVisible(MainButtonKerbals)` | toggles the Kerbals window; a gap opens the group only when the button draws |
-| `Settings` | `Interface, ghosts and data - plus more in Advanced.` | `IsVisible(MainButtonSettings)` | `ToggleSettingsWindow()` |
+| `Settings` | `Interface and ghosts - plus more in Advanced.` | `IsVisible(MainButtonSettings)` | `ToggleSettingsWindow()` |
 
 The Supply Route candidate banner (`RouteRunPrompt.HasPendingPrompt`): a boxed label
 `Supply Route candidate:` over the candidate's name, then `Open Logistics` (opens the
-Logistics window and clears the prompt) and `Dismiss` (hover `Drops the suggestion; undo it in
-Logistics > Dismissed.`; dismisses the candidate). A prompt dismissed elsewhere is cleared on
+Logistics window and clears the prompt) and `Dismiss` (hover `Hides it; undo in
+Logistics > Hidden missions.`; dismisses the candidate). A prompt dismissed elsewhere is cleared on
 a Layout pass only, so Layout and Repaint draw the same controls.
 
 Basic vs Advanced: every launcher reads the frame-latched mode through its `UiSurface` key.
@@ -1982,7 +1987,7 @@ Without an active game it draws `Settings unavailable (no active game).` and `Cl
 
 | # | section | gate | controls |
 |---|---|---|---|
-| 1 | Interface | always | `Basic` / `Advanced` pressed toggles of one fixed equal width (`SettingsWindowPresentation.OptionCellWidth`) plus the hint `Basic hides power-user windows. Advanced is the full UI.`; neither option is ever greyed |
+| 1 | Interface | always | `Basic` / `Advanced` pressed toggles of one fixed equal width (`SettingsWindowPresentation.OptionCellWidth`; `Advanced` hover `Adds loops, the Recordings tab (ghosts on/off) and Real Spawn Control.`) plus the hint `Basic hides power-user windows. Advanced is the full UI.`; neither option is ever greyed |
 | 2 | Ghosts | always | `Ghost audio` label (85 px), a 0..1 slider and a 35 px percent label |
 | 3 | Looping | `SettingsSectionLooping` | `Auto-launch every` label, a 45 px value field, a 40 px unit button |
 | 4 | Recorder Sample Density | `SettingsSectionSampleDensity` | `Low` / `Medium` / `High` pressed toggles of one fixed equal width, plus a summary label |

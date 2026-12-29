@@ -35,21 +35,21 @@ namespace Parsek
         // ---- T1.5 tooltip texts (one place, so the UI and the tests read the same string) ----
 
         /// <summary>
-        /// The include checkbox. This is the F2 fix: the checkbox writes the mission's LOOP-UNIT
-        /// membership (Mission.ExcludedIntervalKeys) and does NOT hide a ghost, which is what
-        /// every player assumes it does.
+        /// The include checkbox. This is the F2 fix: the checkbox writes the mission's own
+        /// selection (Mission.ExcludedIntervalKeys), which its loop, its Log and its Profile
+        /// read; it does NOT hide the first run's ghost, which is what every player assumes it
+        /// does. Wording: owner, 2026-12-29.
         /// </summary>
         internal const string IncludeCheckboxTooltip =
-            "Include this segment in the mission's loop unit. Does not hide the ghost - " +
-            "playback is controlled per recording (Recordings tab).";
+            "Part of this mission's loop, Log and Profile. Its first flight still plays.";
 
         /// <summary>
         /// The T2.2 per-vessel include checkbox: expands to the vessel's own explicit interval
         /// keys (loop-unit membership, no cascade onto separated children, no ghost hiding).
         /// </summary>
         internal const string VesselIncludeCheckboxTooltip =
-            "Include this vessel's segments in the mission's loop unit. A partly-included " +
-            "vessel is completed first; click again to exclude it all. Does not hide the ghost.";
+            IncludeCheckboxTooltip + " A partly-included vessel is completed first; click " +
+            "again to exclude it all.";
 
         /// <summary>
         /// The chapter header row's tri-state include toggle - the only tri-state control in
@@ -59,9 +59,8 @@ namespace Parsek
         /// click, because the marker is the only way the mixed state shows.
         /// </summary>
         internal const string ChapterIncludeCheckboxTooltip =
-            "Include this chapter's segments in the mission's loop unit; [~] means only some " +
-            "are. One click drops the whole chapter, the next brings all of it back. Does not " +
-            "hide the ghost.";
+            "Part of this mission's loop, Log and Profile; [~] means only some of it is. One " +
+            "click drops the whole chapter, the next brings all of it back. Its first flight still plays.";
 
         /// <summary>
         /// The ship row's rename hint (owner ruling 2026-12-04): double-clicking one of the
@@ -123,9 +122,10 @@ namespace Parsek
         internal const string ProfileButtonTooltip =
             "The mission's phases: orbits, burns, transfers, landings, docking and EVA, with the numbers.";
 
+        // The loop's rule for missions that share a flight is told when it happens, by
+        // BuildLoopMovedScreenMessage (owner, 2026-12-29).
         internal const string LoopToggleTooltip =
-            "Loop this mission as one unit. At most one looping mission per recording tree - " +
-            "enabling this clears the loop on any mission that shares its recordings.";
+            "Fly this mission again and again as a ghost. It costs nothing and earns nothing.";
 
         // The mission's collapse caret (line 2 of the Missions tab's # column, under the index):
         // the house expand-caret glyphs, down while the mission's vessel rows show and right
@@ -1121,7 +1121,8 @@ namespace Parsek
 
         /// <summary>
         /// The screen message for a loop that MOVED: enabling one mission's loop cleared the loop
-        /// on the missions named in <paramref name="clearedNames"/> (one loop per recording tree).
+        /// on the missions named in <paramref name="clearedNames"/>, which share a flight with it
+        /// (one loop per recording tree, <c>MissionStore.ClearLoopsConflictingWith</c>).
         /// Returns null when nothing was cleared, so the caller posts nothing. Pure.
         /// <para><see cref="ParsekLog.ScreenMessage"/> prefixes "[Parsek] ", so the text starts
         /// with the outcome.</para>
@@ -1133,15 +1134,15 @@ namespace Parsek
                 return null;
             string winner = string.IsNullOrEmpty(winnerName) ? "(mission)" : winnerName;
             var sb = new StringBuilder();
-            sb.Append("Loop moved to '").Append(winner).Append("' - one loop per recording tree (");
+            sb.Append("Loop moved to '").Append(winner).Append("'. It shares a flight with ");
             for (int i = 0; i < clearedNames.Count; i++)
             {
                 if (i > 0)
-                    sb.Append(", ");
+                    sb.Append(i == clearedNames.Count - 1 ? " and " : ", ");
                 string name = string.IsNullOrEmpty(clearedNames[i]) ? "(mission)" : clearedNames[i];
                 sb.Append('\'').Append(name).Append('\'');
             }
-            sb.Append(" unlooped)");
+            sb.Append(", so only one of them can loop.");
             return sb.ToString();
         }
     }

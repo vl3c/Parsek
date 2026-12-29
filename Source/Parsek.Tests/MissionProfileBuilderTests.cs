@@ -95,6 +95,16 @@ namespace Parsek.Tests
         private static ProfilePiece Orbiting(string id, double t0, double t1)
             => new ProfilePiece(id).Cp(t0, t1, "Kerbin", 680000, 0.005);
 
+        // catches: "no delta-v" beside a delta-v figure in the same hover (S11-G4).
+        [Fact]
+        public void InferredOrbit_ExplainsAMissingDeltaVOnlyWhenNoneIsShown()
+        {
+            Assert.Equal(" Orbit after inferred from the altitude holding at 140 km.",
+                MissionProfileBuilder.InferredOrbitSentence(140000.0, deltaVShown: true));
+            Assert.Equal(" Orbit after inferred from the altitude holding at 140 km; no orbit sample, so no delta-v.",
+                MissionProfileBuilder.InferredOrbitSentence(140000.0, deltaVShown: false));
+        }
+
         // catches: the dock read from the wrong side: this mission's ship was the side KSP
         // kept (its leg does not end Docked), so the partner came aboard.
         [Fact]

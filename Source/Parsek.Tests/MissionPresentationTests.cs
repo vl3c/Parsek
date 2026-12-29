@@ -698,9 +698,14 @@ namespace Parsek.Tests
         {
             // The F2 fix: fails if the tooltip stops correcting the "this hides the ghost"
             // assumption, which is the whole reason it exists.
-            Assert.Contains("loop unit", MissionPresentation.IncludeCheckboxTooltip);
-            Assert.Contains("Does not hide the ghost", MissionPresentation.IncludeCheckboxTooltip);
-            Assert.Contains("Recordings tab", MissionPresentation.IncludeCheckboxTooltip);
+            // Names what the box really covers (owner, 2026-12-29).
+            Assert.Equal("Part of this mission's loop, Log and Profile. Its first flight still plays.",
+                MissionPresentation.IncludeCheckboxTooltip);
+            // The per-vessel box says the same and keeps its part on partly included ships.
+            Assert.StartsWith("Part of this mission's loop, Log and Profile. Its first flight still plays.",
+                MissionPresentation.VesselIncludeCheckboxTooltip);
+            Assert.Contains("partly-included", MissionPresentation.VesselIncludeCheckboxTooltip);
+            Assert.True(MissionPresentation.VesselIncludeCheckboxTooltip.Length <= 189);
         }
 
         // catches: the chapter header row's tri-state toggle going back to carrying no
@@ -712,9 +717,10 @@ namespace Parsek.Tests
         {
             string tip = MissionPresentation.ChapterIncludeCheckboxTooltip;
 
-            Assert.Contains("loop unit", tip);
+            Assert.Contains("this mission's loop, Log and Profile", tip);
             Assert.Contains("[~]", tip);
-            Assert.Contains("Does not hide the ghost", tip);
+            Assert.Contains("Its first flight still plays", tip);
+            Assert.DoesNotContain("loop unit", tip);
             // Single-line strip in the host Recordings window: 1355 px wide, budgeted at
             // 189 characters by TooltipEchoBudgetTests' Missions row.
             Assert.True(tip.Length <= 189,
@@ -728,13 +734,26 @@ namespace Parsek.Tests
         public void BuildLoopMovedScreenMessage_NamesWinnerAndLosers()
         {
             Assert.Equal(
-                "Loop moved to 'Munport Resupply' - one loop per recording tree ('Munport Survey' unlooped)",
+                "Loop moved to 'Munport Resupply'. It shares a flight with 'Munport Survey', so only one of them can loop.",
                 MissionPresentation.BuildLoopMovedScreenMessage(
                     "Munport Resupply", new List<string> { "Munport Survey" }));
             Assert.Equal(
-                "Loop moved to 'A' - one loop per recording tree ('B', 'C' unlooped)",
+                "Loop moved to 'A'. It shares a flight with 'B' and 'C', so only one of them can loop.",
                 MissionPresentation.BuildLoopMovedScreenMessage(
                     "A", new List<string> { "B", "C" }));
+            Assert.Equal(
+                "Loop moved to 'A'. It shares a flight with 'B', 'C' and 'D', so only one of them can loop.",
+                MissionPresentation.BuildLoopMovedScreenMessage(
+                    "A", new List<string> { "B", "C", "D" }));
+        }
+
+        // catches: the loop hover going back to the retired "several missions per flight" rule
+        // or to words of the code ("unit", "recording tree").
+        [Fact]
+        public void LoopToggleTooltip_SaysWhatALoopIsAndCosts()
+        {
+            Assert.Equal("Fly this mission again and again as a ghost. It costs nothing and earns nothing.",
+                MissionPresentation.LoopToggleTooltip);
         }
 
         [Fact]
@@ -749,7 +768,7 @@ namespace Parsek.Tests
         public void BuildLoopMovedScreenMessage_UnnamedMissionsReadAsPlaceholders()
         {
             Assert.Equal(
-                "Loop moved to '(mission)' - one loop per recording tree ('(mission)' unlooped)",
+                "Loop moved to '(mission)'. It shares a flight with '(mission)', so only one of them can loop.",
                 MissionPresentation.BuildLoopMovedScreenMessage("", new List<string> { null }));
         }
 
