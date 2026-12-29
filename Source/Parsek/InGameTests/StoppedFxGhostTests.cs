@@ -216,6 +216,8 @@ namespace Parsek.InGameTests
                 string problem = Difference(realSide, ghostSide);
                 if (problem != null) problems.Add(name + ": " + problem + ": real " + realSide + ", ghost " + ghostSide);
 
+                // A picture is taken at the end of its frame: the restart must not light the ghost in it.
+                yield return null;
                 IEnumerator alone = RestartAndJump(name, real, ghost, ghostSide);
                 while (alone.MoveNext()) yield return alone.Current;
             }

@@ -3,11 +3,14 @@ id = "PP-173-stopped-flame-fades"
 # =====================================================================================
 # PP-173: THE FLAME OF A REPLAY AFTER AN ENGINE OR A THRUSTER STOPS, STOCK KSP.
 # AUTHORED 2026-12-29 (todo GHOST-FLAME-GONE-AT-ENGINE-STOP; docs/dev/design-part-ghost-parity.md
-# "After a stop"). NOT GREEN YET. First flight 2026-12-29 (`2026-12-29_1703` at 5dcce45b2,
-# PARSEK-FAIL): the Dawn (0.19 s real, 0.20 s ghost) and the thruster block (0.27 s and 0.29 s) agree, the
-# ghost's Skipper flame fades in 0.44 s, but the REAL Skipper still counted particles 12 s after its stop.
-# The cells now count what is on the screen, go on to the next engine after a difference, and write every
-# system that still holds particles (`later part=`, `never gone part=`) with a picture 1 s after the stop.
+# "After a stop"). FLOWN GREEN 2026-12-29 (`2026-12-29_1812` at e2f40e6d1, 2 of 2, 201 s). Fade after the
+# stop, real / ghost: Dawn 0.17 / 0.19 s, Skipper 0.42 / 0.44 s, Mainsail 0.20 / 0.29 s, RV-105 0.25 / 0.27 s.
+# The first flight (`2026-12-29_1703` at 5dcce45b2, PARSEK-FAIL) counted every particle Unity still held and
+# never saw the real Skipper go out. The cells now count what is on the screen and write what still holds
+# particles (`later part=`, `never gone part=`): the smoke trail stock does not draw in vacuum, and on the
+# real Mainsail 42 particles of a flame no camera sees, which Unity pauses. In that green flight's
+# `stoppedfx-liquidenginemainsail-v2-later.png` the ghost burns: the cell's own restart lit it in the frame
+# of the picture, its `later part=` line has no flame. The cell now waits a frame first.
 #
 # THE HOST. PP-119's: `eva2-lko-crewed`, on the stock install. The cells spawn their own one-part
 # craft, 150 m from Kerbal X, hold each in place and show its ghost beside it.
@@ -27,12 +30,12 @@ id = "PP-173-stopped-flame-fades"
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: every stock lane on this
 # host runs a sweep of its own, which these cells would only lengthen. 2 one explicit-UT WarpToUT.
 # 3 no dwells outside the cells. 4/5 no burns of a flown ship, no coasts. 6 retry "none". 7 exact total.
-# 8 tier operator until measured. 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# 8 tier operator, measured 201 s. 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "NOT GREEN YET, first flight 2026-12-29 red on the real Skipper's count (todo GHOST-FLAME-GONE-AT-ENGINE-STOP). On eva2-lko-crewed, stock engines and an RCS block burn beside their ghosts and are stopped: the ghost's flame dies away in the time the real one takes instead of vanishing, a start in the middle of the fade burns on, and a jump of the clock clears what still hangs."
+description = "On eva2-lko-crewed, stock engines and an RCS block burn beside their ghosts and are stopped: the ghost's flame dies away in the time the real one takes instead of vanishing, a start in the middle of the fade burns on, and a jump of the clock clears what still hangs."
 instanceProfile = "stock-minimal"
-tags = ["PP-173", "engine-fx", "ghost-visual", "ingame-batch", "kerbin", "sandbox", "pending-flight"]
+tags = ["PP-173", "engine-fx", "ghost-visual", "ingame-batch", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
@@ -66,7 +69,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=0 category=StoppedFx scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=StoppedFx scene=FLIGHT",
   # Each cell must pass, so a skip is red.
   "PASSED: StoppedFxGhostTests\\.AStoppedEngineFadesAsTheRealOne ",
   "PASSED: StoppedFxGhostTests\\.AStoppedThrusterFadesAsTheRealOne ",
