@@ -5,7 +5,8 @@ tier = "operator"
 # FFL-169: A DEPOT THAT COMES BACK AFTER A REWIND HAS THE FUEL AND THE STORED PARTS A SUPPLY
 # ROUTE HAD TAKEN FROM IT. The other end of FFL-168, same owner's rule of 2026-12-29 ("we
 # restore the state of the ship at that particular moment"): logistics design 10.6, flight
-# recorder design 12.5; todo DESIGN-REVIEW-2026-12-23 (item 5). AUTHORED 2026-12-29, NEVER FLOWN.
+# recorder design 12.5; todo DESIGN-REVIEW-2026-12-23 (item 5). AUTHORED 2026-12-29. First
+# flight `2026-12-29_1937`: as FFL-168's, red only on the three flight records (`known` below).
 #
 # THE PLAYER'S STORY. The player flies depot B for two minutes, and in those minutes a route
 # loads 154.4 LiquidFuel, a chute, a science kit and a science station there. They rewind to
@@ -26,7 +27,7 @@ tier = "operator"
 #
 # FAST LANE CHECKLIST (harness/README.md): as FFL-168.
 # =====================================================================================
-description = "NEVER FLOWN (authored 2026-12-29): on rover-relay-c-recorded a supply route takes 154.4 LiquidFuel and three stored parts from depot B inside a recorded flight of B; after a Rewind to Launch B comes back with the tank and the parts it had before that flight, and the next run loads the same again. The saves are compared pair by pair: tanks, stored parts and the route."
+description = "On rover-relay-c-recorded a supply route takes 154.4 LiquidFuel and three stored parts from depot B inside a recorded flight of B; after a Rewind to Launch B comes back with the tank and the parts it had before that flight, and the next run loads the same again. The saves are compared pair by pair: tanks, stored parts and the route."
 instanceProfile = "stock-minimal"
 tags = ["FFL-169", "logistics", "route", "multi-stop", "stored-parts", "rewind-to-launch", "timeline-ops",
         "career-compare", "design-review-2026-12-23", "recorded-fixture"]
@@ -109,6 +110,14 @@ also = ["vessels.resources", "vessels.storedParts", "routes"]
 pairs = [
   { reference = "ffl169-before",    candidate = "ffl169-back" },
   { reference = "ffl169-delivered", candidate = "ffl169-again" },
+]
+# The host was recorded before 1.0.4, whose flights began to keep a record that paid nothing. Its
+# altitude record (70 m) has no ledger row, so a rewind has nothing to restore it from; and a paid
+# record comes back with the date of its last paid step, not of its last improvement.
+known = [
+  { facet = "milestones", key = "RecordsAltitude", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
+  { facet = "milestones.ut", key = "RecordsDistance", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
+  { facet = "milestones.ut", key = "RecordsSpeed", todo = "REPLAY-RECORD-UNPAID-REACH-LOST" },
 ]
 # Rovers A, B and C with one fuel and three kinds of stored part each, and the one route. After
 # a run B holds only the science kit of its three kinds, so the second pair has 7, not 9.
