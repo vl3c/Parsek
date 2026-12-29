@@ -78,6 +78,9 @@ namespace Parsek
         public int ChainBranch;
         public string ParentBranchPointId;
         public string ChildBranchPointId;
+        /// <summary>For a flight that ended Destroyed: the branch points at which it came apart there
+        /// (<see cref="RivalBreakups"/>). Null for none.</summary>
+        public string[] EndSplitIds;
     }
 
     /// <summary>
@@ -133,7 +136,7 @@ namespace Parsek
     /// because <see cref="CoastBridgePlayback"/> bridges a <c>Recording</c> only.
     /// </para>
     /// </summary>
-    internal sealed partial class RivalFlight : IPlaybackTrajectory
+    internal sealed partial class RivalFlight : IOrbitsJoinPoints
     {
         internal const string LogTag = "RivalLane";
 
@@ -150,6 +153,8 @@ namespace Parsek
         private double startUT;
         private double endUT;
         private double flightEndUT;
+        // Where the orbit of what the flight left begins; NaN for none.
+        private double leftoverFromUT = double.NaN;
         private readonly RivalFlight copyOf;
         private readonly double shownFromUT = double.NegativeInfinity;
         private readonly double shownUntilUT = double.PositiveInfinity;
@@ -304,6 +309,21 @@ namespace Parsek
         /// <summary>When the flight itself is over. <see cref="EndUT"/> is later when it left something.</summary>
         internal double FlightEndUT => flightEndUT;
 
+        /// <summary>The place its header ends at, in numbers: only a listed loader file names a recording's own types (design 15.4).</summary>
+        private bool TryGetEndPlace(out string body, out double latitude, out double longitude, out double altitude)
+        {
+            SurfacePosition? place = header.EndPlace;
+            body = place?.body;
+            latitude = place?.latitude ?? double.NaN;
+            longitude = place?.longitude ?? double.NaN;
+            altitude = place?.altitude ?? double.NaN;
+            return place.HasValue;
+        }
+
+        double IOrbitsJoinPoints.LastFlownUT => flightEndUT;
+
+        bool IOrbitsJoinPoints.IsPastItsEnd(in OrbitSegment segment) => segment.startUT >= leftoverFromUT;
+
         /// <summary>Whether the flight is over and what it left still stands.</summary>
         internal bool IsLeftoverAt(double ut) => header.LeftoverUntilUT.HasValue && ut > flightEndUT && ut <= endUT;
 
@@ -434,6 +454,7 @@ namespace Parsek
                 if (copyOf == null)
                     orbitSegments = new List<OrbitSegment>(orbitSegments);
                 orbitSegments.Add(orbit);
+                leftoverFromUT = from;
                 return;
             }
             // The points stop short of the end when the last stretch could not be placed. The craft did not stay

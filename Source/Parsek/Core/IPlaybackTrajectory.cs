@@ -101,4 +101,17 @@ namespace Parsek
         RecordingEndpointPhase EndpointPhase { get; }
         string EndpointBodyName { get; }
     }
+
+    /// <summary>
+    /// A trajectory whose orbits are the ones its own points were flown on, so an orbit of it may be drawn joined to the
+    /// points beside it (<see cref="OrbitPointJoin"/>). A launch that flies other orbits than its points is none.
+    /// </summary>
+    internal interface IOrbitsJoinPoints : IPlaybackTrajectory
+    {
+        /// <summary>Where the flight itself ends; what is drawn of the ship after that was not flown.</summary>
+        double LastFlownUT { get; }
+
+        /// <summary>Whether <paramref name="segment"/> is what the ship is drawn on after that.</summary>
+        bool IsPastItsEnd(in OrbitSegment segment);
+    }
 }

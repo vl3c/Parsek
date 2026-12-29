@@ -83,6 +83,45 @@ namespace Parsek.Tests.LoopRules
 
         private static double ClockUT(StandingLoopLaunch launch, StandingLoopWayShip ship, double ut) => ut + StationHurry.At(launch.HurriesOf(ship.RecordingId), ut);
 
+        // The station a flight left is drawn moved off its orbit onto the last samples of that flight (OrbitPointJoin), up to
+        // 76 m in these fixtures, and the ship that docks with it goes along. Its owner docks with the vessel, on the orbit.
+        // A ship on its way from one station to the next goes along with both: the first shift is that of the one it comes from.
+        private (Vector3d From, Vector3d To) ShiftsOfTheStations(RivalLoopShip ship, ParsekFlightGhostPositioner positioner, double ut)
+        {
+            RivalMove move = ship.At(ut).Move;
+            if (stationSeen.Count == 0 || move.Flies == null)
+                return (Vector3d.zero, Vector3d.zero);
+            double clock = ClockUT(move.Told, move.Flies, ut);
+            StandingLoopPart part = move.Flies.Parts.LastOrDefault(p => p.Beside > 0 && clock >= move.Told.UT + p.AfterSeconds && clock <= move.Told.UT + p.UntilSeconds);
+            if (part.Beside == 0)
+                return (Vector3d.zero, Vector3d.zero);
+            StandingLoopBeside to = move.Flies.Besides[part.Beside - 1];
+            return (to.From > 0 ? ShiftOf(move.Flies.Besides[to.From - 1].RecordingId) : Vector3d.zero, ShiftOf(to.RecordingId));
+
+            Vector3d ShiftOf(string id) => id != null && stationSeen.ContainsKey(id) ? StationSeen(positioner, id, ut, true) - StationSeen(positioner, id, ut, false) : Vector3d.zero;
+        }
+
+        // How far off a ship is that may have taken any share of the shift: it takes it all at the dock and is eased into it before,
+        // from its own path or from the station it comes from.
+        private static double BesideTheShifts(Vector3d off, (Vector3d From, Vector3d To) shifts)
+            => Math.Min(BesideTheShift(off, shifts.To), BesideTheShift(off - shifts.From, shifts.To - shifts.From));
+
+        private static double BesideTheShift(Vector3d off, Vector3d shift)
+        {
+            double share = shift.sqrMagnitude > 0.0 ? Math.Max(0.0, Math.Min(1.0, Vector3d.Dot(off, shift) / shift.sqrMagnitude)) : 0.0;
+            return (off - shift * share).magnitude;
+        }
+
+        // The scenes draw it joined; a test host has no live bodies to do that with. The positioner keeps a join by its index, so each way has its own.
+        private Vector3d StationSeen(ParsekFlightGhostPositioner positioner, string recordingId, double ut, bool joined)
+        {
+            var live = positioner.OrbitJoinBodies;
+            positioner.OrbitJoinBodies = joined ? world.BridgeBodyOf : live;
+            Assert.True(positioner.TryResolvePlaybackWorldPosition(joined ? 1000 : 0, stationSeen[recordingId], new GhostPlaybackState(), ut, out Vector3d station));
+            positioner.OrbitJoinBodies = live;
+            return station;
+        }
+
         // How far the ship is from the station the viewer sees, and how far it was recorded from it, where it is
         // drawn from the station alone.
         private void LookAtTheDock(Drawn drawn, RivalLoopShip ship, RivalFlight copy, ParsekFlightGhostPositioner positioner, Vector3d at, double ut)
@@ -107,8 +146,7 @@ namespace Parsek.Tests.LoopRules
                 // It leaves a station it hurries away from as its own game draws it: further along by the ship's own clock.
                 if (beside.ByShipsClock && Math.Abs(clock - ut) > 1e-5)
                     continue;
-                Vector3d station;
-                Assert.True(positioner.TryResolvePlaybackWorldPosition(0, stationSeen[beside.RecordingId], new GhostPlaybackState(), ut, out station));
+                Vector3d station = StationSeen(positioner, beside.RecordingId, ut, true);
                 dockDates++;
                 worstAtDock = Math.Max(worstAtDock, Math.Abs((at - station).magnitude - apart));
             }
@@ -206,7 +244,8 @@ namespace Parsek.Tests.LoopRules
         /// <summary>A station that stands a little elsewhere in the viewer's game takes the ship along; one that is far away is
         /// not the one the launch was timed to, and the ship stays where its owner has it.</summary>
         [Theory]
-        [InlineData(0.05, true)]
+        // Farther on than a flight's last samples can pull it back (OrbitPointJoin.PastEndMaxMeters).
+        [InlineData(0.1, true)]
         [InlineData(180.0, false)]
         public void AStationThatMoved_TakesTheShipAlong_WhileItIsNear(double degreesOn, bool goesAlong)
         {

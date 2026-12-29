@@ -22,6 +22,10 @@ namespace Parsek
         // positions ghosts.
         internal readonly IPlaybackCatalog Catalog;
 
+        // What to add to the altitude of a sample (playback id, body, UT), in metres: raises or lowers this lane's landed
+        // ghosts onto the ground of this PC where the catalog finds none of its flights. Null on the lane of the player's own.
+        internal Func<string, CelestialBody, double, double> GroundLift;
+
         internal ParsekFlightPlaybackLane(
             IGhostLaneWatch watch, IGhostWorldLookup ghostWorlds, IPlaybackCatalog catalog)
         {

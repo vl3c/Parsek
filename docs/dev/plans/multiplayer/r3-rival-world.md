@@ -1486,7 +1486,8 @@ Tracking Station and as ghosts nearby, without the Watch camera.
   with `RecordingStore` and `IsGhostHeld` added to the names; a file named like the lane's that the list does
   not hold is red, so R3W-16, R3W-18 and R3W-24 must join theirs. The shared positioner does ask for a
   tail lift by the rival's playback id, which names the player too: it finds no own recording, and stores nothing
-  (`CacheInactiveTailLiftPlanIfStable` keeps no `recording-missing`); todo MP-RIVAL-TAIL-LIFT.
+  (`CacheInactiveTailLiftPlanIfStable` keeps no `recording-missing`); since 2026-12-29 the rivals' lane asks
+  `RivalGroundLift` instead (todo MP-RIVAL-TAIL-LIFT).
 
 ### R3W-29 Headless byte-identity test
 

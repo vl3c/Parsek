@@ -41,6 +41,8 @@ namespace Parsek
             /// <summary>Its node of the tree file, cut to <see cref="RaceTreeFile.Shared"/>; null when the file has none.</summary>
             internal ConfigNode Node;
             internal string RecordedName;
+            /// <summary><see cref="RivalFlightHeader.EndSplitIds"/>; null for none.</summary>
+            internal List<string> EndSplits;
             /// <summary>Why the flight cannot be played here; null while it can.</summary>
             internal string Reason;
             internal string Detail;
@@ -130,8 +132,8 @@ namespace Parsek
         /// <summary>
         /// The mission through the save's own reader, or why not. That reader is handed a tree made
         /// here: the nodes of the listed flights, cut to what is shared, without the names (they are
-        /// text for the screen, and the reader logs them) and without the branch points and the root,
-        /// which no header asks for; a tree whose root is refused would be dropped whole.
+        /// text for the screen, and the reader logs them) and without the root, which no header asks for, and the
+        /// branch points, of which <see cref="FindEndSplits"/> reads the little a header needs; a tree whose root is refused would be dropped whole.
         /// </summary>
         private static string LoadTree(
             byte[] treeFile, StandingTree treeRow, List<HeaderRow> rows,
@@ -173,8 +175,58 @@ namespace Parsek
             foreach (HeaderRow row in rows)
                 Judge(row, name => GravParameterOf(name, bodies, known));
             tree = RecordingTree.Load(load);
+            FindEndSplits(node, rows, tree);
             return null;
         }
+
+        /// <summary>Gives each flight that ended Destroyed the splits of the file it ended at, by the rule of the player's
+        /// own ghosts (<see cref="BreakupCarriedParts"/>). A split that does not read is passed over: the ship then
+        /// explodes whole.</summary>
+        private static void FindEndSplits(ConfigNode file, List<HeaderRow> rows, RecordingTree tree)
+        {
+            var ended = new Dictionary<string, HeaderRow>(StringComparer.Ordinal);
+            var endedAt = new Dictionary<string, List<HeaderRow>>(StringComparer.Ordinal);
+            foreach (HeaderRow row in rows)
+            {
+                if (row.Reason != null || !tree.Recordings.TryGetValue(row.Row.Id, out Recording rec)
+                    || rec.TerminalStateValue != TerminalState.Destroyed)
+                    continue;
+                ended[row.Row.Id] = row;
+                if (string.IsNullOrEmpty(rec.ChildBranchPointId))
+                    continue;
+                if (!endedAt.TryGetValue(rec.ChildBranchPointId, out List<HeaderRow> at))
+                    endedAt[rec.ChildBranchPointId] = at = new List<HeaderRow>();
+                at.Add(row);
+            }
+            if (ended.Count == 0)
+                return;
+            foreach (ConfigNode split in file.GetNodes(RaceTreeFile.NodeBranchPoint))
+            {
+                string id = split.GetValue("id");
+                if (string.IsNullOrEmpty(id) || id.Length > MaxValueLength || !TryNumber(split, "ut", out double ut)
+                    || !int.TryParse(split.GetValue("type"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int type))
+                    continue;
+                if (endedAt.TryGetValue(id, out List<HeaderRow> linked))
+                    foreach (HeaderRow row in linked)
+                        Add(row);
+                foreach (ConfigNode.Value value in split.values)
+                    if (value.name == "parentId" && ended.TryGetValue(value.value, out HeaderRow parent))
+                        Add(parent);
+
+                void Add(HeaderRow row)
+                {
+                    // The file does not say how long the breakup took; it is never longer than the least window.
+                    if (!BreakupCarriedParts.IsSplitAtEnd((BranchPointType)type, ut, tree.Recordings[row.Row.Id].ExplicitEndUT, 0.0))
+                        return;
+                    row.EndSplits = row.EndSplits ?? new List<string>();
+                    if (row.EndSplits.Count < MaxEndSplits && !row.EndSplits.Contains(id))
+                        row.EndSplits.Add(id);
+                }
+            }
+        }
+
+        /// <summary>Most splits kept for one ending: they all lie within the last half second.</summary>
+        private const int MaxEndSplits = 16;
 
         /// <summary>Gives each row its node, cut, as a child of <paramref name="load"/>. Returns how
         /// many recordings of the file the standing does not list; they are not looked at.</summary>
@@ -400,6 +452,7 @@ namespace Parsek
             header.ChainBranch = rec.ChainBranch;
             header.ParentBranchPointId = rec.ParentBranchPointId;
             header.ChildBranchPointId = rec.ChildBranchPointId;
+            header.EndSplitIds = row.EndSplits?.ToArray();
             return header;
         }
 
