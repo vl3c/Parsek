@@ -2466,6 +2466,8 @@ namespace Parsek
         internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;
         internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride, bool suppressAutoMode)
             => watchMode.ApplyCarriedWatchCameraModeForFarWatch(mode, userOverride, suppressAutoMode);
+        internal WatchMountedCamera ReadMountedCameraForFarWatch(out float fov) => watchMode.ReadMountedCameraForFarWatch(out fov);
+        internal void ResumeMountedCameraForFarWatch(WatchMountedCamera camera, float fov) => watchMode.ResumeMountedCameraForFarWatch(camera, fov);
 
         internal float ReadShipZoomForFarWatch(FlightCamera cam, Vessel ship)
             => watchMode.ReadShipZoom(cam, ship, "far-watch");
@@ -3463,7 +3465,8 @@ namespace Parsek
             switch (FarWatchShipLiveness.ChooseDistanceSource(running, ship != null))
             {
                 case FarWatchShipDistanceSource.EngineDistance:
-                    return gs.lastDistance > 0 ? gs.lastDistance : double.NaN;
+                    return gs.lastDistance > 0 && !FarWatchDecisions.IsUnknownDistance(gs.lastDistance)
+                        ? gs.lastDistance : double.NaN;
                 case FarWatchShipDistanceSource.NoShip:
                     ParsekLog.VerboseRateLimited("FarWatch", "ghost-ship-distance-no-ship",
                         string.Format(System.Globalization.CultureInfo.InvariantCulture,
@@ -4005,6 +4008,9 @@ namespace Parsek
         internal string WatchedIdentityGuidForPolicy => watchMode != null
             ? watchMode.WatchedIdentityGuid
             : null;
+        internal int KerbalRowForWarpForPolicy(int watchedIndex, double currentUT) => watchMode != null
+            ? watchMode.KerbalRowForWarp(watchedIndex, currentUT)
+            : -1;
         internal string DescribeWatchFocusForLogs() => watchMode != null
             ? watchMode.DescribeWatchFocusForLogs()
             : "watch=uninitialized";

@@ -1116,6 +1116,7 @@ namespace Parsek
                         "far watch follows the mission's newest copy rec=#{0} id={1}; watch mode re-enters after the first write",
                         root, rec.RecordingId));
                     keepThroughNextWatchExit = true;
+                    carriedMountedCamera = host.ReadMountedCameraForFarWatch(out carriedMountedFov);
                     if (host.IsWatchingGhost)
                         host.ExitWatchMode(skipCameraRestore: true);
                     keepThroughNextWatchExit = false;

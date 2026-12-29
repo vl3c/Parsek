@@ -230,6 +230,10 @@ namespace Parsek
             if (index >= 0 && index != watchedIndex
                 && index == ResolveControlSplitCarrierForWarp(watchedIndex, currentUT))
                 return true;
+            // The row the kerbal whose eyes are the view goes to (owner 2026-12-28).
+            if (index >= 0 && index != watchedIndex && WatchedRecordingIndexOverrideForTesting == null
+                && !object.ReferenceEquals(host, null) && index == host.KerbalRowForWarpForPolicy(watchedIndex, currentUT))
+                return true;
             return GhostPlaybackLogic.IsWatchSuccessorWarpExempt(index, watchedIndex,
                 ResolveWatchSuccessorIndexAt(watchedIndex, currentUT), currentUT, committed[watchedIndex].EndUT);
         }

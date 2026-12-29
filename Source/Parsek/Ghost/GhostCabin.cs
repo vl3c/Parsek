@@ -48,6 +48,7 @@ namespace Parsek
         private GameObject interior;
         private Transform viewerEye;
         private bool readingsSeen;
+        private int seatCount;
 
         internal GhostCabinSpec Spec { get; private set; }
         internal string InteriorName { get; private set; }
@@ -113,14 +114,17 @@ namespace Parsek
             foreach (SkinnedMeshRenderer renderer in interior.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 renderer.enabled = true;
 
-            List<string> crew = GhostCabinRules.FitToInterior(spec, seats.Count, out int viewer);
+            seatCount = seats.Count;
+            List<string> crew = GhostCabinRules.FitToInterior(spec, seatCount, out int viewer);
             for (int i = 0; i < crew.Count; i++)
             {
                 if (string.IsNullOrEmpty(crew[i])) continue; // an empty seat
-                Figure figure = SeatKerbal(crew[i], seats[i], viewer: i == viewer);
-                if (figure != null) figures.Add(figure);
+                Figure figure = SeatKerbal(crew[i], seats[i]);
+                if (figure == null) continue;
+                figure.Seat = i;
+                figures.Add(figure);
             }
-            if (viewerEye == null) return "nobody-in-the-viewer-seat";
+            if (!UseEyesOfSeat(viewer)) return "nobody-in-the-viewer-seat";
 
             root.SetActive(true);
             PoseFigures();
@@ -130,6 +134,30 @@ namespace Parsek
                 spec.InteriorName, spec.PartName, spec.PartPid, seats.Count, spec.Crew.FindAll(kerbal => kerbal != null).Count, figures.Count, crew[viewer],
                 instruments.Count, InstrumentNames(), scripts, colliders, (Time.realtimeSinceStartup - started) * 1000f, GhostCabinRules.DescribeSeats(crew)));
             return null;
+        }
+
+        /// <summary>Looks from the eyes of another kerbal of the same crew; false, with nothing changed, when
+        /// that kerbal has no figure.</summary>
+        internal bool TryUseEyesOf(GhostCabinSpec spec)
+        {
+            List<string> crew = GhostCabinRules.FitToInterior(spec, seatCount, out int viewer);
+            if (!UseEyesOfSeat(viewer)) return false;
+            Spec = spec;
+            ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                "Cabin seen by another kerbal: interior={0} pid={1} seat={2} viewer='{3}'",
+                InteriorName, spec.PartPid, viewer, crew[viewer]));
+            return true;
+        }
+
+        private bool UseEyesOfSeat(int seat)
+        {
+            Figure viewer = figures.Find(figure => figure.Seat == seat);
+            if (viewer == null || viewer.Eye == null) return false;
+            for (int i = 0; i < figures.Count; i++)
+                if (figures[i] != viewer) figures[i].ShowHead();
+            viewer.HideHead();
+            viewerEye = viewer.Eye;
+            return true;
         }
 
         private string InstrumentNames()
@@ -152,6 +180,12 @@ namespace Parsek
         {
             for (int i = 0; i < figures.Count; i++) figures[i].Pose();
         }
+
+        /// <summary>For the in-game tests: whether a kerbal with eyes sits in the seat.</summary>
+        internal bool HasFigureIn(int seat) => figures.Exists(figure => figure.Seat == seat && figure.Eye != null);
+
+        /// <summary>For the in-game tests: whether the head of the kerbal in the seat is left out of the picture.</summary>
+        internal bool HeadHidden(int seat) => figures.Exists(figure => figure.Seat == seat && figure.HeadIsHidden);
 
         /// <summary>The interior's own object, for the in-game tests.</summary>
         internal Transform InteriorRoot => interior != null ? interior.transform : null;
@@ -227,6 +261,32 @@ namespace Parsek
             internal Animator Animator;
             internal string HelmetParameter;
             internal bool Helmet;
+            internal int Seat;
+            /// <summary>The kerbal's eyes, or null for a figure without them.</summary>
+            internal Transform Eye;
+            internal Transform Head;
+            private readonly List<Renderer> hidden = new List<Renderer>();
+
+            internal bool HeadIsHidden => hidden.Count > 0;
+
+            // Kerbal.IVAEnable: nobody sees the inside of their own head.
+            internal void HideHead()
+            {
+                if (Head == null || hidden.Count > 0) return;
+                foreach (Renderer renderer in Head.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!renderer.enabled) continue;
+                    renderer.enabled = false;
+                    hidden.Add(renderer);
+                }
+            }
+
+            internal void ShowHead()
+            {
+                for (int i = 0; i < hidden.Count; i++)
+                    if (hidden[i] != null) hidden[i].enabled = true;
+                hidden.Clear();
+            }
 
             // kerbalExpressionSystem.Start, with nobody to drive the face afterwards: they sit still.
             internal void Pose()
@@ -240,7 +300,7 @@ namespace Parsek
         // InternalSeat.SpawnCrew and Kerbal.SetupKerbalModel, on a copy without the Kerbal script:
         // the real spawn (ProtoCrewMember.Spawn) would put the figure in the portrait gallery and
         // take the crew member's own figure away from the player's ship.
-        private Figure SeatKerbal(string name, Seat seat, bool viewer)
+        private Figure SeatKerbal(string name, Seat seat)
         {
             ProtoCrewMember crew = FindCrew(name);
             GameObject prefab = FigurePrefab(crew);
@@ -274,7 +334,7 @@ namespace Parsek
                 }
                 if (!seat.HelmetAllowed && kerbal.helmetTransform != null)
                     kerbal.helmetTransform.gameObject.SetActive(false);
-                if (viewer && kerbal.eyeTransform != null)
+                if (kerbal.eyeTransform != null)
                 {
                     // CameraManager.SetCameraIVA: the camera sits on the eyes, moved by the seat's offset.
                     Vector3 eyeOffset = seat.EyeOffset;
@@ -282,12 +342,9 @@ namespace Parsek
                         eyeOffset = eyeOffset * GameSettings.FEMALE_EYE_OFFSET_SCALE + new Vector3(
                             GameSettings.FEMALE_EYE_OFFSET_X, GameSettings.FEMALE_EYE_OFFSET_Y, GameSettings.FEMALE_EYE_OFFSET_Z);
                     kerbal.eyeTransform.localPosition += eyeOffset;
-                    viewerEye = kerbal.eyeTransform;
-                    // Kerbal.IVAEnable: nobody sees the inside of their own head.
-                    if (kerbal.headTransform != null)
-                        foreach (Renderer renderer in kerbal.headTransform.GetComponentsInChildren<Renderer>(true))
-                            renderer.enabled = false;
+                    figure.Eye = kerbal.eyeTransform;
                 }
+                figure.Head = kerbal.headTransform;
             }
             StripScripts(copy);
             SwitchOffCameras(copy);

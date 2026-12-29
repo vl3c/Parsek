@@ -29,6 +29,9 @@ namespace Parsek
         private WatchCameraMode handbackWatchMode;
         private bool handbackWatchModeOverride;
         private bool handbackWatchAutoModeHeld;
+        // The hull camera, cabin seat or kerbal's eyes chosen with V, null for the normal view.
+        private WatchMountedCamera carriedMountedCamera;
+        private float carriedMountedFov;
 
         // The measured check a few frames after a carry.
         private bool cameraCheckPending;
@@ -726,8 +729,12 @@ namespace Parsek
         private void CaptureHandbackCamera()
         {
             handbackCameraPending = false;
+            carriedMountedCamera = null;
             if (!followGhost || !host.IsWatchingGhost)
                 return;
+            // Only the watch that goes on by itself keeps the view; a ghost the player picked starts anew.
+            if (endReason == FarWatchEndReason.GhostNearShip)
+                carriedMountedCamera = host.ReadMountedCameraForFarWatch(out carriedMountedFov);
             FlightCamera cam = FlightCamera.fetch;
             if (cam == null)
                 return;
@@ -746,6 +753,7 @@ namespace Parsek
             if (handbackCameraPending || cameraCheckPending)
                 ParsekLog.Verbose(CameraTag, "far watch camera carry dropped: " + (why ?? "(none)"));
             handbackCameraPending = false;
+            carriedMountedCamera = null;
             cameraCheckPending = false;
             switchHorizonValid = false;
             takeoverViewHoldPending = false;
@@ -788,6 +796,19 @@ namespace Parsek
                 applied ? d : handbackCameraDistance, hp, hh, applied));
             if (applied)
                 ArmCameraCheck("hand-back", handbackCameraHorizonDir);
+        }
+
+        /// <summary>
+        /// After the watch started again on row <paramref name="idx"/> by itself (the hand-back's near
+        /// watch, or the far watch on the mission's next copy): the view the player had chosen with V (a
+        /// hull camera, a kerbal's eyes) goes on in it (7.8, 7.12).
+        /// </summary>
+        private void ResumeCarriedMountedCamera(int idx)
+        {
+            WatchMountedCamera camera = carriedMountedCamera;
+            carriedMountedCamera = null;
+            if (camera != null && host.IsWatchingGhost && host.WatchedRecordingIndex == idx)
+                host.ResumeMountedCameraForFarWatch(camera, carriedMountedFov);
         }
 
         private void ArmCameraCheck(string at, Vector3 horizonDir)

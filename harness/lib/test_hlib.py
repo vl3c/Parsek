@@ -4343,7 +4343,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # 2026-11-07: a sixth cell (wheel damage mesh swap), unflown while PC flights are paused.
         # 2026-12-20: a seventh (the jetpack puff burst on a same-frame start and stop), unflown.
         # 2026-12-28: an eighth (a lamp that loses its light module is recorded as off), flown green.
-        "H37-part-event-fidelity":   ("PartEventFidelity", 8, "FLIGHT"),
+        # 2026-12-29: a ninth (a strut whose far end leaves keeps its base), unflown.
+        "H37-part-event-fidelity":   ("PartEventFidelity", 9, "FLIGHT"),
         # PHASE-4 WAVE 1 (2026-08-29), thirteen lanes from the roster audit. They are
         # NOT a homogeneous block and the table should not be read as one: four boot
         # outside FLIGHT (two TRACKSTATION, two SPACECENTER), four inject the corpus,

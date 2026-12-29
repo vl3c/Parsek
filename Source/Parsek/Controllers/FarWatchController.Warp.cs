@@ -424,7 +424,9 @@ namespace Parsek
                 {
                     host.EnterNearWatch(idx);
                     ApplyHandbackCameraToResumedWatch(idx, postTeardownShip);
+                    ResumeCarriedMountedCamera(idx);
                 }
+                carriedMountedCamera = null;
             }
             else
             {
@@ -509,7 +511,10 @@ namespace Parsek
             postTeardownResumeId = resumeNearWatchRecordingId;
             // The hand-back's camera carry serves only a near watch that resumes on a ghost.
             if (resumeNearWatchRecordingId == null)
+            {
                 handbackCameraPending = false;
+                carriedMountedCamera = null;
+            }
             postTeardownSwitchTarget = pendingSwitchTarget;
             postTeardownSwitchReplay = pendingSwitchReplay;
             forcedReturnCause = FarWatchReturnCause.None;
