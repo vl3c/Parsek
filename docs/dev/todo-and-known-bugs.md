@@ -284,9 +284,10 @@ Flights recorded before it stay without cables. Needs the mod in a test install 
 
 - What was wrong, read from RealPlume's configs and SmokeScreen's public source: the ghost drew RealPlume's plumes since B9-SXT-VEN-PARTS, but without the settings only RealPlume uses: the cone the particles leave in, their spread along and across the plume, the push that differs along and across it, the colour, brightness and transparency multipliers, the spreading of one frame's particles, and SmokeScreen's own settings file, whose `atmDensityExp` changes how every curve reads the air.
 - Fix: `GhostSmokeScreenPlume` reads them and `GhostSmokeScreenEmitter` applies them, particle by particle only on plumes that need it. Nothing new is recorded, so old recordings show it too. Facts and gaps: compatibility notes, "RealPlume".
+- Second fix, from the flights: SmokeScreen thins all plumes above 1,000 particles and the replays were not thinned, so a replay's booster or Mammoth plume was denser than the real one. Replays now follow the player's own limit, counted apart from the real ships (`GhostSmokeScreenThinning`). The picture sweeps lift the limit for both sides, because a wave burns several engines at once.
 - Tooling: the sweep word `fx=plume-air` holds the rocket engines' burns in the air (`design-part-ghost-parity.md` E.5).
-- PP-86 flew once (`2026-12-29_0002`): the plumes match; its one red was a fault of the test, fixed (`autotest-status/2026-12-28-realplume.md`).
-- Owed: PP-86 again, the first flight of PP-87 (install `modded-realplume`), and PP-60 and PP-61 again, whose B9 plumes take the same code.
+- PP-86 (`2026-12-29_0002`) and PP-87 (`2026-12-29_0017`) flew once: the plumes match wherever the limit did not thin the real one; PP-86's one red was a fault of the test, fixed (`autotest-status/2026-12-28-realplume.md`).
+- Owed: PP-86 and PP-87 again (install `modded-realplume`), and PP-60 and PP-61 again, whose B9 plumes take the same code.
 
 ---
 

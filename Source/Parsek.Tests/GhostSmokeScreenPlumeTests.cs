@@ -324,6 +324,7 @@ namespace Parsek.Tests
         {
             public float atmDensityExp = 0.714f;
             public bool forceDecluster = true;
+            public int maximumActiveParticles = 1000;
         }
 
         [Fact]
@@ -332,17 +333,56 @@ namespace Parsek.Tests
             GhostSmokeScreenSettings missing = GhostSmokeScreenSettings.Read(null);
             Assert.Equal(1f, missing.densityExponent);
             Assert.False(missing.forceDecluster || missing.forceEmitOnUpdate);
+            Assert.Equal(8000, missing.particleLimit);
 
             // RealPlume's GlobalSettings.cfg.
             GhostSmokeScreenSettings read = GhostSmokeScreenSettings.Read(
-                Node("maximumActiveParticles = 8000", "atmDensityExp = 0.5128", "forceEmitOnUpdate = True"));
+                Node("maximumActiveParticles = 6000", "atmDensityExp = 0.5128", "forceEmitOnUpdate = True"));
             Assert.Equal(0.5128f, read.densityExponent, 1e-5f);
             Assert.True(read.forceEmitOnUpdate);
+            Assert.Equal(6000, read.particleLimit);
+            Assert.Equal(1, GhostSmokeScreenSettings.Read(Node("maximumActiveParticles = 0")).particleLimit);
 
             GhostSmokeScreenSettings live = GhostSmokeScreenSettings.ReadLive(new SettingsObject());
             Assert.Equal(0.714f, live.densityExponent, 1e-5f);
             Assert.True(live.forceDecluster);
             Assert.False(live.forceEmitOnUpdate);
+            Assert.Equal(1000, live.particleLimit);
+        }
+
+        [Theory]
+        [InlineData(1000, 1000, 0)]
+        [InlineData(1001, 1000, 500)]
+        [InlineData(1500, 1000, 2)]
+        [InlineData(1999, 1000, 1)]
+        [InlineData(2000, 1000, -2)]
+        [InlineData(3500, 1000, -3)]
+        public void Thinning_StepIsSmokeScreensOwn(int particles, int limit, int step)
+            => Assert.Equal(step, GhostSmokeScreenThinning.StepFor(particles, limit));
+
+        [Theory]
+        [InlineData(0, 0)]
+        [InlineData(4, 25)]
+        [InlineData(-4, 75)]
+        public void Thinning_RemovesEveryNth_OrKeepsEveryNth(int step, int removed)
+        {
+            int n = 0;
+            for (uint i = 1; i <= 100; i++)
+                if (GhostSmokeScreenThinning.Removes(step, i)) n++;
+            Assert.Equal(removed, n);
+        }
+
+        [Fact]
+        public void Thinning_CountsAllPlumesOfAFrame_AndActsInTheNext()
+        {
+            const int far = 1000000;
+            Assert.Equal(0, GhostSmokeScreenThinning.Count(far, 900, 1000));
+            Assert.Equal(0, GhostSmokeScreenThinning.Count(far, 1200, 1000));
+            Assert.Equal(-2, GhostSmokeScreenThinning.Count(far + 1, 100, 1000));
+            Assert.Equal(-2, GhostSmokeScreenThinning.Count(far + 1, 100, 1000));
+            Assert.Equal(0, GhostSmokeScreenThinning.Count(far + 2, 5000, 1000));
+            // Nothing was drawn in between, so the old count says nothing.
+            Assert.Equal(0, GhostSmokeScreenThinning.Count(far + 9, 100, 1000));
         }
 
         [Fact]

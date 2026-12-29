@@ -107,13 +107,17 @@ namespace Parsek
     {
         internal const string AssemblyName = "SmokeScreen";
         internal const string ConfigTypeName = "SmokeScreen.SmokeScreenConfig";
+        internal const string LimitField = "maximumActiveParticles";
         private const string NodeName = "SmokeScreen";
 
         internal float densityExponent;
         internal bool forceEmitOnUpdate;
         internal bool forceDecluster;
+        /// <summary>How many particles all plumes together may show before they are thinned.</summary>
+        internal int particleLimit;
 
-        internal static GhostSmokeScreenSettings Default => new GhostSmokeScreenSettings { densityExponent = 1f };
+        internal static GhostSmokeScreenSettings Default
+            => new GhostSmokeScreenSettings { densityExponent = 1f, particleLimit = 8000 };
 
         internal static GhostSmokeScreenSettings Read(ConfigNode node)
         {
@@ -121,6 +125,8 @@ namespace Parsek
             s.densityExponent = GhostSmokeScreenPlume.ReadFloat(node, "atmDensityExp", 1f);
             s.forceEmitOnUpdate = GhostSmokeScreenPlume.ReadBool(node, "forceEmitOnUpdate");
             s.forceDecluster = GhostSmokeScreenPlume.ReadBool(node, "forceDecluster");
+            s.particleLimit = Math.Max(1,
+                (int)GhostSmokeScreenPlume.ReadFloat(node, LimitField, Default.particleLimit));
             return s;
         }
 
@@ -131,8 +137,14 @@ namespace Parsek
             if (Field(config, "atmDensityExp") is float exponent) s.densityExponent = exponent;
             if (Field(config, "forceEmitOnUpdate") is bool late) s.forceEmitOnUpdate = late;
             if (Field(config, "forceDecluster") is bool decluster) s.forceDecluster = decluster;
+            if (Field(config, LimitField) is int limit) s.particleLimit = Math.Max(1, limit);
             return s;
         }
+
+        /// <summary>The mod's own settings object, or null.</summary>
+        internal static object LiveConfig()
+            => LoadedMods.Find(AssemblyName)?.assembly.GetType(ConfigTypeName)
+                ?.GetField("Instance", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
 
         private static object Field(object config, string name)
             => config.GetType().GetField(name, BindingFlags.Public | BindingFlags.Instance)?.GetValue(config);
@@ -146,8 +158,7 @@ namespace Parsek
         {
             try
             {
-                object live = LoadedMods.Find(AssemblyName)?.assembly.GetType(ConfigTypeName)
-                    ?.GetField("Instance", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+                object live = LiveConfig();
                 if (live != null) return ReadLive(live);
                 ConfigNode[] nodes = GameDatabase.Instance != null
                     ? GameDatabase.Instance.GetConfigNodes(NodeName) : null;
@@ -160,6 +171,51 @@ namespace Parsek
                 return Default;
             }
         }
+    }
+
+    /// <summary>
+    /// SmokeScreen's limit on the particles of all plumes together (<c>SmokeScreenConfig.UpdateParticlesCount</c>
+    /// and the cull in <c>PersistentKSPShurikenEmitter</c>, 2.9.1.0), counted over the replays alone:
+    /// a replay never thins a real plume, and is drawn as thin as the real ship was.
+    /// </summary>
+    internal static class GhostSmokeScreenThinning
+    {
+        /// <summary>A plume of this many particles or fewer is never thinned (<c>decimateFloor</c>).</summary>
+        internal const int Floor = 30;
+
+        private static int lastFrame;
+        private static int counted;
+        private static int step;
+        private static uint counter;
+
+        /// <summary>
+        /// Adds one plume's particles to the frame's count and returns the frame's step, which comes
+        /// from the count of the frame before. See <see cref="StepFor"/>.
+        /// </summary>
+        internal static int Count(int frame, int particles, int limit)
+        {
+            if (frame != lastFrame)
+            {
+                step = frame == lastFrame + 1 ? StepFor(counted, limit) : 0;
+                counted = 0;
+                lastFrame = frame;
+            }
+            counted += particles;
+            return step;
+        }
+
+        /// <summary>0 thins nothing, n removes every n-th particle, -n keeps only every n-th.</summary>
+        internal static int StepFor(int particles, int limit)
+        {
+            int over = particles - limit;
+            if (over <= 0) return 0;
+            return over < limit ? particles / (over + 1) : -particles / limit;
+        }
+
+        internal static bool RemovesNext(int step) => Removes(step, ++counter);
+
+        internal static bool Removes(int step, uint index)
+            => step > 0 ? index % step == 0 : step < 0 && index % -step != 0;
     }
 
     /// <summary>The multipliers SmokeScreen puts on a particle's colour.</summary>

@@ -2464,6 +2464,12 @@ Engines (orbit, the PP-1 host `eva2-lko-crewed`):
   one Info line each way. In `ModuleEngines` the cheat sets the fuel fraction to 1 before
   `RequestPropellant` is reached, so a lone engine with no tank (and the ion engine's charge)
   burns. Global, but the host fires nothing.
+- SmokeScreen's particle limit: lifted to 1,000,000 for the step (`PartParitySmokeScreenLimit`),
+  restored in `StepContext.Cleanup`, one Info line each way. SmokeScreen thins every plume above
+  1,000 particles over all craft, and a wave burns several engines at once, so real plumes were
+  photographed thinner than one ship in play shows them. Ghosts built meanwhile read the lifted
+  value. The mod saves changed settings to its folder; the write is marked as saved, so the test
+  value stays out of it. The limit itself is checked by `PlumesAreThinnedOverTheLimit`.
 - Engines that need the player first (`PartParityFxEngineCharge`, nine of Far Future
   Technologies): its two engine modules shut the engine down in the tick it ignites unless the
   capacitor is full (`ModuleChargeableEngine`) or the reactor runs (`ModuleFusionEngine`). The

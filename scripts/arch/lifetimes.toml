@@ -796,6 +796,11 @@ default = "scoped"
 reason = "the EvaMove seam verb's input drive (automation only, Prepare-gated): armed by one EvaMove step's applier, disarmed by its completion, its reset and the addon's two-phase clear"
 
 [[type]]
+name = "Parsek.GhostSmokeScreenThinning"
+default = "process"
+reason = "the particle count of the replays' SmokeScreen plumes, keyed by Unity's frame number: a count from any but the frame before is ignored"
+
+[[type]]
 name = "Parsek.TestCommands.CycleKeyInputPatch"
 default = "scoped"
 reason = "the CycleVessel key press (automation only, Prepare-gated): armed and disarmed inside one CycleVessel key=true call, in its finally"

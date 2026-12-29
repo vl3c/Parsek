@@ -26,7 +26,7 @@ namespace Parsek
         private float minEmission, maxEmission, minEnergy, maxEnergy, minSize, maxSize, shape1D;
         private Vector2 shape2D;
         private Vector3 shape3D, localVelocity, worldVelocity, force;
-        private GhostSmokeScreenSettings settings;
+        internal GhostSmokeScreenSettings settings;
         private GhostSmokeScreenState now;
         /// <summary>The end of the model's own size over life; 1 when it keeps its size.</summary>
         private float modelSizeEnd = 1f;
@@ -172,7 +172,10 @@ namespace Parsek
                 // A full system takes no more.
                 fresh = system.particleCount - before;
             }
-            if (NeedsParticlePass(fresh, spread)) UpdateParticles(dt, fresh, spread);
+            int particles = system.particleCount;
+            int thin = GhostSmokeScreenThinning.Count(Time.frameCount, particles, settings.particleLimit);
+            if (particles <= GhostSmokeScreenThinning.Floor) thin = 0;
+            if (thin != 0 || NeedsParticlePass(fresh, spread)) UpdateParticles(dt, fresh, spread, thin);
         }
 
         private bool NeedsParticlePass(int fresh, bool spread)
@@ -265,7 +268,7 @@ namespace Parsek
         /// it: the terms read each particle's age in seconds, the plume's mean size and the multipliers
         /// of the moment, and particles of one plume live unequally long.
         /// </summary>
-        private void UpdateParticles(float dt, int fresh, bool spread)
+        private void UpdateParticles(float dt, int fresh, bool spread, int thin)
         {
             int count = system.particleCount;
             if (count == 0) return;
@@ -278,6 +281,12 @@ namespace Parsek
             for (int i = 0; i < count; i++)
             {
                 ParticleSystem.Particle p = buffer[i];
+                if (thin != 0 && GhostSmokeScreenThinning.RemovesNext(thin))
+                {
+                    p.remainingLifetime = 0f;
+                    buffer[i] = p;
+                    continue;
+                }
                 if (spread && i >= firstFresh)
                     p.remainingLifetime -= GhostSmokeScreenPlume.DeclusterLifeLoss(i - firstFresh, fresh, dt);
                 float life = p.startLifetime;
@@ -296,6 +305,8 @@ namespace Parsek
         }
 
         internal bool RecoloursEachParticle => colours != null;
+
+        internal int ParticleCount => system.particleCount;
 
         /// <summary>
         /// For the in-game test: the first living particle whose alpha the model's tinted keys cannot
