@@ -16,6 +16,10 @@ Second flight 2026-12-28 on d0352839 (run `2026-12-28_2159_PP-131-bonvoyage-driv
 PASS at the first attempt, 281 s. The order came back with the loaded save; the drive was logged from
 UT 410 to 1216 (3037 m, 7 points) and recorded as a piece of the rover's own mission; the replay cell passed.
 
+Changed 2026-12-29, re-flight owed: the drive's recording now reaches from the last visit to the next,
+so the replay cell also looks at five moments between the end of the drive and the visit (about 3790 s)
+and requires that the rover is drawn there and stands still. The first two flights did not look at that time.
+
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
 | PP-131-bonvoyage-drive-while-away | operator by the calibration discipline (modded-background) | PASS in its second flight (above). A rover put back after a rewind with a drive order drives on at once; its drive of about 3 km is logged in flight and from the Space Center; the commit of the next visit records it; the replay rolls over the ground nose first and ends where the rover stands | D9 rewind-to-launch, fast-forward; D14 kerbin, sandbox, scene-flight, scene-ksc, warp-rails |
