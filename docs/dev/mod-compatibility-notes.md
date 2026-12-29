@@ -621,6 +621,29 @@ Known gaps. A neighbour attached with EVA construction during a recording grows 
 
 **Status:** xUnit-proven (`PlanetaryBasePartTests`, both recorders over stand-in modules). In-game cells `PlanetaryBaseParts` (6, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-29, run `2026-12-22_2150`), and PP-28 (run `2026-12-22_2154`) finds no difference on the 68 stowed parts. The flexible corridor, which loads only with KAS, was not tested.
 
+## Feline Utility Rovers - switches, lamps, rotors and the bay docking port
+Todo FELINE-ROVER-PARTS, read 2026-12-28 from the source and the decompiled 1.3.6 release, which agree. Nothing of the mod is committed here (CC-BY-NC). Pin: `harness/provision/pins.toml`.
+
+| Module (assembly `KerbetrotterTools`) | Recorded as | On the ghost |
+| --- | --- | --- |
+| `ModuleKerbetrotterMeshToggle` (covers, plaques) | `transformsVisible`: ModulePoseSet 0 or 1 | the listed objects shown or hidden together |
+| `ModuleKerbetrotterMeshSwitch` (bay mounts, canister and leg bases), `ModuleKerbetrotterMultiLight` (the lamp looks of bumper, front, rear tank, drill and airlock) | `numModel`: ModulePoseSet with the number | only the chosen one of the listed objects |
+| `ModuleKerbetrotterResourceSwitch` with `ModuleKerbetrotterTextureShift` (tank and freight labels) | `selectedSetupID`: ModulePoseSet with a number made of its text (`ModPoseRow.TextCode`) | the label's texture at the config's offset for these contents |
+| `ModuleKerbetrotterDockingAdjustment` (the bay docking port's height) | `dockPosition`: ModulePoseSet with the height | the `animationName` clip at that height, at the module's rate; at `defaultposition` until the port is first taken out, and again after it was folded and taken out once more, until a new height is set (the module forgets the old one) |
+| `ModuleKerbetrotterEngineAnimation` (hover rotors, boat propeller) | nothing beside the engine | turns at the engine's recorded power, with the module's run-up time |
+| `ModuleKerbetrotterLight` (headlights, bay lamps; a `ModuleColorChanger`) | `animState`: LightOn / LightOff with the lamp's number (`ModPartLamps`) | its own surfaces glow, and the lights under `lightTransforms` shine at the model's strength |
+| `ModuleColorChanger` on `Lynx.RearAirlock` (windows and tail lamps) | the same, for this part alone | the same; its lights are those of the chosen lamp look |
+| `ModuleKerbetrotterMeshHide`, `ModuleKerbetrotterEditorMesh` | nothing | the objects are left out (`GhostMeshSwitches`) |
+
+- All the switches can be changed in flight by an engineer on EVA beside the part. Such a change counts as something the player did, by the existing rule for every change to a part's shape (`SwitchSegmentNoOpClassifier`).
+- The rotor module's `speedCurve` and `rotationAxis` are private fields. Unity does not copy them from the part's prefab to the part in flight, so the real rotor goes straight with the throttle, about its own Z. An in-game cell checks that on a real engine.
+- Known gaps: a rotor that idles at zero power stands still, because the recorder takes an engine without thrust for a stopped one; the hover engines do not tilt with the steering; the hitch and the bellowed joint stay straight (todo FELINE-ROVER-HITCH).
+- Lamps: a part's first colour changer stays the lamp 0 of every older recording; each further one has a number of its own, so the headlights no longer light the cabin. The lamp looks (`ModuleKerbetrotterMultiLight`) take their brightness from the part's first colour changer in the Light action group. The real lamps take 1.25 s to light up; on a replay they switch at once, as all cabin lights do. Older recordings have no events of a numbered lamp, so it stays as it was at the start.
+- The ramp bay's two lamps share no surface: in the game the bay lamp lights `Lamp` alone and the tail lamps all the rest (log lines `FelineRoverParts lamp`, PP-125 `2026-12-28_2301`).
+- No outside look, or the look of stock modules: the intake, converter and harvester switches, the engine control and the nuclear storage.
+
+**Status:** xUnit-proven (`FelineRoverTests`, both recorders over stand-in modules). In-game cells `FelineRoverParts` (6, FLIGHT) pass, with every lamp's glow and light equal to the real one (PP-125 `2026-12-28_2355`). PP-124 (`2026-12-28_2258`) finds the same picture on 60 of 63 parts; the other three are the hover engine's round motor housing, half a turn round, and two wheels that hang lower in free fall. PP-125 finds 29 of 33 states alike; the other four are that housing three times and a skid that hangs lower.
+
 ## Spaceplane and rocket part packs (Bluedog, Tantares, SpaceY, Tundra, Mk2 / Mk3 Expansion, Mark IV, OPT, Airplane Plus) with Firespitter and Interstellar Fuel Switch
 Todo PART-PACK-SUPPORT, read 2026-12-23 from the packs' configs and the decompiled DLLs. Most parts use stock modules and B9PartSwitch and replay as those do; Mk2 and Mk3 Expansion have nothing else that shows. Nothing of the packs is committed here. Versions and archives: `harness/provision/pins.toml`.
 
