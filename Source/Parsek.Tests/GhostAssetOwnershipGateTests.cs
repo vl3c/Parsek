@@ -45,6 +45,8 @@ namespace Parsek.Tests
             { "Parsek.KasLinkVisual::TubeMaterial new Material x1", "destroyed by KasLinkVisual.Destroy with the link" },
             { "Parsek.KspTethersLook::Plain new Material x2", "one plain look for all cables, destroyed by KspTethersLook.Destroy" },
             { "Parsek.GhostVisualBuilder::GetPaintedPanelMaterial new Material x1", "fairingPanelMaterialCache, shared per look" },
+            { "Parsek.GhostPaintStore::SharedCopy new Material x1", "GhostPaintStore.copies, shared per material and look" },
+            { "Parsek.TechnicolorPaint::NewPanelMaterial new Material x1", "fairingPanelMaterialCache, shared per look" },
             { "Parsek.MapMarkerRenderer::EnsureResources new Texture2D x1", "not a ghost's: one map icon" },
             { "Parsek.ParsekUI::CreateRuleLineStyle new Texture2D x1", "not a ghost's: a window style" },
             { "Parsek.ParsekUI::MakeOpaqueCopy new Texture2D x1", "not a ghost's: a window style" },
