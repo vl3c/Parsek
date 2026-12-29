@@ -96,8 +96,8 @@ Not released yet.
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
-- **Light mods shine on replays:** Aviation Lights flash as they did, Surface Mounted Lights switch
-  as they did, and Engine Lighting Relit's engines light their surroundings. (MOD-LIGHTS-ON-REPLAYS)
+- **Light mods shine on replays:** Aviation Lights flash in the colour you chose, Surface Mounted
+  Lights switch as they did, and Engine Lighting Relit's engines light up. (MOD-LIGHTS-ON-REPLAYS)
 - **Orbit decay mods leave replays on the map alone,** such as Space Weather and Atmospheric Orbital
   Decay. They lowered or removed them. (ORBIT-DECAY-MODS-MOVE-REPLAYS)
 - **A kerbal a crew mod takes out of a ship is free to fly again,** not counted as lost, for example
