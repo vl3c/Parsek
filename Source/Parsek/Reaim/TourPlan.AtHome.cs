@@ -95,7 +95,7 @@ namespace Parsek.Reaim
                     long whole = (long)Math.Floor((part.Value - part.Key) / laps.PeriodSeconds);
                     double end = part.Key + whole * laps.PeriodSeconds;
                     int on = segments.FindIndex(s => part.Key >= s.startUT && part.Key < s.endUT);
-                    if (whole < 2 || on < 0 || EndsRoundIt(segments, laps.BodyName, part.Value, groundTouches, stations) || DockedWith(stations, part.Key, part.Value) != null || !alone(part.Key, end, true)
+                    if (whole < 2 || on < 0 || EndsRoundIt(segments, laps.BodyName, part.Value, groundTouches, stations) || DockedWith(stations, part.Key, part.Value, out _) != null || !alone(part.Key, end, true)
                         // A burn into another plane may come among laps that are as long before it as after it.
                         || segments.Exists(s => s.endUT > part.Key && s.startUT < end && !LowOrbitWait.IsLevel(s))
                         || !TryCircleAt(segments, part.Key, bodies.Find(laps.BodyName).Mu, out OrbitSegment circle))

@@ -30,6 +30,65 @@ namespace Parsek.Tests.LoopRules
             ParsekLog.ResetTestOverrides();
         }
 
+        // Every station the flight meets is pushed once its recordings are over.
+        private LoopFlight Pushed(string name, bool route, double metersPerSecond, bool across)
+        {
+            LoopFlight f = ForgedFlights.Play(world, name, route);
+            Assert.True(f.Refusal == null, f.Refusal);
+            foreach (uint pid in world.StationPids.ToList())
+            {
+                if (world.StationOnSurface(pid))
+                    continue;
+                OrbitSegment o = world.StationOrbit(pid);
+                double most = Math.Min(metersPerSecond, metersPerSecond / 5.0 * 0.05 * Math.Sqrt(world[o.bodyName].gravParameter / o.semiMajorAxis));
+                world.BurnStation(pid, f.NowUT, across ? 0.0 : most, 0.0, across ? most : 0.0);
+            }
+            LoopFlight.ForgetBuilds();
+            f.Rebuild();
+            return f;
+        }
+
+        // The whole rule for the player: it goes on, docks with the real station and leaves from it, and nothing jumps.
+        [Theory]
+        [InlineData("kerbin-station-ground-station", false)]
+        [InlineData("kerbin-three-stations", true)]
+        [InlineData("mun-station-ground-station", false)]
+        [InlineData("mun-station-ground-station", true)]
+        [InlineData("kerbin-ground-ike-station", false)]
+        [InlineData("kerbin-ground-ike-station", true)]
+        [InlineData("kerbin-ground-duna-station-base", true)]
+        [InlineData("kerbin-duna-station-and-back", false)]
+        public void APushOf5MetersPerSecond_StopsNothingAndIsFollowed(string name, bool route)
+        {
+            LoopFlight f = Pushed(name, route, 5.0, across: false);
+            Assert.False(route && RouteStationOrbitGate.TryGetHold(f.Route, out _, out _, out _), name);
+            AuditResult a = RuleAudit.Run(f, 2);
+            output.WriteLine(a.Table());
+            Assert.Equal(2, a.Launches.Count);
+            Assert.InRange(a.Worst(LoopEventKind.Dock), 0.0, 5.0);
+            Assert.InRange(a.Worst(LoopEventKind.Undock), 0.0, 5.0);
+            Assert.InRange(a.WorstJump, 0.0, 5.0);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void APushSideways_IsFollowedToo(bool route)
+        {
+            LoopFlight f = Pushed("mun-station-ground-station", route, 5.0, across: true);
+            AuditResult a = RuleAudit.Run(f, 2);
+            Assert.Equal(2, a.Launches.Count);
+            Assert.InRange(a.Worst(LoopEventKind.Dock), 0.0, 5.0);
+            Assert.InRange(a.WorstJump, 0.0, 5.0);
+        }
+
+        [Fact]
+        public void APushOfTwiceThat_HoldsARoute()
+        {
+            LoopFlight f = Pushed("mun-station-ground-station", true, 10.0, across: false);
+            Assert.True(RouteStationOrbitGate.TryGetHold(f.Route, out _, out _, out _));
+        }
+
         [Fact]
         public void Scan()
         {
