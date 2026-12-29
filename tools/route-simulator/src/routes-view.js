@@ -1805,7 +1805,7 @@ function limits() {
   E("sysn").textContent =
     `A low orbit round Kerbin is ${nf(GROW, 2)} times as fast here as in stock, and the speed limits of the rules grow with it: aiming a path may cost ${nf(AIM())} m/s (stock 100), ` +
     `a burn between planets is kept from ${nf(kept)} m/s on (stock 700), and the speeds of a clean launch may differ by ${nf(clean)} m/s (stock 1,000). ` +
-    "Today's game still has the stock numbers. " +
+    "Today's game has the same. " +
     `All times on this page are in days of 6 hours and years of 426 days, as in stock. Kerbin's own day is ${+(day / 3600).toFixed(1)} hours here, and its year ${nf(O.Kerbin.T / day)} of those days` +
     (SYS == "jnsq" ? ": the clock of the game counts in them (Kronometer, which JNSQ sets up), so it shows half as many days." : ".");
 }

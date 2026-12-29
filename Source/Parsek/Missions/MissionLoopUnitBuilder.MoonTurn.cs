@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Parsek.Reaim;
 
 namespace Parsek
 {
@@ -61,11 +62,11 @@ namespace Parsek
                     return null;
                 stops = null;
             }
-            MoonTurn turned = TurnToMoon(trip, pieces, bodyInfo, out refusal, out reason, stops, keepsEarlyBurn: request.Settings.KeepsEarlyBurns);
+            MoonTurn turned = TurnToMoon(trip, pieces, bodyInfo, out refusal, out reason, stops, keepsEarlyBurn: request.Settings.KeepsEarlyBurns, limits: request.Limits);
             if (turned == null && stops?.Count > 0 && !needsStations)
             {
                 stops = null;
-                turned = TurnToMoon(trip, pieces, bodyInfo, out refusal, out reason);
+                turned = TurnToMoon(trip, pieces, bodyInfo, out refusal, out reason, limits: request.Limits);
             }
             if (stops == null)
                 next = default;
@@ -219,7 +220,7 @@ namespace Parsek
             in MoonTrip trip, List<MoonTrip.Piece> pieces, IBodyInfo bodyInfo, out string refusal, out string reason,
             IReadOnlyList<MoonTour.StationStop> stops = null, MoonBends.Ways? aimedWays = null,
             Func<double, double, TrajectoryMath.AxisTurn?> tilt = null, Func<MoonTurn, StationOverhead> homeStation = null, string endsAt = null,
-            bool keepsEarlyBurn = false)
+            bool keepsEarlyBurn = false, SpeedLimits limits = default)
         {
             var orbits = (IMoonOrbitSource)bodyInfo;
             var geometry = (IStationGeometrySource)bodyInfo;
@@ -238,7 +239,7 @@ namespace Parsek
                     reason = "the flight visits planets, not moons of one planet";
                     return null;
                 }
-                MoonTour moons = MoonTour.TryRead(trip, orbits, geometry, bodyInfo, out reason);
+                MoonTour moons = MoonTour.TryRead(trip, orbits, geometry, bodyInfo, out reason, limits);
                 if (moons != null && stops != null && !moons.TryTimeTo(stops, out reason))
                 {
                     refusal = LaunchRefusals.StationOutOfReach;
@@ -268,12 +269,12 @@ namespace Parsek
                 MoonTurn aimed = MoonTurn.TryBuildAimed(
                     trip, pieces, moonOrbit, planet.Value,
                     moon?.GravParameter ?? double.NaN, moonSpin, moonReach, out string notAimed, aimedWays ?? default,
-                    moon ?? default, tilt, homeStation);
+                    moon ?? default, tilt, homeStation, limits);
                 turned = aimed ?? turned;
                 for (int with = 0; with < 2 && turned == null && keepsEarlyBurn && !aimedWays.HasValue; with++)
                     turned = MoonTurn.TryBuildAimed(
                         trip, pieces, moonOrbit, planet.Value, moon?.GravParameter ?? double.NaN, moonSpin, moonReach, out _,
-                        new MoonBends.Ways { KeepsEarlyBurn = true, TakesRiders = with == 1 }, moon ?? default);
+                        new MoonBends.Ways { KeepsEarlyBurn = true, TakesRiders = with == 1 }, moon ?? default, limits: limits);
                 reason = turned != null ? null : reason != null ? reason + "; " + notAimed : notAimed;
             }
             if (turned != null)
@@ -358,7 +359,7 @@ namespace Parsek
                     buildUT = clock.NowUT;
                     chain = StationLaunchCommitment.LoopChain(
                         request.Extraction.UT0, mission.LoopAnchorUT,
-                        request.Settings.StartsOver ? mission.LoopTrueWindowsFromUT : double.NaN);
+                        request.Settings.StartsOver ? mission.LoopTrueWindowsFromUT : double.NaN, ChainOf(request.Settings));
                     pins = StationLaunchCommitment.For(mission.Id, spacing, chain: chain);
                 }
                 if (StationLadder.TryBuildMoonSchedule(
@@ -370,7 +371,8 @@ namespace Parsek
                             ? StationRole.Return : StationRole.Next,
                         isLoop: request.Settings.CountsFromItsAnchor))
                 {
-                    if (request.Settings.AnnouncesLaunches && !double.IsNaN(buildUT)
+                    // The clock of 1.0.6 is tried beside the loop's own and has a chain of its own: what it says there is nobody else's.
+                    if ((request.Settings.AnnouncesLaunches || (chain != null && request.Settings.FollowsTimingOf106)) && !double.IsNaN(buildUT)
                         && (!chainGoesOn || double.IsNaN(mission.LoopTrueWindowsFromUT)))
                         StationLaunchCommitment.Publish(mission.Id, spacing, sched.ResolvedStationLaunches, chain: chain);
                     launch.LaterDockLock = next;

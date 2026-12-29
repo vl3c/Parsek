@@ -147,11 +147,12 @@ namespace Parsek
         /// <summary>Names a loop's chain of launches by what its flights are counted from: the start of the
         /// recorded run, when the loop was switched on and, for the chain that takes over from an earlier clock, when
         /// it does; not a number for the other one, which such a loop builds too on every rebuild. A loop has no saved
-        /// base, so launches kept as they left are only its own while all are the same. Never the earliest launch
+        /// base, so launches kept as they left are only its own while all are the same. <paramref name="earlierClock"/> names the clock
+        /// of an earlier release, built beside today's: its launches are not today's. Never the earliest launch
         /// itself: the earlier clock's last run ends where the station is now.</summary>
-        internal static string LoopChain(double recordedStartUT, double switchedOnUT, double takesOverAtUT)
+        internal static string LoopChain(double recordedStartUT, double switchedOnUT, double takesOverAtUT, string earlierClock = null)
             => recordedStartUT.ToString("R", CultureInfo.InvariantCulture) + "|" + switchedOnUT.ToString("R", CultureInfo.InvariantCulture)
-                + "|" + takesOverAtUT.ToString("R", CultureInfo.InvariantCulture);
+                + "|" + takesOverAtUT.ToString("R", CultureInfo.InvariantCulture) + (earlierClock == null ? "" : "|" + earlierClock);
 
         // A mission id holds no line break.
         private static string KeyOf(string missionId, string chain)

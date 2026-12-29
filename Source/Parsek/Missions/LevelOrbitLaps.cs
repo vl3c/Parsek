@@ -45,7 +45,7 @@ namespace Parsek
         internal static DestinationLoiterTrim.LevelOrbit? Read(
             IReadOnlyList<ReaimLoiterCompressor.LoiterRun> runs, string planet, double arrivalUT, double surfaceUT,
             IReadOnlyList<Recording> committed, IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
-            IBodyInfo bodies, bool overTheGround)
+            IBodyInfo bodies, bool overTheGround, in SpeedLimits speeds)
         {
             if (!DestinationLoiterTrim.TrySelectDestinationRun(runs, planet, arrivalUT, surfaceUT, out ReaimLoiterCompressor.LoiterRun run))
                 return null;
@@ -60,7 +60,7 @@ namespace Parsek
                 bool known = bodies is IBodyOrbitLimitsSource source && source.TryGetOrbitLimits(planet, out limits);
                 Found? found = CutOverTheGround(
                     orbits, run.StartUT, run.EndUT, bodies.RotationPeriod(planet), bodies.GravParameter(planet),
-                    known && limits.HasAtmosphere ? limits.Radius + limits.AtmosphereDepth : 0.0);
+                    known && limits.HasAtmosphere ? limits.Radius + limits.AtmosphereDepth : 0.0, speeds.Aiming);
                 level.CutOverTheGround = found?.Cut;
                 level.CoastAfterIt = found?.Coast;
             }
@@ -93,11 +93,11 @@ namespace Parsek
         /// The longest cut between <paramref name="fromUT"/> and <paramref name="untilUT"/> with the ship over one place of the
         /// ground at both ends, with the coast that closes what is still between them; null when there is none, or when the ship
         /// all but stands over the ground. <paramref name="orbits"/> are what it flies there, in time order, and above
-        /// <paramref name="airRadius"/>. Pure.
+        /// <paramref name="airRadius"/>; the coast may cost <paramref name="mostMetersPerSecond"/>. Pure.
         /// </summary>
         internal static Found? CutOverTheGround(
             IReadOnlyList<OrbitSegment> orbits, double fromUT, double untilUT, double daySeconds, double gravParameter,
-            double airRadius = 0.0)
+            double airRadius, double mostMetersPerSecond)
         {
             var flown = new List<TwoBodyOrbit>();
             foreach (OrbitSegment o in orbits)
@@ -166,11 +166,11 @@ namespace Parsek
                 double turned = ground * cut.LengthSeconds;
                 p = Turn(p, turned);
                 v = Turn(v, turned);
-                if (!ShipCoast.TryAim(p, v, start, to, end, gravParameter, out TwoBodyOrbit coast))
+                if (!ShipCoast.TryAim(p, v, start, to, end, gravParameter, mostMetersPerSecond, out TwoBodyOrbit coast))
                     return null;
                 coast.GetStateAtUT(start, out _, out Vector3d leaves);
                 coast.GetStateAtUT(end, out _, out Vector3d arrives);
-                if (!((leaves - v).magnitude + (arrives - after).magnitude <= ShipCoast.MaxCostMetersPerSecond))
+                if (!((leaves - v).magnitude + (arrives - after).magnitude <= mostMetersPerSecond))
                     return null;
                 double lowest = double.PositiveInfinity, low = double.PositiveInfinity;
                 for (int i = 0; i <= CoastSamples; i++)

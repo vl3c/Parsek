@@ -190,7 +190,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # compiler and BonVoyage, the host of the lanes PP-130 and PP-131 (todos
 # BACKGROUND-RESOURCE-PROCESSING, BONVOYAGE-DRIVES-NOT-RECORDED).
 # modded-rescale is stock-minimal plus Sigma Dimensions (with Kopernicus) and the stock planets 2.5
-# times larger, the host of the lanes PP-135 and PP-136 (todo RESCALED-SYSTEMS-SUPPORT).
+# times larger, the host of the lanes PP-135 to PP-138 (todo RESCALED-SYSTEMS-SUPPORT).
 # modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
 # modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-3 (todo

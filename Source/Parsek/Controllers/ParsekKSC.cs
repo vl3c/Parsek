@@ -3502,19 +3502,13 @@ namespace Parsek
                     // placed-part cluster): those positions are the recorded layout. An
                     // EVA kerbal or placed part is also not pushed off its spot by a vessel
                     // of an earlier committed tree (the capsule it came from) that already
-                    // stood there when it was recorded and has not moved since.
+                    // stood there when it was recorded and has not moved since, and a ship
+                    // stays on the ship it stood on unless another one is in the way.
                     LandedFootprint footprint = VesselSpawner.ResolveSpawnFootprint(
                         rec, spawnSnapshot, lastPt, spawnLat, spawnLon);
-                    var existingLanded = VesselSpawner.GatherExistingLandedVesselPositions(
-                        body, 0u, rec, spawnLat, spawnLon,
-                        SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters, spawnFootprint: footprint);
-                    var deOverlap = SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(
-                        spawnLat,
-                        spawnLon,
-                        existingLanded,
-                        SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters,
-                        body.Radius,
-                        footprint);
+                    var deOverlap = VesselSpawner.DeOverlapLandedSpawn(
+                        body, rec, spawnLat, spawnLon, spawnAlt, footprint,
+                        includeLoadedVessels: true, existingCount: out int existingLanded);
                     if (deOverlap.Nudged)
                     {
                         // The ground at the new spot is higher or lower: a Landed ship moves
@@ -3527,7 +3521,7 @@ namespace Parsek
                         ParsekLog.Info("KSCSpawn",
                             $"De-overlap for #{recIdx} \"{rec.VesselName}\": " +
                             $"nudged {deOverlap.NudgeMeters.ToString("F1", CultureInfo.InvariantCulture)}m " +
-                            $"(existing landed={existingLanded.Count}, " +
+                            $"(existing landed={existingLanded}, " +
                             $"nearest now={deOverlap.NearestBlockerMeters.ToString("F1", CultureInfo.InvariantCulture)}m, " +
                             $"min={SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters.ToString("F0", CultureInfo.InvariantCulture)}m" +
                             (deOverlap.NudgedForSize ? ", ships' size" : "") +
@@ -3543,7 +3537,7 @@ namespace Parsek
                     {
                         ParsekLog.Verbose("KSCSpawn",
                             $"De-overlap for #{recIdx} \"{rec.VesselName}\": clear " +
-                            $"(existing landed={existingLanded.Count}, " +
+                            $"(existing landed={existingLanded}, " +
                             $"nearest={deOverlap.NearestBlockerMeters.ToString("F1", CultureInfo.InvariantCulture)}m >= " +
                             $"min={SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters.ToString("F0", CultureInfo.InvariantCulture)}m)");
                     }

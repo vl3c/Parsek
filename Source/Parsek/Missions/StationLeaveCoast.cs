@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Parsek.Reaim;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
@@ -45,6 +46,7 @@ namespace Parsek
             /// <summary>The station now and as the recording had it, at recorded times.</summary>
             internal TwoBodyOrbit Now, Then;
             internal double OffsetSeconds;
+            internal SpeedLimits Limits;
         }
 
         // One aimed coast, of the recorded path.
@@ -178,7 +180,7 @@ namespace Parsek
                         p1 += Shift(ask, end);
                         v1 += ShiftRate(ask, end);
                     }
-                    if (!ShipCoast.TryAim(p0, v0, start, p1, end, mu, out orbit))
+                    if (!ShipCoast.TryAim(p0, v0, start, p1, end, mu, ask.Limits.Aiming, out orbit))
                         return false;
                     orbit.GetStateAtUT(start, out _, out Vector3d from);
                     orbit.GetStateAtUT(end, out _, out Vector3d to);
@@ -186,7 +188,7 @@ namespace Parsek
                 }
                 // One that flies on goes round as often as it likes.
                 double seen = i == last && free && orbit.IsElliptic ? Math.Max(end, start + orbit.Period) : end;
-                if (!(costs <= StationApproachCoast.MaxCostMetersPerSecond)
+                if (!(costs <= ask.Limits.Aiming)
                     || !StationApproachCoast.StaysUp(coast.First, orbit, start, seen, ask.LowestRadius))
                     return false;
                 legs.Add(new LeaveLeg { StartUT = start, EndUT = end, Orbit = orbit });
