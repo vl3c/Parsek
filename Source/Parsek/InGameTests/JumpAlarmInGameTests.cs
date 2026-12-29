@@ -17,8 +17,8 @@ namespace Parsek.InGameTests
     /// <list type="bullet">
     /// <item><c>JumpAlarmOrbit</c> (lane H81, <c>eva2-lko-crewed</c> + <c>spawn-room</c>).</item>
     /// <item><c>JumpAlarmLanded</c> (lane H82, <c>gloops-airshow</c> + <c>spawn-control-target</c>).</item>
-    /// <item><c>JumpAlarmSpaceCenter</c>, then <c>JumpAlarmTrackingStation</c> (lane H83,
-    /// <c>eva2-lko-crewed</c> + <c>leaves-departure</c>).</item>
+    /// <item><c>JumpAlarmTrackingStation</c> (lane H83) and <c>JumpAlarmSpaceCenter</c> (lane H84),
+    /// both <c>eva2-lko-crewed</c> + <c>leaves-departure</c>.</item>
     /// </list>
     /// </summary>
     public class JumpAlarmInGameTests
@@ -187,7 +187,7 @@ namespace Parsek.InGameTests
             }
             double t0 = Planetarium.GetUniversalTime();
             double target = t0 + 200.0;
-            InGameAssert.IsTrue(target + 300.0 < rec.EndUT, "the Tracking Station cell needs the replay still running");
+            InGameAssert.IsTrue(target + 300.0 < rec.EndUT, "the replay must run past the target");
             var alarms = new List<AlarmTypeBase>();
             try
             {
