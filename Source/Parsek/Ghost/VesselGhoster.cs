@@ -537,9 +537,9 @@ namespace Parsek
                 tipRecording, vesselSnapshot, tipPoint,
                 VesselSpawner.ResolveSpawnBody(tipRecording, tipPoint, currentUT), placedByOrbit: false);
             var (overlap, distance, blockerName, _) =
-                SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                    propagatedPos, spawnBox, SpawnCollisionPadding,
-                    spawningRecording: tipRecording, site: "chain-tip-blocked");
+                SpawnCollisionDetector.CheckRecordedPlace(
+                    propagatedPos, spawnBox, VesselSpawner.IsSurfaceTerminal(tipRecording.TerminalStateValue),
+                    0u, tipRecording, "chain-tip-blocked");
 
             if (overlap)
             {
@@ -772,7 +772,8 @@ namespace Parsek
 
         /// <summary>
         /// The collision check of the first chain-tip attempt. A tip with no orbit override is
-        /// checked at <paramref name="spawnPos"/>; an orbital tip is placed by its orbit, so the
+        /// checked at <paramref name="spawnPos"/>, a landed or splashed one by its own shape
+        /// (<see cref="SpawnCollisionDetector.CheckRecordedPlace"/>); an orbital tip is placed by its orbit, so the
         /// orbit-route clearance moves it along that orbit or pushes it off a rock (owner ruling
         /// 2026-11-21), and only a tip with no clear spot within the bound reads as overlapping.
         /// </summary>
@@ -781,9 +782,9 @@ namespace Parsek
             bool orbital, ref Orbit orbit, ref Vector3d velocity, ref double lat, ref double lon, ref double alt)
         {
             if (!orbital)
-                return SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                    spawnPos, spawnBox, SpawnCollisionPadding,
-                    spawningRecording: tip, site: "chain-tip");
+                return SpawnCollisionDetector.CheckRecordedPlace(
+                    spawnPos, spawnBox, VesselSpawner.IsSurfaceTerminal(tip?.TerminalStateValue),
+                    0u, tip, "chain-tip");
             bool clear = ApplyChainTipOrbitClearance(tip, body, spawnUT, spawnBox, "chain-tip",
                 ref orbit, ref velocity, ref lat, ref lon, ref alt, out string orbitBlocker);
             return clear

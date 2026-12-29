@@ -887,13 +887,16 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData("Ghost/VesselGhoster.cs", 4)]
-        [InlineData("Controllers/VesselSpawner.cs", 3)]
+        [InlineData("Ghost/VesselGhoster.cs", 2)]
+        [InlineData("Controllers/VesselSpawner.cs", 2)]
         public void EverySpawnOverlapCheck_PassesTheSpawningRecording(string file, int expectedSites)
         {
             List<string> calls = CallArgumentLists(
                 ReadSource(file), "SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels");
             Assert.Equal(expectedSites, calls.Count);
+            List<string> places = CallArgumentLists(ReadSource(file), "SpawnCollisionDetector.CheckRecordedPlace");
+            Assert.Equal(2, places.Count);
+            Assert.All(places, a => Assert.Contains(a.Split(',')[4].Trim(), new[] { "rec", "tip", "tipRecording" }));
             int walkbackSites = 0;
             foreach (string args in calls)
             {
@@ -912,16 +915,16 @@ namespace Parsek.Tests
         {
             string[] Args(string file, string callee) => Assert.Single(CallArgumentLists(ReadSource(file), callee))
                 .Split(',').Select(a => a.Trim()).ToArray();
-            Assert.Equal(new[] { "body", "rec", "spawnLat", "spawnLon", "spawnAlt", "footprint",
-                    "includeLoadedVessels: true", "existingCount: out int existingLanded" },
-                Args("Controllers/ParsekKSC.cs", "VesselSpawner.DeOverlapLandedSpawn"));
-            string eor = ReadSource("Controllers/VesselSpawner.EndOfRecording.cs");
+            Assert.Equal(new[] { "rec", "recIdx", "body", "spawnSnapshot", "spawnLat", "spawnLon", "spawnAlt",
+                    "includeLoadedVessels: true", "site: \"ksc-de-overlap\"", "existingCount: out int existingLanded" },
+                Args("Controllers/ParsekKSC.cs", "VesselSpawner.ResolveSurfaceSpawnPlace"));
+            string eor = ReadSource("Controllers/VesselSpawner.SpotBeside.cs");
             Assert.Contains("GatherExistingLandedVesselPositions(\n                body, 0u, rec, lat, lon,", eor);
-            Assert.Contains("ResolveLandedDeOverlap(lat, lon, existing, stoodOn, body.Radius, footprint)", eor);
-            // Both searches know the size of the ships.
-            List<string> searches = CallArgumentLists(eor, "SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn");
-            Assert.Equal(2, searches.Count);
-            Assert.All(searches, a => Assert.Equal("footprint", a.Split(',').Last().Trim()));
+            Assert.Contains("ResolveLandedDeOverlap(lat, lon, existing, exempt, body.Radius, footprint, search.Judge)", eor);
+            // Every search knows the size of the ships.
+            List<string> searches = CallArgumentLists(eor, "SpawnCollisionDetector.FindSpotBeside");
+            Assert.Equal(3, searches.Count);
+            Assert.All(searches, a => Assert.Contains("footprint", a));
         }
 
         [Fact]

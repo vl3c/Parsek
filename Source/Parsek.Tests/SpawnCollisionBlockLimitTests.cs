@@ -90,7 +90,7 @@ namespace Parsek.Tests
             string status = SpawnWarningUI.FormatChainStatus(chain, "TestVessel", ParsekTimeFormat.PrintGameDate);
 
             // Operator ruling 2026-10-01: an exhausted chain-tip walkback keeps retrying.
-            Assert.Equal("Spawn blocked -- spot occupied, appears when it clears", status);
+            Assert.Equal("Spawn blocked: something stands on its spot. It appears when the spot is clear.", status);
             Assert.DoesNotContain("manual placement", status);
             Assert.Contains(logLines, l => l.Contains("[SpawnWarning]") && l.Contains("FormatChainStatus")
                 && l.Contains("walkbackExhausted=True"));
@@ -111,7 +111,7 @@ namespace Parsek.Tests
 
             string status = SpawnWarningUI.FormatChainStatus(chain, "TestVessel", ParsekTimeFormat.PrintGameDate);
 
-            Assert.Contains("waiting for clearance", status);
+            Assert.Equal(SpawnWarningUI.StatusSpawnBlocked, status);
             Assert.DoesNotContain("walkback exhausted", status);
         }
 
