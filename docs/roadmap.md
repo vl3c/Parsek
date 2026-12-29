@@ -786,6 +786,7 @@ Done:
 - **Physics Range Extender** - your recording stays on the ship you fly while the mod loads far ships,
   and its long range is off while the camera is away in a far watch or a Mission Rewatch (1.0.7).
 - **Easy Vessel Switch** - its click on another ship follows them too (1.0.7).
+- **Seamless** - its camera moves stay, but for the loads that cannot wait (1.0.7).
 - **Haystack and Tracking Station Evolved** - both ship lists show replays as the Tracking Station does,
   and Haystack's Go and Terminate follow the rules of the stock controls (1.0.7).
 - **Career** - rewards a mod pays are kept once across a rewind. The science Kerbin Environmental
@@ -802,7 +803,7 @@ Done:
   frozen in his ship when it comes back (1.0.7).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-lights`, `modded-background`, `modded-rescale`, `modded-cryo`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-lights`, `modded-background`, `modded-rescale`, `modded-cryo`, `modded-seamless`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
 Picked by the owner on 2026-12-28, not built yet: 12 more jobs from a sorting of all CKAN mods for KSP 1.12

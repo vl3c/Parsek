@@ -91,7 +91,7 @@ required = [
   "MISSIONMARK label=rfq1-refly-live ut=[\\s\\S]*?exittospacecenter quit-without-saving followsTheSave=false gate=RefusedActiveTreeDialog[\\s\\S]*?MISSIONMARK label=rfq1-seam-exit-refused ut=",
   "exittospacecenter refused reason=dialog-required variant=ReFlyAttempt gate=RefusedActiveTreeDialog",
   "MISSIONMARK label=rfq1-seam-exit-refused ut=[\\s\\S]*?answermergedialog driving re-fly conclusion quit-without-saving dest=SPACECENTER \\(sess=",
-  "Quit-without-saving check dest=SPACECENTER: confirmExitFrame=[0-9]+ frame=[0-9]+ savedSinceConfirmExit=False noSave=True",
+  "Quit-without-saving check dest=SPACECENTER: confirmExitFrame=[0-9]+ frame=[0-9]+ savedSinceConfirmExit=False held=False noSave=True",
   "LoadScene prefix: quit without saving dest=SPACECENTER keeps the usual exit handling \\(rewinding=False reFlyActive=True mergeJournalActive=False\\)",
   "TryAutoDiscardIdleActiveTree: refusing - refly-active sess=.* dest=SPACECENTER",
   "Pre-transition tree merge dialog: .* labels=ReFlyAttempt",

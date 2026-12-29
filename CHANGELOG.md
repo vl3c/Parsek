@@ -254,6 +254,8 @@ Not released yet.
   next. (PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN)
 - **Mission Rewatch starts and returns when another mod delays the loading screen,** as camera
   transition mods do. (REWATCH-HELD-SCENE-LOAD)
+- **Seamless is supported:** its camera moves stay, except where Parsek asks or reloads at once:
+  Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
 
 ## 1.0.6
 

@@ -1292,6 +1292,30 @@ Todo EASY-VESSEL-SWITCH-SKIPS-GATES, Easy Vessel Switch 2.3 (ihsoft, public doma
 
 **Status:** xUnit-proven (`EasyVesselSwitchPatchTests`), in-game cells `EasyVesselSwitch` (2, FLIGHT, isolated, skip without the mod); lane EVS-1 on `modded-parts`, flown green 2026-12-28 (`2026-12-28_1758`).
 
+## Seamless - camera moves in place of the loading screens
+Todos REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS, Seamless 1.4.0.0 (S4mpsa, GPL-3.0), read 2026-12-29 from its source; the DLL of its GitHub release was compared with a build of it.
+
+**What was read.** Its prefix on `HighLogic.LoadScene` asks `Transitions.AllowLoadScene`: nearly every load is refused, the camera flies for some seconds with the game clock stopped, and the load is repeated with the `bypass` flag set. Harmony then skips Parsek's own prefix on the refused call, so Parsek is asked on the repeat only. A switch to an unloaded ship in space goes through `Transitions.TakeOverSwitch` (a prefix on `FlightGlobals.setActiveVessel`), which loads the ship in place with no scene load. While the mod is busy it answers a second load itself.
+
+**What Parsek does for any mod that holds a load and repeats it.** The postfix on `HighLogic.LoadScene` sees that a load did not run. A Mission Rewatch waits for the repeat (`design-mission-rewatch.md` 6.1), Quit without saving still follows the save (`NoSaveSceneExit`), and a Fly click keeps its link (`StockActionIntentLoadTie`).
+
+**What goes through at once with Seamless** (`Patches/SeamlessPatches.cs`, a prefix on each of the two methods, asked only while the mod is idle):
+
+| Load | Why it cannot wait |
+| --- | --- |
+| An exit where Parsek asks Merge / Discard, and the load after the answer | The question would stand behind the mod's picture; after the answer the recording is merged and the ship is still there |
+| The flight start and the return of a Mission Rewatch | The save is put aside for the visit |
+| The start of a Re-Fly | The game's lists are carried over that one load |
+| A switch to a ship that is not loaded: always stock's reload | Parsek closes the recording of the ship that is left for that reload |
+
+All other camera moves stay.
+
+**When the mod changes.** The two methods and three fields are found by name at load. If one is gone: one warning per method, and the mod works as it does alone. If reading them throws: a warning, and the mod decides.
+
+**Log** (tag `Seamless`): `Seamless found: version=`, `Scene load goes through at once, without Seamless's camera move: dest= reason=`, `Ship switch reloads the flight, as without Seamless: targetPid=`; tag `SceneExit`: `Quit without saving held`.
+
+**Status:** xUnit-proven (`SeamlessPatchTests`, `NoSaveSceneExitTests`, `StockActionIntentLoadTieTests`); SML-1 to SML-3 on `modded-seamless` and MRW-11 on steam-mirror flown green 2026-12-29.
+
 ## Haystack Continued - a ship list with its own Go and Terminate
 Todo HAYSTACK-LIST-SKIPS-THE-RULES, Haystack Continued 0.5.7.7 (linuxgurugamer, MIT), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code.
 
