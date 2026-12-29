@@ -2120,7 +2120,7 @@ are refused there (`Patches/RaceCheatBlockPatches.cs`). As built: `docs/dev/plan
 
 ---
 
-## MP-RIVAL-BREAKUP-WHOLE-SHIP: a rival's ship that breaks up piece by piece explodes whole at every step [OPEN, minor; found 2026-12-28 while merging main]
+## MP-RIVAL-BREAKUP-WHOLE-SHIP: a rival's ship that breaks up piece by piece explodes whole at every step [MERGED 2026-12-29 (PR 4036), not seen in a flight; found 2026-12-28 while merging main]
 
 What: BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP is fixed for the player's own timeline by `BreakupCarriedParts.OfEnding`, which needs the recording and its tree. A rival's flight is
 no `Recording`, so its engine is built with no resolver and the ship explodes whole and shows again smaller, as every ship did up to 1.0.6.
@@ -2612,7 +2612,7 @@ during the test, so part of it may be noise. Next: the per-phase budget lines of
 
 ---
 
-## MP-RIVAL-TAIL-LIFT: a rival's landed ghost is not lifted onto this PC's ground [OPEN, minor; found in R3W-09's first flight, 2026-12-23]
+## ~~MP-RIVAL-TAIL-LIFT: a rival's landed ghost is not lifted onto this PC's ground~~ [FIXED 2026-12-29 (PR 4036), green on run `2026-12-29_0326`; found in R3W-09's first flight, 2026-12-23]
 
 An own recording that ended landed is raised over its last seconds when the ground here is higher or lower than
 where it was recorded (`ResolveTailLiftPlan`, for another terrain detail). The plan looks the recording up in the
@@ -2622,11 +2622,11 @@ height: a rival with another terrain detail setting can stand a little in or ove
 Built 2026-12-29, PR 4036: `RivalGroundLift` makes the same plan from the rival's
 flight and adds it over the last 30 s before the ship stands, once for each launch of a looped ship. Nothing is added where the
 samples stop short of the landing (`ends-elsewhere`), nor for a launch that comes down more than 100 m from where the flight did
-(`lands-elsewhere`): the recorded ground height is not of that place. Proof: `RivalGroundLiftTests`. Not seen in a flight.
+(`lands-elsewhere`): the recorded ground height is not of that place. Proof: `RivalGroundLiftTests`; `RACE-37` lifted the rival's lander on the Mun by 3.89 m.
 
 ---
 
-## MP-RIVAL-ORBIT-JOIN: a rival's ship far out can jump a few hundred metres where its points end and its orbit begins [OPEN, minor; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
+## ~~MP-RIVAL-ORBIT-JOIN: a rival's ship far out can jump a few hundred metres where its points end and its orbit begins~~ [FIXED 2026-12-29 (PR 4036), green on runs `2026-12-29_0330` and `2026-12-29_0340`; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
 
 Main joins an orbit to the points recorded beside it (`OrbitPointJoin`, PROBE-JUMPS-300M-FROM-ITS-STAGE), but only for a
 `Recording`: `ParsekFlightGhostPositioner.OrbitJoinOf` casts the trajectory, and a rival's flight is a `RivalFlight`. Near
@@ -2636,7 +2636,18 @@ Built 2026-12-29, PR 4036: `OrbitJoinRequest` takes an `IOrbitsJoinPoints`, whic
 `Recording` and a `RivalFlight` are, so one rule serves both. What a rival left on an orbit counts as past the end of its flight.
 A ship docked with a station he left is moved as far as the station is drawn moved.
 So both are drawn a little off from where the owner sees them, whose station is a vessel on its plain orbit: 76 m, 39 m and 19 m in three committed flights, under 2 m in 13. Proof: `OrbitPointJoinTests`,
-`RivalListedLaunchTests` (`DockedWithAStationHeLeft_...`). Not seen in a flight.
+`RivalListedLaunchTests` (`DockedWithAStationHeLeft_...`); `RACE-46` joined at 0.00 m, `RACE-53` at 0.00 to 0.29 m and at Duna at 10.74 m.
+
+---
+
+## MP-RIVAL-ICON-AT-A-NEW-BODY: the map icon of a rival's looped ship can blink aside as it leaves for the Sun [OPEN, minor; found in RACE-53's log, 2026-12-29]
+
+The last sample of the way out of a planet is already told round the Sun. The launch's own orbit there is aimed anew, but that one sample
+is written as recorded and turned with the planet's part, so in run `2026-12-29_0340` it was 2.5 million km (about 10 degrees round the Sun)
+from the orbit that begins at the same moment. While the clock runs fast the icon stood there for about 0.2 s, until the map had the new
+orbit; then it is right. The ship itself is drawn on the orbit. Not looked at: whether the player's own loop does the same.
+
+Fix idea: where a part ends on a sample of another body and an orbit of the launch's own follows, leave that sample out (`RivalFlight.AddRecorded`).
 
 ---
 
