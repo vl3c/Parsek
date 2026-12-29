@@ -14,8 +14,10 @@ id = "GEN-6-spacey-probe"
 # the tool's answer to a seed hangs on the number of CPU cores and on the part models it finds
 # (seed 46, no crew, satellite, 4 boosters, margin 0.35, engines and boosters from SpaceY).
 #
-# THE FAIRING opens when the upper stage has lit: MechJeb's height and heat limits know only
-# the Procedural Fairings mod, so a stock fairing goes at the next press.
+# THE FAIRING is opened by the mission at 65 km, in the coast (`openFairingAltitudeMeters`).
+# MechJeb's own height and heat limits know only the Procedural Fairings mod: left to itself
+# it opens a stock fairing half a second after the upper stage lights. GEN-2 was lost that way
+# on 2026-12-29.
 #
 # WHAT IT PROVES: each of the 31 parts is drawn on the replay (`Ghost built: 31/31`, none
 # without a prefab), the stages the flight dropped are recorded and leave the replay too, so
@@ -86,6 +88,7 @@ steps = [
 craftName                   = "GEN-6"
 launchSite                  = "LaunchPad"
 parkAttached                = true
+openFairingAltitudeMeters   = 65000
 minCrew                     = 0
 launchTimeoutSeconds        = 300
 launchSettleDebounceFrames  = 3

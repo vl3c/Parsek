@@ -24564,6 +24564,14 @@ class ForgeLkoParams:
     # thing to keep in step with an ascent contract B-DOCK has re-tuned twice.
     # It changes nothing for a caller that leaves it unset.
     park_attached: bool = False
+    # A STOCK FAIRING on the craft (0 = none, every other caller). MechJeb's "not
+    # below 50 km" fairing rule knows only the Procedural Fairings mod, so it opens
+    # a stock fairing about half a second after the last stage lights: GEN-2 lost
+    # its upper stage to that at 22 km (2026-12-29_1438). Set, autostaging stops
+    # above stage 0 and the machine opens stage 0 itself on the first ASCENT frame
+    # at or above this height that is not on rails. Stage 0 must hold the fairing
+    # and nothing else.
+    open_fairing_altitude: float = 0.0
     # --- park (new: the fixture is a SAVED STATE, so it must be settled) ---
     park_situations: Tuple[str, ...] = ("ORBITING",)
     # GAME seconds the stabilized orbit must be HELD before the forge declares
@@ -24609,6 +24617,7 @@ def forge_lko_params_from_dict(params: Dict) -> ForgeLkoParams:
         circularize_timeout=float(params.get("circularizeTimeoutSeconds", 2400)),
         separation_timeout=float(params.get("separationTimeoutSeconds", 120)),
         park_attached=bool(params.get("parkAttached", False)),
+        open_fairing_altitude=float(params.get("openFairingAltitudeMeters", 0.0)),
         park_situations=tuple(params.get("parkSituations", ("ORBITING",))),
         park_dwell=float(params.get("parkDwellSeconds", 60)),
         park_timeout=float(params.get("parkTimeoutSeconds", 600)),
@@ -24656,6 +24665,8 @@ class ForgeLkoState:
     # was seen but the crew count was short -> the flake NAMES the crew).
     launch_settle_streak: int = 0
     launch_crew_short_seen: bool = False
+    # ASCENT: the fairing stage was fired (open_fairing_altitude only).
+    fairing_opened: bool = False
     # SEPARATE evidence (the shared two-step contract).
     separate_baseline_vessel_count: int = 0
     separate_baseline_part_count: int = 0
@@ -24763,6 +24774,16 @@ def _flko_park_stable(params: ForgeLkoParams, snapshot: TelemetrySnapshot) -> bo
             and snapshot.angular_velocity <= params.max_angular_velocity)
 
 
+def _flko_ascent_entry_actions(params: ForgeLkoParams) -> List[Action]:
+    """The B-DOCK ascent entry; with a fairing height set, autostaging is held
+    above stage 0 BEFORE the engage, so MechJeb never opens the fairing itself."""
+    actions = _bdock_ascent_entry_actions(params.target_apoapsis)
+    if params.open_fairing_altitude > 0:
+        at = [a.kind for a in actions].index(ACTION_MJ_ENGAGE_ASCENT)
+        actions.insert(at, Action(ACTION_MJ_SET_AUTOSTAGE_LIMIT, 1.0))
+    return actions
+
+
 def _flko_park_entry_actions() -> List[Action]:
     """The vehicle-configuration contract the SAVE must capture: throttle CUT (the
     fixture never starts mid-burn), every maneuver node CLEARED (no pending burn
@@ -24842,7 +24863,7 @@ def forge_lko_decide(state: ForgeLkoState, snapshot: TelemetrySnapshot
                                              or (on_pad and not crew_ok)))
         if streak >= p.launch_settle_debounce:
             return (_flko_enter(st, FLKO_ASCENT, snapshot.ut),
-                    _bdock_ascent_entry_actions(p.target_apoapsis))
+                    _flko_ascent_entry_actions(p))
         if _flko_over_budget(st, snapshot):
             # Blame the CREW only when the craft was seen settled-but-short AND is
             # STILL short at the give-up: a craft that reached the pad and then
@@ -24875,6 +24896,15 @@ def forge_lko_decide(state: ForgeLkoState, snapshot: TelemetrySnapshot
                                 attached_baseline_part_count=int(
                                     snapshot.part_count or 0)),
                     [Action(ACTION_MJ_EXECUTE_NODES)])
+        if (p.open_fairing_altitude > 0 and not state.fairing_opened
+                and _is_finite(snapshot.altitude)
+                and snapshot.altitude >= p.open_fairing_altitude
+                and snapshot.warp_mode != WARP_RAILS):
+            # The coast to the apoapsis: engine off, hardly any air. Nothing is
+            # staged on rails.
+            return (replace(_flko_stay_or_flake(state, snapshot),
+                            fairing_opened=True),
+                    [Action(ACTION_ACTIVATE_STAGE)])
         return _flko_stay_or_flake(state, snapshot), []
 
     if state.phase == FLKO_CIRCULARIZE:

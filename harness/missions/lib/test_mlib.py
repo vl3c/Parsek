@@ -6056,6 +6056,39 @@ class ForgeLkoMachineTests(unittest.TestCase):
         self.assertEqual(state.phase, mlib.FLKO_ASCENT)
         self.assertIn(mlib.ACTION_MJ_ENGAGE_ASCENT, [a.kind for a in actions])
 
+    def _ascending(self, **kwargs):
+        params = _flko_params(min_crew=0, launch_settle_debounce=1, **kwargs)
+        state = mlib.forge_lko_initial_state(params)
+        state, _ = mlib.forge_lko_decide(state, snap(ut=0.0))
+        return mlib.forge_lko_decide(state, snap(ut=5.0, situation="PRE_LAUNCH"))
+
+    def test_a_craft_without_a_fairing_height_never_touches_the_autostage_limit(self):
+        state, actions = self._ascending()
+        self.assertEqual(mlib.FLKO_ASCENT, state.phase)
+        self.assertNotIn(mlib.ACTION_MJ_SET_AUTOSTAGE_LIMIT, [a.kind for a in actions])
+        _, actions = mlib.forge_lko_decide(state, snap(ut=200.0, altitude=69000.0))
+        self.assertEqual([], actions)
+
+    def test_a_fairing_height_holds_autostaging_above_stage_0_before_the_engage(self):
+        _, actions = self._ascending(open_fairing_altitude=65000.0)
+        kinds = [a.kind for a in actions]
+        self.assertEqual(1.0, actions[kinds.index(
+            mlib.ACTION_MJ_SET_AUTOSTAGE_LIMIT)].value)
+        self.assertLess(kinds.index(mlib.ACTION_MJ_SET_AUTOSTAGE_LIMIT),
+                        kinds.index(mlib.ACTION_MJ_ENGAGE_ASCENT))
+
+    def test_the_fairing_is_opened_once_above_its_height_and_never_on_rails(self):
+        state, _ = self._ascending(open_fairing_altitude=65000.0)
+        seen = []
+        for ut, alt, warp in ((150.0, 22000.0, "NONE"), (174.0, 64900.0, "PHYSICS"),
+                              (175.0, 65100.0, "RAILS"), (177.0, 66000.0, "PHYSICS"),
+                              (179.0, 67000.0, "PHYSICS")):
+            state, actions = mlib.forge_lko_decide(
+                state, snap(ut=ut, altitude=alt, warp_mode=warp))
+            seen.append([a.kind for a in actions])
+        self.assertEqual([[], [], [], [mlib.ACTION_ACTIVATE_STAGE], []], seen)
+        self.assertEqual(mlib.FLKO_ASCENT, state.phase)
+
     def test_ascent_completion_executes_nodes_with_autowarp_action(self):
         # ACTION_MJ_EXECUTE_NODES (not the bare circularization action) is what
         # sets node_executor autowarp explicitly (B-DOCK flight-12 lesson).

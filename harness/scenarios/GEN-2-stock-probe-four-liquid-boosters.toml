@@ -14,8 +14,11 @@ id = "GEN-2-stock-probe-four-liquid-boosters"
 # again: the tool's answer to a seed hangs on the number of CPU cores and on the part models
 # it finds (seed 23, no crew, satellite, style Soyuz).
 #
-# THE FAIRING opens when the upper stage has lit: MechJeb's height and heat limits know only
-# the Procedural Fairings mod, so a stock fairing goes at the next press.
+# THE FAIRING is opened by the mission at 65 km, in the coast (`openFairingAltitudeMeters`).
+# MechJeb's own height and heat limits know only the Procedural Fairings mod: left to itself
+# it opens a stock fairing half a second after the upper stage lights. That is how this ship
+# was lost on its first flight (run `2026-12-29_1438`, INVALID): fairing open at 22 km, and
+# 0.8 s later the upper tank exploded.
 #
 # WHAT IT PROVES: each of the 36 parts is drawn on the replay (`Ghost built: 36/36`, none
 # without a prefab), the stages the flight dropped are recorded and leave the replay too, so
@@ -37,7 +40,7 @@ id = "GEN-2-stock-probe-four-liquid-boosters"
 # dwell 30 game s, LABX-1's; 8 s at 1x for the picture. (4) burns at MechJeb's own pace, the
 # replay at up to 10x. (5) no b5 coast. (6) retry `none`. (7) the count window is wide until
 # the first flight. (8) tier operator until a p50 exists. (9) flight_efficiency.py owed. NEVER
-# FLOWN.
+# FLOWN with the fairing held closed.
 # =====================================================================================
 tier = "operator"
 description = "Generated ship 2 of 6: stock relay probe with four liquid boosters and a fairing (36 parts) flies to a 100 km orbit under MechJeb, is recorded and committed, and its replay is watched from the pad to the orbit with every part drawn."
@@ -86,6 +89,7 @@ steps = [
 craftName                   = "GEN-2"
 launchSite                  = "LaunchPad"
 parkAttached                = true
+openFairingAltitudeMeters   = 65000
 minCrew                     = 0
 launchTimeoutSeconds        = 300
 launchSettleDebounceFrames  = 3
