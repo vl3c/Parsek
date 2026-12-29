@@ -626,9 +626,14 @@ namespace Parsek
         /// The box of a part resized with a resize mod: the prefab's cube, grown about the part
         /// origin. Stock's 1 m default stands for a part without a cube, so it does not grow.
         /// </summary>
-        internal static GhostSplashBox ScaleSplashBox(GhostSplashBox box, float partScale)
+        internal static GhostSplashBox ScaleSplashBox(GhostSplashBox box, Vector3 partScale)
             => box.found
-                ? new GhostSplashBox { center = box.center * partScale, size = box.size * partScale, found = true }
+                ? new GhostSplashBox
+                {
+                    center = Vector3.Scale(box.center, partScale),
+                    size = Vector3.Scale(box.size, partScale),
+                    found = true,
+                }
                 : box;
 
         internal static bool IsUsableSplashBoxSize(Vector3 size)

@@ -5,8 +5,10 @@ instanceDir = "automation/modded-sterling"  # created by CLONE
 
 # modded-sterling = modded-compat PLUS Sterling Systems, Modular Launch Pads, Fuel Tanks Plus, Munar
 # Industries, Rational Resources Parts and Knes with what they need, all PINNED in pins.toml (todo
-# STERLING-AND-SMALL-PACKS, Vlad's pick of 2026-12-28), and four packs of JadeOfMaar: Mk2 Lobes,
-# Moldavite Machines, Tea Kettle RCS and Impulse Party (todo JADEOFMAAR-PACKS, his pick the same day).
+# STERLING-AND-SMALL-PACKS, Vlad's pick of 2026-12-28), four packs of JadeOfMaar: Mk2 Lobes,
+# Moldavite Machines, Tea Kettle RCS and Impulse Party (todo JADEOFMAAR-PACKS, his pick the same day),
+# and Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies with the two plugins
+# they need (todo HEAT-CONTROL-AND-FOUR-PACKS, his requests of the same day).
 #
 # EVERY other key is modded-compat's, byte for byte in meaning: the same devSourcedMods in the same
 # order, the same stack components, the same pinned optional mods ahead of the new entries, the same
@@ -191,6 +193,48 @@ name = "ImpulseParty"
 required = true
 pin = "impulseparty"
 reason = "Vlad 2026-12-28 (all four JadeOfMaar packs): Impulse Party 0.6.1; lanes PP-109 to PP-111."
+
+[[optionalMods]]
+name = "B9AnimationModules"
+required = true
+pin = "b9animationmodules"
+reason = "KARE's intake cones move with it."
+
+[[optionalMods]]
+name = "RetractableLiftingSurface"
+required = true
+pin = "retractableliftingsurface"
+reason = "Kerbonov requires it: the lift of its folding grid fins."
+
+[[optionalMods]]
+name = "HeatControl"
+required = true
+pin = "heatcontrol"
+reason = "Vlad 2026-12-28: Heat Control 0.6.2; lanes PP-95 and PP-96."
+
+[[optionalMods]]
+name = "KARE"
+required = true
+pin = "kare"
+reason = "Vlad 2026-12-28: KARE 2.1.1; lanes PP-95 to PP-97."
+
+[[optionalMods]]
+name = "NRAP"
+required = true
+pin = "nrap"
+reason = "Vlad 2026-12-28: NRAP 1.6.1.1, test weights drawn at their edited size; lane PP-95."
+
+[[optionalMods]]
+name = "Kerbonov"
+required = true
+pin = "kerbonov"
+reason = "Vlad 2026-12-28: Kerbonov 2.0.4; lanes PP-95 to PP-97."
+
+[[optionalMods]]
+name = "LithobrakeExplorationTechnologies"
+required = true
+pin = "lithobrake"
+reason = "Vlad 2026-12-28: Lithobrake Exploration Technologies 0.6.2; lanes PP-95 to PP-97."
 
 [settings]
 PHYSICS_FRAME_DT_LIMIT = "0.03"

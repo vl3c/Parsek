@@ -449,12 +449,13 @@ namespace Parsek
         /// The info a colour-only ModuleAnimateGeneric clip of a part with several deploy modules
         /// joins: the one of the module that plays it, stamped as the pose families are. Creates
         /// the clips when no clip of the part moves a transform; null when no module plays it.
+        /// <paramref name="orBay"/>: also the clip a cargo bay names, when it moves nothing.
         /// </summary>
         private static DeployableGhostInfo ResolveColorClipInfo(
             Part prefab, List<DeployClipModule> modules, string animationName,
-            uint persistentId, string partName, ref DeployableGhostInfo deployableInfo)
+            uint persistentId, string partName, ref DeployableGhostInfo deployableInfo, bool orBay = false)
         {
-            int index = modules.FindIndex(m => !m.cargoBay && string.Equals(m.animationName, animationName, StringComparison.Ordinal));
+            int index = modules.FindIndex(m => (orBay || !m.cargoBay) && string.Equals(m.animationName, animationName, StringComparison.Ordinal));
             if (index < 0) return null;
             if (deployableInfo == null)
             {

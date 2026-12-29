@@ -1859,6 +1859,60 @@ downloadUrl = "https://github.com/JadeOfMaar/ImpulseParty/releases/download/0.6.
 sha256 = "c77b8a9e8608f26532ae8d54235c3fddd497c85cdfa26d7684afea15ee71e3b3"
 gamedataFolders = ["ImpulseParty"]
 
+[heatcontrol]
+# Heat Control 0.6.2 (Nertea): radiators and heat exchangers. All rights reserved. Needs B9PartSwitch.
+# 6358903 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.2"
+downloadUrl = "https://github.com/post-kerbin-mining-corporation/HeatControl/releases/download/0.6.2/HeatControl_0_6_2.zip"
+sha256 = "dbe13f1492c825a9cc20c7c25c26ca30bfbe98f5ecf0098459281e4b5fce52b7"
+gamedataFolders = ["HeatControl"]
+
+[kare]
+# KARE 2.1.1 (JadeOfMaar): nuclear jet engines and intakes. CC-BY-NC-SA-4.0. Its intake cones need B9
+# Animation Modules, its Waterfall plumes Stock Waterfall Effects.
+# 8442352 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.1.1"
+downloadUrl = "https://github.com/JadeOfMaar/KARE/releases/download/2.1.1/KARE-2.1.1.zip"
+sha256 = "320f1b990aa9a16b241783fcf6bfc6b756f205c1089bbc9f846f3a90a6414762"
+gamedataFolders = ["KARE"]
+
+[nrap]
+# NRAP 1.6.1.1 (linuxgurugamer): two test weights resized in the editor. CC-BY-SA-4.0. Needs
+# ClickThroughBlocker and SpaceTuxLibrary.
+# 241193 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.6.1.1"
+downloadUrl = "https://github.com/linuxgurugamer/NRAP/releases/download/1.6.1.1/NRAP-1.12.0-1.6.1.1.zip"
+sha256 = "7e263307e7895fdbde00f7c5c356146d1170638e1a15302a75937665381e8ecf"
+gamedataFolders = ["NRAP"]
+
+[kerbonov]
+# Kerbonov 2.0.4 (linuxgurugamer): cockpits, side bays, grid fins and drop tanks. CC-BY-SA-3.0. Needs
+# Retractable Lifting Surface.
+# 11466909 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.4"
+downloadUrl = "https://github.com/linuxgurugamer/Kerbonov/releases/download/2.0.4/Kerbonov-1.12.5-2.0.4.zip"
+sha256 = "e068eafff29dc82aaaa153967ed65acf1eb3cec8181c70c0cb7834f15128b63d"
+gamedataFolders = ["Kerbonov"]
+
+[lithobrake]
+# Lithobrake Exploration Technologies 0.6.2 (linuxgurugamer): landers, bays, legs, ladders and
+# parachutes. CC-BY-NC-SA-4.0. CKAN's record names another host; GitHub's file has the same digest.
+# 4901537 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.2"
+downloadUrl = "https://github.com/linuxgurugamer/LithobrakeExplorationTechnologies/releases/download/0.6.2/LithobrakeExplorationTechnologies-1.12.5-0.6.2.zip"
+sha256 = "f348e6773bdc56ba9f19201c49301a436f248d7890459819049b7c62a2d830d8"
+gamedataFolders = ["LithobrakeExplorationTechnologies"]
+
 [bdanimationmodules]
 # BDAnimationModules 0.6.7.1 (Raidernick), the plugin of the seven packs below. CC-BY-SA-2.0. Its folder
 # is named BahaSP.

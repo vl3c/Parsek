@@ -458,6 +458,8 @@ namespace Parsek
         /// Null when the clip animates no colour.
         /// </summary>
         public List<DeployableColorState> colors;
+        /// <summary>Lamps the deploy clip fades, written with the colours; null when it has none.</summary>
+        public List<DeployClipLamp> lamps;
         /// <summary>
         /// The clip these transforms were sampled from, for a clip stock holds at clip time 0 stowed
         /// and 1 (or its deploy limit) deployed: the clip's own colours join the info by it
@@ -744,6 +746,9 @@ namespace Parsek
         public ModuleDeployablePart.TrackingMode target;
         /// <summary>The module's <c>TrackingAlignmentOffset</c>, added to the angle to the target.</summary>
         public float alignmentOffsetDegrees;
+        /// <summary>The model turns the pivot's local x around by a negative scale
+        /// (<see cref="GhostPlaybackLogic.StockTrackingOffset"/>).</summary>
+        public bool mirrored;
         /// <summary>The pivot's rotation axis, in the pivot's own local frame.</summary>
         public Vector3 axisLocal = Vector3.up;
         /// <summary>The second pivot of a mod's two-way tracker, tilted by the target's height; null on
@@ -1679,6 +1684,10 @@ namespace Parsek
         /// <summary>The visuals were built from a hidden copy in the shape the player gave a procedural
         /// part (<see cref="ProceduralPartCopy"/>), not from the prefab.</summary>
         public bool proceduralShape;
+
+        /// <summary>The model was drawn at the width and height a player gave a test weight
+        /// (<see cref="GhostTestWeightSize"/>).</summary>
+        public bool testWeightSize;
     }
 
     /// <summary>One <c>ModuleB9PartSwitch</c> module's subtype as the ghost builder resolved it

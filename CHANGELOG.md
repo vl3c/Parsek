@@ -36,6 +36,8 @@ Not released yet.
   (GHOST-B9-COLOUR-BY-NAME)
 - **Impulse Party's engines burn in the colour you chose on replays,** and its scoops glow blue or
   red, not both. (PARTS-WITH-TWO-VARIANT-CHOICES)
+- **Parts of Heat Control, KARE, Kerbonov and Lithobrake work on replays,** and an NRAP test weight
+  has the size you gave it. (HEAT-CONTROL-AND-FOUR-PACKS)
 - **RealPlume's engine plumes look right on replays:** wide and thin in space, short and bright at
   the pad, also in flights you recorded before. (REALPLUME-SUPPORT)
 - **Separation motors with Waterfall flames burn on replays** from the moment the stage comes off,

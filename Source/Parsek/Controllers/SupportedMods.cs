@@ -198,6 +198,8 @@ namespace Parsek
                 // Rescaled saves the factor, the original mod the size and the default size.
                 GhostPartScaleFields.FactorKey + "|" + GhostPartScaleFields.SizeKey,
                 GhostPartScaleFields.FactorKey + "|" + GhostPartScaleFields.DefaultSizeKey)),
+            Mod("NRAP", "KerbalNRAP", Module(GhostTestWeightSize.ModuleName,
+                GhostTestWeightSize.DiameterKey, GhostTestWeightSize.HeightKey)),
             Mod("IndicatorLights", "IndicatorLights",
                 Module(IndicatorLampColors.EmissiveModule, "target", "renderType", "emissiveName"),
                 Module("ModuleToggleLED"), Module("ModuleResourceLevelIndicator"),

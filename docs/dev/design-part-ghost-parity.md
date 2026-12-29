@@ -151,6 +151,10 @@ the part's `partConfig`; `skins=default` is the base case of each part only, exa
   is a part's default, so a ghost built from the plain prefab cannot match. The shape's fields are
   written into the authored MODULE nodes and read back from the live modules (`real`) and the
   snapshot; `ghost` is the label when the builder used a hidden copy (`GhostAppliedSkin.proceduralShape`).
+- **An NRAP test weight** (`ModuleTestWeight`): two shapes in the same list, `shape=wide-low` (5 m wide,
+  0.5 high) and `shape=narrow-tall` (1.25 m, 2.5), also by `skins=shaped`. The ghost has no hidden copy:
+  the builder scales the model node by axis (`GhostTestWeightSize`), so `ghost` is the label whose size it
+  applied (`GhostAppliedSkin.testWeightSize`). Lane PP-95.
 - Other switchers: enumerated only through a known adapter; otherwise tagged and captured in the
   default skin.
 

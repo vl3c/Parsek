@@ -329,6 +329,22 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 
 ---
 
+## ~~HEAT-CONTROL-AND-FOUR-PACKS: Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies on replays~~ [BUILT 2026-12-28 on the owner's requests of that day; DONE 2026-12-29, flown in PP-95 to PP-97; mods, ghosts, low]
+
+- What should happen: the parts look and move like the real ones. Read from the packs' part files and NRAP's source: four of the five use only modules the replay already handles. One fault: an NRAP test weight, whose width and height the player sets in the editor, stood on the replay at the size of the plain part.
+- Fix: the ghost reads the saved width and height and sizes the part's model by them (`GhostTestWeightSize`); the space check before a spawn and the splash read the same size. Nothing new is recorded, so old recordings show it too. Parts attached to a weight stand where the ship was saved, so nothing else moves. Details and gaps: compatibility notes, "Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies".
+- Found by the first flights (PP-95 `2026-12-29_1215`, PP-96 `_1223`, PP-97 `_1233`) and fixed 2026-12-29:
+  - Heat Control's largest folding conformal radiator stood 179 degrees round from the real one. Its model is scaled by -0.122, and stock reads the Sun's place through that scale, so the real one settles facing straight away from the Sun. The ghost now does the same for a tracker whose model is mirrored (`GhostPlaybackLogic.StockTrackingOffset`; what it leaves out is written there).
+  - Lamps that are a clip of the light itself (`m_Intensity`, `m_Range`) stayed dark: Lithobrake's two octagonal bays and its lander cockpit. The ghost gets those lights, faded by the clip's own events (`DeployClipLamp`). The bays name that lamp clip as the bay's door, so the lamp is recorded as the bay opening; switching it no longer counts as a flight (`LightOnlyClips`). Their real doors are a second clip and always matched.
+- Not faults: the B9 radiators' `skin-not-modelled:b9` (the module only switches sizes and has no skin to compare; the pictures are equal), `letpod2m4k` lit (its real lamp has intensity 0 too), `motion-open` of the two octagonal bays (a lamp moves nothing), and the shorter time of `letleg2` (both start and end together; at 90% of the clip stock's suspension pulls the real foot back up), and the parachutes' warnings (the real canopy sways while the picture is taken, by up to a few degrees; the canopies are the same).
+- Left: Lithobrake's large leg stands 0.93 m longer on the replay than the real one in free fall, because suspension is not replayed (owner ruling 2026-11-22). Stock legs differ by less. The faint second lamp of both legs stays at a fifth of its brightness (0.05 instead of 0.25): its clip plays by itself when the part loads and no module names it, so the ghost keeps the model's own value.
+- Lanes, all on `modded-sterling`: PP-95 (stowed, NRAP at two sizes, deployed), PP-96 (motion and effects in orbit), PP-97 (parachutes and jets in air). Report-only like every parity lane of a mod install.
+- No difference: NRAP's weights at two sizes, Kerbonov's two grid fins, side bays and take-off booster (an old-style engine), KARE's engines and intakes.
+- PP-95 flew again with the two fixes (`2026-12-29_1345`): 88 pass, 16 warn, no fail; the radiator ends 0.8 degrees from the real one, and both bays show their lamp. The lane itself read red on one log pattern that asked for three lamps per bay: the clip has curves for a third light, but each model holds two (read from both model files), and the log says two. The pattern is corrected and matches that log.
+- Not measured: KARE's bell glow, which takes over a minute to heat up.
+
+---
+
 ## USI-PULSE-ENGINES-NO-BLASTS: USI's Orion and Medusa nuclear pulse engines show no blasts on a replay [FOUND 2026-12-28 by PP-69 (run 2026-12-28_1529), OPEN; mods, ghosts, low]
 
 - What should happen: while the engine burns, the replay flashes with every charge and its shock plate moves, as the real one does. Today the ghost shows neither.
@@ -2747,7 +2763,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 - Rule for all three mod lists (owner, 2026-12-28): only mods whose source is public (plan section 1).
 - What is not supported, and why, is the README's table "Not supported yet" (owner, 2026-12-28); the PR that supports a mod takes it out. Picked that day and not built yet: plan section 8, "Picked on 2026-12-28 from the whole CKAN list".
-- In work since 2026-12-28 (plan section 9): the mods of STERLING-AND-SMALL-PACKS (done) and RealPlume (REALPLUME-SUPPORT, flown). Strategia and Contract Configurator are done (their own entries).
+- In work since 2026-12-28 (plan section 9): the mods of STERLING-AND-SMALL-PACKS (done), RealPlume (REALPLUME-SUPPORT, flown) and the five packs of HEAT-CONTROL-AND-FOUR-PACKS (done). Strategia and Contract Configurator are done (their own entries).
 - Left of the list: Textures Unlimited (rank 11, now TEXTURES-UNLIMITED-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5 followed on 2026-12-25 (NERTEA-PARTS-2, archived).
 - Gap in what the sweeps measure: `PartParityStateRules` plans stock deploying modules and their subclasses only, so the mods' own modules (`ModuleDeployableHabitat`, `ModuleDeployableCentrifuge`, `ModuleAdjustableLeg`, `ModuleCurvedSolarPanel`, `ModuleMultiJettison`, `WBIPropSpinner`, `ModuleDeployableEngine`, `ModuleMultiStateEngine`, `ModuleAdvancedColorChanger`) get no state case and no exclusion line; the `ModPartModules` cells of PP-23 cover those the ghost replays.
 
