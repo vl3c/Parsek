@@ -78,7 +78,6 @@ namespace Parsek
         internal const string KeyContentTableId = "contentTableId";
         /// <summary>Optional, here and in the race file: absent, it is allowed.</summary>
         internal const string KeyAllowUnscoredPlay = "allowUnscoredPlay";
-        /// <summary>Optional, here and in the race file: absent, it is allowed. Written only when it is not.</summary>
 
         /// <summary>Seats are always four (design 7.3): slots 0 to 3.</summary>
         internal const int MaxSiteSlot = 3;

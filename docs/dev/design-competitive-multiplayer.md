@@ -3335,7 +3335,7 @@ when they differ from the race's:
     "not scoring" (7.13). One message tells him, with the first such cheat: "You changed your funds with a cheat.
     From now on you do not score in this game." After a rewind to before it he scores again, until its date comes
     back ("The mark travels with the cheat", below). In a save Parsek is off in after a failed load nothing would
-    note the cheat, so there these are refused with the rest.
+    note the cheat, so there these are refused with the rest, and so is a console command with "NaN" or "Infinity" for an amount.
   - *No teleports* (owner, 2026-12-29): set orbit, set position, rendezvous and `/rendezvous` are refused in every multiplayer
     game: "Teleporting is off in multiplayer games. Try it in a single-player sandbox game." A ship is tried out
     there, where cheats cost nothing.

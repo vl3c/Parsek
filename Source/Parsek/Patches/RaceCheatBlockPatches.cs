@@ -138,7 +138,7 @@ namespace Parsek.Patches
         }
 
         [HarmonyPriority(RaceCheats.BeforeAll)]
-        internal static bool Prefix(MethodBase __originalMethod, out double __state)
+        internal static bool Prefix(MethodBase __originalMethod, object[] __args, out double __state)
         {
             if (!RaceGate.HasRaceMark)
             {
@@ -147,7 +147,7 @@ namespace Parsek.Patches
             }
             __state = double.NaN;
             string control = ControlOf(__originalMethod);
-            if (ParsekRaceCheatHold.IsAllowed(control))
+            if (ParsekRaceCheatHold.IsAllowed(control) && ParsekRaceCheatHold.IsAnAmount(__args))
             {
                 __state = ParsekRaceCheatHold.ScoringEndsUT();
                 return true;

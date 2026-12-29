@@ -284,7 +284,7 @@ namespace Parsek.Tests.Race
             {
                 messages.Clear();
                 ParsekRaceCheatHold.ResetForTesting();
-                Assert.False(RaceCheatButtonPatch.Prefix(button, out _), button.Name);
+                Assert.False(RaceCheatButtonPatch.Prefix(button, null, out _), button.Name);
                 Assert.Equal(new[] { ParsekRaceCheatHold.RefusedMessage }, messages);
                 var args = new object[] { button, null, null };
                 typeof(DebugActionPressPatch).GetMethod("Prefix", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, args);
@@ -320,7 +320,7 @@ namespace Parsek.Tests.Race
         public void FundsAndScience_AreAllowed_AndEveryOtherButtonIsRefused()
         {
             InARace();
-            string[] through = RaceCheatButtonPatch.TargetMethods().Where(b => RaceCheatButtonPatch.Prefix(b, out _))
+            string[] through = RaceCheatButtonPatch.TargetMethods().Where(b => RaceCheatButtonPatch.Prefix(b, null, out _))
                 .Select(b => b.DeclaringType.Name + "." + b.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
             Assert.Equal(Allowed.OrderBy(n => n, StringComparer.Ordinal), through);
         }
@@ -335,7 +335,7 @@ namespace Parsek.Tests.Race
             void Press(double ut)
             {
                 double before;
-                Assert.True(RaceCheatButtonPatch.Prefix(button, out before));
+                Assert.True(RaceCheatButtonPatch.Prefix(button, null, out before));
                 if (!double.IsNaN(ut))
                     Ledger.AddAction(new GameAction { UT = ut, Type = filed, IncomeReason = LiveOnlyIncome.CheatReason });
                 RaceCheatButtonPatch.Postfix(button, before);
@@ -354,12 +354,31 @@ namespace Parsek.Tests.Race
             Assert.Equal(2, messages.Count);
         }
 
+        /// <summary>Stock's console takes these for numbers, and no ledger row can tell a change to or from such a pool, so
+        /// the money that comes after it would leave no mark.</summary>
+        [Theory]
+        [InlineData("NaN", false)]
+        [InlineData("Infinity", false)]
+        [InlineData("-Infinity", false)]
+        [InlineData("1e300", false)]
+        [InlineData("1000000", true)]
+        [InlineData("-5.5", true)]
+        [InlineData("much", true)]
+        [InlineData("", true)]
+        public void AConsoleAmount_ThatCannotBeFiled_IsRefused(string argument, bool taken)
+        {
+            InARace();
+            foreach (MethodBase command in RaceCheatButtonPatch.TargetMethods().Where(b => b.Name == "OnFundsCommand" || b.Name == "OnScienceCommand").ToList())
+                Assert.Equal(taken, RaceCheatButtonPatch.Prefix(command, new object[] { argument }, out _));
+            Assert.Equal(taken, messages.Count == 0);
+        }
+
         [Fact]
         public void InASinglePlayerSave_ACheatSaysNothing()
         {
             MethodBase button = RaceCheatButtonPatch.TargetMethods().Single(b => b.Name == "OnFundsPosClick");
             double before;
-            Assert.True(RaceCheatButtonPatch.Prefix(button, out before));
+            Assert.True(RaceCheatButtonPatch.Prefix(button, null, out before));
             Assert.True(double.IsNaN(before));
             Ledger.AddAction(new GameAction { UT = 5, Type = GameActionType.FundsEarning, IncomeReason = LiveOnlyIncome.CheatReason });
             RaceCheatButtonPatch.Postfix(button, before);
@@ -398,7 +417,7 @@ namespace Parsek.Tests.Race
         {
             InARace();
             ParsekRaceCheatHold.TestGameForTesting = true;
-            Assert.True(RaceCheatButtonPatch.Prefix(RaceCheatButtonPatch.TargetMethods().First(), out _));
+            Assert.True(RaceCheatButtonPatch.Prefix(RaceCheatButtonPatch.TargetMethods().First(), null, out _));
             Assert.True(RaceCheatSwitchPatch.Prefix(null, true));
             Assert.Empty(messages);
         }

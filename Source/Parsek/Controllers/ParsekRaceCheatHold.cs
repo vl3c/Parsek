@@ -99,6 +99,18 @@ namespace Parsek
             return CurrencyOf(control) != null && !ParsekGameModeGate.IsInertForCurrentGame;
         }
 
+        /// <summary>
+        /// Whether a console command's argument is an amount that can be filed. Stock takes "NaN" and "Infinity" too
+        /// (decompiled <c>ConsoleCommands.OnFundsCommand</c>: <c>double.TryParse</c>, then <c>SetFunds</c>), and no row can
+        /// tell the change to or from such a pool. A button has no argument; what is no number stock refuses itself.
+        /// </summary>
+        internal static bool IsAnAmount(object[] args)
+        {
+            double amount;
+            return args == null || args.Length == 0 || !double.TryParse(args[0] as string, out amount)
+                || Math.Abs(amount) <= float.MaxValue;
+        }
+
         /// <summary>The pool a control of <c>RaceCheats.MoreHandlers</c> changes, for the two that are allowed; else null.</summary>
         private static string CurrencyOf(string control)
         {
@@ -130,11 +142,12 @@ namespace Parsek
         /// <summary>
         /// Tells the player that an allowed cheat has just ended his scoring. Nothing is said when it changed
         /// nothing, or when his scoring had ended by then: <paramref name="before"/> is the date it ended at before it.
+        /// Nor in a Mission Rewatch, whose end puts the save back as it was.
         /// </summary>
         internal static void NoteAllowed(string control, double before)
         {
             double now = ScoringEndsUT();
-            if (!(now < before))
+            if (!(now < before) || RewatchSession.IsActive)
                 return;
             ParsekLog.Info(Tag, "Cheat ends the scoring: control=" + control + " fromUT=" + now.ToString("R", CultureInfo.InvariantCulture));
             ParsekLog.ScreenMessage(ScoringEndsMessage(CurrencyOf(control)), MessageSeconds);
