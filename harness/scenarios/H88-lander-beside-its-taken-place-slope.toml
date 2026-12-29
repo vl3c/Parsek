@@ -17,8 +17,8 @@ id = "H88-lander-beside-its-taken-place-slope"
 # HOST: `mun-landing-recorded`, a Kerbal X landed on ground of about 7.6 degrees (BPQ-1's boot). The
 # place is the nearest ground of 5.5 to 16 degrees, 40 to 90 m from it.
 #
-# NEVER FLOWN. First-flight risks: no such ground within reach (the cell skips and names the steepest
-# it saw), and a lander that slides on the Mun before it settles.
+# FIRST FLIGHT `2026-12-29_2105`: the batch passed (a 7.8 degree slope, 30.0 m aside, slid 0.11 m, back at 0.000 m);
+# red only on the recording count, which was a guess and is pinned below. Re-flight owed.
 #
 # FAST-LANE CHECKLIST: an existing host, one load, one batch of one cell of about 50 s; no warp, no flight.
 # =====================================================================================
@@ -53,13 +53,14 @@ D14 = ["mun", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The host's own committed Mun landing (8 files); the cell takes its recording out again. A window
-# until the first flight shows whether the boot leaves a promotion stub.
-count = { min = 8, max = 9 }
+# The host's own committed Mun landing (8 files); the cell takes its recording out again. The boot's
+# optimizer pass cuts the old flight in three places, so 11 stand there (`2026-12-29_2105`), as on
+# TP-6 and V23M, which start from the same save.
+count = { min = 11, max = 11 }
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=ShipPlaceTakenSlope scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ShipPlaceTakenSlope scene=FLIGHT",
   "PASSED: ShipPlaceInGameTests\\.ATakenPlaceOnASlope \\(",
   "ShipPlace again: ground=slope awayFromRecorded=0\\.[0-2][0-9]*m ",
   # VesselSpawner.SpotBeside.cs: the spot was looked for, and found.

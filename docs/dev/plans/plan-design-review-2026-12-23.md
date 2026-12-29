@@ -35,9 +35,8 @@ rule stands with its reasons in the design doc that owns it, marked NOT BUILT YE
 | 14 alarms after a rewind; 38, 19 waiting ships | flight recorder design 14.1, "What a rewind changes" |
 | 24 a pushed station | `../route-and-loop-rules.md`, "When a station counts as moved" |
 
-BUILT 2026-12-29, one PR of its own (it follows this text): 15, 20, 22, 23, 27, all texts (33, 36) except S2-G6 "Spawn
-blocked" (with item 7) and the crew
-words of S5-G5 (with item 6), and the period cell and the unknown span of section 7.
+BUILT 2026-12-29, one PR of its own (it follows this text): 15, 20, 22, 23, 27, all texts (33, 36) except the crew
+words of S5-G5 (with item 6; "Spawn blocked" of S2-G6 came with item 7), and the period cell and the unknown span of section 7.
 
 The review read every design doc against the code as a player would live it (main 141c21762), and each finding was
 checked a second time by a reviewer who did not write it (main e771fcc79). It was asked for by Vlad on 2026-12-22. The

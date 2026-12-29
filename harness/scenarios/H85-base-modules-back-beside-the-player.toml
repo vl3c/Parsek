@@ -14,15 +14,14 @@ id = "H85-base-modules-back-beside-the-player"
 # every frame from the spawn on, on rails and off, for 10 s of physics: each stays whole, ends within
 # 0.3 m of its recorded place and height, and never strays 1 m from it (a jump at the load).
 #
-# NEVER FLOWN. First-flight risk: the height a ship shows for a moment when it comes off rails; read
-# `peak=` on the `ShipPlace base loaded` lines.
+# LIVE-PROVEN on its first flight, `2026-12-29_2055`: both modules 0.000 m from their places, `peak=0.000m`.
 #
 # FAST-LANE CHECKLIST: SOS-1's host, one load, one batch of one cell of about 40 s; no warp, no flight.
 # =====================================================================================
 tier = "operator"
 description = "H85: two base modules 6 m apart near the player come back after a rewind, each within 0.3 m of where it stood, whole and without a jump when they load."
 instanceProfile = "stock-minimal"
-tags = ["ingame-batch", "spawn-safety", "H85"]
+tags = ["ingame-batch", "spawn-safety", "H85", "flown"]
 
 [fixture]
 # The active vessel is a parked rover 0.8 km north of the runway, outside every KSC retirement
@@ -54,7 +53,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=ShipPlaceBase scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ShipPlaceBase scene=FLIGHT",
   "PASSED: ShipPlaceInGameTests\\.TwoModulesSixMetresApartComeBackWhereTheyStood \\(",
   "ShipPlace base loaded: 'ParsekTestModule-A' awayFromRecorded=0\\.[0-2][0-9]*m ",
   "ShipPlace base loaded: 'ParsekTestModule-B' awayFromRecorded=0\\.[0-2][0-9]*m ",

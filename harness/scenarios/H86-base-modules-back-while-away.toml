@@ -14,15 +14,15 @@ id = "H86-base-modules-back-while-away"
 # theirs, so no recording is added. The cell of category ShipPlaceBaseVisit then follows both for
 # 10 s of physics: whole, within 0.3 m of the recorded place and height, no jump over 1 m.
 #
-# NEVER FLOWN. First-flight risk: the copies stand on wheels at the height the rover rests at, on
-# grass read as flat; read `up=` and `peak=` on the `ShipPlace base unloaded` lines.
+# LIVE-PROVEN on its first flight, `2026-12-29_2057`: both rovers 0.005 m from their places, whole; they settle
+# 0.13 m onto their wheels when they load (`up=`, `peak=0.153m`).
 #
 # FAST-LANE CHECKLIST: a synthetic preset, no flight; one explicit-UT WarpToUT; one short batch.
 # =====================================================================================
 tier = "operator"
 description = "H86: two base modules 6 m apart come back while the player is in the Tracking Station, each exactly where it stood, and stand there whole and without a jump when the player flies to them."
 instanceProfile = "stock-minimal"
-tags = ["ingame-batch", "spawn-safety", "end-spawn", "tracking-station", "ts-handoff", "warp", "H86"]
+tags = ["ingame-batch", "spawn-safety", "end-spawn", "tracking-station", "ts-handoff", "warp", "H86", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/miner-rover-landed"
@@ -66,7 +66,7 @@ required = [
   "Tracking-station handoff spawned #[0-9]+ \"Base Module B\" pid=[0-9]+ ",
   "MISSIONMARK label=h86-back-2-true-true-end ",
   "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=ShipPlaceBaseVisit scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ShipPlaceBaseVisit scene=FLIGHT",
   "PASSED: ShipPlaceInGameTests\\.ModulesPutBackFarAwayStandWhereTheyStood \\(",
   "ShipPlace base unloaded: 'Base Module A' awayFromRecorded=0\\.[0-2][0-9]*m ",
   "ShipPlace base unloaded: 'Base Module B' awayFromRecorded=0\\.[0-2][0-9]*m ",

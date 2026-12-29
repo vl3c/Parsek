@@ -19,14 +19,15 @@ id = "H87-lander-beside-its-taken-place-flat"
 #
 # HOST: SOS-1's, a rover parked on the grass north of the runway.
 #
-# NEVER FLOWN.
+# LIVE-PROVEN on its first flight, `2026-12-29_2059`: 15.0 m aside, back at 0.000 m; the three ships of the second
+# cell 15.0, 16.2 and 31.2 m apart.
 #
 # FAST-LANE CHECKLIST: an existing host, one load, one batch of two cells of about 60 s each; no warp, no flight.
 # =====================================================================================
 tier = "operator"
 description = "H87: a lander whose place on flat ground is taken comes back upright on the nearest level spot beside the ship in it, near the player."
 instanceProfile = "stock-minimal"
-tags = ["ingame-batch", "spawn-safety", "H87"]
+tags = ["ingame-batch", "spawn-safety", "H87", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/miner-rover-landed"
@@ -56,7 +57,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=0 category=ShipPlaceTakenFlat scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=ShipPlaceTakenFlat scene=FLIGHT",
   "PASSED: ShipPlaceInGameTests\\.ATakenPlaceOnFlatGround \\(",
   "PASSED: ShipPlaceInGameTests\\.TwoShipsOfOneTrackComeBackApart \\(",
   "ShipPlace track: apart=[1-9][0-9.]*m ",
