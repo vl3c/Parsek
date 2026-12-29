@@ -157,8 +157,8 @@ namespace Parsek.Tests.LoopRules
             return unit.Launches.LaunchUT(cycle);
         }
 
-        // The route of 1.0.6 flown until `ships` launches and a half have left, then on, updated on the way or left alone.
-        private List<string> Paid(string name, bool update, out GhostPlaybackLogic.FlightShips before, out GhostPlaybackLogic.FlightShips after, out double updateUT)
+        // The route of 1.0.6 flown until as many launches have left as it has ships, then on by today's rules. Which launch paid which stop, and when.
+        private List<(long Launch, int Stop, double UT)> Paid(string name, out GhostPlaybackLogic.FlightShips before, out GhostPlaybackLogic.FlightShips after, out double updateUT, out double endUT)
         {
             Reset();
             using (LoopWorld w = RescaledFlights.World(RescaledFlights.SystemOf(name)))
@@ -175,14 +175,14 @@ namespace Parsek.Tests.LoopRules
                 double first = LaunchUT(before, 0, out _), window = LaunchUT(before, 1, out _) - first, step = window / 12.0;
                 updateUT = LaunchUT(before, before.Count, out _) + 0.1 * window;
                 Fly(w, first - step, updateUT, step);
-                if (update)
-                {
-                    route.LoopRules107FromUT = RouteLoadReconcile.RulesOf107From(route, updateUT);
-                    Forget();
-                    after = RouteOrchestrator.ResolveLoopUnit(route, updateUT).Value.Ships;
-                }
+                route.LoopRules107FromUT = RouteLoadReconcile.RulesOf107From(route, updateUT);
+                Forget();
+                after = RouteOrchestrator.ResolveLoopUnit(route, updateUT).Value.Ships;
                 Fly(w, updateUT, updateUT + (before.Count + 3) * window, step);
-                return RouteEventLog.Events.Where(e => e.Type == RouteEventType.RouteCargoDelivered).Select(e => e.RouteCycleId + "/" + e.RouteStopIndex).OrderBy(x => x).ToList();
+                endUT = updateUT + (before.Count + 3) * window;
+                Assert.Equal(route.Stops.Count, RouteEventLog.Events.Where(e => e.Type == RouteEventType.RouteCargoDelivered).Select(e => e.RouteStopIndex).Distinct().Count());
+                return RouteEventLog.Events.Where(e => e.Type == RouteEventType.RouteCargoDelivered)
+                    .Select(e => (long.Parse(e.RouteCycleId.Substring("cycle-".Length)), e.RouteStopIndex, e.HistoryUT)).ToList();
             }
         }
 
@@ -190,17 +190,17 @@ namespace Parsek.Tests.LoopRules
         // on stock's; a window without its ship; a dock paid twice or not at all.
         [Theory]
         [InlineData("2.5x:kerbin-ground-jool-station")]
-        [InlineData("2.5x:gilly-base-pol-station")]
-        [InlineData("2.5x:bop-station-three-laps-kerbin-station")]
+        [InlineData("2.5x:kerbin-past-tylo-jool-station")]
+        [InlineData("2.5x:minmus-base-one-lap-bop-station")]
         [InlineData("2.5x:pol-station-duna-station")]
         [InlineData("jnsq:kerbin-ground-station-jool-station")]
-        [InlineData("jnsq:minmus-station-bop-station")]
+        [InlineData("jnsq:bop-station-three-laps-kerbin-station")]
         [InlineData("jnsq:kerbin-ground-laythe-tylo-stations")]
         [InlineData("jnsq:bop-station-duna-station")]
         public void SeveralShipsUnderWay_EndTheirRunsAsTheyLeft_AndEveryLaterOneHasTheGrownLimits(string name)
         {
-            List<string> alone = Paid(name, false, out _, out _, out _),
-                updated = Paid(name, true, out GhostPlaybackLogic.FlightShips before, out GhostPlaybackLogic.FlightShips after, out double updateUT);
+            List<(long Launch, int Stop, double UT)> paid = Paid(name, out GhostPlaybackLogic.FlightShips before, out GhostPlaybackLogic.FlightShips after,
+                out double updateUT, out double endUT);
             Assert.Equal(before.Count, after.Count);
             double window = LaunchUT(before, 1, out _) - LaunchUT(before, 0, out _);
             int underWay = 0;
@@ -220,8 +220,18 @@ namespace Parsek.Tests.LoopRules
                 Assert.Equal(left, drawn.Limits.AreStock);
             }
             Assert.True(underWay > 1, "only " + underWay + " ships were under way");
-            Assert.True(alone.Count > 2 && updated.Distinct().Count() == updated.Count, string.Join(" ", updated));
-            Assert.Equal(alone, updated);
+            // Every launch that was home at the end paid each stop once, in the order they left, while it flew.
+            long home = 0;
+            while (LaunchUT(after, home, out _) + before.Count * window <= endUT)
+                home++;
+            Assert.True(home >= before.Count + 2, "only " + home + " ships came home");
+            foreach (var stop in paid.GroupBy(p => p.Stop))
+            {
+                List<long> launches = stop.Select(p => p.Launch).OrderBy(x => x).ToList();
+                Assert.Equal(Enumerable.Range(0, launches.Count).Select(x => (long)x), launches);
+                Assert.True(launches.Count >= home, "stop " + stop.Key + " was paid by " + launches.Count + " of " + home + " ships");
+                Assert.All(stop, p => Assert.InRange(p.UT - LaunchUT(after, p.Launch, out _), 0.0, before.Count * window));
+            }
         }
     }
 }
