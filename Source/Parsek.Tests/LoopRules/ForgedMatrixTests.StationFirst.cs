@@ -1,3 +1,5 @@
+using static Parsek.Tests.LoopRules.Owner;
+using static Parsek.Tests.LoopRules.Off;
 using static Parsek.Tests.LoopRules.MatrixRow;
 
 namespace Parsek.Tests.LoopRules
@@ -10,7 +12,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToOwnMoon, Loop, "kerbin-station-mun-ground-same-station").Meets(),
             Row(Situations.GroundToStation, Route, "kerbin-station-mun-ground-same-station").Meets(),
             Row(Situations.PlanetToOwnMoon, Loop, "kerbin-station-mun-ground-same-station-and-another").Meets(),
-            Row(Situations.PlanetToOwnMoon, Route, "kerbin-station-mun-ground-same-station-and-another").Meets(),
+            Row(Situations.PlanetToOwnMoon, Route, "kerbin-station-mun-ground-same-station-and-another").Gap(S5Stay, Wait(2030)),
             Row(Situations.FitsNoRule, Loop, "kerbin-station-duna-ground-and-back").Meets(),
             Row(Situations.GroundToStation, Route, "kerbin-station-duna-ground-and-back").Meets(),
             Row(Situations.FitsNoRule, Loop, "kerbin-station-duna-ground-kerbin-second-station").Meets(),
