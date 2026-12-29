@@ -1087,8 +1087,8 @@ namespace Parsek.Logistics
                 logPrefix: "OnLoad in-session " + kind,
                 forceDormantRouteIds: createdAfterTheSave,
                 // A discard leaves the route as the Re-Fly's start would have: it may have come back
-                // and be running by now, its mark used up. A stock revert is not ruled: back Paused.
-                runningRoutesRunWhenBack: kind == LoadKind.DiscardReFly);
+                // and be running by now, its mark used up. A stock revert follows the same rule.
+                runningRoutesRunWhenBack: kind == LoadKind.DiscardReFly || kind == LoadKind.StockRevert);
 
             int restored = RestoreLoopPositionFromSave(
                 RouteStore.CommittedRoutes, savedRoutes, cutoffUT, loadedSaveUT,

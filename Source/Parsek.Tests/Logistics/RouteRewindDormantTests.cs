@@ -722,17 +722,22 @@ namespace Parsek.Tests.Logistics
             Assert.True(asleep.RunsWhenBack);
         }
 
-        // Not ruled: a stock revert to before a route was made still brings it back paused.
-        [Fact]
-        public void StockRevert_RunningRouteComesBackPaused()
+        // A stock revert goes back in time like a rewind: the route comes back as the player left it.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void StockRevert_RouteComesBackAsItWas(bool pausedBefore)
         {
-            RouteStore.InstallRoutesAtRewind(
-                new List<Route> { MakeRoute("mine", 900.0) }, new List<Route>());
+            Route mine = MakeRoute("mine", 900.0);
+            if (pausedBefore)
+                mine.TransitionTo(RouteStatus.Paused, "test");
+            RouteStore.InstallRoutesAtRewind(new List<Route> { mine }, new List<Route>());
             Assert.Equal(RouteLoadReconcileOutcome.Reconciled, RouteLoadReconcile.ReconcileAtInSessionLoad(
                 LoadKind.StockRevert, 500.0, 500.0, new Route[0]));
-            Assert.False(Assert.Single(RouteStore.DormantRoutes).RunsWhenBack);
+            Assert.Equal(!pausedBefore, Assert.Single(RouteStore.DormantRoutes).RunsWhenBack);
             RouteStore.MaterializeDueDormantRoutes(950.0);
-            Assert.Equal(RouteStatus.Paused, Assert.Single(RouteStore.CommittedRoutes).Status);
+            Assert.Equal(pausedBefore ? RouteStatus.Paused : RouteStatus.Active,
+                Assert.Single(RouteStore.CommittedRoutes).Status);
         }
 
         // catches: a discard after the route came back (its mark used up) bringing it back paused,
