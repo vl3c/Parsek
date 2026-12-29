@@ -457,6 +457,51 @@ namespace Parsek.Tests
             Assert.Empty(engine.PendingCompletedEventsForTesting);
         }
 
+        // catches: the frame loop hiding, at every fast warp, a landed ship that stands until its next flight, which
+        // the policy then showed again in the same frame. The past-end step runs only for an entry the hide let through.
+        [UnityEntryFact]
+        public void PlaybackEntry_WarpHide_LetsAShipThroughThatStandsPastItsEnd()
+        {
+            int PastEndSteps(TerminalState ending, bool stands, bool loaded = false)
+            {
+                var engine = NewEngine();
+                var traj = Traj("s0", 100, 200);
+                traj.TerminalStateValue = ending;
+                engine.IsGhostStandingPastEnd = i => stands;
+                if (loaded)
+                    engine.ghostStates[0] = new GhostPlaybackState { ghost = ChainPauseCoastTests.FakeLoadedGhost() };
+                var trajs = new List<IPlaybackTrajectory> { traj };
+                int processed = 0;
+                engine.UpdatePlaybackEntry(0, traj, Flags("s0", 200), trajs,
+                    new FrameContext { currentUT = 500, warpRate = 1000f, protectedIndex = -1 }, true, true, ref processed);
+                return engine.PendingCompletedEventsForTesting.Count;
+            }
+
+            Assert.Equal(1, PastEndSteps(TerminalState.Landed, stands: true));
+            Assert.Equal(1, PastEndSteps(TerminalState.Splashed, stands: true));
+            Assert.Equal(0, PastEndSteps(TerminalState.Orbiting, stands: true));
+            Assert.Equal(0, PastEndSteps(TerminalState.Landed, stands: false));
+            // Its end runs under the warp too, or nothing would know that it stands on.
+            Assert.Equal(1, PastEndSteps(TerminalState.Landed, stands: false, loaded: true));
+
+            var quiet = NewEngine();
+            var state = new GhostPlaybackState { ghost = ChainPauseCoastTests.FakeLoadedGhost() };
+            var landed = Traj("s1", 100, 200);
+            landed.TerminalStateValue = TerminalState.Landed;
+            TrajectoryPlaybackFlags f = Flags("s1", 200);
+            Assert.True(quiet.IsGroundEndDue(0, landed, f, state, 500));
+            Assert.False(quiet.IsGroundEndDue(0, landed, f, state, 200));
+            Assert.False(quiet.IsGroundEndDue(0, landed, f, new GhostPlaybackState(), 500));
+            f.needsSpawn = true;                                        // brings a real ship: waits for a slower warp
+            Assert.False(quiet.IsGroundEndDue(0, landed, f, state, 500));
+            f.needsSpawn = false;
+            landed.TerminalStateValue = TerminalState.Orbiting;
+            Assert.False(quiet.IsGroundEndDue(0, landed, f, state, 500));
+            landed.TerminalStateValue = TerminalState.Landed;
+            quiet.MarkCompletionFiredForTesting(0);
+            Assert.False(quiet.IsGroundEndDue(0, landed, f, state, 500));
+        }
+
         [UnityEntryFact]
         public void CompletePlaybackFrame_DeliversDeferredEventsBeforeTheUnityClockRead()
         {

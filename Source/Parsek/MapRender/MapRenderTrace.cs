@@ -994,16 +994,49 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: does a conic icon step end on a time jump's settle frame in a turning world frame? The
-        /// clock has moved but <c>Planetarium.InverseRotAngle</c> has not, so the turn read for the pair
-        /// is not the turn the positions carry (lane V3S: 3.81 degrees, 229 s of Kerbin's spin, read as 0).
-        /// Such a step is not judged; one that stays wrong is reported by the off-orbit check.
+        /// Pure: does a sample still sit in a time jump's mixed body frames? Its settle frames
+        /// (<see cref="IsTimeJumpSettleFrame"/>), and every later frame, up to
+        /// <see cref="TimeJumpStepSpanFrameWindow"/>, whose clock is still the one the jump left: no
+        /// fixed update has run since, so <c>Planetarium.Zup</c> is still the pre-jump one. At 1x a frame
+        /// shorter than 0.02 s can pass without a fixed update.
+        /// </summary>
+        internal static bool IsTimeJumpSettling(
+            int currentFrame, double currentUT, int lastTimeJumpFrame, double lastTimeJumpPostUT)
+        {
+            if (IsTimeJumpSettleFrame(currentFrame, lastTimeJumpFrame))
+                return true;
+            return lastTimeJumpFrame != int.MinValue
+                && currentFrame >= lastTimeJumpFrame
+                && (long)currentFrame - lastTimeJumpFrame <= TimeJumpStepSpanFrameWindow
+                && Math.Abs(currentUT - lastTimeJumpPostUT) <= TimeJumpClockMatchToleranceSeconds;
+        }
+
+        /// <summary><see cref="IsTimeJumpSettling"/> against the last recorded jump.</summary>
+        internal static bool IsSettlingAfterLastTimeJump(int currentFrame, double currentUT)
+        {
+            LastTimeJumpClocks(out _, out double postJumpUT);
+            return IsTimeJumpSettling(currentFrame, currentUT, LastTimeJumpFrame(), postJumpUT);
+        }
+
+        /// <summary>
+        /// Pure: does a conic icon step carry a time jump's turn of a turning world frame on one side
+        /// only? Stock (decompiled 1.12.5) turns the two at different moments:
+        /// <c>Orbit.UpdateFromUT</c> places an icon with <c>Planetarium.ZupAtT(UT)</c>, turned for the
+        /// new clock at once, while <c>Planetarium.InverseRotAngle</c>, which the pair's turn is read
+        /// from, moves only in <c>CelestialBody.CBUpdate</c> on the next fixed update. So the step that
+        /// ends on a settle frame can move with no turn read (lane V3S: 3.81 degrees, 229 s of Kerbin's
+        /// spin, read as 0), and the first step after a fixed update reads the turn with no move. That
+        /// step is the one that spans the jump (<paramref name="stepSpansTimeJump"/>, from
+        /// <see cref="ResolveIconStepDeltaUT"/>) and ends after the settle frames when a frame passed
+        /// without a fixed update (lane FFL-8: two frames after the jump). Neither is judged; an icon
+        /// that stays wrong is reported by the off-orbit check.
         /// </summary>
         internal static bool IsJumpStepInTurningFrame(
-            RotatingFrameCompensation.PairKind framePair, int currentFrame, int lastTimeJumpFrame)
+            RotatingFrameCompensation.PairKind framePair, int currentFrame, int lastTimeJumpFrame,
+            bool stepSpansTimeJump)
         {
             return framePair == RotatingFrameCompensation.PairKind.Rotating
-                && IsTimeJumpSettleFrame(currentFrame, lastTimeJumpFrame);
+                && (stepSpansTimeJump || IsTimeJumpSettleFrame(currentFrame, lastTimeJumpFrame));
         }
 
         /// <summary>
@@ -1230,7 +1263,8 @@ namespace Parsek
             bool bodyChanged = false,
             bool offWindowCovered = false,
             bool windowTransitionExempt = false,
-            bool tracedPathHandoffExempt = false)
+            bool tracedPathHandoffExempt = false,
+            bool tracedPathReturnExempt = false)
         {
             if (!toggled)
                 return false;
@@ -1256,6 +1290,10 @@ namespace Parsek
             // transition, not a flicker out and back. See ResolveTracedPathHandoffExempt - in particular
             // why the map-OPEN case must also prove the polyline actually covered the ghost.
             if (tracedPathHandoffExempt)
+                return false;
+            // The other edge of that handoff: the clock passed the whole traced leg with the map closed, and
+            // the line is back on the NEXT conic. See ResolveTracedPathReturnExempt.
+            if (tracedPathReturnExempt)
                 return false;
             int sinceLast = currentFrame - lastToggleFrame;
             return sinceLast >= 0 && sinceLast <= LineBlinkFrameWindow;
@@ -1411,6 +1449,31 @@ namespace Parsek
             /// condition IS <c>ShadowRenderDriver.IsTracedPathOwnedThisFrame</c>.</summary>
             TracedPathOwned,
         }
+
+        /// <summary>PURE: the clock at which the line went dark for a TracedPath leg, to be stamped at that
+        /// toggle; NaN for every other toggle. Proven the way <see cref="ResolveTracedPathHandoffExempt"/>
+        /// proves it: definitively dark, a fresh decision that agrees, and the handoff stamp.</summary>
+        internal static double TracedPathDarkUT(
+            bool lineDefinitivelyOff, bool hasFreshIntent, in LineRenderIntent intent, double currentUT)
+            => lineDefinitivelyOff && hasFreshIntent && !intent.LineActive
+                && intent.Handoff == LineHandoffKind.TracedPathOwned ? currentUT : double.NaN;
+
+        /// <summary>
+        /// PURE: is this LIT toggle the return from a TracedPath leg that the clock has PASSED, rather than a
+        /// flicker? The mirror of <see cref="ResolveTracedPathHandoffExempt"/> on the other edge: under high
+        /// warp a leg shorter than one frame is entered and left on consecutive frames (measured: a leg of
+        /// 26 s, 40 s a frame, todo LINE-BLINK-ON-A-LEG-SHORTER-THAN-A-FRAME).
+        ///
+        /// <para>Fail-closed on every conjunct: the line is lit on a clock its bounds cover
+        /// (<see cref="LineToggleVerdict.InsideWindowOn"/>); it went dark for a TracedPath leg
+        /// (<paramref name="darkUT"/>, NaN otherwise); the conic it is lit on BEGINS after that clock, so it is
+        /// the next one - a line that goes out and comes back on ONE conic is a flicker and raises; and the
+        /// map was closed on every frame in between. With the map open the question is whether the polyline
+        /// painted the leg, which <c>offWindowCovered</c> answers.</para>
+        /// </summary>
+        internal static bool ResolveTracedPathReturnExempt(
+            LineToggleVerdict currentToggle, double darkUT, double litFromUT, bool mapClosedSinceDark)
+            => currentToggle == LineToggleVerdict.InsideWindowOn && litFromUT > darkUT && mapClosedSinceDark;
 
         /// <summary>
         /// PURE: was this DARK toggle the Director's DESIGNED StockConic -&gt; TracedPath descent
@@ -2035,6 +2098,10 @@ namespace Parsek
             /// <see cref="WindowCoverage"/> (<see cref="RecordLineIntent"/>), so the source gates that
             /// pin that channel pin this one too.</summary>
             public LineHandoffKind Handoff;
+
+            /// <summary>Where the bounds that cover the clock begin, for an <c>Inside</c> decision; NaN for
+            /// every other. Consumed by <see cref="ResolveTracedPathReturnExempt"/>.</summary>
+            public double LitFromUT;
         }
 
         private static readonly Dictionary<string, LineRenderIntent> lineIntentByPid =
@@ -2046,7 +2113,8 @@ namespace Parsek
         internal static void RecordLineIntent(
             uint pid, bool lineActive, string drawIcons, string reason,
             RenderWindowCoverage windowCoverage = RenderWindowCoverage.Unknown,
-            LineHandoffKind handoff = LineHandoffKind.None)
+            LineHandoffKind handoff = LineHandoffKind.None,
+            double coveredFromUT = double.NaN)
         {
             if (!IsEnabled)
                 return;
@@ -2057,7 +2125,8 @@ namespace Parsek
                 DrawIcons = drawIcons,
                 Reason = reason,
                 WindowCoverage = windowCoverage,
-                Handoff = handoff
+                Handoff = handoff,
+                LitFromUT = windowCoverage == RenderWindowCoverage.Inside ? coveredFromUT : double.NaN
             };
         }
 

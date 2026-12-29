@@ -66,6 +66,7 @@ namespace Parsek
     /// Bluedog's mirrored parts (1.14.0), the logos and soot of Tundra's Falcon parts (7.2.0), Universal
     /// Storage 2's shapes, solar cells and details (4.0.4), HabTech2's roll-out array mounts (1.1.0) and the
     /// single engines of Starship Expansion Project's booster clusters (from its source, 2026-12),
+    /// objects Feline Utility Rovers never shows in flight (1.3.6; its switches are <see cref="ModPoseRow"/>s),
     /// from their decompiled <c>OnStart</c>. Each leaves the part
     /// prefab untouched and applies the saved choice when the part starts, so the ghost, which clones
     /// the prefab, applies the snapshot's choice itself. The module lists come from the part config,
@@ -95,11 +96,15 @@ namespace Parsek
         internal const string HabTechItem = "ModuleHabTechItem";
         internal const string StarshipEngineSet = "ModuleSEPProceduralEngineGUI";
 
+        internal const string KerbetrotterMeshHide = "ModuleKerbetrotterMeshHide";
+        internal const string KerbetrotterEditorMesh = "ModuleKerbetrotterEditorMesh";
+
         internal static readonly string[] ModuleNames =
         {
             FsMeshSwitch, FsTextureSwitch, FsTextureSwitch2, IfsMeshSwitch, IfsTextureSwitch, IfsTextureSwitch2,
             BdbSymmetricalPart, TundraSoot, UsMeshSwitch, UsSolarSwitch, UsGreeble, UsAdvancedScience, HabTechUpgrades,
             StarshipEngineSet,
+            KerbetrotterMeshHide, KerbetrotterEditorMesh,
             BdFsMeshSwitch, BdFsTextureSwitch2,
         };
 
@@ -162,6 +167,13 @@ namespace Parsek
                 case UsAdvancedScience:
                     AddShown(plan, name, config.GetValue("greebleTransform"),
                         IsTrue(saved?.GetValue("greeblesActive") ?? config.GetValue("greeblesActive") ?? "True"), false);
+                    break;
+                case KerbetrotterMeshHide:
+                case KerbetrotterEditorMesh:
+                    // The second is the editor's direction arrow.
+                    bool inFlight = name == KerbetrotterEditorMesh && IsTrue(config.GetValue("availableInFlight") ?? "True");
+                    foreach (string target in (config.GetValue("transformNames") ?? string.Empty).Split(','))
+                        AddShown(plan, name, target, inFlight, true);
                     break;
                 case FsTextureSwitch2:
                 case BdFsTextureSwitch2:

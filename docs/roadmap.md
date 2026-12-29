@@ -538,7 +538,7 @@ Point release maturing the re-aim / looping engine and expanding Supply Routes i
 - **Looped missions** - launches at the true transfer windows, gravity assists, starts and landings on moons, docks with the real station, and landers that rejoin their mother ship.
 - **Several ships on their way at once, and tours of several moons.**
 - **IVA camera and hull cameras** - V in a watch shows the cabin with the kerbals in their recorded seats, and HullcamVDS Continued's cameras.
-- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Ferram Aerospace Research's parachutes, flaps and spoilers, Infernal Robotics Next with its arm packs, Flexible Docking, KerBalloons Reinflated, SCANsat, ResearchBodies, Strategia, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
+- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Ferram Aerospace Research's parachutes, flaps and spoilers, Infernal Robotics Next with its arm packs, Flexible Docking, KerBalloons Reinflated, Feline Utility Rovers, SCANsat, ResearchBodies, Strategia, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
 - **Install in a running career** - contracts, buildings, tech and science are taken over at the install date.
 - **Recording** - parts dropped on purpose are recorded whatever their size, and replayed ships move without jumps during long coasts.
 - **Performance** - fewer freezes in large careers, in flight, at the end of a time warp and with Parsek's windows open.
@@ -762,8 +762,10 @@ Done:
   Karbonite, Kerbal Foundries, and Firespitter's own flaps, slats, air brake and tilting engines. In
   1.0.7 also Sterling Systems, Modular Launch Pads, Raidernick's seven packs, FASA, Knes, Fuel Tanks
   Plus, Munar Industries, Rational Resources Parts, Asteroid Recycling Technologies, Malemute, USI
-  Nuclear and Sounding Rockets, HabTech Robotics, and ReStock's ore converters. The
-  parts were compared with their ghosts; no whole flight with these packs is recorded yet.
+  Nuclear and Sounding Rockets, HabTech Robotics, Kerbal Aircraft Expansion, Mk2
+  Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (without Blueshift), ReStock's ore converters
+  and RealPlume's engine plumes. The parts were compared with their ghosts; no whole flight with these
+  packs is recorded yet.
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod and Minor Planets Expansion, with looped
   missions and supply routes at their bodies, Kronometer's calendar, Kerbal Konstructs launch sites,
   KSC Switcher; KSC Enhanced since 1.0.7.
@@ -784,6 +786,9 @@ Done:
 - **Physics Range Extender** - your recording stays on the ship you fly while the mod loads far ships,
   and its long range is off while the camera is away in a far watch or a Mission Rewatch (1.0.7).
 - **Easy Vessel Switch** - its click on another ship follows them too (1.0.7).
+- **Seamless** - its camera moves stay, but for the loads that cannot wait (1.0.7).
+- **Haystack and Tracking Station Evolved** - both ship lists show replays as the Tracking Station does,
+  and Haystack's Go and Terminate follow the rules of the stock controls (1.0.7).
 - **Career** - rewards a mod pays are kept once across a rewind. The science Kerbin Environmental
   Institute pays for the space center is one of them, booked without a long stop (1.0.7).
 - **SCANsat** - scanners unfold on replays, and after a rewind each part of a map returns on the
@@ -798,12 +803,8 @@ Done:
   frozen in his ship when it comes back (1.0.7).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-lights`, `modded-background`, `modded-rescale`, `modded-cryo`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-lights`, `modded-background`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless`, and `steam-mirror`, a copy of
   the owner's own modded game.
-
-In work (owner's go 2026-12-28), not supported yet:
-
-- **Parts** - RealPlume's plumes, a job of its own.
 
 Picked by the owner on 2026-12-28, not built yet: 12 more jobs from a sorting of all CKAN mods for KSP 1.12
 (section 8 of the part list below), and ships built away from the space center with

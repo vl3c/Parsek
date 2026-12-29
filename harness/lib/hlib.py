@@ -125,10 +125,12 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
 # Systems, SCANsat, KAS, Station Science, Infernal Robotics Next with its Canadarm and Kinematics packs,
-# HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Impact!, Dock Rotate and
-# KerBalloons, the host of the
-# mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101 and PP-105,
-# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of PP-120 and of BLN-1
+# HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Impact!, Dock Rotate,
+# KerBalloons, Feline Utility Rovers, Haystack and Tracking Station Evolved, the host of the
+# mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105,
+# PP-124 and PP-125,
+# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of PP-120, of BLN-1,
+# of PP-132 and of PP-133
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-parts also has Conformal Decals (with Shabby), drawn on a tank at the end of PP-51;
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
@@ -136,7 +138,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # LAUNCH-SITE-MOD-SUPPORT-PRIORITY);
 # modded-planes, modded-rockets and modded-bluedog are modded-restock plus one group of part
 # packs each (spaceplanes and aircraft; rockets; Bluedog Design Bureau), the hosts of the part
-# parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT).
+# parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT); modded-planes also has Kerbal Aircraft
+# Expansion, for PP-127 (todo KERBAL-AIRCRAFT-EXPANSION).
 # modded-discovery is stock-minimal plus ResearchBodies and Contract Configurator, the host
 # of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT) and, with a folder of test
 # contracts, of the contract pack lane CCR-1 (todo STRATEGIA-SUPPORT);
@@ -154,8 +157,13 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # USI-FOUNDRIES-PARTS), and since 2026-12-28 four more USI packs.
 # modded-sterling is modded-compat plus Sterling Systems, Modular Launch Pads, Fuel Tanks Plus,
 # Munar Industries, Rational Resources Parts and Knes, the host of the part parity lanes PP-78 to
-# PP-81; modded-raidernick is modded-restock plus the seven Raidernick packs and FASA, the host of
+# PP-81, and four packs of JadeOfMaar, PP-109 to PP-111 (todo JADEOFMAAR-PACKS); modded-raidernick is modded-restock plus the seven Raidernick packs and FASA, the host of
 # PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS).
+# modded-realplume is stock-minimal plus SmokeScreen, RealPlume and its stock configs, the host of
+# the part parity lanes PP-86 and PP-87 (todo REALPLUME-SUPPORT).
+# modded-avalanche is stock-minimal plus B9PartSwitch, Waterfall, SmokeScreen, Shabby, Community
+# Resource Pack, Avalanche and Pasiphae Launch Systems, the host of the part parity lane PP-141
+# (todo PASIPHAE-AVALANCHE).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
 # Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
@@ -183,6 +191,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # times larger, the host of the lanes PP-135 and PP-136 (todo RESCALED-SYSTEMS-SUPPORT).
 # modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
+# modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-3 (todo
+# SEAMLESS-HELD-SCENE-LOADS).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
@@ -191,10 +201,10 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-procedural", "modded-nertea", "modded-b9aero",
                                       "modded-stations", "modded-usi", "stock-nofixes",
                                       "modded-minor-planets", "modded-sterling",
-                                      "modded-raidernick", "modded-terrain",
-                                      "modded-strategia", "modded-starship",
-                                      "modded-range", "modded-ferram",
-                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo")
+                                      "modded-raidernick", "modded-realplume", "modded-terrain",
+                                      "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
+                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
+                                      "modded-avalanche", "modded-seamless")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -1618,7 +1628,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:591"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:601"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1660,7 +1670,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:961"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3177"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3196"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -6045,8 +6055,15 @@ REWATCH_UT_KEY = "ut"
 REWATCH_SHOW_KEY = "show"
 REWATCH_AWAIT_KEY = "await"
 REWATCH_VESSEL_KEY = "vessel"
+# op=start's optional hold=<mode> (test-only): one of the visit's own scene loads is held back
+# the way a mod with its own transitions does (AutomationHeldLoadPatch): repeat (the flight
+# start, repeated after 8 s), drop (never repeated), late (never repeated, the FLIGHT scene
+# already loading), return (the return's load, never repeated).
+REWATCH_HOLD_KEY = "hold"
+REWATCH_HOLD_VALUES: Tuple[str, ...] = ("repeat", "drop", "late", "return")
+REWATCH_HOLD_INVALID_REASON = "hold-invalid"
 REWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "tree", "check", "target", "to", "row", "ut", "show", "await",
-                                     "vessel")
+                                     "vessel", "hold")
 REWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "abandon", "probe", "jump", "profile", "jumpstop")
 # op=profile (design-mission-rewatch.md 13 item 6) does what the F key does, through the key's
 # own body: show=toggle (the default, absent), open or close (no-ops when the window already is
@@ -6107,6 +6124,7 @@ REWATCH_PARSE_REASONS: Tuple[str, ...] = (
     REWATCH_TARGET_MISSING_REASON, REWATCH_JUMP_TARGET_MISSING_REASON,
     REWATCH_JUMP_TARGET_AMBIGUOUS_REASON, REWATCH_TO_INVALID_REASON, REWATCH_UT_INVALID_REASON,
     REWATCH_ROW_NOT_FOUND_REASON, REWATCH_SHOW_INVALID_REASON, REWATCH_AWAIT_INVALID_REASON,
+    REWATCH_HOLD_INVALID_REASON,
 )
 # op=jump's run-time answers: the row picks (REJECTED) and the jump's own ERRORs.
 REWATCH_NO_LATER_ROW_REASON = "no-later-row"
@@ -6139,8 +6157,8 @@ def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
     closed set and a target exactly when the check names one; no other op reads check or
     target; op=jump may name await (arrive or start), and vessel (a non-empty Profile line
     name) beside to; op=profile reads only show (open, close
-    or toggle); op=jumpstop reads no key; no other op reads show or await; no key outside the
-    verb's set."""
+    or toggle); op=jumpstop reads no key; no other op reads show or await; op=start may name
+    hold; no key outside the verb's set."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     op = step_args.get(REWATCH_OP_KEY)
@@ -6160,6 +6178,16 @@ def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
             and str(op) not in (REWATCH_JUMP_OP, REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
         errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
                       % (where, op, REWATCH_AWAIT_KEY, REWATCH_ARG_UNREAD_REASON))
+    if REWATCH_HOLD_KEY in step_args and str(op) in REWATCH_OPS:
+        hold = step_args.get(REWATCH_HOLD_KEY)
+        if str(op) == "start":
+            if isinstance(hold, bool) or str(hold) not in REWATCH_HOLD_VALUES:
+                errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                              % (where, REWATCH_HOLD_KEY, hold, ", ".join(REWATCH_HOLD_VALUES),
+                                 REWATCH_HOLD_INVALID_REASON))
+        elif str(op) not in (REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
+            errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                          % (where, op, REWATCH_HOLD_KEY, REWATCH_ARG_UNREAD_REASON))
     if str(op) in (REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
         read = (REWATCH_SHOW_KEY,) if str(op) == REWATCH_PROFILE_OP else ()
         unread = sorted(str(k) for k in step_args
@@ -7663,7 +7691,8 @@ PARTPARITY_AIR_CONTEXT = "air"
 # beside it (FxCombinationValid). An fx= run with contexts=air holds its jets in the air and
 # meets the pad host rule (host-not-at-pad) like every air run.
 PARTPARITY_FX_VALUES: Tuple[str, ...] = ("plume", "rcs", "heat", "plate")
-PARTPARITY_FX_KNOWN_VALUES: Tuple[str, ...] = PARTPARITY_FX_VALUES + ("plume-main",)
+PARTPARITY_FX_KNOWN_VALUES: Tuple[str, ...] = PARTPARITY_FX_VALUES + ("plume-main", "plume-air")
+PARTPARITY_FX_PLUME_AIR = "plume-air"  # alone, with exactly contexts=air
 PARTPARITY_FX_ALL_TOKEN = "all"
 # P9 (design-part-ghost-parity.md Appendix G; PartParityFxRules.BurstArgWords / DustArgWords):
 # the fx= csv also names burst words (with exactly contexts=air) or the dust word (with
@@ -7911,7 +7940,8 @@ def _partparity_fx_kind(fx_text: str) -> Optional[str]:
 def _partparity_fx_combination_ok(step_args: Dict, fx_text: Optional[str] = None) -> bool:
     """FxCombinationValid: an fx= run names no states= and words of ONE kind; P8 words with
     at most contexts=air, burst words with exactly contexts=air, the dust word with exactly
-    contexts=ground (``none`` reads as absent, as the C# parse leaves it null; contexts= is
+    contexts=ground, ``plume-air`` alone with exactly contexts=air (``none`` reads as absent,
+    as the C# parse leaves it null; contexts= is
     canonicalised, so ``air,air`` is ``air``)."""
     states = str(step_args.get("states", PARTPARITY_NONE_TOKEN))
     contexts = str(step_args.get("contexts", PARTPARITY_NONE_TOKEN))
@@ -7923,6 +7953,8 @@ def _partparity_fx_combination_ok(step_args: Dict, fx_text: Optional[str] = None
         return named == {PARTPARITY_AIR_CONTEXT}
     if kind == "dust":
         return named == {PARTPARITY_GROUND_CONTEXT}
+    if fx_text is not None and PARTPARITY_FX_PLUME_AIR in fx_text.split(","):
+        return set(fx_text.split(",")) == {PARTPARITY_FX_PLUME_AIR} and named == {PARTPARITY_AIR_CONTEXT}
     return kind == "p8" and (not named or named == {PARTPARITY_AIR_CONTEXT})
 
 
@@ -10970,6 +11002,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # `[[fixture.partInventory]]` - a FLIGHTSTATE container part's stored parts, in
     # the same compact CSV form (the ground-science cluster lanes, 2026-09-28).
     errors.extend(savepatch.validate_part_inventory(fixture))
+    errors.extend(savepatch.validate_part_pose(fixture))
     # `trackingStationIntroDone = true` - sets stock's `tsComplete` so the Tracking
     # Station's first-visit intro lock (intro_TS, which holds TIMEWARP) is never set.
     errors.extend(savepatch.validate_ts_intro_done(fixture))

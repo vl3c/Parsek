@@ -283,6 +283,8 @@ namespace Parsek
         public int moduleIndex;
         /// <summary>Runtime part name (dot form), carried for the ignition witness line.</summary>
         public string partName;
+        /// <summary>The effect groups the module plays, the part's B9 choices applied.</summary>
+        public GhostEngineEffectNames effectNames;
         public EngineFxSource fxSource;
         /// <summary>
         /// Systems cloned from EFFECTS-node entries. They are appended FIRST, so they are the
@@ -299,6 +301,10 @@ namespace Parsek
         public FloatCurve emissionCurve;
         public FloatCurve speedCurve;
         public float currentPower;
+        /// <summary>The engine's last recorded start or stop, and what was known of it when the
+        /// recording starts (kept only for a Waterfall ignition or flameout curve).</summary>
+        public GhostEngineEdge edge = GhostEngineEdge.Unknown;
+        public GhostEngineEdge startEdge = GhostEngineEdge.Unknown;
         /// <summary>The sources stock's own power rules size (<see cref="GhostPlaybackLogic.ApplyEngineFxRules"/>).</summary>
         public List<GhostEngineFxRule> fxRules = new List<GhostEngineFxRule>();
         /// <summary>The part PREFAB's engine module, read for its thrust curves only.</summary>
@@ -1038,6 +1044,8 @@ namespace Parsek
     internal class ColorChangerGhostInfo
     {
         public uint partPersistentId;
+        // Its module's place among the part's colour changers, from 1; 0 when no such module made it.
+        public int changerNumber;
         public string shaderProperty;      // "_EmissiveColor" or "_BurnColor"
         public bool isCabinLight;          // true = Pattern A (toggle), false = Pattern B (reentry)
         // True only for a colour changer a ModuleAblator drives (the reentry char); a
@@ -1313,6 +1321,10 @@ namespace Parsek
         /// <summary>The part that moves when it is not the one the events name (JointTurn: the events
         /// name the part with the turning node); 0 = <see cref="partPersistentId"/>.</summary>
         public uint movingPartPid;
+        /// <summary>A trailer hitch: the bend its three channels share; null for every other servo.</summary>
+        public HitchGhostInfo hitch;
+        /// <summary>The one of a hitch's three channels that has the <see cref="followers"/>.</summary>
+        public RoboticGhostInfo hitchLead;
 
         /// <summary>The still frame of a joint on which the whole part moves, or null.</summary>
         public Transform JointPivot => infernalJoint != null ? infernalJoint.pivot : turnPivot;
@@ -1551,6 +1563,8 @@ namespace Parsek
         /// <summary>Breaking Ground servo parts by PART index, for ServoFollowerPlanner.</summary>
         /// <summary>Parts whose docking port can turn (GhostVisualBuilder.NoteTurningPort).</summary>
         public readonly List<int> turningPortIndices = new List<int>();
+        /// <summary>PART indices of the trailer hitches (<see cref="HitchBend"/>).</summary>
+        public readonly List<int> hitchIndices = new List<int>();
         public Dictionary<int, ServoAttachConfig> servoAttachConfigsByPartIndex =
             new Dictionary<int, ServoAttachConfig>();
         /// <summary>S3: accumulated across parts, merged into one container at CompleteTimelineGhostBuild.</summary>
@@ -1642,6 +1656,10 @@ namespace Parsek
         /// <c>snapshot-unknown-first</c>,
         /// <c>base-implicit</c>, or null when no variant was resolved.</summary>
         public string variantResolutionPath;
+
+        /// <summary>The variant name of each <c>ModulePartVariants</c> module of a part with more than
+        /// one, in config order (null for a module at its implicit base); null for any other part.</summary>
+        public List<string> variantNames;
 
         /// <summary>The subtype the builder applied for each <c>ModuleB9PartSwitch</c> module of the
         /// part, in config order; null when the part has no B9 module.</summary>

@@ -210,6 +210,12 @@ this replaces "docks and disappears" (12-10). Checked in the code and the record
 | Route, today | At the real station, blended in; docked, on its port up to the undock (from 12-24 on) | As for a loop |
 | On the ground | The recorded ground path, right while the base stands where it stood | The same |
 
+**A port that was turned since** (KSP's own port rotation, Dock Rotate, a servo or a hinge under it). The ship docks with, stands on and leaves the port as it
+stands on the real station now. Follows from his answer of 12-24 11:17 and from "docked, on its port": a station with a turned port has not left its orbit, so it does
+not count as moved, and loops and routes both meet the real one. From 100 m away the ship swings over from the recorded path to the port, all the way there from
+10 m on, and back the same way when it leaves. Launch times, holds and deliveries do not change. A loop that plays with a ghost of the station keeps the recorded
+place. BUILT 2026-12-28 (`StationDockPort.cs`), lane LSD-28.
+
 A stop of a route is a dock, a transfer of resources or stored parts, and an undock. Owner, 12-24 11:10: "we do not deliver crew; a route is defined by
 docking, transferring resources (not kerbals) and undocking; this is a clear rule". A claw counts as a dock. A flight beside a station without docking, or one that
 only swaps kerbals, has no stop there. What a start station gives goes by the cargo (12-24 11:09): each kind the flight took there, a fuel, ore or stored
@@ -255,7 +261,7 @@ In the sections below, what a loop does about a station (wait, line up, leave th
 the loop that stops while its station is moved or gone, with its message (12-10 and 12-12).
 
 **Today** (BUILT 2026-12-24): a loop times its launches to the real station and docks with it. For loops and routes, the coast before the dock is aimed for each launch
-at the place its station has then, so the ship arrives on time and where the station is. While docked, the ship stands on the real station's port in the flight view
+at the place its station has then, so the ship arrives on time and where the station is. While docked, the ship stands on the real station's port, where that is now, in the flight view
 (a flight with no recorded place there stays hidden while docked), and it leaves from there. While the station is moved or gone the loop keeps its launches, timed by the station's recorded
 orbit, and docks at the recorded place; nothing stops and there is no message. No loop draws a ghost of a station from another mission before the dock; only the
 docked pair is in the recording of the ship. Routes do what the table says, and no ship leaves for a full station.
@@ -452,7 +458,12 @@ beyond what is said above. The moon then:
 - Laps between the moon and the landing are left out in whole days of the planet, so that both still fit: up to 10 laps stay (6 of
   328 on the recorded Duna flight, 3.6 days). For some lap counts they do not fit exactly: with 40 low laps of Duna the ship
   leaves Ike with a corner and a step of 70 m/s at every launch (made-up flight; 5 and 30 laps are clean). Limit of the build.
-  From a level orbit that is too many: the ship should land within one lap (12-23 23:15). A fault, todo LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS.
+  Not from a round, level orbit: there the ship lands within one lap (12-23 23:15; built 2026-12-28). Laps are left out as the ground
+  sees them: the ship is over the same place at both ends, so the moon, the ground and the ship stand to each other as recorded all
+  the way, also past the Mun. The rest of the flight is turned back by what the ground turns in the time left out. No orbit
+  is quite round and level, so the two ends are up to some kilometres apart; the next third of a lap is a coast aimed anew that takes
+  this up, so nothing jumps. Where less than a sixth of a lap would be left for it, one lap more is flown. When another ship of the
+  mission is in that orbit too, or past a moon when the orbit is stretched by more than 2% or that coast would cost more than 100 m/s, laps stay as above.
 - Another ship of the mission that is at the planet too, such as a probe or a stage let go on the way in, turns with the landing. They
   also do so when that ship names a recording its carrier has since flown on from, and when a stage let go flies out of the planet's space
   only after the end of the mission: it is then seen up to the edge of that space (2026-12-28; before,
@@ -473,7 +484,7 @@ Edge cases, by what the recording shows at each end:
 | Leaves a station for another planet | Leaves the real station: waits docked for whole laps. Same as routes, without circling (12-23 21:04). | Circles beside the station. Decided, 12-23 20:21. |
 | Leaves a moon for another planet | The moon has to be back in its place first. From Minmus decided, 12-22 18:03. | Same as loops (12-23 21:04). The simulator takes the cheapest path of each window that has the moon in place. |
 | Arrives in orbit, then docks | Laps in that orbit, any part of a lap in a round, level one. Decided, 12-23 20:21 and 12-24 10:57. | Laps until the station comes round. Decided, 12-23 20:17. |
-| Arrives in orbit, then lands | The same. | From a level orbit: lands within one lap (12-23 23:15, replaces the laps of 12-23 20:17). Once per lap the ship passes the point where its recorded way down begins, whatever the latitude of the place. A tilted orbit: laps until the landing place has turned under the ship. "Wait until we have correct alignment within a margin of error, don't set a "10 day" hard limit" (12-24 11:14). It is at most about one turn of the body: 56 Kerbin days at Moho, 42 at Pol, 25 at Bop, 10 at Tylo, 6 at the Mun. Margin, proposed: 5 degrees of the ground, as the game has for landings today, and the way down is turned by that rest so that it still ends on its place. |
+| Arrives in orbit, then lands | The same. | From a level orbit: lands within one lap (12-23 23:15, replaces the laps of 12-23 20:17). Once per lap the ship passes the point where its recorded way down begins, whatever the latitude of the place. Built 2026-12-28 for a landing on another planet that comes in from outside, loops too. A tilted orbit: laps until the landing place has turned under the ship. "Wait until we have correct alignment within a margin of error, don't set a "10 day" hard limit" (12-24 11:14). It is at most about one turn of the body: 56 Kerbin days at Moho, 42 at Pol, 25 at Bop, 10 at Tylo, 6 at the Mun. Margin, proposed: 5 degrees of the ground, as the game has for landings today, and the way down is turned by that rest so that it still ends on its place. |
 | Arrives and lands directly, with no orbit | Same as routes. Decided, 12-23 20:29. | Aims the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turns the recorded approach round the planet to match. No wait. Moho turns too slowly for it: there the recorded way in is turned to the landing place (line 5). Decided, 12-23 20:23 and 21:15. See "What aiming costs" below. |
 | Lands on a body that always shows its planet the same side (Mun, Ike and all five moons of Jool; not Minmus and Gilly, which turn once in 11.2 and 7.8 hours) | Nothing to wait for on arrival: once the moon is in place, so is the landing place, also from another planet (Tylo). Bop and Pol swing by up to 27 and 20 degrees under Jool, because their orbits are stretched: there the way in is turned by that much (proposed). | The same. |
 | Goes straight to a moon of another planet | Same as routes: the new path is aimed so that the moon is in place on arrival. Decided, 12-23 20:36. | The cheapest path of each window that has the moon in place, then laps until the station comes round. Decided, 12-23 20:36. |

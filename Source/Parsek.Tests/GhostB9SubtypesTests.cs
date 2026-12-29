@@ -534,6 +534,8 @@ namespace Parsek.Tests
         [InlineData("#FF000080", 1f, 0f, 0f, 128 / 255f)]
         [InlineData("1, 0.5,0", 1f, 0.5f, 0f, 1f)]
         [InlineData("0 0.25 1 0.5", 0f, 0.25f, 1f, 0.5f)]
+        [InlineData("red", 1f, 0f, 0f, 1f)]
+        [InlineData("ResourceColorLiquidFuel", 0.749f, 0.655f, 0.376f, 1f)]
         public void AColour_IsReadAsB9ReadsIt(string text, float r, float g, float b, float a)
         {
             Assert.True(GhostB9Subtypes.TryParseColor(text, out UnityEngine.Color c));
@@ -545,13 +547,36 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData(null)]
-        [InlineData("red")]
+        [InlineData("RED")]
+        [InlineData("NoSuchColour")]
         [InlineData("#12345")]
         [InlineData("#GG0000")]
         [InlineData("213, 213, 213, 255")]
         [InlineData("1,1")]
-        public void AColourB9Refuses_OrAName_IsNotRead(string text)
+        public void AColourB9Refuses_IsNotRead(string text)
             => Assert.False(GhostB9Subtypes.TryParseColor(text, out _));
+
+        [Fact]
+        public void AMoldaviteSupplyTank_ShowsTheThreeBandsOfItsContents()
+        {
+            // mmgh-tank-125's "Sustenance" contents (Patches/B9PS.cfg, 1.5.1) name stock's XKCDColors.
+            string[] names = { "Avocado", "Ocean", "BabyBlue" };
+            Color[] expected = { XKCDColors.Avocado, XKCDColors.Ocean, XKCDColors.BabyBlue };
+            var part = new ConfigNode("PART");
+            ConfigNode s = B9Module(part, "supplySwitch").AddNode("SUBTYPE");
+            s.AddValue("name", "sst-combo");
+            for (int i = 0; i < names.Length; i++)
+            {
+                ConfigNode m = s.AddNode("MATERIAL");
+                m.AddValue("transform", "chkr" + i);
+                m.AddNode("COLOR").AddValue("color", names[i]);
+            }
+            B9ModuleSelection shown = GhostB9Subtypes.Resolve(part, null)[0];
+            Assert.True(shown.Modelled);
+            Assert.Equal(expected, shown.MaterialRules.Select(r => r.Color.Value));
+            Assert.All(shown.MaterialRules, r => Assert.Equal("_Color", r.ShaderProperty));
+            Assert.Equal(3, new HashSet<Color>(expected).Count);
+        }
 
         [Fact]
         public void AMaterialRule_PicksByTransform_ByBaseTransformAndBelow_OrEverything()
@@ -623,6 +648,50 @@ namespace Parsek.Tests
             shown = GhostB9Subtypes.Resolve(part, SnapshotPart(("plumeSwitch", "kerolox")));
             Assert.Null(GhostB9Subtypes.FindModuleData(shown, plume, out active));
             Assert.True(active);
+        }
+
+        // Impulse Party's engines: every colour but red loads its own running effect into the engine,
+        // whose power effect stays the red one.
+        [Fact]
+        public void ASubtypesEffectName_IsTheEnginesAndCountsAsModelled()
+        {
+            var part = new ConfigNode("PART");
+            ConfigNode m = B9Module(part, "emm");
+            Subtype(m, "STRed");
+            ConfigNode rule = Subtype(m, "STYellow").AddNode("MODULE");
+            ConfigNode id = rule.AddNode("IDENTIFIER");
+            id.AddValue("name", "ModuleEnginesFX");
+            id.AddValue("engineID", "ImpulseDrive");
+            ConfigNode data = rule.AddNode("DATA");
+            data.AddValue("runningEffectName", "running_STYellow");
+            var engine = new ConfigNode("MODULE");
+            engine.AddValue("name", "ModuleEnginesFX");
+            engine.AddValue("engineID", "ImpulseDrive");
+            var prefab = new GhostEngineEffectNames { power = "running_STRed", spool = "spool" };
+
+            List<B9ModuleSelection> shown = GhostB9Subtypes.Resolve(part, SnapshotPart(("emm", "STYellow")));
+            Assert.True(shown[0].Modelled);
+            GhostEngineEffectNames names = prefab.WithSubtypeRules(shown, engine);
+            Assert.Equal("running_STYellow", names.running);
+            Assert.Equal("running_STRed", names.power);
+            Assert.Equal("spool", names.spool);
+            Assert.Null(names.directThrottle);
+            Assert.Equal(new[] { "running_STRed", "running_STYellow", "spool" },
+                System.Linq.Enumerable.OrderBy(EngineFxBuilder.GetModuleEffectGroupNames(names), n => n, System.StringComparer.Ordinal));
+
+            Assert.Null(prefab.WithSubtypeRules(shown, null).running);
+            engine.SetValue("engineID", "Other");
+            Assert.Null(prefab.WithSubtypeRules(shown, engine).running);
+            engine.SetValue("engineID", "ImpulseDrive");
+            Assert.Null(prefab.WithSubtypeRules(
+                GhostB9Subtypes.Resolve(part, SnapshotPart(("emm", "STRed"))), engine).running);
+
+            // Another effect name, or an engine module that plays none, is still not drawn.
+            data.AddValue("flameoutEffectName", "x");
+            Assert.False(GhostB9Subtypes.Resolve(part, SnapshotPart(("emm", "STYellow")))[0].Modelled);
+            data.RemoveValue("flameoutEffectName");
+            id.SetValue("name", "ModuleRCSFX");
+            Assert.False(GhostB9Subtypes.Resolve(part, SnapshotPart(("emm", "STYellow")))[0].Modelled);
         }
     }
 }

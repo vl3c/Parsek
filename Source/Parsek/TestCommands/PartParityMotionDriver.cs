@@ -1674,7 +1674,7 @@ namespace Parsek.TestCommands
             if (m.Option.Kind == PartParityMotionRules.KindSurface && m.Module is ModuleControlSurface cs)
                 surface = PartParityMotionRules.SurfacePredictedSeconds(SurfaceDeployAngleDeg(cs), cs.actuatorSpeed, cs.displaceVelocity);
             if (m.Option.Kind == PartParityMotionRules.KindPose && m.Module != null)
-                surface = m.Option.StateOption.Pose.Row.kind == ModPoseKind.Clip ? m.GhostClipS
+                surface = m.Option.StateOption.Pose.Row.kind == ModPoseKind.LimitClip ? m.GhostClipS
                     : PartParityPoseRules.RunSeconds(m.Option.StateOption.Pose.Target,
                         GhostVisualBuilder.ResolveModPoseRate(m.Option.StateOption.Pose.Row, m.Module));
             double t = PartParityMotionPlan.ChoosePredicted(m.Option.Kind, playing, servo, surface, LongestClipSeconds(part), out string source);

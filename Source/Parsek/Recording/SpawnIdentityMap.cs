@@ -56,6 +56,9 @@ namespace Parsek
 
         internal static int Count => rows.Count;
 
+        /// <summary>Changes with every row that is added or dropped.</summary>
+        internal static int Version { get; private set; }
+
         /// <summary>Records one spawn. False (nothing stored) without a fresh guid.</summary>
         internal static bool Add(string newGuid, string oldGuid, uint oldVesselPid,
             IDictionary<uint, uint> partUids, IDictionary<uint, uint> partPids)
@@ -117,6 +120,7 @@ namespace Parsek
 
         private static void DropIndexes()
         {
+            Version++;
             uidNeighbours = null;
             partPidNeighbours = null;
             vesselPidNeighbours = null;

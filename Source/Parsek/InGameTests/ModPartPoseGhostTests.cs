@@ -44,9 +44,10 @@ namespace Parsek.InGameTests
                     if (!ModPartModuleTable.TryGetRow(names[m], ModPartStateFamily.Pose, out ModPartModuleRow row)) continue;
                     for (int i = 0; i < row.poses.Length; i++)
                     {
-                        // A balloon and a docking tube's head have cells of their own (KerBalloonGhostTests,
-                        // FlexoTubeGhostTests).
+                        // A balloon, a docking tube's head and the choices of a part's own menu have cells of
+                        // their own (KerBalloonGhostTests, FlexoTubeGhostTests, FelineRoverGhostTests).
                         if (row.poses[i].kind == ModPoseKind.Balloon || row.poses[i].kind == ModPoseKind.ClipPair
+                            || row.poses[i].IsChoice
                             || !ModPartPoses.HasPose(row.poses[i], prefab.Modules[m])) continue;
                         for (int side = 0; side < (row.poses[i].leftFlag != null ? 2 : 1); side++)
                             cases.Add(new PoseCase
@@ -147,7 +148,7 @@ namespace Parsek.InGameTests
         /// off, against the game's own animation on a copy of the model.</summary>
         private static float Off(PoseCase c, ModPoseGhostInfo p, float target)
         {
-            if (p.heldClip == null) return Distance(p.transform, Expected(c, target));
+            if (p.limitClip == null) return Distance(p.transform, Expected(c, target));
             GameObject copy = UnityEngine.Object.Instantiate(c.Prefab.FindModelTransform("model").gameObject);
             try
             {
@@ -167,7 +168,7 @@ namespace Parsek.InGameTests
                 var real = new Dictionary<string, Transform>();
                 foreach (Transform t in copy.GetComponentsInChildren<Transform>(true)) real[t.name] = t;
                 float worst = 0f;
-                foreach (ModClipTransform piece in p.heldClip.transforms)
+                foreach (ModClipTransform piece in p.limitClip.transforms)
                     if (real.TryGetValue(piece.t.name, out Transform there))
                         worst = Math.Max(worst, Distance(piece.t, (there.localPosition, there.localRotation)));
                 return worst;

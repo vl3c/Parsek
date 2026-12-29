@@ -47,8 +47,8 @@ works out of the box when it uses KSP's own modules. `PartStatePoller` records e
 `ModuleAnimateGeneric` deploys, `ModuleDeployablePart` (solar panels, radiators, antennas),
 wheels, cargo bays, chutes, stock robotics, and the ghost applies B9PartSwitch `TRANSFORM`
 subtypes; the polls cast to the stock type, so a mod's subclass counts too. Supply routes move
-any resource by name, so Community Resource Pack resources need nothing (but for its intake
-gases, todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO).
+any resource by name, so Community Resource Pack resources need nothing (its free intake
+gases are no cargo, ~~ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO~~).
 
 What a mod's own code changes after the part loads is not in the loaded model, so it replays as
 the default. Four kinds of gap:
@@ -57,7 +57,7 @@ the default. Four kinds of gap:
   sizes are read, rank 1).
 - Motion: a mod's own deploy, spin or servo module (DMagic experiments, station centrifuges,
   Infernal Robotics, RealChute canopies).
-- Effects: engine plumes from SmokeScreen. Waterfall plumes are replayed (rank 8).
+- Effects: nothing left. SmokeScreen (B9 Aerospace, RealPlume) and Waterfall plumes are replayed (section 9, rank 8).
 - Game state: science paid outside KSP's normal path, mod save data that a rewind brings back
   to the rewind point, and links between vessels that are not docking ports.
 
@@ -65,7 +65,7 @@ Already supported and tested: B9PartSwitch, ReStock and ReStock+, Waterfall with
 Waterfall Effects, Utility Weight, PicoPort, PersistentRotation, Community Tech Tree, TweakScale
 Rescaled, Station Parts Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital
 Science, Station Science, KAS, Infernal Robotics Next, SCANsat, Kerbal Planetary Base Systems, Mk2 and
-Mk3 Expansion, OPT, Airplane Plus, Mark IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability Expansion,
+Mk3 Expansion, OPT, Airplane Plus, Kerbal Aircraft Expansion (2026-12-28), Mark IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability Expansion,
 Firespitter, Interstellar Fuel Switch, the procedural part mods of rank 12, and since 2026-12-25
 Kerbal Atomics, Cryo Engines, Cryo Tanks, Far Future Technologies, B9 Aerospace, SXT Continued,
 Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies,
@@ -74,7 +74,8 @@ Foundries (the packs from TweakScale on part by part, not in a whole flight). Al
 flown: RealChute canopies, in a recorded flight too (RCH-1), and Firefly's flames on ghosts (PP-73
 to PP-76), and RealChute landings of abandoned stages (ASR-11). Handled in code but not flown: the
 classic TweakScale, StageRecovery. Built and flown 2026-12-28 (PP-66 to PP-69, PP-78 to PP-85): the
-mods of section 9 marked so, ReStock's ore converters with them.
+mods of section 9 marked so, ReStock's ore converters with them. Built 2026-12-28, flown 2026-12-29 (PP-109
+to PP-111): Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (section 11).
 
 ## 3. The ranked list
 
@@ -201,7 +202,7 @@ on replays and count as docking ports for routes (todo FLEXIBLE-DOCKING-TUBE).
 | Kerbal Powers Interstellar | 0.02M | Not supported for now (owner, 2026-12-28): one engine, ball tanks and radiators for travel between stars. |
 | Kerbal Powers Naval | 0.01M | Open: not analyzed, no go yet. Boat propellers, ballast tanks and generators, no weapons, so the owner's rule of 2026-12-28 ("if Naval is about guns, not supported") does not leave it out. |
 | Life support: TAC LS, USI-LS, Snacks | 0.84M / 0.58M / 0.13M | Work with a stated limit: kerbal supply timers live in the mod's own save data, so a rewind rolls them back (the existing rewind limit; user guide, Other Mods and Rewinds). Noted only, nothing built, except that a kerbal frozen in USI's CryoTank, or with DeepFreeze, stays aboard his ship (`docs/dev/design-frozen-kerbals.md`). |
-| Community Resource Pack | 2.34M | Supply routes already move its resources; its intake gases are still counted as cargo (todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO). |
+| Community Resource Pack | 2.34M | Supply routes already move its resources; the free gases its intakes scoop are no cargo (~~ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO~~, 2026-12-28). |
 
 Since 2026-12-28 the README has a table "Not supported yet" with the reason for each group, on the owner's word: "make sure we
 mention somewhere in the readme in a table why we don't support these and also the interstellar package, other star
@@ -258,7 +259,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | READ 2026-12-28 (same section). Joint Reinforcement: nothing to build. Ferram replaces every stock parachute, flap and spoiler module with its own. Owner go 2026-12-28: parachutes, the descent of dropped stages, flaps, spoilers and cargo bays built 2026-12-28 (install `modded-ferram`, lanes FERR-1, FERR-2, PP-88, PP-90; todo FERRAM-CHUTES-AND-FLAPS) |
 | The rest of Umbra Space Industries: Konstruction, MKS, Life Support, Alcubierre warp drive | 0.34M to 0.58M | READ 2026-12-28 (compatibility notes, "Umbra Space Industries"). Konstruction and the missing MKS motions: owner go 2026-12-28, after the current bug fixes; the warp drive advised against |
 | Losket (marks, no parts) | not looked up | READ 2026-12-28 (compatibility notes, "Losket"). No clash found; replays show clean parts (todo LOSKET-MARKS-ON-REPLAYS; owner's go 2026-12-28 for all three marks, after the current bug fixes) |
-| RealPlume | 1.10M | In work, a job of its own (section 9) |
+| RealPlume | 1.10M | BUILT 2026-12-28 (section 9) |
 | Resurfaced with Technicolor (shaders and a paint tool); ReStockPBR (alpha, not on CKAN); MirrorShields (one mirror part) | 0.24M / none / 0.09M | READ 2026-12-28 (compatibility notes, same names). No clash found. MirrorShields needs nothing. Technicolor paint, which ReStockPBR puts on most stock and ReStock parts, is missing on replays: owner's go 2026-12-28, after step 1 of Textures Unlimited (todo TECHNICOLOR-PAINT-ON-REPLAYS) |
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
 
@@ -271,6 +272,11 @@ and KER-3).
 Easy Vessel Switch, on no list, was read on 2026-12-28 (owner's link): it works beside Parsek by that
 reading, and its click takes the switch rules since that day (todo EASY-VESSEL-SWITCH-SKIPS-GATES,
 install `modded-parts`, lane EVS-1).
+
+Haystack Continued and Tracking Station Evolved (owner's go 2026-12-28): Haystack's list, Go and
+Terminate follow the Tracking Station's rules since that day (todo HAYSTACK-LIST-SKIPS-THE-RULES, lane
+PP-132); Tracking Station Evolved needed no code (lane PP-133). Both on `modded-parts`, green
+2026-12-28.
 
 ### Far Future Technologies (Nertea)
 
@@ -302,7 +308,7 @@ per row:
 | Feline Utility Rovers | Its own part motions |
 | Buffalo 2, DSEV, Airships (Wild Blue) | After Mk-33, MOLE and Pathfinder |
 | Flexible Docking | The tube that extends |
-| Kerbal Aircraft Expansion | Only Firespitter modules: one test flight |
+| Kerbal Aircraft Expansion | Done 2026-12-28 (PP-127): only Firespitter modules, nothing of its own needed |
 | State Funding, Bureaucracy, Mission Controller 3 | Money paid on the mod's own calendar, which a rewind may count twice |
 | Tracking Station Evolved, Haystack | Their own ship lists and switch buttons |
 | Ship Manifest, Crew R&R, TRP-Hire | Crew moved, resting or hired outside stock's screens |
@@ -316,12 +322,14 @@ packs and smaller part packs". The code is read and unit tested; the lanes are n
 
 | Mod | CKAN downloads | What a player saw wrong | State |
 | --- | --- | --- | --- |
+| Feline Utility Rovers | 0.26M | Covers, tank labels, mounts and lamps in the wrong choice, hover rotors and the boat's propeller still, the bay docking port at the wrong height, a hitch that does not bend | DONE 2026-12-28, the hitch 2026-12-29 (todos FELINE-ROVER-PARTS, FELINE-ROVER-HITCH; PP-124 and PP-125 green) |
 | Sterling Systems | 0.60M, all its packages counted together | Its heat resource counted as supply route cargo, some glows did not change, and four solar dishes turned but did not tilt | BUILT 2026-12-28 (todo STERLING-AND-SMALL-PACKS, install `modded-sterling`, lanes PP-78 to PP-81, flown 2026-12-28) |
 | ReStock, already supported | 1.96M | Its two ore converters did not open on replays | BUILT 2026-12-28 (same todo); unfold, run and fold, also in older recordings |
 | Modular Launch Pads | 0.48M | Swing arms, umbilicals and hold-downs did not move at launch | BUILT 2026-12-28 (same todo, install and lanes) |
 | Raidernick's packs (Soviet Rockets, US Probes, Salyut Stations, Soviet Probes, US Rockets, Soviet Spacecraft, Skylab) | 0.13M to 0.25M | Picked looks, mesh choices and part animations of the packs' own modules were not replayed | BUILT 2026-12-28 (same todo, install `modded-raidernick`, lanes PP-82 to PP-85, flown 2026-12-28) |
 | Packs that probably work already: Fuel Tanks Plus, Knes, FASA, Munar Industries, Malemute, Asteroid Recycling and others | 0.09M to 0.33M | Nothing found in their files; Sounding Rockets' two payload fairings open with Animated Decouplers | READ 2026-12-28, with Rational Resources Parts, USI Nuclear Rockets and Sounding Rockets (same todo; pictures by PP-66 to PP-69, PP-78 to PP-85, flown 2026-12-28). HabTech Robotics is the part folder HabTech2 bundles, already covered |
-| RealPlume | 1.10M | Its plumes are drawn, but their spread and transparency settings are not | After the others, a job of its own |
+| RealPlume | 1.10M | Its plumes were drawn without their spread, colours and transparency, and read the air wrongly | BUILT 2026-12-28 (todo REALPLUME-SUPPORT, install `modded-realplume`, lanes PP-86 and PP-87, green 2026-12-29; gaps: compatibility notes, "RealPlume") |
+| Pasiphae Launch Systems, with Avalanche | not counted | Avalanche's smoke needs what RealPlume needed; the first flight found the flame of separation motors missing on replays | FIXED 2026-12-29 (todos PASIPHAE-AVALANCHE, WATERFALL-CURVE-AT-SEPARATION, install `modded-avalanche`, lane PP-141 green) |
 | KSP Tethers | not looked up | Its safety lines and ship cables were missing (todo KSP-TETHERS-NOT-ON-REPLAYS; owner go 2026-12-28, "The same, plus KAS pipes and cables") | Built 2026-12-28, lane PP-117 green |
 | KAS, already supported | 0.61M | Its pipes and cables were not drawn | Built 2026-12-28, lane PP-118 green |
 | Impact! (owner, 2026-12-28: "sure, even if i don't use it, its good to have it for other players") | not looked up | The shots of its gun are missing and its large spectrometer stays folded | Done 2026-12-28 (todo IMPACT-GUN-SHOTS), lanes PP-91 and PP-92 green |
@@ -380,8 +388,8 @@ part packs". In order of use:
 
 | Mods | CKAN downloads | Work |
 | --- | --- | --- |
-| Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (without Blueshift) | 0.004M / 0.04M / 0.01M / 0.004M | Small: their 50 parts join the picture sweeps of one install. The rim colours of Moldavite Machines come with PR 3945, the bands of its supply tanks need colours by name (todo GHOST-B9-COLOUR-BY-NAME) |
-| Rational Resources | 0.10M | Its parts: section 9. Small: the intake air fault (todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO), which supported mods meet too |
+| Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (without Blueshift) | 0.004M / 0.04M / 0.01M / 0.004M | DONE 2026-12-29, flown again after two fixes (todo ~~JADEOFMAAR-PACKS~~, install `modded-sterling`, lanes PP-109 to PP-111). The rim colours of Moldavite Machines came with PR 3945, the bands of its supply tanks with these packs (todo GHOST-B9-COLOUR-BY-NAME) |
+| Rational Resources | 0.10M | Its parts: section 9. The intake air fault, which supported mods met too, is fixed (~~ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO~~) |
 | Psi Wedge | 0.02M | With the Wild Blue packs (row "Pathfinder, Mk-33, MOLE, Psi Wedge" above); no go yet |
 | Airline Kuisine, Deep Sky Core, Thor Tech, SABR3, The Spice, Kipard Skylon, Panel Party, Measurizer, Plume Party | up to 0.08M | Nothing to build by reading; no lane suggested, most are for KSP 1.11 or older. The warp drives of The Spice are not supported |
 | Impulse Party with Blueshift | not looked up | Advised against: a warp drive |

@@ -11627,7 +11627,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-50-part-parity-procedural-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-49's parts, reshaped, at work (todo PROCEDURAL-PART-SUPPORT): booster plumes, opened fairing shells, a jettisoned heat shield skirt and turning control surfaces beside their Parsek ghosts in LKO over three skins=shaped PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
         "PP-58-part-parity-b9aero-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the parts of B9 Aerospace, SXT Continued and Ven's Stock Revamp stowed in every skin beside their Parsek ghosts in LKO over four source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-59-part-parity-b9aero-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's and PP-15's shapes on modded-b9aero (todo B9-SXT-VEN-PARTS): PP-58's parts in every orbit state case and through their motion beside their Parsek ghosts in LKO over two PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
-        "PP-60-part-parity-b9aero-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-9's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the plumes, smoke, RCS puffs, glow and lamp light of PP-58's parts beside their Parsek ghosts in LKO over four resumable PartParitySweep fx=all steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
+        "PP-60-part-parity-b9aero-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-9's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the plumes, smoke, RCS puffs, glow and lamp light of PP-58's parts beside their Parsek ghosts in LKO over five resumable PartParitySweep fx=all steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-61-part-parity-b9aero-air.toml": "tier=operator by PURPOSE, NOT debt: PP-5's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the jets, propellers and parachutes of PP-58's parts beside their Parsek ghosts over the KSC from a pad host over three contexts=air PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-62-part-parity-stations-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-stations (todo STATION-PACKS): the parts of HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 stowed in every skin beside their Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-63-part-parity-stations-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's shape on modded-stations (todo STATION-PACKS): PP-62's packs in every orbit state case beside their Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
@@ -11640,6 +11640,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
         "IVA-1-cabin-view-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the cabin view of a watched ship on stock-minimal (todo IVA-VIEW-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1345); owed: the ordinary promotion call",
         "KER-1-kerbal-engineer-switch-to-target.toml": "tier=operator by the calibration discipline, NOT debt: Kerbal Engineer's Switch to Target button on modded-parts takes the switch rules (todo KER-SWITCH-TO-TARGET-SKIPS-GATES). LIVE-PROVEN 2026-12-25 (run 2026-12-25_1452)",
+        "PP-132-haystack-go-and-terminate.toml": "tier=operator by the calibration discipline, NOT debt: Haystack's list, Go and Terminate on modded-parts follow the rules (todo HAYSTACK-LIST-SKIPS-THE-RULES). PASS 2026-12-28_2315",
+        "PP-133-tracking-station-evolved-list.toml": "tier=operator by the calibration discipline, NOT debt: Tracking Station Evolved's list on modded-parts shows replays and ships as stock's does. PASS 2026-12-28_2318",
         "TRJ-1-trajectories-off-in-watch.toml": "tier=operator by the calibration discipline, NOT debt: the Trajectories mod on modded-parts is off in a Mission Rewatch and in a near watch and back after each (todo TRAJECTORIES-OFF-IN-WATCH, owner request 2026-12-24). AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (run 2026-12-25_0137); owed: the ordinary promotion call",
         "HUL-1-hull-cameras-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the HullcamVDS cameras of a watched ship on modded-parts (todo HULLCAM-CAMERAS-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1258); owed: the ordinary promotion call",
         "SCN-1-scansat-map-across-rewind.toml": "tier=operator by PURPOSE, NOT debt: a SCANsat map across a Rewind-to-Launch (todo SCANSAT-SCANNERS-AND-MAPS, owner request 2026-12-22) on modded-parts: a strip of the Mun scanned in a pad flight is off the map at the rewind point and back on the date it was scanned at. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0138)",
@@ -15854,6 +15856,12 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-28-rewatch-while-a-route-runs",
         # A whole Mun mission watched to its own end: the save comes back as it was.
         "MRW-29-whole-mun-mission-to-its-end",
+        # The rewatch's own loads held back as a transition mod does: the save comes back each time.
+        "MRW-33-rewatch-held-scene-loads",
+        # The held flight scene comes up after the put-back: the career stays as it was.
+        "MRW-34-rewatch-late-flight-scene",
+        # A rewatch beside Seamless, which holds every other load: the save comes back as it was.
+        "SML-2-seamless-rewatch",
         # ] and [ over four released probes, one of them coasting: the save comes back as it was.
         "MRW-30-probe-carrier-rewatched",
         # A tug's mission through its dock with a station held back: the save comes back as it was.
@@ -16787,7 +16795,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 1172 -> 1207 (2026-12-21) when the rotating-frame compensation
         # (TRACER-ROTATING-FRAME-FALSE-TELEPORT) landed above it.
         # The raise site itself is unchanged each time.
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1230",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1249",
                       self.raised.get("icon-teleport", []))
         # The lift frame the icon drive did not place (todo
         # MAP-ICON-SHOWN-BEFORE-DRIVEN-2026-11-24) raises the same gated reason
@@ -16796,19 +16804,19 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 1609 -> 1613 on 2026-12-10, the R4b turned reference seed landed above it;
         # 1613 -> 1643 on 2026-12-20, the time-jump step span landed above it;
         # 1643 -> 1707 on 2026-12-21, the rotating-frame compensation landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1751",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1770",
                       self.raised.get("icon-teleport", []))
         # A Placed icon whose record pose jumps beyond the pose history's bound
         # (map icons step 6b, PLACED-TELEPORT lead) raises the same gated reason
         # (1540 -> 1603 on 2026-12-21, the rotating-frame compensation landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1647",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1666",
                       self.raised.get("icon-teleport", []))
         # A Placed icon away from its placement record's pose (map icons step 6,
         # todo MAP-ICON-ONE-PLACEMENT-RECORD) raises the gated icon-off-orbit reason
         # with a PLACED-OFF-POSE lead (1438 -> 1559 on 2026-12-08, the step 6b
         # motion check landed above it; 1589 -> 1653 on 2026-12-21, the rotating-frame
         # compensation landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1697",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1716",
                       self.raised.get("icon-off-orbit", []))
         # 158 -> 168 -> 177 (2026-09-23) when the destructible-building skip landed above it
         # in PatchFacilities; 177 -> 184 when the install-level default landed above it.
@@ -16855,9 +16863,9 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # claim; it is renamed rather than re-numbered because the COUNT was never
         # the contract - the membership is.
         self.assertEqual(
-            [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:591"),
+            [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:601"),
              ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:961"),
-             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3177")],
+             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3196")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
             "decision (defect signal vs instrument), not a bookkeeping edit")
@@ -21697,10 +21705,13 @@ class RewatchSourceSyncTests(unittest.TestCase):
         arr = StockScreenSourceSyncTests._cs_string_array
         self.assertIn('internal const string Verb = "%s";' % hlib.REWATCH_VERB, text)
         self.assertEqual(list(hlib.REWATCH_ARG_KEYS),
-                         ["op", "tree", "check", "target", "to", "row", "ut", "show", "await", "vessel"])
-        self.assertIn("{ OpKey, TreeKey, CheckKey, TargetKey, ToKey, RowKey, UtKey, ShowKey, AwaitKey, VesselKey };",
+                         ["op", "tree", "check", "target", "to", "row", "ut", "show", "await", "vessel", "hold"])
+        self.assertIn("{ OpKey, TreeKey, CheckKey, TargetKey, ToKey, RowKey, UtKey, ShowKey, AwaitKey, VesselKey, HoldKey };",
                       text)
         self.assertIn('internal const string VesselKey = "%s";' % hlib.REWATCH_VESSEL_KEY, text)
+        self.assertIn('internal const string HoldKey = "%s";' % hlib.REWATCH_HOLD_KEY, text)
+        self.assertEqual(list(hlib.REWATCH_HOLD_VALUES), arr(text, "HoldValues"))
+        self.assertIn('HoldInvalidReason = "%s";' % hlib.REWATCH_HOLD_INVALID_REASON, text)
         self.assertIn('VesselNotFoundReason = "%s";' % hlib.REWATCH_VESSEL_NOT_FOUND_REASON, text)
         self.assertIn('VesselAmbiguousReason = "%s";' % hlib.REWATCH_VESSEL_AMBIGUOUS_REASON, text)
         self.assertIn('internal const string AwaitKey = "%s";' % hlib.REWATCH_AWAIT_KEY, text)
@@ -21798,6 +21809,8 @@ class RewatchSourceSyncTests(unittest.TestCase):
         v = hlib.validate_rewatch_step
         self.assertEqual([], v(0, {"op": "start", "tree": "latest"}))
         self.assertEqual([], v(0, {"op": "start", "tree": "name:Mun Express"}))
+        for hold in hlib.REWATCH_HOLD_VALUES:
+            self.assertEqual([], v(0, {"op": "start", "tree": "latest", "hold": hold}))
         self.assertEqual([], v(0, {"op": "start", "tree": "${c0.tree0}"}))
         self.assertEqual([], v(0, {"op": "stop"}))
         self.assertEqual([], v(0, {"op": "status"}))
@@ -21843,6 +21856,11 @@ class RewatchSourceSyncTests(unittest.TestCase):
             ({"op": "jump", "ut": "1234.5", "vessel": "Probe"}, "arg-unread"),
             ({"op": "jump", "to": "last", "vessel": " "}, "vessel-not-found"),
             ({"op": "jump", "to": "last", "vessel": True}, "vessel-not-found"),
+            ({"op": "start", "tree": "latest", "hold": "Repeat"}, "hold-invalid"),
+            ({"op": "start", "tree": "latest", "hold": True}, "hold-invalid"),
+            ({"op": "stop", "hold": "return"}, "arg-unread"),
+            ({"op": "jump", "to": "last", "hold": "drop"}, "arg-unread"),
+            ({"op": "jumpstop", "hold": "drop"}, "arg-unread"),
         ]
         self.assertEqual([], v(0, {"op": "jump", "to": "last", "vessel": "GS1 Auto-Chute Booster Probe"}))
         self.assertEqual([], v(0, {"op": "jump", "to": "next", "vessel": "Probe", "await": "arrive"}))
@@ -22245,7 +22263,10 @@ class PartParitySweepSourceSyncTests(unittest.TestCase):
                 ({"label": "pp7", "fx": "plume", "contexts": "stacked"}, "fx-arg-invalid"),
                 ({"label": "pp7", "fx": "Plume"}, "fx-arg-invalid"),
                 ({"label": "pp7", "fx": "plume,"}, "fx-arg-invalid"),
-                ({"label": "pp7", "fx": "light"}, "fx-arg-invalid")):
+                ({"label": "pp7", "fx": "light"}, "fx-arg-invalid"),
+                # The rockets held in the air: an air run's word, and alone.
+                ({"label": "pp7", "fx": "plume-air"}, "fx-arg-invalid"),
+                ({"label": "pp5fx", "fx": "plume,plume-air", "contexts": "air"}, "fx-arg-invalid")):
             with self.subTest(step=step):
                 errors = v(0, step)
                 self.assertEqual(1, len(errors), errors)
@@ -22254,6 +22275,7 @@ class PartParitySweepSourceSyncTests(unittest.TestCase):
         for fx in ("plume", "all", "plume,rcs", "plume-main", "plume,plume-main"):
             self.assertEqual([], v(0, {"label": "pp7", "fx": fx}))
             self.assertEqual([], v(0, {"label": "pp5fx", "fx": fx, "contexts": "air"}))
+        self.assertEqual([], v(0, {"label": "pp87", "fx": "plume-air", "contexts": "air"}))
         # fx=none is no FX run: a P6 step beside it validates as before.
         self.assertEqual([], v(0, {"label": "pp3", "fx": "none", "states": "all"}))
         self.assertEqual([], v(0, {"label": "pp5", "fx": "none", "states": "all", "contexts": "air"}))
@@ -22829,7 +22851,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
 
 
 class PartParityPartModLanesShapeTests(unittest.TestCase):
-    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105 and PP-126 (todo PART-MOD-SUPPORT-PRIORITY): eleven groups of the pinned part mods on
+    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105 and PP-124 to PP-126 (todo PART-MOD-SUPPORT-PRIORITY): twelve groups of the pinned part mods on
     modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
     narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
 
@@ -22847,6 +22869,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         "canadarm": "IRCanadarm",
         "impact": "Impact",
         "flexible-docking": "FlexoDocking",
+        "feline": "KerbetrotterLtd",
     }
     # Group -> (stowed lane number, states lane number). SCANsat has no part a states sweep plans;
     # of KerBalloons only two plain service bays, and BLN-1 flies the balloon.
@@ -22854,7 +22877,8 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
     NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
                "kpbs": (28, 29), "scansat": (46, None), "kas-ir": (48, 47),
                "hullcam": (51, 52), "canadarm": (100, 101), "impact": (91, 92),
-               "flexible-docking": (None, 126), "kerballoons": (105, None)}
+               "flexible-docking": (None, 126), "kerballoons": (105, None),
+               "feline": (124, 125)}
     # Authored, first flight owed: the lane leaves this set when it is marked LIVE-PROVEN.
     UNFLOWN: set = set()
 
@@ -22907,7 +22931,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                     "IRConnectionSystem", "DockingFunctions", "IRKinematics", "Trajectories", "CameraTools",
                     # Two still parts (Engineer7500, EngineerChip), read, not swept.
                     "KerbalEngineer",
-                    "EasyVesselSwitch",
+                    "EasyVesselSwitch", "HaystackContinued", "TrackingStationEvolved",
                     # Its motors turn beside their ghosts in PP-120's cells.
                     "DockRotate",
                     # A decal alone in space explodes; the PartOverlays cells put them on a tank.
@@ -23019,6 +23043,8 @@ class PartParityPartPackLanesShapeTests(unittest.TestCase):
                     "SimpleAdjustableFairings", "KSPCommunityPartModules",
                     "DMagicScienceAnimate", "DeployableEngines", "SystemHeat", "Waterfall",
                     "HabTechProps", "Firefly", "FireflyAPI"}
+        # Swept by a lane of its own, PP-127 (PartParityKaxLaneShapeTests).
+        no_parts.add("KAX")
         base = self._pinned_folders("modded-restock", pins)
         installed, swept = set(), {True: set(), False: set()}
         for _name, (profile, states, labels) in self.LANES.items():
@@ -23120,7 +23146,7 @@ class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
     # Install -> first lane number, (label suffix, source), run steps per kind and label, batch.
     INSTALLS = {
         "sterling": (78, (("", STERLING), ("pad", "ModularLaunchPads")),
-                     ((3, 2), (3, 4), (4, 3), (4,)), ("SterlingParts", 7)),
+                     ((3, 2), (3, 4), (4, 3), (4,)), ("SterlingParts", 8)),
         "raidernick": (82, (("", RAIDERNICK),), ((2,), (3,), (4,), (4,)), ("RaidernickParts", 4)),
     }
 
@@ -23183,13 +23209,215 @@ class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
                                 sum(int(s.get("budget", 0) or 0) for s in steps))
 
     def test_the_batches_have_the_pinned_number_of_cells(self):
-        for category, cells, name in (("SterlingParts", 7, "SterlingPartGhostTests.cs"),
+        for category, cells, name in (("SterlingParts", 8, "SterlingPartGhostTests.cs"),
                                       ("RaidernickParts", 4, "RaidernickPartGhostTests.cs")):
             with open(os.path.join(REPO_ROOT, "Source", "Parsek", "InGameTests", name),
                       encoding="utf-8") as fh:
                 text = fh.read()
             self.assertIn('Category = "%s"' % category, text)
             self.assertEqual(cells, text.count("[InGameTest("), category)
+
+
+class PartParityJadeLanesShapeTests(unittest.TestCase):
+    """PP-109 to PP-111 on modded-sterling (todo JADEOFMAAR-PACKS): four packs of JadeOfMaar,
+    stowed, deployed and moving in one lane, effects in orbit, and the engines that need air."""
+
+    SOURCE = "ImpulseParty,Mk2Lobes,MoldaviteMachines,TeaKettleRCS"
+    LKO, PAD = "fixtures/saves/eva2-lko-crewed", "fixtures/saves/b1-pad-craft"
+    # Lane -> fixture, (label, sweep arguments, reset arguments, run steps, source), planned kinds.
+    LANES = {
+        "PP-109-part-parity-jade-looks.toml": (LKO, (
+            ("pp109", {"skins": "all"}, {}, 2, SOURCE),
+            ("pp109st", {"states": "all"}, {}, 2, SOURCE),
+            ("pp109mo", {"motion": "all"}, {"motion": "all"}, 2, SOURCE)),
+            (("state", "states", "none"), ("motion", "motion", "none"))),
+        "PP-110-part-parity-jade-fx.toml": (LKO, (
+            ("pp110", {"fx": "all"}, {}, 2, SOURCE),), (("fx", "fx", "none"),)),
+        "PP-111-part-parity-jade-air.toml": (PAD, (
+            ("pp111", {"contexts": "air", "fx": "all"}, {"contexts": "air", "fx": "all"}, 1,
+             "Mk2Lobes"),), (("fx", "fx", "air"),)),
+    }
+
+    def test_each_lane_sweeps_the_packs_in_resumable_steps(self):
+        for name, (save, labels, planned) in self.LANES.items():
+            with self.subTest(lane=name):
+                self._check(name, save, labels, planned)
+
+    def _check(self, name, save, labels, planned):
+        spec = load_spec(name)
+        self.assertEqual("modded-sterling", spec["instanceProfile"])
+        self.assertEqual("operator", spec["tier"])
+        self.assertEqual(save, spec["fixture"]["saveTemplate"])
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        self.assertEqual([row[0] for row in labels], partparity.sweep_labels(spec))
+        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        steps = spec["driver"]["steps"]
+        lines = []
+        for label, sweep, reset, count, source in labels:
+            sweeps = [s for s in steps if s["cmd"] == hlib.PARTPARITY_VERB
+                      and s["args"]["label"] == label]
+            self.assertEqual(dict(reset, label=label, op="reset"), sweeps[0]["args"])
+            self.assertEqual(count, len(sweeps[1:]))
+            for step in sweeps[1:]:
+                self.assertEqual(540, step["budget"])
+                self.assertEqual(dict(sweep, label=label, op="run", source=source, controls="true",
+                                      maxSeconds="480"), step["args"])
+            lines.append("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
+                         "label=%s done=true next=78 cases=78 complete=78 crashed=0 "
+                         "setupFaults=0 controls=ok wall=301.4" % (label, label))
+            lines.append("[Parsek][INFO][TestCommands] partparitysweep complete label=%s "
+                         "elapsed=301.4s label=%s done=true next=78" % (label, label))
+        for kind, argument, contexts in planned:
+            lines.append("[Parsek][INFO][PartParity] %s cases: %s=all contexts=%s install=61 (a=1)"
+                         % (kind, argument, contexts))
+        if save == self.PAD:
+            lines.append("[Parsek][INFO][PartParity] case mk2l-engvtf--default--burn-full--air--"
+                         "0c14133b: held in the air at lat=-0.09000 lon=-74.53000 alt=1600m "
+                         "(fell 1.00m before the hold")
+        batch = [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"]
+        self.assertEqual(["SterlingParts"] if "looks" in name else [], batch)
+        if batch:
+            lines.append("BATCH_COMPLETE v1 total=8 passed=8 failed=0 skipped=0 "
+                         "category=SterlingParts scene=FLIGHT")
+        required = spec["expectations"]["logContracts"]["required"]
+        self.assertEqual(len(lines), len(required))
+        for pin, line in zip(required, lines):
+            self.assertRegex(line, pin)
+        self.assertNotRegex(lines[0].replace("crashed=0", "crashed=1"), required[0])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                sum(int(s.get("budget", 0) or 0) for s in steps))
+
+
+class PartParityRealPlumeLanesShapeTests(unittest.TestCase):
+    """PP-86 and PP-87 on modded-realplume (todo REALPLUME-SUPPORT): the stock engines' plumes in
+    orbit and in air, report-only."""
+
+    # Lane -> save, labels with their arguments and run steps, batch.
+    LANES = {
+        "PP-86-part-parity-realplume-orbit.toml": (
+            "eva2-lko-crewed", (("pp86", {"fx": "plume"}, 3),), ["SmokeScreenPlumes"]),
+        "PP-87-part-parity-realplume-air.toml": (
+            "b1-pad-craft", (("pp87", {"contexts": "air", "fx": "plume-air"}, 3),
+                             ("pp87jet", {"contexts": "air", "fx": "plume"}, 2)), []),
+    }
+
+    def test_each_lane_sweeps_the_stock_engines(self):
+        for name, (save, labels, batch) in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-realplume", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual("fixtures/saves/" + save, spec["fixture"]["saveTemplate"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual([label for label, _, _ in labels], partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                steps = spec["driver"]["steps"]
+                lines = ["[Parsek][INFO][PartParity] smokescreen limit 1000 -> 1000000"]
+                for label, kind, count in labels:
+                    sweeps = [s["args"] for s in steps if s["cmd"] == hlib.PARTPARITY_VERB
+                              and s["args"]["label"] == label]
+                    run = dict(kind, label=label, op="run", source="Squad,SquadExpansion",
+                               controls="true", maxSeconds="480")
+                    self.assertEqual([dict(kind, label=label, op="reset")] + [run] * count, sweeps)
+                    lines.append("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
+                                 "label=%s done=true next=78 cases=78 complete=78 crashed=0 "
+                                 "setupFaults=0 controls=ok wall=301.4" % (label, label))
+                    lines.append("[Parsek][INFO][TestCommands] partparitysweep complete label=%s "
+                                 "elapsed=301.4s label=%s done=true next=78" % (label, label))
+                lines += ["[Parsek][INFO][PartParity] fx cases: fx=%s contexts=%s install=61 (a=1)"
+                          % (kind["fx"], kind.get("contexts", "none")) for _, kind, _ in labels]
+                self.assertEqual(batch, [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"])
+                lines += ["BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=%s "
+                          "scene=FLIGHT" % c for c in batch]
+                required = spec["expectations"]["logContracts"]["required"]
+                self.assertEqual(len(lines), len(required))
+                for pin, line in zip(required, lines):
+                    self.assertRegex(line, pin)
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                        sum(int(s.get("budget", 0) or 0) for s in steps))
+
+
+class PartParityPasiphaeLaneShapeTests(unittest.TestCase):
+    """PP-141 on modded-avalanche (todo PASIPHAE-AVALANCHE): Pasiphae's parts and Avalanche's booster
+    flame and smoke, first in air from the pad, then in orbit, report-only."""
+
+    NAME = "PP-141-part-parity-pasiphae.toml"
+    AIR = {"contexts": "air", "fx": "plume-air"}
+    # Label, the reset step's arguments, the run steps' arguments, run steps.
+    LABELS = (
+        ("pp141", AIR, dict(AIR, source="PasiphaeLaunchSystems"), 2),
+        ("pp141sq", AIR, dict(AIR, source="Squad", filter="solidBooster*"), 1),
+        ("pp141st", {}, {"source": "PasiphaeLaunchSystems", "skins": "all"}, 2),
+    )
+
+    def test_the_lane_sweeps_the_air_first_and_then_orbit(self):
+        spec = load_spec(self.NAME)
+        self.assertEqual("modded-avalanche", spec["instanceProfile"])
+        self.assertEqual("operator", spec["tier"])
+        self.assertEqual("fixtures/saves/b1-pad-craft", spec["fixture"]["saveTemplate"])
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        self.assertEqual([row[0] for row in self.LABELS], partparity.sweep_labels(spec))
+        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        steps = spec["driver"]["steps"]
+        want = []
+        for label, reset, run, count in self.LABELS:
+            want.append(dict(reset, label=label, op="reset"))
+            want += [dict(run, label=label, op="run", controls="true", maxSeconds="480")] * count
+        self.assertEqual(want, [s["args"] for s in steps if s["cmd"] == hlib.PARTPARITY_VERB])
+        jump = [s["cmd"] for s in steps].index("CheatTeleport")
+        self.assertEqual(["pp141", "pp141sq"],
+                         list(dict.fromkeys(s["args"]["label"] for s in steps[:jump]
+                                            if s["cmd"] == hlib.PARTPARITY_VERB)))
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                sum(int(s.get("budget", 0) or 0) for s in steps))
+
+    def test_the_pins_match_the_tools_own_lines(self):
+        required = load_spec(self.NAME)["expectations"]["logContracts"]["required"]
+        lines = []
+        for label, _, _, _ in self.LABELS:
+            lines += ["[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true label=%s "
+                      "done=true next=12 cases=12 complete=12 crashed=0 setupFaults=0 controls=ok "
+                      "wall=301.4" % (label, label),
+                      "[Parsek][INFO][TestCommands] partparitysweep complete label=%s elapsed=301.4s "
+                      "label=%s done=true next=12" % (label, label)]
+        lines += ["[Parsek][INFO][PartParity] fx cases: fx=plume-air contexts=air install=61 (a=1)",
+                  "[Parsek][INFO][PartParity] smokescreen limit 20000 -> 1000000",
+                  "[Parsek][INFO][TestCommands] cheatteleport direct: stock SetShipOrbit ran outside "
+                  "the player scope vessel=B1 from=Kerbin to=Kerbin bodyIndex=1 sma=750000 ut=52.1"]
+        self.assertEqual(len(lines) + 4, len(required))
+        for pin, line in zip(required, lines):
+            self.assertRegex(line, pin)
+
+    def test_the_flame_pins_take_only_a_photo_inside_the_curve(self):
+        # PartParityFxRules.FormatIgnitionPlume, whose text PartParityFxRulesTests pins.
+        required = load_spec(self.NAME)["expectations"]["logContracts"]["required"][-2:]
+        line = ("[Parsek][INFO][PartParity] case pasiphae.sepmotor.%s--default--burn-full--air--"
+                "aae23076: ignition plume: curveS=4.00 lastSampleS=%s inside=%s")
+        for pin, part, other in ((required[0], "dual", "single"), (required[1], "single", "dual")):
+            self.assertRegex(line % (part, "2.31", "true"), pin)
+            self.assertNotRegex(line % (part, "4.70", "false"), pin)
+            self.assertNotRegex(line % (other, "2.31", "true"), pin)
+
+    def test_the_smoke_pins_take_only_a_built_smoke(self):
+        required = load_spec(self.NAME)["expectations"]["logContracts"]["required"][-4:-2]
+        model = "Avalanche/Templates/SmokeScreen/Adiri_FX/shadowSmoke"
+        built = ("[Parsek][VERBOSE][EngineFx] cloned: '%s' midx=0 group='SolidSmoke' "
+                 "type=MODEL_MULTI_SHURIKEN_PERSIST transform='thrustTransform' model='%s' systems=1 "
+                 "cfgRot=(0.0, 0.0, 0.0)")
+        absent = "[Parsek][VERBOSE][GhostVisual]     Engine FX model not found: '%s' for '%s'"
+        for pin, part, other in ((required[0], "pasiphae.225.booster.long", "solidBooster.sm.v2"),
+                                 (required[1], "solidBooster.sm.v2", "pasiphae.225.booster.long")):
+            self.assertRegex(built % (part, model), pin)
+            self.assertNotRegex(absent % (model, part), pin)
+            self.assertNotRegex(built % (other, model), pin)
+            self.assertNotRegex((built % (part, model)).replace("systems=1", "systems=0"), pin)
+        with open(os.path.join(REPO_ROOT, "Source", "Parsek", "Ghost", "EngineFxBuilder.cs"),
+                  encoding="utf-8") as fh:
+            source = fh.read()
+        for literal in ('$"cloned: \'{partName}\' midx={moduleIndex} " +',
+                        '$"group=\'{groupName}\' type={nodeType} transform=\'{transformName}\' '
+                        'model=\'{modelName}\' " +'):
+            self.assertIn(literal, source)
 
 
 class PartParityUsiAirSeaLaneShapeTests(unittest.TestCase):
@@ -23261,6 +23489,80 @@ class ModLightsLaneShapeTests(unittest.TestCase):
         for line in (good[0].replace("lit=204", "lit=0"), cost % (6, 54, 48, 4)):
             with self.subTest(line=line):
                 self.assertEqual(0, sum(bool(re.search(p, line)) for p in required))
+
+
+class PartParityKaxLaneShapeTests(unittest.TestCase):
+    """PP-127 (todo KERBAL-AIRCRAFT-EXPANSION): one lane for the whole mod. The air run needs a host
+    on the pad and the two others one in orbit, so the pad host is put in orbit in between."""
+
+    NAME = "PP-127-part-parity-kerbal-aircraft-expansion.toml"
+    AIR = {"contexts": "air", "fx": "all"}
+    # Label -> (selection, reset arguments beside label and op, run steps).
+    LABELS = {"pp127": (AIR, AIR, 3), "pp127st": ({"skins": "all"}, {}, 1),
+              "pp127fx": ({"fx": "all"}, {}, 1)}
+
+    def test_each_label_sweeps_the_mod_in_resumable_steps(self):
+        spec = load_spec(self.NAME)
+        self.assertEqual("modded-planes", spec["instanceProfile"])
+        self.assertEqual("operator", spec["tier"])
+        self.assertEqual("fixtures/saves/b1-pad-craft", spec["fixture"]["saveTemplate"])
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        self.assertEqual(list(self.LABELS), partparity.sweep_labels(spec))
+        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        steps = spec["driver"]["steps"]
+        for label, (selection, reset, runs) in self.LABELS.items():
+            mine = [s for s in steps if s["cmd"] == hlib.PARTPARITY_VERB
+                    and s["args"]["label"] == label]
+            self.assertEqual(dict(reset, label=label, op="reset"), mine[0]["args"])
+            self.assertEqual(runs, len(mine[1:]), label)
+            for step in mine[1:]:
+                self.assertEqual(540, step["budget"])
+                self.assertEqual(dict(selection, label=label, op="run", source="KAX",
+                                      controls="true", maxSeconds="480"), step["args"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                sum(int(s.get("budget", 0) or 0) for s in steps))
+
+    def test_the_host_goes_to_orbit_between_the_air_run_and_the_orbit_runs(self):
+        order = []
+        for step in load_spec(self.NAME)["driver"]["steps"]:
+            name = step["args"]["label"] if step["cmd"] == hlib.PARTPARITY_VERB else step["cmd"]
+            if name in self.LABELS or name in ("CheatTeleport", "RecordingState", "RunTests"):
+                if not order or order[-1] != name:
+                    order.append(name)
+        # A step after the jump, for the frame stock takes to call the ship ORBITING, and the
+        # batch last, because it reloads the flight.
+        self.assertEqual(["pp127", "CheatTeleport", "RecordingState", "pp127st", "pp127fx",
+                          "RunTests"], order)
+
+    def test_the_pins_match_the_tools_own_lines(self):
+        required = load_spec(self.NAME)["expectations"]["logContracts"]["required"]
+        head = "[Parsek][INFO][PartParity] "
+        lines = []
+        for label in self.LABELS:
+            lines.append(head + "PartParity step label=%s op=run ok=true label=%s done=true next=29 "
+                         "cases=29 complete=29 crashed=0 setupFaults=0 controls=ok wall=301.4"
+                         % (label, label))
+            lines.append("[Parsek][INFO][TestCommands] partparitysweep complete label=%s "
+                         "elapsed=301.4s label=%s done=true next=29" % (label, label))
+        lines += [
+            head + "fx cases: fx=all contexts=air install=120 (plume=120) planned=20 "
+                   "excluded=1 (fx-engine-cannot-start=1)",
+            head + "case kaxturboprop--default--burn-full--air--0c14133b: held in the air at "
+                   "lat=-0.09000 lon=-74.53000 alt=1600m (fell 1.00m before the hold",
+            "[Parsek][INFO][TestCommands] cheatteleport direct: stock SetShipOrbit ran outside the "
+            "player scope vessel=Jumping Flea from=Kerbin to=Kerbin bodyIndex=1 sma=750000 ut=700.5",
+            head + "fx cases: fx=all contexts=none install=90 (plume=90) planned=4",
+            "BATCH_COMPLETE v1 total=8 passed=4 failed=0 skipped=4 category=PartPacks scene=FLIGHT",
+        ]
+        self.assertEqual(len(lines), len(required))
+        for line in lines:
+            self.assertEqual(1, sum(bool(re.search(pin, line)) for pin in required), line)
+        for pin in required:
+            self.assertEqual(1, sum(bool(re.search(pin, line)) for line in lines), pin)
+        self.assertNotRegex(lines[0].replace("crashed=0", "crashed=1"), required[0])
+        self.assertNotRegex(lines[0].replace("controls=ok", "controls=bad"), required[0])
+        # A part that no longer starts, or a jump jet that is swept again, reds the lane.
+        self.assertNotRegex(lines[0].replace("setupFaults=0", "setupFaults=2"), required[0])
 
 
 class FireflyLanesShapeTests(unittest.TestCase):
@@ -23632,7 +23934,7 @@ class PartParityB9AeroLanesShapeTests(unittest.TestCase):
             ["state cases: states=all contexts=none install=120 (",
              "motion cases: motion=all contexts=none install=120 ("]),
         "PP-60-part-parity-b9aero-fx.toml": ("eva2-lko-crewed", {
-            "pp60": ({"source": ALL, "fx": "all"}, 4, {"fx": "all"})},
+            "pp60": ({"source": ALL, "fx": "all"}, 5, {"fx": "all"})},
             ["fx cases: fx=all contexts=none install=120 ("]),
         "PP-61-part-parity-b9aero-air.toml": ("b1-pad-craft", {
             "pp61": (dict(AIR, source=ALL, fx="all"), 4, dict(AIR, fx="all")),

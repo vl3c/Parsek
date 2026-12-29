@@ -28,7 +28,8 @@ namespace Parsek
         public uint partPersistentId;
         /// <summary>The <c>moduleIndex</c> of its events: 0 when its module is the part's stock lamp.</summary>
         public int lamp;
-        /// <summary>Its number in a saved part, where every such module is listed by its place.</summary>
+        /// <summary>Its number in a saved part, where every such module is listed by its place; 0 for a lamp
+        /// saved as the part's stock colour changer.</summary>
         public int savedLamp;
         public List<Light> lights;
         /// <summary>Each light's intensity when lit.</summary>
@@ -132,7 +133,7 @@ namespace Parsek
             {
                 ModLampGhostInfo l = lamps[i];
                 if (l.partPersistentId != pid) continue;
-                l.spawnOn = false;
+                l.spawnOn = l.savedLamp == 0 && baseline.colorChangerOn == true;
                 l.spawnValue = 0f;
                 for (int n = 0; baseline.modLamps != null && n < baseline.modLamps.Count; n++)
                 {

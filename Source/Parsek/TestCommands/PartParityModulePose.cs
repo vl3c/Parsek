@@ -206,7 +206,13 @@ namespace Parsek.TestCommands
                         break;
                     }
                     if (pose.kind == ModPoseKind.ClipSpeed || string.IsNullOrEmpty(m.Text(pose.transformField))) continue;
-                    if (pose.kind != ModPoseKind.Clip && !Stands(part, m, pose.transformField, pose.fromField, pose.toField))
+                    // A choice made at the part's own menu has no action to press; in-game cells cover it.
+                    if (pose.IsChoice)
+                    {
+                        excluded.Add(new KeyValuePair<PartParityStateModule, string>(m, PartParityStateRules.ExcludeNoControl));
+                        continue;
+                    }
+                    if (pose.kind != ModPoseKind.LimitClip && !Stands(part, m, pose.transformField, pose.fromField, pose.toField))
                     {
                         excluded.Add(new KeyValuePair<PartParityStateModule, string>(m, PartParityStateRules.ExcludeNoPose));
                         continue;
@@ -492,7 +498,7 @@ namespace Parsek.TestCommands
             PartParityPoseOption o = run.Option.Pose;
             var p = new PartParityPoseRun { Module = ModuleOf(part, run.Option) };
             run.Pose = p;
-            if (o.Row.kind == ModPoseKind.Clip) p.ClipClock = o.Press.CurrentField;
+            if (o.Row.kind == ModPoseKind.LimitClip) p.ClipClock = o.Press.CurrentField;
             else p.Moved = MovedTransform(part, p.Module, o);
             if (p.Module != null && (o.Press.NeedsActiveVessel || o.Press.NeedsControl))
                 p.Tick = PartParityActiveVesselTick.Attach(p.Module, wc.CaseId, o.Press.NeedsControl);

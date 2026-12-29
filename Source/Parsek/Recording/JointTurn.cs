@@ -8,7 +8,7 @@ namespace Parsek
     // ==========================================================================================
     // Docked parts that turn against each other: a stock docking port with rotation (canRotate) and
     // the Dock Rotate mod. Both turn one PART, with everything attached beyond it, against the part
-    // it is docked to, about the axis of a node.
+    // it is docked to, about the axis of a node. The trailer hitches of HitchBend use the same channels.
     //
     // Recorded with the servo events (RoboticMotionStarted / RoboticPositionSample /
     // RoboticMotionStopped) under module numbers a servo never has. This block is the one place that
@@ -32,11 +32,13 @@ namespace Parsek
         /// against its own part, 0 at the part's rest pose.</summary>
         internal const int PortRingBase = 192;
 
+        // 208-210: the bend of a trailer hitch against its parent (HitchBend.FirstChannel).
+
         internal static bool IsPortJoint(int moduleIndex) => InKind(moduleIndex, PortJointBase);
         internal static bool IsPortRing(int moduleIndex) => InKind(moduleIndex, PortRingBase);
 
         internal static bool IsTurnChannel(int moduleIndex)
-            => moduleIndex >= PortJointBase && moduleIndex < PortRingBase + ChannelsPerKind;
+            => moduleIndex >= PortJointBase && moduleIndex < HitchBend.FirstChannel + HitchBend.Channels;
 
         private static bool InKind(int moduleIndex, int kindBase)
             => moduleIndex >= kindBase && moduleIndex < kindBase + ChannelsPerKind;
@@ -66,8 +68,17 @@ namespace Parsek
             Dictionary<ulong, float> built = FirstValues(previous);
             if (built == null) return false;
             foreach (ulong key in needed.Keys)
-                if (!built.ContainsKey(key)) return false;
+                if (!built.ContainsKey(key) && !HasHitch(built, key)) return false;
             return true;
+        }
+
+        /// <summary>A ghost whose hitch bends on one axis can bend it on all three.</summary>
+        private static bool HasHitch(Dictionary<ulong, float> built, ulong key)
+        {
+            PartModuleKey.Decode(key, out uint pid, out int moduleIndex);
+            for (int c = 0; c < HitchBend.Channels && HitchBend.IsChannel(moduleIndex); c++)
+                if (built.ContainsKey(PartModuleKey.Encode(pid, HitchBend.FirstChannel + c))) return true;
+            return false;
         }
 
         private static bool GhostEventIsServoMotion(PartEventType type)
@@ -161,6 +172,19 @@ namespace Parsek
             return child >= 0;
         }
 
+        /// <summary>
+        /// The end that hangs on the parent in a snapshot, 0 or 1: only there the hitch bends. -1 when
+        /// neither does (a hitch that is the root, or whose parent holds it elsewhere, never bends).
+        /// </summary>
+        internal static int HitchParentEnd(ConfigNode part, int partIndex, string nodeNames)
+        {
+            if (part == null || !HitchBend.TryReadPair(nodeNames, out string first, out string second)
+                || !int.TryParse(part.GetValue("parent"), NumberStyles.Integer, CultureInfo.InvariantCulture,
+                    out int parent) || parent == partIndex) return -1;
+            return AttachedPartIndex(part, first) == parent ? 0
+                : AttachedPartIndex(part, second) == parent ? 1 : -1;
+        }
+
         private static int ParentIndex(ConfigNode[] parts, int index)
             => int.TryParse(parts[index].GetValue("parent"), NumberStyles.Integer, CultureInfo.InvariantCulture,
                    out int parent) && parent != index ? parent : -1;
@@ -201,6 +225,8 @@ namespace Parsek
     /// that flexes writes nothing, and neither does a port that settles after docking or a turn of
     /// less than <see cref="StartDegrees"/>. While it turns, an angle is written only where a
     /// straight line between the written ones would be more than <see cref="ToleranceDegrees"/> off.
+    /// A trailer hitch swings freely and no module says when, so there the angle alone decides, with
+    /// coarser steps: it moves for as long as the rover drives.
     /// </summary>
     internal sealed class JointTurnTrack
     {
@@ -217,8 +243,12 @@ namespace Parsek
         /// <summary>How long it must stand still, once its module says it stopped, for the turn to end.</summary>
         private const double StillSeconds = 0.25;
         private const float SettledDegrees = 0.25f;
+        internal const float SwingToleranceDegrees = 1f;
+        internal const double SwingMinSampleSeconds = 0.2;
+        internal const double SwingStillSeconds = 1.0;
         private const double PollGapSeconds = 1.0;
 
+        private readonly bool swings;
         private string name;
         private bool turning;
         private bool hasRest;
@@ -234,6 +264,12 @@ namespace Parsek
         private float evidenceValue;
         private double signalUT;
 
+        /// <param name="swings">The angle of a free joint (<see cref="HitchBend"/>), not one a module drives.</param>
+        internal JointTurnTrack(bool swings = false)
+        {
+            this.swings = swings;
+        }
+
         /// <summary>One reading. Returns the event to record, or null.</summary>
         /// <param name="signal">The module says that it turns.</param>
         /// <param name="readable">False when the joint is gone (undocked); a running turn ends there.</param>
@@ -246,7 +282,7 @@ namespace Parsek
 
             if (!turning)
             {
-                if (!signal || !readable) { hasRest = false; return null; }
+                if (!(signal || swings) || !readable) { hasRest = false; return null; }
                 if (!hasRest)
                 {
                     hasRest = true;
@@ -272,8 +308,8 @@ namespace Parsek
                 evidenceUT = ut;
                 evidenceValue = value;
             }
-            if (!signal && (ut - evidenceUT >= StillSeconds
-                    || ut - signalUT >= MaxSettleSeconds))
+            if (!signal && (ut - evidenceUT >= (swings ? SwingStillSeconds : StillSeconds)
+                    || (!swings && ut - signalUT >= MaxSettleSeconds)))
                 return Stop(key, partName, ut, activeKeys, lastValues);
 
             double elapsed = ut - writtenUT;
@@ -281,9 +317,10 @@ namespace Parsek
             double change = value - writtenValue;
             double slope = change / elapsed;
             if (slope < slopeMin || slope > slopeMax) bent = true;
-            slopeMin = Math.Max(slopeMin, (change - ToleranceDegrees) / elapsed);
-            slopeMax = Math.Min(slopeMax, (change + ToleranceDegrees) / elapsed);
-            bool due = afterGap || (elapsed >= MinSampleSeconds
+            float tolerance = swings ? SwingToleranceDegrees : ToleranceDegrees;
+            slopeMin = Math.Max(slopeMin, (change - tolerance) / elapsed);
+            slopeMax = Math.Min(slopeMax, (change + tolerance) / elapsed);
+            bool due = afterGap || (elapsed >= (swings ? SwingMinSampleSeconds : MinSampleSeconds)
                 && (bent || Math.Abs(change) >= MaxSampleDegrees
                     || (elapsed >= MaxSampleSeconds && Math.Abs(change) >= ToleranceDegrees)));
             return due
@@ -298,7 +335,10 @@ namespace Parsek
         private PartEvent Stop(ulong key, string partName, double ut,
             HashSet<ulong> activeKeys, Dictionary<ulong, float> lastValues)
         {
-            turning = hasRest = false;
+            turning = false;
+            // A swinging joint that creeps on from here is measured from here.
+            hasRest = swings;
+            rest = value;
             activeKeys.Remove(key);
             return Write(key, partName, PartEventType.RoboticMotionStopped, value, ut, lastValues);
         }

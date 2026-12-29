@@ -70,6 +70,59 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange(leaving, waiting - 20.0, waiting + 20.0);
         }
 
+        // catches: the flight of lane FFL-151 or FFL-152 losing its predicted orbits on the way through the save. Prints where the
+        // lane looks.
+        [Theory]
+        [InlineData(RetouchedFlights.OutOfMoho, "Moho")]
+        [InlineData(RetouchedFlights.OutOfEve, "Eve")]
+        public void TheShipOutOfItsLastPlanet_IsRoundTheSunOnTwoLaunches(string flight, string planet)
+        {
+            string preset = ForgedSave.Prefix + flight;
+            using (var m = new ReplayLaneModel("pad-runway-pair", ForgedSave.TreeId(preset), forged: preset))
+            {
+                Assert.True(m.Built);
+                Recording ship = m.Committed.Single(r => r.OrbitSegments.Any(s => s.isPredicted));
+                double edge = ship.OrbitSegments.Single(s => s.isPredicted && s.bodyName == "Sun").startUT;
+                output.WriteLine(m.Committed.Count + " rows, tree " + m.Tree.Id + ", ship " + ship.RecordingId + ", recorded to " + m.Unit.SpanEndUT.ToString("R", IC) + ", edge " + edge.ToString("R", IC));
+                var probe = new ReplayProbe(m.World, m.Units, m.Committed, m.Unit) { FollowsPredictedEndings = true };
+                foreach (LaunchTable.Launch launch in LaunchTable.First(m.Unit, 2))
+                {
+                    Assert.True(GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(m.Unit, launch.Cycle, out double recordedTo));
+                    double leaves = recordedTo + edge - m.Unit.SpanEndUT;
+                    output.WriteLine("launch " + launch.Cycle + " at " + launch.UT.ToString("R", IC) + ", recorded end +" + (launch.EndUT - launch.UT).ToString("R", IC) + ", edge +" + (leaves - launch.UT).ToString("R", IC));
+                    foreach ((double after, string body) in new[] { (-60.0, planet), (60.0, "Sun"), (1e5, "Sun") })
+                    {
+                        ProbeGhost g = probe.Flight(leaves + after).Single(x => x.Cycle == launch.Cycle && m.Committed[x.Member].RecordingId == ship.RecordingId);
+                        Assert.True(g.Placed, g.Reason);
+                        Assert.Equal(body, g.Body);
+                    }
+                }
+            }
+        }
+
+        // catches: the lane that looks at two launches at once (FFL-151) meeting only one, or the two with no leg of the same number.
+        // The probe reads the place at once, so an orbit mixed up later in the frame is for OrbitCacheElementsTests and the lane.
+        [Fact]
+        public void TheShipOfTheLaunchBefore_IsStillThereAsTheNextLeavesMoho_OnItsOwnOrbit()
+        {
+            string preset = ForgedSave.Prefix + RetouchedFlights.OutOfMoho;
+            using (var m = new ReplayLaneModel("pad-runway-pair", ForgedSave.TreeId(preset), forged: preset))
+            {
+                Recording ship = m.Committed.Single(r => r.OrbitSegments.Any(s => s.isPredicted));
+                double edge = ship.OrbitSegments.Single(s => s.isPredicted && s.bodyName == "Sun").startUT;
+                var probe = new ReplayProbe(m.World, m.Units, m.Committed, m.Unit) { FollowsPredictedEndings = true };
+                Assert.Equal(1L, LaunchTable.First(m.Unit, 2).Last().Cycle);
+                Assert.True(GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(m.Unit, 1, out double recordedTo));
+                double leaves = recordedTo + edge - m.Unit.SpanEndUT;
+                List<ProbeGhost> ships = probe.Flight(leaves + 15.0).Where(g => m.Committed[g.Member].RecordingId == ship.RecordingId).OrderBy(g => g.Cycle).ToList();
+                foreach (ProbeGhost g in ships)
+                    output.WriteLine("launch " + g.Cycle + " " + g.Body + " " + (g.Reason ?? "ok") + " at " + g.Pos);
+                Assert.Equal(new[] { 0L, 1L }, ships.Select(g => g.Cycle));
+                Assert.All(ships, g => { Assert.True(g.Placed, g.Reason); Assert.Equal("Sun", g.Body); });
+                Assert.True((ships[0].Pos - ships[1].Pos).magnitude > 1e9);
+            }
+        }
+
         // catches: a depot that is gone from the save drawn for the seconds after the undock and then only where the flight
         // records it again.
         [Fact]

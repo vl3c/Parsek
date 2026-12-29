@@ -362,6 +362,30 @@ namespace Parsek
         }
 
         /// <summary>
+        /// How long an engine's plume shows when an ignition curve alone draws it (Avalanche's
+        /// separation motors): the shortest curve; 0 when any of its effects follows the engine's power.
+        /// </summary>
+        internal static float IgnitionPlumeSeconds(IList<WaterfallPlumeModulePlan> plans)
+        {
+            float shortest = 0f;
+            for (int p = 0; plans != null && p < plans.Count; p++)
+                foreach (WaterfallPlumeEffectPlan effect in plans[p].effects)
+                {
+                    float seconds = 0f;
+                    for (int c = 0; c < plans[p].controllers.Count; c++)
+                    {
+                        if ((effect.mask & (1UL << c)) == 0UL) continue;
+                        WaterfallPlumeInput input = SourceInput(plans[p].controllers, c);
+                        if (input == WaterfallPlumeInput.EngineEvent && plans[p].controllers[c].onIgnition)
+                            seconds = plans[p].controllers[c].eventDuration;
+                        else if (IsEngineInput(input)) return 0f;
+                    }
+                    if (seconds > 0f && (shortest == 0f || seconds < shortest)) shortest = seconds;
+                }
+            return shortest;
+        }
+
+        /// <summary>
         /// Waterfall's <c>UpgradeToCurrentVersion</c> of a config that states no version (nearly
         /// every one): the old build moved a throttle once a modifier that read it, so its response
         /// rates are multiplied by that count and an engine event's time divided by it.

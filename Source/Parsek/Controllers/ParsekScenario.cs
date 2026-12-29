@@ -575,6 +575,15 @@ namespace Parsek
                 return;
             }
 
+            // The folder is put back and this memory is the rewatch's rewound world: stock's
+            // Game.Updated() alone reaches here, and the body writes recordings and sidecars.
+            if (RewatchHooks.CallRefusesSaves())
+            {
+                ParsekLog.InfoRateLimited("Rewatch", "scenario-save-refused",
+                    "Parsek's part of a save skipped state=Returning: the save folder is already put back", 5.0);
+                return;
+            }
+
             var sw = Stopwatch.StartNew();
             int recordingCount = 0;
             int dirtyCount = 0;

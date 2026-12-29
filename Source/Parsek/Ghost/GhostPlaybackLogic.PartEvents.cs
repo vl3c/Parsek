@@ -93,10 +93,12 @@ namespace Parsek
             // frame (cursor already caught up, loop body never entered) pays nothing.
             GhostPartEventApplyTally tally = null;
 
-            // The walk starts over (spawn, scrub, loop): the nozzle glows replay from the start too.
+            // The walk starts over (spawn, scrub, loop): the nozzle glows and the
+            // engines' start times replay from the start too.
             if (evtIdx == 0 && rec.PartEvents[0].ut <= currentUT)
             {
                 RestartNozzleGlows(state);
+                RestartEngineEdges(state);
                 RestartModPartMotion(state);
                 RestoreDeployClipHolds(state);
             }
@@ -147,6 +149,7 @@ namespace Parsek
                     ref placedTargetPartIds,
                     trajectoryStartUT);
                 ApplyNozzleGlowEvent(state, evt);
+                ApplyEngineEdgeEvent(state, evt, trajectoryStartUT);
                 ApplyEngineLinkedMods(state, evt, trajectoryStartUT);
                 ApplyDeployLinkedMods(state, evt, trajectoryStartUT);
                 if (evt.eventType == PartEventType.DockedEndSwitched)

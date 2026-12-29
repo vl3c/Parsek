@@ -74,6 +74,16 @@ namespace Parsek.TestCommands
         /// lists read from configs), which leaves every lamp in.</summary>
         internal int? LightCount;
 
+        /// <summary>The lights of the prefab's <c>power</c> effect group. With one, a plain
+        /// <c>ModuleEngines</c> never starts: <c>SetupFXGroups</c> (decompiled, KSP 1.12.5) clears the
+        /// flameout group's lights and then indexes that empty list once per power light, so its
+        /// <c>OnStart</c> throws, and so does <c>Activate</c> later (KAX's jump jet).</summary>
+        internal int PowerEffectLights;
+
+        /// <summary>How long the part's plume shows after an ignition, when an ignition curve alone
+        /// draws it (<see cref="GhostVisualBuilder.WaterfallIgnitionPlumeSeconds"/>); 0 for any other.</summary>
+        internal double IgnitionPlumeSeconds;
+
         /// <summary>Whether the prefab's model holds a transform of that name; null when nothing read
         /// the model, which leaves every named one in.</summary>
         internal Func<string, bool> HasTransform;

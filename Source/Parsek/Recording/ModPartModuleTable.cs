@@ -777,7 +777,7 @@ namespace Parsek
                 {
                     new ModPoseRow
                     {
-                        kind = ModPoseKind.Clip, targetField = "ExtensionLimit", transformField = "AnimationName",
+                        kind = ModPoseKind.LimitClip, targetField = "ExtensionLimit", transformField = "AnimationName",
                         fullField = "MaxExtension", fullSpeedField = "AnimationMaxVelocity",
                         unitsFlag = "ConvertUnits", rateField = "AnimationSpeed", spacingSeconds = 0.25,
                     },
@@ -788,6 +788,31 @@ namespace Parsek
                     },
                 },
             },
+            // Kerbetrotter's switches (Feline Utility Rovers 1.3.6): set in the editor, and in flight by an
+            // engineer beside the part.
+            ChoiceRow(KerbetrotterMeshToggle, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "transformsVisible", transformField = "transformNames",
+                oneGroup = true,
+            }),
+            ChoiceRow(KerbetrotterMeshSwitch, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "numModel", transformField = "transforms",
+            }),
+            ChoiceRow(KerbetrotterMultiLight, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "numModel", transformField = "transforms",
+            }),
+            ChoiceRow(KerbetrotterResourceSwitch, new ModPoseRow
+            {
+                kind = ModPoseKind.Label, targetField = "selectedSetupID", transformField = "resourceConfiguration",
+                groupField = "setupGroup",
+            }),
+            ChoiceRow(KerbetrotterDockingHeight, new ModPoseRow
+            {
+                kind = ModPoseKind.Clip, targetField = "dockPosition", transformField = "animationName",
+                foldedField = "defaultposition", rateField = "animSpeed",
+            }),
             // Aviation Lights: off, or one of four modes, which the ghost plays (GhostModLamps).
             new ModPartModuleRow
             {
@@ -798,6 +823,17 @@ namespace Parsek
             new ModPartModuleRow
             {
                 moduleName = MultiPointLightModuleName, family = ModPartStateFamily.Lamp, stateField = "isOn",
+            },
+            // Kerbetrotter's headlights and bay lamps, a ModuleColorChanger that lights Unity lights too.
+            new ModPartModuleRow
+            {
+                moduleName = KerbetrotterLight, family = ModPartStateFamily.Lamp, stateField = "animState",
+            },
+            // The rover's airlock switches its windows and its tail lamps with one stock module each.
+            new ModPartModuleRow
+            {
+                moduleName = ColorChangerModuleName, family = ModPartStateFamily.Lamp, stateField = "animState",
+                lampPartName = "Lynx.RearAirlock",
             },
             // Ferram Aerospace Research's control surface, which its configs put in the place of
             // most parts' ModuleControlSurface. The target is a flap's step or a spoiler's brake angle with the side of
@@ -878,6 +914,18 @@ namespace Parsek
                 { "Benjee10.MMSEV.baseTurbineHelicalTiny", Rotor(600f) },
             };
 
+        internal const string KerbetrotterMeshToggle = "ModuleKerbetrotterMeshToggle";
+        internal const string KerbetrotterMeshSwitch = "ModuleKerbetrotterMeshSwitch";
+        internal const string KerbetrotterMultiLight = "ModuleKerbetrotterMultiLight";
+        internal const string KerbetrotterLight = "ModuleKerbetrotterLight";
+        internal const string ColorChangerModuleName = "ModuleColorChanger";
+        internal const string KerbetrotterResourceSwitch = "ModuleKerbetrotterResourceSwitch";
+        internal const string KerbetrotterDockingHeight = "ModuleKerbetrotterDockingAdjustment";
+        /// <summary>Moves a label's texture to the place of the chosen contents (<see cref="ModPoseKind.Label"/>).</summary>
+        internal const string KerbetrotterTextureShift = "ModuleKerbetrotterTextureShift";
+        /// <summary>Turns a hover engine's rotors or a boat's propeller with the engine's power.</summary>
+        internal const string KerbetrotterRotor = "ModuleKerbetrotterEngineAnimation";
+
         // Near Future Aeronautics and Launch Vehicles.
         internal const string MultiStateEngineModuleName = "ModuleMultiStateEngine";
         internal const string AnimatedEngineModuleName = "AnimatedEngine";
@@ -944,6 +992,9 @@ namespace Parsek
         {
             new ModSpinBodyRow { transformName = "pivot", degreesPerSecond = rate, acceleration = rate * 0.7f },
         };
+
+        private static ModPartModuleRow ChoiceRow(string moduleName, ModPoseRow pose)
+            => new ModPartModuleRow { moduleName = moduleName, family = ModPartStateFamily.Pose, poses = new[] { pose } };
 
         private static ModPartModuleRow UniversalStorageScienceRow(string moduleName, ModClipRow[] clips)
             => new ModPartModuleRow
@@ -1134,11 +1185,13 @@ namespace Parsek
             return index;
         }
 
-        /// <summary>Whether the table covers the module; false for every stock module.</summary>
+        /// <summary>Whether the table covers the module; false for every stock module. A row for one part
+        /// alone (<see cref="ModPartModuleRow.lampPartName"/>) does not count, so no pod is looked at for
+        /// it: that part carries another covered module.</summary>
         internal static bool Covers(string moduleName)
-            => !string.IsNullOrEmpty(moduleName) && ByName.ContainsKey(moduleName);
+            => Array.Exists(RowsOf(moduleName), r => r.lampPartName == null);
 
-        /// <summary>The rows of a module name, one per family; empty for every stock module.</summary>
+        /// <summary>The rows of a module name, one per family.</summary>
         internal static ModPartModuleRow[] RowsOf(string moduleName)
             => !string.IsNullOrEmpty(moduleName) && ByName.TryGetValue(moduleName, out ModPartModuleRow[] rows)
                 ? rows : NoRows;
@@ -1172,7 +1225,8 @@ namespace Parsek
                         row.poses[i].shareField, row.poses[i].reachField, row.poses[i].reachSecondsField,
                         row.poses[i].otherReachFlag, row.poses[i].otherReachSecondsField, row.poses[i].steerRangeField,
                         row.poses[i].steerPitchField, row.poses[i].steerYawField, row.poses[i].steerRollField,
-                        row.poses[i].unsetFlag, row.poses[i].unsetGate);
+                        row.poses[i].unsetFlag, row.poses[i].unsetGate,
+                        row.poses[i].groupField, row.poses[i].foldedField);
             }
             if (TryGetEngineClipRow(moduleName, out ModEngineClipRow engine)) AddMembers(members, engine.clipField);
             return members;
