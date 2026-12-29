@@ -1,7 +1,7 @@
 schema = 1
 id = "SML-3-seamless-refly-merge-question"
 # =====================================================================================
-# A RE-FLY WITH THE MOD SEAMLESS INSTALLED (todo SEAMLESS-HELD-SCENE-LOADS). NOT FLOWN YET.
+# A RE-FLY WITH THE MOD SEAMLESS INSTALLED (todo SEAMLESS-HELD-SCENE-LOADS). Flown green 2026-12-29, 87 s.
 #
 # S4.1's flight (its header): the B9 split's crashed booster is flown again and left for the
 # Space Center, where Parsek asks Merge / Discard. Without the fix Seamless held that load, and
@@ -13,7 +13,7 @@ id = "SML-3-seamless-refly-merge-question"
 # TimeJump past the rewind point; tier operator (own install).
 # =====================================================================================
 tier = "operator"
-description = "Seamless installed: a Re-Fly starts at once, the Merge / Discard question comes up before any camera move, and the answered load leaves at once with the Re-Fly merged. Not flown yet."
+description = "Seamless installed: a Re-Fly starts at once, the Merge / Discard question comes up before any camera move, and the answered load leaves at once with the Re-Fly merged."
 instanceProfile = "modded-seamless"
 tags = ["SML-3", "seamless", "rewind", "refly", "merge", "scene-load"]
 

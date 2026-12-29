@@ -64,7 +64,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~SEAMLESS-HELD-SCENE-LOADS: four more things go wrong with the mod Seamless~~ [FILED 2026-12-29 from reading Seamless 1.4 (github.com/S4mpsa/ksp-seamless); mod compatibility, medium; owner go 2026-12-29; FIXED 2026-12-29, SML-2 and, on steam-mirror, MRW-11 flown green; waits for SML-1 and SML-3]
+## ~~SEAMLESS-HELD-SCENE-LOADS: four more things go wrong with the mod Seamless~~ [FILED 2026-12-29 from reading Seamless 1.4 (github.com/S4mpsa/ksp-seamless); mod compatibility, medium; owner go 2026-12-29; FIXED 2026-12-29, SML-2, SML-3 and, on steam-mirror, MRW-11 flown green; waits for SML-1]
 
 Seamless holds nearly every scene load for seconds and repeats it, so whatever Parsek ties to the frame of the click missed. Read in both sources.
 
