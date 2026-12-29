@@ -88,7 +88,7 @@ Non-goals for this feature:
 - No change to the map or the Tracking Station by the window itself. A separate change makes their
   lines follow the sections (owner ruling 2026-12-03, 4.10, built 2026-12-04); it reads the same
   plan.
-- No actions. Every row control stays on the Missions tab: Fly, Stash and Seal per vessel, the
+- No actions. Every row control stays on the Missions tab: Fly and Seal per vessel, the
   include checkboxes (vessel, interval, chapter, partner journey) and Go to on a docked partner. The
   Profile cannot take the include checkboxes over: its phases are cut at burns and atmosphere passes,
   the include keys at separations and docks, so a phase checkbox would need a new saved key kind

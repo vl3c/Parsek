@@ -141,7 +141,7 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 
 ## STANDING-SHIP-NOT-IN-THE-TRACKING-STATION: between two flights a replayed ship that landed is missing there and at the Space Center [FOUND 2026-12-29 by reading, review of LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT; map, low; OPEN]
 
-- After a rewind to before a later flight, a ship in orbit keeps its icon in the Tracking Station until that flight takes over (`GhostMapPresence.TryDecideSuccessorTookOverPastEnd`). A landed one has no orbit for a ghost vessel, and its plain marker ends with the recording (`ParsekTrackingStation.ClassifyAtmosphericMarkerSkip`, `OutsideTimeRange`). The Space Center draws nothing past an end either. In flight the ship is drawn and marked.
+- After a rewind to before the flight that left a ship in orbit, the ship keeps its icon in the Tracking Station from that flight's end until its later flight takes over; a ship that was already there at the rewind moment is held and has no icon (`GhostMapPresence.TryDecideSuccessorTookOverPastEnd`). A landed one has no orbit for a ghost vessel, and its plain marker ends with the recording (`ParsekTrackingStation.ClassifyAtmosphericMarkerSkip`, `OutsideTimeRange`). The Space Center draws nothing past an end either. In flight the ship is drawn and marked.
 - A fix samples the marker at the recording's end while the same takeover lookup says the ship waits there. It is asked for every ended recording, so it needs a cache per store version.
 
 ## ~~SEAM-FIRST-FRAME-HELD-BACK: a ghost steps back for one frame where one recording ends and the next begins~~ [FOUND 2026-12-29 by the multiplayer lane RACE-60; ghosts, low; FIXED 2026-12-29, unit tests, lane SGH-1 green (`2026-12-29_0653`)]
@@ -2597,15 +2597,27 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules, and what it filed [PAUSED by the owner 2026-12-23; 20 bugs and the full-station rule FIXED and merged; every open rule NEEDS THE OWNER'S DECISION, see `docs/dev/plans/plan-design-review-2026-12-23.md`]
+## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules, and what it filed [RESUMED by the owner 2026-12-29; 20 bugs and the full-station rule FIXED and merged; 17 rules NEED THE OWNER'S DECISION, see `docs/dev/plans/plan-design-review-2026-12-23.md`; faults and texts left below]
 
 - Every design doc was read against main 141c21762 as a player would live it, and each finding was checked a second time by a reviewer who did not write it. Write-ups and second checks: project files, `design-review-2026-12-23/` (`findings/`, `verify/`; `verify/` wins where they differ). Ids below are theirs. Paths are under `Source/Parsek`.
-- Decided or known already, do not file again: a landed depot replaced by a newer ship (S7-G6), the Log follows the loop checkboxes (S9-G5), no ghost switch in Basic (S12-G2), reserved money cannot pay for the same upgrade earlier (S3-G4) nor for a launch after a rewind, also when the timeline could repay it (S3-G3; owner ruling 2026-12-23: no purchase or launch takes funds below 0), and the price of a rolled-out ship that a rewind removes stays charged (X2-G3: a saved purchase is never taken off the timeline).
+- Compared again with main c0fbd8c63e on 2026-12-29, items and design docs both (by reading; about 90 doc lines corrected). The plan holds the state of each item.
+- Decided or known already, do not file again: a landed depot replaced by a newer ship (S7-G6; kept unless the owner objects), the Log follows the loop checkboxes (S9-G5), no ghost switch in Basic (S12-G2), reserved money cannot pay for the same upgrade earlier (S3-G4) nor for a launch after a rewind, also when the timeline could repay it (S3-G3; owner ruling 2026-12-23: no purchase or launch takes funds below 0), and the price of a rolled-out ship that a rewind removes stays charged (X2-G3: a saved purchase is never taken off the timeline).
 
 Bugs that wait for an answer of the owner
 
-- X2-G1: a Re-Fly can save a kerbal who has already flown again, so he is in two places and the later ship comes back with an empty seat. The 2026-11-30 seal is built for vessels only (`Rewind/SlotInteractionSeal.cs`); that ruling names contacts only, so sealing on "has flown again" is the owner's to decide.
+- X2-G1: a Re-Fly can save a kerbal who has already flown again, so he is in two places and the later ship comes back with an empty seat. The 2026-11-30 seal is built for vessels only (`Rewind/SlotInteractionSeal.cs`); that ruling names contacts only, so sealing on "has flown again" is the owner's to decide. By reading, a kerbal a crew mod took out of a ship alive (possible since 2026-12-28) has the same way in; not traced to the end.
 - S2-G2, second half: a lander whose spot is taken near the player is not placed at all (its path is too short to walk back). Side step instead. It is the same placement function and the same rulings (2026-09-23, 2026-10-01) as the base-module question under Rules.
+
+Faults found or confirmed on 2026-12-29, no question open
+
+- S2-G4: after a rewind to before its flight ended, a ship that is recovered or terminated later is missing in flight from the end of its flight until that day, and relays nothing. Against the owner's ruling Q2 of 2026-12-11. The ghost that waits for a next flight (PRs 4050, 4051, 4065) should wait for the removal date too. Medium, size M.
+- A held relay gives no signal: after a rewind, a relay satellite that a later saved flight flies, recovers or terminates is drawn in flight but is no relay until that flight starts, against flight recorder design 15.6 rule 15. `DriveGhostCommNet` (`Controllers/ParsekFlightPlaybackHost.cs`) offers only the ships of `activeGhostChains`, never `reFlyInvokeHolds`. Medium, size S, needs a lane; build it with S2-G4.
+- S5-G7: Switch To on the map does nothing during a Re-Fly and is not greyed (rewind design, "Switching during a session", "Not built yet"; the Tracking Station Fly button is named there too). `Patches/RewatchMapFocusPatch.cs` does it for a rewatch. Low, size S.
+- The period cell of a looped mission shows a period nobody flies: 30 s in amber for a 10 minute hop that leaves every 10 minutes, "~6h" for a 10 day orbit flight that leaves about every 10 days. `UI/MissionsWindowUI.Loop.cs` counts 20 copies and the bare period; the loop flies one ship at a time since 2026-12-27. The countdown is right. Low to medium, size S.
+- The wait between two saved flights of one looped ship is not cut (`route-and-loop-rules.md` `long-wait`: about 10 seconds landed, one lap in orbit). `Missions/MissionStayCuts.cs` cuts docked stays only.
+- A route between two stations with no orbit to circle on, whose stations do not line up within 2 Kerbin days, leaves timed to the destination alone. The owner's ruling of 2026-12-24 11:15 (the closest launch of 20 years with the real first station in place) is built for loops only (`StationLadder.WaitCapSeconds`, `LoopTakesClosest`). Low, rare.
+- The hover of an unknown span in the Mission Profile gives its reason twice (`Missions/MissionProfileBuilder.Summary.cs`). Low.
+- The before and after compare of the RFF lanes (`harness/lib/careercmp.py`) reads no tank contents, stored parts, routes or alarms. Widen it with X1-G2, S7-G2 and X1-G3.
 
 Left by bugs that are fixed and archived (small)
 
@@ -2614,19 +2626,20 @@ Left by bugs that are fixed and archived (small)
 - S2-G1: partial damage (recorder design 12.9.6) and the crew holds of the lost base; a base whose last piece is destroyed in a later stay in flight is not written as lost, and a put-back one can then come back beside its piece; the recovery and termination rows find a put-back copy only while its spawn pid is known.
 - S14-G1: a rescue pod with missing parts is dropped from its hold.
 - S1-G1: a lone kerbal on EVA flown again from the Tracking Station still starts no recording.
-- X1-G1: a route already stopped before the rewind stays stopped; the message when a surface end's own ship is back still says "X not found, now delivering to X"; a looped mission may still say its station is gone while it is held.
+- X1-G1: a route already stopped before the rewind stays stopped; the message when a surface end's own ship is back still says "X not found, now delivering to X".
 - S12-G5: "Recording discarded - idle on pad" can still be lost.
 - S11-G2: a hop of over 3 s, likely in low gravity, still takes the Drive rows on both sides of it.
-- S8-G2, second half, needs the owner's decision (plan row 32): a linked route still waits for a partner that is held by a full or empty station.
+- S8-G2, second half: a linked route waits for a partner that is held by a full or empty station. Kept unless the owner objects (plan item 32).
 - S7-G1: no committed fixture has a stop that receives stored parts only. The pause between two stops has a lane since 2026-12-27, RVR-32-pause-between-two-stops, first flight owed.
 - No lane finds the lost ship of S2-G1 in a save that holds an older copy of it, nor a base that loses its last piece; X1-G1 has no lane in orbit; S4-G4 and S4-G5 have unit tests only.
 
-Rules: the game does what was decided; the owner chooses. NONE of the open ones below is approved. The numbered questions, with today's behaviour, the proposed rule, what speaks against it and the code it touches, are in `docs/dev/plans/plan-design-review-2026-12-23.md` (38 items, X2-G1 and the second half of S2-G2 included); write his answers there and here.
+Rules: the game does what was decided; the owner chooses. NONE of the open ones below is approved. The numbered questions, with today's behaviour, the proposed rule, what speaks against it and the code it touches, are in `docs/dev/plans/plan-design-review-2026-12-23.md` (38 items, X2-G1 and the second half of S2-G2 included, compared again on 2026-12-29); write his answers there and here.
 
-- X1-G2 a rewind empties tanks routes had filled; S2-G3 time jumps make no ore, fuel or lab science for ships that are really there (a ship that appears during the jump keeps the ruling of 2026-10-17); ~~S5-G1 a cargo flight is not offered while its tanker could be re-flown~~ (decided and fixed 2026-12-27, ROUTE-NOT-OFFERED-OPEN-REFLY); S5-G2 your own ship is listed as left behind after a station visit; S9-G1 a loop starts with 20 copies; S9-G2 flying a looped ship again stretches its loop; X1-G3 and X1-G4 alarms across rewinds and jumps; S11-G1 a docked trip is one "Docked" section; S4-G2 and X1-G5 when a stand-in is given and at what level; S7-G2 a route comes back paused (decided for a Re-Fly 2026-12-27, ROUTE-PAUSED-AFTER-A-REFLY; open for the plain rewind); S2-G2 base modules moved 15 m apart; S14-G2 ghost kerbals do not move their limbs; S8-G5 closed tanks; S6-G2 a revert after a test teleport stays off the timeline.
-- Low: S1-G2, S2-G4, S4-G3, S5-G4, S5-G7, S8-G4, S9-G3 (the typed period of a window-locked loop cannot be edited), S8-G6 (one drift limit for both checks), S10-G3, S11-G6, S15-G1, X1-G6, X2-G4.
+- Open, the owner's to decide: X1-G2 a rewind empties tanks routes had filled; S7-G2 a route comes back paused after a plain rewind (decided for a Re-Fly 2026-12-27, ROUTE-PAUSED-AFTER-A-REFLY); X1-G3 and X1-G4 alarms across rewinds and jumps; S4-G2 and X1-G5 when a stand-in is given and at what level; S2-G2 base modules moved 15 m apart, and the lander above; S9-G2 flying a looped ship again stretches its loop; S5-G2 a station visit leaves an unfinished flight; S11-G1 a docked trip is one "Docked" section; S8-G4 a flight that only took cargo is offered as a route; ships that wait for a saved flight are not in the Tracking Station (plan item 38).
+- Open, low: S4-G3, S8-G5, S8-G6 (one drift limit for both checks), S10-G3.
+- Settled: ~~S5-G1~~ (2026-12-27, ROUTE-NOT-OFFERED-OPEN-REFLY), ~~S9-G1~~ (2026-12-25, LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES), ~~S14-G2~~ (2026-12-28, KERBAL-REPLAY-ANIMATIONS), ~~S5-G4~~ (2026-12-26, STASH-BUTTON-BECOMES-FLY), ~~X2-G4~~ (No, 2026-12-27, PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN), ~~S9-G3~~ (docs line), ~~S11-G6~~ (written down as a limit). S2-G3 (a time jump makes no ore, fuel or science) stays as designed unless he objects.
 
-Texts, small: S2-G6, S4-G6, S5-G5, S5-G8, S6-G3, S7-G4, S9-G7, S10-G2, S11-G4, S11-G5, S12-G3, S12-G4, S12-G6 (red only), S13-G1, S13-G2.
+Texts, small (one yes covers all, plan section 4): S1-G2, S6-G2, S15-G1, X1-G6, S2-G6, S4-G6, S5-G5, S5-G8, S6-G3, S7-G4, S9-G7, S10-G2, S11-G4, S11-G5, S12-G3, S12-G4, S12-G6 (red only), S13-G1, S13-G2.
 
 The flights that proved the fixes: `done/todo-and-known-bugs-v14.md`.
 

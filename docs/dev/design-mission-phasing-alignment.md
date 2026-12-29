@@ -695,7 +695,7 @@ section records only how it hangs off the station lock.
   launch moved resets at the next frame (`StationApproachRuntime.IsCycleOf`). A rebuild
   mid-hand-over therefore keeps the stretch, the dock line, a station lost this cycle and the
   seam witness.
-- **End.** At the dock the looped ship disappears; the docked pair and the station's own pieces
+- **End.** From the dock to its undock the looped ship stands on the station's port in flight (5.6; a timing-only ship disappears); the docked pair and the station's own pieces
   are hidden while the live station exists and drawn as before when it does not (owner
   decision). The ship is drawn again from its undock on, for loops and routes alike.
   A timing-only ship that reaches the dock early is hidden there only while the live

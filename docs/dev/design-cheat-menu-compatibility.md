@@ -15,8 +15,8 @@ full findings tables: the project doc "Parsek vs the stock cheat menu (Alt+F12)"
 ## 1. Game rules for the player
 
 1. **A cheat belongs to the moment you used it.** Every change the cheat menu or the debug console
-   makes to funds, science or reputation, up or down, is one ledger row at that moment, shown as
-   `Income (Cheating)` or its loss counterpart in the Actions window. A Rewind to Launch, Warp to
+   makes to funds, science or reputation, up or down, is one ledger row at that moment, labelled
+   `Income (Cheating)` or `Loss (Cheating)`. A Rewind to Launch, Warp to
    game start or Warp back, a Re-Fly start or a Discard Re-fly to before that moment keeps it on
    your timeline: it is applied again when the clock reaches it (owner ruling 2026-12-11).
    Loading a save made before you used it (a quickload, the Load Game menu) or a stock revert of

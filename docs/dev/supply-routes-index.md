@@ -23,7 +23,7 @@ Last verified: 2026-12-23 against main 4ab0a1540; sections 3 and 4 on 2026-12-26
   start, mining start, end trim), the Create Route / Trim Route window as journey legs, the station
   holds (destination and start station moved off orbit), route Watch / Go to / Log / Add docked
   modules, the multi-stop fixes.
-- 1.0.6 is the "finish and prove routes" release. The one work list is todo
+- 1.0.6 (released 2026-12-27) was the "finish and prove routes" release; what is left goes on in 1.0.7. The one work list is todo
   `ROUTES-FINISH-1-0-6` (`docs/dev/todo-and-known-bugs.md`): section A rulings, section B features
   never proven in game (each owes a test lane), section C the owner's decisions, section D owed
   reviews and cleanups.
@@ -108,7 +108,7 @@ Plans (a finished one is in `docs/dev/done/plans/`; a plan named without a folde
 | `docs/dev/plans/plan-one-wait-schedule.md` | Detail: one schedule over every wait place. Commits 1 to 4 built, 5 and 6 open (planner step 5). |
 | `docs/dev/plans/plan-route-catch-up-hop.md` | Detail: circling (built), ground launches (section 9, built), planets and moons (sections 8 and 10, open, planner step 5). |
 | `docs/dev/plans/plan-reaim-two-arc-trips.md`, `plan-reaim-moon-launch.md`, `plan-reaim-departure-restitch.md`, `plan-reaim-transfer-plane.md`, and in `docs/dev/done/plans/` `plan-reaim-fixed-vinf-transfer-search.md` | Detail: paths between planets. Open parts are planner steps P, 5 and 6. |
-| `docs/dev/plans/plan-design-review-2026-12-23.md` | PAUSED by the owner: open rules from the design review, some of them on routes and loops. Nothing in it is approved. |
+| `docs/dev/plans/plan-design-review-2026-12-23.md` | RESUMED by the owner 2026-12-29: open rules from the design review, some of them on routes and loops. What is not marked decided there is not approved. |
 | `docs/dev/done/plans/plan-route-warp-catch-up.md` | rev 2, every step built 2026-12-19 to 12-22, the step 5 lanes green (IR-6b `2026-12-22_0502`, RVR-22 `2026-12-22_0508`). Status notes 2026-12-18 (stops are visits, depot draw over every stop, the time jump fix) and 2026-12-19 (prerequisite REAIM-S4-DELIVERY-OFFSET-COLD-CACHE for its descent-trigger path; section "A1 x A4"). Todo A1. |
 | `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in). Step 1a merged (#3320). Step 2 (ground stops wait about 10 s) built 2026-12-22, RVR-27 and RVR-28 green (PR #3469). Step 3 (stops in orbit): the round trip switched on 2026-12-23, LSD-14 green; loops from station to station leave out all but about a lap since 2026-12-27; other shapes open. Section "A1 x A4". Todo `ROUTE-DOCKED-TIME-IN-RUN`, A4. |
 | `docs/dev/plans/plan-route-destination-lock.md` | rev 4 (2026-12-19), the owner's station timing rulings recorded: a per-run fallback ladder (rung 1 as recorded, rung 2 free laps, rung 3 a solver near-copy, rung 4 timed to the destination past about 2 Kd); Q1, Q3, Q5, Q6, R-1, R-2 ruled (Q1 2026-12-20: wait docked at B). Steps 0 to 4 built (#3317, #3319, #3323, #3349, #3351, #3353, #3356; step 4's lane LSD-11 green `2026-12-22_0045`); step 5 built 2026-12-22, LSD-12 green `2026-12-22_2353`; step 6 built 2026-12-23 (LSD-18 green), step 7 replaced by circling (2026-12-23). Todo C3, A3. |
@@ -179,7 +179,7 @@ moves to 5.2.
 ### 5.1 Waiting for his answer
 
 Nothing about the timing of loops and routes: the questions of part B2 of `research/route-and-loop-edge-cases-2026-12-23.md` are answered (5.3). The
-questions asked later, when their step starts, are at the end of `plans/plan-one-launch-planner.md` section 6; those of the paused design review stay in
+questions asked later, when their step starts, are at the end of `plans/plan-one-launch-planner.md` section 6; those of the design review are in
 `plans/plan-design-review-2026-12-23.md`.
 
 ### 5.2 Replaced
@@ -249,9 +249,9 @@ decisions behind it.
   definition don't have to wait; routes on the other hand - they're sending ghosts to vessels which can be real; this is by design, so
   the player can actually use the resources delivered at any time; so the two cases are very different". 11:16 (card) "Real station while it is there": a loop is timed to
   the real station and docks with it while that one is where the recording left it; when it is moved or gone the loop goes on with a ghost of it,
-  without a wait, a stop or a message. Not built for loops.
+  without a wait, a stop or a message. Built 12-24.
 - 12-24 11:17 "for approach and docking to stations we have and should use the relative-coordinate recordings - this meant that the ghost is always
-  shown relative to the real station when it comes and goes". Coming is built, going is not; what is missing is in the rules file.
+  shown relative to the real station when it comes and goes". Built, coming and going (12-24, the coast after the undock 12-27); what is left is in the rules file.
 - 12-24, worked out from 11:11, 11:16 and 11:17, not his words: a station counts as moved only when it left the orbit on which the recordings leave it,
   so a push by the recorded flight itself never holds a route. It replaces the open question for a ceiling (2 or 10 m/s).
 - 12-24 11:15 ("for the other ones its yes") at most 20 ships of one flight at once; aiming at a landing place, a launch site or a fixed direction may
