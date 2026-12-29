@@ -339,7 +339,7 @@ NEEDS VLAD'S DECISION.**
   running.
 - For it: "the point of supply routes is to keep it topped up" (owner, 2026-12-24 11:02); a trimmed route already refuses
   such an end ("A route must end at a stop that receives cargo").
-- Against: logistics design 5.6 says "The untrimmed route [...] is not checked and builds as before", 19.3 row 5 says "Such
+- Against: logistics design 6.8 says "The untrimmed route [...] is not checked and builds as before", 19.3 row 5 says "Such
   a route takes cargo from the depot every run and gives nothing back", and 19.4 M3 calls a pickup-only route eligible.
   `done/plans/plan-routes-1-0-6.md` T4.1 (2026-12-19) left it as his question.
 - Not put to the two reviewers.
