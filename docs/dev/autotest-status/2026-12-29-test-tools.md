@@ -1,6 +1,7 @@
 # The mod packs' picture lanes gate, and four small repairs of the test tools
 
-No new lane. Nothing here is flown yet; the flights owed are at the end.
+No new lane. AST-1 to AST-4 and PP-141 flew green on it the same day (`2026-12-29_1600` to `_1629`); the
+flights still owed are at the end.
 
 - **65 picture lanes of mod packs are armed** (todo PARTPARITY-MOD-LANES-GREEN-ON-REAL-FAULTS). They
   only reported before and passed with real faults among their fails. Each label has a read list
@@ -20,5 +21,5 @@ No new lane. Nothing here is flown yet; the flights owed are at the end.
 - **Five save checks armed** (todo LANE-REVIEW-LEFTOVERS): DBR-1 and LFH-1 (`rewind` and structure),
   ASR-3, ASR-4 and ASR-8 (structure), each off two matching flights; all 60 bounds red when inverted.
 
-Owed: AST-1 to AST-4; PP-141, then its list; PP-34, PP-35, PP-53, PP-54 and PP-65, each once, then
+Owed: PP-34, PP-35, PP-53, PP-54 and PP-65, each once, then
 their lists. PP-55 stays report-only: its pulse engines flash out of step with their replays.

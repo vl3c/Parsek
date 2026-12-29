@@ -77,7 +77,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-85 | modded-raidernick | `pp85` (PP-82's mods, effects) | read list |
 | PP-86 | modded-realplume | `pp86` (the rocket engines of KSP and Making History with RealPlume's plumes, in orbit) | read list |
 | PP-87 | modded-realplume | `pp87` (PP-86's engines in air, `fx=plume-air`), `pp87jet` (the engines that need air) | read list |
-| PP-141 | modded-avalanche | `pp141` (Pasiphae's engines burning in air, `fx=plume-air`), `pp141sq` (KSP's boosters with Avalanche's flame and smoke), `pp141st` (Pasiphae stowed, every skin) | no |
+| PP-141 | modded-avalanche | `pp141` (Pasiphae's engines burning in air, `fx=plume-air`), `pp141sq` (KSP's boosters with Avalanche's flame and smoke), `pp141st` (Pasiphae stowed, every skin) | read list |
 | PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | read list |
 | PP-105 | modded-parts | `pp105` (KerBalloons Continued, stowed, every skin) | read list |
 | PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | read list |
@@ -147,8 +147,9 @@ fail whose fault is fixed after the flight, or that was chance, is taken out of 
 hand, so that it reds if it comes back (PP-20's foot pads and PP-78's green mouse-over highlight,
 2026-12-29).
 
-A fail that comes and goes by itself does not belong on a list: a list says "this always looks so".
-Leave the lane report-only until the sweep can compare the two at the same moment.
+A lane whose failing cases change with every flight cannot have a list: leave it report-only until the
+sweep can compare the two at the same moment (PP-55). One known measure that moves by itself, such as a
+billow of smoke, may stand on a list, with the values of the flights that show it.
 
 Not armed on 2026-12-29:
 
@@ -159,7 +160,7 @@ Not armed on 2026-12-29:
   moment; which cases fail changes with every flight (read 2026-12-29).
 - PP-34, PP-35, PP-53, PP-54, PP-65: last flown before 2026-12-28, when the sweep learned to
   leave an unlit engine's plume mesh out, so a list from those flights would excuse fails that are
-  gone. PP-141: the sweep waits longer for a slow plume since 2026-12-29. Fly each once, then pin.
+  gone. Fly each once, then pin.
 - PP-66 to PP-69 and PP-77: with their own open pull request.
 
 Why the first lanes stay report-only (2026-12-11):
