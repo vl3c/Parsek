@@ -26,7 +26,7 @@ namespace Parsek
         internal const string KeyPrevSeq = "prevSeq";
         internal const string KeyPrevHash = "prevHash";
         internal const string KeyNote = "note";
-        internal const string KeyClockSlow = "clockSlow";
+        internal const string KeyLastByClock = "lastByClock";
         internal const string KeyFrontierUT = "frontierUT";
         internal const string KeySignature = "signature";
         internal const string NodeLook = "LOOK";
@@ -170,6 +170,11 @@ namespace Parsek
                 return Refuse(UnsafeIdPrefix + RaceLinkCodec.KeyPlayerId, out reason);
             if (!RaceTimestamp.TryParse(stamp, out s.ExportedRealTime))
                 return Bad(KeyExportedRealTime, out reason);
+            string last = Optional(node, KeyLastByClock);
+            DateTime lastByClock = default(DateTime);
+            if (last != null && !RaceTimestamp.TryParse(last, out lastByClock))
+                return Bad(KeyLastByClock, out reason);
+            s.LastByClock = last != null ? lastByClock : (DateTime?)null;
             // Both or neither: a player's first standing names none before it.
             s.PrevHash = Optional(node, KeyPrevHash);
             if (Optional(node, KeyPrevSeq) != null
@@ -179,7 +184,6 @@ namespace Parsek
             if (s.PrevHash != null ? s.PrevSeq == 0 || !RaceHash.IsProof256(s.PrevHash) : s.PrevSeq != 0)
                 return Bad(KeyPrevHash, out reason);
             s.ShareNote = Optional(node, KeyNote);
-            s.ClockSlow = node.GetValue(KeyClockSlow) == bool.TrueString;
             s.Signature = Optional(node, KeySignature);
             return true;
         }

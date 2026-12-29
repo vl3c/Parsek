@@ -3464,9 +3464,12 @@ Found by reading on 2026-12-28.
   board took that share, with all that was flown since, as the player's last one before the end (`KeepRule.LastBeforeEnd`), so the winner could change for good.
   It needed no bad will and no flight: `RaceSync.Export` shares again by itself when the newest share is dated in the future.
 - Fix: `RaceSync.GameTime` (`RaceCore/RaceSync.Clock.cs`). When the player's own newest share and a rival's are both dated later than the clock, and one of them after the end, the
-  later date replaces the clock for the stamp, "has the end passed", the next stage, the messages about the end, the dialog and the window's countdown. Such a share says `clockSlow` and is no
-  sign for a rival. Before the first look at the rivals nothing goes out while the clock is unsure (`RaceSync.ReasonClockUnsure`).
-- Compared on paper with two other rules over 27 named sequences and 27,000 invented games: no player whose clock was always right lost a share.
+  later date replaces the clock for the stamp, "has the end passed", the next stage, the messages about the end, the dialog and the window's countdown. Such a share carries `lastByClock`, and its own date is
+  no sign for anybody. Before the first look at the rivals nothing goes out while the clock is unsure (`RaceSync.ReasonClockUnsure`).
+- Compared on paper with other rules over 31 named sequences and 27,000 invented games: no player whose clock was always right lost a share. Wrong final shares with
+  slow clocks and two players 550 of 3,000 games instead of 994; with fast clocks 477 instead of 459 (the new limit).
+- The review of PR 4053 found two faults of the first version, both fixed there: a corrected date served as the player's own sign, so one slow evening could last until the end; and what waited
+  for the look was said to know the rivals' news, which could cost a first under "no retakes".
 - What stays, by design: the known limits in 7.10.
 - Tests: `RaceStagesTwoPcTests.Clock.cs`, two PCs over a synced folder; the slow-clock cells fail without the rule.
 

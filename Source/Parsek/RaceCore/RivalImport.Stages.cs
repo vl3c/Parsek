@@ -32,7 +32,7 @@ namespace Parsek
             DateTime? newest = null;
             foreach (RivalState rival in rivals.Values)
             {
-                if (HasPart(rival) && rival.Shared != null && !rival.Shared.ClockSlow && !(newest >= rival.Shared.ExportedRealTime))
+                if (HasPart(rival) && rival.Shared != null && rival.Shared.LastByClock == null && !(newest >= rival.Shared.ExportedRealTime))
                     newest = rival.Shared.ExportedRealTime;
             }
             return newest;

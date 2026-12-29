@@ -264,7 +264,7 @@ PLAYER = _allowed("raceFormat raceId playerId displayName kind look siteSlot joi
 _MARK = _allowed("kind detail ut")
 _NAMED = _allowed("id name")
 STANDING = _allowed(STANDING=_allowed(
-    "raceFormat seq playerId exportedRealTime clockSlow prevSeq prevHash note signature frontierUT stopped",
+    "raceFormat seq playerId exportedRealTime lastByClock prevSeq prevHash note signature frontierUT stopped",
     # The ends of the game: when, who set one, and which share of whom counts there.
     COUNTS=_allowed("at seq proof"), NEXT=_allowed("from to"),
     STAGES=_allowed(STAGE=_allowed("from to by madeAt", COUNTED=_allowed("playerId seq proof"))),

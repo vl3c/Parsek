@@ -109,6 +109,9 @@ namespace Parsek
         internal readonly RivalImport Rivals = new RivalImport();
         /// <summary>The rivals' newest results were taken in from the shared folder, once in this visit of the save.</summary>
         internal bool RivalsSeen;
+        /// <summary>What was seen of the rivals while <see cref="RaceSync.ReasonClockUnsure"/> held the export, and the changes that were there then; null when nothing waited.</summary>
+        internal Standing WaitedWith;
+        internal HashSet<string> Waited;
         internal OwnHeal Heal = new OwnHeal();
         /// <summary>
         /// The folder name of the save that this one is a copy of, which is still there: then nothing is shared from here.

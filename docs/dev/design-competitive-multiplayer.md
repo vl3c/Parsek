@@ -892,8 +892,10 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
   playerId: string          - must match the subtree
   exportedRealTime: string  - the writer's clock when the newest change in it was
                               first seen (6.5)
-  clockSlow: bool           - optional: the writer's clock was found to be slow after
-                              an end; the date is the latest one known instead (7.10)
+  lastByClock: string       - optional: the writer's clock was found to be slow after
+                              an end, so the date above is the latest one known; this
+                              is the date of the writer's newest standing that has it
+                              from the clock (7.10)
   prevSeq: int              - the seq of the standing prevHash names (empty for the
                               first); with it a pruned older standing ("history
                               incomplete") is told apart from another file under
@@ -3019,15 +3021,19 @@ How every PC gets the same result from the files alone (principle 4):
   dated later than your PC's clock shows, and one of them after the end, your clock is slow, and the game goes by the later date.** Example: the game
   ended on 31 January, and Bogdan and Ana synced in February. On 20 February Bogdan's PC says 20 January. What he flies now is dated like the later of the two
   shares, so it counts after the end, the window says the game has ended, and a next stage gets an end that is far enough away.
-  - *Later* is more than 5 minutes, as in 6.5. One date alone changes nothing, and neither do those of two rivals: that is what a clock that ran fast looks like.
-  - The share says that it was dated this way (`clockSlow`, 6.1), and then its date is no sign for a rival. So two PCs that both ran fast for an evening do not hold each other in February.
+  - *Later* is more than 5 minutes, as in 6.5; for a rival's date from before the end more than a day, because many clocks are off by hours. One date alone
+    changes nothing, and neither do those of two rivals: that is what a clock that ran fast looks like.
+  - A share that was dated this way says so and names the date of the player's newest share that was dated by the clock (`lastByClock`, 6.1). Only dates from a clock are signs, for a rival and for
+    the player. So two PCs that both ran fast for an evening do not hold each other in February, and once the clock has passed the player's own last date the rule is over.
   - While the PC's clock reads a time before the player's own newest share and the end is still to come by it, nothing goes out until the rivals' newest shares were read, once
-    in each loading of the save. Without the shared folder it waits for the folder, or for the clock to pass that date or the end.
+    in each loading of the save. Without the shared folder it waits for the folder, or for the clock to pass that date or the end. What waited was flown without the news of
+    that look, and its share says so ("no retakes", 7.11).
   - Everybody else goes by the date in the file, so all PCs show the same result. No message. How long something lies in the folder still goes by the plain clock.
-- **Known limits of it.** As without the rule: the player's own newest share, or every rival's that was read, is older than what the slow clock shows; all of them are from
-  before the end; two slow clocks at once. New with it, both only after an evening on which the player's own clock ran fast: when a rival's ran fast past the end too and that rival
-  never syncs with a right clock, what the player shares later is dated after the end; and when the shared folder is away from then until after the end, what was flown meanwhile
-  is dated when the folder is back. Once a player's game knows of the next stage its word for the old one stands, whatever a clock says.
+- **Known limits of it.** As without the rule: the player's own newest share, or every rival's that was read, is older than what the slow clock shows, also when a clock
+  that stays slow comes past the player's own last date; all of them are from before the end; two slow clocks at once; the player's own newest share does not read. New with it, and only for a player whose own clock showed a later date than now
+  at an earlier share: when a rival's clock ran fast past the end as well, what the player shares is dated after the end until that rival has synced with a right clock or the player's
+  clock has passed that earlier date, whichever is first; and when the shared folder is away from then until after the end, what was flown meanwhile is dated when the
+  folder is back. Once a player's game knows of the next stage its word for the old one stands, whatever a clock says.
 - **One chain.** So the ends make one line, each stage starts where the one before it ended, and at most one stage runs.
 
 **The dialog at the end of a stage** (owner, 2026-12-28). At the Space Center, once for each end, when the rivals were looked at for
