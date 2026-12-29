@@ -320,7 +320,7 @@ tier = "nightly"
 #        defect; see the FLIGHT 1 block at the top), which is what step 15 exists for.
 #   15   StopRecording          -> THE FIX. Clears `HasLiveRecorderForTagging`, which is
 #        both the dispatch `recording-active` guard that refused flight 1 and `CanRewind`'s
-#        "Stop recording before rewinding". `stopped=true idle=false` is its ACK; NOT a
+#        "Leave the flight first, then rewind". `stopped=true idle=false` is its ACK; NOT a
 #        no-op here, unlike the prologue's copy. Placed immediately after the commit so no
 #        step runs while a recorder is live.
 #   16   RouteCommand send-once -> arms `SendOnceArmed` + `PauseAfterCurrentCycle`. AFTER

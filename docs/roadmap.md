@@ -739,7 +739,8 @@ Done:
   1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, Utility Weight, PicoPort, KSPCommunityFixes.
 - **Scorch marks, soot and dust** (1.0.7) - Losket's marks grow on a replayed ship along its flight.
 - **Skins and paint** - the texture sets and colours of Textures Unlimited show on replays, as with
-  ReStock Recolour, and paint changed in flight changes on them too (1.0.7).
+  ReStock Recolour, and paint changed in flight changes on them too; so does the Technicolor paint of
+  ReStockPBR's parts (1.0.7).
 - **Robotics, links and stations** - Infernal Robotics Next arms move, walk and spin on replays; KAS links and
   docks are recorded as KSP sees them; its pipes, cables and hoses and the lines and cables of KSP
   Tethers are drawn on replays (1.0.7); ships and motors that
@@ -818,7 +819,7 @@ Done:
   build, with the base, so a rewind cannot spend the parts twice (1.0.7; pads on the ground not flown).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-lights`, `modded-background`, `modded-wildblue`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless`, `modded-funding`, `modded-paint`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-lights`, `modded-background`, `modded-wildblue`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless`, `modded-funding`, `modded-paint`, `modded-pbr`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
 Picked by the owner on 2026-12-28, not built yet: 12 more jobs from a sorting of all CKAN mods for KSP 1.12

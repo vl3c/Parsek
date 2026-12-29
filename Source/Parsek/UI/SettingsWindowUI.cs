@@ -63,9 +63,9 @@ namespace Parsek
         internal const string BasicModeTooltip =
             "Core windows only: Timeline, Missions, Logistics, Kerbals, Settings.";
         internal const string AdvancedModeTooltip =
-            "Show every Parsek window and settings section.";
+            "Adds loops, the Recordings tab (ghosts on/off) and Real Spawn Control.";
         internal const string AutoLaunchTooltip =
-            "Loop period of missions whose period is set to auto. Shorter = overlap.";
+            "Loop period of single recordings set to auto. Shorter = overlap.";
         internal const string VerboseLoggingLabel = " Verbose logging";
         internal const string VerboseLoggingTooltip =
             "Detailed Parsek lines in KSP.log. Keep on if you report bugs.";

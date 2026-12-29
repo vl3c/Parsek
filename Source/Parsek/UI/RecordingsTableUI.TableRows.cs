@@ -247,7 +247,7 @@ namespace Parsek
                 colHdr, GUILayout.Width(ColW_Rewind), GUILayout.Height(ColHeaderHeight));
             if (alignmentDebugArmed && !alignmentDebugHeaderCaptured) AlignDebugLogLastRect(alignmentDebugHeaderLog, "hdrRewind");
             GUILayout.Label(new GUIContent("Re-Fly",
-                "Take control of a flight that ended badly and fly it again from the moment it separated."),
+                "Fly a separated ship again from the moment it separated. A flight that earned something after that stays as flown."),
                 colHdr, GUILayout.Width(ColW_ReFly), GUILayout.Height(ColHeaderHeight));
             if (alignmentDebugArmed && !alignmentDebugHeaderCaptured) AlignDebugLogLastRect(alignmentDebugHeaderLog, "hdrReFly");
 

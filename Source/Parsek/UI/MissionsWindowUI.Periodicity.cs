@@ -35,6 +35,14 @@ namespace Parsek
             // mean "this mission is not on a faithful launch schedule".
             public bool UnitBuilt;
 
+            // The time between two launches of that unit, read off the same launches NextRelaunchUT
+            // counts down to, so the period cell and the countdown cannot disagree
+            // (LaunchIntervalSeconds). NaN without a unit or while fewer than two launches are known.
+            public double LaunchEverySeconds;
+
+            // More than one ship of the mission is under way at once.
+            public bool OverlapsItself;
+
             // True when the resolved unit carries a zero-drift relaunch schedule (a drifting
             // multi-constraint config). The cadence is then NON-UNIFORM, so the period cell shows a
             // "varies" RANGE off ScheduledMinIntervalSeconds / ScheduledMaxIntervalSeconds instead of
@@ -58,8 +66,8 @@ namespace Parsek
             public bool ScheduleAllLaunchesWithinTolerance;
 
             // Supported + constrained: the loop is phase-locked to a real period P (not the free
-            // MinCycleDuration). This is the state where the period cell shows P + basis label and
-            // the T- cell shows a live countdown.
+            // MinCycleDuration). This is the state where the period cell is read-only with a basis label
+            // and the T- cell shows a live countdown.
             public bool IsPhaseLockedConstrained =>
                 Solved && Solution.ShouldPhaseLock
                 && !double.IsNaN(Solution.P) && Solution.P > LoopTiming.MinCycleDuration + 1e-6;
@@ -85,17 +93,13 @@ namespace Parsek
             // the next window (NextRelaunchUT is already the uniform synodic anchor + n*cadence).
             // A flight past several planets is one too, with IsScheduled: its launches are a list.
             public bool IsReaim;
-            public double ReaimSynodicSeconds;   // the relaunch cadence (CadenceSeconds = smallest whole
-                                                 // synodic multiple >= span, over the number of ships;
-                                                 // NaN when not re-aim). Matches
-                                                 // the T-minus countdown so the two cells agree.
             public string ReaimTargetBody;        // the interplanetary destination (null when not re-aim)
 
             // True while a search for the next launch is still under way (a flight past several planets).
             public bool LaunchBeingWorkedOut;
 
             // True when nature sets the launches, so the period cell is read-only.
-            public bool IsTimedByNature => IsPhaseLockedConstrained || IsReaim;
+            public bool IsTimedByNature => (IsPhaseLockedConstrained && UnitBuilt) || IsReaim;
         }
 
         // Computes the Phase-1 (Tier-1) periodicity solution for one looping mission, mirroring the
@@ -175,6 +179,10 @@ namespace Parsek
             result.NextRelaunchUT = result.UnitBuilt
                 ? ComputeNextRelaunchUT(GetLoopUnitSet(), unit, nowUT)
                 : double.NaN;
+            result.LaunchEverySeconds = result.UnitBuilt
+                ? LaunchIntervalSeconds(GetLoopUnitSet(), unit)
+                : double.NaN;
+            result.OverlapsItself = result.UnitBuilt && GhostPlaybackLogic.OverlapsItself(unit);
             // Zero-drift: a scheduled (drifting) unit's cadence is non-uniform -> the period cell
             // shows a "varies" RANGE off the schedule's min / max gap, not the fixed Solution.P.
             result.IsScheduled = result.UnitBuilt && unit.Launches.IsListed;
@@ -197,16 +205,6 @@ namespace Parsek
             // cells show the ~synodic cadence + a window countdown instead of "not aligned".
             result.IsReaim = result.UnitBuilt && unit.FliesAimedOrbits;
             result.LaunchBeingWorkedOut = result.UnitBuilt && unit.Launches.IsBeingWorkedOut(nowUT);
-            // Show the ACTUAL relaunch cadence (CadenceSeconds = the smallest whole synodic multiple >=
-            // span), NOT the bare 1*synodic period: the cadence is what the engine relaunches on and what
-            // ComputeNextRelaunchUT counts the T-minus down to, so pointing the period cell at the synodic
-            // period (1.05y) while the countdown uses the cadence (e.g. 2.1y for span>synodic) would make
-            // the two cells DISAGREE by the multiple. For a normal mission cadence == synodic, so the cell
-            // is unchanged. A flight longer than its windows has several ships, each on that cadence, and
-            // both cells are about the flight: the time between two launches of any of them.
-            result.ReaimSynodicSeconds = result.IsReaim && !result.IsScheduled
-                ? LaunchIntervalSeconds(GetLoopUnitSet(), unit)
-                : double.NaN;
             result.ReaimTargetBody = unit.IsReaim ? unit.ReaimPlan.Value.TargetBody : null;
             // M4c arrival amber: carried by the unit the builder produced (same inputs as the
             // scene drivers, so the UI deterministically sees the same verdict).
@@ -219,6 +217,7 @@ namespace Parsek
                 $"nextWindow={solution.NextWindowUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
                 $"unitBuilt={(result.UnitBuilt ? "yes" : "no")} " +
                 $"nextRelaunch={result.NextRelaunchUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
+                $"every={result.LaunchEverySeconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
                 $"now={nowUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}",
                 3.0);
 
@@ -371,13 +370,16 @@ namespace Parsek
                 ? ships.NextLaunchUT(nowUT) : ComputeNextRelaunchUT(unit, nowUT);
 
         /// <summary>
-        /// The time between two launches of that flight: every ship launches once per cadence, so it is the
-        /// cadence over their number (the mean where the cadence is no whole multiple of it). Pure.
+        /// The time between two launches of that flight, from the launches <see cref="ComputeNextRelaunchUT(GhostPlaybackLogic.LoopUnitSet, GhostPlaybackLogic.LoopUnit, double)"/>
+        /// counts. Of several ships each launches once per cadence, so it is the cadence over their number
+        /// (the mean where the cadence is no whole multiple of it); of a launch list it is the average, NaN
+        /// while fewer than two launches are known. Pure.
         /// </summary>
         internal static double LaunchIntervalSeconds(
             GhostPlaybackLogic.LoopUnitSet units, GhostPlaybackLogic.LoopUnit unit)
             => TryGetShips(units, unit, out GhostPlaybackLogic.FlightShips ships)
-                ? unit.CadenceSeconds / ships.Count : unit.CadenceSeconds;
+                ? unit.CadenceSeconds / ships.Count
+                : unit.Launches.TryGetGaps(out double everySeconds, out _) ? everySeconds : double.NaN;
 
         private static bool TryGetShips(
             GhostPlaybackLogic.LoopUnitSet units, GhostPlaybackLogic.LoopUnit unit,
@@ -481,6 +483,42 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The time between two launches for the narrow value field of the period cell, with its own unit
+        /// since the button beside it names the one the player types in: "10m", "2.5h", "44s". One decimal
+        /// below 10, whole seconds. Pure.
+        /// </summary>
+        internal static string FormatFlownPeriod(double seconds)
+        {
+            string text = FormatPeriodCompact(
+                seconds < ParsekTimeFormat.Calendar.Minute ? System.Math.Floor(seconds) : seconds).Substring(1);
+            int dot = text.IndexOf('.');
+            if (dot < 2)
+                return text;
+            double value = double.Parse(
+                text.Substring(0, text.Length - 1), System.Globalization.CultureInfo.InvariantCulture);
+            return System.Math.Round(value, System.MidpointRounding.AwayFromZero)
+                .ToString("0", System.Globalization.CultureInfo.InvariantCulture) + text.Substring(text.Length - 1);
+        }
+
+        /// <summary>
+        /// The value of the editable period cell: what the player set (<paramref name="setText"/>, "-" on
+        /// auto) while nothing launches or while it is what is flown, else the flown time. Pure.
+        /// </summary>
+        internal static string LoopPeriodCellText(
+            MissionPresentation.LoopPeriodState state, bool auto, string setText, double flownSeconds)
+        {
+            if (MissionPresentation.ShowsTheFlownTime(state))
+                return FormatFlownPeriod(flownSeconds);
+            return auto ? "-" : setText;
+        }
+
+        /// <summary>The hover that explains that value, null for the one the player set. Pure.</summary>
+        internal static string LoopPeriodCellTooltip(
+            MissionPresentation.LoopPeriodState state, bool auto, double flownSeconds)
+            => MissionPresentation.BuildPeriodStateTooltip(state, auto,
+                MissionPresentation.ShowsTheFlownTime(state) ? ParsekTimeFormat.FormatDuration(flownSeconds) : null);
+
+        /// <summary>
         /// The basis label for a phase-locked period cell: "(Kerbin rot)" for a Rotation constraint
         /// (the launch/landing body's rotation realigns the orbit over the site), "(Mun window)"
         /// for an Orbital constraint (the next intercept window), or "(station window)" for a
@@ -499,13 +537,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The phase-locked period-cell display: the faithful period P + its basis label, e.g.
-        /// "~6h (Kerbin rot)" or "~1.6d (Mun window)". Pure. A null/empty body (no dominant
+        /// The phase-locked period-cell display: the time between two launches + what they wait for, e.g.
+        /// "~10d (Kerbin rot)" or "~1.6d (Mun window)". Pure. A null/empty body (no dominant
         /// constraint) drops the basis suffix and shows just the period.
         /// </summary>
-        internal static string BuildPeriodCellDisplay(double p, ConstraintKind kind, string bodyName)
+        internal static string BuildPeriodCellDisplay(double everySeconds, ConstraintKind kind, string bodyName)
         {
-            string period = FormatPeriodCompact(p);
+            string period = FormatPeriodCompact(everySeconds);
             string basis = BuildPeriodBasisLabel(kind, bodyName);
             return string.IsNullOrEmpty(basis) ? period : period + " " + basis;
         }

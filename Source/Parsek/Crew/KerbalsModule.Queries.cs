@@ -268,16 +268,29 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether stock's Dismiss must be refused: a managed kerbal (reserved now, or a chain
-        /// stand-in) OR any kerbal a committed flight names. A returned owner is
-        /// free to FLY again, but sacking him would leave committed flights (ghost crew, a
-        /// rewind before his recovery that must re-reserve him) naming a kerbal the roster
-        /// no longer has, so dismissal stays blocked for him. A retired stand-in whose flights
-        /// are over may be dismissed (owner ruling 2026-12-22, design 9.4): nothing on the
-        /// timeline needs him again, and a rewind to before the dismissal has him back. Whoever
-        /// carries the name of one who is gone is somebody else (stock drops old applicants).
+        /// Whether stock's Dismiss must be refused (design 9.12): a kerbal the timeline has a use
+        /// for now or later (any hold in force, a chain stand-in), or one a committed flight names
+        /// who is aboard a ship. One who is home and whom no flight ahead needs may be dismissed
+        /// (owner ruling 2026-12-29), and so may a retired stand-in whose flights are over (owner
+        /// ruling 2026-12-22, design 9.4): ghosts read no roster, and a rewind to before the
+        /// dismissal has him back. Whoever carries the name of one who is gone is somebody else
+        /// (stock drops old applicants).
         /// </summary>
         internal bool ShouldBlockDismissal(string kerbalName)
+        {
+            if (HasLeftChain(kerbalName) && !IsReservedNow(kerbalName)) return false;
+            if (IsRetiredAndDone(kerbalName)) return false;
+            return IsManaged(kerbalName)
+                || (IsNamedByCommittedFlight(kerbalName)
+                    && KspStatePatcher.ReadCrewAboardAnyVessel().Contains(kerbalName));
+        }
+
+        /// <summary>
+        /// Whether a kerbal of this name has a part in the committed timeline, over or not: he is
+        /// managed, or a flight names him. Wider than <see cref="ShouldBlockDismissal"/>: he keeps
+        /// his name and his place while a rewind can still ask for him.
+        /// </summary>
+        internal bool HasPartInTimeline(string kerbalName)
         {
             if (HasLeftChain(kerbalName) && !IsReservedNow(kerbalName)) return false;
             if (IsRetiredAndDone(kerbalName)) return false;

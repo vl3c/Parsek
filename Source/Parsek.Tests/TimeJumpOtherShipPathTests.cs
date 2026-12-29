@@ -378,11 +378,11 @@ namespace Parsek.Tests
             Assert.DoesNotContain("S6", message);
         }
 
-        /// <summary>The three confirm dialogs that precede a jump list the losses first.</summary>
+        /// <summary>The three confirm dialogs that precede a jump list the losses first, over the way the jump will really go (up to an alarm).</summary>
         [Theory]
-        [InlineData("Controllers/WarpToTimeController.cs", "targetUT, runsAtSpaceCenter: true) + message;")]
-        [InlineData("UI/RecordingsTableUI.RewindColumns.cs", "leadTarget, runsAtSpaceCenter: false) + string.Format(")]
-        [InlineData("UI/MissionsWindowUI.Interact.cs", "previewTarget, runsAtSpaceCenter: false) + string.Format(")]
+        [InlineData("Controllers/WarpToTimeController.cs", "end.UT, runsAtSpaceCenter: true) + message;")]
+        [InlineData("UI/RecordingsTableUI.RewindColumns.cs", "preview.UT, runsAtSpaceCenter: false) + string.Format(")]
+        [InlineData("UI/MissionsWindowUI.Interact.cs", "preview.UT, runsAtSpaceCenter: false) + string.Format(")]
         public void EveryJumpDialogListsTheLossesFirst(string file, string call)
         {
             string path = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,

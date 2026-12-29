@@ -427,7 +427,7 @@ namespace Parsek
         {
             if (string.IsNullOrEmpty(name))
                 return false;
-            if (kerbals != null && kerbals.ShouldBlockDismissal(name))
+            if (kerbals != null && kerbals.HasPartInTimeline(name))
                 return true;
             IReadOnlyDictionary<string, string> swaps = CrewReservationManager.CrewReplacements;
             if (swaps == null)
@@ -877,15 +877,22 @@ namespace Parsek
         /// </summary>
         private static ContractAcceptWorldIndex BuildContractAcceptWorldIndex()
         {
+            ContractAcceptWorldIndex index = ReadContractAcceptWorldIndex(out string summary);
+            ParsekLog.Verbose(Tag, summary);
+            return index;
+        }
+
+        private static ContractAcceptWorldIndex ReadContractAcceptWorldIndex(out string summary)
+        {
             List<WorldVesselFact> saved = ReadSavedWorldVesselFacts();
             int deadSkipped;
             List<WorldVesselFact> live = ReadLiveWorldVesselFacts(out deadSkipped);
             ContractAcceptWorldIndex index = ContractAcceptWorldIndexer.Build(saved, live);
-            ParsekLog.Verbose(Tag,
+            summary =
                 $"PatchContracts: accept-side world index: vessels={index.VesselCount.ToString(IC)} " +
                 $"saved={saved.Count.ToString(IC)} live={live.Count.ToString(IC)} " +
                 $"liveOnly={index.LiveOnlyCount.ToString(IC)} deadSkipped={deadSkipped.ToString(IC)} " +
-                $"parts={index.PartFlightIds.Count.ToString(IC)} crewAboard={index.CrewAboard.Count.ToString(IC)}");
+                $"parts={index.PartFlightIds.Count.ToString(IC)} crewAboard={index.CrewAboard.Count.ToString(IC)}";
             return index;
         }
 
@@ -893,11 +900,14 @@ namespace Parsek
         /// The names aboard every saved (<c>flightState.protoVessels</c>) and live
         /// (<c>FlightGlobals.Vessels</c>) vessel now, read through the accept-side world index.
         /// The reached-rescue pass reads it to tell a kerbal stranded aboard a vessel from one
-        /// aboard none (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER).
+        /// aboard none (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER). The Astronaut Complex asks
+        /// for every kerbal who has flown, so the line is rate limited.
         /// </summary>
         internal static HashSet<string> ReadCrewAboardAnyVessel()
         {
-            return BuildContractAcceptWorldIndex().CrewAboard;
+            ContractAcceptWorldIndex index = ReadContractAcceptWorldIndex(out string summary);
+            ParsekLog.VerboseRateLimited(Tag, "crew-aboard-any-vessel", summary);
+            return index.CrewAboard;
         }
 
         /// <summary>Every saved and live vessel object now, for the regeneration witness.</summary>

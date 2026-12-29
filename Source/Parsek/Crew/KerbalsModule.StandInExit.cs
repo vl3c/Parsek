@@ -36,6 +36,11 @@ namespace Parsek
         private readonly Dictionary<string, GameAction> nextRosterRow =
             new Dictionary<string, GameAction>(StringComparer.Ordinal);
 
+        /// <summary>Kerbal the timeline hires or rescues again later -> the latest end of the holds
+        /// of the flights he began before that (<see cref="IsHeldBeforeHeJoinsAgain"/>).</summary>
+        private readonly Dictionary<string, double> heldUntilBeforeHeJoinsAgain =
+            new Dictionary<string, double>(StringComparer.Ordinal);
+
         /// <summary>Chain names that stand in for nobody any more (<see cref="LeavesChain"/>).</summary>
         private readonly HashSet<string> leftChain = new HashSet<string>(StringComparer.Ordinal);
 
@@ -53,6 +58,7 @@ namespace Parsek
             seatedFlightEndUT.Clear();
             latestReachedRosterRow.Clear();
             nextRosterRow.Clear();
+            heldUntilBeforeHeJoinsAgain.Clear();
             leftChain.Clear();
         }
 
@@ -269,14 +275,74 @@ namespace Parsek
             return !string.IsNullOrEmpty(kerbalName) && leftChain.Contains(kerbalName);
         }
 
+        /// <summary>Whether the timeline puts a kerbal of this name on the crew again later: his
+        /// next roster row is a hire or a rescue.</summary>
+        private bool JoinsAgainLater(string kerbalName, out double joinUT)
+        {
+            GameAction next;
+            bool joins = nextRosterRow.TryGetValue(kerbalName, out next)
+                && (next.Type == GameActionType.KerbalHire || next.Type == GameActionType.KerbalRescue);
+            joinUT = joins ? next.UT : double.NaN;
+            return joins;
+        }
+
+        /// <summary>Notes a hold of a flight begun before the kerbal joins the crew again.</summary>
+        private void NoteHoldBeforeHeJoinsAgain(string kerbalName, double flightStartUT, double holdEndUT)
+        {
+            double joinUT, known;
+            if (!JoinsAgainLater(kerbalName, out joinUT) || !(flightStartUT < joinUT)) return;
+            if (!heldUntilBeforeHeJoinsAgain.TryGetValue(kerbalName, out known) || holdEndUT > known)
+                heldUntilBeforeHeJoinsAgain[kerbalName] = holdEndUT;
+        }
+
         /// <summary>
-        /// Whether a reached dismissal must leave him where he is for now: he is still a
-        /// stand-in (<see cref="LeavesChain"/>), or he is aboard a ship, whose seat would lose its
-        /// kerbal. His roster status does not say the second after a rewind.
+        /// Whether a flight, or his loss in one, still holds the kerbal a reached dismissal names.
+        /// A flight he begins after the timeline hires him again does not count: the hold a walk
+        /// reports runs to the end of his last flight (<see cref="IsReservedNow"/>).
+        /// </summary>
+        private bool IsHeldBeforeHeJoinsAgain(string kerbalName)
+        {
+            double joinUT, untilUT;
+            if (!IsReservedNow(kerbalName)) return false;
+            if (!JoinsAgainLater(kerbalName, out joinUT)) return true;
+            return heldUntilBeforeHeJoinsAgain.TryGetValue(kerbalName, out untilUT) && !(walkClockUT >= untilUT);
+        }
+
+        /// <summary>
+        /// Whether a reached dismissal must leave him where he is for now (design 9.12.1, owner
+        /// ruling 2026-12-29: one inside a flight takes effect when he is home): he is still a
+        /// stand-in (<see cref="LeavesChain"/>), a flight still holds him, or he is aboard a ship,
+        /// whose seat would lose its kerbal. His roster status does not say the last after a rewind.
         /// </summary>
         internal bool MustDismissalWait(string kerbalName, Func<string, bool> isAboardAnyVessel)
         {
-            return !HasLeftChain(kerbalName) || isAboardAnyVessel(kerbalName);
+            return (IsInAnyChain(kerbalName) ? !HasLeftChain(kerbalName) : IsHeldBeforeHeJoinsAgain(kerbalName))
+                || isAboardAnyVessel(kerbalName);
+        }
+
+        /// <summary>One dismissal on the timeline (<see cref="FindDismissal"/>).</summary>
+        internal struct TimelineDismissal
+        {
+            public double UT;
+            /// <summary>The clock has reached it. He may still be on the crew: it can wait
+            /// (<see cref="MustDismissalWait"/>).</summary>
+            public bool Reached;
+        }
+
+        /// <summary>
+        /// The dismissal the timeline has for this kerbal, or null: the one ahead of the walk's
+        /// clock when it is the next thing that happens to him, else his latest roster row when
+        /// that is a dismissal.
+        /// </summary>
+        internal TimelineDismissal? FindDismissal(string kerbalName)
+        {
+            GameAction row;
+            if (string.IsNullOrEmpty(kerbalName)) return null;
+            if (nextRosterRow.TryGetValue(kerbalName, out row) && row.Type == GameActionType.KerbalDismissal)
+                return new TimelineDismissal { UT = row.UT };
+            if (latestReachedRosterRow.TryGetValue(kerbalName, out row) && row.Type == GameActionType.KerbalDismissal)
+                return new TimelineDismissal { UT = row.UT, Reached = true };
+            return null;
         }
 
         /// <summary>
@@ -295,9 +361,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Takes the stand-ins off the roster whose dismissal the clock has reached, and their
-        /// names off <paramref name="dismissedNames"/>. Every other name is left to the pass that
-        /// makes ordinary dismissals (<see cref="ApplyReachedCommittedDismissals"/>).
+        /// Takes the kerbals whose reached dismissal must wait (<see cref="MustDismissalWait"/>) off
+        /// <paramref name="dismissedNames"/>, and the stand-ins whose dismissal need not wait off
+        /// the roster and the list. Every other name is left to the pass that makes ordinary
+        /// dismissals (<see cref="ApplyReachedCommittedDismissals"/>). The next pass names a
+        /// kerbal who waits again, and the end of his hold brings one.
         /// </summary>
         internal void RemoveDismissedStandIns(KerbalRoster roster, List<string> dismissedNames)
         {
@@ -305,15 +373,18 @@ namespace Parsek
             for (int i = dismissedNames.Count - 1; i >= 0 && roster != null; i--)
             {
                 string name = dismissedNames[i];
-                ProtoCrewMember pcm = IsInAnyChain(name) ? roster[name] : null;
-                if (pcm == null) continue;
+                bool standIn = IsInAnyChain(name);
+                ProtoCrewMember pcm = roster[name];
+                // An ordinary kerbal who is an applicant already is settled, whatever holds the name.
+                if (pcm == null || (!standIn && pcm.type != ProtoCrewMember.KerbalType.Crew)) continue;
                 if (MustDismissalWait(name, n => (aboard ?? (aboard = KspStatePatcher.ReadCrewAboardAnyVessel())).Contains(n)))
                 {
                     ParsekLog.VerboseRateLimited(Tag, "dismissal-waits|" + name,
-                        $"Committed dismissal reached but '{name}' still stands in or is aboard a ship; he leaves after it");
+                        $"Committed dismissal reached but '{name}' still {(standIn ? "stands in" : "is held by a flight")} " +
+                        "or is aboard a ship; he leaves after it");
                     dismissedNames.RemoveAt(i);
                 }
-                else if (IsTheDismissedStandIn(pcm.type, pcm.rosterStatus, pcm.UTaR))
+                else if (standIn && IsTheDismissedStandIn(pcm.type, pcm.rosterStatus, pcm.UTaR))
                 {
                     RemoveForGood(roster, pcm);
                     dismissedNames.RemoveAt(i);

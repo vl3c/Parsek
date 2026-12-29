@@ -483,7 +483,7 @@ namespace Parsek
                 return;
             ParsekLog.Info("UnfinishedFlights",
                 $"Seal button clicked rec={rec.RecordingId ?? "<no-id>"} rp={rpKey} slot={slotId}");
-            UnfinishedFlightSealHandler.ShowConfirmation(rec);
+            UnfinishedFlightSealHandler.ShowConfirmation(rec, ParsekTimeFormat.PrintGameDate);
         }
 
         internal enum UnfinishedFlightRewindRoute

@@ -188,7 +188,7 @@ namespace Parsek.Logistics
             // Sparse creation stamp (route-timeline events): -1 = unknown, omit.
             if (route.CreatedUT >= 0.0)
                 node.AddValue("createdUT", route.CreatedUT.ToString("R", ic));
-            // Sparse: only a route a Re-Fly put to sleep while it was running.
+            // Sparse: only a route a Re-Fly or a rewind put to sleep while it was running.
             if (route.RunsWhenBack)
                 node.AddValue("runsWhenBack", route.RunsWhenBack.ToString());
             node.AddValue("completedCycles", route.CompletedCycles.ToString(ic));

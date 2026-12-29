@@ -413,7 +413,10 @@ namespace Parsek.Tests
             Assert.Equal(0, Count(legDraw, "leg.lats[i], leg.lons[i], leg.alts[i]"));
             string main = Src("Display", "GhostTrajectoryPolylineRenderer.cs");
             Assert.Equal(3, Count(main, "turnBackSeconds = ResolveLegTurnBackSeconds("));
-            Assert.Equal(4, Count(main, "turnBack = ResolveLegLoopTurnBack("));
+            Assert.Equal(3, Count(main, "turnBack = ResolveLegLoopTurnBack("));
+            // The leg the ship is on: asked once, for the turn and for whether it is drawn as flown.
+            Assert.Equal(1, Count(main, "legTurnBack = ResolveLegLoopTurnBack("));
+            Assert.Equal(1, Count(main, "turnBack = legTurnBack,"));
             Assert.Equal(2, Count(main, "turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack"));
             string head = Src("Display", "GhostTrajectoryPolylineRenderer.HeadPublish.cs");
             Assert.Contains("p.turnBackSeconds, p.turnBack, p.anchorSegments,", head);

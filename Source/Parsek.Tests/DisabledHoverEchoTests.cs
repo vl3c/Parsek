@@ -22,7 +22,7 @@ namespace Parsek.Tests
         [Fact]
         public void AnEnabledControlNeverCarries()
         {
-            Assert.False(DisabledHoverEcho.ShouldCarry(true, "Stop recording before rewinding"));
+            Assert.False(DisabledHoverEcho.ShouldCarry(true, "Leave the flight first, then rewind"));
         }
 
         // catches: a disabled control with nothing to say blanking the strip - the
@@ -78,7 +78,7 @@ namespace Parsek.Tests
     /// <c>RuntimeComposedLogisticsTooltips_FitTheSingleLineStrip</c>.</para>
     ///
     /// <para><b>The voice.</b> Existing why-disabled strings ("No rewind save available",
-    /// "Stop recording before rewinding", "Recording is not in the future") are a bare
+    /// "Leave the flight first, then rewind", "Recording is not in the future") are a bare
     /// capitalized clause with NO trailing period, stating either the blocking fact or
     /// the remedy, and never using the word "disabled" at the player. New wordings match
     /// that, and <see cref="EveryNewDisabledReason"/> holds every one of them to it
@@ -293,8 +293,8 @@ namespace Parsek.Tests
 
             Assert.False(reason.EndsWith(".", StringComparison.Ordinal), string.Format(
                 "{0}: why-disabled wordings are bare clauses and take no trailing period "
-                + "(matches \"No rewind save available\" / \"Stop recording before "
-                + "rewinding\") - \"{1}\"", label, reason));
+                + "(matches \"No rewind save available\" / \"Leave the flight first, "
+                + "then rewind\") - \"{1}\"", label, reason));
 
             Assert.DoesNotContain("disabled", reason, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("greyed", reason, StringComparison.OrdinalIgnoreCase);

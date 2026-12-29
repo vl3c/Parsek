@@ -198,8 +198,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # times larger, the host of the lanes PP-135 to PP-138 (todo RESCALED-SYSTEMS-SUPPORT).
 # modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
-# modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-3 (todo
-# SEAMLESS-HELD-SCENE-LOADS).
+# modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-5 (todos
+# SEAMLESS-HELD-SCENE-LOADS, SEAMLESS-NEVER-TRIED).
 # modded-wildblue is stock-minimal plus MOLE, Pathfinder and Mk-33, the host of the lanes WBI-1 (todo
 # WILD-BLUE-LAB-SCIENCE-TWICE), PP-152, PP-153 (todo WILD-BLUE-LOOKS-ON-REPLAYS) and PP-155 (todo
 # RENAMED-DRILL-STOPS-AFTER-A-REPLAY).
@@ -207,6 +207,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # KRASH-PRACTICE-JOINS-THE-TIMELINE).
 # modded-paint is modded-restock plus Textures Unlimited and ReStock Recolour, the host of the part
 # parity lanes PP-142, PP-143 and PP-157 and of PP-158 (todo TEXTURES-UNLIMITED-SUPPORT).
+# modded-pbr is modded-restock plus ReStockPBR, Deferred, Shabby and Resurfaced with Technicolor, the
+# host of the lanes PP-113 and PP-114 (todo TECHNICOLOR-PAINT-ON-REPLAYS).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
@@ -219,7 +221,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
                                       "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
                                       "modded-avalanche", "modded-seamless", "modded-krash",
-                                      "modded-funding", "modded-paint")
+                                      "modded-funding", "modded-paint", "modded-pbr")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -737,6 +739,17 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # InjectHoldCopyReFly`. Consumer:
                                         # CI-15-refly-hold-from-own-world.
                                         "hold-copy-refly",
+                                        # depot-docked-elsewhere: TWO committed
+                                        # trees on eva2-lko-crewed, both after the
+                                        # save's clock: a depot recorded for 40 s
+                                        # and left in orbit, and a tug of another
+                                        # mission that docks with it 120 s later;
+                                        # no mark on the depot names that mission.
+                                        # `--filter InjectDepotDockedElsewhere`;
+                                        # the injector refuses a target save at
+                                        # another UT. No RP. Consumer:
+                                        # CI-16-depot-docked-by-another-mission.
+                                        "depot-docked-elsewhere",
                                         # ksc-missing-part-loop: TWO committed
                                         # single-recording trees by the Launch
                                         # Pad, 8 s long and looped every 10 s
@@ -11080,6 +11093,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # the same compact CSV form (the ground-science cluster lanes, 2026-09-28).
     errors.extend(savepatch.validate_part_inventory(fixture))
     errors.extend(savepatch.validate_part_pose(fixture))
+    # `windowRootParts = [pid]` - the root part id that dock windows older than 1.0 lack.
+    errors.extend(savepatch.validate_window_root_parts(fixture))
     # `trackingStationIntroDone = true` - sets stock's `tsComplete` so the Tracking
     # Station's first-visit intro lock (intro_TS, which holds TIMEWARP) is never set.
     errors.extend(savepatch.validate_ts_intro_done(fixture))

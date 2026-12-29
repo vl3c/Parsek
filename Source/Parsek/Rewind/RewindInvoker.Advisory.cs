@@ -40,7 +40,8 @@ namespace Parsek
             string title = "Confirm: Re-Fly";
             string message = ComposeReFlyQuestion(
                 ResolveSlotVesselName(selected, RecordingStore.CommittedRecordings),
-                KSPUtil.PrintDateCompact(rp.UT, true));
+                KSPUtil.PrintDateCompact(rp.UT, true),
+                KSPUtil.PrintDateCompact(Planetarium.GetUniversalTime(), true));
 
             // Pre-invoke advisory (audit C2). Wrapped: a broken RecordingStore /
             // slot map must not cost the player the whole Re-Fly dialog, so the
@@ -191,7 +192,7 @@ namespace Parsek
                     name = origin.VesselName;
                 }
 
-                names.Add(name ?? $"slot {slot.SlotIndex.ToString(CultureInfo.InvariantCulture)}");
+                names.Add(name ?? "an unnamed ship");
             }
 
             return names;
@@ -226,9 +227,9 @@ namespace Parsek
         /// The dialog's question: how far back the clock goes and which ship is flown (never a
         /// kerbal: Re-Fly is for vessel separations only, owner ruling 2026-09-27). Pure.
         /// </summary>
-        internal static string ComposeReFlyQuestion(string vesselName, string dateText)
+        internal static string ComposeReFlyQuestion(string vesselName, string dateText, string nowText)
         {
-            return "Fly this again? The clock goes back to "
+            return RewindLauncher.NowSentence(nowText) + "Fly this again? The clock goes back to "
                 + (string.IsNullOrEmpty(dateText) ? "" : dateText + ", ")
                 + "just after the separation, and you take control of "
                 + (string.IsNullOrEmpty(vesselName) ? "the ship" : "\"" + vesselName + "\"") + ".";

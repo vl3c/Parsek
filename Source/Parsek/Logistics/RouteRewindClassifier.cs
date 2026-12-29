@@ -787,9 +787,9 @@ namespace Parsek.Logistics
         /// vs "Rewind"/"OnLoad go-back").
         /// <paramref name="forceDormantRouteIds"/> (null on both rewind exits) is
         /// handed to <see cref="Classify"/>. <paramref name="runningRoutesRunWhenBack"/> (a Re-Fly's
-        /// start and its discard only, owner ruling 2026-12-27) marks each route it puts to sleep while switched on
-        /// (<see cref="IsSwitchedOn"/>) to switch itself on when it comes back; on the other exits
-        /// it comes back Paused. A route already asleep keeps its mark.</para>
+        /// start and its discard, owner ruling 2026-12-27, the go-back rewind and a stock revert, 2026-12-29)
+        /// marks each route it puts to sleep while switched on (<see cref="IsSwitchedOn"/>) to switch
+        /// itself on when it comes back. A route already asleep keeps its mark.</para>
         /// </summary>
         internal static void ReconcileStoreAtRewind(
             IReadOnlyList<Route> capturedCommitted,

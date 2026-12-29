@@ -32,9 +32,8 @@ namespace Parsek
         private const string Tag = "SeamMarker";
 
         /// <summary>
-        /// Badge/message window (design Q5): a marker is live while the shared span clock sits in
-        /// [SeamUT, SeamUT + this] of LOOP time, so the explanation is on screen for the moment it
-        /// explains and not a second longer.
+        /// Marker window (design Q5): a marker is live while the shared span clock sits in
+        /// [SeamUT, SeamUT + this] of LOOP time.
         /// </summary>
         internal const double SeamWindowSeconds = 10.0;
 
