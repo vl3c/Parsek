@@ -353,9 +353,10 @@ class PartPackProfileTests(unittest.TestCase):
     PP-35), modded-procedural (todos PROCEDURAL-PART-SUPPORT and DECOUPLER-SHROUD-SUPPORT, PP-49, PP-50,
     PP-93 and PP-94),
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
-    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69, and USI-KONSTRUCTION-AND-MKS, PP-147) and
-    modded-raidernick (todo STERLING-AND-SMALL-PACKS, PP-82 to PP-85) and modded-starship
-    (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122) are each modded-restock plus EXACTLY
+    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69, and USI-KONSTRUCTION-AND-MKS, PP-147), modded-raidernick (todo
+    STERLING-AND-SMALL-PACKS, PP-82 to PP-85), modded-starship
+    (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122) and modded-paint
+    (todo TEXTURES-UNLIMITED-SUPPORT, PP-142, PP-143, PP-157 and PP-158) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
 
@@ -383,6 +384,8 @@ class PartPackProfileTests(unittest.TestCase):
                               "rnusprobes", "texturesunlimited", "fasa"],
         "modded-starship": ["starshiplaunchexpansion", "starshipexpansion",
                             "kspcommunitypartmodules", "communityresourcepack", "shabby", None],
+        "modded-paint": ["texturesunlimited", "restockrecolour", "proceduralparts", "proceduralfairings",
+                         "b9proceduralwings", "routils", "serializationfix", "decouplershroud", None],
     }
     # GameData entries the packs need beside their own part folders.
     NEEDED = {
@@ -402,6 +405,8 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-raidernick": {"BahaSP", "000_TexturesUnlimited", "FASA"},
         "modded-starship": {"StarshipLaunchExpansion", "StarshipExpansionProject",
                             "KSPCommunityPartModules", "CommunityResourcePack", "Shabby"},
+        "modded-paint": {"000_TexturesUnlimited", "TURD/TU_Restock", "ROUtils", "000_SerializationFix",
+                         "SpaceTuxLibrary"},
     }
 
     def _load(self, name):
@@ -988,6 +993,25 @@ class ModdedCryoProfileTests(unittest.TestCase):
         for key in set(sm) | set(mc):
             if key not in ("name", "instanceDir", "optionalMods"):
                 self.assertEqual(sm.get(key), mc.get(key), key)
+
+
+class ModdedWildBlueProfileTests(unittest.TestCase):
+    """modded-wildblue (todo WILD-BLUE-LAB-SCIENCE-TWICE, lane WBI-1) is stock-minimal plus
+    EXACTLY MOLE and Pathfinder."""
+
+    def test_it_adds_exactly_the_two_mods_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-wildblue.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, mw = loaded
+        self.assertEqual(["mole", "pathfinder"], [o.get("pin") for o in mw["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mw["optionalMods"]))
+        self.assertEqual("modded-wildblue", mw["name"])
+        self.assertEqual("automation/modded-wildblue", mw["instanceDir"])
+        for key in set(sm) | set(mw):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mw.get(key), key)
 
 
 class C1CareerProfileTests(unittest.TestCase):

@@ -199,8 +199,12 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
 # modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-3 (todo
 # SEAMLESS-HELD-SCENE-LOADS).
+# modded-wildblue is stock-minimal plus MOLE and Pathfinder, the host of the lane WBI-1 (todo
+# WILD-BLUE-LAB-SCIENCE-TWICE).
 # modded-krash is stock-minimal plus KRASH, the host of the lane KRASH-1 (todo
 # KRASH-PRACTICE-JOINS-THE-TIMELINE).
+# modded-paint is modded-restock plus Textures Unlimited and ReStock Recolour, the host of the part
+# parity lanes PP-142, PP-143 and PP-157 and of PP-158 (todo TEXTURES-UNLIMITED-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
@@ -211,9 +215,9 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-minor-planets", "modded-sterling",
                                       "modded-raidernick", "modded-realplume", "modded-terrain",
                                       "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
-                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
+                                      "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
                                       "modded-avalanche", "modded-seamless", "modded-krash",
-                                      "modded-funding")
+                                      "modded-funding", "modded-paint")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -1174,7 +1178,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|
     #     breakpanel|breakwheel (stock's breakPanels() / DamageWheel(), the physics path's break;
     #     refusals deployable-not-found / wheel-not-found)|jettison (a shroud's own "Jettison",
-    #     ModuleJettison's or ModuleDecouplerShroud's)|takedata|collectall|takeall (the EVA
+    #     ModuleJettison's or ModuleDecouplerShroud's)|repaint (Textures Unlimited's own
+    #     enableTextureSet / setSectionColors: magenta, then yellow)|takedata|collectall|takeall (the EVA
     #     kerbal's "Take Data" on another vessel's experiment, ModuleScienceExperiment.
     #     CollectDataExternalEvent with the kerbal active; a container's "Collect All",
     #     ModuleScienceContainer.CollectAllAction on the active vessel; takeall is the EVA
@@ -1182,7 +1187,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     CollectDataExternalEvent, everything the part holds in one press; OK adds
     #     `dataBefore= dataAfter=`, ERROR science-not-moved when the receiver did not grow;
     #     refusals takedata-not-eva / takedata-needs-confirm / container-not-found /
-    #     collect-not-active-vessel)|menu event=<event name> (a mod's own menu button)
+    #     collect-not-active-vessel)|wildbluetransmit (a Wild Blue laboratory's own
+    #     TransmitResults(), the Transmit button of its results window)|menu event=<event name> (a mod's own menu button)
     #     [part=<part name>]
     #     [converter=<ConverterName>] [all=true] [pid=<pid>] [partPid=<part persistentId>]
     #     [resource=<R>] (transfer only: moves R from every other part of the vessel into
@@ -5016,7 +5022,7 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-    "collectall", "takeall", "jettison", "menu",
+    "collectall", "takeall", "jettison", "wildbluetransmit", "menu", "repaint",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")
@@ -7740,7 +7746,7 @@ PARTPARITY_ARG_KEYS: Tuple[str, ...] = (
     "views", "tile", "shard", "limit", "controls", "maxSeconds", "settleProbe",
 )
 PARTPARITY_OP_VALUES: Tuple[str, ...] = ("reset", "run")
-PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all", "scaled", "shaped")
+PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all", "scaled", "shaped", "painted")
 PARTPARITY_CONTROLS_VALUES: Tuple[str, ...] = ("true", "false")
 # settleProbe=: the report-only measurement of the settle cap (PartParitySettleProbe), off by default.
 PARTPARITY_SETTLE_PROBE_VALUES: Tuple[str, ...] = ("true", "false")
@@ -8066,7 +8072,7 @@ def validate_part_parity_sweep_step(index: int, step_args: Dict,
     delegates to); every other arg is optional and, when present, must parse exactly as
     ``TestCommandPartParitySweep.TryParseArgs`` parses it: ``op`` reset|run, ``filter`` a
     csv of ``[A-Za-z0-9._-*?]`` globs (1..2048 chars, no empty item), ``source`` a csv of ``[A-Za-z0-9._-]`` names,
-    ``skins`` default|all|scaled|shaped, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
+    ``skins`` default|all|scaled|shaped|painted, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
     of contexts (``air`` alone), ``fx`` none|all|a csv of FX words (no ``states`` and at most
     ``contexts=air`` beside it; a burst csv with exactly ``contexts=air`` and ``fx=dust`` with
     exactly ``contexts=ground``, the one context only a dust run names; a well-formed burst or

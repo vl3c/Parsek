@@ -70,6 +70,8 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-avalanche": 50720,
     "modded-krash": 50760,
     "modded-seamless": 50840,
+    "modded-wildblue": 50800,
+    "modded-paint": 50740,
 }
 
 # Copies a profile may have (ports for copy k must fit the profile's block).

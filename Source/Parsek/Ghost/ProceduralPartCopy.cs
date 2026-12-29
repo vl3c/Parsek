@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using UnityEngine;
+using static Parsek.ModMembers;
 
 namespace Parsek
 {
@@ -25,8 +26,6 @@ namespace Parsek
     {
         private const string Tag = "GhostVisual";
         internal const int MaxCopies = 200;
-        private const BindingFlags AnyInstance = BindingFlags.Instance | BindingFlags.Public
-            | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
         private sealed class Entry
         {
@@ -38,6 +37,8 @@ namespace Parsek
         private static readonly Dictionary<string, Entry> copies = new Dictionary<string, Entry>(StringComparer.Ordinal);
         // By instance id: what the animation caches, keyed by part name, need to tell shapes apart.
         private static readonly Dictionary<int, string> cacheNames = new Dictionary<int, string>();
+        // By instance id: the Textures Unlimited look a copy wears.
+        private static readonly Dictionary<int, string> paints = new Dictionary<int, string>();
         private static long useCounter;
         private static int copySerial;
 
@@ -67,6 +68,10 @@ namespace Parsek
         internal static string CacheName(Part part)
             => cacheNames.Count > 0 && cacheNames.TryGetValue(part.GetInstanceID(), out string name)
                 ? name : part.partInfo?.name ?? part.name;
+
+        /// <summary>The Textures Unlimited skins a hidden copy was loaded with; null when it has none.</summary>
+        internal static string PaintOf(Part copy)
+            => paints.TryGetValue(copy.GetInstanceID(), out string look) ? look : null;
 
         /// <summary>Whether a transform of a hidden copy is switched off, itself or by a parent under the
         /// model: the mods switch off the wing edges and booster bells that were not chosen. The copy's
@@ -98,13 +103,15 @@ namespace Parsek
                 copy.partInfo = prefab.partInfo;
                 UnityEngine.Object.DontDestroyOnLoad(copy.gameObject);
                 copy.gameObject.SetActive(true);
+                // The mirrored model is a fresh one, painted once it is in place.
+                string paint = kind == ProceduralPartKind.SidedModel ? null : LoadPaint(copy, partNode);
                 switch (kind)
                 {
                     case ProceduralPartKind.ProceduralPart: ShapeTank(copy, partNode); break;
                     case ProceduralPartKind.FairingBase: ShapeFairingBase(copy, partNode); break;
                     case ProceduralPartKind.FairingSide: ShapeFairingSide(copy, partNode); break;
                     case ProceduralPartKind.Wing: ShapeWing(copy, partNode); break;
-                    case ProceduralPartKind.SidedModel: SwapSidedModel(copy); break;
+                    case ProceduralPartKind.SidedModel: SwapSidedModel(copy); paint = LoadPaint(copy, partNode); break;
                     case ProceduralPartKind.DecouplerShroud: SizeDecoupler(copy, partNode); break;
                 }
                 bool shroud = ProceduralPartShape.ShowsShroud(partNode)
@@ -112,11 +119,13 @@ namespace Parsek
                 copy.gameObject.SetActive(false);
                 cacheNames[copy.GetInstanceID()] =
                     partName + "#" + (++copySerial).ToString(CultureInfo.InvariantCulture);
+                if (paint != null) paints[copy.GetInstanceID()] = paint;
                 ParsekLog.Verbose(Tag, $"ProceduralShape built part='{partName}' " +
                     $"pid={persistentId.ToString(CultureInfo.InvariantCulture)} kind={kind} " +
                     (shroud ? "shroud=yes " : string.Empty) +
                     $"copy=#{copySerial.ToString(CultureInfo.InvariantCulture)} " +
                     $"ms={clock.Elapsed.TotalMilliseconds.ToString("F1", CultureInfo.InvariantCulture)} " +
+                    (paint != null ? "paint=" + paint + " " : string.Empty) +
                     $"kept={(copies.Count + 1).ToString(CultureInfo.InvariantCulture)}");
                 return copy;
             }
@@ -150,10 +159,27 @@ namespace Parsek
             copies.Remove(oldest);
             if (copy == null) return;
             cacheNames.Remove(copy.GetInstanceID());
+            paints.Remove(copy.GetInstanceID());
             UnityEngine.Object.Destroy(copy.gameObject);
         }
 
         // ----- the mods' own steps, in the order a live part runs them -----
+
+        /// <summary>
+        /// KSPTextureSwitch.OnLoad: Textures Unlimited paints a part while it loads, before any module above
+        /// starts, and Decoupler Shroud asks the same module for the shroud's colours. Returns the look, null when
+        /// the part has no such module or its own mod draws over it.
+        /// </summary>
+        private static string LoadPaint(Part copy, ConfigNode partNode)
+        {
+            int occurrence = 0;
+            foreach (PartModule m in copy.Modules)
+                if (m != null && m.moduleName == TexturesUnlimitedPaint.SwitchModule)
+                    // Without saved data (a recording older than the mod) the part's own first skin.
+                    m.Load(ProceduralPartShape.SavedModule(partNode, m.moduleName, occurrence++) ?? new ConfigNode("MODULE"));
+            return occurrence == 0 || ProceduralPartShape.DrawsOverPaint(partNode)
+                ? null : TexturesUnlimitedPaint.SwitchLook(copy, partNode);
+        }
 
         /// <summary>
         /// ProceduralPart.OnStart and OnStartFinished without what a lone part has no use for. Its
@@ -370,44 +396,5 @@ namespace Parsek
 
         private static PartModule Required(Part copy, string moduleName)
             => Find(copy, moduleName) ?? throw new MissingMemberException(moduleName);
-
-        internal static FieldInfo FieldOf(Type type, string name)
-        {
-            for (; type != null; type = type.BaseType)
-            {
-                FieldInfo f = type.GetField(name, AnyInstance);
-                if (f != null) return f;
-            }
-            return null;
-        }
-
-        internal static object Get(object target, string field)
-            => target == null ? null : FieldOf(target.GetType(), field)?.GetValue(target);
-
-        internal static void Set(object target, string field, object value)
-            => FieldOf(target.GetType(), field)?.SetValue(target, value);
-
-        /// <summary>The most derived method of a name whose parameters take <paramref name="args"/>, public
-        /// or not; an override is found on the derived type first.</summary>
-        internal static MethodInfo MethodOf(Type type, string name, object[] args)
-        {
-            for (; type != null; type = type.BaseType)
-                foreach (MethodInfo m in type.GetMethods(AnyInstance))
-                {
-                    if (m.Name != name) continue;
-                    ParameterInfo[] p = m.GetParameters();
-                    bool fits = p.Length == args.Length;
-                    for (int i = 0; fits && i < p.Length; i++) fits = p[i].ParameterType.IsInstanceOfType(args[i]);
-                    if (fits) return m;
-                }
-            return null;
-        }
-
-        internal static void Call(object target, string method, params object[] args)
-        {
-            MethodInfo m = MethodOf(target.GetType(), method, args);
-            if (m == null) throw new MissingMethodException(target.GetType().Name, method);
-            m.Invoke(target, args);
-        }
     }
 }

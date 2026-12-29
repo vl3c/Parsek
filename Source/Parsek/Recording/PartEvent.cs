@@ -208,7 +208,14 @@ namespace Parsek
         /// An arm docked at both ends let go of one inside the same vessel and hangs by the other
         /// (DockedEndSwitch): partPersistentId = the part that holds, partName = the details.
         /// </summary>
-        DockedEndSwitched = 55
+        DockedEndSwitched = 55,
+
+        /// <summary>
+        /// A part was painted in flight. <c>partName</c> holds the paint (<see cref="PartPaint"/>: which mod's,
+        /// and the values it saves on the part), not the part's name. One event per finished repaint, dated at
+        /// its last change (<see cref="PartPaintPoll"/>).
+        /// </summary>
+        PartRepainted = 56
     }
 
     /// <summary>

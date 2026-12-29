@@ -228,7 +228,7 @@ namespace Parsek.InGameTests
         }
 
         private static List<MeshRenderer> HostsOf(PartModule module)
-            => ((IEnumerable)ProceduralPartCopy.Get(module, "hosts")).Cast<object>()
+            => ((IEnumerable)ModMembers.Get(module, "hosts")).Cast<object>()
                 .Select(h => (HostObject(h) as GameObject)?.GetComponent<MeshRenderer>()).Where(r => r != null).ToList();
 
         private static object HostObject(object host) => host.GetType().GetProperty("Go").GetValue(host, null);
