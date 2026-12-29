@@ -68,6 +68,9 @@ namespace Parsek
         /// <summary>The date the craft goes that the flight left behind (<see cref="RivalLeftover"/>), after
         /// <see cref="EndUT"/> and finite; null when it leaves none that is shown.</summary>
         public double? LeftoverUntilUT;
+        /// <summary>When the next piece of the same flight begins, where nobody recorded the time between the two
+        /// (<see cref="RivalPauses"/>); null for no such pause.</summary>
+        public double? GoesOnUT;
         /// <summary>The craft's type as its owner sees it, which is its map icon; null when not known.</summary>
         public VesselType? LeftoverType;
 
@@ -184,7 +187,8 @@ namespace Parsek
             playbackId = header.RecordingId + "/" + header.PlayerId;
             startUT = header.StartUT;
             flightEndUT = header.EndUT;
-            endUT = Math.Max(flightEndUT, header.LeftoverUntilUT ?? flightEndUT);
+            // How it gets through a pause its files say: until they are open the date alone, so that they are opened.
+            endUT = Math.Max(flightEndUT, header.LeftoverUntilUT ?? header.GoesOnUT ?? flightEndUT);
         }
 
         /// <summary>
@@ -212,6 +216,8 @@ namespace Parsek
             copyOf = flown;
             header = isTold ? LaunchHeader(flown.header, move, bodies) : flown.header;
             header.LeftoverUntilUT = move.DrawnUntilUT;
+            // The next launch of the piece after this one is not the one its flight went on in.
+            header.GoesOnUT = null;
             // The same for every date: the map keeps one vessel for it, and nothing that is kept by this id
             // outlives the ghost, which goes with each copy.
             playbackId = flown.playbackId + CopySuffix + (number > 0 ? number.ToString(System.Globalization.CultureInfo.InvariantCulture) : "");
@@ -410,6 +416,8 @@ namespace Parsek
             flownNotDrawn = notDrawnWindows.Count;
             attached = true;
 
+            if (!header.LeftoverUntilUT.HasValue)
+                endUT = flightEndUT;
             // The interface promises StartUT / EndUT never lie inside the playable payload. A tree
             // file can say less than the trajectory holds, so the payload may widen the header.
             if (PlaybackTrajectoryBoundsResolver.TryGetGhostPlayablePayloadBounds(
@@ -421,6 +429,8 @@ namespace Parsek
             }
             if (header.LeftoverUntilUT.HasValue && endUT > flightEndUT)
                 AddLeftover(bodies);
+            else if (header.GoesOnUT > flightEndUT)
+                GetThroughThePause(header.GoesOnUT.Value, bodies);
 
             ParsekLog.Verbose(LogTag, string.Format(CultureInfo.InvariantCulture,
                 "Payload attached: player={0} rec={1} points={2} segments={3} sections={4} partEvents={5} "
@@ -439,22 +449,7 @@ namespace Parsek
         {
             if (!RivalLeftover.StandsOnGround(header))
             {
-                double from = points.Count > 0 ? points[points.Count - 1].ut : startUT;
-                OrbitSegment before = default(OrbitSegment);
-                for (int i = 0; i < orbitSegments.Count; i++)
-                {
-                    if (orbitSegments[i].endUT < from)
-                        continue;
-                    from = orbitSegments[i].endUT;
-                    before = orbitSegments[i];
-                }
-                OrbitSegment orbit = RivalLeftover.OrbitOf(header, from, endUT);
-                orbit.orbitalFrameRotation = before.orbitalFrameRotation;
-                // A copy at another date is made without it.
-                if (copyOf == null)
-                    orbitSegments = new List<OrbitSegment>(orbitSegments);
-                orbitSegments.Add(orbit);
-                leftoverFromUT = from;
+                AddOrbitPastTheEnd(RivalLeftover.OrbitOf(header, flightEndUT, endUT));
                 return;
             }
             // The points stop short of the end when the last stretch could not be placed. The craft did not stay
@@ -468,6 +463,52 @@ namespace Parsek
                     <= MaxLeftoverOffsetMeters;
             if (!isThere)
                 notDrawnWindows.Add(new RivalUtWindow { StartUT = flightEndUT, EndUT = endUT });
+        }
+
+        // From the last sample on, with the attitude it had there.
+        private void AddOrbitPastTheEnd(OrbitSegment orbit)
+        {
+            double from = points.Count > 0 ? points[points.Count - 1].ut : startUT;
+            OrbitSegment before = default(OrbitSegment);
+            for (int i = 0; i < orbitSegments.Count; i++)
+            {
+                if (orbitSegments[i].endUT < from)
+                    continue;
+                from = orbitSegments[i].endUT;
+                before = orbitSegments[i];
+            }
+            orbit.startUT = from;
+            orbit.endUT = endUT;
+            orbit.isPredicted = false;
+            orbit.orbitalFrameRotation = before.orbitalFrameRotation;
+            // A copy at another date is made without it.
+            if (copyOf == null)
+                orbitSegments = new List<OrbitSegment>(orbitSegments);
+            orbitSegments.Add(orbit);
+            leftoverFromUT = from;
+        }
+
+        // Whether the files say where the flight was as it ended.
+        private bool IsPlacedAtItsEnd => notDrawnWindows.Count == 0 || notDrawnWindows[notDrawnWindows.Count - 1].EndUT < flightEndUT;
+
+        /// <summary>Whether it is drawn at its last place until the next piece of its flight begins.</summary>
+        internal bool StandsInAPause { get; private set; }
+
+        // As the player's own ghost at a chain pause (ParsekPlaybackPolicy.TryStartChainPauseCoast, SeamCarry.BuildLinks): on
+        // its orbit, else where it is. The next piece then takes over at once, as at a cut (RivalSeams).
+        private void GetThroughThePause(double untilUT, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        {
+            string how = RivalPauses.Decide(this, IsPlacedAtItsEnd, untilUT, bodies, out OrbitSegment orbit, out double drawnUntilUT);
+            if (drawnUntilUT > flightEndUT)
+            {
+                endUT = drawnUntilUT;
+                StandsInAPause = how == RivalPauses.Stands;
+                if (!StandsInAPause)
+                    AddOrbitPastTheEnd(orbit);
+            }
+            ParsekLog.Verbose(LogTag, string.Format(CultureInfo.InvariantCulture,
+                "Pause before the next piece: player={0} rec={1} endUT={2:R} nextUT={3:R} drawnUntilUT={4:R} how={5}",
+                header.PlayerId, header.RecordingId, flightEndUT, untilUT, endUT, how));
         }
 
         /// <summary>

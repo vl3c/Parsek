@@ -90,6 +90,8 @@ namespace Parsek
             public double InverseRotThresholdAltitude;
             /// <summary>Infinite for the sun; 0 when not known. Read for what a rival left in orbit alone.</summary>
             public double SphereOfInfluence;
+            /// <summary>How high the air reaches, 0 for none. Read for a rival's ship in a pause of its recording alone.</summary>
+            public double AtmosphereTop;
         }
 
         /// <summary>One hole's outcome.</summary>

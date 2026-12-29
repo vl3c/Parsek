@@ -2640,12 +2640,16 @@ So both are drawn a little off from where the owner sees them, whose station is 
 
 ---
 
-## MP-RIVAL-CONTINUATION-COAST: a rival's ship is not drawn between two of its flights [OPEN, minor; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
+## ~~MP-RIVAL-CONTINUATION-COAST: a rival's ship is not drawn between two pieces of its flight~~ [BUILT 2026-12-29, not flown; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
 
-An own ship whose recording ended in orbit coasts on until the recording that takes it over begins (`ContinuationCoast`,
-the policy of the own lane). A rival's ship in orbit is a leftover between its flights: on the map and in the Tracking Station at once, and
-near by only once the leftover is built (`RivalLeftover`), so a short blank is possible where one flight ends and the
-next begins. The link from one flight to the next is there since MP-RIVAL-SEAM-BLANK (`RivalSeams`).
+A flight whose recording is in pieces can have time between two of them that nobody recorded. The player's own ship coasts on its
+orbit up to the next piece, stands on the ground for as long as it lasts, and stands anywhere else for up to 5 seconds
+(`ContinuationCoast`, `SeamCarry`). A rival's ship was gone until the next piece began: a middle piece is no leftover either.
+
+Fix: `RivalPauses` finds these pauses in the mission's tree file and tells the piece when its flight goes on; as its files are opened it
+is drawn on by the same three rules, in flight, on the map and in the Tracking Station, and the next piece takes over the ghost as at a cut
+(`RivalSeams`). A craft that leaves the body's reach in the pause is drawn to its edge. Not in a looped flight, whose launches are told
+by their owner's game. Proof: `RivalPausesTests`.
 
 ---
 
