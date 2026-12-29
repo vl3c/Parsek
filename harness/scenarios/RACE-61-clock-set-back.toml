@@ -1,0 +1,134 @@
+schema = 1
+id = "RACE-61-clock-set-back"
+tier = "operator"
+# =====================================================================================
+# THE PC'S CLOCK IS SET BACK AFTER THE END OF THE GAME (multiplayer; design docs/dev/design-competitive-multiplayer.md 7.10
+# "A clock set back"; todo MP-CLOCK-SET-BACK-AFTER-END). AUTHORED 2026-12-29. First flight `2026-12-29_0707`: PASS.
+#
+# WHAT IT PROVES. The host of RACE-57: the game ended on 2026-12-22 at 19:00. Bob shared an orbit at 18:30 and a word at 19:30; all that Ana flew is
+# in her save, and is synced only now, after the end. So Bob has won.
+#   back       the clock of her game goes to 18:45 of that day. Her share from today and Bob's from 19:30 are both later than that, so
+#              her clock is slow: it waits for one look at Bob's shares, nothing goes out by itself, the game is still over, and Bob has still won it.
+#   stop       "Stop here" is something new to share. That share is dated like her last one, not 18:45.
+#   again      she loads the save again with the slow clock. Her share waits until Bob's dates were read, and is dated the same way.
+#   right      with a right clock nothing more has to go out, and Bob has won.
+# Without the rule her first look after the clock went back writes a share dated 18:45 with all her flights, and she wins.
+#
+# WHAT IT DOES NOT PROVE. Bob does not play: RaceStagesTwoPcTests.Clock.cs has two PCs with slow and fast clocks. No flight is flown.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race61LaneLogTests (xUnit) plays the steps on copies of the same
+# save, overlay and folder; each kind of defect turns a pattern red.
+#
+# PRE-REGISTERED READINGS: `racecommand-press-timeout` as in RACE-57. An `exported seq=` line without `clockSlow=true` between race61-back
+# and race61-again, or a `Final board` with another winner: the defect itself.
+#
+# TIME. Two loads and no flight: about 110 s expected.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-57 goes on into a second stage, where a player's word stands whatever the
+# clock says, so the fault cannot be seen there; (2)-(5) no waits, burns or coasts; (6) retry none; (7) recordings {7,7}: the
+# save's own; (8) operator, as every race lane; (9) flight_efficiency.py is still owed.
+# =====================================================================================
+description = "A multiplayer game is over and Bob has won it; then Ana's PC clock is set back to before the end. She stops, comes back and sets the clock right, and Bob is still the winner."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-61", "career", "board", "stages", "main-menu"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/cs-career-ts1"
+injectedRecordings = "none"
+craft              = []
+
+[fixture.race]
+sharedFolder = "fixtures/race/campaign-rival-goes-on"
+endDate = "2026-12-22T19:00:00Z"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/cs-career"
+slot = 0
+
+[driver]
+kind = "seam"
+# Budgets: LoadGame 2 x 300, 6 sync or press at 60 = 960; runtime 1150 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },           expect = "OK" },
+  { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "MissionMark",       args = { label = "race61-over" },                             expect = "OK" },
+
+  # ---- fifteen minutes before the end, by her clock ----
+  { cmd = "RaceCommand",       args = { action = "clock", ahead = "2026-12-22T18:45:00Z" },  expect = "OK" },
+  { cmd = "RaceCommand",       args = { action = "sync", now = "true" },                     expect = "OK", budget = 60 },
+  { cmd = "UiAction",          args = { op = "open", window = "main" },                      expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "spacerace" },                 expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race61-back" },                             expect = "OK" },
+  { cmd = "UiAction",          args = { op = "close", window = "spacerace" },                expect = "OK" },
+  { cmd = "UiAction",          args = { op = "close", window = "main" },                     expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race61-back" },                             expect = "OK" },
+
+  # ---- something new to share ----
+  { cmd = "RaceCommand",       args = { action = "press", button = "Thanks, I've got it" },  expect = "OK", budget = 60 },
+  { cmd = "RaceCommand",       args = { action = "press", button = "Stop here" },            expect = "OK", budget = 60 },
+  { cmd = "MissionMark",       args = { label = "race61-menu" },                             expect = "OK" },
+
+  # ---- loaded again with the slow clock ----
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "MissionMark",       args = { label = "race61-again" },                            expect = "OK" },
+
+  # ---- the clock is right ----
+  { cmd = "RaceCommand",       args = { action = "clock", ahead = "0" },                     expect = "OK" },
+  { cmd = "RaceCommand",       args = { action = "sync", now = "true" },                     expect = "OK", budget = 60 },
+  { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race61-end" },                              expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc"]
+D19 = ["clock-set-back"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 7, max = 7 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- Bob wins, and her flights came after the end ----
+  "\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_2{32}:1 [^\\n]*\\n[\\s\\S]*?\\[RaceSync\\] exported seq=1 [\\s\\S]*?MISSIONMARK label=race61-over ut=",
+
+  # ---- the clock goes back: nothing new goes out ----
+  "MISSIONMARK label=race61-over ut=[^\\n]*\\n[\\s\\S]*?racecommand clock: ahead=-\\d+ now=2026-12-22T18:45:0\\dZ(?:(?!\\[RaceSync\\] exported seq=)[\\s\\S])*?MISSIONMARK label=race61-back ut=",
+
+  # ---- the stop is dated like her first share ----
+  "\\[RaceSync\\] exported seq=1 [^\\n]* stamp=(\\S+) [\\s\\S]*?MISSIONMARK label=race61-back ut=[\\s\\S]*?\\[RaceSync\\] exported seq=2 [^\\n]* stamp=\\1 [^\\n]* stopped=true clockSlow=true lastByClock=\\1\\s[\\s\\S]*?\\[RaceSync\\] copied out seq=2 [\\s\\S]*?MISSIONMARK label=race61-menu ut=",
+
+  # ---- loaded again: first the look, then the share ----
+  "MISSIONMARK label=race61-menu ut=[\\s\\S]*?not shared: reason=clock-unsure\\s[\\s\\S]*?\\[RaceSync\\] exported seq=3 (?:(?!stopped=true)[^\\n])* clockSlow=true lastByClock=[\\s\\S]*?\\[RaceSync\\] copied out seq=3 [\\s\\S]*?MISSIONMARK label=race61-again ut=",
+
+  # ---- Bob is the winner to the end ----
+  "racecommand clock: ahead=0 [\\s\\S]*?listhandles board row index=\\d id=ReachedSpace holders=p_1{32} names='Ana' [^\\n]* marks='p_1{32}@[0-9.]+:after-the-end' [\\s\\S]*?MISSIONMARK label=race61-end ut=",
+  "MISSIONMARK label=race61-menu ut=[\\s\\S]*?\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_2{32}:1 [\\s\\S]*?MISSIONMARK label=race61-end ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[RaceBoard\\] Final board: (?:stage=\\d+ )?winners=p_1",
+  "\\[RaceSync\\] exported seq=[^\\n]* note=clock-set-right ",
+  "\\[RaceSync\\] exported seq=[^\\n]* stamp=2026-12-22T1",
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+]
+
+[runtime]
+budgetSeconds = 1150
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

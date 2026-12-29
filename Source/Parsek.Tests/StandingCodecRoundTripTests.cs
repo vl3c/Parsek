@@ -34,6 +34,7 @@ namespace Parsek.Tests
             s.Recordings[0].StartUT = -1234567.0000001;
             s.Recordings[0].LaunchSite = "Woomerang Launch Site";
             s.ShareNote = "clock-set-right";
+            s.LastByClock = s.ExportedRealTime.AddDays(-40);
             s.Signature = "later";
             var completed = new[] { new StandingDebugCompletion { MilestoneId = "Mun/Orbit", UT = 0.1 + 0.2 }, new StandingDebugCompletion { MilestoneId = "FirstLaunch", UT = 5 } };
             s.DebugCompletions.AddRange(completed);
@@ -50,6 +51,7 @@ namespace Parsek.Tests
             Assert.Null(back.Recordings[1].LaunchSite);
             Assert.Equal("7 6 " + s.PrevHash + " " + s.PlayerId, back.Seq + " " + back.PrevSeq + " " + back.PrevHash + " " + back.PlayerId);
             Assert.Equal(s.ExportedRealTime, back.ExportedRealTime);
+            Assert.Equal(s.LastByClock, back.LastByClock);
             Assert.Equal("clock-set-right later", back.ShareNote + " " + back.Signature);
             Assert.Equal("infinite-fuel mun-landing", back.Recordings[1].Tools[0].Detail + " " + back.Recordings[1].Uncounted[0].Detail);
             Assert.Equal("unwatched", back.SaveMarks[0].MarkKind);

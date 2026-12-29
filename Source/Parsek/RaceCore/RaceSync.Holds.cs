@@ -207,9 +207,9 @@ namespace Parsek
                 return HoldNotMerged;
             if (result.Outcome == SyncOutcome.Deriving)
                 return HoldDeriving;
-            // These two wait for the import themselves: a newcomer for what the others shared before him, the
-            // fifth player for a seat.
-            if (result.Reason == ReasonFirstImport || result.Reason == RivalImport.ReasonNoSeat)
+            // These wait for the import themselves: a newcomer for what the others shared before him, the
+            // fifth player for a seat, and who has a clock that may be slow for the rivals' dates.
+            if (result.Reason == ReasonFirstImport || result.Reason == ReasonClockUnsure || result.Reason == RivalImport.ReasonNoSeat)
                 return null;
             Dictionary<string, double> newest = EndsOf(inputs.Mirror.Latest);
             foreach (PublicRecording rec in result.PublicState.Recordings)

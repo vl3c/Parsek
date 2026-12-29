@@ -383,8 +383,8 @@ Owner: "we need notification messages in the color of the player when they do so
   players when the points gained count, and in 76, 64 and 58% when they add up. Holding ships back over an end (2,000 games) lifts the chance in the next stage from 50 to at most 66% (2 players)
   with points gained, and does nothing with points that add up. At 20 hours of play in a stage each player still gains about 750 points in the
   fourth (970 in the first); at 40 hours the table runs dry there.
-- **Not part of it:** a PC clock set back behind an end can still change the result of a game that nobody goes on with (6.5, todo MP-CLOCK-SET-BACK-AFTER-END); a rule of its own
-  for that is a later item.
+- **After it, in a PR of its own (2026-12-29):** a PC clock set back behind an end no longer changes the result (7.10 "A clock set back", `RaceSync.Clock.cs`,
+  todo MP-CLOCK-SET-BACK-AFTER-END).
 - **Size:** L. **Depends on:** the end-date messages. **PC:** a lane.
 
 ### R7-11 A multiplayer save opens only with Parsek

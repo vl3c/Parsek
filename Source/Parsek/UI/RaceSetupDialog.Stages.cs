@@ -38,7 +38,7 @@ namespace Parsek
         {
             RaceSyncDriver sync = session.Sync;
             about = sync.CanChoose ? SpaceRaceText.PlayStageDoes(sync.OwnChoice, sync.Offered) : SpaceRaceText.OwnFirst;
-            string choices = SpaceRaceText.Choices(view, sync.OwnChoice, sync.Offered, DateTime.UtcNow);
+            string choices = SpaceRaceText.Choices(view, sync.OwnChoice, sync.Offered, sync.Now);
             return SpaceRaceText.AtTheEnd(view, sync.WaitsFor) + (choices.Length > 0 ? "\n" + choices : "");
         }
 
@@ -77,8 +77,8 @@ namespace Parsek
         private List<DialogGUIBase> NewStagePage()
         {
             DateTime? own = session.Sync.OwnChoice;
-            newEnd = newEnd ?? (own.HasValue && RaceStages.IsFarEnough(own.Value, DateTime.UtcNow) ? RaceSetupText.EndToType(own.Value.ToLocalTime())
-                : RaceSetupText.EndToOffer(DateTime.Now));
+            newEnd = newEnd ?? (own.HasValue && RaceStages.IsFarEnough(own.Value, session.Sync.Now) ? RaceSetupText.EndToType(own.Value.ToLocalTime())
+                : RaceSetupText.EndToOffer(session.Sync.Now.ToLocalTime()));
             return new List<DialogGUIBase>
             {
                 WhiteLabel(SpaceRaceText.StageLength),
@@ -92,7 +92,7 @@ namespace Parsek
         {
             DateTime? end;
             string problem = !RaceSetupText.TryReadEnd(typed, out end) || end == null ? SpaceRaceText.StageEndUnreadable
-                : !RaceStages.IsStageLength(end.Value, DateTime.UtcNow) ? SpaceRaceText.StageLength
+                : !RaceStages.IsStageLength(end.Value, session.Sync.Now) ? SpaceRaceText.StageLength
                 : !session.Sync.Choose(end.Value) ? SpaceRaceText.StageNotNow : null;
             if (problem == null)
                 Press(RaceSetupAct.Saved);

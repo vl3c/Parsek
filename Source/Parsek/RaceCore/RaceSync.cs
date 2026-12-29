@@ -54,8 +54,9 @@ namespace Parsek
                 KeptOwn(ports, inputs, LastCounted(inputs)), seq => KeptOwn(ports, inputs, seq),
                 seq => inputs.Mirror.Standings.TryGetValue(seq, out string proof) ? proof : null);
             RaceStages stages = result.Stages = inputs.Memory.Rivals.Stages;
+            DateTime now = GameTime(ports.Clock, inputs);
             result.Board = RaceBoard.Compute(inputs.Race, players, inputs.KnownBodies);
-            result.Finals = RaceFinal.ComputeAll(inputs.Race, stages, players, inputs.KnownBodies, ports.Clock.UtcNow);
+            result.Finals = RaceFinal.ComputeAll(inputs.Race, stages, players, inputs.KnownBodies, now);
             result.Final = result.Finals.Count == stages.CurrentStage ? result.Finals[result.Finals.Count - 1] : null;
             result.WaitsFor = result.Final?.WaitsFor;
             result.CanChoose = result.WaitsFor != null && !result.WaitsFor.Contains(inputs.PlayerId) && inputs.Memory.Extension == null
@@ -67,9 +68,9 @@ namespace Parsek
                     && !IsOwnEndOnItsWay(inputs, result)))
             {
                 if (result.CanChoose)
-                    StartStage(inputs, stages, players, ports.Clock.UtcNow);
+                    StartStage(inputs, stages, players, now);
                 result.CanChoose &= inputs.Memory.Extension == null;
-                Tell(inputs, result, ports.Clock.UtcNow);
+                Tell(inputs, result, now);
             }
         }
 

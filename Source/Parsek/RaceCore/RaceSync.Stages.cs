@@ -100,7 +100,7 @@ namespace Parsek
             Standing latest = inputs.Mirror.Latest;
             DateTime? end = EndOf(inputs);
             return result.Outcome == SyncOutcome.Exported && latest.Counts == null && !KeepRule.IsAfterEnd(latest.ExportedRealTime, end)
-                && KeepRule.IsAfterEnd(ports.Clock.UtcNow, end);
+                && KeepRule.IsAfterEnd(GameTime(ports.Clock, inputs), end);
         }
 
         /// <summary>

@@ -546,7 +546,12 @@ namespace Parsek.Tests.Race
         /// <summary><c>RaceCommand action=clock</c>.</summary>
         protected void Clock(int ahead)
         {
-            RaceClock.AheadForTesting = TimeSpan.FromSeconds(ahead);
+            Clock(ahead.ToString(CultureInfo.InvariantCulture));
+        }
+
+        protected void Clock(string ahead)
+        {
+            Assert.True(TestCommandRaceCommand.TryParseAhead(ahead, DateTime.UtcNow, out RaceClock.AheadForTesting));
             ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildClockPayload(RaceClock.AheadForTesting, new RaceClock().UtcNow)));
         }
 
