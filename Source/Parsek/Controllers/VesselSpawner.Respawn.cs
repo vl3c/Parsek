@@ -64,8 +64,10 @@ namespace Parsek
             }
         }
 
+        /// <summary><paramref name="stayedInWorld"/>: the ship was in the world until this moment and
+        /// comes back as it was, so a time jump before it was working time for it too.</summary>
         public static uint RespawnVessel(ConfigNode vesselNode, HashSet<string> excludeCrew = null, bool preserveIdentity = false,
-            Recording nameSource = null)
+            Recording nameSource = null, bool stayedInWorld = false)
         {
             ProtoVessel pv = null;
             CrewInventoryRestoreResult crewInventoryRestore = default(CrewInventoryRestoreResult);
@@ -86,7 +88,8 @@ namespace Parsek
 
                 // Use a copy to avoid modifying the saved snapshot
                 ConfigNode spawnNode = vesselNode.CreateCopy();
-                ConverterJumpPolicy.ApplyToSpawnSnapshot(spawnNode, "RespawnVessel");
+                if (!stayedInWorld)
+                    ConverterJumpPolicy.ApplyToSpawnSnapshot(spawnNode, "RespawnVessel", nameSource);
 
                 // (#608/#609/#687) Rescue Missing crew BEFORE the keep/remove
                 // pass so RemoveDeadCrewFromSnapshot sees them as Available

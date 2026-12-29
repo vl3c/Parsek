@@ -1546,7 +1546,7 @@ namespace Parsek
             if (!RewindContext.IsRewinding)
                 KerbalLoadRepairDiagnostics.Begin();
             ctx.Phase = "crew-groups";
-            LoadCrewAndGroupState(node);
+            LoadCrewAndGroupState(node, earlyLoadKind);
             // Rewind-to-Staging Phase 1 (design sections 5.1-5.9). Load runs
             // on every OnLoad so a revert or scene change rebuilds the lists
             // from .sfs rather than reusing stale in-memory state.

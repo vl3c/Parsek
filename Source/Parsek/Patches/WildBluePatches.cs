@@ -19,8 +19,9 @@ namespace Parsek.Patches
     /// part, which stays the same part through docking, a separation and Parsek putting the ship
     /// back; a biome analysis, which the game allows once, by planet and biome.</para>
     ///
-    /// <para>The mods' clocks are moved over a time jump by <c>ConverterJumpPolicy</c>: the parts'
-    /// own (<c>ModClockKey</c>) and the one for ships out of range (<c>ModScenarioTypes</c>).</para>
+    /// <para>A time jump is working time for them (<c>ConverterJumpPolicy</c>); only a ship put back
+    /// after one has its parts' clocks moved (<c>ModClockKey</c>), and the scenario for ships out of
+    /// range is run at the new time (<c>ModScenarioType</c>).</para>
     /// </summary>
     internal static class WildBlueCompat
     {
@@ -36,7 +37,7 @@ namespace Parsek.Patches
         internal const string LaboratoryScienceField = "scienceAdded";
         internal const string LaboratoryTransmitMethod = "TransmitResults";
 
-        /// <summary>The saved UT a Wild Blue converter, laboratory or manager counts its cycle from.</summary>
+        /// <summary>The saved UT a Wild Blue converter or laboratory counts its cycle from.</summary>
         internal const string ClockField = "cycleStartTime";
 
         /// <summary>The paying methods: full type name, method.</summary>
