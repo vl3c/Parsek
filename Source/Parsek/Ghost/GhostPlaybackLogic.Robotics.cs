@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -258,6 +259,11 @@ namespace Parsek
         {
             if (info == null || info.servoTransform == null)
                 return;
+            if (info.hitch != null)
+            {
+                PoseHitchChannel(info, value);
+                return;
+            }
 
             if (info.konstructionServo != null)
             {
@@ -289,6 +295,18 @@ namespace Parsek
             if (info.followers != null)
                 PropagateServoFollowers(info);
             ApplyLookAtConstraints(info.transformConstraints);
+        }
+
+        /// <summary>Sets one of the three numbers of a trailer hitch's bend and poses the joint, with
+        /// everything that hangs on it.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void PoseHitchChannel(RoboticGhostInfo channel, float degrees)
+        {
+            HitchGhostInfo hitch = channel.hitch;
+            hitch.bend[channel.moduleIndex - HitchBend.FirstChannel] = degrees;
+            channel.servoTransform.localRotation = HitchBend.ToRotation(hitch.bend);
+            PropagateServoFollowers(channel.hitchLead);
+            hitch.PoseMeshes();
         }
 
         /// <summary>

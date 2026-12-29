@@ -44,8 +44,27 @@ namespace Parsek
         /// <summary>Clip pair: the clip position of the rest and of one unit from it.</summary>
         public double clipRest, clipPerUnit;
 
+        /// <summary>Show: the object groups by the target that shows them; a null group shows nothing.</summary>
+        public List<Transform>[] groups;
+        /// <summary>Label: what the target moves.</summary>
+        public List<ModPoseLabel> labels;
+        /// <summary>Clip: the clip the target poses.</summary>
+        public ModClipGhostInfo heldClip;
+        /// <summary>Clip: where it stands until the part first deploys, and whether the start snapshot is
+        /// from before that.</summary>
+        public float foldedValue;
+        public bool startsFolded;
+        /// <summary>The target of a snapshot that names none.</summary>
+        public float defaultTarget;
+
         /// <summary>The start snapshot's target, which a restarted event walk goes back to.</summary>
         public float spawnTarget;
+        /// <summary>Clip: the target the first deploy sends it to, at the start and now.</summary>
+        public float spawnHeld;
+        public float held;
+        public bool folded;
+        /// <summary>Clip: folded again since it last stood at its target.</summary>
+        public bool refolded;
 
         public double target;
         public double segmentStartUT;
@@ -57,11 +76,25 @@ namespace Parsek
         public double writtenValue = double.NaN;
     }
 
+    /// <summary>One surface whose texture moves with the part's chosen contents.</summary>
+    internal sealed class ModPoseLabel
+    {
+        public Renderer renderer;
+        public string property;
+        /// <summary>The texture's offset by the code of the choice; zero for one it does not list.</summary>
+        public Dictionary<float, Vector2> offsets = new Dictionary<float, Vector2>();
+
+        internal Vector2 OffsetOf(double code)
+            => offsets.TryGetValue((float)code, out Vector2 offset) ? offset : new Vector2(0f, 0f);
+    }
+
     internal static partial class GhostPlaybackLogic
     {
-        /// <summary>Pure: a pose's angle or share of the way at <paramref name="ut"/>.</summary>
+        /// <summary>Pure: a pose's angle or share of the way at <paramref name="ut"/>. A shown group and a label
+        /// change at once.</summary>
         internal static double ModPoseValueAt(ModPoseGhostInfo p, double ut)
         {
+            if (p.groups != null || p.labels != null) return p.target;
             double elapsed = ut - p.segmentStartUT;
             if (double.IsNaN(elapsed) || double.IsInfinity(elapsed) || elapsed < 0.0) elapsed = 0.0;
             double travel = p.target - p.segmentStartValue;
@@ -93,7 +126,47 @@ namespace Parsek
         {
             List<ModPoseGhostInfo> poses = ModPosesOf(state);
             for (int i = 0; poses != null && i < poses.Count; i++)
+            {
+                poses[i].folded = poses[i].startsFolded;
+                poses[i].refolded = false;
+                poses[i].held = poses[i].spawnHeld;
                 SendModPose(poses[i], poses[i].spawnTarget, 0.0, snap: true);
+            }
+        }
+
+        /// <summary>Pure: what a pose stands at before the first event.</summary>
+        internal static void SetModPoseSpawn(ModPoseGhostInfo p, float target)
+        {
+            // The mod writes -1 for a height nobody has set.
+            if (p.heldClip != null && target < 0f) target = p.foldedValue;
+            p.spawnHeld = p.held = target;
+            p.folded = p.startsFolded;
+            p.refolded = false;
+            p.spawnTarget = p.startsFolded ? p.foldedValue : target;
+            SendModPose(p, p.spawnTarget, 0.0, snap: true);
+        }
+
+        /// <summary>
+        /// The part has deployed or folded. At the first deploy a clip that waited for it runs to its target
+        /// once the deploy clip is out. At a later one it runs back to its folded place while the deploy
+        /// clip's second half plays, and stays there until a new target is set: the module goes to a target
+        /// only when it changes (<c>ModuleKerbetrotterDockingAdjustment.Update</c>, decompiled).
+        /// </summary>
+        internal static void FollowDeployWithPoses(GhostPlaybackState state, PartEvent evt, bool extended, bool snap)
+        {
+            List<ModPoseGhostInfo> poses = ModPosesOf(state);
+            for (int i = 0; poses != null && i < poses.Count; i++)
+            {
+                ModPoseGhostInfo p = poses[i];
+                if (p.heldClip == null || p.partPersistentId != evt.partPersistentId) continue;
+                if (!extended) p.refolded = !p.folded;
+                if (!extended || (!p.folded && !p.refolded)) continue;
+                double wait = !snap && state.deployableInfos != null
+                    && state.deployableInfos.TryGetValue(evt.partPersistentId, out DeployableGhostInfo deploy)
+                    && deploy != null ? deploy.clipLengthSeconds : 0.0;
+                SendModPose(p, p.folded ? p.held : p.foldedValue, evt.ut + (p.folded ? wait : wait * 0.5), snap);
+                p.folded = p.refolded = false;
+            }
         }
 
         /// <summary>The start snapshot's saved targets. The real part runs there from its rest after a load,
@@ -106,10 +179,10 @@ namespace Parsek
             {
                 ModPoseGhostInfo p = poses[i];
                 if (p.partPersistentId != pid) continue;
-                p.spawnTarget = 0f;
+                float saved = p.defaultTarget;
                 for (int n = 0; baseline.modPoseTargets != null && n < baseline.modPoseTargets.Count; n++)
-                    if (baseline.modPoseTargets[n].Key == p.ordinal) p.spawnTarget = baseline.modPoseTargets[n].Value;
-                SendModPose(p, p.spawnTarget, 0.0, snap: true);
+                    if (baseline.modPoseTargets[n].Key == p.ordinal) saved = baseline.modPoseTargets[n].Value;
+                SetModPoseSpawn(p, saved);
                 if (p.balloon != null) DriveKerBalloon(state, p, KerBalloonFillAt(p, 0.0));
                 else if (MayWriteModPose(state, p)) WriteModPose(p, p.spawnTarget);
                 applied++;
@@ -152,6 +225,9 @@ namespace Parsek
             ModPoseGhostInfo p = poses.Find(
                 x => x.partPersistentId == evt.partPersistentId && x.ordinal == evt.moduleIndex);
             if (p == null) return GhostPartEventOutcome.NoInfoForPart;
+            p.held = evt.value;
+            p.refolded = false;
+            if (p.folded) return GhostPartEventOutcome.Applied;
             if (p.target == (p.balloon != null ? KerBalloonModule.StateOf(evt.value) : evt.value)) return GhostPartEventOutcome.AlreadyInState;
             double since = evt.ut - p.segmentStartUT;
             SendModPose(p, evt.value, evt.ut, IsAtTrajectoryStart(evt, trajectoryStartUT));
@@ -172,7 +248,9 @@ namespace Parsek
                     continue;
                 }
                 double value = ModPoseValueAt(synth.modPoses[i], currentUT);
-                if (!MayWriteModPose(state, synth.modPoses[i]) || value == synth.modPoses[i].writtenValue) continue;
+                // The deploy clip writes the whole of a transform a held clip shares with it.
+                if (!MayWriteModPose(state, synth.modPoses[i])
+                    || value == synth.modPoses[i].writtenValue && synth.modPoses[i].heldClip == null) continue;
                 WriteModPose(synth.modPoses[i], value);
                 moved++;
             }
@@ -285,6 +363,11 @@ namespace Parsek
                     if (o.Key != null) o.Key.SetActive(ModPoseShows(o.Value, value));
                 return;
             }
+            if (p.groups != null || p.labels != null || p.heldClip != null)
+            {
+                WriteModPoseChoice(p, value);
+                return;
+            }
             if (p.clip != null) WriteClipPair(p, null);
             if (p.transform == null) return;
             if (!p.slides)
@@ -296,6 +379,31 @@ namespace Parsek
             if (p.slideTurns)
                 p.transform.localRotation = TrajectoryMath.PureSlerp(
                     p.fromRotation, p.toRotation, (float)Math.Min(Math.Max(value, 0.0), 1.0));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void WriteModPoseChoice(ModPoseGhostInfo p, double value)
+        {
+            if (p.groups != null)
+            {
+                // An object may be in several groups: the shown one goes last.
+                for (int g = 0; g < p.groups.Length; g++)
+                    if (g != value) SetTransformsActive(p.groups[g], false);
+                if (value >= 0.0 && value < p.groups.Length) SetTransformsActive(p.groups[(int)value], true);
+            }
+            for (int i = 0; p.labels != null && i < p.labels.Count; i++)
+            {
+                Material material = p.labels[i].renderer != null ? p.labels[i].renderer.sharedMaterial : null;
+                if (material != null) material.SetTextureOffset(p.labels[i].property, p.labels[i].OffsetOf(value));
+            }
+            // Positions only: the deploy clip scales a transform this one moves.
+            for (int i = 0; p.heldClip != null && i < p.heldClip.transforms.Count; i++)
+            {
+                ModClipTransform moved = p.heldClip.transforms[i];
+                if (moved.t == null) continue;
+                ResolveModClipSample(value, moved.samples.Length, out int from, out int to, out float share);
+                moved.t.localPosition = Vector3.Lerp(moved.samples[from].pos, moved.samples[to].pos, share);
+            }
         }
     }
 }

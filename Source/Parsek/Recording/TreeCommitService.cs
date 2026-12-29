@@ -133,6 +133,11 @@ namespace Parsek
             // mid-flight by CommitRecordingDirect).
             var alreadyCommittedRecordingIds = CollectCommittedTreeRecordingIds(RecordingStore.CommittedTrees);
 
+            // What the ships of this flight drove while unloaded (BonVoyage), ahead of every decision
+            // below: to them it is flown like the rest.
+            List<AwayDriveInsert.Covered> drivesCovered =
+                AwayDriveInsert.AddDrives(tree, RecordingStore.FindCommittedTreeById(tree.Id), DescribeLaterFlightRemnant);
+
             int replaceCommittedTreeIndex = -1;
             // Version 4 (design 5.4): the committed version-4 rows a live copy holds, kept as they
             // are (no session re-merge, no forced rewrite); a later flight is appended after them.
@@ -308,6 +313,7 @@ namespace Parsek
             MarkSupersededTerminalSpawnsForContinuedSources(tree);
             TakeOverPredictedEndingsOfMergePartners(tree);
             FinalizeTreeCommit(tree, replaceCommittedTreeIndex, unchangedRouteSourceIds);
+            AwayDriveInsert.TakeOutOfLog(drivesCovered, tree);
             CommittedTreeRestoreAttempt.ClearCommittedTreeRestoreAttemptForTree(tree.Id, "CommitTree accepted restored active tree");
             SceneEntryVesselScope.ClearRewindReplayTargetScope();
             return true;

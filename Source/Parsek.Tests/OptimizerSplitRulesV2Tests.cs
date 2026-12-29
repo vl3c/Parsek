@@ -567,7 +567,7 @@ namespace Parsek.Tests
 
         private static Recording Newer(Recording rec)
         {
-            rec.SplitRuleVersion = RecordingOptimizer.SplitRuleVersionCurrent + 1;
+            rec.SplitRuleVersion = RecordingOptimizer.SplitRuleVersionNewest + 1;
             return rec;
         }
 
@@ -585,7 +585,7 @@ namespace Parsek.Tests
             Assert.Single(rows);
             Assert.Equal(0.0, rows[0].StartUT);
             Assert.Equal(2400.0, rows[0].EndUT);
-            Assert.Equal(RecordingOptimizer.SplitRuleVersionCurrent + 1, rows[0].SplitRuleVersion);
+            Assert.Equal(RecordingOptimizer.SplitRuleVersionNewest + 1, rows[0].SplitRuleVersion);
             Assert.Contains(logLines, l => l.Contains("[Optimizer]")
                 && l.Contains("held 1 recording(s) whole: split rules newer than this build"));
             Assert.Equal("newer-split-rules",
@@ -595,7 +595,7 @@ namespace Parsek.Tests
             RecordingTreeRecordCodec.SaveRecordingResourceAndState(node, rec);
             var back = new Recording();
             RecordingTreeRecordCodec.LoadRecordingResourceAndState(node, back);
-            Assert.Equal(RecordingOptimizer.SplitRuleVersionCurrent + 1, back.SplitRuleVersion);
+            Assert.Equal(RecordingOptimizer.SplitRuleVersionNewest + 1, back.SplitRuleVersion);
         }
 
         // The merge side: two rows of one chain cut under a newer version, with nothing else

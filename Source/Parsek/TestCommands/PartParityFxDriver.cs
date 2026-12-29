@@ -608,7 +608,8 @@ namespace Parsek.TestCommands
                 }
             }
             if (!run.Reached) return true;
-            if (now - run.ReachedRealtime < PartParitySweepPlan.MinSettleSeconds) return true;
+            if (!(fx.Option.IgnitionPlumeSeconds > 0.0)
+                && now - run.ReachedRealtime < PartParitySweepPlan.MinSettleSeconds) return true;
             if (now - run.PressRealtime < PartParityFxRules.MinBurnSeconds(fx.Option)) return true;
             // A spooling engine reaches the request while it still creeps: hold until the recorder
             // has written the settled value, inside the press timeout and never past it.
@@ -809,6 +810,7 @@ namespace Parsek.TestCommands
             state.lastInterpolatedSurfaceVelocity = (Vector3)wc.Real.srf_velocity;
             state.lastInterpolatedSurfaceVelocitySource = GhostSurfaceVelocitySource.Positions;
             state.visualFxSuppressed = false;
+            state.drawnUT = Planetarium.GetUniversalTime();
             GhostPlaybackEngine.ApplyUnsuppressedFxRestore(state, true);
             GhostPlaybackLogic.UpdateAudioAtmosphere(state);
         }

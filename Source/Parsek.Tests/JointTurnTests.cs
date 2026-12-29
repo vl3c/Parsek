@@ -358,8 +358,11 @@ namespace Parsek.Tests
                     Assert.Equal(index, decoded);
                 }
             Assert.False(JointTurn.IsTurnChannel(JointTurn.PortJointBase - 1));
+            Assert.Equal(JointTurn.PortRingBase + JointTurn.ChannelsPerKind, HitchBend.FirstChannel);
+            Assert.Equal(HitchBend.FirstChannel + HitchBend.Channels, JointTurn.WeldSlideIndex);
             Assert.True(seen.Add(JointTurn.WeldSlideIndex) && JointTurn.IsTurnChannel(JointTurn.WeldSlideIndex));
-            Assert.False(JointTurn.IsPortJoint(JointTurn.WeldSlideIndex) || JointTurn.IsPortRing(JointTurn.WeldSlideIndex));
+            Assert.False(JointTurn.IsPortJoint(JointTurn.WeldSlideIndex) || JointTurn.IsPortRing(JointTurn.WeldSlideIndex)
+                || HitchBend.IsChannel(JointTurn.WeldSlideIndex));
             Assert.False(JointTurn.IsTurnChannel(JointTurn.WeldSlideIndex + 1));
             FlightRecorder.DecodeEngineKey(FlightRecorder.EncodeEngineKey(uint.MaxValue, JointTurn.WeldSlideIndex),
                 out _, out int slide);

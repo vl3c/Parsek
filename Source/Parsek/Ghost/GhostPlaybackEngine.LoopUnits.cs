@@ -191,6 +191,19 @@ namespace Parsek
                 return false;
             }
 
+            // An older launch's copy that flies on after its span, beside the newer launch (UpdateNonUniformFall
+            // keeps it on this clock): without it the camera of a followed older ship goes to the newer one.
+            if (memberHasFall && copyCycle >= 0 && copyCycle < unitCycle
+                && !unit.LaunchHoldEngaged
+                && !GhostPlaybackLogic.StaysAfterTheSpan(unit, recordingIndex)
+                && !GhostPlaybackLogic.IsDescentDrivenMember(unit, recordingIndex)
+                && GhostPlaybackLogic.TryComputeFallLoopUT(unit, copyCycle, currentUT, out double copyLoopUT)
+                && GhostPlaybackLogic.IsLoopUTInMemberWindow(copyLoopUT, memberStartUT, memberEndUT))
+            {
+                loopUT = copyLoopUT;
+                return true;
+            }
+
             loopUT = IsHeldOnStation(unit, recordingIndex, currentUT, spanLoopUT, inInterCycleTail, out double heldAtUT)
                 ? heldAtUT : spanLoopUT;
             betweenLaunches = inInterCycleTail;

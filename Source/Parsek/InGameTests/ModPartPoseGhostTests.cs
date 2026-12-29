@@ -43,10 +43,11 @@ namespace Parsek.InGameTests
                     if (!ModPartModuleTable.TryGetRow(names[m], ModPartStateFamily.Pose, out ModPartModuleRow row)) continue;
                     for (int i = 0; i < row.poses.Length; i++)
                     {
-                        // A shipyard's frames move nothing (UsiMotionGhostTests); a balloon and a docking tube's
-                        // head have cells of their own (KerBalloonGhostTests, FlexoTubeGhostTests).
-                        if (row.poses[i].kind == ModPoseKind.Show || row.poses[i].kind == ModPoseKind.Balloon
-                            || row.poses[i].kind == ModPoseKind.ClipPair
+                        // A shipyard's frames move nothing (UsiMotionGhostTests); a balloon, a docking tube's head and
+                        // the choices of a part's own menu have cells of their own (KerBalloonGhostTests,
+                        // FlexoTubeGhostTests, FelineRoverGhostTests).
+                        if (row.poses[i].kind == ModPoseKind.ShowFrom || row.poses[i].kind == ModPoseKind.Balloon
+                            || row.poses[i].kind == ModPoseKind.ClipPair || row.poses[i].IsChoice
                             || !ModPartPoses.HasPose(row.poses[i], prefab.Modules[m])) continue;
                         for (int side = 0; side < (row.poses[i].leftFlag != null ? 2 : 1); side++)
                             cases.Add(new PoseCase

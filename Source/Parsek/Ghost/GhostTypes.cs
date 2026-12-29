@@ -285,6 +285,8 @@ namespace Parsek
         public int moduleIndex;
         /// <summary>Runtime part name (dot form), carried for the ignition witness line.</summary>
         public string partName;
+        /// <summary>The effect groups the module plays, the part's B9 choices applied.</summary>
+        public GhostEngineEffectNames effectNames;
         public EngineFxSource fxSource;
         /// <summary>
         /// Systems cloned from EFFECTS-node entries. They are appended FIRST, so they are the
@@ -304,6 +306,10 @@ namespace Parsek
         /// <summary>The emitters are the pulse engine's to switch (<see cref="PulseChargePlan"/>): the power
         /// neither starts nor sizes them, and what they left fades out by itself after a cutoff.</summary>
         public bool pulsed;
+        /// <summary>The engine's last recorded start or stop, and what was known of it when the
+        /// recording starts (kept only for a Waterfall ignition or flameout curve).</summary>
+        public GhostEngineEdge edge = GhostEngineEdge.Unknown;
+        public GhostEngineEdge startEdge = GhostEngineEdge.Unknown;
         /// <summary>The sources stock's own power rules size (<see cref="GhostPlaybackLogic.ApplyEngineFxRules"/>).</summary>
         public List<GhostEngineFxRule> fxRules = new List<GhostEngineFxRule>();
         /// <summary>The part PREFAB's engine module, read for its thrust curves only.</summary>
@@ -863,6 +869,10 @@ namespace Parsek
         public List<ModClipGhostInfo> modClips;
         /// <summary>The transforms mod modules move by code: flaps, slats, air brakes, tilting engines.</summary>
         public List<ModPoseGhostInfo> modPoses;
+        /// <summary>The lamps switched by number, each on its own.</summary>
+        public List<ModLampGhostInfo> modLamps;
+        /// <summary>The light each engine throws, with Engine Lighting Relit.</summary>
+        public List<EngineLightGhostInfo> engineLights;
         /// <summary>Parts whose connecting pieces follow the neighbours still on the ghost.</summary>
         public List<AttachedMeshGhostInfo> attachedMeshes;
         /// <summary>The parts whose wheels are KSPWheel's (Kerbal Foundries).</summary>
@@ -877,6 +887,8 @@ namespace Parsek
             && (modSpins == null || modSpins.Count == 0)
             && (modClips == null || modClips.Count == 0)
             && (modPoses == null || modPoses.Count == 0)
+            && (modLamps == null || modLamps.Count == 0)
+            && (engineLights == null || engineLights.Count == 0)
             && (attachedMeshes == null || attachedMeshes.Count == 0)
             && (kspWheels == null || kspWheels.parts.Count == 0);
     }
@@ -1037,6 +1049,8 @@ namespace Parsek
     internal class ColorChangerGhostInfo
     {
         public uint partPersistentId;
+        // Its module's place among the part's colour changers, from 1; 0 when no such module made it.
+        public int changerNumber;
         public string shaderProperty;      // "_EmissiveColor" or "_BurnColor"
         public bool isCabinLight;          // true = Pattern A (toggle), false = Pattern B (reentry)
         // True only for a colour changer a ModuleAblator drives (the reentry char); a
@@ -1315,6 +1329,10 @@ namespace Parsek
         /// <summary>The part that moves when it is not the one the events name (JointTurn: the events
         /// name the part with the turning node); 0 = <see cref="partPersistentId"/>.</summary>
         public uint movingPartPid;
+        /// <summary>A trailer hitch: the bend its three channels share; null for every other servo.</summary>
+        public HitchGhostInfo hitch;
+        /// <summary>The one of a hitch's three channels that has the <see cref="followers"/>.</summary>
+        public RoboticGhostInfo hitchLead;
 
         /// <summary>The still frame of a joint on which the whole part moves, or null.</summary>
         public Transform JointPivot => infernalJoint != null ? infernalJoint.pivot : turnPivot;
@@ -1463,6 +1481,8 @@ namespace Parsek
         public bool fireHiddenForIsolation;
         // Firefly's entry strength before the planet's multiplier, smoothed (GhostFireflyFx).
         public float fireflyStrength;
+        // The ghost's heat shield tiles, which glow and soot with the same heat; null without any.
+        public GhostTiledShip tiledShip;
         // Counts the times this ghost started its flight over: smoke of the last run is dropped.
         public int fireRestarts;
     }
@@ -1528,6 +1548,8 @@ namespace Parsek
         public string rootName;
         public GameObject root;
         public Transform visualsRoot;
+        /// <summary>Lays the heat shield tiles of a ship that has some, null for any other.</summary>
+        public GhostTiledShip tiledShip;
         public ConfigNode snapshotNode;
         public ConfigNode[] partNodes;
         public int nextPartIndex;
@@ -1553,6 +1575,8 @@ namespace Parsek
         /// <summary>Breaking Ground servo parts by PART index, for ServoFollowerPlanner.</summary>
         /// <summary>Parts whose docking port can turn (GhostVisualBuilder.NoteTurningPort).</summary>
         public readonly List<int> turningPortIndices = new List<int>();
+        /// <summary>PART indices of the trailer hitches (<see cref="HitchBend"/>).</summary>
+        public readonly List<int> hitchIndices = new List<int>();
         public Dictionary<int, ServoAttachConfig> servoAttachConfigsByPartIndex =
             new Dictionary<int, ServoAttachConfig>();
         /// <summary>S3: accumulated across parts, merged into one container at CompleteTimelineGhostBuild.</summary>
@@ -1644,6 +1668,10 @@ namespace Parsek
         /// <c>snapshot-unknown-first</c>,
         /// <c>base-implicit</c>, or null when no variant was resolved.</summary>
         public string variantResolutionPath;
+
+        /// <summary>The variant name of each <c>ModulePartVariants</c> module of a part with more than
+        /// one, in config order (null for a module at its implicit base); null for any other part.</summary>
+        public List<string> variantNames;
 
         /// <summary>The subtype the builder applied for each <c>ModuleB9PartSwitch</c> module of the
         /// part, in config order; null when the part has no B9 module.</summary>

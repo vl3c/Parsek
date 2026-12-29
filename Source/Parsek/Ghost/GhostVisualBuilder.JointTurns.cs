@@ -17,17 +17,19 @@ namespace Parsek
         /// <summary>The <c>moduleName</c> of a joint or ring info; no game module has this name.</summary>
         internal const string JointTurnModuleName = "ParsekJointTurn";
 
-        /// <summary>Notes a part whose saved docking port may show a turned ring.</summary>
+        /// <summary>Notes a part whose saved docking port may show a turned ring, and a trailer hitch.</summary>
         private static void NoteTurningPort(PendingGhostVisualBuild build, int partIndex, Part prefab)
         {
             ModuleDockingNode port = prefab.FindModuleImplementing<ModuleDockingNode>();
             if (port != null && port.canRotate) build.turningPortIndices.Add(partIndex);
+            if (FindModule(prefab, HitchBend.ModuleName) != null) build.hitchIndices.Add(partIndex);
         }
 
         private static void AttachJointTurns(PendingGhostVisualBuild build, IPlaybackTrajectory rec)
         {
             Dictionary<ulong, float> turns = JointTurn.FirstValues(rec?.PartEvents);
-            if (turns == null && build.turningPortIndices.Count == 0) return;
+            if (turns == null && build.turningPortIndices.Count == 0 && build.hitchIndices.Count == 0) return;
+            AttachHitches(build, turns);
             AttachJointTurnsCore(build, turns, rec?.VesselName ?? build.rootName);
         }
 
@@ -43,6 +45,7 @@ namespace Parsek
                 foreach (KeyValuePair<ulong, float> turn in turns)
                 {
                     FlightRecorder.DecodeEngineKey(turn.Key, out uint pid, out int moduleIndex);
+                    if (HitchBend.IsChannel(moduleIndex)) continue;
                     string reason = "part not in the snapshot";
                     RoboticGhostInfo info = null;
                     if (indexByPid.TryGetValue(pid, out int partIndex))

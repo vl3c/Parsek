@@ -177,6 +177,9 @@ A:ctx.Phase
 S:"shipyard-builds-load"
 C:LoadShipyardBuilds
 A:ctx.Phase
+S:"away-drives-load"
+C:LoadAwayDrives
+A:ctx.Phase
 S:"rescue-accept-deferrals-load"
 C:LoadRescueAcceptDeferrals
 A:ctx.Phase
@@ -225,6 +228,7 @@ C:StockShadowTakeBack.NoteLoad
 C:CaptureSequence.CurrentHighWater
 C:LiveOnlyIncome.DropAfterTimeTravelLoad
 C:ReconcileRemovedReplayFlagsAtLoad
+C:ReconcileAwayDrivesAtLoad
 C:ForgetStockHeldVesselsAfterTimeTravel
 A:ctx.Phase
 S:"rewind"
@@ -333,6 +337,7 @@ C:SavedLedgerNode
 C:LiveOnlyIncome.DropAfterTimeTravelLoad
 C:ResolveRowsHeldByLoadedState
 C:ReconcileRemovedReplayFlagsAtLoad
+C:ReconcileAwayDrivesAtLoad
 C:ReconcileUnrecordedDeparturesAtLoad
 C:ForgetStockHeldVesselsAfterTimeTravel
 C:LoadReconcilePolicy.Decide

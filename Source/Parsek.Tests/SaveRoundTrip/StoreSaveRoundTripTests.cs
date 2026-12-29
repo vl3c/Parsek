@@ -27,6 +27,7 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(PlaybackScopeTracker))]
     [SaveRoundTripCovers(typeof(RemovedReplayFlags))]
     [SaveRoundTripCovers(typeof(ShipyardBuilds))]
+    [SaveRoundTripCovers(typeof(AwayDriveLog))]
     [SaveRoundTripCovers(typeof(RescueAcceptDeferrals))]
     [SaveRoundTripCovers(typeof(UnrecordedDepartures))]
     [SaveRoundTripCovers(typeof(RestoredWorldCarry))]
@@ -61,6 +62,7 @@ namespace Parsek.Tests.SaveRoundTrip
             PlaybackScopeTracker.ResetForTesting();
             RemovedReplayFlags.ResetForTesting();
             ShipyardBuilds.Forget();
+            AwayDriveLog.ResetForTesting();
             RescueAcceptDeferrals.ResetForTesting();
             UnrecordedDepartures.ResetForTesting();
             RestoredWorldCarry.ResetForTesting();
@@ -244,6 +246,20 @@ namespace Parsek.Tests.SaveRoundTrip
                     new FieldSpec(typeof(ShipyardBuild))
                         // Not in the save: a loaded build always waits for its first change.
                         .Fill("StartTried", () => true),
+                },
+            },
+            new StoreCase
+            {
+                Name = "AwayDriveLog", Store = typeof(AwayDriveLog),
+                Save = n => AwayDriveLog.SaveInto(n), Reset = AwayDriveLog.ResetForTesting,
+                Load = n => AwayDriveLog.Replace(AwayDriveLog.LoadFrom(n), AwayDriveLog.LoadOrdersFrom(n), "round-trip test"),
+                Spec = () => new FieldSpec(typeof(AwayDriveLog)),
+                NestedSpecs = () => new[]
+                {
+                    new FieldSpec(typeof(AwayDrive))
+                        .NotPersisted("a load keeps the newest point as it is and starts a new stretch", "last", "lastDistance"),
+                    new FieldSpec(typeof(AwayDrivePoint)),
+                    new FieldSpec(typeof(AwayDriveOrderChange)),
                 },
             },
             new StoreCase

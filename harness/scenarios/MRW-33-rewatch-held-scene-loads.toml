@@ -1,0 +1,129 @@
+schema = 1
+id = "MRW-33-rewatch-held-scene-loads"
+# =====================================================================================
+# A MISSION REWATCH WHOSE OWN SCENE LOADS ANOTHER MOD HOLDS BACK (todo REWATCH-HELD-SCENE-LOAD;
+# design-mission-rewatch.md 6.1 and 11.23). Flown green 2026-12-29, 336 s.
+#
+# A mod that plays its own transition instead of the loading screen refuses the first
+# HighLogic.LoadScene and repeats it seconds later. `Rewatch op=start hold=<mode>` does the
+# same with a test-only prefix (AutomationHeldLoadPatch, inert in a player build), so no such
+# mod is needed. HOST and hop: MRW-1's (its header says why the hop is flown in-run).
+#
+# WHAT IT PROVES, three visits on one mission:
+#   repeat  the flight start is held 8 s at time scale 0, the game is saved in the hold (stock
+#           then builds a flight state without the drone), the load is repeated: the drone is
+#           adopted and the visit runs, leaves and returns as in MRW-1.
+#   return  the return's Space Center load is held and never repeated: a save asked for in the
+#           hold is refused (the folder is already put back), the load is asked for again after
+#           10 s and passes.
+#   drop    the flight start is held and never repeated: the Entering bound (20 s here, 300 s
+#           in a player's game) takes the permission back, puts the save back and returns.
+# After each visit the save equals the one before the first (careerCompare, gating).
+#
+# FAST LANE: one hop for three visits; 15 s of 1x per visit; retry none; tier operator until
+# a p50 exists (MRW-1's 476 s plus two visits, about 11 min).
+# =====================================================================================
+tier = "operator"
+description = "Mission Rewatch with its own scene loads held back, as a mod with camera transitions does (test-only patch): held and repeated after a save in the hold, the return held and never repeated, the flight start held and never repeated; the save comes back whole each time (careerCompare)."
+instanceProfile = "stock-minimal"
+tags = ["MRW-33", "rewatch", "scene-load", "save-compare", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b1_pad_hop"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+# Budget arithmetic: LoadGame 240 + mission 900 + exit 120 + SaveGame 4 x 120 + starts 3 x 300
+# + warps 2 x 120 + stops 2 x 300 = 3480 of caps; expected about 700.
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 240 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { phase = "mission",                                                                     expect = "MISSION-OK", budget = 900 },
+  # The Space Center exit auto-merges the hop's tree: one committed mission with a launch save.
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "SaveGame",          args = { name = "mrw33-ref" },                              expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "mrw33-repeat" },                                     expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest", hold = "repeat" }, label = "repeat", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",          args = { ut = "${repeat.startUT+15}", maxRate = "1" },          expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "stop" },                                     expect = "OK", budget = 300 },
+  { cmd = "MissionMark",       args = { label = "mrw33-repeat-out" },                                 expect = "OK" },
+  { cmd = "SaveGame",          args = { name = "mrw33-after-repeat" },                            expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "mrw33-return" },                                     expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest", hold = "return" }, label = "return", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",          args = { ut = "${return.startUT+15}", maxRate = "1" },          expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "stop" },                                     expect = "OK", budget = 300 },
+  { cmd = "MissionMark",       args = { label = "mrw33-return-out" },                                 expect = "OK" },
+  { cmd = "SaveGame",          args = { name = "mrw33-after-return" },                            expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "mrw33-drop" },                                       expect = "OK" },
+  # The start answers ERROR rewatch-aborted once the save is put back and the Space Center is up.
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest", hold = "drop" },    expect = "ERROR", budget = 300 },
+  { cmd = "MissionMark",       args = { label = "mrw33-drop-out" },                                   expect = "OK" },
+  { cmd = "SaveGame",          args = { name = "mrw33-after-drop" },                              expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+# B1's own mission parameters (B1-pad-hop.toml carries their derivation).
+[driver.missionParams]
+throttle              = 1.0
+apoapsisWindowMeters  = { min = 6000, max = 30000 }
+chuteArmMaxRateMps    = 30
+chuteFullDeployAltMeters = 1400
+landedSituations      = ["LANDED", "SPLASHED"]
+ascentTimeoutSeconds  = 90
+coastTimeoutSeconds   = 180
+descentTimeoutSeconds = 360
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [
+  { reference = "mrw33-ref", candidate = "mrw33-after-repeat" },
+  { reference = "mrw33-ref", candidate = "mrw33-after-return" },
+  { reference = "mrw33-ref", candidate = "mrw33-after-drop" },
+]
+# MRW-1's floor on the same host and hop.
+minCompared = { kerbals = 5, vessels = 1, milestones = 6 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight: the visits add, remove and split nothing.
+committedTrees = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # ---- held and repeated: the start waits, survives a save made in the hold, and the visit runs ----
+  "MISSIONMARK label=mrw33-repeat ut=(?:(?!MISSIONMARK label=mrw33-repeat-out )[\\s\\S])*?\\[TestCommands\\] held load: refused dest=FLIGHT mode=Repeat(?:(?!MISSIONMARK label=mrw33-repeat-out )[\\s\\S])*?\\[Rewatch\\] Flight start held: (?:(?!MISSIONMARK label=mrw33-repeat-out )[\\s\\S])*?\\[TestCommands\\] held load: game saved in the hold(?:(?!MISSIONMARK label=mrw33-repeat-out )[\\s\\S])*?\\[TestCommands\\] held load: repeated dest=FLIGHT(?:(?!MISSIONMARK label=mrw33-repeat-out )[\\s\\S])*?\\[Rewatch\\] Flight start repeated after a hold: [^\\n]*flightStateReplaced=True(?:(?!MISSIONMARK label=mrw33-repeat-out )[\\s\\S])*?\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+(?:(?!MISSIONMARK label=mrw33-repeat-out )[\\s\\S])*?\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+(?:(?!MISSIONMARK label=mrw33-repeat-out )[\\s\\S])*?\\[Rewatch\\] Leave reason=Seam(?:(?!MISSIONMARK label=mrw33-repeat-out )[\\s\\S])*?\\[Rewatch\\] Return restore folder=b1-pad-craft [^\\n]*verified=True(?:(?!MISSIONMARK label=mrw33-repeat-out )[\\s\\S])*?\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+  # ---- the return held and never repeated: asked for again, once ----
+  "MISSIONMARK label=mrw33-return ut=(?:(?!MISSIONMARK label=mrw33-return-out )[\\s\\S])*?\\[Rewatch\\] Return restore folder=b1-pad-craft [^\\n]*verified=True(?:(?!MISSIONMARK label=mrw33-return-out )[\\s\\S])*?\\[TestCommands\\] held load: refused dest=SPACECENTER mode=Return(?:(?!MISSIONMARK label=mrw33-return-out )[\\s\\S])*?\\[Rewatch\\] Save refused name=persistent state=Returning(?:(?!MISSIONMARK label=mrw33-return-out )[\\s\\S])*?\\[TestCommands\\] held load: save asked for in the return's hold written=False(?:(?!MISSIONMARK label=mrw33-return-out )[\\s\\S])*?\\[Rewatch\\] Return load held: [^\\n]*\\(ask 2, Space Center\\)(?:(?!MISSIONMARK label=mrw33-return-out )[\\s\\S])*?\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+  # ---- never repeated: the permission goes, the save comes back, no flight ----
+  "MISSIONMARK label=mrw33-drop ut=(?:(?!MISSIONMARK label=mrw33-drop-out )[\\s\\S])*?\\[TestCommands\\] held load: refused dest=FLIGHT mode=Drop(?:(?!MISSIONMARK label=mrw33-drop-out )[\\s\\S])*?\\[Rewatch\\] Flight start held: (?:(?!MISSIONMARK label=mrw33-drop-out )[\\s\\S])*?\\[Rewatch\\] Flight start permission taken back(?:(?!MISSIONMARK label=mrw33-drop-out )[\\s\\S])*?\\[Rewatch\\] Aborted phase=Entering reason=timeout(?:(?!MISSIONMARK label=mrw33-drop-out )[\\s\\S])*?\\[Rewatch\\] Return restore folder=b1-pad-craft [^\\n]*verified=True(?:(?!MISSIONMARK label=mrw33-drop-out )[\\s\\S])*?\\[Rewatch\\] Held flight start disarmed(?:(?!MISSIONMARK label=mrw33-drop-out )[\\s\\S])*?\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Return restore attempt [0-9]+/[0-9]+ failed",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "MISSIONMARK label=mrw33-(?:repeat|return) ut=(?:(?!MISSIONMARK label=mrw33-(?:repeat|return)-out )[\\s\\S])*?\\[Rewatch\\] (?:Aborted phase=|Scene load refused)",
+  "MISSIONMARK label=mrw33-drop ut=(?:(?!MISSIONMARK label=mrw33-drop-out )[\\s\\S])*?\\[Rewatch\\] Adopted drone=",
+  "\\[Rewatch\\] Return load held: [^\\n]*\\(ask [3-9]",
+]
+
+[runtime]
+budgetSeconds = 3600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

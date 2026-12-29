@@ -200,7 +200,9 @@ namespace Parsek
                     SegmentEventType t = segment.SegmentEvents[i].type;
                     // A held part is a preview; what the kerbal did with it (placed, attached,
                     // dropped) is recorded on its own, so holding one changes nothing by itself.
-                    if (t != SegmentEventType.TimeJump && !HeldPartTrack.IsHeldPartEvent(t))
+                    // A cable that already hung there is written down again when the visit starts.
+                    if (t != SegmentEventType.TimeJump && !HeldPartTrack.IsHeldPartEvent(t)
+                        && !CableTrack.IsRestatement(segment.SegmentEvents[i]))
                     {
                         keepReason = "segment-event:" + t;
                         return false;
@@ -226,6 +228,13 @@ namespace Parsek
             // A lab paid science while the segment was being recorded.
             if (LabPaidScience(segment, double.NaN, "IsNoOpSegment", GameStateStore.Events, out keepReason))
                 return false;
+
+            // A drive order given, changed or cancelled (BonVoyage): the ship goes elsewhere because of this visit.
+            if (BonVoyageBridge.OrderChangedSince(segment, segment.StartUT))
+            {
+                keepReason = "drive-order";
+                return false;
+            }
 
             // A docking happened (redundant with the Docked part event + dock
             // child branch point, kept as a cheap defense).
@@ -382,7 +391,7 @@ namespace Parsek
                 {
                     SegmentEvent se = segment.SegmentEvents[i];
                     if (se.ut >= sinceUT && se.type != SegmentEventType.TimeJump
-                        && !HeldPartTrack.IsHeldPartEvent(se.type))
+                        && !HeldPartTrack.IsHeldPartEvent(se.type) && !CableTrack.IsRestatement(se))
                     {
                         keepReason = "segment-event:" + se.type;
                         return false;
@@ -417,6 +426,13 @@ namespace Parsek
             // A lab paid science since the resume; a payout of the committed history does not count.
             if (LabPaidScience(segment, sinceUT, "IsNoOpResumeTail", GameStateStore.Events, out keepReason))
                 return false;
+
+            // A drive order given, changed or cancelled since the resume (BonVoyage).
+            if (BonVoyageBridge.OrderChangedSince(segment, sinceUT))
+            {
+                keepReason = "drive-order";
+                return false;
+            }
 
             // Any track section that extends past the resume anchor must be boring.
             if (segment.TrackSections != null)
@@ -576,7 +592,8 @@ namespace Parsek
         /// NOT for a wheel module (suspension compression, steering, motor): a
         /// parked rover's suspension wiggles by a millimetre with nobody driving,
         /// and a real drive is caught by the surface-motion gate instead
-        /// (<see cref="IsBoringSection"/>). An event whose module cannot be
+        /// (<see cref="IsBoringSection"/>). A trailer hitch (<see cref="HitchBend"/>) swings by itself
+        /// too and does not count. An event whose module cannot be
         /// resolved still counts (conservative).</item>
         /// <item>"Off" transitions never count on their own: RoboticMotionStopped
         /// (the recorder also writes a synthetic one when it closes a recording).</item>
@@ -689,6 +706,12 @@ namespace Parsek
                 case PartEventType.RCSActivated:
                 case PartEventType.RCSThrottle:
                     return evt.value > 0f;
+
+                // A trailer hitch swings by itself; the drive that swings it is surface motion.
+                case PartEventType.RoboticMotionStarted when HitchBend.IsChannel(evt.moduleIndex):
+                case PartEventType.RoboticPositionSample when HitchBend.IsChannel(evt.moduleIndex):
+                    passive.HitchBends++;
+                    return false;
 
                 // Robotic motion - meaningful unless the module is a wheel.
                 case PartEventType.RoboticMotionStarted:
@@ -1077,13 +1100,14 @@ namespace Parsek
             public int StateSeeds;
             public int AutomaticPoses;
             public int LightClips;
+            public int HitchBends;
             public int SurfaceSettleSections;
             public bool DisplacementMeasured;
             public bool DisplacementKnown;
             public double DisplacementMeters;
 
             public bool Any => WheelRobotic > 0 || StopTransitions > 0 || Ragdoll > 0
-                || JetpackSeeds > 0 || StateSeeds > 0 || AutomaticPoses > 0 || LightClips > 0
+                || JetpackSeeds > 0 || StateSeeds > 0 || AutomaticPoses > 0 || LightClips > 0 || HitchBends > 0
                 || SurfaceSettleSections > 0;
         }
 
@@ -1096,7 +1120,7 @@ namespace Parsek
                 $"{check}: no-op despite passive signals rec={rec?.RecordingId ?? "<null>"} " +
                 $"sinceUT={(double.IsNaN(sinceUT) ? "none" : sinceUT.ToString("R", CultureInfo.InvariantCulture))} " +
                 $"wheelRobotic={passive.WheelRobotic} stopTransitions={passive.StopTransitions} " +
-                $"ragdoll={passive.Ragdoll} jetpackSeeds={passive.JetpackSeeds} stateSeeds={passive.StateSeeds} automaticPoses={passive.AutomaticPoses} lightClips={passive.LightClips} settleSections={passive.SurfaceSettleSections} " +
+                $"ragdoll={passive.Ragdoll} jetpackSeeds={passive.JetpackSeeds} stateSeeds={passive.StateSeeds} automaticPoses={passive.AutomaticPoses} lightClips={passive.LightClips} hitchBends={passive.HitchBends} settleSections={passive.SurfaceSettleSections} " +
                 $"surfaceMoveM={(passive.DisplacementKnown ? passive.DisplacementMeters.ToString("F2", CultureInfo.InvariantCulture) : "n/a")}");
         }
 

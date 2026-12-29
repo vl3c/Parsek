@@ -508,7 +508,7 @@ keys = [
     "Parsek.GhostVisualBuilder::ApplyAnimationRestStates",
     "Parsek.GhostVisualBuilder::TryBuildDeployableInfo",
     "Parsek.GhostVisualBuilder::TryBuildRcsFX",
-    "Parsek.HighLogic_LoadScene_Patch::Prefix",
+    "Parsek.HighLogic_LoadScene_Patch::AllowsLoad",
     "Parsek.IncompleteBallisticSceneExitFinalizer::TryCompleteFinalizationFromPatchedSnapshot",
     "Parsek.IndicatorLampColors::TryController",
     "Parsek.KerbalsModule::ApplyToRoster",

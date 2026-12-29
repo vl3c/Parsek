@@ -1988,6 +1988,7 @@ namespace Parsek
             spinningParts.Clear();
             modClipLevels.Clear();
             modPoseTargets.Clear();
+            modLamps.Clear();
             animateHeatLevels.Clear();
             loggedLadderClassificationMisses.Clear();
             loggedAnimationGroupClassificationMisses.Clear();
@@ -2427,6 +2428,7 @@ namespace Parsek
                 spinningParts = spinningParts,
                 modClipLevels = modClipLevels,
                 modPoseTargets = modPoseTargets,
+                modLamps = modLamps,
                 animateHeatLevels = animateHeatLevels,
                 activeEngineKeys = activeEngineKeys,
                 allEngineKeys = allEngineKeys,

@@ -97,6 +97,10 @@ namespace Parsek
         /// <summary>The saved targets of the covered modules' poses (<see cref="ModPartModuleRow.poses"/>), as
         /// (ordinal, target), rests included. Null for none.</summary>
         public List<KeyValuePair<int, float>> modPoseTargets;
+        /// <summary>The numbered lamps saved lit (<see cref="ModPartLamps"/>), as (number, LightOn value). A
+        /// saved part does not say which of them is its stock lamp, so that one may be listed too: the
+        /// ghost and the live part know their own numbers. Null for none.</summary>
+        public List<KeyValuePair<int, float>> modLamps;
         /// <summary>Per-servo poses in robotic-ordinal order. Null when the part carries no readable robotic pose.</summary>
         public List<SnapshotRoboticPose> roboticPoses;
 
@@ -120,6 +124,7 @@ namespace Parsek
             || modSpinning.HasValue
             || (modClipNumbers != null && modClipNumbers.Count > 0)
             || (modPoseTargets != null && modPoseTargets.Count > 0)
+            || (modLamps != null && modLamps.Count > 0)
             || (roboticPoses != null && roboticPoses.Count > 0);
     }
 
@@ -282,7 +287,8 @@ namespace Parsek
                             baseline.realChuteCanopyStates = ReadSnapshotRealChuteCanopyStates(
                                 FerramChuteRead.BuildSavedNode(module, null));
                         continue;
-                    case "ModuleLight":
+                    case ModPartModuleTable.StockLightModuleName:
+                    case ModPartModuleTable.EvaLightModuleName:
                         hasModuleLight = true;
                         if (!baseline.lightOn.HasValue
                             && TryParseSnapshotBool(module.GetValue("isOn"), out bool isOn))
@@ -522,6 +528,7 @@ namespace Parsek
             SnapshotPartBaseline baseline)
         {
             if (!HasTableModule(modules)) return;
+            string partName = partNode.GetValue("name");
             List<string> names = SnapshotModuleNames(modules);
             bool deploys = false;
             for (int i = 0; i < modules.Length; i++)
@@ -534,6 +541,13 @@ namespace Parsek
                         ReadSnapshotModPartModule(modules[i], row, baseline, ref deploys);
                         if (row.family == ModPartStateFamily.Level) ReadSnapshotFillLevels(partNode, row, baseline);
                         ReadSnapshotModPoses(modules[i], row, ModPartPoses.FirstOrdinal(names, i), baseline);
+                        if (row.family == ModPartStateFamily.Lamp && row.IsLampOf(partName)
+                            && row.ReadSaved(modules[i]) == ModPartStateRead.On)
+                        {
+                            if (baseline.modLamps == null) baseline.modLamps = new List<KeyValuePair<int, float>>();
+                            baseline.modLamps.Add(new KeyValuePair<int, float>(ModPartLamps.Number(i),
+                                ModPartLamps.Value(row, modules[i].GetValue(row.stateField))));
+                        }
                         // Modules that share the clip and disagree do not say where it stands: no
                         // opinion, and the recording's start seed, read live, decides.
                         if (row.startMarked && !row.ownClip && !SharersAgree(modules, names, i, row))

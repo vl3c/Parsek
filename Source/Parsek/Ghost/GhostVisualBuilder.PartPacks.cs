@@ -238,6 +238,49 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The rotors of Feline Utility Rovers' hover engines and its boat's propeller
+        /// (<c>ModuleKerbetrotterEngineAnimation</c> 1.3.6), which turn with the running engine's power about
+        /// their own Z. The config's <c>speedCurve</c> and <c>rotationAxis</c> are private fields: Unity does
+        /// not copy them from the prefab to a part in flight, so the real rotor does without them too.
+        /// </summary>
+        private static void AppendKerbetrotterRotors(
+            Part prefab, uint persistentId, string partName, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, List<ModSpinGhostInfo> spins)
+        {
+            for (int m = 0; m < prefab.Modules.Count; m++)
+            {
+                PartModule module = prefab.Modules[m];
+                if (module == null || module.moduleName != ModPartModuleTable.KerbetrotterRotor) continue;
+                string name = ModPartMember.ReadText(module, "transformName");
+                List<Transform> rotors = GhostTransformsNamed(new List<string> { name }, modelRoot, modelNode, cloneMap);
+                ModPartMember.TryReadFloat(module, "maxRotationSpeed", out float most);
+                ModPartMember.TryReadFloat(module, "minRotationSpeed", out float least);
+                ModPartMember.TryReadFloat(module, "speedChangeRate", out float seconds);
+                if (rotors.Count == 0 || !(most > 0f) || !(seconds > 0f))
+                {
+                    LogModPartMiss(partName, persistentId, module.moduleName,
+                        rotors.Count == 0 ? $"no rotor '{name}'" : "no speed or run-up time");
+                    continue;
+                }
+                foreach (Transform rotor in rotors)
+                    spins.Add(new ModSpinGhostInfo
+                    {
+                        partPersistentId = persistentId, followsEngine = true, propeller = new PropellerGhostInfo
+                        {
+                            propeller = rotor, propellerRest = rotor.localRotation, motion = new PropellerMotion
+                            {
+                                bladeRate = most * 360f, response = 1f / seconds, followsPower = true, idleShare = least / most,
+                            },
+                        },
+                    });
+                ParsekLog.VerboseRateLimited("GhostVisual", $"kerbetrotter-rotor-{partName}-{m}",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "    Rotor '{0}' pid={1}: '{2}' x{3} rate={4:F0} idle={5:F2} run-up={6:F2}",
+                        partName, persistentId, name, rotors.Count, most * 360f, least / most, seconds), 60.0);
+            }
+        }
+
         private static bool SetStockEnginePace(PropellerMotion motion, PartModule spinner, float acceleration)
         {
             if (!ModPartMember.TryReadFloat(spinner, "spinUpTime", out float seconds) || !(seconds > 0f)

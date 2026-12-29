@@ -96,7 +96,9 @@ namespace Parsek.Tests
                 ModPartModuleTable.Rows.GroupBy(r => r.moduleName).Where(g => g.Count() > 1).Select(g => g.Key));
             foreach (ModPartModuleRow row in ModPartModuleTable.Rows)
             {
-                Assert.Null(typeof(Part).Assembly.GetType(row.moduleName));
+                // A stock module only for one named part, and then the table does not cover it.
+                Assert.Equal(row.lampPartName != null, typeof(Part).Assembly.GetType(row.moduleName) != null);
+                Assert.Equal(row.lampPartName == null, ModPartModuleTable.Covers(row.moduleName));
                 bool poses = row.family == ModPartStateFamily.Pose;
                 bool level = row.family == ModPartStateFamily.Level;
                 if (level) Assert.All(row.clips, c => Assert.True(c.fillLevel && c.clipField != null, row.moduleName));
@@ -104,7 +106,7 @@ namespace Parsek.Tests
                     Assert.False(string.IsNullOrEmpty(row.stateField), row.moduleName);
                 Assert.Equal(poses, row.poses != null && row.poses.Length > 0);
                 Assert.All(row.poses ?? new ModPoseRow[0], p => Assert.True(
-                    p.targetField != null && p.rate > 0f && (p.kind == ModPoseKind.Show
+                    p.targetField != null && p.rate > 0f && (p.kind == ModPoseKind.ShowFrom
                         ? p.showModule != null && p.showObject != null && p.showFrom != null
                         : (p.transformField ?? p.clipName) != null), row.moduleName));
                 if (row.family == ModPartStateFamily.Deploy)
