@@ -2438,7 +2438,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-56-far-loop-twelve-ahead | R7-12 | operator | no | 170 s, green 2026-12-28_2331 | My own looped tour of Jool's moons tells its next twelve launches for each of its three ships, worked out at the Space Center |
 | RACE-58-rivals-hurrying-ship | R7-12 | operator | no (launch) | 367 s, green 2026-12-29_0346 | A rival's looped ship makes up 7.8 s on its way to its station: near mine before and after it is handed over to the station, and it docks without a jump |
 | RACE-59-rivals-ship-led-in | R7-12 | operator | no (launch) | 225 s, green 2026-12-29_0352 | The ship of a rival's route is led in along its station's orbit round Duna, 0.8 km from it 500 s before the dock, and is gone after it |
-| RACE-60-rival-through-a-pause | r7 section 6 | operator | no (launch) | 220 s expected, never flown | A rival's camp beside my pad and a rival's ship 300 m before mine in orbit are drawn through a pause of a second or two in their flights that nobody recorded, and the next piece takes over without a jump |
+| RACE-60-rival-through-a-pause | r7 section 6 | operator | no (launch) | 256 s, first flight red, next owed | A rival's camp beside my pad and a rival's ship 300 m before mine in orbit are drawn through a pause of a second or two in their flights that nobody recorded, and the next piece takes over without a jump |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

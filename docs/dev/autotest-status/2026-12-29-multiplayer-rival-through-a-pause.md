@@ -13,4 +13,4 @@ Not seen by it: the map, a pause in the air, a longer pause, and a ship that lea
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RACE-60-rival-through-a-pause | operator by the calibration discipline (stock-tree) | **NEVER FLOWN** (multiplayer). A rival's camp and a rival's ship are drawn through a pause of a second or two that nobody recorded, and the next piece takes over without a gap or a jump | D19 rival-ghosts, beside-a-rival, ingame |
+| RACE-60-rival-through-a-pause | operator by the calibration discipline (stock-tree) | **RED ON ITS FIRST FLIGHT**, `2026-12-29_0446` (multiplayer): the camp held still and no frame was blank, but the tug was 21.59 m off for one frame as its next piece took over (todo SEAM-FIRST-FRAME-HELD-BACK, fixed, next flight owed). A rival's camp and a rival's ship are drawn through a pause of a second or two that nobody recorded, and the next piece takes over without a gap or a jump | D19 rival-ghosts, beside-a-rival, ingame |

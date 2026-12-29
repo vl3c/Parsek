@@ -3,7 +3,8 @@ id = "RACE-60-rival-through-a-pause"
 tier = "operator"
 # =====================================================================================
 # A RIVAL'S SHIP IN A PAUSE THAT NOBODY RECORDED (multiplayer; todo MP-RIVAL-CONTINUATION-COAST; design
-# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-29, never flown.
+# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-29; first flight
+# red (2026-12-29_0446): the tug 21.59 m off for one frame, todo SEAM-FIRST-FRAME-HELD-BACK; the next flight is owed.
 #
 # WHAT IT PROVES. Inside one flight there can be a second or two that nobody recorded, where the recording is cut into
 # pieces. The rival's ship is drawn through that time as the player's own ghost is, and the next piece takes it over:

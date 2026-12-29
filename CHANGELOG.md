@@ -61,6 +61,8 @@ Not released yet.
   type. Leave cargo out or set the slots in its details. (SUPPLY-ROUTE-PARTS-FILL-THE-STATION)
 - **A replayed ship no longer steps a few metres to the side where a coast begins or ends** near a
   planet or a moon. (REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT)
+- **A replayed ship no longer steps back for one frame where one recording ends and the next
+  begins,** up to 40 m in low orbit when you fly close beside it. (SEAM-FIRST-FRAME-HELD-BACK)
 - **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
   after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
 - **A supply route that was running switches itself back on after a Re-Fly** to before you made it,

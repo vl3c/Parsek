@@ -5037,6 +5037,55 @@ namespace Parsek.Tests
             Assert.Equal(217.97, visibleUT, 2);
         }
 
+        /// <summary>A piece that takes over from the one before it is drawn at the present (todo
+        /// SEAM-FIRST-FRAME-HELD-BACK); a new ghost, and a later round of a loop, start at their first sample.</summary>
+        [Theory]
+        [InlineData(true, -1L, 2001.35059)]
+        [InlineData(false, -1L, 2001.34)]
+        [InlineData(true, 0L, 2001.34)]
+        [InlineData(true, 3L, 2001.34)]
+        public void ResolveVisiblePlaybackUT_AtAChainSeam_GoesOnAtThePresent(bool takesOver, long loopCycle, double expected)
+        {
+            var traj = new MockTrajectory().WithTimeRange(2001.34, 9000.0);
+            var state = new GhostPlaybackState
+            {
+                deferVisibilityUntilPlaybackSync = true,
+                spawnedAtChainSeam = takesOver,
+                loopCycleIndex = loopCycle
+            };
+
+            Assert.Equal(expected, GhostPlaybackEngine.ResolveVisiblePlaybackUT(traj, state, 2001.35059), 6);
+        }
+
+        /// <summary>Debris that takes over inside its seed bridge was hidden there, so its first drawn frame keeps the
+        /// first ordinary sample.</summary>
+        [Fact]
+        public void ResolveVisiblePlaybackUT_AtAChainSeam_KeepsTheDebrisSeedBridgeRule()
+        {
+            var traj = new MockTrajectory().WithTimeRange(100.0, 110.0);
+            traj.IsDebris = true;
+            traj.ParentAnchorRecordingId = "parent-rec";
+            traj.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Relative,
+                startUT = 100.0,
+                endUT = 105.0,
+                frames = new List<TrajectoryPoint>
+                {
+                    new TrajectoryPoint
+                    {
+                        ut = 100.0,
+                        bodyName = "Kerbin",
+                        flags = (byte)TrajectoryPointFlags.StructuralEventSnapshot
+                    },
+                    new TrajectoryPoint { ut = 100.52, bodyName = "Kerbin", longitude = 48.0 }
+                },
+            });
+            var state = new GhostPlaybackState { deferVisibilityUntilPlaybackSync = true, spawnedAtChainSeam = true };
+
+            Assert.Equal(100.52, GhostPlaybackEngine.ResolveVisiblePlaybackUT(traj, state, 100.538), 3);
+        }
+
         [Fact]
         public void ResolveVisiblePlaybackUT_V13ParentAnchoredDebrisWithBodyFixedPrimary_DoesNotClamp()
         {

@@ -2667,7 +2667,22 @@ is drawn on by the same three rules, in flight, on the map and in the Tracking S
 (`RivalSeams`). A craft that leaves the body's reach in the pause is drawn to its edge, and one in a pause gives way to flights under way.
 No pause is seen where a piece in between cannot be played here. Not told: a stand of up to 5 seconds after an orbit that comes down with no
 sample at its end, and after a piece that was committed as destroyed and flown on. Not in a looped flight, whose launches are told
-by their owner's game. Proof: `RivalPausesTests`; in the game the lane `RACE-60`, not flown yet.
+by their owner's game. Proof: `RivalPausesTests`; in the game the lane `RACE-60`: on its first flight both pauses were drawn in every
+frame and both next pieces took over, and it is red on another fault, SEAM-FIRST-FRAME-HELD-BACK.
+
+---
+
+## ~~SEAM-FIRST-FRAME-HELD-BACK: a ghost steps back for one frame where one recording ends and the next begins~~ [BUILT 2026-12-29, not flown; found by the first flight of RACE-60; main has it too]
+
+A ghost that appears within 0.02 s of the start of its recording is drawn at that start for its first frame
+(`GhostPlaybackEngine.ResolveVisiblePlaybackUT`, commit cf5e6dac32), so that a stage that has just come off does not appear ahead of the ship. The piece that goes on
+from another one got the same rule, though the ship was drawn at the present the frame before. RACE-60 (run `2026-12-29_0446`) saw a rival's
+tug 21.59 m off for one frame: the piece starts at 2001.34, the frame was 2001.35059, and the tug flies at 2038 m/s. By reading it is so for the player's own
+ghosts as well, up to 0.02 s of flight: 40 m in a low orbit, nothing on the ground.
+
+Fix: a ghost that takes over at such a change (`spawnedAtChainSeam`) is drawn at the present. A new ghost keeps the rule, so does debris that was hidden
+on its seed bridge, and so does a later round of a loop: the flag outlives the round, and such a round starts anew. Not changed: a kerbal who leaves a seat
+(`spawnedAtSeatDismount`), whose first frame is held the same way. Proof: `GhostPlaybackEngineTests`, `GhostSeamHandoverTests`; in the game RACE-60, whose next flight is owed.
 
 ---
 
