@@ -99,7 +99,7 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.KerbalExperience] = Kerbal.Concat(new[] { "KerbalCareerEntries" }).ToArray(),
             [GameActionType.KerbalRecovered] = Kerbal,
             [GameActionType.VesselRecovered] = new[] { "RecoveredVesselName", "RecoveredVesselPid" },
-            [GameActionType.VesselTerminated] = new[] { "RecoveredVesselName", "RecoveredVesselPid" },
+            [GameActionType.VesselTerminated] = new[] { "RecoveredVesselName", "RecoveredVesselPid", "CrewRespawns", "CrewRespawnSeconds", "LostCrew" },
             [GameActionType.VesselDestroyed] = new[]
             {
                 "RecoveredVesselName", "RecoveredVesselPid", "LostRecordingId", "LostVesselGuid",

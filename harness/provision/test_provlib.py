@@ -898,9 +898,9 @@ class ModdedFundingProfileTests(unittest.TestCase):
 
 
 class ModdedLightsProfileTests(unittest.TestCase):
-    """modded-lights (todo MOD-LIGHTS-ON-REPLAYS) is stock-minimal plus EXACTLY three light mods."""
+    """modded-lights (todo MOD-LIGHTS-ON-REPLAYS) is stock-minimal plus EXACTLY three light mods and Mk-33."""
 
-    def test_it_adds_exactly_the_three_light_mods_to_stock_minimal(self):
+    def test_it_adds_exactly_the_three_light_mods_and_mk33_to_stock_minimal(self):
         loaded = []
         for name in ("stock-minimal.toml", "modded-lights.toml"):
             with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -908,7 +908,7 @@ class ModdedLightsProfileTests(unittest.TestCase):
         sm, ml = loaded
         self.assertEqual([("AviationLights", "aviationlights"),
                           ("EngineLightRelit", "enginelightrelit"),
-                          ("SurfaceLights", "surfacelights")],
+                          ("SurfaceLights", "surfacelights"), ("Mk-33", "mk33")],
                          [(o["name"], o.get("pin")) for o in ml["optionalMods"]])
         self.assertTrue(all(o["required"] for o in ml["optionalMods"]))
         self.assertEqual("modded-lights", ml["name"])
@@ -997,6 +997,25 @@ class ModdedCryoProfileTests(unittest.TestCase):
         for key in set(sm) | set(mc):
             if key not in ("name", "instanceDir", "optionalMods"):
                 self.assertEqual(sm.get(key), mc.get(key), key)
+
+
+class ModdedWildBlueProfileTests(unittest.TestCase):
+    """modded-wildblue (todos WILD-BLUE-LAB-SCIENCE-TWICE and WILD-BLUE-LOOKS-ON-REPLAYS) is
+    stock-minimal plus EXACTLY MOLE, Pathfinder and Mk-33."""
+
+    def test_it_adds_exactly_the_three_mods_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-wildblue.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, mw = loaded
+        self.assertEqual(["mole", "pathfinder", "mk33"], [o.get("pin") for o in mw["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mw["optionalMods"]))
+        self.assertEqual("modded-wildblue", mw["name"])
+        self.assertEqual("automation/modded-wildblue", mw["instanceDir"])
+        for key in set(sm) | set(mw):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mw.get(key), key)
 
 
 class C1CareerProfileTests(unittest.TestCase):

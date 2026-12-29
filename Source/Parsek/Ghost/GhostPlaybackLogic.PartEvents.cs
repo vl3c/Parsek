@@ -81,6 +81,8 @@ namespace Parsek
                 return;
             }
 
+            KeepOrClearStoppedFx(state, currentUT);
+
             int evtIdx = state.partEventIndex;
             var tree = state.partTree;
             var ghost = state.ghost;
@@ -252,6 +254,9 @@ namespace Parsek
             ref bool audioPowerTouched,
             double trajectoryStartUT = double.NaN)
         {
+            // What an engine or thruster this event stops does with its particles.
+            double stoppedFxFadeUT = ResolveStoppedFxFadeUT(
+                allowTransientEffects, state.visualFxSuppressed, evt.ut, currentUT);
             switch (evt.eventType)
             {
                 case PartEventType.Decoupled:
@@ -361,13 +366,13 @@ namespace Parsek
                 case PartEventType.EngineIgnited:
                     // Producers never emit a zero-throttle ignition (#165,
                     // PartStateSeeder.ShouldSkipZeroThrottleEngineSeed).
-                    RecordEngineEvent(tally, state, evt, evt.value, ref audioPowerTouched);
+                    RecordEngineEvent(tally, state, evt, evt.value, ref audioPowerTouched, stoppedFxFadeUT);
                     break;
                 case PartEventType.EngineShutdown:
-                    RecordEngineEvent(tally, state, evt, 0f, ref audioPowerTouched);
+                    RecordEngineEvent(tally, state, evt, 0f, ref audioPowerTouched, stoppedFxFadeUT);
                     break;
                 case PartEventType.EngineThrottle:
-                    RecordEngineEvent(tally, state, evt, evt.value, ref audioPowerTouched);
+                    RecordEngineEvent(tally, state, evt, evt.value, ref audioPowerTouched, stoppedFxFadeUT);
                     break;
                 // S2: the four deployable-family event pairs take the ANIMATED path
                 // (immediate: false). Every BASELINE caller keeps the snap overload; the
@@ -563,28 +568,28 @@ namespace Parsek
                         evt.eventType,
                         GhostPartEventSurface.RcsFx,
                         evt.partPersistentId,
-                        SetRcsEmissionWithOutcome(state, evt, evt.value));
+                        SetRcsEmissionWithOutcome(state, evt, evt.value, stoppedFxFadeUT));
                     break;
                 case PartEventType.RCSStopped:
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.RcsFx,
                         evt.partPersistentId,
-                        SetRcsEmissionWithOutcome(state, evt, 0f));
+                        SetRcsEmissionWithOutcome(state, evt, 0f, stoppedFxFadeUT));
                     break;
                 case PartEventType.RCSThrottle:
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.RcsFx,
                         evt.partPersistentId,
-                        SetRcsEmissionWithOutcome(state, evt, evt.value));
+                        SetRcsEmissionWithOutcome(state, evt, evt.value, stoppedFxFadeUT));
                     break;
                 case PartEventType.RCSNozzles:
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.RcsFx,
                         evt.partPersistentId,
-                        ApplyRcsNozzleMaskWithOutcome(state, evt));
+                        ApplyRcsNozzleMaskWithOutcome(state, evt, stoppedFxFadeUT));
                     break;
                 case PartEventType.RoboticMotionStarted:
                 case PartEventType.RoboticPositionSample:
@@ -692,13 +697,14 @@ namespace Parsek
             GhostPlaybackState state,
             PartEvent evt,
             float power,
-            ref bool audioPowerTouched)
+            ref bool audioPowerTouched,
+            double stoppedFxFadeUT)
         {
             tally.Record(
                 evt.eventType,
                 GhostPartEventSurface.EngineFx,
                 evt.partPersistentId,
-                SetEngineEmissionWithOutcome(state, evt, power));
+                SetEngineEmissionWithOutcome(state, evt, power, stoppedFxFadeUT));
 
             // The classifier mirrors SetEngineAudio's only two declining paths, so the
             // recorded outcome and the boolean below cannot disagree - it is there to

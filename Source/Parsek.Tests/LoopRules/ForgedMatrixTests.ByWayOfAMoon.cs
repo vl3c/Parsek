@@ -1,0 +1,38 @@
+using static Parsek.Tests.LoopRules.MatrixRow;
+using static Parsek.Tests.LoopRules.Off;
+using static Parsek.Tests.LoopRules.Owner;
+
+namespace Parsek.Tests.LoopRules
+{
+    public partial class ForgedMatrixTests
+    {
+        // The flights of ForgedFlights.ByWayOfAMoon.cs.
+        private static readonly MatrixRow[] ByWayOfAMoonRows =
+        {
+            Row(Situations.PlanetToPlanet, Loop, "kerbin-mun-ground-duna-orbit").Meets(),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-mun-ground-duna-orbit").Refused("MissingRouteProof"),
+            Row(Situations.PlanetToPlanet, Loop, "kerbin-direct-mun-ground-duna-orbit").Meets(),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-direct-mun-ground-duna-orbit").Refused("MissingRouteProof"),
+            Row(Situations.PlanetToPlanet, Loop, "kerbin-minmus-ground-duna-landing").Meets(),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-minmus-ground-duna-landing").Refused("MissingRouteProof"),
+            Row(Situations.PlanetToPlanet, Loop, "kerbin-minmus-orbit-duna-orbit").Gap(EdgeWaits, Wait(4641600)),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-minmus-orbit-duna-orbit").Refused("MissingRouteProof"),
+            Row(Situations.StationToPlanet, Loop, "kerbin-mun-station-duna-orbit").Meets(),
+            Row(Situations.PlanetToOwnMoon, Route, "kerbin-mun-station-duna-orbit").Meets(),
+            Row(Situations.StationToPlanet, Loop, "kerbin-minmus-station-duna-orbit").Meets(),
+            Row(Situations.PlanetToTiltedMoon, Route, "kerbin-minmus-station-duna-orbit").Meets(),
+            Row(Situations.StationToPlanet, Loop, "kerbin-minmus-orbit-station-duna-orbit").Meets(),
+            Row(Situations.PlanetToTiltedMoon, Route, "kerbin-minmus-orbit-station-duna-orbit").Meets(),
+            Row(Situations.PlanetToPlanet, Loop, "kerbin-minmus-ground-duna-station").Meets(),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-minmus-ground-duna-station").Meets(),
+            Row(Situations.PlanetToPlanet, Loop, "kerbin-minmus-base-duna-station").Meets(),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-minmus-base-duna-station").Meets(),
+            Row(Situations.FitsNoRule, Loop, "kerbin-mun-ground-duna-ground-and-back").Meets(),
+            Row(Situations.FitsNoRule, Route, "kerbin-mun-ground-duna-ground-and-back").Refused("MissingRouteProof"),
+            Row(Situations.PlanetToPlanet, Loop, "duna-ground-ike-ground-kerbin-orbit").Gap(EdgeWaits, EdgeJump(1.01)),
+            Row(Situations.PlanetToPlanet, Route, "duna-ground-ike-ground-kerbin-orbit").Refused("MissingRouteProof"),
+            Row(Situations.StationToPlanet, Loop, "kerbin-station-minmus-ground-duna-orbit").Gap(EdgeWaits, Dock(1.6e6), EdgeJump(41.6), Jump(1e9)),
+            Row(Situations.GroundToStation, Route, "kerbin-station-minmus-ground-duna-orbit").Meets(),
+        };
+    }
+}
