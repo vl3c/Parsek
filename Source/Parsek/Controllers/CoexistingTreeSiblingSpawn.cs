@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -141,8 +142,7 @@ namespace Parsek
         /// Horizontal distance a sibling spawn may stand from its recorded spawn spot and still
         /// count as "where the tree put it". Horizontal only: the landed spawn path lifts a vessel
         /// recorded below the PQS floor by a few metres (observed +2.4 m on a placed RTG), which is
-        /// not a move. A vessel's latitude/longitude also track its centre of mass, which differs
-        /// from the root placement by up to about a metre on a rover.
+        /// not a move.
         /// </summary>
         internal const double PlacementToleranceMeters = 3.0;
 
@@ -171,13 +171,23 @@ namespace Parsek
         /// aside after all; the verdict and the reason follow.</summary>
         internal const string StoodOnShipNotExemptLogLiteral = "Overlap not exempt: stood on a ship";
 
-        /// <summary>Height a noted ship may have moved and still count as unmoved: the lift a landed
-        /// spawn can get (see <see cref="PlacementToleranceMeters"/>).</summary>
-        internal const double StoodOnShipHeightToleranceMeters = 3.0;
+        /// <summary>
+        /// How far a noted ship may have moved where the spawning ship stands, and still count as
+        /// unmoved: the size of a contact, since the spawning ship goes back to its old absolute
+        /// place and a larger move puts it inside the other one or in the air. Nothing but a real
+        /// move comes near it: a landed ship's saved place is its root part's (stock
+        /// <c>Vessel.UpdatePosVel</c> reads <c>vesselTransform.position</c>, not the centre of mass,
+        /// so burnt or pumped fuel does not shift it), it is held while the ship is packed or
+        /// unloaded, and <c>ProtoVessel</c> copies the same numbers. What is left is the settling
+        /// when it comes off rails, which stock itself corrects from 0.1 m on
+        /// (<c>Vessel.CheckGroundCollision</c>).
+        /// </summary>
+        internal const double StoodOnShipSidewaysToleranceMeters = 0.3;
+        internal const double StoodOnShipHeightToleranceMeters = 0.2;
 
-        /// <summary>How far a noted ship may have turned: a rover that turned on the spot keeps its
-        /// place, not its deck.</summary>
-        internal const double StoodOnShipTurnToleranceDegrees = 3.0;
+        /// <summary>How far a noted ship may have turned, whatever that moves where the spawning ship's
+        /// root part stands: 0.2 m at 10 m from it, so its hull stays clear of the deck's too.</summary>
+        internal const double StoodOnShipTurnToleranceDegrees = 1.0;
 
         /// <summary>
         /// True when a recording's vessel stays in the world after its recorded end: a leaf whose
@@ -301,7 +311,7 @@ namespace Parsek
         internal static double SiblingDisplacementMeters(
             Recording sibling, string candidateBodyName, double candidateLat, double candidateLon, double bodyRadius)
         {
-            if (!TryGetSiblingSpawnSpot(sibling, out string bodyName, out double lat, out double lon))
+            if (!TryGetSiblingSpawnSpot(sibling, out string bodyName, out double lat, out double lon, out _))
                 return double.PositiveInfinity;
             if (string.IsNullOrEmpty(candidateBodyName)
                 || !string.Equals(bodyName, candidateBodyName, StringComparison.Ordinal))
@@ -310,15 +320,15 @@ namespace Parsek
         }
 
         private static bool TryGetSiblingSpawnSpot(
-            Recording sibling, out string bodyName, out double lat, out double lon)
+            Recording sibling, out string bodyName, out double lat, out double lon, out double alt)
         {
-            bodyName = null; lat = 0; lon = 0;
+            bodyName = null; lat = 0; lon = 0; alt = 0;
             if (sibling == null) return false;
             TrajectoryPoint? lastPt = sibling.Points != null && sibling.Points.Count > 0
                 ? (TrajectoryPoint?)sibling.Points[sibling.Points.Count - 1]
                 : null;
             VesselSpawner.SpawnCoordinateSource source = VesselSpawner.SelectSpawnCoordinates(
-                sibling, lastPt, out bodyName, out lat, out lon, out _);
+                sibling, lastPt, out bodyName, out lat, out lon, out alt);
             return source != VesselSpawner.SpawnCoordinateSource.None;
         }
 
@@ -395,7 +405,7 @@ namespace Parsek
         {
             if (spawning == null) return double.PositiveInfinity;
             if (kind == SpawningMemberKind.PlacedPart) return spawning.StartUT;
-            if (!TryGetSiblingSpawnSpot(spawning, out string body, out double lat, out double lon))
+            if (!TryGetSiblingSpawnSpot(spawning, out string body, out double lat, out double lon, out _))
                 return double.PositiveInfinity;
             return SiblingArrivalAtSpotUT(spawning, body, lat, lon, bodyRadius, PlacementToleranceMeters);
         }
@@ -460,14 +470,16 @@ namespace Parsek
         /// moved, "just like stock does when it loads a saved game". The note of the recording's end
         /// (<see cref="SurfacePosition.standingShips"/>) must name the blocker and at least one
         /// touched ship, and both (they may be the same) must stand in <paramref name="world"/>
-        /// unmoved (<see cref="WhyNotUnmoved"/>). Only at the recorded end
-        /// (<paramref name="candidateUT"/> NaN) and only for a vehicle: kerbals and placed parts have
-        /// their own rule. <paramref name="reason"/> says what failed, for the log.
+        /// unmoved (<see cref="WhyNotUnmoved"/>). Only at the recorded end: no walkback candidate
+        /// (<paramref name="candidateUT"/> NaN), and <paramref name="spawnPlace"/>, where the ship is
+        /// about to be put (null: where its recording says), within the same limits of the noted
+        /// end, so a spawn moved aside or lifted loses the exemption. Only for a vehicle: kerbals and
+        /// placed parts have their own rule. <paramref name="reason"/> says what failed, for the log.
         /// </summary>
         internal static StoodOnShipVerdict ClassifyStoodOnShip(
             Recording spawning, SpawningMemberKind spawningKind, uint blockerPid, string blockerGuid,
             IList<StandingShipView> world, IEnumerable<Recording> recordings, double bodyRadius,
-            double candidateUT, out string reason)
+            double candidateUT, out string reason, SurfacePosition? spawnPlace = null)
         {
             reason = null;
             List<StandingShipNote> notes = spawning?.TerminalPosition?.standingShips;
@@ -478,10 +490,16 @@ namespace Parsek
                 return StoodOnShipVerdict.NotApplicable;
 
             SurfacePosition end = spawning.TerminalPosition.Value;
-            if (!(SiblingDisplacementMeters(spawning, end.body, end.latitude, end.longitude, bodyRadius)
-                    <= PlacementToleranceMeters))
+            if (!spawnPlace.HasValue && TryGetSiblingSpawnSpot(
+                    spawning, out string spotBody, out double spotLat, out double spotLon, out double spotAlt))
+                spawnPlace = new SurfacePosition
+                    { body = spotBody, latitude = spotLat, longitude = spotLon, altitude = spotAlt };
+            reason = !spawnPlace.HasValue || spawnPlace.Value.body != end.body ? "no place on the same body"
+                : WhyShifted(BodyPoint(end.latitude, end.longitude, end.altitude, bodyRadius),
+                    BodyPoint(spawnPlace.Value.latitude, spawnPlace.Value.longitude, spawnPlace.Value.altitude, bodyRadius));
+            if (reason != null)
             {
-                reason = "the end place is not the spawn spot";
+                reason = "the ship is not put where its recording ended: " + reason;
                 return StoodOnShipVerdict.EndedElsewhere;
             }
 
@@ -496,7 +514,7 @@ namespace Parsek
                 reason = "the blocker did not stand there at the recording's end";
                 return StoodOnShipVerdict.BlockerNotNoted;
             }
-            reason = WhyNotUnmoved(blockerNote, blocker, bodyRadius);
+            reason = WhyNotUnmoved(blockerNote, blocker, end, bodyRadius);
             if (reason != null) return StoodOnShipVerdict.BlockerMoved;
             if (blockerNote.touching) return StoodOnShipVerdict.Exempt;
 
@@ -508,7 +526,7 @@ namespace Parsek
                 foreach (StandingShipView v in world)
                 {
                     if (!IsNotedShip(note, v, recordings)) continue;
-                    string why = WhyNotUnmoved(note, v, bodyRadius);
+                    string why = WhyNotUnmoved(note, v, end, bodyRadius);
                     if (why == null)
                     {
                         reason = null;
@@ -543,24 +561,26 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Null when the ship stands as noted, else what differs: another body, its place, its
-        /// height, its attitude, or a module between the touched parts and the root that moves
-        /// colliders (a tower's arms, a hinge, a ramp) and now reads another state or none.
+        /// Null when the ship stands as noted, else what differs: another body, its attitude, how far
+        /// its deck has moved at <paramref name="stoodAt"/> (the spawning ship's end place), or a module
+        /// between the touched parts and the root that moves colliders (a tower's arms, a hinge, a
+        /// ramp) and now reads another state or none. The move is taken there and not at the noted
+        /// ship's own root: a small turn or tilt moves the far end of a long deck by metres.
         /// </summary>
-        internal static string WhyNotUnmoved(StandingShipNote note, StandingShipView ship, double bodyRadius)
+        internal static string WhyNotUnmoved(
+            StandingShipNote note, StandingShipView ship, SurfacePosition stoodAt, double bodyRadius)
         {
             if (!string.Equals(note.body, ship.body, StringComparison.Ordinal))
                 return "on another body (" + (ship.body ?? "?") + ")";
-            double moved = SpawnCollisionDetector.SurfaceDistance(
-                note.latitude, note.longitude, ship.latitude, ship.longitude, bodyRadius);
-            if (!(moved <= PlacementToleranceMeters))
-                return string.Format(IC, "moved {0:F1}m", moved);
-            double height = ship.altitude - note.altitude;
-            if (!(Math.Abs(height) <= StoodOnShipHeightToleranceMeters))
-                return string.Format(IC, "height changed {0:F1}m", height);
             double turned = TurnDegrees(note.rotation, ship.rotation);
             if (!(turned <= StoodOnShipTurnToleranceDegrees))
                 return string.Format(IC, "turned {0:F1}deg", turned);
+            Vector3d there = BodyPoint(stoodAt.latitude, stoodAt.longitude, stoodAt.altitude, bodyRadius);
+            Vector3d fromDeck = there - BodyPoint(note.latitude, note.longitude, note.altitude, bodyRadius);
+            Vector3 onDeck = TrajectoryMath.PureRotateVector(TrajectoryMath.PureInverse(note.rotation), (Vector3)fromDeck);
+            string shifted = WhyShifted(there, BodyPoint(ship.latitude, ship.longitude, ship.altitude, bodyRadius)
+                + (Vector3d)TrajectoryMath.PureRotateVector(ship.rotation, onDeck));
+            if (shifted != null) return shifted;
             foreach (StandingPartPose pose in note.pose)
                 if (!StandingShipPose.Matches(pose, ship.readModule?.Invoke(pose)))
                     return string.Format(IC, "part {0} '{1}' {2} differs or is unreadable",
@@ -568,8 +588,29 @@ namespace Parsek
             return null;
         }
 
+        // A place in the body's own axes, the ones a surface-relative rotation is in (stock
+        // CelestialBody.GetRelSurfacePosition).
+        private static Vector3d BodyPoint(double lat, double lon, double alt, double bodyRadius)
+        {
+            double phi = lat * Math.PI / 180.0, lambda = lon * Math.PI / 180.0;
+            return (bodyRadius + alt) * new Vector3d(
+                Math.Cos(phi) * Math.Cos(lambda), Math.Sin(phi), Math.Cos(phi) * Math.Sin(lambda));
+        }
+
+        // Null when the two places are the same within the limits of a contact.
+        private static string WhyShifted(Vector3d from, Vector3d to)
+        {
+            Vector3d up = from.normalized, shift = to - from;
+            double height = Vector3d.Dot(shift, up);
+            double sideways = (shift - height * up).magnitude;
+            if (!(sideways <= StoodOnShipSidewaysToleranceMeters))
+                return string.Format(IC, "moved {0:F2}m", sideways);
+            return Math.Abs(height) <= StoodOnShipHeightToleranceMeters
+                ? null : string.Format(IC, "height changed {0:F2}m", height);
+        }
+
         // By hand: UnityEngine.Quaternion.Angle would do, but gives 0 for a zero quaternion.
-        private static double TurnDegrees(UnityEngine.Quaternion a, UnityEngine.Quaternion b)
+        private static double TurnDegrees(Quaternion a, Quaternion b)
         {
             double lengths = Math.Sqrt(
                 ((double)a.x * a.x + (double)a.y * a.y + (double)a.z * a.z + (double)a.w * a.w)
@@ -665,7 +706,7 @@ namespace Parsek
             {
                 double arrivalUT = double.NaN;
                 if (!double.IsNaN(candidateUT)
-                    && TryGetSiblingSpawnSpot(latest, out string spotBody, out double spotLat, out double spotLon))
+                    && TryGetSiblingSpawnSpot(latest, out string spotBody, out double spotLat, out double spotLon, out _))
                 {
                     arrivalUT = SiblingArrivalAtSpotUT(
                         latest, spotBody, spotLat, spotLon, bodyRadius, PlacementToleranceMeters);
@@ -712,10 +753,10 @@ namespace Parsek
         internal static bool IsExemptBlocker(
             Recording spawning, uint candidatePid, string candidateGuid, string candidateName,
             string candidateBodyName, double candidateLat, double candidateLon, double bodyRadius,
-            string site, double candidateUT = double.NaN)
+            string site, double candidateUT = double.NaN, SurfacePosition? spawnPlace = null)
         {
             return ResolveExemption(spawning, candidatePid, candidateGuid, candidateName,
-                candidateBodyName, candidateLat, candidateLon, bodyRadius, site, candidateUT)
+                candidateBodyName, candidateLat, candidateLon, bodyRadius, site, candidateUT, spawnPlace: spawnPlace)
                 != OverlapExemptionScope.None;
         }
 
@@ -729,12 +770,14 @@ namespace Parsek
         /// not spam; logs nothing for a candidate that is no committed recording's vessel. A
         /// candidate that is no vessel of the spawning recording's own tree and is not exempt gets
         /// the ship-on-ship rule (<see cref="ClassifyStoodOnShip"/>) with its own line;
-        /// <paramref name="world"/> is null outside tests, which reads the real ships.
+        /// <paramref name="world"/> is null outside tests, which reads the real ships, and
+        /// <paramref name="spawnPlace"/> is where the ship is about to be put (read by that rule only).
         /// </summary>
         internal static OverlapExemptionScope ResolveExemption(
             Recording spawning, uint candidatePid, string candidateGuid, string candidateName,
             string candidateBodyName, double candidateLat, double candidateLon, double bodyRadius,
-            string site, double candidateUT = double.NaN, IList<StandingShipView> world = null)
+            string site, double candidateUT = double.NaN, IList<StandingShipView> world = null,
+            SurfacePosition? spawnPlace = null)
         {
             if (spawning == null || string.IsNullOrEmpty(spawning.TreeId) || candidatePid == 0)
                 return OverlapExemptionScope.None;
@@ -755,7 +798,7 @@ namespace Parsek
             bool sameTree = known && string.Equals(blocker.TreeId, spawning.TreeId, StringComparison.Ordinal);
             if (!exempt && !sameTree
                 && IsStoodOnShipBlocker(spawning, spawningKind, candidatePid, candidateGuid, candidateName,
-                    bodyRadius, site, candidateUT, world))
+                    bodyRadius, site, candidateUT, world, spawnPlace))
                 return OverlapExemptionScope.StoodOnShip;
             if (!known) return OverlapExemptionScope.None;
 
@@ -819,14 +862,15 @@ namespace Parsek
 
         private static bool IsStoodOnShipBlocker(
             Recording spawning, SpawningMemberKind spawningKind, uint candidatePid, string candidateGuid,
-            string candidateName, double bodyRadius, string site, double candidateUT, IList<StandingShipView> world)
+            string candidateName, double bodyRadius, string site, double candidateUT, IList<StandingShipView> world,
+            SurfacePosition? spawnPlace)
         {
             // Before the world is read: most recordings have no note.
             List<StandingShipNote> notes = spawning.TerminalPosition?.standingShips;
             if (notes == null || notes.Count == 0 || !double.IsNaN(candidateUT)) return false;
             StoodOnShipVerdict verdict = ClassifyStoodOnShip(
                 spawning, spawningKind, candidatePid, candidateGuid, world ?? StandingShipCapture.ReadWorld(),
-                EffectiveState.ComputeERS(), bodyRadius, candidateUT, out string reason);
+                EffectiveState.ComputeERS(), bodyRadius, candidateUT, out string reason, spawnPlace);
             if (verdict == StoodOnShipVerdict.NotApplicable) return false;
             bool exempt = verdict == StoodOnShipVerdict.Exempt;
             ParsekLog.InfoRateLimited(Tag,

@@ -10,4 +10,4 @@ SB-2 and TSS-3 (two deliveries to one spot stay apart).
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| SOS-1-ship-stands-on-a-ship-again | operator by the calibration discipline (stock-minimal, `miner-rover-landed`; AUTHORED 2026-12-29, NEVER FLOWN) | The note at the end of a flight names the ship stood on; the end-of-recording spawn puts a two-part and a one-part probe back on it, within 0.3 m of the recorded place after 10 s, and the lower ship stays; a lower ship noted 10 m away, or another ship in its place, still blocks | D14 kerbin, sandbox, scene-flight |
+| SOS-1-ship-stands-on-a-ship-again | operator by the calibration discipline (stock-minimal, `miner-rover-landed`; AUTHORED 2026-12-29, NEVER FLOWN) | The note at the end of a flight names the ship stood on; the end-of-recording spawn puts a two-part and a one-part probe back on it, within 0.3 m of the recorded place after 10 s, and the lower ship stays; a lower ship noted 1 m away or 1 m lower, or another ship in its place, still blocks | D14 kerbin, sandbox, scene-flight |

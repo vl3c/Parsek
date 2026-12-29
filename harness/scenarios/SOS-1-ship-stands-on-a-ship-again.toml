@@ -14,7 +14,7 @@ id = "SOS-1-ship-stands-on-a-ship-again"
 #      tank, and only it, as touched.
 #   2. The probe is removed, as a rewind does, and its recording is committed.
 #   3. `CoexistingTreeSiblingSpawn.ResolveExemption`: the tank does not block; it does when the note
-#      places it 10 m away or names another ship.
+#      places it 1 m away or 1 m lower, or names another ship.
 #   4. `VesselSpawner.SpawnOrRecoverIfTooClose` puts the probe back. After 10 s of physics it must
 #      stand whole within 0.3 m of the recorded place, and the tank within 0.3 m of its own.
 #

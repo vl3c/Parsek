@@ -718,9 +718,8 @@ namespace Parsek.Tests
                 "the de-overlap must run after the endpoint is resolved and before the spawn position and collision check");
 
             string helper = ExtractMethodBody(eor, "private static void ApplyEndOfRecordingLandedDeOverlap(");
-            Assert.Contains("GatherExistingLandedVesselPositions(", helper);
+            Assert.Contains("DeOverlapLandedSpawn(body, rec, spawnLat, spawnLon, spawnAlt, footprint,", helper);
             Assert.Contains("includeLoadedVessels: false", helper);
-            Assert.Contains("SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(", helper);
             Assert.Contains("ReFloorNudgedSurfaceSpawnAltitude(rec, index, body,", helper);
 
             string gather = ExtractMethodBody(eor,
@@ -729,8 +728,8 @@ namespace Parsek.Tests
 
             // The Space Center spawn keeps every landed vessel, loaded ones included.
             string ksc = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "ParsekKSC.cs")));
-            Assert.Contains("VesselSpawner.GatherExistingLandedVesselPositions(", ksc);
-            Assert.DoesNotContain("includeLoadedVessels", ksc);
+            Assert.Contains("VesselSpawner.DeOverlapLandedSpawn(", ksc);
+            Assert.Contains("includeLoadedVessels: true", ksc);
         }
 
         // ---- ground below the sea-level datum (todo SPAWN-BELOW-ZERO-ALTITUDE) ----

@@ -6,7 +6,12 @@ using UnityEngine;
 
 namespace Parsek
 {
-    /// <summary>A real ship in the world now, as the ship-on-ship rule reads it.</summary>
+    /// <summary>
+    /// A real ship in the world now, as the ship-on-ship rule reads it. Its place is its root part's,
+    /// whichever it is read from: stock takes a landed Vessel's latitude, longitude and altitude from
+    /// <c>vesselTransform</c> while it is off rails and holds them otherwise, and a ProtoVessel copies
+    /// them. The note reads the same fields (<see cref="StandingShipCapture"/>).
+    /// </summary>
     internal sealed class StandingShipView
     {
         internal uint persistentId;
@@ -251,7 +256,7 @@ namespace Parsek
                 if (v == null || !v.LandedOrSplashed || GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) continue;
                 if (!v.loaded && v.protoVessel != null)
                 {
-                    AddProto(views, seen, v.protoVessel, v.mainBody);
+                    AddProto(views, seen, v.protoVessel, v.mainBody, v);
                     continue;
                 }
                 string guid = v.id.ToString("N", IC);
@@ -277,15 +282,18 @@ namespace Parsek
         }
 
         private static void AddProto(
-            List<StandingShipView> views, HashSet<string> seen, ProtoVessel pv, CelestialBody body)
+            List<StandingShipView> views, HashSet<string> seen, ProtoVessel pv, CelestialBody body, Vessel unloaded = null)
         {
             string guid = VesselLaunchIdentity.ReadLaunchGuid(pv);
             if (guid == null || body == null || !seen.Add(guid)) return;
             views.Add(new StandingShipView
             {
                 persistentId = pv.persistentId, guid = guid, body = body.name,
-                latitude = pv.latitude, longitude = pv.longitude, altitude = pv.altitude,
-                rotation = pv.rotation,
+                // The Vessel's own place first: a mod that drives unloaded rovers writes that one.
+                latitude = unloaded != null ? unloaded.latitude : pv.latitude,
+                longitude = unloaded != null ? unloaded.longitude : pv.longitude,
+                altitude = unloaded != null ? unloaded.altitude : pv.altitude,
+                rotation = unloaded != null ? unloaded.srfRelRotation : pv.rotation,
                 readModule = pose => SavedModule(pv, pose),
             });
         }

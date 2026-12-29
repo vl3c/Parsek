@@ -65,13 +65,37 @@ namespace Parsek.Tests
 
         private static StandingShipView View(
             string guid = DeckGuid, uint pid = DeckPid, double northMeters = 0, double upMeters = 0,
-            string body = "Kerbin", float yawDegrees = 0, ConfigNode module = null) => new StandingShipView
+            string body = "Kerbin", double yawDegrees = 0, double tiltDegrees = 0, ConfigNode module = null) => new StandingShipView
         {
             guid = guid, persistentId = pid, body = body,
             latitude = Lat + northMeters * DegPerMeter, longitude = Lon, altitude = Alt + upMeters,
-            rotation = new Quaternion(0, (float)Math.Sin(yawDegrees * Math.PI / 360), 0, (float)Math.Cos(yawDegrees * Math.PI / 360)),
+            rotation = tiltDegrees == 0 ? Turn(Up, yawDegrees) : Turn(Vector3d.Cross(Up, Vector3d.up).normalized, tiltDegrees),
             readModule = pose => module,
         };
+
+        // Straight up where the deck stands, in the body's axes; Vector3d.up is its north pole.
+        private static readonly Vector3d Up = new Vector3d(
+            Math.Cos(Lat * Math.PI / 180) * Math.Cos(Lon * Math.PI / 180), Math.Sin(Lat * Math.PI / 180),
+            Math.Cos(Lat * Math.PI / 180) * Math.Sin(Lon * Math.PI / 180));
+
+        private static Quaternion Turn(Vector3d axis, double degrees)
+        {
+            Vector3d v = Math.Sin(degrees * Math.PI / 360) * axis;
+            return new Quaternion((float)v.x, (float)v.y, (float)v.z, (float)Math.Cos(degrees * Math.PI / 360));
+        }
+
+        // A lander that ended so far from the root of the deck it stood on.
+        private static Recording LanderAt(double northMeters)
+        {
+            Recording lander = Lander(Note());
+            SurfacePosition end = lander.TerminalPosition.Value;
+            end.latitude += northMeters * DegPerMeter;
+            lander.TerminalPosition = end;
+            TrajectoryPoint last = lander.Points[0];
+            last.latitude = end.latitude;
+            lander.Points[0] = last;
+            return lander;
+        }
 
         private static Recording Lander(params StandingShipNote[] notes) => new Recording
         {
@@ -104,9 +128,111 @@ namespace Parsek.Tests
         public void DeckStillThere_IsExempt()
         {
             Assert.Equal(StoodOnShipVerdict.Exempt, Classify(Lander(Note()), World(View())));
-            // A settle within the tolerances is not a move.
-            Assert.Equal(StoodOnShipVerdict.Exempt,
-                Classify(Lander(Note()), World(View(northMeters: 2.5, upMeters: -2.5, yawDegrees: 2))));
+        }
+
+        [Theory]
+        [InlineData(0.28, 0, 0, true)]
+        [InlineData(-0.32, 0, 0, false)]
+        [InlineData(1, 0, 0, false)]
+        [InlineData(0, 0.18, 0, true)]
+        [InlineData(0, 0.22, 0, false)]
+        [InlineData(0, -0.18, 0, true)]
+        [InlineData(0, -0.22, 0, false)]
+        [InlineData(0, 0, 0.9, true)]
+        [InlineData(0, 0, 1.1, false)]
+        public void DeckUnderTheShip_CountsAsUnmovedOnlyWithinAContact(double north, double up, double yaw, bool exempt)
+        {
+            Assert.Equal(exempt ? StoodOnShipVerdict.Exempt : StoodOnShipVerdict.BlockerMoved,
+                Classify(Lander(Note()), World(View(northMeters: north, upMeters: up, yawDegrees: yaw))));
+            // One that only stood beside it has the same limits.
+            Assert.Equal(exempt ? StoodOnShipVerdict.Exempt : StoodOnShipVerdict.BlockerMoved, Classify(
+                Lander(Note(), Note(CrateGuid, touching: false)),
+                World(View(), View(CrateGuid, CratePid, north, up, yawDegrees: yaw)), CratePid, CrateGuid));
+        }
+
+        [Theory]
+        // 50 m from the deck's root: 0.3 degrees is 0.26 m there, 0.4 degrees 0.35 m.
+        [InlineData(50, 0.3, 0, 0, true)]
+        [InlineData(50, 0.4, 0, 0, false)]
+        // Tilted, the same is height: 0.2 degrees 0.17 m, 0.25 degrees 0.22 m, up and down.
+        [InlineData(50, 0, 0.2, 0, true)]
+        [InlineData(50, 0, 0.25, 0, false)]
+        [InlineData(50, 0, -0.25, 0, false)]
+        // Near the root the same turns move it by centimetres.
+        [InlineData(5, 0.3, 0, 0, true)]
+        [InlineData(5, 0, 0.9, 0, true)]
+        // Raised by 0.17 m: a tilt the one way evens it out there, the other way doubles it.
+        [InlineData(50, 0, 0.2, 0.17, true)]
+        [InlineData(50, 0, -0.2, 0.17, false)]
+        public void DeckTurnedOrTilted_IsMeasuredWhereTheShipStood(
+            double metersFromRoot, double yaw, double tilt, double up, bool exempt)
+        {
+            StandingShipView deck = View(upMeters: up, yawDegrees: yaw, tiltDegrees: tilt);
+            StoodOnShipVerdict verdict = CoexistingTreeSiblingSpawn.ClassifyStoodOnShip(LanderAt(metersFromRoot),
+                SpawningMemberKind.Other, DeckPid, DeckGuid, World(deck), null, Radius, double.NaN, out string reason);
+            Assert.True(exempt == (verdict == StoodOnShipVerdict.Exempt), verdict + " " + reason);
+        }
+
+        [Theory]
+        [InlineData(0.28, 0, true)]
+        [InlineData(0.32, 0, false)]
+        [InlineData(0, 0.18, true)]
+        [InlineData(0, 0.22, false)]
+        [InlineData(0, -0.22, false)]
+        [InlineData(15, 0, false)]
+        public void ShipPutElsewhere_IsNotExempt(double north, double up, bool exempt)
+        {
+            Recording lander = Lander(Note());
+            StoodOnShipVerdict expected = exempt ? StoodOnShipVerdict.Exempt : StoodOnShipVerdict.EndedElsewhere;
+            var place = new SurfacePosition
+                { body = "Kerbin", latitude = Lat + north * DegPerMeter, longitude = Lon, altitude = Alt + 3 + up };
+            Assert.Equal(expected, CoexistingTreeSiblingSpawn.ClassifyStoodOnShip(lander, SpawningMemberKind.Other,
+                DeckPid, DeckGuid, World(View()), null, Radius, double.NaN, out _, place));
+            // Read from its snapshot when nobody says where.
+            lander.VesselSnapshot = new ConfigNode("VESSEL");
+            lander.VesselSnapshot.AddValue("lat", place.latitude.ToString("R", CultureInfo.InvariantCulture));
+            lander.VesselSnapshot.AddValue("lon", place.longitude.ToString("R", CultureInfo.InvariantCulture));
+            lander.VesselSnapshot.AddValue("alt", place.altitude.ToString("R", CultureInfo.InvariantCulture));
+            Assert.Equal(expected, Classify(lander, World(View())));
+        }
+
+        // -- Another ship forces a move --------------------------------------------
+
+        [Fact]
+        public void MovedAsideByAnotherShip_KeepsClearOfTheDeckToo()
+        {
+            double Metres(double degrees) => degrees / DegPerMeter;
+            var shipBox = SpawnCollisionDetector.BuildLandedFootprint(
+                new Bounds(Vector3.zero, new Vector3(4, 4, 4)), Quaternion.identity, Lat, Lon);
+            var deckBox = SpawnCollisionDetector.BuildLandedFootprint(
+                new Bounds(Vector3.zero, new Vector3(80, 80, 80)), Quaternion.identity, Lat, Lon);
+            var deck = new List<LandedSpot> { new LandedSpot(Lat, Lon, deckBox) };
+            var crate = new LandedSpot(Lat + 12 * DegPerMeter, Lon, shipBox);
+            var none = new List<LandedSpot>();
+            var other = new List<LandedSpot> { new LandedSpot(Lat, Lon + 5 * DegPerMeter, shipBox) };
+
+            // Only ships it stood on or beside: it stays where it stood.
+            Assert.False(VesselSpawner.ResolveLandedDeOverlap(Lat, Lon, none, deck, Radius, shipBox).Nudged);
+
+            var stoodOn = new List<LandedSpot>(deck) { crate };
+            var aside = VesselSpawner.ResolveLandedDeOverlap(Lat, Lon, other, stoodOn, Radius, shipBox);
+            Assert.True(aside.Nudged);
+            Assert.False(aside.Exhausted);
+            foreach (LandedSpot s in stoodOn.Concat(other))
+            {
+                Assert.True(SpawnCollisionDetector.SurfaceDistance(aside.Latitude, aside.Longitude, s.Lat, s.Lon, Radius)
+                    >= SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters);
+                Assert.False(SpawnCollisionDetector.LandedFootprintsOverlap(shipBox, s.Footprint,
+                    Metres(s.Lon - aside.Longitude), Metres(s.Lat - aside.Latitude),
+                    SpawnCollisionDetector.LandedFootprintMarginMeters));
+            }
+            Assert.Single(other);
+
+            // The nearest place clear of the other ship alone is still on the deck.
+            var without = VesselSpawner.ResolveLandedDeOverlap(Lat, Lon, other, none, Radius, shipBox);
+            Assert.True(without.Nudged);
+            Assert.True(without.NudgeMeters < 40);
+            Assert.Equal(without.NudgedForSize, aside.NudgedForSize);
         }
 
         [Fact]
@@ -148,9 +274,9 @@ namespace Parsek.Tests
             Assert.Equal(StoodOnShipVerdict.Exempt, Classify(lander, World(View(), crate), CratePid, CrateGuid));
             Assert.Equal(StoodOnShipVerdict.TouchedShipGone, Classify(lander, World(crate), CratePid, CrateGuid));
             Assert.Equal(StoodOnShipVerdict.TouchedShipMoved,
-                Classify(lander, World(View(northMeters: 10), crate), CratePid, CrateGuid));
+                Classify(lander, World(View(northMeters: 1), crate), CratePid, CrateGuid));
             Assert.Equal(StoodOnShipVerdict.BlockerMoved,
-                Classify(lander, World(View(), View(CrateGuid, CratePid, northMeters: 10)), CratePid, CrateGuid));
+                Classify(lander, World(View(), View(CrateGuid, CratePid, northMeters: 1)), CratePid, CrateGuid));
         }
 
         [Fact]
@@ -265,7 +391,7 @@ namespace Parsek.Tests
             Assert.Equal(OverlapExemptionScope.None, Resolve(lander, World(View(northMeters: 10))));
             Assert.Contains(logLines, l => l.Contains("[INFO][SpawnCollision]")
                 && l.Contains(CoexistingTreeSiblingSpawn.StoodOnShipNotExemptLogLiteral)
-                && l.Contains("verdict=BlockerMoved") && l.Contains("reason=moved 10.0m"));
+                && l.Contains("verdict=BlockerMoved") && l.Contains("reason=moved 10.00m"));
         }
 
         [Fact]

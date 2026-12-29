@@ -28,7 +28,7 @@ namespace Parsek.InGameTests
         private const float SettleSeconds = 6f;
         private const float WatchSeconds = 10f;
         private const double StandsToleranceMeters = 0.3;
-        private const double NotedMoveMeters = 10.0;
+        private const double NotedMoveMeters = 1.0;
 
         [InGameTest(Category = "ShipOnShip", Scene = GameScenes.FLIGHT,
             Description = "A two-part probe whose flight ended on top of another ship is put back on it, where it stood")]
@@ -114,7 +114,9 @@ namespace Parsek.InGameTests
                 InGameAssert.AreEqual(OverlapExemptionScope.StoodOnShip, Ask(rec, deck), "the deck does not block");
                 rec.TerminalPosition = WithNote(end, n => n.SetValue("lat",
                     (deckLat + NotedMoveMeters / body.Radius * 180.0 / Math.PI).ToString("R", IC)));
-                InGameAssert.AreEqual(OverlapExemptionScope.None, Ask(rec, deck), "a deck noted 10 m away blocks");
+                InGameAssert.AreEqual(OverlapExemptionScope.None, Ask(rec, deck), "a deck noted 1 m away blocks");
+                rec.TerminalPosition = WithNote(end, n => n.SetValue("alt", (deckAlt - NotedMoveMeters).ToString("R", IC)));
+                InGameAssert.AreEqual(OverlapExemptionScope.None, Ask(rec, deck), "a deck noted 1 m lower blocks");
                 rec.TerminalPosition = WithNote(end, n => n.SetValue("guid", Guid.NewGuid().ToString("N")));
                 InGameAssert.AreEqual(OverlapExemptionScope.None, Ask(rec, deck), "another ship in the deck's place blocks");
                 rec.TerminalPosition = end;
