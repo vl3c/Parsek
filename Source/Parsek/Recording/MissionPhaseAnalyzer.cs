@@ -235,8 +235,8 @@ namespace Parsek
         public double Duration => EndUT - StartUT;
     }
 
-    /// <summary>The stretch a line flew docked to a partner: a dock to the next undock (or, with
-    /// none, +infinity), whatever the phases over it are.</summary>
+    /// <summary>The stretch a line flew docked to a partner: a dock to that partner's undock (or,
+    /// with none, +infinity), whatever the phases over it are.</summary>
     internal sealed class ProfileJoinedSpan
     {
         public double StartUT;

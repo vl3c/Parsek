@@ -313,7 +313,7 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
 | Ascent | `Ascent` | liftoff | atmosphere exit (atmosphere body); on an airless body the low-band exit, or the burn that reaches orbit when it ends inside the band |
 | Circularization | `Circularization` | the ascent's end with the orbit still falling | end of the burn that reaches orbit |
 | Injection | `Injection` | the ascent's end | end of the burn that leaves the SOI or makes an encounter with no parking orbit (v3 role `injection`) |
-| Orbit | `<Body> orbit` | an orbit is reached (the end of a circularization, capture or raise maneuver; after an SOI exit into a bound clear orbit: the end of the arrival maneuver, or the SOI exit itself, and only when the ship then goes around, docks after an arrival maneuver, the line ends there, or an arrival maneuver put it there and it took a further burn to leave, 4.8.3 ii) | the start of the maneuver that leaves it (4.8), or the line's end |
+| Orbit | `<Body> orbit` | an orbit is reached (the end of a circularization, capture or raise maneuver; after an SOI exit into a bound clear orbit: the end of the arrival maneuver, or the SOI exit itself, and only when the ship then goes around, docks with a partner it flew to, the line ends there, or an arrival maneuver put it there and it took a further burn to leave, 4.8.3 ii) | the start of the maneuver that leaves it (4.8), or the line's end |
 | Transfer | `Transfer to <Body>` / `Return to <launch body>` / `<Body> free return` / `Escape from <Body>` (4.8.4) | start of the departure maneuver out of an orbit (the LAST one when the orbit was raised over several revolutions, owner ruling 2026-12-03, 4.8.3) or end of an injection | the end of the capture maneuver (burn or aerocapture), a direct entry, on an airless body the braking maneuver of a straight-down arrival or else the low band, or, after an SOI exit into a bound clear orbit, the point where that orbit becomes a stay (4.8.3 ii) |
 | Flyby (sub-phase) | `<Body> flyby` | SOI entry with no capture before the SOI exit, however low the pass went (the low band and the air are part of it) | the exit from that body's SOI, moons included: a moon passed on the way is a flyby of its own INSIDE the planet's, and so is an `Atmospheric flyby` inside its body's. Its result is how low it went over its own body (`closest 10 km`; below, 4.6). A body the line never left again (it fell in, was captured, or the recording stopped) has no flyby |
 | Rendezvous | `Rendezvous with <partner>` | the first burn of the earliest maneuver the walk back from the dock reaches, never before the partner is in the SOI (section 4.5) | the dock |
@@ -660,18 +660,20 @@ same day). `Docked` is a stay like an orbit, so the rules of 4.8.3 hold for it. 
    dock in Kerbin orbit and go to the Mun read `Docked`, `Transfer to Mun`, `Mun orbit`. The undock is
    then an event of the section it happens in, and that section goes on after it.
 3. The same at every other end the flight has without the dock: a rendezvous with a third ship, a
-   descent, a liftoff, a new body.
+   descent, a landing, a liftoff, a new body, and the orbit that ships reach which docked while falling.
 4. A small orbit change of joined ships, by a tug say, stays inside `Docked`.
 5. A dock on the way (in a Transfer, an Ascent, a Descent) is an event of that leg. It opens no
    `Docked`, and the leg goes on.
 6. The hover of a section that is not `Docked` says who flew along: `Flown docked together with
-   Lander.`, or `Docked together with Lander for part of it.`
+   Lander.`, or `Docked together with Lander for part of it.` With two ships docked, the undock of one
+   leaves the other named.
 
 In analyzer terms (`MissionPhaseAnalyzer.Docks.cs`, `ApplyDockMarks`): the line's phases are read as if
 it had never docked, and each dock is laid over them. A dock in a Transfer, Injection, Ascent,
 Circularization, Deorbit, Descent, Reentry, air pass, Flight or hop lays nothing. Any other dock opens
 `Docked`, which ends at the first of the undock, the next dock, and the first phase start that is one
-of those legs, a Rendezvous or on another body. When the undock comes first, the phase flown there
+of those legs, a Rendezvous, on another body, the ground after a dock in space, or the orbit after a
+dock on a falling path. When the undock comes first, the phase flown there
 resumes (a Rendezvous as the orbit, a Prelaunch as the surface). A dock past the line's last section
 opens `Docked` as before (4.3). No recording is cut anew: the split rules do not read phases.
 
@@ -945,9 +947,12 @@ The rules, in the order they apply. (ii) is decided for a visit before (i) looks
 - (ii) Arrival by SOI change into a bound, clear orbit (an exit to the parent; today's
   `soi-into-orbit`, always a stay). Read the visit forward from the SOI change to the first of: an
   SOI change, a floor entry, a maneuver that leaves the path escaping or falling, a dock, the
-  line's end. A dock ends the stretch only when the ship flew to it: with no candidate arrival
-    maneuver (next point) and no 0.75 REVOLUTIONS before it, two ships docked on their way, and
-    the stretch is read on past that dock.
+  line's end. A dock ends the stretch, except one two ships made on their way: before it there is no
+    candidate arrival maneuver (next point), no 0.75 REVOLUTIONS and no burn that moved the
+    semi-major axis by more than 5 % (`DockApproachRelSma`: a ship that flew to its partner's orbit).
+    Such a dock is read past, unless what follows shows a stay after all: 0.75 REVOLUTIONS before the
+    arrival maneuver found later (laps flown docked count), or a burn over 5 % between the dock and
+    the next body.
   - The candidate start of the stay is the end of the first maneuver in that stretch that changes
     the semi-major axis by more than `BurnCorrectionRelSma` (elements on both sides; it leaves the
     orbit bound and clear, or the stretch would have ended at it): the arrival maneuver. With no

@@ -18,8 +18,6 @@ namespace Parsek
             {
                 ProfileAnchorInput undock = NextAnchor(st.Ctx, ProfileEventKind.Undocking, dock.UT);
                 double end = undock != null ? undock.UT : double.PositiveInfinity;
-                st.Ctx.Plan.JoinedSpans.Add(new ProfileJoinedSpan { StartUT = dock.UT, EndUT = end, Partner = dock.RefName });
-
                 Mark at = LastMarkAt(flown, dock.UT);
                 // Past the last section nothing says what was flown, so the dock opens its phase.
                 bool inTail = dock.UT > st.Ctx.PhasesEndUT + 1e-6;
@@ -53,12 +51,18 @@ namespace Parsek
             => k == ProfilePhaseKind.Orbit || k == ProfilePhaseKind.Rendezvous || k == ProfilePhaseKind.SurfaceStay
                || k == ProfilePhaseKind.Prelaunch || k == ProfilePhaseKind.Unclassified;
 
-        // Does the joined ship leave the stay it docked in at this mark? A leg, another body, or
-        // a rendezvous with a further ship; an orbit change on the same body opens no mark of its
-        // own, and the marks an orbit or the ground can still open there are the same stay.
+        // Does the joined ship leave the stay it docked in at this mark? A leg, another body, a
+        // rendezvous with a further ship, the ground for ships that docked in space, or the orbit
+        // reached by ships that docked while falling. An orbit change on the same body opens no
+        // mark of its own, and any other orbit or ground mark there is the same stay.
         private static bool LeavesDock(Mark at, Mark m)
             => !IsStay(m.Kind) || m.Kind == ProfilePhaseKind.Rendezvous
+               || (m.Kind == ProfilePhaseKind.SurfaceStay && at != null && !IsOnGround(at.Kind))
+               || (m.Kind == ProfilePhaseKind.Orbit && at != null && at.Reason == ReasonFallingNoAscent)
                || (at != null && !string.IsNullOrEmpty(at.Body) && !string.IsNullOrEmpty(m.Body) && !SameBodyStrict(at.Body, m.Body));
+
+        private static bool IsOnGround(ProfilePhaseKind k)
+            => k == ProfilePhaseKind.SurfaceStay || k == ProfilePhaseKind.Prelaunch;
 
         private static Mark LastMarkAt(List<Mark> marks, double ut)
         {
@@ -78,18 +82,12 @@ namespace Parsek
         }
 
         // A burn toward the next dock opens its Rendezvous once per dock, so one flown after an
-        // earlier dock (joined or not) opens the next one. A burn of joined ships that undock
-        // before that dock only moves them (a tug): the way to the dock starts after the undock.
+        // earlier dock (joined or not) opens the next one.
         private static void OnRendezvousBurn(GroupState st, Item b)
         {
             ProfileAnchorInput dock = NextAnchor(st.Ctx, ProfileEventKind.Docking, b.BurnEnd);
             Mark last = st.HasCurrent ? st.Marks[st.Marks.Count - 1] : null;
             if (last != null && last.Kind == ProfilePhaseKind.Rendezvous && last.Anchor == dock) return;
-            if (dock != null && IsJoinedAt(st.Ctx, b.BurnStart))
-            {
-                ProfileAnchorInput undock = NextAnchor(st.Ctx, ProfileEventKind.Undocking, b.BurnEnd);
-                if (undock != null && undock.UT <= dock.UT) return;
-            }
             var m = new Mark
             {
                 UT = b.BurnStart, Kind = ProfilePhaseKind.Rendezvous, Body = b.Body, Rule = b.BurnRule, Anchor = dock,
@@ -98,15 +96,43 @@ namespace Parsek
             else Begin(st, m.UT, m.Kind, m.Body, m.Rule, null, dock);
         }
 
-        // The last dock or undock before `ut` was a dock.
-        private static bool IsJoinedAt(Ctx ctx, double ut)
+        // Joined ships that undock before the next dock: the burn only moves them (a tug), the
+        // way to that dock starts after the undock.
+        private static bool OnlyMovesJoinedShips(Ctx ctx, Item b)
         {
-            ProfileAnchorInput last = null;
-            foreach (ProfileAnchorInput a in ctx.Line.Anchors)
-                if ((a.Kind == ProfileEventKind.Docking || a.Kind == ProfileEventKind.Undocking) && a.UT <= ut
-                    && (last == null || a.UT >= last.UT))
-                    last = a;
-            return last != null && last.Kind == ProfileEventKind.Docking;
+            ProfileAnchorInput dock = NextAnchor(ctx, ProfileEventKind.Docking, b.BurnEnd);
+            if (dock == null) return false;
+            foreach (ProfileJoinedSpan s in ctx.Plan.JoinedSpans)
+                if (s.StartUT <= b.BurnStart && s.EndUT >= b.BurnEnd && s.EndUT <= dock.UT) return true;
+            return false;
+        }
+
+        // Which ship was docked to the line's from when to when. An undock ends the span of the
+        // partner it names, so with two ships docked the one that stays is still joined; a name
+        // no docked ship has (a rename while docked) ends the last one's.
+        private static void ReadJoinedSpans(Ctx ctx)
+        {
+            var open = new List<ProfileJoinedSpan>();
+            List<ProfileAnchorInput> undocks = AnchorsOf(ctx, ProfileEventKind.Undocking);
+            int u = 0;
+            foreach (ProfileAnchorInput dock in AnchorsOf(ctx, ProfileEventKind.Docking))
+            {
+                for (; u < undocks.Count && undocks[u].UT < dock.UT; u++) CloseSpan(open, undocks[u]);
+                var span = new ProfileJoinedSpan { StartUT = dock.UT, EndUT = double.PositiveInfinity, Partner = dock.RefName };
+                open.Add(span);
+                ctx.Plan.JoinedSpans.Add(span);
+            }
+            for (; u < undocks.Count; u++) CloseSpan(open, undocks[u]);
+        }
+
+        private static void CloseSpan(List<ProfileJoinedSpan> open, ProfileAnchorInput undock)
+        {
+            if (open.Count == 0) return;
+            int i = string.IsNullOrEmpty(undock.RefName) ? -1
+                : open.FindLastIndex(s => string.Equals(s.Partner, undock.RefName, StringComparison.Ordinal));
+            if (i < 0) i = open.Count - 1;
+            open[i].EndUT = undock.UT;
+            open.RemoveAt(i);
         }
     }
 }

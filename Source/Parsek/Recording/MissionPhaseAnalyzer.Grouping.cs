@@ -65,6 +65,7 @@ namespace Parsek
         private static void GroupPhases(Ctx ctx)
         {
             var st = new GroupState { Ctx = ctx };
+            ReadJoinedSpans(ctx);
             for (int k = 0; k < ctx.Items.Count; k++)
             {
                 switch (ctx.Items[k].Type)
@@ -434,6 +435,7 @@ namespace Parsek
                     break;
                 case ProfileBurnKind.Phasing:
                 case ProfileBurnKind.Approach:
+                    if (OnlyMovesJoinedShips(st.Ctx, b)) goto default;
                     if (first) OnRendezvousBurn(st, b);
                     break;
                 default:

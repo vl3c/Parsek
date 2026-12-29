@@ -14,6 +14,11 @@ namespace Parsek
         /// <summary>A coast WENT AROUND when it alone counts this many revolutions.</summary>
         internal const double WentAroundRevolutions = 0.75;
 
+        /// <summary>A burn that moves the semi-major axis by more than this before a dock flew the
+        /// ship to its partner's orbit. Under it is a correction or the last approach of two ships
+        /// already on one path: round the Sun 5 % is about 200 m/s.</summary>
+        internal const double DockApproachRelSma = 0.05;
+
         /// <summary>A coast reaches the parent's SOI when its apoapsis radius is at least this
         /// fraction of the SOI radius (or it is escaping).</summary>
         internal const double ExitReachSoiFraction = 0.9;
@@ -50,6 +55,9 @@ namespace Parsek
             public Maneuver Candidate;
             public double CandidateUT;
             public Maneuver EndManeuver;
+            public StretchEnd End;
+            // Laps flown from the stretch's start to a candidate found in it.
+            public double RevsBeforeCandidate;
         }
 
         // ------------------------------------------------------------------ visits
@@ -311,8 +319,8 @@ namespace Parsek
         // maneuver that leaves the path falling or escaping, a dock, the line's end. The
         // candidate is the first maneuver in it that changes the semi-major axis by more than
         // BurnCorrectionRelSma, else the stretch's own start (startManeuver on a re-read). A dock
-        // is a stay the ship flew to: with no such maneuver before it and no lap flown, two ships
-        // on one transfer docked on their way, and the stretch is read on past that dock.
+        // is a stay the ship flew to, except one made on the way (DockedOnTheWay): the stretch is
+        // read on past that dock.
         private static StretchRead ReadStretch(Ctx ctx, Visit v, int start, double startUT, Maneuver startManeuver,
             double docksAfterUT = double.NegativeInfinity)
         {
@@ -340,6 +348,7 @@ namespace Parsek
                 {
                     cand = m;
                     revsFromCand = 0;
+                    r.RevsBeforeCandidate = revsFromStart;
                 }
                 i = m.Last;
             }
@@ -349,12 +358,35 @@ namespace Parsek
             Maneuver arrival = cand ?? startManeuver;
             double revsCounted = cand != null ? revsFromCand : revsFromStart;
             if (end == StretchEnd.Dock && arrival == null && revsCounted < WentAroundRevolutions)
-                return ReadStretch(ctx, v, start, startUT, startManeuver, dock);
+            {
+                StretchRead on = ReadStretch(ctx, v, start, startUT, null, dock);
+                if (DockedOnTheWay(ctx, v, start, dock, on)) return on;
+            }
+            r.End = end;
             r.Candidate = arrival;
             r.CandidateUT = arrival != null ? ctx.Items[arrival.Last].BurnEnd : startUT;
             r.Real = revsCounted >= WentAroundRevolutions || end == StretchEnd.Dock || end == StretchEnd.LineEnd
                      || (arrival != null && end == StretchEnd.Maneuver);
             return r;
+        }
+
+        // Two ships on one path that docked before either arrived, or a ship that flew to its
+        // partner? `on` is the stretch read without the dock. Laps flown before the arrival it
+        // finds (docked ones count) are a stay. So is a dock the ship changed its orbit for by
+        // more than DockApproachRelSma, more than a correction or the last approach needs. And
+        // the path to another body must be the one flown at the dock, no such change after it.
+        private static bool DockedOnTheWay(Ctx ctx, Visit v, int start, double dock, StretchRead on)
+        {
+            if (on.Candidate != null && on.RevsBeforeCandidate >= WentAroundRevolutions) return false;
+            double until = on.End == StretchEnd.SoiChange ? double.PositiveInfinity : dock;
+            for (int i = start; i <= v.Last && ctx.Items[i].Start < until - 1e-6; i++)
+            {
+                if (ctx.Items[i].Type != ItemType.Burn) continue;
+                Maneuver m = ctx.Items[i].Maneuver;
+                if (ChangesSemiMajorAxis(m, DockApproachRelSma)) return false;
+                i = m.Last;
+            }
+            return true;
         }
 
         private static bool LeavesFallingOrEscaping(ProfileOrbit after)
@@ -363,26 +395,27 @@ namespace Parsek
         // An orbit on both sides and a semi-major axis change over BurnCorrectionRelSma. A
         // measured side holds it only with each measured semi-major axis moved 1 % either way;
         // inside the margin it reads as an unknown orbit does (no change).
-        private static bool ChangesSemiMajorAxis(Maneuver m)
+        private static bool ChangesSemiMajorAxis(Maneuver m, double relative = RecordingOptimizer.BurnCorrectionRelSma)
         {
             if (!m.Before.HasShape || !m.After.HasShape) return false;
             bool m0 = !m.Before.HasElements, m1 = !m.After.HasElements;
             double a0 = m0 ? m.Before.Measured.SemiMajorAxis : m.Before.Elements.semiMajorAxis;
             double a1 = m1 ? m.After.Measured.SemiMajorAxis : m.After.Elements.semiMajorAxis;
-            return SmaChangeBeyondCorrection(a0, m0, a1, m1);
+            return SmaChangeBeyondCorrection(a0, m0, a1, m1, relative);
         }
 
         /// <summary>The semi-major axis test of <c>ChangesSemiMajorAxis</c>; a measured value
         /// (<paramref name="m0"/> / <paramref name="m1"/>) is moved 1 % either way and the change
         /// must hold at every corner.</summary>
-        internal static bool SmaChangeBeyondCorrection(double a0, bool m0, double a1, bool m1)
+        internal static bool SmaChangeBeyondCorrection(double a0, bool m0, double a1, bool m1,
+            double relative = RecordingOptimizer.BurnCorrectionRelSma)
         {
             if (double.IsNaN(a0) || double.IsNaN(a1)) return false;
             if (Math.Sign(a0) != Math.Sign(a1)) return true;
             if (!m0 && !m1)
-                return Math.Abs(a1 - a0) / Math.Max(1.0, Math.Abs(a0)) > RecordingOptimizer.BurnCorrectionRelSma;
+                return Math.Abs(a1 - a0) / Math.Max(1.0, Math.Abs(a0)) > relative;
             return MeasuredOrbit.TryRelativeChangeBounds(a0, m0, a1, m1, out double low, out _)
-                   && low > RecordingOptimizer.BurnCorrectionRelSma;
+                   && low > relative;
         }
 
         private static double FirstDockIn(Ctx ctx, double fromUT, double toUT)

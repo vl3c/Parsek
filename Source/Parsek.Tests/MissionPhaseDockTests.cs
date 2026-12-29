@@ -219,6 +219,95 @@ namespace Parsek.Tests
             Reads("Orbit,Transfer,Orbit,Docked,Orbit", plan);
         }
 
+        // catches: a station the ship did fly to round the Sun, by a burn no bigger than a large
+        // correction, taken for a dock on the way, with its Rendezvous and Docked lost.
+        [Fact]
+        public void StationInSolarOrbit_ThenOnward_IsAStay()
+        {
+            ProfilePiece p = Fire(new ProfilePiece("station").Cp(0, 2000, "Kerbin", LkoSma, LkoEcc), 2000, 60)
+                .Cp(2060, 90000, "Kerbin", -4000000, 1.17)
+                .Cp(90000, 1000000, "Sun", 15000000000, 0.1);
+            p = Fire(p, 1000000, 60, "Sun").Cp(1000060, 3500000, "Sun", 13800000000, 0.02);
+            p = Fire(p, 3500000, 60, "Sun").Cp(3500060, 6500000, "Sun", 17200000000, 0.21)
+                .Cp(6500000, 6550000, "Duna", -900000, 1.5);
+            p = Fire(p, 6550000, 20, "Duna").Cp(6550020, 6590000, "Duna", 700000, 0.02)
+                .Ends(TerminalState.Orbiting, "Duna", 700000, 0.02, 6590000);
+            PhasePlan plan = Analyze(p, Dock(1500000), Undock(2500000));
+            Reads("Orbit,Transfer,Orbit,Rendezvous,Docked,Orbit,Transfer,Orbit", plan);
+            Assert.Equal(1500000, plan.Phases[4].StartUT, 6);
+            Assert.Equal(2500000, plan.Phases[4].EndUT, 6);
+        }
+
+        // catches: three laps flown docked round Kerbin read as the way back from the Mun, because a
+        // later burn restarted the count of laps.
+        [Fact]
+        public void LapsFlownDocked_AreAStay()
+        {
+            ProfilePiece p = new ProfilePiece("laps").Cp(0, 3000, "Mun", -500000, 1.7).Cp(3000, 20000, "Kerbin", 6000000, 0.8);
+            p = Fire(p, 20000, 10).Cp(20010, 170000, "Kerbin", 6010000, 0.8);
+            p = Fire(p, 170000, 20).Cp(170020, 300000, "Kerbin", 4000000, 0.7)
+                .Ends(TerminalState.Orbiting, "Kerbin", 4000000, 0.7, 300000);
+            Reads("Transfer,Orbit,Docked,Orbit", Analyze(p, Dock(18000), Undock(160000)));
+        }
+
+        // catches: a pair that docks on the way back from the Mun and then brakes into Kerbin orbit
+        // read as staying from the moment it left the Mun.
+        [Fact]
+        public void DockOnTheWayHome_ThenCapture_IsAnEventOfTheTransfer()
+        {
+            ProfilePiece p = new ProfilePiece("home").Cp(0, 3000, "Mun", -500000, 1.7).Cp(3000, 20000, "Kerbin", 6000000, 0.88);
+            p = Fire(p, 20000, 20).Cp(20020, 60000, "Kerbin", 800000, 0.05)
+                .Ends(TerminalState.Orbiting, "Kerbin", 800000, 0.05, 60000);
+            Reads("Transfer,Orbit", Analyze(p, Dock(10000)));
+        }
+
+        // catches: the orbit a tug's push reaches from an unknown one left "In space" after the undock.
+        [Fact]
+        public void PushFromAnUnknownOrbit_StillReachesTheOrbit()
+        {
+            ProfilePiece p = Fire(new ProfilePiece("unknown").Sec(SegmentEnvironment.ExoBallistic, 0, 40), 40, 10)
+                .Cp(50, 5000, "Kerbin", LkoSma, LkoEcc);
+            p = Fire(p, 5000, 10).Cp(5010, 9000, "Kerbin", 720000, 0.01)
+                .Ends(TerminalState.Orbiting, "Kerbin", 720000, 0.01, 9000);
+            PhasePlan plan = Analyze(p, Dock(20), Undock(2000), Dock(4000, "B"));
+            Reads("Unclassified,Docked,Orbit,Docked", plan);
+        }
+
+        // catches: joined ships on the ground still "Docked", with no descent read before it.
+        [Fact]
+        public void DockedInSpace_OnTheGround_DockedEndsAtTheLanding()
+        {
+            ProfilePiece p = new ProfilePiece("ground").Cp(0, 2000, "Mun", 250000, 0.02)
+                .Sec(SegmentEnvironment.SurfaceStationary, 2000, 5000, "Mun", 100, 100)
+                .Ends(TerminalState.Landed, "Mun");
+            PhasePlan plan = Analyze(p, Dock(500));
+            Assert.Equal("Docked,SurfaceStay", string.Join(",", plan.Phases.Skip(1).Select(x => x.Kind.ToString())));
+            Assert.Equal(2000, plan.Phases[1].EndUT, 6);
+        }
+
+        // catches: ships that dock while still falling and reach orbit together "Docked" across it.
+        [Fact]
+        public void DockedWhileFalling_DockedEndsWhereTheOrbitIsReached()
+        {
+            ProfilePiece p = Fire(new ProfilePiece("falling").Cp(0, 300, "Kerbin", 500000, 0.4), 300, 20)
+                .Cp(320, 5000, "Kerbin", LkoSma, LkoEcc)
+                .Ends(TerminalState.Orbiting, "Kerbin", LkoSma, LkoEcc, 5000);
+            Reads("Unclassified,Docked,Orbit", Analyze(p, Dock(100), Undock(4000)));
+        }
+
+        // catches: a tug that leaves ending the hover's word on the ship still docked, whichever of
+        // the two undocks; a name the undock does not share with any dock ends the last one's.
+        [Theory]
+        [InlineData("B", "Flown docked together with A.")]
+        [InlineData("A", "Flown docked together with B.")]
+        [InlineData("Renamed", "Flown docked together with A.")]
+        public void Hover_NamesTheShipThatStayed(string left, string said)
+        {
+            PhasePlan plan = Analyze(ToTheMun(), Dock(500, "A"), Dock(800, "B"), Undock(1200, left));
+            ProfilePhase transfer = plan.Phases.Single(p => p.Kind == ProfilePhaseKind.Transfer);
+            Assert.Equal(said, MissionProfileBuilder.JoinedSentence(plan, transfer));
+        }
+
         // catches: a hover that does not say two ships fly together, or says it where they do not.
         [Fact]
         public void Hovers_SayThatTwoShipsFlyTogether()
