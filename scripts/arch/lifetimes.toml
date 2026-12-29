@@ -1455,6 +1455,16 @@ default = "scoped"
 reason = "opened around one debug-menu contract Complete() by ContractDebugCompletePatch, closed by its Finalizer"
 
 [[type]]
+name = "Parsek.ModCrewScope"
+default = "scoped"
+reason = "todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES: opened by a Harmony prefix on a crew mod's method and closed by its Finalizer; the outermost close files the kerbals made and clears everything, so between those methods the depth is 0 and nothing is held"
+
+[[type]]
+name = "Parsek.Patches.CrewModScopePatch"
+default = "process"
+reason = "Moves: which of the crew mod's methods move a kerbal, filled once when Harmony applies the patch"
+
+[[type]]
 name = "Parsek.ModMoneyScope"
 default = "scoped"
 reason = "opened around one ResearchBodies, Kerbal Konstructs or Strategia method that pays or charges, closed by the patch's Finalizer"
