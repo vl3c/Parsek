@@ -350,6 +350,23 @@ class GhostCompareTests(unittest.TestCase):
         self.run_.s += late
         self.only("drawn when nothing of it may be", STAGE)
 
+    def held(self, watched=SHIP):
+        """The watch holds the ship where it ended for 2.5 s, as lane FFL-148 showed it: the launch it is on reads -2 then."""
+        last = self.run_.ghosts(2, SHIP)[-1]
+        for f in self.run_.frames(60, 62.6):
+            f.update(far="Following", watch=watched, wc=-2)
+            self.run_.s.append(dict(last, n=f["n"], ut=f["ut"], rut=T0 + 60))
+        return self.run_.compare()
+
+    def test_a_ship_the_watch_holds_at_its_end_is_a_note(self):
+        clean, report = self.run_.compare(), self.held()
+        self.assertEqual(clean["verdict"], report["verdict"])
+        self.assertEqual(clean["whole"], report["whole"])
+        self.assertIn("held at its end while it is watched", [a["what"] for a in self.ship(report)["said"]])
+
+    def test_a_ship_the_watch_does_not_hold_may_not_be_drawn_after_its_end(self):
+        self.assertEqual(gc.FAULT, self.ship(self.held(POD))["verdict"])
+
     def early(self, fl, off):
         """The ship is drawn in the 3 s before the first recorded moment, ``off`` metres from its start."""
         of = {r["n"]: r["fl"] for r in self.run_.e if r.get("k") == "at"}
