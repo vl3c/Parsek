@@ -101,7 +101,7 @@ namespace Parsek.Tests
             "entry", "reset-dialog", "settings", "save-format", "hooks", "load-classify",
             "save-scoped-reset", "crew-groups", "refly-state-load", "stock-pool-reference-load",
             "ledger-held-window-load", "rewind-vessel-holds-load", "playback-replay-scope-load",
-            "removed-replay-flags-load", "rescue-accept-deferrals-load",
+            "removed-replay-flags-load", "away-drives-load", "rescue-accept-deferrals-load",
             "rewind-point-carry-over", "rewind-staged-lists-carry-over",
             "in-session-staged-handoff", "pre-parsek-backup", "game-state-recorder",
             "initial-baseline", "timeline-break", "rewind", "vessel-names-apply",

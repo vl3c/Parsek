@@ -23,6 +23,9 @@ namespace Parsek
         /// <summary>Transforms the module moves by code to a target it keeps, no clip
         /// (<see cref="ModPartModuleRow.poses"/>): ModulePoseSet.</summary>
         Pose,
+        /// <summary>A lamp beside the part's stock one, or of a mod's own kind: LightOn / LightOff with the
+        /// lamp's number (<see cref="ModPartLamps"/>).</summary>
+        Lamp,
     }
 
     /// <summary>One reading of a row's state.</summary>
@@ -180,6 +183,11 @@ namespace Parsek
         internal bool builtPanels;
         /// <summary>Light rows with lamps of their own instead of one lit transform.</summary>
         internal ModLampRow[] lamps;
+        /// <summary>Lamp rows: the only part, by runtime name, whose modules of this name are lamps. Null
+        /// for every part.</summary>
+        internal string lampPartName;
+
+        internal bool IsLampOf(string partName) => lampPartName == null || lampPartName == partName;
 
         internal float StowedTime => deployedTime >= 0.5f ? 0f : 1f;
 
@@ -392,16 +400,27 @@ namespace Parsek
         /// <summary>The engine shroud and nozzle extension module of Nertea's mods and Bluedog.</summary>
         internal const string DeployableEngineModuleName = "ModuleDeployableEngine";
         internal const string AdjustableFairingModuleName = "ModuleSimpleAdjustableFairing";
+        /// <summary>KerBalloons' balloon. Its names stand here, not on KerBalloonModule: the table must stay
+        /// free of a reference to what reads it (the dependency knot gate).</summary>
+        internal const string KerBalloonModuleName = "ModuleKerBalloon";
+        internal const string KerBalloonInflatedField = "isInflated";
+        internal const string KerBalloonTransformField = "CFGballoonObject";
         internal const string FirespitterEngineModuleName = "FSengine";
         internal const string FirespitterRotorModuleName = "FSengineBladed";
         internal const string FirespitterWingModuleName = "FSwing";
         internal const string FirespitterAirBrakeModuleName = "FSairBrake";
         internal const string FirespitterTiltModuleName = "FSVTOLrotator";
+        internal const string StarshipFlapModuleName = "ModuleSEPControlSurface";
+        internal const string StarshipTowerModuleName = "ModuleSLEAnimate";
         /// <summary>The frame rate <c>FSwing</c>'s steps per frame are replayed at.</summary>
         internal const float WingFramesPerSecond = 60f;
         internal const string FerramSurfaceModuleName = "FARControllableSurface";
         internal const string ScanSatModuleName = "SCANsat";
         internal const string WindTurbineModuleName = "ModulePETTurbine";
+        /// <summary>Aviation Lights' lamp, which flashes by a pattern of its own.</summary>
+        internal const string NavLightModuleName = "ModuleNavLight";
+        /// <summary>One of the four lamps of Surface Mounted Lights' 4-way lamp, a ModuleLight.</summary>
+        internal const string MultiPointLightModuleName = "ModuleMultiPointSurfaceLight";
         /// <summary>Flexible Docking's tube, a subclass of stock's <c>ModuleDockingNode</c>.</summary>
         internal const string FlexoTubeModuleName = "FlexoTube";
 
@@ -739,6 +758,83 @@ namespace Parsek
                     },
                 },
             },
+            // Starship Expansion Project's flaps and Starship Launch Expansion's tower arms.
+            new ModPartModuleRow
+            {
+                moduleName = StarshipFlapModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.TurnInParent, targetField = "deployAngle", onlyWhileFlag = "deploy",
+                        transformField = "transformName", rangeField = "ctrlSurfaceRange",
+                        steerField = "controlAuthority", rateField = "actuatorSpeed", spacingSeconds = 0.25,
+                    },
+                },
+            },
+            new ModPartModuleRow
+            {
+                moduleName = StarshipTowerModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.LimitClip, targetField = "ExtensionLimit", transformField = "AnimationName",
+                        fullField = "MaxExtension", fullSpeedField = "AnimationMaxVelocity",
+                        unitsFlag = "ConvertUnits", rateField = "AnimationSpeed", spacingSeconds = 0.25,
+                    },
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.ClipSpeed, targetField = "ExtensionSpeed",
+                        transformField = "AnimationName", spacingSeconds = 0.25,
+                    },
+                },
+            },
+            // Kerbetrotter's switches (Feline Utility Rovers 1.3.6): set in the editor, and in flight by an
+            // engineer beside the part.
+            ChoiceRow(KerbetrotterMeshToggle, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "transformsVisible", transformField = "transformNames",
+                oneGroup = true,
+            }),
+            ChoiceRow(KerbetrotterMeshSwitch, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "numModel", transformField = "transforms",
+            }),
+            ChoiceRow(KerbetrotterMultiLight, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "numModel", transformField = "transforms",
+            }),
+            ChoiceRow(KerbetrotterResourceSwitch, new ModPoseRow
+            {
+                kind = ModPoseKind.Label, targetField = "selectedSetupID", transformField = "resourceConfiguration",
+                groupField = "setupGroup",
+            }),
+            ChoiceRow(KerbetrotterDockingHeight, new ModPoseRow
+            {
+                kind = ModPoseKind.Clip, targetField = "dockPosition", transformField = "animationName",
+                foldedField = "defaultposition", rateField = "animSpeed",
+            }),
+            // Aviation Lights: off, or one of four modes, which the ghost plays (GhostModLamps).
+            new ModPartModuleRow
+            {
+                moduleName = NavLightModuleName, family = ModPartStateFamily.Lamp,
+                stateField = "navLightSwitch", numericState = true,
+            },
+            // Surface Mounted Lights' 4-way lamp: four of these, each switched alone.
+            new ModPartModuleRow
+            {
+                moduleName = MultiPointLightModuleName, family = ModPartStateFamily.Lamp, stateField = "isOn",
+            },
+            // Kerbetrotter's headlights and bay lamps, a ModuleColorChanger that lights Unity lights too.
+            new ModPartModuleRow
+            {
+                moduleName = KerbetrotterLight, family = ModPartStateFamily.Lamp, stateField = "animState",
+            },
+            // The rover's airlock switches its windows and its tail lamps with one stock module each.
+            new ModPartModuleRow
+            {
+                moduleName = ColorChangerModuleName, family = ModPartStateFamily.Lamp, stateField = "animState",
+                lampPartName = "Lynx.RearAirlock",
+            },
             // Ferram Aerospace Research's control surface, which its configs put in the place of
             // most parts' ModuleControlSurface. The target is a flap's step or a spoiler's brake angle with the side of
             // the ship worked in; it is a property the module does not save. The transform turns by
@@ -777,6 +873,18 @@ namespace Parsek
                     FlexoTubeAxis("targetXRotFrame", "lastXRotFrame", "RotateXAxis", partner: 2),
                 },
             },
+            // KerBalloons. Its size and its tilt follow the air and the ground below, so the state is all.
+            new ModPartModuleRow
+            {
+                moduleName = KerBalloonModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Balloon, targetField = KerBalloonInflatedField,
+                        transformField = KerBalloonTransformField,
+                    },
+                },
+            },
         };
 
         private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];
@@ -805,6 +913,18 @@ namespace Parsek
                 { "Benjee10.MMSEV.baseTurbineHelicalSmall", Rotor(400f) },
                 { "Benjee10.MMSEV.baseTurbineHelicalTiny", Rotor(600f) },
             };
+
+        internal const string KerbetrotterMeshToggle = "ModuleKerbetrotterMeshToggle";
+        internal const string KerbetrotterMeshSwitch = "ModuleKerbetrotterMeshSwitch";
+        internal const string KerbetrotterMultiLight = "ModuleKerbetrotterMultiLight";
+        internal const string KerbetrotterLight = "ModuleKerbetrotterLight";
+        internal const string ColorChangerModuleName = "ModuleColorChanger";
+        internal const string KerbetrotterResourceSwitch = "ModuleKerbetrotterResourceSwitch";
+        internal const string KerbetrotterDockingHeight = "ModuleKerbetrotterDockingAdjustment";
+        /// <summary>Moves a label's texture to the place of the chosen contents (<see cref="ModPoseKind.Label"/>).</summary>
+        internal const string KerbetrotterTextureShift = "ModuleKerbetrotterTextureShift";
+        /// <summary>Turns a hover engine's rotors or a boat's propeller with the engine's power.</summary>
+        internal const string KerbetrotterRotor = "ModuleKerbetrotterEngineAnimation";
 
         // Near Future Aeronautics and Launch Vehicles.
         internal const string MultiStateEngineModuleName = "ModuleMultiStateEngine";
@@ -872,6 +992,9 @@ namespace Parsek
         {
             new ModSpinBodyRow { transformName = "pivot", degreesPerSecond = rate, acceleration = rate * 0.7f },
         };
+
+        private static ModPartModuleRow ChoiceRow(string moduleName, ModPoseRow pose)
+            => new ModPartModuleRow { moduleName = moduleName, family = ModPartStateFamily.Pose, poses = new[] { pose } };
 
         private static ModPartModuleRow UniversalStorageScienceRow(string moduleName, ModClipRow[] clips)
             => new ModPartModuleRow
@@ -1062,11 +1185,13 @@ namespace Parsek
             return index;
         }
 
-        /// <summary>Whether the table covers the module; false for every stock module.</summary>
+        /// <summary>Whether the table covers the module; false for every stock module. A row for one part
+        /// alone (<see cref="ModPartModuleRow.lampPartName"/>) does not count, so no pod is looked at for
+        /// it: that part carries another covered module.</summary>
         internal static bool Covers(string moduleName)
-            => !string.IsNullOrEmpty(moduleName) && ByName.ContainsKey(moduleName);
+            => Array.Exists(RowsOf(moduleName), r => r.lampPartName == null);
 
-        /// <summary>The rows of a module name, one per family; empty for every stock module.</summary>
+        /// <summary>The rows of a module name, one per family.</summary>
         internal static ModPartModuleRow[] RowsOf(string moduleName)
             => !string.IsNullOrEmpty(moduleName) && ByName.TryGetValue(moduleName, out ModPartModuleRow[] rows)
                 ? rows : NoRows;
@@ -1093,12 +1218,15 @@ namespace Parsek
                         row.poses[i].leftFlag, row.poses[i].leftKnownFlag, row.poses[i].leftGate,
                         row.poses[i].leftTransformField, row.poses[i].leftFromField, row.poses[i].leftToField,
                         row.poses[i].rateField, row.poses[i].automaticFlag, row.poses[i].offFlag,
+                        row.poses[i].rangeField, row.poses[i].steerField,
+                        row.poses[i].fullField, row.poses[i].fullSpeedField, row.poses[i].unitsFlag,
                         row.poses[i].liveField, row.poses[i].onlyWhileFlag, row.poses[i].busyFlag,
                         row.poses[i].savedStateField,
                         row.poses[i].shareField, row.poses[i].reachField, row.poses[i].reachSecondsField,
                         row.poses[i].otherReachFlag, row.poses[i].otherReachSecondsField, row.poses[i].steerRangeField,
                         row.poses[i].steerPitchField, row.poses[i].steerYawField, row.poses[i].steerRollField,
-                        row.poses[i].unsetFlag, row.poses[i].unsetGate);
+                        row.poses[i].unsetFlag, row.poses[i].unsetGate,
+                        row.poses[i].groupField, row.poses[i].foldedField);
             }
             if (TryGetEngineClipRow(moduleName, out ModEngineClipRow engine)) AddMembers(members, engine.clipField);
             return members;
@@ -1109,6 +1237,19 @@ namespace Parsek
             foreach (string name in names)
                 if (!string.IsNullOrEmpty(name) && !members.Contains(name)) members.Add(name);
         }
+
+        internal const string StockLightModuleName = "ModuleLight";
+        /// <summary>What Surface Mounted Lights makes of every stock lamp, and its own two single lamps: a
+        /// ModuleLight with the same saved state, so lamp 0.</summary>
+        internal const string EvaLightModuleName = "ModuleLightEva";
+
+        /// <summary>Whether the snapshot reader reads this ModuleLight's saved state as the part's lamp 0.</summary>
+        internal static bool IsSavedLight(string moduleName)
+            => moduleName == StockLightModuleName || moduleName == EvaLightModuleName;
+
+        /// <summary>Whether a LightOn / LightOff names a lamp switched by number (<see cref="ModPartLamps"/>),
+        /// not the part's stock lamp.</summary>
+        internal static bool IsNumberedLamp(int eventModuleIndex) => eventModuleIndex > 0;
 
         internal static bool TryGetRow(string moduleName, ModPartStateFamily family, out ModPartModuleRow row)
         {
@@ -1140,7 +1281,7 @@ namespace Parsek
         /// The row of <paramref name="family"/> that applies to module <paramref name="moduleIndex"/> of
         /// a part, given the part's module names. Pure half of the one-owner rules the recorders, the snapshot
         /// reader and the ghost builder share: a family is a stock module's where the part has one.
-        /// Every deploy and pose module owns its row, since each has its own pose on the ghost; of the
+        /// Every deploy, pose and lamp module owns its row, since each has its own state on the ghost; of the
         /// other families only the first does, because a part's ghost has one shroud state, one
         /// lamp, one glow and one spin. Several DMagic modules (<see cref="SharesDeployClip"/>) that
         /// play the same clip have one owner, the first, which answers for the others
@@ -1169,13 +1310,15 @@ namespace Parsek
                     if (moduleNames.Contains("ModuleJettison")) return false;
                     break;
                 case ModPartStateFamily.Light:
-                    if (moduleNames.Contains("ModuleLight") || moduleNames.Contains("ModuleColorChanger")) return false;
+                    if (moduleNames.Contains(StockLightModuleName) || moduleNames.Contains(EvaLightModuleName)
+                        || moduleNames.Contains("ModuleColorChanger")) return false;
                     break;
                 case ModPartStateFamily.HeatGlow:
                     if (moduleNames.Contains("ModuleAnimateHeat")) return false;
                     break;
             }
-            bool onePerPart = family != ModPartStateFamily.Deploy && family != ModPartStateFamily.Pose;
+            bool onePerPart = family != ModPartStateFamily.Deploy && family != ModPartStateFamily.Pose
+                && family != ModPartStateFamily.Lamp;
             for (int i = 0; onePerPart && i < moduleIndex; i++)
                 if (TryGetRow(moduleNames[i], family, out _)) return false;
             row = found;
@@ -1257,6 +1400,16 @@ namespace Parsek
         /// <summary>Resolves and reads in one step; null when the member is missing.</summary>
         internal static string ReadText(object instance, string name)
             => Resolve(instance, name)?.ReadText(instance);
+
+        /// <summary>A two-number config field, unrounded; false when it is missing or no such field.</summary>
+        internal static bool TryReadRange(object instance, string name, out UnityEngine.Vector2 value)
+        {
+            value = default(UnityEngine.Vector2);
+            ModPartMember member = Resolve(instance, name);
+            if (member?.field == null || !(member.field.GetValue(instance) is UnityEngine.Vector2 read)) return false;
+            value = read;
+            return true;
+        }
 
         /// <summary>A vector config field, unrounded; false when it is missing or no vector.</summary>
         internal static bool TryReadVector(object instance, string name, out UnityEngine.Vector3 value)

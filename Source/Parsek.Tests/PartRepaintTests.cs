@@ -272,7 +272,7 @@ namespace Parsek.Tests
             vessel.AddNode(Part(Switch("Paint", "")));
             GhostRepaintInfo info = GhostPlaybackLogic.RepaintInfoOf(vessel, Pid);
             Assert.Equal("tank", info.partName);
-            Assert.Null(info.shown);
+            Assert.Null(info.shownPaint);
             Assert.Null(GhostPlaybackLogic.RepaintInfoOf(vessel, 7u));
         }
 

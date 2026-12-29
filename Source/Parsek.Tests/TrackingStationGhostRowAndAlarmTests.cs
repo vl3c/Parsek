@@ -192,7 +192,8 @@ namespace Parsek.Tests
             // Decompiled KSP 1.12.5: AlarmClockMessageDialog.OnJump and
             // AlarmClockUIFrame.OnSwitchTo both, outside FLIGHT, SaveGame("persistent") and then
             // StartAndFocusVessel("persistent", FlightGlobals.Vessels.IndexOf(alarm.Vessel)).
-            // Both Prefixes reach PrepareNonFlightSwitch, whose first call is the ghost strip.
+            // The mod Kerbal Alarm Clock's JumpToVessel does the same over a save of its own.
+            // Every Prefix reaches PrepareNonFlightSwitch, whose first call is the ghost strip.
             const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
             MethodInfo prepare = typeof(AlarmJumpSwitchPatch).GetMethod("PrepareNonFlightSwitch", flags);
             MethodInfo strip = typeof(GhostMapPresence).GetMethod("RemoveAllGhostVesselsBeforeStockFly", flags);
@@ -207,7 +208,7 @@ namespace Parsek.Tests
             Assert.Equal(strip, prepareCalls[0].Value);
             Assert.Contains(prepareCalls, c => c.Value.Equals(arm));
 
-            foreach (Type patch in new[] { typeof(AlarmJumpSwitchPatch), typeof(AlarmAppSwitchToPatch) })
+            foreach (Type patch in new[] { typeof(AlarmJumpSwitchPatch), typeof(AlarmAppSwitchToPatch), typeof(KerbalAlarmClockJumpPatch) })
             {
                 MethodInfo prefix = patch.GetMethod("Prefix", flags);
                 Assert.NotNull(prefix);

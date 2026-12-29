@@ -100,7 +100,9 @@ class ForgedPresetFamilyTests(unittest.TestCase):
             "carrier-probe-" + moon.lower() for moon in re.findall(r"\bMoon = \"(\w+)\"", probes)}
         # prefix -> (flights, install)
         packs = {"forged-opm-": (self._flights("OuterPlanetsFlights"), "modded-planets"),
-                 "forged-mpe-": (self._flights("MinorPlanetsFlights"), "modded-minor-planets")}
+                 "forged-mpe-": (self._flights("MinorPlanetsFlights"), "modded-minor-planets"),
+                 # The stock flights again, in a system 2.5 times larger.
+                 "forged-x25-": (stock, "modded-rescale")}
         self.assertTrue(stock and all(flights for flights, _ in packs.values()))
         for prefix in packs:
             self.assertFalse([n for n in stock if ("forged-" + n).startswith(prefix)],

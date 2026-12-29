@@ -174,6 +174,7 @@ namespace Parsek.TestCommands
             IEnumerator unpack = LogisticsOriginDebitRuntimeTests.WaitForActiveVesselUnpack();
             try { while (unpack.MoveNext()) yield return unpack.Current; }
             finally { DisposeNested(unpack); }
+            ctx.SmokeScreenLimitBefore = PartParitySmokeScreenLimit.Set(PartParitySmokeScreenLimit.Lifted);
 
             PartParityHostBaseline baseline = ReadHostBaseline(ctx.LabelDir);
             if (baseline == null)
@@ -724,7 +725,8 @@ namespace Parsek.TestCommands
         internal static List<int> PickWave(List<WaveCase> queue, int cursor, bool air, out string kind, out double trackerCap)
         {
             var kinds = queue.ConvertAll(WaveKindOf);
-            var solo = queue.ConvertAll(c => c.Solo);
+            // An ignition plume is over in seconds: its case shares no wave.
+            var solo = queue.ConvertAll(c => c.Solo || c.Key?.FxOption?.IgnitionPlumeSeconds > 0.0);
             int maxState = PartParityBurstPlan.IsP9Kind(kinds[cursor]) ? PartParityBurstPlan.MaxWaveCases(kinds[cursor])
                 : PartParityMotionPlan.IsMotionKind(kinds[cursor])
                 ? (kinds[cursor].EndsWith(PartParityMotionPlan.KindPairSuffix, StringComparison.Ordinal) ? 1 : PartParityMotionPlan.MaxWaveCases(air))
@@ -1634,6 +1636,9 @@ namespace Parsek.TestCommands
             /// case (design E.2), restored in <see cref="Cleanup"/>; null while never changed.</summary>
             internal bool? FxCheatBefore;
 
+            /// <summary>SmokeScreen's own particle limit, while the step has it lifted.</summary>
+            internal int? SmokeScreenLimitBefore;
+
             /// <summary>The step's main-throttle cases, and the host's and the player's throttle
             /// before the first of them.</summary>
             internal readonly List<PartParityFxRun> FxMainThrottleRuns = new List<PartParityFxRun>();
@@ -1711,6 +1716,11 @@ namespace Parsek.TestCommands
                     FxCheatBefore = null;
                     CheatOptions.InfinitePropellant = before;
                     ParsekLog.Info(Tag, $"cheat InfinitePropellant restored -> {CheatOptions.InfinitePropellant}");
+                }
+                if (SmokeScreenLimitBefore.HasValue)
+                {
+                    PartParitySmokeScreenLimit.Set(SmokeScreenLimitBefore.Value);
+                    SmokeScreenLimitBefore = null;
                 }
                 if (ObserverInstalled)
                 {

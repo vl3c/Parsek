@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Parsek.Reaim;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek
@@ -8,10 +9,6 @@ namespace Parsek
     /// (<see cref="StationApproachCoast"/>, <see cref="WayDownCoast"/>). In the stored element frame. Pure.</summary>
     internal struct ShipCoast
     {
-        /// <summary>What a coast made anew may change the ship's speed by, both ends together (owner, 2026-12-24
-        /// 11:15).</summary>
-        internal const double MaxCostMetersPerSecond = 100.0;
-
         // Two recorded orbits that meet closer than this are one coast.
         private const double SameCoastMeters = 500.0;
         private const double SameCoastMetersPerSecond = 0.5;
@@ -60,9 +57,11 @@ namespace Parsek
 
         /// <summary>Aims a coast that starts at <paramref name="p0"/> with about velocity <paramref name="v0"/> so that it
         /// is at <paramref name="p1"/> at the end: the change of the start velocity is searched from the recorded one,
-        /// so a coast of several laps stays the same one. Pure.</summary>
+        /// so a coast of several laps stays the same one. What it may cost, both ends together, is
+        /// <paramref name="mostMetersPerSecond"/> (<see cref="SpeedLimits.Aiming"/>). Pure.</summary>
         internal static bool TryAim(
-            Vector3d p0, Vector3d v0, double startUT, Vector3d p1, double endUT, double mu, out TwoBodyOrbit orbit)
+            Vector3d p0, Vector3d v0, double startUT, Vector3d p1, double endUT, double mu, double mostMetersPerSecond,
+            out TwoBodyOrbit orbit)
         {
             orbit = default(TwoBodyOrbit);
             const double h = 0.01;
@@ -86,7 +85,7 @@ namespace Parsek
                     Vector3d.Dot(miss, Vector3d.Cross(b, c)) / det,
                     Vector3d.Dot(a, Vector3d.Cross(miss, c)) / det,
                     Vector3d.Dot(a, Vector3d.Cross(b, miss)) / det);
-                if (!((v - v0).magnitude <= 2.0 * MaxCostMetersPerSecond))
+                if (!((v - v0).magnitude <= 2.0 * mostMetersPerSecond))
                     return false;
             }
             return false;

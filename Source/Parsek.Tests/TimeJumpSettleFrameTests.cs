@@ -208,9 +208,85 @@ namespace Parsek.Tests
             Assert.Equal(expected, MapRenderTrace.IsTimeJumpSettleFrame(currentFrame, jumpFrame));
             // The conic icon step is left unjudged on the same frames, in a turning world frame only (lane V3S).
             Assert.Equal(expected, MapRenderTrace.IsJumpStepInTurningFrame(
-                RotatingFrameCompensation.PairKind.Rotating, currentFrame, jumpFrame));
+                RotatingFrameCompensation.PairKind.Rotating, currentFrame, jumpFrame, stepSpansTimeJump: false));
             Assert.False(MapRenderTrace.IsJumpStepInTurningFrame(
-                RotatingFrameCompensation.PairKind.NotRotating, currentFrame, jumpFrame));
+                RotatingFrameCompensation.PairKind.NotRotating, currentFrame, jumpFrame, stepSpansTimeJump: true));
+        }
+
+        // Lane FFL-8, run 2026-12-29_0145 (todo TRACER-JUMP-TURN-READ-A-FRAME-LATE): the jump ran on
+        // frame 15057, frame 15058 passed without a fixed update, and frame 15059 raised
+        // "TELEPORT dPos=3128021m = 16x expected(197912m) ... dPosWorld=257m ... frameRot=3.8116".
+        private const int FFL8JumpFrame = 15057;
+        private const double FFL8PreJumpUT = 44063847.315809757;
+        private const double FFL8PostJumpUT = 44064075.455807813;
+        private const double FFL8RaiseUT = 44064075.475807813;
+        private const double FFL8TurnDeg = 3.8116;
+        private const double FFL8DPos = 3128021.0;
+        private const double FFL8Expected = 197912.0;
+
+        [Fact]
+        public void FFL8_TheTurnReadTwoFramesAfterTheJump_IsNoTeleport()
+        {
+            // The raise was the turn alone: an icon that stands still at the line's bodyRelPos, measured
+            // with the turn that arrives on this step, reads the line's dPos to within the 257 m it moved.
+            var icon = new Vector3d(-40129422.37, 4107539.03, -24530038.45);
+            Assert.InRange(RotatingFrameCompensation.InertialStepMeters(icon, icon, FFL8TurnDeg),
+                FFL8DPos - 300.0, FFL8DPos + 300.0);
+
+            // Frame 15058 still read the jump's clock, so the step to 15059 spans the whole jump: the
+            // expected motion of the lane's line.
+            double maxSpeed = MapRenderTrace.ComputeMaxOrbitalSpeedMeters(-5862427.0, 9.0315, 3.5316e12, 0.0);
+            double delta = MapRenderTrace.ResolveIconStepDeltaUT(
+                FFL8RaiseUT, true, FFL8PostJumpUT, FFL8JumpFrame + 1, FFL8JumpFrame,
+                FFL8PreJumpUT, FFL8PostJumpUT, out bool spans);
+            Assert.True(spans);
+            Assert.InRange(maxSpeed * delta, FFL8Expected - 100.0, FFL8Expected + 100.0);
+            Assert.True(MapRenderTrace.IsIconJump(
+                FFL8DPos, FFL8Expected, FFL8JumpFrame + 2, int.MinValue, justReset: false, bodyChanged: false));
+
+            // Past the settle frames, so only the span tells that the turn belongs to the jump.
+            Assert.False(MapRenderTrace.IsTimeJumpSettleFrame(FFL8JumpFrame + 2, FFL8JumpFrame));
+            Assert.True(MapRenderTrace.IsJumpStepInTurningFrame(
+                RotatingFrameCompensation.PairKind.Rotating, FFL8JumpFrame + 2, FFL8JumpFrame, spans));
+
+            // The next step is an ordinary one again: a real teleport raises there.
+            MapRenderTrace.ResolveIconStepDeltaUT(
+                FFL8RaiseUT + 0.02, true, FFL8RaiseUT, FFL8JumpFrame + 2, FFL8JumpFrame,
+                FFL8PreJumpUT, FFL8PostJumpUT, out bool nextSpans);
+            Assert.False(MapRenderTrace.IsJumpStepInTurningFrame(
+                RotatingFrameCompensation.PairKind.Rotating, FFL8JumpFrame + 3, FFL8JumpFrame, nextSpans));
+        }
+
+        [Theory]
+        [InlineData(0, FFL8PostJumpUT, true)]
+        [InlineData(1, FFL8RaiseUT, true)]      // the frame of slack, clock moved on or not
+        [InlineData(2, FFL8PostJumpUT, true)]   // no fixed update yet: still the pre-jump Zup
+        [InlineData(8, FFL8PostJumpUT, true)]
+        [InlineData(9, FFL8PostJumpUT, false)]  // a clock that only happens to match
+        [InlineData(2, FFL8RaiseUT, false)]     // a fixed update ran: a real fault reports here
+        [InlineData(-1, FFL8PostJumpUT, false)]
+        public void IsTimeJumpSettling_LastsUntilTheFirstFixedUpdate(int framesAfter, double currentUT, bool expected)
+        {
+            Assert.Equal(expected, MapRenderTrace.IsTimeJumpSettling(
+                FFL8JumpFrame + framesAfter, currentUT, FFL8JumpFrame, FFL8PostJumpUT));
+            MapRenderTrace.TimeJumpFrameOverrideForTesting = () => FFL8JumpFrame;
+            MapRenderTrace.TimeJumpClocksOverrideForTesting = () => (FFL8PreJumpUT, FFL8PostJumpUT);
+            Assert.Equal(expected, MapRenderTrace.IsSettlingAfterLastTimeJump(FFL8JumpFrame + framesAfter, currentUT));
+        }
+
+        [Fact]
+        public void IsTimeJumpSettling_NoJumpOrNoClock_IsFalse()
+        {
+            Assert.False(MapRenderTrace.IsTimeJumpSettling(100, 0.0, int.MinValue, double.NaN));
+            Assert.False(MapRenderTrace.IsTimeJumpSettling(102, 0.0, 100, double.NaN));
+        }
+
+        [Fact]
+        public void Probe_LeavesTheStepThatSpansTheJumpUnjudgedInATurningFrame()
+        {
+            string source = SourceScanText.StripCSharpComments(ReadParsekSource("MapRender/MapRenderProbe.cs"));
+            string flat = System.Text.RegularExpressions.Regex.Replace(source, @"\s+", " ");
+            Assert.Contains("!MapRenderTrace.IsJumpStepInTurningFrame(framePair, frame, timeJumpFrame, stepSpansTimeJump)", flat);
         }
 
         [Fact]
@@ -251,7 +327,7 @@ namespace Parsek.Tests
         {
             string source = SourceScanText.StripCSharpComments(ReadParsekSource("MapRender/MapRenderProbe.cs"));
             int settle = source.IndexOf(
-                "MapRenderTrace.IsTimeJumpSettleFrame(frame, MapRenderTrace.LastTimeJumpFrame())",
+                "MapRenderTrace.IsSettlingAfterLastTimeJump(frame, currentUT)",
                 StringComparison.Ordinal);
             int gate = source.IndexOf("if (offOrbitAngle && !timeJumpSettling", StringComparison.Ordinal);
             int emit = source.IndexOf("\"icon-off-orbit\",", StringComparison.Ordinal);

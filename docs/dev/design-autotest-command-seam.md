@@ -6272,7 +6272,8 @@ stored=<P/S or ->`; line `menuskey status key= menus= scene= stored=`.
 Center, the scenes whose host reads the key; no scene requirement kind names exactly those two,
 so the dispatcher row is `RequiresGameLoaded` and the executor refuses), `menuskey-not-windows`,
 `menuskey-window-not-found` (`driver-gate`); ERROR `menuskey-post-failed` when the key-down post
-failed. Pure half `TestCommandMenusKey`, applier `ParsekTestCommandAddon.MenusKey.cs`, natives
+failed. A far watch refuses the verb (`far-watch-active`); a Mission Rewatch lets it through
+(`IsAllowedDuringRewatch`), so F2 can clear the screen for a picture there. Pure half `TestCommandMenusKey`, applier `ParsekTestCommandAddon.MenusKey.cs`, natives
 `MenusKeyNative`, xUnit `TestCommandMenusKeyTests`, mirrored by `MenusKeySourceSyncTests`
 (`MENUSKEY_REASONS`, `MENUSKEY_PRESS_KEYS`, `validate_menus_key_step`).
 
@@ -6533,7 +6534,8 @@ menu's `DefaultFlagURL` (fallback `Squad/Flags/default`), runs stock's calls (th
 skipped, it is internal) and moves to Starting. Starting: OK once the Space Center is loaded with a
 game whose save folder, mode and preset match, ParsekScenario present and the mode's pools up
 (Funding, R&D and Reputation in CAREER, R&D in SCIENCE_SANDBOX), held 3 consecutive polls. A
-return to the main menu is ERROR `newgame-returned-to-menu`, a game of another mode or preset
+return to the main menu, read only once KSP has left the one it starts from (`LoadGame`'s rule), is
+ERROR `newgame-returned-to-menu`, a game of another mode or preset
 `newgame-mismatch`; other failures are `newgame-delete-failed`, `newgame-create-failed`,
 `newgame-exit-timeout` and `newgame-start-timeout`. `ParsekScenario.OnMainMenuTransition` resets the
 save-folder tracking on the way out, so the next OnLoad is Cold and the first-contact backup skips
@@ -6606,7 +6608,11 @@ where the consume runs). Default 60 s budget, `load-in-flight` / `merge-journal-
 `SimulateStockSwitchClick`, world-mutating tail role, `recording` post-mission role. OK payload in
 this order: `targetPid targetIsGhost targetLoaded alarmId stockWouldShowJump jumpShown decision
 jump pressed before after switched sceneLoadRequested alarmRemoved`. Line `alarmjump result` plus
-the payload as `key=value`. Pure half `TestCommandAlarmJump`, applier
+the payload as `key=value`. `clock=kac` (2026-12-28; absent or `stock` is the above, anything else
+`-clock-arg-invalid`) presses the Jump to Ship of the mod Kerbal Alarm Clock instead, through
+`JumpToVessel(target)`, the call its alarm window makes: no alarm, no dialog, `alarmId=0
+jumpShown=true`, `alarmjump-no-kac` (gate-class) when the mod is not running; in FLIGHT the mod
+switches a moment after the press (lane KAC-1). Pure half `TestCommandAlarmJump`, applier
 `ParsekTestCommandAddon.AlarmJump.cs`, mirrored by `AlarmJumpSourceSyncTests`.
 
 #### LaunchSiteProbe (additive; stock's launch-site-clear dialog, read and pressed)
@@ -7335,7 +7341,11 @@ Exhaustive. Each: scenario -> expected behavior -> v1 or deferred.
     settles back at MAINMENU with no flight -> terminal `ERROR msg=load-failed-returned-to-menu`;
     a load that never settles anywhere -> terminal `ERROR msg=load-timeout` once the LoadGame
     budget (300 s) expires, rather than the completion polling PENDING to the harness run
-    budget. Either terminal ERROR lets the harness classify a driver-INVALID (fixture). The
+    budget. The scene says nothing before KSP has left the old one (the scene request or the
+    level load, seen since the command began): a mod can hold the request back and keep the
+    main menu open meanwhile (Seamless), and a reload into the same kind of scene would be
+    answered by the scene it leaves. A load that never requests one ends `load-timeout`.
+    Either terminal ERROR lets the harness classify a driver-INVALID (fixture). The
     instance stays at the menu; the orchestrator reconciles. v1.
     (c) The FLIGHT scene settles but never becomes flight-ready: `ParsekFlight`'s
     `onFlightReady` never fires for this load, or the active vessel never unpacks. The

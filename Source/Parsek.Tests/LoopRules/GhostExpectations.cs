@@ -22,6 +22,8 @@ namespace Parsek.Tests.LoopRules
         private const int MostLaunches = 8;
         // Points further apart than this say nothing between them of a ship under way: an orbit does, or the product.
         private const double SparseSeconds = 60.0;
+        // One recording may end this long before the next one of its ship begins and the two still are one flight.
+        private const double LongestSeam = 1.0;
 
         private sealed class Moment
         {
@@ -74,6 +76,9 @@ namespace Parsek.Tests.LoopRules
             this.tree = tree;
             this.to = to;
             recordings = RecordingStore.CommittedRecordings.Where(r => r.TreeId == tree).GroupBy(r => r.RecordingId).ToDictionary(g => g.Key, g => g.First());
+            // The positioner looks its bridges up with the bodies of the game, which are not here: build them before the first answer.
+            foreach (Recording r in recordings.Values)
+                CoastBridgePlayback.Bridges(r, world.BridgeBodyOf);
         }
 
         /// <summary>Answers for one tree of a save, named by the start of its id.</summary>
@@ -114,7 +119,7 @@ namespace Parsek.Tests.LoopRules
                     Name = Text(r, "name"), Parent = Text(r, "parent"), Radius = Number(r, "radius"), Mu = Number(r, "mu"), RotationPeriod = Number(r, "day"),
                     InitialRotationDeg = Number(r, "turn0"), TidallyLocked = Number(r, "locked") == 1.0, Soi = Number(r, "soi"), AtmosphereDepth = Number(r, "air"),
                     Sma = Number(r, "sma"), Ecc = Number(r, "ecc"), IncDeg = Number(r, "inc"), LanDeg = Number(r, "lan"), ArgPeDeg = Number(r, "argpe"),
-                    MeanAnomalyAtEpoch = Number(r, "mna"), Epoch = Number(r, "epoch"),
+                    MeanAnomalyAtEpoch = Number(r, "mna"), Epoch = Number(r, "epoch"), TurnsBelow = r.ContainsKey("turnsBelow") ? Number(r, "turnsBelow") : 0.0,
                 });
             }
             return bodies.ToArray();
@@ -213,9 +218,10 @@ namespace Parsek.Tests.LoopRules
                 int launches = 1;
                 while (launches < MostLaunches && LaunchTable.First(looped.Unit, launches + 1).Skip(launches).Any(l => l.UT < last))
                     launches++;
-                LoopCheck.Run(looped, launches).WriteJson(to, flight);
+                // Counted here for the first ship alone, there over all that are under way at once.
+                LoopCheck.Run(looped, launches * looped.Ships).WriteJson(to, flight);
                 List<(LoopFlight F, ReplayProbe Probe)> ships = Enumerable.Range(0, looped.Ships)
-                    .Select(s => s == 0 ? looped : looped.FurtherShip(s)).Select(f => (f, new ReplayProbe(f))).ToList();
+                    .Select(s => s == 0 ? looped : looped.FurtherShip(s)).Select(f => (f, new ReplayProbe(f) { FollowsPredictedEndings = true })).ToList();
                 foreach (Moment m in of)
                 {
                     Frame(m, flight);
@@ -319,7 +325,60 @@ namespace Parsek.Tests.LoopRules
                 PutRecorded(line, rec.RecordingId, ut);
                 to.WriteLine(line.End());
             }
+            foreach ((Recording rec, Recording next) in Waits)
+                if (m.UT > rec.EndUT + 1e-5 && m.UT < next.StartUT - 1e-5 && Rest(rec, m.UT, out string on, out Vector3d stands))
+                {
+                    GhostSampleLog.Line line = new GhostSampleLog.Line("rest").Put("n", m.Frame).Put("ut", m.UT, "F6").Put("id", rec.RecordingId).Put("next", next.RecordingId)
+                        .Put("ends", rec.TerminalStateValue.ToString());
+                    // Without the mark the game may put the real ship there instead of a ghost, unless the two are one mission.
+                    if (rec.TreeId != next.TreeId && rec.TerminalSpawnSupersededByRecordingId == null)
+                        line.Put("real", 1);
+                    Put(line, "", on, stands);
+                    to.WriteLine(line.End());
+                }
         }
+
+        // Between two flights a ship is drawn where it was left (route-and-loop-rules.md, "The ship is always drawn"): the recordings that
+        // end with the ship standing or in orbit, each with the one that takes the same ship on, which may be of another mission.
+        private List<(Recording Rec, Recording Next)> Waits =>
+            waits ?? (waits = WaitsOf(RecordingStore.CommittedRecordings).Where(w => recordings.ContainsKey(w.Rec.RecordingId)).ToList());
+        private List<(Recording Rec, Recording Next)> waits;
+
+        internal static List<(Recording Rec, Recording Next)> WaitsOf(IEnumerable<Recording> all)
+        {
+            List<Recording> flown = all.Where(r => !r.IsDebris).ToList();
+            var found = new List<(Recording, Recording)>();
+            foreach (Recording rec in flown.Where(r => r.TerminalStateValue == TerminalState.Landed || r.TerminalStateValue == TerminalState.Splashed || r.TerminalStateValue == TerminalState.Orbiting))
+            {
+                List<Recording> same = flown.Where(r => r != rec && (VesselLaunchIdentity.RecordingsShareLaunch(rec, r) || r.RecordingId == rec.TerminalSpawnSupersededByRecordingId)).ToList();
+                // Two recordings of one ship at one time: one of them was flown again, and nothing here says which one counts.
+                if (same.Exists(r => r.StartUT < rec.EndUT - LongestSeam && r.EndUT > rec.StartUT + LongestSeam))
+                    continue;
+                Recording next = same.Where(r => r.EndUT > rec.EndUT).OrderBy(r => r.StartUT).FirstOrDefault();
+                if (next != null && next.StartUT > rec.EndUT + LongestSeam)
+                    found.Add((rec, next));
+            }
+            return found;
+        }
+
+        // Where a ship is after the end of its recording: on the ground where that ended, or on the orbit stored at its end, which the end
+        // spawn would use. That is not always the last segment, and over weeks the two drift metres apart. Which one it is comes from the
+        // product; where the ship is on it does not.
+        private bool Rest(Recording rec, double ut, out string body, out Vector3d at)
+        {
+            if (rec.TerminalStateValue != TerminalState.Orbiting)
+                return Raw(rec, rec.EndUT, out body, out at, out _, out _);
+            (body, at) = (null, Vector3d.zero);
+            if (!coasts.TryGetValue(rec.RecordingId, out OrbitSegment? on))
+                coasts[rec.RecordingId] = on = ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, false, out OrbitSegment chosen, out _, out _, false, world.BridgeBodyOf)
+                    && world.Has(chosen.bodyName) ? chosen : (OrbitSegment?)null;
+            if (on == null)
+                return false;
+            (body, at) = (on.Value.bodyName, Ground(world, on.Value.bodyName, world.OrbitPos(on.Value, ut), ut));
+            return true;
+        }
+
+        private readonly Dictionary<string, OrbitSegment?> coasts = new Dictionary<string, OrbitSegment?>(StringComparer.Ordinal);
 
         private static GhostSampleLog.Line Line(Moment m, string id, long? cycle, double ut)
         {

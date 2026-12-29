@@ -942,6 +942,24 @@ namespace Parsek
                     summary.Drawn++;
                 }
 
+                // The older launches of a falling member that have no map icon to stand for them, as the flight
+                // map marks them. NO continue: the newest launch's marker is drawn below.
+                if (rec != null && !rec.IsDebris
+                    && GhostMapPresence.TryGetOlderLaunchHeadUTs(rec, i, loopUnits, currentUT, tsOverlapHeadUtBuffer))
+                {
+                    int olderDrawn = 0;
+                    for (int k = 0; k < tsOverlapHeadUtBuffer.Count; k++)
+                        if (DrawOneTsOverlapInstanceMarker(i, committed, rec,
+                                tsOverlapHeadUtBuffer[k].headUT, tsOverlapHeadUtBuffer[k].cycle, currentUT))
+                            olderDrawn++;
+                    summary.Drawn += olderDrawn;
+                    ParsekLog.VerboseRateLimited(Tag, "ts-older-launch-markers-" + i.ToString(CultureInfo.InvariantCulture),
+                        string.Format(CultureInfo.InvariantCulture,
+                            "TS older launch markers: rec={0} vessel={1} underWay={2} drawn={3} (the others have a map icon)",
+                            i, rec.VesselName ?? "Ghost", tsOverlapHeadUtBuffer.Count, olderDrawn),
+                        5.0);
+                }
+
                 // Phase F: substitute the shared Mission span-clock loopUT for the live UT when this
                 // committed index is a loop-unit member. A member outside its loop window this cycle
                 // is skipped (no marker). Inert (effUT == currentUT, renderHidden false) for
@@ -1507,7 +1525,7 @@ namespace Parsek
                 GhostPlaybackLogic.DrawnRecording(cachedLoopUnits, recordingIndex, rec, currentUT, cycle, headUT),
                 recordingIndex, headUT, ref cached, out Vector3d worldPos, out _, out _, out _,
                 out GhostMapPlacementResolver.PlacementRefusal refusal,
-                GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, cachedLoopUnits),
+                GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, cachedLoopUnits, currentUT),
                 GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                     recordingIndex, currentUT, headUT, committed,
                     cachedLoopUnits, markerLoopTurnBackCache),

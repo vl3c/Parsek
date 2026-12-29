@@ -65,6 +65,8 @@ namespace Parsek.Reaim
                 h = Mix(h, plan.LandingHold.FirstHoldSeconds);
                 h = Mix(h, plan.LandingHold.CadenceSeconds);
                 h = Mix(h, plan.LandingHold.TargetDaySeconds);
+                if (!plan.LandingHold.Limits.AreStock)
+                    h = Mix(h, plan.LandingHold.Limits.Scale);
                 if (plan.LandingHold.LandsEverySeconds > 0.0)
                 {
                     h = Mix(h, plan.LandingHold.LandsEverySeconds);

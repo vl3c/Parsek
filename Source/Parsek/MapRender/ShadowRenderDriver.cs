@@ -761,8 +761,8 @@ namespace Parsek.MapRender
             List<OrbitSegment> recorded = traj.OrbitSegments;
             // An overlap copy asks for its OWN cycle's window, never the primary's (another launch's
             // transfer). A self-overlapping unit is never re-aimed, so the copy this decides for is the
-            // boundary-overlap secondary, the next launch flying ahead of the primary: it draws the same
-            // list it keeps when it becomes the primary.
+            // boundary-overlap secondary, the next launch flying ahead of the primary, or an older launch still
+            // on its fall: each draws the list it has as the primary.
             long copyCycle = overlapCopy && GhostMapPresence.TryGetOverlapCycleForPid(pid, out _, out long ownCycle)
                 ? ownCycle
                 : GhostPlaybackLogic.PrimaryCopyCycle;

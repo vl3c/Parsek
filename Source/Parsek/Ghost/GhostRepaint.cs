@@ -14,7 +14,7 @@ namespace Parsek
         internal string partName;
 
         /// <summary>The paint on the ghost now; null for the one it was built with.</summary>
-        internal string shown;
+        internal string shownPaint;
 
         /// <summary>The materials of each look by the mesh's place in the part; the key of the built look is
         /// empty, and a null value is a look that could not be made.</summary>
@@ -45,7 +45,7 @@ namespace Parsek
                 if (state.repaints == null) state.repaints = new Dictionary<uint, GhostRepaintInfo>();
                 state.repaints[pid] = info;
             }
-            if (PartPaint.Same(info.shown ?? PartPaint.TextOf(info.partNode), evt.partName))
+            if (PartPaint.Same(info.shownPaint ?? PartPaint.TextOf(info.partNode), evt.partName))
                 return GhostPartEventOutcome.AlreadyInState;
             if (!ShowPaint(state, pid, info, evt.partName)) return GhostPartEventOutcome.NoResolvedVisual;
             return GhostPartEventOutcome.Applied;
@@ -71,7 +71,7 @@ namespace Parsek
         {
             if (state?.repaints == null) return;
             foreach (KeyValuePair<uint, GhostRepaintInfo> repaint in state.repaints)
-                if (repaint.Value.shown != null) ShowPaint(state, repaint.Key, repaint.Value, null);
+                if (repaint.Value.shownPaint != null) ShowPaint(state, repaint.Key, repaint.Value, null);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -79,7 +79,7 @@ namespace Parsek
         {
             Transform part = GhostVisualBuilder.FindGhostPartTransform(state.ghost, pid);
             if (part == null) return false;
-            Dictionary<string, Material[]> from = LookOf(part, pid, info, info.shown);
+            Dictionary<string, Material[]> from = LookOf(part, pid, info, info.shownPaint);
             Dictionary<string, Material[]> to = LookOf(part, pid, info, paint);
             if (from == null || to == null) return false;
 
@@ -107,7 +107,7 @@ namespace Parsek
                 if (swapped) mesh.Value.sharedMaterials = slots;
                 if (swapped || changed) meshes++;
             }
-            info.shown = paint;
+            info.shownPaint = paint;
             ParsekLog.Verbose("GhostVisual", $"GhostPaint repainted part='{info.partName}' " +
                 $"pid={pid.ToString(CultureInfo.InvariantCulture)} meshes={meshes.ToString(CultureInfo.InvariantCulture)} " +
                 $"ownMaterials={own.ToString(CultureInfo.InvariantCulture)} paint={paint ?? "(as built)"}");

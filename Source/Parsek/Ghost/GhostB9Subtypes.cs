@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using UnityEngine;
 
@@ -196,7 +197,7 @@ namespace Parsek
     /// textures and material floats go on the first material of the renderers they pick
     /// (<c>TextureSwitchInfo</c>, <c>MaterialModifierInfo</c>). A <c>MODULE</c> rule is given to the
     /// builders of the modules in <see cref="ModelledModules"/>; one on any other module that could
-    /// change a look, and a material colour, is not modelled: such a subtype is reported unmodelled.
+    /// change a look, and a colour B9 itself refuses, is not modelled: such a subtype is reported unmodelled.
     /// </summary>
     internal static class GhostB9Subtypes
     {
@@ -216,15 +217,24 @@ namespace Parsek
         {
             ModPartModuleTable.AdjustableFairingModuleName, ModPartModuleTable.DeployableEngineModuleName,
             WaterfallLightFxPlan.ModuleName, GhostDecalPlan.DecalModuleName, GhostDecalPlan.FlagModuleName,
-            GhostDecalPlan.TextModuleName,
+            GhostDecalPlan.TextModuleName, GhostTilePlan.ShieldModuleName, GhostTilePlan.FinishModuleName,
         };
 
-        /// <summary>Modules a MODULE rule changes no look of, unless it names an effect or a transform.</summary>
+        internal const string EngineFxModuleName = "ModuleEnginesFX";
+        internal const string RunningEffectKey = "runningEffectName";
+        internal const string PowerEffectKey = "powerEffectName";
+        internal const string SpoolEffectKey = "spoolEffectName";
+        internal const string DirectThrottleEffectKey = "directThrottleEffectName";
+
+        /// <summary>Modules a MODULE rule changes no look of, unless it names an effect or a transform.
+        /// The effect groups an engine plays are read (<c>GhostEngineEffectNames</c>).</summary>
         internal static readonly string[] LooklessModules =
         {
-            "ModuleEngines", "ModuleEnginesFX", "ModuleRCSFX", "ModuleGimbal", "ModuleResourceConverter",
+            "ModuleEngines", EngineFxModuleName, "ModuleRCSFX", "ModuleGimbal", "ModuleResourceConverter",
             "ModuleScienceExperiment", "ModuleResourceScanner", "ModuleEngineIgnitor", "ModuleDecouple", "ModuleCargoBay",
             "ModuleReactionWheel", "ModuleResourceIntake", "ModuleCommand", "ModuleGenerator", "ModuleCrossFeed", "ModuleToggleCrossfeed",
+            // A subtype sets the index of its size or planet; the limits the ghost reads are in the craft.
+            ModPartModuleTable.KerBalloonModuleName,
         };
 
         /// <summary>The shown subtype of every B9 module of the part config, in config order.
@@ -473,9 +483,14 @@ namespace Parsek
             if (Array.IndexOf(LooklessModules, name) < 0) return false;
             ConfigNode data = rule.GetNode("DATA");
             for (int i = 0; data != null && i < data.values.Count; i++)
-                if (NamesALook(data.values[i].name)) return false;
+                if (NamesALook(data.values[i].name)
+                    && !(name == EngineFxModuleName && IsEngineEffectKey(data.values[i].name))) return false;
             return true;
         }
+
+        private static bool IsEngineEffectKey(string field)
+            => field == RunningEffectKey || field == PowerEffectKey || field == SpoolEffectKey
+                || field == DirectThrottleEffectKey;
 
         private static bool NamesALook(string field)
             => field.IndexOf("effect", StringComparison.OrdinalIgnoreCase) >= 0
@@ -531,7 +546,7 @@ namespace Parsek
         /// <summary>
         /// Pure: a colour as B9 writes one (its <c>ColorParser</c>, source read): <c>#RGB</c>, <c>#RGBA</c>,
         /// <c>#RRGGBB</c>, <c>#RRGGBBAA</c>, or three or four numbers of 0 to 1 with commas or spaces
-        /// between them. False for a colour's name, which B9 also takes.
+        /// between them, or a colour's name (<see cref="TryNamedColor"/>).
         /// </summary>
         internal static bool TryParseColor(string text, out Color color)
         {
@@ -553,6 +568,7 @@ namespace Parsek
                     parts[i] = value / (one ? 15f : 255f);
                 }
             }
+            else if (TryNamedColor(text, out color)) return true;
             else
             {
                 string[] split = text.IndexOf(',') >= 0
@@ -564,6 +580,30 @@ namespace Parsek
             }
             color = new Color(parts[0], parts[1], parts[2], parts[3]);
             return true;
+        }
+
+        /// <summary>Pure: a colour B9 takes by name, case and all: a static colour of Unity's
+        /// <c>Color</c> or of stock's <c>XKCDColors</c>, or one of its own resource colours (its
+        /// <c>ColorParser</c> and <c>ResourceColors</c>, source read).</summary>
+        private static bool TryNamedColor(string name, out Color color)
+        {
+            switch (name)
+            {
+                case "ResourceColorLiquidFuel": color = new Color(0.749f, 0.655f, 0.376f); return true;
+                case "ResourceColorLqdHydrogen": color = new Color(0.6f, 0.8f, 1f); return true;
+                case "ResourceColorLqdMethane": color = new Color(0f, 0.749f, 0.561f); return true;
+                case "ResourceColorOxidizer": color = new Color(0.2f, 0.6f, 0.8f); return true;
+                case "ResourceColorMonoPropellant": color = new Color(1f, 1f, 0.8f); return true;
+                case "ResourceColorXenonGas": color = new Color(0.376f, 0.655f, 0.749f); return true;
+                case "ResourceColorElectricChargePrimary": color = new Color(1f, 1f, 0.2f); return true;
+                case "ResourceColorElectricChargeSecondary": color = new Color(0.188f, 0.188f, 0.188f); return true;
+                case "ResourceColorOre": color = new Color(0.251f, 0.188f, 0.125f); return true;
+            }
+            const BindingFlags statics = BindingFlags.Static | BindingFlags.Public;
+            PropertyInfo p = typeof(XKCDColors).GetProperty(name, statics) ?? typeof(Color).GetProperty(name, statics);
+            bool found = p != null && p.PropertyType == typeof(Color);
+            color = found ? (Color)p.GetValue(null, null) : default;
+            return found;
         }
 
         private static void AddTextureRule(ConfigNode texture, ConfigNode names, List<B9MaterialRule> into)

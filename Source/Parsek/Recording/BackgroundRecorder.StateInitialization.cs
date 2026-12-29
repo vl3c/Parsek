@@ -907,6 +907,7 @@ namespace Parsek
                 spinningParts = state.spinningParts,
                 modClipLevels = state.modClipLevels,
                 modPoseTargets = state.modPoseTargets,
+                modLamps = state.modLamps,
                 animateHeatLevels = state.animateHeatLevels,
                 activeEngineKeys = state.activeEngineKeys,
                 allEngineKeys = state.allEngineKeys,

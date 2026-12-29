@@ -1,0 +1,156 @@
+schema = 1
+id = "PP-138-rescaled-mun-station-minmus-station-route"
+tier = "operator"
+# =====================================================================================
+# PLANETS 2.5 TIMES LARGER: A SUPPLY ROUTE FROM A STATION ROUND THE MUN TO ONE ROUND MINMUS DOCKS ON TWO LAUNCHES.
+# AUTHORED 2026-12-28 (todo RESCALED-SYSTEMS-SUPPORT). FLOWN GREEN 2026-12-29_0754 (509 s). Flown dry by `RouteTimelineLaneTests`.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 7, between moons of one planet, and G9): the burns between the moons take
+# up the angle to where each station is, and what they may cost is a speed that grows with the home planet: 158 m/s here,
+# 100 in stock. A supply route made there has those limits from its first launch.
+#
+# THE FLIGHT IS MADE UP. `mun-station-minmus-station` of `ForgedFlights`, computed in the stock system 2.5 times larger: undock
+# 50 km over the Mun, coast to Minmus, dock 50 km up, 10 LiquidFuel moved. The preset writes it into `pad-runway-pair` and
+# stands both stations in the save, pids 2710512000 (Mun) and 2710513000 (Minmus), each a tank of 660 of 720 LiquidFuel.
+# Its stock twin is FFL-57, with the same drive.
+#
+# THE NUMBERS come from flying these steps with no game: launches 769966.85 and 1277306.20, docks 1065019.20 and 1574867.80;
+# first run out of the Mun's sphere 783134.40, into Minmus' 1039779.90.
+#
+# WHAT IT PROVES: 1. The route is timed by both stations with the limits of the running system (`burn<=158`). 2. The turned
+# path has no step at the Mun's edge or at Minmus'. 3. The drawn ship reaches the live Minmus station twice. 4. 10 LiquidFuel
+# leave the one and reach the other each time. That a route from before the update keeps the stock limits: `SpeedLimitsTests`.
+# A RED MEANS: another `burn<=`, the scale or the bodies; another `firstLaunch=`, the timing; `verdict=jump` with PP-135 green,
+# the burn between the moons does not meet the turned part; no `dock reached`, the ship is drawn off the live station.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: PP-137 is a loop and moves nothing.   2 explicit-UT waits only.
+#   3 dwells: 12 s at 1x a stop, two stops an edge (the census counts every 5 s); 96 s to each dock.
+#   4 805 thousand game s at 100000x. 5 no burn, no coast. 6 fail fast: retry "none".
+#   7 windows: recordings, counters and tank reads exact. 8 tier operator; expected wall about 560 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "A made-up flight (preset forged-x25-mun-station-minmus-station) in the stock system 2.5 times larger, from a station round the Mun to one round Minmus, run as a supply route with the limits of that system (rule G9): no step at the edges of the two moons, and the ship docks at the live Minmus station on two launches running, 10 LiquidFuel each time (todo RESCALED-SYSTEMS-SUPPORT)."
+instanceProfile = "modded-rescale"
+tags = ["PP-138", "forged-flight", "planet-pack", "rescaled-system", "modded-rescale", "logistics", "route", "moon-to-moon", "aimed-coast", "seam-census", "station", "docking", "mun", "minmus", "map-render", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-x25-mun-station-minmus-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "c8fa0bc98f60d3dc2325045ea3e62268", name = "PP138 Moon Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "PP138 Moon Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "pp138-active" }, expect = "OK" },
+  # The first run, launch 769966.85, in the map: 60 s before the edge Mun to Kerbin, 783134.40, then 170 s after it.
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "778728", maxRate = "100000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "783073", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "783085", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "783303", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "783315", maxRate = "1" }, expect = "OK", budget = 120 },
+  # The edge Kerbin to Minmus, 1039779.90.
+  { cmd = "WarpToUT", args = { ut = "1035977", maxRate = "100000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "1039719", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1039731", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1039949", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1039961", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "pp138-edges" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "1064623", maxRate = "1000" }, expect = "OK", budget = 120 },
+  # Its dock, 1065019.20, seen from the Minmus station.
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710513000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "pp138-at-minmus" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "1064927", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1065023", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "pp138-docked1" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:650", tolerance = "0.01" }, label = "r1a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  # The second: launch 1277306.20, dock 1574867.80. 50 km over Minmus the warp stops at 50x, so the way there is spent at the Space Center.
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1571340", maxRate = "100000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "1574470", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710513000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "1574777", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1574873", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "pp138-docked2" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:640", tolerance = "0.01" }, label = "r2a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2b", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D11 = ["phase-lock"]
+D14 = ["kerbin", "mun", "minmus", "sandbox", "scene-flight", "scene-ksc", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight; this lane records nothing.
+count = { min = 9, max = 9 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=c8fa0bc98f60d3dc2325045ea3e62268 route=[^ \\r\\n]+ name='PP138 Moon Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='PP138 Moon Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # The limits of the running system; both stations time it, and the first launch is the computed one.
+  "MissionLoopUnit: mission='[^']*' its speed limits grow with the home planet: 1\\.58x aiming=158 keptBurn=1107 cleanLaunch=1581",
+  "MissionLoopUnit: mission='[^']*' tree=c8fa0bc98f60d3dc2325045ea3e62268 meets its station round Mun and Minmus: \\[moon=\\[every=4091\\.45s [^\\r\\n]*tour=Mun\\(station\\) burn<=158>Minmus\\(station\\) reached later or sooner burn<=226 [^\\r\\n]*firstLaunch=769966\\.[0-9]+ ",
+  "MissionLoopUnit: mission='[^']*' tree=c8fa0bc98f60d3dc2325045ea3e62268 station approach plan: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=566076\\.[0-9]+ ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Mun to=Kerbin verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Minmus verdict=clean ",
+  "(?s)MISSIONMARK label=pp138-at-minmus (?:(?!MISSIONMARK label=pp138-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=(?:106501[8-9]|106502[0-2])(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=pp138-at-minmus (?:(?!MISSIONMARK label=pp138-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station N pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
+  "(?s)MISSIONMARK label=pp138-at-minmus (?:(?!MISSIONMARK label=pp138-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=566076\\.[0-9]+ [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=pp138-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='PP138 Moon Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=pp138-docked1 (?:(?!MISSIONMARK label=pp138-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=(?:157486[6-9]|1574870)(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=pp138-docked1 (?:(?!MISSIONMARK label=pp138-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station N pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
+  "(?s)MISSIONMARK label=pp138-docked1 (?:(?!MISSIONMARK label=pp138-docked2 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=566076\\.[0-9]+ [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=pp138-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='PP138 Moon Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=2 pickedUp=0 delivered=2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "is not timed to a station round a moon: ",
+  "from=Mun to=Kerbin verdict=(jump|unmeasured)",
+  "from=Kerbin to=Minmus verdict=(jump|unmeasured)",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "cycle=cycle-2 FIRED",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

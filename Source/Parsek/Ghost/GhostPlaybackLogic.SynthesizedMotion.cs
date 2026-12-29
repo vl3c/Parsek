@@ -320,6 +320,7 @@ namespace Parsek
 
             restored += RestoreConverterClips(synth);
             restored += RestoreModSpins(synth);
+            ForgetSpawnModLamps(state);
             restored += RestoreModClips(synth);
             restored += RestoreModPoses(state, synth);
 
@@ -398,6 +399,7 @@ namespace Parsek
 
             DriveSynthesizedGimbals(state, synth, rate, deltaSeconds);
             DriveSynthesizedControlSurfaces(state, synth, rate, deltaSeconds);
+            if (synth.modPoses != null) SteerModPoses(synth, rate, IsGhostInAtmosphere(state), deltaSeconds);
             DriveSunTracking(state, synth, deltaSeconds);
         }
 

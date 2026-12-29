@@ -194,6 +194,7 @@ namespace Parsek
         private HashSet<uint> spinningParts = new HashSet<uint>();
         private Dictionary<ulong, float> modClipLevels = new Dictionary<ulong, float>();
         private Dictionary<ulong, float> modPoseTargets = new Dictionary<ulong, float>();
+        private Dictionary<ulong, float> modLamps = new Dictionary<ulong, float>();
         private readonly PartPaintPoll paintPoll = new PartPaintPoll();
         private Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
 
@@ -307,6 +308,7 @@ namespace Parsek
         private HashSet<ulong> activeRoboticKeys;
         private Dictionary<ulong, float> lastRoboticPosition;
         private Dictionary<ulong, double> lastRoboticSampleUT;
+        private JointTurnState jointTurns = new JointTurnState();
         private Dictionary<ulong, RoboticMotionWindow> roboticMotionWindows =
             new Dictionary<ulong, RoboticMotionWindow>();
         private HashSet<ulong> loggedRoboticModuleKeys;

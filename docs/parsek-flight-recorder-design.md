@@ -311,7 +311,7 @@ TrackSection
   boundaryDiscontinuityMeters: float — position gap vs previous section end
 ```
 
-**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, a mod arm that changes the end it is docked by, EVA jetpack / ragdoll state, what a kerbal does on EVA (Section 4.16), and paint changed in flight (Section 4.17).
+**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, docked parts that turn at a port (`docs/dev/dock-undock-recording-structure.md` 2.3), a mod arm that changes the end it is docked by, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, EVA jetpack / ragdoll state, what a kerbal does on EVA (Section 4.16), and paint changed in flight (Section 4.17).
 
 ```
 PartEvent
@@ -326,6 +326,8 @@ PartEvent
   value:            float — event-specific (e.g., throttle percentage)
   moduleIndex:      int — which module on the part (for multi-module parts)
 ```
+
+LightOn / LightOff: a part can carry several lamps that are switched one by one (todo MOD-LIGHTS-ON-REPLAYS). `moduleIndex` 0 is the part's stock lamp, whose value means nothing. A higher number is a lamp of a supported mod, by its module's place on the part plus 1, and its LightOn value is the mod's own setting: the flash pattern of an Aviation Lights lamp. Flashes are never recorded; the replay works them out from its own time, and above 4x warp it draws a flashing lamp steadily lit. The light Engine Lighting Relit gives an engine is not an event at all: the replay works it out from the recorded engine power, for the 8 strongest engines of a ship and 24 over all replays, nearest first, within 1 km.
 
 **SegmentEvent** — see Section 4.8.
 
@@ -413,7 +415,8 @@ SegmentEvent
   type:      CONTROLLER_CHANGE | CONTROLLER_DISABLED | CONTROLLER_ENABLED |
              CREW_LOST | CREW_TRANSFER | PART_DESTROYED | PART_REMOVED | PART_ADDED |
              TIME_JUMP | FLAG_PICKED_UP | CROSS_BODY_TELEPORT |
-             HELD_PART_POSE | HELD_PART_RELEASED
+             HELD_PART_POSE | HELD_PART_RELEASED |
+             CABLE_HELD | CABLE_RELEASED
   ut:        universal time
   details:   type-specific data
 ```
@@ -428,6 +431,7 @@ Types:
 - **TIME_JUMP** — Discontinuity from a relative-state time jump (see Section 14.5). Stores pre-jump and post-jump state vectors (position, velocity, UT) so playback can handle the gap as a visual cut.
 - **FLAG_PICKED_UP** — The recording's kerbal took a standing flag down on EVA (stock `FlagSite.PickUp`). Stores the flag's body, surface position and name, so replay takes that flag down at this UT (Section 4.13).
 - **HELD_PART_POSE / HELD_PART_RELEASED** — The recording's kerbal holds a part it is placing (inventory placement or EVA construction), at this pose in the kerbal's frame, or let go of it. Replay draws the part's mesh with the ghost kerbal in between (Section 4.14).
+- **CABLE_HELD / CABLE_RELEASED** - A mod's line or cable hangs from this ship or kerbal, with this length and these two ends, or is gone (Section 4.17).
 
 ### 4.9 Merge Events
 
@@ -556,8 +560,9 @@ or before the spawning member arrived at its spot (a placed part's placement, an
 start of its final stand; a walkback candidate's UT on a walkback; a history still running then
 was a replay, not a vessel), and it stands within 3 m of that leaf's spot.
 Every collision site above and the Space Center de-overlap apply it. A vehicle spawning beside
-such a vessel is still nudged clear (the duplicate-delivery guard), and a vessel with no
-committed history, or only a later one, still pushes.
+such a vessel is still nudged clear (the duplicate-delivery guard) unless it stood on it (Section
+13.7, "A ship that stood on another ship"), and a vessel with no committed history, or only a later
+one, still pushes.
 
 **The ghost.** The member's ghost is the placed part standing where it was placed: visible from the
 placement UT (the Placed event), hidden at the pick-up (the Removed event), and gone when the recording
@@ -1131,6 +1136,54 @@ their kerbals move too, by a movement worked out while they play.
   spans=` and `Kerbal motion shown: rec= pid= motion= ut= clips= source=`; the recorder writes `Part event:
   EvaMotionChanged '<part>' pid= motion= ut= elapsed= state=`. In-game category `KerbalMotions`, lane EVA-27.
 
+### 4.17 Lines and Cables in a Replay
+
+The safety line of a kerbal and the cable between two ships, of the mod KSP Tethers, hang in a replay where
+they hung in the flight. So do the pipes, winch cables and hoses of KAS.
+
+**Owner ruling, 2026-12-28:** "can we support this visually?", and on the card "The same, plus KAS pipes and
+cables".
+
+**For the player.** A replayed kerbal is on the line he was on, and a replayed cable joins the two ships it
+joined: straight when taut, hanging to the ground under gravity, floating in a loose bow in space, in the look and
+thickness picked in the mod now. A KAS pipe slides and turns to reach the other ship, and a winch cable or hose runs
+straight to its connector, also when a kerbal carries that. It shows in the flight scene, a watch, a Mission Rewatch and a loop. It is a
+picture: it pulls nothing and nothing can be clipped to it. Flights recorded before 1.0.7 have none.
+
+- **What is recorded.** Two additive `SegmentEventType` members, no format bump: `CableHeld` (13) when a cable
+  is clipped on, when its length has changed by 0.5 m or 8% (whichever is more, at most every 0.5 s), when it
+  goes between hanging and floating (at most every 3 s) and when its far end changes ship; `CableReleased` (14) when
+  it is gone. Each `CableHeld` names all that is drawn: the mod, line or cable, the length, both ends (part id with
+  the clip point and its direction, or the kerbal's backpack) and the ship at the far end with its launch
+  guid (`CableTrack.Format`). A KAS link also names the part and renderer that draw it (`look=`, with `from=far` when
+  that part is the far end); its `len` is the joint's limit, so a winch that runs writes nothing. `new=1` marks one that was clipped on now.
+- **Who writes it.** One recording per cable: that of the mod's own first end (the kerbal of a line, the winch or pipe part of a KAS link), else, when that ship
+  is not recorded, the other end's (`CableRecorder`, one per recorder). A recording says at its start
+  what hangs already, and an optimizer cut says it again at the start of the later piece (`CableTrack.SeedSecondPieceAtSplit`).
+  `LiveCables` reads both mods by reflection every 0.1 s (`KspTethersRead`, `KasRead`), only cables that hold; without
+  the mods it costs one check.
+- **After a load** the mod finds its cables again some frames later. One that is not back after 5 s is released.
+- **Clipping on and letting go is an act** of the player and keeps a visit; a cable that only paid out, or is said
+  again, is not (`CableTrack.IsRestatement`), so an idle visit on a line stays idle.
+- **Finding the far end** (`GhostCables.FarEndRank`): among the ghosts in play at the same moment (1 s) and of the same ship
+  number of a looped flight (`ShipRowId.ShipOf`), the ship of the recorded launch (the near ship
+  itself, when the cable was strung between two of its own parts), else another ship of the same flight that has
+  the part; then among the loaded real ships by launch guid and part id (`SpawnIdentityMap` for one Parsek put
+  back); last the near ship when its launch guid is another one. With none there, nothing is drawn.
+- **Drawing.** Once a frame, after every ghost has its final place (`ParsekFlight.OnCameraPreCull`). The curve
+  is a pure function of the two ends, the length and the time (`CableShape`), so a loop, a jump and a rewound
+  watch show the same one; on the ground it lies on the terrain (12 rays down along it). `KspTethersLook` takes
+  material and thickness from the mod, plain white when the mod is gone. Nothing farther than 600 m from the flight camera is drawn.
+- **Drawing a KAS link** (`KasLinkVisual`): from the prefab of the part it comes from, with the poses KAS gives it. That
+  part's parked pipe or connector is hidden on the ghost meanwhile, never on a real ship.
+- **Not shown.** A KAS connector that swings loose from its winch or lies on the ground. The real rope goes round a hull it touches, the replayed one through it. A released line is gone at once
+  and does not reel in. The Space Center view draws none, and neither does the map, as in the mod. A
+  ship or kerbal Parsek puts back at the end of its recording comes without its cable: a later step.
+- **Log:** `[Recorder]` / `[BgRecorder] Cable: CableHeld|CableReleased ship= pid= ut= <details>`; `[GhostCables]
+  Cable drawn: rec= cycle= ut= kind= length= apart= hangs= far=replay:<recording>|ship:<pid>` once per cable and ghost, and
+  `Cable not drawn:` when no far end is in play. For a KAS link `kind=` is its
+  `look`. In-game categories `GhostCables`, lane PP-117, and `GhostKasLinks`, lane PP-118.
+
 ### 4.17 Paint Changed in Flight
 
 **Owner decision, 2026-12-28:** "Yes, plus paint changed in flight" (Textures Unlimited).
@@ -1243,6 +1296,16 @@ The decision is `FlightRecorder.DecideOnVesselSwitch` (`TransitionToBackground` 
 8. A kept recording loses its idle end. At every merge the latest recording of each vessel is cut to about ten seconds after its last real activity, so its ghost does not sit still longer than it needs to before the real vessel takes over (a recording too short to cut, or whose end still changes its resources or its resting state, keeps its end). This applies whenever the recording was added in the vessel's life. An idle stretch at the start of a later recording is kept: the vessel is a ghost until its last recording ends either way, so cutting it would change nothing the player sees.
 9. Dropping a recording never takes away anything already earned. Contracts, milestones, lab science and other earnings the game already paid stay in the career (the discard re-homes them), and a merge only adds.
 10. A separation of a vessel you switched to but Parsek does not record yet (an undock or a decoupler firing) is a change: the watched vessel starts recording on the next frame, ahead of the settle wait, and the piece that came off gets its own recording from the separation (owner ruling 2026-11-18, never drop a separation). The watch captures the separated vessel at the split (`ParsekFlightPostSwitchAutoRecord.TryCapturePostSwitchStructuralSplit`) and feeds it to the crash coalescer once the recording runs.
+
+**Game rules: a ship that drives while you are away** (the mod BonVoyage; owner go 2026-12-28; `AwayDriveLog`, `AwayDriveInsert`; details in `docs/dev/mod-compatibility-notes.md`, "BonVoyage").
+
+1. A drive the mod made while nobody flew the ship is shown on replays: the ship rolls over the ground from where you left it to where you found it.
+2. The drive joins the timeline with your next visit to the ship. Flights already on the timeline are not changed by it.
+3. A visit that is dropped because nothing changed takes no drive with it: the drive waits for the next visit. Giving, changing or cancelling a drive order is a change.
+4. A drive you have not visited yet is not on the timeline. After a rewind to before it, the real ship comes back at the end of its last flight, with its order, and drives again.
+5. The drive has no buttons of its own (no Fly, no Stash) and decides nothing about the crew; the visit after it does.
+6. A Parsek time jump does not stop a drive: the ship has driven on when the jump ends.
+7. The replay is there the whole time between two visits with a drive: it stands where the ship was left until the drive begins, and where it arrived until the next visit begins.
 
 ### 5.5 Scene Changes
 
@@ -1641,6 +1704,8 @@ so a row is retired by a re-fly only when it sits on the segment that owns its U
 - a row keeps the role its cut gave it (an undone deorbit still reads `deorbit`); the Profile's section header over the rows shows what really happened;
 - a recorded teleport to another body (another mod calling the stock set-orbit cheat) is marked with a `CrossBodyTeleport` segment event and is a fence the judgment never reads across, so it never becomes a transfer the vessel did not fly; versions 1 to 3 do not read the marker.
 
+Version 5 (1.0.7, section 13 of the same document) is version 4 for a flight in a system that is not stock's: a rescale, JNSQ, a pack that adds planets. It reads the sizes and orbits of that system instead of stock's, so the same flight is cut at the same places there. A stock flight still gets version 4.
+
 A version-4 row is organized once, by the commit's pass, and is never merged, cut, re-named or trimmed again; a later flight of the same vessel appends a new chain piece after it (Section 14.1). EVA kerbals and debris keep their own rules. Every Recordings table row is still one recording: the section headers of the table (`docs/dev/design-mission-profile.md` 4.9) group rows, they never split one.
 
 The boring-tail trim never trims the active vessel's recording at an in-flight commit after which the player keeps flying (the commit passes that recording to the pass, which holds its chain branch from the trim), so the next sample continues the same recording instead of opening a new segment across a trimmed gap (todo INFLIGHT-COMMIT-TRIMS-LIVE-TAIL).
@@ -1925,7 +1990,7 @@ function IsIntermediateChainLink(chains, recording):
 
 *Cosmetic:* toggling lights, animations without physical effect. A mod part whose lights are an animation clip is recorded as a deploy so that the replay shows it, and counts as lights here and in the no-op check of Section 5.4 (`LightOnlyClips`, a list of parts whose clip was read to move nothing).
 
-*Observation:* switching focus to the vessel, switching focus away, camera movement, map view, recording the vessel's background trajectory, SAS mode changes, minor orbital perturbation from physics settling.
+*Observation:* switching focus to the vessel, switching focus away, camera movement, map view, recording the vessel's background trajectory, SAS mode changes, minor orbital perturbation from physics settling, a trailer hitch of Feline Utility Rovers that swings (`HitchBend`).
 
 **The dividing line:** Would removing this event from the timeline leave the vessel in a different physical state than if it had been left alone? If yes, the event triggers ghosting. If no, it does not.
 
@@ -2164,6 +2229,15 @@ The standard spawn collision system assumes the player can move to clear the ove
 
 **A spot is tested where the ship will stand** (todo SPAWN-BOX-IGNORES-ROTATION, 2026-12-22). For a Landed or Splashed end the walkback first works out the altitude the ship is put at there, then tests the box at that altitude, and spawns it there (`VesselSpawner.BuildWalkbackAltitudeRule`, shared with the chain tip). The recorded altitude stands when it keeps the ship's lowest part out of the ground there and is at most 5 m above that. A ship that would be in the ground, or was still coming down, goes to the height its root stands at: the clearance recorded at the end of the flight when it fits the ship's shape, else its lowest part 1 m above the ground (`ResolveStandingRootHeight`). The ground is the terrain or building under the ship, never another ship or a roof above it. For a ship still above the sea it is the sea level; a ship resting on the sea floor (a sub, a wading rover) stays on the floor. Nothing corrects the height afterwards: a chain tip that walked back skips the floor over its recorded end. A ship that came straight down onto a blocked spot has no clear spot and takes the fallback below.
 
+**A ship that stood on another ship comes back on it** (owner ruling 2026-12-28, todo SHIP-STANDING-ON-A-SHIP-MOVED-OFF). A rocket on its tower's arms, a plane on a carrier's deck, a rover on a base: after a rewind the ship is put back exactly where it stood, if the other ship is still there and has not moved, as stock does when it loads a saved game. Otherwise everything stays as described here: it is moved aside, walked back or given up. Two deliveries to one spot stay apart.
+
+- The proof is taken when the recording ends (`StandingShipCapture`), because nothing recorded tells it later. When a loaded ship that is landed or splashed, and is no kerbal or placed part, has a collider within 0.25 m of another real ship's, the end place (`SurfacePosition.standingShips`, nodes `SHIP_AT_END` under it) notes that ship: launch Guid, place, attitude, and the saved state of the modules that can move it between the touched parts and its root (robotics, deploy clips, tower arms). The other ships within the range of the spawn checks are noted too, as not touched. A ship that touches none has no note, and the save is as before.
+- A blocker does not push at the recorded end when it is a noted ship that has not moved and a touched ship has not moved either (`CoexistingTreeSiblingSpawn.ClassifyStoodOnShip`). Not moved: the same launch Guid, or the ship Parsek put back from that launch's recording; the same body; turned by at most 1 degree; where the recorded ship stood on it, its move, turn and tilt together come to at most 0.3 m sideways and 0.2 m of height, because the ship goes back to its old absolute place; and the noted modules read the same. The places compared are the root part's, as stock saves them, so fuel burnt or pumped is no move. A module that cannot be read counts as moved.
+- It holds only while the ship is put where its recording ended, within the same 0.3 m and 0.2 m. When another ship is in the way and the ship is moved aside or walked back, the ships it stood on or beside are obstacles like any other (`VesselSpawner.ResolveLandedDeOverlap`).
+- On a floating ship a ship ends Splashed (Landed on wheels or legs). A Splashed ship spawns at its recorded depth and never above sea level, except where it stands again on such a ship by the same test: there it keeps its recorded height (`VesselSpawner.ResolveSplashedEndAltitude`, asked by the flight, the Space Center and the chain tip). With that ship gone or moved it goes to sea level and is moved aside.
+- It holds for a real ship that was never recorded as well as for one of another flight. Ships of the same flight, kerbals and placed parts keep their own rules (Section 4.11).
+- Recordings made before 1.0.7 have no note and stay as they were, and so does a ship that was not loaded when its recording ended.
+
 **Fallback:** If the entire trajectory overlaps (blocking vessel grew to cover the full approach path), the spawn is abandoned: the recording is marked spawned-and-abandoned and no vessel appears. There is no manual placement UI (operator ruling 2026-09-23). For a lander this is the usual outcome, not a rare one: its last row starts at the touchdown (split rules), so all its points lie on the blocked spot. Only a ship that drove or taxied to its spot has a path to walk back. The abandoned state is not saved, so the spawn is tried again after the next scene load. A single-point recording cannot walk back at all and takes the bounded hold of Section 13.5 instead.
 
 **Chain-tip carve-out** (operator ruling 2026-10-01). A ghost-chain tip is not abandoned when its walkback is exhausted. It keeps its ghost and keeps retrying quietly for the rest of the scene, and the vessel appears the moment the spot clears; nothing disappears silently ("Chain tips" in Section 13.5). On the chain path the walkback also starts only after 5 seconds of a stationary blocker, not at once. The non-chain abandonment rule above is unchanged.
@@ -2241,7 +2315,7 @@ The optimization pass (Section 9A.5) still runs over the whole committed list on
 - **Burn cut evidence** (version 3) is read over the row's chain line, the pieces before and after it (`RecordingOptimizer.ResolveBurnLineContext`), so what the pass finds on a row depends on the pieces its chain holds when it runs.
 - **Split piece fold** (PR #2727). When a live flown copy of a committed tree is committed while the committed side holds split pieces the live recording covers, the pieces are folded back into it (`CommittedListOptimizer.ReabsorbSplitPieceIntoLiveCopy`), so a row the player saw becomes part of one longer row. Every path read since PR #2922 holds the committed tree whole while a copy exists, so the fold is reached only through a save from before #2727 or a flight-scene tree with no armed restore attempt; refusing it would bring back the double replay #2727 fixed, so it stays (todo COMMITTED-ROW-IMMUTABILITY-GAPS gap 6).
 
-Split rule version 4 (`docs/dev/design-split-rule-v4.md` 1.6, 1.7 and 5.4; current since 2026-12-06) makes the rule mechanical for the flights committed under it: a row is organized once at its commit and skipped by merge, split, role re-read and trim from then on, and a later flight of the same vessel always appends. Versions 1 to 3 keep the behaviour above.
+Split rule version 4 (`docs/dev/design-split-rule-v4.md` 1.6, 1.7 and 5.4; current since 2026-12-06), and version 5 with it, makes the rule mechanical for the flights committed under it: a row is organized once at its commit and skipped by merge, split, role re-read and trim from then on, and a later flight of the same vessel always appends. Versions 1 to 3 keep the behaviour above.
 
 One approved exception reaches a version-4 row (owner ruling 2026-12-18, card "Build the safe repair"; todo SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES): the commit of version 1.0.5 dropped the link (`ChildBranchPointId`) from a version-4 row to the switch continuation that flew its ship on. A load writes that link into the old committed row, and nothing else of it, where the answer is the one a 1.0.6 commit of the same flight stores and no kerbal, Re-Fly offer or past event changes (`LostSwitchLinkRepair`, `docs/dev/design-split-rule-v4.md` 5.4; the save folder is backed up before the first write). It adds a link, as flying on does, and never re-cuts, re-names or trims a row; a crewed ship keeps the lost link.
 
@@ -2251,7 +2325,7 @@ One approved exception reaches a version-4 row (owner ruling 2026-12-18, card "B
 - The game lands in the rewind save's own world, not in the latest one.
 - Every ship a flight left behind comes back at the end of that flight, also when the same craft is launched again after the rewind: the timeline is append-only, so a relaunch is a new flight and replaces none, and both ships stand there. The one end spawn held back is that of a rewound flight whose own ship is already in the world (same vessel number and same launch, `GhostPlaybackLogic.AnyLiveRealVesselIsRecordedShip`), so a ship is never there twice.
 - A rewind never waits on a merge dialog (owner ruling 2026-11-01). A recording still live in flight when the rewind starts is settled the auto-merge way whatever the setting says: dropped if it changed nothing, otherwise committed silently at the rewind's own Space Center load (`SceneExitInterceptor.ResolveSceneExitAutoMerge`, read by the LoadScene prefix and by `FinalizeTreeOnSceneChange`). A switch-segment session left without a live recording is cleared there instead of asking about its tree.
-- Leaving flight commits (owner ruling 2026-11-01), the main menu included. A main-menu exit unloads the game, so no destination scene can commit: under auto-merge the LoadScene prefix runs the merge dialog's Merge itself (`MergeDialog.CommitPreTransitionWithoutDialog`: the same finalize, default vessel decisions and `MergeCommit`), writes `persistent.sfs` and lets the load through (`SceneExitInterceptor.ShouldCommitMainMenuExitWithoutDialog`). The no-op and idle-on-pad drops still run first; a Re-Fly (its dialog is a manual decision, owner ruling 2026-11-01) and a merge journal still finishing keep their dialogs, and a commit that refuses or throws falls back to the dialog. The switch-segment session branch (an armed session with no live recording) follows auto-merge too (`ShouldSessionExitFollowAutoMerge`): a session whose tree is the pending tree leaves it to the pending-tree path, and any other session is cleared. A stock "Quit without saving" follows the save instead (owner pick 2026-11-01): `PauseMenu.drawExitWithoutSaveOptions` fires `onSceneConfirmExit` and calls `LoadScene` with no `GamePersistence.SaveGame`, and the Space Center and Tracking Station start reload the older `persistent.sfs`. `NoSaveSceneExit` reads that shape (a confirm-exit with no `onGameStateSaved` after it in the same frame); the LoadScene prefix then shows no dialog, commits nothing and writes nothing, the scene-exit finalize stashes the live tree as Limbo, and for the Space Center and Tracking Station the save-file load intent makes the reload a Cold load, so Parsek rebuilds from the save as stock does; once that load's lists are final it deletes the files the dropped flight wrote (`NoSaveSceneExit.ReapDroppedFlightSidecars` through `DiscardSidecarReap`: ids the save still names are kept, and the hashed sidecars stay retained for any other save that names them). A Re-Fly, a merge journal still finishing and a rewind keep their usual handling. Every other flight exit is saved (stock `saveAndExit`, and `FlightLogger` writes the save before the flight results screen).
+- Leaving flight commits (owner ruling 2026-11-01), the main menu included. A main-menu exit unloads the game, so no destination scene can commit: under auto-merge the LoadScene prefix runs the merge dialog's Merge itself (`MergeDialog.CommitPreTransitionWithoutDialog`: the same finalize, default vessel decisions and `MergeCommit`), writes `persistent.sfs` and lets the load through (`SceneExitInterceptor.ShouldCommitMainMenuExitWithoutDialog`). The no-op and idle-on-pad drops still run first; a Re-Fly (its dialog is a manual decision, owner ruling 2026-11-01) and a merge journal still finishing keep their dialogs, and a commit that refuses or throws falls back to the dialog. The switch-segment session branch (an armed session with no live recording) follows auto-merge too (`ShouldSessionExitFollowAutoMerge`): a session whose tree is the pending tree leaves it to the pending-tree path, and any other session is cleared. A stock "Quit without saving" follows the save instead (owner pick 2026-11-01): `PauseMenu.drawExitWithoutSaveOptions` fires `onSceneConfirmExit` and calls `LoadScene` with no `GamePersistence.SaveGame`, and the Space Center and Tracking Station start reload the older `persistent.sfs`. `NoSaveSceneExit` reads that shape (a confirm-exit with no `onGameStateSaved` after it in the same frame; when another mod refuses that load to repeat it later, the note waits for the repeat to the same scene, and a save made meanwhile ends it); the LoadScene prefix then shows no dialog, commits nothing and writes nothing, the scene-exit finalize stashes the live tree as Limbo, and for the Space Center and Tracking Station the save-file load intent makes the reload a Cold load, so Parsek rebuilds from the save as stock does; once that load's lists are final it deletes the files the dropped flight wrote (`NoSaveSceneExit.ReapDroppedFlightSidecars` through `DiscardSidecarReap`: ids the save still names are kept, and the hashed sidecars stay retained for any other save that names them). A Re-Fly, a merge journal still finishing and a rewind keep their usual handling. Every other flight exit is saved (stock `saveAndExit`, and `FlightLogger` writes the save before the flight results screen).
 - A flight that never left the pad is not saved, a kerbal's death in it included (owner ruling 2026-12-27, "we don't save or commit that event"). A capsule that explodes on the pad is recorded, and the recording is thrown away when the flight ends because nothing in it got 30 m from the launch point (`IsTreeIdleOnPad`, `IsTreePadFailure`). The kerbal stays dead, as in stock; a rewind to before that launch has him alive. The reputation stock took stays on the ledger like everything else stock paid or took during a thrown-away flight (game actions design 3.13).
 - A vessel the committed future flies, docks with, boards, moves cargo with or recovers after the rewind UT is held back: it leaves the world with its crew freed, flight draws it as a hold ghost in its rewind-time form, the Space Center and the Tracking Station show nothing for it until its committed flight's own ghost appears, and that flight's end spawn brings it back (rewind design section 10.13). A vessel another mission reaches this way is held, never removed (Section 4.12).
 

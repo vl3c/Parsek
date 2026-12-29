@@ -274,6 +274,7 @@ namespace Parsek
             results.Add(new ColorChangerGhostInfo
             {
                 partPersistentId = persistentId,
+                changerNumber = plan.declarationIndex + 1,
                 shaderProperty = plan.shaderProperty,
                 isCabinLight = plan.pattern == ColorChangerPattern.CabinLight,
                 isAblationChar = plan.pattern == ColorChangerPattern.AblationChar,

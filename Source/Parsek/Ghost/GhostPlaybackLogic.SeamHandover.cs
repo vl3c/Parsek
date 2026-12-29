@@ -115,8 +115,7 @@ namespace Parsek
             // Dust in the air and the entry glow are driven from the trajectory every frame: they
             // run on instead of starting again from nothing.
             state.launchDustInfo = null;
-            // A plume goes on where it was: an engine still spooling up keeps its ramp, and an
-            // ignition flash plays to its end.
+            // A plume goes on where it was: an engine still spooling up keeps its ramp.
             GhostWaterfallPlumes plumes = state.waterfallPlumes;
             state.waterfallPlumes = null;
 
@@ -177,6 +176,7 @@ namespace Parsek
             state.logicalPartIds = GhostVisualBuilder.BuildSnapshotPartIdSet(snapshot);
 
             BindNozzleGlows(state, traj);
+            BindEngineEdges(state, traj);
             BindHeldDismountKerbalPart(state, traj);
             LaunchDustInfo dust = state.launchDustInfo;
             state.launchDustInfo = null;

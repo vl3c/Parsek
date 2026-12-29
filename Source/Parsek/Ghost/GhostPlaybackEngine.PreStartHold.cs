@@ -57,6 +57,28 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The placed-part hold on a loop's clock: true while a pass is between the placement and the first
+        /// sample. Both clocks then stand at that sample, <paramref name="loopUT"/> and the live time the pass
+        /// reaches it at: the planet's turn and the replay offset are differences of the two, so one moved
+        /// alone puts the part off its place by what the planet turns in the gap.
+        /// </summary>
+        internal bool HoldPlacedPartOfLoop(int i, IPlaybackTrajectory traj, long cycle, GhostPlaybackState state,
+            ref double loopUT, ref double liveUT)
+        {
+            double firstSampleUT = ResolveGhostActivationStartUT(traj);
+            if (!IsInPlacedPartHold(traj, loopUT, firstSampleUT))
+                return false;
+            ParsekLog.VerboseRateLimited("Engine", "placed-part-hold-loop|" + traj.RecordingId, string.Format(
+                CultureInfo.InvariantCulture,
+                "Placed part hold: loop ghost #{0} \"{1}\" drawn at its first recorded pose cycle={2} loopUT={3:F2} placedUT={4:F2} firstSampleUT={5:F2} rec={6}",
+                i, traj.VesselName ?? "?", cycle, loopUT, traj.StartUT, firstSampleUT, traj.RecordingId ?? "?"), 30.0);
+            liveUT += firstSampleUT - loopUT;
+            loopUT = firstSampleUT;
+            MoveLoopTurnBackLiveUT(state, liveUT);
+            return true;
+        }
+
+        /// <summary>
         /// The placed-part hold for one slot: numeric checks first (the clock inside the gap
         /// between the recording's start and its first sample, a surface first sample), the
         /// host's placed-part question last, so a slot outside the gap costs no tree lookup.

@@ -65,10 +65,13 @@ namespace Parsek
         {
             if (rec.PartEvents == null || rec.PartEvents.Count == 0)
             {
-                // A warm nozzle cools in a recording with no events (the KSC path reaches only here).
+                // A warm nozzle cools in a recording with no events (the KSC path reaches only here), and a
+                // balloon that was out from the start follows the air.
                 UpdateNozzleGlows(state, currentUT);
+                UpdateKerBalloons(state, currentUT);
                 // A lamp lit from the start blinks, and a helmet lamp minds the distance, without events too.
                 UpdateBlinkingLights(state, currentUT);
+                UpdateModLamps(state, currentUT);
                 return;
             }
             if (state.ghost == null)
@@ -85,15 +88,16 @@ namespace Parsek
             bool visibilityChanged = false;
             bool needsReentryMeshRebuild = false;
             bool audioPowerTouched = false;
-            HashSet<uint> placedTargetPartIds = null;
             // P8 step 1: allocated lazily on the first CONSUMED event, so the common
             // frame (cursor already caught up, loop body never entered) pays nothing.
             GhostPartEventApplyTally tally = null;
 
-            // The walk starts over (spawn, scrub, loop): the nozzle glows replay from the start too.
+            // The walk starts over (spawn, scrub, loop): the nozzle glows and the
+            // engines' start times replay from the start too.
             if (evtIdx == 0 && rec.PartEvents[0].ut <= currentUT)
             {
                 RestartNozzleGlows(state);
+                RestartEngineEdges(state);
                 RestartModPartMotion(state);
                 RestoreDeployClipHolds(state);
                 RestoreBuiltPaint(state);
@@ -142,9 +146,9 @@ namespace Parsek
                     ref visibilityChanged,
                     ref needsReentryMeshRebuild,
                     ref audioPowerTouched,
-                    ref placedTargetPartIds,
                     trajectoryStartUT);
                 ApplyNozzleGlowEvent(state, evt);
+                ApplyEngineEdgeEvent(state, evt, trajectoryStartUT);
                 ApplyEngineLinkedMods(state, evt, trajectoryStartUT);
                 ApplyDeployLinkedMods(state, evt, trajectoryStartUT);
                 if (evt.eventType == PartEventType.DockedEndSwitched)
@@ -164,7 +168,7 @@ namespace Parsek
             ArmUpcomingEndMarkedDeployMotions(recIdx, state, rec, currentUT);
             if (visibilityChanged)
                 RefreshGhostAfterPartVisibilityChange(
-                    state, ghost, placedTargetPartIds, ref needsReentryMeshRebuild);
+                    state, ghost, ref needsReentryMeshRebuild);
             UpdateBlinkingLights(state, currentUT);
             // Retained so every caller (flight preview, the KSC-scene ghost paths) keeps driving
             // continuous robotic motion exactly as before. The flight engine ALSO calls this from
@@ -195,6 +199,8 @@ namespace Parsek
             UpdateParachuteCanopyAim(state, currentUT);
             // Same again: a pure function of the recorded UTs, so a second call writes nothing.
             UpdateNozzleGlows(state, currentUT);
+            UpdateModLamps(state, currentUT);
+            UpdateKerBalloons(state, currentUT);
         }
 
         /// <summary>
@@ -244,7 +250,6 @@ namespace Parsek
             ref bool visibilityChanged,
             ref bool needsReentryMeshRebuild,
             ref bool audioPowerTouched,
-            ref HashSet<uint> placedTargetPartIds,
             double trajectoryStartUT = double.NaN)
         {
             switch (evt.eventType)
@@ -494,10 +499,11 @@ namespace Parsek
                         ApplyHeatStateWithOutcome(state, evt, HeatLevel.Cold));
                     break;
                 case PartEventType.LightOn:
-                    RecordLightPowerEvent(tally, state, evt, on: true);
-                    break;
                 case PartEventType.LightOff:
-                    RecordLightPowerEvent(tally, state, evt, on: false);
+                    if (TryApplyModLampEvent(state, evt, trajectoryStartUT, out GhostPartEventOutcome lampOutcome))
+                        tally.Record(evt.eventType, GhostPartEventSurface.Light, evt.partPersistentId, lampOutcome);
+                    else
+                        RecordLightPowerEvent(tally, state, evt, on: evt.eventType == PartEventType.LightOn);
                     break;
                 case PartEventType.LightBlinkEnabled:
                     tally.Record(
@@ -606,7 +612,6 @@ namespace Parsek
                             state,
                             logicalPartIds,
                             evt.partPersistentId,
-                            ref placedTargetPartIds,
                             ref visibilityChanged));
                     break;
                 case PartEventType.InventoryPartRemoved:
@@ -660,19 +665,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// After a walk that hid or showed a part: re-derives compound-part visibility, restores
-        /// the compound parts of placed targets, rebuilds the reentry meshes when anything moved,
+        /// After a walk that hid or showed a part: re-derives what shows by other parts,
+        /// rebuilds the reentry meshes when anything moved,
         /// and recentres the camera pivot on the parts still shown.
         /// </summary>
         internal static void RefreshGhostAfterPartVisibilityChange(
             GhostPlaybackState state,
             GameObject ghost,
-            HashSet<uint> placedTargetPartIds,
             ref bool needsReentryMeshRebuild)
         {
             if (RefreshCompoundPartVisibility(state))
-                needsReentryMeshRebuild = true;
-            if (RestoreCompoundPartsForPlacedTargets(state, placedTargetPartIds))
                 needsReentryMeshRebuild = true;
             if (needsReentryMeshRebuild)
                 GhostVisualBuilder.RebuildReentryMeshes(ghost, state.reentryFxInfo);
@@ -1571,16 +1573,12 @@ namespace Parsek
             GhostPlaybackState state,
             HashSet<uint> logicalPartIds,
             uint partPersistentId,
-            ref HashSet<uint> placedTargetPartIds,
             ref bool visibilityChanged)
         {
             bool carried = GhostCarriesPart(state, partPersistentId);
             SetGhostPartActive(state, partPersistentId, true);
             if (logicalPartIds != null)
                 logicalPartIds.Add(partPersistentId);
-            if (placedTargetPartIds == null)
-                placedTargetPartIds = new HashSet<uint>();
-            placedTargetPartIds.Add(partPersistentId);
             visibilityChanged = true;
             return InventoryApplyOutcome(carried);
         }
@@ -1669,13 +1667,15 @@ namespace Parsek
             }
             GameObject fx = GhostVisualBuilder.SpawnDecoupleBurstFx(
                 t, choice.DecouplerPartName, choice.Module.FxGroupName, out string failure);
+            bool flash = !(state.lastRenderDistance > ModLampLightMaxDistance)
+                && GhostVisualBuilder.SpawnDecouplerFlash(t, choice.DecouplerPartName);
             ParsekLog.Verbose("DecoupleFx",
                 $"Decoupler fired: '{state.vesselName}' decoupler pid={choice.DecouplerPid} " +
                 $"part='{choice.DecouplerPartName}' module={choice.Module.ModuleName} " +
                 $"node={choice.Module.ExplosiveNodeId} omni={(choice.Module.IsOmni ? "T" : "F")} " +
                 $"child pid={childPid} parent pid={choice.ParentPid} " +
                 $"reason={GhostDecoupleBurst.ReasonWord(choice.Reason)}{fire} ut={ut} " +
-                (fx != null ? "burst=played" : $"burst=none ({failure})"));
+                (fx != null ? "burst=played" : $"burst=none ({failure})") + (flash ? " flash=lit" : ""));
         }
 
         // Unity's frame clock, kept out of the method a headless test enters.

@@ -112,6 +112,12 @@ namespace Parsek
                 : GhostPartEventOutcome.NoResolvedVisual;
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void CoolTiles(GhostTiledShip ship)
+        {
+            if (ship != null) ship.CoolDown();
+        }
+
         internal static void ResetReentryFx(GhostPlaybackState state, int recIdx)
         {
             var info = state.reentryFxInfo;
@@ -119,6 +125,7 @@ namespace Parsek
 
             info.lastIntensity = 0f;
             info.aeroState = 0f;
+            if (!ReferenceEquals(info.tiledShip, null)) CoolTiles(info.tiledShip);
 
             if (info.glowMaterials != null)
             {
@@ -1286,6 +1293,7 @@ namespace Parsek
         /// </summary>
         internal static void InvalidateLightLensAndFlareWrites(GhostPlaybackState state)
         {
+            InvalidateModLampGlows(state);
             if (state == null || state.lightInfos == null) return;
             foreach (var kvp in state.lightInfos)
             {
@@ -1356,6 +1364,14 @@ namespace Parsek
                     for (int c = 0; clips != null && c < clips.Count; c++)
                         AddOwnedDeployColors(owned, clips[c].colors);
                 }
+            }
+            List<ModLampGhostInfo> modLamps = ModLampsOf(state);
+            for (int l = 0; modLamps != null && l < modLamps.Count; l++)
+            {
+                List<ColorChangerMaterialState> lens = modLamps[l].glow?.materials;
+                for (int i = 0; lens != null && i < lens.Count; i++)
+                    if (lens[i].material != null && !owned.ContainsKey(lens[i].material))
+                        owned[lens[i].material] = modLamps[l].glow.property;
             }
             List<ModClipGhostInfo> modClips = ModClipsOf(state);
             for (int c = 0; modClips != null && c < modClips.Count; c++)

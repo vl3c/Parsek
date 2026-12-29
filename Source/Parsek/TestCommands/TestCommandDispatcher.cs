@@ -925,7 +925,7 @@ namespace Parsek.TestCommands
                 return DispatchResult.Defer(BatchRunningDeferReason);
             // While a far watch runs only FarWatch, the non-mutating verbs and a residual-name
             // SaveGame pass (H7): a refusal, not a defer, so a wrong lane fails fast. A Mission
-            // Rewatch's far watch also lets RunTests through.
+            // Rewatch's far watch also lets RunTests, EnterWatchMode and MenusKey through.
             if (state.FarWatchActive
                 && !TestCommandFarWatch.IsAllowedDuringFarWatch(parsed.Verb, Arg(parsed, "name"))
                 && !(state.RewatchRunning && TestCommandFarWatch.IsAllowedDuringRewatch(parsed.Verb)))

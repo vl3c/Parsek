@@ -736,7 +736,8 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData("name=ModuleEnginesFX", "maxThrust=10", true)]
-        [InlineData("name=ModuleEnginesFX", "runningEffectName=plume2", false)]
+        [InlineData("name=ModuleEnginesFX", "runningEffectName=plume2", true)]
+        [InlineData("name=ModuleEnginesFX", "flameoutEffectName=smoke", false)]
         [InlineData("name=ModuleGimbal", "gimbalTransformName=g2", false)]
         [InlineData("name=ModuleDeployableEngine", "EngineAnimationName=x", true)]
         [InlineData("name=ModuleSomethingElse", "a=b", false)]

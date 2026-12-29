@@ -875,9 +875,11 @@ namespace Parsek
             CheckCargoBayState(v);
             CheckFairingState(v);
             CheckRoboticState(v);
+            CheckJointTurnState(v);
             CheckConverterState(v);
             CheckWheelDamageState(v);
             CheckEvaState(v);
+            CheckCables(v);
             CheckPaint(v);
         }
     }

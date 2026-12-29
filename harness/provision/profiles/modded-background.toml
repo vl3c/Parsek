@@ -3,9 +3,9 @@ name = "modded-background"
 baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
 instanceDir = "automation/modded-background"   # created by CLONE
 
-# modded-background = stock-minimal PLUS Background Resource Processing and what it needs, the
-# install of the lanes for mods that change ships while the player is away (todo
-# BACKGROUND-RESOURCE-PROCESSING, owner go 2026-12-28). All pinned in pins.toml. The first boot
+# modded-background = stock-minimal PLUS Background Resource Processing with what it needs, and
+# BonVoyage: the install of the lanes for mods that change ships while the player is away (todos
+# BACKGROUND-RESOURCE-PROCESSING and BONVOYAGE-DRIVES-NOT-RECORDED, owner go 2026-12-28). All pinned in pins.toml. The first boot
 # after a provision unpacks the Burst compiler, as on modded-terrain. EVERY other key is
 # stock-minimal's: test_provlib.ModdedBackgroundProfileTests asserts it.
 devSourcedMods = [
@@ -34,6 +34,12 @@ name = "KSPBurstCompiler"
 required = true
 pin = "kspburstcompiler"
 reason = "The Burst compiler KSPBurst runs, pinned in pins.toml; without it the solver runs uncompiled."
+
+[[optionalMods]]
+name = "BonVoyage"
+required = true
+pin = "bonvoyage"
+reason = "Owner go 2026-12-28: BonVoyage 1.5.1.4, pinned in pins.toml; lane PP-131."
 
 # Same settings as stock-minimal; see that profile for the reasons.
 [settings]

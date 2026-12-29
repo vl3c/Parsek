@@ -184,13 +184,24 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>The numbers of a saved vector or rotation, in either of stock's two forms: "x,y,z"
+        /// (<c>ConfigNode.WriteVector</c>, a part's place) and "(x, y, z)" (<c>BaseField.GetStringValue</c>,
+        /// a persistent field of a part module).</summary>
+        private static string[] SplitNumbers(string value)
+        {
+            string text = value.Trim();
+            if (text.Length > 1 && text[0] == '(' && text[text.Length - 1] == ')')
+                text = text.Substring(1, text.Length - 2);
+            return text.Split(',');
+        }
+
         internal static bool TryParseVector3(string value, out Vector3 result)
         {
             result = Vector3.zero;
             if (string.IsNullOrEmpty(value))
                 return false;
 
-            string[] parts = value.Split(',');
+            string[] parts = SplitNumbers(value);
             if (parts.Length != 3)
                 return false;
 
@@ -209,7 +220,7 @@ namespace Parsek
             if (string.IsNullOrEmpty(value))
                 return false;
 
-            string[] parts = value.Split(',');
+            string[] parts = SplitNumbers(value);
             if (parts.Length != 4)
                 return false;
 

@@ -545,6 +545,16 @@ namespace Parsek.Tests.Generators
             return this;
         }
 
+        /// <summary>The real ships that stood at the ship when its flight ended
+        /// (<see cref="SurfacePosition.standingShips"/>). After <see cref="WithTerminalPosition"/>.</summary>
+        internal RecordingBuilder WithShipsAtEnd(params StandingShipNote[] notes)
+        {
+            SurfacePosition end = terminalPosition.Value;
+            end.standingShips = new List<StandingShipNote>(notes);
+            terminalPosition = end;
+            return this;
+        }
+
         /// <summary>
         /// Stamps the recorded terminal orbit (<c>Recording.TerminalOrbit*</c>), which an
         /// Orbiting-terminal spawn propagates to the current UT instead of spawning at the
