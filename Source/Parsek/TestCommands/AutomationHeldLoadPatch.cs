@@ -24,9 +24,9 @@ namespace Parsek.TestCommands
     /// <summary>
     /// Automation only: stands in for a mod that holds a scene load back and repeats it after its
     /// own transition (a <c>HighLogic.LoadScene</c> prefix that refuses the first call), so the
-    /// lanes prove a Mission Rewatch survives one with no such mod installed. Runs before every
-    /// other prefix, as such a mod's does before Parsek's last-running gate, and holds nothing
-    /// until <c>Rewatch op=start hold=</c> arms it for one load.
+    /// lanes prove a Mission Rewatch survives one with no such mod installed. It has the priority
+    /// such a mod's prefix has (none set), so the lanes also prove that Parsek's gate runs after
+    /// it, and it holds nothing until <c>Rewatch op=start hold=</c> arms it for one load.
     ///
     /// <para>Inert in a player build: <see cref="Prepare"/> reads the env var the seam addon reads
     /// and answers false unless it is the literal <c>1</c>, so Harmony applies no patch.</para>
@@ -72,7 +72,6 @@ namespace Parsek.TestCommands
         }
 
         [HarmonyPrefix]
-        [HarmonyPriority(Priority.First)]
         static bool Prefix(GameScenes scene)
         {
             if (!ShouldHold(armed, scene, RewatchSession.State))

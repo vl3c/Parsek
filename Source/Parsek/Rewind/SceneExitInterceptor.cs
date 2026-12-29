@@ -967,13 +967,15 @@ namespace Parsek
     /// Harmony Prefix on <see cref="HighLogic.LoadScene(GameScenes)"/>.
     /// Filtered to flight-exit transitions; runs after any other mod
     /// prefix (HarmonyPriority.Last) so we only block when everyone else
-    /// allowed it.
+    /// allowed it, and the gate takes no one-shot permission for a load another
+    /// mod holds back. The priority sits on the method: the installed Harmony
+    /// (2.2.1) ignores one on the patch class.
     /// </summary>
     [HarmonyPatch(typeof(HighLogic), nameof(HighLogic.LoadScene), new[] { typeof(GameScenes) })]
-    [HarmonyPriority(Priority.Last)]
     internal static class HighLogic_LoadScene_Patch
     {
         [HarmonyPrefix]
+        [HarmonyPriority(Priority.Last)]
         internal static bool Prefix(GameScenes scene)
         {
             // S9 game-mode gate: no Merge / Discard interception in a mission / scenario game.
@@ -1282,17 +1284,18 @@ namespace Parsek
 
     /// <summary>
     /// Learns whether a <see cref="HighLogic.LoadScene(GameScenes)"/> ran or was refused by any
-    /// prefix (the dialog above, a failed save, another mod). Its own class with a priority below
-    /// Last, so its prefix comes after every refusal (not -1, which Harmony reads as "not set" and
-    /// so as Normal), and the answer goes to the postfix through <c>__state</c>: the installed
+    /// prefix (the dialog above, a failed save, another mod). Its own patch with a priority below
+    /// Last (on the methods, see the class above), so its prefix comes after every refusal (not
+    /// -1, which Harmony reads as "not set" and so as Normal), and the answer goes to the postfix
+    /// through <c>__state</c>: the installed
     /// Harmony (2.2.1) hands <c>__runOriginal</c> to prefixes only and gives a postfix a constant
     /// false. A prefix Harmony skips leaves <c>__state</c> false, which is "did not run" too.
     /// </summary>
     [HarmonyPatch(typeof(HighLogic), nameof(HighLogic.LoadScene), new[] { typeof(GameScenes) })]
-    [HarmonyPriority(Priority.Last - 100)]
     internal static class HighLogic_LoadScene_Outcome_Patch
     {
         [HarmonyPrefix]
+        [HarmonyPriority(Priority.Last - 100)]
         internal static void Prefix(bool __runOriginal, out bool __state)
         {
             __state = __runOriginal;
@@ -1303,6 +1306,7 @@ namespace Parsek
         /// to the Fly click waiting for one (nothing waits in an inert game: no click arms there).
         /// </summary>
         [HarmonyPostfix]
+        [HarmonyPriority(Priority.Last - 100)]
         internal static void Postfix(GameScenes scene, bool __state)
         {
             if (__state) StockActionIntentLoadTie.NoteSceneLoadStarted(scene);
