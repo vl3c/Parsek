@@ -724,7 +724,8 @@ namespace Parsek.TestCommands
         internal static List<int> PickWave(List<WaveCase> queue, int cursor, bool air, out string kind, out double trackerCap)
         {
             var kinds = queue.ConvertAll(WaveKindOf);
-            var solo = queue.ConvertAll(c => c.Solo);
+            // An ignition plume is over in seconds: its case shares no wave.
+            var solo = queue.ConvertAll(c => c.Solo || c.Key?.FxOption?.IgnitionPlumeSeconds > 0.0);
             int maxState = PartParityBurstPlan.IsP9Kind(kinds[cursor]) ? PartParityBurstPlan.MaxWaveCases(kinds[cursor])
                 : PartParityMotionPlan.IsMotionKind(kinds[cursor])
                 ? (kinds[cursor].EndsWith(PartParityMotionPlan.KindPairSuffix, StringComparison.Ordinal) ? 1 : PartParityMotionPlan.MaxWaveCases(air))

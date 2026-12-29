@@ -523,14 +523,12 @@ namespace Parsek.TestCommands
             }
             member = "no-module";
             if (proof.Module != PartParityCaseRules.B9ModuleName) return null;
+            var modules = new List<PartModule>();
             foreach (PartModule m in part.Modules)
-            {
-                if (m == null || m.moduleName != PartParityCaseRules.B9ModuleName) continue;
-                string id = PartParitySkinRules.ReadStringMember(m, PartParitySkinRules.B9ModuleIdKey);
-                if (!string.IsNullOrEmpty(proof.ModuleId) && id != proof.ModuleId) continue;
-                return PartParitySkinRules.ReadB9Subtype(m, out member);
-            }
-            return null;
+                if (m != null && m.moduleName == PartParityCaseRules.B9ModuleName) modules.Add(m);
+            int at = PartParitySkinRules.B9ModuleAt(modules.ConvertAll(
+                m => PartParitySkinRules.ReadStringMember(m, PartParitySkinRules.B9ModuleIdKey)), proof);
+            return at >= 0 ? PartParitySkinRules.ReadB9Subtype(modules[at], out member) : null;
         }
 
         private static string LiveField(Part part, string module, string key)

@@ -75,6 +75,11 @@ namespace Parsek.TestCommands
         /// blades (<see cref="PartParityFxRules.DiscSwapSecondsFor"/>); 0 without such a disc.</summary>
         internal double DiscSwapSeconds;
 
+        /// <summary>How long the plume shows after the ignition, when an ignition curve alone draws it
+        /// (a separation motor of Avalanche); 0 for a plume that follows the engine. Such a case runs
+        /// alone in its wave and is photographed at once, with no wait for a steady plume.</summary>
+        internal double IgnitionPlumeSeconds;
+
         // ----- P9 burst and dust cases (design Appendix G); unset on every P8 case -----
 
         /// <summary>A burst case's <c>explosionPotential</c> (an explode, decouple or
@@ -784,6 +789,7 @@ namespace Parsek.TestCommands
             {
                 cases[i].NeedsWater = water;
                 cases[i].DiscSwapSeconds = DiscSwapSecondsFor(statePart, cases[i].EngineAccelerationSpeed);
+                cases[i].IgnitionPlumeSeconds = statePart.IgnitionPlumeSeconds;
             }
             if (air || water)
                 r.Exclusions.Add(NotInOrbit(part, FamilyPlume, m, water ? ExcludeNeedsWater : ExcludeNeedsAir));
@@ -1375,6 +1381,28 @@ namespace Parsek.TestCommands
             return Math.Min(PlateauLifetimeCapSeconds,
                 Math.Max(PlateauCapSeconds, longestLifetimeSeconds + PlateauLifetimeMarginSeconds));
         }
+
+        /// <summary>Whether a case's warm-up is over with its sides still moving: at the cap, or at
+        /// once for a plume that an ignition curve draws and that never stands still.</summary>
+        internal static bool WarmUpOver(PartParityFxOption o, double sinceLastPrimeSeconds, double longestLifetimeSeconds)
+            => (o != null && o.IgnitionPlumeSeconds > 0.0) || sinceLastPrimeSeconds >= PlateauCapFor(longestLifetimeSeconds);
+
+        /// <summary>The seconds between the first recorded ignition of an engine and
+        /// <paramref name="ut"/>; NaN without one.</summary>
+        internal static double SecondsSinceIgnition(IList<PartEvent> events, uint pid, int moduleIndex, double ut)
+        {
+            for (int i = 0; events != null && i < events.Count; i++)
+                if (events[i].eventType == PartEventType.EngineIgnited && events[i].partPersistentId == pid
+                    && events[i].moduleIndex == moduleIndex) return ut - events[i].ut;
+            return double.NaN;
+        }
+
+        /// <summary>The line that tells whether an ignition plume was photographed while it showed;
+        /// PP-141 requires <c>inside=true</c>.</summary>
+        internal static string FormatIgnitionPlume(double curveSeconds, double lastSampleSeconds)
+            => "ignition plume: curveS=" + curveSeconds.ToString("0.00", CultureInfo.InvariantCulture)
+               + " lastSampleS=" + lastSampleSeconds.ToString("0.00", CultureInfo.InvariantCulture)
+               + " inside=" + (lastSampleSeconds >= 0.0 && lastSampleSeconds <= curveSeconds ? "true" : "false");
 
         /// <summary>The <c>fx-not-plateaued:&lt;side&gt;</c> tag.</summary>
         internal static string NotPlateauedTag(string side) => TagFxNotPlateauedPrefix + (side ?? string.Empty);

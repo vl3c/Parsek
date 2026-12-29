@@ -14,6 +14,9 @@ namespace Parsek.TestCommands
     {
         internal string Module;
         internal string ModuleId;
+        /// <summary>The B9 module's place among the part's B9 modules; -1 when only its id names it.
+        /// Two modules of a part can carry one id (Pasiphae's nose cones). Not written.</summary>
+        internal int ModuleIndex = -1;
         internal string Requested;
         internal string Real;
         internal string Snapshot;

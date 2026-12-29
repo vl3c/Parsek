@@ -23296,12 +23296,22 @@ class PartParityPasiphaeLaneShapeTests(unittest.TestCase):
                   "[Parsek][INFO][PartParity] smokescreen limit 20000 -> 1000000",
                   "[Parsek][INFO][TestCommands] cheatteleport direct: stock SetShipOrbit ran outside "
                   "the player scope vessel=B1 from=Kerbin to=Kerbin bodyIndex=1 sma=750000 ut=52.1"]
-        self.assertEqual(len(lines) + 2, len(required))
+        self.assertEqual(len(lines) + 4, len(required))
         for pin, line in zip(required, lines):
             self.assertRegex(line, pin)
 
-    def test_the_smoke_pins_take_a_built_smoke_or_a_model_the_game_lacks(self):
+    def test_the_flame_pins_take_only_a_photo_inside_the_curve(self):
+        # PartParityFxRules.FormatIgnitionPlume, whose text PartParityFxRulesTests pins.
         required = load_spec(self.NAME)["expectations"]["logContracts"]["required"][-2:]
+        line = ("[Parsek][INFO][PartParity] case pasiphae.sepmotor.%s--default--burn-full--air--"
+                "aae23076: ignition plume: curveS=4.00 lastSampleS=%s inside=%s")
+        for pin, part, other in ((required[0], "dual", "single"), (required[1], "single", "dual")):
+            self.assertRegex(line % (part, "2.31", "true"), pin)
+            self.assertNotRegex(line % (part, "4.70", "false"), pin)
+            self.assertNotRegex(line % (other, "2.31", "true"), pin)
+
+    def test_the_smoke_pins_take_only_a_built_smoke(self):
+        required = load_spec(self.NAME)["expectations"]["logContracts"]["required"][-4:-2]
         model = "Avalanche/Templates/SmokeScreen/Adiri_FX/shadowSmoke"
         built = ("[Parsek][VERBOSE][EngineFx] cloned: '%s' midx=0 group='SolidSmoke' "
                  "type=MODEL_MULTI_SHURIKEN_PERSIST transform='thrustTransform' model='%s' systems=1 "
@@ -23310,7 +23320,7 @@ class PartParityPasiphaeLaneShapeTests(unittest.TestCase):
         for pin, part, other in ((required[0], "pasiphae.225.booster.long", "solidBooster.sm.v2"),
                                  (required[1], "solidBooster.sm.v2", "pasiphae.225.booster.long")):
             self.assertRegex(built % (part, model), pin)
-            self.assertRegex(absent % (model, part), pin)
+            self.assertNotRegex(absent % (model, part), pin)
             self.assertNotRegex(built % (other, model), pin)
             self.assertNotRegex((built % (part, model)).replace("systems=1", "systems=0"), pin)
         with open(os.path.join(REPO_ROOT, "Source", "Parsek", "Ghost", "EngineFxBuilder.cs"),
@@ -23318,8 +23328,7 @@ class PartParityPasiphaeLaneShapeTests(unittest.TestCase):
             source = fh.read()
         for literal in ('$"cloned: \'{partName}\' midx={moduleIndex} " +',
                         '$"group=\'{groupName}\' type={nodeType} transform=\'{transformName}\' '
-                        'model=\'{modelName}\' " +',
-                        '$"    Engine FX model not found: \'{modelName}\' for \'{partName}\'"'):
+                        'model=\'{modelName}\' " +'):
             self.assertIn(literal, source)
 
 

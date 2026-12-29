@@ -16,14 +16,10 @@ tier = "operator"
 # none. No deployed states label: no Pasiphae part has a state the sweep knows (the fairing's cargo
 # bay names an engine as its door), and a label without cases reads INVALID(parity-incomplete).
 #
-# WHOSE FAULT A MISSING SMOKE IS. Avalanche 1.0.7 names its smoke model
-# Avalanche/Templates/SmokeScreen/Adiri_FX/shadowSmoke; its repository holds the model one folder
-# higher. If the zip does too, the REAL booster has no smoke either: SmokeScreen logs `Cannot find
-# model Avalanche/...` and Parsek `Engine FX model not found: 'Avalanche/...'`, both from the same
-# lookup in the game's database. That is Avalanche's packaging, not a Parsek fault, and the lane
-# stays green. The two smoke pins below therefore take either Parsek line, the smoke built on the
-# ghost or the model absent from the game; a ghost that lacks a smoke the game has writes neither
-# and reds the lane. After a green flight read which of the two it was.
+# THE SEPARATION MOTORS. Avalanche draws their flame with a 4 s curve from the ignition and nothing
+# else (todo WATERFALL-CURVE-AT-SEPARATION). The sweep burns such a part alone and photographs it at
+# once; the two `ignition plume` pins require that the last sample fell inside the curve. Without
+# that the pictures show two dark motors and prove nothing.
 #
 # SIZING. 6 Pasiphae and 3 KSP engines at up to two throttles with four controls in waves of four
 # (PP-77: 598 s for 39 cases); 17 parts with about 70 subtypes stowed at about a second
@@ -47,8 +43,8 @@ tier = "operator"
 # (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod install.
 # (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-28, NEVER FLOWN.
-description = "AUTHORED 2026-12-28, never flown (todo PASIPHAE-AVALANCHE): part ghost parity of Pasiphae Launch Systems and Avalanche on modded-avalanche: Pasiphae's engines and KSP's solid boosters burning over the KSC with Avalanche's flame and smoke from a pad host, then, with that host put in orbit, Pasiphae's 17 parts stowed in every skin, beside their Parsek ghosts, over three source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# FLOWN ONCE, 2026-12-29_0522: one fault (above), fixed; the smoke pins held with the smoke drawn.
+description = "Part ghost parity of Pasiphae Launch Systems and Avalanche on modded-avalanche: Pasiphae's engines and KSP's solid boosters burning over the KSC with Avalanche's flame and smoke from a pad host, then, with that host put in orbit, Pasiphae's 17 parts stowed in every skin, beside their Parsek ghosts, over three source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-avalanche"
 tags = ["part-parity", "ghost-visual", "modded-avalanche", "PP-141"]
 
@@ -114,9 +110,12 @@ required = [
   # SmokeScreen's own particle limit is out of the way.
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] smokescreen limit [0-9]+ -> 1000000",
   "cheatteleport direct: stock SetShipOrbit ran outside the player scope vessel=.* from=Kerbin to=Kerbin bodyIndex=[0-9]+ sma=750000 ut=",
-  # Avalanche's smoke on a ghost of a Pasiphae booster and of KSP's own (header, "WHOSE FAULT").
-  "\\[Parsek\\]\\[VERBOSE\\]\\[(EngineFx\\] cloned: 'pasiphae[._]225[._]booster[._](long|short)' midx=[0-9]+ group='SolidSmoke' type=MODEL_MULTI_SHURIKEN_PERSIST transform='[^']*' model='Avalanche/[^']+' systems=[1-9]|GhostVisual\\] +Engine FX model not found: 'Avalanche/[^']+' for 'pasiphae[._]225[._]booster[._](long|short)')",
-  "\\[Parsek\\]\\[VERBOSE\\]\\[(EngineFx\\] cloned: 'solidBooster[^']*' midx=[0-9]+ group='SolidSmoke' type=MODEL_MULTI_SHURIKEN_PERSIST transform='[^']*' model='Avalanche/[^']+' systems=[1-9]|GhostVisual\\] +Engine FX model not found: 'Avalanche/[^']+' for 'solidBooster[^']*')",
+  # Avalanche's smoke on a ghost of a Pasiphae booster and of KSP's own.
+  "\\[Parsek\\]\\[VERBOSE\\]\\[EngineFx\\] cloned: 'pasiphae[._]225[._]booster[._](long|short)' midx=[0-9]+ group='SolidSmoke' type=MODEL_MULTI_SHURIKEN_PERSIST transform='[^']*' model='Avalanche/[^']+' systems=[1-9]",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[EngineFx\\] cloned: 'solidBooster[^']*' midx=[0-9]+ group='SolidSmoke' type=MODEL_MULTI_SHURIKEN_PERSIST transform='[^']*' model='Avalanche/[^']+' systems=[1-9]",
+  # Both separation motors were photographed while their flame showed (header, "THE SEPARATION MOTORS").
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] case pasiphae[._]sepmotor[._]dual--[^ ]+: ignition plume: curveS=4\\.00 lastSampleS=[0-9.]+ inside=true",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] case pasiphae[._]sepmotor[._]single--[^ ]+: ignition plume: curveS=4\\.00 lastSampleS=[0-9.]+ inside=true",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

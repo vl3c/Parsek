@@ -458,12 +458,22 @@ Flights recorded before it stay without cables.
 
 ---
 
-## PASIPHAE-AVALANCHE: Pasiphae Launch Systems' parts and Avalanche's booster flames and smoke on replays [READ 2026-12-28, lane built on the owner's go of that day; flight owed; mods, ghosts, low]
+## PASIPHAE-AVALANCHE: Pasiphae Launch Systems' parts and Avalanche's booster flames and smoke on replays [READ 2026-12-28, lane built on the owner's go of that day; first flight 2026-12-29 found one fault, fixed; second flight owed; mods, ghosts, low]
 
-- Read from both mods' files: nothing had to be built. Pasiphae's parts use modules the ghosts already replay; Avalanche's flames are Waterfall's and its smoke is the SmokeScreen node that REALPLUME-SUPPORT finished. Facts: compatibility notes, "Pasiphae Launch Systems and Avalanche".
+- Read from both mods' files, nothing had to be built; the flight showed one thing that had (WATERFALL-CURVE-AT-SEPARATION below). Pasiphae's parts use modules the ghosts already replay; Avalanche's flames are Waterfall's and its smoke is the SmokeScreen node that REALPLUME-SUPPORT finished. Facts: compatibility notes, "Pasiphae Launch Systems and Avalanche".
 - Tooling: the install `modded-avalanche`, lane PP-141, and the air controls of an effects sweep fall back to the LV-T45 where the solid boosters carry Waterfall (`PartParityFxRules.AirControlParts`).
-- To check on the test copy: whether Avalanche's smoke model is where its config names it. If not, the real boosters have no smoke either, which is Avalanche's fault, not Parsek's.
-- Owed: the first flight of PP-141, then the README row.
+- First flight of PP-141 (`2026-12-29_0522`), read from its pictures: Avalanche's smoke is there, on the real boosters and on their replays. The boosters, Pasiphae's upper stage engine and the parts in their skins match. The two separation motors were photographed after their 4 s flame. The skin `pasiphae.225.nclong` "not applied" was the tool's: the part has two B9 modules with one `moduleID`, and the tool read the first for both; it now goes by their order.
+- Owed: the second flight of PP-141, then the README row.
+
+---
+
+## WATERFALL-CURVE-AT-SEPARATION: a separation motor's Waterfall flame is missing on the replay when the recording begins at the separation [FOUND 2026-12-29 in PP-141's pictures; FIXED the same day, flight owed; mods, ghosts, medium]
+
+- What was wrong: some Waterfall configs draw a flame with a curve that starts at the ignition (Waterfall's `ENGINEEVENTCONTROLLER`). Avalanche draws the whole flame of its separation motors that way, for 4 s, and for 8 s on KSP's Sepratron and launch escape system. The replay took an engine that burns in its first frame as one that had been running for long and skipped the curve, so a stage that begins with its motors lit had no flame. The glow of a burnt out booster (a 20 s curve from the flameout) was skipped the same way on a stage dropped after burnout.
+- Fix: the curve is read at the recorded seconds since the engine last started or stopped (`GhostEngineEdge`, `GhostPlaybackLogic.EngineEdges.cs`). That time comes from the recorded engine events; for a recording that begins at a separation, from the pieces before it and the ship it came off; when that ship says the motor was off, or nothing, from the separation itself. It stays unknown, and no curve plays, for an engine that already burns where a flight, a dock or a Re-Fly attempt begins. Because the curve hangs only on the recorded time that is drawn, a loop's next launch plays it once again, and a watch entered in the middle, a scrub or a replay that comes back into view shows what the flight showed at that moment. Nothing new is recorded, so old recordings show it too.
+- Other plumes with such a curve, in the installs `modded-avalanche`, `modded-compat` and `modded-nertea` (the others were not searched): the 2 s ignition flash Stock Waterfall Effects adds to the Skiff, the Rapier, the Vector and the Rhino. It lies over a flame that follows the throttle, so only the flash was at stake.
+- Tests: `GhostEngineEdgeTests`, `WaterfallPlumeTests.AnIgnition_PlaysOnceFromItsRecordedMomentAndNotWithoutOne`; in game `WaterfallPlumeGhostTests`.
+- Tooling: a part whose flame only an ignition curve draws now burns alone in its wave and is photographed at once; PP-141 requires the log line that says the last picture fell inside the curve.
 
 ---
 

@@ -785,7 +785,7 @@ Known gaps. `physical` and `collide` (particles that fall and hit the ground) ar
 **Status:** xUnit-proven (`GhostSmokeScreenPlumeTests`). In-game cells `SmokeScreenPlumes` (3, FLIGHT: every curve of every plume against SmokeScreen's own classes, every engine lights its plumes, the drawn particles' colours and sizes) and lanes PP-86 (space) and PP-87 (air, by the sweep word `fx=plume-air`), both green 2026-12-29. The engines of other part packs with RealPlume configs use the same nodes and are not flown.
 
 ## Pasiphae Launch Systems and Avalanche (Ariane 6 style parts, booster flames and smoke)
-Todo PASIPHAE-AVALANCHE, install `modded-avalanche`. Read 2026-12-28 from Pasiphae 0.6.1 and Avalanche 1.0.7 (both by Adiri; configs, models and textures, no plugin), and from the public source of SmokeScreen 2.9.1.0 and Shabby 0.4.2. The release zips were not opened, only the repositories at their tags.
+Todo PASIPHAE-AVALANCHE, install `modded-avalanche`. Read 2026-12-28, first flight 2026-12-29 (PP-141). Read from Pasiphae 0.6.1 and Avalanche 1.0.7 (both by Adiri; configs, models and textures, no plugin), and from the public source of SmokeScreen 2.9.1.0 and Shabby 0.4.2. The release zips were not opened, only the repositories at their tags.
 
 Pasiphae's 17 parts use stock modules, B9PartSwitch (mesh, texture and engine choices) and Waterfall, all replayed already. Its two boosters and its two separation motors take their flames from Avalanche. The upper stage engine takes its plume from Waterfall's own templates. The fairing halves carry a `ModuleEngines` that pushes them apart and has no effect, so there is none to replay.
 
@@ -793,7 +793,8 @@ Avalanche replaces the effects of solid boosters (KSP's own, Bluedog Design Bure
 
 | Avalanche | On the replay |
 | --- | --- |
-| Flame, burnout glow (throttle, air density, randomness and engine event controllers) | the Waterfall plume, as for any other config pack |
+| Flame, burnout glow of the boosters (throttle, air density, randomness and engine event controllers) | the Waterfall plume, as for any other config pack |
+| Flame of the separation motors (`srb-sep-wf`): an ignition curve alone, 4 s on Pasiphae's, 8 s on KSP's Sepratron and launch escape system | the same curve, from the recorded ignition; when the stage's recording begins at the separation, from the ignition before it or from the separation (todo WATERFALL-CURVE-AT-SEPARATION) |
 | Smoke, in air only | the SmokeScreen plume |
 | The smoke's shader, loaded by Shabby | taken from the model, as the real part does |
 
@@ -1603,6 +1604,10 @@ from the decompiled Waterfall 0.11:
   density, Mach, random, Perlin, remap and light. Throttle and thrust are the recorded engine power;
   "on" is a power above 0. Gimbal reads 0. The response rates, legacy config upgrades, B9 `MODULE` rules
   and part variants apply as on the real part.
+- An ignition or flameout curve is read at the recorded seconds since the engine last started or stopped
+  (`GhostEngineEdge`; todo WATERFALL-CURVE-AT-SEPARATION). A recording that begins at a separation takes
+  that time from the pieces before it and the ship it came off, else from the separation. It is unknown,
+  and no curve plays, for an engine already burning where a launch, a dock or a Re-Fly attempt begins.
 - An effect with a particle asset, `UVOFFSETMODIFIER` or a `custom` / `velocity` / unknown controller is
   left out and named in the log.
 - Cost: a dark plume at rest costs one compare per controller, a value that did not move is not written,
@@ -1616,7 +1621,7 @@ from the decompiled Waterfall 0.11:
   at all when real; its ghost keeps the recovered particles.
 - A mesh of the plume model the config pack turned off with a brightness of 0 (`CylinderMesh` in about half
   the packs' core effects) is not drawn: Waterfall draws it black every frame.
-- A ghost's plume moves with it at a chain seam (a spool up or an ignition flash runs on), starts at the engine's power after a loop or a hidden
+- A ghost's plume moves with it at a chain seam (a spool up runs on), starts at the engine's power after a loop or a hidden
   stretch, and is skipped by the distance fidelity pass (`Waterfall_FX_` subtrees).
 
 ## ReStock - engine glow, lamp patterns (and KSPCommunityFixes)

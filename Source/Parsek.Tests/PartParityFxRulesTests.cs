@@ -235,6 +235,31 @@ namespace Parsek.Tests
                 Mod(1, "FSplanePropellerSpinner", "FSplanePropellerSpinner,PartModule", spinner));
 
         [Fact]
+        public void AnIgnitionPlume_IsPhotographedAtOnce_AndTheLogSaysWhetherItStillShowed()
+        {
+            // PP-141 2026-12-29: a separation motor's 4 s flame was over before its photos.
+            PartParityStatePart part = Fan();
+            part.IgnitionPlumeSeconds = 4.0;
+            Assert.All(Enumerate(part).Cases.Where(k => k.FxOption?.Family == PartParityFxRules.FamilyPlume),
+                k => Assert.Equal(4.0, k.FxOption.IgnitionPlumeSeconds));
+            Assert.True(PartParityFxRules.WarmUpOver(new PartParityFxOption { IgnitionPlumeSeconds = 4.0 }, 0.0, 0.0));
+            Assert.False(PartParityFxRules.WarmUpOver(new PartParityFxOption(), 7.9, 0.0));
+            Assert.True(PartParityFxRules.WarmUpOver(new PartParityFxOption(), 8.0, 0.0));
+            Assert.True(PartParityFxRules.WarmUpOver(null, 8.0, 0.0));
+            var events = new List<PartEvent>
+            {
+                new PartEvent { ut = 10.0, eventType = PartEventType.EngineShutdown, partPersistentId = 5u },
+                new PartEvent { ut = 11.0, eventType = PartEventType.EngineIgnited, partPersistentId = 5u, moduleIndex = 1 },
+                new PartEvent { ut = 12.0, eventType = PartEventType.EngineIgnited, partPersistentId = 5u },
+            };
+            Assert.Equal(2.5, PartParityFxRules.SecondsSinceIgnition(events, 5u, 0, 14.5), 6);
+            Assert.True(double.IsNaN(PartParityFxRules.SecondsSinceIgnition(events, 6u, 0, 14.5)));
+            Assert.Equal("ignition plume: curveS=4.00 lastSampleS=2.50 inside=true", PartParityFxRules.FormatIgnitionPlume(4.0, 2.5));
+            Assert.EndsWith("inside=false", PartParityFxRules.FormatIgnitionPlume(4.0, 4.5));
+            Assert.EndsWith("inside=false", PartParityFxRules.FormatIgnitionPlume(4.0, double.NaN));
+        }
+
+        [Fact]
         public void APropellersDisc_IsWaitedFor_BeforeTheGhostsAreBuilt()
         {
             // PP-77 2026-12-25: the ducted fan's ring stood on one side and its blades on the other.
