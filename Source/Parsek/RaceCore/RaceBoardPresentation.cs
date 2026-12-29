@@ -181,7 +181,7 @@ namespace Parsek
                     .Select(p => BlockOf(ended.Board, ended.Gained, p, sites, race, view.Calendar, ownPlayerId, isShown)).ToList();
                 view.Stages.Add(new RaceStageView
                 {
-                    Stage = ended.Stage, End = ended.End, Winners = ended.Winners.ConvertAll(p => all[p]), IsSettled = ended.WaitsFor.Count == 0,
+                    Stage = ended.Stage, End = ended.End, Winners = ended.Winners.ConvertAll(p => all[p]), IsSettled = ended.IsSettled,
                     Others = all.Where((b, p) => !ended.Winners.Contains(p)).OrderByDescending(b => b.Gained)
                         .ThenBy(b => b.DisplayName, StringComparer.Ordinal).ToList(),
                     Missing = ended.Missing.Select(id => now.Players.FirstOrDefault(p => p.PlayerId == id)?.DisplayName).ToList(),

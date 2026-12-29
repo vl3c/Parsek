@@ -13,7 +13,7 @@ namespace Parsek.Tests.Race
     /// exchange on one PC for each player over a synced folder in memory.
     /// </summary>
     [Collection("Sequential")]
-    public class RaceStagesTwoPcTests : IDisposable
+    public partial class RaceStagesTwoPcTests : IDisposable
     {
         private const string Ana = "Ana", Bogdan = "Bogdan", Carol = "Carol", Late = "Dan";
         private const string Orbit = "Kerbin/Orbit", Flyby = "Mun/Flyby", Landing = "Mun/Landing", Minmus = "Minmus/Landing", Duna = "Duna/Orbit";

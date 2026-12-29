@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Parsek
@@ -31,9 +32,10 @@ namespace Parsek
                 if (HasPart(rival))
                     newest.Add(rival.Shared);
             }
-            RaceStages before = Stages;
+            // In the first look of a visit the rivals' cached standings were gone through with the end in the game's file.
+            DateTime? before = Stages != null ? Stages.CurrentEnd : self.RaceEnd;
             Stages = RaceStages.Of(self.RaceEnd, newest);
-            if (before == null || before.CurrentEnd == Stages.CurrentEnd)
+            if (before == Stages.CurrentEnd)
                 return false;
             ParsekLog.Info("RaceSync", "the game's end is now " + RaceTimestamp.Format(Stages.CurrentEnd.Value) + ", stage="
                 + Stages.CurrentStage.ToString(System.Globalization.CultureInfo.InvariantCulture));

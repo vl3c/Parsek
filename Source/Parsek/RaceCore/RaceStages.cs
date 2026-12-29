@@ -202,7 +202,7 @@ namespace Parsek
             foreach (RacePlayerRecord player in players)
             {
                 StandingCounts counts = CountsOf(player);
-                bool wasHere = Extensions.Count == 0 || player.Applied != null && (player.Applied.Stages.Exists(r => r.To == CurrentEnd)
+                bool wasHere = Extensions.Count == 0 || player.Applied != null && (player.Applied.Stages.Exists(r => r.From == Extensions[Extensions.Count - 1].From)
                     || player.Applied.Next?.From == Extensions[Extensions.Count - 1].From);
                 if (player.HasNewerShare || player.Applied != null && (counts != null ? !IsHere(player, counts.Share) : !player.Applied.Stopped && wasHere))
                     missing.Add(player.PlayerId);

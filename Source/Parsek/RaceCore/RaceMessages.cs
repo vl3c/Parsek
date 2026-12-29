@@ -246,9 +246,11 @@ namespace Parsek
             string[] players = final.Board.Players.Select(p => p.PlayerId).ToArray();
             string[] winners = final.Winners.Select(p => players[p]).ToArray();
             string held = RaceHash.Name64(Encoding.UTF8.GetBytes(final.Board.StateText()));
-            bool isSettled = final.WaitsFor.Count == 0 || before != null && before.IsSettled;
-            // A player whose counting standing cannot be read now has not lost what it held.
-            if (before != null && (before.Held == held && before.IsSettled == isSettled || before.Players.Except(players).Any()))
+            bool isSettled = final.IsSettled || before != null && before.IsSettled;
+            // A player whose counting standing cannot be read now has not lost what it held. A standing that counted at an end before this one
+            // changes who gained the most and not who holds what.
+            if (before != null && (before.Held == held && before.IsSettled == isSettled && before.Winners.SequenceEqual(winners)
+                || final.Missing.Count > 0 || before.Players.Except(players).Any()))
                 return null;
             now.End = new RaceToldEnd { At = at, Winners = winners, Players = players, Held = held, IsSettled = isSettled };
             bool mine;

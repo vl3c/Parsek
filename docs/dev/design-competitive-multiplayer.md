@@ -2958,7 +2958,8 @@ landed and merged: a flight landed at 19:50 and merged at 20:05 counts after an 
 
 1. *Who leads, and who won.* At the end the game says who leads: "So far Ana leads with 122 points. Bogdan has not synced since the end." The winner is
    final once **everybody has synced** since the end, or when **the next stage starts**, whichever comes first. At a later end only the players who chose
-   that stage or synced while it ran are waited for, so one who left long ago holds up nobody. Nor does one who pressed "Stop here".
+   that stage or synced while it ran are waited for, so one who left long ago holds up nobody. Nor does one who pressed "Stop here". Nobody is declared the winner
+   either while a share that counts there or counted at an end before it is still on its way: what was gained is not known then.
 2. *Two players start a stage.* Whoever chooses another stage proposes its end, from 7 days to half a year ahead. The others see that when they sync.
    The stage starts as soon as a second player chooses it too: with one click, for the date that was proposed. Both have synced after the end by
    then, since a choice travels in a share. A choice stays open without a limit, and its player can change the date or take it back until the stage
@@ -2994,7 +2995,8 @@ How every PC gets the same result from the files alone (principle 4):
 - **What counts for a finished stage.** For each player their own word: the first share that carries an extension takes their own COUNTED entry from their
   own COUNTS, or from their own last standing before that end, and every later one repeats that entry, whatever a clock says by then. So who was away while the
   next stage started corrects the result with their first share. While a player has not spoken, what the others wrote for them counts: the last
-  standing stamped before the end that they had here. A standing that is named but still under way fills in when it arrives. A player without an entry is not in that result.
+  standing stamped before the end that they had here. A standing that is named but still under way fills in when it arrives. The current end goes by the same word: the
+  standing that a player's newest COUNTS name counts, also when a later one from before the end is there, which only a second computer writing in their name leaves (7.15). A player without an entry is not in that result.
 - **Two at once.** Two pairs can start a stage before they hear of each other, or one pair twice. It is still one stage, and the **earlier** of the
   new ends holds for everybody (the same end set twice is shown as made by the player with the lower id). Where the others' COUNTED entries for a player who has not
   spoken differ, the one with the **lower** number counts, and an entry counts before none. (One number with two proofs is a changed file, 7.15; the smaller proof counts.)

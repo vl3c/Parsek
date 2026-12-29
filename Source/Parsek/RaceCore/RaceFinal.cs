@@ -35,6 +35,13 @@ namespace Parsek
         /// </summary>
         internal readonly List<string> WaitsFor = new List<string>();
 
+        /// <summary>
+        /// The winners are declared. At the last end not while a standing that counted at an end before it is still on its way: what its player gained
+        /// since is not known then.
+        /// </summary>
+        internal bool IsSettled => WaitsFor.Count == 0 && (isGoneOnFrom || Missing.Count == 0);
+        private bool isGoneOnFrom;
+
         private RaceFinal(RaceBoard board, DateTime end, int stage, RaceFinal before)
         {
             Board = board;
@@ -118,7 +125,7 @@ namespace Parsek
                 RaceBoard board = RaceBoard.Compute(race, counting, knownBodies);
                 if (board == null)
                     return finals;
-                var final = new RaceFinal(board, row.From, finals.Count + 1, before);
+                var final = new RaceFinal(board, row.From, finals.Count + 1, before) { isGoneOnFrom = true };
                 final.Missing.UnionWith(missing);
                 if (before != null)
                     final.Missing.UnionWith(before.Missing);

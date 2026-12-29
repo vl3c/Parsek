@@ -608,7 +608,7 @@ namespace Parsek
             bool isNewest = standing.Seq > rival.AppliedSeq, isLast = IsLastBeforeEnd(rival, standing);
             if (!isNewest && IsAfterEnd(standing))
                 rival.AfterEnd.Add(standing.Seq);
-            if (!isNewest && !isLast && !IsWantedOld(rival, standing.Seq))
+            if (!isNewest && !isLast && !IsWantedOld(rival, standing.Seq) && !IsNamedByCounts(rival, standing.Seq))
                 return;
             if (!Keep(rival, standing.Seq, path))
                 return;
@@ -629,7 +629,7 @@ namespace Parsek
             else
                 rival.Older[standing.Seq] = standing;
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "rival's standing applied: player={0} seq={1} flights={2} stamp={3}{4}",
-                rival.PlayerId, standing.Seq, standing.Recordings.Count, RaceTimestamp.Format(standing.ExportedRealTime), isNewest ? "" : isLast ? " as the last before the end" : IsCounted(rival, standing.Seq) ? " as counted" : " for its dates"));
+                rival.PlayerId, standing.Seq, standing.Recordings.Count, RaceTimestamp.Format(standing.ExportedRealTime), isNewest ? "" : isLast ? " as the last before the end" : IsCounted(rival, standing.Seq) || IsNamedByCounts(rival, standing.Seq) ? " as counted" : " for its dates"));
         }
 
         /// <summary>Moves a standing to where the next scene load finds it.</summary>

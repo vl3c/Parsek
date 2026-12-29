@@ -124,9 +124,19 @@ namespace Parsek
             return rival.Kept;
         }
 
-        /// <summary>The standing that counts at the race's end, which can be the one in effect; null with none, or without an end.</summary>
+        /// <summary>
+        /// The standing that counts at the current end, which can be the one in effect; null with none, or without an end. It is the one
+        /// that the rival's own newest standing names; a later one from before the end is of another computer that wrote in the rival's name.
+        /// </summary>
         private Standing LastBeforeEnd(RivalState rival)
         {
+            StandingCounts counts = rival.Shared?.Counts;
+            if (counts != null && counts.At == Stages.CurrentEnd)
+            {
+                Standing named = counts.Share.Seq > 0 && rival.Witness.ProofOf(counts.Share.Seq) == counts.Share.Proof ? KeptOf(rival, counts.Share.Seq) : null;
+                if (named != null || counts.Share.Seq == 0)
+                    return named;
+            }
             return IsAfterEnd(rival.Shared) ? rival.BeforeEnd : Stages.CurrentEnd.HasValue ? rival.Shared : null;
         }
 

@@ -327,9 +327,13 @@ namespace Parsek.Tests.Race.Sim
             Held.Clear();
         }
 
-        /// <summary>From the main menu: what the last game remembered is gone.</summary>
+        /// <summary>What <c>local.cfg</c> has of what the player was told; null before the first.</summary>
+        private ConfigNode told;
+
+        /// <summary>From the main menu: what the last game remembered is gone, but for what the save's files say.</summary>
         internal void NewGame()
         {
+            told = memory?.Told?.Write() ?? told;
             IsLoaded = false;
             driver = null;
             memory = new SyncMemory();
@@ -376,7 +380,7 @@ namespace Parsek.Tests.Race.Sim
             driver.OnSessionStart(source, Clock, transport, new SyncInputs
             {
                 SharedThrough = SharedThrough,
-                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = Race, KnownBodies = KnownBodies, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
+                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = Race, Told = RaceTold.Read(told), KnownBodies = KnownBodies, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
                 Look = new StandingLook { DisplayName = Name, Look = Settles ? local.Look : Seat, SiteSlot = Site }, LastStandingDigest = local.LastStandingDigest,
             });
             IsLoaded = true;
