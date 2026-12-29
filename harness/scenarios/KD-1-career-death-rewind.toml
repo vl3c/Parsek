@@ -43,7 +43,7 @@ tier = "operator"
 #   R2b (owner, 2026-12-29, game actions 9.4.1 rule 3) until the flight he dies on is over he is a
 #      kerbal who is at home and booked, so a stand-in takes his place from the rewind on, is
 #      offered in the VAB, and leaves at the death: after it the crew is one smaller. Before that
-#      ruling he got nobody and the lane forbade every stand-in. NOT RE-FLOWN yet.
+#      ruling he got nobody and the lane forbade every stand-in. Re-flown green 2026-12-29_2023.
 #   R3 the crew dialog refuses him. StockUiCrewDialogDecoration.ShouldAllowAssignment reads
 #      KerbalsModule.ShouldFilterFromCrewDialog (IsReservedNow || retired) and logs
 #      `[CrewDialog] Blocked crew assignment of '<name>' via MoveCrewToEmptySeat - reserved by

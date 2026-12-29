@@ -152,7 +152,7 @@ tier = "nightly"
 # at 47 still about 5 s (TestCommandWarpToUT enters a rung only with 2.5 real seconds of it
 # ahead and runs the last 2.5 game seconds at 1x).
 #
-# RE-PINNED 2026-12-29, NOT RE-FLOWN (game actions 9.4.1, owner ruling: a stand-in for a kerbal who is
+# RE-PINNED AND RE-FLOWN 2026-12-29 (game actions 9.4.1, owner ruling: a stand-in for a kerbal who is
 # at home and booked, a coming death included, until his last flight is over). THE STAND-IN IS NO
 # LONGER THE STRIP'S CONSEQUENCE. Jebediah sits in the pod on the pad at UT 9 with the flight he dies
 # on ahead (UT 69), so he is at home and booked at the first load and his stand-in is generated

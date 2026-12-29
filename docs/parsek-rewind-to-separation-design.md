@@ -204,7 +204,7 @@ His words: "the flights get auto sealed if they are flown and interact with the 
 1. After a separation every ship that survived is a real ship and can be flown on from where it is. Every one, crashed or safe, can be flown again from the separation until its flight is closed. One does not block the others.
 2. Unfinished Flights lists only the pieces that crashed, are still falling back down, or whose landing Parsek only predicted, whoever launched them.
 3. A ship left safely in orbit, landed or on its way out of a planet's pull is not listed. Fly (back to the separation) and Seal stay on its own row.
-4. A flight closes when the player seals it, when the ship docks, lands or earns something, or when another mission uses it (1.8). Flying it to another orbit does not close it.
+4. A flight closes when the player seals it, when the ship docks, lands or earns something, when another mission uses it, or when a kerbal who was aboard at the separation flies again (1.8). Flying it to another orbit does not close it.
 5. A ship that is flown on and then crashes while its flight is open is listed from then on.
 
 Example: a mothership drops four probes near the Mun; 1 and 2 stay in orbit, 3 and 4 crash. Listed before: all four. Listed by the rule: 3 and 4. Probes 1 and 2 can be flown on, or released again from their own rows.
