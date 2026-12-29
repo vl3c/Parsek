@@ -145,7 +145,7 @@ def main(argv=None):
     def lane_of(number, name=""):
         mission = looplanes.Mission(rows, number)
         plan = "pilot" if number in a.pilots else a.plan
-        few, no_rewatch = plan in ("short", "ends"), a.no_rewatch or plan == "ends"
+        few, no_rewatch = plan in ("short", "ends", "bodies"), a.no_rewatch or plan in ("ends", "bodies")
         return looplanes.Lane(name, a.short or "clg%d" % number, mission, a.tree or (tree_of(text, mission.parts) if text else ""), a.template or "", a.profile, a.focus_pid,
                               a.launches or (2 if few else 3), not no_rewatch, a.route, lines(a.live).rstrip(), a.now, lines(a.head).splitlines(), plan, (), a.resumes, a.focus_away)
 
