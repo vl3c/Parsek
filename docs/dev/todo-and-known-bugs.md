@@ -2469,7 +2469,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED: a looped flight with a long wait in it launches only once in that time [FILED and mostly FIXED 2026-12-29 (1.0.7), lanes FFL-157 and FFL-158 owed; mission loops and supply routes, medium; OPEN: the shapes below]
+## LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED: a looped flight with a long wait in it launches only once in that time [FILED and mostly FIXED 2026-12-29 (1.0.7), lane FFL-157 green, FFL-158 owed; mission loops and supply routes, medium; OPEN: the shapes below]
 
 - What the player saw: fly to the Mun, leave the ship at the base for 200 days, fly it home. Looped, a ship stood at the base for the whole 200 days, and since one ship flies at a time a launch came every 200 days. The same for a ship left in a parking orbit or docked at a station.
 - The rule (`route-and-loop-rules.md` section 15, owner 2026-12-23 19:16): landed and idle about 10 seconds, one lap in a parking orbit or docked, more only where a landing, a dock or a launch window needs it.
@@ -2482,6 +2482,14 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - Kept on purpose: a loop whose interval the player set shorter than the flight sends several ships at a time already, so it keeps the wait and its ships (`launches-while-one-is-under-way`).
 - Also as before: a long stay on another planet, a second long wait of the same flight, a wait while another ship of the mission flies (`ship-gone` and its kin in the log), a wait in which a probe is let go, and one whose cut would gain less than 6 hours.
 - Tests: `LongWaitTests` (`AWaitIsCut_OnlyWhereAllStaysInPlace`: 13 of the shapes above, cut or not), the rows of `ForgedMatrixTests.LongWaits.cs` (`-left-and-flown-on`: the wait nobody recorded). Log: `method=long-wait`, `tour=Kerbin+laps-Kerbin`, or why not as `long-wait: <reason>`.
+
+---
+
+## LOOP-WAIT-ON-A-ROW-WITHOUT-ORBIT-NO-LINE: a looped ship that waits right where its climb ends has no orbit line on the map [FILED 2026-12-29 from FFL-158's first flight; map only, low]
+
+- What the player sees: the ship's icon goes round, but no orbit line is drawn, for the up to one lap it waits. After the wait the line is there.
+- Why: the clock stands at the last instant of the climb. When the climb is a recording of its own, with no orbit in it, that recording has no map vessel, and `GhostMapPresence.RunCirclingMapPass` puts only a map vessel that is there on the circling orbit. When the climb and the first laps are one recording the line is drawn.
+- Fix: make the map vessel of a member that circles (`TryResolveCirclingSegments`) when it has none.
 
 ---
 
