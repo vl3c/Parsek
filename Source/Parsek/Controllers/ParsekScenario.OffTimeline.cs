@@ -103,6 +103,14 @@ namespace Parsek
             bool practiceRunning = KrashPractice.IsRunningInLoadedGame();
             OffTimelineLoadDecision decision = OffTimelineMode.DecideLoad(
                 marked, entry, OffTimelineMode.ActiveSaveFolder, folder, practiceRunning);
+            RevertKind revert = RevertKind.None;
+            if (decision == OffTimelineLoadDecision.StayOffQuiet || decision == OffTimelineLoadDecision.ReturnToTimeline)
+            {
+                // Taken here by the revert's own load: an off-timeline load never reaches the
+                // revert branch that takes it on the timeline, and the return is a Cold load.
+                revert = RevertDetector.Consume("ParsekScenario.OnLoad(off-timeline)");
+                RevertDetector.ConsumeRevertTargetVesselPids();
+            }
             switch (decision)
             {
                 case OffTimelineLoadDecision.EnterFromTeleport:
@@ -112,7 +120,7 @@ namespace Parsek
                     OffTimelineMode.Enter(folder, returnSave, sinceUT, "teleport entry reload");
                     NoteTimelineLeft("the teleport", "the return save holds the same");
                     CheatTeleportTestMode.SetPendingReplay(teleport);
-                    RegisterMainMenuHook();
+                    RegisterOffTimelineHooks();
                     return true;
                 }
                 case OffTimelineLoadDecision.EnterPractice:
@@ -148,18 +156,26 @@ namespace Parsek
                         return true;
                     }
                     // Posted once the scene settles (an OnLoad message can land under the loading screen).
-                    ParsekHarmony.QueueNoticeForSettledScene(OffTimelineMode.FormatOffSaveNotice(
-                        OffTimelineMode.ActiveReturnSave, ReturnSaveFileExists(OffTimelineMode.ActiveReturnSave)));
-                    RegisterMainMenuHook();
+                    ParsekHarmony.QueueNoticeForSettledScene(CurrentOffSaveNotice());
+                    RegisterOffTimelineHooks();
                     return true;
                 }
                 case OffTimelineLoadDecision.StayOffQuiet:
                     stashNode = node;
                     if (OffTimelineMode.ShouldAnnouncePracticeOver(practiceRunning))
                         QueuePracticeNotice();
-                    RegisterMainMenuHook();
+                    RegisterOffTimelineHooks();
                     ParsekLog.Verbose(OffTimelineMode.Tag,
                         "Marked save loaded in the save already off the timeline: save='" + folder + "' scene=" + scene);
+                    // A Revert to Launch looks like a fresh start, but the flight it starts is not
+                    // recorded either: say so once on that revert (owner, 2026-12-29). A KRASH
+                    // practice was started as one, so its revert says nothing.
+                    if (revert == RevertKind.Launch && OffTimelineMode.ActiveCause != OffTimelineCause.Practice)
+                    {
+                        ParsekLog.Info(OffTimelineMode.Tag,
+                            "Revert to Launch stays off the timeline: save='" + folder + "', notice queued");
+                        ParsekHarmony.QueueNoticeForSettledScene(CurrentOffSaveNotice());
+                    }
                     return true;
                 case OffTimelineLoadDecision.ReturnToTimeline:
                     offTimelineReturnCheckSkipsLedger = OffTimelineMode.ActiveCause == OffTimelineCause.Practice;
@@ -207,6 +223,18 @@ namespace Parsek
                 OffTimelineMode.FormatPracticeNotice(OffTimelineMode.ActiveReturnSave,
                     ReturnSaveFileExists(OffTimelineMode.ActiveReturnSave)),
                 _ => OffTimelineMode.IsNoticeCurrent(serial));
+        }
+
+        private static string CurrentOffSaveNotice()
+            => OffTimelineMode.FormatOffSaveNotice(
+                OffTimelineMode.ActiveReturnSave, ReturnSaveFileExists(OffTimelineMode.ActiveReturnSave));
+
+        // What an off-timeline game still listens to: the main menu, and stock's revert events
+        // (OnDestroy removes both; the on-timeline subscriptions never run in this game).
+        private void RegisterOffTimelineHooks()
+        {
+            RegisterMainMenuHook();
+            RevertDetector.Subscribe();
         }
 
         /// <summary>

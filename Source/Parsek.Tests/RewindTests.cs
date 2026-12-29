@@ -76,6 +76,28 @@ namespace Parsek.Tests
             Assert.Equal(3, RecordingStore.CountFutureRecordings(0));
         }
 
+        // catches: the rewind question promising "the later ones" when all that comes after the
+        // launch are the flight's own stages and legs.
+        [Fact]
+        public void CountRecordingsWithLaterFlights_OwnPiecesAreNoLaterFlight()
+        {
+            Recording Row(string id, string treeId, double ut)
+            {
+                var rec = new Recording { RecordingId = id, TreeId = treeId };
+                rec.Points.Add(new TrajectoryPoint { ut = ut });
+                rec.Points.Add(new TrajectoryPoint { ut = ut + 40 });
+                RecordingStore.AddCommittedInternal(rec);
+                return rec;
+            }
+            Row("earlier", "t0", 50);
+            Recording launch = Row("root", "t1", 100);
+            Row("stage", "t1", 150);
+            Assert.Equal(0, RecordingStore.CountRecordingsWithLaterFlights(launch));
+
+            Row("next", "t2", 300);
+            Assert.Equal(2, RecordingStore.CountRecordingsWithLaterFlights(launch));
+        }
+
         [Fact]
         public void RewindFields_InRecording_DefaultToEmpty()
         {

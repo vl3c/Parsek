@@ -795,6 +795,9 @@ namespace Parsek.Tests
             Assert.True(IndexOrFail(regen, "VesselSnapshotOps.RegeneratePartIdentities(")
                 < IndexOrFail(regen, "VesselSnapshotOps.RemapCompoundPartTargets(spawnNode, pidMap)"),
                 "the strut and fuel line remap reads the map the per-part pass fills");
+            Assert.True(IndexOrFail(regen, "SpawnIdentityMap.Add(")
+                < IndexOrFail(regen, "KspTethersSpawn.RemapLines(spawnNode, uidMap, pidMap, ReadLivePartPids)"),
+                "a kerbal's line is moved with the ids the per-part pass and the spawn rows give");
             IndexOrFail(regen, "VesselNameStore.CopyDockAbsorbsForUidMap(uidMap");
 
             foreach (string sig in new[]

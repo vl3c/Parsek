@@ -728,54 +728,61 @@ namespace Parsek.Tests
         }
 
         // ==================================================================
-        // SeamMessageAccumulator: one seam moment is one screen line
+        // The policy side: a loop copy says nothing on screen (owner, 2026-12-29)
         // ==================================================================
 
-        [Fact]
-        public void Accumulator_JoinsMarkersRaisedInTheSameFrame()
+        [UnityEntryFact]
+        public void LoopRunAtADock_LogsTheSeam_AndPostsNoScreenMessage()
         {
-            // THE defect this class exists for: two markers can share one seam instant (a two-parent
-            // merge with the docked stretch excluded raises an R3 per parent at the same UT). Posted
-            // separately, the second one loses to the real-time floor EVERY cycle - permanently
-            // invisible rather than delayed. Joined, one moment is one line.
-            var acc = new SeamMessageAccumulator();
-
-            Assert.Null(acc.Offer(10, "A docked to X"));
-            Assert.Null(acc.Offer(10, "B docked to X"));
-            Assert.Equal(2, acc.BufferedCount);
-
-            string flushed = acc.Flush();
-            Assert.Equal("A docked to X" + SeamMessageAccumulator.Separator + "B docked to X", flushed);
-            Assert.Equal(0, acc.BufferedCount);
-            Assert.Null(acc.Flush());
+            AssertLogsWithoutAScreenMessage("joined by CD - see mission 'CD Freighter'", "R2");
+            AssertLogsWithoutAScreenMessage("docked to CD - continues in mission 'CD Freighter'", "R3");
         }
 
-        [Fact]
-        public void Accumulator_ANewFrameClosesThePreviousLine()
+        private void AssertLogsWithoutAScreenMessage(string text, string token)
         {
-            // A marker arriving on a later frame must not be swallowed into an older seam's line,
-            // and the older line must come out even if the per-frame flush never ran.
-            var acc = new SeamMessageAccumulator();
-            Assert.Null(acc.Offer(10, "first"));
+            var kind = token == "R2"
+                ? GhostPlaybackLogic.SeamMarkerKind.MergeAppear : GhostPlaybackLogic.SeamMarkerKind.DockedVanish;
+            // Span [1000, 1100] every 300 s from 1000; at 1320 the second run stands at loop time 1020,
+            // inside the window of a dock at 1015.
+            var unit = new GhostPlaybackLogic.LoopUnit(
+                0, new[] { 0, 1 }, 1000, 1100, 300, 1000, 300, null, null, null, null,
+                seamMarkers: new[] { new GhostPlaybackLogic.LoopSeamMarker(1015, 1025, kind, 1, text) });
+            var positions = new List<string>();
+            var engine = new GhostPlaybackEngine(
+                new UnitMemberPlaybackCharacterizationTests.InertPositioner(positions));
+            engine.SetLoopUnits(new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { 0, unit } },
+                new Dictionary<int, int> { { 0, 0 }, { 1, 0 } }));
+            var host = (ParsekFlight)System.Runtime.Serialization.FormatterServices
+                .GetUninitializedObject(typeof(ParsekFlight));
+            var policy = new ParsekPlaybackPolicy(engine, host);
+            var trajs = new List<IPlaybackTrajectory> { Member("m0", 1000, 1050), Member("m1", 1050, 1100) };
 
-            Assert.Equal("first", acc.Offer(11, "second"));
-            Assert.Equal("second", acc.Flush());
+            GhostPlaybackState state = null;
+            bool active = false;
+            Exception thrown = Record.Exception(() =>
+            {
+                engine.UpdateUnitMemberPlaybackForTesting(
+                    1, trajs[1], new TrajectoryPlaybackFlags { recordingId = "m1", chainEndUT = 1100 },
+                    new FrameContext { currentUT = 1320, warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 },
+                    trajs, false, true, true, ref state, ref active);
+                policy.RunSpawnDeathChecks();
+            });
+
+            // Any call into the game's screen messages throws in this host, or is logged as thrown.
+            Assert.True(thrown == null, "the seam went to the screen: " + thrown);
+            Assert.DoesNotContain(logLines, l => l.Contains("PostScreenMessage threw"));
+            string emitted = Assert.Single(logLines, l => l.Contains("[SeamMarker] emit kind=" + token));
+            Assert.Contains("memberIdx=1 cycle=1 seamUT=1015 screen=none", emitted);
+            Assert.Contains("text=\"" + text + "\"", emitted);
         }
 
-        [Fact]
-        public void Accumulator_IgnoresEmptyTextAndExactRepeats()
+        private static MockTrajectory Member(string id, double startUT, double endUT)
         {
-            // Two members can carry the identical generic sentence; saying it twice on one line adds
-            // nothing.
-            var acc = new SeamMessageAccumulator();
-            Assert.Null(acc.Offer(1, null));
-            Assert.Null(acc.Offer(1, ""));
-            Assert.Equal(0, acc.BufferedCount);
-
-            acc.Offer(1, "joined by another vessel");
-            acc.Offer(1, "joined by another vessel");
-            Assert.Equal(1, acc.BufferedCount);
-            Assert.Equal("joined by another vessel", acc.Flush());
+            var t = new MockTrajectory().WithTimeRange(startUT, endUT);
+            t.RecordingId = id;
+            t.VesselName = "V-" + id;
+            return t;
         }
 
         // ==================================================================

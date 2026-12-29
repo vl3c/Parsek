@@ -88,8 +88,9 @@ namespace Parsek.Tests
             yield return new object[] { "UI/ParsekUI.cs", 250f, 5, TooltipEchoBox.DoubleLine };
             // The Logistics window's section of the MAIN window (LogisticsWindowUI.
             // MainWindowSection.cs): its tooltips echo in the main window's strip, so it is
-            // budgeted as the main window. Floor 2: the Logistics launcher and Dismiss.
-            yield return new object[] { "UI/LogisticsWindowUI.MainWindowSection.cs", 250f, 2, TooltipEchoBox.DoubleLine };
+            // budgeted as the main window. Floor 1: Dismiss. The launcher's hover is chosen by
+            // LogisticsButtonState.Tooltip and budgeted in LogisticsButtonStateTests.
+            yield return new object[] { "UI/LogisticsWindowUI.MainWindowSection.cs", 250f, 1, TooltipEchoBox.DoubleLine };
             // Settings: DrawIfOpen seeds new Rect(..., 280, 600) on first open. The floor
             // dropped 15 -> 10 with the 2026-08-27 settings simplification (the Recording,
             // Stock UI, auto-backup, landing-body-alignment and force-faithful controls

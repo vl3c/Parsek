@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using KSP.UI.Screens;
 using ToolbarControl_NS;
 using UnityEngine;
@@ -51,6 +52,25 @@ namespace Parsek
         bool IMergeFlowHost.IsVesselSwitchPendingFresh() => ParsekScenario.IsVesselSwitchPendingFresh();
         uint IMergeFlowHost.ActiveVesselPersistentIdOrZero() =>
             BorrowedFocus.FlownVessel() != null ? BorrowedFocus.FlownVessel().persistentId : 0u;
+        bool IMergeFlowHost.IsRevertOnOffer() => ReadRevertOnOffer();
+
+        // Out of line: a headless caller of the merge flow never reaches FlightDriver.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadRevertOnOffer()
+        {
+            GameParameters.FlightParams flight = HighLogic.CurrentGame?.Parameters?.Flight;
+            return flight != null && IsRevertOffered(flight.CanRestart, flight.CanLeaveToEditor,
+                FlightDriver.CanRevertToPostInit, FlightDriver.CanRevertToPrelaunch);
+        }
+
+        /// <summary>
+        /// Pure: the two reverts stock's pause menu offers (<c>PauseMenu.drawStockRevertOptions</c>):
+        /// Revert to Launch with <c>CanRevertToPostInit</c> and the difficulty's <c>CanRestart</c>,
+        /// Revert to the editor with <c>CanRevertToPrelaunch</c> and <c>CanLeaveToEditor</c>.
+        /// </summary>
+        internal static bool IsRevertOffered(bool canRestart, bool canLeaveToEditor,
+            bool canRevertToPostInit, bool canRevertToPrelaunch)
+            => (canRestart && canRevertToPostInit) || (canLeaveToEditor && canRevertToPrelaunch);
 
         /// <summary>
         /// Pure: true when a scene exit out of flight to a non-flight scene belongs to a save-file
