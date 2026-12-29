@@ -125,14 +125,15 @@ required = [
   # The laboratory as the save has it.
   "MISSIONMARK label=wbi1-loaded ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?partaction applied button=inspect pid=2200110055 part='Large\\.Crewed\\.Lab' [^\\r\\n]*wildblue:science=12\\.00 cycleStart=355\\.8",
   "committree committed=true",
-  # The first payment: one row, named by the part, and the pool at 112.
+  # The first payment: one row, named by the part. While the ship's tree is open the ledger leaves the
+  # game's pool alone, so its own 112 is first written as the rewind begins.
   "MISSIONMARK label=wbi1-committed-1-[0-9a-f]{32} ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?partaction applied button=wildbluetransmit pid=2200110055 part='Large\\.Crewed\\.Lab' ",
   "MISSIONMARK label=wbi1-committed-1-[0-9a-f]{32} ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=ScienceLabEarning science=12 reason=Wild Blue: laboratory science \\[part 1270217782\\] ut=9[1-4][0-9]\\.",
-  "MISSIONMARK label=wbi1-committed-1-[0-9a-f]{32} ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?Live-only income filed: (?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=112\\.00 ",
+  "MISSIONMARK label=wbi1-committed-1-[0-9a-f]{32} ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?Live-only income filed: (?:(?!MISSIONMARK label=)[\\s\\S])*?RecalculateAndPatch: deferred KSP state patch \\(active uncommitted flight tree\\)",
   "MISSIONMARK label=wbi1-committed-1-[0-9a-f]{32} ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?partaction applied button=inspect pid=2200110055 part='Large\\.Crewed\\.Lab' [^\\r\\n]*wildblue:science=0\\.00 ",
   # Rewound: the pool of the launch.
   "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
-  "MISSIONMARK label=wbi1-before-rewind ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=100\\.00 (?:(?!MISSIONMARK label=)[\\s\\S])*?MISSIONMARK label=wbi1-rewound ",
+  "MISSIONMARK label=wbi1-before-rewind ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=112\\.00 (?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=100\\.00 (?:(?!MISSIONMARK label=)[\\s\\S])*?MISSIONMARK label=wbi1-rewound ",
   # The jump: the clocks move over it, the timeline's 12 comes on its date, the ship comes back.
   "\\[TimeJump\\] Clock of unloaded ships over a time jump: WBIOmniScenario Shifted ",
   "MISSIONMARK label=wbi1-rewound ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=112\\.00 ",
