@@ -318,8 +318,10 @@ namespace Parsek
             if (grow != 0f) size *= (float)Math.Pow(1f + grow, dt);
             if (logGrow != 0f) size += dt * logGrow * logGrowScale / (1f + age * logGrow) * meanSize;
             if (linGrow != 0f) size += dt * linGrow * meanSize;
-            // A shrinking plume (B9's flames at sea level) never turns a particle inside out.
-            return size > 0f ? Math.Min(size, largest) : 0f;
+            // SmokeScreen has no floor at zero: a shrinking particle grows again as a mirrored one, the
+            // faint dark tail RealPlume's plume boundary draws past the flame at sea level. The log
+            // term of a negative curve has a pole, where the mod's size is no number to draw.
+            return float.IsNaN(size) || float.IsNegativeInfinity(size) ? 0f : Math.Min(size, largest);
         }
     }
 

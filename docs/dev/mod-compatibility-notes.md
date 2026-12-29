@@ -776,11 +776,13 @@ RealPlume gives an engine `MODEL_MULTI_SHURIKEN_PERSIST` effect nodes and makes 
 
 The multipliers are exact, not an approximation: SmokeScreen goes through hue, saturation and value, and the way back is linear in each. A plume that uses none of the per-particle settings costs what it did; the others touch each living particle once a frame.
 
+Shrinking particles. SmokeScreen has no floor at size zero: the plume boundary of `Kerolox-Upper` at sea level (`linGrow` -5) shrinks past it and is drawn on, mirrored, as a faint dark tail past the flame (Swivel, Kodiak). Replays do the same.
+
 Particle limit. SmokeScreen shows at most `maximumActiveParticles` particles (1,000 as shipped, 8,000 without a config) over all craft and thins every plume of more than 30 above that: a lone Mammoth at full power would show 1,910 and shows 860. Replays are thinned by the same rule (`GhostSmokeScreenThinning`), counted over the replays alone, so a replay never thins a real plume and a crowd of replays costs no more than a crowd of ships.
 
 Known gaps. `physical` and `collide` (particles that fall and hit the ground) are not drawn; RealPlume sets them on three plumes of USI Sounding Rockets only. The disc of `initalVelocityOffsetMaxRadius` lies across the plume, where SmokeScreen lays it across the particle's whole speed, the ship's own included. A curve over `time` is read at 0. `singleEmitTimer`, `alpha`, `linAlphaDecay`, `logAlphaDecay` and size limits by camera angle or distance are not drawn; RealPlume uses none. A node that has one is named in the log line of its plume.
 
-**Status:** xUnit-proven (`GhostSmokeScreenPlumeTests`). In-game cells `SmokeScreenPlumes` (3, FLIGHT: every curve of every plume against SmokeScreen's own classes, every engine lights its plumes, the drawn particles' colours and sizes) and lanes PP-86 (space) and PP-87 (air, by the sweep word `fx=plume-air`), first flights owed. The engines of other part packs with RealPlume configs use the same nodes and are not flown.
+**Status:** xUnit-proven (`GhostSmokeScreenPlumeTests`). In-game cells `SmokeScreenPlumes` (3, FLIGHT: every curve of every plume against SmokeScreen's own classes, every engine lights its plumes, the drawn particles' colours and sizes) and lanes PP-86 (space, green) and PP-87 (air, by the sweep word `fx=plume-air`; to fly again on the last fix). The engines of other part packs with RealPlume configs use the same nodes and are not flown.
 
 ## Procedural Parts, Procedural Fairings and B9 Procedural Wings - shapes built from saved numbers
 Todo PROCEDURAL-PART-SUPPORT. Read 2026-12-23 from the mods' source: KSP-RO Procedural Parts 2.8.0, KSP-RO Procedural Fairings 6.8.1, B9-PWings-Modified 0.46.1 (not the older BrettRyland fork). Procedural Parts is CC-BY-SA: its code is called, never copied.
