@@ -23,6 +23,9 @@ namespace Parsek
         /// <summary>Transforms the module moves by code to a target it keeps, no clip
         /// (<see cref="ModPartModuleRow.poses"/>): ModulePoseSet.</summary>
         Pose,
+        /// <summary>No state of its own, only a held clip that follows a level
+        /// (<see cref="ModPartModuleRow.clips"/>): ModuleClipPlayed.</summary>
+        Level,
         /// <summary>A lamp beside the part's stock one, or of a mod's own kind: LightOn / LightOff with the
         /// lamp's number (<see cref="ModPartLamps"/>).</summary>
         Lamp,
@@ -55,6 +58,11 @@ namespace Parsek
         /// property) and in the saved MODULE node. Unused by <see cref="ModPartStateFamily.HeatGlow"/>.
         /// </summary>
         internal string stateField;
+        /// <summary>The key the module saves <see cref="stateField"/> under, when it is not the field's name.</summary>
+        internal string savedStateKey;
+
+        /// <summary>The key of the state in the saved MODULE node.</summary>
+        internal string SavedStateKey => savedStateKey ?? stateField;
         /// <summary>The state texts of the on end (deployed, jettisoned, lit), '|' between two; case is ignored.</summary>
         internal string onValue = "True";
         /// <summary>The state texts of the off end, '|' between two. Any other text is no opinion.</summary>
@@ -95,6 +103,10 @@ namespace Parsek
         /// module also clears without moving anything (<see cref="SentClipState"/>). A module of
         /// the row that names no clip has no deploy state at all.</summary>
         internal bool clipSpeedIsState;
+        /// <summary>The module flips its state, which is also what it saves, only when a clip has ended. A
+        /// recording that starts while one runs begins with the state, as its start snapshot does, and the
+        /// first poll writes where the clip goes.</summary>
+        internal bool stateLagsClip;
         /// <summary>Deploy rows: the config field with the clip's animation layer. Null for layer 0.</summary>
         internal string layerField;
         /// <summary>Deploy rows: the config field with the clip's playing speed. Null for 1.</summary>
@@ -257,7 +269,7 @@ namespace Parsek
         {
             if (module == null || string.IsNullOrEmpty(stateField)) return ModPartStateRead.Unreadable;
             if (transformField != null && module.GetValue(PanelKeptKey) == "True") return ModPartStateRead.Off;
-            return WithVeto(WithPresence(Classify(module.GetValue(stateField)),
+            return WithVeto(WithPresence(Classify(module.GetValue(SavedStateKey)),
                 presentField != null ? module.GetValue(presentField) : null),
                 vetoField != null ? module.GetValue(vetoField) : null);
         }
@@ -336,6 +348,9 @@ namespace Parsek
         internal string limitField;
         /// <summary>Held: the level the clip starts at: the second sample's clip runs from 1 to 2.</summary>
         internal float levelStart;
+        /// <summary>Held: the level is how full the part's own tanks are, all resources together. It
+        /// drains without anyone's doing, so a new level counts from <see cref="ModClipEvents.FillStep"/> on.</summary>
+        internal bool fillLevel;
         /// <summary>Held: a bool instead of a level (0 or 1); not read from a snapshot.</summary>
         internal string flagField;
         /// <summary>Held, with a flag: the saved percent of the clip the placed part opens to. Null for
@@ -423,6 +438,8 @@ namespace Parsek
         internal const string MultiPointLightModuleName = "ModuleMultiPointSurfaceLight";
         /// <summary>Flexible Docking's tube, a subclass of stock's <c>ModuleDockingNode</c>.</summary>
         internal const string FlexoTubeModuleName = "FlexoTube";
+        /// <summary>Orbital Material Science's exposure lab: a platform that folds out and a robot arm.</summary>
+        internal const string MepLabModuleName = "MEP_Module";
 
         internal static readonly ModPartModuleRow[] Rows =
         {
@@ -644,6 +661,29 @@ namespace Parsek
                 moduleName = "USIAnimation", family = ModPartStateFamily.Deploy, stateField = "isDeployed",
                 clipField = "deployAnimationName", clipName = "Deploy", layerField = "PrimaryLayer",
                 startMarked = true, ownClip = true, pressEvent = "DeployModule",
+                // Paid for in advance: an MKS habitat takes its price from a warehouse, which a lone part has not.
+                pressStowedValues = new[] { "USIAnimation.partialDeployCostPaid=1" },
+                // The MKS habitat ring turns once it is out, and stands where it is from the retract on.
+                clips = new[] { new ModClipRow { kind = ModClipKind.DeployLoop, clipField = "secondaryAnimationName" } },
+            },
+            // MKS's inflatable tank: the clip stands at the share the tank is filled to.
+            new ModPartModuleRow
+            {
+                moduleName = "USIAnimatedFuelTank", family = ModPartStateFamily.Level,
+                clips = new[] { new ModClipRow { kind = ModClipKind.Held, clipField = "inflateAnimationName", fillLevel = true } },
+            },
+            // Konstruction's orbital shipyards: each frame comes into sight at its share of the material paid.
+            new ModPartModuleRow
+            {
+                moduleName = "USI_BasicDeployableModule", family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.ShowFrom, targetField = "PartialDeployPercentage",
+                        showModule = "USI_DeployableMeshModule", showObject = "MeshName",
+                        showFrom = "ShowAtPercentage", rate = 1000f,
+                    },
+                },
             },
             // KSPWheel (Kerbal Foundries and other wheel packs). A leg's state is its base module's; the
             // clip, its speed and the sliders are other modules' (KspWheelSpec), so the row names no clip.
@@ -885,7 +925,32 @@ namespace Parsek
                     },
                 },
             },
+            // Orbital Material Science's MEP-825 lab. Its clip names are fixed in its code, it saves its state
+            // under another name than the field's, and the state flips when a clip has ENDED: the platform goes
+            // by the way its clip was sent, the arm by the clip that runs (MepLabArm).
+            new ModPartModuleRow
+            {
+                moduleName = MepLabModuleName, family = ModPartStateFamily.Deploy,
+                stateField = MepLabStateField, savedStateKey = MepLabSavedStateKey,
+                onValue = "READY|RUNNING|ERROR_ON_START|ERROR_ON_STOP", offValue = "NOT_READY",
+                clipName = "Deploy", startMarked = true, ownClip = true, clipSpeedIsState = true, stateLagsClip = true,
+            },
+            new ModPartModuleRow
+            {
+                moduleName = MepLabModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        // Between the end of a clip and the flip of the state the old state still reads.
+                        kind = ModPoseKind.LabArm, targetField = MepLabStateField, savedKey = MepLabSavedStateKey,
+                        settleSeconds = 1.0,
+                    },
+                },
+            },
         };
+
+        private const string MepLabStateField = "MEPlabState";
+        private const string MepLabSavedStateKey = "Mep_State";
 
         private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];
         private static readonly Dictionary<string, ModPartModuleRow[]> ByName = IndexRows();

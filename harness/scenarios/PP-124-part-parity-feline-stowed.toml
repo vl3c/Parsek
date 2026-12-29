@@ -26,8 +26,8 @@ tier = "operator"
 # steps (and 540 s each to the budget), never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute) gate.
-# The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The
+# The part verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a
+# fail that is not on it, or that grew, reds the lane. The
 # log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line,
 # and no `[Parsek][ERROR]`.
 #
@@ -38,7 +38,7 @@ tier = "operator"
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
 # (8) Tier: operator, about 200 s expected (PP-28: 68 parts in 183 s; this mod has 69). (9) flight_efficiency.py check owed.
 #
-description = "LIVE-PROVEN 2026-12-28 (todo FELINE-ROVER-PARTS): part ghost parity of Feline Utility Rovers 1.3.6 on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-28 (todo FELINE-ROVER-PARTS): part ghost parity of Feline Utility Rovers 1.3.6 on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-parts"
 tags = ["part-parity", "ghost-visual", "modded-parts", "PP-124", "flown"]
 
@@ -79,8 +79,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

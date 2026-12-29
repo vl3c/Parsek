@@ -26,7 +26,7 @@ tier = "operator"
 # it.
 #
 # GATES. PP-11's: the instrument gates (controls, completeness, the Python recompute) gate;
-# the part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`). The log
+# the part verdicts are gated by the read list. The log
 # pins: each label's run-step line with `crashed=0` and `controls=ok`, each label's applier
 # OK line, and no `[Parsek][ERROR]`.
 #
@@ -38,7 +38,7 @@ tier = "operator"
 # flight_efficiency.py check.
 #
 # AUTHORED 2026-12-20, LIVE-PROVEN 2026-12-21 (PASS at 9920ae7).
-description = "AUTHORED 2026-12-20 (todo REALCHUTE-SUPPORT), LIVE-PROVEN 2026-12-21: part ghost parity of the RealChute parts and the five stock chutes its patch converts, stowed in every skin on modded-realchute, photographed beside their Parsek ghosts in LKO over three source- or name-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "AUTHORED 2026-12-20 (todo REALCHUTE-SUPPORT), LIVE-PROVEN 2026-12-21: part ghost parity of the RealChute parts and the five stock chutes its patch converts, stowed in every skin on modded-realchute, photographed beside their Parsek ghosts in LKO over three source- or name-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-realchute"
 tags = ["part-parity", "ghost-visual", "modded-realchute", "PP-17", "flown"]
 
@@ -82,8 +82,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY until two matching reading runs pin a baseline (design Appendix F).
-gating = false
+# Armed on the read list (design Appendix I).
+gating = true
 
 [expectations.logContracts]
 required = [

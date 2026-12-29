@@ -437,7 +437,7 @@ namespace Parsek.InGameTests
             return new Pose { position = inverse * (t.position - root.position), rotation = inverse * t.rotation };
         }
 
-        private static void CompareAt(GhostCoOrbitalRig.LiveGhost ghost, double ut,
+        internal static void CompareAt(GhostCoOrbitalRig.LiveGhost ghost, double ut,
             Dictionary<string, Pose> live, List<Part> parts, string what, float metres, float degrees)
         {
             if (!double.IsNaN(ut))

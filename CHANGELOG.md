@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **KRASH is supported:** a practice flight stays off your timeline, and only what KRASH charges
+  for it stays in your career. (KRASH-PRACTICE-JOINS-THE-TIMELINE)
 - **Losket is supported:** replayed ships get scorched, sooty and dusty along the flight as the real
   ones did, also in flights you recorded earlier with it. (LOSKET-MARKS-ON-REPLAYS)
 - **Procedural Tiled Heatshield is supported:** replayed ships wear their heat shield tiles, which
@@ -16,6 +18,8 @@ Not released yet.
   of new flights. On EVA the Y key is the mod's. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **KAS links are drawn on replays:** pipes, winch cables and hoses between two ships, or to the
   kerbal who carries the connector. New flights only. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **With Kerbal OverEngineering, replayed ships keep the paint of their stock parts.** The mod
+  itself is not tested with Parsek. (KOE-STRIPS-GHOST-PART-TEXTURES)
 - **With FreeIva, Y in the cabin view no longer opens the Parsek windows** as well as leaving the
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **After high warp or a load every looped and supply ship on its way is drawn again,** not only the
@@ -28,6 +32,12 @@ Not released yet.
   the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
 - **Looped and supply ships dock at a turned port where it is now,** not where it was when you
   recorded the flight. (TURNED-PORT-VISITS)
+- **Ships welded with Konstruction stay whole on the replay,** and the welded half moves up as it
+  did. (KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP)
+- **Konstruction's arms and shipyard frames move on replays,** and so do MKS's habitat ring and
+  inflatable tank. (USI-KONSTRUCTION-AND-MKS)
+- **Ships built at a base are recorded from the build, with the base:** Konstruction's shipyards,
+  Extraplanetary Launchpads. A rewind no longer lets you spend the parts twice.
 - **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
   upright, and is let out or bursts where yours did. (KERBALLOONS-SUPPORT)
 - **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
@@ -48,6 +58,8 @@ Not released yet.
   (STERLING-AND-SMALL-PACKS)
 - **Supply routes no longer count a mod's heat, stored charge or intake gas as cargo,** just like
   electricity. (STERLING-AND-SMALL-PACKS)
+- **USI's Orion and Medusa nuclear pulse engines flash and shake on replays,** with every charge
+  they throw. (USI-PULSE-ENGINES-NO-BLASTS)
 - **Flexible Docking's tubes move on replays:** out, bent to the other port while docked, and back.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
@@ -58,6 +70,10 @@ Not released yet.
   have visited them again. (BONVOYAGE-DRIVES-NOT-RECORDED)
 - **After a rewind, a ship that stood on another ship is back on top of it,** if that one is still
   there and has not moved. New flights only. (SHIP-STANDING-ON-A-SHIP-MOVED-OFF)
+- **After a Re-Fly the replay keeps the dropped ship's first half second,** which was sometimes
+  missing. (REFLY-CUT-REFUSED-JUST-AFTER-THE-SEPARATION)
+- **Launch clamps and debris that KSP cleans up at the Space Center are paid for once,** however
+  often you Re-Fly or rewind. (REFLY-PAYS-CLEANED-UP-DEBRIS-TWICE)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **New flights in larger systems and planet packs are cut into recordings at the right places,** as
@@ -88,6 +104,14 @@ Not released yet.
   is back. It used to deliver to an empty spot. (ROUTE-SERVES-A-BASE-DRIVEN-AWAY)
 - **A replayed ship no longer steps back for one frame where one recording ends and the next
   begins,** up to 40 m in low orbit when you fly close beside it. (SEAM-FIRST-FRAME-HELD-BACK)
+- **A ship that undocks in orbit is on the replay from the undock on.** One lander came 16 seconds
+  late, also in flights you already have. (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
+- **Cabin lights you switch on another ship nearby are on the replay too,** not only those of the
+  ship you fly. New flights only. (CABIN-LIGHTS-OF-THE-OTHER-SHIP)
+- **With an orbit decay mod, the ship you fly sinks on the replay as it did during time warp.** New
+  flights only. (FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT)
+- **In a Mission Rewatch the camera keeps its view when a switch to another ship fails.**
+  (REWATCH-SWITCH-TO-COASTING-PROBE-FAILS)
 - **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
   after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
 - **A supply route that was running switches itself back on after a Re-Fly** to before you made it,
@@ -290,6 +314,8 @@ Not released yet.
   transition mods do. (REWATCH-HELD-SCENE-LOAD)
 - **Seamless is supported:** its camera moves stay, except where Parsek asks or reloads at once:
   Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
+- **Orbital Material Science is supported:** the platform and robot arm of its MEP-825 lab move on
+  replays, jams and repairs too. (NEOS-PLATFORM-NOT-ON-REPLAYS)
 
 ## 1.0.6
 

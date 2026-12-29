@@ -84,6 +84,10 @@ namespace Parsek.TestCommands
         /// draws it (<see cref="GhostVisualBuilder.WaterfallIgnitionPlumeSeconds"/>); 0 for any other.</summary>
         internal double IgnitionPlumeSeconds;
 
+        /// <summary>How long the part's plume grows after an ignition at a throttle
+        /// (<see cref="GhostVisualBuilder.WaterfallPlumeGrowthSeconds"/>); null when nothing read it.</summary>
+        internal Func<double, double> PlumeGrowthSeconds;
+
         /// <summary>Whether the prefab's model holds a transform of that name; null when nothing read
         /// the model, which leaves every named one in.</summary>
         internal Func<string, bool> HasTransform;

@@ -388,6 +388,25 @@ namespace Parsek
             return shortest;
         }
 
+        /// <summary>
+        /// How long after an ignition an engine's plume still grows because Waterfall itself moves
+        /// slowly (Pasiphae's upper stage engine): the longest climb from 0 to
+        /// <paramref name="throttle"/> of a throttle controller, or from 0 to 1 of an engine-on one.
+        /// </summary>
+        internal static double GrowthSeconds(IList<WaterfallPlumeModulePlan> plans, double throttle)
+        {
+            double longest = 0.0;
+            for (int p = 0; plans != null && p < plans.Count; p++)
+                foreach (WaterfallControllerPlan c in plans[p].controllers)
+                {
+                    if (!(c.responseRateUp > 0f)) continue;
+                    double climb = c.input == WaterfallPlumeInput.Throttle ? throttle
+                        : c.input == WaterfallPlumeInput.EngineOn ? 1.0 : 0.0;
+                    longest = Math.Max(longest, climb / c.responseRateUp);
+                }
+            return longest;
+        }
+
         // Where the brightness curves over a controller end.
         private static float LastKeySeconds(WaterfallPlumeEffectPlan effect, int controller)
         {

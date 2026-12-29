@@ -94,6 +94,17 @@ default = "save"
 reason = "the orbits of the stations looped ships are on their way from, for a loop that is built anew meanwhile; StationsLeft.Forget in ResetSaveScopedSessionState"
 
 [[type]]
+name = "Parsek.ShipyardBuilds"
+default = "save"
+reason = "the ships bases built; ShipyardBuilds.Forget in ResetSaveScopedSessionState, then LoadFrom installs the save's on a cold load"
+
+[[type]]
+name = "Parsek.Patches.KonstructionShipyardPatch"
+reason = "the base while Konstruction's build method runs"
+[type.fields]
+building = "scoped: set by Prefix, cleared by Finalizer in the same call"
+
+[[type]]
 name = "Parsek.LoopTails"
 default = "save"
 reason = "the views looped and route ships are drawn from past the end of their recordings; LoopTails.Forget in ResetSaveScopedSessionState"
@@ -274,6 +285,7 @@ offTimelineEntryRecordings = "process: the committed recording count the telepor
 offTimelineEntryTrees = "process: the committed tree count the teleport entry reload left the timeline with, compared and reset by the Cold return load"
 offTimelineEntryLedgerActions = "process: the ledger row count the teleport entry reload left the timeline with, compared and reset by the Cold return load"
 offTimelineReturnCheckPending = "load-transition: armed by the OnLoad that returns to the timeline and consumed by that same load's finally"
+offTimelineReturnCheckSkipsLedger = "load-transition: set and consumed with offTimelineReturnCheckPending; the return from a practice flight does not compare ledger rows"
 onLoadInProgress = "scoped: OnLoad's own in-progress flag"
 PersistentSavePathOverrideForTesting = "test-hook"
 s_instance = "scene: the live scenario instance"
@@ -1485,6 +1497,11 @@ default = "scoped"
 reason = "the depth one draw of the mod's site window opened at, closed by the patch's Finalizer"
 
 [[type]]
+name = "Parsek.Patches.KonstructionWeldPatch"
+default = "process"
+reason = "the installed mod's property lookups, set once when its patch is applied"
+
+[[type]]
 name = "Parsek.AddedBuildings"
 default = "process"
 reason = "the installed mod's name lookup, set once when its patches are applied"
@@ -1498,6 +1515,11 @@ reason = "open while stock recovers one ship and pays for its crew, closed by th
 name = "Parsek.StrategyStockCallScope"
 default = "scoped"
 reason = "open while stock's Strategy.Activate or Deactivate runs, closed by the patch's Postfix and Finalizer"
+
+[[type]]
+name = "Parsek.Patches.KrashCompat"
+default = "process"
+reason = "KRASH's members found by name when the patch is applied; the mod does not change while the game runs"
 
 [[type]]
 name = "Parsek.Patches.StrategiaCompat"
@@ -1600,7 +1622,7 @@ targetedVessels = "scene: the vessels targeted this frame, rebuilt on the first 
 [[type]]
 name = "Parsek.OffTimelineMode"
 default = "process"
-reason = "the teleport test mode's off-timeline state (design-teleport-test-mode.md 5): keyed by save folder, set and cleared by OnLoad's off-timeline step and by the main-menu transition; it lives while its game is loaded, across that game's scene changes and loads, like the backup hold"
+reason = "the off-timeline state of the teleport test mode and of a KRASH practice flight, with its cause and the count of its notices (design-teleport-test-mode.md 5 and 14): keyed by save folder, set and cleared by OnLoad's off-timeline step and by the main-menu transition; it lives while its game is loaded, across that game's scene changes and loads, like the backup hold"
 
 [[type]]
 name = "Parsek.CheatTeleportTestMode"
@@ -1631,7 +1653,7 @@ reason = "opened around one ModuleGrappleNode.Grapple call by ClawGrabScopePatch
 [[type]]
 name = "Parsek.JointWeld"
 default = "scoped"
-reason = "opened around one call of Dock Rotate's JointWelder (staticizeJoints, destroy) by the DockRotateWeld patches' Prefix, closed by their Finalizer"
+reason = "opened around one call of Dock Rotate's JointWelder (staticizeJoints, destroy) or of Konstruction's PerformWeld by the DockRotateWeld / KonstructionWeld patches' Prefix, closed by their Finalizer"
 
 [[type]]
 name = "Parsek.EvaConstructionPickupScope"
@@ -1810,3 +1832,9 @@ reason = "the answer for the ship Haystack's Go button shows, keyed on the ship 
 name = "Parsek.Patches.HaystackTerminate"
 default = "process"
 reason = "the answer for the ship Haystack's Terminate button shows, keyed as HaystackGo's"
+
+[[type]]
+name = "Parsek.EmptiedPartTextures"
+reason = "which texture belongs in which slot of the part prefabs, for a mod that unloads them"
+[type.fields]
+slotsByPrefab = "process: read once at the first main menu; the prefabs are loaded once with the game"

@@ -540,6 +540,18 @@ downloadUrl = "https://github.com/Nils277/FelineUtilityRovers/releases/download/
 sha256 = "e52852ac862f3c80104cb1951f40111ca65572c2f3acef3439b546654f267df3"
 gamedataFolders = ["KerbetrotterLtd"]
 
+[orbitalmaterialscience]
+# Orbital Material Science (NEOS) 0.10.0 (mwerle, GPL-3.0): station labs, the MEP-825 with its platform
+# and robot arm, and their experiments (todo NEOS-PLATFORM-NOT-ON-REPLAYS). The digest is CKAN's too, and
+# the DLL decompiles to the source of the tag, 2026-12-28. Left out of the zip: KEES (needs Kerbal
+# Inventory System), Kemini (patches the stock Mk1 pod) and its ModuleManager. 17715920 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.10.0"
+downloadUrl = "https://github.com/mwerle/OrbitalMaterialScience/releases/download/0.10.0/NehemiahEngineeringOrbitalScience_0.10.0.0_20260521094716.zip"
+sha256 = "0fac420d7ccf3f1cf28af136514516a9eeeed5a2c69571d04f077d71abb5035d"
+gamedataFolders = ["NehemiahInc/OMS", "NehemiahInc/MultiPurposeParts", "NehemiahInc/KerbalLifeScience", "NehemiahInc/NE_Science_Common"]
+
 # ---------------------------------------------------------------------------
 # Part packs of modded-planes, modded-rockets and modded-bluedog (2026-12-22, todo
 # PART-PACK-SUPPORT). Every zip hashed to the digest below when it was downloaded, and its
@@ -1448,6 +1460,42 @@ downloadUrl = "https://github.com/UmbraSpaceIndustries/USITools/releases/downloa
 sha256 = "5c2c44fe7a840677982d12a3207c1f63d61501fdb03d3efd73ee31a1a7c87c24"
 gamedataFolders = ["000_USITools"]
 
+[konstruction]
+# Konstruction 112.0.1 (todo USI-KONSTRUCTION-AND-MKS): docking ports that weld, cranes and
+# forklifts, orbital shipyards; with the Akita rover parts. Licence as above; the source of both
+# plugins was read at the tag. 61256117 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/Konstruction/releases/download/v112.0.1/Konstruction_112.0.1.zip"
+sha256 = "2b18042bb826fdb5412e73df78c6c7c9b2c7df2d0168c86de05b388326ee0133"
+gamedataFolders = ["UmbraSpaceIndustries/Konstruction", "UmbraSpaceIndustries/Akita"]
+
+[mks]
+# MKS 112.0.1 (CKAN: UKS), the colony parts, with the Karibou rover and WOLF. It needs
+# Konstruction. Licence as above. 98991935 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/MKS/releases/download/v112.0.1/MKS_112.0.1.zip"
+sha256 = "ae27a4e88873cc9e8c3b31eb1bed9a4317b669841acfdfd3f3db214bacbd00dd"
+gamedataFolders = ["UmbraSpaceIndustries/MKS", "UmbraSpaceIndustries/Karibou", "UmbraSpaceIndustries/WOLF"]
+
+[extraplanetarylaunchpads]
+# Extraplanetary Launchpads 6.99.3 (taniwha), GPL-3.0: ships built at docks, pads and survey sites
+# (todo USI-KONSTRUCTION-AND-MKS). Its finished zip is on SpaceDock alone, which the owner does not
+# want sessions to download from, so this one is our own build from the public source at the tag in
+# downloadUrl: the plugin compiled unchanged, the icons drawn from the repository's svg files, and
+# only the parts whose models are in it. seedOnly: the URL is the source, never the pinned zip; seed
+# the cache from the folder that holds ExtraplanetaryLaunchpads-6.99.3-from-source.zip. 7105253 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "6.99.3"
+seedOnly = true
+downloadUrl = "https://github.com/taniwha/ExtraplanetaryLaunchpads/archive/refs/tags/v6.99.3.zip"
+sha256 = "114cf452c03ca08f9c40d7a748e5fa7c1addffbdc18189fd42830238ad6208ea"
+gamedataFolders = ["ExtraplanetaryLaunchpads"]
+
 [starshipexpansion]
 # Starship Expansion Project 3.4.0 (Kari1407), the ship and its booster. Art and plugin All
 # Rights Reserved, source to view only: nothing of it is in this repository. The plugin comes
@@ -1568,6 +1616,17 @@ version = "1.7.4.11"
 downloadUrl = "https://github.com/KSPModdingLibs/KSPBurst/releases/download/v1.7.4.11/KSPBurst_Compiler_1.7.4.11.zip"
 sha256 = "7a478961733855c2e8bdca9a88e8abc2ed4e43a20c8fa911d76de2ae209e13a5"
 gamedataFolders = ["000_KSPBurst/com.unity.burst@1.7.4.zip"]
+
+[krash]
+# KRASH 0.5.34.2 (linuxgurugamer), MIT: practice flights from the editor, whose career is put back
+# when they end; the added mod of modded-krash (todo KRASH-PRACTICE-JOINS-THE-TIMELINE). Source read
+# in full 2026-12-28, the release DLL decompiled and compared with it; the zip is CKAN's. 97975 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.5.34.2"
+downloadUrl = "https://github.com/linuxgurugamer/KRASH/releases/download/0.5.34.2/KRASH-1.12.0-0.5.34.2.zip"
+sha256 = "5644d64f3ef55b9659bef250020c666feaf1321b2728fd8dfb020dee32b5c239"
+gamedataFolders = ["KRASH"]
 
 [backgroundresourceprocessing]
 # Background Resource Processing 0.3.4 (Phantomical): tanks of unloaded ships fill and empty while

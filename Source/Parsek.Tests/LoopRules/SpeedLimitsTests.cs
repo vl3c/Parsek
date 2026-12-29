@@ -85,7 +85,7 @@ namespace Parsek.Tests.LoopRules
                 RescaledFlights.Make(w, name).PutInStore();
                 MissionLoopUnitBuilder.SuppressLogging = false;
                 LoopFlight l = LoopFlight.FromStore(w, name).Loop();
-                List<double> today = LaunchTable.First(l.Unit, 3).Select(x => x.UT).ToList();
+                List<double> today = LaunchTable.First(l.Unit, 2).Select(x => x.UT).ToList();
                 Assert.Contains(log, x => x.Contains("tour=") && x.Contains("limits=[1.58x aiming=158 keptBurn=1107 cleanLaunch=1581]"));
 
                 l.Mission.LoopRules107FromUT = l.NowUT + 60.0 * Situations.YearSeconds;

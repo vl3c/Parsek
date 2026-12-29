@@ -4,7 +4,7 @@ id = "ASR-8-armed-chute-stage-falls-drag-free"
 # ASR-8: A CRAFT WHOSE PARACHUTES ARE ARMED BUT NOT YET OPEN WHEN PARSEK STOPS WATCHING IT
 # IS NOT CHUTED: ITS PREDICTED TAIL IS THE DRAG-FREE FALL TO IMPACT, DESTROYED, CREW DEAD.
 # AUTHORED 2026-11-22; LIVE-PROVEN 2026-11-22 (`2026-11-22_1150`, `2026-11-22_1154`, both
-# PASS attempt 1). The saveParse blocks stay report-only until a second matching green.
+# PASS attempt 1). The saveParse blocks were armed off later greens, named at each block.
 # =====================================================================================
 #
 # WHAT IT PROVES (owner ruling Q10b, design `parsek-recording-finalization-design.md`
@@ -176,6 +176,8 @@ supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
+# ARMED 2026-12-29 (todo LANE-REVIEW-LEFTOVERS) off `2026-12-25_1834` and `2026-12-27_1523`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 terminalStates = { Destroyed = { min = 2 }, Landed = { max = 0 }, Splashed = { max = 0 }, SubOrbital = { max = 0 } }

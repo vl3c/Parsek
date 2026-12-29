@@ -25,8 +25,8 @@ tier = "operator"
 # steps (and 540 s each to the budget), never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute) gate.
-# The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The
+# The part verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a
+# fail that is not on it, or that grew, reds the lane. The
 # log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line,
 # and no `[Parsek][ERROR]`.
 #
@@ -45,7 +45,7 @@ tier = "operator"
 # PASS attempt 1, 170 s): every decal in place, 200 of them cost 0.6 ms a frame.
 #
 # FLOWN GREEN 2026-12-24 (`2026-12-24_1303`, PASS attempt 1, 146 s wall): 23 cases, 23 pass.
-description = "LIVE-PROVEN 2026-12-24 (todo HULLCAM-CAMERAS-IN-WATCH): part ghost parity of HullcamVDS Continued 0.2.2.6 on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-24 (todo HULLCAM-CAMERAS-IN-WATCH): part ghost parity of HullcamVDS Continued 0.2.2.6 on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-parts"
 tags = ["part-parity", "ghost-visual", "modded-parts", "flown", "PP-51"]
 
@@ -88,8 +88,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

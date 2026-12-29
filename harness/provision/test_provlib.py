@@ -298,7 +298,7 @@ class ModdedFerramProfileTests(unittest.TestCase):
 
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
-    PP-100, PP-101, PP-105, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, KAC-1, BLN-1, PP-117, PP-118,
+    PP-100, PP-101, PP-105, PP-116, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, KAC-1, BLN-1, PP-117, PP-118,
     PP-132, PP-133, CRM-1 to CRM-3) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
@@ -313,7 +313,7 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "easyvesselswitch",
              "impact", "crewmanifest", "freeiva", "shipmanifest", "trphire", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
              "kerballoons",
-             "ksptethers", "felineutilityrovers",
+             "ksptethers", "felineutilityrovers", "orbitalmaterialscience",
              "haystack", "trackingstationevolved", "kerbalalarmclock"]
 
     def _load(self, name):
@@ -353,8 +353,8 @@ class PartPackProfileTests(unittest.TestCase):
     PP-35), modded-procedural (todos PROCEDURAL-PART-SUPPORT and DECOUPLER-SHROUD-SUPPORT, PP-49, PP-50,
     PP-93 and PP-94),
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
-    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69) and modded-raidernick (todo
-    STERLING-AND-SMALL-PACKS, PP-82 to PP-85) and modded-starship
+    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69, and USI-KONSTRUCTION-AND-MKS, PP-147) and
+    modded-raidernick (todo STERLING-AND-SMALL-PACKS, PP-82 to PP-85) and modded-starship
     (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
@@ -376,7 +376,8 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
                        "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited",
                        "proceduraltiledheatshield", "asteroidrecycling", "malemuterover",
-                       "usinuclearrockets", "soundingrockets", "animateddecouplers"],
+                       "usinuclearrockets", "soundingrockets", "animateddecouplers", "konstruction", "mks",
+                       "extraplanetarylaunchpads"],
         "modded-raidernick": ["bdanimationmodules", "rnsovietrockets", "rnusrockets",
                               "rnsovietspacecraft", "rnsalyutstations", "rnskylab", "rnsovietprobes",
                               "rnusprobes", "texturesunlimited", "fasa"],
@@ -966,6 +967,27 @@ class ModdedBackgroundProfileTests(unittest.TestCase):
         for key in set(sm) | set(mb):
             if key not in ("name", "instanceDir", "optionalMods"):
                 self.assertEqual(sm.get(key), mb.get(key), key)
+
+
+class ModdedKrashProfileTests(unittest.TestCase):
+    """modded-krash (todo KRASH-PRACTICE-JOINS-THE-TIMELINE, lane KRASH-1) is stock-minimal plus
+    EXACTLY KRASH; the two libraries it needs are already in stock-minimal."""
+
+    def test_it_adds_exactly_the_mod_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-krash.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, mk = loaded
+        self.assertEqual([("KRASH", "krash", True)],
+                         [(o["name"], o.get("pin"), o["required"]) for o in mk["optionalMods"]])
+        self.assertEqual("modded-krash", mk["name"])
+        self.assertEqual("automation/modded-krash", mk["instanceDir"])
+        for needed in ("000_ClickThroughBlocker", "001_ToolbarControl"):
+            self.assertIn(needed, mk["devSourcedMods"])
+        for key in set(sm) | set(mk):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mk.get(key), key)
 
 
 class ModdedSeamlessProfileTests(unittest.TestCase):

@@ -31,6 +31,38 @@ namespace Parsek
     }
 
     /// <summary>
+    /// Pure reading of USITools' <c>USI_PulseDrive</c> (USI Nuclear Rockets' Orion and Medusa): an engine
+    /// that throws charges. Each charge switches on every particle emitter of the part's own model for a
+    /// moment and plays the shock clip.
+    /// </summary>
+    internal sealed class PulseChargePlan
+    {
+        internal const string ModuleName = "USI_PulseDrive";
+        internal const string SailModuleName = "USIAnimation";
+        /// <summary>The module throws nothing under this throttle.</summary>
+        internal const float MinThrottle = 0.01f;
+
+        /// <summary>Seconds between two charges at full throttle and at none.</summary>
+        public float fullInterval = 1f;
+        public float idleInterval = 1f;
+        public float emitSeconds = 0.12f;
+        public float clipSpeed;
+        /// <summary>The part throws charges only while its <see cref="SailModuleName"/> is out.</summary>
+        public bool needsSail;
+
+        internal float Interval(float throttle)
+            => (1f - Math.Min(throttle, 1f)) * (idleInterval - fullInterval) + fullInterval;
+
+        internal static ConfigNode FindModule(ConfigNode partConfig, string moduleName)
+        {
+            if (partConfig == null) return null;
+            foreach (ConfigNode module in partConfig.GetNodes("MODULE"))
+                if (module.GetValue("name") == moduleName) return module;
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Pure reading of one Far Future Technologies <c>ModulePulseEngineAnimator</c> (decompiled 1.4.2):
     /// an engine that burns in pulses, each a clip, a flash and a run of its plumes and lasers. Its
     /// PULSEFX, puffs left behind in space, is not drawn.
@@ -54,6 +86,8 @@ namespace Parsek
         public string emissiveAnimatorId = "";
         public List<PulseEffectPlan> effects = new List<PulseEffectPlan>();
         public int lastSequence;
+        /// <summary>Set for an engine that throws charges, which reads nothing else but the clip's name.</summary>
+        public PulseChargePlan charges;
 
         internal static List<PulseEnginePlan> ParseAll(ConfigNode partConfig)
         {
@@ -61,8 +95,27 @@ namespace Parsek
             if (partConfig == null) return plans;
             foreach (ConfigNode module in partConfig.GetNodes("MODULE"))
                 if (module.GetValue("name") == ModuleName) plans.Add(Parse(module));
+            ConfigNode drive = PulseChargePlan.FindModule(partConfig, PulseChargePlan.ModuleName);
+            if (drive != null)
+                plans.Add(ParseCharges(
+                    drive, PulseChargePlan.FindModule(partConfig, PulseChargePlan.SailModuleName) != null));
             return plans;
         }
+
+        /// <summary>An engine that throws charges; the defaults are the module's own.</summary>
+        private static PulseEnginePlan ParseCharges(ConfigNode module, bool needsSail)
+            => new PulseEnginePlan
+            {
+                animationName = module.GetValue("shockAnimationName") ?? "shockAnimation",
+                charges = new PulseChargePlan
+                {
+                    fullInterval = Number(module.GetValue("minPulseTime"), 1f),
+                    idleInterval = Number(module.GetValue("maxPulseTime"), 1f),
+                    emitSeconds = Number(module.GetValue("particleLife"), 0.12f),
+                    clipSpeed = Number(module.GetValue("animationSpeed"), 0f),
+                    needsSail = needsSail,
+                },
+            };
 
         internal static PulseEnginePlan Parse(ConfigNode module)
         {
@@ -177,5 +230,12 @@ namespace Parsek
         public float clipRate;
         /// <summary>Burning at the brightest of every curve, in all steps of the sequence at once.</summary>
         public bool steady;
+
+        /// <summary>The fold-out sail an engine with charges needs; null for a part without one.</summary>
+        public DeployableGhostInfo sail;
+        /// <summary>Seconds to the next charge, from the throttle at the last one.</summary>
+        public float interval;
+        /// <summary>The model's emitters are on.</summary>
+        public bool emitting;
     }
 }

@@ -89,10 +89,14 @@ namespace Parsek.Tests
         [Fact]
         public void EveryRow_IsCompleteForItsFamily_AndNamesNoStockModule()
         {
-            // One row per module and family: only the bathymetry scanner and the docking tube have two families.
+            // One row per module and family: only three modules have two families.
             Assert.Equal(ModPartModuleTable.Rows.Length,
                 ModPartModuleTable.Rows.Select(r => (r.moduleName, r.family)).Distinct().Count());
-            Assert.Equal(new[] { ModPartModuleTable.BathymetryModuleName, ModPartModuleTable.FlexoTubeModuleName },
+            Assert.Equal(new[]
+                {
+                    ModPartModuleTable.BathymetryModuleName, ModPartModuleTable.FlexoTubeModuleName,
+                    ModPartModuleTable.MepLabModuleName,
+                },
                 ModPartModuleTable.Rows.GroupBy(r => r.moduleName).Where(g => g.Count() > 1).Select(g => g.Key));
             foreach (ModPartModuleRow row in ModPartModuleTable.Rows)
             {
@@ -100,11 +104,15 @@ namespace Parsek.Tests
                 Assert.Equal(row.lampPartName != null, typeof(Part).Assembly.GetType(row.moduleName) != null);
                 Assert.Equal(row.lampPartName == null, ModPartModuleTable.Covers(row.moduleName));
                 bool poses = row.family == ModPartStateFamily.Pose;
-                if (row.family != ModPartStateFamily.HeatGlow && !poses)
+                bool level = row.family == ModPartStateFamily.Level;
+                if (level) Assert.All(row.clips, c => Assert.True(c.fillLevel && c.clipField != null, row.moduleName));
+                if (row.family != ModPartStateFamily.HeatGlow && !poses && !level)
                     Assert.False(string.IsNullOrEmpty(row.stateField), row.moduleName);
                 Assert.Equal(poses, row.poses != null && row.poses.Length > 0);
                 Assert.All(row.poses ?? new ModPoseRow[0], p => Assert.True(
-                    p.targetField != null && (p.transformField ?? p.clipName) != null && p.rate > 0f, row.moduleName));
+                    p.targetField != null && p.rate > 0f && (p.kind == ModPoseKind.ShowFrom
+                        ? p.showModule != null && p.showObject != null && p.showFrom != null
+                        : (p.transformField ?? p.clipName) != null || p.kind == ModPoseKind.LabArm), row.moduleName));
                 if (row.family == ModPartStateFamily.Deploy)
                 {
                     // A KSPWheel leg's clip is another module's: KspWheelSpec reads it.

@@ -61,6 +61,12 @@ namespace Parsek
             => prefab != null && WaterfallCompat.PartHasWaterfallModule(prefab)
                 ? WaterfallPlumePlan.IgnitionPlumeSeconds(GetWaterfallPlumePlans(prefab, null, null)) : 0f;
 
+        /// <summary><see cref="WaterfallPlumePlan.GrowthSeconds"/> of a part as its config stands; 0
+        /// without Waterfall plumes.</summary>
+        internal static double WaterfallPlumeGrowthSeconds(Part prefab, double throttle)
+            => prefab != null && WaterfallCompat.PartHasWaterfallModule(prefab)
+                ? WaterfallPlumePlan.GrowthSeconds(GetWaterfallPlumePlans(prefab, null, null), throttle) : 0.0;
+
         /// <summary>
         /// Builds the Waterfall plumes of one ghost part, dark. Fills <paramref name="sets"/> and
         /// the engine and RCS module indices whose plume was built, which need no particle
