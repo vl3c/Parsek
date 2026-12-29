@@ -605,6 +605,42 @@ namespace Parsek
             // stands in for him; the chain waits with its names.
             public bool OwnerNotOnCrewYet;
             public List<string> Chain = new List<string>(); // stand-in names, ordered by depth
+            /// <summary>Chain name -> when he was given and when his part ended (saved with the
+            /// name). A name without one was given by an older build.</summary>
+            public Dictionary<string, StandInMark> Marks =
+                new Dictionary<string, StandInMark>(StringComparer.Ordinal);
+            /// <summary>The mark of the chain's null entry, whom the roster pass has yet to name.</summary>
+            public StandInMark PendingMark;
+            /// <summary>Derived each walk (<see cref="ResolveCover"/>): who covers whom now, in
+            /// order from the owner; null before the first walk.</summary>
+            public List<string> CoverPath;
+            /// <summary>Derived with <see cref="CoverPath"/>: the chain index of the seat's active
+            /// occupant, or <see cref="ActiveOwnerIndex"/> / <see cref="NoActiveChainOccupant"/>.</summary>
+            public int CoverActiveIndex;
+
+            public StandInMark MarkOf(string name)
+            {
+                if (name == null) return PendingMark;
+                StandInMark mark;
+                Marks.TryGetValue(name, out mark);
+                return mark;
+            }
+
+            public void SetMark(string name, StandInMark mark)
+            {
+                if (name == null) PendingMark = mark;
+                else Marks[name] = mark;
+            }
+
+            /// <summary>Gives the null entry at <paramref name="chainIndex"/> its name.</summary>
+            public void NamePending(int chainIndex, string name)
+            {
+                Chain[chainIndex] = name;
+                if (PendingMark != null) SetMark(name, PendingMark);
+                PendingMark = null;
+                int at = CoverPath != null ? CoverPath.IndexOf(null) : -1;
+                if (at >= 0) CoverPath[at] = name;
+            }
         }
 
         /// <summary>
@@ -728,6 +764,7 @@ namespace Parsek
             rescueRecordingByKerbal.Clear();
             extendedRowCounts.Clear();
             ClearStandInExitState();
+            ClearCoverWalkState();
         }
 
         /// <summary>
@@ -811,11 +848,34 @@ namespace Parsek
                     {
                         ConfigNode entry = slotNode.AddNode("CHAIN_ENTRY");
                         entry.AddValue("name", slot.Chain[i]);
+                        StandInMark mark = slot.MarkOf(slot.Chain[i]);
+                        if (mark != null)
+                        {
+                            AddMarkUT(entry, GivenUTValueName, mark.GivenUT);
+                            AddMarkUT(entry, EndedUTValueName, mark.EndedUT);
+                        }
                         chainEntryCount++;
                     }
                 }
             }
             ParsekLog.Info(Tag, $"Saved {slots.Count} kerbal slot(s) with {chainEntryCount} chain entries");
+        }
+
+        // CHAIN_ENTRY: when the stand-in was given and when his part ended. Neither: an older
+        // build gave him.
+        private const string GivenUTValueName = "givenUT";
+        private const string EndedUTValueName = "endedUT";
+
+        private static void AddMarkUT(ConfigNode entry, string key, double ut)
+        {
+            if (!double.IsNaN(ut)) entry.AddValue(key, ut.ToString("R", CultureInfo.InvariantCulture));
+        }
+
+        private static double ReadMarkUT(ConfigNode entry, string key)
+        {
+            double ut;
+            return double.TryParse(entry.GetValue(key), NumberStyles.Float, CultureInfo.InvariantCulture, out ut)
+                ? ut : double.NaN;
         }
 
         internal KerbalSlotLoadSummary LoadSlots(ConfigNode parentNode)
@@ -855,6 +915,13 @@ namespace Parsek
                         {
                             slot.Chain.Add(name);
                             chainEntryCount++;
+                            var mark = new StandInMark
+                            {
+                                GivenUT = ReadMarkUT(entries[j], GivenUTValueName),
+                                EndedUT = ReadMarkUT(entries[j], EndedUTValueName)
+                            };
+                            if (!double.IsNaN(mark.GivenUT) || !double.IsNaN(mark.EndedUT))
+                                slot.Marks[name] = mark;
                         }
                         else
                         {
@@ -942,6 +1009,9 @@ namespace Parsek
             touristPassengers.Clear();
             rescueRecordingByKerbal.Clear();
             ClearStandInExitState();
+            ClearCoverWalkState();
+            coverRecheckDue = false;
+            CrewUnderWayProviderForTesting = null;
             ReFlySessionActiveOverrideForTesting = null;
             walkClockUT = double.NaN;
             nextReservationReleaseUT = double.PositiveInfinity;

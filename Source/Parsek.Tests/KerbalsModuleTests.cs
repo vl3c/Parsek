@@ -22,6 +22,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            KerbalsModule.LiveClockUTProviderForTesting = null;
             RecordingStore.ResetForTesting();
             CrewReservationManager.ResetReplacementsForTesting();
             RecordingStore.SuppressLogging = priorStoreSuppress;
@@ -52,6 +53,8 @@ namespace Parsek.Tests
             };
             RecordingStore.AddRecordingWithTreeForTesting(rec);
 
+            // Before the launch: at home and booked, the only time a stand-in is given.
+            KerbalsModule.LiveClockUTProviderForTesting = () => 50.0;
             var module = new KerbalsModule();
             int? expectedSlotCount = null;
             for (int i = 0; i < 10; i++)

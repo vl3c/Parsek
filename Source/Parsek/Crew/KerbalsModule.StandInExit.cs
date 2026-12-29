@@ -436,14 +436,21 @@ namespace Parsek
             var shown = new Dictionary<string, KerbalSlot>(slots.Count, StringComparer.Ordinal);
             foreach (var kvp in slots)
             {
-                shown[kvp.Key] = new KerbalSlot
+                KerbalSlot copy = new KerbalSlot
                 {
                     OwnerName = kvp.Value.OwnerName,
                     OwnerTrait = kvp.Value.OwnerTrait,
                     OwnerPermanentlyGone = kvp.Value.OwnerPermanentlyGone,
                     OwnerNotOnCrewYet = kvp.Value.OwnerNotOnCrewYet,
-                    Chain = kvp.Value.Chain.FindAll(name => !HasLeftChain(name))
+                    Chain = kvp.Value.Chain.FindAll(name => !HasLeftChain(name)),
+                    Marks = kvp.Value.Marks,
+                    PendingMark = kvp.Value.PendingMark,
+                    CoverPath = kvp.Value.CoverPath,
+                    CoverActiveIndex = kvp.Value.CoverActiveIndex
                 };
+                if (copy.CoverPath != null && copy.CoverActiveIndex >= 0)
+                    copy.CoverActiveIndex = copy.Chain.IndexOf(kvp.Value.Chain[kvp.Value.CoverActiveIndex]);
+                shown[kvp.Key] = copy;
             }
             return shown;
         }

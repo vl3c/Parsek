@@ -1103,13 +1103,16 @@ namespace Parsek
             switch (kind)
             {
                 case LoadKind.Cold:
-                case LoadKind.ReFlyStart:
-                case LoadKind.DiscardReFly:
                 case LoadKind.StockRevert:
                 case LoadKind.QuickloadFlight:
                 case LoadKind.InSessionOther:
                     return Today(LoadReconcileAction.Save,
-                        CrewAndSlotsFromNode + " (LedgerOrchestrator.Kerbals.LoadSlots; the Re-Fly bundle does not carry slots)");
+                        CrewAndSlotsFromNode + " (LedgerOrchestrator.Kerbals.LoadSlots)");
+                case LoadKind.ReFlyStart:
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.Memory,
+                        "ParsekScenario.OnLoad puts the slots back over the loaded node's (KerbalsModule.CaptureSlots / RestoreSlots): "
+                        + "the rewind point's save is older than the stand-ins given since");
                 case LoadKind.PlainRewind:
                     return Today(LoadReconcileAction.Memory, CrewSkippedOnRewind);
             }

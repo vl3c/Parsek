@@ -178,7 +178,9 @@ namespace Parsek.Tests
             FlightClockRun run = SameCareer(() => Career(() =>
                 Flight("a", Jeb, 100.0, 200.0, KerbalEndState.Aboard)), 50, 100, 200, 5000);
             Assert.Equal(new[] { 100.0 }, run.Passed);
-            Assert.Empty(run.Released);
+            // At 200 his last saved flight is over, so his stand-in is judged again (design
+            // 9.4.1); he himself stays held.
+            Assert.Equal(new[] { 200.0 }, run.Released);
             Assert.True(LedgerOrchestrator.Kerbals.IsReservedNow(Jeb));
         }
 
@@ -227,8 +229,8 @@ namespace Parsek.Tests
         [Fact]
         public void AKerbalACommittedFlightLosesLater_KeepsTheRecalculation_AndItsSlot()
         {
-            // The recalculation at 100 sees the first flight only, gives Jeb a slot, and the
-            // recompute after it marks the slot gone: it is saved with the game.
+            // Jeb is at home and booked at 50, so somebody stands in for him until his last
+            // flight ends at 350; from there the slot reads gone, and it is saved with the game.
             FlightClockRun run = SameCareer(() => Career(() =>
             {
                 Flight("a", Jeb, 100.0, 200.0, KerbalEndState.Recovered);
@@ -240,10 +242,10 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AStandInForAKerbalLostLater_KeepsTheRecalculation_AndTheChain()
+        public void AStandInForAKerbalLostLater_KeepsTheRecalculation_AndNobodyCoversTheStandIn()
         {
-            // Up to 200 Jeb's death at 500 is unknown, so the recalculation there wants a second
-            // stand-in behind the one who flies.
+            // The stand-in is away on a flight of his own while Jeb is held: nobody is given in
+            // his place (design 9.4.1 rule 4).
             FlightClockRun run = SameCareer(() => Career(() =>
             {
                 Flight("a", Jeb, 100.0, 400.0, KerbalEndState.Recovered);
@@ -252,7 +254,7 @@ namespace Parsek.Tests
                 SeatStandIn(Jeb, StandIn);
             }), 50, 100, 200, 300, 500, 600, 800);
             Assert.Contains(200.0, run.Recalculated);
-            Assert.Equal(2, LedgerOrchestrator.Kerbals.Slots[Jeb].Chain.Count);
+            Assert.Equal(new[] { StandIn }, LedgerOrchestrator.Kerbals.Slots[Jeb].Chain);
         }
 
         [Fact]
@@ -317,26 +319,24 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(false, 2)] // the recalculation at 100 does not know of the rescue yet
-        [InlineData(true, 1)]
-        public void ARescuedKerbalWithASlot_GetsTheNextStandIn_WhenTheRescueEnds_NotAtHisRow(
-            bool passCrewRows, int chainAtHisRow)
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ARescuedKerbal_GetsAStandIn_WhenTheRescueFlightEnds_NotAtHisRow(bool passCrewRows)
         {
-            const string ann = "Ann Kerman";
-            double[] clocks = { 50, 60, 100, 200, 250, 300 };
+            double[] clocks = { 50, 100, 200, 250, 300, 400 };
             var chain = new List<int>();
             FlightClockRun run = Fly(passCrewRows, () => Career(() =>
             {
-                Flight("a", ann, 60.0, 900.0, KerbalEndState.Recovered);
                 Flight("v", Val, 100.0, 300.0, KerbalEndState.Recovered);
                 Add(new GameAction
                 {
                     UT = 200.0, Type = GameActionType.KerbalRescue, RecordingId = "v", KerbalName = Val, KerbalRole = "Pilot"
                 });
                 Flight("w", Val, 400.0, 800.0, KerbalEndState.Recovered);
-                SeatStandIn(Val, ann);
-            }), clocks, (i, r) => chain.Add(LedgerOrchestrator.Kerbals.Slots[Val].Chain.Count));
-            Assert.Equal(new[] { 1, 1, chainAtHisRow, chainAtHisRow, chainAtHisRow, 2 }, chain);
+            }), clocks, (i, r) => chain.Add(LedgerOrchestrator.Kerbals.Slots.ContainsKey(Val)
+                ? LedgerOrchestrator.Kerbals.Slots[Val].Chain.Count : 0));
+            // At home from 300 with a flight at 400 ahead (design 9.4.1).
+            Assert.Equal(new[] { 0, 0, 0, 0, 1, 1 }, chain);
             Assert.Equal(passCrewRows, run.Passed.Contains(100.0));
         }
 

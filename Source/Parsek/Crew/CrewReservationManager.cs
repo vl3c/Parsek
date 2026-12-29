@@ -95,7 +95,12 @@ namespace Parsek
             // Pure-data short-circuit first: cheaper than touching FlightGlobals,
             // and lets unit tests reach this method without triggering the
             // FlightGlobals static cctor (which depends on Unity engine modules).
-            if (crewReplacements.Count == 0)
+            // A stand-in held for his own recorded flight is reserved like the kerbal he covers, and
+            // so is a kerbal on a saved flight whom nobody covers.
+            KerbalsModule kerbals = LedgerOrchestrator.Kerbals;
+            IReadOnlyDictionary<string, string> reserved = kerbals != null
+                ? kerbals.WithHeldStandIns(crewReplacements) : crewReplacements;
+            if (reserved.Count == 0)
             {
                 ParsekLog.Verbose("CrewReservation", "SwapReservedCrewInFlight: no crew replacements — skipping");
                 return 0;
@@ -130,10 +135,6 @@ namespace Parsek
             // vessel; real spawns use a KSP-unique pid and stay pid-only (see ActiveVesselIsParsekSpawned).
             var ers = EffectiveState.ComputeERS();
             var spawnedPids = BuildSpawnedVesselPidSet(ers);
-            // A stand-in held for his own recorded flight is reserved like the kerbal he covers.
-            KerbalsModule kerbals = LedgerOrchestrator.Kerbals;
-            IReadOnlyDictionary<string, string> reserved = kerbals != null
-                ? kerbals.WithHeldStandIns(crewReplacements) : crewReplacements;
             uint activePid = playerShip.persistentId;
             string activeGuid = playerShip.id != Guid.Empty
                 ? playerShip.id.ToString("N")
@@ -327,7 +328,7 @@ namespace Parsek
             if (replacements != null && replacements.TryGetValue(seatedName, out replacementName))
                 return true;
             if (withHeldStandIns == null
-                || !withHeldStandIns.TryGetValue(seatedName, out string standInCover))
+                || !withHeldStandIns.TryGetValue(seatedName, out string standInCover) || standInCover == null)
                 return false;
             if (!onPad)
             {
@@ -767,6 +768,12 @@ namespace Parsek
         /// </summary>
         private static void CleanUpReplacement(string originalName, KerbalRoster roster, ConfigNode snapshot)
         {
+            if (LedgerOrchestrator.Kerbals?.KeepsStandInWhenShipAppears(originalName) == true)
+            {
+                CrewLog($"Stand-in of '{originalName}' stays although his ship appears: " +
+                    "he has another saved flight ahead, or an older build gave the stand-in");
+                return;
+            }
             if (!TryRemoveReplacementMappingPreservingRescueMarker(
                     originalName, out string replacementName))
                 return;

@@ -252,18 +252,20 @@ namespace Parsek.Tests
                 && l.Contains("Rescued kerbal hold: 'Bill Kerman'") && l.Contains("no slot or stand-in"));
             Assert.Contains(logLines, l => l.Contains("PostWalk summary:") && l.Contains("rescueHolds=1"));
 
-            // A later mission flying him (another tree) is an ordinary hold with a slot.
+            // A later mission flying him (another tree) is an ordinary hold: at home between the
+            // two, he gets a stand-in (design 9.4.1).
             CrewRecording("rec-later", "tree-later", "Bill Kerman", 2000, 3000);
             logLines.Clear();
             var later = new KerbalsModule();
-            WalkRows(later, shipRow, rescueRow, Assignment("rec-later", "Bill Kerman", 2000, 3));
+            WalkRowsAt(later, 1000, shipRow, rescueRow, Assignment("rec-later", "Bill Kerman", 2000, 3));
             Assert.True(later.Slots.ContainsKey("Bill Kerman"));
             Assert.DoesNotContain(logLines, l => l.Contains("Rescued kerbal hold"));
 
-            // Without a rescue row (an ordinary crew member) the same hold gets a slot.
+            // Without a rescue row he is an ordinary crew member who is away: no slot either.
             var plain = new KerbalsModule();
             WalkRows(plain, shipRow);
-            Assert.True(plain.Slots.ContainsKey("Bill Kerman"));
+            Assert.True(plain.IsReservedNow("Bill Kerman"));
+            Assert.Empty(plain.Slots);
         }
 
         [Fact]
