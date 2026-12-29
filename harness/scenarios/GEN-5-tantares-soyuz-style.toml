@@ -10,15 +10,15 @@ id = "GEN-5-tantares-soyuz-style"
 # THE SHIP: 40 parts, 18 of them from Tantares and TantaresLV, 23.7 t: the Andromeda capsule
 # with an Octans escape tower, an RD-107 core with four RD-108 boosters, a Castor aerospike
 # upper stage. Delta-v: boosters and core 760 m/s, core alone 1434, upper stage 2667 in
-# vacuum; with the tower kept about 1000 m/s are left over. It lies in the host save as
-# `Ships/VAB/GEN-5.craft` and is KEPT, never made again: the tool's answer to a seed hangs on
-# the number of CPU cores and on the part models it finds (seed 51, crew 1, style Soyuz,
-# engines, tanks, capsule and tower from Tantares and TantaresLV).
+# vacuum; about 1460 m/s are left over. It lies in the host save as `Ships/VAB/GEN-5.craft`
+# and is KEPT, never made again: the tool's answer to a seed hangs on the number of CPU cores
+# and on the part models it finds (seed 51, crew 1, style Soyuz, engines, tanks, capsule and
+# tower from Tantares and TantaresLV).
 #
-# THE ESCAPE TOWER STAYS ON. MechJeb's staging does not count it as a separation motor and
-# never drops an engine that still has fuel, so the stages after it (the chutes and the pod's
-# decoupler) wait too. The ship reaches orbit with the tower on; the fuel figure above allows
-# for it.
+# THE ESCAPE TOWER GOES right after the upper stage lights. MechJeb counts it as a separation
+# motor (fixed throttle, on the decoupler of its own stage, and `ActivatesEvenIfDisconnected`,
+# which every part has unless its config says no), so the fuel in it does not hold the
+# staging. GEN-1's first flight dropped it 1 s after the core.
 #
 # WHAT IT PROVES: each of the 40 parts is drawn on the replay (`Ghost built: 40/40`, none
 # without a prefab), the stages the flight dropped are recorded and leave the replay too, and
