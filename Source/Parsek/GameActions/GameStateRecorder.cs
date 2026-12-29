@@ -1203,9 +1203,8 @@ namespace Parsek
 
         internal static string BuildVesselRecoveryFundsDetail(double ut, double fundsDelta)
         {
-            return RecoveryPayoutContextStore.TryBuildFundsEventDetail(ut, fundsDelta, out string detail)
-                ? detail
-                : null;
+            RecoveryPayoutContextStore.TryBuildFundsEventDetail(ut, fundsDelta, out string detail);
+            return RecoveryPayoutContextStore.WithUncoveredPart(detail, RecoveryDispatchScope.CurrentUncoveredPartId);
         }
 
         private void OnScienceChanged(float newScience, TransactionReasons reason)

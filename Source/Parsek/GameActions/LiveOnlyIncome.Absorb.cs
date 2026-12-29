@@ -49,15 +49,22 @@ namespace Parsek
     // own timeline paid nothing since its last refund) starts the refunds again: the new plan has
     // a refund of its own. A later bill of a running plan does not.
     //
+    // Refunds. A Recovery row of debris no recording covers (GameAction.RecoveredPartId: launch
+    // clamps, other debris stock cleans up at the Space Center) follows the same rule, one group
+    // for each piece of debris: a Re-Fly or a rewind to before the clean-up brings the debris
+    // back and stock pays it again.
+    //
     // Pure over the rows, their capture order and the breaks, all saved with the ledger,
     // so a re-walk and a reload decide the same.
     internal static partial class LiveOnlyIncome
     {
         /// <summary>Pure: a mission or mod income gain the rule groups (a funds, science or
-        /// reputation earning under a non-cheat unconverted reason), or a mod's cost or
-        /// reputation loss.</summary>
+        /// reputation earning under a non-cheat unconverted reason), a mod's cost or
+        /// reputation loss, or the refund of debris no recording covers.</summary>
         internal static bool IsAbsorbRow(GameAction row)
         {
+            if (IsUncoveredDebrisRefund(row))
+                return true;
             if (!IsModIncomeRow(row))
                 return false;
             if (IsModCostRow(row) || IsModReputationLoss(row))
@@ -71,6 +78,21 @@ namespace Parsek
                 default:
                     return false;
             }
+        }
+
+        private static bool IsUncoveredDebrisRefund(GameAction row)
+        {
+            return row != null && row.RecoveredPartId != 0u
+                && row.Type == GameActionType.FundsEarning && row.FundsSource == FundsEarningSource.Recovery;
+        }
+
+        /// <summary>Pure: what an absorb row is counted once under: its reason, or the piece of
+        /// debris it refunds.</summary>
+        internal static string CountOnceName(GameAction row)
+        {
+            return IsUncoveredDebrisRefund(row)
+                ? "refund of debris " + row.RecoveredPartId.ToString(IC)
+                : row?.IncomeReason;
         }
 
         /// <summary>Pure: the currency of an absorb row (<c>funds</c>, <c>science</c>,
@@ -136,7 +158,7 @@ namespace Parsek
                 string costReason = null;
                 bool isCost = IsModCostRow(row) || IsModReputationLoss(row);
                 bool isRefund = !isCost && ModMoneyScope.IsRefundReason(row.IncomeReason, out costReason);
-                string plan = (costReason ?? row.IncomeReason) + "|" + CurrencyOf(row);
+                string plan = (costReason ?? CountOnceName(row)) + "|" + CurrencyOf(row);
                 string key = isCost ? "cost|" + plan : isRefund ? "refund|" + plan : plan;
                 double[] sums;
                 if (!totals.TryGetValue(key, out sums))
@@ -233,7 +255,7 @@ namespace Parsek
                         case GameActionType.ScienceSpending: row.TakeBackScience = -(float)d.TakeBack; break;
                         case GameActionType.ReputationPenalty: row.TakeBackRep = -(float)d.TakeBack; break;
                     }
-                    row.TakeBackWitness = "the " + row.IncomeReason + " " + CurrencyOf(row)
+                    row.TakeBackWitness = "the " + CountOnceName(row) + " " + CurrencyOf(row)
                         + (IsLoss(row) ? " cost another timeline paid (" : " income another timeline earned (")
                         + d.OtherTimelineTotal.ToString("R", IC)
                         + "; counted once)";
@@ -249,7 +271,7 @@ namespace Parsek
         internal static string FormatAbsorbDecision(LiveOnlyAbsorbDecision d)
         {
             GameAction row = d.Row;
-            return "Counted once: reason=" + (row?.IncomeReason ?? "(none)")
+            return "Counted once: reason=" + (CountOnceName(row) ?? "(none)")
                 + " currency=" + (CurrencyOf(row) ?? "?")
                 + " row=" + (row?.ActionId ?? "(none)")
                 + " ut=" + (row != null ? row.UT.ToString("R", IC) : "?")

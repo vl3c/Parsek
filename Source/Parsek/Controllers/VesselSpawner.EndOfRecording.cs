@@ -892,7 +892,8 @@ namespace Parsek
         /// one follows the ground from the old spot to the new one
         /// (<see cref="ShiftAltitudeWithGround"/>: a ship left in the air falls, stock does not
         /// put it down), then takes the walkback's rule there
-        /// (<see cref="BuildWalkbackAltitudeRule"/>). A Splashed one keeps its recorded depth
+        /// (<see cref="BuildWalkbackAltitudeRule"/>). Off a floating ship there is no ground to
+        /// follow: it goes to the sea level (<see cref="StoodOnFloatingShip"/>). A Splashed one keeps its recorded depth
         /// unless the new spot's sea floor is above it (<see cref="ResolveSplashedSpawnAltitude"/>).
         /// Shared by the end-of-recording and the Space Center de-overlap.
         /// </summary>
@@ -906,8 +907,10 @@ namespace Parsek
             {
                 if (IsAnchoredGroundPartSnapshot(rec.VesselSnapshot))
                     return SeatPlacedGroundPartSpawnAltitude(rec, body, lat, lon, alt, index, site);
-                double shifted = ShiftAltitudeWithGround(alt, LiveGround.ReadAltitude(body, fromLat, fromLon),
-                    LiveGround.ReadAltitude(body, lat, lon), body.ocean);
+                double fromGround = LiveGround.ReadAltitude(body, fromLat, fromLon);
+                double shifted = StoodOnFloatingShip(rec, body.ocean, fromGround)
+                    ? Math.Min(alt, 0.0)
+                    : ShiftAltitudeWithGround(alt, fromGround, LiveGround.ReadAltitude(body, lat, lon), body.ocean);
                 return BuildWalkbackAltitudeRule(rec, index, body, rec.Points, site)(
                     lat, lon, shifted, worldRotation).Altitude;
             }
@@ -915,6 +918,17 @@ namespace Parsek
                 return ResolveSplashedSpawnAltitude(alt, body.TerrainAltitude(lat, lon, true),
                     index, rec.VesselName, site);
             return alt;
+        }
+
+        /// <summary>
+        /// Whether a ship that ended Landed stood on a floating ship: it touched another ship
+        /// (<see cref="SurfacePosition.standingShips"/>) where the ground lies under the sea. False
+        /// for a recording from before the note. Pure.
+        /// </summary>
+        internal static bool StoodOnFloatingShip(Recording rec, bool ocean, double ground)
+        {
+            List<StandingShipNote> notes = rec?.TerminalPosition?.standingShips;
+            return ocean && ground < 0.0 && notes != null && notes.Exists(n => n.touching);
         }
 
         /// <summary>
