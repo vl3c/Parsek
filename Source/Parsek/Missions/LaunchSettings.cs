@@ -26,7 +26,7 @@ namespace Parsek
             TurnsPastMoons = MeetsMoonsBesideTheGround = LandsWithItsProbes = RidesPastMoons = KeepsFarBurns = !timing.IsOf106
                 && !(mission.IsRouteOwned && double.IsNaN(mission.LoopRules107FromUT));
             LimitsOfHome = !timing.EarlierRules && !timing.StockLimits && TurnsPastMoons;
-            KeepsEarlyBurns = KnowsLoneStands = CountsLapsAsFlown = TurnsPastMoons && !timing.EarlierRules;
+            KeepsEarlyBurns = KnowsLoneStands = CountsLapsAsFlown = LandsWithinALap = TurnsPastMoons && !timing.EarlierRules;
             UntouchedFliesOneShip = LeavesOutOwnShips = !route && !timing.EarlierRules && !timing.IsOf106;
             FinishesOneShip = UntouchedFliesOneShip && timing.FinishesOneShip;
             ReservesLandingRoom = timing.ReservesLandingRoom;
@@ -138,6 +138,11 @@ namespace Parsek
         /// (<see cref="Parsek.Reaim.ReaimLoiterCompressor.DetectRuns"/>). Off before 1.0.7: those launches and
         /// the ship under way are worked out again from the laps they left with.</summary>
         internal readonly bool CountsLapsAsFlown;
+
+        /// <summary>A landing on another planet from a level orbit comes down within one lap
+        /// (<see cref="Parsek.Reaim.DestinationLoiterTrim.LevelOrbit"/>). Off before 1.0.7: the ship then stays for as many laps
+        /// as make its wait at the edge shortest.</summary>
+        internal readonly bool LandsWithinALap;
 
         /// <summary>Launches skip windows until a landing's wait at the target fits between them.</summary>
         internal readonly bool ReservesLandingRoom;

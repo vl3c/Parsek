@@ -40,6 +40,10 @@ namespace Parsek
         public IReadOnlyList<GhostPlaybackLogic.LoopCut> DockedCuts;
         public int LeadCuts;
 
+        /// <summary>A landing from a level orbit was worked out to come down within one lap, and its way in turns
+        /// (<see cref="LaunchSettings.LandsWithinALap"/>).</summary>
+        public bool LandsWithinALap;
+
         /// <summary>The asked launch-to-launch period, never shorter than the span.</summary>
         public double CadenceSeconds;
         /// <summary>The same period as asked, for copies that overlap.</summary>

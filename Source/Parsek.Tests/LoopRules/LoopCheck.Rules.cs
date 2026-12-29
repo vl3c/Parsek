@@ -554,6 +554,7 @@ namespace Parsek.Tests.LoopRules
         {
             CheckEvent Event(string kind, int member, double ut, string body)
             {
+                GhostPlaybackLogic.LoopUnit unit = f.UnitOf(member);
                 var e = new CheckEvent
                 {
                     Launch = launch, Cycle = cycle, Kind = kind, Body = body, Ship = ship.Said.Head, ShipName = ship.Said.Name, RecordingId = f.Committed[member].RecordingId,
@@ -561,6 +562,10 @@ namespace Parsek.Tests.LoopRules
                 };
                 if (ship.Film.When(cycle, ut, out double first, out double last))
                     (e.LiveUT, e.LastLiveUT) = (first, last);
+                else if (ut > unit.SpanEndUT && ut <= unit.MemberEndUT(member, f.Committed[member].EndUT)
+                         && GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(unit, cycle, out double recordedTo))
+                    // On the predicted ending of the recording, which is drawn at the pace it has and never timed.
+                    e.LiveUT = e.LastLiveUT = recordedTo + ut - unit.SpanEndUT;
                 report.Events.Add(e);
                 return e;
             }

@@ -15,7 +15,7 @@
 [measured]
 leaks = 416
 leaking_methods = 202
-seams = 144
+seams = 146
 top_things = [
     { thing = "game:CelestialBody", count = 86 },
     { thing = "game:Orbit", count = 69 },
@@ -33,22 +33,22 @@ modules = [
     { name = "LogIO", headless = false, methods = 338, reachMethods = 24, directMethods = 11, instructions = 12443, reachInstructions = 1493, directInstructions = 846 },
     { name = "Trajectory", headless = true, methods = 441, reachMethods = 65, directMethods = 52, instructions = 30052, reachInstructions = 5383, directInstructions = 2443, leaks = 87 },
     { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9747, reachInstructions = 2475, directInstructions = 0, leaks = 5 },
-    { name = "Missions", headless = true, methods = 3828, reachMethods = 477, directMethods = 71, instructions = 304454, reachInstructions = 84845, directInstructions = 5301, leaks = 212 },
-    { name = "Reaim", headless = true, methods = 1510, reachMethods = 142, directMethods = 46, instructions = 99031, reachInstructions = 28732, directInstructions = 9350, leaks = 98 },
+    { name = "Missions", headless = true, methods = 3857, reachMethods = 480, directMethods = 71, instructions = 306790, reachInstructions = 85340, directInstructions = 5301, leaks = 212 },
+    { name = "Reaim", headless = true, methods = 1513, reachMethods = 148, directMethods = 46, instructions = 99550, reachInstructions = 29858, directInstructions = 9350, leaks = 98 },
     { name = "GameActions", headless = false, methods = 3103, reachMethods = 641, directMethods = 301, instructions = 215282, reachInstructions = 67563, directInstructions = 34838 },
     { name = "SwitchIntent", headless = false, methods = 100, reachMethods = 24, directMethods = 5, instructions = 9781, reachInstructions = 3163, directInstructions = 115 },
     { name = "Recording", headless = false, methods = 5328, reachMethods = 1180, directMethods = 770, instructions = 405656, reachInstructions = 134067, directInstructions = 79357 },
-    { name = "MapRender", headless = false, methods = 888, reachMethods = 141, directMethods = 59, instructions = 37838, reachInstructions = 13050, directInstructions = 7049 },
+    { name = "MapRender", headless = false, methods = 892, reachMethods = 141, directMethods = 59, instructions = 38003, reachInstructions = 13122, directInstructions = 7113 },
     { name = "Rewind", headless = false, methods = 1514, reachMethods = 325, directMethods = 124, instructions = 130236, reachInstructions = 45375, directInstructions = 14472 },
     { name = "Logistics", headless = false, methods = 1968, reachMethods = 407, directMethods = 114, instructions = 174434, reachInstructions = 61612, directInstructions = 16424 },
     { name = "Crew", headless = false, methods = 514, reachMethods = 122, directMethods = 86, instructions = 39031, reachInstructions = 14314, directInstructions = 8139 },
     { name = "Rendering", headless = false, methods = 220, reachMethods = 52, directMethods = 32, instructions = 17634, reachInstructions = 7754, directInstructions = 3579 },
     { name = "Display", headless = false, methods = 400, reachMethods = 96, directMethods = 73, instructions = 35372, reachInstructions = 17139, directInstructions = 14878 },
     { name = "UI", headless = false, methods = 2589, reachMethods = 922, directMethods = 583, instructions = 144024, reachInstructions = 80988, directInstructions = 56218 },
-    { name = "Ghost", headless = false, methods = 6221, reachMethods = 2174, directMethods = 1481, instructions = 464643, reachInstructions = 263093, directInstructions = 201790 },
+    { name = "Ghost", headless = false, methods = 6222, reachMethods = 2174, directMethods = 1481, instructions = 464655, reachInstructions = 263093, directInstructions = 201790 },
     { name = "Controllers", headless = false, methods = 5925, reachMethods = 2536, directMethods = 1684, instructions = 436067, reachInstructions = 273463, directInstructions = 201900 },
     { name = "Config", headless = false, methods = 125, reachMethods = 46, directMethods = 21, instructions = 4059, reachInstructions = 2670, directInstructions = 537 },
-    { name = "Patches", headless = false, methods = 1619, reachMethods = 1032, directMethods = 734, instructions = 68080, reachInstructions = 52910, directInstructions = 42685 },
+    { name = "Patches", headless = false, methods = 1619, reachMethods = 1032, directMethods = 734, instructions = 68081, reachInstructions = 52911, directInstructions = 42686 },
 ]
 
 [coupling]
