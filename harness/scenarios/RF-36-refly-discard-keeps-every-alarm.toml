@@ -20,13 +20,13 @@ tier = "operator"
 # The alarms are 3000, 4000 and 5000 s after they are set, past every wait.
 # FAST-LANE CHECKLIST (harness/README.md): (1) no committed host has these alarms; (2)
 # explicit-UT waits; (3) no other dwell; (4)(5) no burn, no coast; (6) no retry; (7) the
-# recordings of the lane it copies; (8) operator until flown; (9) owed.
-# STATUS: AUTHORED 2026-12-29, NEVER FLOWN.
+# recordings of the lane it copies; (8) operator; (9) 141 s wall on the first flight.
+# STATUS: LIVE-PROVEN 2026-12-29 (2026-12-29_2009, first flight, PASS).
 # =====================================================================================
 description = "RF-35's flight and Re-Fly, but in the attempt one more alarm is set and one is deleted, and the Re-Fly is discarded: the Space Center it lands at has the list as it stood in the attempt, and the maneuver's alarm points at the lab and its node again once the lab is back."
 instanceProfile = "stock-minimal"
 tags = ["RF-36", "alarms", "refly", "refly-discard", "rewind-to-separation", "undock",
-        "stash-slot", "maneuver-node", "end-spawn", "tracking-station", "kerbin", "science-mode"]
+        "stash-slot", "maneuver-node", "end-spawn", "tracking-station", "kerbin", "science-mode", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"

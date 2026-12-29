@@ -21,13 +21,13 @@ tier = "operator"
 # The alarms are 3000, 4000 and 5000 s after they are set, past every wait.
 # FAST-LANE CHECKLIST (harness/README.md): (1) no committed host has these alarms; (2)
 # explicit-UT waits; (3) no other dwell; (4)(5) no burn, no coast; (6) no retry; (7) the
-# recordings of the lane it copies; (8) operator until flown; (9) owed.
-# STATUS: AUTHORED 2026-12-29, NEVER FLOWN.
+# recordings of the lane it copies; (8) operator; (9) 158 s wall on the first flight.
+# STATUS: LIVE-PROVEN 2026-12-29 (2026-12-29_2006, first flight, PASS).
 # =====================================================================================
 description = "A tender is undocked from the orbiting lab, an alarm set before that is deleted and two are set, one on a maneuver of the lab; the Re-Fly of the tender has all three at once, and after the merge and a load the maneuver's points at the lab and its node again once the lab is back."
 instanceProfile = "stock-minimal"
 tags = ["RF-35", "alarms", "refly", "rewind-to-separation", "undock", "stash-slot",
-        "maneuver-node", "end-spawn", "merge", "kerbin", "science-mode"]
+        "maneuver-node", "end-spawn", "merge", "kerbin", "science-mode", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"

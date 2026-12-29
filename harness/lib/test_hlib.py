@@ -15853,6 +15853,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
     # allowlisted id with no spec file yet is tolerated, an allowlisted spec that
     # exists must arm, and a spec arming outside the roster reds.
     CAREERCMP_ARMED_SPECS = {
+        # A plain rewind keeps every alarm: the save after the replay has the list of the save before.
+        "RF-34-rewind-keeps-every-alarm",
         # Mission Rewatch step 1: the save after the return equals the save before the entry.
         "MRW-1-rewatch-the-loop",
         # The same comparison after a rewatch that ends by itself at the mission's end.

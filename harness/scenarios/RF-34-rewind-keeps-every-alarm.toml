@@ -23,13 +23,13 @@ tier = "operator"
 # last wait at 465. The ship comes back in the Tracking Station, as in ESP-1.
 # FAST-LANE CHECKLIST (harness/README.md): (1) no committed host has these alarms; (2)
 # explicit-UT waits; (3) no other dwell; (4)(5) no burn, no coast; (6) no retry; (7) the
-# recordings of the lane it copies; (8) operator until flown; (9) owed.
-# STATUS: AUTHORED 2026-12-29, NEVER FLOWN.
+# recordings of the lane it copies; (8) operator; (9) 122 s wall on the first flight.
+# STATUS: LIVE-PROVEN 2026-12-29 (2026-12-29_2004, first flight, PASS).
 # =====================================================================================
 description = "On the orbiting lab: one alarm before the recording and three during it (one rings in the flight, one is on a maneuver of the ship); after Rewind to Launch all four stand in the list at once, the one that rang rings again, and the maneuver's points at its ship and node again once the ship is back."
 instanceProfile = "stock-minimal"
 tags = ["RF-34", "alarms", "rewind", "rewind-to-launch", "maneuver-node", "end-spawn",
-        "tracking-station", "career-compare", "kerbin", "science-mode"]
+        "tracking-station", "career-compare", "kerbin", "science-mode", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"
@@ -104,10 +104,10 @@ allowedAnomalies = []
 # DERIVED: the docked pair is one ship, recorded once.
 count = { min = 1, max = 1 }
 
-# The save before the rewind against the save after the replay. Only the alarms are the subject:
-# report-only until the first green flight shows what else these two saves differ in.
+# The save before the rewind against the save after the replay: nothing differs, the alarms, the
+# crew and the science among it (first flight, 2026-12-29_2004).
 [expectations.careerCompare]
-gating = false
+gating = true
 pairs = [ { reference = "rf34-ref", candidate = "rf34-after" } ]
 minCompared = { alarms = 4 }
 
