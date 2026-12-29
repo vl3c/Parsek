@@ -1557,7 +1557,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## GHOST-OF-A-DEPLOYED-PART-COMES-LATE: a ground instrument set up on an EVA appears one to two minutes after it was set up [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; ghosts, visual, low; OPEN]
+## GHOST-OF-A-DEPLOYED-PART-COMES-LATE: a ground instrument set up on an EVA appears one to two minutes after it was set up [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; ghosts, visual, low; the instruments FIXED 2026-12-29, the lander OPEN]
 
 - A Minmus landing with four ground instruments: each recording starts when the kerbal sets the instrument up, but its first sample is 97 to 150 s later. A lander left on the ground there comes 16 s late.
 - A ghost appears at its first sample (`PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT`), which every replay reads (read, not proved for a plain replay). Copies of a loop flying side by side start at the recording's start, so the sweep saw it only once loops flew one ship at a time.
@@ -1565,15 +1565,17 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Missions 38 and 40 were named here at first and do not belong here: LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK.
 - Mission 34 flown as a loop (2026-12-29_0921): the plain replay is right since the placed-part hold (`GhostPlaybackEngine.TryRenderPreStartHold`, four `Placed part hold:` lines, each instrument drawn from its placement). A loop does not reach it: the hold compares the live time with the recorded start, before the loop's own clock is asked. So left are the instruments in loops (read in the code and computed; no pass was watched at that moment).
 - The fifth is not on the ground: the lander undocks in orbit round Minmus at 20 km, and its recording has nothing for the first 16.1 s. SEEN in the plain replay: the ship it left goes on, the lander is not there for 16.6 s and then stands beside it. Direction for it: fly the orbit its recording begins with back to the undock, as `OrbitAcrossShortHole` does across a short hole.
-- Direction for the instruments: ask the hold with the loop's clock too, so a recording that starts on the ground stands at its first sample from its start on. A recorded place is not moved by that.
+- Fix for the instruments: a loop asks the hold with its own clock (`GhostPlaybackEngine.HoldPlacedPartOfLoop`), so a part a kerbal placed stands at its first sample from its placement on in every pass. It is drawn as at the live time the pass reaches that sample: with the loop's clock moved alone it stood off its place by the planet's turn in the gap, up to 1.4 km on Minmus, in launches that change their laps (review, computed). A recorded place is not moved by that. Tests: `PlacedPartHoldTests`, `LandingAfterLapsTests`, lane PLH-3. The Space Center view has no such hold, in replays either.
+- Left: the lander after its undock in orbit, the only one of the 665 recordings of that career that starts so.
 
 ---
 
-## STRUT-GONE-WHEN-ITS-FAR-END-LEAVES: after an undock a replay hides a whole strut whose other end left, where the game keeps its base [FOUND 2026-12-29 by the career loop flights, SEEN in replay and loop; ghosts, visual, low; OPEN]
+## ~~STRUT-GONE-WHEN-ITS-FAR-END-LEAVES: after an undock a replay hides a whole strut whose other end left, where the game keeps its base~~ [FOUND 2026-12-29 by the career loop flights, SEEN in replay and loop; ghosts, visual, low; FIXED 2026-12-29]
 
 - Mission 34, the undock of the lander at 28007828.5: 28 of the ship's 32 parts are drawn from then on. The other four are its struts to the lander. The next recording of the same ship, built from its own snapshot, draws all 32.
 - Stock keeps the part and hides only the line and the far anchor (decompiled `CModuleLinkedMesh.OnTargetLost`, called by `CompoundPart.UnsetLink`). A ghost built with an unconnected strut does the same (`GhostVisualBuilder`, `tpersID = 0`). `GhostPlaybackLogic.RefreshCompoundPartVisibility` hides the whole part instead.
-- Direction: hide the line and the far anchor there too, and show them again where `RestoreCompoundPartsForPlacedTargets` puts the target back.
+- Seen again on mission 32 (2026-12-29): after an undock 28 of 32 parts are drawn, in the replay and in both loops, again four struts.
+- Fix: the ghost keeps the strut's or fuel line's base and hides what reaches over, the line, the far anchor and the caps (`CompoundPartGhostInfo.linkPieces`), and shows them again when the far end is back. Tests: `CompoundPartPlaybackTests`, in the game `StrutKeepsItsBaseWhenItsFarEndLeaves` (lane H37).
 
 ---
 

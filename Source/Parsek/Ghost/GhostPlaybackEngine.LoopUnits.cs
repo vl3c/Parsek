@@ -503,7 +503,10 @@ namespace Parsek
             // AFTER StartUT when ExplicitStartUT widened the semantic boundary below the first payload
             // sample. Mirror the loop-synced-debris gate: if the shared clock is in THIS member's
             // window but below its own payload start, hide it rather than render a stale pre-payload
-            // pose. Contiguous members (StartUT == activationStartUT) are unaffected.
+            // pose. Contiguous members (StartUT == activationStartUT) are unaffected, and a part a kerbal
+            // placed stands at its first sample from its placement on, as in a plain replay.
+            double drawnLiveUT = ctx.currentUT;
+            bool placedPartHeld = HoldPlacedPartOfLoop(i, traj, unitCycle, state, ref spanLoopUT, ref drawnLiveUT);
             if (TryHideUnitMemberBeforeActivation(i, traj, f, ctx, unit, unitKey, spanLoopUT, state, ghostActive, keepFallCopies))
                 return;
 
@@ -519,14 +522,14 @@ namespace Parsek
             else
                 coastLead = descentMember ? 0.0
                     : GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
-                        unit, ctx.currentUT, spanLoopUT, traj);
+                        unit, drawnLiveUT, spanLoopUT, traj);
             SetCoastLeadScope(state, coastLead);
             // A docked ship held on the live station's port stands there while the clock waits.
             if (state != null)
                 state.dockedHold = dockedHoldScope;
             // Between the two parts of a departure burn the ship is carried round the circling orbit.
             if (!descentMember && dockedHoldScope == null)
-                SetCirclingScope(state, traj, unit, ctx.currentUT,
+                SetCirclingScope(state, traj, unit, drawnLiveUT,
                     approachFrame.IsActive ? approachFrame.PositionUT : spanLoopUT,
                     approachFrame.IsActive ? approachFrame.CoastLeadSeconds : double.NaN);
 
@@ -586,7 +589,7 @@ namespace Parsek
             double bodyFixedShift = 0.0;
             if (!descentMember && !unit.TakesLaunchCut)
                 bodyFixedShift = unit.Launches.PlanetTurnSeconds(
-                    ctx.currentUT, spanLoopUT, onStationClock: false, member: i);
+                    drawnLiveUT, spanLoopUT, onStationClock: false, member: i);
             // A re-aimed loop has no list; past its cut parking orbit the same derotation keeps
             // the recorded burn on the orbit it leaves (0 before the cut and past the SOI exit).
             else if (!descentMember && unit.TakesLaunchCut)
@@ -627,7 +630,7 @@ namespace Parsek
             {
                 // A ship that stands on the station's port, early or in its docked stay, burns nothing.
                 rendered = RenderInRangeGhost(i, traj, f, renderCtx,
-                    suppressVisualFx || dockedHoldScope != null || approachFrame.StandsAtDock,
+                    suppressVisualFx || dockedHoldScope != null || approachFrame.StandsAtDock || placedPartHeld,
                     hasPointData,
                     allowEarlyDestroyedDebrisCompletion: false,
                     ref state, ref ghostActive);

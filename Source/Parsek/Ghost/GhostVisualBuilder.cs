@@ -1081,6 +1081,12 @@ namespace Parsek
                 ghostLine.gameObject.SetActive(false);
             }
 
+            Transform srcStartCap = prefab.FindModelTransform(linkedMesh.anchorCapName);
+            Transform ghostStartCap = null;
+            if (srcStartCap != null) cloneMap.TryGetValue(srcStartCap, out ghostStartCap);
+            foreach (Transform piece in new[] { ghostLine, ghostTargetAnchor, ghostTargetCap, ghostStartCap })
+                if (piece != null && piece.gameObject.activeSelf)
+                    compoundPartInfo.linkPieces.Add(piece.gameObject);
             return compoundPartInfo;
         }
 

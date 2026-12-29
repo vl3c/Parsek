@@ -267,7 +267,7 @@ namespace Parsek.Tests
             { typeof(JettisonGhostInfo), "shroudHidden:InGame partPersistentId:Built jettisonTransforms:Built spawnHiddenTransforms:Built partName:Built carrierAttachIndex:Built carrierPartPersistentId:Built carriedTransforms:Built carriedShroudNames:Built" },
             { typeof(ParachuteGhostInfo), "canopyAimStage:InGame canopyAimSeeded:InGame canopyAimWorldRot:BehindFlag canopyAimUT:BehindFlag canopyAimLastSource:BehindFlag growthStage:InGame growthStartUT:InGame growthProgress:InGame partPersistentId:Built canopyTransform:Built capTransform:Built deployedCanopyScale:Built deployedCanopyPos:Built deployedCanopyRot:Built semiDeployedCanopyScale:Built semiDeployedCanopyPos:Built semiDeployedCanopyRot:Built semiDeployedSampled:Built stowedCanopyScale:Built stowedCanopyPos:Built stowedCanopyRot:Built canopyBones:Built partTransform:Built aimCanopy:Built invertCanopy:Built rotationSpeedDegPerSec:Built spreadAngleDeg:Built symmetryCount:Built semiGrowth:Built deployedGrowth:Built canopyIndex:Built isRealChute:Built realChuteCanopiesOnPart:Built forcedOrientationDeg:Built shownStage:InGame chainedDeployedStartUT:InGame" },
             { typeof(FairingGhostInfo), "partPersistentId:Built fairingMeshObject:Built shellBuiltByStockPanels:Built structureNodes:Built" },
-            { typeof(CompoundPartGhostInfo), "partPersistentId:Built targetPersistentId:Built partTransform:Built" },
+            { typeof(CompoundPartGhostInfo), "partPersistentId:Built targetPersistentId:Built partTransform:Built linkPieces:Built" },
             { typeof(LaunchDustInfo), "lastIntensity:Carry terrain:Built water:Built terrainUnavailable:Built waterUnavailable:Built" },
             { typeof(EvaJetpackPlumeInfo), "plumeObject:Built particles:Built" },
             { typeof(ReentryFxInfo), "lastIntensity:Carry aeroState:Carry lastInputs:Carry fullFireFrame:Carry lastSeenAeroRegime:Carry lastLoggedAeroRegime:LogOnce aeroRegimeChangesUnlogged:LogOnce regimeLogKey:LogOnce regimeLogKeyIdx:LogOnce intensityLogKey:LogOnce intensityLogKeyIdx:LogOnce sheathMaterialsLogged:LogOnce sheathLogKey:LogOnce sheathLogKeyIdx:LogOnce lastSheathDecision:LogOnce fireflyStrength:Carry fireRestarts:Carry isolationArmed:Carry fireHiddenForIsolation:Carry fireShellMeshes:InGame glowMaterials:Built vesselLength:Built tiledShip:Carry" },
@@ -311,6 +311,8 @@ namespace Parsek.Tests
             if (type == typeof(string)) return "sentinel";
             if (type == typeof(bool)) return true;
             if (type == typeof(object)) return new object();
+            // Boxed, a nullable is its value: the framework on Windows cannot set the fields of one.
+            if (Nullable.GetUnderlyingType(type) is Type value) return SentinelFor(value);
             if (type.IsEnum) return Enum.ToObject(type, 1);
             if (type.IsPrimitive) return Convert.ChangeType(7, type, System.Globalization.CultureInfo.InvariantCulture);
             if (type.IsArray) return Array.CreateInstance(type.GetElementType(), 1);
