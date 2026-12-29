@@ -35,7 +35,7 @@ tier = "operator"
 #
 # JOIN (R1-17), over a shared folder the cell fills with one game (only the race's own files;
 # no save): a folder without a game is refused in words, the players are counted, the
-# creator's suit is greyed with his name under it, starting over asks first, nothing is made.
+# creator's suit is greyed with his name under it, nothing is made.
 #
 # FOR A PERSON TO LOOK AT, in results/<runId>_shots/: r114-start-new-* beside
 # r114-stock-new-game (does ours look like stock's: button row on the bottom edge, white

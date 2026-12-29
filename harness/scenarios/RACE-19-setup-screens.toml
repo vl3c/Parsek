@@ -21,7 +21,7 @@ tier = "operator"
 #               third was made by a newer Parsek, says so and cannot be picked. Sam's was played
 #               last, and the page opens with Rita's picked, the last one in order.
 #   settings    The section says the folder, what a look at it found, and the player. Sync now looks
-#               again, and the line beside it says that everything is shared. Sam, whose
+#               again (the seam presses it; the window has no button for it in normal play), and the line says that everything is synced. Sam, whose
 #               save forgot the folder, names it again there.
 #   lock        Every step that names a page checks the lock too: held while a page stands, gone
 #               after Cancel, Escape, stock's window and a started game, and Start New answers.
@@ -29,7 +29,7 @@ tier = "operator"
 # FOR A PERSON TO LOOK AT, in results/<runId>_shots/: r19-*, one picture of every page as the walk
 # leaves it, and the Settings window with its Multiplayer section in Advanced (from the top and
 # scrolled to its end, where Defaults and Close stand in both), in Basic, and without a folder (does
-# the line under it say why Change beside the name is grey?). No pattern below reads a picture: a
+# the line under it say why Change player is grey?). No pattern below reads a picture: a
 # picture step answers OK when its file exists, and nothing else hangs on it.
 #
 # THE TWO SPOILED SAVES are made on the way, by two `raceSave` steps of the harness while the

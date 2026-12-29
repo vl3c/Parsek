@@ -4349,7 +4349,7 @@ or a part that fits only one control), or as `#<n>`, the n-th of its kind on the
 | `escape` | | closes the window as stock answers the key |
 
 `setupThen=` is optional on each act: the page the step must end on, a name of `RaceSetupPage`,
-`StartOver` or `Move` (the two questions), `StockNewGame` (stock's own window), `Closed` (none), or
+`Move` (the question before a game goes to another folder), `StockNewGame` (stock's own window), `Closed` (none), or
 `Game`: no page, and the Space Center of a running race has settled. `Game` is waited for up to 240 s,
 so the step carries `budget = 300` (hlib refuses less).
 
