@@ -689,6 +689,11 @@ namespace Parsek.Reaim
                 : Wrap180(turnDeg + BearingDeg(MoonPlace(piece, tie.Body, tie.RecordedUT))
                 - BearingDeg(MoonPlace(piece, tie.Body, anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT))));
 
+        /// <summary>The turn that leads to an aimed moon at that time; NaN for a moon that is not aimed at.</summary>
+        internal double TurnToTheMoonDeg(int piece, in TourTie tie, double anchorUT)
+            => IsAimedAt(piece, tie)
+                ? Plan.MoonAims[piece].TurnFor(anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT) - tie.RecordedUT, Bodies.Find(tie.Body).LapSeconds) : double.NaN;
+
         // A moon that has no say in the launch is measured as one the ship is not aimed at, or the day it leaves would change.
         private bool IsAimedAt(int piece, in TourTie tie) => Plan.MoonAims[piece]?.LimitsTheLaunch == true && !tie.IsExact;
 

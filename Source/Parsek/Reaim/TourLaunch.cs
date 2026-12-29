@@ -53,9 +53,9 @@ namespace Parsek.Reaim
             var waits = new List<LoopInsert>();
             var drawn = new List<OrbitSegment>();
             List<TurnedPart> parts = PartsOf(plan, aim);
-            LadderCircling lowOrbit = aim.WayThere != null ? aim.WayThere.Aim.LowOrbit : aim.LowOrbit;
-            if (lowOrbit != null)
-                waits.Add(InThePieceBefore(lowOrbit.ToInsert()));
+            foreach (LadderCircling lowOrbit in new[] { aim.WayThere?.Aim.LowOrbit, aim.LowOrbit })
+                if (lowOrbit != null)
+                    waits.Add(InThePieceBefore(lowOrbit.ToInsert()));
             if (aim.WayThere != null)
                 AddTheStop(plan, aim, cuts, waits);
             List<StationStretch> beside = StretchesOf(plan, aim);
@@ -199,17 +199,25 @@ namespace Parsek.Reaim
         {
             TourWayThere there = plan.WayThere;
             cuts.AddRange(there.Piece.Cuts);
-            double longer = aim.AnchorUT[0] + plan.Pieces[0].PlayedSinceAnchor(there.Stay.AtUT) - aim.WayThere.StopUT;
+            double longer = plan.LeavesTheStopUT(aim) - aim.WayThere.StopUT;
+            if (there.Stay.IsLaps)
+            {
+                double part = there.PartOfALapSeconds(aim.WayThere.Aim, aim);
+                if (part > LeastStayChangeSeconds)
+                    waits.Add(there.PartOfALap(aim.WayThere.Aim, aim) is LadderCircling round ? InThePieceBefore(round.ToInsert()) : PartOfALap(there.Stay, part));
+                AddStay(there.Stay, longer - part, cuts, waits);
+                return;
+            }
             if (!there.Docked.HasValue || longer < LeastStayChangeSeconds)
             {
                 AddStay(there.Stay, longer, cuts, waits);
                 return;
             }
-            OrbitSegment round = there.Docked.Value;
-            double lap = round.endUT - round.startUT;
-            round.endUT = round.startUT + longer;
+            OrbitSegment docked = there.Docked.Value;
+            double lap = docked.endUT - docked.startUT;
+            docked.endUT = docked.startUT + longer;
             waits.Add(InThePieceBefore(new LoopInsert
-                { AtUT = round.startUT, Seconds = longer, LapSeconds = lap, Holds = true, Circling = true, Orbit = round }));
+                { AtUT = docked.startUT, Seconds = longer, LapSeconds = lap, Holds = true, Circling = true, Orbit = docked }));
         }
 
         // The clock stands where the piece before ends, and the ship goes on round from there to where the piece after
