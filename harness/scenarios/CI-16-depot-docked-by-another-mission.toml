@@ -45,13 +45,15 @@ steps = [
   { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },      expect = "OK" },
   { cmd = "SetSetting",  args = { name = "mapRenderTracing", value = "true" },    expect = "OK" },
+  # Act 2's own start: the Tracking Station may write persistent.sfs on the way out.
+  { cmd = "SaveGame",    args = { name = "ci16-start" },                          expect = "OK", budget = 120 },
   { cmd = "WarpToUT",    args = { ut = "450", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "WarpToUT",    args = { ut = "590", maxRate = "5" },                    expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ci16-ts-waits" },                      expect = "OK" },
   { cmd = "WarpToUT",    args = { ut = "620", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ci16-ts-docked" },                     expect = "OK" },
-  # ---- ACT 2: the flight map, from the same save ----
-  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  # ---- ACT 2: the flight map, from the same clock ----
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "ci16-start", focusPid = "3620499050" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },      expect = "OK" },
   { cmd = "SetSetting",  args = { name = "mapRenderTracing", value = "true" },    expect = "OK" },

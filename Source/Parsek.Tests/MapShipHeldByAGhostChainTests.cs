@@ -45,10 +45,10 @@ namespace Parsek.Tests
         }
 
         // A tug of another mission docks with the depot, and the joined ship flies on as the tug.
-        private static void DockATug(uint target)
+        private static void DockATug(uint target, TerminalState joinedEnds = TerminalState.Orbiting)
         {
             Recording tug = Flight("tug", 777, 1000, Dock, TerminalState.Docked);
-            Recording joined = Flight("joined", 777, Dock, 1200, TerminalState.Orbiting);
+            Recording joined = Flight("joined", 777, Dock, 1200, joinedEnds);
             RecordingStore.AddRecordingWithTreeForTesting(tug);
             RecordingTree tree = RecordingStore.CommittedTrees.Find(t => t.Id == tug.TreeId);
             tug.ChildBranchPointId = joined.ParentBranchPointId = "bp";
@@ -100,6 +100,25 @@ namespace Parsek.Tests
             Assert.Equal(waitsOnItsOrbit, Holds(End + 1));
             Assert.Equal(waitsOnItsOrbit, Holds(Dock - 1));
             Assert.False(Holds(Dock));
+        }
+
+        // catches: the map giving up on the real ship, or keeping the replay's icon beside it, where the flight scene spawns
+        // it because the joined ship was lost later.
+        [Fact]
+        public void InFlight_AJoinedShipThatIsLost_LeavesTheRealShipToCome()
+        {
+            Recording depot = Depot(TerminalState.Orbiting);
+            DockATug(555, TerminalState.Destroyed);
+            // A probe of that mission is still in orbit, else the walk leaves the whole mission out.
+            RecordingTree mission = RecordingStore.CommittedTrees[1];
+            Recording probe = Flight("probe", 888, 1000, 1200, TerminalState.Orbiting);
+            probe.TreeId = mission.Id;
+            mission.AddOrReplaceRecording(probe);
+            RecordingStore.AddCommittedInternal(probe);
+            Assert.True(GhostChainWalker.LiveChainHoldingTheEndOf(depot).IsTerminated);
+            Assert.True(ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn(depot, false));
+            Assert.False(ParsekPlaybackPolicy.ShouldRetainMapPresenceForContinuationHold(
+                depot, false, false, End + 1, RecordingStore.CommittedRecordings, out _, out _));
         }
 
         [Fact]
