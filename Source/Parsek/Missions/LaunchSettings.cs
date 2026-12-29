@@ -23,7 +23,7 @@ namespace Parsek
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
-            TurnsPastMoons = MeetsMoonsBesideTheGround = LandsWithItsProbes = RidesPastMoons = KeepsFarBurns = !timing.IsOf106
+            TurnsPastMoons = MeetsMoonsBesideTheGround = WaitsAtAMoonOfHome = LandsWithItsProbes = RidesPastMoons = KeepsFarBurns = !timing.IsOf106
                 && !(mission.IsRouteOwned && double.IsNaN(mission.LoopRules107FromUT));
             LimitsOfHome = !timing.EarlierRules && !timing.StockLimits && TurnsPastMoons;
             KeepsEarlyBurns = KnowsLoneStands = CountsLapsAsFlown = LandsWithinALap = TurnsPastMoons && !timing.EarlierRules;
@@ -102,6 +102,10 @@ namespace Parsek
         /// with that ground (Ike at Duna, <see cref="Reaim.TourPlan.MoonBesideTheGround"/>), and one that only passes a moon at that
         /// moon (<see cref="Reaim.TourPlan.MoonOnlyPassed"/>). Off for the launches of 1.0.6.</summary>
         internal readonly bool MeetsMoonsBesideTheGround;
+
+        /// <summary>A flight that stops at a moon of its home on the way to another planet stays there for as long as the way on needs,
+        /// with the way to the moon timed for itself (<see cref="Reaim.TourWayThere"/>). Off for the launches of 1.0.6.</summary>
+        internal readonly bool WaitsAtAMoonOfHome;
 
         /// <summary>A landing on another planet turns too when a probe recorded against an earlier recording of the ship, or a
         /// stage whose predicted path leaves the planet after the flight, comes down with it
