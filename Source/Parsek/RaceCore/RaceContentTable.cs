@@ -162,6 +162,16 @@ namespace Parsek
         /// <summary>Stock's physics settings and planets. Numbers, and compared as numbers (<see cref="RaceWorldValues.Near"/>).</summary>
         internal readonly RaceWorldReading World = new RaceWorldReading();
 
+        private RaceLadder ladder;
+
+        /// <summary>The rows of <paramref name="baseLadder"/> and, behind them, those of the planets that are not KSP's own.</summary>
+        internal RaceLadder LadderOver(RaceLadder baseLadder)
+        {
+            if (ladder == null || ladder.Base != baseLadder)
+                ladder = baseLadder.With(LadderWorlds.Rows(this));
+            return ladder;
+        }
+
         /// <summary>
         /// The part of this name when it counts in a race with these part sets, else null. The base game's always
         /// count, and those of the game's own mods.
@@ -243,10 +253,25 @@ namespace Parsek
             }
             reason = string.IsNullOrEmpty(read.Id) || read.Nodes.Count == 0 || read.Parts.Count == 0 || read.Resources.Count == 0
                 || (ofGame && read.Mods.Count == 0) || read.Parts.Values.Any(p => p.Versions.Count == 0) || read.World.Physics.Count != RaceWorldValues.PhysicsNames.Count
-                || !new HashSet<string>(read.Bodies.Keys, StringComparer.Ordinal).SetEquals(read.World.Planets.Keys) ? "incomplete" : null;
+                || !new HashSet<string>(read.Bodies.Keys, StringComparer.Ordinal).SetEquals(read.World.Planets.Keys) || !read.PlacePlanets() ? "incomplete" : null;
             if (reason == null)
                 table = read;
             return reason == null;
+        }
+
+        /// <summary>
+        /// A planet of KSP's own needs no line: the shipped tables, and the games made before there were such lines, have it
+        /// where KSP does. False when one that is not has none, or when a line is for no planet.
+        /// </summary>
+        private bool PlacePlanets()
+        {
+            foreach (string planet in World.Planets.Keys)
+            {
+                RacePlanetPlace stock;
+                if (!World.Places.ContainsKey(planet) && RacePlanetPlace.Stock.TryGetValue(planet, out stock))
+                    World.Places.Add(planet, stock);
+            }
+            return World.Places.Count == World.Planets.Count && World.Places.Keys.All(World.Planets.ContainsKey);
         }
 
         private bool TryAdd(string key, string[] cells, bool ofGame, ref RaceContentPart part, ref RacePartVersion version)
@@ -283,6 +308,12 @@ namespace Parsek
                     return RaceWorldValues.PhysicsNames.TryGetValue(cells[0], out values) && TryAddWorld(World.Physics, cells, values);
                 case "world":
                     return TryAddWorld(World.Planets, cells, RaceWorldValues.PlanetValues.Length);
+                case "place":
+                    RacePlanetPlace place;
+                    if (!ofGame || World.Places.ContainsKey(cells[0]) || !RacePlanetPlace.TryRead(cells.Skip(1).ToArray(), out place))
+                        return false;
+                    World.Places.Add(cells[0], place);
+                    return true;
                 case "part":
                     if (cells.Length != 2 || Parts.ContainsKey(cells[0])
                         || (cells[1] != BaseSet && !(ofGame && cells[1] == GameSet) && Array.IndexOf(RacePartSets.All, cells[1]) < 0))

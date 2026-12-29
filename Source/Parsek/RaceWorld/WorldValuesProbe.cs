@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -31,8 +32,13 @@ namespace Parsek
                     reading.Physics[RaceWorldValues.LiftCurveName(set, curve)] =
                         ReadCurve((FloatCurve)LiftCurveField(curve).GetValue(curves));
             }
+            Dictionary<string, string> grounds = ReadGrounds();
             foreach (CelestialBody body in FlightGlobals.Bodies)
-                reading.Planets[GameplayFingerprint.Clean(body.bodyName)] = ReadPlanet(body);
+            {
+                string name = GameplayFingerprint.Clean(body.bodyName);
+                reading.Planets[name] = ReadPlanet(body);
+                reading.Places[name] = ReadPlace(body, grounds);
+            }
             return reading;
         }
 
@@ -58,6 +64,35 @@ namespace Parsek
         private static double[] ReadCurve(FloatCurve curve)
         {
             return RaceWorldValues.Points.Select(p => (double)curve.Evaluate(p)).ToArray();
+        }
+
+        /// <param name="grounds">Of <see cref="PlanetGround.Read"/>.</param>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static RacePlanetPlace ReadPlace(CelestialBody body, Dictionary<string, string> grounds)
+        {
+            Orbit orbit = body.orbitDriver != null ? body.orbitDriver.orbit : null;
+            string ground;
+            // Decompiled CelestialBody: rotationAngle = initialRotation + 360 * UT / rotationPeriod.
+            var place = new RacePlanetPlace { StartRotation = body.initialRotation };
+            if (body.pqsController == null)
+                place.Ground = RacePlanetPlace.NoGround;
+            else if (grounds.TryGetValue(GameplayFingerprint.Clean(body.bodyName), out ground))
+                place.Ground = ground;
+            if (orbit == null)
+                return place;
+            place.Parent = GameplayFingerprint.Clean(body.referenceBody.bodyName);
+            place.Lan = orbit.LAN;
+            place.ArgumentOfPeriapsis = orbit.argumentOfPeriapsis;
+            place.MeanAnomaly = orbit.meanAnomalyAtEpoch;
+            place.Epoch = orbit.epoch;
+            return place;
+        }
+
+        /// <summary>The terrain of the planets as mods made it, by planet; Kopernicus reads the first config of its name alone.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Dictionary<string, string> ReadGrounds()
+        {
+            return PlanetGround.Read(GameDatabase.Instance.GetConfigNodes(RaceModCatalog.PlanetConfig).FirstOrDefault());
         }
 
         /// <summary>In the order of <see cref="RaceWorldValues.PlanetValues"/>.</summary>
