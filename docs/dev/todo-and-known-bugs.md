@@ -141,6 +141,13 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - Tests: `LandedShipBetweenFlightsTests` (linked and in a tree of its own, landed and splashed, watched and not, the recorded rovers), `PlaybackHostHeldVesselTests`. Lane FW-43.
 - Not changed, as for a pause in a chain: a ghost whose model was unloaded by distance when it ended does not come back during the pause, a flight scene entered in the middle of the pause shows nothing (a rewind INTO the pause does show the ship, lane RW-30), an unwatched ship can blink while the next recording's ghost is built, as in orbit, and the Tracking Station and the Space Center do not draw it (todo STANDING-SHIP-NOT-IN-THE-TRACKING-STATION).
 
+## WAITING-SHIP-GONE-AFTER-A-SCENE-CHANGE: a replayed ship that waits for its next flight is not there when you come into the flight scene during the wait [FOUND 2026-12-27 by reading (SHIP-GONE-IN-A-CHAIN-PAUSE, LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT); ghosts, low to medium; OPEN]
+
+- What the player sees: after a rewind a ship lands or reaches its orbit, and its next flight comes later. The ship waits there, seen, as long as he stays in the scene. When he launches another ship meanwhile and flies there, nothing is there until the next flight begins. A rewind INTO the wait does show it (lane RW-30).
+- Cause: the wait is only set up when a ghost reaches its recording's end (`ParsekPlaybackPolicy.TryStartContinuationCoast` needs its ghost). On a scene that starts past that end the completion comes without a ghost, and nothing is kept.
+- The same wait, in one scene: a ghost whose model was unloaded by distance when its recording ended is not built again when the player comes near (`GhostPlaybackEngine.DrawStandingGhost` and `PositionContinuationCoast` return without a model).
+- Direction: start the wait without a model when its next flight is still to come and neither a real ship nor the stand-in of a rewind is there, and build the model when the player is near.
+
 ## STANDING-SHIP-NOT-IN-THE-TRACKING-STATION: between two flights a replayed ship that landed is missing there and at the Space Center [FOUND 2026-12-29 by reading, review of LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT; map, low; OPEN]
 
 - After a rewind to before the flight that left a ship in orbit, the ship keeps its icon in the Tracking Station from that flight's end until its later flight takes over; a ship that was already there at the rewind moment is held and has no icon (`GhostMapPresence.TryDecideSuccessorTookOverPastEnd`). A landed one has no orbit for a ghost vessel, and its plain marker ends with the recording (`ParsekTrackingStation.ClassifyAtmosphericMarkerSkip`, `OutsideTimeRange`). The Space Center draws nothing past an end either. In flight the ship is drawn and marked.
@@ -414,7 +421,7 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 - **Fix:** `RouteBasePlace` reads where the recordings leave the base, `RouteBaseGate` holds the route while the live one stands more than 100 m from there, for a stop and for the start, with the station hold's row, messages and resume (design 7.2). A base known by its craft file's number alone (recordings from before 2026-09) is not checked.
 - **Checked:** `RouteBaseGateTests`; every committed save with such a dock on the ground has its base within 100 m of its place.
 
-## KERBAL-EYES-OUTSIDE: no view through the eyes of a kerbal outside a ship [2026-12-28; owner request; BUILT in two steps, flown green 2026-12-29]
+## ~~KERBAL-EYES-OUTSIDE: no view through the eyes of a kerbal outside a ship~~ [2026-12-28; owner request; BUILT in two steps, flown green 2026-12-29; the rest CLOSED 2026-12-29]
 
 - Was: V in a watch had a view from a kerbal's seat inside a ship (IVA-VIEW-IN-WATCH) and nothing for one on EVA or in an outside command seat. The owner asked for the mission "from the eyes of a kerbal" and chose "Follow the kerbal everywhere".
 - Step 1, built: his eyes are one more stop on V (`WatchKerbalView`, `GhostKerbalHead`), his own head, helmet and neck ring left out of the picture. Design: `docs/dev/design-far-watch.md` 7.11. Lane EVA-29, green 2026-12-28.
@@ -422,8 +429,8 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 - ~~The far watch forgot the view chosen with V when it handed back to the near watch.~~ Found by EVA-30's first flight 2026-12-29 (`2026-12-29_0828`), in the game since the hull cameras. `BeginHandoverBack` ends the watch, which drops the view, and the near watch that resumed got only the camera's mode, angle and distance. Now the hull camera or kerbal and the lens go along, also when a far-watched loop goes on with its next lap (`FarWatchController.ResumeCarriedMountedCamera`). A ghost the player picks still starts in the normal view.
 - ~~The far watch took over a kerbal beside the ship.~~ Same flight, and again on the second (`2026-12-29_0940`) as he boarded: in the first and last frames of his own ghost its place is not resolved and the distance reads `double.MaxValue`, which counted as past 190 km, and past the near watch's own 205 km end after three frames. Now the watch waits up to 5 real seconds for a reading (`WatchModeController.WaitsForWatchDistance`) before an unread distance counts as far, and W never starts a far watch on one.
 - FW-2 (V presses added for the hand-back), EVA-30 (`2026-12-29_1046`) and FW-9 (`2026-12-29_1100`) green 2026-12-29.
-- Not checked: a watched loop that pauses more than 5 s on a kerbal's row with no place at its end. The wait runs out there and the far watch can still start beside the ship, as it always could.
-- Not flown by any lane: a watched loop whose kerbal climbs out and a ship that separates with him aboard (unit tests only), and a flight from before the seats were recorded (1.0.6), where a move from cabin to cabin is not known and the view stays in the first one.
+- CLOSED: a watched loop that pauses more than 5 s on a kerbal's row with no place at its end can still start the far watch beside the ship. The 5 s are there so that a ghost that never gets a place does not hold the camera, and the view chosen with V now comes back from a far watch, so nothing is lost by it.
+- Not flown by any lane, and no lane is planned for it: a watched loop whose kerbal climbs out and a ship that separates with him aboard (unit tests only). By design: a flight from before the seats were recorded (1.0.6), where a move from cabin to cabin is not known, keeps the view in the first one.
 
 ---
 
@@ -759,9 +766,12 @@ Flights recorded before it stay without cables.
 
 ---
 
-## FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT: a mod that lowers the ship you fly during time warp is not seen on the replay until the warp ends [FILED 2026-12-28 by reading; replays with orbit decay mods, low]
+## ~~FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT: a mod that lowers the ship you fly during time warp is not seen on the replay until the warp ends~~ [FILED 2026-12-28 by reading; replays with orbit decay mods, low; FIXED 2026-12-29, unit tests, lane H80 green (`2026-12-29_1614`)]
 
-- `FlightRecorder` keeps the orbit from the moment the ship went on rails until it comes off them or changes its body. The ship then steps to its real place. The end orbit is right. A ship you do not fly has had the check since ~~UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT~~ (`BackgroundRecorder.MovedOrbit.cs`).
+- `FlightRecorder` kept the orbit from the moment the ship went on rails until it came off them or changed its body, and the replay then stepped to the real place. A ship you do not fly has had the check since ~~UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT~~.
+- Fix: the flown ship has the same check (`FlightRecorder.MovedOrbit.cs`; the comparison both share is `MovedOrbit.WasMoved`: every 30 physics frames, over 100 m apart now or a quarter turn on). The open orbit is closed there and goes on as the new one; the attitude is kept over the cut, a spinning ship's spin too. An orbit nobody touches stays the same to the last bit, so other flights are recorded as before. Flights already recorded are not changed.
+- Not covered: a mod that puts a flown ship under another body during warp. Stock's own change of sphere is not touched.
+- Tests: `FlightRecorderMovedOrbitTests`, `BackgroundRecorderTests.WasMoved_*`; in the game `SmallReplayFaults`.
 
 ---
 
@@ -881,11 +891,10 @@ Impact! (linuxgurugamer/kerbal-impact 1.9.2), read from its source and from deco
 - Fix: `PartStatePoller.PollRemovedLamp`, called by both recorders' light loops for a part without a `ModuleLight`: a part noted as lit or blinking whose prefab has the module gets LightOff and LightBlinkDisabled, once. The set of lit parts also holds parts lit by a colour changer or a mod's own light module, which the prefab test and `OwnsFamily` leave alone. A repair puts the module back, and the ordinary poll records the lamp from there.
 - Tests: `PartEventTests.RemovedLamp_LitAndBlinking_EndsBothOnce`; in-game cell `LampThatLosesItsModuleIsRecordedAsOff` in `PartEventFidelity`, lane H37.
 
-## FAILED-THRUSTER-KEEPS-ITS-PLUME: a thruster that Dang It! fails while it fires may keep firing on the replay [FOUND 2026-12-28 by reading the mod's source, not seen in the game; recorder, visual, low; OPEN]
+## ~~FAILED-THRUSTER-KEEPS-ITS-PLUME: a thruster that Dang It! fails while it fires may keep firing on the replay~~ [FOUND 2026-12-28 by reading the mod's source, not seen in the game; recorder, visual, low; CLOSED 2026-12-29, not a fault: the replay shows what the player saw]
 
-- The mod sets `ModuleRCS.enabled = false` and nothing else. The module's update stops, so `rcs_active` and `thrustForces` keep their last values, and both recorders go on reading a thruster that fires (`CheckRcsState`, active = `rcs_active && rcsEnabled`).
-- By the decompiled `ModuleRCSFX` the real plume probably stays on as well, because nothing switches its effects off. Then the replay shows what the player saw. Look in the game first.
-- Fix idea, if the real plume stops: count a thruster as active only while `rcs.enabled`, in `FlightRecorder.CheckRcsState`, `BackgroundRecorder` and `PartStateSeeder`.
+- The mod sets `ModuleRCS.enabled = false` and nothing else (`ModuleRCSReliability.DI_Disable`). Both recorders go on reading a thruster that fires, and the replay keeps its plume.
+- So does the real ship, by the decompiled 1.12.5 code: `ModuleRCS.FixedUpdate` is the only place that turns the effect off, the module has no `OnDisable`, and `ModelMultiParticleFX.OnEvent` only sets `emit`, which stays set until the next call. Reading `rcs.enabled` would take away a plume the player saw.
 
 ## ROUTE-REFUSES-CARGO-STOCK-MOVES: a route lists a resource it then never delivers [FOUND 2026-12-28 by reading the code after the owner's question on Dang It!, not seen in the game; supply routes, mods only, low; OPEN, touches a route rule]
 
@@ -1051,10 +1060,12 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 - **Fix:** with the mod loaded, `EmptiedPartTextures` notes at the first main menu which database texture is in which slot of every part prefab. Before `AddPartVisuals` reads a prefab it asks `GameDatabase.GetTextureInfo` for the texture of each empty slot, and the mod loads it again. Asking for the part's models, as first planned, would miss every part whose config swaps a texture (`MODEL { texture = ... }`): stock gives those a material of their own (`PartLoader.ReplaceTextures`, decompiled), which the mod files under the part and not under the model.
 - **Proof:** the mod is not installed anywhere (parts of its code are not public). PP-169 brings a stand-in that empties and refills the textures as the mod does, over every loaded part. The mod itself stays untested. Notes: `mod-compatibility-notes.md` "Kerbal OverEngineering".
 
-## CABIN-LIGHTS-OF-THE-OTHER-SHIP: cabin lights switched on a ship the player is not flying are not on the replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; recorder, visual, low; OPEN]
+## ~~CABIN-LIGHTS-OF-THE-OTHER-SHIP: cabin lights switched on a ship the player is not flying are not on the replay~~ [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; recorder, visual, low; FIXED 2026-12-29, unit tests, lane H80 green (`2026-12-29_1614`)]
 
-- `BackgroundRecorder.CheckLightState` reads `ModuleLight` only. The active ship's `PartStatePoller.PollLights` also reads a switchable `ModuleColorChanger`, which is how stock pods light their windows. Lamps are recorded on both.
-- It shows when something switches another nearby ship of the same flight, such as Crew Light's Morse greeting. When the player switches to that ship, its present light state is written then (`PartStateSeeder.EmitPromotionStateEvents`), without the changes before.
+- `BackgroundRecorder.CheckLightState` read `ModuleLight` only. The flown ship's `PartStatePoller.PollLights` also reads a switchable `ModuleColorChanger`, which is how stock pods light their windows.
+- It showed when something switched another nearby ship of the same flight, such as Crew Light's Morse greeting.
+- Fix: both recorders use the one poll, and `PartStateSeeder` notes the cabin lights of both kinds of ship at the start, so a light that was already on writes no event. No new event type. Flights already recorded are not changed.
+- Tests: `PartStatePollerCharacterizationTests.Light` (its golden now has the other ship's events), `SecondDeployableTests`; in the game `SmallReplayFaults`.
 
 ## ~~ANIMATED-LIGHT-COUNTS-AS-AN-ACTION: a lab light switched on makes an idle visit count as a flight~~ [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; mod parts only, medium since the Station Science reading of the same day; FIXED 2026-12-28, unit tests and flight PP-108]
 
@@ -1093,12 +1104,15 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 ---
 
-## NEOS-PLATFORM-NOT-ON-REPLAYS: the MEP-825 lab of Orbital Material Science stands still on a replay [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, visual, small; no go to build; OPEN]
+## ~~NEOS-PLATFORM-NOT-ON-REPLAYS~~: the MEP-825 lab of Orbital Material Science stands still on a replay [FOUND 2026-12-28 by reading the mod's source; owner go 2026-12-29; FIXED 2026-12-29, PR #4073; LIVE-PROVEN by lane PP-116]
 
-- `MEP_Module` plays the clips itself: `Deploy` for the exposure platform, `StartExperiment`, `ErrorOnStart` and `ErrorOnStop` for the robot arm. `MEP_Animations` turns the warning light while the arm is jammed. Parsek records none of them, so the platform keeps its model pose.
-- The state is readable: live in the field `MEPlabState` (NOT_READY, READY, RUNNING, ERROR_ON_START, ERROR_ON_STOP), saved as `Mep_State`.
-- Direction: one Deploy row in `ModPartModuleTable` for the platform (NOT_READY is stowed, the other four are out). The row reads one name for both the live field and the saved key, so it needs a second name for the saved one. The arm is a second step. Needs the mod pinned in an install and one parity lane.
-- Also not on replays, smaller: the picture a container takes from its experiment, and the opening of a KEES case (needs KIS, not supported).
+- `MEP_Module` plays the clips itself: `Deploy` for the exposure platform, `StartExperiment`, `ErrorOnStart` and `ErrorOnStop` for the robot arm. Parsek recorded none of them, so the platform kept its model pose.
+- The state is live in the field `MEPlabState` and saved as `Mep_State`, and it flips only when a clip has ENDED. So the platform is a Deploy row that reads the way its clip was sent, and the arm a pose of its own kind (`ModPoseKind.LabArm`, `Recording/MepLabArm.cs`) that reads which clip runs: jammed on the way out (-1), at rest (0), at work (1), jammed on the way back (2). No new event type; older recordings take the lab's state from their snapshot and stand still in it.
+- `ModPartModuleRow.savedStateKey` is new: a module may save its state under another name than its field's.
+- A recording that starts while a clip runs begins with the state, as its start snapshot does, and the first poll writes where the clip goes (`stateLagsClip`); found in review, an arm on its way home would else have stayed out.
+- A side effect: a visit in which the platform or the arm moves now counts as a visit and is kept.
+- Not on replays: the warning light that turns while the arm is jammed (`MEP_Animations`), the picture a container takes from its experiment, and the opening of a KEES case (needs KIS, not supported).
+- Proof: PP-116 `2026-12-29_1616` PASS (`MepLab` cells: a real lab beside ghosts started in each of its five states; then every part of the mod beside its ghost, 26 of 26).
 
 ---
 
@@ -1118,12 +1132,13 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 ---
 
-## GHOST-STAGE-RUSHES-TO-ITS-PREDICTED-PATH: a dropped stage doubles its speed for ten seconds after its last recorded point, then nearly stands still [FOUND 2026-12-28 by the ghost comparison, in the game's samples and computed; replays and loops, visual, low; OPEN]
+## ~~GHOST-STAGE-RUSHES-TO-ITS-PREDICTED-PATH: a dropped stage doubles its speed for ten seconds after its last recorded point, then nearly stands still~~ [FOUND 2026-12-28 by the ghost comparison, in the game's samples and computed; replays and loops, visual, low; CLOSED 2026-12-29: the cause was fixed in 1.0.3, only older recordings show it]
 
-- Two stages of `mun-landing-recorded` (cee839f7, 940b1f5a; runs `2026-12-27_1712` and `2026-12-27_1855` of CLG-2), 12 km up in Kerbin's air. Their points end at recorded 92.7 and 92.9, and their predicted path is known from 120.8 on. They fly at about 300 m/s before the last point, 550 to 640 m/s for the ten seconds after it, then 20 to 40 m/s.
-- Cause: a predicted path that begins at most 30 s after the last point (`GhostPlaybackEngine.PredictedOrbitTailBridgeMaxGapSeconds`) is run backwards over the gap, as an orbit without air. At the last point it lies 5 km from the stage (log: `Predicted orbit-tail continuity: ... rawMeters=5004.00`), and `TryResolvePredictedOrbitTailContinuityOffset` fades the 5 km out in ten seconds.
-- Not touched by PR 3926: that one moves where the fade past the last point begins by metres; the 5 km and the ten seconds stay as they are.
-- Direction: over a gap in the air use the slide that gaps over 30 s have (`TryFindPredictedOrbitTailSlide`), which keeps the speed at both ends; or use it wherever the two lie further apart than the stage flies in the fade. The stage is over 2 km from the ship then, so few will see it.
+- Two stages of `mun-landing-recorded` (cee839f7, 940b1f5a), 12 km up in Kerbin's air: 300 m/s before their last point, 550 to 640 m/s for the ten seconds after it, then 20 to 40 m/s.
+- Cause: not the ten seconds and not the missing air. The predicted path itself lay 5 km aside. It was worked out from the last sample with the planet turned as it was when the recording was closed, 28 s later, so it was turned by the ground's way in between (about 178 m for each second at Kerbin's equator).
+- That was fixed on 2026-11-21 (ABANDONED-STAGE-B9, `ComputeHistoricalRotationLanShiftDegrees`) and has been in the game since 1.0.3. The two recordings are older.
+- Checked 2026-12-29 on the 57 stages in the fixtures that end this way: with that turn taken back 56 of them pass 3.4 to 3.6 m from their last sample, the length between a stage's root part and its middle. The one left (fd43bae4) is an older shape again.
+- Nothing is changed for the old recordings: a recording is never rewritten, and the stage is over 2 km from the ship by then.
 
 ---
 
@@ -1525,11 +1540,12 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## GHOST-CHILD-IN-ITS-ANCHORS-SHORT-HOLE: a ship recorded beside another one is not carried on over a moment the other's recording left out [FOUND 2026-12-28 by a review, read in the code, not measured; replays and loops, low]
+## ~~GHOST-CHILD-IN-ITS-ANCHORS-SHORT-HOLE: a ship recorded beside another one is not carried on over a moment the other's recording left out~~ [FOUND 2026-12-28 by a review, read in the code, not measured; replays and loops, low; CLOSED 2026-12-29: no recording has it]
 
-- `OrbitAcrossShortHole` carries a ship over the up to 0.5 s its own recording leaves out beside an orbit. A ship beside it asks `RelativeAnchorResolver` for its anchor's place, and that has a rule of its own: a hole of a few physics ticks is drawn from the anchor's flat points, a longer one has no place at all. `LoopTurnBackBodies.FindOrbitLeftInSpace` finds no section there either, so in a loop over its ground the child can stand for that moment where the ground is and not where its anchor is.
-- Not a small fix: the resolver also serves the recorders, and the orbit has to be the one the launch is drawn on.
-- A doubt from the same review, not checked: a ship recorded relative to a ghost beside an anchor of guessed attitude, before the fix below, holds offsets from where that ghost was drawn then, up to 3.4 km from where it is drawn now. Its own places over the ground are right.
+- `OrbitAcrossShortHole` carries a ship over the up to 0.5 s its own recording leaves out beside an orbit. A ship beside it asks `RelativeAnchorResolver` for its anchor's place, which has no place in a hole of more than a few physics ticks.
+- Checked 2026-12-29 on the fixtures (530 recordings, 282 stretches recorded beside another ship): 193 such holes, not one of them while another ship was recorded beside the one that has it. A ship is recorded beside another only while both are sampled, and the hole is where the sampling ends.
+- It would last half a second at most, and the resolver serves the recorders too, so a change there costs more than it gives. If a flight ever shows it, reopen this.
+- The doubt of the same review: a ship recorded beside an anchor of guessed attitude before 2026-12-27 keeps its offsets as recorded. Old recordings are not changed, and its own places over the ground, which are drawn first, are right.
 
 ---
 
@@ -1674,17 +1690,15 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## GHOST-ONE-TICK-BEHIND-WHERE-A-SECTION-BEGINS: a ghost is a metre or two behind for one or two frames where a recorded section begins [FOUND 2026-12-27 by the career loop sweep, computed, too short to see; recorder, visual, very low; OPEN]
+## ~~GHOST-ONE-TICK-BEHIND-WHERE-A-SECTION-BEGINS: a ghost is a metre or two behind for one or two frames where a recorded section begins~~ [FOUND 2026-12-27 by the career loop sweep, computed, too short to see; recorder, visual, very low; CLOSED 2026-12-29: no longer recorded, older flights keep it]
 
-- Mission 34, two kerbals beside their ship: 1.37 m off for about 0.04 s at two section starts (recorded 28019233.68, 28019163.64). The sweep's limits there are 1.255 m and 0.553 m.
-- Cause, read from the samples: a new section begins with two samples of one time whose places over the ground differ by one physics tick of ground motion (0.02 s at 137 m/s, 2.74 m). The first one's place is a tick old (`FlightRecorder.SeedBoundaryPoint`, `SeedRelativeBoundaryPoint`). The short gap to the section before is drawn towards that one, so the ship is half a tick behind; a kerbal drawn from its own samples is right.
-- Main has it too: the first of the two is there with the same 1.36987 m, also at today's launch dates. At the second one main draws the kerbal from its ship, so both are behind together.
-- Mission 51 has it at a separation round the Sun (recorded 150135113.87, sweep 233 to 246 m off, limit 5 m): the probe's first sample, 0.54 s later, stands 237 m behind and 17 m under its place beside the ship, one tick of the ship's way round the Sun. The next sample, 0.16 s later, is within 2 m. That one is the background recorder's.
-- Direction: the recorder takes the place and the time of a section's first sample from one tick. Flights recorded already stay as they are.
+- Seen by calculation in the owner's career: two kerbals beside their ship 1.37 m off for about 0.04 s, and a probe 237 m behind in its first sample round the Sun. A section began with two samples of one time whose places differ by one physics tick of ground motion.
+- Today's recorder takes the place and the time of a boundary from one tick: the flown ship since 2026-10-03 (`PostPhysicsPoseCache`, the deferred boundary checks, `TryCommitSameUTPoint`), the other ships since 2026-12-21 (STEAM-JOOL2-LOW-SUSPECTS, item c). The lanes PWR require `duplicates = 0`.
+- Checked 2026-12-29: of 1014 recordings in the fixtures 3 hold two different samples of one time, 0.19 to 0.96 m apart, all older. Flights recorded already stay as they are.
 
 ---
 
-## GHOST-OF-A-DEPLOYED-PART-COMES-LATE: a ground instrument set up on an EVA appears one to two minutes after it was set up [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; ghosts, visual, low; the instruments FIXED 2026-12-29, the lander OPEN]
+## ~~GHOST-OF-A-DEPLOYED-PART-COMES-LATE: a ground instrument set up on an EVA appears one to two minutes after it was set up~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; ghosts, visual, low; the instruments FIXED 2026-12-29, the lander FIXED 2026-12-29, unit tests, lane H80 green (`2026-12-29_1614`)]
 
 - A Minmus landing with four ground instruments: each recording starts when the kerbal sets the instrument up, but its first sample is 97 to 150 s later. A lander left on the ground there comes 16 s late.
 - A ghost appears at its first sample (`PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT`), which every replay reads (read, not proved for a plain replay). Copies of a loop flying side by side start at the recording's start, so the sweep saw it only once loops flew one ship at a time.
@@ -1693,7 +1707,8 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Mission 34 flown as a loop (2026-12-29_0921): the plain replay is right since the placed-part hold (`GhostPlaybackEngine.TryRenderPreStartHold`, four `Placed part hold:` lines, each instrument drawn from its placement). A loop does not reach it: the hold compares the live time with the recorded start, before the loop's own clock is asked. So left are the instruments in loops (read in the code and computed; no pass was watched at that moment).
 - The fifth is not on the ground: the lander undocks in orbit round Minmus at 20 km, and its recording has nothing for the first 16.1 s. SEEN in the plain replay: the ship it left goes on, the lander is not there for 16.6 s and then stands beside it. Direction for it: fly the orbit its recording begins with back to the undock, as `OrbitAcrossShortHole` does across a short hole.
 - Fix for the instruments: a loop asks the hold with its own clock (`GhostPlaybackEngine.HoldPlacedPartOfLoop`), so a part a kerbal placed stands at its first sample from its placement on in every pass. It is drawn as at the live time the pass reaches that sample: with the loop's clock moved alone it stood off its place by the planet's turn in the gap, up to 1.4 km on Minmus, in launches that change their laps (review, computed). A recorded place is not moved by that. Tests: `PlacedPartHoldTests`, `LandingAfterLapsTests`, lane PLH-3. The Space Center view has no such hold, in replays either.
-- Left: the lander after its undock in orbit, the only one of the 665 recordings of that career that starts so.
+- Fix for the lander: a recording that begins with at most 30 missing seconds and then a stored orbit is drawn from its start on, on that orbit (`PlaybackTrajectoryBoundsResolver.ResolveOrbitLeadInStartUT`, `OrbitAcrossShortHole` with the lead-in), in a plain replay, a loop, on the map (the plain icon; the orbit line comes when the orbit begins) and at the Space Center, in flights recorded before too. Not for debris, not in the air or on the ground, and not when anything was sampled before the orbit.
+- Why the seconds are missing is not known: that lander is the only one of the 665 recordings of that career that starts so, and none of the 527 recordings of the fixtures that name their start begins more than 0.6 s late. Tests: `OrbitLeadInTests`; in the game `SmallReplayFaults`.
 
 ---
 
@@ -2397,13 +2412,13 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH: a ship the player keeps flying is recorded on its own path when it leaves a station, and the station relative to it [FIXED 2026-12-24 and 25 for the undock, the docked stay and the way in, every lane green; point 5 FIXED 2026-12-27, lane LSD-27 green; OPEN: point 4 and three leftovers; recorder, loops and supply routes, low]
+## ~~LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH: a ship the player keeps flying is recorded on its own path when it leaves a station, and the station relative to it~~ [FIXED 2026-12-24 and 25 for the undock, the docked stay and the way in, every lane green; point 5 FIXED 2026-12-27, lane LSD-27 green; point 4 and three leftovers CLOSED 2026-12-29, reasons below; recorder, loops and supply routes, low]
 
-- (4) A station with neither crew nor a command part gets no recording of its own at the undock (`ParsekFlight.ShouldRecordAsOwnBranch`), so the leaving ship stays on its own path.
+- (4) CLOSED, by design: a station with neither crew nor a command part gets no recording of its own at the undock (`ParsekFlight.ShouldRecordAsOwnBranch`), as any other part that comes off without a pilot, so there is nothing to record the leaving ship beside. It stays on its own path, which is where it flew.
 - ~~(5) A mission trimmed to start at the undock belonged to the station.~~ FIXED 2026-12-27. Both halves start at once and `MissionLoopUnitBuilder` took the one with the lower committed index as the owner: the station, whose half joins the tree first since 2026-12-24 (18 undocks in the recorded test flights). A watch then went on with the station when a run ended, and the parking-lap correction read its orbits. `PutTheLeavingShipFirst` now asks `UndockStationHalf` which half is the station; without evidence the order stays. No launch moves: none of the 798 rows of the loop and route tables, and none of the first 12 launches of 315 loops started at an undock, whichever half is the owner. Test: `FirstShipTests`. To see it in the game: lane LSD-27, a loop trimmed to an undock with the ship watched to the end of its run.
-- A loop that starts at a station 200 m to 50 km from its recorded place, its first stretch cut in two by the optimizer, goes over to its own path in one frame (`StationLeaveBlend.StretchStartUT` reads one recording). No recorded flight has it.
-- A flight with no place beside the station at all (timing only) does not show the ship while it is docked; the log says so once per launch.
-- A loop launch that runs late skips its last seconds at the dock and jumps onto the port (5 km in `kerbin-ground-station-stretched`, 1.2 km and 250 m in two more made-up flights).
+- CLOSED, no recorded flight has it: a loop that starts at a station 200 m to 50 km from its recorded place, its first stretch cut in two by the optimizer, goes over to its own path in one frame (`StationLeaveBlend.StretchStartUT` reads one recording).
+- CLOSED, nothing to draw from: a flight with no place beside the station at all (timing only) does not show the ship while it is docked; the log says so once per launch.
+- CLOSED, seen only in three made-up flights: a loop launch that runs late skips its last seconds at the dock and jumps onto the port (5 km in `kerbin-ground-station-stretched`, 1.2 km and 250 m in the others). The rule is that the ship docks on time.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
 
@@ -3013,16 +3028,16 @@ None of these was reported by the owner. Most were found by made-up flights or b
 
 **Replayed ships and the watch**
 
-- REWATCH-SWITCH-TO-COASTING-PROBE-FAILS: a ship switch in a rewatch that fails for another reason comes back with the default view, not the player's (`NoteViewForLostWatch`).
-- PROBE-JUMPS-300M-FROM-ITS-STAGE: a re-aimed loop launch is not joined at the separation; a real ship can appear up to a few hundred metres from its ghost far out round the Sun; one probe's first sample stands 229 m aside for one frame. Found by review, seen in no recording: a place query over a hole that a coast bridge spans.
-- REMOVED-SEPARATOR-EXPLODES-IN-REPLAY: the ship the player flies, when a mod removes it whole.
-- CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION: a pause that crosses into another sphere of influence is coasted on one orbit, so the ghost steps at the start of its next piece.
-- SHIPS-BLINK-AT-DOCK-SEAM: a mission relaunched before it is over still shows the short gap; between two pieces a short pause apart the old ghost can step back for a frame or two. No case seen.
-- ~~SHIP-GONE-IN-A-CHAIN-PAUSE: on the ground a pause over 5 s still hides an unwatched ship that is not looped.~~ [FIXED 2026-12-27, not flown yet: unit tests only, no fixture recording holds such a pause] A piece that ends on the ground stands there until the next piece starts, however long that is (`SeamCarry.BuildLinks`), and at most 1 s past that start, whenever it began to stand (`ChainHandoffLogic.DecideBridgeHold`), so never beside the real ship. No draw path runs for it, so each frame shows or hides it by the rules of a ghost inside its recording (`GhostPlaybackEngine.DrawStandingGhost`): it is hidden while it is too far away, and since 2026-12-29 a warp hides it no more than a parked ship. Still open: a ghost whose model was already unloaded by distance when its piece ended does not appear when the player comes near during the pause, a piece that ends in the air is still hidden through a pause over 5 s (it is not where it ended, and nobody recorded where it went), the Tracking Station and the Space Center do not draw the standing ship (the flight map does since 2026-12-29), and a flight scene entered in the middle of the pause shows nothing.
-- ~~GHOST-STANDS-STILL-AT-A-SECTION-END: a recording's own last section holds its last sample to its end (1 to 3 s in about 40 fixture recordings).~~ [FIXED 2026-12-27, lane SGH-5 green, two made-up ships beside the real one; `mun-orbit-recorded` and the other fixtures with such an end load after it, so none can be replayed once] A ship in space goes on along the orbit it coasted in on, else along its last stretch, and is held where that ends (`ParsekFlightGhostPositioner.TryGoOnToTheRecordingsEnd`). Checked against the stored end orbit of the fixtures: up to 6 km behind before, at most 38 m off now. In the air and on the ground the last sample still holds, and debris beside its parent keeps its own coverage rule. Still open: a stretch of 8 s or more without samples before an orbit is held (one old debris recording, 22 s; a straight way over so long a hole would be a guess), and a recording that is one sample long stands (`bdock-recorded`, 0.94 s).
+- ~~REWATCH-SWITCH-TO-COASTING-PROBE-FAILS: a ship switch in a rewatch that fails for another reason comes back with the default view, not the player's.~~ [FIXED 2026-12-29, source gate only: no flight makes a switch fail on purpose] The switch ends the old watch before the new one starts, so the view is taken before that and kept when the start fails (`WatchModeController.TakeViewForLostWatch`). Test: `WatchCameraViewCarryTests.SourceGate_LostWatch_ComesBackWithItsView`.
+- ~~PROBE-JUMPS-300M-FROM-ITS-STAGE: a re-aimed loop launch is not joined at the separation; a real ship can appear up to a few hundred metres from its ghost far out round the Sun; one probe's first sample stands 229 m aside for one frame.~~ [CLOSED 2026-12-29] Seen in no flight but the one frame, which is in an old recording. The rest needs a launch flown again on another path, where the two never were at one place.
+- ~~REMOVED-SEPARATOR-EXPLODES-IN-REPLAY: the ship the player flies, when a mod removes it whole.~~ [CLOSED 2026-12-29] The game itself treats that as the loss of the flown ship, and no known mod does it.
+- ~~CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION: a pause that crosses into another sphere of influence is coasted on one orbit, so the ghost steps at the start of its next piece.~~ [CLOSED 2026-12-29] Nobody recorded the pause, no flight shows such a one, and the next piece puts the ship right.
+- ~~SHIPS-BLINK-AT-DOCK-SEAM: a mission relaunched before it is over still shows the short gap; between two pieces a short pause apart the old ghost can step back for a frame or two.~~ [CLOSED 2026-12-29] No case seen. Since 2026-12-26 a mission near one planet flies one ship at a time.
+- ~~SHIP-GONE-IN-A-CHAIN-PAUSE: on the ground a pause over 5 s still hides an unwatched ship that is not looped.~~ [FIXED 2026-12-27, not flown yet: unit tests only, no fixture recording holds such a pause] A piece that ends on the ground stands there until the next piece starts, however long that is (`SeamCarry.BuildLinks`), and at most 1 s past that start, whenever it began to stand (`ChainHandoffLogic.DecideBridgeHold`), so never beside the real ship. No draw path runs for it, so each frame shows or hides it by the rules of a ghost inside its recording (`GhostPlaybackEngine.DrawStandingGhost`): it is hidden while it is too far away, and since 2026-12-29 a warp hides it no more than a parked ship. What is left has its own entries: WAITING-SHIP-GONE-AFTER-A-SCENE-CHANGE and STANDING-SHIP-NOT-IN-THE-TRACKING-STATION. A piece that ends in the air stays hidden through a pause over 5 s: it is not where it ended, and nobody recorded where it went.
+- ~~GHOST-STANDS-STILL-AT-A-SECTION-END: a recording's own last section holds its last sample to its end (1 to 3 s in about 40 fixture recordings).~~ [FIXED 2026-12-27, lane SGH-5 green, two made-up ships beside the real one; `mun-orbit-recorded` and the other fixtures with such an end load after it, so none can be replayed once] A ship in space goes on along the orbit it coasted in on, else along its last stretch, and is held where that ends (`ParsekFlightGhostPositioner.TryGoOnToTheRecordingsEnd`). Checked against the stored end orbit of the fixtures: up to 6 km behind before, at most 38 m off now. In the air and on the ground the last sample still holds, and debris beside its parent keeps its own coverage rule. Left as it is: a stretch of 8 s or more without samples before an orbit is held (one old debris recording, 22 s; a straight way over so long a hole would be a guess), and a recording that is one sample long stands (`bdock-recorded`, 0.94 s).
 - LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS, to be shown to the owner one by one: a ship docked with no recorded place beside the station; the short moments at a dock, undock or EVA on the map, at the Space Center and for the further ships; the mother ship during a landing that waits for its ground.
 - Not flown: a hull camera inside the far watch of a current flight and one that zooms (HULLCAM-CAMERAS-IN-WATCH); the Trajectories mod in a far watch from a flight, and one of its keys pressed in a watch (TRAJECTORIES-OFF-IN-WATCH).
-- FRAME-COST-MANY-RECORDINGS: 11 ms spent once in `endSpawn` in the owner's career; the cause is likely, not proven.
+- ~~FRAME-COST-MANY-RECORDINGS: 11 ms spent once in `endSpawn` in the owner's career; the cause is likely, not proven.~~ [CLOSED 2026-12-29] One frame, once, never seen again.
 
 **Map**
 

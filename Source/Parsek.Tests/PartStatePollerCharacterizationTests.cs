@@ -912,8 +912,8 @@ namespace Parsek.Tests
             return cc;
         }
 
-        // The flight side also reads a toggleable ModuleColorChanger on a part with no
-        // ModuleLight (cabin lights); the background side reads ModuleLight only.
+        // Both sides also read a toggleable ModuleColorChanger on a part with no ModuleLight
+        // (cabin lights; todo CABIN-LIGHTS-OF-THE-OTHER-SHIP).
         [Fact]
         public void Light()
         {
