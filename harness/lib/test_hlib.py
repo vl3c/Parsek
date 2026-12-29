@@ -11645,7 +11645,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-142-part-parity-paint-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-49's shape on modded-paint (todo TEXTURES-UNLIMITED-SUPPORT): every part Textures Unlimited can paint in loud colours, the Making History panels in every variant and the pods as they come, beside their Parsek ghosts in LKO; its parity verdicts gate against the read list. LIVE-PROVEN 2026-12-29_1616",
         "PP-143-part-parity-paint-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-142's painted parts at work (todo TEXTURES-UNLIMITED-SUPPORT): deployed, lit and jettisoned states, plumes and heat glow; its parity verdicts gate against the read list. LIVE-PROVEN 2026-12-29_1629",
         "PP-157-part-parity-paint-procedural.toml": "tier=operator by PURPOSE, NOT debt: PP-49's shape on modded-paint (todo TEXTURES-UNLIMITED-SUPPORT, step 2): Procedural Parts, B9 Procedural Wings and Decoupler Shroud in loud colours and in every shape, and stock fairings with a test set; its parity verdicts gate against the read list. LIVE-PROVEN 2026-12-29_1622",
-        "PP-113-part-parity-technicolor.toml": "tier=operator by PURPOSE, NOT debt: PP-142's shape on modded-pbr (todo TECHNICOLOR-PAINT-ON-REPLAYS): every part Technicolor can paint in loud colours, ReStockPBR's parts in every variant, painted fairings and engines at work, beside their Parsek ghosts in LKO; its parity verdicts are report-only until read. NEVER FLOWN",
+        "PP-113-part-parity-technicolor.toml": "tier=operator by PURPOSE, NOT debt: PP-142's shape on modded-pbr (todo TECHNICOLOR-PAINT-ON-REPLAYS): every part Technicolor can paint in loud colours, ReStockPBR's parts in every variant, fairings closed and open, painted engines at work, beside their Parsek ghosts in LKO; its parity verdicts are report-only until read. NEVER FLOWN",
         "PP-114-painted-staging-replay.toml": "tier=operator by PURPOSE, NOT debt: a painted Kerbal X parts at a radial and a stack decoupler while it is recorded, and its rewatch, on the one install with ReStockPBR (todo TECHNICOLOR-PAINT-ON-REPLAYS). NEVER FLOWN",
         "PP-158-repaint-in-flight-replay.toml": "tier=operator by PURPOSE, NOT debt: a launch painted while it is recorded and its rewatch, on the one install with Textures Unlimited (todo TEXTURES-UNLIMITED-SUPPORT, step 3), then repainted ghosts against ghosts built in the paint. LIVE-PROVEN 2026-12-29_1551",
         "PP-58-part-parity-b9aero-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the parts of B9 Aerospace, SXT Continued and Ven's Stock Revamp stowed in every skin beside their Parsek ghosts in LKO over four source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
@@ -24150,7 +24150,8 @@ class PartParityTechnicolorLaneShapeTests(unittest.TestCase):
     LABELS = {
         "pp113": ({"skins": "painted"}, 3),
         "pp113v": ({"source": "ReStockPBR,ReStockPlusPBR", "skins": "all"}, 3),
-        "pp113f": ({"filter": "fairingSize*,restock-fairing*", "states": "all", "skins": "painted"}, 1),
+        # Not painted: a painted run plans no fairing case (PartParitySkinRules.AtSelectedSkins).
+        "pp113f": ({"filter": "fairingSize*", "states": "all"}, 1),
         "pp113fx": ({"filter": "liquidEngine*,LiquidEngine*,solidBooster*", "fx": "all", "skins": "painted"}, 2),
     }
 
@@ -24187,7 +24188,8 @@ class PartParityTechnicolorLaneShapeTests(unittest.TestCase):
         self.assertEqual(0, hits(part % (loud, 0)))
         for panel in ("side", "cap"):
             self.assertEqual(1, hits("[Parsek][VERBOSE][GhostVisual]   TechnicolorPaint fairing part='fairingSize1' "
-                                     "pid=3 look=%s panel=%s" % (loud, panel)))
+                                     "pid=3 look=tc;main=porkjetWhite/porkjetGrey;shrouds=porkjetWhite/porkjetGrey "
+                                     "panel=%s" % panel))
         failed = "[Parsek][WARN][GhostVisual]   TechnicolorPaint failed part='fairingSize1' pid=3: no shader"
         self.assertTrue(any(re.search(p, failed) for p in contracts["forbidden"]))
 

@@ -1025,7 +1025,7 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 - Code: `TechnicolorPaint` (the mod's configs, a part's zones, the paint on a ghost and on fairing panels) and `GhostPaintStore.SharedCopy`. Nothing is recorded and no save changes.
 - Corrected against the source while building: the default of a zone is plain white, not the colours `TechnicolorZones.cfg` names, because the mod reads other keys; of two zones on one mesh the later one shows.
 - **Test install** `modded-pbr`: `modded-restock` plus Deferred 1.3.5.0, Shabby 0.4.2, Resurfaced 1.3 (without its `0Harmony.dll`) and ReStockPBR 0.0.6 (only its two part folders). The owner allowed the downloads on 2026-12-29.
-- **Lanes:** PP-113, the parity sweep: every paintable part in loud colours, ReStockPBR's parts in every variant, painted fairings, painted engines at work. PP-114: a painted Kerbal X lets a probe go from a radial decoupler and parts at a stack decoupler, then its Mission Rewatch.
+- **Lanes:** PP-113, the parity sweep: every paintable part in loud colours, ReStockPBR's parts in every variant, the stock fairings closed and open in their config's paint (a painted run has no fairing cases), painted engines at work. PP-114: a painted Kerbal X lets a probe go from a radial decoupler and parts at a stack decoupler, then its Mission Rewatch.
 - **To check on the first flights:** ReStock on the dev install is 1.5.1; the parity pictures work under Deferred (no other install but `steam-mirror` has it); the memory of a copy; that the real decouplers part (the mod's issue 101, whose text could not be read). Radiators and lamps have open faults in the mod itself (issues 96 and 15), so a difference there is read against the real part first.
 
 ---

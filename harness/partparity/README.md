@@ -88,7 +88,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-142 | modded-paint | `pp142` (every part Textures Unlimited can paint, in loud colours, `skins=painted`), `pp142v` (Making History panels, every variant), `pp142d` (pods as they come) | read list |
 | PP-143 | modded-paint | `pp143st` (painted parts, deployed states), `pp143fx` (painted parts, plumes and glow) | read list |
 | PP-157 | modded-paint | `pp157` (Procedural Parts, B9 Procedural Wings, Decoupler Shroud, in loud colours), `pp157s` (the same and Procedural Fairings, reshaped), `pp157f` (stock fairings with a test set, closed and open) | read list |
-| PP-113 | modded-pbr | `pp113` (every part Technicolor paints, in loud colours, `skins=painted`), `pp113v` (ReStockPBR's parts, every variant), `pp113f` (painted fairings, closed and open), `pp113fx` (painted engines at work) | no |
+| PP-113 | modded-pbr | `pp113` (every part Technicolor paints, in loud colours, `skins=painted`), `pp113v` (ReStockPBR's parts, every variant), `pp113f` (stock fairings in their config's paint, closed and open), `pp113fx` (painted engines at work) | no |
 | PP-53 | modded-nertea | `pp53` (Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies, SpaceDust, stowed, every skin) | no |
 | PP-54 | modded-nertea | `pp54` (the same mods, deployed states) | no |
 | PP-55 | modded-nertea | `pp55` (the same mods, visual effects) | no |
