@@ -1027,6 +1027,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.CursorSeedFromUT):
                 case nameof(Route.LaunchesCheckedUT):
                 case nameof(Route.HeldLaunches):
+                case nameof(Route.LaunchesAtHome):
                 case nameof(Route.NextLaunchUT):
                 case nameof(Route.NextLaunchWaitSeconds):
                 case nameof(Route.NextLaunchHeld):

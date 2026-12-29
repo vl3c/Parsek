@@ -858,6 +858,15 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   orbital arc; comparing a raw-world delta against body-centered orbital speed
   false-positives smooth fast coasts at high warp (the body's own world motion dominates).
   SOI-crossing frames suppressed via `bodyChanged`.
+- Loops with several launches under way: a recording's own map vessel is always the newest launch's, so
+  it goes from launch to launch, and the launch it leaves gets a vessel of its own at the same place.
+  Such a step is not judged (pure `MapRenderTrace.IsHandedToANewerLaunch`; Verbose `icon-teleport step
+  not judged, the icon went to a newer launch`): the vessel's loop shift grew, and an older launch's
+  vessel replays at the shift it had (`GhostMapPresence.AnOlderLaunchReplaysAtShift`). A step back to an
+  older launch, or one that leaves its ship without an icon, is judged as before.
+  The faithful-parity reference is likewise of the launch the vessel stands for
+  (`TryGetOverlapCycleForPid` -> `TryGetOwnLegOfTheLaunch`): each launch flies orbits of its own.
+  Both found by lane FFL-153 (`2026-12-29_0823`).
 - Rotating world frame (todo TRACER-ROTATING-FRAME-FALSE-TELEPORT). With the active vessel on
   the pad or below the inverse-rotation threshold (`FlightGlobals.RefFrameIsRotating`) the world
   axes turn with the main body about world Y, so an inertially fixed position (an orbit icon, a

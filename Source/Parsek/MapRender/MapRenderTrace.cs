@@ -1052,6 +1052,17 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: true when a recording's own map icon went from one launch of its loop to a later one (its loop shift grew)
+        /// while the launch it stood for has an icon of its own (<paramref name="previousLaunchStillDrawn"/>). Two ships
+        /// are drawn where they are, and no icon moved. One that goes back to an earlier launch, or leaves its ship without
+        /// an icon, is still judged by <see cref="IsIconJump"/>.
+        /// </summary>
+        internal static bool IsHandedToANewerLaunch(
+            bool hasPreviousShift, double previousShift, double shiftNow, bool previousLaunchStillDrawn)
+            => hasPreviousShift && shiftNow > previousShift + GhostMapPresence.OverlapShiftRefreshToleranceSeconds
+                && previousLaunchStillDrawn;
+
+        /// <summary>
         /// Pure <c>icon-jump</c> anomaly predicate (Tier C). Returns true when
         /// the observed per-frame <paramref name="dPos"/> exceeds the threshold
         /// AND the frame is not suppressed. The threshold is the larger of the

@@ -18,8 +18,8 @@ namespace Parsek
         /// The recorded UT the overlap copy <paramref name="pid"/> replays at
         /// <paramref name="liveUT"/>. False when the pid is not a per-instance overlap vessel: the
         /// caller then samples the recording's span clock. True for every overlap copy, the
-        /// boundary-overlap secondary included; <paramref name="sampleUT"/> is NaN when the copy's
-        /// own instant cannot be resolved, which the sampler renders as nothing. A copy is never
+        /// boundary-overlap secondary and the older launches of a falling member included;
+        /// <paramref name="sampleUT"/> is NaN when the copy's own instant cannot be resolved, which the sampler renders as nothing. A copy is never
         /// answered with the span clock, which gives one head for all copies of a recording.
         /// </summary>
         internal static bool TryResolveOverlapCopySampleUT(
@@ -42,7 +42,7 @@ namespace Parsek
             if (committed == null || recIdx < 0 || recIdx >= committed.Count)
                 return true;
             Recording rec = committed[recIdx];
-            if (boundaryOverlapSecondaryPids.Contains(pid))
+            if (companionInstancePids.Contains(pid))
                 sampleUT = ResolveOverlapCycleSampleUT(rec, recIdx, cycle, true, liveUT, committed, units);
             else if (TryGetOverlapScheduleThisFrame(rec, recIdx, committed, units, out OverlapScheduleOfFrame s))
                 sampleUT = GhostPlaybackLogic.ComputeOverlapCyclePlaybackUT(
@@ -101,22 +101,25 @@ namespace Parsek
         /// <summary>
         /// The recorded UT launch cycle <paramref name="cycle"/> of a recording replays at
         /// <paramref name="liveUT"/>, from the schedule that created the copy: the overlap schedule
-        /// for an overlap copy, the unit's borrow-window clock for the boundary-overlap secondary.
+        /// for an overlap copy, and for one that flies beside the recording's own map vessel
+        /// (<paramref name="isCompanion"/>) the unit's borrow-window clock (the boundary-overlap secondary)
+        /// or its launch's own fall clock (an older launch).
         /// NaN when that schedule no longer resolves, or no longer names this cycle.
         /// </summary>
         internal static double ResolveOverlapCycleSampleUT(
-            Recording rec, int recIdx, long cycle, bool isBoundarySecondary, double liveUT,
+            Recording rec, int recIdx, long cycle, bool isCompanion, double liveUT,
             IReadOnlyList<Recording> committed, GhostPlaybackLogic.LoopUnitSet units)
         {
             if (rec == null)
                 return double.NaN;
 
-            if (isBoundarySecondary)
+            if (isCompanion)
             {
                 GhostPlaybackLogic.ResolveTrackingStationSampleFrame(
                     recIdx, rec.StartUT, rec.EndUT, liveUT, units,
                     out _, out bool hasSecondary, out double secondaryUT, out long secondaryCycle);
-                return hasSecondary && secondaryCycle == cycle ? secondaryUT : double.NaN;
+                return hasSecondary && secondaryCycle == cycle
+                    ? secondaryUT : ResolveOlderLaunchSampleUT(rec, recIdx, cycle, liveUT, units);
             }
 
             if (!ResolveOverlapSchedule(

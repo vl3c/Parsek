@@ -494,7 +494,7 @@ namespace Parsek
                     i, traj, f, ctx, unit, unitKey, decision, spanLoopUT, memberStartUT, memberEndUT,
                     hiddenForDescentHandoff, hiddenAfterLanding,
                     boundarySecondaryLive, boundarySecondaryLoopUT, boundarySecondaryCycle,
-                    suppressGhosts, suppressVisualFx, state, ghostActive, unitCycle, trajectories);
+                    suppressGhosts, suppressVisualFx, state, ghostActive, unitCycle, trajectories, keepFallCopies);
                 return;
             }
 
@@ -504,7 +504,7 @@ namespace Parsek
             // sample. Mirror the loop-synced-debris gate: if the shared clock is in THIS member's
             // window but below its own payload start, hide it rather than render a stale pre-payload
             // pose. Contiguous members (StartUT == activationStartUT) are unaffected.
-            if (TryHideUnitMemberBeforeActivation(i, traj, f, ctx, unit, unitKey, spanLoopUT, state, ghostActive))
+            if (TryHideUnitMemberBeforeActivation(i, traj, f, ctx, unit, unitKey, spanLoopUT, state, ghostActive, keepFallCopies))
                 return;
 
             // (4a') A direct hop's extra laps: while the shared clock is held this member's orbit is
@@ -1021,7 +1021,8 @@ namespace Parsek
             double memberStartUT, double memberEndUT, bool hiddenForDescentHandoff, bool hiddenAfterLanding,
             bool boundarySecondaryLive, double boundarySecondaryLoopUT, long boundarySecondaryCycle,
             bool suppressGhosts, bool suppressVisualFx, GhostPlaybackState state, bool ghostActive,
-            long unitCycle = 0, IReadOnlyList<IPlaybackTrajectory> trajectories = null)
+            long unitCycle = 0, IReadOnlyList<IPlaybackTrajectory> trajectories = null,
+            bool keepFallCopies = false)
         {
             if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail)
             {
@@ -1096,7 +1097,8 @@ namespace Parsek
                 {
                     HoldWatchedLineEnd(i, traj, f, ctx, unit, decision, spanLoopUT, memberEndUT,
                         unitCycle, state, suppressVisualFx, ask: endStep == WatchedLineEndStep.AskHold);
-                    DestroyAllOverlapGhosts(i);
+                    if (!keepFallCopies)
+                        DestroyAllOverlapGhosts(i);
                     CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
                     return;
                 }
@@ -1118,7 +1120,8 @@ namespace Parsek
                             "unit watch fallback: watched member #" + i.ToString(CultureInfo.InvariantCulture)
                                 + " is past the end of its line and still held hidden (the watch did not take the end hold)",
                             5.0);
-                    DestroyAllOverlapGhosts(i);
+                    if (!keepFallCopies)
+                        DestroyAllOverlapGhosts(i);
                     CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
                     return;
                 }
@@ -1137,7 +1140,8 @@ namespace Parsek
                     "descent handoff hide (unit descent playing)",
                     "chain-loop unit member outside its window"),
                     loopHide: LoopGhostHide.OutOfWindow);
-                DestroyAllOverlapGhosts(i);
+                if (!keepFallCopies)
+                    DestroyAllOverlapGhosts(i);
             }
             CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
         }
@@ -1175,7 +1179,7 @@ namespace Parsek
         internal bool TryHideUnitMemberBeforeActivation(
             int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f, FrameContext ctx,
             in GhostPlaybackLogic.LoopUnit unit, string unitKey, double spanLoopUT,
-            GhostPlaybackState state, bool ghostActive)
+            GhostPlaybackState state, bool ghostActive, bool keepFallCopies = false)
         {
             double memberActivationStartUT = ResolveGhostActivationStartUT(traj);
             if (spanLoopUT < memberActivationStartUT)
@@ -1206,14 +1210,16 @@ namespace Parsek
                                 + " ghost alive (hidden) below activation UT until camera transfers to the live member",
                             5.0);
                     }
-                    DestroyAllOverlapGhosts(i);
+                    if (!keepFallCopies)
+                        DestroyAllOverlapGhosts(i);
                     CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
                     return true;
                 }
                 if (ShouldDropHiddenUnitMemberGhost(ghostActive, state != null, i == ctx.protectedIndex))
                 {
                     DestroyGhost(i, traj, f, reason: "chain-loop unit member before activation UT");
-                    DestroyAllOverlapGhosts(i);
+                    if (!keepFallCopies)
+                        DestroyAllOverlapGhosts(i);
                 }
                 CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
                 return true;
