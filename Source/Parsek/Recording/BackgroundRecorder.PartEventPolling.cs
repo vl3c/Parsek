@@ -118,6 +118,8 @@ namespace Parsek
         ///                                        kerbal receives no input, so the edge never fires. That
         ///                                        is parity with reality, not a coverage gap.)
         ///
+        ///     [x] PartPaintPoll               - PartRepainted
+        ///
         ///   GAME-EVENT DRIVEN (via SubscribePartEvents):
         ///     [x] onPartDie                   - Destroyed / ParachuteDestroyed (OnBackgroundPartDie)
         ///     [x] onPartJointBreak            - Decoupled (OnBackgroundPartJointBreak)
@@ -162,6 +164,7 @@ namespace Parsek
             CheckEvaState(v, state, treeRec, ut);
             if (isShipRecorded == null) isShipRecorded = pid => tree != null && tree.IsRecordingShip(pid);
             bool cablesChanged = state.cableRecorder.Poll(v, isShipRecorded, treeRec.SegmentEvents, treeRec.SegmentEvents, ut, "BgRecorder");
+            state.paintPoll.Poll(v, ut, treeRec, treeRec.PartEvents, "BgRecorder");
 
             if (treeRec.PartEvents.Count > prePartEventCount || cablesChanged)
                 treeRec.MarkFilesDirty();

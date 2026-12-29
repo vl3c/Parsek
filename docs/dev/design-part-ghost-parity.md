@@ -155,6 +155,15 @@ the part's `partConfig`; `skins=default` is the base case of each part only, exa
   0.5 high) and `shape=narrow-tall` (1.25 m, 2.5), also by `skins=shaped`. The ghost has no hidden copy:
   the builder scales the model node by axis (`GhostTestWeightSize`), so `ghost` is the label whose size it
   applied (`GhostAppliedSkin.testWeightSize`). Lane PP-95.
+- **A part Textures Unlimited paints** (`KSPTextureSwitch`, `TUPartVariant`): one case, `paint=loud`,
+  selected ONLY by `skins=painted`, with `states=` / `fx=` / `motion=` as for `skins=scaled`
+  (`PartParityPaintRules`). Every texture switch stands on the last set its config lists, in packs the
+  paintable one, and a variant-driven part on its last variant that names a set, all in magenta, yellow
+  and cyan, so a ghost without the set or without the colours cannot match. Sets the install does not
+  define are left out. `ghost` reads `loud` only when the look the builder put on at least one mesh
+  (`GhostAppliedSkin.paint`) holds every authored set and colour, else that look's key. A part built on
+  the spot wears the paint of its hidden copy. A painted tank is
+  authored with its "Legacy Textures" off. Its shapes come unpainted, but for `painted-cone` and `painted-shroud`.
 - Other switchers: enumerated only through a known adapter; otherwise tagged and captured in the
   default skin.
 
@@ -424,7 +433,7 @@ proof that the instrument sees what it claims to.
 | `ctl-ghost-rot90` | `mk1pod.v2` (hatch and ladder: no rotational symmetry), ghost rotated 90 deg about +Y | fails `side-a` / `side-b` on shape |
 | `ctl-ghost-flip` | `mk1pod.v2`, ghost rotated 180 deg about +X | fails every view |
 | `ctl-ghost-missing-mesh` | `fuelTankSmallFlat` with a small cube planted on the REAL part's +X face (the ghost lacks it) | fails on the local-defect measures (6) while whole-image IoU stays above 0.99, and the structure lists a rendered mesh missing on the ghost |
-| `ctl-wrong-skin` | a stock part with a colour-only variant (chosen at run time, FGV's `ChooseColourVariant`; the first of `WrongSkinCandidates` whose two skins show the same objects, as Ven's Stock Revamp ships skins with another model), ghost built from a snapshot naming another variant | fails on colour with IoU near 1 |
+| `ctl-wrong-skin` | a stock part with a colour-only variant (chosen at run time, FGV's `ChooseColourVariant`; the first of `WrongSkinCandidates` whose two skins show the same objects, as Ven's Stock Revamp ships skins with another model), ghost built from a snapshot naming another variant. Where every candidate has a Textures Unlimited switch, which paints one skin over all variants, the ghost wears the colours of the `skins=painted` case (`WrongPaint`) and the real part stays as built | fails on colour with IoU near 1 |
 
 The missing-mesh control plants a DETERMINISTIC defect. Four flights on 2026-11-21 tried to hide a
 small mesh of a stock part's ghost and showed that stock still parts carry no separable small
@@ -715,7 +724,7 @@ mismatches, every part case's verdict and reasons) beside each sweep.
 
 ## 7. The seam verb
 
-`PartParitySweep label=<label> [op=reset|run] [filter=<csv of globs>] [source=<csv>] [skins=default|all|scaled]
+`PartParitySweep label=<label> [op=reset|run] [filter=<csv of globs>] [source=<csv>] [skins=default|all|scaled|shaped|painted]
 [views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false]
 [maxSeconds=<60..480>] [settleProbe=true|false]`
 

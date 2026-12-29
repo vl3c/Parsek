@@ -1316,7 +1316,9 @@ class SpecValidationRejectTests(unittest.TestCase):
         # through stock's own dialog, or read (DIF-1 to DIF-3).
         # 79 / 4 after TrackingStationWarpToSpawn, an ADDITION by one: a ghost's popup in the
         # Tracking Station and its Warp to Spawn button (TSW-1).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 79)
+        # 80 / 4 after KrashPractice, an ADDITION by one: a KRASH practice flight started,
+        # restarted and ended through KRASH's own calls (KRASH-1).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 80)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -11640,6 +11642,10 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-76-firefly-ghost-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (Firefly's flames and smoke on 1 and 4 ghosts, todo FIREFLY-ON-GHOSTS); it lifts the frame cap and wants the PC quiet. LIVE-PROVEN 2026-12-25 (run 2026-12-25_0245)",
         "PP-49-part-parity-procedural-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-procedural (todo PROCEDURAL-PART-SUPPORT): the parts of Procedural Parts, Procedural Fairings and B9 Procedural Wings as placed and reshaped beside their Parsek ghosts in LKO over two source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
         "PP-50-part-parity-procedural-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-49's parts, reshaped, at work (todo PROCEDURAL-PART-SUPPORT): booster plumes, opened fairing shells, a jettisoned heat shield skirt and turning control surfaces beside their Parsek ghosts in LKO over three skins=shaped PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
+        "PP-142-part-parity-paint-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-49's shape on modded-paint (todo TEXTURES-UNLIMITED-SUPPORT): every part Textures Unlimited can paint in loud colours, the Making History panels in every variant and the pods as they come, beside their Parsek ghosts in LKO; its parity verdicts gate against the read list. LIVE-PROVEN 2026-12-29_1616",
+        "PP-143-part-parity-paint-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-142's painted parts at work (todo TEXTURES-UNLIMITED-SUPPORT): deployed, lit and jettisoned states, plumes and heat glow; its parity verdicts gate against the read list. LIVE-PROVEN 2026-12-29_1629",
+        "PP-157-part-parity-paint-procedural.toml": "tier=operator by PURPOSE, NOT debt: PP-49's shape on modded-paint (todo TEXTURES-UNLIMITED-SUPPORT, step 2): Procedural Parts, B9 Procedural Wings and Decoupler Shroud in loud colours and in every shape, and stock fairings with a test set; its parity verdicts gate against the read list. LIVE-PROVEN 2026-12-29_1622",
+        "PP-158-repaint-in-flight-replay.toml": "tier=operator by PURPOSE, NOT debt: a launch painted while it is recorded and its rewatch, on the one install with Textures Unlimited (todo TEXTURES-UNLIMITED-SUPPORT, step 3), then repainted ghosts against ghosts built in the paint. LIVE-PROVEN 2026-12-29_1551",
         "PP-58-part-parity-b9aero-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the parts of B9 Aerospace, SXT Continued and Ven's Stock Revamp stowed in every skin beside their Parsek ghosts in LKO over four source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-59-part-parity-b9aero-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's and PP-15's shapes on modded-b9aero (todo B9-SXT-VEN-PARTS): PP-58's parts in every orbit state case and through their motion beside their Parsek ghosts in LKO over two PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-60-part-parity-b9aero-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-9's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the plumes, smoke, RCS puffs, glow and lamp light of PP-58's parts beside their Parsek ghosts in LKO over five resumable PartParitySweep fx=all steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
@@ -19468,7 +19474,7 @@ class PartActionSourceSyncTests(unittest.TestCase):
                   "RunTestToken", "TransferToken", "ServoMaxToken", "ServoMinToken",
                   "RotorOnToken", "RotorOffToken", "RotorBrakeToken", "BreakPanelToken",
                   "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken",
-                  "JettisonToken", "MenuToken")
+                  "JettisonToken", "MenuToken", "RepaintToken")
         self.assertEqual(len(consts), len(hlib.PARTACTION_BUTTON_VALUES))
         for token, const in zip(hlib.PARTACTION_BUTTON_VALUES, consts):
             self.assertIn('internal const string %s = "%s";' % (const, token), text)
@@ -20709,6 +20715,58 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         errs = v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "ecc": "0.1"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
+
+
+class KrashPracticeSourceSyncTests(unittest.TestCase):
+    """`KrashPractice`. Reads OUTSIDE harness/: the verb, the op tokens and the refusal and error
+    reasons (IN ORDER) of the comment-stripped TestCommands/TestCommandKrashPractice.cs, and the
+    applier's calls into KRASH, so the pre-launch validator cannot drift from what the seam
+    answers."""
+
+    _source = CheatTeleportSourceSyncTests._source
+
+    def test_the_ops_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandKrashPractice.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.KRASHPRACTICE_VERB, text)
+        self.assertIn('internal const string OpKey = "%s";' % hlib.KRASHPRACTICE_OP_KEY, text)
+        self.assertEqual(list(hlib.KRASHPRACTICE_OPS), re.findall(r'case "([a-z]+)": op = ', text))
+        self.assertIn("internal const double BudgetSeconds = %r;"
+                      % hlib.dispatch_deferral_budget(hlib.KRASHPRACTICE_VERB), text)
+        self.assertEqual(list(hlib.KRASHPRACTICE_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.KRASHPRACTICE_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        for reason in hlib.KRASHPRACTICE_REASONS:
+            arg = "-arg-" in reason
+            self.assertEqual("driver-arg" if arg else "driver-gate",
+                             hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+            self.assertEqual(arg, reason in hlib.DETERMINISTIC_SEAM_ERROR_REASONS, reason)
+        for reason in hlib.KRASHPRACTICE_ERROR_REASONS:
+            self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+    def test_the_applier_makes_the_calls_of_krash_s_own_buttons(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.KrashPractice.cs")
+        for name in ("GUIToggle", "LaunchSim", "SetVisible", "TerminateSimNoDialog", "DestroyModules"):
+            self.assertIn('"%s"' % name, applier)
+        self.assertIn("FlightDriver.RevertToLaunch();", applier)
+        self.assertIn("FlightResultsDialog.Close();", applier)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.KRASHPRACTICE_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(240.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING, hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator(self):
+        v = hlib.validate_krash_practice_step
+        for op in hlib.KRASHPRACTICE_OPS:
+            self.assertEqual([], v(0, {"op": op}))
+        self.assertIn("krashpractice-op-arg-missing", v(0, {})[0])
+        self.assertIn("krashpractice-op-arg-invalid", v(0, {"op": "stop"})[0])
+        self.assertIn("silently ignored", v(0, {"op": "end", "to": "editor"})[0])
 
 
 class MenusKeySourceSyncTests(unittest.TestCase):
@@ -24010,6 +24068,120 @@ class PartParityProceduralLanesShapeTests(unittest.TestCase):
                 built = ("[Parsek][VERBOSE][GhostVisual] ProceduralShape built part='proceduralTankSRB' "
                          "pid=3 kind=Wing copy=#4 ms=12.5 kept=4")
                 self.assertEqual(1, sum(bool(re.search(p, built)) for p in contracts["required"]))
+
+
+class PartParityPaintLanesShapeTests(unittest.TestCase):
+    """PP-142, PP-143 and PP-157 (todo TEXTURES-UNLIMITED-SUPPORT): painted ReStock parts standing still
+    and at work, and painted parts that are built on the spot."""
+
+    LANES = {
+        "PP-142-part-parity-paint-stowed.toml": {
+            "pp142": ({"skins": "painted"}, 3),
+            "pp142v": ({"filter": "Panel*", "skins": "all"}, 1),
+            "pp142d": ({"filter": "mk*", "skins": "default"}, 1)},
+        "PP-143-part-parity-paint-moving.toml": {
+            "pp143st": ({"states": "all", "skins": "painted"}, 3),
+            "pp143fx": ({"fx": "all", "skins": "painted"}, 4)},
+        "PP-157-part-parity-paint-procedural.toml": {
+            "pp157": ({"source": "ProceduralParts,B9_Aerospace_ProceduralWings,DecouplerShroud", "skins": "painted"}, 1),
+            "pp157s": ({"source": "ProceduralParts,ProceduralFairings,B9_Aerospace_ProceduralWings,DecouplerShroud",
+                        "skins": "shaped"}, 2),
+            "pp157f": ({"filter": "fairingSize*", "states": "all"}, 1)},
+    }
+    LOUD = "1,0,1,0.5,0,1;1,1,0,0.5,0,1;0,1,1,0.5,0,1"  # PartParityPaintRules.Colours
+
+    def test_each_lane_sweeps_its_selections_and_forbids_a_failed_paint(self):
+        made = "[Parsek][VERBOSE][GhostVisual] GhostPaint made part='%s' pid=3 look=%s meshes=%d ms=1.5 kept=4"
+        by_set = "tu;set0=Restock_mk2LanderCabinHatches_%s[%s];set1=Restock_mk2LanderCabinCore_%s[%s]"
+        painted = made % ("mk2LanderCabin.v2", by_set % ("Paint", self.LOUD, "Paint", self.LOUD), 5)
+        panel = made % ("Panel1", "tu;variant=White;variantSet0=Stock_Default_Panels_White[]", 1)
+        for name, labels in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-paint", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual(list(labels), partparity.sweep_labels(spec))
+                assert_armed_when_read(self, spec)
+                sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
+                contracts = spec["expectations"]["logContracts"]
+                for label, (selection, runs) in labels.items():
+                    mine = [s for s in sweeps if s["args"]["label"] == label]
+                    self.assertEqual({"label": label, "op": "reset"}, mine[0]["args"])
+                    self.assertEqual(runs, len(mine[1:]), label)
+                    for step in mine[1:]:
+                        args = dict(step["args"])
+                        self.assertEqual(int(args.pop("maxSeconds")) + 60, step["budget"])
+                        self.assertEqual(dict(selection, label=label, op="run", controls="true"), args)
+                    line = ("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
+                            "label=%s done=true next=78 cases=78 complete=78 crashed=0 "
+                            "setupFaults=0 controls=ok wall=301.4" % (label, label))
+                    matched = [p for p in contracts["required"] if re.search(p, line)]
+                    self.assertEqual(1, len(matched), label)
+                    self.assertIsNone(re.search(matched[0], line.replace("done=true", "done=false")))
+                total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+                self.assertEqual("none", spec["retry"]["policy"])
+                failed = ("[Parsek][WARN][GhostVisual] GhostPaint failed part='mk1pod.v2' pid=1 look=tu;set0=X[]: "
+                          "MissingMethodException: x; the ghost keeps the default look")
+                self.assertTrue(any(re.search(p, failed) for p in contracts["forbidden"]))
+                hits = lambda text: sum(bool(re.search(p, text)) for p in contracts["required"])
+                if "pp157" in labels:
+                    # Built on the spot: the hidden copy the ghost is made from wears the colours.
+                    shape = ("[Parsek][VERBOSE][GhostVisual] ProceduralShape built part='x' pid=3 kind=%s copy=#7 "
+                             "ms=12.5 paint=tu;set0=Metal-Vanguard[%s];set1=Foil-Default[%s] kept=4")
+                    for kind in ("ProceduralPart", "Wing"):
+                        self.assertEqual(1, hits(shape % (kind, self.LOUD, self.LOUD)))
+                        self.assertEqual(0, hits(shape % (kind, "", "")))
+                    self.assertEqual(0, hits(shape.split(" paint=")[0] % "Wing" + " kept=4"))
+                    continue
+                self.assertEqual(1, hits(painted))
+                # The look the part comes with, and a paint that reached no mesh, prove nothing.
+                self.assertEqual(0, hits(painted.replace("_Paint", "_Default")))
+                self.assertEqual(0, hits(painted.replace("meshes=5", "meshes=0")))
+                self.assertEqual(1 if "pp142v" in labels else 0, hits(panel))
+
+
+class RepaintInFlightLaneTests(unittest.TestCase):
+    """PP-158 (todo TEXTURES-UNLIMITED-SUPPORT, step 3): the log patterns against the lines the code writes."""
+
+    def test_the_patterns_read_two_repaints_recorded_and_replayed(self):
+        spec = load_spec("PP-158-repaint-in-flight-replay.toml")
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        contracts = spec["expectations"]["logContracts"]
+        paint = ("TexturesUnlimited|KSPTextureSwitch 0 currentTextureSet=Restock_Paint"
+                 "|KSPTextureSwitch 0 persistentData=%s;%s;%s")
+        magenta, yellow = (paint % ((c,) * 3) for c in ("1,0,1,0.5,0,1", "1,0.9,0,0.5,0,1"))
+        event = "[Parsek][INFO][Recorder] Part event: PartRepainted '%s' pid=7 ut=36.52 paint=%s"
+        shown = ("[Parsek][VERBOSE][GhostVisual] GhostPaint repainted part='%s' pid=7 meshes=2 "
+                 "ownMaterials=1 paint=%s")
+        parts = ("solidBooster.sm.v2", "parachuteSingle")
+        batch = "BATCH_COMPLETE v1 total=%d passed=%d failed=0 skipped=0 category=%s scene=FLIGHT"
+        lines = [event % (p, c) for c in (magenta, yellow) for p in parts]
+        lines += ["MISSIONMARK label=pp158-countdown ut=1"]
+        lines += [shown % (p, c) for c in (magenta, yellow) for p in parts]
+        lines += ["MISSIONMARK label=pp158-done ut=2",
+                 "[Parsek][INFO][TestRunner] Repaint cell: parts=24 repainted=24 problems=0 sameLook=",
+                 batch % (1, 1, "RepaintGhost"), batch % (2, 2, "RepaintRecording")]
+        met = lambda text: [bool(re.search(p, text)) for p in contracts["required"]]
+        self.assertEqual([True] * 6, met("\n".join(lines)))
+        # For each part: a second paint never recorded, one the replay misses, one that reaches no mesh.
+        # The capsule's variant takes no paint (the spec says why), so nothing is required of it.
+        for i, part in enumerate(parts):
+            unrecorded = [n != 1 + i for n in range(6)]
+            unshown = [n != 3 + i for n in range(6)]
+            self.assertEqual(unrecorded, met("\n".join(l for l in lines if l != event % (part, yellow))))
+            self.assertEqual(unshown, met("\n".join(l for l in lines if l != shown % (part, yellow))))
+            bare = (shown % (part, yellow)).replace("meshes=2", "meshes=0")
+            self.assertEqual(unshown, met("\n".join(lines).replace(shown % (part, yellow), bare)))
+        # Each of the ship's three paintable parts is pressed twice, outside the test batches, which put
+        # the ship back as it was.
+        presses = [s["args"]["part"] for s in spec["driver"]["steps"] if s.get("args", {}).get("button") == "repaint"]
+        self.assertEqual(presses[:3] * 2, presses)
+        self.assertEqual(3, len(set(presses)))
+        self.assertFalse(any(re.search(p, "\n".join(lines)) for p in contracts["forbidden"]))
 
 
 class PartParityNerteaLanesShapeTests(unittest.TestCase):
@@ -31698,6 +31870,36 @@ class SharedShipsManifestTests(unittest.TestCase):
                     unresolved.append("%s: %s launches %r from %r, which carries it "
                                       "neither physically nor via shared-ships.toml"
                                       % (name, name[:-5], craft, leaf))
+        self.assertEqual([], unresolved, "\n".join(unresolved))
+
+    # The crafts of KSP's own Ships folder that a GoToEditor step opens: the verb looks there too
+    # (TestCommandEditorRoute.CraftCandidates, either facility).
+    STOCK_EDITOR_CRAFTS = ("Bug-E Buggy", "Jumping Flea", "Kerbal X", "Mallard")
+
+    def test_every_craft_an_editor_step_opens_can_be_found(self):
+        """The same gate for `GoToEditor craft=`: KRASH-1's first flight
+        (`2026-12-29_1531`) died at `goeditor-craft-not-found` because its save had no row."""
+        manifest = _read_manifest()
+        library = set(_library_ship_names())
+        opened, unresolved = 0, []
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
+            driver = spec.get("driver", {}) or {}
+            steps = [st for value in driver.values() if isinstance(value, list)
+                     for st in value if isinstance(st, dict) and st.get("cmd") == "GoToEditor"]
+            crafts = [c for c in ((st.get("args") or {}).get("craft") for st in steps) if c]
+            leaf = ((spec.get("fixture", {}) or {}).get("saveTemplate", "")
+                    ).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+            for craft in crafts:
+                opened += 1
+                physical = any(os.path.isfile(os.path.join(
+                    FIXTURE_SAVES_DIR, leaf, "Ships", facility, craft + hlib.SHARED_SHIP_SUFFIX))
+                    for facility in ("VAB", "SPH"))
+                declared = craft in manifest.get(leaf, ()) and craft in library
+                if not (physical or declared or craft in self.STOCK_EDITOR_CRAFTS):
+                    unresolved.append("%s opens %r on %r: not in the save, no shared-ships.toml "
+                                      "row, not a stock craft" % (name, craft, leaf))
+        self.assertGreater(opened, 0)
         self.assertEqual([], unresolved, "\n".join(unresolved))
 
     # LANES COMMITTED AHEAD OF THE FIXTURE THEY CONSUME, mapped to the fixture leaf
