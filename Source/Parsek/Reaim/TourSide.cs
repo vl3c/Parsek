@@ -22,7 +22,7 @@ namespace Parsek.Reaim
         private const double MostPaceShare = 0.5;
         // Turns and times are solved to this, degrees: a moon of 12,000 km then stands within a metre.
         private const double SettledDeg = 1e-6;
-        private const int MostPasses = 60, MostTries = 12;
+        private const int MostPasses = 60, MostTries = 12, MostTriesForAMoon = 500;
         private const double AnyTimeStepSeconds = 3600.0;
 
         private TourSide(TourPlan plan, double stopsAtUT)
@@ -94,7 +94,7 @@ namespace Parsek.Reaim
         {
             TourAim last = null;
             double at = latestUT - Piece.PlayedSinceAnchor(stopsAtUT), step = StepSeconds(aimer.Bodies);
-            for (int tried = 0; tried < MostTries; tried++, at -= step)
+            for (int tried = 0, tries = Tries(aimer, step, MostTries); tried < tries; tried++, at -= step)
             {
                 if (!TryAim(aimer, at, out TourAim aim))
                     return last;
@@ -119,7 +119,7 @@ namespace Parsek.Reaim
         {
             TourAim first = null;
             double at = notBeforeUT - Piece.PlayedSinceAnchor(fromTheStop ? stopsAtUT : Plan.StartUT), step = StepSeconds(aimer.Bodies);
-            for (int tried = 0; tried < 2 * MostTries; tried++, at += step)
+            for (int tried = 0, tries = Tries(aimer, step, 2 * MostTries); tried < tries; tried++, at += step)
             {
                 if (!TryAim(aimer, at, out TourAim aim) || !aimer.TryWaitInLowOrbit(aim)
                     || (fromTheStop ? StopUT(aim) : LaunchUT(aim)) < notBeforeUT - TourAimer.StayRoundsSeconds)
@@ -131,6 +131,10 @@ namespace Parsek.Reaim
             }
             return first;
         }
+
+        // A moon on a stretched orbit (Gilly) is out of reach for days: it is in reach somewhere on its lap.
+        private int Tries(TourAimer aimer, double step, int least)
+            => Plan.MoonAims[0] == null ? least : (int)Math.Max(least, Math.Min(MostTriesForAMoon, Math.Ceiling(Math.Abs(turner.Value.ComesBackSeconds(aimer.Bodies.Find(turner.Value.Body))) / step) + 1.0));
 
         /// <summary>The flight of this side at the time nearest to <paramref name="nearUT"/> (of its anchor) at which all is in place, and
         /// the turn that has all in place then. Pure.</summary>

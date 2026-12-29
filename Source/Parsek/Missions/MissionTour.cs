@@ -311,7 +311,8 @@ namespace Parsek
             if (plan.WayOn != null)
             {
                 foreach (TourPlan side in new[] { plan.WayThere.Plan, plan })
-                    if (side.MoonOfTheSideToAimAt(known) is string moon && !(known.Source is IBodyInfo toAimAt && AimAt(side, 0, moon, false, tour, committed, toAimAt)))
+                    if (side.MoonOfTheSideToAimAt(known) is string moon && !(known.Source is IBodyInfo toAimAt && AimAt(side, 0, moon, false, tour, committed, toAimAt)
+                        && side.MoonAims[0].ShareInReach(side.Pieces[0]) >= LeastShareInReach))
                     {
                         reason = ReasonMoonNotAimedAt;
                         return null;
@@ -364,6 +365,9 @@ namespace Parsek
                     return at.Inertial;
             return null;
         }
+
+        // Of a moon in reach more seldom than this (Gilly from some orbits) a launch would come less often than with the wait as it was flown.
+        private const double LeastShareInReach = 0.1;
 
         private static bool AimAt(
             int at, string moon, bool atItsOwnTime, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies, bool? passesWithThePlanet = null, bool limitsTheLaunch = true)

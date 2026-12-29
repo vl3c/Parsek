@@ -39,6 +39,19 @@ namespace Parsek.Reaim
         internal IMoonWindowAim CoastsOf(TourPiece piece, double anchorUT)
             => overTheWay ?? coasts(ut => anchorUT + piece.PlayedSinceAnchor(ut) - ut);
 
+        // So few places of the moon's lap are looked at: each is a way of its own to work out.
+        private const int PlacesLookedAt = 24;
+
+        /// <summary>The share of the moon's lap in which a turned <paramref name="piece"/> reaches it with a burn a ship may make. Pure.</summary>
+        internal double ShareInReach(TourPiece piece)
+        {
+            int inReach = 0;
+            for (int i = 0; i < PlacesLookedAt; i++)
+                if (CoastsOf(piece, piece.AnchorUT).Meets(TurnFor(i, PlacesLookedAt)))
+                    inReach++;
+            return (double)inReach / PlacesLookedAt;
+        }
+
         /// <summary>How far the moon has still to go, in degrees of its lap, <paramref name="laterSeconds"/> later than
         /// recorded. Pure.</summary>
         internal double LagDeg(double turnDeg, double laterSeconds, double lapSeconds)

@@ -168,11 +168,13 @@ namespace Parsek.Reaim
         // ------------------------------------------------------------------ one launch of a flight that never leaves its planet
 
         private const int MostTries = 12, MostPasses = 60;
+        // By the hour through the days a moon is in reach, to the next such days.
+        private const int MostTriesPastAMoon = 60;
 
         /// <summary>
         /// The next launch, no sooner than <paramref name="notBeforeUT"/>, of a flight that never leaves its planet: the first way to the stop, the
         /// first way on after it (<paramref name="wayOn"/>), and then the last way there that still goes with that, so the ship waits no
-        /// longer than it has to. Null when there is none. Pure.
+        /// longer than it has to. One that misses a moon only when there is no other; null when there is none. Pure.
         /// </summary>
         internal TourAim Next(TourSide wayOn, TourAimer thereAimer, TourAimer onAimer, double notBeforeUT)
         {
@@ -180,11 +182,12 @@ namespace Parsek.Reaim
             if (first == null)
                 return null;
             double leavesFromUT = side.StopUT(first) - Stay.MostCutSeconds;
-            for (int tried = 0; tried < MostTries; tried++)
+            TourAim pastItsMoon = null;
+            for (int tried = 0; tried < (pastItsMoon != null ? MostTriesPastAMoon : MostTries); tried++)
             {
                 TourAim on = wayOn.First(onAimer, leavesFromUT, true);
                 if (on == null)
-                    return null;
+                    return pastItsMoon;
                 TourAim there;
                 if (!Stay.IsLaps)
                     there = side.Last(thereAimer, wayOn.StopUT(on) + Stay.MostCutSeconds, notBeforeUT);
@@ -208,9 +211,14 @@ namespace Parsek.Reaim
                 }
                 on.WayThere = new FlownWay { Aim = there, StopUT = side.StopUT(there) };
                 on.CornerDeg = Math.Max(on.CornerDeg, there.CornerDeg);
-                return on;
+                if (thereAimer.ReachesItsMoons(there) && onAimer.ReachesItsMoons(on))
+                    return on;
+                // Ending the lap took it past the time its moon is in reach.
+                on.CornerDeg = TourSearch.OutOfReachDeg;
+                pastItsMoon = pastItsMoon ?? on;
+                leavesFromUT = wayOn.StopUT(on) + wayOn.StepSeconds(onAimer.Bodies);
             }
-            return null;
+            return pastItsMoon;
         }
 
         /// <summary>For a wait in laps: the part of a lap the ship goes on round that orbit from where the way there ends to where the way on begins, for

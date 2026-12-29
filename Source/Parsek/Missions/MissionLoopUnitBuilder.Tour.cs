@@ -76,8 +76,8 @@ namespace Parsek
             TourLaunches launches = request.Mission.FurtherShipOf.Flight ?? LaunchesOf(
                 tour, request.Mission, request.ReferenceUT, request.Bodies is ILaunchClock clock ? clock.NowUT : double.NaN, !request.Settings.CountsFromItsAnchor,
                 request.Settings.UntouchedFliesOneShip, request.Settings.FinishesOneShip);
-            // Its next launch is no search, and one that has none is left to the other methods.
-            if (kind == TourKind.LongWait && launches.Count == 0 && (launches.Ended || launches.Step() && launches.Ended))
+            // Its next launch is no search. A flight that has none, or none that reaches its moon, is left to the other methods.
+            if (kind == TourKind.LongWait && (launches.Count > 0 || launches.Step()) && (launches.Count == 0 || launches[0].Aim.CornerDeg == TourSearch.OutOfReachDeg))
                 return LaunchRefusals.NoLaunchPastTheWait;
             launch.RelaunchSchedule = new MissionRelaunchSchedule(
                 launches.Ships > 1 ? new TourShipLaunches(tour, launches, request.Mission.FurtherShipOf.Ship) : (ISearchedLaunches)launches,

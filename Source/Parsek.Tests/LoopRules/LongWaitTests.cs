@@ -181,6 +181,9 @@ namespace Parsek.Tests.LoopRules
             { "docked, then to Minmus", () => Flown(Pad(), Stop.Station("K", "Kerbin", 200e3, waitSeconds: Long), Low("Minmus", 20e3)) },
             { "Minmus to Minmus", () => Flown(Pad(), Low("Kerbin", 100e3), Down("Minmus", 2.0 * Long), Down("Minmus")) },
             { "Eve to Gilly", () => Flown(Low("Eve", 150e3, 500), Low("Gilly", 20e3)) },
+            { "Gilly and back", () => Flown(Low("Eve", 1000e3, 60), Low("Gilly", 20e3, 2), Low("Eve", 300e3)) },
+            { "Gilly and back, seldom in reach", () => Flown(Low("Eve", 1000e3, 100), Low("Gilly", 20e3, 2), Low("Eve", 1000e3)) },
+            { "docked, then Gilly and back", () => Flown(Low("Eve", 150e3), Stop.Station("E", "Eve", 200e3, waitSeconds: 4.0 * Long), Low("Gilly", 20e3, 2), Low("Eve", 300e3)) },
             // The ground of such a moon is not where a turn has it.
             { "Duna to the ground of Ike", () => Flown(Down("Duna"), Low("Duna", 80e3, 500), Down("Ike")) },
             { "the ground of Bop", () => Flown(Low("Jool", 1000e3), Down("Bop", 1.08e6), Low("Jool", 1000e3)) },
@@ -201,6 +204,9 @@ namespace Parsek.Tests.LoopRules
         [InlineData("docked, then to Minmus", true)]
         [InlineData("Minmus to Minmus", true)]
         [InlineData("Eve to Gilly", true)]
+        [InlineData("Gilly and back", true)]
+        [InlineData("Gilly and back, seldom in reach", false)]
+        [InlineData("docked, then Gilly and back", true)]
         [InlineData("Duna to the ground of Ike", false)]
         [InlineData("the ground of Bop", false)]
         [InlineData("to a tilted station", false)]
@@ -218,8 +224,8 @@ namespace Parsek.Tests.LoopRules
             LoopFlight f = ForgedFlights.Play(world, made, false);
             Assert.True(f.Refusal == null, f.Refusal);
             Assert.Equal(isCut, log.Exists(l => l.Contains("method=long-wait")));
-            AuditResult audit = RuleAudit.Run(f, 4);
-            Assert.Equal(4, audit.Launches.Count);
+            AuditResult audit = RuleAudit.Run(f, 8);
+            Assert.Equal(8, audit.Launches.Count);
             Assert.True(audit.WorstJump < 2.0 && audit.WorstEdgeFraction < 0.01 && !audit.Rows.Any(r => r.MissMeters > 2.0)
                 && audit.Launches.All(l => l.Missing.Count + l.Unplaced.Count == 0), audit.Table());
         }
