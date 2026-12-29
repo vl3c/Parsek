@@ -576,7 +576,8 @@ namespace Parsek.Tests.Logistics
         }
 
         // ------------------------------------------------------------------
-        // A Re-Fly's sleeping route switches itself back on (owner, 2026-12-27)
+        // A sleeping route switches itself back on after a Re-Fly (owner, 2026-12-27)
+        // and after a plain rewind (owner, 2026-12-29)
         // ------------------------------------------------------------------
 
         [Theory]
@@ -618,7 +619,7 @@ namespace Parsek.Tests.Logistics
             {
                 RouteEvent row = Assert.Single(resumed);
                 Assert.Equal(900.0, row.UT);   // its creation, not the late tick
-                Assert.Equal(RouteOrchestrator.RunningBeforeReFlyReason, row.RouteEndpointReason);
+                Assert.Equal(RouteOrchestrator.RunningBeforeGoingBackReason, row.RouteEndpointReason);
             }
             else
             {
@@ -626,12 +627,109 @@ namespace Parsek.Tests.Logistics
             }
         }
 
-        [Fact]
-        public void PlainRewind_RunningRouteComesBackPaused()
+        // Owner ruling 2026-12-29: the plain (go-back) rewind does the same as a Re-Fly. Driven
+        // through the go-back's own reconcile, with the clock wound back 15 s before the save.
+        [Theory]
+        [InlineData(nameof(RouteStatus.Active), nameof(RouteStatus.Active), false, true)]
+        [InlineData(nameof(RouteStatus.DestinationFull), nameof(RouteStatus.Active), false, true)]
+        [InlineData(nameof(RouteStatus.EndpointLost), nameof(RouteStatus.Active), false, true)]
+        [InlineData(nameof(RouteStatus.Paused), nameof(RouteStatus.Active), false, false)]
+        [InlineData(nameof(RouteStatus.SourceChanged), nameof(RouteStatus.Paused), false, false)]
+        [InlineData(nameof(RouteStatus.InTransit), nameof(RouteStatus.Active), true, false)]
+        public void PlainRewind_RouteComesBackAsThePlayerLeftIt(
+            string status, string preMissing, bool sendOnce, bool runsAgain)
         {
             var route = MakeRoute("mine", 900.0);
-            RouteRewindClassifier.ReconcileStoreAtRewind(
-                new List<Route> { route }, new List<Route>(), 500.0, new List<RouteEvent>(), "Rewind", "test");
+            route.Status = (RouteStatus)Enum.Parse(typeof(RouteStatus), status);
+            route.PreMissingStatus = (RouteStatus)Enum.Parse(typeof(RouteStatus), preMissing);
+            route.SendOnceArmed = sendOnce;
+            RouteStore.InstallRoutesAtRewind(new List<Route> { route }, new List<Route>());
+
+            RouteLoadReconcile.ReconcileAtGoBackRewind(485.0, new Route[0], 500.0);
+            Assert.Equal(runsAgain, Assert.Single(RouteStore.DormantRoutes).RunsWhenBack);
+            RouteStore.MaterializeDueDormantRoutes(890.0);
+            Assert.Empty(RouteStore.CommittedRoutes);
+            RouteStore.MaterializeDueDormantRoutes(5000.0);
+
+            Route back = Assert.Single(RouteStore.CommittedRoutes);
+            Assert.Equal(runsAgain ? RouteStatus.Active : RouteStatus.Paused, back.Status);
+            List<RouteEvent> resumed = RouteEventLog.Events
+                .Where(e => e.RouteId == "mine" && e.Type == RouteEventType.RouteResumed).ToList();
+            Assert.Equal(runsAgain ? 1 : 0, resumed.Count);
+            if (runsAgain)
+                Assert.Equal(900.0, resumed[0].UT);   // its creation: the runs since then are owed
+        }
+
+        // catches: a second rewind, before or after the route came back, losing what the player had set.
+        [Theory]
+        [InlineData(800.0, false, true)]   // rewound again while the route still sleeps
+        [InlineData(950.0, false, true)]   // it came back and ran, then rewound again
+        [InlineData(950.0, true, false)]   // it came back, the player paused it, then rewound again
+        public void PlainRewindTwice_RouteComesBackAsThePlayerLeftIt(double secondRewindUT, bool pausedMeanwhile, bool runsAgain)
+        {
+            RouteStore.InstallRoutesAtRewind(
+                new List<Route> { MakeRoute("mine", 900.0) }, new List<Route>());
+            RouteLoadReconcile.ReconcileAtGoBackRewind(485.0, new Route[0], 500.0);
+            RouteStore.MaterializeDueDormantRoutes(secondRewindUT);
+            if (pausedMeanwhile)
+                Assert.True(RouteOrchestrator.TryPause(Assert.Single(RouteStore.CommittedRoutes), 940.0));
+
+            RouteLoadReconcile.ReconcileAtGoBackRewind(285.0, new Route[0], 300.0);
+            Assert.Equal(runsAgain, Assert.Single(RouteStore.DormantRoutes).RunsWhenBack);
+            RouteStore.MaterializeDueDormantRoutes(950.0);
+            Assert.Equal(runsAgain ? RouteStatus.Active : RouteStatus.Paused,
+                Assert.Single(RouteStore.CommittedRoutes).Status);
+        }
+
+        // catches: the mark of one kind of trip back not surviving the other.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ReFlyAndPlainRewind_InEitherOrder_KeepTheMark(bool reFlyFirst)
+        {
+            RouteStore.InstallRoutesAtRewind(
+                new List<Route> { MakeRoute("mine", 900.0) }, new List<Route>());
+            if (reFlyFirst)
+                ReconciliationBundle.Restore(ReconciliationBundle.Capture(), 500.0);
+            RouteLoadReconcile.ReconcileAtGoBackRewind(385.0, new Route[0], 400.0);
+            if (!reFlyFirst)
+                ReconciliationBundle.Restore(ReconciliationBundle.Capture(), 300.0);
+            Assert.True(Assert.Single(RouteStore.DormantRoutes).RunsWhenBack);
+            RouteStore.MaterializeDueDormantRoutes(950.0);
+            Assert.Equal(RouteStatus.Active, Assert.Single(RouteStore.CommittedRoutes).Status);
+        }
+
+        // The rewind save is written 15 s of game time after the clock the rewind sets, so routes
+        // are cut at the save. A route made inside that window is in the save and never sleeps; one
+        // made after it sleeps with its mark, also when the save itself lies in an earlier window.
+        [Fact]
+        public void PlainRewind_LeadTimeWindow_OnlyTheRouteMadeAfterTheSaveSleepsWithItsMark()
+        {
+            Route inWindow = MakeRoute("in-window", 490.0, "tree-a");
+            Route after = MakeRoute("after", 510.0, "tree-b");
+            RouteStore.InstallRoutesAtRewind(new List<Route> { inWindow, after }, new List<Route>());
+
+            RouteLoadReconcile.ReconcileAtGoBackRewind(
+                470.0, new[] { MakeRoute("in-window", 490.0, "tree-a") }, 500.0, rewindSaveOwnClockUT: 485.0);
+
+            Assert.Equal(500.0, RouteStore.StateFloorUT);
+            Route kept = Assert.Single(RouteStore.CommittedRoutes);
+            Assert.Equal("in-window", kept.Id);
+            Assert.Equal(RouteStatus.Active, kept.Status);
+            Assert.False(kept.RunsWhenBack);
+            Route asleep = Assert.Single(RouteStore.DormantRoutes);
+            Assert.Equal("after", asleep.Id);
+            Assert.True(asleep.RunsWhenBack);
+        }
+
+        // Not ruled: a stock revert to before a route was made still brings it back paused.
+        [Fact]
+        public void StockRevert_RunningRouteComesBackPaused()
+        {
+            RouteStore.InstallRoutesAtRewind(
+                new List<Route> { MakeRoute("mine", 900.0) }, new List<Route>());
+            Assert.Equal(RouteLoadReconcileOutcome.Reconciled, RouteLoadReconcile.ReconcileAtInSessionLoad(
+                LoadKind.StockRevert, 500.0, 500.0, new Route[0]));
             Assert.False(Assert.Single(RouteStore.DormantRoutes).RunsWhenBack);
             RouteStore.MaterializeDueDormantRoutes(950.0);
             Assert.Equal(RouteStatus.Paused, Assert.Single(RouteStore.CommittedRoutes).Status);

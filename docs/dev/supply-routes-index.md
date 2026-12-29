@@ -352,8 +352,8 @@ Looped missions:
   understand that this part of the mission stays re-fly-able, but it does not affect the supply route, its not part of it". Asked again with a
   recommendation to close Fly on the whole flight, 19:46: "no, read what i told you". Built the same day (design 5.3).
 - 2026-12-27 22:26 A ROUTE COMES BACK RUNNING AFTER A RE-FLY: asked whether a route that was running switches itself back on when the clock, after
-  a Re-Fly of the deorbit, reaches the route's creation again, and one he had paused stays paused: "yes" (design 10.6). The plain rewind: yes too, on
-  2026-12-29 (above); until that is built it still comes back paused.
+  a Re-Fly of the deorbit, reaches the route's creation again, and one he had paused stays paused: "yes" (design 10.6). 2026-12-29: the
+  same after a plain rewind (S7-G2 of the design review): yes. A stock revert was not asked: there it still comes back paused.
 - Worked out from the 19:45 ruling, not his words: with several stops the run ends at the last undock the route uses; the part before that undock keeps the older
   refusal (Q17), because a Re-Fly there would change the run.
 - 2026-12-24 11:10: "we do not deliver crew; a route is defined by docking, transferring resources (not kerbals) and undocking; this is a clear
