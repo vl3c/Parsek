@@ -93,6 +93,9 @@ namespace Parsek.Reaim
             /// <summary>The cut is <see cref="LevelOrbit.CutOverTheGround"/>.</summary>
             public bool CutsOverTheGround;
 
+            /// <summary><see cref="LevelOrbit.CoastAfterIt"/>.</summary>
+            public OrbitSegment? CoastAfterTheCut;
+
             internal static DestinationLoiterTrimResult None =>
                 new DestinationLoiterTrimResult
                 {
@@ -116,6 +119,10 @@ namespace Parsek.Reaim
             /// the ground sees them, so the moon and the ground stand to the ship as recorded on both sides of the cut and what
             /// is flown after it is turned back by as much as the ground turns meanwhile.</summary>
             public GhostPlaybackLogic.LoopCut? CutOverTheGround;
+
+            /// <summary>What is flown after that cut in place of the recorded orbit, before the turn; null for the recorded orbit
+            /// itself.</summary>
+            public OrbitSegment? CoastAfterIt;
         }
 
         /// <summary>
@@ -218,10 +225,11 @@ namespace Parsek.Reaim
             bool moonInTheDay = pastAMoon && OrbitArrivalTurn.KeepsItsSide(bodyInfo.OrbitPeriod(passedMoon), rotationPeriod);
             double nearEnough = moonInTheDay ? PassedMoonReach * bodyInfo.SoiRadius(passedMoon) / bodyInfo.OrbitalVelocity(passedMoon) : 0.0;
             if (level?.CutOverTheGround is GhostPlaybackLogic.LoopCut overTheGround)
-                return CutOverTheGround(overTheGround, destRun, launchSideCuts, targetBody, recordedArrivalUT, recordedDestSurfaceUT,
+                return CutOverTheGround(overTheGround, level.Value.CoastAfterIt, destRun, launchSideCuts, targetBody, recordedArrivalUT, recordedDestSurfaceUT,
                     rotationPeriod, phaseAnchorUT, spanStartUT, spanSeconds, mode);
-            bool withinALap = level.HasValue && !moonInTheDay;
-            double cutStartUT = pastAMoon && !withinALap ? destRun.StartUT + destRun.PeriodSeconds : destRun.StartUT;
+            // Past a moon whole laps would leave it behind: only a cut over the ground lands within a lap there.
+            bool withinALap = level.HasValue && !pastAMoon;
+            double cutStartUT = pastAMoon ? destRun.StartUT + destRun.PeriodSeconds : destRun.StartUT;
             int bestR = -1;
             double bestW = double.PositiveInfinity, bestOff = double.PositiveInfinity;
             for (int r = withinALap ? 0 : pastAMoon ? 2 : 1; r <= rMax; r++)
@@ -308,7 +316,7 @@ namespace Parsek.Reaim
         // The ground stands to the ship as recorded before the cut and after it, so the hold is that of a flight with no cut
         // there.
         private static DestinationLoiterTrimResult CutOverTheGround(
-            in GhostPlaybackLogic.LoopCut cut, in ReaimLoiterCompressor.LoiterRun run, IReadOnlyList<GhostPlaybackLogic.LoopCut> cutsBefore,
+            in GhostPlaybackLogic.LoopCut cut, OrbitSegment? coastAfterIt, in ReaimLoiterCompressor.LoiterRun run, IReadOnlyList<GhostPlaybackLogic.LoopCut> cutsBefore,
             string targetBody, double recordedArrivalUT, double recordedDestSurfaceUT, double rotationPeriod,
             double phaseAnchorUT, double spanStartUT, double spanSeconds, TransitedBodyRotationMode mode)
         {
@@ -331,6 +339,7 @@ namespace Parsek.Reaim
                 AlignPeriodSeconds = rotationPeriod,
                 FromALevelOrbit = true,
                 CutsOverTheGround = true,
+                CoastAfterTheCut = coastAfterIt,
             };
             LogSolve(targetBody, result, mode);
             return result;

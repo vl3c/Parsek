@@ -454,8 +454,10 @@ beyond what is said above. The moon then:
   leaves Ike with a corner and a step of 70 m/s at every launch (made-up flight; 5 and 30 laps are clean). Limit of the build.
   Not from a round, level orbit: there the ship lands within one lap (12-23 23:15; built 2026-12-28). Laps are left out as the ground
   sees them: the ship is over the same place at both ends, so the moon, the ground and the ship stand to each other as recorded all
-  the way, also past the Mun. The rest of the flight is turned back by what the ground turns in the time left out. On the drawn
-  path the two ends are up to some 250 m apart. When another ship of the mission is in that orbit too, laps stay as above.
+  the way, also past the Mun. The rest of the flight is turned back by what the ground turns in the time left out. No orbit
+  is quite round and level, so the two ends are up to some kilometres apart; the next third of a lap is a coast aimed anew that takes
+  this up, so nothing jumps. Where less than a sixth of a lap would be left for it, one lap more is flown. When another ship of the
+  mission is in that orbit too, or past a moon when the orbit is stretched by more than 2%, laps stay as above.
 - Another ship of the mission that is at the planet too, such as a probe or a stage let go on the way in, turns with the landing. They
   also do so when that ship names a recording its carrier has since flown on from, and when a stage let go flies out of the planet's space
   only after the end of the mission: it is then seen up to the edge of that space (2026-12-28; before,

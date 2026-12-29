@@ -1095,7 +1095,8 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Cause: `DestinationLoiterTrim.SolveTrimAndHold` looked for the number of laps with the shortest wait and never asked whether the orbit is level.
 - Fix: a landing whose way in turns waits nowhere, so from a level orbit (`LowOrbitWait.IsLevel`, 2 degrees) no whole lap stays. Whether the way in turns is known last, so the unit is worked out once unseen (`MissionLoopUnitBuilder.LandsWithinALap`); one that does not turn keeps its laps.
 - Past a moon whole laps would leave the moon behind. There, from a round and level orbit, laps are left out as the ground sees them (`Missions/LevelOrbitLaps.cs`), and what is flown after the cut is turned back by what the ground turns meanwhile (`Missions/LevelOrbitAim.cs`). Holds for Ike and for a moon with a lap of its own (the Mun: the capture burn was drawn 797 km off, now the path is even to 43 m).
-- Left: a step of up to 235 m at the cut where the orbit is tilted by under a degree (200 km); laps stay when another ship of the mission is in that orbit, and past a moon from a level orbit that is stretched by more than 2%.
+- Where the orbit is not quite round and level the two ends of the cut are up to some kilometres apart (2.8 km at a tilt of 1 degree and a stretch of 0.01). A coast of a third of a lap, aimed anew, takes that up. With no room for it one lap more stays.
+- Left: laps stay when another ship of the mission is in that orbit, and past a moon from a level orbit that is stretched by more than 2%.
 - Timing changes at a loop's or route's next launch; the ship under way finishes as it left (ruling 2026-12-23 21:04).
 - Not a fault: lane V3S keeps 6 laps, its orbit is tilted by 29.6 degrees and stretched (0.85); lane V3P keeps 2, tilted by 2.02 degrees.
 - Tests: `LoopRules/LevelOrbitLandingTests`, four rows of the forged matrix.

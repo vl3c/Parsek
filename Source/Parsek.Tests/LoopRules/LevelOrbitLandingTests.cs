@@ -56,8 +56,7 @@ namespace Parsek.Tests.LoopRules
             Assert.True(!LapsKept(audit, target).Any(), audit.Table());
             Assert.All(audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Landing || r.Event.Kind == LoopEventKind.Dock || r.Event.Kind == LoopEventKind.Edge),
                 r => Assert.True(r.MissMeters < 10.0, audit.Table()));
-            // The two ends of the cut are a few hundred metres apart on the drawn path, where a lap is thousands of kilometres.
-            Assert.True(audit.WorstJump < 300.0, audit.Table());
+            Assert.True(audit.WorstJump < Situations.JumpMeters, audit.Table());
             foreach (string moon in plan.PassedMoons ?? new string[0])
                 Assert.All(audit.Of(LoopEventKind.Edge).Where(r => r.Event.Body == moon), r => Assert.True(r.CornerDeg < 10.0, audit.Table()));
         }
@@ -79,6 +78,31 @@ namespace Parsek.Tests.LoopRules
         [InlineData(200e3)]
         public void SoItDoes_FromEveryHeightPastIke(double height)
             => ComesDownWithinALap(Forged(Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.FlyBy("Ike", 20e3), Stop.Orbit("Duna", height, 30), Stop.Ground("Duna")), "Duna", true);
+
+        // catches: the two ends of the cut some hundred metres to kilometres apart where the orbit is both stretched and tilted,
+        // or tilted with no room for the cut where they meet.
+        [Theory]
+        [InlineData(30, double.NaN, 0.005)]
+        [InlineData(30, double.NaN, 0.019)]
+        [InlineData(30, 0.5, 0.005)]
+        [InlineData(30, 1.0, 0.01)]
+        [InlineData(21, 1.0, 0.01)]
+        [InlineData(12, 1.0, 0.005)]
+        [InlineData(8, 0.3, 0.003)]
+        [InlineData(30, 1.9, 0.0)]
+        [InlineData(30, 178.5, 0.003)]
+        public void ACoastTakesUpTheStep_WhereTheOrbitIsNotQuiteRoundAndLevel(int laps, double tilt, double stretch)
+            => ComesDownWithinALap(Forged(Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.FlyBy("Ike", 20e3),
+                Stop.Orbit("Duna", 100e3, laps, tilt, stretch), Stop.Ground("Duna")), "Duna", true);
+
+        // The Mun has a lap of its own, and whole laps left out would leave it behind.
+        [Fact]
+        public void AStretchedOrbitPastTheMun_KeepsItsLaps()
+        {
+            LoopFlight f = Forged(Stop.Ground("Duna"), Stop.FlyBy("Mun", 50e3), Stop.Orbit("Kerbin", 150e3, 30, double.NaN, 0.1), Stop.Ground("Kerbin"));
+            Assert.Null(f.Unit.ReaimPlan.Value.CutOverTheGround);
+            Assert.NotEmpty(LapsKept(RuleAudit.Run(f, 2), "Kerbin"));
+        }
 
         // Its landing place turns out from under a tilted orbit, so laps stay there.
         [Fact]
@@ -124,13 +148,36 @@ namespace Parsek.Tests.LoopRules
         public void TheCut_EndsOverThePlaceItBeganAt(double inclination, double eccentricity, double withinMeters)
         {
             OrbitSegment orbit = Orbit(inclination, eccentricity);
-            LoopCut cut = LevelOrbitLaps.CutOverTheGround(new[] { orbit }, 0.0, 1e5, DunaDay, DunaGm).Value;
+            LoopCut cut = LevelOrbitLaps.CutOverTheGround(new[] { orbit }, 0.0, 1e5, DunaDay, DunaGm).Value.Cut;
             double lap = 2.0 * Math.PI * Math.Sqrt(Math.Pow(420e3, 3) / DunaGm);
             double overGround = 1.0 / (1.0 / lap - (inclination > 90.0 ? -1.0 : 1.0) / DunaDay);
             Assert.InRange(cut.StartUT, 0.0, overGround);
             Assert.InRange(1e5 - cut.LengthSeconds, 0.0, overGround);
             Assert.InRange(cut.LengthSeconds / overGround, Math.Floor(1e5 / overGround) - 0.01, Math.Floor(1e5 / overGround) + 0.01);
             Assert.InRange((OverTheGround(orbit, cut.EndUT) - OverTheGround(orbit, cut.StartUT)).magnitude, 0.0, withinMeters);
+        }
+
+        private static Vector3d PlaceOn(in OrbitSegment orbit, double ut)
+        {
+            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, DunaGm, out TwoBodyOrbit flown));
+            return flown.GetPositionAtUT(ut);
+        }
+
+        // catches: a coast turned the wrong way, one that ends beside the recorded orbit, and one through the air.
+        [Theory]
+        [InlineData(1.0, 0.01)]
+        [InlineData(0.5, 0.005)]
+        [InlineData(179.0, 0.01)]
+        public void TheCoastAfterIt_LeadsFromTheShipToItsOrbit(double inclination, double eccentricity)
+        {
+            OrbitSegment orbit = Orbit(inclination, eccentricity);
+            LevelOrbitLaps.Found found = LevelOrbitLaps.CutOverTheGround(new[] { orbit }, 0.0, 1e5, DunaDay, DunaGm, 370e3).Value;
+            OrbitSegment coast = found.Coast.Value;
+            Assert.Equal(found.Cut.EndUT, coast.startUT);
+            Assert.InRange((OverTheGround(coast, found.Cut.EndUT) - OverTheGround(orbit, found.Cut.StartUT)).magnitude, 0.0, 0.1);
+            Assert.InRange((PlaceOn(coast, coast.endUT) - PlaceOn(orbit, coast.endUT)).magnitude, 0.0, 0.1);
+            Assert.True((OverTheGround(orbit, found.Cut.EndUT) - OverTheGround(orbit, found.Cut.StartUT)).magnitude > 1.0);
+            Assert.Null(LevelOrbitLaps.CutOverTheGround(new[] { orbit }, 0.0, 1e5, DunaDay, DunaGm, 430e3)?.Coast);
         }
 
         [Fact]

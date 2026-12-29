@@ -915,10 +915,14 @@ namespace Parsek
                         if (destTrim.CutsOverTheGround)
                         {
                             plan.CutOverTheGround = destTrim.DestinationCut;
+                            plan.CoastAfterTheCut = destTrim.CoastAfterTheCut;
                             if (!SuppressLogging)
                                 ParsekLog.Verbose("Reaim", string.Format(CultureInfo.InvariantCulture,
-                                    "laps left out over the ground: from={0:F1} seconds={1:F1} on {2}",
-                                    destTrim.DestinationCut.StartUT, destTrim.DestinationCut.LengthSeconds, plan.TargetBody));
+                                    "laps left out over the ground: from={0:F1} seconds={1:F1} on {2}, then {3}",
+                                    destTrim.DestinationCut.StartUT, destTrim.DestinationCut.LengthSeconds, plan.TargetBody,
+                                    destTrim.CoastAfterTheCut.HasValue
+                                        ? "a coast of its own to " + destTrim.CoastAfterTheCut.Value.endUT.ToString("F1", CultureInfo.InvariantCulture)
+                                        : "the recorded orbit"));
                         }
                         // Reassigning loiterCuts here is consistent with the cutBeforeDeparture
                         // phase-anchor shift already computed from the full `cuts`: every cut that

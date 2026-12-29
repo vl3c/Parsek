@@ -182,6 +182,9 @@ namespace Parsek.Reaim
         /// (<see cref="DestinationLoiterTrim.LevelOrbit.CutOverTheGround"/>); null for none.</summary>
         internal GhostPlaybackLogic.LoopCut? CutOverTheGround;
 
+        /// <summary><see cref="DestinationLoiterTrim.LevelOrbit.CoastAfterIt"/>.</summary>
+        internal OrbitSegment? CoastAfterTheCut;
+
         /// <summary>The flight docks with that station first and goes on to the moon, to a second station
         /// (<see cref="NextStation"/>) or down to the ground (<see cref="LandsFromUT"/>), from there: the clock waits a second
         /// time, with the ship docked, until that one is in place (<c>IDockedWait</c>).</summary>

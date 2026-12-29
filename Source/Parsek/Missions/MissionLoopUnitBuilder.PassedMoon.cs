@@ -92,7 +92,7 @@ namespace Parsek
             {
                 if (WhyLapsStay(request, unit, laps, aim) is string stay)
                     return stay;
-                turnedAfterTheCut = new LevelOrbitAim(aim, target, laps.EndUT, LevelOrbitLaps.TurnedFurtherDegrees(laps, day));
+                turnedAfterTheCut = new LevelOrbitAim(aim, target, laps.EndUT, LevelOrbitLaps.TurnedFurtherDegrees(laps, day), plan.CoastAfterTheCut);
             }
             else for (int c = 0; cuts != null && c < cuts.Count; c++)
             {

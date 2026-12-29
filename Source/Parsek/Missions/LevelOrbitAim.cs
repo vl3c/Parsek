@@ -19,18 +19,21 @@ namespace Parsek
         private readonly IMoonAim moon;
         private readonly string planet;
         private readonly double fromUT, furtherDeg;
+        private readonly OrbitSegment? coast;
         private readonly Dictionary<IMoonWindowAim, Window> windows = new Dictionary<IMoonWindowAim, Window>();
 
         /// <param name="moon">The aim before the cut.</param>
         /// <param name="planet">The planet the ship lands on.</param>
         /// <param name="fromUT">The recorded end of the cut.</param>
         /// <param name="furtherDeg">How much further what follows is turned about the planet's axis.</param>
-        internal LevelOrbitAim(IMoonAim moon, string planet, double fromUT, double furtherDeg)
+        /// <param name="coast">What is flown first after the cut in place of the recorded orbit, before that turn.</param>
+        internal LevelOrbitAim(IMoonAim moon, string planet, double fromUT, double furtherDeg, OrbitSegment? coast = null)
         {
             this.moon = moon;
             this.planet = planet;
             this.fromUT = fromUT;
             this.furtherDeg = furtherDeg;
+            this.coast = coast;
         }
 
         public IMoonWindowAim InWindow(double arrivalShiftSeconds)
@@ -83,7 +86,7 @@ namespace Parsek
                 List<OrbitSegment> aimed = inner.PutInto(orbits, recordingId, pathDeg);
                 return aimed == null || pathDeg == 0.0 ? aimed
                     : OrbitArrivalTurn.TurnPieceSurface(
-                        Split(aimed, owner.fromUT), null, null, owner.planet, owner.furtherDeg, 0.0, fromUT: owner.fromUT).Segments;
+                        owner.Flown(aimed, pathDeg), null, null, owner.planet, owner.furtherDeg, 0.0, fromUT: owner.fromUT).Segments;
             }
 
             public IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double pathDeg)
@@ -103,16 +106,49 @@ namespace Parsek
             private IPlaybackTrajectory AfterTheCut(IPlaybackTrajectory flown)
             {
                 List<TrackSection> sections = flown.TrackSections?.ConvertAll(s =>
-                    s.checkpoints != null && s.checkpoints.Exists(c => Spans(c, owner.fromUT)) ? s.WithLaunchOrbits(Split(s.checkpoints, owner.fromUT)) : s);
+                    s.checkpoints != null && s.checkpoints.Exists(owner.Changes) ? s.WithLaunchOrbits(owner.Flown(s.checkpoints)) : s);
                 string fallsOn = OrbitArrivalTurn.GroundTailBody(flown.TerminalStateValue, flown.OrbitSegments);
                 OrbitArrivalTurn.TurnedPieceSurface surface = OrbitArrivalTurn.TurnPieceSurface(
-                    Split(flown.OrbitSegments, owner.fromUT), sections, null, owner.planet, owner.furtherDeg, 0.0, fallsOn, fromUT: owner.fromUT);
+                    owner.Flown(flown.OrbitSegments), sections, null, owner.planet, owner.furtherDeg, 0.0, fallsOn, fromUT: owner.fromUT);
                 surface.Sections = surface.Sections ?? flown.TrackSections;
                 surface.Points = flown.Points;
                 if (fallsOn == null && string.Equals(flown.TerminalOrbitBody, owner.planet, StringComparison.Ordinal))
                     surface.TerminalTurn = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), owner.furtherDeg);
                 return new ReaimedPieceTrajectory(flown, surface, 0.0, default(TurnedBodies));
             }
+        }
+
+        private bool Changes(OrbitSegment orbit)
+            => Spans(orbit, fromUT) || coast.HasValue && orbit.startUT < coast.Value.endUT && orbit.endUT > fromUT && IsThere(orbit);
+
+        private bool IsThere(in OrbitSegment orbit)
+            => !orbit.isPredicted && string.Equals(orbit.bodyName, planet, StringComparison.Ordinal);
+
+        // The same orbits with none that goes on over the cut, and the coast where one is flown; they are turned by
+        // turnedDeg already.
+        private List<OrbitSegment> Flown(IReadOnlyList<OrbitSegment> orbits, double turnedDeg = 0.0)
+        {
+            List<OrbitSegment> result = Split(orbits, fromUT);
+            if (!(coast is OrbitSegment own))
+                return result;
+            result = Split(result, own.endUT);
+            own = ReaimSegmentAssembler.TurnLaunchConic(own, turnedDeg, null);
+            for (int i = 0; i < result.Count; i++)
+            {
+                OrbitSegment o = result[i];
+                if (!(o.startUT >= fromUT) || !(o.endUT <= own.endUT) || !IsThere(o))
+                    continue;
+                o.inclination = own.inclination;
+                o.eccentricity = own.eccentricity;
+                o.semiMajorAxis = own.semiMajorAxis;
+                o.longitudeOfAscendingNode = own.longitudeOfAscendingNode;
+                o.argumentOfPeriapsis = own.argumentOfPeriapsis;
+                o.meanAnomalyAtEpoch = own.meanAnomalyAtEpoch;
+                o.epoch = own.epoch;
+                o.isAimedCoast = true;
+                result[i] = o;
+            }
+            return result;
         }
 
         private static bool Spans(in OrbitSegment orbit, double ut) => orbit.startUT < ut && orbit.endUT > ut;

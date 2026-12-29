@@ -117,7 +117,7 @@ required = [
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
   "ENGAGED re-aim Kerbin->Duna via Sun; ",
-  "laps left out over the ground: from=[0-9.]+ seconds=9158[45]\\.[0-9] on Duna",
+  "laps left out over the ground: from=[0-9.]+ seconds=9158[45]\\.[0-9] on Duna, then the recorded orbit",
   "ARRIVAL HOLD dest=Duna kind=rotation keepRevs=[01]/29 cutLen=91585s ",
   "lands on Duna past Ike: the ships are aimed at Ike [^\\r\\n]* and laps left out over the ground, which comes round with the landing place",
   "landing turn ELIGIBLE \\(Kerbin->Duna\\)",
