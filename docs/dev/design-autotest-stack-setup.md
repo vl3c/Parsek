@@ -592,6 +592,12 @@ needs. Zips 0.48 GB. `test_provlib.ModdedSterlingProfileTests` asserts every oth
 modded-compat's. kRPC port base 50460. Lanes PP-78 to PP-81. Since the same day also four packs of
 JadeOfMaar (todo JADEOFMAAR-PACKS): Mk2 Lobes 0.9.6, Moldavite Machines 1.5.1, Tea Kettle RCS 1.4 and
 Impulse Party 0.6.1, one pin and one folder each, zips 0.04 GB more, lanes PP-109 to PP-111.
+The next pull request of the same day (todo HEAT-CONTROL-AND-FOUR-PACKS) adds Heat Control 0.6.2, KARE 2.1.1, NRAP
+1.6.1.1, Kerbonov 2.0.4 and Lithobrake Exploration Technologies 0.6.2, 31 MB of zips, with B9 Animation
+Modules (KARE's intake cones) and Retractable Lifting Surface (Kerbonov's grid fins). They came here and
+not into an install of their own because KARE's plumes need the Waterfall mods this one has. CKAN's record
+of Lithobrake names another host; the pin takes GitHub's file, which has the recorded digest. Lanes
+PP-95 to PP-97.
 
 `modded-raidernick.toml` (2026-12-28, same todo) is `modded-restock` plus the seven Raidernick packs
 (Soviet Rockets 3.11, US Rockets 1.5.0, Soviet Spacecraft 1.8.9, Salyut Stations 3.8, Skylab 1.8.7,

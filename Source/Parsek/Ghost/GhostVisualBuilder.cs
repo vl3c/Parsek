@@ -1290,6 +1290,12 @@ namespace Parsek
                     appliedSkin = new GhostAppliedSkin();
                 appliedSkin.partScale = partSize.Factor;
             }
+            if (ApplyTestWeightSize(modelNode.transform, partNode, partName, persistentId))
+            {
+                if (appliedSkin == null)
+                    appliedSkin = new GhostAppliedSkin();
+                appliedSkin.testWeightSize = true;
+            }
             if (proceduralShape)
             {
                 if (appliedSkin == null)

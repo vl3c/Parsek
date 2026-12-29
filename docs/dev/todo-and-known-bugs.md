@@ -329,6 +329,22 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 
 ---
 
+## ~~HEAT-CONTROL-AND-FOUR-PACKS: Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies on replays~~ [BUILT 2026-12-28 on the owner's requests of that day; DONE 2026-12-29, flown in PP-95 to PP-97; mods, ghosts, low]
+
+- What should happen: the parts look and move like the real ones. Read from the packs' part files and NRAP's source: four of the five use only modules the replay already handles. One fault: an NRAP test weight, whose width and height the player sets in the editor, stood on the replay at the size of the plain part.
+- Fix: the ghost reads the saved width and height and sizes the part's model by them (`GhostTestWeightSize`); the space check before a spawn and the splash read the same size. Nothing new is recorded, so old recordings show it too. Parts attached to a weight stand where the ship was saved, so nothing else moves. Details and gaps: compatibility notes, "Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies".
+- Found by the first flights (PP-95 `2026-12-29_1215`, PP-96 `_1223`, PP-97 `_1233`) and fixed 2026-12-29:
+  - Heat Control's largest folding conformal radiator stood 179 degrees round from the real one. Its model is scaled by -0.122, and stock reads the Sun's place through that scale, so the real one settles facing straight away from the Sun. The ghost now does the same for a tracker whose model is mirrored (`GhostPlaybackLogic.StockTrackingOffset`; what it leaves out is written there).
+  - Lamps that are a clip of the light itself (`m_Intensity`, `m_Range`) stayed dark: Lithobrake's two octagonal bays and its lander cockpit. The ghost gets those lights, faded by the clip's own events (`DeployClipLamp`). The bays name that lamp clip as the bay's door, so the lamp is recorded as the bay opening; switching it no longer counts as a flight (`LightOnlyClips`). Their real doors are a second clip and always matched.
+- Not faults: the B9 radiators' `skin-not-modelled:b9` (the module only switches sizes and has no skin to compare; the pictures are equal), `letpod2m4k` lit (its real lamp has intensity 0 too), `motion-open` of the two octagonal bays (a lamp moves nothing), and the shorter time of `letleg2` (both start and end together; at 90% of the clip stock's suspension pulls the real foot back up), and the parachutes' warnings (the real canopy sways while the picture is taken, by up to a few degrees; the canopies are the same).
+- Left: Lithobrake's large leg stands 0.93 m longer on the replay than the real one in free fall, because suspension is not replayed (owner ruling 2026-11-22). Stock legs differ by less. The faint second lamp of both legs stays at a fifth of its brightness (0.05 instead of 0.25): its clip plays by itself when the part loads and no module names it, so the ghost keeps the model's own value.
+- Lanes, all on `modded-sterling`: PP-95 (stowed, NRAP at two sizes, deployed), PP-96 (motion and effects in orbit), PP-97 (parachutes and jets in air). Report-only like every parity lane of a mod install.
+- No difference: NRAP's weights at two sizes, Kerbonov's two grid fins, side bays and take-off booster (an old-style engine), KARE's engines and intakes.
+- PP-95 flew again with the two fixes (`2026-12-29_1345`): 88 pass, 16 warn, no fail; the radiator ends 0.8 degrees from the real one, and both bays show their lamp. The lane itself read red on one log pattern that asked for three lamps per bay: the clip has curves for a third light, but each model holds two (read from both model files), and the log says two. The pattern is corrected and matches that log.
+- Not measured: KARE's bell glow, which takes over a minute to heat up.
+
+---
+
 ## ~~USI-PULSE-ENGINES-NO-BLASTS: USI's Orion and Medusa nuclear pulse engines show no blasts on a replay~~ [FOUND 2026-12-28 by PP-69 (run 2026-12-28_1529); mods, ghosts, low; FIXED 2026-12-28; the `UsiParts` cell in PP-67 green 2026-12-29; beside a real Orion in PP-69 the full burn matches; 30% flies once more with the test corrected]
 
 - What should happen: while the engine burns, the replay flashes with every charge and its shock plate moves, as the real one does. Today the ghost shows neither.
@@ -867,12 +883,12 @@ Built 2026-12-28, the mod's own methods (unit tests; lane CRM-1 on `modded-parts
 
 ---
 
-## CREW-MODS-SKIP-THE-KERBAL-RULES: Ship Manifest and TRP-Hire get past Parsek's rules for kerbals; Crew R&R does not [FOUND 2026-12-28 by reading the mods' source, not seen in the game; mod support, low; owner go 2026-12-28, in a pull request of its own after CREW-MANIFEST-SKIPS-THE-KERBAL-RULES; OPEN]
+## ~~CREW-MODS-SKIP-THE-KERBAL-RULES~~: Ship Manifest and TRP-Hire get past Parsek's rules for kerbals; Crew R&R does not [FOUND 2026-12-28 by reading the mods' source, not seen in the game; mod support, low; owner go 2026-12-28, in a pull request of its own after CREW-MANIFEST-SKIPS-THE-KERBAL-RULES; FIXED 2026-12-29, lanes CRM-2 (2026-12-29_1242) and CRM-3 (2026-12-29_1329) green]
 
 **Ship Manifest 6.0.8.0** (github.com/PapaJoesSoup/ShipManifest). Its roster and transfer windows call `Part.AddCrewmember` / `RemoveCrewmember` themselves, as Crew Manifest does, and it has the same gaps:
 
 - A held kerbal boards with the roster's Add (anywhere, not only on the pad) or with Fill Crew (`GetNextOrNewKerbal`; its button is off by default), and changes parts with a transfer started in its window (`TransferCrew`). A transfer started with stock's button is refused first: Parsek's prefix is on `CrewTransfer.Create`, the mod takes over later, at `onCrewTransferSelected`.
-- Edit renames an Available kerbal or changes his trait (`ModKerbal.SubmitChanges`), held ones too. Create, and Fill Crew with nobody available, make a kerbal with no row.
+- Edit renames an Available kerbal or changes his trait (`ModKerbal.SubmitChanges`), held ones too. Create, and Fill Crew with nobody available, make a kerbal with no row. Create also loses the typed name (`ChangeName` before `AddCrewMember`, refused by stock); without Parsek the player edits him afterwards, but the hire row blocks that. So `ShipManifestEditPatch.Postfix` gives him the typed name before the row is filed (found by CRM-2's first flight, 2026-12-29_1220).
 - Remove takes a kerbal out of the ship in orbit too, on by default. He is Available at once, and the recording reads him as free since the change under CREW-MANIFEST-SKIPS-THE-KERBAL-RULES (it read him as dead).
 - Hire calls stock's `HireApplicant`, so the hire block and the row work, but not the reserved money check, which stands on the Astronaut Complex button only (`AstronautComplexHireRecruitPatch`). The mod can spend money a later flight needs.
 - It fires `onVesselChange` for the ship that is already active, after a transfer or a fill.
@@ -885,7 +901,15 @@ Built 2026-12-28, the mod's own methods (unit tests; lane CRM-1 on `modded-parts
 
 **Crew R&R 1.1.11.5** (github.com/linuxgurugamer/CrewRandR) needs nothing. It empties and fills the crew dialog itself, held kerbals included, but hands the plan to `RefreshCrewLists`, where `CrewAutoAssignPatch` swaps held kerbals for their stand-ins. A resting kerbal has the status 9001 while the crew dialog is open only; a stand-in who rests cannot be placed then, so his seat is left empty. Rest times are in the mod's own save node and go back with a rewind.
 
-Direction, one place for these mods, Crew Manifest and FreeIva: a scope like `ModMoneyScope`, opened by a prefix (found by name) on each mod method that touches the crew and closed by its finalizer. Inside a scope, and only there:
+**Built (2026-12-28).** The scope of Crew Manifest (`CrewModScopePatch`) also stands on eight Ship Manifest methods and on TRP-Hire's `kHire`, each found by name.
+
+- Ship Manifest (`ShipManifestPatches.cs`): Add and both transfer starts are refused for a held kerbal, the one a full part would give back included. Fill passes over held kerbals. The roster editor refuses a new name or profession for a kerbal of the timeline. Hire asks the hire block and the reserved money check. The mod's own later steps of a transfer it was allowed to start are left alone.
+- TRP-Hire (`TrpHirePatch.cs`): refused when a later cost needs the money, with the price from the mod's own `costMath`. The price is one cost row, "TRP-Hire: hiring", and each kerbal gets a hire row at 0. This replaces point 3's shared sum: the money has one row, so nothing can count twice.
+- Ship Manifest is patched when the first Space Center or flight is up, not at the start of the program (`PatchWhenAGameIsUpAttribute`). Harmony compiles what it patches, and that runs the static fields of the types used: the roster window's constructor throws while the mod has no texts, and the mod is then dead for the session (review, 2026-12-28, shown with the real mod under mono). TRP-Hire's static texts are stock ones, loaded by then; the other mods' methods use no such type.
+- A made kerbal's row, for both mods, is the free hire row Crew Manifest's kerbals get.
+- Both mods are pinned in `modded-parts`, not `modded-compat`: no other lane of that install opens the Astronaut Complex.
+
+Direction it was built from, one place for these mods, Crew Manifest and FreeIva: a scope like `ModMoneyScope`, opened by a prefix (found by name) on each mod method that touches the crew and closed by its finalizer. Inside a scope, and only there:
 
 1. `KerbalRoster.GetNextAvailableKerbal` passes over held and lost kerbals.
 2. `ProtoCrewMember.ChangeName`, the type and `KerbalRoster.SetExperienceTrait` (the trait itself is a plain field) refuse a change to a kerbal `KerbalsModule.ShouldBlockDismissal` protects.
@@ -2764,7 +2788,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 - Rule for all three mod lists (owner, 2026-12-28): only mods whose source is public (plan section 1).
 - What is not supported, and why, is the README's table "Not supported yet" (owner, 2026-12-28); the PR that supports a mod takes it out. Picked that day and not built yet: plan section 8, "Picked on 2026-12-28 from the whole CKAN list".
-- In work since 2026-12-28 (plan section 9): the mods of STERLING-AND-SMALL-PACKS (done) and RealPlume (REALPLUME-SUPPORT, flown). Strategia and Contract Configurator are done (their own entries).
+- In work since 2026-12-28 (plan section 9): the mods of STERLING-AND-SMALL-PACKS (done), RealPlume (REALPLUME-SUPPORT, flown) and the five packs of HEAT-CONTROL-AND-FOUR-PACKS (done). Strategia and Contract Configurator are done (their own entries).
 - Left of the list: Textures Unlimited (rank 11, now TEXTURES-UNLIMITED-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5 followed on 2026-12-25 (NERTEA-PARTS-2, archived).
 - Gap in what the sweeps measure: `PartParityStateRules` plans stock deploying modules and their subclasses only, so the mods' own modules (`ModuleDeployableHabitat`, `ModuleDeployableCentrifuge`, `ModuleAdjustableLeg`, `ModuleCurvedSolarPanel`, `ModuleMultiJettison`, `WBIPropSpinner`, `ModuleDeployableEngine`, `ModuleMultiStateEngine`, `ModuleAdvancedColorChanger`) get no state case and no exclusion line; the `ModPartModules` cells of PP-23 cover those the ghost replays.
 

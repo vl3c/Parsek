@@ -250,7 +250,8 @@ namespace Parsek
             {
                 source = PartExtentSourceDefault;
                 float extent = GhostPartScale.SpawnHalfExtent(
-                    DefaultPartHalfExtent, GhostPartScale.ResolveFactor(partNode));
+                    DefaultPartHalfExtent, GhostPartScale.ResolveFactor(partNode)
+                        * GhostTestWeightSize.LargestFactor(GhostTestWeightSize.Resolve(partNode)));
                 // A procedural part's own size, never below the default.
                 return ProceduralPartShape.TryReadReach(partNode, out float reach) && reach > extent ? reach : extent;
             }

@@ -557,7 +557,7 @@ namespace Parsek.TestCommands
                 member = "model.localScale over the prefab's";
                 return LiveModelScale(part);
             }
-            if (ProceduralPartShape.KindOfModule(proof.Module) != ProceduralPartKind.None)
+            if (PartParityShapeRules.IsShapeModule(proof.Module))
             {
                 member = "the shape's saved fields on the live modules";
                 return PartParityShapeRules.ReadBack(proof.Module, proof.Requested,

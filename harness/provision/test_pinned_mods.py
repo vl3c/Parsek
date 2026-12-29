@@ -500,7 +500,8 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         # RealPlume's plumes and Avalanche's smoke are SmokeScreen's too.
-        self.assertEqual({"modded-b9aero.toml", "modded-realplume.toml", "modded-avalanche.toml"},
+        self.assertEqual({"modded-b9aero.toml", "modded-realplume.toml", "modded-sterling.toml",
+                          "modded-avalanche.toml"},
                          holders)
 
     def test_the_realplume_pins_carry_their_digests(self):
@@ -657,6 +658,16 @@ class PinnedModArtifactTests(unittest.TestCase):
                 ["RationalResourcesParts"]),
             "knes": ("1.9.9", "e09033b94d93d36261b4ddc46095a9c370de5257a9143d775d594d541c242bbe",
                 ["Knes"]),
+            "heatcontrol": ("0.6.2", "dbe13f1492c825a9cc20c7c25c26ca30bfbe98f5ecf0098459281e4b5fce52b7",
+                ["HeatControl"]),
+            "kare": ("2.1.1", "320f1b990aa9a16b241783fcf6bfc6b756f205c1089bbc9f846f3a90a6414762",
+                ["KARE"]),
+            "nrap": ("1.6.1.1", "7e263307e7895fdbde00f7c5c356146d1170638e1a15302a75937665381e8ecf",
+                ["NRAP"]),
+            "kerbonov": ("2.0.4", "e068eafff29dc82aaaa153967ed65acf1eb3cec8181c70c0cb7834f15128b63d",
+                ["Kerbonov"]),
+            "lithobrake": ("0.6.2", "f348e6773bdc56ba9f19201c49301a436f248d7890459819049b7c62a2d830d8",
+                ["LithobrakeExplorationTechnologies"]),
             "bdanimationmodules": ("0.6.7.1", "4373608bea817a26e9695cf04f2290e3aa4b2030cb615082ce40f5e79328b9ef",
                 ["BahaSP"]),
             "rnsovietrockets": ("3.11", "0bb5dea156339883d95d6f811a12abc9ea4971d92ba4afb2d83a28a19ccb3ddc",

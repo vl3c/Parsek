@@ -299,7 +299,7 @@ class ModdedFerramProfileTests(unittest.TestCase):
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
     PP-100, PP-101, PP-105, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, KAC-1, BLN-1, PP-117, PP-118,
-    PP-132, PP-133, CRM-1) is modded-restock
+    PP-132, PP-133, CRM-1 to CRM-3) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
@@ -311,7 +311,7 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "ircanadarm", "irkinematics",
              "hullcamvds", "trajectories", "cameratools", "kerbalengineer",
              "easyvesselswitch",
-             "impact", "crewmanifest", "freeiva", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
+             "impact", "crewmanifest", "freeiva", "shipmanifest", "trphire", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
              "kerballoons",
              "ksptethers", "felineutilityrovers",
              "haystack", "trackingstationevolved", "kerbalalarmclock"]
@@ -635,15 +635,17 @@ class ModdedNerteaProfileTests(unittest.TestCase):
 
 
 class ModdedSterlingProfileTests(unittest.TestCase):
-    """modded-sterling (todos STERLING-AND-SMALL-PACKS and JADEOFMAAR-PACKS, lanes PP-78 to PP-81
-    and PP-109 to PP-111) is modded-compat plus EXACTLY Sterling Systems, Modular Launch Pads, four
-    smaller packs, four packs of JadeOfMaar and what they need, each folder owned by one pin."""
+    """modded-sterling (todos STERLING-AND-SMALL-PACKS, JADEOFMAAR-PACKS and
+    HEAT-CONTROL-AND-FOUR-PACKS, lanes PP-78 to PP-81, PP-109 to PP-111 and PP-95 to PP-97) is
+    modded-compat plus EXACTLY Sterling Systems, Modular Launch Pads, four smaller packs, four packs
+    of JadeOfMaar, the five of the third todo and what they need, each folder owned by one pin."""
 
     ADDED = ["communityresourcepack", "systemheat", "sterlingcore", "sterlingcommunication",
              "sterlingelectrics", "sterlingengines", "sterlingstructural", "sterlingtankage",
              "sterlingthermals", "sterlingutilities", "sterlingworldpower", "modularlaunchpads",
              "fueltanksplus", "munarindustries", "rationalresourcesparts", "knes", "mk2lobes",
-             "moldavitemachines", "teakettlercs", "impulseparty"]
+             "moldavitemachines", "teakettlercs", "impulseparty", "b9animationmodules",
+             "retractableliftingsurface", "heatcontrol", "kare", "nrap", "kerbonov", "lithobrake"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -671,7 +673,9 @@ class ModdedSterlingProfileTests(unittest.TestCase):
         self.assertEqual(len(folders), len(set(folders)))
         self.assertLessEqual({"SterlingSystems/Agency", "StagedAnimation", "CommunityCategoryKit",
                               "CommunityResourcePack", "SystemHeat", "B9PartSwitch", "Waterfall",
-                              "ReStock"}, set(folders))
+                              "ReStock", "StockWaterfallEffects", "000_ClickThroughBlocker",
+                              "SpaceTuxLibrary", "B9AnimationModules",
+                              "RetractableLiftingSurface"}, set(folders))
 
 
 class ModdedSitesProfileTests(unittest.TestCase):

@@ -213,7 +213,8 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # operator lanes PP-66 to PP-69 and PP-77 only), stock-nofixes (no KSPCommunityFixes, operator lanes NCF-1 to
 # NCF-4 only), modded-minor-planets (modded-planets plus Minor Planets Expansion, operator lanes
 # OPM-10 to OPM-13 only), modded-sterling (Sterling Systems, Modular Launch Pads and smaller part
-# packs, operator lanes PP-78 to PP-81 and PP-109 to PP-111 only), modded-raidernick (the Raidernick packs and FASA,
+# packs, operator lanes PP-78 to PP-81, PP-95 to PP-97 and PP-109 to PP-111 only),
+# modded-raidernick (the Raidernick packs and FASA,
 # operator lanes PP-82 to PP-85 only), modded-terrain (stock-minimal plus BurstPQS and an orbit decay
 # mod, operator lanes BPQ-1, BPQ-2 and PP-134 only), modded-strategia (stock-minimal plus
 # ReStrategia, operator lanes SGA-1 and SGA-2 only), modded-starship (modded-restock plus

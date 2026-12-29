@@ -42,6 +42,8 @@ Not released yet.
   (GHOST-B9-COLOUR-BY-NAME)
 - **Impulse Party's engines burn in the colour you chose on replays,** and its scoops glow blue or
   red, not both. (PARTS-WITH-TWO-VARIANT-CHOICES)
+- **Parts of Heat Control, KARE, Kerbonov and Lithobrake work on replays,** and an NRAP test weight
+  has the size you gave it. (HEAT-CONTROL-AND-FOUR-PACKS)
 - **RealPlume's engine plumes look right on replays:** wide and thin in space, short and bright at
   the pad, also in flights you recorded before. (REALPLUME-SUPPORT)
 - **Separation motors with Waterfall flames burn on replays** from the moment the stage comes off,
@@ -146,6 +148,8 @@ Not released yet.
   Decay. They lowered or removed them. (ORBIT-DECAY-MODS-MOVE-REPLAYS)
 - **A kerbal a crew mod takes out of a ship is free to fly again,** not counted as lost, for example
   with Crew Manifest or Ship Manifest. (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES)
+- **Ship Manifest and TRP-Hire are supported:** their hires are on your timeline, and they leave
+  kerbals and money a later flight needs alone. (CREW-MODS-SKIP-THE-KERBAL-RULES)
 - **Easy Vessel Switch's Alt + click now keeps your recording as the [ and ] keys do,** and its
   camera click leaves a watch alone. (EASY-VESSEL-SWITCH-SKIPS-GATES)
 - **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.

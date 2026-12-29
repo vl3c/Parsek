@@ -127,11 +127,11 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
 # Systems, SCANsat, KAS, Station Science, Infernal Robotics Next with its Canadarm and Kinematics packs,
 # HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Kerbal Alarm Clock, Impact!, Dock Rotate,
-# KerBalloons, Feline Utility Rovers, Haystack, Tracking Station Evolved, Crew Manifest and FreeIva, the host of the
+# KerBalloons, Feline Utility Rovers, Haystack, Tracking Station Evolved, Crew Manifest, FreeIva, Ship Manifest and TRP-Hire, the host of the
 # mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105,
 # PP-124 and PP-125,
 # of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of KAC-1, of PP-120, of BLN-1,
-# of PP-132, of PP-133 and of CRM-1
+# of PP-132, of PP-133 and of CRM-1 to CRM-3
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-parts also has Conformal Decals (with Shabby), drawn on a tank at the end of PP-51;
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
@@ -159,8 +159,10 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # USI-FOUNDRIES-PARTS), and since 2026-12-28 four more USI packs.
 # modded-sterling is modded-compat plus Sterling Systems, Modular Launch Pads, Fuel Tanks Plus,
 # Munar Industries, Rational Resources Parts and Knes, the host of the part parity lanes PP-78 to
-# PP-81, and four packs of JadeOfMaar, PP-109 to PP-111 (todo JADEOFMAAR-PACKS); modded-raidernick is modded-restock plus the seven Raidernick packs and FASA, the host of
-# PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS).
+# PP-81, and four packs of JadeOfMaar, PP-109 to PP-111 (todo JADEOFMAAR-PACKS), and Heat Control,
+# KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies, PP-95 to PP-97 (todo
+# HEAT-CONTROL-AND-FOUR-PACKS); modded-raidernick is modded-restock plus the seven Raidernick packs and
+# FASA, the host of PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS).
 # modded-realplume is stock-minimal plus SmokeScreen, RealPlume and its stock configs, the host of
 # the part parity lanes PP-86 and PP-87 (todo REALPLUME-SUPPORT).
 # modded-avalanche is stock-minimal plus B9PartSwitch, Waterfall, SmokeScreen, Shabby, Community

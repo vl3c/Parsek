@@ -1249,6 +1249,22 @@ Owner's question of 2026-12-28 ("what would make sense to support?"). The 15 mod
 
 **Alcubierre warp drive.** It moves the ship by shifting the world around it (`FloatingOrigin.SetOutOfFrameOffset`), faster than light (its turbo setting raises that several times more), while the orbital velocity stays the same. The recorder samples on velocity change and at least every few seconds, so at the speed of light two samples lie further apart than the size of Kerbin's sphere of influence. The path is no orbit, so loops and routes could not aim it.
 
+## Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies
+Todo HEAT-CONTROL-AND-FOUR-PACKS, install `modded-sterling`. Read 2026-12-28 from the part configs and models of Heat Control 0.6.2 (Nertea), KARE 2.1.1 (JadeOfMaar), NRAP 1.6.1.1, Kerbonov 2.0.4 and Lithobrake Exploration Technologies 0.6.2 (linuxgurugamer), and from NRAP's public source. NRAP is the only one with a plugin of its own.
+
+| Mod | What its parts use | On the ghost |
+| --- | --- | --- |
+| Heat Control | stock radiators, heat glow, two B9PartSwitch radiators. `radiator-conformal-3` has a model scaled by -0.122, with which stock's tracking settles facing away from the Sun | as stock's and as every B9 part; a tracker with a mirrored model faces away too (`StockTrackingOffset`) |
+| KARE | stock air engines, two of the four with a second mode for vacuum, plumes of its own or of Waterfall, two throttle-driven colour changers per engine, intakes | as stock's. The bell heats up at the mod's own slow rate (`animRate` 0.012, over a minute). The cones of its intakes are B9 Animation Modules' clips |
+| NRAP (`ModuleTestWeight`) | a width and a height set in the editor; in the editor and in flight the mod sets the part's `model` child to the plain part's scale times (diameter / 2.5, height, diameter / 2.5) | the same, from the saved `baseDiameter` and `height` (`GhostTestWeightSize`). The space check before a spawn takes the largest of the three, the splash each axis by itself. A saved number no weight can have is refused with one log line and the part keeps its plain size |
+| Kerbonov | stock doors, bays, lamps, old and new engines and thrusters; folding grid fins are a stock clip plus Retractable Lifting Surface, which only changes the lift | as stock's |
+| Lithobrake Exploration Technologies | stock doors, bays, legs with a tilting foot, ladders, parachutes, lamps. In the two octagonal bays and the lander cockpit a `ModuleAnimateGeneric` clip fades the lights themselves, and the bays name that clip as the bay's door (`DeployModuleIndex = 0`) | as stock's, the clip lamps too (`DeployClipLamp`): a part whose clip fades a light gets them, except a clip that also moves the part and has a deploy limit. The legs' suspension is not replayed, so the large leg stands up to 0.93 m too long. Its see-through bay doors (`ModuleSeeThroughObject`) are an editor aid: stock's module does nothing in flight |
+
+- NRAP moves the parts attached to a weight when it is resized, in the editor. A ship is saved with every part where it stands, so the ghost moves nothing but the weight's own model.
+- The weight's mass is not shown anywhere on a replay. A spawned ship gets it from the mod itself.
+
+**Status:** xUnit-proven (`GhostTestWeightSizeTests`, `MirroredTrackerAndClipLampTests`). Lanes PP-95 to PP-97, flown 2026-12-29.
+
 ## HullcamVDS Continued - hull cameras in Watch and Rewatch
 Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), read 2026-12-24 from its source (GPLv3: nothing of it is copied). What the player gets is `design-far-watch.md` 7.8.
 
@@ -1505,7 +1521,7 @@ Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after th
 - **What it does.** It switches lights by itself: a crewed part's when a kerbal moves in or out, lamps outside the light action group at sunset and sunrise, a lamp with its motion detector on when a kerbal comes near, the helmet lamp when a kerbal steps out in the dark. A ship met at 200 m blinks a Morse greeting. It uses the stock switches (`ModuleLight.LightsOn` / `LightsOff`, `ModuleColorChanger.ToggleEvent`, `ModuleAnimateGeneric.Toggle` for a mod part's lamp clip), so Parsek records the result as if the player had done it.
 - **Replays** show the lamps and cabin lights of the ship being flown as they were. Two gaps that also exist without the mod: the helmet lamp (todo KERBAL-HELMET-LAMP-DARK-ON-REPLAYS) and cabin lights of another ship nearby (todo CABIN-LIGHTS-OF-THE-OTHER-SHIP).
 - **Replayed ships are left alone.** The mod acts on loaded ships and their parts. A ghost has neither, and Parsek never loads a map marker's vessel. Its motion detector looks for real kerbals only.
-- **Parsek does not take a light for an action** on stock parts: a light starts no recording after a switch, does not keep an idle visit and claims no ship. A mod part whose light is an animation (`ModuleAnimateGeneric`) needs its name in `LightOnlyClips` for that; Station Science's four lab parts are there (todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION).
+- **Parsek does not take a light for an action** on stock parts: a light starts no recording after a switch, does not keep an idle visit and claims no ship. A mod part whose light is an animation (`ModuleAnimateGeneric`) needs its name in `LightOnlyClips` for that; Station Science's four lab parts, Lithobrake's lander cockpit and its two octagonal bays are there (todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION).
 - **What a player can notice.** The greeting is ten flashes in about 35 seconds. If the ship greeting belongs to the flight being recorded, that is about 22 events for each lamp and about 20 rows in the Log. A light that goes on late in a quiet stretch keeps that stretch on the replay, as a light switched by hand does. After a far watch the player's own ship can blink the greeting once: it loads again 300 m from the camera's vessel, which the mod takes for the player's ship (read from the code). The Morse setting turns it off.
 
 ## KRASH (practice flights, read on 2026-12-28)
@@ -1600,13 +1616,13 @@ It does not use the stock crew transfer, so Parsek stands on the mod's own metho
 ## Ship Manifest, TRP-Hire, Crew R&R - crew mods
 Nothing read in the three touches replays.
 
-- **Ship Manifest 6.0.8.0** (PapaJoesSoup): the same gaps as Crew Manifest above. It can also spend reserved money on a hire, and it can take a kerbal out of a ship in orbit, who is free from then on. Cargo it pumps between docked ships counts for supply routes as stock's transfer does.
-- **TRP-Hire 0.6.11.1** (linuxgurugamer): its hires are paid for but have no row, so after a rewind the money goes again and the kerbals do not come back. It can spend reserved money.
+- **Ship Manifest 6.0.8.0** (PapaJoesSoup): supported like Crew Manifest above: its Add, Fill, transfers and roster editor refuse or pass over a held kerbal, and a kerbal it makes gets a free hire row. One made in its editor gets the name the player typed: the mod renames him before he is in the roster, which stock refuses, and with his hire row he can't be renamed later. Its Hire keeps off reserved money. A kerbal it takes out of a ship in orbit is free from then on. Cargo it pumps between docked ships counts for supply routes as stock's transfer does.
+- **TRP-Hire 0.6.11.1** (linuxgurugamer): supported: its Hire keeps off reserved money, its price is one row on the timeline under its name, and each kerbal has a hire row, so after a rewind both come back on their date.
 - **Crew R&R 1.1.11.5** (linuxgurugamer): works with Parsek as it is. Held kerbals are swapped for their stand-ins in the crew dialog, and rest times go back with a rewind.
 
-What to build is in the todo CREW-MODS-SKIP-THE-KERBAL-RULES.
+What was built is in the todo CREW-MODS-SKIP-THE-KERBAL-RULES.
 
-**Status:** read from the public source, not flown. The GitHub releases have the hashes CKAN lists; decompiled, they make the same crew, hire and money calls as the source. The rest of their code was not compared.
+**Status:** read from the public source; lanes CRM-2 (Ship Manifest, run 2026-12-29_1242) and CRM-3 (the hires of both mods, run 2026-12-29_1329) are green, 2026-12-29. The GitHub releases have the hashes CKAN lists; decompiled, they make the same crew, hire and money calls as the source. The rest of their code was not compared.
 
 ## KerbalFX BlastFX - separators it removes
 BlastFX 0.8.1 (assembly `KerbalFX.BlastFX`, config `DespawnDetachedRingVessel = true`) takes a lone stack separator out of the game about a second after it comes off: parts named `Separator_*`, `restock-separator-*` or with the `TS-` prefix. It calls `Vessel.Die` directly, so nothing explodes. Parsek names no mod here: any loaded vessel that goes with no part of it dying first ends quietly in the replay (`BackgroundRecorder.IsRemovalWithoutExplosion`, key `quietEnd`), and an older recording of such a separator is told by its part name and its length (`RemovedPieceEnding.IsRemovedSeparatorEnd`). BlastFX's own pyro ring and vacuum explosion are not drawn on ghosts.

@@ -2259,7 +2259,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   Kerbal Foundries, operator lanes PP-66 to PP-69, PP-77 and PP-140 only), then `stock-nofixes` (stock-minimal without
   KSPCommunityFixes, operator lanes NCF-1 to NCF-4 only), then `modded-minor-planets` (modded-planets plus
   Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-sterling` (modded-compat plus
-  Sterling Systems, Modular Launch Pads and smaller packs, operator lanes PP-78 to PP-81 and PP-109 to PP-111 only), then
+  Sterling Systems, Modular Launch Pads and smaller packs, operator lanes PP-78 to PP-81, PP-95 to PP-97 and
+  PP-109 to PP-111 only), then
   `modded-raidernick` (modded-restock plus the Raidernick packs and FASA, operator lanes PP-82 to PP-85 only), then
   `modded-realplume` (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only), then
   `modded-terrain` (stock-minimal plus BurstPQS and an orbit decay mod, operator lanes BPQ-1, BPQ-2 and PP-134
