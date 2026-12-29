@@ -5908,6 +5908,10 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # are isolated-only and the ordinary ceiling is zero. A two-cell pass by
         # construction (no run-time skip on this host), so it is pinned whole.
         "EVS-1-easy-vessel-switch-clicks": ("EasyVesselSwitch", 2),
+        # Three small replay faults on `eva2-lko-crewed`: three FLIGHT cells, one of them
+        # isolated-only (it records, warps and lowers the flown ship). No run-time skip on
+        # this host, so it is pinned whole. Authored 2026-12-29, never flown.
+        "H80-small-replay-faults": ("SmallReplayFaults", 3),
     }
 
     # Members whose category is only PARTLY batch-disabled, i.e. the ordinary path
@@ -5947,6 +5951,8 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
                                  # OSC-1: ordinary 2 of the 4 OrbitSpawnClearance
                                  # cells, isolated 4 (the rock and live-lookup cells).
                                  "OSC-1-orbit-spawn-clearance-lko",
+                                 # H80: ordinary 2 of its 3 cells, isolated 3.
+                                 "H80-small-replay-faults",
                                  # HV-1: H38's host and category, same 8-vs-46.
                                  "HV-1-harvest-route-analysis",
                                  "H38-logistics-isolated",
@@ -7269,6 +7275,8 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # Both EasyVesselSwitch cells take a part off the flown craft for a second ship, so
         # they need a real craft; the watch cell's ghost comes from the lane's own steps.
         "EasyVesselSwitch": "loaded-vessel",
+        # Two of the three SmallReplayFaults cells skip unless the flown ship is ORBITING.
+        "SmallReplayFaults": "orbiting",
     }
 
     # spec id -> the requirement THAT LANE's host is held to, consulted BEFORE

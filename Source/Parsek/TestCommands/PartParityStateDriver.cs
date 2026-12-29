@@ -560,7 +560,7 @@ namespace Parsek.TestCommands
             run.StowedSnapshot = FlightRecorder.TryBackupSnapshot(v);
             run.Sets = new PartTrackingSets();
             PartStateSeeder.SeedPartStates(v, run.Sets, FlightRecorder.CacheEngineModules(v),
-                FlightRecorder.CacheRcsModules(v), seedColorChangerLights: true, logTag: Tag);
+                FlightRecorder.CacheRcsModules(v), logTag: Tag);
             run.SeedUT = Planetarium.GetUniversalTime();
             run.StowedSeeds = PartStateSeeder.EmitSeedEvents(run.Sets, PartNames(v), run.SeedUT, Tag, v);
             foreach (PartModule m in part.Modules)
@@ -1445,7 +1445,7 @@ namespace Parsek.TestCommands
             ConfigNode deployed = FlightRecorder.TryBackupSnapshot(v);
             var sets = new PartTrackingSets();
             PartStateSeeder.SeedPartStates(v, sets, FlightRecorder.CacheEngineModules(v),
-                FlightRecorder.CacheRcsModules(v), seedColorChangerLights: true, logTag: Tag);
+                FlightRecorder.CacheRcsModules(v), logTag: Tag);
             double t1 = Planetarium.GetUniversalTime();
             List<PartEvent> seeds = PartStateSeeder.EmitSeedEvents(sets, PartNames(v), t1, Tag, v);
             if (!GhostCoOrbitalRig.TryBuildGhostFromSnapshot(deployed, NewRecId(), name + "_start", seeds,

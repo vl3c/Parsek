@@ -1,0 +1,87 @@
+schema = 1
+id = "H80-small-replay-faults"
+# =====================================================================================
+# H80: THREE SMALL FAULTS OF REPLAYS NEAR THE PLAYER, ON ONE CREWED SHIP IN ORBIT.
+# AUTHORED 2026-12-29 (branch `claude/project-thread-2bqhkc`, todos
+# CABIN-LIGHTS-OF-THE-OTHER-SHIP, GHOST-OF-A-DEPLOYED-PART-COMES-LATE and
+# FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT). NOT FLOWN YET.
+#
+# THE HOST. OSC-1's and EVS-1's: `eva2-lko-crewed`, the crewed Kerbal X at about 100 km (SMA
+# 699.8 km), where stock allows 10x warp. Its mk1-3 pod carries cabin lights and no lamp.
+#
+# THE THREE CELLS, category `SmallReplayFaults`:
+#   1. CabinLightsOfAShipNobodyFlies_AreRecorded: the background recorder looks at the ship before,
+#      between and after two real switches of the cabin lights. Before the fix: no event.
+#   2. AShipThatUndocksInOrbit_IsThereFromTheUndockOn: a replay whose recording starts 5 s before its
+#      first orbit, on the flown ship's own coast. It is drawn in those 5 s, within 25 m of the ship.
+#      Before the fix it appears only when the orbit begins.
+#   3. AFlownShipLoweredInWarp_IsRecordedOnItsNewOrbit: the ship is recorded, warps at 10x and is
+#      lowered by 3 km the way an orbit decay mod does it. The old orbit closes, the new one is
+#      recorded. First its control: an untouched orbit in the same warp is not cut.
+#
+# WHY ISOLATED. Cell 3 warps, records and moves the flown ship, so it is off the ordinary batch and
+# the runner loads the flight again after it. Cells 1 and 2 leave the ship as it was and run on both
+# paths: `passed=3` is what an ordinary batch cannot print (its ceiling is 2).
+#
+# NOT HERE. A second ship beside the flown one (the poll is the background recorder's own, called for
+# the flown ship), a real orbit decay mod (ODM lanes), and the camera view kept after a ship switch
+# that fails in a rewatch: no lane can make that switch fail, a source gate holds it.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: the cells need an
+# orbiting crewed ship and cell 3 a restore; OSC-1 has both but is a nightly lane with a pinned tally
+# of its own category. 2 no WarpToUT. 3 dwells: cell 2 about 7 s, cell 3 a few seconds. 4/5 no burns,
+# no coasts. 6 retry "none". 7 exact count 0. 8 tier operator until flown. 9 flight_efficiency.py owed.
+# Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "NOT FLOWN YET (todos CABIN-LIGHTS-OF-THE-OTHER-SHIP, GHOST-OF-A-DEPLOYED-PART-COMES-LATE, FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT). On eva2-lko-crewed: cabin lights switched on a ship the background recorder follows are recorded, a replay whose recording starts seconds before its first orbit is drawn on that orbit from its start, and a recorded ship lowered by 3 km during 10x warp is recorded on its new orbit from then on."
+instanceProfile = "stock-minimal"
+tags = ["H80", "ingame-batch", "isolated-batch", "background-recording", "orbit-decay", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "SmallReplayFaults", isolated = "true" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=SmallReplayFaults scene=FLIGHT",
+  "runtests start category=SmallReplayFaults isolated=true",
+  "Using batch baseline slot .* for 1 restore-after-run test\\(s\\)",
+  # Each cell's own line, with the numbers it judged.
+  "SmallReplayFaults: cabin lights part=\\S+ onBefore=(?:False events=LightOn,LightOff|True events=LightOff,LightOn)",
+  "SmallReplayFaults: undock in orbit shownAfterS=[0-2]\\.[0-9]+ missingS=5\\.0 framesInTheMissingPart=[0-9]+ framesAfter=[0-9]+ worstOffMissingM=[0-9.]+ worstOffAfterM=[0-9.]+",
+  "SmallReplayFaults: orbit lowered in warp from=[0-9.]+ to=[0-9.]+ closedSma=[0-9.]+ recordedSma=[0-9.]+ gapS=-?[0-9.]+",
+  # The recorder's own line for the moved orbit.
+  "Orbit changed on rails, not by stock: segment cut, pid=[0-9]+ body=Kerbin sma=[0-9.]+->[0-9.]+ ",
+]
+forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
+
+[runtime]
+budgetSeconds = 1400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

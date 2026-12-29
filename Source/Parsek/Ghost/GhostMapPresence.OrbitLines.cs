@@ -184,7 +184,8 @@ namespace Parsek
             if (i >= 0)
                 return TrajectoryMath.HasUsableOrbitSegmentElements(drawn[i]) ? drawn[i] : (OrbitSegment?)null;
             // Over a moment the recording left out beside that orbit too.
-            if (OrbitAcrossShortHole.TryFind(rec.TrackSections, drawn, sampleUT, out OrbitSegment acrossHole, out _, out int beside, leftOn)
+            if (OrbitAcrossShortHole.TryFind(rec.TrackSections, drawn, sampleUT, out OrbitSegment acrossHole, out _, out int beside, leftOn,
+                    PlaybackTrajectoryBoundsResolver.ResolveOrbitLeadInStartUT(rec))
                 && !ShortCheckpointBridge.IsShortCheckpointBridge(rec.TrackSections, beside))
                 return OrbitAcrossShortHole.OnTheMap(acrossHole, rec.TrackSections, beside, sampleUT);
             return OrbitAcrossShortHole.TryFind(rec, sampleUT, out _, out _, out _) ? NoOrbitOfItsOwn : (OrbitSegment?)null;

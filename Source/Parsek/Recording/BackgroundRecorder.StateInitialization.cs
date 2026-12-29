@@ -926,7 +926,7 @@ namespace Parsek
             PartStateSeeder.SeedPartStates(v,
                 BuildPartTrackingSetsFromState(state),
                 state.cachedEngines, state.cachedRcsModules,
-                seedColorChangerLights: false, logTag: "BgRecorder");
+                logTag: "BgRecorder");
         }
 
         /// <summary>
