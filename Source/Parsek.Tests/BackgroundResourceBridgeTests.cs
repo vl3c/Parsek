@@ -150,10 +150,10 @@ namespace Parsek.Tests
         }
 
         private static BackgroundResourceBridge.SettleOutcome Settle(FakeModule module,
-            double ut, bool throughDueChange = false)
+            double ut)
         {
             module.Now = ut;
-            return BackgroundResourceBridge.SettleModule(Fake(), module, null, ut, throughDueChange);
+            return BackgroundResourceBridge.SettleModule(Fake(), module, null, ut);
         }
 
         [Fact]
@@ -271,33 +271,6 @@ namespace Parsek.Tests
             Assert.Equal(0.5, module.P.Tank.Rate);
             Settle(module, 150.0);
             Assert.Equal(45.0, Ore(ship), 9);
-        }
-
-        [Fact]
-        public void SkipSpan_ProducesUpToTheJump_AndNothingOverIt()
-        {
-            FakeModule module = Module(out List<ProtoPartSnapshot> ship);
-            module.P.nextChangepoint = 280.0;
-            module.Now = 100000.0;
-            Assert.True(BackgroundResourceBridge.SkipSpan(Fake(), module, null, 120.0, 100000.0));
-            Assert.Equal(20.0, Ore(ship), 9);
-            Assert.Equal(100000.0, module.P.lastUpdate, 9);
-            // The old change at 280 must leave the mod's queue, or its next step goes back in time.
-            Assert.Equal(new[] { "dirty", "queue" }, module.Calls);
-
-            module.RunDueChange();
-            Settle(module, 100010.0);
-            Assert.Equal(25.0, Ore(ship), 9);
-        }
-
-        [Fact]
-        public void SkipSpan_BackwardsOrNotStarted_DoesNothing()
-        {
-            FakeModule module = Module(out List<ProtoPartSnapshot> ship);
-            Assert.False(BackgroundResourceBridge.SkipSpan(Fake(), module, null, 200.0, 150.0));
-            module.P.lastUpdate = 0.0;
-            Assert.False(BackgroundResourceBridge.SkipSpan(Fake(), module, null, 200.0, 300.0));
-            Assert.Empty(module.Calls);
         }
 
         // ------------------------------------------------------------ vessel nodes

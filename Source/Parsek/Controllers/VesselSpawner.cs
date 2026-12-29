@@ -281,7 +281,7 @@ namespace Parsek
                     return 0;
 
                 ConfigNode spawnNode = vesselNode.CreateCopy();
-                ConverterJumpPolicy.ApplyToSpawnSnapshot(spawnNode, "SpawnAtPosition");
+                ConverterJumpPolicy.ApplyToSpawnSnapshot(spawnNode, "SpawnAtPosition", nameSource);
 
                 // Determine situation from altitude and velocity
                 double orbitalSpeed = Math.Sqrt(body.gravParameter / (body.Radius + alt));

@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Drills, refineries and labs work through a Parsek time jump,** as they do in time warp, on every
+  ship that was there before it. (DESIGN-REVIEW-2026-12-23)
 - **KRASH is supported:** a practice flight stays off your timeline, and only what KRASH charges
   for it stays in your career. (KRASH-PRACTICE-JOINS-THE-TIMELINE)
 - **Losket is supported:** replayed ships get scorched, sooty and dusty along the flight as the real
@@ -64,10 +66,10 @@ Not released yet.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
 - **Replays show the skins and paint of Textures Unlimited,** also in recordings you made before;
   paint you change in flight, as with Lazy Painter, in new ones. (TEXTURES-UNLIMITED-SUPPORT)
-- **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
-  and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
-- **MOLE, Pathfinder and Psi Wedge laboratories no longer pay twice after a rewind,** nor for the
-  time a Parsek time jump skips. (WILD-BLUE-LAB-SCIENCE-TWICE)
+- **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now.
+  (BACKGROUND-RESOURCE-PROCESSING)
+- **MOLE, Pathfinder and Psi Wedge laboratories no longer pay twice after a rewind.**
+  (WILD-BLUE-LAB-SCIENCE-TWICE)
 - **V shows a replay through the eyes of each kerbal**, in Watch and Rewatch. The view stays with
   them from cabin to cabin, on EVA, in an outside seat and back aboard. (KERBAL-EYES-OUTSIDE)
 - **BonVoyage is supported:** replays show the drives your rovers made while you were away, once you
@@ -310,8 +312,6 @@ Not released yet.
   your timeline brings home later. (STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE)
 - **The Go and Terminate buttons of Haystack follow the rules of the Tracking Station's,** and its
   list leaves out the same replays. (HAYSTACK-LIST-SKIPS-THE-RULES)
-- **Orbital Material Science labs on a ship you left no longer gain work from a Parsek time jump.**
-  (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 - **A ship that came back after one rewind and was then lost outside flight stays lost** after the
   next. (PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN)
 - **Mission Rewatch starts and returns when another mod delays the loading screen,** as camera

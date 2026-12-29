@@ -23,7 +23,9 @@ namespace Parsek
     /// converter that stopped on a full tank never starts again;</item>
     /// <item>the mod must hold the snapshots a ship has after it unloads (<see cref="NoteUnloaded"/>):
     /// stock makes a new <c>ProtoVessel</c> once the mod has looked at it;</item>
-    /// <item>a Parsek time jump is not production time (<see cref="SkipJumpedSpan"/>);</item>
+    /// <item>a Parsek time jump is working time (<see cref="ConverterJumpPolicy"/>): the mod works its
+    /// overdue changes through on its next fixed updates, and until then a reader gets
+    /// <see cref="SettleOutcome.ChangeDue"/>;</item>
     /// <item>a recorded ship's snapshot carries the state of the moment it was taken or none
     /// (<see cref="RecordLoadedState"/>, <see cref="StripStaleState"/>), and the ship put back
     /// from it keeps that state under its new part ids (<see cref="RemapFlightIds"/>,
@@ -209,7 +211,7 @@ namespace Parsek
         /// Writes the amounts an unloaded ship's tanks hold at <paramref name="ut"/> into its tank
         /// snapshots, at the rates that hold now. The amounts are never stepped back.
         /// </summary>
-        internal static SettleOutcome SettleModule(Members m, object module, Vessel vessel, double ut, bool throughDueChange)
+        internal static SettleOutcome SettleModule(Members m, object module, Vessel vessel, double ut)
         {
             // A solve in flight belongs to a change before now: its rates are the ones to use.
             m.CompleteWork.Invoke(module, null);
@@ -223,7 +225,7 @@ namespace Parsek
             }
             if (!(last > 0.0) || !(ut > last))
                 return SettleOutcome.UpToDate;
-            if (!throughDueChange && (double)m.NextChangepoint.GetValue(processor) <= ut)
+            if ((double)m.NextChangepoint.GetValue(processor) <= ut)
                 return SettleOutcome.ChangeDue;
             m.LinkSnapshots.Invoke(processor, new object[] { vessel });
             // True: a tank became full or empty in this step. The mod only compares the tanks before
@@ -302,7 +304,7 @@ namespace Parsek
                 object module = FindModule(vessel);
                 if (module == null) return;
                 SettleOutcome outcome = SettleModule(members, module, vessel,
-                    Planetarium.GetUniversalTime(), false);
+                    Planetarium.GetUniversalTime());
                 if (outcome == SettleOutcome.UpToDate) return;
                 ParsekLog.VerboseRateLimited(Tag, "settle-" + vessel.persistentId.ToString(ic) + "-" + outcome,
                     string.Format(ic, "Tanks settled: pid={0} for={1} outcome={2} ut={3:F1}",
@@ -364,51 +366,6 @@ namespace Parsek
         {
             m.MarkDirty.Invoke(module, null);
             m.DirtyUpdate.Invoke(module, null);
-        }
-
-        /// <summary>
-        /// Takes a jumped span out of one ship's production: settled at the old time, its clock set
-        /// to the new one, its rates solved again there. The queued change of the old clock is
-        /// dropped with the solve request, so the mod never steps back over the jump.
-        /// </summary>
-        internal static bool SkipSpan(Members m, object module, Vessel vessel,
-            double preJumpUT, double postJumpUT)
-        {
-            if (!(postJumpUT > preJumpUT)) return false;
-            SettleModule(m, module, vessel, preJumpUT, true);
-            object processor = m.Processor.GetValue(module);
-            double last = (double)m.LastUpdate.GetValue(processor);
-            if (!(last > 0.0) || last >= postJumpUT) return false;
-            m.LastUpdate.SetValue(processor, postJumpUT);
-            RequestSolve(m, module);
-            return true;
-        }
-
-        /// <summary>A Parsek time jump is not production time: takes it out of every unloaded ship.</summary>
-        internal static void SkipJumpedSpan(IList<Vessel> vessels, Func<uint, bool> isGhost, double preJumpUT,
-            double postJumpUT, string jumpKind)
-        {
-            if (!Available || vessels == null) return;
-            int skipped = 0, untouched = 0;
-            for (int i = 0; i < vessels.Count; i++)
-            {
-                Vessel v = vessels[i];
-                if (v == null || v.loaded || (isGhost != null && isGhost(v.persistentId))) continue;
-                try
-                {
-                    object module = FindModule(v);
-                    if (module != null && SkipSpan(members, module, v, preJumpUT, postJumpUT)) skipped++;
-                    else untouched++;
-                }
-                catch (Exception ex)
-                {
-                    untouched++;
-                    WarnFailed("jump", v, ex);
-                }
-            }
-            ParsekLog.Info(Tag, string.Format(ic,
-                "Jump taken out of background production ({0}): pre={1:F1} post={2:F1} ships={3} untouched={4}",
-                jumpKind ?? "?", preJumpUT, postJumpUT, skipped, untouched));
         }
 
         /// <summary>
