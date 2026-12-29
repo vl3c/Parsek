@@ -2506,8 +2506,8 @@ Rival ghosts play at the game dates they were recorded, against the local player
   lands on the ground of this PC, also with another terrain detail (`RivalGroundLift`).
   *Known difference:* a station a rival left is drawn moved onto the last samples of its flight, as an own ghost is, and a ship
   of his that docks with it goes along, so on this screen the two meet. In his own game the station is the real vessel, on its
-  orbit without that shift. So this player can see the pair some way off from where the rival sees it: up to 77 m in
-  `bdock-station-flown-recorded`, 39 m in `bdock-redock-transfer-recorded`, 22 m in `duna-two-stations-recorded`, and under 15 m in the other 13
+  orbit without that shift. So this player can see the pair some way off from where the rival sees it: 76 m in
+  `bdock-station-flown-recorded`, 39 m in `bdock-redock-transfer-recorded`, 19 m in `duna-two-stations-recorded`, and under 2 m in the other 13
   committed flights with a station.
 - **Leftovers.** After a flight ends, what it left stays visible from that game date on: a
   vessel left in orbit stays on its orbit with an orbit line and a map icon in the rival's

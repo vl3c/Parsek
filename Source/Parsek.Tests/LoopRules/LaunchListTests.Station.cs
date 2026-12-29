@@ -84,7 +84,7 @@ namespace Parsek.Tests.LoopRules
         private static double ClockUT(StandingLoopLaunch launch, StandingLoopWayShip ship, double ut) => ut + StationHurry.At(launch.HurriesOf(ship.RecordingId), ut);
 
         // The station a flight left is drawn moved off its orbit onto the last samples of that flight (OrbitPointJoin), up to
-        // 77 m in these fixtures, and the ship that docks with it goes along. Its owner docks with the vessel, on the orbit.
+        // 76 m in these fixtures, and the ship that docks with it goes along. Its owner docks with the vessel, on the orbit.
         private Vector3d ShiftOfTheStation(RivalLoopShip ship, ParsekFlightGhostPositioner positioner, double ut)
         {
             RivalMove move = ship.At(ut).Move;

@@ -2635,7 +2635,7 @@ Kerbin nothing is seen; round the Sun and at Jool the jump was about 300 m, on t
 Built 2026-12-29, PR 4036: `OrbitJoinRequest` takes an `IOrbitsJoinPoints`, which both a
 `Recording` and a `RivalFlight` are, so one rule serves both. What a rival left on an orbit counts as past the end of its flight.
 A ship docked with a station he left is moved as far as the station is drawn moved.
-So both can be drawn up to 77 m (three committed flights) from where the owner sees them: his station is a vessel on its plain orbit. Proof: `OrbitPointJoinTests`,
+So both are drawn a little off from where the owner sees them, whose station is a vessel on its plain orbit: 76 m, 39 m and 19 m in three committed flights, under 2 m in 13. Proof: `OrbitPointJoinTests`,
 `RivalListedLaunchTests` (`DockedWithAStationHeLeft_...`). Not seen in a flight.
 
 ---
