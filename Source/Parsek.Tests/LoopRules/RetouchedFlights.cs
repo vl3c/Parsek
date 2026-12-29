@@ -26,6 +26,9 @@ namespace Parsek.Tests.LoopRules
         internal const string OutOfEve = "kerbin-eve-orbit-out-of-eve";
         /// <summary>How long the predicted orbit round the Sun is.</summary>
         internal const double GoesOnSeconds = 3e6;
+        /// <summary>And out of Moho: longer than from one launch of that flight to the next, so that the ship of the launch
+        /// before is still on it when the next one gets there.</summary>
+        internal const double GoesOnToTheNextSeconds = 3.2e7;
 
         internal static readonly string[] Names = { LongWait, DepotAgain, OutOfMoho, OutOfEve };
 
@@ -48,15 +51,15 @@ namespace Parsek.Tests.LoopRules
             finally { ForgeWriter.StationAgainAfter = 0.0; }
             f.Name = name;
             if (name == LongWait) LeaveTheFirstOrbitAtOnce(f);
-            else if (name == OutOfMoho || name == OutOfEve) f.OtherShipsEndUT = LeaveTheLastPlanet(f.Committed, (ITourBodies)world.Bodies, name == OutOfEve ? "Eve" : "Moho", out _).ExplicitEndUT;
+            else if (name == OutOfMoho || name == OutOfEve) f.OtherShipsEndUT = LeaveTheLastPlanet(f.Committed, (ITourBodies)world.Bodies, name == OutOfEve ? "Eve" : "Moho", out _, name == OutOfEve ? GoesOnSeconds : GoesOnToTheNextSeconds).ExplicitEndUT;
             else foreach (ForgedStation s in f.Stations) s.Gone = true;
             return f;
         }
 
         /// <summary>The ship that flew longest burns out of its last orbit, round <paramref name="planetName"/>, as its recording ends.
         /// It goes on along predicted orbits, 700 m/s faster than it has to be: out of the planet's space at <paramref name="edge"/>
-        /// and <see cref="GoesOnSeconds"/> round the Sun, as a scene left on the way writes them.</summary>
-        internal static Recording LeaveTheLastPlanet(IEnumerable<Recording> committed, ITourBodies bodies, string planetName, out double edge)
+        /// and <paramref name="goesOnSeconds"/> round the Sun, as a scene left on the way writes them.</summary>
+        internal static Recording LeaveTheLastPlanet(IEnumerable<Recording> committed, ITourBodies bodies, string planetName, out double edge, double goesOnSeconds = GoesOnSeconds)
         {
             TourBody planet = bodies.Find(planetName), sun = bodies.Find("Sun");
             Recording ship = committed.Where(r => r.OrbitSegments.Count > 0).OrderBy(r => r.EndUT).Last();
@@ -74,13 +77,13 @@ namespace Parsek.Tests.LoopRules
             planet.StateAt(edge, out Vector3d planetPos, out Vector3d planetVel);
             Made(TwoBodyOrbit.TryCreate(planetPos + at, planetVel + v, sun.Mu, edge, out TwoBodyOrbit round));
             foreach (OrbitSegment s in new[] { BallisticExtrapolator.CreateSegmentStoredFrame(away, planetName, from, edge),
-                BallisticExtrapolator.CreateSegmentStoredFrame(round, "Sun", edge, edge + GoesOnSeconds) })
+                BallisticExtrapolator.CreateSegmentStoredFrame(round, "Sun", edge, edge + goesOnSeconds) })
             {
                 OrbitSegment predicted = s;
                 predicted.isPredicted = true;
                 ship.OrbitSegments.Add(predicted);
             }
-            ship.ExplicitEndUT = edge + GoesOnSeconds;
+            ship.ExplicitEndUT = edge + goesOnSeconds;
             return ship;
         }
 

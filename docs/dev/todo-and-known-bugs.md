@@ -21,6 +21,23 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT: of two launches of a looped ship that are under way together, the older is drawn on the newer one's orbit~~ [FOUND 2026-12-29 in the owner's career, flown on a test copy; loops and supply routes between planets, medium; FIXED 2026-12-29, lane owed]
+
+- Seen on a flight past Dres that sends a ship at every window: from the moment the newer launch left Dres on the same leg as the older one, the older one stood 80 million km from its place, at warp and at 1x.
+- Cause: every launch flies its own aimed orbit, and the orbits were kept by row and leg alone, so the two launches took turns in one entry: it was built again twice a frame (about 120 times a second). The place at once was right, as the orbit was built for it. The place given again at the end of the frame asked for the entry by its leg and got the one built last. The dry flight reads the place at once and could not see it.
+- Fix: `FlightOrbitCache` keeps the orbits of a leg side by side, found by their elements, and a placed ghost holds its own orbit (`GhostPosEntry.orbit`), which the late placement reads. Tests: `OrbitCacheElementsTests`.
+- Checked beside it, all right: the joins of orbits (compared by section and orbit, read at once), the predicted tail (keyed by its orbit), the Tracking Station's relay orbits (of the recording, no launch's), the map and the Space Center (no orbit kept by leg).
+
+## LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP: of several launches of a looped ship under way, only the newest is there after a high warp [FOUND 2026-12-29 in the same flight; loops and supply routes between planets, visual, low; OPEN]
+
+- Above 50x ghosts are hidden, and the older launches' ghosts go. Back at a lower warp the game builds the newest launch of a row only, so the older ones are missing to the end of their orbits, against "The ship is always drawn" (`route-and-loop-rules.md`). Seen twice: a ship was gone for 13.9 million s, and one from the next launch on.
+- By reading: the same after a load, a time jump and a scene change, in flight. The map, the Tracking Station and the Space Center are to be checked. An older launch past the cap on copies stays away by design.
+
+## ~~GHOST-COMPARE-FAR-SHIPS-AND-NEW-GHOSTS: the comparison of a flown loop called two right things a fault~~ [FOUND and FIXED 2026-12-29; test tooling, no fault of the game]
+
+- `harness/lib/ghostcompare.py` held the step of a ship 80 million km from the scene to 50 m, where the game's numbers are 10 km apart, and called a ghost not drawn in the frame it is built in, before its mesh comes on.
+- Fix: the step may be off by the precision at that distance, and the first line of a ghost is not judged where the next, within a second, says that its mesh is on or why it is not. Tests: `test_a_jump_of_a_ship_far_from_the_scene_is_as_fine_as_the_games_numbers`, `test_a_ghost_just_built_is_not_drawn_yet`.
+
 ## ~~LINE-BLINK-ON-A-LEG-SHORTER-THAN-A-FRAME: a test flight reports a blinking map line where one frame was longer than the stretch that draws no orbit line~~ [FOUND 2026-12-29 in a flight of the owner's career on the Steam copy; test tooling only; FIXED 2026-12-29, unit tests]
 
 - Seen once in an 85 minute lane, at a warp falling from 1000x, with the map closed. The ship was on a flown stretch of 26 s, which the trajectory line draws and the orbit line leaves out; the next frame came 40 s later, on the orbit behind it. Off and on again within two frames reads as a blink, but no line was on the screen at all.

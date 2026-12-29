@@ -70,6 +70,8 @@ Not released yet.
   interval. (LOOP-UNTOUCHED-INTERVAL-MISSES-WINDOWS)
 - **A looped flight that ends on the way out of a planet flies on round the Sun.** The ship stood
   still or jumped far away at the edge of its space. (LOOP-SHIP-STANDS-PAST-LAST-PLANET)
+- **With several looped or supply ships under way, each keeps to its own path.** An older one could
+  stand on the path of the one launched after it. (LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT)
 - **In a looped mission a depot you left and came back to stays in view in between,** unless the
   real one is there. (LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK)
 - **A looped ship no longer jumps a few hundred metres** where a wait of thousands of laps is

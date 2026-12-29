@@ -100,6 +100,28 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // catches: the lane that looks at two launches at once (FFL-151) meeting only one, and both of them drawn on one orbit.
+        [Fact]
+        public void TheShipOfTheLaunchBefore_IsStillThereAsTheNextLeavesMoho_OnItsOwnOrbit()
+        {
+            string preset = ForgedSave.Prefix + RetouchedFlights.OutOfMoho;
+            using (var m = new ReplayLaneModel("pad-runway-pair", ForgedSave.TreeId(preset), forged: preset))
+            {
+                Recording ship = m.Committed.Single(r => r.OrbitSegments.Any(s => s.isPredicted));
+                double edge = ship.OrbitSegments.Single(s => s.isPredicted && s.bodyName == "Sun").startUT;
+                var probe = new ReplayProbe(m.World, m.Units, m.Committed, m.Unit) { FollowsPredictedEndings = true };
+                Assert.Equal(1L, LaunchTable.First(m.Unit, 2).Last().Cycle);
+                Assert.True(GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(m.Unit, 1, out double recordedTo));
+                double leaves = recordedTo + edge - m.Unit.SpanEndUT;
+                List<ProbeGhost> ships = probe.Flight(leaves + 15.0).Where(g => m.Committed[g.Member].RecordingId == ship.RecordingId).OrderBy(g => g.Cycle).ToList();
+                foreach (ProbeGhost g in ships)
+                    output.WriteLine("launch " + g.Cycle + " " + g.Body + " " + (g.Reason ?? "ok") + " at " + g.Pos);
+                Assert.Equal(new[] { 0L, 1L }, ships.Select(g => g.Cycle));
+                Assert.All(ships, g => { Assert.True(g.Placed, g.Reason); Assert.Equal("Sun", g.Body); });
+                Assert.True((ships[0].Pos - ships[1].Pos).magnitude > 1e9);
+            }
+        }
+
         // catches: a depot that is gone from the save drawn for the seconds after the undock and then only where the flight
         // records it again.
         [Fact]

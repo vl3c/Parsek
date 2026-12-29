@@ -692,6 +692,33 @@ class GhostCompareTests(unittest.TestCase):
         said = [a["what"] for a in self.ship(self.only("jumps where"))["said"] if a["verdict"] == gc.FAULT]
         self.assertIn("jumps where the calculated flight does not", said)
 
+    def test_a_jump_of_a_ship_far_from_the_scene_is_as_fine_as_the_games_numbers(self):
+        for off, verdict in ((3000.0, gc.PLANNED), (60000.0, gc.FAULT)):
+            self.run_ = Run()
+            for g in self.run_.ghosts(2, SHIP):
+                g["org"] = 8e10
+            g = self.run_.ghosts(2, SHIP, 26, 26.5)
+            east(g, off)
+            g[0]["why"] = "jump"
+            self.assertEqual(verdict, self.ship(self.run_.compare())["verdict"], off)
+
+    def test_a_ghost_just_built_is_not_drawn_yet(self):
+        def start(*lines):
+            self.run_ = Run()
+            for f in self.run_.frames(-10, 100):
+                f["sbody"] = "Mun"
+            for g, line in zip(self.run_.ghosts(2, POD), lines):
+                g.update(line)
+            return self.run_.compare()
+        off, far = {"on": 0, "why": "first"}, {"on": 0, "hid": "far"}
+        said = self.ship(start(off, far, far, far, far, far), POD)
+        self.assertNotIn("not drawn", [a["what"] for a in said["said"]])
+        self.assertIn("just built, its mesh comes on in a moment", [a["why"] for a in said["said"]])
+        # One that stays off with no reason is not drawn.
+        self.assertEqual(gc.FAULT, self.ship(start(off, *[{"on": 0}] * 6), POD)["verdict"])
+        # And one that is built again and again.
+        self.assertEqual(gc.FAULT, self.ship(start(*[off] * 6), POD)["verdict"])
+
     def test_a_jump_the_calculated_flight_makes_too(self):
         for g in self.run_.ghosts(2, SHIP, 20, 20.5) + self.run_.ghosts(2, SHIP, 45, 45.5):
             g["why"] = "jump"
