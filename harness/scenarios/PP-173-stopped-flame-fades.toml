@@ -3,7 +3,11 @@ id = "PP-173-stopped-flame-fades"
 # =====================================================================================
 # PP-173: THE FLAME OF A REPLAY AFTER AN ENGINE OR A THRUSTER STOPS, STOCK KSP.
 # AUTHORED 2026-12-29 (todo GHOST-FLAME-GONE-AT-ENGINE-STOP; docs/dev/design-part-ghost-parity.md
-# "After a stop"). NEVER FLOWN.
+# "After a stop"). NOT GREEN YET. First flight 2026-12-29 (`2026-12-29_1703` at 5dcce45b2,
+# PARSEK-FAIL): the Dawn (0.19 s real, 0.20 s ghost) and the thruster block (0.27 s and 0.29 s) agree, the
+# ghost's Skipper flame fades in 0.44 s, but the REAL Skipper still counted particles 12 s after its stop.
+# The cells now count what is on the screen, go on to the next engine after a difference, and write every
+# system that still holds particles (`later part=`, `never gone part=`) with a picture 1 s after the stop.
 #
 # THE HOST. PP-119's: `eva2-lko-crewed`, on the stock install. The cells spawn their own one-part
 # craft, 150 m from Kerbal X, hold each in place and show its ghost beside it.
@@ -26,7 +30,7 @@ id = "PP-173-stopped-flame-fades"
 # 8 tier operator until measured. 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "NEVER FLOWN (todo GHOST-FLAME-GONE-AT-ENGINE-STOP). On eva2-lko-crewed, stock engines and an RCS block burn beside their ghosts and are stopped: the ghost's flame dies away in the time the real one takes instead of vanishing, a start in the middle of the fade burns on, and a jump of the clock clears what still hangs."
+description = "NOT GREEN YET, first flight 2026-12-29 red on the real Skipper's count (todo GHOST-FLAME-GONE-AT-ENGINE-STOP). On eva2-lko-crewed, stock engines and an RCS block burn beside their ghosts and are stopped: the ghost's flame dies away in the time the real one takes instead of vanishing, a start in the middle of the fade burns on, and a jump of the clock clears what still hangs."
 instanceProfile = "stock-minimal"
 tags = ["PP-173", "engine-fx", "ghost-visual", "ingame-batch", "kerbin", "sandbox", "pending-flight"]
 

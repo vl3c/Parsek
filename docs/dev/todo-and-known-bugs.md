@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~GHOST-FLAME-GONE-AT-ENGINE-STOP: on a replay an engine's flame and smoke vanished the moment it stopped, on the real ship they fade out~~ [FOUND 2026-12-29 in the log of lane GEN-5 (run 2026-12-29_1531); ghosts, visual; FIXED 2026-12-29, unit tests, lane PP-173 not flown yet]
+## ~~GHOST-FLAME-GONE-AT-ENGINE-STOP: on a replay an engine's flame and smoke vanished the moment it stopped, on the real ship they fade out~~ [FOUND 2026-12-29 in the log of lane GEN-5 (run 2026-12-29_1531); ghosts, visual; FIXED 2026-12-29, unit tests, lane PP-173 not green yet (`2026-12-29_1703`: the ion engine and the thruster block fade as the real ones, the real Skipper's flame never counted as gone)]
 
 - Real part (stock, decompiled): at power 0 `ModelMultiParticleFX.OnEvent` only sets `emit = false`, `PrefabParticleFX.OnEvent` and `FXGroup.setActive(false)` call `ParticleSystem.Stop()`. The particles already in the air live out their time. RCS thrusters use the same effect classes.
 - The replay stopped emitting, cleared every particle and switched the renderers off, all in one frame. Worst where the throttle pulses: MechJeb cuts and opens it for single physics ticks near its target height, so GEN-5's booster engines stop 11 times each in about 6 s, and the replayed flame blinked.

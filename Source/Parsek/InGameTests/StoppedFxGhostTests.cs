@@ -33,9 +33,17 @@ namespace Parsek.InGameTests
             public bool Gone => !float.IsNaN(goneAt);
             public float FadeSeconds => goneAt - stoppedAt;
 
-            /// <summary>What is drawn: stock hides a smoke trail in vacuum and lets it live on.</summary>
-            public int Count() => systems.Sum(ps => ps != null && ps.gameObject.activeInHierarchy
-                && ps.GetComponent<ParticleSystemRenderer>().enabled ? ps.particleCount : 0);
+            /// <summary>What is on the screen. Stock hides a smoke trail in vacuum and lets it live on, and
+            /// Unity stands a looping system still once no camera sees it, whose particles then never go;
+            /// <see cref="Detail"/> names those too.</summary>
+            public int Count() => systems.Sum(ps => OnScreen(ps) ? ps.particleCount : 0);
+
+            private static bool OnScreen(ParticleSystem ps)
+            {
+                if (ps == null || !ps.gameObject.activeInHierarchy || !ps.IsAlive(false)) return false;
+                var r = ps.GetComponent<ParticleSystemRenderer>();
+                return r.enabled && r.isVisible;
+            }
 
             public bool Emits() => systems.Any(ps =>
             {
@@ -57,6 +65,26 @@ namespace Parsek.InGameTests
                 if (Count() == 0) goneAt = now;
             }
 
+            /// <summary>Every system that still holds particles, with what decides whether they age and show.</summary>
+            public string Detail()
+            {
+                var buffer = new ParticleSystem.Particle[256];
+                return string.Join("; ", systems.Where(ps => ps != null && ps.particleCount > 0).Select(ps =>
+                {
+                    int read = ps.GetParticles(buffer);
+                    float left = 0f, size = 0f;
+                    for (int i = 0; i < read; i++)
+                    {
+                        left = Mathf.Max(left, buffer[i].remainingLifetime);
+                        size = Mathf.Max(size, buffer[i].GetCurrentSize(ps));
+                    }
+                    var r = ps.GetComponent<ParticleSystemRenderer>();
+                    return string.Format(IC, "{0} count={1} read={2} left={3:F2}s size={4:F2} playing={5} paused={6} emitting={7} alive={8} drawn={9} seen={10} active={11} space={12} culling={13} speed={14:F2}",
+                        ps.name, ps.particleCount, read, left, size, ps.isPlaying, ps.isPaused, ps.isEmitting, ps.IsAlive(false),
+                        r.enabled, r.isVisible, ps.gameObject.activeInHierarchy, ps.main.simulationSpace, ps.main.cullingMode, ps.main.simulationSpeed);
+                }).ToArray());
+            }
+
             public override string ToString() => string.Format(IC, "burning={0} atStop={1} fade={2:F2}s", burning, atStop, FadeSeconds);
         }
 
@@ -68,13 +96,15 @@ namespace Parsek.InGameTests
             // Engines whose flame Unity counts: the stock legacy flames (fx_exhaustFlame_*) draw and read
             // 0 particles (design-part-ghost-parity.md, E0 U5).
             int compared = 0;
+            var problems = new List<string>();
             foreach (string name in new[] { "ionEngine", "engineLargeSkipper.v2", "liquidEngineMainsail.v2" })
             {
-                IEnumerator run = StopBeside(name, () => compared++);
+                IEnumerator run = StopBeside(name, () => compared++, problems);
                 while (run.MoveNext()) yield return run.Current;
                 // The next part takes the same place, inside the 200 m where stock unpacks a craft.
                 yield return new WaitForSeconds(0.5f);
             }
+            InGameAssert.AreEqual(0, problems.Count, string.Join(" | ", problems.ToArray()));
             InGameAssert.IsTrue(compared > 0, "no real engine left particles at its stop, so nothing was compared");
         }
 
@@ -84,12 +114,16 @@ namespace Parsek.InGameTests
         {
             LightModGhostTests.RequireOrbit();
             int compared = 0;
-            IEnumerator run = StopBeside("RCSBlock.v2", () => compared++);
+            var problems = new List<string>();
+            IEnumerator run = StopBeside("RCSBlock.v2", () => compared++, problems);
             while (run.MoveNext()) yield return run.Current;
+            InGameAssert.AreEqual(0, problems.Count, string.Join(" | ", problems.ToArray()));
             InGameAssert.AreEqual(1, compared, "the real thruster left no particles at its stop, so nothing was compared");
         }
 
-        private static IEnumerator StopBeside(string name, Action onCompared)
+        /// <summary>One part burnt beside its ghost and stopped. What sets the two fades apart goes to
+        /// <paramref name="problems"/>, so one part's difference does not hide the next part's.</summary>
+        private static IEnumerator StopBeside(string name, Action onCompared, List<string> problems)
         {
             Part prefab = PartLoader.getPartInfoByName(name)?.partPrefab;
             InGameAssert.IsNotNull(prefab, name + " is a stock part");
@@ -151,22 +185,36 @@ namespace Parsek.InGameTests
 
                 Cease(real);
                 bool pictured = false;
-                for (float until = Time.time + 12f; Time.time < until && !(realSide.Gone && ghostSide.Gone);)
+                float laterAt = float.NaN;
+                for (float until = Time.time + 12f; Time.time < until && !(realSide.Gone && ghostSide.Gone && pictured && float.IsNaN(laterAt));)
                 {
                     yield return null;
                     frame();
                     realSide.Watch(Time.time);
                     ghostSide.Watch(Time.time);
+                    if (Time.time >= laterAt)
+                    {
+                        // What still hangs a second after the stop, on the screen and in the numbers.
+                        laterAt = float.NaN;
+                        Picture(label + "-later");
+                        ParsekLog.Info(Tag, $"later part='{name}' real[{realSide.Detail()}] ghost[{ghostSide.Detail()}]");
+                    }
                     if (pictured || !realSide.Stopped || !ghostSide.Stopped) continue;
                     pictured = true;
+                    laterAt = Time.time + 1f;
                     Picture(label + "-stopped");
                 }
                 ParsekLog.Info(Tag, $"stop part='{name}' real[{realSide}] ghost[{ghostSide}] hold: {hold.Describe()}");
-                InGameAssert.IsTrue(realSide.Gone && ghostSide.Gone, name + ": a flame never went out: real " + realSide + ", ghost " + ghostSide);
+                if (!realSide.Gone || !ghostSide.Gone)
+                {
+                    ParsekLog.Info(Tag, $"never gone part='{name}' real[{realSide.Detail()}] ghost[{ghostSide.Detail()}]");
+                    problems.Add(name + ": a flame never went out: real " + realSide + ", ghost " + ghostSide);
+                    yield break;
+                }
                 if (realSide.atStop <= 0) yield break;
                 onCompared();
                 string problem = Difference(realSide, ghostSide);
-                InGameAssert.IsTrue(problem == null, name + ": " + problem + ": real " + realSide + ", ghost " + ghostSide);
+                if (problem != null) problems.Add(name + ": " + problem + ": real " + realSide + ", ghost " + ghostSide);
 
                 IEnumerator alone = RestartAndJump(name, real, ghost, ghostSide);
                 while (alone.MoveNext()) yield return alone.Current;
