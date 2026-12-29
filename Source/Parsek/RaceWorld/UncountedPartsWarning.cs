@@ -6,8 +6,8 @@ using System.Runtime.CompilerServices;
 namespace Parsek
 {
     /// <summary>
-    /// Tells the player, while Revert still works, that the flight will not score (design 7.12): as the
-    /// vessel he flies leaves the launch site with parts that do not count, and again when others
+    /// Tells the player, while Revert still works, that a ship earns no points (design 7.12): as the
+    /// vessel he flies leaves the launch site with parts that do not count, and no more of them when others
     /// arrive on it at a dock, or on any ship from his engineer's hands. The race session owns it, so it
     /// listens in a running race only. Nothing is blocked.
     ///
@@ -83,7 +83,8 @@ namespace Parsek
         /// A vessel left the launch site, or took on or lost a part. One built on at the launch site is
         /// told as it leaves, like everything aboard it.
         /// </summary>
-        internal void Look(FlownVessel vessel)
+        /// <param name="atLaunch">It leaves the launch site at this moment, so it has reached nothing yet.</param>
+        internal void Look(FlownVessel vessel, bool atLaunch = false)
         {
             if (!flightReady || (!vessel.IsActive && !vessel.IsBuiltOn) || vessel.OnPad)
                 return;
@@ -93,7 +94,7 @@ namespace Parsek
                 return;
             ParsekLog.Info(Tag, "Unscored flight warned: vessel=" + vessel.Name + " parts=" + Names(uncounted)
                 + " changed=" + Names(changed));
-            ParsekLog.ScreenMessage(RaceSetupText.UnscoredFlight(uncounted.Concat(changed).Select(p => p.Title)), MessageSeconds);
+            ParsekLog.ScreenMessage(RaceSetupText.UnscoredFlight(uncounted.Concat(changed).Select(p => p.Title), atLaunch), MessageSeconds);
         }
 
         // The parts of the vessel that do not count and have not been named; from here on they have.
@@ -178,7 +179,7 @@ namespace Parsek
         private void HandleSituationChange(GameEvents.HostedFromToAction<Vessel, Vessel.Situations> change)
         {
             if (change.from == Vessel.Situations.PRELAUNCH)
-                Look(Read(change.host));
+                Look(Read(change.host), true);
         }
 
         private void HandleVesselModified(Vessel vessel)

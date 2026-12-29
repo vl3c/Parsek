@@ -1290,19 +1290,19 @@ Singleplayer / Multiplayer before the career type selection".
     as stock's own new-game window does it (S6 proved it, so the presets are only what is left when
     the panel fails to open; question 2). The stock panel shows its own "allow other launch sites"
     when the expansion is installed (DifficultyOptionsMenu.cs:2469) and there is one switch, not two
-    (full review F13): our toggle sets the panel's value before it opens and takes the panel's value
-    when it closes.
+    (full review F13): the panel's own. Its value is taken when it closes and given back when it opens
+    again (since 2026-12-29, owner; before that a toggle of ours showed the same value on page 4).
   - **Page 4:** first **your color and suit**, in those words: a row of four PICTURES OF THE SUITS,
     each with its player color under it (`RaceLookTable.UiRgb`, with a dark edge) and stock's name of the suit; the player clicks one (owner,
     2026-12-22, about the spike's "Look of your space center: 1 of 4" with Previous and Next: "where
-    does the player select their color?"). Then the part sets, the other launch sites (greyed with the
-    reason when Making History is missing; on means joining needs the expansion), "no retakes", the
+    does the player select their color?"). Then the part sets (on the mods' page since
+    2026-12-29), "no retakes", the
     calendar line (question 3: read-only, the creator's own game setting; it only formats dates) and
     Create, with what it answered in stock's warning color.
   - Three part set checkboxes (Making History, Breaking Ground, ReStock+), and one line says that the
     base game's parts always count. The installed ones are ticked at first (owner, 2026-12-22); one
     that is not installed is not ticked and says "(not installed)", and an installed one the creator
-    unticks says "(installed, will not score)", because the choice is final.
+    unticks says "(installed, earns no points)", because the choice is final.
   - The line under "no retakes" says both halves: a lead cannot be taken back, and someone who joins
     late can win only firsts nobody has yet. The page says once that only the player's own name, color
     and suit can change after Create.
@@ -1915,7 +1915,7 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
   part carrying stock's `LaunchClamp` module (`isClamp`) never reported.
   `RaceWorld/UncountedPartsWarning.cs`: for the active vessel, reads its part names and the stored
   parts of its inventories, takes the changed names from R1-20's `RaceSession.ContentDiff`, and
-  posts one `ParsekLog.ScreenMessage` "This flight will not score: <first three names> (+N)" when
+  posts one `ParsekLog.ScreenMessage` "This ship earns no points: <first three names> (+N)" ("no more points" after a dock or attach) when
   the vessel holds a name not yet warned for it this flight. It is called from two handlers this
   task adds to R1-04's `ParsekRaceBoot`, on `GameEvents.onLaunch` and
   `GameEvents.onVesselWasModified`, which act only while `RaceGate.IsRaceActive`.

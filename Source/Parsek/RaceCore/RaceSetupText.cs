@@ -228,10 +228,21 @@ namespace Parsek
                     : "You can play, but a flight with one of these parts does not score.");
         }
 
-        /// <summary>The message as a flight takes on parts that keep it from scoring (design 7.12).</summary>
-        internal static string UnscoredFlight(IEnumerable<string> partTitles)
+        /// <summary>What the ticks of the part sets do, on the page of the mods.</summary>
+        internal static string PartsThatCount(bool otherLaunchSites)
         {
-            return "This flight will not score: " + Few(new List<string>(partTitles).ConvertAll(RaceText.CleanTitle));
+            return "KSP's own parts always count. Tick which of these count too: a ship with an unticked part on board earns no points. "
+                + (otherLaunchSites ? "The other launch sites are on: only players who have Making History can join."
+                    : "Players without them can still join.");
+        }
+
+        /// <summary>
+        /// The message as a ship leaves the launch site with parts that do not count, or takes them on later (design 7.12): what it
+        /// reached before then keeps its points.
+        /// </summary>
+        internal static string UnscoredFlight(IEnumerable<string> partTitles, bool atLaunch)
+        {
+            return (atLaunch ? "This ship earns no points: " : "This ship earns no more points: ") + Few(new List<string>(partTitles).ConvertAll(RaceText.CleanTitle));
         }
 
         internal static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);

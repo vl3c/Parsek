@@ -13,7 +13,7 @@ namespace Parsek
     {
         private RaceJoinView view;
         private RaceModDiff mods;
-        private string[] missingPartSets;
+        private string[] missingPartSets, uncountedPartSets;
         private List<string> otherModVersions, missingMods, extraMods;
         private List<PlayerManifest> settled;
 
@@ -36,6 +36,7 @@ namespace Parsek
             missingMods = RaceModCheck.Missing(read.Mods, install.Mods);
             extraMods = RaceModCheck.Extra(read.Mods, install.Mods);
             missingPartSets = Array.FindAll(read.Race.PartSets, set => Array.IndexOf(install.PartSets, set) < 0);
+            uncountedPartSets = Array.FindAll(install.PartSets, set => Array.IndexOf(read.Race.PartSets, set) < 0);
             List<PlayerManifest> ignored;
             Players = RaceSlots.RacePlayers(read.Folders.Players, out ignored);
             // As the join sees them, so the page never offers what the join refuses.
@@ -104,6 +105,8 @@ namespace Parsek
                 notes.Add("You have exactly the gameplay mods of this game.");
             foreach (string set in missingPartSets)
                 notes.Add(RaceSetupText.PartSet(set) + " counts in this game and you do not have it: you can still join, with fewer parts.");
+            foreach (string set in uncountedPartSets)
+                notes.Add(RaceSetupText.PartSet(set) + " does not count in this game and you have it: a ship with one of its parts on board earns no points.");
             if (view.Race.NoRetakes && Players.Exists(p => p.HasShared))
                 notes.Add("The others may have flown already, and there are no retakes: you can be 1st only where nobody has been yet.");
             if (otherModVersions.Count > 0)

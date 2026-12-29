@@ -475,7 +475,7 @@ most points wins.
 | Rival joins | They point at the shared folder, see the race and who is in it, pick a name and a free look, and get a fresh save at their own space center, on the far side of Kerbin |
 | A rival joins weeks later | The same Join. A race always has four seats; any free one can be taken at any time. The newcomer starts at day 1, sees everything the others already did as ghosts and board dates, and can still take any first by reaching it at an earlier game date |
 | Player launches | From their own KSC (only they can), or, when the race uses them, from any stock alternate launch site (anyone can; they need the Making History expansion, 7.3) |
-| Player launches with a part outside the game's counted part sets | It flies as usual; one message says the flight will not score and names the part; its milestones show on the board at 0 points (7.12) |
+| Player launches with a part outside the game's counted part sets | It flies as usual; one message says that the ship earns no points and names the part; its milestones show on the board at 0 points (7.12) |
 | Player commits a flight | Their public state is written to their own subfolder of the shared folder |
 | A rival's state arrives | Their flights appear as ghosts at the game dates they were flown, in their color; their milestones appear on the board |
 | Player looks at a rival's site | An exact copy of the KSC stands there as scenery. Rival rockets lift off from it as ghosts when the player's clock reaches each launch |
@@ -1584,8 +1584,10 @@ shared, so it says this and refuses nothing.
   the path one of them kept. No name is corrected. Under the field, here
   and in Join, always stands the sentence "Set this folder to always stay on this PC.", because
   a file a sync program keeps online only has to be downloaded when the game opens it (15.9);
-- whether the shared launch sites are in use (7.3): off unless the creator turns it on. Stock's
-  difficulty panel has the same switch, so the two are one: what was set last, in either, holds;
+- whether the shared launch sites are in use (7.3): off unless the creator turns it on. The one switch is stock's "Allow other
+  Launchsites" in the difficulty panel (owner, 2026-12-29; until then a switch of ours stood on the last page too). It is off as the panel
+  opens for the first time, and it holds what the panel showed as it closed. A click on one of stock's presets sets it as well: on in Sandbox and
+  Science, off in Career. Where the panel cannot be opened, or without Making History, it stays off;
 - on a page of its own, first which part sets count (below; there since 2026-12-29, owner), then the gameplay mods of the game, which are all the ones installed here ("Gameplay mods" below): a plain
   list with the title, version and number of parts of each, and nothing to tick (owner, 2026-12-29). The page says that their
   parts count, that a mod has to leave GameData before the create to play without it, and that helpers like Kerbal Engineer
@@ -1598,8 +1600,10 @@ shared, so it says this and refuses nothing.
   (owner, 2026-11-15). The base game's parts always count, and so do those of the game's mods. A player whose game lacks a
   ticked set simply has fewer parts to build with. The sets the creator has installed are
   ticked at first (owner, 2026-12-22); one that is not installed says so and is not ticked, and
-  an installed one the creator unticks says "installed, will not score", because the choice is
-  final;
+  an installed one the creator unticks says "installed, earns no points", because the choice is
+  final. One text above the ticks says what they do: "KSP's own parts always count. Tick which of these count too: a ship
+  with an unticked part on board earns no points. Players without them can still join." With the shared launch sites on, the last sentence says
+  instead that only players who have Making History can join;
 - an optional end date: a real-world date and time; without one the race never ends (7.10). It
   is typed in the creator's local time, stored in UTC, and shown to each player in their own
   local time. Check repeats an end that was typed, as it was read, and says nothing of the end when the field is
@@ -1656,7 +1660,8 @@ summary also names the game's mods, those that are here in another version, the 
 the race name, followed by the words "Test game" when the race is one (7.12), and a set this
 install lacks is named as
 information ("Breaking Ground counts in this game; you do not have it: you can still join,
-with fewer parts"); a rival's craft built with it shows with those parts missing (7.7).
+with fewer parts"), and so is a set it has that does not count ("Breaking Ground does not count in this game and you have it: a
+ship with one of its parts on board earns no points"); a rival's craft built with it shows with those parts missing (7.7).
 
 **Gameplay mods** (owner, 2026-12-24). The gameplay mods of a game are the ones its creator has installed as it is made, all of them
 (owner, 2026-12-29: "yes, that's more reliable"; before that day the creator ticked them). A player has the same
@@ -3393,7 +3398,8 @@ when they differ from the race's:
   because stock records a milestone once; only a rewind and an earlier clean arrival scores it
   (owner, 2026-11-15). The protection is a warning while Revert still works: when a flight starts
   with such a part on board, and again when one arrives later (a dock, an engineer's attach), one
-  screen message names the parts ("This flight will not score: <part names>"). It is an event that
+  screen message names the parts: "This ship earns no points: <part names>" as it leaves the launch site, and "This ship earns no more points:
+  <part names>" later, because what it reached before that keeps its points. It is an event that
   changed the flight's status. Nothing marks the parts in the editor; an editor mark would need a
   new owner exception, and the owner can ask for it later (13.C). The Space Race window lists which
   installed parts do not count in this game (7.13).
@@ -4002,7 +4008,7 @@ not taken; the reasons above are the ones to answer first.
     a race that exists, the creator neither (7.2). The same happens when I remove a mod of the game.
 33. **I fly a part that does not count.** One of a mod of the game does. One of an expansion or of ReStock+ whose set the
     creator did not tick does not: the flight flies, records and
-    shows as a ghost like any other. At launch one message says it will not score and names
+    shows as a ghost like any other. At launch one message says that the ship earns no points and names
     the part. Its milestones are on the board at 0 points with the part named in the hover;
     a later clean flight does not win them back, only a rewind and an earlier clean arrival
     does (7.12).
@@ -4543,7 +4549,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | A flight that starts carrying an uncounted part, or gains one later, gets one screen message naming the parts; the window counts the installed parts that do not count; nothing is marked in the editor | 7.12, 7.13 |
 | A part whose mod is neither the game's nor a ticked set does not count whatever it does | 7.12 |
 | What a gameplay mod is: a folder of `GameData` that Parsek's list names as one, or one it does not know whose configs or patches touch parts, the tree, resources, experiments, upgrades or planets; a folder it cannot judge is named and never held against a player | 7.2 |
-| Strict is the choice made at first (owner, 2026-12-29; relaxed before); it also covers the tree, the parts and the physics settings; other planets are refused in every game (owner, 2026-12-29); the game's mods are all the gameplay mods its creator has installed (owner, 2026-12-29) | 7.2 |
+| Strict is the choice made at first (owner, 2026-12-29; relaxed before); it also covers the tree, the parts and the physics settings; other planets are refused in every game (owner, 2026-12-29); the game's mods are all the gameplay mods its creator has installed (owner, 2026-12-29); the shared launch sites have one switch, stock's, in the difficulty panel (owner, 2026-12-29) | 7.2 |
 | A game with gameplay mods brings its table as a file of its own, named by its hash; the physics settings and the stock planets stay the shipped table's, and the ladder does not grow | 6.1, 7.2 |
 
 Settled on 2026-12-22 by the review of the plan. Each follows from an owner ruling already given,

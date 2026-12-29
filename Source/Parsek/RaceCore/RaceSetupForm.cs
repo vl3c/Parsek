@@ -18,6 +18,7 @@ namespace Parsek
         internal string SharedFolder = "";
         internal string End = "";
         internal int Look;
+        /// <summary>Off at first (owner, 2026-11-15); only stock's difficulty panel turns it on (owner, 2026-12-29).</summary>
         internal bool AlternateSites;
         internal bool NoRetakes;
         /// <summary>
@@ -43,8 +44,7 @@ namespace Parsek
         internal bool HasMakingHistory => Array.IndexOf(installed, RacePartSets.MakingHistory) >= 0;
 
         /// <summary>
-        /// Stock's difficulty panel has the same switch, so the value it closes with is this one
-        /// (design 7.2). Without the expansion the panel does not draw the switch, and its presets can
+        /// The switch is stock's, in the difficulty panel: the value it closes with is this one (design 7.2). Without the expansion the panel does not draw the switch, and its presets can
         /// still turn it on.
         /// </summary>
         internal void TakeFromPanel(bool allowOtherLaunchSites)
@@ -70,7 +70,7 @@ namespace Parsek
             string name = RaceSetupText.PartSet(set);
             if (Array.IndexOf(installed, set) < 0)
                 return name + "\n(not installed)";
-            return Counts(set) ? name : name + "\n(installed, will not score)";
+            return Counts(set) ? name : name + "\n(installed, earns no points)";
         }
 
         /// <summary>The mod's name, its version and its parts.</summary>

@@ -94,7 +94,7 @@ namespace Parsek.Tests
             Assert.Equal("ReStock+\n(not installed)", form.PartSetLabel("restock-plus"));
             form.SetCounts("making-history", false);
             form.SetCounts("restock-plus", true);
-            Assert.Equal("Making History\n(installed, will not score)", form.PartSetLabel("making-history"));
+            Assert.Equal("Making History\n(installed, earns no points)", form.PartSetLabel("making-history"));
             Assert.Equal("ReStock+\n(not installed)", form.PartSetLabel("restock-plus"));
             Assert.True(form.Counts("restock-plus"));
         }
@@ -150,6 +150,17 @@ namespace Parsek.Tests
                 Assert.All(line, c => Assert.InRange(c, ' ', '~'));
                 Assert.InRange(line.Length, 10, 130);
             }
+        }
+
+        /// <summary>The words settled on 2026-12-29. The page is a line higher for the longer one (<c>LaunchSitesLine</c>).</summary>
+        [Fact]
+        public void WhatTheTicksOfThePartSetsDo()
+        {
+            Assert.Equal("KSP's own parts always count. Tick which of these count too: a ship with an unticked part on board earns no points. "
+                + "Players without them can still join.", RaceSetupText.PartsThatCount(false));
+            Assert.EndsWith(" The other launch sites are on: only players who have Making History can join.", RaceSetupText.PartsThatCount(true));
+            Assert.InRange(RaceSetupText.PartsThatCount(false).Length, 100, 170);
+            Assert.InRange(RaceSetupText.PartsThatCount(true).Length, 176, 255);
         }
 
         /// <summary>The lengths keep the height the pages count with: about 88 characters a line, two lines on Create, three on Join, and one.</summary>
@@ -244,13 +255,15 @@ namespace Parsek.Tests
     /// <summary>What the Join pages show of a race and ask for (multiplayer R1-17).</summary>
     public class RaceJoinFormTests
     {
-        private static RaceJoinForm Shown(InMemoryRaceFolder shared, RaceJoinForm form = null)
+        private static RaceJoinForm Shown(InMemoryRaceFolder shared, RaceJoinForm form = null, string[] installed = null)
         {
             RaceJoinView view;
             string reason;
             Assert.True(RaceJoinView.TryRead(shared, out view, out reason), reason);
             form = form ?? new RaceJoinForm { SharedFolder = "C:\\Sync\\Race", DisplayName = "Dan" };
-            form.Show(view, RaceJoinPlanTests.Install());
+            RaceInstall install = RaceJoinPlanTests.Install();
+            install.PartSets = installed ?? install.PartSets;
+            form.Show(view, install);
             return form;
         }
 
@@ -307,6 +320,9 @@ namespace Parsek.Tests
             Assert.Equal("mode of CAREER. The game never ends. Teleport test mode is allowed.\nParts that count: the base game, Making History, ReStock+.\n"
                 + "A KSP with other gameplay mods, another tech tree or changed parts can play, without scoring.",
                 form.Rules(mode => "mode of " + mode));
+            Assert.Contains("Breaking Ground does not count in this game and you have it: a ship with one of its parts on board earns no points.",
+                Shown(shared, installed: new[] { "making-history", "breaking-ground" }).Notes());
+            Assert.DoesNotContain(Shown(shared, installed: new[] { "making-history", "breaking-ground" }).Notes(), n => n.StartsWith("Making History", StringComparison.Ordinal));
             Assert.Equal(new[]
             {
                 "You have exactly the gameplay mods of this game.",
