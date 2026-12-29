@@ -726,6 +726,17 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # InjectHoldCopyReFly`. Consumer:
                                         # CI-15-refly-hold-from-own-world.
                                         "hold-copy-refly",
+                                        # depot-docked-elsewhere: TWO committed
+                                        # trees on eva2-lko-crewed, both after the
+                                        # save's clock: a depot recorded for 40 s
+                                        # and left in orbit, and a tug of another
+                                        # mission that docks with it 120 s later;
+                                        # no mark on the depot names that mission.
+                                        # `--filter InjectDepotDockedElsewhere`;
+                                        # the injector refuses a target save at
+                                        # another UT. No RP. Consumer:
+                                        # CI-16-depot-docked-by-another-mission.
+                                        "depot-docked-elsewhere",
                                         # ksc-missing-part-loop: TWO committed
                                         # single-recording trees by the Launch
                                         # Pad, 8 s long and looped every 10 s
