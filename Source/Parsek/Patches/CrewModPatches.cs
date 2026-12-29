@@ -8,10 +8,11 @@ namespace Parsek.Patches
 {
     /// <summary>
     /// The crew mods whose own methods Parsek knows, found by type name so there is no compile-time
-    /// reference (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES). They call
+    /// reference (todos CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, CREW-MODS-SKIP-THE-KERBAL-RULES). They call
     /// <c>Part.AddCrewmember</c> / <c>RemoveCrewmember</c> and the <c>ProtoCrewMember</c> setters
     /// themselves, so none of the stock controls Parsek guards is on their path. Shapes read from the
-    /// source of Crew Manifest 6.5.2 (docs/dev/mod-compatibility-notes.md, "Crew Manifest").
+    /// source of Crew Manifest 6.5.2, Ship Manifest 6.0.8.0 and TRP-Hire 0.6.11.1
+    /// (docs/dev/mod-compatibility-notes.md, "Crew Manifest" and "Ship Manifest").
     ///
     /// <para>A held or lost kerbal is refused at the mod's method, never at
     /// <c>Part.AddCrewmember</c>: by then he has left his seat and would be lost from the ship.</para>
@@ -68,7 +69,68 @@ namespace Parsek.Patches
         /// <summary>The roster editor's Apply.</summary>
         internal static readonly Method CrewManifestEdit = CrewManifestScopes[5];
 
-        internal static bool IsCrewManifestLoaded => AccessTools.TypeByName(Controller) != null;
+        internal const string ShipManifest = "Ship Manifest";
+        private const string ShipManifestPart = "ShipManifest.SMPart";
+        private const string ShipManifestVessel = "ShipManifest.SMVessel";
+        private const string ShipManifestTransfer = "ShipManifest.Process.TransferCrew";
+        internal const string ShipManifestEditorTypeName = "ShipManifest.Modules.ModKerbal";
+
+        /// <summary>Ship Manifest's methods that change the crew or the roster. Its transfer takes the
+        /// kerbal out in one frame and puts him in another part in a later one; only the second counts
+        /// as the move, so that its Add lets him in.</summary>
+        internal static readonly Method[] ShipManifestScopes =
+        {
+            new Method(ShipManifestPart, "FillCrew", false, typeof(Part)),
+            new Method(ShipManifestPart, "DumpCrew", false, typeof(Part)),
+            new Method(ShipManifestVessel, "FillCrew", false),
+            new Method(ShipManifestVessel, "EmptyCrew", false),
+            new Method(ShipManifestTransfer, "RemoveCrewMember", false, typeof(ProtoCrewMember), typeof(Part)),
+            new Method(ShipManifestTransfer, "CrewTransferStopAction", true),
+            new Method(ShipManifestTransfer, "CrewTransferAbort", true),
+            new Method(ShipManifestEditorTypeName, "SubmitChanges", false),
+        };
+
+        /// <summary>The roster's Add, which a transfer calls too: the kerbal is first.</summary>
+        internal static readonly Method ShipManifestAdd = new Method(ShipManifestTransfer, "AddCrewMember", false,
+            typeof(ProtoCrewMember), typeof(Part), typeof(InternalSeat));
+
+        /// <summary>The start of one kerbal's transfer: the kerbal, the source part, the target part.</summary>
+        internal static readonly Method ShipManifestMove = new Method(ShipManifestTransfer, "CrewTransferBegin", false,
+            typeof(ProtoCrewMember), typeof(Part), typeof(Part));
+
+        /// <summary>The start of a transfer of the selected kerbals: the kerbals, the source parts, the
+        /// target parts.</summary>
+        internal static readonly Method ShipManifestMoveMany = new Method(ShipManifestTransfer, "CrewTransfersBegin", false,
+            typeof(List<ProtoCrewMember>), typeof(List<Part>), typeof(List<Part>));
+
+        /// <summary>The roster editor's Apply.</summary>
+        internal static readonly Method ShipManifestEdit = ShipManifestScopes[7];
+
+        /// <summary>The roster's Hire.</summary>
+        internal static readonly Method ShipManifestHire =
+            new Method("ShipManifest.Windows.WindowRoster", "HireKerbal", false, typeof(ProtoCrewMember));
+
+        internal const string TrpHire = "TRP-Hire";
+        internal const string TrpHireTypeName = "Hire.CustomAstronautComplexUI";
+
+        /// <summary>TRP-Hire's Hire button: it takes the price and makes the kerbals.</summary>
+        internal static readonly Method[] TrpHireScopes = { new Method(TrpHireTypeName, "kHire", false) };
+
+        /// <summary>The mods <see cref="CrewModScopePatch"/> watches, by name.</summary>
+        internal static readonly KeyValuePair<string, Method[]>[] Mods =
+        {
+            new KeyValuePair<string, Method[]>(CrewManifest, CrewManifestScopes),
+            new KeyValuePair<string, Method[]>(ShipManifest, ShipManifestScopes),
+            new KeyValuePair<string, Method[]>(TrpHire, TrpHireScopes),
+        };
+
+        internal static bool IsCrewManifestLoaded => IsLoaded(CrewManifestAdd);
+
+        internal static bool IsShipManifestLoaded => IsLoaded(ShipManifestAdd);
+
+        internal static bool IsTrpHireLoaded => IsLoaded(TrpHireScopes[0]);
+
+        private static bool IsLoaded(Method method) => AccessTools.TypeByName(method.TypeName) != null;
 
         /// <summary>The mod's methods that <paramref name="methods"/> names;
         /// <paramref name="missing"/> gets the names it does not have.</summary>
@@ -86,12 +148,12 @@ namespace Parsek.Patches
         }
 
         /// <summary><see cref="Resolve"/> on the loaded mod, with one line for what it lacks.</summary>
-        internal static List<MethodBase> ResolveLoaded(string consequence, params Method[] methods)
+        internal static List<MethodBase> ResolveLoaded(string mod, string consequence, params Method[] methods)
         {
             var missing = new List<string>();
             List<MethodBase> found = Resolve(methods, AccessTools.TypeByName, missing);
             if (missing.Count > 0)
-                ParsekLog.Warn(Tag, CrewManifest + " has another shape than the version read, not found: "
+                ParsekLog.Warn(Tag, mod + " has another shape than the version read, not found: "
                     + string.Join(", ", missing.ToArray()) + " - " + consequence);
             return found;
         }
@@ -157,56 +219,71 @@ namespace Parsek.Patches
             return false;
         }
 
-        /// <summary>Pure: the line the mod shows above the sliders when Apply is refused, or null
+        /// <summary>Pure: the line the mod shows in its editor when Apply is refused, or null
         /// when it may go ahead: a new kerbal, one the timeline does not name, or an edit that keeps
-        /// both his name and his type.</summary>
+        /// both his name and his <paramref name="roleWord"/> (type or profession).</summary>
         internal static string DescribeEditRefusal(string name, string newName,
-            ProtoCrewMember.KerbalType type, ProtoCrewMember.KerbalType newType, bool isNew, Func<string, bool> onTimeline)
+            string role, string newRole, string roleWord, bool isNew, Func<string, bool> onTimeline)
         {
-            if (isNew || (string.Equals(name, newName, StringComparison.Ordinal) && type == newType)) return null;
+            if (isNew || (string.Equals(name, newName, StringComparison.Ordinal)
+                && string.Equals(role, newRole, StringComparison.Ordinal))) return null;
             return onTimeline(name)
-                ? "Your timeline needs " + name + ": the name and type can't change."
+                ? "Your timeline needs " + name + ": the name and " + roleWord + " can't change."
                 : null;
         }
     }
 
     /// <summary>
-    /// Opens a <see cref="ModCrewScope"/> around each of the mod's methods that change the crew or the
+    /// Opens a <see cref="ModCrewScope"/> around each of the mods' methods that change the crew or the
     /// roster. When the outermost ends, the kerbals the mod made are filed and the recorded ship's crew
     /// is looked at on the next frame (<see cref="CrewTakenOutTracker"/>): the mod tells stock nothing.
     /// </summary>
     [HarmonyPatch]
+    [PatchWhenAGameIsUp] // for Ship Manifest, see ShipManifestRules
     internal static class CrewModScopePatch
     {
-        private static readonly HashSet<MethodBase> Moves = new HashSet<MethodBase>();
+        // Each patched method: the mod's name, and whether it moves a kerbal.
+        private static readonly Dictionary<MethodBase, KeyValuePair<string, bool>> Known =
+            new Dictionary<MethodBase, KeyValuePair<string, bool>>();
 
-        static bool Prepare() => CrewModCompat.IsCrewManifestLoaded;
+        static bool Prepare() => CrewModCompat.IsCrewManifestLoaded || CrewModCompat.IsShipManifestLoaded
+            || CrewModCompat.IsTrpHireLoaded;
 
         static IEnumerable<MethodBase> TargetMethods()
         {
-            List<MethodBase> found = CrewModCompat.ResolveLoaded(
-                "kerbals it makes may be missing after a rewind, and Fill Vessel may seat a held one",
-                CrewModCompat.CrewManifestScopes);
-            foreach (MethodBase method in CrewModCompat.Resolve(
-                new[] { CrewModCompat.CrewManifestMove }, AccessTools.TypeByName, new List<string>()))
-                Moves.Add(method);
-            ParsekLog.Info(CrewModCompat.Tag, CrewModCompat.CrewManifest + " found: crew scope on "
-                + found.Count + " of " + CrewModCompat.CrewManifestScopes.Length + " method(s)");
-            return found;
+            Known.Clear();
+            foreach (KeyValuePair<string, CrewModCompat.Method[]> mod in CrewModCompat.Mods)
+            {
+                if (AccessTools.TypeByName(mod.Value[0].TypeName) == null) continue;
+                List<MethodBase> found = CrewModCompat.ResolveLoaded(mod.Key,
+                    "kerbals it makes may be missing after a rewind, and it may seat a held one", mod.Value);
+                foreach (CrewModCompat.Method method in mod.Value)
+                {
+                    MethodInfo info = method.Resolve(AccessTools.TypeByName(method.TypeName));
+                    if (info != null) Known[info] = new KeyValuePair<string, bool>(mod.Key, method.Moves);
+                }
+                ParsekLog.Info(CrewModCompat.Tag, mod.Key + " found: crew scope on "
+                    + found.Count + " of " + mod.Value.Length + " method(s)");
+            }
+            return Known.Keys;
         }
+
+        private static bool Moves(MethodBase method) =>
+            Known.TryGetValue(method, out KeyValuePair<string, bool> known) && known.Value;
 
         static void Prefix(MethodBase __originalMethod, out bool __state)
         {
             __state = false;
             if (ParsekGameModeGate.CheckInert("CrewModScopePatch.Prefix")) return; // S9 game-mode gate
-            ModCrewScope.Open(CrewModCompat.CrewManifest, Moves.Contains(__originalMethod));
+            if (!Known.TryGetValue(__originalMethod, out KeyValuePair<string, bool> known)) return;
+            ModCrewScope.Open(known.Key, known.Value);
             __state = true;
         }
 
         static void Finalizer(MethodBase __originalMethod, bool __state)
         {
             if (!__state) return;
-            List<ProtoCrewMember> made = ModCrewScope.Close(Moves.Contains(__originalMethod), out string mod);
+            List<ProtoCrewMember> made = ModCrewScope.Close(Moves(__originalMethod), out string mod);
             if (made == null) return;
             try
             {
@@ -235,7 +312,7 @@ namespace Parsek.Patches
     {
         static bool Prepare() => CrewModCompat.IsCrewManifestLoaded;
 
-        static IEnumerable<MethodBase> TargetMethods() => CrewModCompat.ResolveLoaded(
+        static IEnumerable<MethodBase> TargetMethods() => CrewModCompat.ResolveLoaded(CrewModCompat.CrewManifest,
             "its Add seats a held kerbal", CrewModCompat.CrewManifestAdd);
 
         [HarmonyPriority(Priority.First)]
@@ -255,7 +332,7 @@ namespace Parsek.Patches
     {
         static bool Prepare() => CrewModCompat.IsCrewManifestLoaded;
 
-        static IEnumerable<MethodBase> TargetMethods() => CrewModCompat.ResolveLoaded(
+        static IEnumerable<MethodBase> TargetMethods() => CrewModCompat.ResolveLoaded(CrewModCompat.CrewManifest,
             "its Transfer moves a held kerbal", CrewModCompat.CrewManifestMove);
 
         [HarmonyPriority(Priority.First)]
@@ -276,7 +353,7 @@ namespace Parsek.Patches
     internal static class CrewModEditPatch
     {
         private static readonly Type Editor = AccessTools.TypeByName(CrewModCompat.EditorTypeName);
-        private static readonly EditorFields Fields = new EditorFields(Editor);
+        private static readonly EditorFields Fields = new EditorFields(Editor, "Type", "type");
 
         /// <summary>Where the mod's editor keeps what the player typed.</summary>
         internal sealed class EditorFields
@@ -284,27 +361,42 @@ namespace Parsek.Patches
             private readonly PropertyInfo kerbal;
             private readonly PropertyInfo isNew;
             private readonly FieldInfo name;
-            private readonly FieldInfo type;
+            private readonly FieldInfo role;
+            private readonly string roleWord;
 
-            internal EditorFields(Type editor)
+            /// <param name="roleField">The field with what he is: his type, or his profession.</param>
+            /// <param name="roleWord">What the player reads for it.</param>
+            internal EditorFields(Type editor, string roleField, string roleWord)
             {
+                this.roleWord = roleWord;
                 if (editor == null) return;
                 kerbal = AccessTools.DeclaredProperty(editor, "Kerbal");
                 isNew = AccessTools.DeclaredProperty(editor, "IsNew");
                 name = AccessTools.DeclaredField(editor, "Name");
-                type = AccessTools.DeclaredField(editor, "Type");
+                role = AccessTools.DeclaredField(editor, roleField);
             }
 
             internal bool CanRead => kerbal?.PropertyType == typeof(ProtoCrewMember)
                 && isNew?.PropertyType == typeof(bool) && name?.FieldType == typeof(string)
-                && type?.FieldType == typeof(ProtoCrewMember.KerbalType);
+                && (role?.FieldType == typeof(ProtoCrewMember.KerbalType) || role?.FieldType == typeof(string));
+
+            /// <summary>Pure over the editor: the new kerbal it added to the roster under another name
+            /// than the one typed, and that name in <paramref name="typed"/>; null when there is none.</summary>
+            internal ProtoCrewMember AddedUnderAnotherName(object editor, out string typed)
+            {
+                typed = (string)name.GetValue(editor);
+                var added = (ProtoCrewMember)kerbal.GetValue(editor, null);
+                return added != null && (bool)isNew.GetValue(editor, null) && !string.IsNullOrWhiteSpace(typed)
+                    && !string.Equals(added.name, typed, StringComparison.Ordinal) ? added : null;
+            }
 
             internal string DescribeRefusal(object editor, Func<string, bool> onTimeline)
             {
                 var edited = (ProtoCrewMember)kerbal.GetValue(editor, null);
                 if (edited == null) return null;
-                return CrewModCompat.DescribeEditRefusal(edited.name, (string)name.GetValue(editor), edited.type,
-                    (ProtoCrewMember.KerbalType)type.GetValue(editor), (bool)isNew.GetValue(editor, null), onTimeline);
+                string now = role.FieldType == typeof(string) ? edited.trait : edited.type.ToString();
+                return CrewModCompat.DescribeEditRefusal(edited.name, (string)name.GetValue(editor), now,
+                    role.GetValue(editor)?.ToString(), roleWord, (bool)isNew.GetValue(editor, null), onTimeline);
             }
         }
 
@@ -318,7 +410,7 @@ namespace Parsek.Patches
             return false;
         }
 
-        static IEnumerable<MethodBase> TargetMethods() => CrewModCompat.ResolveLoaded(
+        static IEnumerable<MethodBase> TargetMethods() => CrewModCompat.ResolveLoaded(CrewModCompat.CrewManifest,
             "a held kerbal can be renamed", CrewModCompat.CrewManifestEdit);
 
         [HarmonyPriority(Priority.First)]
