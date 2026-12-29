@@ -135,7 +135,7 @@ A flight replays while the game clock is inside its own dates. Right after you f
 
 ### Crew Management
 
-When a flight joins your timeline, its crew (e.g. Jeb) are reserved for it. While a reserved kerbal is away (his ship is still out, or after a rewind his flight still lies ahead), a free stand-in with the same trait fills his place, so your available crew stays the same size. This happens without a rewind too: leave Jeb on a station and a stand-in appears. A kerbal who died gets none. When the recording ends and the vessel appears, the kerbals who flew it are aboard, whether you are in a flight, in the Tracking Station or at the Space Center at that moment. A stand-in who flew a mission himself comes back in that ship, not the kerbal he stood in for. The crew stay reserved, and their stand-ins stay on your crew list, until you recover the vessel (see Kerbals Window).
+When a flight joins your timeline, its crew (e.g. Jeb) are reserved for it. Rewind to a time when he is at the Space Center but booked for a later saved flight, and a free rookie with the same trait stands in for him, so you have as many kerbals at home as on that day the first time. The stand-in stays until the kerbal is real again: aboard his ship at the end of his saved flights, or home with nothing booked. Nobody stands in for a kerbal who is away: leave Jeb on a station and you hire, as in the stock game. When the recording ends and the vessel appears, the kerbals who flew it are aboard, whether you are in a flight, in the Tracking Station or at the Space Center at that moment. A stand-in who flew a mission himself comes back in that ship, not the kerbal he stood in for. The crew stay reserved until you recover the vessel (see Kerbals Window).
 
 ### Timeline Window
 
@@ -393,7 +393,7 @@ Click the "Kerbals" button in the main Parsek window to open the Kerbals window.
   - **One row per mission**, not one per recorded flight segment: a mission flown across several segments (a launch, a docking, a landing) is one row. Rows carry the mission's launch **Date** (calendar time, the same form the Timeline uses), the **Mission** name (followed by `(flown by <kerbal>)` when a stand-in flew that seat instead of its owner), and its final **Outcome** (`Recovered`, `Lost`, `Still aboard`, or `Outcome unknown` when the mission has no recorded ending). Hovering the Outcome cell lists every segment and how each one ended; hovering the Mission cell names the underlying recording.
   - **Click any row to scroll the Timeline window to that flight's start.** It opens the Timeline if it is closed, and clears a filter or time range that hides the flight.
 
-When Parsek takes a reserved kerbal out of a craft you launched and seats his stand-in, a short on-screen message says so. A kerbal who is reserved, stands in for another or is aboard a ship cannot be dismissed: the button is greyed with the reason.
+When Parsek takes a reserved kerbal out of a craft you launched and seats his stand-in, a short on-screen message says so. When nobody stands in for him, the next free kerbal gets the seat in the editor, a pilot first. A kerbal who is reserved, stands in for another or is aboard a ship cannot be dismissed: the button is greyed with the reason.
 
 A kerbal who has flown can be dismissed once he is home and no saved flight still ahead needs him. That frees his place in the Astronaut Complex. The dismissal stays on your timeline on its date: rewind to before it and he is on your crew again until then. If a re-fly of one of his flights keeps him out past the date, he leaves when he is home.
 
@@ -401,9 +401,11 @@ The Timeline (the `Lost:` rows and the crew in a launch's hover) and this window
 
 A recorded flight holds the kerbal who flew it. A stand-in's mission holds the stand-in, not the kerbal he covers: once that kerbal is home he can fly, also while the stand-in is still out. (A flight recorded by an older version that did not note who sat in the seat still holds the original kerbal.)
 
-Nobody stands in for a kerbal who is not on your crew yet. When you rewind to before you hired him, he gets a stand-in (if a recorded flight needs one) from the hire date on.
+Nobody stands in for a kerbal who is not on your crew yet. When you rewind to before you hired him, he gets a stand-in (if he is booked for a saved flight) from the hire date on.
 
-When the original kerbal is back, a stand-in who never flew leaves. One who flew a recorded mission stays in the Astronaut Complex as `Retired`: he cannot fly, takes no crew place, and does not make the next hire dearer. Dismiss him there whenever you like. He leaves for good: he does not join the applicants, so you cannot hire him back. The dismissal stays on your timeline: rewind to before it and he is back until that date.
+A stand-in you leave on a station, or who dies, is not replaced: hire. A kerbal who dies on a saved flight has a stand-in too when you rewind to before it, until that flight is over. Stand-ins your career already had before this rule stay until their kerbal is home.
+
+When the original kerbal is real again, a stand-in who never flew leaves. One who flew a recorded mission stays in the Astronaut Complex as `Retired`: he cannot fly, takes no crew place, and does not make the next hire dearer. Dismiss him there whenever you like. He leaves for good: he does not join the applicants, so you cannot hire him back. The dismissal stays on your timeline: rewind to before it and he is back until that date.
 
 In the Astronaut Complex and the VAB/SPH crew dialog, a reserved kerbal's row and tooltip use the same words as this window.
 
