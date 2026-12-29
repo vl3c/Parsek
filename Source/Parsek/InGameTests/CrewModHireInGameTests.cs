@@ -284,7 +284,8 @@ namespace Parsek.InGameTests
                 InGameAssert.AreEqual(2, made.Count, "the mod did not make two kerbals");
                 double after = Funding.Instance.Funds;
                 InGameAssert.IsTrue(Math.Abs(before - after - price) < 1.0, "the mod took another price");
-                yield return new WaitForSeconds(SettleSeconds);
+                // The mod opens the Astronaut Complex again, and stock pauses the game while it is open.
+                yield return new WaitForSecondsRealtime(SettleSeconds);
                 foreach (ProtoCrewMember kerbal in made)
                 {
                     GameAction row = HireRow(kerbal.name);
@@ -304,7 +305,7 @@ namespace Parsek.InGameTests
                 SpendSavings();
                 CommittedActionDialog.TestHookForTesting = savedDialog;
                 UnityEngine.Object.Destroy(host);
-                // The mod's hire says the Astronaut Complex was opened again.
+                // Closes the Astronaut Complex, which ends the pause.
                 GameEvents.onGUIAstronautComplexDespawn.Fire();
             }
         }
