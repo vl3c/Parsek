@@ -48,7 +48,7 @@ namespace Parsek
             stageText = text + "|" + does;
             bool hasChosen = session.Sync.OwnChoice.HasValue;
             // Names stand as they were typed.
-            DialogGUILabel said = WhiteLabel(text), about = WhiteLabel(does);
+            DialogGUILabel said = WhiteLabel(RaceText.ForDialog(text)), about = WhiteLabel(RaceText.ForDialog(does));
             typedText.Add(said);
             typedText.Add(about);
             return new List<DialogGUIBase>

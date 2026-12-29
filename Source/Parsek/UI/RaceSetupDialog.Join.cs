@@ -30,7 +30,7 @@ namespace Parsek
 
         private List<DialogGUIBase> JoinSeatPage()
         {
-            DialogGUILabel name = WhiteLabel(join.GameName);
+            DialogGUILabel name = WhiteLabel(RaceText.ForDialog(join.GameName));
             typedText.Add(name);
             var parts = new List<DialogGUIBase>
             {
@@ -64,7 +64,7 @@ namespace Parsek
 
         private DialogGUIBase NameButton(PlayerManifest player)
         {
-            var button = new DialogGUIButton(RaceText.TypedName(player.DisplayName), () =>
+            var button = new DialogGUIButton(RaceText.ForDialog(RaceText.TypedName(player.DisplayName)), () =>
             {
                 ReadFields();
                 AskStartOver(player.PlayerId);

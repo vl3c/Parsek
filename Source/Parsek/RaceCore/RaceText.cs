@@ -72,7 +72,7 @@ namespace Parsek
 
         /// <summary>
         /// A player's name with the <c>&lt;</c>, <c>&gt;</c> and backslash he typed: only for a label that
-        /// reads no rich text (<c>richText = false</c>) and is not passed through KSP's <c>Localizer</c>.
+        /// reads no rich text (<c>richText = false</c>). A label of one of KSP's dialogs takes it through <see cref="ForDialog"/>.
         /// </summary>
         internal static string TypedName(string text)
         {
@@ -83,6 +83,19 @@ namespace Parsek
         internal static string TypedGameName(string text)
         {
             return Clean(text, MaxGameNameLength, 1, true);
+        }
+
+        /// <summary>
+        /// A typed text for a label or a button of one of KSP's dialogs. Those pass every text through <c>Localizer.Format</c>, which
+        /// makes a line break or a tab of a backslash with an n or a t after it (a folder named "new"), and puts stock's words in place
+        /// of a text that is one of its tags (decompiled KSP 1.12.5, <c>TMP_Text.StringToCharArray</c>). A character without a width,
+        /// which every font there has, keeps the text as it was typed.
+        /// </summary>
+        internal static string ForDialog(string text)
+        {
+            const string noWidth = "\u200B";
+            text = (text ?? "").Replace("\\", "\\" + noWidth);
+            return text.StartsWith("#", StringComparison.Ordinal) ? noWidth + text : text;
         }
 
         private static string PlayerName(string text, bool typed)
