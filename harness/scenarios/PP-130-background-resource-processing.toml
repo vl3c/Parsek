@@ -13,8 +13,9 @@ tier = "operator"
 #   * PUT BACK THROUGH A JUMP: TimeJump past the recording's end. The rover comes with the Ore of
 #     its end snapshot; the 3670 s jumped over are taken out of the mod's clock.
 #   * A JUMP OVER THE UNLOADED ROVER: 100000 s more. A jump is working time for a ship that is there
-#     (owner ruling 2026-12-29), so the mod works it off on its next steps: the drills make about
-#     0.00085 Ore a second (MINE-9's flight), about 85 here, in tanks that hold 150.
+#     (owner ruling 2026-12-29), and Parsek has the mod work it off at the jump, so the read right
+#     after it finds the Ore: the drills make about 0.00085 a second (MINE-9's flight), about 85
+#     here, in tanks that hold 150.
 #   * A SUPPLY ROUTE'S EYES AND HANDS: the in-game cell reads and takes the rover's Ore through the
 #     route's own probe and writer while the drills go on.
 #   * TIME THAT REALLY PASSED: a Space Center warp long enough to fill the tanks (150 Ore needs
@@ -67,8 +68,6 @@ steps = [
   { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore", expectSnapshot = "true", tolerance = "0.05" }, label = "rp", expect = "OK" },
   # A JUMP OVER THE UNLOADED ROVER.
   { cmd = "TimeJump",            args = { ut = "105500" },                                expect = "OK", budget = 120 },
-  # The mod works overdue changes off on its fixed updates.
-  { cmd = "WarpToUT",            args = { ut = "105510", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "pp130-jumped" },                       expect = "OK" },
   { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore" }, label = "rj", expect = "OK" },
   # A SUPPLY ROUTE'S EYES AND HANDS.
@@ -107,7 +106,7 @@ required = [
   "(?s)MISSIONMARK label=pp130-put-back-(?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*snapshotMatch=true",
   "(?s)MISSIONMARK label=pp130-put-back-true-(?:(?!readvesselresources total).)*?readvesselresources total vessels=1 Ore=(?:0\\.[1-9]|[1-9])",
   # The jump over the unloaded rover: the Ore of 100000 s in its tanks, before any real warp.
-  "Converter jump policy \\([^)]*\\): pre=55[0-9][0-9]\\.[0-9] post=1055[0-9][0-9]\\.[0-9] working time for every ship here, ",
+  "Converter jump policy \\([^)]*\\): pre=55[0-9][0-9]\\.[0-9] post=1055[0-9][0-9]\\.[0-9] working time for every ship here, [^\\r\\n]* backgroundShips=[1-9]",
   "(?s)MISSIONMARK label=pp130-jumped (?:(?!readvesselresources total).)*?readvesselresources total vessels=1 Ore=(?:[6-9][0-9]|1[0-4][0-9])\\.",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=BackgroundResources scene=FLIGHT",
   "\\[TestRunner\\] Background miner: pid=[0-9]+ first=",

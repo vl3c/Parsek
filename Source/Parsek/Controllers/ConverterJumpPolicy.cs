@@ -21,7 +21,7 @@ namespace Parsek
     /// gap is closed (decompiled <c>BaseConverter.GetDeltaTime</c>), a loaded one on its next fixed
     /// updates and an unloaded one when it loads. The same holds for Wild Blue's part clocks and for
     /// Background Resource Processing, which works through the changes of its rates that are overdue.
-    /// Two mods need help, see <see cref="Apply"/>.</para>
+    /// Three mods need help, see <see cref="Apply"/>.</para>
     ///
     /// <para><b>Put back.</b> Every jumped span since the last load is remembered, and the spawn
     /// removes from each clock of the snapshot the part of those spans that lies after it and after
@@ -161,6 +161,19 @@ namespace Parsek
             return labs;
         }
 
+        /// <summary>Background Resource Processing: the jump's production goes into the tanks of the
+        /// unloaded ships before a route or a load comes to them (<see cref="BackgroundResourceBridge"/>).
+        /// Returns how many ships had something to work up.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int SettleUnloadedShips()
+        {
+            int ships = 0;
+            List<Vessel> unloaded = FlightGlobals.VesselsUnloaded;
+            for (int i = 0; unloaded != null && i < unloaded.Count; i++)
+                if (BackgroundResourceBridge.Settle(unloaded[i], "time jump")) ships++;
+            return ships;
+        }
+
         private static readonly Dictionary<string, bool> converterModuleNameCache =
             new Dictionary<string, bool>(StringComparer.Ordinal);
 
@@ -181,7 +194,8 @@ namespace Parsek
         /// <summary>
         /// Runtime: called by every jump entry point right after the clock moves. Moves no clock of a
         /// ship that is there (class summary); remembers the span for the ships put back later, and
-        /// passes the jump on to the two mods that would not notice it or would share it out wrongly.
+        /// passes the jump on to the mods that would not notice it, would share it out wrongly, or are
+        /// not done with it when the next route or load comes to a ship.
         /// </summary>
         internal static void Apply(double preJumpUT, double postJumpUT, string jumpKind)
         {
@@ -189,11 +203,12 @@ namespace Parsek
             int labs = OweJumpToLoadedLabs(postJumpUT - preJumpUT);
             int modScenarios = ScenarioRunner.Instance != null
                 ? RunModScenarios(ScenarioRunner.GetLoadedModules()) : 0;
+            int backgroundShips = BackgroundResourceBridge.Available ? SettleUnloadedShips() : 0;
             ParsekLog.Info(Tag,
                 string.Format(ic,
                     "Converter jump policy ({0}): pre={1:F1} post={2:F1} working time for every ship here, " +
-                    "loadedModLabs={3} modScenarios={4} spans={5}",
-                    jumpKind ?? "?", preJumpUT, postJumpUT, labs, modScenarios, jumpedSpans.Count));
+                    "loadedModLabs={3} modScenarios={4} spans={5} backgroundShips={6}",
+                    jumpKind ?? "?", preJumpUT, postJumpUT, labs, modScenarios, jumpedSpans.Count, backgroundShips));
         }
 
         internal const int MaxJumpedSpans = 64;
