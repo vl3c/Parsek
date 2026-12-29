@@ -2914,19 +2914,19 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## PAINTED-ENGINE-CORE-GLOW-SLOW: the core inside the painted Ant and Spider nozzles heats up on the replay, on the ship it glows at once [FILED 2026-12-29 from PP-143, OPEN, fix written, needs a flight; mods, ghosts, low]
+## PAINTED-ENGINE-CORE-GLOW-SLOW: the core inside the painted Ant and Spider nozzles heats up on the replay, on the ship it glows at once [FILED 2026-12-29 from PP-143, FIXED the same day, waits for a flight of PP-143; mods, ghosts, low]
 
 - Seen: ReStock Recolour's paint on `microengine.v2` and `radialenginemini.v2`, full throttle, looking into the nozzle. The core glows fully at once on the ship; on the replay it follows the 40 s heat ramp of the nozzle. No other engine of the pack.
 - Why: ReStock's heat glow leaves the mesh `EngineCore` out, its throttle glow includes it. The paint puts a shader with a heat colour on that mesh, and the throttle glow writes the whole shared property block, heat colour included, so the core shows the heat the block holds at that moment. KSPCommunityFixes stops the throttle glow's own writes after its ramp, so the block already holds full heat at the last one. The replay gives the core the ramp.
-- Fix: a glow carried by another glow's writes shows what the block holds at those writes. Then fly PP-143 and pin its read list again.
+- Fix: a glow carried by another glow's writes shows what the block holds at those writes (`throttleGlowCarriers`, `NozzleGlowInfo.carriers`; tests `GhostNozzleGlowTests.Carried_*`). After PP-143 is flown pin its read list again.
 
 ---
 
-## PAINTED-BOAR-SHROUD-DARKER: the ring under a painted Boar is a little darker on the replay than on the ship [FILED 2026-12-29 from PP-143, OPEN; mods, ghosts, low]
+## PAINTED-BOAR-SHROUD-DARKER: the ring under a painted Boar is a little darker on the replay than on the ship [FILED 2026-12-29 from PP-143, FIXED the same day, waits for a flight of PP-143; mods, ghosts, low]
 
 - Seen: `restock-engine-boar` with a part below it, in ReStock Recolour's paint (20 to 25 of 255 darker on the ring). Without a part below it there is no difference to see.
 - Why: a slip in the pack. The set for the plain look of that ring is named `Restock_Boar0_Default` a second time and `Restock_Boar1_Default` does not exist, so the mod stops with an error on it. On the ship the stock variant switch then puts the model's own materials back; the replay keeps the material the painted prefab came with (`KSP/Emissive/Bumped Specular` instead of `KSP/Bumped Specular`).
-- Fix: after the paint, give the meshes the paint did not touch the materials of the chosen stock variant, as `ModulePartVariants` does. Then fly PP-143 and pin its read list again.
+- Fix: after the paint, the meshes it did not touch take the materials of the chosen stock variant, as `ModulePartVariants` does (`GhostPaintCopy.WearVariantMaterials`). After PP-143 is flown pin its read list again.
 
 ---
 
