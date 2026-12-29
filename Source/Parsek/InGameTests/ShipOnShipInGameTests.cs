@@ -62,8 +62,21 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(deck != null && deck.Landed, "the deck should stand on the ground");
 
                 // ----- The flight ends on the deck -----
-                SetDownOn(cargo, deck);
+                // Stock ties a ship that has stood still for 1.5 s to its place with a joint to the
+                // world (Vessel.AddRBAnchor), which would pull it back from the deck.
+                bool anchored = cargo.IsAnchored;
+                cargo.ResetRBAnchor();
+                yield return null;
+                float drop = SetDownOn(cargo, deck);
                 yield return new WaitForSeconds(SettleSeconds);
+                ParsekLog.Info("TestRunner", cargo == null
+                    ? string.Format(IC, "ShipOnShip set down: cargoParts={0} wasAnchored={1} drop={2:F3}m, the ship is gone",
+                        cargoParts.Length, anchored, drop)
+                    : string.Format(IC,
+                        "ShipOnShip set down: cargoParts={0} wasAnchored={1} drop={2:F3}m parts={3} situation={4} fromDeck={5:F2}m aboveDeck={6:F2}m",
+                        cargoParts.Length, anchored, drop, cargo.parts.Count, cargo.situation,
+                        SpawnCollisionDetector.SurfaceDistance(deck.latitude, deck.longitude, cargo.latitude, cargo.longitude, body.Radius),
+                        cargo.altitude - deck.altitude));
                 InGameAssert.IsTrue(cargo != null && cargo.parts.Count == cargoParts.Length && cargo.LandedOrSplashed,
                     "the small ship should stand whole on the deck");
                 double ut = Planetarium.GetUniversalTime();
@@ -232,24 +245,34 @@ namespace Parsek.InGameTests
             return node;
         }
 
-        private static void SetDownOn(Vessel cargo, Vessel deck)
+        // Returns the height the ship is let go at.
+        private static float SetDownOn(Vessel cargo, Vessel deck)
         {
             Vector3 up = ((Vector3)FlightGlobals.getUpAxis(deck.mainBody, deck.GetWorldPos3D())).normalized;
             InGameAssert.IsTrue(Physics.Raycast(deck.transform.position + 20f * up, -up, out RaycastHit hit, 40f,
                     LayerUtil.DefaultEquivalent, QueryTriggerInteraction.Ignore)
                 && FlightGlobals.GetPartUpwardsCached(hit.collider.gameObject)?.vessel == deck,
                 "nothing may stand between the sky and the deck");
-            // The boxes reach a little below the ship, so it drops by some centimetres.
-            float below = 0f;
+            const float drop = 0.02f;
+            float below = float.NegativeInfinity;
             foreach (Part part in cargo.parts)
                 foreach (Collider c in part.GetComponentsInChildren<Collider>())
                 {
                     if (!c.enabled || c.isTrigger) continue;
-                    Vector3 e = c.bounds.extents;
-                    float reach = Mathf.Abs(up.x) * e.x + Mathf.Abs(up.y) * e.y + Mathf.Abs(up.z) * e.z;
-                    below = Mathf.Max(below, reach - Vector3.Dot(c.bounds.center - cargo.transform.position, up));
+                    Vector3 lowest;
+                    if (c is MeshCollider mesh && !mesh.convex)
+                    {
+                        // Its box, which reaches a little below it: ClosestPoint takes convex ones only.
+                        Vector3 e = c.bounds.extents;
+                        lowest = c.bounds.center
+                            - (Mathf.Abs(up.x) * e.x + Mathf.Abs(up.y) * e.y + Mathf.Abs(up.z) * e.z) * up;
+                    }
+                    else
+                        lowest = c.ClosestPoint(c.bounds.center - 50f * up);
+                    below = Mathf.Max(below, Vector3.Dot(cargo.transform.position - lowest, up));
                 }
-            cargo.SetPosition(hit.point + (below + 0.05f) * up);
+            InGameAssert.IsTrue(!float.IsInfinity(below), "the small ship should have a collider");
+            cargo.SetPosition(hit.point + (below + drop) * up);
             foreach (Part part in cargo.parts)
             {
                 if (part.rb == null) continue;
@@ -257,6 +280,7 @@ namespace Parsek.InGameTests
                 part.rb.angularVelocity = Vector3.zero;
             }
             Physics.SyncTransforms();
+            return drop;
         }
 
         private static void Remove(Vessel ship)

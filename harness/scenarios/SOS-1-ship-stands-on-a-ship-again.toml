@@ -18,7 +18,12 @@ id = "SOS-1-ship-stands-on-a-ship-again"
 #   4. `VesselSpawner.SpawnOrRecoverIfTooClose` puts the probe back. After 10 s of physics it must
 #      stand whole within 0.3 m of the recorded place, and the tank within 0.3 m of its own.
 #
-# NEVER FLOWN (authored 2026-12-29). READINGS to take on the first flight:
+# FIRST FLIGHT 2026-12-29_1119 on 321e68d33: FAIL through the test's own setup, before any of the
+# steps above. Stock ties a ship that has stood still for 1.5 s to its place with a joint
+# (`Vessel.AddRBAnchor`); the test moved the probe onto the tank without undoing it, so it was
+# thrown off. The test undoes it now. NOT FLOWN SINCE. READINGS to take:
+#   ShipOnShip set down: cargoParts=<1|2> wasAnchored=<bool> .. fromDeck=<m> aboveDeck=<m>
+#     (wasAnchored=True is the joint that was in the way)
 #   ShipOnShip noted: cargoParts=<1|2> notes=1 [guid=.. touching=True ..] aboveDeck=<m> terrainHeightAtEnd=<m> deckGround=<m>
 #     (the last two are the same ground: the stored height is not the tank's top)
 #   ShipOnShip placed: cargoParts=<1|2> awayFromRecorded=<m> .. deckMoved=<m> .. packedAsked=<bool> packedTouches=<bool>

@@ -39,7 +39,7 @@ The lane was green all the same: the part verdicts of a mod lane do not gate. PP
 
 PP-122's first flight was INVALID through the check, not the replay (`design-part-ghost-parity.md` D.13). A caught ship standing on the arms after a rewind is the next entry.
 
-## SHIP-STANDING-ON-A-SHIP-MOVED-OFF: after a rewind, a ship that stood on another ship is put on the ground beside it, or is missing until the next scene [FOUND 2026-12-28 by reading the code, for a Starship caught by its launch tower, not seen in the game; vessel spawn, stock ships too, medium; rule given 2026-12-28; BUILT 2026-12-29, lane SOS-1 not flown yet]
+## SHIP-STANDING-ON-A-SHIP-MOVED-OFF: after a rewind, a ship that stood on another ship is put on the ground beside it, or is missing until the next scene [FOUND 2026-12-28 by reading the code, for a Starship caught by its launch tower, not seen in the game; vessel spawn, stock ships too, medium; rule given 2026-12-28; BUILT 2026-12-29, lane SOS-1 failed once through its setup, to be flown again]
 
 - Case: a tower stands somewhere from an earlier flight. A later flight sets a ship down on its arms and is saved. The player rewinds to before it. At the end of the replay the ship becomes real again, and the tower is in its place. The same goes for a plane on a carrier's deck or a rover on a base. Stock calls such a ship Landed (`Part.LandedCollisionChecks`: it takes the Landed state of the ship it touches), or Splashed when the other ship floats; on wheels or legs it is Landed there too (`ModuleWheelBase`).
 - Tower loaded (the player is near): the tower counts as an obstacle (`VesselSpawner.CheckSpawnCollisions`). The ship's last recording starts at the touchdown, so it has no clear earlier spot and the spawn is given up (design 13.7, "Fallback"). The mark is not saved, and the next scene load tries again.
@@ -58,7 +58,8 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - As before, on purpose: recordings without the note; a ship that is not loaded when its recording ends; a walkback; a tower whose arms stand differently after the rewind than when the ship was set down (it counts as moved); a mod's moving part whose module saves no state (it cannot be compared).
 - Seen in the code, not built: a Landed ship (on wheels) that is moved aside from a floating ship follows the height of the sea floor (`ReFloorNudgedSurfaceSpawnAltitude`), so it can be put on the sea floor.
 - By reading, not built: a ship that stood on a floating ship of its OWN flight, both ending at the same moment. The upper one can be put back first; the lower one is not there yet, so the upper goes to sea level, and the lower one, exempt as a ship of the same flight, is put round it. The same before this change.
-- Left: fly SOS-1 (with SB-1, SB-2 and TSS-3), then the owner's own case once, a Starship on its tower's arms.
+- SB-1, SB-2 and TSS-3 are green on it (2026-12-29). SOS-1's first flight did not reach the feature: stock's ground joint (`Vessel.AddRBAnchor`) pulled the test's probe off the deck.
+- Left: fly SOS-1 again, then the owner's own case once, a Starship on its tower's arms.
 
 ---
 
