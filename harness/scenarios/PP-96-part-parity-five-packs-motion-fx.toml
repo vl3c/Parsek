@@ -1,0 +1,105 @@
+schema = 1
+id = "PP-96-part-parity-five-packs-motion-fx"
+tier = "operator"
+# PART GHOST PARITY OF HEAT CONTROL, KARE, NRAP, KERBONOV AND LITHOBRAKE, MOTION AND EFFECTS
+# IN ORBIT (todo HEAT-CONTROL-AND-FOUR-PACKS). Every transforming part pressed for real and
+# photographed through its motion beside its Parsek ghost in LKO on the modded-sterling
+# install (harness/provision/profiles/modded-sterling.toml), then every part with a plume,
+# thruster puffs, heat glow or lamp on a held test stand: KARE's engines on their closed
+# cycle, Kerbonov's take-off booster and thruster blocks, Heat Control's radiator glow. An
+# engine that needs air burns in PP-97 and is a setup fault here.
+#
+# The sweep's `source=` filter is the first path segment of a part's model url. The part and
+# case counts below were read from the configs, not from a sweep, so compare the manifest's
+# case list with the packs on the first flight.
+#
+# SIZING. About 25 transforming parts at 5 to 10 s and some 40 parts with an effect, a few
+# cases each at 3 to 10 s. A run step stops itself after its `maxSeconds` and the next one
+# resumes where it stopped; a step after the sweep is done answers at once. If the last step
+# of a label answers `done=false` the run reads INVALID(parity-incomplete): add run steps,
+# never a longer step.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
+# verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no baseline,
+# and a difference is a finding to file in docs/dev/todo-and-known-bugs.md.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: five small packs share an
+# install and each lane holds several kinds of sweep. (2) The one game-time wait is an
+# explicit-UT WarpToUT on rails. (3) The time box is the measurement. (4)/(5) No burns, no
+# coasts. (6) `[retry] policy = "none"`: a retry's `op=reset` would clear the files a reading
+# run keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a
+# mod install. (9) flight_efficiency.py check owed after the first green flight.
+#
+# AUTHORED 2026-12-28, NEVER FLOWN.
+description = "AUTHORED 2026-12-28, never flown (todo HEAT-CONTROL-AND-FOUR-PACKS): part ghost parity of Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies on modded-sterling: every transforming part photographed through its motion, then every plume, thruster puff, heat glow and lamp light beside its Parsek ghosts in LKO, over 5 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-sterling"
+tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-96"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Through the motion.
+  { cmd = "PartParitySweep", args = { label = "pp96", op = "reset", motion = "all" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp96", op = "run", source = "HeatControl,KARE,NRAP,Kerbonov,LithobrakeExplorationTechnologies", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp96", op = "run", source = "HeatControl,KARE,NRAP,Kerbonov,LithobrakeExplorationTechnologies", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # Plumes, puffs, glow and lamps.
+  { cmd = "PartParitySweep", args = { label = "pp96fx", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp96fx", op = "run", source = "HeatControl,KARE,NRAP,Kerbonov,LithobrakeExplorationTechnologies", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp96fx", op = "run", source = "HeatControl,KARE,NRAP,Kerbonov,LithobrakeExplorationTechnologies", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp96fx", op = "run", source = "HeatControl,KARE,NRAP,Kerbonov,LithobrakeExplorationTechnologies", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # Per label: the capture engine's run-step summary line (every control ok, no case crashed),
+  # then the seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp96 op=run ok=true label=pp96 done=(true|false) next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp96 elapsed=[0-9.]+s label=pp96 done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp96fx op=run ok=true label=pp96fx done=(true|false) next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp96fx elapsed=[0-9.]+s label=pp96fx done=(true|false) ",
+  # The steps planned an orbit run of their kinds.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] motion cases: motion=all contexts=none install=[1-9][0-9]* \\(",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=all contexts=none install=[1-9][0-9]* \\(",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets come to 3360 s; the rest is the slower boot of the modded install.
+budgetSeconds = 4140
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

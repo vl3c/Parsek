@@ -23249,6 +23249,67 @@ class PartParityRealPlumeLanesShapeTests(unittest.TestCase):
                                         sum(int(s.get("budget", 0) or 0) for s in steps))
 
 
+class PartParityFivePacksLanesShapeTests(unittest.TestCase):
+    """PP-95 to PP-97 on modded-sterling (todo HEAT-CONTROL-AND-FOUR-PACKS): Heat Control, KARE, NRAP,
+    Kerbonov and Lithobrake Exploration Technologies, several kinds of sweep per lane, report-only."""
+
+    ALL = "HeatControl,KARE,NRAP,Kerbonov,LithobrakeExplorationTechnologies"
+    AIR = "KARE,Kerbonov,LithobrakeExplorationTechnologies"
+    # Lane -> save, labels with source, arguments, the arguments of the reset, and run steps.
+    LANES = {
+        "PP-95-part-parity-five-packs-states.toml": ("eva2-lko-crewed", (
+            ("pp95", ALL, {"skins": "all"}, (), 2),
+            ("pp95w", "NRAP", {"skins": "shaped"}, (), 1),
+            ("pp95d", ALL, {"states": "all"}, (), 2))),
+        "PP-96-part-parity-five-packs-motion-fx.toml": ("eva2-lko-crewed", (
+            ("pp96", ALL, {"motion": "all"}, ("motion",), 2),
+            ("pp96fx", ALL, {"fx": "all"}, (), 3))),
+        "PP-97-part-parity-three-packs-air.toml": ("b1-pad-craft", (
+            ("pp97", AIR, {"contexts": "air", "states": "all"}, ("contexts",), 1),
+            ("pp97fx", AIR, {"contexts": "air", "fx": "all"}, ("contexts", "fx"), 2),
+            ("pp97mo", AIR, {"contexts": "air", "motion": "all"}, ("contexts", "motion"), 1))),
+    }
+
+    def test_each_lane_sweeps_the_five_packs(self):
+        for name, (save, labels) in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-sterling", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual("fixtures/saves/" + save, spec["fixture"]["saveTemplate"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual([l[0] for l in labels], partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                steps = spec["driver"]["steps"]
+                lines = []
+                for label, source, kind, reset, count in labels:
+                    sweeps = [s["args"] for s in steps if s["cmd"] == hlib.PARTPARITY_VERB
+                              and s["args"]["label"] == label]
+                    run = dict(kind, label=label, op="run", source=source, controls="true",
+                               maxSeconds="480")
+                    self.assertEqual([dict({k: kind[k] for k in reset}, label=label, op="reset")]
+                                     + [run] * count, sweeps)
+                    lines.append("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
+                                 "label=%s done=true next=78 cases=78 complete=78 crashed=0 "
+                                 "setupFaults=0 controls=ok wall=301.4" % (label, label))
+                    lines.append("[Parsek][INFO][TestCommands] partparitysweep complete label=%s "
+                                 "elapsed=301.4s label=%s done=true next=78" % (label, label))
+                for word, key in (("state", "states"), ("fx", "fx"), ("motion", "motion")):
+                    for _, _, kind, _, _ in labels:
+                        if key in kind:
+                            lines.append("[Parsek][INFO][PartParity] %s cases: %s=all contexts=%s "
+                                         "install=61 (a=1)" % (word, key, kind.get("contexts", "none")))
+                if "NRAP" in [l[1] for l in labels]:
+                    lines += ["[Parsek][VERBOSE][GhostVisual]   Part 'smalltestweight' pid=7: test weight "
+                              "drawn x%s wide, x%s high" % size for size in (("2", "0.5"), ("0.5", "2.5"))]
+                required = spec["expectations"]["logContracts"]["required"]
+                self.assertEqual(len(lines), len(required))
+                for line in lines:
+                    self.assertEqual(1, sum(bool(re.search(pin, line)) for pin in required), line)
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                        sum(int(s.get("budget", 0) or 0) for s in steps))
+
+
 class PartParityUsiAirSeaLaneShapeTests(unittest.TestCase):
     """PP-77 (todo USI-FOUNDRIES-PARTS): the engines of the USI packs and Karbonite that burn
     intake air or sea water, from a pad host, report-only."""

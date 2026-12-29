@@ -1,0 +1,9 @@
+# Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies on replays
+
+PP-95 to PP-97 (todo HEAT-CONTROL-AND-FOUR-PACKS), authored 2026-12-28, never flown. All on `modded-sterling`, which gets the five packs with B9 Animation Modules and Retractable Lifting Surface. Four of the packs use stock modules only; the replay's one change is the size of an NRAP test weight (`GhostTestWeightSizeTests`), pictured in PP-95. The parity sweep has two new shapes for it, `wide-low` and `narrow-tall`.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| PP-95-part-parity-five-packs-states | operator by the calibration discipline (modded-sterling, `eva2-lko-crewed`) | **AUTHORED 2026-12-28, never flown** (todo HEAT-CONTROL-AND-FOUR-PACKS). PP-32's and PP-33's shape: every part stowed in every skin, NRAP's two test weights at two sizes each (`skins=shaped`), then every transforming part deployed, open or lit. Instrument gates gate, part verdicts report-only | D14 kerbin, sandbox, scene-flight |
+| PP-96-part-parity-five-packs-motion-fx | operator by the calibration discipline (modded-sterling, `eva2-lko-crewed`) | **AUTHORED 2026-12-28, never flown** (todo HEAT-CONTROL-AND-FOUR-PACKS). PP-15's and PP-8's shape: every transforming part photographed through its motion, then plumes, thruster puffs, heat glow and lamps in orbit. Instrument gates gate, part verdicts report-only | D14 kerbin, sandbox, scene-flight |
+| PP-97-part-parity-three-packs-air | operator by the calibration discipline (modded-sterling, `b1-pad-craft`) | **AUTHORED 2026-12-28, never flown** (todo HEAT-CONTROL-AND-FOUR-PACKS). PP-6's shape: Lithobrake's three parachutes half open, full and through their opening, and the jets of KARE and Kerbonov, in air at the pad. Instrument gates gate, part verdicts report-only | D14 kerbin, sandbox, scene-flight |

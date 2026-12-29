@@ -183,6 +183,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## HEAT-CONTROL-AND-FOUR-PACKS: Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies on replays [BUILT 2026-12-28 on the owner's requests of that day; flights owed; mods, ghosts, low]
+
+- What should happen: the parts look and move like the real ones. Read from the packs' part files and NRAP's source: four of the five use only modules the replay already handles. One fault: an NRAP test weight, whose width and height the player sets in the editor, stood on the replay at the size of the plain part.
+- Fix: the ghost reads the saved width and height and sizes the part's model by them (`GhostTestWeightSize`); the space check before a spawn and the splash read the same size. Nothing new is recorded, so old recordings show it too. Parts attached to a weight stand where the ship was saved, so nothing else moves. Details and gaps: compatibility notes, "Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies".
+- Lanes, all on `modded-sterling`: PP-95 (stowed, NRAP at two sizes, deployed), PP-96 (motion and effects in orbit), PP-97 (parachutes and jets in air). Report-only like every parity lane of a mod install.
+- Owed: the first flights of PP-95 to PP-97. To look at by eye: Kerbonov's two grid fins and side bays, its take-off booster (an old-style engine), KARE's bell glow (it takes over a minute to heat up) and its intake cones, Lithobrake's inverted canopy.
+
+---
+
 ## USI-PULSE-ENGINES-NO-BLASTS: USI's Orion and Medusa nuclear pulse engines show no blasts on a replay [FOUND 2026-12-28 by PP-69 (run 2026-12-28_1529), OPEN; mods, ghosts, low]
 
 - What should happen: while the engine burns, the replay flashes with every charge and its shock plate moves, as the real one does. Today the ghost shows neither.
@@ -2507,7 +2516,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 - Rule for all three mod lists (owner, 2026-12-28): only mods whose source is public (plan section 1).
 - What is not supported, and why, is the README's table "Not supported yet" (owner, 2026-12-28); the PR that supports a mod takes it out. Picked that day and not built yet: plan section 8, "Picked on 2026-12-28 from the whole CKAN list".
-- In work since 2026-12-28 (plan section 9): the mods of STERLING-AND-SMALL-PACKS (done) and RealPlume (REALPLUME-SUPPORT, flown). Strategia and Contract Configurator are done (their own entries).
+- In work since 2026-12-28 (plan section 9): the mods of STERLING-AND-SMALL-PACKS (done), RealPlume (REALPLUME-SUPPORT, flown) and the five packs of HEAT-CONTROL-AND-FOUR-PACKS (built, flights owed). Strategia and Contract Configurator are done (their own entries).
 - Left of the list: Textures Unlimited (rank 11, now TEXTURES-UNLIMITED-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5 followed on 2026-12-25 (NERTEA-PARTS-2, archived).
 - Gap in what the sweeps measure: `PartParityStateRules` plans stock deploying modules and their subclasses only, so the mods' own modules (`ModuleDeployableHabitat`, `ModuleDeployableCentrifuge`, `ModuleAdjustableLeg`, `ModuleCurvedSolarPanel`, `ModuleMultiJettison`, `WBIPropSpinner`, `ModuleDeployableEngine`, `ModuleMultiStateEngine`, `ModuleAdvancedColorChanger`) get no state case and no exclusion line; the `ModPartModules` cells of PP-23 cover those the ghost replays.
 

@@ -158,7 +158,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-sterling is modded-compat plus Sterling Systems, Modular Launch Pads, Fuel Tanks Plus,
 # Munar Industries, Rational Resources Parts and Knes, the host of the part parity lanes PP-78 to
 # PP-81; modded-raidernick is modded-restock plus the seven Raidernick packs and FASA, the host of
-# PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS).
+# PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS). modded-sterling also has Heat Control, KARE, NRAP,
+# Kerbonov and Lithobrake Exploration Technologies, lanes PP-95 to PP-97 (todo
+# HEAT-CONTROL-AND-FOUR-PACKS).
 # modded-realplume is stock-minimal plus SmokeScreen, RealPlume and its stock configs, the host of
 # the part parity lanes PP-86 and PP-87 (todo REALPLUME-SUPPORT).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future

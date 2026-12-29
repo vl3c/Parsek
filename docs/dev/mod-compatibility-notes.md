@@ -1179,6 +1179,22 @@ Owner's question of 2026-12-28 ("what would make sense to support?"). The 15 mod
 
 **Alcubierre warp drive.** It moves the ship by shifting the world around it (`FloatingOrigin.SetOutOfFrameOffset`), faster than light (its turbo setting raises that several times more), while the orbital velocity stays the same. The recorder samples on velocity change and at least every few seconds, so at the speed of light two samples lie further apart than the size of Kerbin's sphere of influence. The path is no orbit, so loops and routes could not aim it.
 
+## Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies
+Todo HEAT-CONTROL-AND-FOUR-PACKS, install `modded-sterling`. Read 2026-12-28 from the part configs and models of Heat Control 0.6.2 (Nertea), KARE 2.1.1 (JadeOfMaar), NRAP 1.6.1.1, Kerbonov 2.0.4 and Lithobrake Exploration Technologies 0.6.2 (linuxgurugamer), and from NRAP's public source. NRAP is the only one with a plugin of its own.
+
+| Mod | What its parts use | On the ghost |
+| --- | --- | --- |
+| Heat Control | stock radiators, heat glow, two B9PartSwitch radiators | as stock's and as every B9 part |
+| KARE | stock air engines, two of the four with a second mode for vacuum, plumes of its own or of Waterfall, two throttle-driven colour changers per engine, intakes | as stock's. The bell heats up at the mod's own slow rate (`animRate` 0.012, over a minute). The cones of its intakes are B9 Animation Modules' clips |
+| NRAP (`ModuleTestWeight`) | a width and a height set in the editor; in the editor and in flight the mod sets the part's `model` child to the plain part's scale times (diameter / 2.5, height, diameter / 2.5) | the same, from the saved `baseDiameter` and `height` (`GhostTestWeightSize`). The space check before a spawn takes the largest of the three, the splash each axis by itself. A saved number no weight can have is refused with one log line and the part keeps its plain size |
+| Kerbonov | stock doors, bays, lamps, old and new engines and thrusters; folding grid fins are a stock clip plus Retractable Lifting Surface, which only changes the lift | as stock's |
+| Lithobrake Exploration Technologies | stock doors, bays, legs with a tilting foot, ladders, parachutes, lamps | as stock's. Its see-through bay doors (`ModuleSeeThroughObject`) are an editor aid: stock's module does nothing in flight |
+
+- NRAP moves the parts attached to a weight when it is resized, in the editor. A ship is saved with every part where it stands, so the ghost moves nothing but the weight's own model.
+- The weight's mass is not shown anywhere on a replay. A spawned ship gets it from the mod itself.
+
+**Status:** xUnit-proven (`GhostTestWeightSizeTests`). Lanes PP-95 to PP-97, flights owed.
+
 ## HullcamVDS Continued - hull cameras in Watch and Rewatch
 Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), read 2026-12-24 from its source (GPLv3: nothing of it is copied). What the player gets is `design-far-watch.md` 7.8.
 

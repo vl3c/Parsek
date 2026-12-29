@@ -5,7 +5,8 @@ instanceDir = "automation/modded-sterling"  # created by CLONE
 
 # modded-sterling = modded-compat PLUS Sterling Systems, Modular Launch Pads, Fuel Tanks Plus, Munar
 # Industries, Rational Resources Parts and Knes with what they need, all PINNED in pins.toml (todo
-# STERLING-AND-SMALL-PACKS, Vlad's pick of 2026-12-28).
+# STERLING-AND-SMALL-PACKS, Vlad's pick of 2026-12-28), and Heat Control, KARE, NRAP, Kerbonov and
+# Lithobrake Exploration Technologies with the two plugins they need (todo HEAT-CONTROL-AND-FOUR-PACKS).
 #
 # EVERY other key is modded-compat's, byte for byte in meaning: the same devSourcedMods in the same
 # order, the same stack components, the same pinned optional mods ahead of the new entries, the same
@@ -166,6 +167,48 @@ name = "Knes"
 required = true
 pin = "knes"
 reason = "Vlad 2026-12-28 (the small ones): Knes 1.9.9, which needs Waterfall; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "B9AnimationModules"
+required = true
+pin = "b9animationmodules"
+reason = "KARE's intake cones move with it."
+
+[[optionalMods]]
+name = "RetractableLiftingSurface"
+required = true
+pin = "retractableliftingsurface"
+reason = "Kerbonov requires it: the lift of its folding grid fins."
+
+[[optionalMods]]
+name = "HeatControl"
+required = true
+pin = "heatcontrol"
+reason = "Vlad 2026-12-28: Heat Control 0.6.2; lanes PP-95 and PP-96."
+
+[[optionalMods]]
+name = "KARE"
+required = true
+pin = "kare"
+reason = "Vlad 2026-12-28: KARE 2.1.1; lanes PP-95 to PP-97."
+
+[[optionalMods]]
+name = "NRAP"
+required = true
+pin = "nrap"
+reason = "Vlad 2026-12-28: NRAP 1.6.1.1, test weights drawn at their edited size; lane PP-95."
+
+[[optionalMods]]
+name = "Kerbonov"
+required = true
+pin = "kerbonov"
+reason = "Vlad 2026-12-28: Kerbonov 2.0.4; lanes PP-95 to PP-97."
+
+[[optionalMods]]
+name = "LithobrakeExplorationTechnologies"
+required = true
+pin = "lithobrake"
+reason = "Vlad 2026-12-28: Lithobrake Exploration Technologies 0.6.2; lanes PP-95 to PP-97."
 
 [settings]
 PHYSICS_FRAME_DT_LIMIT = "0.03"

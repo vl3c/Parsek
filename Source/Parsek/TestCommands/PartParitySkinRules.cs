@@ -400,7 +400,7 @@ namespace Parsek.TestCommands
             if (snapshotPart == null || proof == null || proof.Module == null) return null;
             if (proof.Module == GhostPartScaleFields.ModuleName)
                 return FormatScale(GhostPartScale.ResolveFactor(snapshotPart));
-            if (ProceduralPartShape.KindOfModule(proof.Module) != ProceduralPartKind.None)
+            if (PartParityShapeRules.IsShapeModule(proof.Module))
                 return PartParityShapeRules.ReadBack(proof.Module, proof.Requested,
                     (module, key) => GhostPartScale.FindModule(snapshotPart, module)?.GetValue(key));
             if (proof.Module == VariantsModule) return snapshotPart.GetValue("moduleVariantName");
@@ -430,8 +430,8 @@ namespace Parsek.TestCommands
             if (proof != null && proof.Module == GhostPartScaleFields.ModuleName)
                 return FormatScale(applied != null ? applied.partScale : 1f);
             if (proof == null || applied == null) return null;
-            if (ProceduralPartShape.KindOfModule(proof.Module) != ProceduralPartKind.None)
-                return applied.proceduralShape ? proof.Requested : null;
+            if (PartParityShapeRules.IsShapeModule(proof.Module))
+                return applied.proceduralShape || applied.testWeightSize ? proof.Requested : null;
             if (proof.Module == VariantsModule) return applied.variantName;
             if (proof.Module != B9Module || applied.b9Subtypes == null || applied.b9Subtypes.Count == 0)
                 return null;

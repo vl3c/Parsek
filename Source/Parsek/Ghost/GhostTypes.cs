@@ -1656,6 +1656,10 @@ namespace Parsek
         /// <summary>The visuals were built from a hidden copy in the shape the player gave a procedural
         /// part (<see cref="ProceduralPartCopy"/>), not from the prefab.</summary>
         public bool proceduralShape;
+
+        /// <summary>The model was drawn at the width and height a player gave a test weight
+        /// (<see cref="GhostTestWeightSize"/>).</summary>
+        public bool testWeightSize;
     }
 
     /// <summary>One <c>ModuleB9PartSwitch</c> module's subtype as the ghost builder resolved it
