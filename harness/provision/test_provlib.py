@@ -603,14 +603,15 @@ class ModdedNerteaProfileTests(unittest.TestCase):
 
 
 class ModdedSterlingProfileTests(unittest.TestCase):
-    """modded-sterling (todo STERLING-AND-SMALL-PACKS, lanes PP-78 to PP-81) is modded-compat plus
-    EXACTLY Sterling Systems, Modular Launch Pads, four smaller packs and what they need, each folder
-    owned by one pin."""
+    """modded-sterling (todos STERLING-AND-SMALL-PACKS and JADEOFMAAR-PACKS, lanes PP-78 to PP-81
+    and PP-109 to PP-111) is modded-compat plus EXACTLY Sterling Systems, Modular Launch Pads, four
+    smaller packs, four packs of JadeOfMaar and what they need, each folder owned by one pin."""
 
     ADDED = ["communityresourcepack", "systemheat", "sterlingcore", "sterlingcommunication",
              "sterlingelectrics", "sterlingengines", "sterlingstructural", "sterlingtankage",
              "sterlingthermals", "sterlingutilities", "sterlingworldpower", "modularlaunchpads",
-             "fueltanksplus", "munarindustries", "rationalresourcesparts", "knes"]
+             "fueltanksplus", "munarindustries", "rationalresourcesparts", "knes", "mk2lobes",
+             "moldavitemachines", "teakettlercs", "impulseparty"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -868,6 +869,24 @@ class ModdedBackgroundProfileTests(unittest.TestCase):
         for key in set(sm) | set(mb):
             if key not in ("name", "instanceDir", "optionalMods"):
                 self.assertEqual(sm.get(key), mb.get(key), key)
+
+
+class ModdedSeamlessProfileTests(unittest.TestCase):
+    """modded-seamless (todo SEAMLESS-HELD-SCENE-LOADS) is stock-minimal plus EXACTLY Seamless."""
+
+    def test_it_adds_exactly_the_mod_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-seamless.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, ms = loaded
+        self.assertEqual([("Seamless", "seamless", True)],
+                         [(o["name"], o.get("pin"), o["required"]) for o in ms["optionalMods"]])
+        self.assertEqual("modded-seamless", ms["name"])
+        self.assertEqual("automation/modded-seamless", ms["instanceDir"])
+        for key in set(sm) | set(ms):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), ms.get(key), key)
 
 
 class ModdedCryoProfileTests(unittest.TestCase):

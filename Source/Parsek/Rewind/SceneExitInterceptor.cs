@@ -955,6 +955,48 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether the prefix would ask Merge / Discard before a load of
+        /// <paramref name="destination"/> that is about to be asked for, read without changing
+        /// anything (<c>SeamlessPatches</c>). Where a no-op visit would be dropped without a
+        /// question this can still say yes.
+        /// </summary>
+        internal static bool WouldAskBeforeExit(GameScenes destination)
+        {
+            if (HighLogic.LoadedScene != GameScenes.FLIGHT
+                || (destination != GameScenes.SPACECENTER && destination != GameScenes.TRACKSTATION
+                    && destination != GameScenes.MAINMENU && destination != GameScenes.EDITOR)
+                || PendingTreeSlot.IsNextTreeSceneExitCommitSuppressionArmed)
+                return false;
+
+            var scenario = ParsekScenario.Instance;
+            bool hasScenario = !object.ReferenceEquals(null, scenario);
+            bool reFlyActive = hasScenario && scenario.ActiveReFlySessionMarker != null;
+            bool journalActive = hasScenario && scenario.ActiveMergeJournal != null;
+            if (NoSaveSceneExit.ShouldFollowTheSave(destination, NoSaveSceneExit.IsNoted(),
+                    RewindContext.IsRewinding, reFlyActive, journalActive))
+                return false;
+
+            var flight = ParsekFlight.Instance;
+            bool isAutoMerge = IsAutoMergeForSceneExitLive(destination, "WouldAskBeforeExit");
+            DialogVariant variant;
+            if (flight != null && flight.HasActiveTree)
+            {
+                variant = ShouldShowDialogBeforeSceneChangeLive(destination, flight);
+            }
+            else
+            {
+                SwitchSegmentSession session = hasScenario ? scenario.ActiveSwitchSegmentSession : null;
+                if (session != null && !IsRewindSceneExit(destination, RewindContext.IsRewinding)
+                    && !ShouldSessionExitFollowAutoMerge(isAutoMerge, reFlyActive)
+                    && TryResolveSessionTreeForDialog(session) != null)
+                    return true;
+                variant = ShouldShowPendingTreeDialogBeforeSceneChangeLive(destination);
+            }
+            return variant != DialogVariant.None
+                && !ShouldCommitMainMenuExitWithoutDialog(destination, variant, isAutoMerge, journalActive);
+        }
+
+        /// <summary>
         /// Pure: whether a scene load leaves the flight running with KSP's id tables emptied.
         /// The pause menu's exits clear them just before the load, on the promise that the scene
         /// is about to go; a load that is refused in FLIGHT breaks that promise.
@@ -980,6 +1022,13 @@ namespace Parsek
         {
             // S9 game-mode gate: no Merge / Discard interception in a mission / scenario game.
             if (ParsekGameModeGate.CheckInert("HighLogic_LoadScene_Patch.Prefix")) return true;
+            bool runs = AllowsLoad(scene);
+            if (!runs) NoSaveSceneExit.NoteOwnRefusal();
+            return runs;
+        }
+
+        private static bool AllowsLoad(GameScenes scene)
+        {
             // (0) Mission Rewatch (design-mission-rewatch.md 6.1): every scene change passes
             //     here, from every scene. In the visit a load other than the rewatch's own would
             //     load the rewound save with the session still running, so it is refused and the
@@ -1309,7 +1358,16 @@ namespace Parsek
         [HarmonyPriority(Priority.Last - 100)]
         internal static void Postfix(GameScenes scene, bool __state)
         {
-            if (__state) StockActionIntentLoadTie.NoteSceneLoadStarted(scene);
+            if (__state)
+            {
+                StockActionIntentLoadTie.NoteSceneLoadStarted(scene);
+                NoSaveSceneExit.NoteLoadStarted();
+            }
+            else
+            {
+                StockActionIntentLoadTie.NoteSceneLoadRefused(scene);
+                NoSaveSceneExit.NoteLoadRefused(scene);
+            }
             if (!SceneExitInterceptor.ShouldRefillVesselIdTables(__state, HighLogic.LoadedScene)) return;
             if (ParsekGameModeGate.CheckInert("HighLogic_LoadScene_Outcome_Patch.Postfix")) return;
             VesselIdTables.Refill("scene-load-refused dest=" + scene);

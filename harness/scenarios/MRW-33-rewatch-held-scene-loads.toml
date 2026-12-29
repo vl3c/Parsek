@@ -2,7 +2,7 @@ schema = 1
 id = "MRW-33-rewatch-held-scene-loads"
 # =====================================================================================
 # A MISSION REWATCH WHOSE OWN SCENE LOADS ANOTHER MOD HOLDS BACK (todo REWATCH-HELD-SCENE-LOAD;
-# design-mission-rewatch.md 6.1 and 11.23). Flown green 2026-12-29, 353 s.
+# design-mission-rewatch.md 6.1 and 11.23). Flown green 2026-12-29, 336 s.
 #
 # A mod that plays its own transition instead of the loading screen refuses the first
 # HighLogic.LoadScene and repeats it seconds later. `Rewatch op=start hold=<mode>` does the

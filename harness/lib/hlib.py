@@ -157,7 +157,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # USI-FOUNDRIES-PARTS), and since 2026-12-28 four more USI packs.
 # modded-sterling is modded-compat plus Sterling Systems, Modular Launch Pads, Fuel Tanks Plus,
 # Munar Industries, Rational Resources Parts and Knes, the host of the part parity lanes PP-78 to
-# PP-81; modded-raidernick is modded-restock plus the seven Raidernick packs and FASA, the host of
+# PP-81, and four packs of JadeOfMaar, PP-109 to PP-111 (todo JADEOFMAAR-PACKS); modded-raidernick is modded-restock plus the seven Raidernick packs and FASA, the host of
 # PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS).
 # modded-realplume is stock-minimal plus SmokeScreen, RealPlume and its stock configs, the host of
 # the part parity lanes PP-86 and PP-87 (todo REALPLUME-SUPPORT).
@@ -186,6 +186,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # times larger, the host of the lanes PP-135 and PP-136 (todo RESCALED-SYSTEMS-SUPPORT).
 # modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
+# modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-3 (todo
+# SEAMLESS-HELD-SCENE-LOADS).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
@@ -196,7 +198,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-minor-planets", "modded-sterling",
                                       "modded-raidernick", "modded-realplume", "modded-terrain",
                                       "modded-strategia", "modded-range", "modded-ferram",
-                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo")
+                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
+                                      "modded-seamless")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture

@@ -226,7 +226,8 @@ namespace Parsek
         /// <summary>
         /// The chain walker's check, whether a recording claims its vessel: as
         /// <see cref="HasGhostingTriggerEvents"/>, but a mod part's lights that are an animation clip
-        /// (<see cref="LightOnlyClips"/>) are lights, which claim nothing (design 12.6). Asked afresh
+        /// (<see cref="LightOnlyClips"/>) are lights, and a trailer hitch (<see cref="HitchBend"/>) settles
+        /// by itself: neither claims anything (design 12.6). Asked afresh
         /// on every walk; it changes no recording. The optimizer keeps asking the other one, which
         /// counts such a clip as the deploy it is recorded as: with this answer it would join or cut
         /// rows that are already committed.
@@ -244,13 +245,14 @@ namespace Parsek
             if (rec.PartEvents != null)
                 for (int i = 0; i < rec.PartEvents.Count; i++)
                     if (IsGhostingTrigger(rec.PartEvents[i].eventType)
+                        && !HitchBend.IsSwing(rec.PartEvents[i])
                         && !LightOnlyClips.IsLightEvent(rec.PartEvents[i], rec))
                         return true;
 
             ParsekLog.VerboseOnChange("ChainWalker",
-                identity: $"lights-only|{rec.RecordingId}",
-                stateKey: "lights-only",
-                message: $"ChangesTheVessel: rec={rec.RecordingId} only switched lights that are an animation clip - claims nothing");
+                identity: $"lights-or-swing-only|{rec.RecordingId}",
+                stateKey: "lights-or-swing-only",
+                message: $"ChangesTheVessel: rec={rec.RecordingId} only switched lights that are an animation clip, or swung a trailer hitch - claims nothing");
             return false;
         }
     }
