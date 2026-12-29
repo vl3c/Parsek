@@ -854,6 +854,32 @@ Known gap. A result not yet sent or recovered, on a ship that belongs to an earl
 
 **Status:** xUnit-proven (`GunShotRecordingTests`, `PartPackModuleTests`). In-game cells `ImpactParts` (2, FLIGHT, each skips without the mod), lanes PP-91 (`2026-12-28_1730`) and PP-92 (`2026-12-28_1754`) on the `modded-parts` install, both green: every part and the unfolded spectrometer look right beside their ghosts, and both shots got a recording of their own.
 
+## Orbit decay and station keeping mods
+Read 2026-12-28 from their sources and against decompiled stock 1.12.5: Space Weather and Atmospheric Orbital Decay 3.1.0 (Aebestach), Orbital Keeper 2.3.3 (Aebestach), Orbital Decay - Next 1.0.0 (superheavybooster) and Station Keeping 0.2.3.2 (linuxgurugamer). The 3.1.0 release of the first matches its source at the tag (all 155 methods; no network access, no Harmony patch; writes only its own `Settings.cfg`; loads Kerbalism's files when that is installed). The other three downloads are not compared.
+
+What each did to a replay's marker on the map, which is a real unloaded vessel to every mod:
+
+- **Space Weather and Atmospheric Orbital Decay.** Lowered it (every frame in flight, the Tracking Station and the Space Center, below 10 atmosphere depths) and, once it was in the air, counted down 60 s and removed it with `Vessel.Die()`. A marker weighs almost nothing, so it fell fast. A changed orbit stayed wrong until the replay's next recorded orbit, because Parsek writes a marker's orbit only when its own recorded one changes.
+- **Orbital Decay - Next.** Lowered it in flight, below 3,000 km.
+- **Orbital Keeper.** Listed it among your ships and saved settings for it. It never moved it: a marker has no engine.
+- **Station Keeping.** Nothing. It acts on a click in the Tracking Station, and a marker has no engine or RCS to pay with.
+
+What Parsek does (todo ORBIT-DECAY-MODS-MOVE-REPLAYS):
+
+- `OrbitModFence.Gates` (`Patches/GhostOrbitModFencePatch.cs`): each of the first three mods asks one method of its own whether a vessel counts. For a replay's marker and the far watch camera Parsek answers no. Another mod of the kind is one row there. A method that is gone is named in the log.
+- `GhostVesselDiePatch`: `Vessel.Die()` on a marker or on the camera is refused unless Parsek itself removes it (`BeginGhostTeardown`), whichever mod asks. One log line per mod. A scene change or a load does not call `Die()`, so markers go with their scene as before.
+
+Your real ships sink and burn up as the mods intend:
+
+- **Station of a route or a loop.** The rule of `route-and-loop-rules.md`, "When a station counts as moved": more than about 500 m lower in low orbit holds the route until the station is back, and a loop goes on with a ghost of the station. Keep a route's station up. Orbital Keeper's default tolerance of 5% lets it sink much further than 500 m, so set a tighter one.
+- **Rewind.** The orbit is the one in the save of that time, and the mod lowers it again from there. The mods keep no progress of their own that a rewind misses.
+- **Recording.** A recorded ship you do not fly is recorded on the orbit the mod gives it (`BackgroundRecorder.MovedOrbit.cs`). The ship you fly keeps the orbit it had when the warp began: todo FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT.
+- **A ship put back** at the end of its recording gets its recorded orbit; nothing acts on it before that. One that then burns up at the Space Center or in the Tracking Station stays lost, also after a rewind.
+
+**Do not install Orbital Decay - Next.** By reading, its own faults, with or without Parsek: it is about 50 times stronger in time warp (one step per second of game time, sized by the warped physics step), it adds a world velocity to an orbit velocity, which tilts the orbit, and it divides by a mass that stock has probably not set on a ship that was never loaded, after which stock removes the ship for its broken orbit.
+
+**Status:** xUnit-proven (`OrbitModFenceTests`); in-game cells `OrbitMods` passed with Space Weather and Atmospheric Orbital Decay 3.1.0 installed (lane PP-134 green, `2026-12-28_2322`). The other two hooks are not flown.
+
 ## Kerbin Environmental Institute (KEI) - free science of the space center
 Version 1.2.10.7, read 2026-12-28 from its source and against decompiled stock 1.12.5. The compared parts of the GitHub download decompile to that source, and the zip has CKAN's hash. No network, no Harmony patch, no files written.
 

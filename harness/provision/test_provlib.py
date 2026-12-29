@@ -660,7 +660,8 @@ class ModdedSitesProfileTests(unittest.TestCase):
 
 class ModdedTerrainProfileTests(unittest.TestCase):
     """modded-terrain (todo BURSTPQS-SUPPORT, lanes BPQ-1 and BPQ-2) is stock-minimal plus EXACTLY
-    BurstPQS and what it needs: four pinned mods and the dev install's ModularFlightIntegrator."""
+    BurstPQS and what it needs (four pinned mods and the dev install's ModularFlightIntegrator) and
+    the orbit decay mod of lane PP-134."""
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -669,7 +670,8 @@ class ModdedTerrainProfileTests(unittest.TestCase):
     def test_it_adds_exactly_burstpqs_and_its_dependencies_to_stock_minimal(self):
         sm, mt = self._load("stock-minimal.toml"), self._load("modded-terrain.toml")
         self.assertEqual(["burstpqs", "kspburst", "kspburstcompiler", "kopernicus",
-                          "ksptextureloader"], [o.get("pin") for o in mt["optionalMods"]])
+                          "ksptextureloader", "spaceweatherdecay"],
+                         [o.get("pin") for o in mt["optionalMods"]])
         self.assertTrue(all(o["required"] for o in mt["optionalMods"]))
         self.assertEqual(sm["devSourcedMods"] + ["ModularFlightIntegrator"], mt["devSourcedMods"])
         self.assertEqual("modded-terrain", mt["name"])

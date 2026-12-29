@@ -164,7 +164,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-minor-planets is modded-planets plus Minor Planets Expansion, the host of the lanes
 # OPM-10 to OPM-13 (todo PLANET-MOD-SUPPORT-PRIORITY).
 # modded-terrain is stock-minimal plus BurstPQS and what it needs (KSPBurst with its compiler,
-# Kopernicus, KSPTextureLoader), the host of the lanes BPQ-1 and BPQ-2 (todo BURSTPQS-SUPPORT).
+# Kopernicus, KSPTextureLoader), the host of the lanes BPQ-1 and BPQ-2 (todo BURSTPQS-SUPPORT);
+# with the orbit decay mod of lane PP-134.
 # modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
 # modded-range is stock-minimal plus Physics Range Extender, the host of the lanes PP-98 and PP-99

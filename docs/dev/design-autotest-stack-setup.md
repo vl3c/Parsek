@@ -600,7 +600,8 @@ that write into the one folder `000_KSPBurst`, so their pins own single entries 
 (`000_KSPBurst/com.unity.burst@1.7.4.zip`). Zips 0.41 GB, nearly all of it the compiler, which KSPBurst
 unpacks into the instance's `PluginData` on the first boot after a provision.
 `test_provlib.ModdedTerrainProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
-50500. Lanes BPQ-1 and BPQ-2.
+50500. Lanes BPQ-1 and BPQ-2. It also carries Space Weather and Atmospheric Orbital Decay 3.1.0, a guest for lane
+PP-134 (todo ORBIT-DECAY-MODS-MOVE-REPLAYS).
 
 `modded-range.toml` (2026-12-28, todo PHYSICS-RANGE-EXTENDER-SUPPORT) is `stock-minimal` plus one pinned mod,
 Physics Range Extender 1.22.0 (23 KB, no dependencies) with its own default settings, 100 km. It is an
