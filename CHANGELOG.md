@@ -8,8 +8,12 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
-- **Mission Rewatch starts and returns when another mod delays the loading screen,** as camera
-  transition mods do. (REWATCH-HELD-SCENE-LOAD)
+- **KSP Tethers is supported:** kerbals' safety lines and cables between ships are drawn on replays
+  of new flights. On EVA the Y key is the mod's. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **KAS links are drawn on replays:** pipes, winch cables and hoses between two ships, or to the
+  kerbal who carries the connector. New flights only. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **With FreeIva, Y in the cabin view no longer opens the Parsek windows** as well as leaving the
+  seat. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
   the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
 - **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
@@ -228,6 +232,8 @@ Not released yet.
   (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 - **A ship that came back after one rewind and was then lost outside flight stays lost** after the
   next. (PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN)
+- **Mission Rewatch starts and returns when another mod delays the loading screen,** as camera
+  transition mods do. (REWATCH-HELD-SCENE-LOAD)
 
 ## 1.0.6
 

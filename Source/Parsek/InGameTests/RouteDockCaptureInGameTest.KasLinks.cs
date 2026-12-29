@@ -196,11 +196,12 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>Links the source head to the target head nearest to it and returns the source module.</summary>
-        private static PartModule LinkKasPipe(Part source, List<Part> targets, bool docked = false)
+        private static PartModule LinkKasPipe(Part source, List<Part> targets, bool docked = false,
+            string sourceModule = "KASLinkSourceInteractive", string linkType = KasLinkType)
         {
-            PartModule from = KasModule(source, "KASLinkSourceInteractive");
+            PartModule from = KasModule(source, sourceModule, linkType);
             Part nearest = targets.OrderBy(t => (t.transform.position - source.transform.position).sqrMagnitude).First();
-            PartModule to = KasModule(nearest, "KASLinkTargetBase");
+            PartModule to = KasModule(nearest, "KASLinkTargetBase", linkType);
             if (docked) SetKasDocked(from, true);
             MethodInfo link = from.GetType().GetMethods().First(m => m.Name == "LinkToTarget" && m.GetParameters().Length == 2);
             object actor = Enum.Parse(link.GetParameters()[0].ParameterType, "API");
@@ -210,11 +211,11 @@ namespace Parsek.InGameTests
             return from;
         }
 
-        private static PartModule KasModule(Part part, string moduleName)
+        private static PartModule KasModule(Part part, string moduleName, string linkType)
         {
             PartModule module = part.Modules.Cast<PartModule>().FirstOrDefault(m => m.moduleName == moduleName
-                && (string)KasValue(m, "cfgLinkType") == KasLinkType);
-            InGameAssert.IsNotNull(module, part.partInfo.name + " has no " + moduleName + " for " + KasLinkType);
+                && (string)KasValue(m, "cfgLinkType") == linkType);
+            InGameAssert.IsNotNull(module, part.partInfo.name + " has no " + moduleName + " for " + linkType);
             return module;
         }
 
