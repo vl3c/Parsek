@@ -131,7 +131,9 @@ required = [
   "MISSIONMARK label=wsh3-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh3-scene-pause (?:(?!MISSIONMARK label=wsh3-scene-done )[\\s\\S])*?Continuation coast ReleaseShipRemoved: #[0-9]+ \"Mining Rover RC\" id=\\1 [^\\r\\n]*ut=2[0-3][0-9]\\.[0-9] ",
   # ---- act 3: listed on the ground until then ----
   "MISSIONMARK label=wsh3-scene-done (?:(?!MISSIONMARK label=wsh3-ts )[\\s\\S])*?Waiting ship kept in the Tracking Station where it landed: #[0-9]+ \"Mining Rover RC\" pid=[0-9]+ terminal=Landed ut=[78][0-9]\\.[0-9] endUT=5[0-9]\\.[0-9]",
-  "MISSIONMARK label=wsh3-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh3-ts (?:(?!destroy: rec=\\1 )[\\s\\S])*?MISSIONMARK label=wsh3-ts-pause (?:(?!MISSIONMARK label=wsh3-ts-done )[\\s\\S])*?destroy: rec=\\1 [^\\r\\n]*reason=vessel-removed",
+  # No reason= literal: past its end only the wait keeps a landed ghost listed, and the wait stops at the
+  # recovery row, so the line names what is left then (`no-state-vector-point`), not `vessel-removed`.
+  "MISSIONMARK label=wsh3-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh3-ts (?:(?!destroy: rec=\\1 )[\\s\\S])*?MISSIONMARK label=wsh3-ts-pause (?:(?!MISSIONMARK label=wsh3-ts-done )[\\s\\S])*?destroy: rec=\\1 [^\\r\\n]*scene=TRACKSTATION [^\\r\\n]*\\s+[^\\r\\n]*Removed tracking-station ghost #[0-9]+ [^\\r\\n]{1,8}UT 2[0-3][0-9]\\.[0-9] ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
