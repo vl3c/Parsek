@@ -76,6 +76,9 @@ steps = [
   { cmd = "UiAction",          args = { op = "open", window = "spacerace" },                 expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race57-running" },                          expect = "OK" },
   { cmd = "MissionMark",       args = { label = "race57-running" },                          expect = "OK" },
+  # The dialog opens only while the buildings can be clicked, and ClickThroughBlocker may lock them under the mouse pointer.
+  { cmd = "UiAction",          args = { op = "close", window = "spacerace" },                expect = "OK" },
+  { cmd = "UiAction",          args = { op = "close", window = "main" },                     expect = "OK" },
 
   # ---- thirty days later: the new end has passed ----
   { cmd = "RaceCommand",       args = { action = "clock", ahead = "2592000" },               expect = "OK" },
