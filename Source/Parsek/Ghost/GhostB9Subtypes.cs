@@ -217,7 +217,7 @@ namespace Parsek
         {
             ModPartModuleTable.AdjustableFairingModuleName, ModPartModuleTable.DeployableEngineModuleName,
             WaterfallLightFxPlan.ModuleName, GhostDecalPlan.DecalModuleName, GhostDecalPlan.FlagModuleName,
-            GhostDecalPlan.TextModuleName,
+            GhostDecalPlan.TextModuleName, GhostTilePlan.ShieldModuleName, GhostTilePlan.FinishModuleName,
         };
 
         internal const string EngineFxModuleName = "ModuleEnginesFX";

@@ -543,7 +543,8 @@ the zip), with the libraries they need, ROUtils 1.2.0.0 and KSP Serialization Fi
 `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base
 50320. Lanes PP-49 and PP-50. Since 2026-12-28 it also carries Decoupler Shroud 0.9.2 (todo
 DECOUPLER-SHROUD-SUPPORT, zip 1 MB; its library SpaceTuxLibrary comes with modded-restock), lanes PP-93
-and PP-94.
+and PP-94. Since 2026-12-28 (todo TILED-HEAT-SHIELDS) also Procedural Tiled
+Heatshield 2.0.0, zip 20 MB: one part, which the source filters of the parity lanes leave out. Lane PP-139.
 
 `modded-nertea.toml` (2026-12-24, todo NERTEA-PARTS-2) is `modded-compat` plus Nertea's engine and tank
 packs, each pinned: Kerbal Atomics 1.3.4, Cryogenic Engines 2.0.8, Cryo Tanks 1.6.7 and Far Future
@@ -578,7 +579,8 @@ pin alone. Zips 0.28 GB, 0.37 GB unpacked with Firespitter. `test_provlib.PartPa
 key equal to modded-restock's. kRPC port base 50400. Lanes PP-66 to PP-69 and PP-77.
 Since 2026-12-28 (todo STERLING-AND-SMALL-PACKS) it also takes Asteroid Recycling Technologies, Malemute
 Rover, USI Nuclear Rockets and USI Sounding Rockets (all 112.0.1) and Animated Decouplers 1.5.0, 0.14 GB
-of zips more.
+of zips more. Since the same day also Procedural Tiled Heatshield 2.0.0 (todo TILED-HEAT-SHIELDS), which
+draws with Textures Unlimited when it is there, lane PP-140.
 
 `modded-sterling.toml` (2026-12-28, todo STERLING-AND-SMALL-PACKS) is `modded-compat` plus Sterling
 Systems 0.7 with the Community Resource Pack 112.0.1 and SystemHeat it needs, Modular Launch Pads 2.9.1,

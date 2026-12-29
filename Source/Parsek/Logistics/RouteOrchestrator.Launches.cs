@@ -64,7 +64,10 @@ namespace Parsek.Logistics
         {
             double tolerance = HeldLaunchTolerance(unit);
             List<HeldLaunch> held = WithLeftOutLaunches(route.HeldLaunches, unit, ut, tolerance);
+            List<double> home = route.LaunchesAtHome;
             route.ClearLaunchChecks(checkedUT: ut);
+            home?.RemoveAll(homeUT => homeUT > ut + tolerance);
+            route.LaunchesAtHome = home?.Count > 0 ? home : null;
             if (held == null)
                 return;
             double newestUT = NewestWindowUTAt(unit, ut);
@@ -251,7 +254,7 @@ namespace Parsek.Logistics
             ForgetHeldLaunch(run, cycle);
             if (missesAStation || KeepsForTheLastRun(run, cycle, launchUT))
             {
-                HoldLaunch(route, new HeldLaunch { LaunchUT = launchUT, WaitSeconds = run.Unit.Launches.WaitSeconds(cycle), NotSent = true });
+                HoldLaunch(run, new HeldLaunch { LaunchUT = launchUT, WaitSeconds = run.Unit.Launches.WaitSeconds(cycle), NotSent = true });
                 ParsekLog.Info(Tag, $"LaunchCheck: route {ShortIdForLog(route)} loopCycle={cycle.ToString(IC)} not sent: " +
                     (missesAStation ? "it would miss a station round one of the moons" : "the route pauses after a run on its way") +
                     $" launchUT={launchUT.ToString("R", IC)} " +
@@ -298,7 +301,7 @@ namespace Parsek.Logistics
                 }
                 return;
             }
-            HoldLaunch(route, new HeldLaunch { LaunchUT = launchUT, WaitSeconds = run.Unit.Launches.WaitSeconds(cycle), Hold = hold });
+            HoldLaunch(run, new HeldLaunch { LaunchUT = launchUT, WaitSeconds = run.Unit.Launches.WaitSeconds(cycle), Hold = hold });
             route.RecordHold(told.Kind, told.Reason, told.Shortfall, currentUT);
         }
 
@@ -309,10 +312,20 @@ namespace Parsek.Logistics
             double tolerance = HeldLaunchTolerance(run.Unit), windowUT = run.Unit.Launches.WindowUT(cycle);
             if (held?.RemoveAll(h => !h.Counted && Math.Abs(h.WindowUT - windowUT) <= tolerance) > 0 && held.Count == 0)
                 run.Route.HeldLaunches = null;
+            List<double> home = run.Route.LaunchesAtHome;
+            if (home?.RemoveAll(ut => Math.Abs(ut - windowUT) <= tolerance) > 0 && home.Count == 0)
+                run.Route.LaunchesAtHome = null;
         }
 
-        private static void HoldLaunch(Route route, HeldLaunch held) =>
+        private static void HoldLaunch(LoopRouteRun run, HeldLaunch held)
+        {
+            Route route = run.Route;
             (route.HeldLaunches = route.HeldLaunches ?? new List<HeldLaunch>()).Add(held);
+            (route.LaunchesAtHome = route.LaunchesAtHome ?? new List<double>()).Add(held.WindowUT);
+            int over = route.LaunchesAtHome.Count - GhostPlayback.MaxOverlapGhostsPerRecording * (run.Unit.Ships?.Count ?? 1);
+            if (over > 0)
+                route.LaunchesAtHome.RemoveRange(0, over);
+        }
 
         // "Send once" and a pause after this run end with the first ship to dock, so with one on its way no
         // further one leaves.

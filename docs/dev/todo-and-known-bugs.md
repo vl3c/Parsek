@@ -50,6 +50,19 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - How stock does it (`Vessel.GoOffRails`, KSP 1.12.5): a landed ship of two or more parts whose saved `PQSMin` / `PQSMax` are the body's unpacks where it was saved (`skipGroundPositioning`), whatever it stands on; nothing is moved aside. Any other landed ship goes through `CheckGroundCollision`: a ray from 500 m above, and when it meets a part, a lift by 0.5 m and more. A landed ship Parsek spawns keeps the saved values, so it can take the first way too: only spawns in orbit clear them (`NormalizeOrbitalSpawnMetadata`, for #353: an ascent's leftovers killed ships spawned in orbit), and that stays. What is left to do: put the ship on its spot instead of moving it aside, load the lower ship before the upper one unpacks, and check that the snapshot of a ship on a deck carries the body's values.
 - How to tell it from a delivery: the history test of `ClassifyOtherTree` alone is not enough, the two deliveries of TSS-3 pass it. New recordings: note at the end of the flight which ship's part this ship touches (stock keeps `Part.currentCollisions`), an extra key that needs no format bump; that proves a deck of any height. Recordings without it: the end altitude minus `TerrainHeightAtEnd` well above the ship's own lowest part (`LowestPartBelowRoot`), which a delivery on the ground never has; an old recording on a low deck stays as today.
 - To check first: a ship packed when its flight ends stores the height of the first thing a ray from above meets, its own or the other ship's top (`TryFindSurfaceAltitudeViaRaycast`), so the height proof can be missing there, and the replay's last seconds can sink (`BuildTailLiftPlan`).
+
+---
+
+## ~~TILED-HEAT-SHIELDS: ships with the mod Procedural Tiled Heatshield replay without their tiles~~ [2026-12-28, owner request the same day ("we need to support this also"); mods, ghost looks; BUILT, LIVE-PROVEN 2026-12-29 by lanes PP-139 (`2026-12-29_0852`) and PP-140 (`2026-12-29_0855`)]
+
+- What should happen: a replayed ship wears the tiles the player gave it.
+- What happened: the mod draws the tiles from its own part module, which a ghost does not have, so the hull was bare. By reading; not flown.
+- Fix: the mod lays its tiles once on hidden copies of the shield and the parts round it, and the ghost gets the result. Nothing new is recorded, so old recordings have tiles too. How, with the caps and the traps: `mod-compatibility-notes.md`, "Procedural Tiled Heatshield".
+- KNOWN GAP, small: tiles the mod sheds during a flight (off by default) stay on for the rest of that recording. The next recording starts without them, because the shield saves the loss. Showing it at the right moment needs a new recorded event; not planned.
+- Limits: tiles appear a moment after the ship; the glow follows the replay's plasma, not each tile's measured heat.
+
+---
+
 ## ~~LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT: of two launches of a looped ship that are under way together, the older is drawn on the newer one's orbit~~ [FOUND 2026-12-29 in the owner's career, flown on a test copy; loops and supply routes between planets, medium; FIXED 2026-12-29, LIVE-PROVEN by lane FFL-151 (`2026-12-29_0744`)]
 
 - Seen on a flight past Dres that sends a ship at every window: from the moment the newer launch left Dres on the same leg as the older one, the older one stood 80 million km from its place, at warp and at 1x.
@@ -58,10 +71,20 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - Checked beside it, all right: the joins of orbits (compared by section and orbit, read at once), the predicted tail (keyed by its orbit), the Tracking Station's relay orbits (of the recording, no launch's), the map and the Space Center (no orbit kept by leg).
 - The camera had a fault of the same kind, found by lane FFL-151 (`2026-12-29_0709`): a far watch that follows the older ship went back to the start of the ship's own recording over Kerbin, 10.6 million km away, while the newer launch flew the recordings before it (3 minutes here), and took the newer ship's planet for the older one's later on. A copy's own clock was read only for launches at even times. `TryResolveUnitMemberPlaybackUT` reads it for uneven ones too. Test: `NonUniform_WatchClock_StaysWithTheWatchedLaunch_UntilItsFallEnds`.
 
-## LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP: of several launches of a looped ship under way, only the newest is there after a high warp [FOUND 2026-12-29 in the same flight; loops and supply routes between planets, visual, low; OPEN]
+## ~~LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP: of several launches of a looped ship under way, only the newest is there after a high warp~~ [FOUND 2026-12-29 in the same flight; loops and supply routes between planets, visual, low; FIXED 2026-12-29, live-proven by lane FFL-153]
 
-- Above 50x ghosts are hidden, and the older launches' ghosts go. Back at a lower warp the game builds the newest launch of a row only, so the older ones are missing to the end of their orbits, against "The ship is always drawn" (`route-and-loop-rules.md`). Seen twice: a ship was gone for 13.9 million s, and one from the next launch on.
-- By reading: the same after a load, a time jump and a scene change, in flight. The map, the Tracking Station and the Space Center are to be checked. An older launch past the cap on copies stays away by design.
+- Above 50x ghosts are hidden, and the older launches' ghosts go. Back at a lower warp the game built the newest launch of a row only, so the older ones were missing to the end of their orbits, against "The ship is always drawn" (`route-and-loop-rules.md`). Seen twice: a ship was gone for 13.9 million s, and one from the next launch on. The same after a load, a time jump and a scene change. The map and the Tracking Station had one icon for all launches of such a flight.
+- Fix, flight and Space Center: each frame every older launch that is under way and has no ghost gets one (`GhostPlaybackEngine.AddMissingOlderCopies`, `ParsekKSC.AddMissingOlderCopyKsc`), on its own launch's turn with the planet. The cap on copies stays: an older launch past it is not drawn, by design.
+- Fix, map and Tracking Station: each older launch has a map vessel of its own, or a marker where it has no orbit (`GhostMapPresence.OlderLaunches.cs`, `GhostPlaybackLogic.OlderLaunches.cs`; `design-map-ts-render-architecture.md` 11.3).
+- A supply route's launch that stayed home, because its station was gone or full, never gets a ghost: the route keeps those launches (`Route.LaunchesAtHome`, saved as `launchAtHome`).
+- Tests: `LoopFallEndTests` (older launches), `OlderLaunchMapTests`, `RouteCargoUnderWayTests`. Lane FFL-153, PASS `2026-12-29_0927`: the older ship is there again after the jump, the warp, the load and in the Tracking Station.
+- The lane's first flight (`2026-12-29_0823`) was red on two false alarms of the map tracer, both from two launches on one map: `icon-teleport` when the recording's own icon went over to the newer launch, and `parity-drift` when the older launch's orbit was held to the newer one's. The tracer now asks which launch an icon stands for (`design-map-ts-render-tracer.md`, "Loops with several launches under way"). The lane also warped with the map open, where ghosts are not hidden; it closes the map first now.
+- Left: what a loop's first run keeps of its fall is not on the map once the loop begins, as before.
+
+## ROUTE-OLDER-SHIP-GONE-WHILE-THE-NEWEST-STAYS-HOME: with one ship on a supply route, one still flying on after its last dock vanishes while the next launch is held [FOUND 2026-12-29 by reading; supply routes between planets, visual, low; OPEN]
+
+- While the newest launch stays home (its station gone or full), the whole flight of a route with one ship is left out of the scenes (`MissionLoopUnitBuilder.WaitingOwners`). A ship of a launch before it that has made its last dock and flies on goes too, until the next launch leaves.
+- A fix hides the held launch alone: which launches stayed home is known since LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP (`LaunchTimings.StayedHome`).
 
 ## ~~GHOST-COMPARE-FAR-SHIPS-AND-NEW-GHOSTS: the comparison of a flown loop called two right things a fault~~ [FOUND and FIXED 2026-12-29; test tooling, no fault of the game]
 
@@ -1540,7 +1563,17 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - A ghost appears at its first sample (`PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT`), which every replay reads (read, not proved for a plain replay). Copies of a loop flying side by side start at the recording's start, so the sweep saw it only once loops flew one ship at a time.
 - Not from the one ship at a time (mission 34, 2026-12-27): with main's binding of the loop to the ships left behind and today's launch dates the same five parts come late by the same seconds (150.17, 140.94, 118.74, 97.29 and 16.14).
 - Missions 38 and 40 were named here at first and do not belong here: LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK.
-- Direction: a recording that starts on the ground stands at its first sample from its start on. A recorded place is not moved by that.
+- Mission 34 flown as a loop (2026-12-29_0921): the plain replay is right since the placed-part hold (`GhostPlaybackEngine.TryRenderPreStartHold`, four `Placed part hold:` lines, each instrument drawn from its placement). A loop does not reach it: the hold compares the live time with the recorded start, before the loop's own clock is asked. So left are the instruments in loops (read in the code and computed; no pass was watched at that moment).
+- The fifth is not on the ground: the lander undocks in orbit round Minmus at 20 km, and its recording has nothing for the first 16.1 s. SEEN in the plain replay: the ship it left goes on, the lander is not there for 16.6 s and then stands beside it. Direction for it: fly the orbit its recording begins with back to the undock, as `OrbitAcrossShortHole` does across a short hole.
+- Direction for the instruments: ask the hold with the loop's clock too, so a recording that starts on the ground stands at its first sample from its start on. A recorded place is not moved by that.
+
+---
+
+## STRUT-GONE-WHEN-ITS-FAR-END-LEAVES: after an undock a replay hides a whole strut whose other end left, where the game keeps its base [FOUND 2026-12-29 by the career loop flights, SEEN in replay and loop; ghosts, visual, low; OPEN]
+
+- Mission 34, the undock of the lander at 28007828.5: 28 of the ship's 32 parts are drawn from then on. The other four are its struts to the lander. The next recording of the same ship, built from its own snapshot, draws all 32.
+- Stock keeps the part and hides only the line and the far anchor (decompiled `CModuleLinkedMesh.OnTargetLost`, called by `CompoundPart.UnsetLink`). A ghost built with an unconnected strut does the same (`GhostVisualBuilder`, `tpersID = 0`). `GhostPlaybackLogic.RefreshCompoundPartVisibility` hides the whole part instead.
+- Direction: hide the line and the far anchor there too, and show them again where `RestoreCompoundPartsForPlacedTargets` puts the target back.
 
 ---
 

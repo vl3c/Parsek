@@ -8,12 +8,16 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Procedural Tiled Heatshield is supported:** replayed ships wear their heat shield tiles, which
+  glow and darken in reentry and open with doors and flaps. (TILED-HEAT-SHIELDS)
 - **KSP Tethers is supported:** kerbals' safety lines and cables between ships are drawn on replays
   of new flights. On EVA the Y key is the mod's. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **KAS links are drawn on replays:** pipes, winch cables and hoses between two ships, or to the
   kerbal who carries the connector. New flights only. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **With FreeIva, Y in the cabin view no longer opens the Parsek windows** as well as leaving the
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **After high warp or a load every looped and supply ship on its way is drawn again,** not only the
+  one that left last. (LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
   the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
 - **Looped and supply ships dock at a turned port where it is now,** not where it was when you

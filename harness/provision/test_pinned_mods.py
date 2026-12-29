@@ -716,6 +716,17 @@ class PinnedModArtifactTests(unittest.TestCase):
             self.assertEqual((version, sha, folders),
                              (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
 
+    def test_the_tiled_heat_shield_pin_carries_ckans_digest(self):
+        # Downloaded 2026-12-28, hashing to CKAN's recorded digest.
+        pin = self.pins["proceduraltiledheatshield"]
+        self.assertEqual(("2.0.0", "44f368ba50dd248bad4d479985163490556c80b0298dd3948da5f6e6205028f7",
+                          ["AblatorDecals"]), (pin["version"], pin["sha256"], pin["gamedataFolders"]))
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") == "proceduraltiledheatshield"}
+        # One install without Textures Unlimited and one with it.
+        self.assertEqual({"modded-procedural.toml", "modded-usi.toml"}, holders)
+
     def test_the_launch_site_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.
         want = {
