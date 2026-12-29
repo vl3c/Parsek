@@ -239,7 +239,7 @@ namespace Parsek
                     string.Format(CultureInfo.InvariantCulture,
                         "Consuming pending warp: forward jump now={0:F1} -> target={1:F1} (delta={2:F1}s, waited={3} frames)",
                         now, target, target - now, waited));
-                TimeJumpManager.ExecuteForwardJump(target);
+                WarpToTimeController.JumpForward("Warp to Time after a rewind", target);
             }
             else
             {

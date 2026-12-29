@@ -255,6 +255,17 @@ namespace Parsek
             RunFlightMapStateVectorUpdatePass(currentUT, loopUnits, committed); // Pass 3 body
         }
 
+        /// <summary>
+        /// Asks for the map vessel of a ship that waits past the end of its recording without a ghost ever created
+        /// for it: this frame's create pass resolves its source at the clock, as for a ghost that is on its way.
+        /// </summary>
+        internal static void QueueFlightMapVessel(int index, IPlaybackTrajectory traj)
+        {
+            if (!HasGhostVesselForRecording(index) && !flightPendingMapVessels.ContainsKey(index))
+                flightPendingMapVessels[index] = new PendingMapVessel(
+                    traj, allowSoiGapStateVectorFallback: false, expectedSoiGapBody: null);
+        }
+
         // Pass 1 — deferred create. Always runs (no gate). Creates deferred ProtoVessels for ghosts
         // that just entered an orbital segment OR for physics-only recordings that crossed the
         // state-vector threshold. Body relocated verbatim from the former inline pass.

@@ -60,14 +60,17 @@ id = "RW-29-standin-retired-dismissed-across-rewind"
 # red on a2903a3f2 (`_0705`, both attempts: deleted, then unknown-kerbal), PASS on d74642a01
 # (`_0657`, attempt 1; A's recovery at UT 480.4). With the acts after the second rewind
 # (todo STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT) PASS on d729f50735 (`_0702`, attempt 1).
-# ADDED 2026-12-27, NOT FLOWN YET: after the dismissal the Kerbals window's Flights tab shows B under
+# ADDED 2026-12-27, flown 2026-12-29: after the dismissal the Kerbals window's Flights tab shows B under
 # Jeb with the note `(flown by Debwig Kerman)` (UI/KerbalsPresentation.cs, FormatMissionCell), which
 # no other lane shows. Jeb's own flight A must not carry it: exactly one match.
-# ADDED 2026-12-29, NOT FLOWN YET (todo DESIGN-REVIEW-2026-12-23, S4-G3 and S4-G6, owner 2026-12-29: a
+# ADDED 2026-12-29 (todo DESIGN-REVIEW-2026-12-23, S4-G3 and S4-G6, owner 2026-12-29: a
 # kerbal who has flown can be fired once he is home and no flight ahead needs him): Jeb's dismissal,
 # his return after rewind 2, the window's words and his leaving on the date. RED ON THE OLD CODE at the
 # second dismissal step, REJECTED `blocked-committed` (a committed flight names him); the find of
 # `Dismissed on` would match nothing (he read Available, Debwig Retired).
+# FLOWN 2026-12-29 at 6e857093a7: `2026-12-29_1910`, 131 s, every other line of this spec met, red on one
+# word of this spec: the find of `Dismissed on` was pinned match=contains, but the seam answers prefix for
+# a text that starts a label. The corrected line matches that flight's log (two labels at UT 484).
 # TIMING: (1) B must leave the editor before UT 480 (rewind 1 lands ~85 s earlier);
 # (2) the Space Center clock runs at 1x through the screens: after rewind 2 (about UT 396) the
 # capture must come before UT 440, when Debwig's booking ends; (3) raw=5 is the host's four plus Debwig,
@@ -219,7 +222,7 @@ required = [
   # Jeb is back on the crew too, and marked.
   "MISSIONMARK label=rw29-b-rewound ut=(?:(?!MISSIONMARK label=rw29-before-crossing )[\\s\\S])*?record label=rw29-ac-booked screen=AstronautComplex tab=Available item=Jebediah Kerman kind=KerbalDismissal marked=true blocked=true ",
   # The Kerbals window: Jeb and Debwig, nobody else.
-  "MISSIONMARK label=rw29-both-home ut=(?:(?!MISSIONMARK label=rw29-before-crossing )[\\s\\S])*?uiaction find window=kerbals text=Dismissed on [^\\r\\n]* ctrl=\\w+ match=contains matches=2 ",
+  "MISSIONMARK label=rw29-both-home ut=(?:(?!MISSIONMARK label=rw29-before-crossing )[\\s\\S])*?uiaction find window=kerbals text=Dismissed on [^\\r\\n]* ctrl=\\w+ match=prefix matches=2 ",
   # Home, no longer needed, dismissed at the same date as before.
   "MISSIONMARK label=rw29-before-crossing ut=(?:(?!MISSIONMARK label=rw29-crossed )[\\s\\S])*?\\[KerbalsModule\\] Dismissed stand-in 'Debwig Kerman' removed from the roster for good \\(was Crew\\)",
   "MISSIONMARK label=rw29-before-crossing ut=(?:(?!MISSIONMARK label=rw29-crossed )[\\s\\S])*?Committed dismissal applied: 'Jebediah Kerman' Crew -> Applicant as the clock reached its row",
