@@ -123,6 +123,10 @@ svg text {
 .ctl.top {
   column-gap: 11px; /* the three stand in one row */
 }
+.ctl.top .seg span {
+  padding-inline: 9px;
+  font-size: 15px;
+}
 #sysn {
   padding-top: 10px;
   padding-bottom: 18px;
@@ -1032,6 +1036,52 @@ body > .band:first-child {
 #res .name {
   margin-bottom: 12px;
 }
+/* the pushed station: two pictures of one moment */
+.pics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 16px 28px;
+}
+.pics figure {
+  margin: 0;
+}
+.pics figcaption {
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+.pics svg {
+  background: color-mix(in srgb, var(--sea) 22%, transparent);
+}
+#ptab th,
+#ptab td {
+  text-align: center;
+}
+#ptab th:first-child,
+#ptab td:first-child {
+  text-align: left;
+}
+#ptab thead tr + tr th:first-child {
+  text-align: center;
+}
+#ptab small {
+  display: block;
+  color: var(--soft);
+  font-size: 14px;
+}
+#ptab .no {
+  color: var(--b);
+  font-weight: 700;
+}
+#ptab tr.on td {
+  background: color-mix(in srgb, var(--ship) 18%, transparent);
+}
+#ptab .sum td {
+  font-weight: 700;
+}
+#ptab td:last-child,
+#ptab thead tr:first-child th:last-child {
+  border-left: 1px solid var(--line);
+}
 
     </style>
   </head>
@@ -1231,6 +1281,95 @@ body > .band:first-child {
       <section class="band" id="tall">
         <p class="l" id="tcount" aria-live="polite"></p>
         <div id="tlist"></div>
+      </section>
+    </div>
+    <div id="vP" hidden>
+      <section class="band sea">
+        <p>
+          <span
+            >Every docking pushes a station a little, and players move stations. This tab shows when a route or a loop still flies to the station,
+            and what its ship does then.</span
+          >
+        </p>
+        <div class="ctl">
+          <fieldset>
+            <legend>Since the flight was recorded, the station was</legend>
+            <div class="seg" id="pk"></div>
+          </fieldset>
+          <div>
+            <label class="l" for="pv">By <output id="pvo"></output></label><input type="range" id="pv" />
+          </div>
+          <div class="sf" style="margin: 0"><label>Round<select id="pb"></select></label><label>At<select id="ph1"></select></label></div>
+        </div>
+        <div class="ctl" style="margin-bottom: 0">
+          <fieldset>
+            <legend>Last coast of the ship before the dock</legend>
+            <div class="seg" id="pw"></div>
+          </fieldset>
+          <fieldset>
+            <legend>What decides</legend>
+            <div class="seg" id="pr"></div>
+          </fieldset>
+        </div>
+      </section>
+      <section class="band" id="pstage">
+        <h2 id="pttl" aria-live="polite"></h2>
+        <p><span id="pwhy"></span></p>
+        <p id="ptext"></p>
+        <div class="pics">
+          <figure>
+            <figcaption>The whole orbit</figcaption>
+            <svg id="pmap" viewBox="0 0 560 520" role="img" aria-label="Map of the station's orbit, before and now, and the path of the ship"></svg>
+          </figure>
+          <figure>
+            <figcaption>The same dock from near by</figcaption>
+            <svg id="pnear" viewBox="0 0 560 520" role="img" aria-label="Close view of the dock, seen from the recorded place of the station"></svg>
+          </figure>
+        </div>
+        <div class="key sq">
+          <span><i style="background: var(--b); height: 3px; vertical-align: 4px"></i>Station now</span
+          ><span><i style="background: var(--ship); height: 3px; vertical-align: 4px"></i>Path that the ship flies</span
+          ><span><i style="border-top: 3px dotted var(--ship); height: 0; vertical-align: 4px"></i>Recorded path</span
+          ><span><i style="border-top: 2px dashed var(--soft); height: 0; vertical-align: 4px"></i>Recorded orbit and place of the station</span>
+        </div>
+        <div class="ctl" style="margin: 16px auto 0">
+          <button class="play" id="pplay" type="button">Play</button>
+          <div style="flex: 1 1 260px">
+            <label class="l" for="pt">Time: <output id="pto"></output></label
+            ><input type="range" id="pt" min="0" max="1000" step="any" value="0" style="width: 100%" />
+          </div>
+        </div>
+        <p class="say" id="psay" aria-live="off" style="min-height: 2.8em; margin-inline: auto"></p>
+        <h2 style="margin-top: 30px">Every case at once</h2>
+        <p class="l">How much the ship changes its speed to meet the station, at both ends of its coast together. Click a case to see it fly.</p>
+        <div class="scroll"><table id="ptab"></table></div>
+      </section>
+      <section class="band sea">
+        <div class="two short">
+          <div>
+            <h3>The rule</h3>
+            <p class="note" id="psoon">Decided on 2026-12-29, not built yet.</p>
+            <ul>
+              <li>Pushes of up to 5 m/s together never stop a route.</li>
+              <li>Beyond that it goes on while the ship can reach the station by changing its last coast by at most 100 m/s.</li>
+              <li>Farther off it waits, says so, and goes on by itself when the station is back in reach.</li>
+              <li>A loop never stops: in reach it docks with the real station, beyond it with a ghost of it.</li>
+              <li>Pushes count from the recorded flight on. Opposite pushes cancel, so small steps never add up to a free move.</li>
+              <li>Where the station is on its orbit does not matter: the launch waits for it, as now.</li>
+              <li>Following costs no extra fuel.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Good to know</h3>
+            <ul>
+              <li>In slow orbits the limits are 5% of the station's speed for the push and 10% for the reach.</li>
+              <li>A ship with no coast to change, or one too short, slides over in the last 5 minutes. It slides at 30 m/s at most, so high up it starts earlier.</li>
+              <li>The push shown is one forward on the other side of the orbit. That moves the station farthest from where the ship meets it.</li>
+              <li>All of it happens in one flat plane here, and the ship comes from a lower orbit.</li>
+              <li>The changes of speed were checked against the game's own code, in seven cases.</li>
+            </ul>
+          </div>
+        </div>
       </section>
     </div>
     <div id="vS" hidden>
@@ -8687,6 +8826,490 @@ function pace({ a, b, at, m, lap, keep, z, least }, u, dt) {
   return u + d;
 }
 
+const pushed = (() => {
+// A station that was pushed since the recorded flight: what a ship has to change to meet it, and what a route or a loop then does.
+// The rule: docs/dev/route-and-loop-rules.md, "When a station counts as moved" (owner, 2026-12-29).
+//
+// One body, one plane. The station was on a round orbit when the flight was recorded and met the ship at M. The ship came up to M on its last coast,
+// from a lower orbit. The coast is aimed as the game does it (StationApproachCoast.cs): from one of four places on it to where it ended, moved along
+// with the station, and what that changes of the ship's speed at both ends is what following costs.
+const PUSH = 5, // m/s that a station may be pushed, all together: never a reason to stop
+  PUSH_SHARE = 0.05, // of the station's speed, where that is less
+  REACH = 100, // m/s that a ship may change its last coast by
+  REACH_SHARE = 0.1,
+  SLIDE = 300, // s: a ship that has no coast to aim slides over in the last 5 minutes
+  SLIDE_FAST = 30, // m/s that it slides at most: with more to go it starts earlier
+  STEEP = 1.5, // the fastest part of a smooth change, against its mean
+  NOW_PUSH = 0.4, // today's game: a push of this size, by how far off the station is
+  NOW_SPEED = 2, // and by its speed, m/s
+  NOW_SHARE = 0.02,
+  APART = 30, // m: a station this near to its place needs no other coast
+  STARTS = 4,
+  SHORTEST = 30; // s: of a coast that can be aimed
+const add2 = (p, q, k = 1) => [p[0] + k * q[0], p[1] + k * q[1]],
+  len = (p) => Math.hypot(p[0], p[1]),
+  smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+// Where a ship at p with speed v is dt seconds later, on any orbit (universal variables).
+function fly(mu, [p, v], dt) {
+  if (!dt) return [p, v];
+  const r0 = len(p),
+    q = Math.sqrt(mu),
+    vr = (p[0] * v[0] + p[1] * v[1]) / r0,
+    al = 2 / r0 - (v[0] * v[0] + v[1] * v[1]) / mu;
+  if (al > 0) dt = near(dt, TAU / (q * al ** 1.5));
+  const C = (z) => (z > 1e-6 ? (1 - Math.cos(Math.sqrt(z))) / z : z < -1e-6 ? (Math.cosh(Math.sqrt(-z)) - 1) / -z : 0.5 - z / 24),
+    S = (z) => {
+      const s = Math.sqrt(Math.abs(z));
+      return z > 1e-6 ? (s - Math.sin(s)) / s ** 3 : z < -1e-6 ? (Math.sinh(s) - s) / s ** 3 : 1 / 6 - z / 120;
+    };
+  let x = al > 0 ? q * al * dt : (Math.sign(dt) * q * Math.abs(dt)) / r0;
+  for (let i = 0; i < 60; i++) {
+    const z = al * x * x,
+      F = ((r0 * vr) / q) * x * x * C(z) + (1 - al * r0) * x ** 3 * S(z) + r0 * x - q * dt,
+      D = ((r0 * vr) / q) * x * (1 - z * S(z)) + (1 - al * r0) * x * x * C(z) + r0,
+      d = F / D;
+    x -= d;
+    if (Math.abs(d) < 1e-9 * Math.max(1, Math.abs(x))) break;
+  }
+  const z = al * x * x,
+    f = 1 - ((x * x) / r0) * C(z),
+    g = dt - (x ** 3 / q) * S(z),
+    P = add2([f * p[0], f * p[1]], v, g),
+    r = len(P),
+    fd = (q / (r * r0)) * (al * x ** 3 * S(z) - x),
+    gd = 1 - ((x * x) / r) * C(z);
+  return [P, add2([fd * p[0], fd * p[1]], v, gd)];
+}
+// ---- the recorded flight. b: the body, h: the height of the station, km, coast: how long the last coast was, s (0: flown without time warp, so
+// there is none to aim). It ends at M, at angle 0, at second 0, after it left the low orbit half a lap before; a shorter one began at a burn on the way.
+function flown(b, h, coast) {
+  const { mu, R } = O[b],
+    rs = R + h * 1e3,
+    vs = Math.sqrt(mu / rs),
+    // from the low orbit, or from one a fifth lower than the station's when that is not lower
+    r0 = R + (O[b].lo < 0.85 * h ? O[b].lo : Math.max(O[b].min, 0.8 * h)) * 1e3,
+    a = (rs + r0) / 2,
+    half = per(mu, a) / 2,
+    way = coast ? Math.min(coast, half) : 0;
+  return { b, h, mu, R, rs, vs, r0, half, way, TA: per(mu, rs), then: [[rs, 0], [0, vs]], end: [[rs, 0], [0, Math.sqrt(mu * (2 / rs - 1 / a))]] };
+}
+// ---- what became of the station: its place and speed where it passes nearest to M, at second 0.
+// push: m/s along its way, on the other side of its orbit, where that moves it farthest here. raise: km, on a round orbit again.
+function station(f, { push = 0, raise = 0 }) {
+  if (raise) {
+    const r = f.rs + raise * 1e3;
+    return [[r, 0], [0, Math.sqrt(f.mu / r)]];
+  }
+  return fly(f.mu, [[-f.rs, 0], [0, -f.vs - push]], per(f.mu, 1 / (2 / f.rs - (f.vs + push) ** 2 / f.mu)) / 2);
+}
+const gapOf = (f, now) => len(add2(now[0], f.then[0], -1)),
+  speedOf = (f, now) => len(add2(now[1], f.then[1], -1)),
+  pushMost = (f) => Math.min(PUSH, PUSH_SHARE * f.vs),
+  reachMost = (f) => Math.min(REACH * GROW, REACH_SHARE * f.vs);
+// ---- the last coast, made to end where the station is now
+function aim(f, now, most = Infinity) {
+  if (f.way < SHORTEST) return null;
+  const at = (s, t) => fly(f.mu, s, t),
+    shift = (t) => {
+      const p = at(now, t),
+        q = at(f.then, t);
+      return [add2(p[0], q[0], -1), add2(p[1], q[1], -1)];
+    },
+    S = shift(0),
+    to = [add2(f.end[0], S[0]), add2(f.end[1], S[1])];
+  let best = null;
+  for (let k = 0; k < STARTS; k++) {
+    const from = -f.way * (1 - k / STARTS);
+    if (-from < SHORTEST) break;
+    const [p, v0] = at(f.end, from);
+    let v = v0,
+      ok = false;
+    for (let i = 0; i < 30 && !ok; i++) {
+      const miss = add2(to[0], at([p, v], -from)[0], -1);
+      if (len(miss) < 0.01) {
+        ok = true;
+        break;
+      }
+      const e = 0.01,
+        o = at([p, v], -from)[0],
+        c = [0, 1].map((j) => add2(at([p, add2(v, j ? [0, e] : [e, 0])], -from)[0], o, -1)).map((q) => [q[0] / e, q[1] / e]),
+        d = c[0][0] * c[1][1] - c[1][0] * c[0][1];
+      if (!d) break;
+      v = add2(v, [(miss[0] * c[1][1] - c[1][0] * miss[1]) / d, (c[0][0] * miss[1] - miss[0] * c[0][1]) / d]);
+      if (!(len(add2(v, v0, -1)) < f.vs)) break;
+    }
+    if (!ok) continue;
+    const start = len(add2(v, v0, -1)),
+      end = len(add2(at([p, v], -from)[1], to[1], -1)),
+      cost = start + end,
+      low = Math.min(...Array.from({ length: 49 }, (_, i) => len(at([p, v], (-from * i) / 48)[0])));
+    if (cost <= most && low >= Math.min(f.r0, f.R + O[f.b].atm) - 100 && !(best && best.cost <= cost)) best = { from, p, v, cost, start, end };
+  }
+  return best;
+}
+// ---- the rule. mode: "new" is the rule of 2026-12-29, "game" is today's game. loop: a looped mission instead of a supply route.
+// how: "same" it stands where it was, "aim" the ship bends its coast, "slide" it slides over, "far" it cannot follow
+function follow(f, by, mode, coast = aim(f, station(f, by))) {
+  const now = station(f, by),
+    gap = gapOf(f, now),
+    speed = speedOf(f, now),
+    // as far off, and as much faster or slower, as the largest push allowed can bring it. Today's game takes the distance of a much smaller one
+    worst = station(f, { push: mode == "new" ? pushMost(f) : NOW_PUSH }),
+    small = gap <= gapOf(f, worst) + 1 && speed <= (mode == "new" ? speedOf(f, worst) + 0.01 : Math.min(NOW_SPEED, NOW_SHARE * f.vs)),
+    most = mode == "new" ? reachMost(f) : REACH * GROW,
+    aimed = coast && coast.cost <= most ? coast : null,
+    how = gap <= APART ? "same" : !small && !(mode == "new" && aimed) ? "far" : aimed ? "aim" : "slide",
+    lead = mode == "new" ? Math.max(SLIDE, (STEEP * gap) / SLIDE_FAST) : 20;
+  return { now, gap, speed, small, most, coast, aimed: how == "aim" ? aimed : null, how, lead, slide: (STEEP * gap) / lead };
+}
+// The farthest that a ship of this flight can follow a station that was raised, or sank (sign -1), km
+function reachKm(f, sign = 1) {
+  let lo = 0,
+    hi = 1;
+  const ok = (k) => follow(f, { raise: sign * k }, "new").how != "far",
+    top = sign > 0 ? 50 * (f.rs / 1e3) : f.h - O[f.b].min;
+  while (hi < top && ok(hi)) ((lo = hi), (hi *= 2));
+  hi = Math.min(hi, top);
+  if (ok(hi)) return hi;
+  for (let i = 0; i < 24; i++) {
+    const m = (lo + hi) / 2;
+    if (ok(m)) lo = m;
+    else hi = m;
+  }
+  return lo;
+}
+
+// ---- the tab "Pushed station": how far a route or a loop follows a station that was pushed since the flight was recorded (push.js)
+const CASES = [
+    ["push", 1, "Pushed by 1 m/s", "an ordinary docking"],
+    ["push", 5, "Pushed by 5 m/s", "several dockings, or RCS left on"],
+    ["raise", 5, "Raised by 5 km"],
+    ["raise", 10, "Raised by 10 km"],
+    ["raise", 20, "Raised by 20 km"],
+    ["raise", 50, "Raised by 50 km"],
+    ["raise", 100, "Raised by 100 km", "on purpose"],
+    ["sink", 10, "Sank by 10 km", "a mod with air drag"],
+  ],
+  KINDS = [
+    ["push", "Pushed"],
+    ["raise", "Raised"],
+    ["sink", "Sank"],
+  ],
+  WAYS = ["half", "300", "120", "0"], // the last coast, s
+  NEAR_W = 560,
+  NEAR_H = 520;
+let W = { b: "Kerbin", h: 100, k: "push", v: 5, way: "half" }, // what is shown
+  F, // the recorded flight
+  G, // what the rule says about it
+  at = 0, // the moment shown, s from the dock
+  from = -1,
+  till = 1,
+  runs = false,
+  was = 0;
+const by = (k = W.k, v = W.v) => (k == "push" ? { push: v } : { raise: k == "raise" ? v : -v }),
+  lasts = (w) => (w == "half" ? Infinity : +w),
+  most = (k) => (k == "push" ? 20 : k == "raise" ? 200 : Math.max(0, W.h - hmin(W.b))),
+  far1 = (m) => (m < 950 ? nf(m) + " m" : nf(m / 1e3, m < 9950 && Math.abs(m / 1e3 - Math.round(m / 1e3)) > 0.05 ? 1 : 0) + " km"),
+  ms1 = (v) => nf(v, v < 9.95 && Math.abs(v - Math.round(v)) > 0.05 ? 1 : 0) + " m/s",
+  isLoop = () => REP == "loop",
+  rule = () => (mo == "old" ? "game" : "new"),
+  goes = (g) => g.how != "far";
+// the heights that are offered: low, middle, and where a station stands still over the ground or near it
+function heights(b) {
+  const still = (Math.cbrt(O[b].mu * (rot(b) / TAU) ** 2) - O[b].R) / 1e3,
+    fit = (h) => Math.round(Math.min(hmax(b), Math.max(hmin(b), h)));
+  return [...new Set([fit(Math.max(O[b].lo, 1.3 * O[b].min)), fit(O[b].mid), fit(still < hmax(b) ? still : 0.5 * hmax(b))])].sort((x, y) => x - y);
+}
+// ---- where everything is at second s
+const local = ([p]) => {
+  // seen from the recorded place of the station: how far ahead of it along the orbit, and how much higher
+  const a = Math.atan2(p[1], p[0]);
+  return [F.rs * a, len(p) - F.rs];
+};
+function places(s) {
+  const now = fly(F.mu, G.now, s),
+    then = fly(F.mu, F.then, s),
+    turn = (q) => {
+      const a = -Math.atan2(then[0][1], then[0][0]);
+      return [[q[0][0] * Math.cos(a) - q[0][1] * Math.sin(a), q[0][0] * Math.sin(a) + q[0][1] * Math.cos(a)]];
+    },
+    rec = s > 0 ? then : fly(F.mu, F.end, s);
+  let ship = null;
+  if (s >= from) {
+    if (G.how == "far") ship = isLoop() ? rec : null;
+    else if (s > 0) ship = G.how == "same" ? rec : now;
+    else if (G.how == "aim") ship = s < G.aimed.from ? rec : fly(F.mu, [G.aimed.p, G.aimed.v], s - G.aimed.from);
+    else if (G.how == "slide") {
+      const w = smooth((s + G.lead) / G.lead);
+      ship = [add2(rec[0], add2(now[0], then[0], -1), w), rec[1]];
+    } else ship = rec;
+  }
+  return { now, then, rec, ship, near: { now: local(turn(now)), rec: local(turn(rec)), ship: ship && local(turn(ship)) } };
+}
+// ---- what is said
+const what = () => (W.k == "push" ? `pushed by ${nf(W.v, W.v % 1 ? 1 : 0)} m/s` : W.k == "raise" ? `raised by ${nf(W.v)} km` : `sank by ${nf(W.v)} km`);
+function verdict() {
+  if (G.how == "far") return isLoop() ? "The loop goes on, with a ghost of the station" : "The route waits";
+  const who = isLoop() ? "The loop" : "The route";
+  return G.how == "same" ? `${who} goes on as recorded` : G.how == "aim" ? `${who} goes on: the ship changes its path by ${ms1(G.aimed.cost)}` : `${who} goes on: the ship slides over to the station`;
+}
+function because() {
+  const old = mo == "old",
+    r1 = reachKm(F),
+    r2 = reachKm(F, -1),
+    off = `It now passes ${far1(G.gap)} from the place where the ship met it`;
+  if (old)
+    return G.how == "far"
+      ? `${off}. Today's game takes more than about ${far1(gapOf(F, station(F, { push: NOW_PUSH })))}, or ${ms1(Math.min(NOW_SPEED, NOW_SHARE * F.vs))} more or less speed there, as "moved".`
+      : `${off}. That is so little that today's game goes on too.`;
+  const reach = r2 >= 0.5 ? `up to ${nf(r1)} km higher or ${nf(r2)} km lower` : `up to ${nf(r1)} km higher`;
+  if (G.how == "far") return `${off}, more than a push of ${ms1(pushMost(F))} can do, and ${G.coast ? `the ship would have to change its coast by ${ms1(G.coast.cost)}, over the limit of ${nf(reachMost(F))}` : "it has no coast that reaches there"}. This flight follows the station ${reach}. When it is back in reach, ${isLoop() ? "the loop docks with the real one again" : "the route goes on by itself"}.`;
+  if (G.how == "slide")
+    return `${off}. A push of up to ${ms1(pushMost(F))} never stops ${isLoop() ? "a loop" : "a route"}. ${W.way == "0" ? "This flight has no coast to change" : `To change the last coast would take ${G.coast ? ms1(G.coast.cost) : "far more"}, over the limit of ${nf(reachMost(F))}`}, so the ship slides over in the last ${dur(G.lead)}, at ${ms1(G.slide)} at most.`;
+  return `${off}. ${G.small ? `A push of up to ${ms1(pushMost(F))} never stops ${isLoop() ? "a loop" : "a route"}` : `That is more than a push of ${ms1(pushMost(F))} can do, but the ship reaches it for less than ${nf(reachMost(F))} m/s`}. This flight follows the station ${reach}.`;
+}
+function saying(s) {
+  const P = isLoop() ? "loop" : "route",
+    left = dur(-s);
+  if (G.how == "far")
+    return !isLoop()
+      ? `No ship leaves. The real station passes ${far1(G.gap)} away from where a ship would dock.`
+      : s < 0
+        ? `The ship flies the recorded path, to a ghost of the station. ${left} to the dock.`
+        : "The ship is docked with the ghost of the station, where the recording had it.";
+  if (s > 0) return isLoop() ? "Docked with the real station." : "Docked with the real station. The cargo is delivered.";
+  if (G.how == "aim")
+    return s < G.aimed.from
+      ? `The ship flies the recorded path. ${left} to the dock.`
+      : `The ship coasts on the changed path: changed by ${ms1(G.aimed.start)} where it began, and by ${ms1(G.aimed.end)} at the station. ${left} to the dock.`;
+  if (G.how == "slide" && s > -G.lead) {
+    const slip = (u) => smooth((u + G.lead) / G.lead) * G.gap;
+    return `The ship slides over to the station, now at ${ms1((slip(s + 1) - slip(s - 1)) / 2)}. ${left} to the dock.`;
+  }
+  return `The ship flies the recorded path. ${left} to the dock.`;
+}
+// ---- the two pictures
+let toMap, toNear;
+const line = (n, f) => {
+    let d = "",
+      pen = "M";
+    for (let i = 0; i <= n; i++) {
+      const p = f(i / n);
+      if (!p) {
+        pen = "M";
+        continue;
+      }
+      d += pen + p[0].toFixed(1) + " " + p[1].toFixed(1);
+      pen = "L";
+    }
+    return d;
+  },
+  mark = (id, col, l, up, open) =>
+    `<g id="${id}" style="display:none"><circle r="${open ? 11 : 7}" ${open ? `fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="4 3"` : `fill="${col}" stroke="var(--bg)" stroke-width="2"`}/><text y="${up ? -15 : 24}" text-anchor="middle" class="tg">${l}</text></g>`,
+  ghost = () => G.how == "far" && isLoop();
+function pictures() {
+  // the whole orbits
+  const T = per(F.mu, 1 / (2 / len(G.now[0]) - (G.now[1][0] ** 2 + G.now[1][1] ** 2) / F.mu)),
+    ring = (s0, T) => line(180, (u) => toMap(fly(F.mu, s0, T * u)[0])),
+    R = Math.max(F.rs, ...[0, 0.25, 0.5, 0.75].map((u) => len(fly(F.mu, G.now, T * u)[0]))),
+    k = 228 / R;
+  toMap = (p) => [280 + k * p[0], 262 - k * p[1]];
+  const way = (a, b, w) => (b > a ? line(90, (u) => ((q) => q && toMap(q[0]))(places(a + (b - a) * u)[w])) : "");
+  E("pmap").innerHTML =
+    `<circle cx="280" cy="262" r="${Math.max(3, k * F.R)}" fill="${O[W.b].col}"/>` +
+    `<path d="${ring(F.then, F.TA)}" fill="none" stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="4 4"/>` +
+    `<path d="${ring(G.now, T)}" class="ob"/><path d="${way(from, 0, "rec")}" class="plan"/>` +
+    (G.how == "far" && !isLoop() ? "" : `<path d="${way(from, 0, "ship")}" class="cir"/>`) +
+    (G.gap * k < 5 ? `<text x="280" y="514" text-anchor="middle">At true scale the two orbits fall on almost one line</text>` : "") +
+    mark("pm0", "var(--soft)", "", 1, 1).replace("<text", ghost() ? '<text x="-16" y="4" text-anchor="end" class="tg">Ghost</text><text' : "<text") +
+    mark("pm1", "var(--b)", "Station", 1) +
+    mark("pm2", "var(--ship)", "Ship");
+  // the last part, seen from the recorded place of the station
+  const half = Math.max(1200, 1.5 * G.gap),
+    mid = local(G.now)[1] / 2,
+    z = (NEAR_W / 2 - 20) / (half * 1.08);
+  toNear = ([x, y]) => {
+    const q = [NEAR_W / 2 + z * x, NEAR_H / 2 + 6 - z * (y - mid)];
+    return Math.abs(q[0] - 280) < 900 && Math.abs(q[1] - 260) < 900 ? q : null;
+  };
+  const near1 = (a, b, w) => line(900, (u) => ((q) => q && toNear(q))(places(a + (b - a) * u).near[w])),
+    unit = [100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5].find((m) => m * z > 70) || 1e6,
+    o = toNear([0, 0]);
+  E("pnear").innerHTML =
+    `<path d="M20 ${o[1]}H${NEAR_W - 20}" stroke="var(--line)" stroke-width="1.5"/>` +
+    `<path d="${near1(Math.max(from, -F.half), till, "now")}" class="ob"/><path d="${near1(from, 0, "rec")}" class="plan"/>` +
+    (G.how == "far" && !isLoop() ? "" : `<path d="${near1(from, 0, "ship")}" class="cir"/>`) +
+    `<g transform="translate(${o[0].toFixed(1)} ${o[1].toFixed(1)})"><circle r="11" fill="none" stroke="${ghost() ? "var(--ink)" : "var(--soft)"}" stroke-width="2" stroke-dasharray="4 3"/><text y="${ghost() ? -18 : 30}" text-anchor="middle" class="tg">${ghost() ? "Ghost of the station" : "Recorded place"}</text></g>` +
+    `<path d="M24 492v8h${unit * z}v-8" fill="none" stroke="var(--ink)" stroke-width="1.5"/><text x="${34 + unit * z}" y="502">${far1(unit)}</text>` +
+    `<text x="${NEAR_W - 20}" y="502" text-anchor="end">Direction of flight \u2192</text>` +
+    mark("pn1", "var(--b)", "Station", 1) +
+    mark("pn2", "var(--ship)", "Ship");
+}
+function frame1() {
+  const P = places(at),
+    set = (id, q) => {
+      const e = E(id);
+      e.style.display = q ? "" : "none";
+      if (q) e.setAttribute("transform", `translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})`);
+    };
+  set("pm0", toMap(P.then[0]));
+  set("pm1", toMap(P.now[0]));
+  set("pm2", P.ship && toMap(P.ship[0]));
+  set("pn1", toNear(P.near.now));
+  set("pn2", P.ship && toNear(P.near.ship));
+  E("pt").value = (1000 * (at - from)) / (till - from);
+  E("pto").textContent = at <= 0 ? `${dur(-at)} before the dock` : `${dur(at)} after the dock`;
+  E("psay").textContent = saying(at);
+}
+// Play goes fast on the long way and slowly near the dock, where the paths part.
+function step1(n) {
+  if (!runs) return;
+  const dt = Math.min(0.1, (n - was) / 1e3);
+  was = n;
+  at = Math.min(till, at + dt * Math.max((till - from) / 60, Math.abs(at) / 4.5));
+  if (at >= till) halt();
+  frame1();
+  if (runs) requestAnimationFrame(step1);
+}
+function halt() {
+  runs = false;
+  E("pplay").textContent = "Play";
+}
+E("pplay").onclick = () => {
+  if (runs) return halt();
+  if (at >= till) at = from;
+  runs = true;
+  was = performance.now();
+  E("pplay").textContent = "Pause";
+  requestAnimationFrame(step1);
+};
+E("pt").oninput = (e) => {
+  halt();
+  at = from + ((till - from) * e.target.value) / 1000;
+  frame1();
+};
+// ---- the choices
+const wayName = (w) => (w == "half" ? `Half a lap, ${dur(flown(W.b, W.h, Infinity).half)}` : w == "0" ? "None, flown without time warp" : dur(+w));
+function choices1() {
+  seg("pk", KINDS, W.k, (v) => {
+    W.k = v;
+    W.v = v == "push" ? 5 : Math.min(most(v), v == "raise" ? 20 : 10);
+    show1();
+  });
+  seg("pw", WAYS.filter((w) => w == "half" || +w < flown(W.b, W.h, Infinity).half).map((w) => [w, wayName(w)]), W.way, (v) => {
+    W.way = v;
+    show1();
+  });
+  seg("pr", MO, mo, (v) => {
+    mo = v;
+    modes();
+    show1();
+  });
+  const pick = (id, opts, val, cb) => {
+    E(id).innerHTML = opts.map(([v, l]) => `<option value="${v}" ${v == val ? "selected" : ""}>${l}</option>`).join("");
+    E(id).onchange = (e) => cb(e.target.value);
+  };
+  pick("pb", NAMES.filter((n) => n != DOT).map((n) => [n, n]), W.b, (v) => {
+    Object.assign(W, { b: v, h: heights(v)[0] });
+    show1();
+  });
+  pick("ph1", [...new Set([...heights(W.b), W.h])].sort((x, y) => x - y).map((h) => [h, km(h)]), W.h, (v) => {
+    W.h = +v;
+    show1();
+  });
+  amount();
+}
+function amount() {
+  Object.assign(E("pv"), { min: 0, max: most(W.k), step: W.k == "push" ? 0.5 : 1, value: W.v });
+  E("pvo").textContent = W.k == "push" ? `${nf(W.v, W.v % 1 ? 1 : 0)} m/s, all pushes together` : `${nf(W.v)} km`;
+}
+E("pv").oninput = (e) => {
+  W.v = +e.target.value;
+  amount();
+  work();
+};
+// ---- every case at once
+function cell(g) {
+  if (g.how == "far") return `<td class="no">${isLoop() ? "Ghost" : "Waits"}</td>`;
+  return `<td>${g.how == "aim" ? ms1(g.aimed.cost) : g.how == "slide" ? "Slides over" : "As recorded"}</td>`;
+}
+function table() {
+  const ways = WAYS.filter((w) => w == "half" || +w < F.half),
+    list = CASES.filter(([k, v]) => k != "sink" || v <= most("sink")),
+    // it is the same for every coast: today's game stops before it asks
+    today = (k, v) => cell(follow(flown(W.b, W.h, Infinity), by(k, v), "game"));
+  E("ptab").innerHTML =
+    `<thead><tr><th rowspan="2">The station was</th><th colspan="${ways.length}">Ideal, by the last coast before the dock</th><th rowspan="2">Today's game</th></tr><tr>${ways.map((w) => `<th>${w == "0" ? "None" : w == "half" ? dur(F.half) : dur(+w)}</th>`).join("")}</tr></thead><tbody>` +
+    list
+      .map(([k, v, l, more]) => {
+        const me = k == W.k && v == W.v;
+        return `<tr${me ? ' class="on"' : ""}><td><button type="button" class="ln" data-k="${k}" data-v="${v}">${l}</button>${more ? `<small>${more}</small>` : ""}</td>${ways.map((w) => cell(follow(flown(W.b, W.h, lasts(w)), by(k, v), "new"))).join("")}${today(k, v)}</tr>`;
+      })
+      .join("") +
+    `<tr class="sum"><td>Follows it up to</td>${ways.map((w) => `<td>${nf(reachKm(flown(W.b, W.h, lasts(w))))} km higher</td>`).join("")}<td>${far1(reachToday())} higher</td></tr></tbody>`;
+}
+function reachToday() {
+  const f = flown(W.b, W.h, Infinity);
+  let lo = 0,
+    hi = 100;
+  for (let i = 0; i < 20; i++) {
+    const m = (lo + hi) / 2;
+    if (goes(follow(f, { raise: m }, "game"))) lo = m;
+    else hi = m;
+  }
+  return lo * 1e3;
+}
+E("ptab").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  Object.assign(W, { k: b.dataset.k, v: +b.dataset.v });
+  show1();
+  E("pstage").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+};
+// ---- the whole tab
+function work() {
+  F = flown(W.b, W.h, lasts(W.way));
+  G = follow(F, by(), rule());
+  const T = W.way == "0" ? F.half : F.way;
+  from = -Math.min(F.half, G.how == "slide" ? Math.max(T, G.lead) : T);
+  till = Math.min(600, 0.15 * F.half);
+  at = Math.min(till, Math.max(from, at));
+  E("pttl").textContent = verdict();
+  E("pwhy").textContent = `The station, ${km(W.h)} over ${the(W.b)}, was ${what()}`.replace("was sank", "sank") + `. ${because()}`;
+  const text = G.how != "far" ? "" : isLoop() ? "" : mo == "old" ? "Supply route Fuel Run paused: Station A was moved off the orbit the route was recorded to. Put it back to resume deliveries." : `Station A is ${far1(G.gap)} off this route's orbit. The ship can follow it up to ${nf(reachKm(F, W.k == "sink" ? -1 : 1))} km.`;
+  E("ptext").hidden = !text;
+  E("ptext").innerHTML = text && `<b>What the game says:</b> ${text}`;
+  E("psoon").hidden = mo == "old";
+  pictures();
+  frame1();
+  table();
+  if (toLink.on) toLink();
+}
+function show1() {
+  if (!O[W.b]) Object.assign(W, { b: "Kerbin", h: heights("Kerbin")[0] });
+  W.h = Math.min(hmax(W.b), Math.max(hmin(W.b), W.h));
+  W.v = Math.min(most(W.k), W.v);
+  if (W.way != "half" && +W.way >= flown(W.b, W.h, Infinity).half) W.way = "half";
+  halt();
+  work();
+  at = from;
+  choices1();
+  frame1();
+}
+// ---- the address: #pushed&at=Kerbin,100&raise=20&coast=300
+const link = () => `&at=${W.b.replace(/ /g, "_")},${num(W.h)}&${W.k}=${num(W.v)}&coast=${W.way}`;
+function read1(h) {
+  const a = /&at=([^,&]+),([\d.]+)/.exec(h),
+    k = /&(push|raise|sink)=([\d.]+)/.exec(h),
+    w = /&coast=(\w+)/.exec(h),
+    b = a && a[1].replace(/_/g, " ");
+  if (a && NAMES.includes(b)) Object.assign(W, { b, h: +a[2] });
+  if (k) Object.assign(W, { k: k[1], v: +k[2] });
+  if (w && WAYS.includes(w[1])) W.way = w[1];
+}
+return { show: show1, halt, link, read: read1 };
+
+});
 // ---- whole routes: the page part
 const E = (i) => document.getElementById(i),
   MO = [
@@ -10292,6 +10915,7 @@ function leave() {
 }
 function toLink() {
   if (tab == "t") return address("#trips" + tripAddress());
+  if (tab == "p") return address("#pushed" + PUSHED.link() + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : "") + (mo == "old" ? "&today" : ""));
   if (tab == "e") return address("#examples" + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : ""));
   const bit = (v) => (v == null ? "" : +v);
   const s = ST.map((s) =>
@@ -10309,9 +10933,10 @@ function fromLink() {
   }
   return goTo(h);
 }
-// h: an address. The number of an example alone, as in #59, or with &loop, &today, &two= and other planets, as in #5&x25; one of the lists, #examples or #trips; or a whole setup
+// h: an address. The number of an example alone, as in #59, or with &loop, &today, &two= and other planets, as in #5&x25; one of the lists, #examples or #trips; the
+// pushed station, #pushed; or a whole setup
 function goTo(h) {
-  if (/^#(trips|examples)(&|$)/.test(h)) return listFrom(h);
+  if (/^#(trips|examples|pushed)(&|$)/.test(h)) return listFrom(h);
   let m = /^#(\d+)(&|$)/.exec(h);
   if (m && NUM[m[1] - 1]) {
     REP = /&loop(&|$)/.test(h) ? "loop" : "route";
@@ -10337,7 +10962,7 @@ function goTo(h) {
   system(was);
   return false;
 }
-// #examples or #trips, with &loop, &opm (or another planet system) and what the trips are narrowed to
+// #examples, #trips or #pushed, with &loop, &opm (or another planet system) and what the trips are narrowed to or what became of the station
 function listFrom(h) {
   const y = (history.state || {}).y || 0;
   system(Object.keys(SYSTEMS).find((k) => new RegExp(`&${k}(&|$)`).test(h)) || STOCK);
@@ -10347,7 +10972,12 @@ function listFrom(h) {
   load(first());
   replays();
   if (h.startsWith("#trips")) tripsFrom(h);
-  open(h.startsWith("#trips") ? "t" : "e");
+  if (h.startsWith("#pushed")) {
+    mo = /&today(&|$)/.test(h) ? "old" : "plan";
+    modes();
+    PUSHED.read(h);
+  }
+  open(h.startsWith("#trips") ? "t" : h.startsWith("#pushed") ? "p" : "e");
   scrollTo(0, y);
   return true;
 }
@@ -10422,6 +11052,7 @@ const copy = async (e) => {
 };
 document.querySelectorAll(".lk button").forEach((b) => (b.onclick = copy));
 let tab = "r";
+const PUSHED = pushed();
 // which rules the ships fly by: those of loops only for the route part of the page (route.js has them when it has useReplay)
 const engine = () => typeof useReplay == "function" && useReplay(loop() ? "loop" : "route"),
   replays = () =>
@@ -10440,6 +11071,7 @@ const engine = () => typeof useReplay == "function" && useReplay(loop() ? "loop"
         solve();
         edit();
         if (tab == "t") tripsShow();
+        if (tab == "p") PUSHED.show();
         toLink();
       },
     );
@@ -10447,11 +11079,13 @@ function view(v) {
   tab = v;
   engine();
   E("rep").parentNode.hidden = v == "s";
-  for (const [i, k] of [["vR", "r"], ["vE", "e"], ["vT", "t"], ["vS", "s"]]) E(i).hidden = v != k;
+  for (const [i, k] of [["vR", "r"], ["vE", "e"], ["vT", "t"], ["vP", "p"], ["vS", "s"]]) E(i).hidden = v != k;
   stopR();
   stop();
+  PUSHED.halt();
   if (v == "r") show();
   else if (v == "t") tripsShow();
+  else if (v == "p") PUSHED.show();
   else if (v == "s") use(now2());
   if (toLink.on) toLink();
 }
@@ -10462,6 +11096,7 @@ const tabs = () =>
       ["r", "Whole routes"],
       ["e", "Examples"],
       ["t", "All trips"],
+      ["p", "Pushed station"],
       ["s", "Two stations in detail"],
     ],
     tab,
@@ -10508,6 +11143,7 @@ const systems = () =>
 function among(v) {
   system(v);
   if (tab == "t") tripsShow();
+  if (tab == "p") PUSHED.show();
   if (!ST.every((s) => O[s.b] && (!s.past || O[s.past]) && !(s.tour && larger()))) {
     const why = ST.some((s) => s.tour) ? "passes several planets and is worked out for the stock planets only" : "has a place that is not among these planets";
     load(first());

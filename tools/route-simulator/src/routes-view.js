@@ -1603,6 +1603,7 @@ function leave() {
 }
 function toLink() {
   if (tab == "t") return address("#trips" + tripAddress());
+  if (tab == "p") return address("#pushed" + PUSHED.link() + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : "") + (mo == "old" ? "&today" : ""));
   if (tab == "e") return address("#examples" + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : ""));
   const bit = (v) => (v == null ? "" : +v);
   const s = ST.map((s) =>
@@ -1620,9 +1621,10 @@ function fromLink() {
   }
   return goTo(h);
 }
-// h: an address. The number of an example alone, as in #59, or with &loop, &today, &two= and other planets, as in #5&x25; one of the lists, #examples or #trips; or a whole setup
+// h: an address. The number of an example alone, as in #59, or with &loop, &today, &two= and other planets, as in #5&x25; one of the lists, #examples or #trips; the
+// pushed station, #pushed; or a whole setup
 function goTo(h) {
-  if (/^#(trips|examples)(&|$)/.test(h)) return listFrom(h);
+  if (/^#(trips|examples|pushed)(&|$)/.test(h)) return listFrom(h);
   let m = /^#(\d+)(&|$)/.exec(h);
   if (m && NUM[m[1] - 1]) {
     REP = /&loop(&|$)/.test(h) ? "loop" : "route";
@@ -1648,7 +1650,7 @@ function goTo(h) {
   system(was);
   return false;
 }
-// #examples or #trips, with &loop, &opm (or another planet system) and what the trips are narrowed to
+// #examples, #trips or #pushed, with &loop, &opm (or another planet system) and what the trips are narrowed to or what became of the station
 function listFrom(h) {
   const y = (history.state || {}).y || 0;
   system(Object.keys(SYSTEMS).find((k) => new RegExp(`&${k}(&|$)`).test(h)) || STOCK);
@@ -1658,7 +1660,12 @@ function listFrom(h) {
   load(first());
   replays();
   if (h.startsWith("#trips")) tripsFrom(h);
-  open(h.startsWith("#trips") ? "t" : "e");
+  if (h.startsWith("#pushed")) {
+    mo = /&today(&|$)/.test(h) ? "old" : "plan";
+    modes();
+    PUSHED.read(h);
+  }
+  open(h.startsWith("#trips") ? "t" : h.startsWith("#pushed") ? "p" : "e");
   scrollTo(0, y);
   return true;
 }
@@ -1733,6 +1740,7 @@ const copy = async (e) => {
 };
 document.querySelectorAll(".lk button").forEach((b) => (b.onclick = copy));
 let tab = "r";
+const PUSHED = pushed();
 // which rules the ships fly by: those of loops only for the route part of the page (route.js has them when it has useReplay)
 const engine = () => typeof useReplay == "function" && useReplay(loop() ? "loop" : "route"),
   replays = () =>
@@ -1751,6 +1759,7 @@ const engine = () => typeof useReplay == "function" && useReplay(loop() ? "loop"
         solve();
         edit();
         if (tab == "t") tripsShow();
+        if (tab == "p") PUSHED.show();
         toLink();
       },
     );
@@ -1758,11 +1767,13 @@ function view(v) {
   tab = v;
   engine();
   E("rep").parentNode.hidden = v == "s";
-  for (const [i, k] of [["vR", "r"], ["vE", "e"], ["vT", "t"], ["vS", "s"]]) E(i).hidden = v != k;
+  for (const [i, k] of [["vR", "r"], ["vE", "e"], ["vT", "t"], ["vP", "p"], ["vS", "s"]]) E(i).hidden = v != k;
   stopR();
   stop();
+  PUSHED.halt();
   if (v == "r") show();
   else if (v == "t") tripsShow();
+  else if (v == "p") PUSHED.show();
   else if (v == "s") use(now2());
   if (toLink.on) toLink();
 }
@@ -1773,6 +1784,7 @@ const tabs = () =>
       ["r", "Whole routes"],
       ["e", "Examples"],
       ["t", "All trips"],
+      ["p", "Pushed station"],
       ["s", "Two stations in detail"],
     ],
     tab,
@@ -1819,6 +1831,7 @@ const systems = () =>
 function among(v) {
   system(v);
   if (tab == "t") tripsShow();
+  if (tab == "p") PUSHED.show();
   if (!ST.every((s) => O[s.b] && (!s.past || O[s.past]) && !(s.tour && larger()))) {
     const why = ST.some((s) => s.tour) ? "passes several planets and is worked out for the stock planets only" : "has a place that is not among these planets";
     load(first());

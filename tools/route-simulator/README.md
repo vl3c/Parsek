@@ -7,7 +7,8 @@ system, with Outer Planets Mod, or among larger planets (stock 2.5 times larger,
 - **Online:** https://vl3c.github.io/Parsek/ (GitHub Pages, only this one file, `.github/workflows/route-simulator-page.yml`).
 
 The tabs: "Whole routes" (build a route, with its animation under it), "Examples" (the numbered ones), "All trips" (a small graph of the launches of
-every trip from one ground or station to another, Ideal and Today's game; a click opens its animation) and "Two stations in detail".
+every trip from one ground or station to another, Ideal and Today's game; a click opens its animation), "Pushed station" (how far a route or a loop follows a station that was
+pushed or raised since the flight was recorded, and what the ship does then) and "Two stations in detail".
 
 It is a planning tool: all numbers are calculated, none are flown in KSP. Timing rules of routes and loops are decided here
 first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, then written in the design docs, then built. A PR that changes them in the game updates this page: it writes `src/game.json` again (below).
@@ -85,6 +86,8 @@ for routes and loops (`rare`, `sinceRare`).
 | `src/kinds.js` | What a ship does at every moment of a flight, by one rule for both rows, and how long it does each |
 | `src/trips.json` | "Today's game" of the trips of "All trips", in the form of `game.json`: 5 launches and the way the first one flies, one line per trip, and a line per place with where it is. Written by `SimulatorTripsTests` |
 | `src/trips-view.js` | The tab "All trips": its places and trips, the small graphs, the order, and what a click opens |
+| `src/push.js` | The sums of "Pushed station": the last coast of the ship, aimed at where the station is now as the game's `StationApproachCoast` does it, and the limits of the rule, with those of today's game beside them |
+| `src/push-view.js` | The tab "Pushed station". Its address: `#pushed&at=Kerbin,100&raise=20&coast=300` (`push` in m/s, `raise` or `sink` in km; `coast` in seconds, `half` for half a lap, 0 for none), with `&loop` and `&today` |
 | `src/today.js` | "Today's game" of any other route, an estimate: its launches, the words about them, and the routes it is not worked out for |
 | `src/methods.js` | How each trip is timed in the ideal view, under the names of `docs/dev/route-and-loop-rules.md` |
 | `src/examples.js` | The numbered examples of the page |
@@ -104,6 +107,7 @@ for routes and loops (`rare`, `sinceRare`).
 | `check/flown-lanes.js` | Today's rules against launch and dock times read from KSP.log of green lanes |
 | `check/game.js` | Every way in `src/game.json` and `src/trips.json`: each part begins where the one before ends, docks are at their places, and what the game does wrong is told on the page |
 | `check/kinds.js` | What the ship does in every flight of the examples and of "All trips", both rows: no gaps, the engine on only for climbs and landings, circling only for whole laps |
+| `check/push.js` | The pushed station: seven costs that `SimulatorPushTests` holds the game's own coast to (change both), a push within the limit never stops a route, and an aimed ship ends at the station |
 | `check/ground.js` | Ground launches: where the station really is at every dock |
 | `check/random-routes.js` | `node check/random-routes.js 300 [stock, opm, x25 or jnsq] [seed]`: random routes, flown as a route and as a looped mission. Every place is checked at every launch and dock, that no ship starts earlier than its delivery needs, that ships of a route overlap only on a trip from one planet to another that lasts longer than the window (worked out in the check itself, from the laps of the bodies), and that a rare window is used once. The same seed gives the same routes; exit code 1 when one is wrong |
 

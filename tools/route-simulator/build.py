@@ -43,6 +43,11 @@ def build():
         "const TRIPS = " + text("trips.json").strip() + ";",
         text("trips-view.js"),
         text("pace.js"),
+        # A scope of its own again: the pushed station has its own sums and names.
+        "const pushed = (() => {",
+        text("push.js"),
+        text("push-view.js"),
+        "});",
         text("routes-view.js"),
         "})();",
     ])
