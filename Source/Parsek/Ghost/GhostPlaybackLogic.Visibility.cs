@@ -345,6 +345,8 @@ namespace Parsek
             state.evaJetpackThrusting = false;
             state.evaRagdoll = false;
             state.evaJetpackPuffBurstWalkUT = double.NaN;
+            // The restart's hidden prime clears every particle (StopVisualFxForFrame).
+            state.stoppedFxFadeUT = double.NaN;
 
             if (state.colorChangerInfos != null)
             {

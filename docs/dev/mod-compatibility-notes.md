@@ -160,39 +160,59 @@ icons. No GameEvent announces a change.
 
 ## Mk-33, MOLE, Pathfinder and the Wild Blue plugins (read on 2026-12-28)
 
-Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their public source after the owner's question, with the plugins they use. Psi Wedge 0.9.6 (JadeOfMaar) is sized here too, because it uses the same plugin code. None of them was flown with Parsek. Support is to be built after the current bug fixes, the career part first (owner, 2026-12-28).
+Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their public source after the owner's question, with the plugins they use. Psi Wedge 0.9.6 (JadeOfMaar) is sized here too, because it uses the same plugin code. Support is built in two steps (owner, 2026-12-28): the career part (lane WBI-1) and the looks on replays ("How the looks replay" below, lanes PP-152 to PP-154).
 
 **Mk-33** (configs GPL-3, art all rights reserved)
 - Safe: parts and configs only, no code of its own. The release holds the same files as the repository. It needs only ModuleManager.
 - No clash found. Doors, ramps, elevators, cranes, control surfaces, thrusters, the engine in both modes, robotic arms and wheels are stock modules that replays already show.
-- Dark on replays: the landing light on the nose and main gear, and the brake light (todo GEAR-LANDING-LIGHT-DARK-ON-REPLAYS).
+- The landing light on the nose and main gear and the brake light shine on replays, with and without WBIResources (todo GEAR-LANDING-LIGHT-DARK-ON-REPLAYS).
 - Optional extras add plugins. With Angel-125's Decals, a replay shows every decal and tile set at once, in the default picture. With DockRotate (state not recorded; not read beyond its saved fields), the strongback's turn does not replay.
 
 **MOLE** (needs ModuleManager, WBIResources, WBIScience, WBIProps, WBIWidgets, KerbalActuators)
 - Safe by source: no network, no other programs, no Harmony; pictures for its screens are read from disk. Its plugin and the Wild Blue DLLs in the GitHub zip match builds of the source (one iterator in WBIResources is printed differently by the decompiler), and so does KerbalActuators (the copy in Pathfinder's zip). The ModuleManager in the zip was not compared. Install by CKAN: the zip brings its own, older ModuleManager.
 - WBIResources changes stock parts: the Hitchhiker can also work as a laboratory, the RTG and the large fuel cell move to another tech node, fuel cells also make water, and both drills use the mod's own drill module.
 - Experiments give stock science with stock subjects, so the timeline counts them once. The laboratories pay beside that, see the next two points. A rare result unlocks a tech node; Parsek files that as a free unlock (`FreeTechUnlockCapturePatch`).
-- Laboratory science can be earned twice after a rewind (todo WILD-BLUE-LAB-SCIENCE-TWICE): the "Science!" work (Hitchhiker and the station modules, 0.5 science every 6 hours) and the bonus science of the experiment laboratory, which WBIScience also adds to the stock Mobile Processing Lab (about 1 every 6 hours with an average result).
-- Both are paid for the time a Parsek time jump skips (todo WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP).
+- **Laboratory science is counted once after a rewind** (`WildBlueCompat`, todo WILD-BLUE-LAB-SCIENCE-TWICE): the "Science!" work (Hitchhiker and the station modules, 0.5 science every 6 hours) and the bonus science of the experiment laboratory, which WBIScience also adds to the stock Mobile Processing Lab (about 1 every 6 hours with an average result). Each laboratory counts by itself, by its part, also after Parsek put the ship back. Of what a laboratory earned before the rewind and what it earns after it, the larger counts, never the sum.
+- **A Parsek time jump is no working time** for laboratories, greenhouses and converters, near or far (todo WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP). Except: for ships out of range the older WildBlueTools (Psi Wedge) keeps a second clock in memory only, so one batch of resources, never science, can still cover the jump.
 - A miner with the renamed drills goes on mining when Parsek puts it back at the end of its recording (todo RENAMED-DRILL-STOPS-AFTER-A-REPLAY, fixed).
-- Replays draw the tank and the workshop of a wet workshop part at once, leave the station and drydock lights dark, and draw both sides of the Skylab solar panel (todo WILD-BLUE-LOOKS-ON-REPLAYS).
+- Converting a wet workshop in flight replays. The way back to a tank is an editor button, unless a part sets `allowTankConversionInFlight`.
 - When a gold strike is found the mod writes the save named `quicksave`, so the player's own F9 save is replaced. That is the mod's doing.
 
 **Pathfinder** (code GPL-3, art all rights reserved; the same five plugins as MOLE plus its own; Classic Stock Resources, KAS, KIS and Buffalo 2 only recommended)
 - Safe by source: no network, no other programs, no Harmony. It reads and renames only its own play mode files. Its DLL matches a build of the source, and the four Wild Blue DLLs in its zip are the same files as in MOLE's. Install by CKAN, for the same reason as MOLE.
 - **Bases on replays.** Unfolding is stock's own animation module, extended (`WBIManagedAnimation`, with WildBlueCore `WBIModuleAnimateGenericExtended`), so a base that is set up or packed during a recording should do so on the replay. The same holds for its solar panels and for window lights made with `ModuleColorChanger`.
 - **Switching a module's role** changes tanks, converters and the cabin inside, not the outside. The ship's snapshot holds the choice.
-- **Wrong on replays** (todo WILD-BLUE-LOOKS-ON-REPLAYS): logo panels that are off by default are drawn, lamps (`WBILight`: Gaslight, Conestoga, the Rangeland launch pad) stay dark, the smoke pipe does not rise, and tracking dishes do not turn.
-- **Science:** the shared faults above, plus two payments of the same kind: the geology lab's bonus for analysing a biome, and the survey satellite T.E.R.R.A.I.N. No funds or reputation are paid by any part.
+- **Not on replays:** tracking dishes do not turn (KerbalActuators).
+- **Science:** as with MOLE, and two payments of the same kind: the geology lab's bonus for analysing a biome, counted once for each biome, and the survey satellite T.E.R.R.A.I.N. No funds or reputation are paid by any part.
 - **Mass drivers** send cargo to another ship without docking, and the shipment waits in the mod's own save data. A supply route needs a dock, so it cannot be made from one. After a rewind to before the shot, the cargo is back in the save and the replay does not send it again.
 - **Airpark** (KerbalActuators) holds a ship still in the air and calls it landed. What Parsek makes of a recording that ends that way was not traced.
 - It also gives three stock wings switchable tanks and adds Pathfinder parts to stock's outpost contracts.
 
-**Psi Wedge** (CC BY-NC-ND, configs only): its lights and part switches are handled already. It shares the laboratory science and time jump faults through the older copy of the same code in WildBlueTools. Its `ModuleTimedScienceExperiment` was not read.
+**Psi Wedge** (CC BY-NC-ND, configs only): its lights and part switches are handled already. Its laboratories run on the older copy of the same code in WildBlueTools, which the same two fixes cover (by unit tests on stand-ins, not flown). Its `ModuleTimedScienceExperiment` was not read.
 
 **Optional WildBlueCore:** its DLL was not compared with the source. Its fuel pump can fill landed ships nearby without docking; supply routes need a dock, so such a transfer makes no route.
 
-**What support takes,** in two PRs, the career part first: mesh rules in `GhostMeshSwitches`, light rows and the smoke pipe in `ModPartModuleTable`, an event for the workshop conversion, a `ModMoneyScope` around the three payments, both cycle clocks in `ConverterJumpPolicy`, and one test install with a parity lane. DockRotate would be a job of its own, and so would turning dishes and the other KerbalActuators motions.
+**How the looks replay** (todo WILD-BLUE-LOOKS-ON-REPLAYS). Rows of `ModPartModuleTable`, each read by reflection on the live part and in the snapshot; no new event type.
+
+| Module | Recorded as | On the ghost |
+| --- | --- | --- |
+| `WBIMeshHelper` (variants) | `selectedObject`: ModulePoseSet with the number | only the chosen group of `objects` |
+| `WBIMeshToggle` (crew tubes, a depot's dome, logo panels) | `meshesVisible`: ModulePoseSet 0 or 1 | the listed objects shown or hidden together |
+| `WBIConvertibleStorage`, `WBIResourceSwitcher` | their logo panels, the same way | the same |
+| `WBIWetWorkshop` | `isDeployed`: ModulePoseSet 0 or 1 | the tank's objects or the workshop's |
+| `WBIModuleMirroredSolarPanel` | the mirrored choice: ModulePoseSet | the left or the right handed panel |
+| `WBICoolingTower` (smoke pipe) | its unfolding, and ModulePoseSet for the smoke | the pipe rises; its own emitters smoke while the real one did |
+| `WBILight`, `WBIGaslight`, `MOLEModuleLight` | `isDeployed`: LightOn / LightOff with the lamp's number | the clip `animationName` faded to its end: lights and glowing lens; colour and brightness the player picked, from the snapshot |
+| `ModuleAnimateGeneric` on Mk-33's two gears | `animSwitch`: the same | the same |
+| `ModuleColorChanger` on the Spyglass (cabin windows) | `animState`: the same, apart from its spotlight | the windows' glow |
+| `ModuleStatusLight` on the same gears (brake light) | `IsOn`: the same | the lens in the module's on or off colour |
+| `WBITextureSwitcher` | nothing | the objects it lists are left out as the mod leaves them |
+
+- `WBIMeshHelper` and `WBIMeshToggle` take the first object of each listed name, so a second one of the same name stays as the model has it (`firstMatch`). The other modules take every one.
+- A lamp's colour or brightness that changes in flight is not recorded; the replay keeps the one at the start of the recording. An older recording has no events of these modules and shows the part as it was at its start.
+- Known gaps: the pictures on logo panels are the default ones; the lamps of Pathfinder's sample arm (`WBILightController`) are not followed; with Angel-125's Decals, Mk-33 shows every decal and tile set. DockRotate would be a job of its own, and so would turning dishes and the other KerbalActuators motions.
+
+**Status:** xUnit-proven (`WildBlueLookTests`, over stand-in modules). PP-152 (every part in every skin), PP-153 (the deployed states and the in-game cells `WildBlueParts`, 4, FLIGHT), PP-154 (Mk-33 alone) and PP-155 (the renamed drills) flew green on 2026-12-29.
 
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods, what is done and what is left, and the per-mod
@@ -368,7 +388,7 @@ Read from its public source (linuxgurugamer/DangIt, GPL-3.0) in 0.7.21.1 after t
 - **On the replay:** a failed engine goes out, a burst tyre and its repair show, a part that explodes is gone. A leak, a drained battery and a dead reaction wheel have nothing to show. The red glow, the alarm and the messages belong to the moment and are not replayed. A failed lamp goes dark (todo LOST-LAMP-STAYS-LIT). A thruster that fails while it fires keeps its plume, on the real ship as on the replay: the mod only switches the module off, and stock turns the plume off in that module alone (`ModuleRCS.FixedUpdate`, decompiled; todo FAILED-THRUSTER-KEEPS-ITS-PLUME). One cosmetic gap is open: a failed antenna, which breaks off on the replay while the real one still stands (`deployState` is set to BROKEN and the model is left alone).
 - **A failure drops the time warp,** as an alarm of Kerbal Alarm Clock does, which a replay and a rewatch jump already allow for.
 - **Money, science and reputation** are not touched. The room for spare parts makes a part cost a little more at launch.
-- **Spare parts on a supply route.** With Community Resource Pack installed stock's transfer refuses them, so no route can carry them. Without it stock moves them by hand and a route does not (todo ROUTE-REFUSES-CARGO-STOCK-MOVES).
+- **Spare parts on a supply route.** With Community Resource Pack installed stock's transfer refuses them, so no route can carry them. Without it stock moves them by hand and a route delivers them (todo ROUTE-REFUSES-CARGO-STOCK-MOVES, 1.0.7).
 
 ## Oh Scrap! and ScrapYard (read on 2026-12-28)
 
@@ -1507,7 +1527,7 @@ Read from the public repositories of github.com/JadeOfMaar after the owner's que
 | Tea Kettle RCS 1.4 (1.12.5) | 2 thruster blocks | Everything: stock RCS, its nozzle glow, Waterfall plumes |
 | Impulse Party 0.6.1 (1.12.5) | 22, and 10 parts for warp drives that stay hidden without Blueshift | Without Wild Blue's Blueshift and Flying Saucers, everything: engines in the chosen colour, glows, opening shields, scoops with both their choices. In the game an engine also shows the colours that are not chosen, even when it is off, which is the mod's own fault; a replay shows only the effects the engine plays. The glow and pulse of a running power core or scoop are colour clips, played since PR 3945; with ReStock installed they are ReStock's converter animation, played too. With Blueshift see below; Flying Saucers swaps the engines for its own modules (`WBIGraviticEngine`), not followed |
 | Measurizer 1.1 (1.12.2) | 8 rulers and compasses for the editor | Everything: stock animations with a slider and B9PartSwitch shapes |
-| Psi Wedge 0.9.6 (1.12.5) | 27 wedges for Universal Storage 2 racks | The shapes, bays, panels and lamps. Its Wild Blue plugins have a science fault after a rewind: "Mk-33, MOLE, Pathfinder and the Wild Blue plugins" above |
+| Psi Wedge 0.9.6 (1.12.5) | 27 wedges for Universal Storage 2 racks | The shapes, bays, panels and lamps. Its laboratory science: "Mk-33, MOLE, Pathfinder and the Wild Blue plugins" above |
 | Plume Party 0.6.2 | particle plumes for other packs and stock engines | Everything: stock `MODEL_MULTI_PARTICLE` and `PREFAB_PARTICLE` effects |
 
 - **Older packs**, last changed 2018 to 2022 for KSP 1.11 or older: Airline Kuisine, Deep Sky Core, Thor Tech, SABR3, The Spice, Kipard Skylon, Panel Party. Their looks come from stock modules, B9PartSwitch and (Deep Sky Core, Kipard Skylon) `ModuleB9AnimateIntake`, all of which Parsek follows; Thor Tech's propellers turn with Firespitter or a Wild Blue module, also followed. Not followed: the three drives of The Spice (`WBIGraviticEngine`, `USI_ModuleWarpEngine`, `FTLDriveModule`), as with Blueshift below. Not checked on KSP 1.12.5. Kipard Skylon's zip holds B9AnimationModules 1.6.0; take that plugin's own 1.7.0 release instead. B9 HX Reconfig and Endurance Reconfig only change other packs.
@@ -1851,7 +1871,7 @@ Todo TEXTURES-UNLIMITED-SUPPORT, version 1.6.4.30 (KSPModStewards), read 2026-12
 
 **How a ghost gets it** (`TexturesUnlimitedPaint`, `GhostPaintStore`). The mod's own `TextureSet.enable` runs by reflection on a throwaway copy of the part's transforms: names, on / off states and materials, no mesh and no script. The new materials are kept per look (part, sets, colours, variant) and shared by every ghost with it, so a painted ghost costs nothing per frame. Past 500 looks a ghost owns its materials and frees them with itself. A look that throws logs `GhostPaint failed part='..'`, is not tried again and leaves the default look.
 
-**Order, as on a live part.** The mod paints in `OnLoad`, so the paint goes on first; B9PartSwitch, which starts in `OnStart`, then finds the painted material's textures. Stock's variant module takes hold of the part's materials when it wakes up, before the paint, so a variant's TEXTURE rules no longer reach a mesh whose material the mod replaced (sets of mode `create`); the ghost skips them there too. Lamps, heat glow, colour changers and reentry come after, each on its own copy.
+**Order, as on a live part.** The mod paints in `OnLoad`, so the paint goes on first; B9PartSwitch, which starts in `OnStart`, then finds the painted material's textures. Stock's variant module takes hold of the part's materials when it wakes up, before the paint, so a variant's TEXTURE rules no longer reach a mesh whose material the mod replaced (sets of mode `create`); the ghost skips them there too. On every other mesh stock puts the variant's own materials back, also where the mod had painted the prefab but not the part (a set name the pack misspells, as on the ring under ReStock Recolour's Boar): the copy takes them after the skins (`GhostPaintCopy.WearVariantMaterials`), so the stock variant is part of such a look's key. Lamps, heat glow, colour changers and reentry come after, each on its own copy.
 
 **Parts built on the spot** (Procedural Parts, B9 Procedural Wings, Procedural Fairings, Decoupler Shroud, Kerbal Foundries' mirrored wheels) are drawn from a hidden copy, and the copy loads the saved `KSPTextureSwitch` modules itself (`ProceduralPartCopy.LoadPaint`), before the steps that shape it, as a live part loads before it starts; a mirrored wheel after its model is swapped. The built line then says `paint=<look>`, and the saved set and colours are part of the shape's key. With this mod installed Procedural Parts and B9 Procedural Wings put paintable sets on all their parts, so without it their replays had the wrong surface even unpainted. Procedural Parts' "Legacy Textures" switch, on for every part saved without it, draws the mod's own textures over the paint, live and on the replay. A Decoupler Shroud whose texture is a recolour (`turdRecolor`) reads its colours from the switch of section `Shroud`; the ring is an ordinary set. The bases and sides of Procedural Fairings take their set from the stock variant (`TUPartVariant`): the ghost gets that one on top of the copy's skins, by the same rules as any other part (`TexturesUnlimitedPaint.ForShapedCopy`).
 
@@ -1859,11 +1879,13 @@ Todo TEXTURES-UNLIMITED-SUPPORT, version 1.6.4.30 (KSPModStewards), read 2026-12
 
 **Paint changed in flight** (Lazy Painter, or a set a pack lets the player switch in flight). Lazy Painter paints through this mod's own `enableTextureSet` and `setSectionColors`, which write the set and colours into the fields above, so the recorder reads those fields and knows no painter. One event for each finished repaint; how it is recorded and shown: `docs/parsek-flight-recorder-design.md` 4.17. New recordings only. Lazy Painter itself is not on a test install (its release is on SpaceDock alone); lane PP-158 calls the same methods. Known limit: after a repaint to a set with another base tint (`_Color`; in the packs read only the dark and gold solar panel sets), a part that glows from heat cools back to the old tint.
 
+**A glow that brings another glow along.** All colour changers of a part write one shared property block, and each writes all of it to its own meshes. Where the paint gives a mesh a colour the block holds from another changer, that mesh shows what the block held at the last write, not that changer's own curve: the core in the nozzle of the Ant and the Spider (ReStock's heat glow leaves it out, its throttle glow does not) glows at once. The ghost does the same (`throttleGlowCarriers`, `NozzleGlowInfo.carriers`).
+
 Known gaps. Parachute canopies show the default colours. On a part with `TUPartVariant`, a variant that names no set shows the part's plain look, and a set of mode `update` (every pack read uses `create`) goes on before the variant's own TEXTURE rules, on a live part after them.
 
 A switch that lists a set the install does not have stops with an error in the mod before it paints, so the part keeps its plain look, live and on the ghost. ReStock Recolour does that on two pylons, and names no existing set for the Making History panels, unless the TURD pack is installed too.
 
-**Status:** xUnit-proven (`TexturesUnlimitedPaintTests`: which set and colours, the look's key). Picture sweeps PP-142, PP-143 and PP-157 (`skins=painted`, install `modded-paint`): the first flight of PP-142 (2026-12-29) showed the loud paint right on nearly every part and found the fairing bases and sides above unpainted, fixed since; its second and the first of PP-157 (same day) had no failed case. PP-143 (same day, parts at work) was right but for two small faults: the core inside the painted Ant and Spider nozzles glows too slowly (todo PAINTED-ENGINE-CORE-GLOW-SLOW) and the ring under the painted Boar is a little darker (todo PAINTED-BOAR-SHROUD-DARKER). An opened Procedural Fairings petal in paint is not compared. In flight: xUnit (`PartRepaintTests`), in-game categories `RepaintGhost` and `RepaintRecording` and a rewatch in lane PP-158, green 2026-12-29: the replay changes colour like the real ship. Paint shows only on the meshes the pack names: ReStock Recolour paints the black and white variant of the Mk1 capsule and leaves the dark one bare, on the real part and the replay alike.
+**Status:** xUnit-proven (`TexturesUnlimitedPaintTests`: which set and colours, the look's key). Picture sweeps PP-142, PP-143 and PP-157 (`skins=painted`, install `modded-paint`): the first flight of PP-142 (2026-12-29) showed the loud paint right on nearly every part and found the fairing bases and sides above unpainted, fixed since; its second and the first of PP-157 (same day) had no failed case. PP-143 (same day, parts at work) was right but for two small faults, both fixed and flown again the same day: the core inside the painted Ant and Spider nozzles (todo PAINTED-ENGINE-CORE-GLOW-SLOW) and the ring under the painted Boar (todo PAINTED-BOAR-SHROUD-DARKER). An opened Procedural Fairings petal in paint is not compared. In flight: xUnit (`PartRepaintTests`), in-game categories `RepaintGhost` and `RepaintRecording` and a rewatch in lane PP-158, green 2026-12-29: the replay changes colour like the real ship. Paint shows only on the meshes the pack names: ReStock Recolour paints the black and white variant of the Mk1 capsule and leaves the dark one bare, on the real part and the replay alike.
 
 ## B9PartSwitch subtypes on ghosts (Station Parts Expansion Redux, Utility Weight, PicoPort)
 

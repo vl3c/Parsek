@@ -1923,7 +1923,7 @@ profile whose lanes are done; a test session never uses it. Contract:
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-realplume 50640, modded-funding 50660, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-krash 50760, modded-seamless 50840, modded-paint 50740; copy k uses
+modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-wildblue 50800, modded-realplume 50640, modded-funding 50660, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-krash 50760, modded-seamless 50840, modded-paint 50740; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2276,8 +2276,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-starship` (modded-restock plus Starship Expansion Project and its launch tower, operator lanes
   PP-121 / PP-122 / PP-163 only), then `modded-range` (stock-minimal plus Physics Range Extender,
   operator lanes PP-98 and PP-99 only), then `modded-ferram` (modded-restock plus Ferram Aerospace Research,
-  operator lanes FERR-1, FERR-2, PP-88 and PP-90 only), then `modded-lights` (stock-minimal plus three light mods, operator
-  lane PP-123 only), then `modded-background` (stock-minimal plus Background Resource
+  operator lanes FERR-1, FERR-2, PP-88 and PP-90 only), then `modded-lights` (stock-minimal plus three light mods and
+  Mk-33, operator lanes PP-123 and PP-154 only), then `modded-background` (stock-minimal plus Background Resource
   Processing and BonVoyage, operator lanes PP-130 / PP-131 only), then `modded-rescale` (stock-minimal with the stock planets 2.5 times
   larger, operator lanes PP-135 / PP-136 only), then `modded-cryo` (stock-minimal plus
   DeepFreeze and USI Life Support, operator lane FRZ-1 only), then `modded-avalanche` (stock-minimal plus Avalanche and
@@ -2286,7 +2286,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   KRASH-1 only), then `modded-funding` (stock-minimal plus State Funding,
   Bureaucracy and Mission Controller 3, operator lane FMP-1 only), then `modded-paint`
   (modded-restock plus Textures Unlimited and ReStock Recolour, operator lanes PP-142 / PP-143 / PP-157 /
-  PP-158 only); inside that, spec file order. A test pins that every
+  PP-158 only), then `modded-wildblue` (stock-minimal plus MOLE, Pathfinder and Mk-33,
+  operator lanes WBI-1, PP-152, PP-153 and PP-155 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local

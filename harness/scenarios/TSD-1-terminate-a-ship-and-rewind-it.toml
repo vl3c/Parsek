@@ -20,7 +20,10 @@ id = "TSD-1-terminate-a-ship-and-rewind-it"
 # WHAT COULD BREAK. The row is written inside onVesselTerminated (ParsekScenario.VesselLifecycle.cs,
 # LedgerOrchestrator.OnRealVesselTerminated). Without it ParsekPlaybackPolicy's death check puts the
 # ship back into its orbit a moment later, or the next load or rewind does. A row read as a
-# recovery would pay for the ship. CI-7 and RLH-2 recover a ship; no lane terminates one.
+# recovery would pay for the ship. And after the rewind no stock Terminate runs, so his kerbal must
+# be held by that row for the respawn time it carries (todo TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-
+# REWIND): 110 s after the terminate he is still lost and refused a seat (KD-1's step).
+# CI-7 and RLH-2 recover a ship; no lane terminates one.
 #
 # HOST: `cs-career-mun4` (career, crew respawn on after 7200 s). The ship is a crewed Jumping Flea put
 # into a 150 km orbit by CheatTeleport after it settles on the runway (RF-28's shape).
@@ -33,7 +36,8 @@ id = "TSD-1-terminate-a-ship-and-rewind-it"
 # settle and 28 s in the Tracking Station at 1x. (4)(5) no burn, no coast. (6) seam steps, each
 # budgeted, retry once. (7) 35 recordings: the host's 34 and the ship. (8) operator. (9) owed.
 #
-# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0803`, 239 s).
+# STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0803`, 239 s); the crew's hold after the rewind, added
+# 2026-12-29, flown green that day (`2026-12-29_1631`, 234 s).
 # =============================================================================
 tier = "operator"
 description = "Terminate in the Tracking Station: on cs-career-mun4 a crewed recorded ship in orbit is terminated through stock's button; it costs nothing, its kerbal is Missing, it stays gone after a save and load and in the next flight, and after a Rewind to Launch of its own mission only its ghost is there, until the moment it was terminated; the pools end where they were and LedgerGroundTruth closes the career."
@@ -115,6 +119,11 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "186100", maxRate = "50" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "tsd1-crossed" }, expect = "OK" },
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "StockScreen", args = { screen = "crewdialog", act = "open" }, expect = "OK", budget = 120 },
+  { cmd = "KscAction", args = { action = "assign-crew", kerbal = "Jebediah Kerman" }, expect = "REJECTED", budget = 60 },
+  { cmd = "UiAction", args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
+  # The refused seat is empty, and stock asks about a ship with no crew (as in KD-2).
+  { cmd = "KscAction", args = { action = "assign-crew", kerbal = "Valentina Kerman" }, expect = "OK", budget = 60 },
   { cmd = "LaunchFromEditor", label = "gt", expect = "OK", budget = 180 },
   { cmd = "WarpToUT", args = { ut = "186130" }, expect = "OK", budget = 120 },
   { cmd = "SaveGame", expect = "OK", budget = 120 },
@@ -158,6 +167,11 @@ required = [
   "MISSIONMARK label=tsd1-ghost ut=(?:(?!MISSIONMARK label=tsd1-past-terminate )[\\s\\S])*?readvesselresources complete vessels=1 missing=1 ",
   "MISSIONMARK label=tsd1-ghost ut=(?:(?!MISSIONMARK label=tsd1-past-terminate )[\\s\\S])*?tsterminate rejected reason=tsterminate-vessel-not-found pid=",
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tsd1-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=tsd1-crossed ut=",
+
+  # ---- his kerbal is lost until the respawn time of the terminate, as the first time ----
+  "Vessel terminated recorded: vessel='Jumping Flea' [^\\r\\n]* crewRespawn=True timer=7200 lostCrew=\\[Jebediah Kerman\\]",
+  "MISSIONMARK label=tsd1-rewound ut=(?:(?!MISSIONMARK label=tsd1-ghost )[\\s\\S])*?Termination hold: 'Jebediah Kerman' recording '[0-9a-f]{32}' terminatedUT=\\S+ respawnUT=[0-9]",
+  "MISSIONMARK label=tsd1-crossed ut=[\\s\\S]*?kscaction refused action=assign-crew reason=blocked-committed target=Jebediah Kerman",
 
   "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
   "result: hardFailures=0 ",

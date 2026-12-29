@@ -62,6 +62,9 @@ namespace Parsek
         // The other throttle-driven colour changers that write the same property of the same
         // materials, in frame order, all before this one; null for the only writer.
         public NozzleGlowInfo[] under;
+        // The throttle-driven colour changers whose writes bring this one's colour to its
+        // materials, which it does not list itself; null for materials it does.
+        public NozzleGlowInfo[] carriers;
         // Where the setter's call and the colour changer's own write stand in a frame, in part
         // module order (both run in Update; a later one overwrites an earlier one).
         public int setterOrder;
@@ -696,6 +699,13 @@ namespace Parsek
         /// </summary>
         internal static NozzleGlowInfo ShownNozzleGlow(NozzleGlowInfo glow, double ut, out float level)
         {
+            if (glow.carriers != null)
+            {
+                level = CarriedNozzleGlowShowsRamp(glow, ut, resting: false)
+                    ? NozzleGlowRampAt(glow, ut)
+                    : NozzleGlowScalarAt(glow, ut);
+                return glow;
+            }
             NozzleGlowInfo shown = null;
             int last = int.MinValue;
             bool ramp = false;
@@ -713,6 +723,13 @@ namespace Parsek
         /// <summary>The writer and the level that show once nothing moves any more.</summary>
         internal static NozzleGlowInfo RestingNozzleGlow(NozzleGlowInfo glow, out float level)
         {
+            if (glow.carriers != null)
+            {
+                level = CarriedNozzleGlowShowsRamp(glow, 0.0, resting: true)
+                    ? NozzleGlowRampEnd(glow)
+                    : glow.targetLevel;
+                return glow;
+            }
             NozzleGlowInfo shown = null;
             int last = int.MinValue;
             bool ramp = false;
@@ -726,6 +743,30 @@ namespace Parsek
             level = ramp ? NozzleGlowRampEnd(shown) : shown.targetLevel;
             return shown;
         }
+
+        /// <summary>
+        /// Whether a carried glow (<see cref="NozzleGlowInfo.carriers"/>) shows its own ramp, else
+        /// its setter's level: the later of its writes the part's shared block had taken when the
+        /// last carrier applied it, or, with none before that in the frame, the last of the frame
+        /// before. Under KSPCommunityFixes a carrier whose ramp stands writes only from its setter,
+        /// which runs before the ramps: the Ant's painted nozzle core is hot at once.
+        /// </summary>
+        internal static bool CarriedNozzleGlowShowsRamp(NozzleGlowInfo glow, double ut, bool resting)
+        {
+            int applied = int.MinValue;
+            for (int i = 0; i < glow.carriers.Length; i++)
+            {
+                NozzleGlowInfo carrier = glow.carriers[i];
+                applied = Math.Max(applied, carrier.setterOrder);
+                if (CarriedRampWrites(carrier, ut, resting)) applied = Math.Max(applied, carrier.rampOrder);
+            }
+            if (!CarriedRampWrites(glow, ut, resting)) return false;
+            bool setterIn = glow.setterOrder <= applied, rampIn = glow.rampOrder <= applied;
+            return setterIn == rampIn ? glow.rampOrder >= glow.setterOrder : rampIn;
+        }
+
+        private static bool CarriedRampWrites(NozzleGlowInfo writer, double ut, bool resting)
+            => resting ? writer.ramps && !writer.settledShowsScalar : NozzleGlowRampWrites(writer, ut);
 
         private static void TakeLaterNozzleGlowWrite(
             NozzleGlowInfo writer, bool rampWrites, ref NozzleGlowInfo shown, ref int last, ref bool ramp)
@@ -749,6 +790,8 @@ namespace Parsek
             if (!IsNozzleGlowWriterAtRest(glow)) return false;
             for (int i = 0; glow.under != null && i < glow.under.Length; i++)
                 if (!IsNozzleGlowWriterAtRest(glow.under[i])) return false;
+            for (int i = 0; glow.carriers != null && i < glow.carriers.Length; i++)
+                if (!IsNozzleGlowWriterAtRest(glow.carriers[i])) return false;
             return true;
         }
 

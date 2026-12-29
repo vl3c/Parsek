@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using KSP.UI.Screens.Flight.Dialogs;
+using Parsek.Patches;
 
 namespace Parsek.TestCommands
 {
@@ -26,6 +27,8 @@ namespace Parsek.TestCommands
             // The break buttons call the stock method the physics path calls.
             internal ModuleDeployablePart Deployable;
             internal ModuleWheels.ModuleWheelDamage WheelDamage;
+            // The wildbluetransmit button calls the mod's own method on its laboratory.
+            internal PartModule WildBlueLab;
             // The repaint button calls the paint mod's own methods.
             internal PartModule Paint;
         }
@@ -245,6 +248,16 @@ namespace Parsek.TestCommands
                             {
                                 Part = p, Experiment = exp, Event = take,
                                 EventName = TestCommandPartAction.TakeDataEventName,
+                            });
+                        continue;
+                    }
+                    if (kind == PartActionKind.WildBlueTransmit)
+                    {
+                        if (WildBlueCompat.TryReadLaboratory(module, out _, out _))
+                            found.Add(new PartActionCandidate
+                            {
+                                Part = p, WildBlueLab = module,
+                                EventName = WildBlueCompat.LaboratoryTransmitMethod,
                             });
                         continue;
                     }
@@ -567,6 +580,8 @@ namespace Parsek.TestCommands
                     else if (c.WheelDamage != null)
                         // The over-stress / hard-landing break: SetDamaged(true).
                         c.WheelDamage.DamageWheel();
+                    else if (c.WildBlueLab != null)
+                        WildBlueCompat.TransmitLaboratory(c.WildBlueLab);
                     else if (transferKind)
                     {
                         // What each source gives, the destination gains: the amounts move as
@@ -854,7 +869,11 @@ namespace Parsek.TestCommands
             {
                 PartModule module = part.Modules[m];
                 if (module is BaseConverter bc)
+                {
                     readings.Add(PartActionModuleReading.Converter(bc.ConverterName, bc.IsActivated));
+                    if (WildBlueCompat.TryReadLaboratory(bc, out float waiting, out double cycleStart))
+                        readings.Add(PartActionModuleReading.WildBlueLab(waiting, cycleStart));
+                }
                 else if (module is ModuleScienceLab lab)
                     readings.Add(PartActionModuleReading.Lab(lab.storedScience, lab.dataStored));
                 else if (module is ModuleScienceExperiment exp)

@@ -36,6 +36,7 @@ namespace Parsek.Tests
             { "Parsek.GhostAeroFxRenderer::EnsureGlowAssets new Mesh x1", "the sheath's one glow quad" },
             { "Parsek.GhostAeroFxRenderer::ReadBack new Texture2D x1", "a diagnostic read-back, destroyed by the same method" },
             { "Parsek.GhostAeroFxRenderer::SanityMaterial new Material x1", "one diagnostic material" },
+            { "Parsek.GhostPaintCopy::WearVariantMaterials new Material x1", "kept per look by GhostPaintStore; past its limit the ghost owns it" },
             { "Parsek.GhostVisualBuilder::BuildFairingBaseMaterial new Material x1", "fairingBaseMaterialCache, shared per part and variant" },
             { "Parsek.GhostVisualBuilder::CreateExplosionPuffTexture new Texture2D x1", "cachedExplosionPuffTexture, one per session" },
             { "Parsek.GhostVisualBuilder::CreateSoftCircleTexture new Texture2D x1", "registered by its dust and jetpack callers; the explosion caches one" },
