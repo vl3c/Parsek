@@ -21,6 +21,38 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~STARSHIP-EXPANSION-REPLAY: Starship Expansion Project and Starship Launch Expansion on replays~~ [owner's go 2026-12-28; DONE 2026-12-29, PP-121, PP-122 and PP-163 green; mods, ghosts, medium]
+
+What was wrong, by reading both mods' source: the ship's flaps and the tower's arms stood still, the booster's middle engines and the hot staging ring burned without a flame, and engines taken off a booster cluster were drawn.
+
+Fix. Two rows in `ModPartModuleTable` for `ModuleSEPControlSurface` and `ModuleSLEAnimate` (`ModulePoseSet` events, no new event type); `WaterfallCustomInputs` for the plume controllers the mod's own modules set; a mesh rule in `GhostMeshSwitches` for `ModuleSEPProceduralEngineGUI`. Rules and gaps: `mod-compatibility-notes.md`, "Starship Expansion Project and Starship Launch Expansion".
+
+Found by PP-121's first flight (2026-12-29_0807, on ec4f495c7), both fixed 2026-12-29:
+
+- Seven of the booster clusters' engine groups burned without a flame on the replay. The mod writes their plumes as copies of one Waterfall template (Module Manager `+TEMPLATE`); a copy keeps the first one's `templateName` and `overrideParentTransform` and adds its own behind them. KSP takes the last of a repeated value, Parsek took the first, so every copy was drawn as the first template on the first engine, which is dark in space. In air all of the booster's fire would have stood on one engine. `WaterfallLightFxPlan.LastValue` reads them now.
+- The hot staging ring's flame (3.2 s after its ignition) was missing on a booster whose recording begins at the staging, because the count began when the ghost appeared. It is read from the recorded ignition now (`GhostEngineEdge.firstStartUT`), as the separation motors' is.
+
+The lane was green all the same: the part verdicts of a mod lane do not gate. PP-121 now requires those seven flames on the part and on its ghost, and the new lane PP-163 requires them in air. The two thruster cases that still fail are the ruled limit of 2026-12-11, a recording holds one strength for a thruster block, and nothing to fix:
+
+- `sep.24.ship.core` `rcs-fire`: the mod's nozzles fire between 0.73 and 0.14. The weak ones are dark on the part and lit at the mean on the ghost. The measured origin is the edge of all the flames together, so two more flames move it (30 to 48 px) and add area (1.5 times), while each flame stands on its own nozzle.
+- `sep.26.ship.core` `rcs-fire-m10`: `state-not-modelled`. The mod's plume controller names no nozzles, so the game too draws the aft plumes from the first thruster module's nozzles.
+
+PP-122's first flight was INVALID through the check, not the replay (`design-part-ghost-parity.md` D.13). A caught ship standing on the arms after a rewind is the next entry.
+
+## SHIP-STANDING-ON-A-SHIP-MOVED-OFF: after a rewind, a ship that stood on another ship is put on the ground beside it, or is missing until the next scene [FOUND 2026-12-28 by reading the code, for a Starship caught by its launch tower, not seen in the game; vessel spawn, stock ships too, medium; rule given 2026-12-28; OPEN, own PR]
+
+- Case: a tower stands somewhere from an earlier flight. A later flight sets a ship down on its arms and is saved. The player rewinds to before it. At the end of the replay the ship becomes real again, and the tower is in its place. The same goes for a plane on a carrier's deck or a rover on a base. Stock calls such a ship Landed (`Part.LandedCollisionChecks`: it takes the Landed state of the ship it touches).
+- Tower loaded (the player is near): the tower counts as an obstacle (`VesselSpawner.CheckSpawnCollisions`). The ship's last recording starts at the touchdown, so it has no clear earlier spot and the spawn is given up (design 13.7, "Fallback"). The mark is not saved, and the next scene load tries again.
+- Tower not loaded (Space Center, Tracking Station, player far away): `ComputeDeOverlappedLandedSpawn` moves the ship 15 m or more to the side, onto the ground.
+- Not affected: a tower of the same flight (`CoexistingTreeSiblingSpawn`), and a ship within 50 m of a launch site's start spot, which is put away at the end of its flight.
+- The ruling of 2026-09-29 (design 4.11) keeps a kerbal or a placed part on its spot beside a ship that was there first. It says nothing of vehicles; the code leaves them out so that two deliveries to one spot do not stand inside each other (`TreeSiblingOverlapVerdict.SpawningNotKerbalOrPlacedPart`, lane TSS-3).
+- RULE (owner, 2026-12-28): the ship comes back exactly where it stood, if the other ship is still there and has not moved, "just like stock does when it loads a saved game". Otherwise as today. Ships delivered twice to one spot stay apart.
+- How stock does it (`Vessel.GoOffRails`, KSP 1.12.5): a landed ship of two or more parts whose saved `PQSMin` / `PQSMax` are the body's unpacks where it was saved (`skipGroundPositioning`), whatever it stands on; nothing is moved aside. Any other landed ship goes through `CheckGroundCollision`: a ray from 500 m above, and when it meets a part, a lift by 0.5 m and more. A landed ship Parsek spawns keeps the saved values, so it can take the first way too: only spawns in orbit clear them (`NormalizeOrbitalSpawnMetadata`, for #353: an ascent's leftovers killed ships spawned in orbit), and that stays. What is left to do: put the ship on its spot instead of moving it aside, load the lower ship before the upper one unpacks, and check that the snapshot of a ship on a deck carries the body's values.
+- How to tell it from a delivery: the history test of `ClassifyOtherTree` alone is not enough, the two deliveries of TSS-3 pass it. New recordings: note at the end of the flight which ship's part this ship touches (stock keeps `Part.currentCollisions`), an extra key that needs no format bump; that proves a deck of any height. Recordings without it: the end altitude minus `TerrainHeightAtEnd` well above the ship's own lowest part (`LowestPartBelowRoot`), which a delivery on the ground never has; an old recording on a low deck stays as today.
+- To check first: a ship packed when its flight ends stores the height of the first thing a ray from above meets, its own or the other ship's top (`TryFindSurfaceAltitudeViaRaycast`), so the height proof can be missing there, and the replay's last seconds can sink (`BuildTailLiftPlan`).
+
+---
+
 ## ~~TILED-HEAT-SHIELDS: ships with the mod Procedural Tiled Heatshield replay without their tiles~~ [2026-12-28, owner request the same day ("we need to support this also"); mods, ghost looks; BUILT, LIVE-PROVEN 2026-12-29 by lanes PP-139 (`2026-12-29_0852`) and PP-140 (`2026-12-29_0855`)]
 
 - What should happen: a replayed ship wears the tiles the player gave it.

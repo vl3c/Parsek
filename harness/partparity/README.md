@@ -97,6 +97,9 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-73 | modded-bluedog | screenshots only (Firefly's flames, a real ship beside its ghost) | yes, 2026-12-25 |
 | PP-74 | modded-bluedog | screenshots only (FXC-1's reentry with Firefly) | yes, 2026-12-25 |
 | PP-75 | modded-bluedog | `pp75` (Bluedog's Apollo parts with Firefly installed, stowed, base skin) | yes, 2026-12-25 |
+| PP-121 | modded-starship | `pp121mo` (Starship Expansion Project, motion), `pp121st` (end poses, bays, lamps), `pp121fx` (engines, thrusters, lamps) | no |
+| PP-122 | modded-starship | `pp122mo` (Starship Launch Expansion's tower, motion), `pp122st` (the same, end poses and lamps) | no |
+| PP-163 | modded-starship | `pp163` (PP-121's engines in air, `fx=plume-air`) | no |
 | FXC-1 | stock-minimal | screenshots only (reentry, splash) | no |
 | SPL-1 | stock-minimal | screenshots only (splash) | no |
 

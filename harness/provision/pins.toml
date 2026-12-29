@@ -1382,6 +1382,30 @@ downloadUrl = "https://github.com/taniwha/ExtraplanetaryLaunchpads/archive/refs/
 sha256 = "114cf452c03ca08f9c40d7a748e5fa7c1addffbdc18189fd42830238ad6208ea"
 gamedataFolders = ["ExtraplanetaryLaunchpads"]
 
+[starshipexpansion]
+# Starship Expansion Project 3.4.0 (Kari1407), the ship and its booster. Art and plugin All
+# Rights Reserved, source to view only: nothing of it is in this repository. The plugin comes
+# only in the release zip; its code equals the source at the tag (compared 2026-12-28).
+# 647045991 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.4.0"
+downloadUrl = "https://github.com/Kari1407/Starship-Expansion-Project/releases/download/v3.4.0/Starship-Expansion-Project-3.4.0.zip"
+sha256 = "0c3f862f5766e6032962d0a2f9540108c225f09565f935e3f2d5bcfa17142779"
+gamedataFolders = ["StarshipExpansionProject"]
+
+[starshiplaunchexpansion]
+# Starship Launch Expansion 0.5 (SAMCG14), the launch tower. All Rights Reserved: nothing of it is
+# in this repository. GitHub has no release zip, so this is the repository's archive at the 0.5
+# commit; its plugin equals the source beside it (compared 2026-12-28). 16142248 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.5"
+downloadUrl = "https://codeload.github.com/SAMCG14/StarshipLaunchExpansion/zip/2ae58f0f9133c7ec56ee39ad0c074b859d44388c"
+sha256 = "150de5147babb341d88b3397639362ff8219e61b2d5059ed2943bfced8a670ae"
+gamedataRoot = "StarshipLaunchExpansion-2ae58f0f9133c7ec56ee39ad0c074b859d44388c/GameData"
+gamedataFolders = ["StarshipLaunchExpansion"]
+
 [kerbalfoundries]
 # Kerbal Foundries Continued 2.4.8.18 (shadowmage45): tracks, wheels, legs, landing gear and
 # repulsors. CC-BY-NC-SA-4.0. The KSPWheel and Textures Unlimited copies its zip bundles stay in
@@ -2037,8 +2061,9 @@ sha256 = "2070bd2ecade35f11e45104d16da9af18175d8c3bd2cd04c099a5d6dff54df2b"
 gamedataFolders = ["UmbraSpaceIndustries/LifeSupport", "000_USITools", "CommunityResourcePack", "CommunityCategoryKit"]
 
 [shabby]
-# Shabby 0.4.2 (KSPModdingLibs, GPL-3.0): the shader loader [conformaldecals] and [avalanche] need; it uses the
-# Harmony that KSPCommunityFixes needs too. Zip layout read 2026-12-28. 28874 bytes.
+# Shabby 0.4.2 (KSPModdingLibs, GPL-3.0): the shader loader [conformaldecals], [starshipexpansion] and
+# [avalanche] need; it uses the Harmony that KSPCommunityFixes needs too. Zip layout read and the plugin
+# compared with its source 2026-12-28. 28874 bytes.
 mode = "release"
 kind = "gamedata-mod"
 version = "0.4.2"

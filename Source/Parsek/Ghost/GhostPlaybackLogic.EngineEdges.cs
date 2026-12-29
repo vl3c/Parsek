@@ -15,11 +15,16 @@ namespace Parsek
         public double startUT;
         /// <summary>The recorded UT of the last stop; NaN when the recording does not hold it.</summary>
         public double stopUT;
+        /// <summary>The engine has run, and the recorded UT of the first start; NaN when the recording
+        /// does not hold it.</summary>
+        public bool everLit;
+        public double firstStartUT;
         /// <summary>The last stop is the one the recorder writes for an engine still burning when it
         /// closes a row: no stop when the next row begins with the engine lit.</summary>
         public bool rowClosed;
 
-        internal static readonly GhostEngineEdge Unknown = new GhostEngineEdge { startUT = double.NaN, stopUT = double.NaN };
+        internal static readonly GhostEngineEdge Unknown = new GhostEngineEdge
+            { startUT = double.NaN, stopUT = double.NaN, firstStartUT = double.NaN };
 
         /// <summary>
         /// Pure: seconds since the engine started (<paramref name="ignition"/>) or stopped, as the
@@ -30,7 +35,7 @@ namespace Parsek
         internal double SecondsSince(bool ignition, double atUT) => atUT - (ignition ? startUT : stopUT);
     }
 
-    // The last start or stop of every engine that plays a Waterfall ignition or flameout curve (todo
+    // The last start or stop of every engine that plays a Waterfall ignition or flameout curve or counts its running time (todo
     // WATERFALL-CURVE-AT-SEPARATION). The curve is read at the seconds since then, never counted up:
     // a loop cycle, a hidden stretch, a scrub or a watch entered in the middle show what the recorded
     // moment shows, and no engine flashes twice.
@@ -132,6 +137,8 @@ namespace Parsek
                 if (lit) edge.startUT = ut;
                 else edge.stopUT = ut;
             }
+            if (lit && !edge.everLit) edge.firstStartUT = edge.startUT;
+            edge.everLit |= lit;
             edge.known = true;
             edge.lit = lit;
             edge.rowClosed = !lit && evt.eventType == PartEventType.EngineShutdown

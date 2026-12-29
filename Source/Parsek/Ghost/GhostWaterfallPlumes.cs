@@ -57,6 +57,9 @@ namespace Parsek
         /// <summary>RCS: the recorded nozzle index of each value.</summary>
         public int[] nozzles;
         public int engineModuleIndex = -1;
+        /// <summary>RunTime: every engine of the part. EngineMode: those of its list, in order.</summary>
+        public int[] engineModuleIndices;
+        public EngineGhostInfo[] engines;
         public int rcsModuleIndex = -1;
         /// <summary>Pushed: what the engine's own module last set.</summary>
         public float pushed;
@@ -123,8 +126,8 @@ namespace Parsek
         /// <summary>The engines that burn in pulses, which set the plumes' custom controllers.</summary>
         public List<GhostPulseEngine> pulses = new List<GhostPulseEngine>();
         public bool usesAir;
-        /// <summary>A plume plays an ignition or flameout curve, so the engines' start and stop times
-        /// are kept (<see cref="GhostPlaybackLogic.BindEngineEdges(GhostPlaybackState, IPlaybackTrajectory)"/>).</summary>
+        /// <summary>A plume plays an ignition or flameout curve or counts the running time, so the
+        /// engines' start and stop times are kept (<see cref="GhostPlaybackLogic.BindEngineEdges(GhostPlaybackState, IPlaybackTrajectory)"/>).</summary>
         public bool usesEngineEvents;
         /// <summary>The recording the ghost replays begins at a split.</summary>
         public bool startsAtSplit;
@@ -148,7 +151,8 @@ namespace Parsek
             {
                 plumes.usesAir |= sets[i].plan.usesAir;
                 for (int c = 0; c < sets[i].controllers.Length; c++)
-                    plumes.usesEngineEvents |= sets[i].controllers[c].plan.input == WaterfallPlumeInput.EngineEvent;
+                    plumes.usesEngineEvents |= sets[i].controllers[c].plan.input == WaterfallPlumeInput.EngineEvent
+                        || sets[i].controllers[c].plan.input == WaterfallPlumeInput.RunTime;
             }
             return plumes;
         }
@@ -225,6 +229,12 @@ namespace Parsek
                         moved = controller.values[0] != controller.pushed;
                         controller.values[0] = controller.pushed;
                         break;
+                    case WaterfallPlumeInput.RunTime:
+                        moved = UpdateRunTime(controller, frame.ut);
+                        break;
+                    case WaterfallPlumeInput.EngineMode:
+                        moved = UpdateEngineMode(controller);
+                        break;
                     case WaterfallPlumeInput.EngineEvent:
                         moved = UpdateEvent(controller, frame.ut);
                         break;
@@ -268,6 +278,42 @@ namespace Parsek
             float step = Math.Abs(target - controller.values[0]);
             if (step == 0f || (!snap && step < (lit ? AirEpsilonLit : AirEpsilonDark))) return false;
             controller.values[0] = target;
+            return true;
+        }
+
+        /// <summary>Where the count of <see cref="WaterfallPlumeInput.RunTime"/> stops.</summary>
+        internal const float RunTimeEndSeconds = 10f;
+
+        private static int FirstRunning(EngineGhostInfo[] engines)
+        {
+            for (int i = 0; engines != null && i < engines.Length; i++)
+                if (engines[i] != null && engines[i].currentPower > 0f) return i;
+            return -1;
+        }
+
+        // Read, like an engine event, from the recorded time of the first ignition; the count is over for an
+        // engine whose first start the recording does not hold.
+        private static bool UpdateRunTime(WaterfallPlumeController controller, double ut)
+        {
+            float at = 0f;
+            for (int i = 0; controller.engines != null && i < controller.engines.Length; i++)
+            {
+                if (controller.engines[i] == null || !controller.engines[i].edge.everLit) continue;
+                double age = ut - controller.engines[i].edge.firstStartUT;
+                at = Math.Max(at, age < RunTimeEndSeconds ? (float)Math.Max(age, 0.0) : RunTimeEndSeconds);
+            }
+            if (at == controller.values[0]) return false;
+            controller.values[0] = at;
+            return true;
+        }
+
+        // The mode itself is not recorded: it shows only while its engines run. With all of them off the
+        // last one stays, for the end of the flame.
+        private static bool UpdateEngineMode(WaterfallPlumeController controller)
+        {
+            int first = FirstRunning(controller.engines);
+            if (first < 0 || controller.values[0] == first / 2f) return false;
+            controller.values[0] = first / 2f;
             return true;
         }
 

@@ -1124,6 +1124,28 @@ Known gaps. A balloon still filling at the start of a recording or at a split st
 
 **Status:** xUnit-proven (`KerBalloonTests`). In-game cells `KerBalloonGhost` (3, FLIGHT, skip without the mod) on the `modded-parts` install, lane BLN-1; the parts beside their ghosts, lane PP-105. Both green 2026-12-28.
 
+## Starship Expansion Project and Starship Launch Expansion - flaps, tower arms, booster
+Todo STARSHIP-EXPANSION-REPLAY. Read 2026-12-28 from both repositories (ship mod commit 6d9953f, tower mod 2ae58f0). Both are all rights reserved in their art and plugins, so nothing of them is in this repository.
+
+| Module | Recorded | On the replay |
+|---|---|---|
+| `ModuleSEPControlSurface` (14 flaps) | the deploy angle while `deploy` is on, 0 otherwise | turns there at `actuatorSpeed`, between the ends of `ctrlSurfaceRange`; steers from the ghost's own turning, as stock control surfaces do |
+| `ModuleSLEAnimate` (arms, trolleys, pushers, stabilizers) | `ExtensionLimit`, and `ExtensionSpeed` as a pose of its own | the clip runs to the target at the speed the module gives it; parts that aim at the arms follow |
+| `ModuleEngineStartupTimer` | nothing | `engineStartup` is the seconds since the part's first recorded ignition, up to 10; over when the recording does not hold that moment |
+| `ModuleSEPEngineSwitch` | nothing | `EngineMode` is half the number of the first engine of its list that runs |
+| `ModuleSEPProceduralEngineGUI` | nothing | engines and covers off in the saved `State` are hidden |
+
+- Both pose rows write at most four events a second (`ModPoseRow.spacingSeconds`), because a slider or an axis key moves the target in small steps. The last place is written a quarter second later at most, unless the recording ends before.
+- A Waterfall controller of type `custom` that nothing sets is 0 in the game. Parsek reads it so only on a part with one of the mod's two controller modules; on any other part the setter is unknown and the effect stays left out.
+- The booster clusters' plumes are Module Manager copies of one template (`+TEMPLATE`), which keep the first one's values and add their own behind them. KSP takes the last of a repeated value (`ConfigNode.LoadObjectFromConfig`), and so does Parsek (`WaterfallLightFxPlan.LastValue`).
+- A ship caught by the arms does not dock. Stock counts it as Landed, so no supply route can end there.
+
+- The mod leaves a piece that has just stopped up to one frame past its target (centimetres, or a fifth of a degree) until the ship is loaded again. The replay stands at the target.
+
+Known gaps. The arms move on a replay only when the tower belongs to the recorded flight: a tower of an earlier flight is another ship. The Raptors' outward splay, a plume colour switched in flight, engines taken off in flight, each thruster nozzle's own strength (a recording holds one for the block, owner's ruling 2026-12-11), and flaps told in flight to ignore pitch, yaw or roll are not followed.
+
+**Status:** xUnit-proven (`StarshipPoseTests`, `StarshipBoosterTests`). The in-game cells `ModPartPoses` play every flap and tower piece against the module's own formula and the game's own animation. Lanes PP-121 (ship), PP-122 (tower) and PP-163 (the ship's engines in air) on the install `modded-starship`: green 2026-12-29; two thruster cases of PP-121 fail by the limit above.
+
 ## USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries - airbags, floats and every KSPWheel part
 Todo USI-FOUNDRIES-PARTS, install `modded-usi`: the three USI packs 112.0.1 with USITools, Kerbal Foundries 2.4.8.18 with KSPWheel 0.16.14.33. Read 2026-12-24 from their part configs and the decompiled plugins. Most USI parts run on stock modules, Firespitter's animations and propellers, or stock animation groups (Karbonite's drills and scoops), which other sections cover.
 

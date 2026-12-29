@@ -354,7 +354,8 @@ class PartPackProfileTests(unittest.TestCase):
     PP-93 and PP-94),
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
     (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69, and USI-KONSTRUCTION-AND-MKS, PP-147) and
-    modded-raidernick (todo STERLING-AND-SMALL-PACKS, PP-82 to PP-85) are each modded-restock plus EXACTLY
+    modded-raidernick (todo STERLING-AND-SMALL-PACKS, PP-82 to PP-85) and modded-starship
+    (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
 
@@ -380,6 +381,8 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-raidernick": ["bdanimationmodules", "rnsovietrockets", "rnusrockets",
                               "rnsovietspacecraft", "rnsalyutstations", "rnskylab", "rnsovietprobes",
                               "rnusprobes", "texturesunlimited", "fasa"],
+        "modded-starship": ["starshiplaunchexpansion", "starshipexpansion",
+                            "kspcommunitypartmodules", "communityresourcepack", "shabby", None],
     }
     # GameData entries the packs need beside their own part folders.
     NEEDED = {
@@ -397,6 +400,8 @@ class PartPackProfileTests(unittest.TestCase):
                        "CommunityCategoryKit", "UmbraSpaceIndustries/USICore", "KSPWheel",
                        "000_TexturesUnlimited", "AnimatedDecouplers"},
         "modded-raidernick": {"BahaSP", "000_TexturesUnlimited", "FASA"},
+        "modded-starship": {"StarshipLaunchExpansion", "StarshipExpansionProject",
+                            "KSPCommunityPartModules", "CommunityResourcePack", "Shabby"},
     }
 
     def _load(self, name):
