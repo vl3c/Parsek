@@ -3472,7 +3472,7 @@ Found by reading on 2026-12-28.
   for the look was said to know the rivals' news, which could cost a first under "no retakes".
 - What stays, by design: the known limits in 7.10.
 - Tests: `RaceStagesTwoPcTests.Clock.cs`, two PCs over a synced folder; the slow-clock cells fail without the rule. Lane
-  RACE-61-clock-set-back (not flown yet).
+  RACE-61-clock-set-back (`2026-12-29_0707`, PASS).
 
 ---
 

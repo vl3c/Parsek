@@ -3,7 +3,7 @@ id = "RACE-61-clock-set-back"
 tier = "operator"
 # =====================================================================================
 # THE PC'S CLOCK IS SET BACK AFTER THE END OF THE GAME (multiplayer; design docs/dev/design-competitive-multiplayer.md 7.10
-# "A clock set back"; todo MP-CLOCK-SET-BACK-AFTER-END). AUTHORED 2026-12-29, never flown.
+# "A clock set back"; todo MP-CLOCK-SET-BACK-AFTER-END). AUTHORED 2026-12-29. First flight `2026-12-29_0707`: PASS.
 #
 # WHAT IT PROVES. The host of RACE-57: the game ended on 2026-12-22 at 19:00. Bob shared an orbit at 18:30 and a word at 19:30; all that Ana flew is
 # in her save, and is synced only now, after the end. So Bob has won.
@@ -26,7 +26,7 @@ tier = "operator"
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-57 goes on into a second stage, where a player's word stands whatever the
 # clock says, so the fault cannot be seen there; (2)-(5) no waits, burns or coasts; (6) retry none; (7) recordings {7,7}: the
-# save's own; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first flight.
+# save's own; (8) operator, as every race lane; (9) flight_efficiency.py is still owed.
 # =====================================================================================
 description = "A multiplayer game is over and Bob has won it; then Ana's PC clock is set back to before the end. She stops, comes back and sets the clock right, and Bob is still the winner."
 instanceProfile = "stock-tree"
