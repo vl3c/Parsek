@@ -74,6 +74,9 @@ namespace Parsek.Tests.LoopRules
             this.tree = tree;
             this.to = to;
             recordings = RecordingStore.CommittedRecordings.Where(r => r.TreeId == tree).GroupBy(r => r.RecordingId).ToDictionary(g => g.Key, g => g.First());
+            // The positioner looks its bridges up with the bodies of the game, which are not here: build them before the first answer.
+            foreach (Recording r in recordings.Values)
+                CoastBridgePlayback.Bridges(r, world.BridgeBodyOf);
         }
 
         /// <summary>Answers for one tree of a save, named by the start of its id.</summary>
