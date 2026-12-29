@@ -70,6 +70,33 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange(leaving, waiting - 20.0, waiting + 20.0);
         }
 
+        // catches: the flight of lane FFL-151 losing its predicted orbits on the way through the save. Prints where the lane looks.
+        [Fact]
+        public void TheShipOutOfMoho_IsRoundTheSunOnTwoLaunches()
+        {
+            const string preset = ForgedSave.Prefix + RetouchedFlights.OutOfMoho;
+            using (var m = new ReplayLaneModel("pad-runway-pair", ForgedSave.TreeId(preset), forged: preset))
+            {
+                Assert.True(m.Built);
+                Recording ship = m.Committed.Single(r => r.OrbitSegments.Any(s => s.isPredicted));
+                double edge = ship.OrbitSegments.Single(s => s.isPredicted && s.bodyName == "Sun").startUT;
+                output.WriteLine(m.Committed.Count + " rows, tree " + m.Tree.Id + ", ship " + ship.RecordingId + ", recorded to " + m.Unit.SpanEndUT.ToString("R", IC) + ", edge " + edge.ToString("R", IC));
+                var probe = new ReplayProbe(m.World, m.Units, m.Committed, m.Unit) { FollowsPredictedEndings = true };
+                foreach (LaunchTable.Launch launch in LaunchTable.First(m.Unit, 2))
+                {
+                    Assert.True(GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(m.Unit, launch.Cycle, out double recordedTo));
+                    double leaves = recordedTo + edge - m.Unit.SpanEndUT;
+                    output.WriteLine("launch " + launch.Cycle + " at " + launch.UT.ToString("R", IC) + ", recorded end +" + (launch.EndUT - launch.UT).ToString("R", IC) + ", edge +" + (leaves - launch.UT).ToString("R", IC));
+                    foreach ((double after, string body) in new[] { (-60.0, "Moho"), (60.0, "Sun"), (1e5, "Sun") })
+                    {
+                        ProbeGhost g = probe.Flight(leaves + after).Single(x => x.Cycle == launch.Cycle && m.Committed[x.Member].RecordingId == ship.RecordingId);
+                        Assert.True(g.Placed, g.Reason);
+                        Assert.Equal(body, g.Body);
+                    }
+                }
+            }
+        }
+
         // catches: a depot that is gone from the save drawn for the seconds after the undock and then only where the flight
         // records it again.
         [Fact]
