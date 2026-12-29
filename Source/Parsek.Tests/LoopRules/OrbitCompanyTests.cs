@@ -173,18 +173,27 @@ namespace Parsek.Tests.LoopRules
         }
 
         // catches: the ship of a loop or a supply route under way at the update moved to the turned path, or its times lost.
+        // tight: a flight from an orbit round Kerbin that fills its launch window but for half a day, so nothing about its clock
+        // tells the two loops apart.
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void ALoopUnderWayAtTheUpdate_TurnsFromItsNextLaunchOn(bool route)
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        public void ALoopUnderWayAtTheUpdate_TurnsFromItsNextLaunchOn(bool route, bool tight)
         {
-            ForgedFlight f = InOrbitOf("Duna");
-            LandingCompanionTests.LetGo(f, Park(f, "Duna").StartUT + 300.0);
+            ForgedFlight f = !tight ? InOrbitOf("Duna") : Named("tight", FlightForge.Forge(world, ForgedFlights.FromUT, new[]
+            {
+                Stop.Orbit("Kerbin", 100e3, 3), Stop.Orbit("Duna", 40e6, 0.9), Stop.Orbit("Duna", 39e6, 0.9),
+                Stop.Orbit("Duna", 38e6, 0.9), Stop.Orbit("Duna", 37e6, 0.86),
+            }));
+            LandingCompanionTests.LetGo(f, f.Pieces.First(p => p.Kind == FlightForge.PieceKind.Coast && p.Body == "Duna").StartUT + 300.0);
             LoopFlight l = Looped(f);
             Mission m = l.Mission;
             m.IsRouteOwned = route;
             m.LoopRules107FromUT = m.LoopAnchorUT + 2e9;
             l.Build();
+            Assert.True(l.Unit.EarlierRun != null, "the loop of 1.0.6 is taken for the new one");
             GhostPlaybackLogic.LoopUnit old = l.Unit.EarlierRun.Unit;
             double launchUT = GhostPlaybackLogic.NextLoopLaunchUT(old, l.NowUT);
             Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(old, launchUT + 1.0, out _, out double endUT));

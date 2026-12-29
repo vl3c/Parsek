@@ -27,7 +27,7 @@ id = "FFL-154-kerbin-probe-duna-probe-loop"
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no lane loops a flight that leaves a ship of its own in orbit at another planet; one boot, two launches.
-#   2 waits: explicit-UT.                      3 dwells: 20 s at 1x over each edge; 60 s at 1x over the undock.
+#   2 waits: explicit-UT.                      3 dwells: 20 s at 1x over each edge; 45 s at 1x over the undock.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count.          8 tier: operator.
 #   9 flight_efficiency.py owed after the first green flight.
@@ -61,11 +61,11 @@ steps = [
   # Launch 0: over the edge Sun to Duna (+6129629.1), which it used to jump over, at 1x.
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6129619}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6129639}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Launch 0: beside the ship from 20 s before it lets the probe go at Duna (+6134000.0) to 40 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6133980}" }, expect = "OK", budget = 300 },
+  # Launch 0: beside the ship from 40 s before it lets the probe go at Duna (+6186283.8) to 5 s after it, 6 s before its own recording ends.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6186244}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "48dbfcdad44fa5e3a63ce19043766f28", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6134040}", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6186289}", maxRate = "1" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
@@ -77,11 +77,11 @@ steps = [
   # Launch 1: over the edge Sun to Duna (+6604384.9), which it used to jump over, at 1x.
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6604374}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6604394}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Launch 1: beside the ship from 20 s before it lets the probe go at Duna (+6610000.0) to 40 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6609980}" }, expect = "OK", budget = 300 },
+  # Launch 1: beside the ship from 40 s before it lets the probe go at Duna (+6661039.5) to 5 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6661000}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "48dbfcdad44fa5e3a63ce19043766f28", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6610040}", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6661045}", maxRate = "1" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
