@@ -12622,9 +12622,11 @@ LEDGER_WALK_ROW_LITERALS: Tuple[str, ...] = (
 
 def ledger_walk_row_literals_in(line: str) -> List[str]:
     """The walk row line heads a spec pattern names, read with its regex and TOML
-    backslashes taken out."""
+    backslashes taken out, and once more without its optional groups
+    (`Reservation(?: extended)?: '` names `Reservation: '`)."""
     plain = re.sub(r"\\+(.)", r"\1", line or "")
-    return [lit for lit in LEDGER_WALK_ROW_LITERALS if lit in plain]
+    bare = re.sub(r"\(\?:[^()]*\)\?", "", plain)
+    return [lit for lit in LEDGER_WALK_ROW_LITERALS if lit in plain or lit in bare]
 
 
 def spec_staged_tracers(spec: Dict) -> Tuple[str, ...]:

@@ -34381,6 +34381,9 @@ class LedgerWalkRowReaderTests(unittest.TestCase):
             "\\[Funds\\] FundsEarning: \\+[^,]*, source=Recovery"))
         self.assertEqual([], hlib.ledger_walk_row_literals_in(
             "KSC spending recorded: type=ScienceLabEarning, UT=1"))
+        # An optional group in the middle of the head hides nothing (LAB-7, LAB-8).
+        self.assertEqual(["Reservation: '"], hlib.ledger_walk_row_literals_in(
+            "\\[KerbalsModule\\] Reservation(?: extended)?: 'Bob Kerman' endUT"))
 
     def test_every_lane_that_reads_a_walk_row_line_has_ledger_tracing_on(self):
         scenarios = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
