@@ -2251,14 +2251,24 @@ PP-33 names other sources and plans none.
 | `FSVTOLrotator` (`targetAngle`) | `toggleVTOLAction` | `deployedAngle` (90) | `FixedUpdate`, 1 deg a tick | the active vessel, the inversion authored |
 | `FARControllableSurface` flap (`AoAdesiredFlap`, Ferram) | `IncreaseDeflect`, again until the target stands still (3 presses) | `maxdeflectFlap` | `FixedUpdate`, 10 s to the full angle | a ship that can be controlled, `isFlap` authored at step 0 |
 | `FARControllableSurface` spoiler (the same pose, word `spoiler`) | `ActivateSpoiler` | minus `maxdeflectFlap` | `FixedUpdate`, 0.75 s to the full angle | a ship that can be controlled, `isSpoiler` authored |
+| `ModuleSEPControlSurface` flap (`deployAngle`, Starship Expansion) | `ToggleDeployAction` | 50, authored | `FixedUpdate`, `actuatorSpeed` | nothing |
+| `ModuleSLEAnimate` clip (`ExtensionLimit`, Starship Launch Expansion) | its slider, written | half of `MaxExtension` | the clip, at its speed slider | the tower's controllers held (below) |
+
+The launch tower (2026-12-28, todo STARSHIP-EXPANSION-REPLAY, lane PP-122) needs two things its first
+flight showed. `ModuleSLEController` turns its pair of arms, or of pushers, to the middle on a tower that
+was never saved (56.75 of 113.5 degrees, 5.9 of 12.5 m), because the opening it holds reads 0; the case
+part is written with an opening, so every piece starts at 0. And the module saves a stopped clip at its
+target but leaves the model at the last frame drawn, up to a frame past it (seen: 4 cm of the trolley's
+32.5 m, 0.2 degrees of an arm), until the next load. The replay stands at the target, so once the piece
+has stopped the sweep calls the module's own `OnLoad`, which puts the model where a reload would.
 
 Ferram (2026-12-28, todo FERRAM-CHUTES-AND-FLAPS, lane PP-90) works its target out only in
 `FixedUpdate`, so the press then calls the module's own method for it, which moves nothing. A pose can
 have more than one press: each makes a case, the second with its word after the ordinal
 (`deployed-m0p0spoiler`).
 
-The press is always the module's own KSPAction, never a write to its target field: what is proven is
-what a player's key does.
+The press is the module's own KSPAction, never a write to its target field, except where the player has
+only a slider for it: what is proven is what a player's key or slider does.
 
 Where the part starts (`AuthoredValues`, written into its saved MODULE node): every pose of the
 module at rest; the side worked out (`positionOnVesselSet` True, `wingIsPointingLeft` True or False,

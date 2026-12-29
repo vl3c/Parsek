@@ -410,6 +410,8 @@ namespace Parsek
         internal const string FirespitterWingModuleName = "FSwing";
         internal const string FirespitterAirBrakeModuleName = "FSairBrake";
         internal const string FirespitterTiltModuleName = "FSVTOLrotator";
+        internal const string StarshipFlapModuleName = "ModuleSEPControlSurface";
+        internal const string StarshipTowerModuleName = "ModuleSLEAnimate";
         /// <summary>The frame rate <c>FSwing</c>'s steps per frame are replayed at.</summary>
         internal const float WingFramesPerSecond = 60f;
         internal const string FerramSurfaceModuleName = "FARControllableSurface";
@@ -753,6 +755,36 @@ namespace Parsek
                     {
                         kind = ModPoseKind.Euler, targetField = "targetAngle", transformField = "targetPartObject",
                         sign = -1f, rate = 50f,
+                    },
+                },
+            },
+            // Starship Expansion Project's flaps and Starship Launch Expansion's tower arms.
+            new ModPartModuleRow
+            {
+                moduleName = StarshipFlapModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.TurnInParent, targetField = "deployAngle", onlyWhileFlag = "deploy",
+                        transformField = "transformName", rangeField = "ctrlSurfaceRange",
+                        steerField = "controlAuthority", rateField = "actuatorSpeed", spacingSeconds = 0.25,
+                    },
+                },
+            },
+            new ModPartModuleRow
+            {
+                moduleName = StarshipTowerModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.LimitClip, targetField = "ExtensionLimit", transformField = "AnimationName",
+                        fullField = "MaxExtension", fullSpeedField = "AnimationMaxVelocity",
+                        unitsFlag = "ConvertUnits", rateField = "AnimationSpeed", spacingSeconds = 0.25,
+                    },
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.ClipSpeed, targetField = "ExtensionSpeed",
+                        transformField = "AnimationName", spacingSeconds = 0.25,
                     },
                 },
             },
@@ -1186,6 +1218,8 @@ namespace Parsek
                         row.poses[i].leftFlag, row.poses[i].leftKnownFlag, row.poses[i].leftGate,
                         row.poses[i].leftTransformField, row.poses[i].leftFromField, row.poses[i].leftToField,
                         row.poses[i].rateField, row.poses[i].automaticFlag, row.poses[i].offFlag,
+                        row.poses[i].rangeField, row.poses[i].steerField,
+                        row.poses[i].fullField, row.poses[i].fullSpeedField, row.poses[i].unitsFlag,
                         row.poses[i].liveField, row.poses[i].onlyWhileFlag, row.poses[i].busyFlag,
                         row.poses[i].savedStateField,
                         row.poses[i].shareField, row.poses[i].reachField, row.poses[i].reachSecondsField,
@@ -1366,6 +1400,16 @@ namespace Parsek
         /// <summary>Resolves and reads in one step; null when the member is missing.</summary>
         internal static string ReadText(object instance, string name)
             => Resolve(instance, name)?.ReadText(instance);
+
+        /// <summary>A two-number config field, unrounded; false when it is missing or no such field.</summary>
+        internal static bool TryReadRange(object instance, string name, out UnityEngine.Vector2 value)
+        {
+            value = default(UnityEngine.Vector2);
+            ModPartMember member = Resolve(instance, name);
+            if (member?.field == null || !(member.field.GetValue(instance) is UnityEngine.Vector2 read)) return false;
+            value = read;
+            return true;
+        }
 
         /// <summary>A vector config field, unrounded; false when it is missing or no vector.</summary>
         internal static bool TryReadVector(object instance, string name, out UnityEngine.Vector3 value)

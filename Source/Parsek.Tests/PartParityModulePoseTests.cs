@@ -92,6 +92,46 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AStarshipFlap_IsPressedByItsAction_FromStowed()
+        {
+            PartParityStateOption o = States(Part("p", Mod(0, ModPartModuleTable.StarshipFlapModuleName,
+                "transformName", "ActuateMesh"))).Cases.Single(c => c.StateOption.Family == PartParityStateRules.FamilyModulePose).StateOption;
+            Assert.Equal(("ToggleDeployAction", true, 50f), (o.Action, o.ActionIsKspAction, o.Pose.Target));
+            Assert.Equal(new[] { "deploy=False", "deployAngle=50" },
+                PartParityPoseRules.AuthoredValues(o).Select(v => v.Key + "=" + v.Value));
+        }
+
+        // The tower part's six modules: a case each, none for the speeds, and the ordinals count both.
+        [Fact]
+        public void ATowerArm_IsSentHalfItsWay_ByItsSlider()
+        {
+            string tower = ModPartModuleTable.StarshipTowerModuleName;
+            List<PartParityStateOption> cases = States(Part("p",
+                    Mod(0, tower, "AnimationName", "Trolleys", "MaxExtension", "65"),
+                    Mod(1, tower, "AnimationName", "Right", "MaxExtension", "113.5")))
+                .Cases.Where(c => c.StateOption.Family == PartParityStateRules.FamilyModulePose).Select(c => c.StateOption).ToList();
+            Assert.Equal(new[] { (0, 32.5f), (2, 56.75f) }, cases.Select(o => (o.Pose.Ordinal, o.Pose.Target)));
+            Assert.All(cases, o => Assert.Equal(("ExtensionLimit", false), (o.Action, o.ActionIsKspAction)));
+            Assert.Equal(new[] { "ExtensionLimit=0" },
+                PartParityPoseRules.AuthoredValues(cases[0]).Select(v => v.Key + "=" + v.Value));
+        }
+
+        // Both controllers of the tower, each with its pair of arms or pushers, and no other module.
+        [Fact]
+        public void ATowerArm_StartsAtRest_WithItsControllersHeld()
+        {
+            PartParityPosePress press = PartParityPoseRules.FindPress(ModPartModuleTable.StarshipTowerModuleName, "ExtensionLimit");
+            var part = new ConfigNode("PART");
+            foreach (string name in new[] { "ModuleSLEController", ModPartModuleTable.StarshipTowerModuleName, "ModuleSLEController" })
+                part.AddNode("MODULE").AddValue("name", name);
+            part.GetNodes("MODULE")[2].AddValue("CurrentOpenCloseLimit", "0");
+            Assert.Equal(2, PartParityPoseRules.HoldDriver(part, press));
+            Assert.Equal(new[] { "5", null, "5" }, part.GetNodes("MODULE").Select(m => m.GetValue("CurrentOpenCloseLimit")));
+            Assert.True(press.StandsAtTargetOnLoad);
+            Assert.Equal(0, PartParityPoseRules.HoldDriver(part, PartParityPoseRules.FindPress(Brake, "targetAngle")));
+        }
+
+        [Fact]
         public void AFerramSurface_IsPressedAsAFlapAndAsASpoiler()
         {
             PartParityStateEnumeration r = States(Part("elevon2", Mod(0, Ferram, "transformName", "obj_ctrlSrf", "maxdeflectFlap", "15")));
@@ -156,8 +196,9 @@ namespace Parsek.Tests
         public void EveryPoseTheRecorderKeeps_HasAPress()
         {
             int poses = 0;
-            foreach (string name in new[] { Wing, Brake, Tilt, Ferram })
-                foreach (ModPoseRow pose in ModPartModuleTable.RowsOf(name).Single(r => r.family == ModPartStateFamily.Pose).poses)
+            foreach (string name in new[] { Wing, Brake, Tilt, Ferram, ModPartModuleTable.StarshipFlapModuleName, ModPartModuleTable.StarshipTowerModuleName })
+                foreach (ModPoseRow pose in ModPartModuleTable.RowsOf(name).Single(r => r.family == ModPartStateFamily.Pose).poses
+                             .Where(p => p.kind != ModPoseKind.ClipSpeed))
                 {
                     poses++;
                     Assert.NotNull(PartParityPoseRules.FindPress(name, pose.targetField));

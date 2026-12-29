@@ -314,6 +314,7 @@ namespace Parsek
                 if (synth.controlSurfaces != null)
                     for (int i = 0; i < synth.controlSurfaces.Count; i++)
                         if (synth.controlSurfaces[i] != null) synth.controlSurfaces[i].currentDeflection = 0f;
+                for (int i = 0; synth.modPoses != null && i < synth.modPoses.Count; i++) synth.modPoses[i].steer = 0f;
                 if (synth.sunTrackers != null)
                 {
                     for (int i = 0; i < synth.sunTrackers.Count; i++)
