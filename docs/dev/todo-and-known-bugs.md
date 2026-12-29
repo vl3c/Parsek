@@ -37,6 +37,11 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Tests: `LoopFallEndTests` (older launches), `OlderLaunchMapTests`, `RouteCargoUnderWayTests`. Lane FFL-153.
 - Left: what a loop's first run keeps of its fall is not on the map once the loop begins, as before.
 
+## ROUTE-OLDER-SHIP-GONE-WHILE-THE-NEWEST-STAYS-HOME: with one ship on a supply route, one still flying on after its last dock vanishes while the next launch is held [FOUND 2026-12-29 by reading; supply routes between planets, visual, low; OPEN]
+
+- While the newest launch stays home (its station gone or full), the whole flight of a route with one ship is left out of the scenes (`MissionLoopUnitBuilder.WaitingOwners`). A ship of a launch before it that has made its last dock and flies on goes too, until the next launch leaves.
+- A fix hides the held launch alone: which launches stayed home is known since LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP (`LaunchTimings.StayedHome`).
+
 ## ~~GHOST-COMPARE-FAR-SHIPS-AND-NEW-GHOSTS: the comparison of a flown loop called two right things a fault~~ [FOUND and FIXED 2026-12-29; test tooling, no fault of the game]
 
 - `harness/lib/ghostcompare.py` held the step of a ship 80 million km from the scene to 50 m, where the game's numbers are 10 km apart, and called a ghost not drawn in the frame it is built in, before its mesh comes on.

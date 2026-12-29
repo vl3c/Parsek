@@ -300,6 +300,8 @@ namespace Parsek.Tests.Logistics
             Route loaded = RouteCodec.DeserializeFrom(node);
             Assert.Equal(1000.0, loaded.LaunchesCheckedUT);
             Assert.Equal(held ? new List<double> { 1000.0 } : null, loaded.LaunchesAtHome);
+            node.RemoveValues("launchAtHome"); // as 1.0.6 wrote it
+            Assert.Equal(held ? new List<double> { 1000.0 } : null, RouteCodec.DeserializeFrom(node).LaunchesAtHome);
             Assert.Equal(route.HeldLaunches?.Single().Hold.Kind, loaded.HeldLaunches?.Single().Hold.Kind);
             Assert.Equal(route.HeldLaunches?.Single().Hold.Reason, loaded.HeldLaunches?.Single().Hold.Reason);
             RouteStore.AddRoute(loaded);
