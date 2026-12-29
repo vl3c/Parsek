@@ -360,6 +360,8 @@ namespace Parsek.TestCommands
         void CheatTeleport(ParsedCommand cmd);
         // ----- KrashPractice (a KRASH practice flight: start, restart, end, or the wait until none runs) -----
         void KrashPractice(ParsedCommand cmd);
+        // ----- Alarms (alarms of the stock Alarm Clock added, deleted, read) -----
+        void Alarms(ParsedCommand cmd);
         // ----- MenusKey (the Parsek menus key pressed as a real key, rebound, read) -----
         void MenusKey(ParsedCommand cmd);
         // ----- SetVesselOrbit (a non-active orbiting vessel moved off its orbit on rails, and back) -----
@@ -406,7 +408,7 @@ namespace Parsek.TestCommands
 
         /// <summary>Requires a scene that holds the live <c>FlightGlobals.Vessels</c> list:
         /// FLIGHT, the Space Center or the Tracking Station; else
-        /// Defer(not-in-vessel-list-scene). ReadVesselResources and AlarmJump.</summary>
+        /// Defer(not-in-vessel-list-scene). ReadVesselResources, AlarmJump and Alarms.</summary>
         RequiresVesselListScene,
 
         /// <summary>Requires a scene whose Parsek window offers the Recordings table's "R"
@@ -821,6 +823,8 @@ namespace Parsek.TestCommands
                 // single-phase answer reports as sceneLoadRequested=true (the next step waits
                 // for FLIGHT on its own scene gate). Default budget.
                 ["AlarmJump"] = VerbSceneRequirement.RequiresVesselListScene,
+                // Alarms: an alarm names its ship by number, read against the vessel list.
+                ["Alarms"] = VerbSceneRequirement.RequiresVesselListScene,
                 // LaunchSiteProbe: the GoToEditor / LaunchFromEditor row. Valid in the editor
                 // and at the Space Center, which no requirement kind names, so the executor
                 // refuses every other scene (launchsiteprobe-wrong-scene). Default budget (no
@@ -1316,6 +1320,8 @@ namespace Parsek.TestCommands
                         return DispatchResult.Defer("split-pending");
                     break;
 
+                // Alarms: a load replaces the list it writes, a merge journal saves it.
+                case "Alarms":
                 case "AlarmJump":
                     // SimulateStockSwitchClick's pair, for its reasons: a Jump is a vessel
                     // switch (an unloaded target's is a scene reload), so it must not race a
