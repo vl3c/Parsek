@@ -313,7 +313,7 @@ namespace Parsek.Tests.Generators
         {
             endOfTheGame = RaceFolderBuilder.Utc(end);
             memory.ChoiceMade = true;
-            memory.Choice = new StageChoice { From = endOfTheGame.Value, To = RaceFolderBuilder.Utc(to) };
+            memory.Chosen = new StageChoice { From = endOfTheGame.Value, To = RaceFolderBuilder.Utc(to) };
             return this;
         }
 

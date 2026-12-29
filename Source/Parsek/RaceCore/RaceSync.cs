@@ -95,7 +95,7 @@ namespace Parsek
                     Finals = result.Stages.Extensions.All(e => inputs.Mirror.Latest != null && inputs.Mirror.Latest.Stages.Exists(r => r.From == e.From))
                         ? result.Finals : new List<RaceFinal>(),
                     // Who chose the same already reads that it starts.
-                    Offer = result.Final != null && OwnChoice(inputs, result.Stages) == null
+                    Offered = result.Final != null && OwnChoice(inputs, result.Stages) == null
                         ? result.Stages.OfferTo(inputs.PlayerId, result.Board.Players, now) : null,
                 });
             result.Told = news.Told;

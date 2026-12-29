@@ -37,8 +37,8 @@ namespace Parsek
         private string StageText(SpaceRaceView view, out string about)
         {
             RaceSyncDriver sync = session.Sync;
-            about = sync.CanChoose ? SpaceRaceText.PlayStageDoes(sync.OwnChoice, sync.Offer) : SpaceRaceText.OwnFirst;
-            string choices = SpaceRaceText.Choices(view, sync.OwnChoice, sync.Offer, DateTime.UtcNow);
+            about = sync.CanChoose ? SpaceRaceText.PlayStageDoes(sync.OwnChoice, sync.Offered) : SpaceRaceText.OwnFirst;
+            string choices = SpaceRaceText.Choices(view, sync.OwnChoice, sync.Offered, DateTime.UtcNow);
             return SpaceRaceText.AtTheEnd(view, sync.WaitsFor) + (choices.Length > 0 ? "\n" + choices : "");
         }
 
@@ -63,7 +63,7 @@ namespace Parsek
         /// <summary>Accepts the end that a rival chose, or asks for one.</summary>
         internal void PlayAnotherStage()
         {
-            DateTime? to = session.Sync.Offer?.To;
+            DateTime? to = session.Sync.Offered?.To;
             Press(to.HasValue && session.Sync.Choose(to) ? RaceSetupAct.Saved : RaceSetupAct.NewStage);
         }
 
@@ -77,7 +77,7 @@ namespace Parsek
         private List<DialogGUIBase> NewStagePage()
         {
             DateTime? own = session.Sync.OwnChoice;
-            newEnd = newEnd ?? (own.HasValue && RaceSync.IsFarEnough(own.Value, DateTime.UtcNow) ? RaceSetupText.EndToType(own.Value.ToLocalTime())
+            newEnd = newEnd ?? (own.HasValue && RaceStages.IsFarEnough(own.Value, DateTime.UtcNow) ? RaceSetupText.EndToType(own.Value.ToLocalTime())
                 : RaceSetupText.EndToOffer(DateTime.Now));
             return new List<DialogGUIBase>
             {
@@ -92,7 +92,7 @@ namespace Parsek
         {
             DateTime? end;
             string problem = !RaceSetupText.TryReadEnd(typed, out end) || end == null ? SpaceRaceText.StageEndUnreadable
-                : !RaceSync.IsStageLength(end.Value, DateTime.UtcNow) ? SpaceRaceText.StageLength
+                : !RaceStages.IsStageLength(end.Value, DateTime.UtcNow) ? SpaceRaceText.StageLength
                 : !session.Sync.Choose(end.Value) ? SpaceRaceText.StageNotNow : null;
             if (problem == null)
                 Press(RaceSetupAct.Saved);

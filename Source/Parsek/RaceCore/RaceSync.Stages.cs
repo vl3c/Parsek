@@ -12,11 +12,6 @@ namespace Parsek
         /// <summary>The note of the first standing after an end that has nothing else new in it.</summary>
         internal const string NoteAfterEnd = "after-the-end";
 
-        /// <summary>A new end is at least so far ahead when it is set (owner, 2026-12-28).</summary>
-        internal static readonly TimeSpan ShortestStage = TimeSpan.FromDays(7);
-        /// <summary>And at most so far.</summary>
-        internal static readonly TimeSpan LongestStage = TimeSpan.FromDays(184);
-
         /// <summary>The end that counts now, by what was read of the standings; null when there is none.</summary>
         private static DateTime? EndOf(SyncInputs inputs)
         {
@@ -66,7 +61,7 @@ namespace Parsek
         /// </summary>
         internal static StageChoice OwnChoice(SyncInputs inputs, RaceStages stages)
         {
-            StageChoice choice = inputs.Memory.ChoiceMade ? inputs.Memory.Choice : inputs.Mirror.Latest?.Next;
+            StageChoice choice = inputs.Memory.ChoiceMade ? inputs.Memory.Chosen : inputs.Mirror.Latest?.Next;
             return choice != null && choice.From == stages?.CurrentEnd && !inputs.Memory.Stopping ? choice : null;
         }
 
@@ -115,11 +110,11 @@ namespace Parsek
         internal static bool Choose(SyncInputs inputs, DateTime? to, DateTime now)
         {
             SyncMemory memory = inputs.Memory;
-            if (!memory.CanChoose || to.HasValue && !IsStageLength(to.Value, now))
+            if (!memory.CanChoose || to.HasValue && !RaceStages.IsStageLength(to.Value, now))
                 return false;
             DateTime from = memory.Rivals.Stages.CurrentEnd.Value;
             memory.ChoiceMade = true;
-            memory.Choice = to.HasValue ? new StageChoice { From = from, To = to.Value } : null;
+            memory.Chosen = to.HasValue ? new StageChoice { From = from, To = to.Value } : null;
             ParsekLog.Info("RaceSync", "stage chosen: from=" + RaceTimestamp.Format(from) + " to=" + (to.HasValue ? RaceTimestamp.Format(to.Value) : "<none>"));
             StartStage(inputs, memory.Rivals.Stages, memory.Board.Players, now);
             return true;
@@ -136,23 +131,13 @@ namespace Parsek
             StageOffer offer = own != null && memory.Extension == null ? stages.OfferTo(inputs.PlayerId, players, now) : null;
             if (offer == null)
                 return;
-            DateTime? to = IsFarEnough(own.To, now) && !(offer.To < own.To) ? own.To : offer.To;
+            DateTime? to = RaceStages.IsFarEnough(own.To, now) && !(offer.To < own.To) ? own.To : offer.To;
             if (to == null)
                 return;
             memory.Extension = stages.Extend(players, to.Value, inputs.PlayerId, now);
             memory.CanChoose = false;
             ParsekLog.Info("RaceSync", "stage set: from=" + RaceTimestamp.Format(memory.Extension.From) + " to=" + RaceTimestamp.Format(to.Value)
                 + " with=" + offer.By + " counted=" + string.Join(",", memory.Extension.Counted.Select(c => c.Key + ":" + c.Value.Seq)));
-        }
-
-        internal static bool IsFarEnough(DateTime to, DateTime now)
-        {
-            return to - now >= ShortestStage;
-        }
-
-        internal static bool IsStageLength(DateTime to, DateTime now)
-        {
-            return IsFarEnough(to, now) && to - now <= LongestStage;
         }
 
         /// <summary>Changes the numbers in what a standing says of ends, as <see cref="Renumber"/> gave its player's others new ones.</summary>

@@ -144,7 +144,7 @@ namespace Parsek
             if (own == null)
                 return "";
             string until = RaceSetupText.LocalTime(own.Value);
-            return RaceSync.IsFarEnough(own.Value, now) ? "You chose another stage, until " + until + ". It starts when one more player chooses it too."
+            return RaceStages.IsFarEnough(own.Value, now) ? "You chose another stage, until " + until + ". It starts when one more player chooses it too."
                 : "You chose another stage, but its end, " + until + ", is less than a week away now.";
         }
 

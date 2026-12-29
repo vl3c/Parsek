@@ -261,9 +261,9 @@ namespace Parsek.Tests.Race
             DateTime? end;
             Assert.Equal("2027-02-08 20:00", offered);
             Assert.True(RaceSetupText.TryReadEnd(offered, out end));
-            Assert.True(RaceSync.IsStageLength(end.Value, now.ToUniversalTime()));
-            Assert.False(RaceSync.IsStageLength(First.AddDays(7).AddSeconds(-1), First));
-            Assert.False(RaceSync.IsStageLength(First.AddDays(185), First));
+            Assert.True(RaceStages.IsStageLength(end.Value, now.ToUniversalTime()));
+            Assert.False(RaceStages.IsStageLength(First.AddDays(7).AddSeconds(-1), First));
+            Assert.False(RaceStages.IsStageLength(First.AddDays(185), First));
         }
     }
 }

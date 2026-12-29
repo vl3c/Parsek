@@ -64,7 +64,7 @@ namespace Parsek
         internal readonly SortedDictionary<string, string> Won = new SortedDictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>The last choice of a rival for another stage that the player was told: the end it follows, the rival's id and the new end.</summary>
-        internal string Offer;
+        internal string Offered;
 
         /// <summary>
         /// By player id: the ladder rows in which this player knows the other one's date. A row stays when the date
@@ -101,7 +101,7 @@ namespace Parsek
         {
             if (node == null)
                 return null;
-            var told = new RaceTold { GoesOnTo = node.GetValue(KeyGoesOnTo), Offer = node.GetValue(KeyOffer) };
+            var told = new RaceTold { GoesOnTo = node.GetValue(KeyGoesOnTo), Offered = node.GetValue(KeyOffer) };
             foreach (ConfigNode row in node.GetNodes(NodeRow))
             {
                 double ut;
@@ -158,8 +158,8 @@ namespace Parsek
             }
             if (GoesOnTo != null)
                 node.AddValue(KeyGoesOnTo, GoesOnTo);
-            if (Offer != null)
-                node.AddValue(KeyOffer, Offer);
+            if (Offered != null)
+                node.AddValue(KeyOffer, Offered);
             foreach (KeyValuePair<string, string> stage in Won)
             {
                 ConfigNode won = node.AddNode(NodeWon);

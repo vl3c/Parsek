@@ -57,7 +57,7 @@ namespace Parsek
         /// <summary>The player chose in this visit of the save what comes after the end; until then the newest own standing says it.</summary>
         internal bool ChoiceMade;
         /// <summary>That choice: another stage; null for none.</summary>
-        internal StageChoice Choice;
+        internal StageChoice Chosen;
         /// <summary>The extension this player made, until it is in a standing.</summary>
         internal StageRow Extension;
         /// <summary>The player chose to stop, in this visit of the save: the standings say so until it is left.</summary>

@@ -130,9 +130,9 @@ namespace Parsek.Tests.Race
         {
             Syncs(name, driver =>
             {
-                Assert.Equal(from, NameOf(driver.Offer.By));
-                Assert.Equal(to, driver.Offer.To);
-                Assert.True(driver.Choose(driver.Offer.To));
+                Assert.Equal(from, NameOf(driver.Offered.By));
+                Assert.Equal(to, driver.Offered.To);
+                Assert.True(driver.Choose(driver.Offered.To));
             });
             Assert.Equal(to, pcs[name].Driver.CurrentEnd);
         }
@@ -349,13 +349,13 @@ namespace Parsek.Tests.Race
             Syncs(Ana, driver => Assert.True(driver.Choose(null)));
             AllSync();
             Assert.Null(pcs[Ana].Driver.OwnChoice);
-            Assert.Null(pcs[Bogdan].Driver.Offer);
+            Assert.Null(pcs[Bogdan].Driver.Offered);
 
             Chooses(Ana, End.AddDays(20));
             AllAt(End.AddDays(15));
             Syncs(Bogdan, driver =>
             {
-                Assert.Null(driver.Offer.To);
+                Assert.Null(driver.Offered.To);
                 Assert.True(driver.Choose(End.AddDays(40)));
             });
             Assert.Equal(End.AddDays(40), pcs[Bogdan].Driver.CurrentEnd);

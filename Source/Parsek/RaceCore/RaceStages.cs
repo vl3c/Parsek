@@ -63,6 +63,11 @@ namespace Parsek
     /// </summary>
     internal sealed class RaceStages
     {
+        /// <summary>A new end is at least so far ahead when it is set (owner, 2026-12-28).</summary>
+        internal static readonly TimeSpan ShortestStage = TimeSpan.FromDays(7);
+        /// <summary>And at most so far.</summary>
+        internal static readonly TimeSpan LongestStage = TimeSpan.FromDays(184);
+
         /// <summary>The first end; null for a game without one, which has no stages.</summary>
         internal readonly DateTime? FirstEnd;
         /// <summary>The extensions that hold, each going on from the end of the one before it.</summary>
@@ -236,7 +241,7 @@ namespace Parsek
                 StageChoice choice = player.PlayerId == playerId || player.Applied == null || player.Applied.Stopped ? null : player.Applied.Next;
                 if (choice == null || choice.From != CurrentEnd)
                     continue;
-                DateTime? to = RaceSync.IsFarEnough(choice.To, now) ? choice.To : (DateTime?)null;
+                DateTime? to = IsFarEnough(choice.To, now) ? choice.To : (DateTime?)null;
                 if (best == null || to.HasValue && !(best.To <= to))
                     best = new StageOffer { By = player.PlayerId, To = to };
             }
@@ -257,6 +262,16 @@ namespace Parsek
                     row.Counted[player.PlayerId] = new CountingShare { Seq = share.Seq, Proof = share.Proof ?? player.ProofOf(share.Seq) };
             }
             return row;
+        }
+
+        internal static bool IsFarEnough(DateTime to, DateTime now)
+        {
+            return to - now >= ShortestStage;
+        }
+
+        internal static bool IsStageLength(DateTime to, DateTime now)
+        {
+            return IsFarEnough(to, now) && to - now <= LongestStage;
         }
     }
 }

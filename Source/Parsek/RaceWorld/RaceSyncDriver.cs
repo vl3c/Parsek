@@ -87,7 +87,7 @@ namespace Parsek
         /// <summary>The end of the next stage that this player chose, while it has not started; null when not.</summary>
         internal DateTime? OwnChoice => inputs == null ? null : RaceSync.OwnChoice(inputs, inputs.Memory.Rivals.Stages)?.To;
         /// <summary><see cref="RaceStages.OfferTo"/>; null while a stage runs.</summary>
-        internal StageOffer Offer => inputs?.Memory.Final == null || Board == null ? null
+        internal StageOffer Offered => inputs?.Memory.Final == null || Board == null ? null
             : inputs.Memory.Rivals.Stages.OfferTo(inputs.PlayerId, Board.Players, ports.Clock.UtcNow);
 
         /// <summary><see cref="RaceSync.Choose"/>, and out with it.</summary>

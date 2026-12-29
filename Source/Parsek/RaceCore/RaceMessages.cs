@@ -39,7 +39,7 @@ namespace Parsek
         {
             var news = new RaceNews();
             var said = new List<Item>();
-            var now = new RaceTold { End = told?.End, GoesOnTo = told?.GoesOnTo, Offer = told?.Offer, Reached = RaceTold.CopyOf(told?.Reached) };
+            var now = new RaceTold { End = told?.End, GoesOnTo = told?.GoesOnTo, Offered = told?.Offered, Reached = RaceTold.CopyOf(told?.Reached) };
             foreach (KeyValuePair<string, string> won in told?.Won ?? now.Won)
                 now.Won[won.Key] = won.Value;
             bool isGoingOn = GoesOn(news, told, now, localPlayerId, ends);
@@ -47,8 +47,8 @@ namespace Parsek
             {
                 foreach (KeyValuePair<string, RaceToldRow> row in told.Rows)
                     now.Rows[row.Key] = row.Value;
-                Finish(news, now, board, final, localPlayerId, ends?.Offer);
-                news.Told = now.End == told.End && now.Offer == told.Offer && !isGoingOn ? told : now;
+                Finish(news, now, board, final, localPlayerId, ends?.Offered);
+                news.Told = now.End == told.End && now.Offered == told.Offered && !isGoingOn ? told : now;
                 return news;
             }
             // A note of an older build does not say what the others had reached, so what they have now is no news.
@@ -87,8 +87,8 @@ namespace Parsek
             if (final == null)
                 Gather(news, said, board, away);
             else
-                Finish(news, now, board, final, localPlayerId, ends?.Offer);
-            news.Told = isNoted && news.Changes.Count == 0 && now.End == told.End && now.Offer == told.Offer && !isGoingOn ? told : now;
+                Finish(news, now, board, final, localPlayerId, ends?.Offered);
+            news.Told = isNoted && news.Changes.Count == 0 && now.End == told.End && now.Offered == told.Offered && !isGoingOn ? told : now;
             return news;
         }
 
@@ -99,7 +99,7 @@ namespace Parsek
             /// <summary><see cref="SyncResult.Finals"/>; empty until this player's own share says what counts for them at the ends that are over.</summary>
             internal List<RaceFinal> Finals = new List<RaceFinal>();
             /// <summary><see cref="RaceStages.OfferTo"/>; null while a stage runs, or when the player chose the same.</summary>
-            internal StageOffer Offer;
+            internal StageOffer Offered;
         }
 
         /// <summary>
@@ -158,9 +158,9 @@ namespace Parsek
                 return;
             string from = now.End.At + " " + offer.By + " ", said = from + (offer.To.HasValue ? RaceTimestamp.Format(offer.To.Value) : "");
             // One whose date came too near since is no news.
-            if (now.Offer == said || !offer.To.HasValue && now.Offer != null && now.Offer.StartsWith(from, StringComparison.Ordinal))
+            if (now.Offered == said || !offer.To.HasValue && now.Offered != null && now.Offered.StartsWith(from, StringComparison.Ordinal))
                 return;
-            now.Offer = said;
+            now.Offered = said;
             int by = PlaceOf(board, offer.By);
             RaceMessage wants = InColor(board, by, (by < 0 ? "A rival" : Name(board, by)) + " wants to play another stage"
                 + (offer.To.HasValue ? ", until " + RaceSetupText.LocalTime(offer.To.Value) : "") + ". To join in: What next... in the Space Race window");
