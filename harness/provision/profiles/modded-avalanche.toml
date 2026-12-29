@@ -1,0 +1,84 @@
+schema = 1
+name = "modded-avalanche"
+baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
+instanceDir = "automation/modded-avalanche"  # created by CLONE
+
+# modded-avalanche = stock-minimal PLUS Pasiphae Launch Systems and Avalanche with what the two need
+# (todo PASIPHAE-AVALANCHE, Vlad's go of 2026-12-28): B9PartSwitch and Waterfall from the dev install,
+# the others PINNED in pins.toml.
+#
+# AN INSTALL OF ITS OWN: Avalanche gives KSP's own solid boosters Waterfall flames, and those boosters
+# are control subjects of the FX sweeps on the other installs.
+#
+# NO RESTOCK AND NO STOCKWATERFALLEFFECTS: Avalanche's configs for KSP's boosters stand down beside
+# ReStock, and the LV-T45 must keep its stock plume, being the air controls' subject here.
+#
+# EVERY other key is stock-minimal's, byte for byte in meaning.
+# test_provlib.ModdedAvalancheProfileTests asserts it key for key.
+devSourcedMods = [
+  "000_Harmony", "ModuleManager.4.2.3.dll",
+  "000_ClickThroughBlocker", "001_ToolbarControl",
+  "KSPCommunityFixes",
+  "CommunityDeltaVMaps", "CommunityTechTree", "ProbesBeforeCrew",
+  # --- modded-avalanche additions ---
+  "B9PartSwitch", "Waterfall",
+]
+
+# MUST stay ABOVE the [[optionalMods]] tables: TOML gives a bare key after a [[table]] header to that
+# table. Guarded by test_provlib.RealProfileFileTests.
+stackComponents = ["krpc", "testingtools", "mechjeb2", "krpc_mechjeb", "parsek"]
+
+[[optionalMods]]
+name = "SmokeScreen"
+required = true
+pin = "smokescreen"
+reason = "Avalanche needs it: the plugin that draws the booster smoke."
+
+[[optionalMods]]
+name = "Shabby"
+required = true
+pin = "shabby"
+reason = "Avalanche needs it: it loads the shader of the smoke."
+
+[[optionalMods]]
+name = "CommunityResourcePack"
+required = true
+pin = "communityresourcepack"
+reason = "Pasiphae needs it: the liquid hydrogen its tanks hold."
+
+[[optionalMods]]
+name = "Avalanche"
+required = true
+pin = "avalanche"
+reason = "Vlad 2026-12-28 (download Pasiphae and Avalanche into the test copies): flames and smoke of solid boosters; lane PP-141."
+
+[[optionalMods]]
+name = "PasiphaeLaunchSystems"
+required = true
+pin = "pasiphae"
+reason = "Vlad 2026-12-28 (download Pasiphae and Avalanche into the test copies): the parts; lane PP-141."
+
+[settings]
+PHYSICS_FRAME_DT_LIMIT = "0.03"
+FRAMERATE_LIMIT = "60"
+QUALITY_PRESET = "0"
+TEXTURE_QUALITY = "3"
+SHADOWS_QUALITY = "0"
+AERO_FX_QUALITY = "0"
+TERRAIN_SHADER_QUALITY = "0"
+UI_SCALE = "1.0"
+FULLSCREEN = "False"
+SCREEN_RESOLUTION_WIDTH = "1280"
+SCREEN_RESOLUTION_HEIGHT = "720"
+SIMULATE_IN_BACKGROUND = "True"
+AUTOSTRUT_SYMMETRY = "False"
+CONIC_PATCH_DRAW_MODE = "3"
+CHECK_FOR_UPDATES = "False"
+MASTER_VOLUME = "0"
+SHIP_VOLUME = "1"
+AMBIENCE_VOLUME = "0"
+MUSIC_VOLUME = "0"
+UI_VOLUME = "0"
+VOICE_VOLUME = "0"
+MAX_VESSELS_BUDGET = "250"
+DECLUTTER_KSC = "True"

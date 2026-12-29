@@ -284,6 +284,7 @@ namespace Parsek.TestCommands
                         sp.StackNodes.Add(n.id);
             sp.LightCount = prefab.GetComponentsInChildren<Light>(true).Length;
             sp.PowerEffectLights = prefab.findFxGroup("power")?.lights?.Count ?? 0;
+            sp.IgnitionPlumeSeconds = GhostVisualBuilder.WaterfallIgnitionPlumeSeconds(prefab);
             sp.HasTransform = name => !string.IsNullOrEmpty(name) && prefab.FindModelTransform(name) != null;
             return sp;
         }
@@ -974,6 +975,7 @@ namespace Parsek.TestCommands
                     ParsekLog.Verbose(Tag, $"case {wc.CaseId}: reached {run.Option.State} after " +
                         $"{run.WaitSeconds.Value.ToString("0.00", Ic)}s ({field}={value}) events={run.Sink.Events.Count.ToString(Ic)}");
                     PartParityPoseDriver.ReportFrameRate(wc);
+                    PartParityPoseDriver.StandAtTarget(wc);
                 }
                 else if (run.FramesSincePress == PartParityStateWave.RefuseCheckFrames
                          && PartParityStateWave.PressRefused(run.SignatureBefore, Signature(part, run.Option), animating, false))
@@ -1454,6 +1456,12 @@ namespace Parsek.TestCommands
                 return;
             }
             run.StartGhost = g;
+            // The seeds say that an engine burns, not since when: as after a separation, the row before
+            // (the event route's own events) holds the ignition.
+            var before = new Recording { RecordingId = NewRecId(), ExplicitStartUT = run.SeedUT, ExplicitEndUT = t1 };
+            before.PartEvents.AddRange(run.StowedSeeds);
+            before.PartEvents.AddRange(run.Sink.Events);
+            GhostPlaybackLogic.BindEngineEdges(g.State, g.Recording, null, r => r == g.Recording ? before : null);
             Place(g, partT);
             List<double> primes = PartParityStateWave.StartRoutePrimeUTs(t1, run.SunTracker);
             GhostCoOrbitalRig.ApplySeedPrefix(g, primes[0]);

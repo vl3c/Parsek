@@ -49,6 +49,33 @@ namespace Parsek
         /// with (docs/dev/route-and-loop-rules.md section 11).</summary>
         internal virtual bool LeavesOut(long launch) => false;
 
+        private IReadOnlyList<double> homeWindowUTs;
+        private double homeToleranceSeconds;
+
+        /// <summary>Tells the unit which of a supply route's launches stayed home, each by its <see cref="WindowUT"/>
+        /// (null = none), and how close to one a launch counts as it. Set by every scene before it draws
+        /// (<see cref="MissionLoopUnitBuilder.ResolveLiveUnits"/>).</summary>
+        internal void SetStayedHome(IReadOnlyList<double> windowUTs, double toleranceSeconds)
+        {
+            homeWindowUTs = windowUTs;
+            homeToleranceSeconds = toleranceSeconds;
+        }
+
+        /// <summary>Whether launch <paramref name="launch"/> never left, so that no ship of it is drawn however long after:
+        /// the route held it, or it would have missed a station (<see cref="LeavesOut"/>).</summary>
+        internal bool StayedHome(long launch)
+        {
+            if (LeavesOut(launch))
+                return true;
+            if (homeWindowUTs == null || homeWindowUTs.Count == 0)
+                return false;
+            double windowUT = WindowUT(launch);
+            for (int i = 0; i < homeWindowUTs.Count; i++)
+                if (Math.Abs(homeWindowUTs[i] - windowUT) <= homeToleranceSeconds)
+                    return true;
+            return false;
+        }
+
         /// <summary>When the next launch leaves; NaN when none is known. A listed launch is strictly
         /// after <paramref name="nowUT"/>, a step may be <paramref name="nowUT"/> itself. On a unit
         /// that overlaps itself this counts every copy's launch.</summary>

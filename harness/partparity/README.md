@@ -72,6 +72,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-85 | modded-raidernick | `pp85` (PP-82's mods, effects) | no |
 | PP-86 | modded-realplume | `pp86` (the rocket engines of KSP and Making History with RealPlume's plumes, in orbit) | no |
 | PP-87 | modded-realplume | `pp87` (PP-86's engines in air, `fx=plume-air`), `pp87jet` (the engines that need air) | no |
+| PP-141 | modded-avalanche | `pp141` (Pasiphae's engines burning in air, `fx=plume-air`), `pp141sq` (KSP's boosters with Avalanche's flame and smoke), `pp141st` (Pasiphae stowed, every skin) | no |
 | PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | no |
 | PP-105 | modded-parts | `pp105` (KerBalloons Continued, stowed, every skin) | no |
 | PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | no |
@@ -96,6 +97,9 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-73 | modded-bluedog | screenshots only (Firefly's flames, a real ship beside its ghost) | yes, 2026-12-25 |
 | PP-74 | modded-bluedog | screenshots only (FXC-1's reentry with Firefly) | yes, 2026-12-25 |
 | PP-75 | modded-bluedog | `pp75` (Bluedog's Apollo parts with Firefly installed, stowed, base skin) | yes, 2026-12-25 |
+| PP-121 | modded-starship | `pp121mo` (Starship Expansion Project, motion), `pp121st` (end poses, bays, lamps), `pp121fx` (engines, thrusters, lamps) | no |
+| PP-122 | modded-starship | `pp122mo` (Starship Launch Expansion's tower, motion), `pp122st` (the same, end poses and lamps) | no |
+| PP-163 | modded-starship | `pp163` (PP-121's engines in air, `fx=plume-air`) | no |
 | FXC-1 | stock-minimal | screenshots only (reentry, splash) | no |
 | SPL-1 | stock-minimal | screenshots only (splash) | no |
 

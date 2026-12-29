@@ -585,7 +585,11 @@ the others are sequenced by the span clock and the existing presence lifecycle.
   vessel (a climb has no orbit) is marked the same way, except where it is hidden on purpose
   (`MayMarkOverlapCopyOffLine`). A copy is drawn on the recorded segments,
   never on a re-aim window's (that window is the primary cycle's; self-overlapping units are not re-aimed,
-  and the boundary-overlap secondary is the next launch). `PhaseChain.InstanceKey` stays unused.
+  and the boundary-overlap secondary is the next launch, an older launch of a falling member an
+  earlier one: `GhostMapPresence.OlderLaunches.cs` keeps one copy for each launch still on its predicted
+  tail after the next has left, on a unit whose cycles are not uniform. It is sampled at that launch's own
+  fall clock, on that launch's own orbits (`ResolveCopyWindowSegments`), and turned with the body by that
+  launch's own offset, `GhostPlaybackLogic.AskTheLaunchDrawn`). `PhaseChain.InstanceKey` stays unused.
 - **v1 cross-member story (concrete):** a looped multi-member mission renders as **N independent
   `PhaseChain`s sequenced by the span clock**; the **only** cross-member geometric seam built in v1 is
   descent re-stitch (§9.1). Launch-rotation, switch-continuation, and SOI-straddle ride the existing

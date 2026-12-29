@@ -128,9 +128,7 @@ namespace Parsek.Tests.LoopRules
         {
             host = StateVectorOrbitUpdateCharacterizationTests.Alive(
                 (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight)));
-            host.orbitCache = new Dictionary<long, Orbit>();
-            typeof(ParsekFlight).GetField("orbitCacheSources", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                .SetValue(host, new Dictionary<long, OrbitCacheElements>());
+            host.orbitCache = new FlightOrbitCache();
             host.cachedLoopUnits = units;
             return new ParsekFlightGhostPositioner(host);
         }

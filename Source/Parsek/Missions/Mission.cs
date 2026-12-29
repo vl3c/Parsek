@@ -175,6 +175,11 @@ namespace Parsek
         internal List<double> HeldLaunchUTs;
         internal double HeldFromUT = double.NaN;
 
+        /// <summary>Every launch that stayed home and whose ship would still be drawn had it left, by its
+        /// <see cref="LaunchTimings.WindowUT"/>, oldest first (null = none): what keeps an older launch of the route
+        /// from being drawn. Set with <see cref="WaitsForLaunch"/>.</summary>
+        internal List<double> LaunchesAtHome;
+
         /// <summary>Whether the ship of the launch known by <paramref name="windowUT"/> stayed home, give or take
         /// <paramref name="toleranceSeconds"/>.</summary>
         internal bool StayedHome(double windowUT, double toleranceSeconds)

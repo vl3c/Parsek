@@ -58,6 +58,7 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-raidernick": 50480,
     "modded-terrain": 50500,
     "modded-strategia": 50520,
+    "modded-starship": 50540,
     "modded-range": 50560,
     "modded-ferram": 50580,
     "modded-lights": 50600,
@@ -65,6 +66,7 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-realplume": 50640,
     "modded-rescale": 50680,
     "modded-cryo": 50700,
+    "modded-avalanche": 50720,
     "modded-seamless": 50840,
 }
 

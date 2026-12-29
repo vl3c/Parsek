@@ -158,7 +158,8 @@ Skin proof per case, the sidecar's `skin` block, all recorded (`PartParitySkinPr
 `module` / `moduleId` (the option's; a base case of a variant part names `ModulePartVariants`, of a
 B9-only part its first B9 module with no request, of any other part nothing), `requested` (the
 authored value), `real` (the live module after OnStart: `ModulePartVariants.SelectedVariant.Name`,
-or the B9 module whose `moduleID` is the proof's by reflection), `snapshot` (what
+or the B9 module whose `moduleID` is the proof's by reflection, by its order among the part's B9
+modules when two carry one id), `snapshot` (what
 `TryBackupSnapshot` wrote: the PART's `moduleVariantName`, or that B9 MODULE node's
 `currentSubtype`), `ghost` (what the builder applied, through the mandatory read accessor
 `GhostBuildResult.TryGetAppliedSkin(persistentId, out GhostAppliedSkin)`, keyed by the snapshot
@@ -2250,14 +2251,24 @@ PP-33 names other sources and plans none.
 | `FSVTOLrotator` (`targetAngle`) | `toggleVTOLAction` | `deployedAngle` (90) | `FixedUpdate`, 1 deg a tick | the active vessel, the inversion authored |
 | `FARControllableSurface` flap (`AoAdesiredFlap`, Ferram) | `IncreaseDeflect`, again until the target stands still (3 presses) | `maxdeflectFlap` | `FixedUpdate`, 10 s to the full angle | a ship that can be controlled, `isFlap` authored at step 0 |
 | `FARControllableSurface` spoiler (the same pose, word `spoiler`) | `ActivateSpoiler` | minus `maxdeflectFlap` | `FixedUpdate`, 0.75 s to the full angle | a ship that can be controlled, `isSpoiler` authored |
+| `ModuleSEPControlSurface` flap (`deployAngle`, Starship Expansion) | `ToggleDeployAction` | 50, authored | `FixedUpdate`, `actuatorSpeed` | nothing |
+| `ModuleSLEAnimate` clip (`ExtensionLimit`, Starship Launch Expansion) | its slider, written | half of `MaxExtension` | the clip, at its speed slider | the tower's controllers held (below) |
+
+The launch tower (2026-12-28, todo STARSHIP-EXPANSION-REPLAY, lane PP-122) needs two things its first
+flight showed. `ModuleSLEController` turns its pair of arms, or of pushers, to the middle on a tower that
+was never saved (56.75 of 113.5 degrees, 5.9 of 12.5 m), because the opening it holds reads 0; the case
+part is written with an opening, so every piece starts at 0. And the module saves a stopped clip at its
+target but leaves the model at the last frame drawn, up to a frame past it (seen: 4 cm of the trolley's
+32.5 m, 0.2 degrees of an arm), until the next load. The replay stands at the target, so once the piece
+has stopped the sweep calls the module's own `OnLoad`, which puts the model where a reload would.
 
 Ferram (2026-12-28, todo FERRAM-CHUTES-AND-FLAPS, lane PP-90) works its target out only in
 `FixedUpdate`, so the press then calls the module's own method for it, which moves nothing. A pose can
 have more than one press: each makes a case, the second with its word after the ordinal
 (`deployed-m0p0spoiler`).
 
-The press is always the module's own KSPAction, never a write to its target field: what is proven is
-what a player's key does.
+The press is the module's own KSPAction, never a write to its target field, except where the player has
+only a slider for it: what is proven is what a player's key or slider does.
 
 Where the part starts (`AuthoredValues`, written into its saved MODULE node): every pose of the
 module at rest; the side worked out (`positionOnVesselSet` True, `wingIsPointingLeft` True or False,
@@ -2646,6 +2657,13 @@ none) or whose flame systems read 0 particles while they draw (the stock legacy
 press (the 7 s smoke lifetime dominates), the event-route ghost 4.1 to 7.7 s after its prime. Each side's time is recorded (`fx.warmupS.real` /
 `.ghost` / `.ghostStart`). A wave builds and primes all its ghosts first, so the warm-ups overlap,
 then accumulates case by case.
+
+A plume that only an ignition curve draws (2026-12-29, PP-141: Avalanche's separation motors, 4 s) has
+no steady state to wait for. `WaterfallPlumePlan.IgnitionPlumeSeconds` finds it from the part's config.
+Such a case runs alone in its wave, skips the 0.5 s settle and the plateau, and is captured at once; it
+carries `fx-not-plateaued`, so two dark sides read warn, not pass. `case <id>: ignition plume: curveS=
+lastSampleS= inside=` tells whether the last sample fell inside the curve, and a lane can require
+`inside=true`.
 
 
 F2 as built (2026-11-23, no behaviour change, IL proofs in `<umbrella>/logs/refactor/p8-f2/`):
@@ -3364,7 +3382,9 @@ the sidecar carried it. Definitions, which a Python recompute transcribes:
 
   Air FX run: `ctl-empty`, `ctl-ghost-absent`, `ctl-fx-real-vs-real-air` and
   `ctl-fx-plume-off-air`, subject `solidBooster.sm.v2` held in the air (every jet carries
-  Waterfall on modded-compat, and the air controls only need to prove the instrument there).
+  Waterfall on modded-compat, and the air controls only need to prove the instrument there), then
+  `liquidEngine2.v2` and `liquidEngine` where the booster carries Waterfall itself (modded-avalanche).
+  An orbit FX run has no smoke control there: `ctl-fx-smoke-dropped` finds no booster and reads bad.
 - Sidecar (`parsek-part-parity-case/1`, additive, every key always written, null when not
   measured, key tables in `PartParityJson`, mirrored): an `fx` block with `family`, `module`,
   `moduleIndex`, `engineMode`, `throttle`, `drive` (`ignited`, `finalThrust`, `currentThrottle`,

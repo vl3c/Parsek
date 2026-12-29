@@ -404,13 +404,13 @@ namespace Parsek.TestCommands
             if (option != null)
                 return new PartParitySkinProof
                 {
-                    Module = option.Module, ModuleId = option.ModuleId, Requested = option.Value,
+                    Module = option.Module, ModuleId = option.ModuleId, ModuleIndex = option.ModuleIndex, Requested = option.Value,
                     VariantModule = option.Module == VariantsModule ? Math.Max(0, option.ModuleIndex) : 0,
                 };
             if (realVariant != null)
                 return new PartParitySkinProof { Module = VariantsModule, Requested = realVariant };
             if (b9Modules != null && b9Modules.Count > 0)
-                return new PartParitySkinProof { Module = B9Module, ModuleId = b9Modules[0].ModuleId };
+                return new PartParitySkinProof { Module = B9Module, ModuleId = b9Modules[0].ModuleId, ModuleIndex = b9Modules[0].Index };
             return new PartParitySkinProof();
         }
 
@@ -427,8 +427,8 @@ namespace Parsek.TestCommands
         /// The skin the snapshot (<c>TryBackupSnapshot</c>'s PART node) carries for the proof's
         /// module: the part's <c>moduleVariantName</c> for a variant, or on a part with several
         /// variant modules the module's own <c>selectedVariant</c> (absent at index 0); the
-        /// <see cref="B9SubtypeKey"/> of the B9 MODULE node whose <c>moduleID</c> is the proof's
-        /// (the first B9 node when the proof names none); the size factor the ghost builder reads for
+        /// <see cref="B9SubtypeKey"/> of the proof's B9 MODULE node (<see cref="B9ModuleAt"/>); the
+        /// size factor the ghost builder reads for
         /// a resize module. Null when absent.
         /// </summary>
         internal static string SnapshotSkin(ConfigNode snapshotPart, PartParitySkinProof proof)
@@ -446,22 +446,28 @@ namespace Parsek.TestCommands
                     : proof.VariantModule < modules.Count ? modules[proof.VariantModule].GetValue("selectedVariant") : null;
             }
             if (proof.Module != B9Module) return null;
-            ConfigNode node = FindB9Node(ModuleNodes(snapshotPart, B9Module), proof.ModuleId);
-            return node != null ? node.GetValue(B9SubtypeKey) : null;
+            List<ConfigNode> nodes = ModuleNodes(snapshotPart, B9Module);
+            int at = B9ModuleAt(nodes.ConvertAll(n => n.GetValue(B9ModuleIdKey)), proof);
+            return at >= 0 ? nodes[at].GetValue(B9SubtypeKey) : null;
         }
 
-        private static ConfigNode FindB9Node(List<ConfigNode> nodes, string moduleId)
+        /// <summary>
+        /// Which of a part's B9 modules (their ids, in order) the proof reads: the one at its index
+        /// when that carries the proof's <c>moduleID</c>, since two modules can share an id; else the
+        /// first with the id, the first of all for a proof that names none; -1 for none.
+        /// </summary>
+        internal static int B9ModuleAt(IList<string> moduleIds, PartParitySkinProof proof)
         {
-            if (nodes.Count == 0) return null;
-            if (string.IsNullOrEmpty(moduleId)) return nodes[0];
-            foreach (ConfigNode n in nodes)
-                if (n.GetValue(B9ModuleIdKey) == moduleId) return n;
-            return null;
+            if (moduleIds == null || proof == null || moduleIds.Count == 0) return -1;
+            bool any = string.IsNullOrEmpty(proof.ModuleId);
+            int at = proof.ModuleIndex;
+            if (at >= 0 && at < moduleIds.Count && (any || moduleIds[at] == proof.ModuleId)) return at;
+            return any ? 0 : moduleIds.IndexOf(proof.ModuleId);
         }
 
         /// <summary>The ghost skin of the proof's module from what the builder recorded: the
-        /// variant it resolved, or the subtype it applied to the proof's B9 module (matched by
-        /// <c>moduleID</c>; a proof with no module id takes the part's first B9 module). Null for a
+        /// variant it resolved, or the subtype it applied to the proof's B9 module
+        /// (<see cref="B9ModuleAt"/>). Null for a
         /// part it recorded nothing for, and for a B9 subtype that also carries rules the builder
         /// does not model (texture, material, module data), so such a case keeps
         /// <c>skin-not-modelled:b9</c>. For a resize module, the size factor the builder applied
@@ -479,12 +485,8 @@ namespace Parsek.TestCommands
                         ? applied.variantNames[proof.VariantModule] : null;
             if (proof.Module != B9Module || applied.b9Subtypes == null || applied.b9Subtypes.Count == 0)
                 return null;
-            GhostAppliedB9Subtype match = null;
-            if (string.IsNullOrEmpty(proof.ModuleId))
-                match = applied.b9Subtypes[0];
-            else
-                foreach (GhostAppliedB9Subtype b in applied.b9Subtypes)
-                    if (b != null && b.moduleId == proof.ModuleId) { match = b; break; }
+            int at = B9ModuleAt(applied.b9Subtypes.ConvertAll(b => b?.moduleId), proof);
+            GhostAppliedB9Subtype match = at >= 0 ? applied.b9Subtypes[at] : null;
             return match != null && match.modelled ? match.subtype : null;
         }
 

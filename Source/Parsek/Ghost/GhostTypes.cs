@@ -301,6 +301,10 @@ namespace Parsek
         public FloatCurve emissionCurve;
         public FloatCurve speedCurve;
         public float currentPower;
+        /// <summary>The engine's last recorded start or stop, and what was known of it when the
+        /// recording starts (kept only for a Waterfall ignition or flameout curve).</summary>
+        public GhostEngineEdge edge = GhostEngineEdge.Unknown;
+        public GhostEngineEdge startEdge = GhostEngineEdge.Unknown;
         /// <summary>The sources stock's own power rules size (<see cref="GhostPlaybackLogic.ApplyEngineFxRules"/>).</summary>
         public List<GhostEngineFxRule> fxRules = new List<GhostEngineFxRule>();
         /// <summary>The part PREFAB's engine module, read for its thrust curves only.</summary>
@@ -1469,6 +1473,8 @@ namespace Parsek
         public bool fireHiddenForIsolation;
         // Firefly's entry strength before the planet's multiplier, smoothed (GhostFireflyFx).
         public float fireflyStrength;
+        // The ghost's heat shield tiles, which glow and soot with the same heat; null without any.
+        public GhostTiledShip tiledShip;
         // Counts the times this ghost started its flight over: smoke of the last run is dropped.
         public int fireRestarts;
     }
@@ -1514,6 +1520,9 @@ namespace Parsek
         public uint partPersistentId;
         public uint targetPersistentId;
         public Transform partTransform;
+        /// <summary>What stock hides when the far end leaves (<c>CModuleLinkedMesh.OnTargetLost</c>): the line,
+        /// the far anchor and both caps, those of them this ghost shows. The part itself stays.</summary>
+        public List<GameObject> linkPieces = new List<GameObject>();
     }
 
     internal enum PendingSpawnLifecycle : byte
@@ -1534,6 +1543,8 @@ namespace Parsek
         public string rootName;
         public GameObject root;
         public Transform visualsRoot;
+        /// <summary>Lays the heat shield tiles of a ship that has some, null for any other.</summary>
+        public GhostTiledShip tiledShip;
         public ConfigNode snapshotNode;
         public ConfigNode[] partNodes;
         public int nextPartIndex;

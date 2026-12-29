@@ -806,7 +806,7 @@ namespace Parsek.InGameTests
                 // secondary's (a launch-hold member is non-overlap, so its only instances are secondaries).
                 // Skip members with no live secondary instance this frame.
                 uint secondaryPid = GhostMapPresence.GetNewestOverlapInstancePidForRecording(
-                    i, excludeBoundarySecondary: false);
+                    i, excludeCompanions: false);
                 if (secondaryPid == 0)
                     continue;
                 checkedMembers++;
