@@ -159,7 +159,7 @@ namespace Parsek.TestCommands
                     return;
 
                 case TestCommandUiDialogRaise.SealDialog:
-                    UnfinishedFlightSealHandler.ShowConfirmation(target);
+                    UnfinishedFlightSealHandler.ShowConfirmation(target, ParsekTimeFormat.PrintGameDate);
                     return;
 
                 case TestCommandUiDialogRaise.DeleteRouteDialog:

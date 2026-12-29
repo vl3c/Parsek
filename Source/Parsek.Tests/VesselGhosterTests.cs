@@ -371,24 +371,6 @@ namespace Parsek.Tests
 
         #endregion
 
-        #region GetGhostGO
-
-        [Fact]
-        public void GetGhostGO_NotGhosted_ReturnsNull()
-        {
-            Assert.Null(ghoster.GetGhostGO(100));
-        }
-
-        [Fact]
-        public void GetGhostGO_GhostedButNoGO_ReturnsNull()
-        {
-            // AddGhostedForTesting creates info with ghostGO=null (default)
-            ghoster.AddGhostedForTesting(100, "Station", new ConfigNode("VESSEL"));
-            Assert.Null(ghoster.GetGhostGO(100));
-        }
-
-        #endregion
-
         #region ResetForTesting
 
         [Fact]

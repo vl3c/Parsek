@@ -79,10 +79,12 @@ namespace Parsek.Tests.Logistics
         {
             Dictionary<string, RouteAnalysisResult> results = AnalyzeFixture("bdock-second-dock-recorded");
 
-            Assert.Equal(1, CountEligible(results));
-            RouteAnalysisResult eligible = results["8c677bba0ec04e558c6ebec4ad8c3c9f"];
-            Assert.Equal(RouteAnalysisStatus.Eligible, eligible.Status);
-            Assert.Single(eligible.Stops);
+            // The one complete dock only took cargo, so no new route can be made of it (owner,
+            // 2026-12-29).
+            Assert.Equal(0, CountEligible(results));
+            RouteAnalysisResult refused = results["8c677bba0ec04e558c6ebec4ad8c3c9f"];
+            Assert.Equal(RouteAnalysisStatus.LastStopOnlyLoads, refused.Status);
+            Assert.Contains(logLines, l => l.Contains("the last stop only loads") && l.Contains("stops=1"));
             Assert.DoesNotContain(logLines, l => l.Contains("Route visits"));
         }
     }

@@ -23,6 +23,9 @@ namespace Parsek
     /// </summary>
     internal static partial class TreeCommitService
     {
+        /// <summary>The one-shot message of a tree committed without a question.</summary>
+        internal const string FlightSavedMessage = "Flight saved to the timeline.";
+
         /// <summary>
         /// Commits an already-built Recording to the flat committed list.
         /// Replaces the StashPending/CommitPending two-step — no pending slot involved.

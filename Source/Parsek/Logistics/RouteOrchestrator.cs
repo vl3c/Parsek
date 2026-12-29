@@ -240,7 +240,7 @@ namespace Parsek.Logistics
         /// promptly instead of immediately firing a backlog of missed cycles.
         /// Returns false (Info-logged) for a null route or a route that is not
         /// currently <see cref="RouteStatus.Paused"/>. <paramref name="reason"/> is written to the
-        /// resume marker: the player's press, or a route that switches itself back on after a Re-Fly.
+        /// resume marker: the player's press, or a route that switches itself back on after a trip back.
         /// </summary>
         internal static bool TryActivate(Route route, double currentUT, string reason = PlayerActivateReason)
         {
@@ -560,9 +560,9 @@ namespace Parsek.Logistics
         /// <summary>Reason of an activation the player pressed, on the transition and its history row.</summary>
         internal const string PlayerActivateReason = "player-activate";
 
-        /// <summary>Resume reason of a route that was running when a Re-Fly went back to before
-        /// its creation and switches itself on when the clock is there again.</summary>
-        internal const string RunningBeforeReFlyReason = "running-before-refly";
+        /// <summary>Resume reason of a route that was running when a Re-Fly or a rewind went back to
+        /// before its creation and switches itself on when the clock is there again.</summary>
+        internal const string RunningBeforeGoingBackReason = "running-before-going-back";
 
         /// <summary>Transition reason of a Send arm taken back before its run launched.</summary>
         internal const string SendOnceCancelledReason = "send-once-cancelled";

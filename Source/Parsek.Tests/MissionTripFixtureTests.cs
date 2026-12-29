@@ -49,7 +49,9 @@ namespace Parsek.Tests
             MissionLoopUnitBuilder.SuppressLogging = false;
         }
 
-        // Every committed flight a supply route can be made from, with and without its snapshots.
+        // Every committed flight a supply route repeats, with and without its snapshots. The 8c677bba
+        // flight only took cargo: a route made of it before 2026-12-29 still runs, a new one is refused,
+        // so the routes here are read as stored ones.
         public static IEnumerable<object[]> RouteFlights() =>
             from flight in new[]
             {
@@ -87,7 +89,7 @@ namespace Parsek.Tests
         public void RouteFlight_TripNamesTheRoutesStations(string fixture, string treePrefix, bool snapshots)
         {
             F.Loaded f = Load(fixture, treePrefix, snapshots);
-            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(f.Tree);
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(f.Tree, storedWhole: true);
             Assert.True(analysis.IsEligible, analysis.RejectDetail);
             Route route = RouteBuilder.BuildRoute(analysis, f.Tree,
                 new RouteBuilder.RouteCreationInputs { Name = "Trip", DispatchIntervalSeconds = 1.0 },
@@ -147,7 +149,7 @@ namespace Parsek.Tests
             f.Committed.ForEach(RecordingStore.AddCommittedInternal);
             RouteOrchestrator.LoopUnitBodyInfoForTesting = f.Source;
             double now = f.Committed.Max(r => r.EndUT) + 100.0;
-            RouteTrimPreview preview = RouteTrimService.Preview(f.Tree, null);
+            RouteTrimPreview preview = RouteTrimService.Preview(f.Tree, null, storedWhole: true);
             Assert.True(preview.Eligible, preview.Sentence);
             Route scratch = preview.Scratch;
             var before = (scratch.RunLengthSeconds, scratch.DispatchInterval, scratch.LoopAnchorUT);
@@ -164,7 +166,7 @@ namespace Parsek.Tests
                 || StationLoopCancel.TryGetRouteBackingNextReading(scratchMission, out _));
 
             // The route itself, switched on at that moment, on the run length it settles on.
-            Route route = RouteBuilder.BuildRoute(RouteAnalysisEngine.AnalyzeTree(f.Tree), f.Tree,
+            Route route = RouteBuilder.BuildRoute(RouteAnalysisEngine.AnalyzeTree(f.Tree, storedWhole: true), f.Tree,
                 new RouteBuilder.RouteCreationInputs { Name = "Trip", DispatchIntervalSeconds = 1.0 },
                 Game.Modes.SANDBOX, () => "route-trip", RouteStatus.Active, allowIntervalBelowTransit: true).Route;
             if (preview.TransitSeconds < route.TransitDuration)
@@ -228,7 +230,7 @@ namespace Parsek.Tests
             lines.Clear();
             line = null;
             F.Loaded f = Load(fixture, treePrefix, snapshots);
-            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(f.Tree, RouteAnalysisLogMode.Quiet, trim);
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(f.Tree, RouteAnalysisLogMode.Quiet, trim, storedWhole: true);
             if (!analysis.IsEligible)
                 return null;
             Route route = RouteBuilder.BuildRoute(analysis, f.Tree,

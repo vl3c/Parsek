@@ -37,6 +37,15 @@ namespace Parsek.Tests
                 $"{name} is {text.Length} chars, over the {SettingsStripBudget}-char Settings strip: \"{text}\"");
         }
 
+        // catches: the Advanced hover naming nothing the player gets by it (where ghosts are
+        // switched off is the question it answers; owner, 2026-12-29).
+        [Fact]
+        public void AdvancedModeTooltip_NamesWhatAdvancedAdds()
+        {
+            Assert.Equal("Adds loops, the Recordings tab (ghosts on/off) and Real Spawn Control.",
+                SettingsWindowUI.AdvancedModeTooltip);
+        }
+
         // The name the main window's launcher for each surface carries, or null for a
         // surface that is not a main-window launcher.
         private static string LauncherName(UiSurface surface)

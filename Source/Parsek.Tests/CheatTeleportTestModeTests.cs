@@ -115,13 +115,25 @@ namespace Parsek.Tests
         [Fact]
         public void ConfirmMessage_NamesTheReturnSaveAndWhatIsNotRecorded()
         {
-            string body = CheatTeleportTestMode.BuildConfirmMessage();
+            string body = CheatTeleportTestMode.BuildConfirmMessage(quickloadAllowed: true);
             Assert.Contains("'" + OffTimelineMode.ReturnSaveName + "'", body);
             foreach (string item in new[] { "flight data", "milestones", "funds", "science", "reputation",
                 "contracts", "kerbal changes" })
                 Assert.Contains(item, body);
             Assert.Equal("Teleport and leave the Parsek timeline?", CheatTeleportTestMode.ConfirmDialogTitle);
             Assert.StartsWith("Parsek", CheatTeleportTestMode.ConfirmDialogName);
+            Assert.DoesNotContain("quickload", body);
+        }
+
+        // catches: the question pointing at a save a Hard game refuses to load, or saying so in a
+        // game that loads it (owner, 2026-12-29).
+        [Fact]
+        public void ConfirmMessage_QuickloadOff_SaysToAllowItFirst()
+        {
+            string body = CheatTeleportTestMode.BuildConfirmMessage(quickloadAllowed: false);
+            Assert.StartsWith(CheatTeleportTestMode.BuildConfirmMessage(quickloadAllowed: true), body);
+            Assert.EndsWith("\n\nThis game does not allow quickloading: turn it on in the difficulty options first,"
+                + " or the game will not load that save.", body);
         }
 
         // ------------------------------------------------------------ marker node

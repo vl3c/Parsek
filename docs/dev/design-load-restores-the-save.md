@@ -538,7 +538,9 @@ node in which the `isActive` / `isPending` marker is replaced by `heldFlight = a
 (additive: an older build reads such a node as a committed tree, sets it aside while the file is
 unreadable and loads it once it is not). While held it is treated as every inert tree is: ids
 known to the ledger reconcile, sweeps, reaper and collector, nothing played, no crew held, no
-notice. The career rows are filed with
+notice (a committed mission set aside for an unreadable file is counted in the one-shot load notice since
+2026-12-29, owner: "1 recorded mission could not be read. ...", `InertRecordingTrees.BuildLoadNotice`).
+The career rows are filed with
 `LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard`, the path of a flight discarded
 without a rewind, before the load's ledger walk; the commit at the return finds those rows by
 their capture number, also where a row's key names the recording (`IsUntaggedRowOfSameCapture`), and

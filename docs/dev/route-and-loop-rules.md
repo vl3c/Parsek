@@ -102,6 +102,8 @@ Built 12-27 (design 6.5, "the cargo settings"), lane RVR-35 green. The row reads
 candidate route; that part is sealed, it ended at the undocking". What the ship does after it "stays re-fly-able, but it does not affect the supply
 route, its not part of it". With several stops the run ends at the last undock the route uses. The flight is offered when it is saved, without Seal.
 A Re-Fly from that undock on is free, also while the route exists; one from before it needs the route deleted first (his rule of 11-18). Built 12-27.
+Since 12-29 the run must end by delivering: a flight that only took cargo is not offered, and one whose last stop only loads is offered up to its last
+delivery. Routes that exist keep running as they are.
 
 **A flight that comes home** (12-25 21:13): "we have to assume that it means that we come back to the space center and dock to some kind of depot
 there". So a supply route that ends at the Space Center, or anywhere on Kerbin's ground, ends docked with a depot that stands there and hands its
@@ -134,6 +136,7 @@ i actually prefer one ship at a time for the Mun, it looks better on the map". G
 - **Loops too** (12-25 15:24, card "One ship at a time"): the next launch of a loop is the first fitting one after the flight has ended, with several under
   way only between planets, one for each window. This replaces his card of 12-23 21:04, which kept "one ship at a time" for routes. It is what the game
   does, since 1.0.7 also for a loop whose interval nobody set (before, that one sent copies of itself one after the other). An interval the player sets by hand can still be shorter than the flight.
+  The Missions window shows the real time between two launches beside the countdown (owner, 2026-12-29).
 
 **Today**: a loop or a route from one planet, or one of its moons, to another sends a ship at every window since 12-24, at most 20 at once. Everything
 else on a route is one ship at a time; so is a route to another planet and back, and every flight past a third planet. A loop to another
