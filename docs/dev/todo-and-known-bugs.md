@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~LOOP-SHIP-STANDS-PAST-LAST-PLANET: a looped ship that leaves its last planet for good stands still in space from the edge of its space on~~ [FOUND 2026-12-29 in the owner's career, flown on a test copy; mission loops, medium; FIXED 2026-12-29, lane FFL-151 not flown yet]
+## ~~LOOP-SHIP-STANDS-PAST-LAST-PLANET: a looped ship that leaves its last planet for good stands still in space from the edge of its space on~~ [FOUND 2026-12-29 in the owner's career, flown on a test copy; mission loops, medium; FIXED 2026-12-29, flown in lane FFL-151]
 
 - Seen: a looped flight past two planets whose recording ends on the way out of the second one. From the edge of that planet's space the ship stood still, beside the ships of the later launches, to the end of its predicted orbit. In the rewatch of the same flight it flew on.
 - Rule: `route-and-loop-rules.md`, "The ship is always drawn": after its last recording a ship goes on along the orbit it was left on, through the spaces of moons and planets, to the end of the flight.
@@ -29,7 +29,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: `TourLaunch.TryFlyOut` works out the orbit round the Sun that this launch's own way out leads to, `TourPath.FlyOn` puts it behind the last recorded orbit, and a predicted orbit round the Sun is drawn from the launch, not from the recording. No launch, wait or arc is timed by it. Log: `[Tour] drawn on after its last recorded orbit`. A planet the predicted way met after that is not met by this launch, which passes there at another time: it stays round the Sun.
 - Left as it was: a ship the flight left behind at a planet earlier and whose predicted orbits lead out of that planet's space stays on its last orbit there (`TryFlyOut` refuses it: past that the loop clock takes on the waits of the way to the next planet).
 - The calculated check could not see it: it looked for no ship past the timing of its flight, gave the way out of the last planet no time, asked for a dropped stage without the turn of its launch, and counted the launches of the first ship only. `ReplayProbe`, `LoopCheck` and `GhostExpectations` do now.
-- Tests: `TourShipsTests.APredictedWayOutOfTheLastPlanet_GoesOnRoundTheSun`, `RetouchedFlightsTests.TheShipOutOfMoho_IsRoundTheSunOnTwoLaunches`. Lane FFL-151.
+- Tests: `TourShipsTests.APredictedWayOutOfTheLastPlanet_GoesOnRoundTheSun`, `RetouchedFlightsTests.TheShipOutOfMoho_IsRoundTheSunOnTwoLaunches`. Lane FFL-151 (`2026-12-29_0327`, PASS): over the edge of Moho's space with a gap of 0 m on both launches.
 
 ## LOOP-DIRECT-FLIGHT-JUMPS-PAST-ITS-PLANET: a looped flight to one planet that ends on the way out of it jumps to where the recorded flight was round the Sun [FOUND 2026-12-29 by a forged flight; mission loops, medium; OPEN]
 
