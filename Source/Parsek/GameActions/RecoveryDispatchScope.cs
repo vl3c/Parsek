@@ -120,6 +120,19 @@ namespace Parsek
             frames.Count > 0 ? frames[frames.Count - 1].UncoveredPartId : 0u;
 
         /// <summary>
+        /// The <c>flightID</c> of a stored vessel's root part, 0 when it has none. Stock draws it
+        /// for each part at launch (decompiled <c>ShipConstruction.GetUniqueFlightID</c>) and saves
+        /// it with the part, so it names one physical vessel also when that vessel splits off
+        /// again in a Re-Fly, which gives it a new <c>Vessel.id</c>.
+        /// </summary>
+        internal static uint ReadRootFlightId(ProtoVessel pv)
+        {
+            var parts = pv != null ? pv.protoPartSnapshots : null;
+            return parts != null && pv.rootIndex >= 0 && pv.rootIndex < parts.Count && parts[pv.rootIndex] != null
+                ? parts[pv.rootIndex].flightID : 0u;
+        }
+
+        /// <summary>
         /// Pure (todo REFLY-PAYS-CLEANED-UP-DEBRIS-TWICE): the id a refund is counted once by, or
         /// 0 for a vessel that is no debris or that a recording of the running flight covers (its
         /// commit books it). Every load to before the clean-up brings such debris back and stock
@@ -202,7 +215,7 @@ namespace Parsek
             }
 
             Open(identity, pid, route, ParsekScenario.IsRecoveryOutsideTheFlight(identity, pid),
-                ParsekScenario.UncoveredDebrisPartId(identity, pid, pv.vesselType, VesselLaunchIdentity.ReadRootFlightId(pv)));
+                ParsekScenario.UncoveredDebrisPartId(identity, pid, pv.vesselType, ReadRootFlightId(pv)));
             return true;
         }
 

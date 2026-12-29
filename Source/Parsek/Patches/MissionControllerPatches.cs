@@ -57,7 +57,7 @@ namespace Parsek.Patches
             }
             __state = new Stage
             {
-                Scope = ModMoneyScope.Open(CleanupReason(VesselLaunchIdentity.ReadRootFlightId(__0.protoVessel)), costsAlone: true),
+                Scope = ModMoneyScope.Open(CleanupReason(RecoveryDispatchScope.ReadRootFlightId(__0.protoVessel)), costsAlone: true),
                 Vessel = __0.protoVessel,
                 FundsBefore = ReadFunds(),
             };

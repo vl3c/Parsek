@@ -746,7 +746,10 @@ namespace Parsek
                 FundsAwarded = (float)delta,
                 FundsSource = FundsEarningSource.Recovery,
                 DedupKey = dedupKey,
-                RecoveredPartId = RecoveryPayoutContextStore.UncoveredPartOf(matched.detail),
+                // A payout a recording owns goes by its recording: the recording's next commit
+                // builds the same row without this id, and the two must share one key.
+                RecoveredPartId = string.IsNullOrEmpty(recordingId)
+                    ? RecoveryPayoutContextStore.UncoveredPartOf(matched.detail) : 0u,
                 Sequence = sequence
             };
 

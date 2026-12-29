@@ -814,7 +814,7 @@ namespace Parsek
             }
 
             AddVesselBuildCostActions(result, recordingId, startUT, rec, firstFunds, buildCost, adoptionCandidate);
-            AddUncoveredDebrisRefundActions(result, recordingId, startUT, endUT, GameStateStore.Events, ledgerActions);
+            AddUncoveredDebrisRefundActions(result, recordingId, startUT, GameStateStore.Events, ledgerActions);
             consumesAwaitingStockPayout = AddVesselRecoveryCostActions(
                 result, recordingId, endUT, rec, ledgerActions);
 
@@ -891,9 +891,11 @@ namespace Parsek
         /// The rows are untagged like those: the debris is no part of the recording, and a
         /// recovery row that names it would read as this ship's recovery
         /// (<see cref="RecoveredRecordingEvidence"/>). The walk counts one piece of debris once.
+        /// As in <see cref="GameStateEventConverter.ConvertEvents"/>, a tagged event has no upper
+        /// bound: stock may pay after the attempt's last sample, before its commit.
         /// </summary>
         internal static void AddUncoveredDebrisRefundActions(
-            List<GameAction> result, string recordingId, double startUT, double endUT,
+            List<GameAction> result, string recordingId, double startUT,
             IReadOnlyList<GameStateEvent> events, IReadOnlyList<GameAction> ledgerActions)
         {
             if (events == null || recordingId == null)
@@ -905,7 +907,7 @@ namespace Parsek
                 GameStateEvent e = events[i];
                 if (e.eventType != GameStateEventType.FundsChanged || e.key != VesselRecoveryReasonKey
                     || !string.Equals(e.recordingId ?? "", recordingId, StringComparison.Ordinal)
-                    || e.ut < startUT || e.ut > endUT || !(e.valueAfter > e.valueBefore))
+                    || e.ut < startUT || !(e.valueAfter > e.valueBefore))
                     continue;
                 uint partId = RecoveryPayoutContextStore.UncoveredPartOf(e.detail);
                 if (partId == 0u)

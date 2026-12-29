@@ -61,7 +61,7 @@ namespace Parsek
         /// <summary>
         /// Pure: <see cref="BuildReason"/> for a payment that belongs to one vessel, told apart from
         /// another vessel's of the same name by its root part's id
-        /// (<c>VesselLaunchIdentity.ReadRootFlightId</c>), so two recoveries never count as one. The
+        /// (<c>RecoveryDispatchScope.ReadRootFlightId</c>), so two recoveries never count as one. The
         /// vessel's own id would not do: a ship that splits off again in a Re-Fly gets a new one,
         /// and its second payment would count beside the first. 0 (unknown) adds nothing.
         /// </summary>

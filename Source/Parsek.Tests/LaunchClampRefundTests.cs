@@ -177,6 +177,41 @@ namespace Parsek.Tests
             Assert.True(string.IsNullOrEmpty(Assert.Single(RecoveryRows()).RecordingId));
         }
 
+        // A stage typed Debris whose committed recording ends Recovered (a predicted ending
+        // the recovery converted); the tree is committed again by a later Re-Fly or continuation.
+        [Theory]
+        [InlineData(0u)]
+        [InlineData(9100u)]
+        public void ReCommitOfARecoveredStage_DoesNotBookItsPayoutTwice(uint partId)
+        {
+            GameStateRecorder.TagResolverForTesting = () => "";
+            GameStateRecorder.HasLiveRecorderProviderForTesting = () => false;
+            GameStateRecorder.HasActiveUncommittedTreeProviderForTesting = () => false;
+            var rec = new Recording { RecordingId = "rec-stage", VesselName = "Station Lab Debris",
+                RecordedVesselGuid = Clamp(100).LaunchGuid, VesselPersistentId = 100, ExplicitEndUT = UT };
+            rec.Points.Add(new TrajectoryPoint { ut = UT - 30.0, funds = 5000.0 });
+            rec.Points.Add(new TrajectoryPoint { ut = UT - 10.0, funds = 5000.0 });
+            rec.TerminalStateValue = TerminalState.Recovered;
+            RecordingStore.AddCommittedInternal(rec);
+            // Tracking Station recover: not the flight scene, booked at once by the live path.
+            RecoveryDispatchScope.Open(Clamp(100), 100, "tracking-station-recover", false, partId);
+            LedgerOrchestrator.OnVesselRecoveryFunds(UT, Clamp(100), false, VesselType.Debris, null, 100, false);
+            var evt = new GameStateEvent { ut = UT, eventType = GameStateEventType.FundsChanged,
+                key = LedgerOrchestrator.VesselRecoveryReasonKey,
+                detail = GameStateRecorder.BuildVesselRecoveryFundsDetail(UT), valueBefore = 5000, valueAfter = 5200 };
+            GameStateRecorder.Emit(ref evt, "FundsChanged");
+            LedgerOrchestrator.OnRecoveryFundsEventRecorded(evt, false);
+            RecoveryDispatchScope.Close("tracking-station-recover");
+            Assert.Equal("rec-stage", Assert.Single(RecoveryRows()).RecordingId);
+            Assert.Equal(200.0, CreditedRefunds(), 3);
+
+            var tree = new RecordingTree { Id = "tree-stage", TreeName = "t", RootRecordingId = "rec-stage" };
+            tree.Recordings["rec-stage"] = rec;
+            LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
+            Assert.Equal(200.0, CreditedRefunds(), 3);
+            Assert.Single(RecoveryRows());
+        }
+
         [Theory]
         [InlineData(VesselType.Debris, false, false, 42u)]
         [InlineData(VesselType.Debris, true, false, 0u)]
@@ -276,6 +311,19 @@ namespace Parsek.Tests
 
             // A second commit of the same recording books nothing again.
             Assert.Empty(LedgerOrchestrator.CreateVesselCostActions(LiveRec, UT - 30.0, UT + 60.0));
+        }
+
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(1.0)]
+        public void RefundPaidAfterTheAttemptsLastSample_IsStillBooked(double late)
+        {
+            ReFlyAwardTagging.InFlightProviderForTesting = () => true;
+            StartReFly();
+            GameStateEvent evt = CleanOneClamp(100, 5000.0, outsideTheFlight: false, partId: 9100u, ut: UT + 60.0 + late);
+            Assert.Equal(LiveRec, evt.recordingId);
+            CommitTheAttempt();
+            Assert.Equal(9100u, Assert.Single(LedgerOrchestrator.CreateVesselCostActions(LiveRec, UT - 30.0, UT + 60.0)).RecoveredPartId);
         }
 
         // The re-flown ship is recovered itself: its own payout is not mixed up with the clamps'.

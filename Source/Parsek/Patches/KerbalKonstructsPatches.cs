@@ -351,7 +351,7 @@ namespace Parsek.Patches
             if (__0 == null)
                 return;
             __state = ModMoneyScope.Open(KerbalKonstructsCompat.RecoveryReason(
-                Recording.ResolveLocalizedName(__0.vesselName), VesselLaunchIdentity.ReadRootFlightId(__0)));
+                Recording.ResolveLocalizedName(__0.vesselName), RecoveryDispatchScope.ReadRootFlightId(__0)));
         }
 
         static void Finalizer(int __state)

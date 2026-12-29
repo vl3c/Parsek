@@ -527,19 +527,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The <c>flightID</c> of a stored vessel's root part, 0 when it has none. Stock draws it
-        /// for each part at launch (decompiled <c>ShipConstruction.GetUniqueFlightID</c>) and saves
-        /// it with the part, so it names one physical vessel also when that vessel splits off
-        /// again in a Re-Fly, which gives it a new <c>Vessel.id</c>.
-        /// </summary>
-        internal static uint ReadRootFlightId(ProtoVessel pv)
-        {
-            var parts = pv != null ? pv.protoPartSnapshots : null;
-            return parts != null && pv.rootIndex >= 0 && pv.rootIndex < parts.Count && parts[pv.rootIndex] != null
-                ? parts[pv.rootIndex].flightID : 0u;
-        }
-
-        /// <summary>
         /// Reads the launch Guid (<c>Vessel.id</c>) from a saved ProtoVessel snapshot ConfigNode.
         /// <c>ProtoVessel.Save</c> writes the vessel Guid as the top-level <c>pid</c> value (and the
         /// uint as <c>persistentId</c>), so both <c>_vessel.craft</c> and <c>_ghost.craft</c> snapshots
