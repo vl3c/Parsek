@@ -312,9 +312,13 @@ function segAt() {
           : ["b", r.E, r.dock];
   return { i, r, s };
 }
-function frame() {
+// the last moment there is a picture of: only so many flights are worked out one by one
+const till = () => {
   const Q = RS() || [];
-  if (Q.length >= MANY) t = Math.min(t, Q[Q.length - 1].dock); // those that were worked out
+  return Q.length >= MANY ? Math.min(END, Q[Q.length - 1].dock) : END;
+};
+function frame() {
+  t = Math.min(t, till());
   const c = cur,
     q = segAt();
   $("to").textContent = clk(t);
@@ -365,7 +369,8 @@ function frSame(c, { i, r, s }) {
     cir = path(c.rM, r2, 0, TAU, (q) => V.pr(half(q)));
     say = `Ship ${i + 1} circles close to the height of B, lap ${k} of ${r.nb}, ${dur(r.Tb)} each, while B moves into place.`;
   } else {
-    S = pos(c.mu, c.rD, c.rM, Math.max(0, t - (r.nb ? r.L : r.dock - c.tau)));
+    // a little faster or slower where B is not quite at its place, as today's game allows: from A, where it is, to B, where it is
+    S = pos(c.mu, c.rD, c.rM, (Math.max(0, t - r.G) * c.tau) / (r.E - r.G));
     say = r.ok
       ? `Ship ${i + 1} flies to B and docks at M.`
       : `Ship ${i + 1} flies to B, but it started at D while A was somewhere else.`;
@@ -388,7 +393,7 @@ function frPad(c, { i, r, s }) {
     L = r.miss == null ? Math.round(r.L / c.TA) * c.TA : r.L,
     way = (a, b) => ring((u) => V.p3(turn(posPad(c, a + (b - a) * u), L)), 90),
     fly = s[0] != "w",
-    f = Math.min(c.tau, Math.max(0, t - r.L));
+    f = (Math.min(r.dock - r.L, Math.max(0, t - r.L)) * c.tau) / (r.dock - r.L);
   // on the last quarter lap the ship is moved over to where the station really is
   const at = turn(posPad(c, f), L),
     end = turn(posPad(c, c.tau), L),
@@ -976,7 +981,7 @@ function stop() {
 }
 $("play").onclick = () => {
   if (playing) return stop();
-  if (t >= END * 0.999) t = 0;
+  if (t >= till() * 0.999) t = 0;
   playing = true;
   $("play").textContent = "Pause";
   last = performance.now();
@@ -1017,8 +1022,8 @@ function tick(n) {
   if (cur.kind == "cross" && t < e && x > e) x = e + 1;
   t = x;
   last = n;
-  if (t >= END) {
-    t = END;
+  if (t >= till()) {
+    t = till();
     stop();
   }
   frame();

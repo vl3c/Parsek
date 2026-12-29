@@ -56,6 +56,11 @@ const longLap = (p) => p.k == "circ" && p.r.n == 1 && p.r.l.kind == "cross" && !
   ms = (x) => nf(x, x < 10 ? 1 : 0) + " m/s";
 function why2(p) {
   if (p.game) return whyGame(p);
+  const w = p.way,
+    part = w && w.ring && w.wait * w.ring.w > 0.35 && (w.ring.dir > 0 ? "after part of a lap in the low orbit" : "with part of a lap in its low orbit at the end");
+  return [why3(p), part].filter(Boolean).join(", ");
+}
+function why3(p) {
   const r = p.r,
     l = r.l,
     X = l.X,
@@ -64,12 +69,13 @@ function why2(p) {
   if (p.k == "past") return `on the recorded path, turned to fit${Math.abs(r.near.burn) >= 20 ? `, with the recorded burn of ${ms(Math.abs(r.near.burn))} at its lowest point, ${lowKm(r.near, Y.b)} above the ground` : ""}`;
   if (p.k == "in" && r.way) return `past ${list(l.tour.M.slice(1))}, all in place again. A simple picture: the ship passes them at a greater distance than it really does`;
   if (p.k == "in" && !p.way) return `aimed so that ${the(l.Y.b)} is in place${Math.abs(r.turned) >= 1 ? `, and turned with it: a corner of ${turnedBy(r.turned)} at the edge of ${the(O[l.Y.b].par)}'s space${Math.abs(r.turned) > 90 ? ", where the icon jumps" : ""}` : ""}. A simple picture: how ${the(l.Y.b)} bends the path is not worked out`;
+  if (p.k == "in" && p.way.then) return `aimed so that ${the(p.way.M)} is in place`;
   if (p.k == "in")
     return r.bend != null && Math.abs(r.bend) >= 1
       ? `${p.way && p.way.M ? `aimed so that ${the(p.way.M)} is in place. The way down is the recorded one, turned to the landing place, so the ship comes from another side` : "the recorded way in, turned to the landing place. The ship comes from another side"}: a corner of ${turnedBy(r.bend)} at the edge of ${the(Y.b)}'s space${Math.abs(r.bend) > 90 ? ", where the icon jumps" : ""}`
       : `aimed so that ${p.way.M ? the(p.way.M) : nm(Y)} is in place`;
   if (p.k == "out")
-    return p.way.M
+    return p.way.M || p.way.b != l.c.k1
       ? ""
       : r.out != null && Math.abs(r.out) >= 1
         ? `the recorded way out, turned with the launch site. The path round the Sun goes on in another direction: a corner of ${turnedBy(r.out)} at the edge of ${the(l.c.k1)}'s space`
@@ -131,9 +137,9 @@ function what(p) {
     Y = l.Y,
     r = p.r;
   if (p.k == "in" && r.way) return `Flies round ${the(l.c.k2)} to ${the(Y.b)}`;
-  if (p.k == "in" && p.way) return `Falls towards ${the(l.c.k2)}${p.way.M ? ", to " + the(p.way.M) : ""}`;
+  if (p.k == "in" && p.way) return `Falls towards ${the(p.way.b)}${p.way.M ? ", to " + the(p.way.M) : ""}`;
   if (p.k == "in") return `Falls towards ${the(l.c.k2)} and passes ${the(Y.b)}`;
-  if (p.k == "out") return `${p.way.M ? `Leaves ${the(p.way.M)} and flies` : "Flies"} out of ${the(l.c.k1)}'s space`;
+  if (p.k == "out") return `${p.way.M ? `Leaves ${the(p.way.M)} and flies` : "Flies"} out of ${the(p.way.b)}'s space`;
   if (p.k == "trip" && (r.way || l.in || r.edge)) return `Flies ${l.from ? "on " : ""}from ${the(l.c.k1 || X.b)} to ${the(l.c.k2 || Y.b)}`;
   if (p.k == "trip" && l.tour) return `Flies ${l.from ? "on " : ""}from ${the(X.b)} to ${the(l.c.k2)}`;
   if (p.k == "trip" && l.from) return `Flies on from ${the(l.from)} to a low orbit round ${the(Y.b)}`;
@@ -165,7 +171,7 @@ const grd = (s) => O[s.b].R * Math.cos(s.lat * RAD),
   spot = (o, u) => pol(o.g ? O[o.b].R * Math.cos(o.lat * RAD) : o.r, R.ang(o, u));
 const frameOf = (p) =>
   p.game ? p.game.b :
-  p.k == "out" ? p.r.l.c.k1 :
+  p.way ? p.way.b :
   p.k == "in" || p.k == "past" ? p.r.l.c.k2 :
   p.k == "trip"
     ? p.r.l.kind == "cross"
@@ -185,7 +191,12 @@ function ship(p, u) {
   const r = p.r,
     l = r.l,
     Y = l.Y;
-  if (p.way) return onPass(p.way, p.way.back * (u - p.way.at));
+  if (p.way) {
+    const { ring, back, at } = p.way,
+      t = back * (u - at);
+    // at the lowest point of its way: part of a lap in the low orbit, between there and the ground
+    return ring && ring.dir * t < 0 ? pol(ring.r, p.way.w + t * ring.w) : onPass(p.way, t);
+  }
   if (p.k == "past") return onPass(r.near, u - r.E);
   if (p.k == "in") return beside(p, u, r.way ? (t) => onPass(r.way, t - r.way.at) : (t) => comesIn(l.in, p.b - t, bang(Y.b, p.b), O[l.c.k2].mu));
   if (p.k == "trip" && r.path) return r.path(u);
@@ -198,7 +209,9 @@ function onWay(p, u) {
     l = r.l,
     X = l.X,
     Y = l.Y,
-    f = Math.min(1, Math.max(0, (u - p.a) / (p.b - p.a)));
+    // a trip whose ends are drawn in the space of a body still flies its whole path at its own times
+    [a0, b0] = p.whole || [p.a, p.b],
+    f = Math.min(1, Math.max(0, (u - a0) / (b0 - a0)));
   if (p.k == "load" || p.k == "wait") return spot(X.o, u);
   if (p.k == "off") return null;
   if (p.k == "up") {
@@ -315,7 +328,7 @@ function arrive(b, v, phi, T, r, back) {
 function edges(Q) {
   for (const r of Q) {
     const ph = [];
-    for (const p of r.ph) {
+    for (const [i, p] of r.ph.entries()) {
       const z = p.r,
         l = z.l,
         c = l.c;
@@ -323,37 +336,74 @@ function edges(Q) {
         ph.push(p);
         continue;
       }
-      const cut = (k, C, u, d) => {
-        const [e, orbit] = d > 0 ? [l.X, z.at || z.n] : [l.Y, z.at2 || z.nb];
-        if (!k || (!C.length && (!e.g || orbit || !c.turn || e.b == DOT))) return null;
-        const s = ship(p, u),
-          q = ship(p, u + d),
-          g = pol(O[k].a, bang(k, u)),
-          h = pol(O[k].a, bang(k, u + d)),
-          v = [q[0] - s[0] - h[0] + g[0], q[1] - s[1] - h[1] + g[1]].map((x) => x / Math.abs(d)),
-          M = C.length && outer(C).m,
-          far = M ? Math.min(O[k].soi, 4 * O[M].a) : Math.min(O[k].soi, 12 * e.o.r);
-        // straight from the ground, or down to it: the recorded way near the planet, which stands as its ground does. Its lowest point is where the climb
-        // ends, or the way down begins
-        if (!M) {
-          const way = { a: O[k].mu / (v[0] ** 2 + v[1] ** 2), s: 1, mu: O[k].mu, w: place(l, e, u), far, back: 1, at: u };
-          way.e = 1 + e.o.r / way.a;
-          return { ...way, T: hyp(way, way.mu, far) };
-        }
-        const // seen from the moon outwards in both cases, so that the way in is the way out flown backwards
-          w = arrive(k, Math.hypot(...v), Math.atan2(v[1], v[0]) + Math.PI, bang(M, u), O[M].a, d < 0 ? 1 : -1),
-          t = hyp(w, w.mu, O[M].a) * (w.after ? 1 : -1);
-        return { ...w, M, far, back: d < 0 ? 1 : -1, at: d < 0 ? u - t : u + t, T: hyp(w, w.mu, far) + t };
+      // how fast the ship goes at a moment, seen from the body k; at: where it is
+      const from = (k, at, u, h) => {
+        const [s, q, g, m] = [at(u), at(u + h), pol(O[k].a, bang(k, u)), pol(O[k].a, bang(k, u + h))];
+        return [q[0] - s[0] - m[0] + g[0], q[1] - s[1] - m[1] + g[1]].map((x) => x / h);
       };
-      const d = (p.b - p.a) * 1e-4,
-        a = cut(c.k1, c.C1, p.a, d),
-        b = cut(c.k2, c.C2, p.b, -d),
-        ta = a && a.T < 0.4 * (p.b - p.a) ? a.T : 0,
-        tb = b && b.T < 0.4 * (p.b - p.a) ? b.T : 0;
-      if (ta) ph.push({ ...p, k: "out", b: p.a + ta, way: a });
-      ph.push({ ...p, a: p.a + ta, b: p.b - tb });
-      if (tb) ph.push({ ...p, k: "in", a: p.b - tb, way: b });
-      z.edge = !!(ta || tb);
+      // The way inside the space of the body k, from its edge to the moment u (dir -1), or from u to the edge (dir 1). The ship crosses the edge some
+      // time before or after u: the direction it has then, v(when), is the one that counts.
+      const cross = (dir, u, most, v, one) => {
+        let way = null;
+        for (let n = 0; n < 6; n++) {
+          way = one(v(u + dir * (way ? way.T : 0)));
+          if (way.T >= most) return null;
+        }
+        return way;
+      };
+      // Straight from the ground, or down to it: the way near the body goes on in the direction that the path has at the edge, but for the corner that
+      // is told (cornerOut, corner). Between its lowest point and the climb, or the way down, lies the part of a lap that is left.
+      const straight = (k, e, dir, u, [x, y]) => {
+        const mu = O[k].mu,
+          a = mu / (x * x + y * y),
+          ec = 1 + e.o.r / a,
+          turn = Math.acos(-1 / ec),
+          to = Math.atan2(y, x),
+          w = dir > 0 ? to - turn + (z.out || 0) * RAD : to + turn - Math.PI + (z.bend || 0) * RAD,
+          // the top of the climb, or where the way down begins
+          at = ship(r.ph[i - dir], u),
+          speed = Math.sqrt(mu / e.o.r ** 3),
+          wait = mod(dir * (w - Math.atan2(at[1], at[0])), TAU) / speed,
+          way = { b: k, a, e: ec, s: 1, mu, w, far: Math.min(O[k].soi, 12 * e.o.r), back: 1, at: u + dir * wait, ring: { dir, r: e.o.r, w: speed }, wait };
+        return { ...way, T: hyp(way, mu, way.far) + wait };
+      };
+      const cut = (k, C, dir) => {
+        const [e, orbit] = dir > 0 ? [l.X, z.at || z.n] : [l.Y, z.at2 || z.nb],
+          direct = e.g && !orbit && e.b != DOT;
+        if (!k || (!C.length && (!direct || !c.turn))) return [];
+        const u = dir > 0 ? p.a : p.b,
+          h = (p.b - p.a) * 1e-4,
+          v = (t) => from(k, (x) => ship(p, x), t, dir * h);
+        if (!C.length) return [cross(dir, u, 0.4 * (p.b - p.a), v, (v) => straight(k, e, dir, u, v))].filter(Boolean);
+        const M = outer(C).m,
+          far = Math.min(O[k].soi, 4 * O[M].a);
+        let way = null,
+          low = null;
+        // to the moon itself, or, where the way goes on in the moon's own space, to be there as early as the part of a lap in its low orbit takes
+        for (let n = 0; n < 4; n++) {
+          const on = low ? low.wait : 0,
+            meets = u + dir * on;
+          way = cross(dir, u, 0.4 * (p.b - p.a), v, (v) => {
+            // seen from the moon outwards in both cases, so that the way in is the way out flown backwards
+            const w = arrive(k, Math.hypot(...v), Math.atan2(v[1], v[0]) + (dir > 0 ? Math.PI : 0), bang(M, meets), O[M].a, -dir),
+              t = hyp(w, w.mu, O[M].a) * (w.after ? 1 : -1);
+            return { ...w, b: k, M, far, back: -dir, at: meets + dir * t, T: hyp(w, w.mu, far) + t + on };
+          });
+          if (!way || !direct || e.b != M || n == 3) break; // the last one is for the part of a lap that is flown
+          low = cross(dir, u, 0.8 * way.T, (t) => from(M, (x) => onPass(way, way.back * (x - way.at)), t, dir), (v) => straight(M, e, dir, u, v));
+          if (!low) break;
+        }
+        if (!way) return [];
+        return low ? [{ ...way, then: true }, low] : [way];
+      };
+      const out = cut(c.k1, c.C1, 1),
+        into = cut(c.k2, c.C2, -1),
+        a = p.a + (out.length && out[0].T),
+        b = p.b - (into.length && into[0].T);
+      out.reverse().forEach((way, n) => ph.push({ ...p, k: "out", a: n ? p.a + out[0].T : p.a, b: p.a + way.T, way }));
+      ph.push({ ...p, a, b, whole: [p.a, p.b] });
+      into.forEach((way, n) => ph.push({ ...p, k: "in", a: p.b - way.T, b: into[n + 1] ? p.b - into[n + 1].T : p.b, way }));
+      z.edge = out.length + into.length > 0;
     }
     r.ph = ph;
   }
@@ -396,6 +446,7 @@ const bodiesIn = () => {
   return [...NAMES, DOT].filter((n) => s.has(n));
 };
 function draw() {
+  if (window.RT && window.RT.blind) return; // a check that only wants the time that Play shows
   const q = K(),
     id = "rorb";
   if (!q.length) {
@@ -422,7 +473,7 @@ function draw() {
       if (o.b == b) m = Math.max(m, o.r);
     });
     bodiesIn().forEach((n) => {
-      if (O[n].par == b) m = Math.max(m, O[n].a);
+      if (O[n].par == b) m = Math.max(m, real() ? widest(n) : O[n].a);
     });
   }
   const k = (H / 2 - 34) / m,
@@ -1244,7 +1295,8 @@ function stepR(n) {
     T,
     dt,
   );
-  if (x >= b) x = b + 0.01;
+  // a flight of today's game may end a second after its last part
+  if (x >= b) x = (p && p == r.ph[r.ph.length - 1] ? Math.max(b, r.end) : b) + 0.01;
   T = x;
   lt = n;
   if (T >= till) {
@@ -1863,7 +1915,13 @@ changed = () => {
 if (!fromLink()) load(first());
 setTimeout(() => (toLink.on = true), 400); // the plain address stays until something is changed
 window.RT = {
+  blind: false,
+  get trips() {
+    return allTrips();
+  },
   ship,
+  truly,
+  the,
   frameOf,
   bang,
   get K() {
@@ -1878,6 +1936,9 @@ window.RT = {
   },
   get END() {
     return END;
+  },
+  get T() {
+    return T;
   },
   get T0() {
     return T0;
