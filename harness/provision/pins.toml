@@ -2101,3 +2101,13 @@ version = "1.4.0.0"
 downloadUrl = "https://github.com/S4mpsa/ksp-seamless/releases/download/v1.4.0.0/Seamless_1.4.0.0.zip"
 sha256 = "e685b6784ea21b98828d6a120fe61e7a09230c137878624f40162832c24d240c"
 gamedataFolders = ["Seamless"]
+
+[losket]
+# Losket 1.2.4 (Wylgrif, code MIT): scorch, soot and dust on parts (GhostMarks). The zip is the one CKAN
+# lists, and its DLL is the tagged source (built and compared 2026-12-28). It needs only Module Manager.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.2.4"
+downloadUrl = "https://github.com/Wylgrif/Losket/releases/download/v1.2.4/Losket1.2.4.zip"
+sha256 = "6c160eb666640f17c9eb2b58ddc4dee0e9afe7e3786df436a08af2164a23dcdd"
+gamedataFolders = ["Losket"]

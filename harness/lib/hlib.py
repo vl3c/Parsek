@@ -119,7 +119,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # copy of the owner's Steam install with all its mods (Scatterer, EVE and the
 # rest), the host of the render lanes for todo RENDER-PROBE-WHITE-MASK;
 # modded-realchute is modded-restock plus RealChute with its patches, the host of
-# the RealChute part ghost parity lane PP-16 (todo REALCHUTE-SUPPORT);
+# the RealChute part ghost parity lane PP-16 (todo REALCHUTE-SUPPORT), and Losket, of PP-151
+# (todo LOSKET-MARKS-ON-REPLAYS);
 # modded-planets is modded-compat plus Outer Planets Mod, the host of the planet
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion

@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Losket is supported:** replayed ships get scorched, sooty and dusty along the flight as the real
+  ones did, also in flights you recorded earlier with it. (LOSKET-MARKS-ON-REPLAYS)
 - **Procedural Tiled Heatshield is supported:** replayed ships wear their heat shield tiles, which
   glow and darken in reentry and open with doors and flaps. (TILED-HEAT-SHIELDS)
 - **KSP Tethers is supported:** kerbals' safety lines and cables between ships are drawn on replays
