@@ -54,3 +54,15 @@ and `tests (C# IL graph)` (job id `tests`) builds with `CLOUD_TEST_BUILD_ONLY=1 
 The pwsh grep-audit gates run there too: each probes PATH for `pwsh`/`pwsh.exe` and falls back to an equivalent managed scan when pwsh is absent, so no gate silently skips.
 
 Two `gh` traps: `gh run watch --exit-status` exits 0 on a CANCELLED run (confirm `conclusion == "success"` via `gh run view --json`), and "no checks reported" on a fresh PR usually means the merge ref could not build because the PR conflicts with a moved `main` (check `gh pr view --json mergeable` before waiting on CI).
+
+## Merging
+
+A commit on `main` carries no co-author, session or signature line (owner ruling 2026-12-13). The branch commits can be clean and `main` still gets one: when GitHub squashes a pull request with its own default message, it adds `Co-authored-by: <author>` for every commit author who is not the one who opened the pull request, and commits of a cloud session are written by `Claude`. On 2026-12-28 and 12-29, 98 of 373 commits got the line that way. GitHub adds it only to its own message, so give the merge one, with auto-merge too:
+
+```bash
+git fetch origin main && git log --no-merges --reverse --format='* %s%n%n%b' origin/main..HEAD > /tmp/merge.txt   # or a short summary
+gh api -X PUT repos/vl3c/Parsek/pulls/<n>/ccr/auto_merge -f merge_method=squash -f commit_title='<title> (#<n>)' -F commit_message=@/tmp/merge.txt
+gh api repos/vl3c/Parsek/pulls/<n> --jq '.auto_merge | .commit_title, .commit_message'   # must not print null
+```
+
+On the PC the same is `gh pr merge <n> --squash --auto --subject '<title> (#<n>)' --body-file <file>`. A pull request that is already set to merge keeps the message it has, or has none: setting it again changes nothing (tried 2026-12-29), so turn it off first (`-X DELETE` on the same path) and on again.

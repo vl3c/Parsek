@@ -28,8 +28,8 @@ tier = "operator"
 # longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute, the press gate) gate.
-# The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. EXPECTED
+# The part verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a fail
+# that is not on it, or that grew, reds the lane. EXPECTED
 # findings: Pasiphae's fairing carries an engine module with no effect, which the sweep may report
 # as not modelled. The sweep lifts SmokeScreen's limit (20,000 particles over all craft with
 # Avalanche) while it runs, for both sides, so no smoke is thinned here.
@@ -46,7 +46,7 @@ tier = "operator"
 # FLOWN 2026-12-29_0522: one fault (above), fixed; the smoke pins held with the smoke drawn.
 # GREEN 2026-12-29_0733, 299 s. Its one failed case, `pasiphae.vinci` burn-full, is a real plume
 # photographed while it still grows (todo PHOTO-TOOL-SLOW-PLUME), no difference on replays.
-description = "Part ghost parity of Pasiphae Launch Systems and Avalanche on modded-avalanche: Pasiphae's engines and KSP's solid boosters burning over the KSC with Avalanche's flame and smoke from a pad host, then, with that host put in orbit, Pasiphae's 17 parts stowed in every skin, beside their Parsek ghosts, over three source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "Part ghost parity of Pasiphae Launch Systems and Avalanche on modded-avalanche: Pasiphae's engines and KSP's solid boosters burning over the KSC with Avalanche's flame and smoke from a pad host, then, with that host put in orbit, Pasiphae's 17 parts stowed in every skin, beside their Parsek ghosts, over three source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-avalanche"
 tags = ["part-parity", "ghost-visual", "modded-avalanche", "PP-141"]
 
@@ -95,8 +95,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

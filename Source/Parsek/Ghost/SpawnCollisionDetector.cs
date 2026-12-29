@@ -162,20 +162,7 @@ namespace Parsek
             int rockParts = 0;
             for (int i = 0; i < partNodes.Length; i++)
             {
-                string posStr = partNodes[i].GetValue("pos")
-                    ?? partNodes[i].GetValue("position");
-                if (string.IsNullOrEmpty(posStr))
-                    continue;
-
-                string[] components = posStr.Split(',');
-                if (components.Length < 3)
-                    continue;
-
-                if (!float.TryParse(components[0].Trim(), NumberStyles.Float, IC, out float x))
-                    continue;
-                if (!float.TryParse(components[1].Trim(), NumberStyles.Float, IC, out float y))
-                    continue;
-                if (!float.TryParse(components[2].Trim(), NumberStyles.Float, IC, out float z))
+                if (!TryParsePartPosition(partNodes[i], out Vector3 position))
                     continue;
 
                 string source;
@@ -195,7 +182,7 @@ namespace Parsek
                     else
                         ParsekLog.VerboseRateLimited(Tag, "rock-extent|" + partName + "|" + source, line);
                 }
-                parts.Add((new Vector3(x, y, z), halfExtent));
+                parts.Add((position, halfExtent));
             }
 
             ParsekLog.VerboseRateLimited(Tag,
@@ -203,6 +190,20 @@ namespace Parsek
                 $"ParsePartPositions: parsed {parts.Count}/{partNodes.Length} parts from snapshot" +
                 (rockParts > 0 ? $" ({rockParts.ToString(IC)} asteroid / comet)" : ""));
             return parts;
+        }
+
+        /// <summary>A PART node's position in the root part's axes; false when missing or unreadable.</summary>
+        internal static bool TryParsePartPosition(ConfigNode part, out Vector3 position)
+        {
+            position = Vector3.zero;
+            string[] components = (part.GetValue("pos") ?? part.GetValue("position") ?? "").Split(',');
+            if (components.Length < 3
+                || !float.TryParse(components[0].Trim(), NumberStyles.Float, IC, out float x)
+                || !float.TryParse(components[1].Trim(), NumberStyles.Float, IC, out float y)
+                || !float.TryParse(components[2].Trim(), NumberStyles.Float, IC, out float z))
+                return false;
+            position = new Vector3(x, y, z);
+            return true;
         }
 
         internal const string PartExtentSourceDefault = "default";
@@ -531,14 +532,15 @@ namespace Parsek
             public bool Exhausted;
             /// <summary>True when the proposed position kept the minimum separation and only the ships' own size made it overlap.</summary>
             public bool NudgedForSize;
+            /// <summary>How steep the ground is at the chosen spot, in degrees; 0 when nobody looked.</summary>
+            public double TiltDegrees;
         }
 
         /// <summary>
         /// Pure decision: compute a non-overlapping landed spawn position. Given a proposed
         /// (lat, lon) and the positions of existing same-body landed vessels, returns the
-        /// proposed position unchanged when it is already at least <paramref name="minSeparationMeters"/>
-        /// from every existing vessel and the ground the two ships cover does not meet
-        /// (<see cref="LandedFootprintsOverlap"/>); otherwise spirals outward in fixed-metre steps (east/north
+        /// proposed position unchanged when none of them stands in it
+        /// (<see cref="IsRecordedPlaceTaken"/>); otherwise spirals outward in fixed-metre steps (east/north
         /// geodesic offsets, small-angle on a sphere) until a clear slot is found or the spiral
         /// is exhausted.
         ///
@@ -561,11 +563,9 @@ namespace Parsek
             double bodyRadius,
             LandedFootprint spawnFootprint = default)
         {
-            double nearestProposed = NearestExistingDistance(proposedLat, proposedLon, existing, bodyRadius);
-            bool forSize = nearestProposed >= minSeparationMeters
-                && OverlapsAnyFootprint(proposedLat, proposedLon, spawnFootprint, existing, bodyRadius);
-
-            if (nearestProposed >= minSeparationMeters && !forSize)
+            bool taken = IsRecordedPlaceTaken(proposedLat, proposedLon, existing, minSeparationMeters,
+                bodyRadius, spawnFootprint, out double nearestProposed, out bool forSize);
+            if (!taken)
             {
                 return new DeOverlapResult
                 {
@@ -577,6 +577,73 @@ namespace Parsek
                     Exhausted = false,
                 };
             }
+            return FindSpotBeside(proposedLat, proposedLon, existing, minSeparationMeters, bodyRadius,
+                spawnFootprint, forSize);
+        }
+
+        /// <summary>
+        /// Does a ship of <paramref name="existing"/> stand in this very place? By the two ships' own
+        /// shapes where they are known (<see cref="LandedSpot.TakesPlace"/>), else by the distance
+        /// between the root parts and the ground the two cover. <paramref name="forSize"/>: only by
+        /// their size, every root part being <paramref name="minSeparationMeters"/> away. Pure.
+        /// </summary>
+        internal static bool IsRecordedPlaceTaken(
+            double lat, double lon, IList<LandedSpot> existing, double minSeparationMeters, double bodyRadius,
+            LandedFootprint spawnFootprint, out double nearest, out bool forSize)
+        {
+            nearest = NearestExistingDistance(lat, lon, existing, bodyRadius);
+            bool taken = false;
+            forSize = true;
+            for (int i = 0; existing != null && i < existing.Count; i++)
+            {
+                LandedSpot ship = existing[i];
+                bool near = SurfaceDistance(lat, lon, ship.Lat, ship.Lon, bodyRadius) < minSeparationMeters;
+                if (!(ship.TakesPlace
+                        ?? (near || OverlapsFootprint(lat, lon, spawnFootprint, ship, bodyRadius))))
+                    continue;
+                taken = true;
+                forSize &= !near;
+            }
+            forSize &= taken;
+            return taken;
+        }
+
+        /// <summary>How a spot beside the recorded place would hold the ship.</summary>
+        internal struct SideSpot
+        {
+            /// <summary>False: not here at all (another ship, a building, water under a lander).</summary>
+            public bool Usable;
+            /// <summary>The steepest the ground is there, in degrees; 0 on water.</summary>
+            public double TiltDegrees;
+        }
+
+        /// <summary>Ground up to this steep is level: a lander put down on it stays upright.</summary>
+        internal const double LevelGroundMaxTiltDegrees = 5.0;
+
+        /// <summary>
+        /// How many more rings are searched for level ground once a free but steeper spot is known.
+        /// 90 m: past that the ship is no longer beside its place, and the least steep spot is taken.
+        /// </summary>
+        internal const int LevelGroundExtraRings = 6;
+
+        /// <summary>The search with a judge reads the terrain at every free spot, so it ends sooner, at 300 m.</summary>
+        internal const int MaxJudgedSpiralSteps = 20;
+
+        /// <summary>
+        /// The nearest free spot around a taken place, ring by ring. With <paramref name="judge"/> the
+        /// nearest LEVEL one it calls usable; when none is level within
+        /// <see cref="LevelGroundExtraRings"/> rings of the first usable spot, the least steep of them.
+        /// <c>Exhausted</c> when there is none: the result is then only the spot farthest from the others.
+        /// Pure apart from the judge.
+        /// </summary>
+        internal static DeOverlapResult FindSpotBeside(
+            double proposedLat, double proposedLon, IList<LandedSpot> existing, double minSeparationMeters,
+            double bodyRadius, LandedFootprint spawnFootprint, bool forSize, Func<double, double, SideSpot> judge = null)
+        {
+            double nearestProposed = NearestExistingDistance(proposedLat, proposedLon, existing, bodyRadius);
+            int lastRing = judge == null ? MaxDeOverlapSpiralSteps : MaxJudgedSpiralSteps;
+            DeOverlapResult? leastSteep = null;
+            double leastTilt = double.MaxValue;
 
             // Spiral outward. Each ring is one step further; samples per ring grow so the
             // arc spacing between candidates stays near the step size. The step size is the
@@ -592,7 +659,7 @@ namespace Parsek
             double bestLon = proposedLon;
             double bestClearance = nearestProposed;
 
-            for (int ring = 1; ring <= MaxDeOverlapSpiralSteps; ring++)
+            for (int ring = 1; ring <= lastRing; ring++)
             {
                 double ringRadius = step * ring;
                 int samples = Math.Max(6, ring * 6);
@@ -608,7 +675,10 @@ namespace Parsek
                     if (nearest >= minSeparationMeters
                         && !OverlapsAnyFootprint(candLat, candLon, spawnFootprint, existing, bodyRadius))
                     {
-                        return new DeOverlapResult
+                        SideSpot spot = judge != null ? judge(candLat, candLon) : new SideSpot { Usable = true };
+                        if (!spot.Usable)
+                            continue;
+                        var found = new DeOverlapResult
                         {
                             Latitude = candLat,
                             Longitude = candLon,
@@ -617,7 +687,18 @@ namespace Parsek
                             NearestBlockerMeters = nearest,
                             Exhausted = false,
                             NudgedForSize = forSize,
+                            TiltDegrees = spot.TiltDegrees,
                         };
+                        if (spot.TiltDegrees <= LevelGroundMaxTiltDegrees)
+                            return found;
+                        if (leastSteep == null)
+                            lastRing = Math.Min(lastRing, ring + LevelGroundExtraRings);
+                        if (spot.TiltDegrees < leastTilt)
+                        {
+                            leastTilt = spot.TiltDegrees;
+                            leastSteep = found;
+                        }
+                        continue;
                     }
                     if (nearest > bestClearance)
                     {
@@ -627,6 +708,9 @@ namespace Parsek
                     }
                 }
             }
+
+            if (leastSteep.HasValue)
+                return leastSteep.Value;
 
             // Exhausted: return the best (most-clear) candidate found rather than the
             // overlapping proposed point — at least it maximizes separation.
@@ -1236,11 +1320,13 @@ namespace Parsek
         /// UT as <paramref name="candidateUT"/> so a sibling counts only if it already stood at its
         /// spot at that UT; NaN means the end-of-recording position. A ship this one stood on is
         /// filtered only while <paramref name="spawnWorldPos"/> is the recorded place.</para>
+        /// <para><paramref name="byOwnShape"/> tests each part's own box instead of the one around the
+        /// ship (<see cref="CheckRecordedPlace"/>).</para>
         /// </summary>
         internal static (bool overlap, float closestDistance, string blockerName, Vessel blockerVessel) CheckOverlapAgainstLoadedVessels(
             Vector3d spawnWorldPos, SpawnBox spawnBox, float padding,
             uint exemptVesselPid = 0, Recording spawningRecording = null, string site = null,
-            double candidateUT = double.NaN, Part ignorePart = null)
+            double candidateUT = double.NaN, Part ignorePart = null, bool byOwnShape = false)
         {
             ResolveSpawnOverlapBox(spawnWorldPos, spawnBox, padding,
                 out Vector3 worldCenter, out Vector3 halfExtents, out Quaternion worldRotation);
@@ -1254,9 +1340,12 @@ namespace Parsek
                 $"halfExtents=({halfExtents.x.ToString("F1", IC)},{halfExtents.y.ToString("F1", IC)},{halfExtents.z.ToString("F1", IC)}) " +
                 $"padding={padding.ToString("F1", IC)}m " +
                 $"attitude={(spawnBox.WorldRotation.HasValue ? "recorded" : "unknown (enclosing cube)")}" +
+                (byOwnShape ? $", own shape ({spawnBox.Shape.Boxes.Count.ToString(IC)} parts)" : "") +
                 (exemptVesselPid != 0 ? $", exemptPid={exemptVesselPid} (T57)" : ""));
 
-            Collider[] hits = PartCollidersIn(worldCenter, halfExtents, worldRotation);
+            Collider[] hits = byOwnShape
+                ? PartCollidersInShape(spawnWorldPos, spawnBox, padding)
+                : PartCollidersIn(worldCenter, halfExtents, worldRotation);
 
             if (hits == null || hits.Length == 0)
             {

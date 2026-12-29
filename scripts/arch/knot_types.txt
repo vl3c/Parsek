@@ -29,6 +29,7 @@ CareerSlotSummary                       core
 CatchUpRuns                             core
 ChainAssembler                          core
 ChainSampler                            core
+ChainTipCargoAdjustment                 core
 ChainTipRouteCargo                      core
 ChainTipStaleVessel                     core
 ChangeClaim                             core
@@ -429,6 +430,7 @@ ReservedFloorWalkState                  core
 ResourceTransferability                 core
 RetiredRouteCargoRow                    core
 RetiredRouteCargoStore                  core
+RetiredRouteParts                       core
 RevertInterceptor                       core
 RewatchSession                          cut 3
 RewindCarry                             core
@@ -565,6 +567,7 @@ SplitMutationLedger                     core
 SplitParentLinks                        core
 SplitRuleV4                             core
 SplitSnapshot                           core
+SpotBesideSearch                        core
 StandingShipCapture                     core
 StandingShipPose                        core
 StationApproachCoast                    core
@@ -594,6 +597,7 @@ StationOriginLock                       core
 StationOverhead                         cut 1
 StationPhaseLock                        core
 StationStretch                          cut 1
+StationTailPlace                        cut 1
 StationTurn                             cut 1
 StationUndock                           cut 1
 StationsAsFlown                         core
@@ -626,6 +630,7 @@ StructureLocationFormatter              core
 StructureTimeFormatter                  core
 SupersedeCommit                         core
 SuppressionGuard                        core
+SurfaceSpawnPlace                       core
 SwitchSegmentAttempts                   core
 SwitchSegmentBuilder                    cut 3
 SwitchSegmentNoOpClassifier             core

@@ -136,6 +136,13 @@ namespace Parsek
         /// </summary>
         public bool IsCheat;
         /// <summary>
+        /// Separation rows only: the ship's flight is open, so the row draws Fly and Seal and
+        /// the Re-Fly view shows it. True on every
+        /// <see cref="TimelineEntryType.UnfinishedFlightSeparation"/> row, and on the plain
+        /// Separation row of a ship left safely in orbit (rewind design 1.9).
+        /// </summary>
+        public bool OffersReFly;
+        /// <summary>
         /// Cheat rows only: the cheat currency-change ledger rows the row stands for, in
         /// timeline order (one per Alt+F12 button press or console set). Null elsewhere.
         /// </summary>

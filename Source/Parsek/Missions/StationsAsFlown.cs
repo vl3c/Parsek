@@ -101,6 +101,9 @@ namespace Parsek
                 Judge(stations[i]);
         }
 
+        /// <summary>The live stations, wherever they are.</summary>
+        internal IStationGeometrySource RealOnes => live;
+
         public double NowUT => bodies is ILaunchClock clock ? clock.NowUT : double.NaN;
 
         /// <summary>

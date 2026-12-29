@@ -8740,10 +8740,10 @@ namespace Parsek.Tests
         }
 
         private static ConfigNode SpawnStackPlaneSnapshot(
-            ConfigNode mallard, string id, string name, double lat, double lon, uint idOffset)
+            ConfigNode donor, string id, string name, double lat, double lon, uint idOffset, double alt = SpawnStackAlt)
         {
             var ic = CultureInfo.InvariantCulture;
-            ConfigNode v = mallard.CreateCopy();
+            ConfigNode v = donor.CreateCopy();
             v.SetValue("pid", ScenarioWriter.DeriveVesselLaunchGuid(id));
             v.SetValue("persistentId", ScenarioWriter.DeriveVesselPersistentId(id).ToString(ic));
             v.SetValue("name", name);
@@ -8752,7 +8752,7 @@ namespace Parsek.Tests
             v.SetValue("splashed", "False");
             v.SetValue("lat", lat.ToString("R", ic));
             v.SetValue("lon", lon.ToString("R", ic));
-            v.SetValue("alt", SpawnStackAlt.ToString("R", ic));
+            v.SetValue("alt", alt.ToString("R", ic));
             v.SetValue("ref", (uint.Parse(v.GetValue("ref"), ic) + idOffset).ToString(ic));
             foreach (ConfigNode part in v.GetNodes("PART"))
             {
@@ -8824,6 +8824,14 @@ namespace Parsek.Tests
             Assert.True(bySize.Nudged && bySize.NudgedForSize && !bySize.Exhausted);
             // The lane's LeafVesselPlacement cell allows 100 m from the recorded end.
             Assert.InRange(bySize.NudgeMeters, 10.0, 60.0);
+            // Their own shapes, read part by part, meet too: that is what makes the place taken.
+            PlacedShape Placed(Recording rec, TrajectoryPoint end) => new PlacedShape
+            {
+                Shape = SpawnCollisionDetector.ReadStandingShape(rec.VesselSnapshot), Rotation = end.rotation,
+                Lat = end.latitude, Lon = end.longitude, Alt = end.altitude,
+            };
+            Assert.Equal(true, SpawnCollisionDetector.StandingShapesMeet(
+                Placed(b, endB), Placed(a, endA), radius, SpawnCollisionDetector.OwnShapeMarginMeters));
         }
 
         [Fact]
@@ -8948,6 +8956,118 @@ namespace Parsek.Tests
                     Assert.Contains("vesselName = " + SpawnStackPlaneNameB, content);
                     Assert.Contains(SpawnStackRecordingIdA, content);
                     Assert.Contains(SpawnStackRecordingIdB, content);
+                    Assert.Contains("TERMINAL_POSITION", content);
+                });
+        }
+
+        // ----- base-modules: two ships 6 m apart that come back while the player is away -----
+        //
+        // The subject of H86-base-modules-back-while-away. Two committed single-recording trees, "Base
+        // Module A" and "Base Module B": copies of the parked rover of `miner-rover-landed`, side by
+        // side with it, 6 and 12 m from it, at its own height and attitude on the same flat grass. So
+        // the player's own ship and the two stand 6 m apart in a row, the snapshots are the game's own,
+        // and every one of the three is well inside the 15 m that used to push the later ones away.
+
+        internal const double BaseModuleGapMeters = 6.0;
+        internal const double BaseModuleWindowSeconds = 3000.0;
+
+        internal static string BaseModuleId(bool second) => second ? "base-module-b" : "base-module-a";
+        internal static string BaseModuleName(bool second) => second ? "Base Module B" : "Base Module A";
+
+        internal static ConfigNode BaseModuleHost()
+        {
+            ConfigNode save = FixtureCorpus.LoadNode(Path.Combine(
+                FixtureCorpus.HarnessSavesRoot(), "miner-rover-landed", "persistent.sfs"));
+            return (save.GetNode("GAME") ?? save).GetNode("FLIGHTSTATE").GetNodes("VESSEL")
+                .First(v => v.GetValue("name") == "Mining Rover RC");
+        }
+
+        internal static RecordingBuilder BaseModuleRecording(double baseUT, bool second)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            string id = BaseModuleId(second), name = BaseModuleName(second);
+            ConfigNode rover = BaseModuleHost();
+            Assert.True(GhostVisualBuilder.TryParseQuaternion(rover.GetValue("rot"), out Quaternion rot));
+            double roverLat = double.Parse(rover.GetValue("lat"), ic), roverLon = double.Parse(rover.GetValue("lon"), ic);
+            double alt = double.Parse(rover.GetValue("alt"), ic);
+            double ground = alt - double.Parse(rover.GetValue("hgt"), ic);
+            // The rover's own +X is its right side.
+            LandedFootprint side = SpawnCollisionDetector.BuildLandedFootprint(
+                new Bounds(new Vector3(1f, 0f, 0f), Vector3.zero), rot, roverLat, roverLon);
+            double length = Math.Sqrt(side.CenterEast * side.CenterEast + side.CenterNorth * side.CenterNorth);
+            double away = BaseModuleGapMeters * (second ? 2.0 : 1.0), perDegree = Math.PI * 600000.0 / 180.0;
+            double lat = roverLat + away * side.CenterNorth / length / perDegree;
+            double lon = roverLon + away * side.CenterEast / length / (perDegree * Math.Cos(roverLat * Math.PI / 180.0));
+            double t0 = baseUT + SpawnStackStartOffsetSeconds;
+            double tEnd = t0 + BaseModuleWindowSeconds + (second ? SpawnStackEndStaggerSeconds : 0.0);
+            ConfigNode snapshot = SpawnStackPlaneSnapshot(rover, id, name, lat, lon, second ? 2u : 1u, alt);
+            var b = new RecordingBuilder(name)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithRecordingGroup("Synthetic")
+                .WithDefaultRotation(rot.x, rot.y, rot.z, rot.w);
+            b.AddPoint(t0, lat, lon, alt);
+            b.AddPoint(t0 + (tEnd - t0) * 0.5, lat, lon, alt);
+            b.AddPoint(tEnd, lat, lon, alt);
+            b.WithTerminalState((int)TerminalState.Landed);
+            b.WithTerminalPosition("Kerbin", lat, lon, alt);
+            b.WithTerrainHeightAtEnd(ground);
+            b.WithGhostVisualSnapshot(snapshot);
+            b.WithVesselSnapshot(snapshot.CreateCopy());
+            return b;
+        }
+
+        [Fact]
+        public void BaseModules_StandSixMetresApartAndClearOfEachOther()
+        {
+            const double radius = 600000.0;
+            var ic = CultureInfo.InvariantCulture;
+            ConfigNode rover = BaseModuleHost();
+            Assert.True(GhostVisualBuilder.TryParseQuaternion(rover.GetValue("rot"), out Quaternion rot));
+            PlacedShape Placed(ConfigNode ship, double lat, double lon, double alt) => new PlacedShape
+                { Shape = SpawnCollisionDetector.ReadStandingShape(ship), Rotation = rot, Lat = lat, Lon = lon, Alt = alt };
+            var row = new List<PlacedShape> { Placed(rover, double.Parse(rover.GetValue("lat"), ic),
+                double.Parse(rover.GetValue("lon"), ic), double.Parse(rover.GetValue("alt"), ic)) };
+            foreach (bool second in new[] { false, true })
+            {
+                Recording rec = MaterializeSpawnSafetyRecording(BaseModuleRecording(30.0, second), BaseModuleId(second));
+                SurfacePosition end = rec.TerminalPosition.Value;
+                Assert.Equal(BaseModuleGapMeters, SpawnCollisionDetector.SurfaceDistance(
+                    row.Last().Lat, row.Last().Lon, end.latitude, end.longitude, radius), 2);
+                Assert.Equal(1.05, end.altitude - rec.TerrainHeightAtEnd, 2);
+                Assert.Empty(rec.TrackSections);
+                Assert.StartsWith(InGameTests.ShipPlaceInGameTests.BaseModulePrefix, rec.VesselName);
+                PlacedShape module = Placed(rec.VesselSnapshot, end.latitude, end.longitude, end.altitude);
+                foreach (PlacedShape other in row)
+                    Assert.Equal(false, SpawnCollisionDetector.StandingShapesMeet(
+                        module, other, radius, SpawnCollisionDetector.OwnShapeMarginMeters));
+                // The 15 m rule it had before would have pushed it away.
+                Assert.True(SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(end.latitude, end.longitude,
+                    row.Select(o => new LandedSpot(o.Lat, o.Lon)).ToList(),
+                    SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters, radius).Nudged);
+                row.Add(module);
+            }
+        }
+
+        /// <summary>
+        /// Injects the <c>base-modules</c> preset behind <c>H86-base-modules-back-while-away</c>:
+        /// <see cref="BaseModuleRecording"/> A and B as two committed single-recording trees, no
+        /// RewindPoint sidecar. Fits <c>miner-rover-landed</c> only: they stand beside its rover.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("base-modules-fixture")]
+        public void InjectBaseModules()
+        {
+            InjectSingleSubjectPreset("base-modules-fixture",
+                (writer, baseUT) =>
+                {
+                    writer.AddRecordingAsTree(BaseModuleRecording(baseUT, second: false));
+                    writer.AddRecordingAsTree(BaseModuleRecording(baseUT, second: true));
+                },
+                content =>
+                {
+                    Assert.Contains("vesselName = " + BaseModuleName(false), content);
+                    Assert.Contains("vesselName = " + BaseModuleName(true), content);
                     Assert.Contains("TERMINAL_POSITION", content);
                 });
         }
@@ -9934,6 +10054,14 @@ namespace Parsek.Tests
         private static void AddProfileSectionsMapFlightToTransfer(
             RecordingBuilder b, List<TrackSection> sections, OrbitSegment[] c, double t0)
         {
+            AddProfileSectionsMapFlightToParking(b, sections, c, t0);
+            AddProfileSectionsMapBurn(b, sections, c[1], c[2], t0 + ProfileSectionsMapTransferStart, t0 + ProfileSectionsMapTransferEnd);
+        }
+
+        /// <summary>The same up to the plane change's end, on the second parking orbit.</summary>
+        private static void AddProfileSectionsMapFlightToParking(
+            RecordingBuilder b, List<TrackSection> sections, OrbitSegment[] c, double t0)
+        {
             // Ascent: from the pad to the first parking conic's ground track at 80 km.
             TrajectoryPoint top = ProfileSectionsMapConicPoint(c[0], t0 + ProfileSectionsMapAscentEnd);
             double lat0 = -0.0972, lon0 = -74.5575;
@@ -9999,7 +10127,6 @@ namespace Parsek.Tests
             // ends lie on the conics (the map draws a burn's interior samples as its leg).
             AddProfileSectionsMapBurn(b, sections, c[0], c[0], t0 + ProfileSectionsMapAscentEnd, t0 + ProfileSectionsMapCircEnd);
             AddProfileSectionsMapBurn(b, sections, c[0], c[1], t0 + ProfileSectionsMapPlaneStart, t0 + ProfileSectionsMapPlaneEnd);
-            AddProfileSectionsMapBurn(b, sections, c[1], c[2], t0 + ProfileSectionsMapTransferStart, t0 + ProfileSectionsMapTransferEnd);
         }
 
         /// <summary>A conic flown on rails, as its checkpoint section.</summary>
@@ -10343,10 +10470,14 @@ namespace Parsek.Tests
         /// <summary>The preset's tree as a load gives it (checkpoint sections bridged), at the host
         /// save's clock; <paramref name="t0"/> is the first recording's start.</summary>
         internal static RecordingTree LoadedEvaCoastMapForTests(out double t0)
+            => LoadedSectionsMapTree(EvaCoastMapPreset, out t0);
+
+        private static RecordingTree LoadedSectionsMapTree(
+            Func<double, (RecordingBuilder[] builders, BranchPoint[] branchPoints)> preset, out double t0)
         {
             const double saveUT = 21.16;
             t0 = saveUT + ProfileSectionsMapStartOffsetSeconds;
-            var (builders, branchPoints) = EvaCoastMapPreset(saveUT);
+            var (builders, branchPoints) = preset(saveUT);
             RecordingTree tree = ScenarioWriter.MaterializeTree(builders, branchPoints: branchPoints);
             foreach (RecordingBuilder b in builders)
             {
@@ -10357,14 +10488,10 @@ namespace Parsek.Tests
             return tree;
         }
 
-        // The load passes leave the lane's four recordings as authored: nothing to split (the
-        // lane's rec= pins and its recordings count), no tail trimmed.
-        [Fact]
-        public void EvaCoastMap_LoadsAsFourRecordings()
+        private static void AssertLoadsAsAuthored(RecordingTree tree, int recordings)
         {
-            RecordingTree tree = LoadedEvaCoastMapForTests(out _);
             List<Recording> all = new List<Recording>(tree.Recordings.Values);
-            Assert.Equal(4, all.Count);
+            Assert.Equal(recordings, all.Count);
             Assert.Empty(RecordingOptimizer.FindSplitCandidatesForOptimizer(all));
             foreach (Recording rec in all)
             {
@@ -10372,6 +10499,15 @@ namespace Parsek.Tests
                 Assert.False(RecordingOptimizer.TrimBoringTail(rec, all), rec.RecordingId);
                 Assert.Equal(end, rec.EndUT, 6);
             }
+        }
+
+        // The load passes leave the lane's four recordings as authored: nothing to split (the
+        // lane's rec= pins and its recordings count), no tail trimmed.
+        [Fact]
+        public void EvaCoastMap_LoadsAsFourRecordings()
+        {
+            RecordingTree tree = LoadedEvaCoastMapForTests(out _);
+            AssertLoadsAsAuthored(tree, 4);
             Assert.Empty(tree.Recordings[EvaCoastMapDuringId].OrbitSegments);
             Assert.Empty(tree.Recordings[EvaCoastMapKerbalId].OrbitSegments);
         }
@@ -10395,6 +10531,123 @@ namespace Parsek.Tests
                 {
                     Assert.Contains("vesselName = " + EvaCoastMapVesselName, content);
                     Assert.Contains(EvaCoastMapAfterId, content);
+                });
+        }
+
+        // ----- docked-pair-map: the profile-sections-map flight, docked in its parking orbit -----
+        //
+        // The subject of FRM-7-map-docked-pair-leaves (design-map-lines-by-section.md 4.1 G7,
+        // design-mission-profile.md 4.5, todo S11-G1). ONE committed, NON-looped two-recording
+        // tree, FRM-3's Mun flight on FRM-3's host: the ship docks with a tanker in its second
+        // Kerbin parking orbit (the tanker is of no recording here, as one launched before the
+        // save's first recording), and the two fly on together, never undocking: the rest of the
+        // parking orbit, the transfer burn, the Mun. Cut as the recorder cuts it: the ship before
+        // the dock and the joined ship after it, a few physics points on the parking conic on
+        // either side. The joined stay is stored for 1,074 s, under its 1,958 s period.
+
+        internal const string DockedPairMapVesselName = "FRM Docked Pair";
+        internal const string DockedPairMapBeforeId = "frm-dock-before";
+        internal const string DockedPairMapJoinedId = "frm-dock-joined";
+        internal const string DockedPairMapTankerId = "frm-dock-tanker";
+        // Seconds after the first recording's start.
+        internal const double DockedPairMapOffRails = 2640.0;
+        internal const double DockedPairMapDock = 2650.0;
+        internal const double DockedPairMapOnRailsAgain = 2656.0;
+
+        internal static (RecordingBuilder[] builders, BranchPoint[] branchPoints) DockedPairMapPreset(double baseUT)
+        {
+            double t0 = baseUT + ProfileSectionsMapStartOffsetSeconds;
+            OrbitSegment[] c = ProfileSectionsMapConics(t0);
+            OrbitSegment parking = c[1];
+            OrbitSegment last = c[c.Length - 1];
+            uint pid = ScenarioWriter.DeriveVesselPersistentId(DockedPairMapBeforeId);
+            string guid = ScenarioWriter.DeriveVesselLaunchGuid(DockedPairMapBeforeId);
+            double dock = t0 + DockedPairMapDock;
+
+            Func<string, RecordingBuilder> ship = id => new RecordingBuilder(DockedPairMapVesselName)
+                .WithRecordingId(id).WithVesselPersistentId(pid).WithRecordedVesselGuid(guid)
+                .WithSplitRuleVersion(SplitRuleV4.Version).WithRecordingGroup("Synthetic");
+            Func<double, double, TrackSection> physics = (from, to) =>
+            {
+                var pts = new List<TrajectoryPoint>();
+                for (double ut = from; ut < to - 1e-6; ut += 1.0) pts.Add(ProfileSectionsMapConicPoint(parking, ut));
+                pts.Add(ProfileSectionsMapConicPoint(parking, to));
+                return ProfileSectionsMapSection(SegmentEnvironment.ExoBallistic, pts);
+            };
+            Func<OrbitSegment, VesselSnapshotBuilder> shipSnapshot = o =>
+                VesselSnapshotBuilder.FlatProbeLander(DockedPairMapVesselName, pid: pid).WithLaunchGuid(guid)
+                    .AsOrbiting(sma: o.semiMajorAxis, ecc: o.eccentricity, inc: o.inclination,
+                        lan: o.longitudeOfAscendingNode, argPe: o.argumentOfPeriapsis,
+                        mna: o.meanAnomalyAtEpoch, epoch: o.epoch, refBody: o.bodyName == "Mun" ? 2 : 1);
+
+            RecordingBuilder before = ship(DockedPairMapBeforeId).WithLaunchIdentity("LaunchPad");
+            RecordingBuilder joined = ship(DockedPairMapJoinedId);
+            var sections = new List<TrackSection>();
+            AddProfileSectionsMapFlightToParking(before, sections, c, t0);
+            sections.Add(ProfileSectionsMapOnRails(c[0]));
+            OrbitSegment toDock = parking;
+            toDock.endUT = t0 + DockedPairMapOffRails;
+            sections.Add(ProfileSectionsMapOnRails(toDock));
+            sections.Add(physics(toDock.endUT, dock));
+            AddProfileSectionsMapSorted(before, sections);
+            before.WithGhostVisualSnapshot(shipSnapshot(parking));
+
+            sections = new List<TrackSection>();
+            OrbitSegment fromDock = parking;
+            fromDock.startUT = t0 + DockedPairMapOnRailsAgain;
+            sections.Add(physics(dock + EvaCoastMapBranchGap, fromDock.startUT));
+            sections.Add(ProfileSectionsMapOnRails(fromDock));
+            AddProfileSectionsMapBurn(joined, sections, c[1], c[2], t0 + ProfileSectionsMapTransferStart, t0 + ProfileSectionsMapTransferEnd);
+            sections.Add(ProfileSectionsMapOnRails(c[2]));
+            sections.Add(ProfileSectionsMapOnRails(c[3]));
+            sections.Add(ProfileSectionsMapOnRails(c[4]));
+            AddProfileSectionsMapBurn(joined, sections, c[3], c[4], t0 + ProfileSectionsMapCaptureStart, t0 + ProfileSectionsMapCaptureEnd);
+            AddProfileSectionsMapSorted(joined, sections);
+            joined.AddSegmentEvent(SegmentEventType.ControllerChange, last.endUT, "frm7-keep-orbit-tail");
+            joined.WithTerminalState((int)TerminalState.Orbiting);
+            joined.WithTerminalOrbit("Mun", last.semiMajorAxis, last.eccentricity, last.inclination,
+                last.longitudeOfAscendingNode, last.argumentOfPeriapsis, last.meanAnomalyAtEpoch, last.epoch);
+            joined.WithGhostVisualSnapshot(shipSnapshot(parking));
+            joined.WithVesselSnapshot(shipSnapshot(last));
+
+            return (new[] { before, joined }, new[]
+            {
+                ScenarioWriter.DockBranch("bp-frm-dock", new[] { DockedPairMapBeforeId }, DockedPairMapJoinedId, dock,
+                    ScenarioWriter.DeriveVesselPersistentId(DockedPairMapTankerId),
+                    ScenarioWriter.DeriveVesselLaunchGuid(DockedPairMapTankerId)),
+            });
+        }
+
+        /// <summary>The preset's tree as a load gives it, at the host save's clock;
+        /// <paramref name="t0"/> is the first recording's start.</summary>
+        internal static RecordingTree LoadedDockedPairMapForTests(out double t0)
+            => LoadedSectionsMapTree(DockedPairMapPreset, out t0);
+
+        // The load passes leave the lane's two recordings as authored: nothing to split (the
+        // lane's rec= pins and its recordings count), no tail trimmed.
+        [Fact]
+        public void DockedPairMap_LoadsAsTwoRecordings()
+            => AssertLoadsAsAuthored(LoadedDockedPairMapForTests(out _), 2);
+
+        /// <summary>
+        /// Injects the <c>docked-pair-map</c> preset behind <c>FRM-7-map-docked-pair-leaves</c>:
+        /// <see cref="DockedPairMapPreset"/> as one committed tree of two recordings, no RewindPoint
+        /// sidecar. The clock is read off the target save (<c>gloops-airshow</c>, UT 21.16).
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("docked-pair-map-fixture")]
+        public void InjectDockedPairMap()
+        {
+            InjectSingleSubjectPreset("docked-pair-map-fixture",
+                (writer, baseUT) =>
+                {
+                    var (builders, branchPoints) = DockedPairMapPreset(baseUT);
+                    writer.AddRecordingsAsTree(builders, branchPoints: branchPoints);
+                },
+                content =>
+                {
+                    Assert.Contains("vesselName = " + DockedPairMapVesselName, content);
+                    Assert.Contains(DockedPairMapJoinedId, content);
                 });
         }
 

@@ -14,13 +14,12 @@ tier = "nightly"
 #     clocks 600 s behind the live clock, a never-ran converter (clock 0) on the drill and a
 #     ModuleScienceLab that persists a same-named field, runs the REAL jump
 #     (`TimeJumpManager.ExecuteForwardJump`, then `ExecuteJump` for the epoch-shift kind) by
-#     3600 s, and requires every running converter to still owe exactly 600 s, the never-ran
-#     clock at 0 and the lab field untouched. This is the TA-6 defect itself: before the fix
-#     the forward jump left unloaded clocks alone (a 4200 s catch-up on next load) and the
-#     epoch shift touched nothing.
-#   * LOADED CLOCK FIELD. The loaded half shifts `BaseConverter.lastUpdateTime` by reflection;
-#     the cell shifts it on every converter of the stock drill, ISRU and lab prefabs and
-#     requires the module's own Save to persist the shifted value (restored after).
+#     3600 s, and requires every running converter to owe those 600 s and the 3600 s of the jump
+#     (working time for a ship that is there, owner ruling 2026-12-29; until then the jump was
+#     taken out and it owed 600 s), the never-ran clock at 0 and the lab field untouched.
+#   * THE CLOCK KEY. Only a ship put back after a jump has its clocks moved, in its snapshot, by
+#     module name and by the key `lastUpdateTime`; the cell requires every converter of the stock
+#     drill, ISRU and lab prefabs to be known by name and to save its clock under that key.
 #   * LAB SCIENCE. A stock `ModuleScienceLab.RecoverScienceLabs` over a hand-built lab snapshot
 #     holding 12.5 science must credit the pool through the capture pair, land one ownerless
 #     `ScienceLabEarning` row (method Recovered) and one `ScienceLabCredited` event, count only
@@ -34,9 +33,9 @@ tier = "nightly"
 # THE PIN IS WHOLE: `total=5` is attribute-exact (five SPACECENTER declarations) and run
 # `2026-10-17_0622` measured the predicted split, `passed=5 failed=0 skipped=0`; the id has left
 # INTERIM_PIN_IDS. The same run measured epoch-shift 29.9 -> 3629.9 and forward 3629.9 -> 7229.9,
-# each `unloadedShifted=3 unloadedVessels=3 neverRan=1`, the lab credit +12.50 with the ledger
+# both under the old rule, the lab credit +12.50 with the ledger
 # walk at 100.00 before its UT and 112.50 live, and both capture pairs attached.
-description = "On a career host at the Space Center: the real forward and epoch-shift jumps keep an unloaded drill, ISRU and lab owing exactly the catch-up they owed before the jump; the reflected converter clock is the stock one; a stock lab recovery lands one ownerless ledger row that a recalc keeps."
+description = "On a career host at the Space Center: the real forward and epoch-shift jumps leave an unloaded drill, ISRU and lab owing the jumped time on top of what they owed before; the stock converters save their clock under the key a put-back ship's shift reads; a stock lab recovery lands one ownerless ledger row that a recalc keeps."
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "ledger", "career", "time-jump", "LAB-1"]
 
@@ -69,14 +68,14 @@ count = { min = 0, max = 0 }
 [expectations.logContracts]
 required = [
   "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=ConverterJumpLab scene=SPACECENTER",
-  # Both real jump entry points reached the policy and shifted the three unloaded converters.
-  "\\[Parsek\\]\\[INFO\\]\\[TimeJump\\] Converter jump policy \\(forward\\): pre=[0-9.]+ post=[0-9.]+ loadedShifted=0 unloadedShifted=3 unloadedVessels=3 neverRan=1 unreadable=0",
-  "\\[Parsek\\]\\[INFO\\]\\[TimeJump\\] Converter jump policy \\(epoch-shift\\): pre=[0-9.]+ post=[0-9.]+ loadedShifted=0 unloadedShifted=3 unloadedVessels=3 neverRan=1 unreadable=0",
-  "\\[Parsek\\]\\[INFO\\]\\[ConverterJumpLab\\] converter jump live check passed: kind=forward shifted=3 owed=600 jump=3600 neverRanKept=1 nonConverterKept=1",
-  "\\[Parsek\\]\\[INFO\\]\\[ConverterJumpLab\\] converter jump live check passed: kind=epoch-shift shifted=3 owed=600 jump=3600 neverRanKept=1 nonConverterKept=1",
+  # Both real jump entry points reached the policy, and the three unloaded converters owe the jump.
+  "\\[Parsek\\]\\[INFO\\]\\[TimeJump\\] Converter jump policy \\(forward\\): pre=[0-9.]+ post=[0-9.]+ working time for every ship here, loadedModLabs=0 modScenarios=0 spans=",
+  "\\[Parsek\\]\\[INFO\\]\\[TimeJump\\] Converter jump policy \\(epoch-shift\\): pre=[0-9.]+ post=[0-9.]+ working time for every ship here, loadedModLabs=0 modScenarios=0 spans=",
+  "\\[Parsek\\]\\[INFO\\]\\[ConverterJumpLab\\] converter jump live check passed: kind=forward working=3 owed=4200 jump=3600 neverRanKept=1 nonConverterKept=1",
+  "\\[Parsek\\]\\[INFO\\]\\[ConverterJumpLab\\] converter jump live check passed: kind=epoch-shift working=3 owed=4200 jump=3600 neverRanKept=1 nonConverterKept=1",
   "\\[Parsek\\]\\[INFO\\]\\[ConverterJumpLab\\] converter jump live check teardown: kind=forward vesselsRemoved=3",
   "\\[Parsek\\]\\[INFO\\]\\[ConverterJumpLab\\] converter jump live check teardown: kind=epoch-shift vesselsRemoved=3",
-  "\\[Parsek\\]\\[INFO\\]\\[ConverterJumpLab\\] loaded converter clock live check passed: modules=\\[MiniDrill:ModuleResourceHarvester.*MiniISRU:ModuleResourceConverter.*Large\\.Crewed\\.Lab:ModuleScienceConverter",
+  "\\[Parsek\\]\\[INFO\\]\\[ConverterJumpLab\\] converter clock key live check passed: modules=\\[MiniDrill:ModuleResourceHarvester.*MiniISRU:ModuleResourceConverter.*Large\\.Crewed\\.Lab:ModuleScienceConverter",
   # The stock recovery reached the capture pair and the ownerless KSC door.
   "\\[Parsek\\]\\[INFO\\]\\[GameStateRecorder\\] Game state: ScienceLabCredited \\+12\\.50 reason='VesselRecovery' vessel='ConverterJumpLab recovered lab' ut=[0-9.E+-]+ recordingId=''",
   "\\[Parsek\\]\\[INFO\\]\\[LedgerOrchestrator\\] KSC spending recorded: type=ScienceLabEarning, UT=[0-9.]+, key=VesselRecovery",

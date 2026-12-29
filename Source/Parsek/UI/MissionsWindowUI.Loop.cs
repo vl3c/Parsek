@@ -504,7 +504,12 @@ namespace Parsek
                 return;
             }
             if (!ParsekUI.TryParseLoopInput(text, mission.LoopTimeUnit, out double parsed))
+            {
+                ParsekLog.Warn("Mission",
+                    $"Loop period for '{mission.Name}' rejected: " +
+                    $"invalid input '{text}' for unit {mission.LoopTimeUnit}");
                 return;
+            }
             double newSeconds = ParsekUI.ConvertToSeconds(parsed, mission.LoopTimeUnit);
             if (newSeconds < 0)
             {

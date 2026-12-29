@@ -417,7 +417,7 @@ namespace Parsek.Logistics
         }
 
         // One ITEM per payload with its identity fields and the verbatim STOREDPART snapshot.
-        private static void WriteInventoryManifest(
+        internal static void WriteInventoryManifest(
             ConfigNode n, string nodeName, List<InventoryPayloadItem> manifest)
         {
             if (manifest == null || manifest.Count == 0)
@@ -466,7 +466,7 @@ namespace Parsek.Logistics
         }
 
         // Null when the node is absent or holds no items.
-        private static List<InventoryPayloadItem> ReadInventoryManifest(ConfigNode n, string nodeName)
+        internal static List<InventoryPayloadItem> ReadInventoryManifest(ConfigNode n, string nodeName)
         {
             ConfigNode parent = n.GetNode(nodeName);
             if (parent == null)

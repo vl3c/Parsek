@@ -321,13 +321,15 @@ Looped missions:
   goes back "to the original anchor". Full words: `route-and-loop-rules.md`, "The ship is always drawn".
 - 2026-12-25 18:56: a mission whose probe falls into Jool after its pass launches only every 11 to 12 years, because few launches lead back
   to that fall: "sounds right". A recorded fall stays a part of the loop (`route-and-loop-rules.md`, section 14, point 10).
+- 2026-12-29 20:55 his time, loops and routes, on a card: a probe or stage left in orbit at another planet turns with the arriving ship ("Yes, turn
+  them together"). Replaces his answer of 2026-12-19, which left dropped ships as they are until a flight needs it (`route-and-loop-rules.md`, section 8).
 
 ### 5.4 Supply routes
 
 - 2026-12-29, the design review (`plans/plan-design-review-2026-12-23.md`, his marks and comments, 17:23 to 17:45 his time):
   - What a route brought to a ship is taken out again when a rewind goes back to before it: "when we rewind, we restore the state of the ship at that
     particular moment - so if it was half empty, it goes back to being half empty, and requires the routes to play out to fill it back up". Built since
-    2026-10-07 for fuel and ore (design 10.6); stored parts still stay aboard, a fault (plan item 5).
+    2026-10-07 for fuel and ore and since 2026-12-29 for stored parts (design 10.6).
   - A base built later on the spot of a lost depot takes its route over: "yes, if we build something there, it can take the route cargo". As built.
   - A route comes back running after a plain rewind too, as after a Re-Fly: yes. Not built yet (plan item 15).
   - A flight that only took cargo is not offered as a route; routes that exist keep running: yes. Not built yet (plan item 23).

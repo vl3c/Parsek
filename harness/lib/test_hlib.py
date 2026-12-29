@@ -1318,7 +1318,9 @@ class SpecValidationRejectTests(unittest.TestCase):
         # Tracking Station and its Warp to Spawn button (TSW-1).
         # 80 / 4 after KrashPractice, an ADDITION by one: a KRASH practice flight started,
         # restarted and ended through KRASH's own calls (KRASH-1).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 80)
+        # 81 / 4 after Alarms, an ADDITION by one: alarms of the stock Alarm Clock added, deleted
+        # and read (RF-34 to RF-36).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 81)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -4375,6 +4377,12 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # attribute derivation; the split is MEASURED at 2/0/45, H34's, off
         # `2026-10-21_2022`. Its 45 skips are the attribute floor, so no RUNTIME_SKIPS.
         "H77-logistics-inter-body-career": ("Logistics", 47, "SPACECENTER"),
+        # 2026-12-29 (owner ruling: a ship comes back exactly where it stood). Each in a
+        # category of its own, because each lane's cell needs its own host.
+        "H85-base-modules-back-beside-the-player": ("ShipPlaceBase", 1, "FLIGHT"),
+        "H86-base-modules-back-while-away":        ("ShipPlaceBaseVisit", 1, "FLIGHT"),
+        "H87-lander-beside-its-taken-place-flat":  ("ShipPlaceTakenFlat", 2, "FLIGHT"),
+        "H88-lander-beside-its-taken-place-slope": ("ShipPlaceTakenSlope", 1, "FLIGHT"),
         "H47-map-view":              ("MapView", 4, "TRACKSTATION"),
         "H48-ledger-drawdown":       ("Ledger", 5, "SPACECENTER"),
         "H49-tree-integrity":        ("TreeIntegrity", 4, "FLIGHT"),
@@ -5276,6 +5284,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # in docs/dev/autotest-status/ says that the split is still open.
     # H30-ghost-audio ENTERED on 2026-12-28 (todo GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: three
     # more GhostAudio cells, `total=12` literal with the split regexed). LEFT the same day (`_1650`), pinned whole.
+    # H85 to H88 ENTERED on 2026-12-29 (a ship comes back exactly where it stood): `total=` literal
+    # with the split regexed. LEFT the same day (`_2055`, `_2057`, `_2059`, `_2105`), pinned whole.
     INTERIM_PIN_IDS: set = set()
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -5356,8 +5366,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # cell below cannot catch either, because it compares two sets that shrink
         # together. Same shape as CommittedBatchTallySourceSyncTests's
         # test_the_source_tree_is_actually_readable.
-        self.assertEqual(51, len(self.GROUP),
-                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H84 group is 51 "
+        self.assertEqual(55, len(self.GROUP),
+                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H88 group is 55 "
                          "specs; if it genuinely changed size, update this floor AND the "
                          "counts in docs/dev/autotest-ingame-category-inventory.md and "
                          "docs/dev/autotest-status.md in the same commit")
@@ -5595,13 +5605,17 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
                             "H54-missions",
                             # 2026-11-16: H59's batch reads the route ghost the
                             # `rover-route-recorded` template's committed tree drives.
-                            "H59-surface-route-map-lines"}
+                            "H59-surface-route-map-lines",
+                            # 2026-12-29: H88's own cell cleans up after itself; the count is
+                            # the committed Mun landing its host carries.
+                            "H88-lander-beside-its-taken-place-slope"}
         # THE FOURTH SHAPE (2026-12-29). A PRESET member injects ONE named preset the cell looks
-        # for by its recording: without it the cell skips, and the whole tally pin reds.
-        preset_backed = {"H81-jump-alarm-orbit": "spawn-room",
-                         "H82-jump-alarm-landed": "spawn-control-target",
-                         "H83-jump-alarm-tracking-station": "leaves-departure",
-                         "H84-jump-alarm-space-center": "leaves-departure"}
+        # for by its recording (or its few): without it the cell skips, and the whole tally pin reds.
+        preset_backed = {"H81-jump-alarm-orbit": ("spawn-room", 1),
+                         "H82-jump-alarm-landed": ("spawn-control-target", 1),
+                         "H83-jump-alarm-tracking-station": ("leaves-departure", 1),
+                         "H84-jump-alarm-space-center": ("leaves-departure", 1),
+                         "H86-base-modules-back-while-away": ("base-modules", 2)}
         self.assertEqual(set(), corpus_backed & recorded_fixture,
                          "a member cannot be both corpus-backed and "
                          "recorded-fixture; the two rules contradict")
@@ -5617,8 +5631,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
                                        "the only guard against a store walk over "
                                        "nothing" % sid)
                 elif sid in preset_backed:
-                    self.assertEqual(preset_backed[sid], fixture.get("injectedRecordings"))
-                    self.assertEqual({"min": 1, "max": 1}, count, sid)
+                    preset, rows = preset_backed[sid]
+                    self.assertEqual(preset, fixture.get("injectedRecordings"))
+                    self.assertEqual({"min": rows, "max": rows}, count, sid)
                 elif sid in recorded_fixture:
                     self.assertEqual("none", fixture.get("injectedRecordings"),
                                      "%s carries its payload in the TEMPLATE; "
@@ -12517,7 +12532,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LAB-14-lab-recover.toml": "operator by the reading-run discipline; AUTHORED 2026-10-17, NEVER FLOWN (the stock Recover of the recording pad lab: the request carries labScience=12.50, the pending lab payout vetoes idle-on-pad at the Space Center (needs PR #2136), the tree commits, and stock pays one untagged 12.50 VesselRecovery credit booked at the KSC with none after a reload, on lab-pad-seeded); the recovery ordering and the count are re-pinned off the first flight, then the tier is promoted by its measured p50",
         # Science-lab time jumps on lab-lko-science, loaded and unloaded (a probe on
         # the pad holds FLIGHT); operator by the same reading-run discipline.
-        "LAB-5-lab-time-jumps.toml": "operator by the reading-run discipline; AUTHORED 2026-10-18, NEVER FLOWN (a TimeJump with the researching lab loaded shifts its live converter clock, loadedShifted=1, and a TimeJump from a Settings Probe on the pad shifts its saved clock, unloadedShifted=1; the witness is the lab's charge, since stock's EC-limited catch-up is under half an F2 science step; research continues after both, on lab-lko-science); the pre / delta UT windows and the EC tolerances are re-pinned off the first flight, then the tier is promoted by its measured p50",
+        "LAB-5-lab-time-jumps.toml": "operator by the reading-run discipline; live-proven 2026-10-17 under the old rule, RE-AUTHORED 2026-12-29 for the owner ruling that a time jump works like stock time warp, flight owed (a TimeJump with the researching lab loaded and one from a Settings Probe on the pad each add about 0.27 science, on lab-lko-science); then the tier is promoted by its measured p50",
         # Science-lab background catch-up on lab-lko-science: the lab left for a probe
         # on the pad for six hours; operator by the same reading-run discipline.
         "LAB-6-lab-background-catch-up.toml": "operator by the reading-run discipline; AUTHORED 2026-10-18, NEVER FLOWN (research running, the player leaves for a Settings Probe on the pad for six hours of real warp and flies the lab again: nothing ran unloaded, one EC-limited catch-up of about 0.005 science with the batteries drained, none on a second save and load, no converter jump policy line; storedScience read at F4 against a committed reference recording, on lab-lko-science); the catch-up window, the EC windows and the restore-and-discard count are re-pinned off the first flight, then the tier is promoted by its measured p50",
@@ -15851,6 +15866,11 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
     # allowlisted id with no spec file yet is tolerated, an allowlisted spec that
     # exists must arm, and a spec arming outside the roster reds.
     CAREERCMP_ARMED_SPECS = {
+        # A plain rewind keeps every alarm: the save after the replay has the list of the save before.
+        "RF-34-rewind-keeps-every-alarm",
+        # Design review item 5: a rewind takes back what a supply route moved, fuel and stored parts.
+        "FFL-168-rewound-base-gives-back-route-parts",
+        "FFL-169-rewound-depot-gets-back-route-parts",
         # Mission Rewatch step 1: the save after the return equals the save before the entry.
         "MRW-1-rewatch-the-loop",
         # The same comparison after a rewatch that ends by itself at the mission's end.
@@ -20739,6 +20759,68 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         errs = v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "ecc": "0.1"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
+
+
+class AlarmsSourceSyncTests(unittest.TestCase):
+    """`Alarms`. Reads OUTSIDE harness/: the verb, the op, type and ship tokens and the refusal
+    and error reasons (IN ORDER) of the comment-stripped TestCommands/TestCommandAlarms.cs, and
+    the applier's calls into stock's Alarm Clock."""
+
+    _source = CheatTeleportSourceSyncTests._source
+
+    def test_the_tokens_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandAlarms.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.ALARMS_VERB, text)
+        self.assertEqual(list(hlib.ALARMS_OP_KEYS["add"]),
+                         re.findall(r'const string [A-Za-z]+Key = "([a-z]+)";', text))
+        self.assertEqual(list(hlib.ALARMS_OPS), re.findall(r'case "([a-z]+)": request\.Op = ', text))
+        self.assertEqual(list(hlib.ALARMS_TYPES),
+                         re.findall(r'const string Type(?:Raw|Maneuver) = "([a-z]+)";', text))
+        self.assertEqual(list(hlib.ALARMS_SHIPS),
+                         re.findall(r'const string Ship(?:Active|None) = "([a-z]+)";', text))
+        self.assertEqual(list(hlib.ALARMS_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.ALARMS_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        for reason in hlib.ALARMS_REASONS:
+            arg = "-arg-" in reason
+            self.assertEqual("driver-arg" if arg else "driver-gate",
+                             hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+            self.assertEqual(arg, reason in hlib.DETERMINISTIC_SEAM_ERROR_REASONS, reason)
+
+    def test_the_applier_uses_stocks_own_calls(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.Alarms.cs")
+        self.assertIn("AlarmClockScenario.AddAlarm(alarm)", applier)
+        self.assertIn("AlarmClockScenario.DeleteAlarm(named)", applier)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.ALARMS_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(60.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING, hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator(self):
+        v = hlib.validate_alarms_step
+        for good in ({"op": "list"}, {"op": "list", "title": "a"}, {"op": "delete", "title": "a"},
+                     {"op": "add", "title": "a", "dt": "30"},
+                     {"op": "add", "title": "a", "dt": "30", "ship": "active"},
+                     {"op": "add", "title": "a", "dt": "30", "type": "maneuver"}):
+            self.assertEqual([], v(0, good), good)
+        for reason, bad in (
+                ("alarms-op-arg-missing", {}), ("alarms-op-arg-invalid", {"op": "drop"}),
+                ("alarms-title-arg-missing", {"op": "delete"}),
+                ("alarms-dt-arg-invalid", {"op": "add", "title": "a"}),
+                ("alarms-dt-arg-invalid", {"op": "add", "title": "a", "dt": "-1"}),
+                ("alarms-type-arg-invalid", {"op": "add", "title": "a", "dt": "1", "type": "soi"}),
+                ("alarms-ship-arg-invalid", {"op": "add", "title": "a", "dt": "1", "ship": "all"}),
+                ("alarms-ship-arg-invalid", {"op": "add", "title": "a", "dt": "1",
+                                             "type": "maneuver", "ship": "none"}),
+                ("silently ignored", {"op": "list", "dt": "1"})):
+            self.assertEqual(1, len(v(0, bad)), bad)
+            self.assertIn(reason, v(0, bad)[0])
 
 
 class KrashPracticeSourceSyncTests(unittest.TestCase):
@@ -34433,6 +34515,9 @@ class LedgerWalkRowReaderTests(unittest.TestCase):
             "\\[Funds\\] FundsEarning: \\+[^,]*, source=Recovery"))
         self.assertEqual([], hlib.ledger_walk_row_literals_in(
             "KSC spending recorded: type=ScienceLabEarning, UT=1"))
+        # An optional group in the middle of the head hides nothing (LAB-7, LAB-8).
+        self.assertEqual(["Reservation: '"], hlib.ledger_walk_row_literals_in(
+            "\\[KerbalsModule\\] Reservation(?: extended)?: 'Bob Kerman' endUT"))
 
     def test_every_lane_that_reads_a_walk_row_line_has_ledger_tracing_on(self):
         scenarios = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),

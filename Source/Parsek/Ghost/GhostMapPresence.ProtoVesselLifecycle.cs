@@ -1491,7 +1491,8 @@ namespace Parsek
             // the instant the (rate-limited) reseed re-snaps the shift; between reseeds the live
             // clock is too slow and the icon stalls on a near-fixed anomaly until the next reseed
             // jumps it forward (the frozen-icon-on-short-arc sawtooth). Instead we seed the raw
-            // epoch and record the loop shift in ghostOrbitEpochShift; GhostOrbitIconDrivePatch
+            // epoch (PutUnseededOrbitOnLiveClock below bakes the shift in where no Director seed
+            // is fresh) and record the loop shift in ghostOrbitEpochShift; GhostOrbitIconDrivePatch
             // drives the OrbitDriver at effUT = liveUT - shift every frame so the icon glides at
             // the effUT rate (matching the mesh path and the wide-segment case), and
             // GhostOrbitArcPatch evaluates its arc bounds at the same effUT so the line stays in
@@ -1561,6 +1562,9 @@ namespace Parsek
             else
                 ghostOrbitLoopShiftedPids.Remove(vessel.persistentId);
 
+            // Without a fresh seed of the Director the drive below reads this orbit as it stands.
+            PutUnseededOrbitOnLiveClock(vessel.persistentId, MapRenderTrace.CurrentFrameCount(), orb, segment, body,
+                loopEpochShiftSeconds, CurrentUTNow);
             vessel.orbitDriver.updateFromParameters();
             NormalizeGhostOrbitDriverTargetIdentity(vessel, logContext);
 

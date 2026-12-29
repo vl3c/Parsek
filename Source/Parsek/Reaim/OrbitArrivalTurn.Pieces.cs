@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 
 namespace Parsek.Reaim
 {
@@ -16,7 +15,8 @@ namespace Parsek.Reaim
         /// psi / 360 of a target day, so body-fixed data needs no turn; only inertial data does.</summary>
         Landing = 1,
         /// <summary>The line stays in orbit at the target: a ship parked there and flown again
-        /// (a switch back to it). No clock wait, so body-fixed data turns by psi too.</summary>
+        /// (a switch back to it), or another ship in orbit there. No clock waits: what was recorded over the ground
+        /// takes the window's turn as the ship's own samples do (<c>LoopTurnBack.LaunchTurn</c>).</summary>
         ParkedRefly = 2,
         /// <summary>The launch end's own set (<see cref="ReaimMissionPlan.LaunchPieces"/>,
         /// <see cref="OrbitDepartureTurn.IdentifyLaunchPieces"/>): every other recording of the unit
@@ -159,25 +159,19 @@ namespace Parsek.Reaim
     /// inertial data at the target would replay unturned against the turned arrival. This file
     /// identifies those pieces (stored data only, once per unit build) and turns one piece for one
     /// window by the transfer's psi (a launch piece by its psiD): inertial data (target orbit segments, predicted ones included,
-    /// section checkpoints, the terminal orbit LAN) gets LAN + psi; body-fixed data turns by
-    /// <c>psi - 360 * (W' - W) / T_rot</c>, which is 0 mod 360 for a landing (its clock waits the
-    /// turn) and psi for a parked-ship re-fly (no wait). Each use has its own
-    /// switch. Pure.
+    /// section checkpoints, the terminal orbit LAN) gets LAN + psi; body-fixed data stays as it was
+    /// recorded: the clock of a landing waits the turn, and round a body the flight only orbits the
+    /// loop turn-back adds it. Pure.
     /// </summary>
     internal static partial class OrbitArrivalTurn
     {
-        // ---- the two switches (a use that is off plays as before) ----
+        // ---- the switch (off, such pieces play as before) ----
 
         /// <summary>W1 step E2: landing pieces with a target conic (a deorbit row, a coast or a
         /// short park before the descent) turn with the landing. On: the turned conics meet the
         /// recorded body-fixed samples at the held clock (<c>LaterPieceTurnTests</c>, recorded
         /// fixture <c>moho2-landing-stock</c>).</summary>
         internal const bool LandingPieceSwitch = true;
-
-        /// <summary>A ship parked at the target and flown again (owner ruling Q5: built, off
-        /// until a recorded flight needs it). Recordings of orbits alone turn without it
-        /// (<see cref="IsPieceSwitchOn(LaterPieceSet)"/>).</summary>
-        internal const bool ParkedReflyPieceSwitch = false;
 
         /// <summary>Test-only: turns the landing piece switch on.</summary>
         internal static bool LandingPieceSwitchOnForTesting;
@@ -186,27 +180,18 @@ namespace Parsek.Reaim
         /// over <see cref="LandingPieceSwitchOnForTesting"/>.</summary>
         internal static bool LandingPieceSwitchOffForTesting;
 
-        /// <summary>Test-only: turns the parked-ship re-fly piece switch on.</summary>
-        internal static bool ParkedReflyPieceSwitchOnForTesting;
-
         /// <summary>The switch of an ARRIVAL piece use. Launch pieces carry the departure's own switch
         /// (<c>OrbitDepartureTurn.IsSwitchOn</c>) on their set.</summary>
         internal static bool IsPieceSwitchOn(LaterPieceUse use)
         {
-            switch (use)
-            {
-                case LaterPieceUse.Landing:
-                    return !LandingPieceSwitchOffForTesting && (LandingPieceSwitch || LandingPieceSwitchOnForTesting);
-                case LaterPieceUse.ParkedRefly: return ParkedReflyPieceSwitch || ParkedReflyPieceSwitchOnForTesting;
-                default: return false;
-            }
+            return use == LaterPieceUse.Landing && !LandingPieceSwitchOffForTesting
+                && (LandingPieceSwitch || LandingPieceSwitchOnForTesting);
         }
 
         /// <summary>
         /// The switch of an arrival set. A ship that stays in orbit and whose later recordings hold orbits alone turns
-        /// whatever <see cref="ParkedReflyPieceSwitch"/> says: that switch waits for a recorded flight to show how turned
-        /// samples look, and there are none. The last orbit of a flight that burned round the Sun is such a recording.
-        /// Pure.
+        /// with them, also on the timing of 1.0.6. One whose later recordings hold samples turns with each of them as
+        /// with another ship (<see cref="ClassifyOrbitCompanion"/>). Pure.
         /// </summary>
         internal static bool IsPieceSwitchOn(LaterPieceSet set)
             => set != null && (IsPieceSwitchOn(set.Use)
@@ -231,9 +216,6 @@ namespace Parsek.Reaim
             => use == LaterPieceUse.Landing || use == LaterPieceUse.Launch;
 
         // ---- piece decline reasons (IdentifyLaterPieces, fixed order per piece) ----
-        /// <summary>The orbit turn's reason, with the re-fly switch on, when the only thing of
-        /// the unit at the target is a same-line piece that failed identification.</summary>
-        internal const string ReasonPieceNotTurnable = "piece-not-turnable";
         internal const string ReasonPieceNotLater = "piece-not-later";
         internal const string ReasonPieceUnlinked = "piece-unlinked";
         internal const string ReasonPieceFence = "piece-fence";
@@ -242,10 +224,6 @@ namespace Parsek.Reaim
         /// substituted piece does not carry that bridge (a chord across the hole), and a body-fixed
         /// piece would draw it unturned while the clock's wait moves the samples at both ends.</summary>
         internal const string ReasonPieceCoastHole = "piece-coast-hole";
-
-        /// <summary>A body-fixed turn closer to 0 than this (degrees) is 0: the landing's
-        /// <c>W' - W</c> is the turn's own wait up to floating-point noise.</summary>
-        internal const double BodyFixedTurnZeroEpsilonDeg = 1e-6;
 
         internal struct LaterPieceInputs
         {
@@ -518,34 +496,6 @@ namespace Parsek.Reaim
                 && rotationPeriodSeconds > 0.0;
         }
 
-        /// <summary>
-        /// The body-fixed turn of a later piece in a window whose transfer turned by
-        /// <paramref name="psiDeg"/>: <c>psi - 360 * (W' - W) / T_rot</c> wrapped to (-180, 180],
-        /// where <paramref name="holdDeltaSeconds"/> is <c>W' - W</c> (the extra wait the turn put
-        /// on the unit's clock at the SOI edge). A landing's wait is the turn's own
-        /// (<c>GhostPlaybackLogic.ApplyArrivalTurnToHold</c>), so the result is 0 mod 360 and the
-        /// planet carries its body-fixed data; an orbit arrival waits nothing, so the result is psi.
-        /// A result within <see cref="BodyFixedTurnZeroEpsilonDeg"/> of 0 is 0. NaN inputs or a
-        /// degenerate period with a non-zero wait give 0. Pure.
-        /// </summary>
-        internal static double PieceBodyFixedTurnDeg(double psiDeg, double holdDeltaSeconds, double rotationPeriodSeconds)
-        {
-            if (double.IsNaN(psiDeg) || double.IsInfinity(psiDeg))
-                return 0.0;
-            double spun = 0.0;
-            if (holdDeltaSeconds != 0.0)
-            {
-                if (double.IsNaN(holdDeltaSeconds) || double.IsInfinity(holdDeltaSeconds)
-                    || double.IsNaN(rotationPeriodSeconds) || double.IsInfinity(rotationPeriodSeconds)
-                    || rotationPeriodSeconds <= 0.0)
-                    return 0.0;
-                spun = 360.0 * holdDeltaSeconds / rotationPeriodSeconds;
-            }
-            double d = Wrap180(psiDeg - spun);
-            return Math.Abs(d) < BodyFixedTurnZeroEpsilonDeg || Math.Abs(Math.Abs(d) - 360.0) < BodyFixedTurnZeroEpsilonDeg
-                ? 0.0 : d;
-        }
-
         /// <summary>The turned surface of one later piece for one window.</summary>
         internal struct TurnedPieceSurface
         {
@@ -553,11 +503,9 @@ namespace Parsek.Reaim
             /// included) turned by LAN + psi; the other bodies' segments as recorded.</summary>
             public List<OrbitSegment> Segments;
             /// <summary>Null when no section changed (the wrapper delegates the piece's own list),
-            /// else copies with target checkpoints turned and, for a non-zero body-fixed turn, the
-            /// Absolute frames and body-fixed frames on the target shifted.</summary>
+            /// else copies with target checkpoints turned.</summary>
             public List<TrackSection> Sections;
-            /// <summary>Null when the body-fixed turn is 0 (delegated), else the flat points on the
-            /// target shifted.</summary>
+            /// <summary>Null when the wrapper delegates the piece's own list.</summary>
             public List<TrajectoryPoint> Points;
             /// <summary>What the orbits were turned about when that is not the body's pole (a launch piece
             /// from a moon with a tilted orbit), else null.</summary>
@@ -575,19 +523,15 @@ namespace Parsek.Reaim
         /// data on <paramref name="bodies"/> (orbit segments, predicted included, and section
         /// checkpoints) gets LAN + <paramref name="psiDeg"/>
         /// (<see cref="ReaimSegmentAssembler.RotateLanForParkRephase"/>, the transfer's own
-        /// helper). Body-fixed data there (flat points, Absolute section frames and
-        /// body-fixed frames) turns by <paramref name="bodyFixedTurnDeg"/> about the spin axis at
-        /// the same UT (<see cref="ShiftBodyFixedPoint"/>); 0 leaves it as recorded and the
-        /// wrapper delegates the lists. No Relative section reaches here with a body-fixed turn
-        /// (identification declines them). <paramref name="groundTailBody"/> (a launch piece,
+        /// helper). Body-fixed data stays as recorded. <paramref name="groundTailBody"/> (a launch piece,
         /// <see cref="GroundTailBody"/>) keeps the predicted path that ends on that body's ground as
         /// recorded: the playback turns it with the planet. <paramref name="launchTurnAxis"/> (a launch piece
         /// from a moon with a tilted orbit) turns the orbits about that axis instead of the pole. An orbit that starts
         /// before <paramref name="fromUT"/> stays as recorded. Pure.
         /// </summary>
         internal static TurnedPieceSurface TurnPieceSurface(
-            IReadOnlyList<OrbitSegment> segments, List<TrackSection> sections, List<TrajectoryPoint> points,
-            TurnedBodies bodies, double psiDeg, double bodyFixedTurnDeg, string groundTailBody = null,
+            IReadOnlyList<OrbitSegment> segments, List<TrackSection> sections,
+            TurnedBodies bodies, double psiDeg, string groundTailBody = null,
             LaunchTurnAxis launchTurnAxis = null, double fromUT = double.NegativeInfinity)
         {
             launchTurnAxis = launchTurnAxis ?? bodies.Axis;
@@ -600,8 +544,7 @@ namespace Parsek.Reaim
                         ? segments[s] : TurnIfTarget(segments[s], bodies, psiDeg, launchTurnAxis));
             result.Segments = TrajectoryMath.CloseEdgeHoles(segs);
 
-            bool shift = bodyFixedTurnDeg != 0.0;
-            if (sections != null && SectionsNeedTurn(sections, bodies, shift))
+            if (sections != null && sections.Exists(s => s.checkpoints != null && AnyOnBody(s.checkpoints, bodies)))
             {
                 var turned = new List<TrackSection>(sections.Count);
                 for (int t = 0; t < sections.Count; t++)
@@ -615,16 +558,10 @@ namespace Parsek.Reaim
                                 : TurnIfTarget(sec.checkpoints[c], bodies, psiDeg, launchTurnAxis));
                         sec = sec.WithLaunchOrbits(cps);
                     }
-                    if (shift && sec.referenceFrame == ReferenceFrame.Absolute)
-                        sec.frames = ShiftPointsOnBody(sec.frames, bodies, bodyFixedTurnDeg);
-                    if (shift)
-                        sec.bodyFixedFrames = ShiftPointsOnBody(sec.bodyFixedFrames, bodies, bodyFixedTurnDeg);
                     turned.Add(sec);
                 }
                 result.Sections = turned;
             }
-            if (shift && points != null && AnyPointOnBody(points, bodies))
-                result.Points = ShiftPointsOnBody(points, bodies, bodyFixedTurnDeg);
             return result;
         }
 
@@ -634,71 +571,12 @@ namespace Parsek.Reaim
                 ? ReaimSegmentAssembler.TurnLaunchConic(seg, bodies.DegreesOn(seg.bodyName, psiDeg), launchTurnAxis)
                 : seg;
 
-        private static bool SectionsNeedTurn(List<TrackSection> sections, TurnedBodies bodies, bool shift)
-        {
-            for (int t = 0; t < sections.Count; t++)
-            {
-                TrackSection sec = sections[t];
-                if (sec.checkpoints != null && AnyOnBody(sec.checkpoints, bodies))
-                    return true;
-                if (shift && ((sec.referenceFrame == ReferenceFrame.Absolute && AnyPointOnBody(sec.frames, bodies))
-                    || AnyPointOnBody(sec.bodyFixedFrames, bodies)))
-                    return true;
-            }
-            return false;
-        }
-
         private static bool AnyOnBody(List<OrbitSegment> segs, TurnedBodies bodies)
         {
             for (int s = 0; s < segs.Count; s++)
                 if (bodies.Covers(segs[s].bodyName))
                     return true;
             return false;
-        }
-
-        private static bool AnyPointOnBody(List<TrajectoryPoint> pts, TurnedBodies bodies)
-        {
-            if (pts == null)
-                return false;
-            for (int p = 0; p < pts.Count; p++)
-                if (bodies.Covers(pts[p].bodyName))
-                    return true;
-            return false;
-        }
-
-        private static List<TrajectoryPoint> ShiftPointsOnBody(List<TrajectoryPoint> pts, TurnedBodies bodies, double turnDeg)
-        {
-            if (pts == null || !AnyPointOnBody(pts, bodies))
-                return pts;
-            var shifted = new List<TrajectoryPoint>(pts.Count);
-            for (int p = 0; p < pts.Count; p++)
-                shifted.Add(bodies.Covers(pts[p].bodyName)
-                    ? ShiftBodyFixedPoint(pts[p], turnDeg)
-                    : pts[p]);
-            return shifted;
-        }
-
-        /// <summary>
-        /// One body-fixed sample turned by <paramref name="turnDeg"/> about its body's spin axis at
-        /// its own UT: longitude + turn (the same sense as a LAN advance: at one UT an inertial
-        /// turn of +D about the pole is a body-fixed longitude change of +D, because body-fixed
-        /// longitude is inertial longitude less the rotation angle,
-        /// <c>TrajectoryMath.BoundaryFrame</c>), and the stored <c>srfRelRotation</c>
-        /// premultiplied by the same turn about the body's up axis. In the body-local frame the
-        /// rotation lives in (lon 0 on +x, lon 90 on +z, north on +y; Unity's AngleAxis about +y
-        /// turns +x toward -z) the position at <c>lon + D</c> is <c>AngleAxis(-D, up)</c> times the
-        /// position at <c>lon</c>, so the attitude is <c>AngleAxis(-D, up) * srfRel</c> (the
-        /// mirror of <c>TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation</c>). The
-        /// velocity's world axes are not stored with it, so it is left as recorded. Pure.
-        /// </summary>
-        internal static TrajectoryPoint ShiftBodyFixedPoint(TrajectoryPoint p, double turnDeg)
-        {
-            if (turnDeg == 0.0 || double.IsNaN(turnDeg) || double.IsInfinity(turnDeg))
-                return p;
-            p.longitude = Wrap180(p.longitude + turnDeg);
-            p.rotation = TrajectoryMath.PureMultiply(
-                TrajectoryMath.PureAngleAxis((float)(-turnDeg % 360.0), Vector3.up), p.rotation);
-            return p;
         }
     }
 }

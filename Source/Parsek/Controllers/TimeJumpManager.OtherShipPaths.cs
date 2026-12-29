@@ -431,6 +431,8 @@ namespace Parsek
                 return false;
             }
             Planetarium.SetUniversalTime(conic.startUT);
+            // The mod steps its tanks to this moment on the event below, at the rates it has.
+            BackgroundResourceBridge.Settle(v, "sphere change in a jump");
             v.orbit.SetOrbit(conic.inclination, conic.eccentricity, conic.semiMajorAxis,
                 conic.longitudeOfAscendingNode, conic.argumentOfPeriapsis, conic.meanAnomalyAtEpoch, conic.epoch, to);
             v.orbit.UpdateFromUT(conic.startUT);

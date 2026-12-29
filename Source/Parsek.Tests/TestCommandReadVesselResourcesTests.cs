@@ -87,14 +87,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void RequiresVesselListScene_IsExactlyReadVesselResourcesAndAlarmJump()
+        public void RequiresVesselListScene_IsExactlyReadVesselResourcesAndTheAlarmVerbs()
         {
             // AlarmJump joined it: the stock alarm dialog's Jump exists in FLIGHT, at the Space
             // Center and in the Tracking Station, the three scenes holding the vessel list.
+            // Alarms reads the ship of each alarm in that list.
             var verbs = TestCommandDispatcher.PreconditionTable
                 .Where(kv => kv.Value == VerbSceneRequirement.RequiresVesselListScene)
                 .Select(kv => kv.Key).OrderBy(v => v, System.StringComparer.Ordinal).ToList();
-            Assert.Equal(new[] { "AlarmJump", Verb }, verbs);
+            Assert.Equal(new[] { "AlarmJump", "Alarms", Verb }, verbs);
         }
 
         // ----- arg parsing -----

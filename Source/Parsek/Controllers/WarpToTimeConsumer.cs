@@ -28,6 +28,12 @@ namespace Parsek
         private static WarpToTimeConsumer instance;
         internal static WarpToTimeConsumer Instance => instance;
 
+        /// <summary>Whether a Warp to time jump armed in this process is still to come.</summary>
+        internal static bool IsWarpPending()
+        {
+            return WarpToTimeRequest.HasPending && !WarpToTimeRequest.IsStale();
+        }
+
         void Awake()
         {
             if (instance != null)
