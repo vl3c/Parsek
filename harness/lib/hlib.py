@@ -164,7 +164,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-minor-planets is modded-planets plus Minor Planets Expansion, the host of the lanes
 # OPM-10 to OPM-13 (todo PLANET-MOD-SUPPORT-PRIORITY).
 # modded-terrain is stock-minimal plus BurstPQS and what it needs (KSPBurst with its compiler,
-# Kopernicus, KSPTextureLoader), the host of the lanes BPQ-1 and BPQ-2 (todo BURSTPQS-SUPPORT).
+# Kopernicus, KSPTextureLoader), the host of the lanes BPQ-1 and BPQ-2 (todo BURSTPQS-SUPPORT);
+# with the orbit decay mod of lane PP-134.
 # modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
 # modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights and Engine Lighting
@@ -175,6 +176,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # the lanes FERR-1, FERR-2, PP-88 and PP-90 (todo FERRAM-CHUTES-AND-FLAPS).
 # modded-background is stock-minimal plus Background Resource Processing and KSPBurst with its
 # compiler, the host of the lane PP-130 (todo BACKGROUND-RESOURCE-PROCESSING).
+# modded-rescale is stock-minimal plus Sigma Dimensions (with Kopernicus) and the stock planets 2.5
+# times larger, the host of the lanes PP-135 and PP-136 (todo RESCALED-SYSTEMS-SUPPORT).
 # modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
@@ -186,8 +189,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-stations", "modded-usi", "stock-nofixes",
                                       "modded-minor-planets", "modded-sterling",
                                       "modded-raidernick", "modded-terrain",
-                                      "modded-strategia", "modded-range", "modded-ferram", "modded-lights",
-                                      "modded-background", "modded-cryo")
+                                      "modded-strategia", "modded-range", "modded-ferram",
+                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -804,9 +807,10 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         "outer-planets")
 
 # The one preset FAMILY: `forged-<flight>` plays a flight of the test project's `ForgedFlights` list,
-# `forged-opm-<flight>` one of `OuterPlanetsFlights` (Outer Planets Mod, `modded-planets` only) and
+# `forged-opm-<flight>` one of `OuterPlanetsFlights` (Outer Planets Mod, `modded-planets` only),
 # `forged-mpe-<flight>` one of `MinorPlanetsFlights` (Minor Planets Expansion on top of it,
-# `modded-minor-planets` only), all written into the host save by the xUnit fact `InjectForgedFlight`
+# `modded-minor-planets` only) and `forged-x25-<flight>` one of `ForgedFlights` with the stock planets
+# 2.5 times larger (`RescaledFlights`, `modded-rescale` only), all written into the host save by the xUnit fact `InjectForgedFlight`
 # (Source/Parsek.Tests/LoopRules/ForgedSave.cs). A new flight in any list needs no preset here.
 # test_injection_preset_sync.py holds every committed spec's name to the lists.
 FORGED_PRESET_RE = re.compile(r"^forged-[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -15660,8 +15664,11 @@ BOOT_MAINMENU_DEADLINE_SECONDS = 240.0
 # modded-bluedog adds 2.6 GB of textures and 1.4k parts; its boot is not measured yet, so
 # this is a bound and not a measurement (lower it after the first flights). stock-nofixes
 # loads through stock's own loader instead of KSPCommunityFixes', a boot nobody measured either.
+# modded-rescale works out the far-away look of every resized body on its first boot; its first lane, boot
+# included, took 223 s (2026-12-28), so this is a bound for a busy PC.
 BOOT_MAINMENU_DEADLINE_BY_PROFILE: Dict[str, float] = {"modded-bluedog": 600.0,
-                                                       "stock-nofixes": 600.0}
+                                                       "stock-nofixes": 600.0,
+                                                       "modded-rescale": 600.0}
 
 BOOT_STALL_RULE_NO_GROWTH = "no-growth"
 BOOT_STALL_RULE_NO_MAINMENU = "no-mainmenu"

@@ -660,7 +660,8 @@ class ModdedSitesProfileTests(unittest.TestCase):
 
 class ModdedTerrainProfileTests(unittest.TestCase):
     """modded-terrain (todo BURSTPQS-SUPPORT, lanes BPQ-1 and BPQ-2) is stock-minimal plus EXACTLY
-    BurstPQS and what it needs: four pinned mods and the dev install's ModularFlightIntegrator."""
+    BurstPQS and what it needs (four pinned mods and the dev install's ModularFlightIntegrator) and
+    the orbit decay mod of lane PP-134."""
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -669,7 +670,8 @@ class ModdedTerrainProfileTests(unittest.TestCase):
     def test_it_adds_exactly_burstpqs_and_its_dependencies_to_stock_minimal(self):
         sm, mt = self._load("stock-minimal.toml"), self._load("modded-terrain.toml")
         self.assertEqual(["burstpqs", "kspburst", "kspburstcompiler", "kopernicus",
-                          "ksptextureloader"], [o.get("pin") for o in mt["optionalMods"]])
+                          "ksptextureloader", "spaceweatherdecay"],
+                         [o.get("pin") for o in mt["optionalMods"]])
         self.assertTrue(all(o["required"] for o in mt["optionalMods"]))
         self.assertEqual(sm["devSourcedMods"] + ["ModularFlightIntegrator"], mt["devSourcedMods"])
         self.assertEqual("modded-terrain", mt["name"])
@@ -694,6 +696,41 @@ class ModdedTerrainProfileTests(unittest.TestCase):
             provlib.plan_pinned_mod_install(names, plugins), plugins))
         self.assertEqual(["000_KSPBurst/com.unity.burst@1.7.4.zip"], provlib.pinned_mod_missing_entries(
             provlib.plan_pinned_mod_install(names[:5], compiler), compiler))
+
+
+class ModdedRescaleProfileTests(unittest.TestCase):
+    """modded-rescale (todo RESCALED-SYSTEMS-SUPPORT, lanes PP-135 and PP-136) is stock-minimal plus
+    EXACTLY Sigma Dimensions, what it needs and the 2.5x settings of this repository."""
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_adds_exactly_sigma_dimensions_and_its_settings_to_stock_minimal(self):
+        sm, mr = self._load("stock-minimal.toml"), self._load("modded-rescale.toml")
+        self.assertEqual([("kopernicus", None), ("ksptextureloader", None), ("sigmadimensions", None),
+                          (None, "gamedata/ParsekTestRescale")],
+                         [(o.get("pin"), o.get("repoFolder")) for o in mr["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mr["optionalMods"]))
+        self.assertEqual(sm["devSourcedMods"] + ["ModularFlightIntegrator"], mr["devSourcedMods"])
+        self.assertEqual("modded-rescale", mr["name"])
+        self.assertEqual("automation/modded-rescale", mr["instanceDir"])
+        for key in set(sm) | set(mr):
+            if key not in ("name", "instanceDir", "optionalMods", "devSourcedMods"):
+                self.assertEqual(sm.get(key), mr.get(key), key)
+
+    def test_the_settings_are_the_numbers_the_made_up_flights_are_computed_with(self):
+        root = os.path.dirname(PROFILES_DIR)
+        with open(os.path.join(root, "gamedata", "ParsekTestRescale", "Rescale25.cfg"), encoding="utf-8") as fh:
+            cfg = dict(re.findall(r"(?m)^\s*@(\w+) = ([0-9.]+)\s*$", fh.read()))
+        table = os.path.join(os.path.dirname(os.path.dirname(root)), "Source", "Parsek.Tests", "LoopRules",
+                             "RescaledTable.cs")
+        with open(table, encoding="utf-8") as fh:
+            m = re.search(r"TwoAndAHalf = new Scale \{ Resize = ([0-9.]+), Rescale = ([0-9.]+), "
+                          r"Air = ([0-9.]+) \* ([0-9.]+), Day = ([0-9.]+) \}", fh.read())
+        self.assertIsNotNone(m)
+        self.assertEqual(tuple(cfg[k] for k in ("Resize", "Rescale", "Atmosphere", "atmoTopLayer",
+                                                "dayLengthMultiplier")), m.groups())
 
 
 class ModdedRangeProfileTests(unittest.TestCase):
