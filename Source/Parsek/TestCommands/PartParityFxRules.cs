@@ -405,13 +405,17 @@ namespace Parsek.TestCommands
         /// photograph on a plate (ReStock's <c>telescopicLadderBay</c>).</summary>
         internal const string ExcludeNoLight = "fx-no-light";
 
-        /// <summary>Every FX exclusion reason. The enumeration writes the last five per
+        /// <summary>A plain <c>ModuleEngines</c> that stock cannot start
+        /// (<see cref="PartParityStatePart.PowerEffectLights"/>): nothing burns to compare with.</summary>
+        internal const string ExcludeCannotStart = "fx-engine-cannot-start";
+
+        /// <summary>Every FX exclusion reason. The enumeration writes the last six per
         /// module; reentry fire and blackbody glow are out of every part case (R1 covers
         /// them), so no part names them.</summary>
         internal static readonly string[] ExclusionReasons =
         {
             ExcludeReentryCamera, ExcludeBlackbody, ExcludeAblatorChar, ExcludeNeedsAir,
-            ExcludeThrottleLocked, ExcludeNoLight, ExcludeNeedsWater,
+            ExcludeThrottleLocked, ExcludeNoLight, ExcludeNeedsWater, ExcludeCannotStart,
         };
 
         // ----- drive (E.2) -----
@@ -536,6 +540,7 @@ namespace Parsek.TestCommands
 
         internal const double PlateSpotDistanceM = 3.0;
         internal const double PlatePointDistanceM = 1.0;
+        internal const double PlateShortRangeShare = 0.4;
         internal const double PlateFootprintMargin = 1.3;
         internal const double PlateMinSizeM = 2.0;
         internal const double PlateFixedSizeM = 3.0;
@@ -731,6 +736,15 @@ namespace Parsek.TestCommands
             bool air = BreathesAir(m), water = HasPropellant(m, WaterPropellant);
             bool locked = PartParityStateRules.ParseBool(m.Value(KeyThrottleLocked), false);
             string context = air || water ? PartParityStateRules.ContextAir : PartParityStateRules.ContextAlone;
+            if (m.Named(TypeEngines) && statePart.PowerEffectLights > 0)
+            {
+                r.Exclusions.Add(new PartParityFxExclusion
+                {
+                    Part = part, Family = FamilyPlume, Module = m.Name, ModuleIndex = m.Index,
+                    Reason = ExcludeCannotStart, Context = context,
+                });
+                return;
+            }
             int first = cases.Count;
             PartParityFxOption full = PlumeOption(m, StateBurnFull, BurnFullThrottle, context, air, locked, multiMode);
             full.RecorderKeyIndex = keyIndex;
@@ -1438,9 +1452,15 @@ namespace Parsek.TestCommands
         internal static bool PlateLit(double litFraction)
             => !double.IsNaN(litFraction) && litFraction >= PlateLitMinPct;
 
-        /// <summary>The plate's distance along the light's forward: 3 m for a spot, 1 m for a point light.</summary>
-        internal static double PlateDistanceM(string lightType)
-            => string.Equals(lightType, LightTypePoint, StringComparison.Ordinal) ? PlatePointDistanceM : PlateSpotDistanceM;
+        /// <summary>The plate's distance along the light's forward: 3 m for a spot, 1 m for a point light;
+        /// nearer for a light that hardly reaches that far, which left the plate dark
+        /// (<c>W485.Surface4WayLight</c>, range 3 m).</summary>
+        internal static double PlateDistanceM(string lightType, double rangeM)
+        {
+            double usual = string.Equals(lightType, LightTypePoint, StringComparison.Ordinal)
+                ? PlatePointDistanceM : PlateSpotDistanceM;
+            return rangeM < 1.5 * usual ? PlateShortRangeShare * rangeM : usual;
+        }
 
         /// <summary>
         /// The side of the plate at <paramref name="distanceM"/> in front of the light, metres: a

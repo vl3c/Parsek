@@ -298,8 +298,8 @@ class ModdedFerramProfileTests(unittest.TestCase):
 
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
-    PP-100, PP-101, PP-105, PP-120, PP-126, SCN-1, TRJ-1, KER-1, EVS-1, BLN-1, PP-132,
-    PP-133) is modded-restock
+    PP-100, PP-101, PP-105, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, BLN-1, PP-117, PP-118,
+    PP-132, PP-133) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
@@ -312,7 +312,9 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "hullcamvds", "trajectories", "cameratools", "kerbalengineer",
              "easyvesselswitch",
              "impact", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
-             "kerballoons", "haystack", "trackingstationevolved"]
+             "kerballoons",
+             "ksptethers", "felineutilityrovers",
+             "haystack", "trackingstationevolved"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -359,7 +361,7 @@ class PartPackProfileTests(unittest.TestCase):
     ADDED = {
         "modded-planes": ["mk2expansion", "mk3expansion", "markivsystem", "optreconfig",
                           "optcontinued", "optlegacy", "airplaneplus", "firespitter",
-                          "interstellarfuelswitch"],
+                          "interstellarfuelswitch", "kerbalaircraftexpansion"],
         "modded-rockets": ["tantares", "tantareslv", "tantaressp", "tantaressaf",
                            "simpleadjustablefairings", "spaceylifters", "spaceyexpanded",
                            "firespitter", "tundraexploration", "kerbalreusabilityexpansion",
@@ -803,17 +805,39 @@ class ModdedStrategiaProfileTests(unittest.TestCase):
                 self.assertEqual(sm.get(key), ms.get(key), key)
 
 
-class ModdedBackgroundProfileTests(unittest.TestCase):
-    """modded-background (todo BACKGROUND-RESOURCE-PROCESSING, lane PP-130) is stock-minimal plus
-    EXACTLY Background Resource Processing and the KSPBurst it needs."""
+class ModdedLightsProfileTests(unittest.TestCase):
+    """modded-lights (todo MOD-LIGHTS-ON-REPLAYS) is stock-minimal plus EXACTLY three light mods."""
 
-    def test_it_adds_exactly_the_mod_and_its_dependency_to_stock_minimal(self):
+    def test_it_adds_exactly_the_three_light_mods_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-lights.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, ml = loaded
+        self.assertEqual([("AviationLights", "aviationlights"),
+                          ("EngineLightRelit", "enginelightrelit"),
+                          ("SurfaceLights", "surfacelights")],
+                         [(o["name"], o.get("pin")) for o in ml["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in ml["optionalMods"]))
+        self.assertEqual("modded-lights", ml["name"])
+        self.assertEqual("automation/modded-lights", ml["instanceDir"])
+        for key in set(sm) | set(ml):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), ml.get(key), key)
+
+
+class ModdedBackgroundProfileTests(unittest.TestCase):
+    """modded-background (todos BACKGROUND-RESOURCE-PROCESSING and BONVOYAGE-DRIVES-NOT-RECORDED,
+    lanes PP-130 and PP-131) is stock-minimal plus EXACTLY Background Resource Processing, the
+    KSPBurst it needs, and BonVoyage."""
+
+    def test_it_adds_exactly_the_mods_and_their_dependency_to_stock_minimal(self):
         loaded = []
         for name in ("stock-minimal.toml", "modded-background.toml"):
             with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
                 loaded.append(tomllib.load(fh))
         sm, mb = loaded
-        self.assertEqual(["backgroundresourceprocessing", "kspburst", "kspburstcompiler"],
+        self.assertEqual(["backgroundresourceprocessing", "kspburst", "kspburstcompiler", "bonvoyage"],
                          [o.get("pin") for o in mb["optionalMods"]])
         self.assertTrue(all(o["required"] for o in mb["optionalMods"]))
         self.assertEqual("modded-background", mb["name"])

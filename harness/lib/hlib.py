@@ -126,8 +126,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
 # Systems, SCANsat, KAS, Station Science, Infernal Robotics Next with its Canadarm and Kinematics packs,
 # HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Impact!, Dock Rotate,
-# KerBalloons, Haystack and Tracking Station Evolved, the host of the
-# mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101 and PP-105,
+# KerBalloons, Feline Utility Rovers, Haystack and Tracking Station Evolved, the host of the
+# mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105,
+# PP-124 and PP-125,
 # of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of PP-120, of BLN-1,
 # of PP-132 and of PP-133
 # (todo PART-MOD-SUPPORT-PRIORITY);
@@ -137,7 +138,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # LAUNCH-SITE-MOD-SUPPORT-PRIORITY);
 # modded-planes, modded-rockets and modded-bluedog are modded-restock plus one group of part
 # packs each (spaceplanes and aircraft; rockets; Bluedog Design Bureau), the hosts of the part
-# parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT).
+# parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT); modded-planes also has Kerbal Aircraft
+# Expansion, for PP-127 (todo KERBAL-AIRCRAFT-EXPANSION).
 # modded-discovery is stock-minimal plus ResearchBodies and Contract Configurator, the host
 # of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT) and, with a folder of test
 # contracts, of the contract pack lane CCR-1 (todo STRATEGIA-SUPPORT);
@@ -169,12 +171,15 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # with the orbit decay mod of lane PP-134.
 # modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
+# modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights and Engine Lighting
+# Relit, the host of the lane PP-123 (todo MOD-LIGHTS-ON-REPLAYS).
 # modded-range is stock-minimal plus Physics Range Extender, the host of the lanes PP-98 and PP-99
 # (todo PHYSICS-RANGE-EXTENDER-SUPPORT).
 # modded-ferram is modded-restock plus Ferram Aerospace Research and what it needs, the host of
 # the lanes FERR-1, FERR-2, PP-88 and PP-90 (todo FERRAM-CHUTES-AND-FLAPS).
-# modded-background is stock-minimal plus Background Resource Processing and KSPBurst with its
-# compiler, the host of the lane PP-130 (todo BACKGROUND-RESOURCE-PROCESSING).
+# modded-background is stock-minimal plus Background Resource Processing, KSPBurst with its
+# compiler and BonVoyage, the host of the lanes PP-130 and PP-131 (todos
+# BACKGROUND-RESOURCE-PROCESSING, BONVOYAGE-DRIVES-NOT-RECORDED).
 # modded-rescale is stock-minimal plus Sigma Dimensions (with Kopernicus) and the stock planets 2.5
 # times larger, the host of the lanes PP-135 and PP-136 (todo RESCALED-SYSTEMS-SUPPORT).
 # modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
@@ -189,7 +194,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-minor-planets", "modded-sterling",
                                       "modded-raidernick", "modded-terrain",
                                       "modded-strategia", "modded-range", "modded-ferram",
-                                      "modded-background", "modded-rescale", "modded-cryo")
+                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -1339,7 +1344,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     `op=status` at once. While a watch runs every other state-mutating verb but a
     #     SaveGame to a residual name, WarpToUT, AlarmJump and EnterMapView / ExitMapView /
     #     MapCamera is REJECTED `far-watch-active` (a Mission Rewatch also lets RunTests
-    #     through, and EnterWatchMode on the ghost already watched, to frame the camera).
+    #     and MenusKey through, and EnterWatchMode on the ghost already watched, to frame the
+    #     camera).
     "FarWatch",
     # ADDITIVE (66 -> 68 implemented, reserved unchanged at 4), the Tracking Station route:
     # the IN-SESSION Space Center <-> Tracking Station scene change a player makes, which
