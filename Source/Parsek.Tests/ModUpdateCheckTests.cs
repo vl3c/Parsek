@@ -179,7 +179,7 @@ namespace Parsek.Tests
         {
             var checkedModules = new HashSet<string>(
                 SupportedMods.All.SelectMany(m => m.types).Where(t => t.isPartModule).Select(t => t.name));
-            IEnumerable<string> known = ModPartModuleTable.Rows.Select(r => r.moduleName)
+            IEnumerable<string> known = ModPartModuleTable.Rows.Where(r => r.lampPartName == null).Select(r => r.moduleName)
                 .Concat(ModPartModuleTable.Rows.Where(r => r.requiresModule != null).SelectMany(r => r.requiresModule.Split('|')))
                 .Concat(ModPartModuleTable.EngineClipRows.Select(r => r.moduleName))
                 .Concat(ModPartModuleTable.FillClipModuleNames).Concat(GhostMeshSwitches.ModuleNames);

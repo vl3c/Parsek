@@ -21,6 +21,72 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## SEAMLESS-NEVER-TRIED: rewinds, Re-Fly loads and Mission Rewatch have never been flown with the mod Seamless [FILED 2026-12-29; mod support, the owner plays with it since 2026-12-28; OPEN]
+
+- Seamless 1.4 turns loading screens into camera moves. It takes over `HighLogic.LoadScene` (Harmony prefix), keeps the old scene open while its camera flies, and asks KSP for the scene later. It also hides the interface meanwhile, reads the next scene in the background, and switches to a craft in space without a reload (`inSceneSwitch`).
+- To check, because each loads a save or a scene: Rewind to launch, Re-Fly start and discard, Mission Rewatch in and out (its entry curtain and Seamless's card at once), the far watch, and the switch dialogs of the map. What Parsek has set up before a load now stands for seconds in the old scene.
+- Faults found by reading both sources: REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS (PR 4040). This entry is the flights.
+- Nothing wrong has been seen: the only flights with it on ended at their first load, by a fault of the test command (LOADGAME-READS-THE-MENU-IT-LEAVES).
+
+---
+
+## ~~GHOST-COMPARE-WRONG-MESH-RANGE: the comparison of a flown loop called far debris a fault~~ [FOUND and FIXED 2026-12-29; test tooling, no fault of the game]
+
+- `harness/lib/ghostcompare.py` expected a mesh up to 120 km from the watched ship. The game hides a ghost nobody watches from 50 km on (flight recorder design 11.4), and a stage dropped on the way up was hidden at 50.1 km in all four passes.
+- Fix: the tool reads the range from the game's own `LoopSimplifiedMeters`. Tests: `test_hidden_as_too_far_away`, `test_the_range_of_a_mesh_is_the_games_own`.
+
+---
+
+## LOADGAME-READS-THE-MENU-IT-LEAVES: the test commands that load a save or start a new game report a failure when a mod holds the loading back [FOUND 2026-12-29 on the Steam copy with Seamless, run `2026-12-28_2353`; test tooling, no fault of the game; fix BUILT 2026-12-29, not flown]
+
+- Stock asks for the new scene inside the call, so the command read any main menu afterwards as "fell back to the menu". Seamless keeps the menu open and asks later; the load was called failed after 0.3 s. A load from the Space Center to the Space Center would have been answered OK by the old scene.
+- Fix: the completion reads nothing off the scene before KSP has left the old one (`loadSceneChangeSeen`: the scene request or the level load, whichever comes first). A load that never asks for a scene ends `load-timeout`.
+- `NewGame` read the menu the same way when it starts the game it created, and waits the same way now.
+- The other commands that change the scene wait for another scene or for a new flight, so the scene they leave cannot answer them.
+- Tests: `TestCommandLoadGameTests`, `TestCommandNewGameTests`. Still to do: one load on an install with Seamless switched on.
+
+---
+
+## ~~KERBAL-AIRCRAFT-EXPANSION: Kerbal Aircraft Expansion's parts on replays~~ [owner go 2026-12-28, "one test flight"; ghosts, low; DONE 2026-12-28, flown in PP-127]
+
+- Read: all 16 parts use stock and Firespitter modules Parsek already replays (`mod-compatibility-notes.md`, "Kerbal Aircraft Expansion"). The GitHub release holds the files of its tagged source.
+- Built: the pin, the mod on the `modded-planes` install, lane PP-127 (every engine in the air, every part stowed, the electric propeller and the jump jet's glow in orbit, and the `PartPacks` cells for its propellers and paints).
+- First flight, `2026-12-28_1857`, PASS (verdicts report-only), pictures read: the 16 stowed parts are alike. 20 of the 42 cases failed the comparison and 2 did not run.
+  - 14 of them, and the colour patches on two vintage propellers: the blades stood at another angle, nothing else (every difference in the lists is a turn of a blade, hub or disc; blades and discs are drawn alike). The mod's eleven propellers and rotors are in `partparity.SPIN_TRANSFORMS` now, which excuses the angle alone.
+  - 6, the vintage propellers Extra, S and SS: FIXED, a real fault of the replay. A `PREFAB_PARTICLE` goes on the first transform of its name in stock and went on every one in ours; these models have two. Any engine with such an effect and two mounts of one name had it. Here neither side gives a particle, so nobody saw it.
+  - 2, the jump jet: stock cannot start it (`mod-compatibility-notes.md`). The sweep leaves such an engine out as `fx-engine-cannot-start`.
+  - The batch: 4 of 8, the 4 skipped are for modules of Bluedog, Tantares and Tundra, as in PP-31.
+- Second flight, `2026-12-28_1938`, PASS: all 40 cases match, the three vintage propellers with one emitter on both sides. PP-7 on the same build, `2026-12-28_1951`, PASS: nothing past the baseline on the stock engines.
+- PP-60 (B9, SXT, Ven's engines) with it, `2026-12-28_2325`: INVALID, out of time after 217 of 222 cases, 185 pass, 13 warn, 11 fail, 8 error. The smoke rule met no engine there (its log line never appears), so nothing in it comes from this change. Two fails are new since `2026-12-25_0450`: `b9.engine.vs1` at both throttles, its glow bands turned by half a turn, the limit of the test in `done/todo-and-known-bugs-v14.md` (Firespitter turns the holder only on the active vessel; the ghost poses it since later that day). Six cases went from pass to warn with the same flames on both sides. The five cases not reached (three solid boosters, two spotlights) fly with the next PP-60.
+
+---
+
+## ENGINE-SOUND-BY-PROPELLANT: a propeller plane sounds like a jet on a replay [FOUND 2026-12-28 by reading, with KERBAL-AIRCRAFT-EXPANSION; ghost sound, low; a known limit, no work planned]
+
+- `GhostAudioPresets` picks a ghost engine's loop by its propellant and thrust from stock's clips, by design (`parsek-flight-recorder-design.md`, "Audio"). An engine that burns intake air gets `sound_jet_deep` and one that burns electric charge `sound_rocket_mini`, so the propellers of Kerbal Aircraft Expansion, Airplane Plus, Firespitter and SXT Continued never play their own sound.
+- A fix would read the part's own sound (its `EFFECTS` `AUDIO` clips or Firespitter's `FSengineSounds`) and fall back to the preset. Sound mods change those clips too, which is why the design does not read them.
+
+---
+
+## ~~FELINE-ROVER-PARTS: Feline Utility Rovers' own switches, rotors and docking port are wrong on replays~~ [owner's go 2026-12-28; ghosts and recorder, medium; DONE 2026-12-28, lanes PP-124 and PP-125 flown green]
+
+- What a replay showed: covers, tank labels, wheel and lamp mounts always in the part's first choice, both choices of a switch at once, the editor's arrow on the hover engines, rotors and the boat's propeller standing still, the bay docking port at the height it was modelled, one switch for the cabin and the headlights together, and no light cast by any lamp.
+- Fix: the choices are read from the snapshot, and a change an engineer makes in flight is recorded with the existing event `ModulePoseSet`. The rotors turn at the recorded power of their engine. Each lamp is recorded under its own number (the shared code of MOD-LIGHTS-ON-REPLAYS) and casts the light the model has. What each module does and what the ghost does: `docs/dev/mod-compatibility-notes.md`, "Feline Utility Rovers".
+- An engineer's change counts as something the player did (the existing rule for every change to a part's shape, `SwitchSegmentNoOpClassifier`): a switch to that ship that did only this is kept.
+- Small gaps, accepted: rotors that idle at zero power stand still on a replay (the recorder takes an engine without thrust for a stopped one; in the game they turn 3 times a second); the hover engines do not tilt while steering, as no engine gimbal follows the steering of a replay.
+- First flights (`2026-12-28_2258`, `2026-12-28_2301`): both lanes pass and every lamp glows as the real one. Four lit parts with two lamps differ in the picture because the sweep itself darkened the real one's windows: its repair of the stock colour leak took the cabin's own glow for a leak of the headlights. The repair now asks which lamp a surface belongs to (`docs/dev/design-part-ghost-parity.md`).
+- Known picture differences, no fault of the replay: the round housing of `Lynx.HoverengineRear` stands half a turn round (the mod turns it when the part starts, 2750 px on its blade seams), and wheels and the skid hang lower in free fall. Neither goes into `harness/partparity/accepted.toml`, which takes only cases of an install with a baseline.
+- PP-125 again with that repair (`2026-12-28_2355`): 29 of 33 states alike, the four lit parts among them; left are the known differences above. The hitch is FELINE-ROVER-HITCH.
+
+---
+
+## FELINE-ROVER-HITCH: a trailer hitch of Feline Utility Rovers does not bend on a replay [FOUND 2026-12-28 by reading the mod's source; ghosts and recorder, medium; OPEN, a second PR]
+
+- `ModuleKerbetrotterHitch` (the active hitch and the bellowed joint) turns its two joints with the trailer; the ship is one vessel, so the trailer's parts stand rigid behind the rover on a replay and the bellows stay straight. The bend is saved as `rotation1` and `rotation2`.
+- Build it on the moving-part code of the Infernal Robotics packs (PR 3977), which carries attached parts along with a joint. The README says until then that a trailer hitch stays stiff.
+
+---
+
 ## ~~DOCKING-PORT-TURNS: ships turned at a docking port stayed unturned on the replay~~ [owner request 2026-12-28: "make sure we correctly record the stock docking port rotation"; ghosts, medium; DONE 2026-12-28, lanes PP-119 and NCF-4 green]
 
 - KSP 1.12 turns two docked ships against each other at the port (`ModuleDockingNode`: Rotation Locked off, then the angle). It moves the parts, never a servo, so no recorder saw it: the replay kept the ships as they stood when that recording began.
@@ -181,6 +247,28 @@ Read from the source of all four mods and their library DockingFunctions, checke
 - Simulator, checked 2026-12-28 by a fresh agent (all numbered examples at stock, 2.5 times and JNSQ, as route and loop): the times between launches are right, the paths keep the parts and shapes of stock. All 32 bodies of the JNSQ table equal its own files (version 0.10.2, commit d868c8eb of its public repository, without Principia). Two faults, FIXED: in JNSQ the ship on a direct Minmus trip was drawn in a wrong place for moments (the place on a very stretched path did not settle; the views now share `kepE`), and a route past a moon straight down to the ground circled the planet first wherever that moon goes at its own pace (example 74 in larger systems, Eve past Gilly in stock), against "a replay never gets an orbit that was not flown". Such a way in is turned to the moon and the ground together, and the page now takes a path whose corner at the edge of the planet's space is at most 90 degrees and names it (loops had up to 180 there without a word; 89 at most in 40 launches now). `check/ground.js` and `check/larger.js` hold these. OPEN, small, at every size: straight out of a Moho base (example 54) some windows take a path up to 84, 156 and 240 m/s dearer than the cheapest one with a corner of at most 90 degrees (`turnedOut`), and a loop from a Minmus station to a Duna station up to 18, 29 and 26 m/s (only 12 laps of the moon each side are tried); past Gilly or Ike up to 20 m/s (`settle` tries one moment per lap of the moon). No window is skipped.
 - Test install `modded-rescale` (stock planets 2.5 times larger) with its first two lanes, both green 2026-12-28 on the first flight (`_1927`, `_1931`): PP-135 (a looped landing on Duna, and the bodies held to the table) and PP-136 (a flight on the pad, committed with split rule 5; the ground of every body). PP-137 and PP-138, a loop and a route that need the grown limits, come with that change.
 - Not looked at in the game: far watch and Rewatch cameras, Space Center replays, a launch flown there.
+
+---
+
+## ~~HAYSTACK-LIST-SKIPS-THE-RULES~~: the ship list of the mod Haystack has its own Go and Terminate buttons, which skip Parsek's rules [FOUND 2026-12-28 by reading the mod's source, not seen in the game; FIXED 2026-12-28 (1.0.7), unit tests, lane PP-132 green (2026-12-28_2315); mod support, low]
+
+- Haystack Continued 0.5.7.7 lists `FlightGlobals.Vessels` in flight, at the Space Center and in the Tracking Station. Go called `FlightGlobals.SetActiveVessel` or `FlightDriver.StartAndFocusVessel` with no Re-Fly check, no merge / discard step and no segment on the ship flown to. Terminate worked in every scene, also on a ship a later flight needs and on another ship in a Re-Fly. The list showed the replays the Tracking Station hides (a loop between two runs), and the camera of a far watch.
+- A ship terminated in flight while the flight recorded it in the background kept its recording open: the mod's `DestroyImmediate` fires no `onVesselWillDestroy`, so the ship could come back when the flight was saved.
+- Fix: `Patches/HaystackPatches.cs` puts the stock controls' own rules on the mod's list, Go and Terminate; `ParsekFlight.EndTerminatedVessel` ends the recording with the stamp the Tracking Station's Terminate gives. Another shape of the mod: one warning, and that part works as before.
+- Compatibility notes: "Haystack Continued". Design: `docs/parsek-rewind-to-separation-design.md` (refused paths), `docs/parsek-game-actions-and-resources-recorder-design.md` (the `VesselTerminated` row).
+
+---
+
+## WAITING-FLIGHT-RESTAMPS-A-COMMITTED-SHIP: recovering or terminating another ship of a mission while its new flight waits for the merge can rewrite that ship's committed recording [FOUND 2026-12-28 by reading the code in the review of PR 4003, not seen; missions committed before split rule 4 only, low; OPEN]
+
+- A flight that continues a committed mission runs in a copy of its tree. While that copy waits for its merge, `ParsekScenario.UpdateRecordingsForTerminalEvent` writes the ending on every row of the ship, the unchanged committed ones too, and the commit puts the copy's rows over the committed ones (`TreeCommitService.MergeTreeRecordingsIntoCommitted`). Rows of split rule 4 are put back by the later-flight append; older ones are not.
+- The same case in a running flight (`ParsekFlight.EndTerminatedVessel`) leaves them alone (`keepCommitted`). Here the row the flight itself continued has a committed id too and must keep its new ending, so the two have to be told apart first.
+
+---
+
+## TRACKING-STATION-EVOLVED-EYE-ON-REPLAYS: the eye button of Tracking Station Evolved does not hide a replay's orbit line [FOUND 2026-12-28 by reading the code, not seen in the game; mod support, cosmetic; OPEN]
+
+- The mod's eye sets the draw mode of the ship's `OrbitRenderer`. Parsek sets a replay's draw mode again every frame (`GhostIconPlacementPass.ApplyToRenderer`), so for a replay the click does nothing. Real ships are hidden as before. The map filter hides replays.
 
 ---
 
@@ -607,6 +695,8 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 - **Cost rule:** every one of these lights is off beyond 1 km from the camera (the lamps at the Space Center: as long as the ghost is drawn) and casts no shadow; a lamp's lens glows on. A replay lights its 8 strongest engines at most, and all replays together 24, the nearest replays first (`EngineLightBudget`).
 - A replay whose light mod was removed later builds as its parts are now, dark.
 - Known gaps: the light stock itself hangs in the flame of its older engines stays out of replays, as without the mod (GHOST-ENGINE-EXHAUST-LIGHT-MISSING, owner ruling 2026-11-24); an Aviation Lights lamp that goes dark for want of electricity burns on; the range and beam a kerbal gives a Surface lamp during the flight are shown as the start of the recording has them; the mod dims its engine light for the pilot's inside view, a replay does not; engines and decouplers light up in the flight scene only.
+
+---
 
 ## ~~KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay~~ [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light; ghosts, visual, low; DONE, PR 3986]
 

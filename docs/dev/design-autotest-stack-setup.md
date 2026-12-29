@@ -457,7 +457,7 @@ registry dimension stays `modded-compat`'s.
 `modded-parts.toml` (2026-12-21, todo PART-MOD-SUPPORT-PRIORITY) is `modded-restock` plus
 pinned optional mods: TweakScale Rescaled, Station Parts Expansion Redux, SystemHeat, the eight
 Near Future packs, DMagic Orbital Science and Kerbal Planetary Base Systems (both 2026-12-22), SCANsat with
-KSPTextureLoader, KAS, Station Science and Infernal Robotics Next with its two plugins (2026-12-23), HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Impact! and Dock Rotate (2026-12-24 to 2026-12-28), appended after modded-restock's own, and its own `instanceDir`
+KSPTextureLoader, KAS, Station Science and Infernal Robotics Next with its two plugins (2026-12-23), HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Impact!, Dock Rotate and Feline Utility Rovers (2026-12-24 to 2026-12-28), appended after modded-restock's own, and its own `instanceDir`
 (`automation/modded-parts`); every other key is modded-restock's, which
 `test_provlib.ModdedPartsProfileTests` asserts key for key. The base is modded-restock rather than
 modded-compat because both carry B9PartSwitch and KSPCommunityFixes and the only difference is
@@ -507,7 +507,9 @@ and not one, so that no install carries 6 GB of packs and a fix re-flies one gro
   `NearFutureProps`), OPT Reconfig / Continued / Legacy, Airplane Plus /L (needs Firespitter),
   Firespitter and Interstellar Fuel Switch (its plugin references the assembly in
   `999_Scale_Redist.dll`, so that file comes with it; the bundled TweakScale does not). Zips 0.47 GB,
-  1.4 GB unpacked. Lanes PP-30 and PP-31.
+  1.4 GB unpacked. Lanes PP-30 and PP-31. Since 2026-12-28 (todo KERBAL-AIRCRAFT-EXPANSION) also
+  Kerbal Aircraft Expansion 2.8.1.2, zip 31 MB, which needs Firespitter too: lane PP-127. The older
+  lanes name their packs, so they hold the same cases as before.
 - `modded-rockets` (50220): Tantares, TantaresLV, TantaresSP, TantaresSAF (needs
   SimpleAdjustableFairings), SpaceY Heavy Lifters and Expanded (one `GameData/SpaceY` folder, one
   subfolder entry per pin; needs Firespitter), Tundra Exploration with Tundra Technologies (needs

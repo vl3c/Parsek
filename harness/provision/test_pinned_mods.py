@@ -260,6 +260,8 @@ class PinnedModArtifactTests(unittest.TestCase):
                                      ["DMagicOrbitalScience"]),
             "kerbalplanetarybasesystems": ("1.6.16", "0799a3c538a779abe7505359e577d7cfe94fd63f9f2be53de5e4a78ac70cd058",
                                            ["PlanetaryBaseInc", "CommunityCategoryKit"]),
+            "felineutilityrovers": ("1.3.6", "e52852ac862f3c80104cb1951f40111ca65572c2f3acef3439b546654f267df3",
+                                    ["KerbetrotterLtd"]),
             "ksptextureloader": ("1.0.47", "e431912830f8aabf432c9f842fa08297946a50fa135242e65ff880ea1d8d22f9",
                                  ["KSPTextureLoader"]),
             "scansat": ("22.3", "103b4f4d2a9dc3a4840cf685d366a69440509caa78ab54a00194edde6efad1ca",
@@ -394,6 +396,19 @@ class PinnedModArtifactTests(unittest.TestCase):
         # modded-usi takes it too, for the USI packs.
         self.assertEqual({"modded-planes.toml", "modded-rockets.toml", "modded-bluedog.toml",
                           "modded-b9aero.toml", "modded-usi.toml"}, holders)
+
+    def test_the_kerbal_aircraft_expansion_pin_goes_where_firespitter_is(self):
+        # Downloaded 2026-12-28 from the GitHub release and compared with the tagged source.
+        pin = self.pins["kerbalaircraftexpansion"]
+        self.assertEqual(
+            ("2.8.1.2", "48b783814cb3805a6c9dc871607dad3477574ad16539c36c73d59a09eeac47f2", ["KAX"]),
+            (pin["version"], pin["sha256"], pin["gamedataFolders"]))
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        pinned = {n: [o.get("pin") for o in _load("profiles/" + n).get("optionalMods", [])]
+                  for n in names}
+        holders = [n for n in names if "kerbalaircraftexpansion" in pinned[n]]
+        self.assertEqual(["modded-planes.toml"], holders)
+        self.assertIn("firespitter", pinned["modded-planes.toml"])
 
     def test_the_firefly_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-24, each hashing to CKAN's recorded digest (todo FIREFLY-ON-GHOSTS).

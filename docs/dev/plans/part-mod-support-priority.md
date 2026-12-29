@@ -65,7 +65,7 @@ Already supported and tested: B9PartSwitch, ReStock and ReStock+, Waterfall with
 Waterfall Effects, Utility Weight, PicoPort, PersistentRotation, Community Tech Tree, TweakScale
 Rescaled, Station Parts Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital
 Science, Station Science, KAS, Infernal Robotics Next, SCANsat, Kerbal Planetary Base Systems, Mk2 and
-Mk3 Expansion, OPT, Airplane Plus, Mark IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability Expansion,
+Mk3 Expansion, OPT, Airplane Plus, Kerbal Aircraft Expansion (2026-12-28), Mark IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability Expansion,
 Firespitter, Interstellar Fuel Switch, the procedural part mods of rank 12, and since 2026-12-25
 Kerbal Atomics, Cryo Engines, Cryo Tanks, Far Future Technologies, B9 Aerospace, SXT Continued,
 Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies,
@@ -272,6 +272,11 @@ Easy Vessel Switch, on no list, was read on 2026-12-28 (owner's link): it works 
 reading, and its click takes the switch rules since that day (todo EASY-VESSEL-SWITCH-SKIPS-GATES,
 install `modded-parts`, lane EVS-1).
 
+Haystack Continued and Tracking Station Evolved (owner's go 2026-12-28): Haystack's list, Go and
+Terminate follow the Tracking Station's rules since that day (todo HAYSTACK-LIST-SKIPS-THE-RULES, lane
+PP-132); Tracking Station Evolved needed no code (lane PP-133). Both on `modded-parts`, green
+2026-12-28.
+
 ### Far Future Technologies (Nertea)
 
 Added 2026-12-24 after the owner asked about Nertea's mods; built the same day with Kerbal Atomics, Cryo
@@ -302,7 +307,7 @@ per row:
 | Feline Utility Rovers | Its own part motions |
 | Buffalo 2, DSEV, Airships (Wild Blue) | After Mk-33, MOLE and Pathfinder |
 | Flexible Docking | The tube that extends |
-| Kerbal Aircraft Expansion | Only Firespitter modules: one test flight |
+| Kerbal Aircraft Expansion | Done 2026-12-28 (PP-127): only Firespitter modules, nothing of its own needed |
 | State Funding, Bureaucracy, Mission Controller 3 | Money paid on the mod's own calendar, which a rewind may count twice |
 | Tracking Station Evolved, Haystack | Their own ship lists and switch buttons |
 | Ship Manifest, Crew R&R, TRP-Hire | Crew moved, resting or hired outside stock's screens |
@@ -316,6 +321,7 @@ packs and smaller part packs". The code is read and unit tested; the lanes are n
 
 | Mod | CKAN downloads | What a player saw wrong | State |
 | --- | --- | --- | --- |
+| Feline Utility Rovers | 0.26M | Covers, tank labels, mounts and lamps in the wrong choice, hover rotors and the boat's propeller still, the bay docking port at the wrong height, a hitch that does not bend | DONE 2026-12-28 but for the hitch (todo FELINE-ROVER-PARTS, PP-124 and PP-125 green); the hitch comes in a second PR (todo FELINE-ROVER-HITCH) |
 | Sterling Systems | 0.60M, all its packages counted together | Its heat resource counted as supply route cargo, some glows did not change, and four solar dishes turned but did not tilt | BUILT 2026-12-28 (todo STERLING-AND-SMALL-PACKS, install `modded-sterling`, lanes PP-78 to PP-81, flown 2026-12-28) |
 | ReStock, already supported | 1.96M | Its two ore converters did not open on replays | BUILT 2026-12-28 (same todo); unfold, run and fold, also in older recordings |
 | Modular Launch Pads | 0.48M | Swing arms, umbilicals and hold-downs did not move at launch | BUILT 2026-12-28 (same todo, install and lanes) |

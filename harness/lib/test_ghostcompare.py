@@ -760,6 +760,8 @@ class GhostCompareTests(unittest.TestCase):
         """Switched off as too far away, the scene ``scene`` metres above the ship, or not said where."""
         for f, x in zip(self.run_.frames(a, b), self.run_.expected(2, rec, a, b)):
             f["far"] = far
+            if far == "Idle":
+                f["watch"] = None
             if scene is not None:
                 f.update(sbody="Kerbin", slat=x["lat"], slon=x["lon"], salt=x["alt"] + scene)
         for g in self.run_.ghosts(2, rec, a, b):
@@ -769,10 +771,23 @@ class GhostCompareTests(unittest.TestCase):
     def test_hidden_as_too_far_away(self):
         for rec, scene, far, verdict in ((SHIP, 0.0, "Following", gc.FAULT), (SHIP, 5e5, "Following", gc.FAULT), (SHIP, None, "Following", gc.FAULT),     # the watched one
                                          (POD, 200.0, "Following", gc.FAULT), (POD, None, "Following", gc.FAULT), (POD, 5e5, "Following", gc.NOT_MEASURED),
-                                         (POD, 200.0, "Idle", gc.FAULT), (POD, 5e5, "Idle", gc.NOT_MEASURED)):
+                                         (POD, 200.0, "Idle", gc.FAULT), (POD, 5e5, "Idle", gc.NOT_MEASURED),
+                                         (POD, gc.MESH_RANGE - 1000.0, "Following", gc.FAULT), (POD, gc.MESH_RANGE + 1000.0, "Following", gc.NOT_MEASURED)):
             self.run_ = Run()
             self.hide(rec, 35, 44, scene, far)
             self.assertEqual(verdict, self.ship(self.run_.compare(), rec)["verdict"], (rec[:1], scene, far))
+
+    def test_the_watched_ship_is_never_too_far_away_in_the_near_watch_either(self):
+        self.hide(SHIP, 35, 44, 8e4)
+        for f in self.run_.frames(35, 44):
+            f["far"] = "Idle"
+        self.assertEqual(gc.FAULT, self.ship(self.run_.compare())["verdict"])
+
+    def test_the_range_of_a_mesh_is_the_games_own(self):
+        self.assertEqual(50000.0, gc.game_meters("LoopSimplifiedMeters"))
+        self.assertEqual(gc.MESH_RANGE, gc.game_meters("LoopSimplifiedMeters"))
+        with self.assertRaises(ValueError):
+            gc.game_meters("NoSuchMeters")
 
     def test_nobody_watches_between_two_watches(self):
         self.hide(POD, 35, 39, None, "Idle")

@@ -512,6 +512,18 @@ downloadUrl = "https://github.com/n116-software/KerbalPlanetaryBaseSystems/relea
 sha256 = "0799a3c538a779abe7505359e577d7cfe94fd63f9f2be53de5e4a78ac70cd058"
 gamedataFolders = ["PlanetaryBaseInc", "CommunityCategoryKit"]
 
+[felineutilityrovers]
+# Feline Utility Rovers 1.3.6 (Nils277): rover bodies, hover engines and a boat engine (todo
+# FELINE-ROVER-PARTS). CC-BY-NC-4.0, so its files are never committed here. Compared with the source
+# repository on 2026-12-28: the DLL decompiles to the source, the parts are the same files. The loose
+# KSPModFileLocalizer.dll of the zip, which only localizes file names, stays out. 49953753 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.3.6"
+downloadUrl = "https://github.com/Nils277/FelineUtilityRovers/releases/download/1.3.6/Feline_Utility_Rovers-1.3.6.zip"
+sha256 = "e52852ac862f3c80104cb1951f40111ca65572c2f3acef3439b546654f267df3"
+gamedataFolders = ["KerbetrotterLtd"]
+
 # ---------------------------------------------------------------------------
 # Part packs of modded-planes, modded-rockets and modded-bluedog (2026-12-22, todo
 # PART-PACK-SUPPORT). Every zip hashed to the digest below when it was downloaded, and its
@@ -603,6 +615,18 @@ version = "7.17"
 downloadUrl = "https://github.com/snjo/Firespitter/releases/download/v7.17/Firespitter_7.17.zip"
 sha256 = "ce19d8abc5ef3343752146644f4f8baa25daae4f38124541399590d4156e87fc"
 gamedataFolders = ["Firespitter"]
+
+[kerbalaircraftexpansion]
+# Kerbal Aircraft Expansion /L 2.8.1.2 (Lisias' continuation): propeller engines, a jump jet, a
+# helicopter's rotors and a small fuselage, on Firespitter modules, so it needs the firespitter
+# pin. Its files are the ones of the tagged source (compared 2026-12-28, KAX.dll by decompiling).
+# Code SKL-1.0 or GPL-2.0, assets under the LICENSE.KAX in the zip. 31053243 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.8.1.2"
+downloadUrl = "https://github.com/net-lisias-ksp/KAX/releases/download/RELEASE/2.8.1.2/KAX-2.8.1.2.zip"
+sha256 = "48b783814cb3805a6c9dc871607dad3477574ad16539c36c73d59a09eeac47f2"
+gamedataFolders = ["KAX"]
 
 [interstellarfuelswitch]
 # Interstellar Fuel Switch 3.30.0 (FreeThinker): tanks that switch their contents and texture.
@@ -954,6 +978,31 @@ version = "1.12.1.57"
 downloadUrl = "https://github.com/peteletroll/DockRotate/releases/download/v1.12.1.57/DockRotate-1.12.5.57.zip"
 sha256 = "bd8168fc57b02fd5664c373c4772fccca61db194745901b1fe70326787df5aff"
 gamedataFolders = ["DockRotate"]
+
+[haystack]
+# Haystack Continued 0.5.7.7 (linuxgurugamer, MIT): a searchable ship list with its own Go and
+# Terminate buttons (todo HAYSTACK-LIST-SKIPS-THE-RULES). It needs Toolbar Controller and Click Through
+# Blocker, which every profile has, and adds no parts; its window stays closed until its button is
+# pressed. The code in the released DLL was compared with the public source on 2026-12-28: the same.
+# Zip layout confirmed at the download of 2026-12-28: GameData/HaystackContinued/. 129324 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.5.7.7"
+downloadUrl = "https://github.com/linuxgurugamer/HaystackContinued/releases/download/0.5.7.7/HaystackContinued-1.12.5-0.5.7.7.zip"
+sha256 = "6de8bf877357c2e5352d3a08aeb866ca5f44e0b95d4ecddafa9c4e6a62e605fe"
+gamedataFolders = ["HaystackContinued"]
+
+[trackingstationevolved]
+# Tracking Station Evolved 1.0.9.2 (linuxgurugamer, MIT): draws its own ship list in place of the
+# Tracking Station's (lane PP-133). It needs no other mod, adds no parts and does nothing in any
+# other scene. The code in the released DLL was compared with the public source on 2026-12-28: the same.
+# Zip layout confirmed at the download of 2026-12-28: GameData/TrackingStationEvolved/. 118839 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.9.2"
+downloadUrl = "https://github.com/linuxgurugamer/KSP_BetterTracking/releases/download/1.0.9.2/TrackingStationEvolved-1.12.5-1.0.9.2.zip"
+sha256 = "bef8161c10e982dfe034a52e2de85a0d36619f3280decd0f3a84f1ad2a47b6a1"
+gamedataFolders = ["TrackingStationEvolved"]
 
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.

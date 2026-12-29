@@ -1,13 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using UnityEngine;
 
 namespace Parsek
 {
     /// <summary>
     /// The ghost's lamps that are switched by number (<see cref="ModPartLamps"/>): every module of the
-    /// part with a <see cref="ModPartStateFamily.Lamp"/> row. Nothing on a part without one, so a part
+    /// part with a <see cref="ModPartStateFamily.Lamp"/> row, and the lamp behind Kerbetrotter's
+    /// choice of lamp looks. Nothing on a part without one, so a part
     /// whose lamp mod is no longer installed builds as its prefab is now, dark.
     /// </summary>
     internal static partial class GhostVisualBuilder
@@ -18,36 +20,43 @@ namespace Parsek
         private static void BuildModLamps(
             Part prefab, ConfigNode partNode, Transform partRoot, Transform modelRoot, Transform modelNode,
             Dictionary<Transform, Transform> cloneMap, uint persistentId, string partName,
-            ref SynthesizedMotionGhostInfos synth)
+            List<ColorChangerGhostInfo> colorChangers, ref SynthesizedMotionGhostInfos synth)
         {
             List<string> names = ModPartModulePoll.ModuleNames(prefab);
             int stockLamp = ModPartLamps.StockLampIndex(prefab);
+            int lookModule = names.IndexOf(ModPartModuleTable.KerbetrotterMultiLight);
+            int lookLamp = lookModule < 0 ? -1 : LightGroupChangerIndex(prefab);
             List<ModLampGhostInfo> lamps = null;
             ModLampGlow sharedLens = null;
             for (int m = 0; m < names.Count; m++)
             {
-                if (!ModPartModuleTable.TryGetRow(names[m], ModPartStateFamily.Lamp, out ModPartModuleRow row)
-                    || !row.IsLampOf(partName)) continue;
+                // A lamp with a look to choose is recorded as the stock lamp it is; its lights are built here.
+                bool numbered = ModPartLamps.IsLampModule(names[m], partName);
+                if (!numbered && (m != lookLamp || m != stockLamp)) continue;
                 PartModule module = prefab.Modules[m];
                 ConfigNode saved = FindModuleNode(partNode, names[m], CountNamed(names, names[m], m));
                 ModLampGhostInfo info = module is ModuleLight light
                     ? BuildModuleLightLamp(light, saved, modelRoot, modelNode, cloneMap, ref sharedLens)
-                    : row.moduleName == ModPartModuleTable.NavLightModuleName
-                        ? BuildNavLamp(module, saved, partRoot, modelRoot, cloneMap) : null;
+                    : names[m] == ModPartModuleTable.NavLightModuleName
+                        ? BuildNavLamp(module, saved, partRoot, modelRoot, cloneMap)
+                        : IsColorChangerName(names[m])
+                            ? BuildColorChangerLamp(module, names.Take(m + 1).Count(IsColorChangerName),
+                                m == lookLamp ? prefab.Modules[lookModule] : null, modelRoot, modelNode, cloneMap, colorChangers)
+                            : null;
                 if (info == null || (info.lights.Count == 0 && info.glow == null))
                 {
-                    LogModPartMiss(partName, persistentId, row.moduleName, "no light and no lens on the ghost");
+                    LogModPartMiss(partName, persistentId, names[m], "no light and no lens on the ghost");
                     continue;
                 }
                 info.partPersistentId = persistentId;
                 info.lamp = m == stockLamp ? 0 : ModPartLamps.Number(m);
-                info.savedLamp = ModPartLamps.Number(m);
+                info.savedLamp = numbered ? ModPartLamps.Number(m) : 0;
                 if (lamps == null) lamps = new List<ModLampGhostInfo>();
                 lamps.Add(info);
                 ParsekLog.VerboseRateLimited("GhostVisual", $"mod-lamp-{partName}-{m}",
                     string.Format(CultureInfo.InvariantCulture,
                         "    Mod lamp '{0}' pid={1}: module={2} lamp={3} lights={4} lens={5} flashes={6} on={7} off={8} interval={9}",
-                        partName, persistentId, row.moduleName, info.lamp, info.lights.Count,
+                        partName, persistentId, names[m], info.lamp, info.lights.Count,
                         info.glow?.materials?.Count ?? 0, info.flashes, info.flashOn, info.flashOff, info.interval), 60.0);
             }
             if (lamps == null) return;
@@ -72,18 +81,10 @@ namespace Parsek
             foreach (Light source in modelRoot.GetComponentsInChildren<Light>(true))
             {
                 if (!IsModuleLightDriven(source.gameObject.name, module.lightName)) continue;
-                Light light = MirrorTransformChain(source.transform, modelRoot, modelNode, cloneMap)
-                    .gameObject.AddComponent<Light>();
-                light.type = source.type;
+                Light light = CopyLampLight(source, modelRoot, modelNode, cloneMap);
                 light.color = color;
                 light.range = ResolveLightOverride(saved, LightRangeOverrideKey, source.range);
                 light.spotAngle = ResolveLightOverride(saved, SpotAngleOverrideKey, source.spotAngle);
-                light.cullingMask = source.cullingMask;
-                light.cookie = source.cookie;
-                light.cookieSize = source.cookieSize;
-                light.renderMode = source.renderMode;
-                light.shadows = LightShadows.None;
-                light.enabled = false;
                 info.lights.Add(light);
                 info.onIntensities.Add(ModuleLightSettledIntensity);
             }
@@ -98,6 +99,69 @@ namespace Parsek
                     }) };
             }
             info.glow = lens;
+            return info;
+        }
+
+        /// <summary>The ghost's copy of a model's light, off.</summary>
+        private static Light CopyLampLight(
+            Light source, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap)
+        {
+            Light light = MirrorTransformChain(source.transform, modelRoot, modelNode, cloneMap)
+                .gameObject.AddComponent<Light>();
+            light.type = source.type;
+            light.color = source.color;
+            light.range = source.range;
+            light.spotAngle = source.spotAngle;
+            light.cullingMask = source.cullingMask;
+            light.cookie = source.cookie;
+            light.cookieSize = source.cookieSize;
+            light.renderMode = source.renderMode;
+            light.shadows = LightShadows.None;
+            light.enabled = false;
+            return light;
+        }
+
+        /// <summary>Pure: whether a module of this name writes colours as stock's ModuleColorChanger does.</summary>
+        internal static bool IsColorChangerName(string moduleName)
+            => moduleName == ModPartModuleTable.ColorChangerModuleName || moduleName == ModPartModuleTable.KerbetrotterLight;
+
+        /// <summary>The colour changer whose brightness Kerbetrotter's lamp looks follow: the part's first in
+        /// the Light action group (<c>ModuleKerbetrotterMultiLight.OnStart</c>, decompiled); -1 for none.</summary>
+        private static int LightGroupChangerIndex(Part prefab)
+        {
+            for (int m = 0; m < prefab.Modules.Count; m++)
+                if (prefab.Modules[m] is ModuleColorChanger changer && changer.defaultActionGroup == KSPActionGroup.Light)
+                    return m;
+            return -1;
+        }
+
+        /// <summary>
+        /// One colour changer of a part with several lamps: the glow <see cref="BuildColorChangerInfos"/>
+        /// made for it, taken over so that only its own switch lights it, and the model's lights that follow
+        /// it. Those of every look are built: the look's own pose hides the objects of the others.
+        /// </summary>
+        private static ModLampGhostInfo BuildColorChangerLamp(
+            PartModule module, int changerNumber, PartModule looks, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, List<ColorChangerGhostInfo> colorChangers)
+        {
+            var info = new ModLampGhostInfo { lights = new List<Light>(), onIntensities = new List<float>() };
+            var holders = new List<string>();
+            if (module.moduleName == ModPartModuleTable.KerbetrotterLight)
+                holders.AddRange((ModPartMember.ReadText(module, "lightTransforms") ?? string.Empty).Split(','));
+            if (looks != null)
+                holders.AddRange((ModPartMember.ReadText(looks, "transforms") ?? string.Empty).Split(',').Select(n => n.Trim()));
+            foreach (Light source in holders.Where(n => n.Length > 0).Distinct()
+                .SelectMany(n => SwitchedTransforms(modelRoot, n, true))
+                .SelectMany(t => t.GetComponentsInChildren<Light>(true)).Distinct())
+            {
+                info.lights.Add(CopyLampLight(source, modelRoot, modelNode, cloneMap));
+                info.onIntensities.Add(source.intensity);
+            }
+            int own = colorChangers == null ? -1
+                : colorChangers.FindIndex(c => c.isCabinLight && c.changerNumber == changerNumber);
+            if (own < 0) return info;
+            info.glow = new ModLampGlow { property = colorChangers[own].shaderProperty, materials = colorChangers[own].materials };
+            colorChangers.RemoveAt(own);
             return info;
         }
 

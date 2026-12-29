@@ -36,6 +36,8 @@ Not released yet.
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **New flights in larger systems and planet packs are cut into recordings at the right places,** as
   in stock. (RESCALED-SYSTEMS-SUPPORT)
+- **Feline Utility Rovers look right on replays:** covers, mounts, tank labels, rotors, and each
+  lamp on its own switch. A hitch with a trailer still stays straight. (FELINE-ROVER-PARTS)
 - **Physics Range Extender is supported:** your recording stays on your ship, and its long range is
   off while you watch a ship far away. (PHYSICS-RANGE-EXTENDER-SUPPORT)
 - **Infernal Robotics Next: arms that walk from fixture to fixture replay as flown,** and spinning
@@ -230,6 +232,8 @@ Not released yet.
   flight,** and no longer holds the station for it. (ANIMATED-LIGHT-COUNTS-AS-AN-ACTION)
 - **After a rewind, Station Science no longer offers a second first-time contract** for a result
   your timeline brings home later. (STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE)
+- **The Go and Terminate buttons of Haystack follow the rules of the Tracking Station's,** and its
+  list leaves out the same replays. (HAYSTACK-LIST-SKIPS-THE-RULES)
 - **Orbital Material Science labs on a ship you left no longer gain work from a Parsek time jump.**
   (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 - **A ship that came back after one rewind and was then lost outside flight stays lost** after the

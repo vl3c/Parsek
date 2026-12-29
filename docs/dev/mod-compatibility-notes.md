@@ -621,6 +621,29 @@ Known gaps. A neighbour attached with EVA construction during a recording grows 
 
 **Status:** xUnit-proven (`PlanetaryBasePartTests`, both recorders over stand-in modules). In-game cells `PlanetaryBaseParts` (6, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-29, run `2026-12-22_2150`), and PP-28 (run `2026-12-22_2154`) finds no difference on the 68 stowed parts. The flexible corridor, which loads only with KAS, was not tested.
 
+## Feline Utility Rovers - switches, lamps, rotors and the bay docking port
+Todo FELINE-ROVER-PARTS, read 2026-12-28 from the source and the decompiled 1.3.6 release, which agree. Nothing of the mod is committed here (CC-BY-NC). Pin: `harness/provision/pins.toml`.
+
+| Module (assembly `KerbetrotterTools`) | Recorded as | On the ghost |
+| --- | --- | --- |
+| `ModuleKerbetrotterMeshToggle` (covers, plaques) | `transformsVisible`: ModulePoseSet 0 or 1 | the listed objects shown or hidden together |
+| `ModuleKerbetrotterMeshSwitch` (bay mounts, canister and leg bases), `ModuleKerbetrotterMultiLight` (the lamp looks of bumper, front, rear tank, drill and airlock) | `numModel`: ModulePoseSet with the number | only the chosen one of the listed objects |
+| `ModuleKerbetrotterResourceSwitch` with `ModuleKerbetrotterTextureShift` (tank and freight labels) | `selectedSetupID`: ModulePoseSet with a number made of its text (`ModPoseRow.TextCode`) | the label's texture at the config's offset for these contents |
+| `ModuleKerbetrotterDockingAdjustment` (the bay docking port's height) | `dockPosition`: ModulePoseSet with the height | the `animationName` clip at that height, at the module's rate; at `defaultposition` until the port is first taken out, and again after it was folded and taken out once more, until a new height is set (the module forgets the old one) |
+| `ModuleKerbetrotterEngineAnimation` (hover rotors, boat propeller) | nothing beside the engine | turns at the engine's recorded power, with the module's run-up time |
+| `ModuleKerbetrotterLight` (headlights, bay lamps; a `ModuleColorChanger`) | `animState`: LightOn / LightOff with the lamp's number (`ModPartLamps`) | its own surfaces glow, and the lights under `lightTransforms` shine at the model's strength |
+| `ModuleColorChanger` on `Lynx.RearAirlock` (windows and tail lamps) | the same, for this part alone | the same; its lights are those of the chosen lamp look |
+| `ModuleKerbetrotterMeshHide`, `ModuleKerbetrotterEditorMesh` | nothing | the objects are left out (`GhostMeshSwitches`) |
+
+- All the switches can be changed in flight by an engineer on EVA beside the part. Such a change counts as something the player did, by the existing rule for every change to a part's shape (`SwitchSegmentNoOpClassifier`).
+- The rotor module's `speedCurve` and `rotationAxis` are private fields. Unity does not copy them from the part's prefab to the part in flight, so the real rotor goes straight with the throttle, about its own Z. An in-game cell checks that on a real engine.
+- Known gaps: a rotor that idles at zero power stands still, because the recorder takes an engine without thrust for a stopped one; the hover engines do not tilt with the steering; the hitch and the bellowed joint stay straight (todo FELINE-ROVER-HITCH).
+- Lamps: a part's first colour changer stays the lamp 0 of every older recording; each further one has a number of its own, so the headlights no longer light the cabin. The lamp looks (`ModuleKerbetrotterMultiLight`) take their brightness from the part's first colour changer in the Light action group. The real lamps take 1.25 s to light up; on a replay they switch at once, as all cabin lights do. Older recordings have no events of a numbered lamp, so it stays as it was at the start.
+- The ramp bay's two lamps share no surface: in the game the bay lamp lights `Lamp` alone and the tail lamps all the rest (log lines `FelineRoverParts lamp`, PP-125 `2026-12-28_2301`).
+- No outside look, or the look of stock modules: the intake, converter and harvester switches, the engine control and the nuclear storage.
+
+**Status:** xUnit-proven (`FelineRoverTests`, both recorders over stand-in modules). In-game cells `FelineRoverParts` (6, FLIGHT) pass, with every lamp's glow and light equal to the real one (PP-125 `2026-12-28_2355`). PP-124 (`2026-12-28_2258`) finds the same picture on 60 of 63 parts; the other three are the hover engine's round motor housing, half a turn round, and two wheels that hang lower in free fall. PP-125 finds 29 of 33 states alike; the other four are that housing three times and a skid that hangs lower.
+
 ## Spaceplane and rocket part packs (Bluedog, Tantares, SpaceY, Tundra, Mk2 / Mk3 Expansion, Mark IV, OPT, Airplane Plus) with Firespitter and Interstellar Fuel Switch
 Todo PART-PACK-SUPPORT, read 2026-12-23 from the packs' configs and the decompiled DLLs. Most parts use stock modules and B9PartSwitch and replay as those do; Mk2 and Mk3 Expansion have nothing else that shows. Nothing of the packs is committed here. Versions and archives: `harness/provision/pins.toml`.
 
@@ -671,6 +694,19 @@ Rules these packs showed, true for any part (PP-32):
 Known gaps. Bluedog's three scan platforms that turn to the planet beside their science clip (`bluedog_Mariner69_ScanPlatform`, both `bluedog_Mariner3_TV_Camera`) stand still: the tracker is a stock `ModuleDeployablePart` with a stand-in clip, and only the science module's clip is recorded for the part. On a part with several stock deployables each one with a clip of its own is recorded by its module index (the second wing of `bluedog_Skylab_powerModuleSolar_double`, the antenna of the two OV1 probe cores, the second axis of the two Voyager scan platforms), but only the first one's break is; recordings made before 2026-12-24 hold the first one only (todo SECOND-DEPLOYABLE-NOT-RECORDED). The lamps of OPT's reactors light with the reactor but do not pulse while it runs (`activeAnimationName`). A part has one shroud state, so of the two heat shields of `bluedog_Pioneer_Probe` only the first leaves. On a part whose stock panel does have a clip only the panel is recorded (`bluedog_LTV`: not its drill, doors and lamps). A recording of the two Mariner 3 cameras made before this support shows the aperture open. A repaint, a mesh change or a tank that fills during a recording is not followed: the snapshot's look stays. A windmilling propeller, one driven by thrust (`thrustRPM`) and the drag of a bladed rotor on its run-down are not modelled. A part with an adjustable fairing and scuppers (`VanguardFairing_SAF`) records the fairing only. Bluedog's data-removal clip, `ModuleBdbAccelAnimation` (2 parts) and Firespitter parts that only follow the player's steering (the ailerons of its own wings, `FSrotorTrim`, `FSpartTurner`, `FSrudder`, `FSmultiAxisEngine`, `FSmimickRotation`, blade pitch and the steering of a tilted engine) are not followed. Of the parts moved by code: a wing recorded at another frame rate than 60 moves its flap in another time than its replay does; a wing damaged until it jams still moves on the replay; and an air brake or engine sent to a new angle on a ship the player does not fly moves on the replay at once, while the real one waits until the ship is flown.
 
 **Status:** xUnit-proven (`PartPackModuleTests`, both recorders over stand-in modules). In-game cells `PartPacks` (8, FLIGHT, each over every loaded part that carries its modules) and lanes PP-30 to PP-35 on the installs `modded-planes`, `modded-rockets` and `modded-bluedog`, all green 2026-12-23. The parts moved by code: `FirespitterPoseTests`, in-game cells `ModPartPoses` (3) and lanes PP-70 (motion) and PP-71 (end poses), green 2026-12-25 with every picture read matching. No whole flight with these packs is recorded yet.
+
+### Kerbal Aircraft Expansion
+Todo KERBAL-AIRCRAFT-EXPANSION. Version 2.8.1.2 (net-lisias-ksp/KAX), read 2026-12-28 from the tagged source, the release's files and the decompiled `KAX.dll`. 16 parts: nine propeller engines, a jump jet, a helicopter's main and tail rotor, four fuselage pieces. Nothing of its own had to be added.
+- Its plugin has no part module: a filter in the editor's parts list and a start-up check that Firespitter is there. The release's configs, models and sounds are the ones of the source.
+- `FSplanePropellerSpinner` beside a stock engine: the table above. Every propeller, blade and disc its configs name is on the model, so every disc shows, also with two spinners on one part or on one transform (the Kuey and the tail rotor).
+- `FStextureSwitch2` (the five paints of both radial engines): the table above.
+- `FSswitchEngineThrustTransform` (reverse thrust) turns the thrust only. The smoke hangs on another transform, so nothing of it can be seen.
+- `FSengineSounds`: sounds only, see ENGINE-SOUND-BY-PROPELLANT in the todo. `FSengineMenuCleaner`: menus only.
+- The jump jet's glow and the intakes are stock modules. The mod has no tail hook.
+- The jump jet cannot run in KSP 1.12.5, in any install: its config hangs a light on the `power` effect, and stock's `ModuleEngines.SetupFXGroups` throws on that (it clears the flameout lights, then counts through them with the power ones). Nothing to replay, so nothing for Parsek to do.
+- Smoke: `PREFAB_PARTICLE` on `fxTransform`, which three of the four vintage models have twice. Stock uses the first (`Part.FindModelTransform`); the replay put an emitter on both until 2026-12-28 (`EngineFxBuilder.KeepStockMounts`). Neither side gives a particle at these settings, so it was never seen here.
+
+**Status:** lane PP-127, 2026-12-28 (`2026-12-28_1938`): all 40 cases match. The 16 parts stand as the real ones do, and the propellers, rotors, blur discs and smoke emitters work as theirs do.
 
 ## B9 Aerospace, SXT Continued and Ven's Stock Revamp (with SmokeScreen and B9 Animation Modules)
 Todo B9-SXT-VEN-PARTS, read 2026-12-24 from the packs' configs and the decompiled DLLs. Most parts use stock modules, B9PartSwitch and Firespitter modules and replay as those do (the section above). Nothing of the packs is committed here. Versions and archives: `harness/provision/pins.toml`.
@@ -1226,6 +1262,36 @@ Todo EASY-VESSEL-SWITCH-SKIPS-GATES, Easy Vessel Switch 2.3 (ihsoft, public doma
 **Log** (tag `EasyVesselSwitch`): `Easy Vessel Switch found: version=`, `Easy Vessel Switch click targetPid= route= preSwitch= watchEnded=`, `Easy Vessel Switch camera focus skipped`.
 
 **Status:** xUnit-proven (`EasyVesselSwitchPatchTests`), in-game cells `EasyVesselSwitch` (2, FLIGHT, isolated, skip without the mod); lane EVS-1 on `modded-parts`, flown green 2026-12-28 (`2026-12-28_1758`).
+
+## Haystack Continued - a ship list with its own Go and Terminate
+Todo HAYSTACK-LIST-SKIPS-THE-RULES, Haystack Continued 0.5.7.7 (linuxgurugamer, MIT), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code.
+
+**What was read.** The mod has no Harmony patches. Its window, in flight, at the Space Center and in the Tracking Station, lists a copy of `FlightGlobals.Vessels`. In the Tracking Station its Go calls stock's `SpaceTracking.FlyVessel`, which has Parsek's rules. Its save node holds only the ships the player hid from the list.
+
+**What Parsek does** (`HaystackPatches.cs`), each part with the rule of the stock control it stands for:
+- **List** (`HaystackList`): leaves out a replay the Tracking Station's own list leaves out (`GhostListHiddenTrackingListPatch.IsListHiddenGhost`) and the far-watch camera, from the rows and from the counts beside the type filters. The game's vessel list is not touched.
+- **Go in flight** (`HaystackGo`): the path of Kerbal Engineer's button (`KerbalEngineerSwitch.DecideLive`): refused for another ship in a Re-Fly and in a Mission Rewatch, a replay opens the watch, else the merge / discard step and the switch intent. In a Re-Fly the button is grey for such a ship.
+- **Go at the Space Center**: the path of the alarm dialog's Jump (`AlarmJumpSwitchPatch.DecideLive`): refused in a Re-Fly and for a ship a later flight needs, else the intent is armed and the flight takes the ship over with a segment.
+- **Terminate** (`HaystackTerminate`): the button is not shown, and a confirm does nothing, for a replay, in a Mission Rewatch, for the player's own ship during a far watch, for another ship in a Re-Fly and for a ship a later flight needs (`ClaimedVesselDisposalGate`).
+
+**A terminate in flight.** Stock has none. The mod repeats the steps of `SpaceTracking.OnVesselDeleteConfirm`: `onVesselTerminated`, the crew's respawn timers, `DestroyImmediate`. A ship of a committed recording gets the `VesselTerminated` row and its recording stays as it is, as from the Tracking Station, also when the running flight continues that mission. A ship the running flight records in the background has its recording closed at that moment (`ParsekFlight.EndTerminatedVessel`, `BackgroundRecorder.EndTerminatedMember`) with the ending of a terminate before a merge: Destroyed, no snapshot, so it is not put back. A ship nobody records leaves no row, as in the Tracking Station. The mod shows no Terminate for the ship being flown.
+
+**When the mod changes.** Every member is found by name and type once; if one is gone: one warning, and what it served works as before.
+
+**Log** (tag `Haystack`): `Haystack found: version= rule=`, `Haystack Go targetPid= route= modSwitches= intentArmed=`, `Haystack Go scene= targetPid= decision=`, `Haystack Terminate confirmed targetPid= scene= refusal= runs=`, `Haystack list: rows= keptOut=`.
+
+**Status:** xUnit-proven (`HaystackPatchesTests`, `TerminatedInFlightTests`), in-game cells `HaystackSpaceCenter` (1) and `Haystack` (3), which skip without the mod; lane PP-132 on `modded-parts`, green 2026-12-28 (2026-12-28_2315).
+
+## Tracking Station Evolved - its own list in the Tracking Station
+Tracking Station Evolved 1.0.9.2 (linuxgurugamer, after DMagic's Better Tracking, MIT), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code. No code in Parsek names it.
+
+**Why nothing had to be built.** The mod hides stock's list and builds its own from stock's rows, two frames after `SpaceTracking.buildVesselsList`, and its clicks go through stock's row and stock's buttons. So a replay's row, its absence between two runs of a loop, its popup, and the holds on Fly, Recover and Terminate arrive in the mod's list by themselves.
+
+**The two frames of a rebuild (the mod's own, with or without Parsek).** Stock destroys its old rows at once and the mod makes its new ones two frames later. In between the mod's rows are blank and a click on one does nothing, with no error. Parsek has the list rebuilt only when a replay enters or leaves it: measured, once in a loop run of 20 s, with one blank frame in 1239. Leaving the Tracking Station inside those two frames logs one `NullReferenceException` from the mod's `WidgetListReset`, whose list is gone; the scene is closing and the next visit makes a new list, so nothing follows from it.
+
+**Known gap.** The mod's eye button does not hide a replay's orbit line, which Parsek sets every frame (todo TRACKING-STATION-EVOLVED-EYE-ON-REPLAYS). The map filter does hide it.
+
+**Status:** read, with one in-game cell (`TrackingStationEvolved`, skips without the mod); lane PP-133 on `modded-parts`, green 2026-12-28 (2026-12-28_2318).
 
 ## Flight and cockpit mods read on 2026-12-28
 Read from their public source after the owner's question; none of them was flown with Parsek except where a lane is named. Nothing of them is copied.
