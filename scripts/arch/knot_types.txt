@@ -350,6 +350,7 @@ PreLedgerProgressSeed                   core
 PreRewindCarveOutFilter                 core
 PreconditionCache                       core
 PredictedTakeoverLeaf                   cut 2
+PredictedWaysOut                        cut 1
 ProducerSliceBook                       core
 ProductionAnchorWorldFrameResolver      core
 ProfileLabels                           core

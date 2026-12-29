@@ -27,14 +27,14 @@ namespace Parsek.Tests.LoopRules
             LoopFlight.ResetProduct();
         }
 
-        private LoopFlight Tour(string name, Action<LoopFlight> change = null)
+        private LoopFlight Tour(string name, Action<LoopFlight> change = null, bool tour = true)
         {
             ForgedFlights.Make(world, name).PutInStore();
             LoopFlight flight = LoopFlight.FromStore(world, name);
             change?.Invoke(flight);
             flight = flight.Loop();
             Assert.Null(flight.Refusal);
-            Assert.True(flight.Unit.DrawsEachLaunch, "not a tour");
+            Assert.True(flight.Unit.DrawsEachLaunch == tour, tour ? "not a tour" : "a tour");
             return flight;
         }
 
@@ -251,6 +251,17 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-past-eve-burn-moho", "Moho", false)]
         [InlineData(Moho, "Moho", true)] // the recorded one meets Jool on the way, the launches do not
         public void APredictedWayOutOfTheLastPlanet_GoesOnRoundTheSun(string name, string planetName, bool thenMeets)
+            => FliesOnRoundTheSun(name, planetName, thenMeets, true);
+
+        // The same on a flight to one planet, whose launches are aimed window by window and are no tour.
+        [Theory]
+        [InlineData("kerbin-duna-orbit", "Duna", false)]
+        [InlineData("kerbin-eve-orbit", "Eve", false)]
+        [InlineData("kerbin-eve-orbit", "Eve", true)]
+        public void APredictedWayOutOfTheLastPlanet_OfADirectFlight_GoesOnRoundTheSun(string name, string planetName, bool thenMeets)
+            => FliesOnRoundTheSun(name, planetName, thenMeets, false);
+
+        private void FliesOnRoundTheSun(string name, string planetName, bool thenMeets, bool tour)
         {
             const double Goes = RetouchedFlights.GoesOnSeconds;
             var bodies = (ITourBodies)world.Bodies;
@@ -262,7 +273,7 @@ namespace Parsek.Tests.LoopRules
                 Recording ship = RetouchedFlights.LeaveTheLastPlanet(f.Committed, bodies, planetName, out edge);
                 left = ship.RecordingId;
                 if (thenMeets) RetouchedFlights.MeetAnotherPlanet(ship, bodies.Find("Jool"));
-            });
+            }, tour);
             int member = flight.Committed.FindIndex(r => r.RecordingId == left);
             var probe = new ReplayProbe(flight) { FollowsPredictedEndings = true };
             foreach (LaunchTable.Launch launch in LaunchTable.First(flight.Unit, 2))
