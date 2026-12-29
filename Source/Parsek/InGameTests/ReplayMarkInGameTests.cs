@@ -204,7 +204,7 @@ namespace Parsek.InGameTests
             PartModule module = null;
             foreach (PartModule m in real.Modules)
                 if (m.moduleName == ModuleNameOf(kind)) module = m;
-            object rig = module != null ? ProceduralPartCopy.Get(module, "rig") : null;
+            object rig = module != null ? ModMembers.Get(module, "rig") : null;
             LosketMark drawing = marks.DrawingOf(real.persistentId, kind);
             if (rig == null && drawing == null) return 0;
             if (rig == null || drawing == null)

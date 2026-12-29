@@ -448,7 +448,7 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        self.assertEqual({"modded-procedural.toml"}, holders)
+        self.assertEqual({"modded-procedural.toml", "modded-paint.toml"}, holders)
 
     def test_the_nertea_engine_and_tank_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.
@@ -599,8 +599,8 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        # modded-raidernick holds one of them, Textures Unlimited.
-        self.assertEqual({"modded-usi.toml", "modded-raidernick.toml"}, holders)
+        # modded-raidernick and modded-paint hold one of them, Textures Unlimited.
+        self.assertEqual({"modded-usi.toml", "modded-raidernick.toml", "modded-paint.toml"}, holders)
 
     def test_the_jadeofmaar_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-28, each hashing to CKAN's recorded digest.

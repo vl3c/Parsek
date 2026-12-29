@@ -131,12 +131,16 @@ SKIN_VARIANT = "variant"
 SKIN_B9 = "b9"
 SKIN_SCALED = "scaled"
 SKIN_SHAPED = "shaped"
-_SKIN_KIND_ORDER = {SKIN_BASE: 0, SKIN_VARIANT: 1, SKIN_B9: 2, SKIN_SCALED: 3, SKIN_SHAPED: 4}
+SKIN_PAINTED = "painted"
+_SKIN_KIND_ORDER = {SKIN_BASE: 0, SKIN_VARIANT: 1, SKIN_B9: 2, SKIN_SCALED: 3, SKIN_SHAPED: 4,
+                    SKIN_PAINTED: 5}
 # GhostPartScaleFields.ModuleName (the resize module of a skins=scaled case).
 PART_SCALE_MODULE = "TweakScale"
 # PartParityShapeRules.ModuleOf (the modules of a skins=shaped case).
 PART_SHAPE_MODULES = ("ProceduralPart", "ProceduralFairingBase", "ProceduralFairingSide",
                       "WingProcedural")
+# PartParityPaintRules.Paints (the modules of a skins=painted case).
+PART_PAINT_MODULES = ("KSPTextureSwitch", "TUPartVariant")
 B9_MODULE = "ModuleB9PartSwitch"
 TRIGGER_MAX_PHRASES = 2
 
@@ -1422,6 +1426,8 @@ def skin_kind(row: Dict, is_first: bool) -> str:
         return SKIN_SCALED
     if proof.get("module") in PART_SHAPE_MODULES and _blank(proof.get("requested")) is not None:
         return SKIN_SHAPED
+    if proof.get("module") in PART_PAINT_MODULES and _blank(proof.get("requested")) is not None:
+        return SKIN_PAINTED
     if is_first:
         return SKIN_BASE
     if proof.get("module") == B9_MODULE and _blank(proof.get("requested")) is not None:

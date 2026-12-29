@@ -2348,7 +2348,7 @@ Written on 2026-12-25 and 2026-12-26 and still there: about 18 GB of flight resu
 - One rod of the folded `KA.SolarCollector` leans in a little on the ghost; cause not looked for.
 - The two end caps of the Otter's ballast tank (`MiniSub.RadialBallast`), shown together, differ in colour only (506 px from the side). Not a fault of the replay: the model draws both caps on the same surfaces (14 shared planes, read from `RadialBallast.mu`), so the graphics card picks one or the other. All five pieces stand in the same place with the same material.
 - Karbonite's generator: its lamps match since GHOST-STOWED-LAMP-LENS-LIT (run 2026-12-28_1513); its vents stayed dim while it runs, because the running clip had a copy of their material of its own. Fixed with STERLING-AND-SMALL-PACKS, seen in PP-67 (run 2026-12-28_2113).
-- Left out by choice: spring bounce, dust, the repulsors' effects, the power unit's smoke, Textures Unlimited recolours, a slider moved in flight, and more than 24 separate thrusters on one part (`MiniSub.Pod`).
+- Left out by choice: spring bounce, dust, the repulsors' effects, the power unit's smoke, Textures Unlimited recolours (drawn since 2026-12-28, TEXTURES-UNLIMITED-SUPPORT), a slider moved in flight, and more than 24 separate thrusters on one part (`MiniSub.Pod`).
 
 Full history: `done/todo-and-known-bugs-v14.md`.
 
@@ -2888,25 +2888,47 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 to 12 built or checked by 2026-12-25; OPEN: Textures Unlimited (TEXTURES-UNLIMITED-SUPPORT) and the mods picked 2026-12-28; more mods only on the owner's word; mods, ghosts, low]
+## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 to 12 built or checked by 2026-12-25; OPEN: the mods picked 2026-12-28; more mods only on the owner's word; mods, ghosts, low]
 
 - The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 - Rule for all three mod lists (owner, 2026-12-28): only mods whose source is public (plan section 1).
 - What is not supported, and why, is the README's table "Not supported yet" (owner, 2026-12-28); the PR that supports a mod takes it out. Picked that day and not built yet: plan section 8, "Picked on 2026-12-28 from the whole CKAN list".
 - In work since 2026-12-28 (plan section 9): the mods of STERLING-AND-SMALL-PACKS (done), RealPlume (REALPLUME-SUPPORT, flown) and the five packs of HEAT-CONTROL-AND-FOUR-PACKS (done). Strategia and Contract Configurator are done (their own entries).
-- Left of the list: Textures Unlimited (rank 11, now TEXTURES-UNLIMITED-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5 followed on 2026-12-25 (NERTEA-PARTS-2, archived).
+- Textures Unlimited (rank 11) is done (TEXTURES-UNLIMITED-SUPPORT; two small faults open, their own entries). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5 followed on 2026-12-25 (NERTEA-PARTS-2, archived).
 - Gap in what the sweeps measure: `PartParityStateRules` plans stock deploying modules and their subclasses only, so the mods' own modules (`ModuleDeployableHabitat`, `ModuleDeployableCentrifuge`, `ModuleAdjustableLeg`, `ModuleCurvedSolarPanel`, `ModuleMultiJettison`, `WBIPropSpinner`, `ModuleDeployableEngine`, `ModuleMultiStateEngine`, `ModuleAdvancedColorChanger`) get no state case and no exclusion line; the `ModPartModules` cells of PP-23 cover those the ghost replays.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## TEXTURES-UNLIMITED-SUPPORT: replays show the skins and paint of Textures Unlimited [owner go 2026-12-28 "Yes, plus paint changed in flight", after the current bug fixes; NOT STARTED; mods, ghosts, recorder, medium]
+## ~~TEXTURES-UNLIMITED-SUPPORT~~: replays show the skins and paint of Textures Unlimited [DONE 2026-12-29; owner go 2026-12-28 "Yes, plus paint changed in flight", steps 1 (skins and paint), 2 (parts built on the spot, fairing panels) and 3 (paint changed in flight) built 2026-12-28, PP-142, PP-143, PP-157 and PP-158 green 2026-12-29; two small faults left, the next two entries; mods, ghosts, recorder, medium]
 
-- Today a replay shows the default look of a part whose texture set or colours the player picked. Only replays: real ships keep their paint. Read from the source, not flown.
+- Before step 1 a replay showed the default look of a part whose texture set or colours the player picked. Only replays: real ships kept their paint.
 - Three steps, with the traps found while reading, in `docs/dev/plans/part-mod-support-priority.md` section 10: skins and paint from the saved part; fairing panels, B9 Procedural Wings and Procedural Parts; paint changed in flight (Lazy Painter), as one recorded event per repaint.
-- Step 1 keeps its shared materials in one store with a replaceable reader, so that the paint of Technicolor (TECHNICOLOR-PAINT-ON-REPLAYS, needs the owner's go) can use the same store: section 10, "One store, a reader per mod".
-- The PR that builds step 1 also moves the mod off the "Later, no date" line of `docs/roadmap.md`.
+- **Step 1, built.** The mod's own code paints the saved set and colours on a throwaway copy, once per look; every ghost with that look shares the materials (`GhostPaintStore`, `TexturesUnlimitedPaint`). The store takes other mods' paint too, Technicolor's next (TECHNICOLOR-PAINT-ON-REPLAYS). How, and the gaps: `mod-compatibility-notes.md`, "Textures Unlimited".
+- Kerbal Foundries' wheels carry the same modules, so their skins show too. Its picture sweep PP-66 was flown before; fly it again with step 2.
+- **Step 2, built.** Procedural Parts, B9 Procedural Wings, decouplers with a Decoupler Shroud and Kerbal Foundries' mirrored wheels load their paint on the hidden copy their replay is made from; stock fairing panels get a painted material where the mod paints the real ones. Lane PP-157. First flight 2026-12-29 (run `2026-12-29_1547`): all 132 cases right, the stock fairings' painted panels among them.
+- First flight of PP-142 (run `2026-12-29_1446`, INVALID, 362 of 395 painted cases right): the bases and sides of Procedural Fairings were painted on the real part and plain on the replay, because their set follows the stock variant and the hidden copy loaded only the texture switches. Fixed. 17 cases failed only on the test's own reading: they carry the skin of a decoupler shroud that is not there, so no mesh is painted (pictures equal). The second flight (`2026-12-29_1540`) had no failed case: 388 of 395 right and 7 wheels and gears warned for their pose. Both flights and PP-157's first were INVALID for the wrong-skin self-check alone: it compares two stock variants of a tank, and the mod paints one skin over all of them. On such an install its ghost now wears the test's loud paint beside the tank as built. PASS 2026-12-29: PP-142 `2026-12-29_1616`, PP-157 `2026-12-29_1622`. `RCSblock.01.small` differs in the inside of its nozzles, where the paint shows two surfaces in the same place fighting for the pixel, on the real part too; left as it is.
+- Left out of step 2: the canopies of parachutes, which are copied from the part's own model and keep the default look. No pack read paints one so far as known; look again if a player reports it.
+- **Step 3, built.** Paint changed in flight: part event 56 (`PartRepainted`), one for each finished repaint, holding which mod's paint it is and the values that mod saves. Recorder design 4.17. Tests `PartRepaintTests`; lane PP-158 (a launch painted on the pad while recorded, its rewatch, and repainted ghosts against ghosts built in the paint). PASS 2026-12-29 (run `2026-12-29_1551`): the replay changes colour like the real ship. The run before it (`2026-12-29_1520`) failed only on the lane's own wrong pattern, which wanted paint on a capsule whose variant (Dark) ReStock Recolour does not paint, on the real ship either. Technicolor paints in the editor only, so it needs no event.
+- Left out of step 3: a stock variant changed in flight that shows other meshes (only the materials follow), and a shroud drawn on another part's ghost. No painter read does the first.
+- PP-143, painted parts at work (run `2026-12-29_1629`, PASS): 277 of 280 judged cases alike. The three fails are the next two entries. Not compared: the opened petals of Procedural Fairings' two sides. Their hinge is off on a part as it comes and the mod then sets the opening limit to 0 in flight, so the test had nothing to open.
+
+---
+
+## PAINTED-ENGINE-CORE-GLOW-SLOW: the core inside the painted Ant and Spider nozzles heats up on the replay, on the ship it glows at once [FILED 2026-12-29 from PP-143, OPEN, fix written, needs a flight; mods, ghosts, low]
+
+- Seen: ReStock Recolour's paint on `microengine.v2` and `radialenginemini.v2`, full throttle, looking into the nozzle. The core glows fully at once on the ship; on the replay it follows the 40 s heat ramp of the nozzle. No other engine of the pack.
+- Why: ReStock's heat glow leaves the mesh `EngineCore` out, its throttle glow includes it. The paint puts a shader with a heat colour on that mesh, and the throttle glow writes the whole shared property block, heat colour included, so the core shows the heat the block holds at that moment. KSPCommunityFixes stops the throttle glow's own writes after its ramp, so the block already holds full heat at the last one. The replay gives the core the ramp.
+- Fix: a glow carried by another glow's writes shows what the block holds at those writes. Then fly PP-143 and pin its read list again.
+
+---
+
+## PAINTED-BOAR-SHROUD-DARKER: the ring under a painted Boar is a little darker on the replay than on the ship [FILED 2026-12-29 from PP-143, OPEN; mods, ghosts, low]
+
+- Seen: `restock-engine-boar` with a part below it, in ReStock Recolour's paint (20 to 25 of 255 darker on the ring). Without a part below it there is no difference to see.
+- Why: a slip in the pack. The set for the plain look of that ring is named `Restock_Boar0_Default` a second time and `Restock_Boar1_Default` does not exist, so the mod stops with an error on it. On the ship the stock variant switch then puts the model's own materials back; the replay keeps the material the painted prefab came with (`KSP/Emissive/Bumped Specular` instead of `KSP/Bumped Specular`).
+- Fix: after the paint, give the meshes the paint did not touch the materials of the chosen stock variant, as `ModulePartVariants` does. Then fly PP-143 and pin its read list again.
 
 ---
 

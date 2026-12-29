@@ -1696,6 +1696,10 @@ namespace Parsek
         /// <summary>The model was drawn at the width and height a player gave a test weight
         /// (<see cref="GhostTestWeightSize"/>).</summary>
         public bool testWeightSize;
+
+        /// <summary>The paint the ghost carries (<see cref="IGhostPaintReader.LookKey"/>); null for a part no
+        /// paint mod handles, or when the paint could not be made.</summary>
+        public string paint;
     }
 
     /// <summary>One <c>ModuleB9PartSwitch</c> module's subtype as the ghost builder resolved it
