@@ -99,13 +99,10 @@ namespace Parsek
             return set;
         }
 
-        /// <summary>The orbit turn's piece inputs: the line's pieces and whether they were accepted,
-        /// only while the switch is on for a re-fly line (null otherwise).
-        /// Pure.</summary>
-        internal static List<Recording> OrbitTurnLinePieces(
-            LaterPieceSet set, IReadOnlyList<Recording> committed, out bool accepted)
+        /// <summary>The pieces of the ship's own line that turn with an arrival that stays in orbit
+        /// (<see cref="OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceSet)"/>), null for none. Pure.</summary>
+        internal static List<Recording> OrbitTurnLinePieces(LaterPieceSet set, IReadOnlyList<Recording> committed)
         {
-            accepted = set != null && set.Accepted;
             if (set == null || set.Use != LaterPieceUse.ParkedRefly
                 || !OrbitArrivalTurn.IsPieceSwitchOn(set))
                 return null;
@@ -178,21 +175,6 @@ namespace Parsek
             return set;
         }
 
-        /// <summary>True when the switch is off, the set is a parked-ship re-fly line that was
-        /// accepted, and the orbit turn declined only because of its pieces (the same decision with
-        /// the pieces exempted is eligible). Pure.</summary>
-        internal static bool WouldOrbitTurnTakePieces(
-            OrbitArrivalTurn.EligibilityInputs inputs, string decline, LaterPieceSet set, IReadOnlyList<Recording> committed)
-        {
-            if (decline != OrbitArrivalTurn.ReasonMemberAtTarget || set == null
-                || set.Use != LaterPieceUse.ParkedRefly || !set.Accepted
-                || OrbitArrivalTurn.IsPieceSwitchOn(set))
-                return false;
-            inputs.LinePieces = OrbitArrivalTurn.PieceRecordings(set, committed, set.AcceptedIndices);
-            inputs.LinePiecesAccepted = true;
-            return OrbitArrivalTurn.DecideEligibility(inputs) == null;
-        }
-
         /// <summary>True when the switch is off, the set is an accepted landing line with turned
         /// pieces, and the landing turn declined only because of them (the same decision with the
         /// turned pieces exempted is eligible). Pure.</summary>
@@ -244,8 +226,9 @@ namespace Parsek
                 if (piece == null)
                     continue;
                 ulong h = ReaimWindowDigest.Compute(piece.OrbitSegments, plan, schedule);
-                for (int c = 0; plan.ClockCuts != null && c < plan.ClockCuts.Count; c++)
-                    h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, plan.ClockCuts[c].StartUT), plan.ClockCuts[c].LengthSeconds);
+                IReadOnlyList<KeptFirstLeg.LeftOutTurns> cuts = plan.ClockCutsOf(set.TurnedIds[k]);
+                for (int c = 0; cuts != null && c < cuts.Count; c++)
+                    h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, cuts[c].StartUT), cuts[c].LengthSeconds);
                 digests[k] = OrbitArrivalTurn.MixPieceShape(h, piece);
             }
             return set.WithSwitch(true, digests);

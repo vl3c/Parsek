@@ -27,6 +27,7 @@ namespace Parsek.Tests
             ParsekLog.SuppressLogging = true;
             RecordingStore.SuppressLogging = false;
             RecordingStore.ResetForTesting();
+            KerbalsModule.LiveClockUTProviderForTesting = null;
         }
 
         /// <summary>
@@ -135,7 +136,10 @@ namespace Parsek.Tests
             // stand-in into the slot chain to test IsManaged chain lookup
             var rec = MakeRecording("Ship", new[] { "Jeb" },
                 TerminalState.Landed, 1000);
+            rec.ExplicitStartUT = 500;
             RecordingStore.AddRecordingWithTreeForTesting(rec);
+            // Before the launch: at home and booked, the only time a stand-in is given.
+            KerbalsModule.LiveClockUTProviderForTesting = () => 100;
 
             var kerbals = KerbalsTestHelper.RecalculateFromStore();
 

@@ -304,6 +304,52 @@ namespace Parsek
                 : Fmt(LogisticsHoldClauses.NamedSourceOutOfResource, name, shortToken);
         }
 
+        /// <summary>
+        /// A moved station's or base's clause with how far off it is
+        /// (<see cref="StationLoopReading.HowFarOff"/>) in brackets before the clause's " - "
+        /// guidance (owner, 2026-12-29); unchanged when that is not known.
+        /// </summary>
+        internal static string WithHowFarOff(string clause, string howFarOff)
+        {
+            if (string.IsNullOrEmpty(clause) || string.IsNullOrEmpty(howFarOff))
+                return clause;
+            string bracket = Fmt(LogisticsHoldClauses.HowFarOff, howFarOff);
+            int guidance = clause.IndexOf(" - ", System.StringComparison.Ordinal);
+            return guidance < 0 ? clause + bracket : clause.Insert(guidance, bracket);
+        }
+
+        /// <summary>
+        /// The clause of a hold <see cref="RouteDispatchEvaluator.TryGetShortResource"/> reads,
+        /// when a closed tank is the reason
+        /// (<see cref="RouteOrchestrator.TryFindClosedTankLive"/>): the tank's part title and how
+        /// many more there are (owner, 2026-12-29). Null for any other hold.
+        /// </summary>
+        internal static string DescribeClosedTank(
+            RouteDispatchEvaluator.EligibilityFailureKind kind, string detail,
+            RouteClosedTank closedTank, bool compact)
+        {
+            if (!RouteDispatchEvaluator.TryGetShortResource(
+                    kind, detail, out bool delivery, out uint sourcePid, out string resource))
+                return null;
+            string tank = string.IsNullOrEmpty(closedTank.Title) ? string.Empty
+                : closedTank.Others > 0
+                    ? Fmt(LogisticsHoldClauses.ClosedTankNameAndOthers, closedTank.Title, closedTank.Others)
+                    : Fmt(LogisticsHoldClauses.ClosedTankName, closedTank.Title);
+            if (delivery)
+                return compact
+                    ? Fmt(LogisticsHoldClauses.CompactDestinationTankClosed, resource)
+                    : Fmt(LogisticsHoldClauses.DestinationRoomInClosedTank, resource, tank);
+            if (sourcePid == 0u)
+                return compact
+                    ? Fmt(LogisticsHoldClauses.CompactOriginTankClosed, resource)
+                    : Fmt(LogisticsHoldClauses.OriginResourceInClosedTank, resource, tank);
+            string name = detail.Substring(detail.IndexOf("source:", System.StringComparison.Ordinal)).Split(':')[2];
+            if (name.Length == 0) name = "pickup source";
+            return compact
+                ? Fmt(LogisticsHoldClauses.CompactNamedSourceTankClosed, name, resource)
+                : Fmt(LogisticsHoldClauses.NamedSourceResourceInClosedTank, name, resource, tank);
+        }
+
         // M6 escrow-hold legibility: parse
         // "source-reserved:<pid>:<name>:<resource>:<reservingRouteName>" and name
         // both the reserved source vessel and the competing route holding the
@@ -369,7 +415,12 @@ namespace Parsek
             System.Func<string, string> partTitle = null,
             System.Func<double, string> formatDate = null)
         {
-            string compact = CompactHold(kind, detail, shortfall, partTitle, formatDate);
+            return StatusCellOf(CompactHold(kind, detail, shortfall, partTitle, formatDate));
+        }
+
+        /// <summary>The Status cell around a compact clause; null for none.</summary>
+        internal static string StatusCellOf(string compact)
+        {
             if (string.IsNullOrEmpty(compact))
                 return null;
             return TruncateForCell(

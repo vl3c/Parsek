@@ -1021,7 +1021,8 @@ namespace Parsek
         {
             using (SuppressionGuard.Crew())
             {
-                return VesselSpawner.RespawnVessel(snapshot, null, preserveIdentity: true);
+                return VesselSpawner.RespawnVessel(snapshot, null, preserveIdentity: true,
+                    stayedInWorld: true);
             }
         }
 

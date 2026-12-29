@@ -39,8 +39,11 @@ tier = "operator"
 #   R2 a permanent hold is in force at ANY clock, before the death UT included
 #      (KerbalsModule.IsReservationActiveAt: `if (reservation.IsPermanent) return true`; the
 #      hold has no start bound - design: "a future death (after a rewind) holds him from now").
-#      It reads as a LOSS (IsLossHold), so no stand-in is made for him (PostWalk: a permanent
-#      hold `continue`s before any slot / chain work, ~2029-2036) and every surface reads Lost.
+#      It reads as a LOSS (IsLossHold), so every surface reads Lost.
+#   R2b (owner, 2026-12-29, game actions 9.4.1 rule 3) until the flight he dies on is over he is a
+#      kerbal who is at home and booked, so a stand-in takes his place from the rewind on, is
+#      offered in the VAB, and leaves at the death: after it the crew is one smaller. Before that
+#      ruling he got nobody and the lane forbade every stand-in. Re-flown green 2026-12-29_2023.
 #   R3 the crew dialog refuses him. StockUiCrewDialogDecoration.ShouldAllowAssignment reads
 #      KerbalsModule.ShouldFilterFromCrewDialog (IsReservedNow || retired) and logs
 #      `[CrewDialog] Blocked crew assignment of '<name>' via MoveCrewToEmptySeat - reserved by
@@ -122,7 +125,7 @@ tier = "operator"
 # (7) count {1,1}: CL-2's one recording; the check launch is unrecorded. (8) tier operator
 # until a green flight, then by measured p50 (CL-2 ~170 s plus the tail, predicted ~8 min).
 # (9) flight_efficiency.py after the first green flight.
-description = "A kerbal death in a career, then Rewind-to-Launch: CL-2's fatal pod hop auto-commits, the rewind lands before the death, the dead kerbal is refused in the VAB crew dialog and marked Lost in the Astronaut Complex before and after the death UT, the death's reputation hit is patched in once when the Space Center clock crosses it (never before, never twice, no leak adjustment), and LedgerGroundTruth closes against KSP's own save."
+description = "A kerbal death in a career, then Rewind-to-Launch: CL-2's fatal pod hop auto-commits, the rewind lands before the death, a stand-in takes the kerbal's place until his flight is over, the dead kerbal is refused in the VAB crew dialog and marked Lost in the Astronaut Complex before and after the death UT, the death's reputation hit is patched in once when the Space Center clock crosses it (never before, never twice, no leak adjustment), and LedgerGroundTruth closes against KSP's own save."
 instanceProfile = "stock-minimal"
 tags = ["KD-1", "crew-loss", "career", "ledger", "rewind", "stock-ui", "action-blocking",
         "editor", "ingame-batch", "ground-truth", "flown"]
@@ -227,6 +230,9 @@ required = [
   "(?s)MISSIONMARK label=kd1-rewound .*?Death hold: 'Jebediah Kerman' recording '[0-9a-f]{32}' is permanent \\(respawn suppressed: [^)\\r\\n]+\\)",
   "(?s)MISSIONMARK label=kd1-rewound .*?PostWalk summary: reservations=1 permanent=1 temporary=0 ",
 
+  # ================= R2b: a stand-in takes his place until the flight he dies on is over ==
+  "(?s)MISSIONMARK label=kd1-rewound (?:(?!MISSIONMARK label=kd1-pre-warp ).)*?Swapped reserved 'Jebediah Kerman' -> stand-in '([A-Za-z]+ Kerman)' in part (?:(?!MISSIONMARK label=kd1-past-death ).)*?Stand-in part over: '\\1' of slot 'Jebediah Kerman' (?:(?!MISSIONMARK label=kd1-past-death ).)*?Stand-in '\\1' displaced -> deleted \\(unused\\)",
+
   # ================= R3: the crew dialog refuses him, before the death UT =================
   "(?s)MISSIONMARK label=kd1-rewound (?:(?!MISSIONMARK label=kd1-pre-warp ).)*?\\[CrewDialog\\] Blocked crew assignment of 'Jebediah Kerman' via MoveCrewToEmptySeat - reserved by the committed timeline \\(kind=KerbalLost\\)",
   "kscaction assign-crew not applied: target=Jebediah_Kerman seatedBefore=False seatedAfter=False fundsBefore=(\\S+) fundsAfter=\\1 fundsDelta=0 scienceBefore=(\\S+) scienceAfter=\\2 scienceDelta=0 emptySeat=True rosterBefore=Available rosterAfter=Available",
@@ -257,8 +263,10 @@ forbidden = [
   # Jeb is never seated, by any path, and the refusal is the committed-timeline one.
   "kscaction action=assign-crew [^\\r\\n]*applied=true",
   "kscaction refused action=assign-crew reason=(?!blocked-committed )",
-  # A permanent death is not replaced (stock leaves a dead kerbal unreplaced).
-  "Stand-in generated: '[^']+' \\([A-Za-z]+\\) for slot 'Jebediah Kerman'",
+  # Nobody stands in for him after his death (stock leaves a dead kerbal unreplaced): not after
+  # the commit, and not once the clock has passed it again.
+  "(?s)\\A(?:(?!Rewind-to-Launch initiated ).)*Stand-in generated: ",
+  "(?s)MISSIONMARK label=kd1-past-death .*Stand-in (?:generated|given): ",
   # Stock applies the VesselLoss hit once, in the flight; nothing re-fires it.
   "(?s)(?:Added -[0-9.]+ \\(-[0-9.]+\\) reputation: 'VesselLoss'.*?){2}",
   # The penalty row is filed by the commit only: no re-filing after it, and no KSC-door row.

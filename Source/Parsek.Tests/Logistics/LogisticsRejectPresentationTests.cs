@@ -45,6 +45,7 @@ namespace Parsek.Tests.Logistics
         [InlineData((int)RouteAnalysisStatus.MissingEndpointProof)]
         [InlineData((int)RouteAnalysisStatus.UndockedStartOrigin)]
         [InlineData((int)RouteAnalysisStatus.MidRecordingStartTrimUnsupported)]
+        [InlineData((int)RouteAnalysisStatus.LastStopOnlyLoads)]
         public void DescribeNearMiss_Sealed_DelegatesToRejectMessage(int statusOrdinal)
         {
             var status = (RouteAnalysisStatus)statusOrdinal;

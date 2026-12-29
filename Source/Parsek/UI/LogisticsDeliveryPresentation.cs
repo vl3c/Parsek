@@ -347,11 +347,12 @@ namespace Parsek
         /// </summary>
         internal readonly struct CapacityEntry
         {
-            internal CapacityEntry(string resource, double requested, double free)
+            internal CapacityEntry(string resource, double requested, double free, double closedFree = 0.0)
             {
                 Resource = resource;
                 Requested = requested;
                 Free = free;
+                ClosedFree = closedFree;
             }
 
             /// <summary>Full stock resource key (no abbreviation).</summary>
@@ -362,6 +363,9 @@ namespace Parsek
 
             /// <summary>Free capacity on the destination vessel for this resource.</summary>
             internal double Free { get; }
+
+            /// <summary>Room in its closed tanks, which a route leaves alone.</summary>
+            internal double ClosedFree { get; }
         }
 
         /// <summary>
@@ -370,7 +374,8 @@ namespace Parsek
         /// comma-joined, ordinal-sorted by resource key for stable ordering like
         /// <see cref="FormatRealizedDelivery"/>). Each entry renders as
         /// "&lt;free&gt; of &lt;requested&gt; &lt;resource&gt; free" with F1 +
-        /// InvariantCulture and the full stock resource key. A null / empty entry
+        /// InvariantCulture and the full stock resource key; room in closed tanks follows it
+        /// ("(400.0 more in closed tanks)") and the line then says "open tanks full". A null / empty entry
         /// list yields "(capacity unknown)" so the line is never blank when the
         /// route is DestinationFull but the destination could not be probed.
         /// </summary>
@@ -391,7 +396,8 @@ namespace Parsek
             sorted.Sort((a, b) => string.CompareOrdinal(a.Resource, b.Resource));
 
             var sb = new StringBuilder();
-            sb.Append(name).Append(" tanks full: ");
+            bool closedRoom = sorted.Exists(e => e.ClosedFree >= RouteClosedTank.MinUnits);
+            sb.Append(name).Append(closedRoom ? " open tanks full: " : " tanks full: ");
             bool first = true;
             foreach (CapacityEntry entry in sorted)
             {
@@ -403,6 +409,10 @@ namespace Parsek
                   .Append(' ')
                   .Append(string.IsNullOrEmpty(entry.Resource) ? "<unknown>" : entry.Resource)
                   .Append(" free");
+                if (entry.ClosedFree >= RouteClosedTank.MinUnits)
+                    sb.Append(" (")
+                      .Append(entry.ClosedFree.ToString("F1", CultureInfo.InvariantCulture))
+                      .Append(" more in closed tanks)");
             }
             return sb.ToString();
         }

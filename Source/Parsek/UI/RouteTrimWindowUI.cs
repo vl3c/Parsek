@@ -221,7 +221,7 @@ namespace Parsek
             currentChoice = RouteTrimService.CurrentChoice(route);
             SetSections(built);
             RouteTrimPreview now = RouteTrimService.Preview(tree, currentChoice, cadence, EndpointName,
-                RouteAnalysisLogMode.Quiet, CurrentMode());
+                RouteAnalysisLogMode.Quiet, CurrentMode(), storedWhole: currentChoice == null);
             RouteTrimService.FillRunGaps(now, CurrentUT());
             nowLine = RouteTrimPresentation.SummaryLine(RouteTrimPresentation.NowPrefix, now,
                 StructureListWindowUI.ResolvePartTitle,
@@ -355,7 +355,8 @@ namespace Parsek
             selection = RouteTrimService.SelectionToChoice(sections.Rows, ticks);
             preview = selection.Ok
                 ? RouteTrimService.Preview(tree, selection.Choice, cadence, EndpointName,
-                    RouteAnalysisLogMode.Quiet, CurrentMode())
+                    RouteAnalysisLogMode.Quiet, CurrentMode(),
+                    storedWhole: mode == RouteTrimWindowMode.Trim && currentChoice == null)
                 : null;
             RouteTrimService.FillRunGaps(preview, CurrentUT());
             resultLine = RouteTrimPresentation.ResultLine(mode, selection, preview,

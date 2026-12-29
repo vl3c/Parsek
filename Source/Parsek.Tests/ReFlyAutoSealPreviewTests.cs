@@ -874,10 +874,12 @@ namespace Parsek.Tests
             Assert.DoesNotContain("cannot be undone", body);
             Assert.DoesNotContain("auto-sealed", body);
             Assert.DoesNotContain("for the following reason", body);
-            // Non-sealable attempt: body names what each button does to the slot.
-            Assert.Contains("Commit (don't seal) keeps this Re-Fly slot open", body);
-            Assert.Contains("Merge & Seal permanently closes it", body);
-            Assert.Contains("cannot Re-Fly this line again", body);
+            // Non-sealable attempt: body names what each button does to the flight, in one word
+            // for it ("flight", owner, 2026-12-29).
+            Assert.Contains("Commit (don't seal) keeps this flight open for another Re-Fly.", body);
+            Assert.Contains("Merge & Seal closes it for good: you cannot Re-Fly this flight again.", body);
+            Assert.DoesNotContain("slot", body);
+            Assert.DoesNotContain("this line", body);
         }
 
         [Fact]
@@ -897,11 +899,10 @@ namespace Parsek.Tests
                 body);
             // Auto-seal jargon translation - tells the player what
             // "auto-sealed" actually means in gameplay terms.
-            Assert.Contains("Auto-seal makes the slot permanent", body);
-            Assert.Contains("cannot Re-Fly this line again", body);
-            Assert.Contains(
-                "cannot Re-Fly this line again.</align>",
+            Assert.EndsWith(
+                "Auto-seal closes this flight for good: you cannot Re-Fly it again.</align>",
                 body);
+            Assert.DoesNotContain("slot", body);
             Assert.DoesNotContain("This cannot be undone", body);
         }
 
@@ -925,7 +926,7 @@ namespace Parsek.Tests
                 "- transmitted science\n" +
                 "- undocked\n" +
                 "- docked with another vessel\n\n" +
-                "Auto-seal makes the slot permanent",
+                "Auto-seal closes this flight for good",
                 body);
         }
 

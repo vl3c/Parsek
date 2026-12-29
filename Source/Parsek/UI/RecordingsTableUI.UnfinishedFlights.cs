@@ -58,7 +58,7 @@ namespace Parsek
         /// Phase 5 of Rewind-to-Staging (design §5.11 / §7.25 / §7.30). Draws
         /// the virtual "Unfinished Flights" group row. Members are computed
         /// each frame from ERS filtered through
-        /// <see cref="EffectiveState.IsUnfinishedFlight"/>. The row:
+        /// <see cref="EffectiveState.IsListedUnfinishedFlight"/>. The row:
         /// <list type="bullet">
         ///   <item><description>has NO X disband button (mirrors the chain block precedent in <see cref="DrawChainBlock"/>);</description></item>
         ///   <item><description>has NO hide checkbox (design §7.30); consults <see cref="GroupHierarchyStore.CanHide"/>;</description></item>
@@ -385,7 +385,7 @@ namespace Parsek
 
         /// <summary>
         /// Fly and Seal of a safely ended ship: the same buttons, gate and dialogs as an
-        /// unfinished flight's. Pressing Fly does not open the closed slot (the invoke gate asks
+        /// unfinished flight's. Pressing Fly does not open a closed slot (the invoke gate asks
         /// for no open tip), so a Discard leaves everything as it was and a merge replaces the
         /// safe ending; the Fly dialog says so (<c>RewindInvoker.ComposeReFlyAdvisoryBody</c>).
         /// </summary>
@@ -393,7 +393,10 @@ namespace Parsek
         {
             RewindPoint rp;
             int slotListIndex;
-            if (!TryResolveSafeEndingRewindPoint(rec, out rp, out slotListIndex, out _, rewindPass))
+            // An open slot first (left in orbit, not listed), then a closed one.
+            if (ResolveUnfinishedFlightRewindRoute(rec, out rp, out slotListIndex, out _, rewindPass)
+                    != UnfinishedFlightRewindRoute.Resolved
+                && !TryResolveSafeEndingRewindPoint(rec, out rp, out slotListIndex, out _, rewindPass))
                 return false;
 
             DrawFlySealButtons(rec, ri, rp, slotListIndex, FlySafeEndingTooltip);
@@ -480,7 +483,7 @@ namespace Parsek
                 return;
             ParsekLog.Info("UnfinishedFlights",
                 $"Seal button clicked rec={rec.RecordingId ?? "<no-id>"} rp={rpKey} slot={slotId}");
-            UnfinishedFlightSealHandler.ShowConfirmation(rec);
+            UnfinishedFlightSealHandler.ShowConfirmation(rec, ParsekTimeFormat.PrintGameDate);
         }
 
         internal enum UnfinishedFlightRewindRoute

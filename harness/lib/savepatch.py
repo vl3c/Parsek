@@ -1076,6 +1076,94 @@ def apply_part_pose(text: str, entries: Sequence[Dict]) -> Tuple[str, List[str]]
 
 
 # ---------------------------------------------------------------------------
+# The dock-window root part surface: `[fixture] windowRootParts = [<pid>, ...]`.
+# ---------------------------------------------------------------------------
+
+# WHY IT EXISTS. Every dock window recorded since 1.0 names the root part of the vessel
+# it docked with twice: `endpointRootPartUId` on the window, and `rootPartUId` in its
+# ENDPOINT_AT_DOCK node, which a route's stop is copied from. The hosts recorded before 1.0 have windows without it, so their stops know a base by its
+# persistentId alone. Parsek takes a route's cargo back out of a returning ship only when
+# the stop names that ship for certain (`ChainTipRouteCargo.IsPositiveEndpointMatch`: a
+# launch id or a root part id, never a bare persistentId), so on such a host the rule
+# cannot be flown (FFL-169). For each named pid, every window that docked with it gets the
+# root part `uid` of the one FLIGHTSTATE vessel with that persistentId in both places, as
+# a recording of today writes. A key that is there already must say the same.
+WINDOW_ROOT_KEY = "windowRootParts"
+
+
+def validate_window_root_parts(fixture: Any) -> List[str]:
+    """Validate `[fixture] windowRootParts`. Pure; pre-launch."""
+    if not isinstance(fixture, dict) or WINDOW_ROOT_KEY not in fixture:
+        return []
+    pids = fixture[WINDOW_ROOT_KEY]
+    if not isinstance(pids, list) or not pids \
+            or any(isinstance(p, bool) or not isinstance(p, int) or p <= 0 for p in pids) \
+            or len(set(pids)) != len(pids):
+        return ["fixture.%s: %r must be a non-empty list of different positive integers"
+                % (WINDOW_ROOT_KEY, pids)]
+    return []
+
+
+def declared_window_root_parts(fixture: Any) -> List[int]:
+    """The declared pids, or [] when the key is absent. Called after validation."""
+    pids = fixture.get(WINDOW_ROOT_KEY) if isinstance(fixture, dict) else None
+    return list(pids) if isinstance(pids, list) else []
+
+
+def apply_window_root_parts(text: str, pids: Sequence[int]) -> Tuple[str, List[str]]:
+    """Write the root part id into the dock windows of the named vessels. Pure.
+
+    Returns (patchedText, notes). No pids returns the text UNCHANGED. Fails closed on a
+    pid matching zero or several FLIGHTSTATE vessels, a vessel without a root part uid,
+    a pid no window docked with, or a window without its endpoint or with another root. Idempotent."""
+    if not pids:
+        return text, []
+    crlf = "\r\n" in text
+    lines = text.replace("\r\n", "\n").split("\n")
+    notes: List[str] = []
+    for pid in pids:
+        vessels = [span for _, vpid, span in flightstate_vessels(lines) if vpid == str(pid)]
+        if len(vessels) != 1:
+            raise LiveStatePatchError(
+                "windowRootParts: expected exactly one FLIGHTSTATE vessel with persistentId "
+                "%d, found %d" % (pid, len(vessels)))
+        parts = child_nodes(lines, vessels[0], "PART")
+        root_index = get_value(lines, vessels[0], "root") or ""
+        root = (get_value(lines, parts[int(root_index)], "uid")
+                if root_index.isdigit() and int(root_index) < len(parts) else None)
+        if not root or root == "0":
+            raise LiveStatePatchError(
+                "windowRootParts: vessel %d has no root part uid" % pid)
+        windows = [w for w in route_windows(lines)
+                   if get_value(lines, w, "transferTargetPid") == str(pid)]
+        if not windows:
+            raise LiveStatePatchError("windowRootParts: no dock window names vessel %d" % pid)
+        # Bottom-up so an earlier insert cannot shift a later span.
+        for window in reversed(windows):
+            docks = child_nodes(lines, window, "ENDPOINT_AT_DOCK")
+            if len(docks) != 1 or get_value(lines, docks[0], "vesselPersistentId") != str(pid):
+                raise LiveStatePatchError(
+                    "windowRootParts: window %s has no ENDPOINT_AT_DOCK of vessel %d"
+                    % (get_value(lines, window, "windowId"), pid))
+            # The node stands below the window's own keys, so it goes first.
+            for node, after, key in (
+                    (docks[0], "vesselPersistentId", "rootPartUId"),
+                    (window, "transferTargetPid", "endpointRootPartUId")):
+                before = get_value(lines, node, key)
+                if before is not None and before != root:
+                    raise LiveStatePatchError(
+                        "windowRootParts: window %s names root part %s, the vessel's is %s"
+                        % (get_value(lines, window, "windowId"), before, root))
+                if before is None:
+                    at = next(i for i in range(node[0], node[1])
+                              if lines[i].strip() == "%s = %d" % (after, pid))
+                    indent = lines[at][:len(lines[at]) - len(lines[at].lstrip())]
+                    lines.insert(at + 1, "%s%s = %s" % (indent, key, root))
+        notes.append("pid=%d endpointRootPartUId=%s windows=%d" % (pid, root, len(windows)))
+    return ("\r\n" if crlf else "\n").join(lines), notes
+
+
+# ---------------------------------------------------------------------------
 # The Tracking Station intro surface: `[fixture] trackingStationIntroDone = true`.
 # ---------------------------------------------------------------------------
 

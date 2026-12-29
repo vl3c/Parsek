@@ -1,0 +1,113 @@
+schema = 1
+id = "PP-113-part-parity-technicolor"
+tier = "operator"
+# PART GHOST PARITY OF PARTS PAINTED WITH TECHNICOLOR (todo TECHNICOLOR-PAINT-ON-REPLAYS).
+# ReStockPBR 0.0.6 on Deferred, Shabby and Resurfaced / Technicolor, the modded-pbr install
+# (harness/provision/profiles/modded-pbr.toml).
+#
+# FOUR LABELS. `pp113` (`skins=painted`): every part Technicolor paints, each zone in another pair of
+# strong colours (`PartParityPaintRules.ZoneColours`), so a ghost without them, or with two zones
+# swapped, cannot pass. `pp113v`: ReStockPBR's own parts as they come and in every variant they keep.
+# `pp113f`: the stock fairings in the paint of their config, closed and open; the mod gives their panels a
+# material of its own. NOT `skins=painted`: a fairing case is a small ship of its own that a painted run
+# leaves out (`PartParitySkinRules.AtSelectedSkins`), so that label would plan no case (review of PR 4092).
+# `pp113fx`: painted engines and boosters burning and hot, where the glow takes its own material copy.
+#
+# WHAT THE LOG PROVES. A ghost in the painted case's colours that reached a mesh, and fairing panels, sides
+# and cap, in the config's. `TechnicolorPaint failed` anywhere fails the lane.
+#
+# GATES. The instrument gates gate; the part verdicts stay report-only although the pictures are read.
+# The rings under the stock fairings differ in some looks and not in others: two meshes of the mod's own
+# model lie in the same place and chance decides which one shows. Such a fail does not belong on a read
+# list (harness/partparity/README.md).
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-142's host and steps. (2) The
+# one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the measurement.
+# (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's `op=reset` would clear
+# the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator. (9)
+# flight_efficiency.py check owed.
+#
+# LIVE-PROVEN 2026-12-29_1857 (PASS, 1182 s): 1,358 cases alike, 10 warnings, 26 fails, 6 errors. Every one
+# was looked at and the paint is right on all; the reasons are in `docs/dev/mod-compatibility-notes.md`,
+# "ReStockPBR", "What PP-113 showed".
+description = "Todo TECHNICOLOR-PAINT-ON-REPLAYS: part ghost parity on modded-pbr (ReStockPBR with Technicolor): every paintable part in loud colours, ReStockPBR's parts in every variant, fairings closed and open and painted engines at work, beside their Parsek ghosts in LKO over four PartParitySweep labels; instrument gates gating, part verdicts report-only, all read."
+instanceProfile = "modded-pbr"
+tags = ["part-parity", "ghost-visual", "modded-pbr", "PP-113", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Every paintable part, painted: three time-boxed steps over one selection.
+  { cmd = "PartParitySweep", args = { label = "pp113", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp113", op = "run", skins = "painted", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp113", op = "run", skins = "painted", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp113", op = "run", skins = "painted", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # ReStockPBR's parts as they come, and every variant.
+  { cmd = "PartParitySweep", args = { label = "pp113v", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp113v", op = "run", source = "ReStockPBR,ReStockPlusPBR", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp113v", op = "run", source = "ReStockPBR,ReStockPlusPBR", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp113v", op = "run", source = "ReStockPBR,ReStockPlusPBR", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The stock fairings, closed and open.
+  { cmd = "PartParitySweep", args = { label = "pp113f", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp113f", op = "run", filter = "fairingSize*", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # Painted engines and boosters at work.
+  { cmd = "PartParitySweep", args = { label = "pp113fx", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp113fx", op = "run", filter = "liquidEngine*,LiquidEngine*,solidBooster*", fx = "all", skins = "painted", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp113fx", op = "run", filter = "liquidEngine*,LiquidEngine*,solidBooster*", fx = "all", skins = "painted", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# Report-only: some fails come and go by chance (GATES above). The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp113 op=run ok=true label=pp113 done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp113v op=run ok=true label=pp113v done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp113f op=run ok=true label=pp113f done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp113fx op=run ok=true label=pp113fx done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  # The painted case's colours on a ghost, by zone, and at least one mesh that takes them.
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\]\\s+TechnicolorPaint part='[^']+' pid=[0-9]+ look=tc;[a-z]+=intensePurple/intenseYellow;[a-z]+=intenseCyan/intenseRed[^ ]* meshes=[1-9][0-9]* ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\]\\s+TechnicolorPaint fairing part='[^']+' pid=[0-9]+ look=tc;[^ ]*shrouds=porkjetWhite/porkjetGrey panel=side",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\]\\s+TechnicolorPaint fairing part='[^']+' pid=[0-9]+ look=tc;[^ ]*shrouds=porkjetWhite/porkjetGrey panel=cap",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "TechnicolorPaint failed part=",
+]
+
+[runtime]
+# LoadGame 300, the warp 120, four resets of 120 s and nine run steps of 540 s come to 5760 s;
+# the rest is the boot.
+budgetSeconds = 6000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

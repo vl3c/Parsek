@@ -544,7 +544,30 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         # Conformal Decals, on modded-parts, and Starship Expansion Project need Shabby too.
-        self.assertEqual({"modded-avalanche.toml", "modded-parts.toml", "modded-starship.toml"}, holders)
+        # So do Deferred and Resurfaced.
+        self.assertEqual({"modded-avalanche.toml", "modded-parts.toml", "modded-pbr.toml",
+                          "modded-starship.toml"}, holders)
+
+    def test_the_restockpbr_pins_leave_the_second_harmony_out(self):
+        # Downloaded 2026-12-28 and 2026-12-29; Deferred hashes to CKAN's digest, ReStockPBR is not on CKAN.
+        want = {
+            "deferred": ("1.3.5.0", "2edeff1db6beee70b72d8a616e54f036bd49399867f908d0a575205b4f07365b"),
+            "resurfaced": ("1.3", "293badec52d4f8205fa8dab43f5b392c958e1eafb713af815e331a543be6d20b"),
+            "restockpbr": ("0.0.6", "e6166a3f70bbecff873fa3a6760f7f675b612e20c54d88eaa1ea048d0084f1be"),
+        }
+        for key, (version, sha) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha), (pin["version"], pin["sha256"]), key)
+            self.assertTrue(pin["downloadUrl"].startswith("https://github.com/"), key)
+        # Both zips carry a 0Harmony.dll in Technicolor's plugin folder, ReStockPBR's test builds beside it.
+        self.assertEqual(["ReStockPBR", "ReStockPlusPBR"], self.pins["restockpbr"]["gamedataFolders"])
+        taken = self.pins["resurfaced"]["gamedataFolders"]
+        self.assertEqual(["Technicolor/Plugins/Technicolor.dll"], [f for f in taken if "Plugins" in f])
+        self.assertNotIn("Technicolor", taken)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-pbr.toml"}, holders)
 
     def test_the_station_pack_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.
@@ -916,16 +939,20 @@ class PinnedModArtifactTests(unittest.TestCase):
                       "WildBlueIndustries/MOLE"]),
             "pathfinder": ("1.45.1", "708862312214f97dbe27ea3d91fb245baf495803663b0172c3a2ae561335b456",
                            ["WildBlueIndustries/001KerbalActuators", "WildBlueIndustries/Pathfinder"]),
+            "mk33": ("1.3.2", "b4f4e72b291a41c3d51856f5755d1744df92b45859429bbcc89be8a28871eb30",
+                     ["WildBlueIndustries/Mk-33"]),
         }
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]
             self.assertEqual((version, sha, folders),
                              (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
-            self.assertEqual(["modded-wildblue.toml"],
+            # Mk-33 is on modded-lights too, where no Wild Blue plugin is.
+            self.assertEqual((["modded-lights.toml"] if key == "mk33" else []) + ["modded-wildblue.toml"],
                              [n for n in names if any(o.get("pin") == key
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
         self.assertEqual([], provlib.pinned_mod_conflicts(self.pins, _load("profiles/modded-wildblue.toml")))
+        self.assertEqual([], provlib.pinned_mod_conflicts(self.pins, _load("profiles/modded-lights.toml")))
 
     def test_the_kronometer_pin_carries_ckans_newest_1_12_build(self):
         # Downloaded and hashed on the owner's PC 2026-12-22, equal to CKAN's recorded digest.

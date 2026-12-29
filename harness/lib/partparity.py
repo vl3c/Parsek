@@ -1133,8 +1133,10 @@ MOTION_CONTROLS_WITH_NORMAL: Tuple[str, ...] = (CONTROL_MOTION_GHOST_SLOW, CONTR
 MOTION_CONTROL_NORMAL_SUFFIX = "--normal"
 # The two families P6 has no end state for: their last frame is judged by the P6 rules (H.3).
 MOTION_LAST_FRAME_JUDGED_FAMILIES: Tuple[str, ...] = ("robotics", "control-surface")
-# PartParitySweepPlan.RealVsRealColorNoisePx: the real-vs-real allowance of 4.5.
+# PartParitySweepPlan.RealVsRealColorNoisePx / RealVsRealColorTotalPx: the real-vs-real
+# allowance of 4.5, the largest patch and all pixels of a view.
 REAL_VS_REAL_COLOR_NOISE_PX = 8
+REAL_VS_REAL_COLOR_TOTAL_PX = 64
 # The id suffix the instrument check lists a motion atlas recompute under.
 MOTION_RECOMPUTE_ID_SUFFIX = ".motion"
 
@@ -5065,8 +5067,8 @@ def motion_end_frames_within_allowance(block: Optional[Dict]) -> bool:
     of 4.5 (``PartParitySweepPlan`` ``ctl-real-vs-real``): every view's same-time block has no
     real-only or ghost-only pixel outside the edge tolerance (``realOnlyTolPx`` /
     ``ghostOnlyTolPx``; the two copies sit at different places, so an edge can differ by a
-    pixel) and at most REAL_VS_REAL_COLOR_NOISE_PX colour pixels over the threshold, and some
-    view has coverage."""
+    pixel), no patch of colour pixels over the threshold larger than REAL_VS_REAL_COLOR_NOISE_PX
+    and at most REAL_VS_REAL_COLOR_TOTAL_PX of them, and some view has coverage."""
     frames = motion_frames(block)
     if not frames:
         return False
@@ -5077,7 +5079,8 @@ def motion_end_frames_within_allowance(block: Optional[Dict]) -> bool:
         for v in views:
             m = v.get("same")
             if not isinstance(m, dict) or m.get("realOnlyTolPx") != 0 or m.get("ghostOnlyTolPx") != 0 \
-                    or (_num(m.get("colorOverPx")) or 0) > REAL_VS_REAL_COLOR_NOISE_PX:
+                    or (_num(m.get("colorBlobPx")) or 0) > REAL_VS_REAL_COLOR_NOISE_PX \
+                    or (_num(m.get("colorOverPx")) or 0) > REAL_VS_REAL_COLOR_TOTAL_PX:
                 return False
         if not any((_num((v.get("same") or {}).get("realPx")) or 0) > 0 for v in views):
             return False

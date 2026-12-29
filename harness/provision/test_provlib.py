@@ -352,6 +352,7 @@ class PartPackProfileTests(unittest.TestCase):
     """modded-planes, modded-rockets and modded-bluedog (todo PART-PACK-SUPPORT, lanes PP-30 to
     PP-35), modded-procedural (todos PROCEDURAL-PART-SUPPORT and DECOUPLER-SHROUD-SUPPORT, PP-49, PP-50,
     PP-93 and PP-94),
+    modded-pbr (todo TECHNICOLOR-PAINT-ON-REPLAYS, PP-113 and PP-114),
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
     (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69, and USI-KONSTRUCTION-AND-MKS, PP-147), modded-raidernick (todo
     STERLING-AND-SMALL-PACKS, PP-82 to PP-85), modded-starship
@@ -386,6 +387,7 @@ class PartPackProfileTests(unittest.TestCase):
                             "kspcommunitypartmodules", "communityresourcepack", "shabby", None],
         "modded-paint": ["texturesunlimited", "restockrecolour", "proceduralparts", "proceduralfairings",
                          "b9proceduralwings", "routils", "serializationfix", "decouplershroud", None],
+        "modded-pbr": ["shabby", "deferred", "resurfaced", "restockpbr"],
     }
     # GameData entries the packs need beside their own part folders.
     NEEDED = {
@@ -407,6 +409,8 @@ class PartPackProfileTests(unittest.TestCase):
                             "KSPCommunityPartModules", "CommunityResourcePack", "Shabby"},
         "modded-paint": {"000_TexturesUnlimited", "TURD/TU_Restock", "ROUtils", "000_SerializationFix",
                          "SpaceTuxLibrary"},
+        "modded-pbr": {"Shabby", "zzz_Deferred", "Resurfaced", "Technicolor/Plugins/Technicolor.dll",
+                       "Technicolor/TechnicolorZones.cfg", "ReStockPBR", "ReStockPlusPBR"},
     }
 
     def _load(self, name):
@@ -894,9 +898,9 @@ class ModdedFundingProfileTests(unittest.TestCase):
 
 
 class ModdedLightsProfileTests(unittest.TestCase):
-    """modded-lights (todo MOD-LIGHTS-ON-REPLAYS) is stock-minimal plus EXACTLY three light mods."""
+    """modded-lights (todo MOD-LIGHTS-ON-REPLAYS) is stock-minimal plus EXACTLY three light mods and Mk-33."""
 
-    def test_it_adds_exactly_the_three_light_mods_to_stock_minimal(self):
+    def test_it_adds_exactly_the_three_light_mods_and_mk33_to_stock_minimal(self):
         loaded = []
         for name in ("stock-minimal.toml", "modded-lights.toml"):
             with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -904,7 +908,7 @@ class ModdedLightsProfileTests(unittest.TestCase):
         sm, ml = loaded
         self.assertEqual([("AviationLights", "aviationlights"),
                           ("EngineLightRelit", "enginelightrelit"),
-                          ("SurfaceLights", "surfacelights")],
+                          ("SurfaceLights", "surfacelights"), ("Mk-33", "mk33")],
                          [(o["name"], o.get("pin")) for o in ml["optionalMods"]])
         self.assertTrue(all(o["required"] for o in ml["optionalMods"]))
         self.assertEqual("modded-lights", ml["name"])
@@ -996,16 +1000,16 @@ class ModdedCryoProfileTests(unittest.TestCase):
 
 
 class ModdedWildBlueProfileTests(unittest.TestCase):
-    """modded-wildblue (todo WILD-BLUE-LAB-SCIENCE-TWICE, lane WBI-1) is stock-minimal plus
-    EXACTLY MOLE and Pathfinder."""
+    """modded-wildblue (todos WILD-BLUE-LAB-SCIENCE-TWICE and WILD-BLUE-LOOKS-ON-REPLAYS) is
+    stock-minimal plus EXACTLY MOLE, Pathfinder and Mk-33."""
 
-    def test_it_adds_exactly_the_two_mods_to_stock_minimal(self):
+    def test_it_adds_exactly_the_three_mods_to_stock_minimal(self):
         loaded = []
         for name in ("stock-minimal.toml", "modded-wildblue.toml"):
             with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
                 loaded.append(tomllib.load(fh))
         sm, mw = loaded
-        self.assertEqual(["mole", "pathfinder"], [o.get("pin") for o in mw["optionalMods"]])
+        self.assertEqual(["mole", "pathfinder", "mk33"], [o.get("pin") for o in mw["optionalMods"]])
         self.assertTrue(all(o["required"] for o in mw["optionalMods"]))
         self.assertEqual("modded-wildblue", mw["name"])
         self.assertEqual("automation/modded-wildblue", mw["instanceDir"])

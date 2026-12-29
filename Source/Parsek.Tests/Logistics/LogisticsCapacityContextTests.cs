@@ -43,6 +43,19 @@ namespace Parsek.Tests.Logistics
                 LogisticsDeliveryPresentation.FormatCapacityContext("Munar Station", entries));
         }
 
+        // catches: "tanks full" for a station whose empty tanks are closed (owner, 2026-12-29).
+        [Fact]
+        public void FormatCapacityContext_RoomInClosedTanks_IsSaid()
+        {
+            var entries = new List<LogisticsDeliveryPresentation.CapacityEntry>
+            {
+                new LogisticsDeliveryPresentation.CapacityEntry("LiquidFuel", 150.0, 0.0, 400.0)
+            };
+            Assert.Equal(
+                "Munar Station open tanks full: 0.0 of 150.0 LiquidFuel free (400.0 more in closed tanks)",
+                LogisticsDeliveryPresentation.FormatCapacityContext("Munar Station", entries));
+        }
+
         // catches: a partial-free case not showing the remaining headroom. 40 free
         // of a 150 request renders the partial number, not 0.
         [Fact]

@@ -31,8 +31,15 @@ namespace Parsek
         public double Lat, Lon;
         public LandedFootprint Footprint;
 
-        public LandedSpot(double lat, double lon, LandedFootprint footprint = default)
+        /// <summary>
+        /// Whether it stands in the recorded place of the ship about to come back, by both ships' own
+        /// shapes; null when one of them is not known. Says nothing about any other place.
+        /// </summary>
+        public bool? TakesPlace;
+
+        public LandedSpot(double lat, double lon, LandedFootprint footprint = default, bool? takesPlace = null)
         {
+            TakesPlace = takesPlace;
             Lat = lat;
             Lon = lon;
             Footprint = footprint;
@@ -145,22 +152,23 @@ namespace Parsek
         private static bool OverlapsAnyFootprint(
             double lat, double lon, LandedFootprint spawn, IList<LandedSpot> existing, double bodyRadius)
         {
-            if (!spawn.Known || existing == null)
-                return false;
-            double cosLat = Math.Cos(lat * Math.PI / 180.0);
-            double metersPerDegree = Math.PI * bodyRadius / 180.0;
-            for (int i = 0; i < existing.Count; i++)
-            {
-                if (!existing[i].Footprint.Known)
-                    continue;
-                double dLon = existing[i].Lon - lon;
-                dLon -= 360.0 * Math.Round(dLon / 360.0);
-                if (LandedFootprintsOverlap(spawn, existing[i].Footprint,
-                        dLon * metersPerDegree * cosLat, (existing[i].Lat - lat) * metersPerDegree,
-                        LandedFootprintMarginMeters))
+            for (int i = 0; existing != null && i < existing.Count; i++)
+                if (OverlapsFootprint(lat, lon, spawn, existing[i], bodyRadius))
                     return true;
-            }
             return false;
+        }
+
+        private static bool OverlapsFootprint(
+            double lat, double lon, LandedFootprint spawn, LandedSpot ship, double bodyRadius)
+        {
+            if (!spawn.Known || !ship.Footprint.Known)
+                return false;
+            double metersPerDegree = Math.PI * bodyRadius / 180.0;
+            double dLon = ship.Lon - lon;
+            dLon -= 360.0 * Math.Round(dLon / 360.0);
+            return LandedFootprintsOverlap(spawn, ship.Footprint,
+                dLon * metersPerDegree * Math.Cos(lat * Math.PI / 180.0), (ship.Lat - lat) * metersPerDegree,
+                LandedFootprintMarginMeters);
         }
     }
 }

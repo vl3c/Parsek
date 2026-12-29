@@ -1,0 +1,103 @@
+schema = 1
+id = "FFL-163-depot-moved-and-recorded-again-loop"
+# =====================================================================================
+# A DEPOT ON THE MUN THAT THE PLAYER MOVED IS DRAWN AT ITS OLD PLACE BETWEEN THE TWO TIMES THE FLIGHT RECORDED IT.
+# AUTHORED 2026-12-29. First flight `2026-12-29_1922` stopped at its first watch: 0.4 s after the jump the ship on the pad
+# still settled (`NOT_WHILE_MOVING_OVER_SURFACE`). Flown green `2026-12-29_1952`. Flown dry by `ReplayLaneSpecTests`.
+#
+# THE FLIGHT IS MADE UP: `mun-depot-moved-recorded-again` of `RetouchedFlights`: pad, dock with a depot on the ground of the Mun,
+# undock, three laps 50 km up. The depot is recorded until the ship is away and once more for 20 s, 1,800 s after the undock.
+# The save has the real depot half a degree further east (1.7 km), landed.
+#
+# WHAT IT PROVES (docs/dev/route-and-loop-rules.md, "Not drawn beside a real station"): a real depot over 100 m from its recorded
+# place counts as gone, also where no launch is timed by it. Its ghost stands at the old place all the while and goes over
+# into its second recording with no jump. Before, it was left out from the end of its first recording (todo
+# LOOP-MOVED-DEPOT-HIDES-ITS-GHOST).
+# A RED MEANS: no `was moved (` line, the place of the live depot is not read; a refused `FarWatch start`, nothing is drawn there.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-148 is the same with a station that is gone; one boot, one launch.   2 waits: explicit-UT.
+#   3 dwells at 1x: 35 s and 58 s.                                 4/5 the rest by TimeJump.
+#   6 fail fast: retry "none", deterministic.   7 windows: exact recording count.   8 tier: operator; expected wall about 240 s.
+#   9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-mun-depot-moved-recorded-again) that docks with a depot on the Mun which the player has driven 1.7 km away since, and which was recorded twice, looped: the ghost of the depot is watched at its old place in the half hour between, and into its second recording."
+instanceProfile = "stock-minimal"
+tags = ["FFL-163", "forged-flight", "player-loop", "loop-playback", "station", "far-watch", "ghost-samples", "mun"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-mun-depot-moved-recorded-again"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "d7ec936201148d17318396637c9bf3fe", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "d7ec936201148d17318396637c9bf3fe" }, label = "s0", expect = "OK", budget = 300 },
+  # Each jump lands 5 s before its watch: the ship on the pad settles first, and a watch is refused while it moves.
+  # Undock at +32702.1; the depot's own recording ends as the ship climbs away: it is followed after that.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+32795}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+32800}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "FarWatch", args = { op = "start", mode = "follow", rec = "3a47d7a088fdd21f729cafd89fe3abb2" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+32830}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl163-depot-after-its-recording" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl163-in-between" }, expect = "OK" },
+  # Recorded again from +34502 to +34522: followed over the start of it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+34457}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+34462}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "FarWatch", args = { op = "start", mode = "follow", rec = "3a47d7a088fdd21f729cafd89fe3abb2" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+34515}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl163-depot-recorded-again" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl163-again" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D14 = ["mun", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 13, max = 13 }
+
+[expectations.logContracts]
+required = [
+  "\\[GhostSamples\\] sampling follow=d7ec936201148d17318396637c9bf3fe file=parsek-ghost-samples\\.jsonl",
+  "missionconfig applied: mission='[^']*' tree=d7ec936201148d17318396637c9bf3fe loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "the real 'Depot' was moved \\([0-9]+ m from where it was left\\): its ghost is drawn between two visits",
+  "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "farwatch rejected reason=",
+  "\\[GhostSamples\\] stopped: ",
+  "ghost deviation over the watch samples=0 ",
+]
+
+[runtime]
+budgetSeconds = 1200
+ghostSamples = "d7ec936201148d17318396637c9bf3fe"
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

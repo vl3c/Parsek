@@ -402,23 +402,17 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether the live walk that first reaches one of this kerbal's assignment rows at
-        /// <paramref name="nowUT"/> may be passed without changing a slot the career needs. That
-        /// walk sees only the rows up to the clock, so it can give a slot to a kerbal whom a later
-        /// committed row loses for good (the recompute after it keeps and saves the slot), or
-        /// lengthen the chain of such an owner. It leaves every slot as it is when the whole
-        /// timeline already holds the kerbal, and the owner of every chain he stands in, in an
-        /// ordinary hold with a slot (a stand-in needs none of his own: the owner's chain covers
-        /// him): any other case says false. One exception says true: a kerbal
-        /// a committed flight rescues, who already has a saved slot. The walk at his row does not
-        /// know of the rescue yet and could add the next stand-in there; passed, the stand-in is
-        /// added when the rescue flight ends, which is the stranded rule
-        /// (<see cref="IsStrandedByRescueFlight"/>: nobody stands in for him until then).
+        /// Whether the clock may pass one of this kerbal's assignment rows at
+        /// <paramref name="nowUT"/> without a recalculation. It may when the whole timeline already
+        /// holds the kerbal, and the owner of every chain he stands in, in an ordinary hold: a
+        /// launch changes nobody's seat (a stand-in stays while his kerbal flies, and nobody is
+        /// given for a kerbal who is away), and the moments that do change one recalculate by
+        /// themselves (<see cref="NextReservationReleaseUT"/>). Any other case says false.
         /// </summary>
         internal bool ReachedAssignmentLeavesSlots(string kerbalName, double nowUT)
         {
             if (string.IsNullOrEmpty(kerbalName) || !IsOrdinaryHold(kerbalName, nowUT)
-                || (!HasOpenSlot(kerbalName) && FindChainOwner(kerbalName) == null))
+                || !HasOpenSlot(kerbalName))
                 return false;
             foreach (var kvp in slots)
                 if (kvp.Value.Chain.Contains(kerbalName)
@@ -438,7 +432,7 @@ namespace Parsek
         private bool HasOpenSlot(string kerbalName)
         {
             KerbalSlot slot;
-            return slots.TryGetValue(kerbalName, out slot) && !slot.OwnerPermanentlyGone;
+            return !slots.TryGetValue(kerbalName, out slot) || !slot.OwnerPermanentlyGone;
         }
     }
 }

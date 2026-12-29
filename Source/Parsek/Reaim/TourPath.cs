@@ -18,8 +18,14 @@ namespace Parsek.Reaim
         private readonly TourLaunch launch;
         // When the kept burns ended as recorded, and how the ship is turned in them.
         private readonly KeyValuePair<double, UnityEngine.Quaternion>[] burns;
-        // By piece, null for one whose coasts are not aimed at a moon.
-        private readonly IMoonWindowAim[] coasts;
+        // One for each piece whose coasts are aimed at a moon.
+        private readonly List<AimedCoasts> coasts = new List<AimedCoasts>();
+
+        private struct AimedCoasts
+        {
+            internal IMoonWindowAim Aim;
+            internal double TurnDeg, FromUT, UntilUT;
+        }
 
         /// <summary>The launch's turns, as the body-fixed samples take them.</summary>
         public LaunchCutClock Clock { get; }
@@ -29,11 +35,13 @@ namespace Parsek.Reaim
             this.tour = tour;
             plan = tour.Plan;
             this.launch = launch;
-            coasts = new IMoonWindowAim[plan.Pieces.Count];
-            for (int i = 0; i < coasts.Length; i++)
-                coasts[i] = plan.MoonAims[i]?.CoastsOf(plan.Pieces[i], launch.Aim.AnchorUT[i]);
+            if (plan.WayThere != null)
+                AddCoasts(plan.WayThere.Plan, launch.Aim.WayThere.Aim);
+            AddCoasts(plan, launch.Aim);
             Func<string, double, double> groundAngleDeg = (name, ut) => tour.Bodies.Find(name)?.GroundAngleDeg(ut) ?? double.NaN;
             var turns = new List<LaunchSideTurn>();
+            if (plan.WayThere != null && plan.WayThere.Stay.OnTheGround)
+                turns.Add(LaunchSideTurn.OnTheGround(plan.WayThere.Stay.FromUT, plan.WayThere.Stay.UntilUT));
             // A ship that stands on the ground for longer than recorded goes round with it.
             foreach (TourArc link in plan.Arcs)
                 if (link.Stay != null && link.Stay.OnTheGround)
@@ -48,6 +56,14 @@ namespace Parsek.Reaim
                     kept.Add(new KeyValuePair<double, UnityEngine.Quaternion>(burn.UT,
                         burn.ThrustTurn(launch.Aim.Bend[a].HingePos, launch.Aim.Bend[a].HingeVelIn, launch.Aim.Bend[a].HingeVelOut)));
             burns = kept.Count > 0 ? kept.ToArray() : null;
+        }
+
+        private void AddCoasts(TourPlan of, TourAim aim)
+        {
+            for (int i = 0; i < of.Pieces.Count; i++)
+                if (of.MoonAims[i] != null)
+                    coasts.Add(new AimedCoasts { Aim = of.MoonAims[i].CoastsOf(of.Pieces[i], aim.AnchorUT[i]), TurnDeg = aim.TurnDeg[i],
+                        FromUT = of.Pieces[i].FromUT, UntilUT = of.Pieces[i].UntilUT });
         }
 
         /// <summary>True when it is made of the same rows of the committed list as <paramref name="other"/>. Pure.</summary>
@@ -135,8 +151,8 @@ namespace Parsek.Reaim
             if (GoesOn(recorded.OrbitSegments, until))
                 until = Math.Max(until, recorded.EndUT);
             IPlaybackTrajectory flown = recorded;
-            for (int i = 0; i < coasts.Length; i++)
-                flown = coasts[i]?.TrajectoryOf(flown, launch.Aim.TurnDeg[i]) ?? flown;
+            foreach (AimedCoasts there in coasts)
+                flown = there.Aim?.TrajectoryOf(flown, there.TurnDeg) ?? flown;
             return new ReaimedTrajectory(flown, Clock, segments, EventsOf(recorded.PartEvents), from, until, burns);
         }
 
@@ -214,17 +230,16 @@ namespace Parsek.Reaim
             if (!(lineUntilUT >= until))
                 launch.AddBesideStations(plan, recorded, places, Math.Max(from, lineUntilUT), until, segments);
             segments.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
-            for (int i = 0; i < coasts.Length; i++)
+            foreach (AimedCoasts aimed in coasts)
             {
-                if (coasts[i] == null)
+                if (aimed.Aim == null)
                     continue;
                 // Only what is flown near the planet: the arcs round the root are aimed already.
-                int at = i;
-                bool IsThere(OrbitSegment s) => s.startUT >= plan.FromUT(at) && s.startUT < plan.UntilUT(at)
+                bool IsThere(OrbitSegment s) => s.startUT >= aimed.FromUT && s.startUT < aimed.UntilUT
                     && !string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal);
                 List<OrbitSegment> there = segments.FindAll(IsThere);
                 segments.RemoveAll(IsThere);
-                segments.AddRange(coasts[i].PutInto(there, recordingId, launch.Aim.TurnDeg[i]));
+                segments.AddRange(aimed.Aim.PutInto(there, recordingId, aimed.TurnDeg));
                 segments.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             }
             FlyOn(recordingId, recorded, until, segments);

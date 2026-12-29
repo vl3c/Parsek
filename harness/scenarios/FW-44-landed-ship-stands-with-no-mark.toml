@@ -13,19 +13,24 @@ id = "FW-44-landed-ship-stands-with-no-mark"
 # one committed tree: A 31.5 to 54.9 (landed), B 300.2 to 340.0, A's switch-link child.
 # ACT 1, NOT WATCHED: over A's end at 1x, the pause in warp, over B's start at 1x.
 # ACT 2, WATCHED: the same in one warp leg, from a save made right after the first load.
+# ACT 3, A SCENE THAT BEGINS IN THE PAUSE: a save made in act 1 after A's end is loaded, so no ghost
+# of A reaches its end there (todo WAITING-SHIP-GONE-AFTER-A-SCENE-CHANGE). The rover is built from
+# its recording alone, 120 m from the player, and hands over to B.
 #
 # GATED: in both acts the line that starts the hold and names B, the census drawing A past
 # its end (`extra`) at UT 28x to 30x, the hand-over to B, and B drawn after it (act 1).
+# Act 3 the same without the end: the hold starts with no ghost, then its model is built.
 # Forbidden: the mark written by anything, a second rover, the coast or the watch giving up.
 #
 # FAST-LANE CHECKLIST: (1) FW-43 marks A itself, so no act of it shows this. (2) explicit-UT
-# waits. (3) 1x: 26 s, 28 s and 27 s in act 1, the first and the last in act 2. (4)(5) none.
+# waits. (3) 1x: 26 s, 28 s and 27 s in act 1, the first and the last in act 2, 5 s and 27 s in act 3.
+# (4)(5) none.
 # (6) retry none. (7) exact counts. (8) operator until measured. (9) owed. No mouse, no focus.
 # =====================================================================================
 tier = "operator"
-description = "A landed ship stands where its recording ended until its next flight starts, in a save whose first recording names that flight only by the switch link: a rover's two flights are replayed beside a second rover, first unwatched and then watched, and the ghost stays drawn through the pause between them."
+description = "A landed ship stands where its recording ended until its next flight starts, in a save whose first recording names that flight only by the switch link: a rover's two flights are replayed beside a second rover, first unwatched and then watched, and the ghost stays drawn through the pause between them, also in a scene that begins in the pause."
 instanceProfile = "stock-minimal"
-tags = ["FW-44", "watch-mode", "continuation", "switch-segment", "landed", "older-saves", "kerbin", "sandbox"]
+tags = ["FW-44", "watch-mode", "continuation", "switch-segment", "landed", "older-saves", "scene-change", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-two-flights-unmarked"
@@ -50,6 +55,7 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "42", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "fw44-un-start" },                 expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "70", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "SaveGame",   args = { name = "fw44-pause" },                      expect = "OK", budget = 120 },
   { cmd = "WarpToUT",   args = { ut = "285", maxRate = "100" },              expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "fw44-un-pause" },                 expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "312", maxRate = "1" },                expect = "OK", budget = 120 },
@@ -70,6 +76,21 @@ steps = [
   { cmd = "MissionMark", args = { label = "fw44-watch-pause" },              expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "312", maxRate = "1" },                expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "fw44-watch-done" },               expect = "OK" },
+  # ---- ACT 3: a scene that begins in the pause, nobody watching ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "fw44-pause", focusPid = "3179797026" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },  expect = "OK" },
+  # LOAD-BEARING: the census writes nothing without it.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw44-scene-start" },              expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "85", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw44-scene-pause" },              expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "285", maxRate = "100" },              expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "312", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw44-scene-done" },               expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
@@ -93,6 +114,11 @@ required = [
   # ---- act 2: the watch stays with it and goes on to B ----
   "(?s)MISSIONMARK label=fw44-watch-start .*?Watch hold extended: the watched ghost stands where it ended for the later recording: #[0-9]+ \"Mining Rover RC\" id=019042c3b8f347fd8c030a274e3372f3 [^\\r\\n]*takeover=#[0-9]+ id=c0438749-c126-40aa-be93-f0c49b842508 orbit=none:Landed .*?MISSIONMARK label=fw44-watch-pause .*?Continuation coast HandOver: #[0-9]+ \"Mining Rover RC\" id=019042c3b8f347fd8c030a274e3372f3 takeover=#[0-9]+ id=c0438749-c126-40aa-be93-f0c49b842508 [^\\r\\n]*watched=True - watch handed to the later recording.*?MISSIONMARK label=fw44-watch-done ",
   "(?s)MISSIONMARK label=fw44-watch-pause (?:(?!MISSIONMARK label=fw44-watch-done )[\\s\\S])*?\\[GhostCensus\\] ut=(?:28|29|30)[0-9]\\.[0-9] warp=1 [^\\r\\n]*(?:rows=|;)[0-9]+:019042c3:extra:[1-9]",
+  # ---- act 3: no ghost ended in this scene, the ship is there all the same ----
+  # The load itself raises the hold, before the mark of this act: the anchor is act 2's last mark.
+  "(?s)MISSIONMARK label=fw44-watch-done .*?PlaybackCompleted index=[0-9]+ vessel=Mining Rover RC ghostWasActive=False .*?\\[Policy\\] Ghost stands where it ended for the later recording: #[0-9]+ \"Mining Rover RC\" id=019042c3b8f347fd8c030a274e3372f3 endUT=5[45]\\.[0-9] until=30[0-9]\\.[0-9] takeover=#[0-9]+ id=c0438749-c126-40aa-be93-f0c49b842508 orbit=none:Landed .*?Kept ghost built near the player: #[0-9]+ \"Mining Rover RC\" id=019042c3b8f347fd8c030a274e3372f3 endUT=5[45]\\.[0-9] distance=[0-9]{1,3}m.*?Continuation coast HandOver: #[0-9]+ \"Mining Rover RC\" id=019042c3b8f347fd8c030a274e3372f3 takeover=#[0-9]+ id=c0438749-c126-40aa-be93-f0c49b842508 [^\\r\\n]*watched=False.*?MISSIONMARK label=fw44-scene-done ",
+  "(?s)MISSIONMARK label=fw44-scene-start (?:(?!MISSIONMARK label=fw44-scene-pause )[\\s\\S])*?\\[GhostCensus\\] ut=[78][0-9]\\.[0-9] warp=1 [^\\r\\n]*(?:rows=|;)[0-9]+:019042c3:extra:[1-9]",
+  "(?s)MISSIONMARK label=fw44-scene-pause (?:(?!MISSIONMARK label=fw44-scene-done )[\\s\\S])*?\\[GhostCensus\\] ut=3[01][0-9]\\.[0-9] [^\\r\\n]*(?:rows=|;)[0-9]+:c0438749:drawn:[1-9]",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -101,6 +127,7 @@ forbidden = [
   "enterwatchmode rejected",
   "No continuation coast for #[0-9]+ \"Mining Rover RC\"",
   "Standing ghost hidden by ",
+  "Ship not kept waiting where no ghost ended",
   "Watch hold started for #",
   "Watch hold expired for #",
   "Continuation coast Release",
@@ -112,7 +139,7 @@ forbidden = [
 ]
 
 [runtime]
-budgetSeconds = 900
+budgetSeconds = 1080
 
 [retry]
 policy = "none"

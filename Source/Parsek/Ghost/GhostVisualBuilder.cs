@@ -1478,6 +1478,7 @@ namespace Parsek
 
             if (hasPartVariants)
             {
+                ApplyVariantNamesakeMaterials(modelRoot, cloneMap, partName, persistentId);
                 if (TryGetSelectedVariantTextureRules(prefab, partNode,
                     out string texVariantName, out List<VariantTextureRule> texRules))
                 {
@@ -1554,6 +1555,15 @@ namespace Parsek
                         ? "(isJettisoned=True in snapshot MODULE data)"
                         : "(stock flight-start rule: empty bottom node or hide override)"),
                     5.0);
+            }
+
+            // Technicolor's colours go on the materials all of the above has left on the part.
+            TechnicolorPaint colours = TechnicolorPaint.For(prefab, partNode);
+            if (colours != null && colours.Apply(partRoot.transform, partName, persistentId))
+            {
+                if (appliedSkin == null)
+                    appliedSkin = new GhostAppliedSkin();
+                appliedSkin.technicolor = colours.LookKey;
             }
 
             // The part's look is complete here, and nothing has moved yet.

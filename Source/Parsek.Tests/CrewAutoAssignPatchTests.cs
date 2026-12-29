@@ -279,5 +279,21 @@ namespace Parsek.Tests
 
             Assert.Equal(CrewAutoAssignPatch.StandInPlacement.ClearNotAvailable, placement);
         }
+
+        // ── The next free kerbal for a seat a reserved one left (design 9.4.1) ──
+
+        [Theory]
+        [InlineData("Ann,Bea,Cal", "Cal", true, "Cal")] // nobody aboard is a pilot: the first pilot
+        [InlineData("Ann,Bea,Cal", "Bea,Cal", true, "Bea")]
+        [InlineData("Ann,Bea,Cal", "Cal", false, "Ann")] // a pilot is aboard: roster order
+        [InlineData("Ann,Bea", "", true, "Ann")] // no pilot is free: roster order
+        [InlineData("", "", true, null)] // nobody is free: the seat stays empty
+        public void PickNextFree_APilotFirst_ElseRosterOrder(string free, string pilots, bool needsPilot, string expected)
+        {
+            var pilotNames = pilots.Split(',');
+            Assert.Equal(expected, CrewAutoAssignPatch.PickNextFree(
+                free.Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries),
+                name => pilotNames.Contains(name), needsPilot));
+        }
     }
 }

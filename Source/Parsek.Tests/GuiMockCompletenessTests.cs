@@ -201,9 +201,9 @@ namespace Parsek.Tests
                 }
             }
 
-            // A hardcoded FLOOR so the loop cannot go vacuous: 6 RosterStatus + 4
-            // ChainMemberStatus + 4 KerbalEndState + 9 TerminalState = 23.
-            Assert.True(membersChecked >= 23,
+            // A hardcoded FLOOR so the loop cannot go vacuous: 7 RosterStatus + 4
+            // ChainMemberStatus + 4 KerbalEndState + 9 TerminalState = 24.
+            Assert.True(membersChecked >= 24,
                 "the guard checked only " + membersChecked + " members across "
                 + Guarded.Length + " enums; reflection or the scoping broke");
 

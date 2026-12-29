@@ -117,14 +117,16 @@ namespace Parsek.Tests
         [Fact]
         public void DismissalRefusals_NameTheFlightAndTheDate()
         {
-            var returned = new DismissalFacts
+            // One no flight holds is refused only for the ship he is aboard: his last flight's
+            // date is past and says nothing (owner ruling 2026-12-29).
+            var aboard = new DismissalFacts
             {
                 FlightName = "Kerbal X",
                 FlightEndUT = 500,
                 OwnerReleaseUT = double.NaN
             };
-            Assert.Equal("Flown in 'Kerbal X' until Y1, D07, 00:08, blocked by timeline.",
-                KerbalDismissalPatch.DescribeDismissalBlock(KerbalReservationKind.NotManaged, true, returned, Fmt));
+            Assert.Equal("Aboard a ship, blocked by timeline.",
+                KerbalDismissalPatch.DescribeDismissalBlock(KerbalReservationKind.NotManaged, true, aboard, Fmt));
 
             var retired = new DismissalFacts
             {
@@ -156,10 +158,6 @@ namespace Parsek.Tests
         [Fact]
         public void DismissalRefusals_DropWhatIsUnknown()
         {
-            Assert.Equal("Flown in 'Kerbal X', blocked by timeline.",
-                ReservationExplanation.FlownDismissal("Kerbal X", double.NaN, Fmt));
-            Assert.Equal("Flown in an earlier flight, blocked by timeline.",
-                ReservationExplanation.FlownDismissal(null, double.NaN, Fmt));
             Assert.Equal("Retired after standing in for Jebediah Kerman, blocked by timeline.",
                 ReservationExplanation.RetiredStandInDismissal("Jebediah Kerman", null, double.NaN, Fmt));
             Assert.Equal("Retired after standing in for a reserved kerbal in 'Kerbal X', blocked by timeline.",
@@ -415,8 +413,7 @@ namespace Parsek.Tests
         {
             var texts = new List<string>
             {
-                ReservationExplanation.FlownDismissal("Kerbal X", 500, Fmt),
-                ReservationExplanation.FlownDismissal(null, double.NaN, Fmt),
+                ReservationExplanation.AboardShipDismissal,
                 ReservationExplanation.RetiredStandInDismissal("J", "Kerbal X", 500, Fmt),
                 ReservationExplanation.RetiredStandInDismissal(null, null, double.NaN, Fmt),
                 ReservationExplanation.KeptAsStandIn("J", "Mun Lander", 900, Fmt),

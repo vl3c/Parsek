@@ -5,13 +5,14 @@ namespace Parsek
     /// <summary>
     /// Phase 5 of Rewind-to-Staging (design §5.11). Virtual UI group surfacing
     /// every recording that currently satisfies
-    /// <see cref="EffectiveState.IsUnfinishedFlight(Recording)"/>.
+    /// <see cref="EffectiveState.IsListedUnfinishedFlight"/>: open flights that crashed, are
+    /// falling, or whose landing is only predicted.
     ///
     /// <para>
     /// This group is NOT stored in <see cref="GroupHierarchyStore"/> — its
     /// membership is derived each frame from
     /// <see cref="EffectiveState.ComputeERS"/> filtered by
-    /// <see cref="EffectiveState.IsUnfinishedFlight"/>. As a system group it
+    /// <see cref="EffectiveState.IsListedUnfinishedFlight"/>. As a system group it
     /// cannot be hidden (design §7.30) and cannot be a drop target for
     /// manual group assignment (design §7.25). Rename / hide on an
     /// individual member row still works per design §7.33; the group
@@ -36,7 +37,7 @@ namespace Parsek
         public const string GroupName = "Unfinished Flights";
 
         public const string Tooltip =
-            "Crashed or stranded flights to re-fly from their separation. Only flights that earned nothing after it are listed. Fly takes control at the separation; Seal closes the slot for good.";
+            "Crashed or falling flights to re-fly from their separation. Only flights that earned nothing after it are listed. Fly takes control at the separation; Seal closes the flight for good.";
 
         /// <summary>
         /// True iff <paramref name="name"/> equals the virtual group name.
@@ -51,14 +52,14 @@ namespace Parsek
 
         /// <summary>
         /// Computes the current member list: every recording in ERS that
-        /// satisfies <see cref="EffectiveState.IsUnfinishedFlight"/>.
+        /// satisfies <see cref="EffectiveState.IsListedUnfinishedFlight"/>.
         /// Returns a fresh read-only list each call. The underlying ERS
         /// source is cached by <see cref="EffectiveState"/>, so repeated
         /// calls within a frame are cheap.
         /// <para>
         /// Chain dedupe (the one-row-per-logical-flight contract for the
         /// optimizer's phase-change splits) is enforced by
-        /// <see cref="EffectiveState.IsUnfinishedFlight"/> itself, so every
+        /// <see cref="EffectiveState.IsUnfinishedFlight(Recording)"/> itself, so every
         /// caller of that predicate — STASH membership here, regular-tree
         /// filtering in <c>RecordingsTableUI</c>, timeline separation
         /// markers, the legacy R-button suppression, and the group-picker
@@ -84,7 +85,7 @@ namespace Parsek
             {
                 var rec = ers[i];
                 if (rec == null) continue;
-                if (EffectiveState.IsUnfinishedFlight(rec, claims))
+                if (EffectiveState.IsListedUnfinishedFlight(rec, claims))
                     members.Add(rec);
             }
 

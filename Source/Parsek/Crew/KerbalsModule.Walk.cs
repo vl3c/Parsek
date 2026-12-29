@@ -541,6 +541,8 @@ namespace Parsek
             bool permanent, double endUT, double deathRespawnUT, double openEndedStartUT, bool touristRow)
         {
             bool dead = endState == KerbalEndState.Dead;
+            NoteFlightSpan(name, meta, permanent, endUT);
+            NoteHoldBeforeHeJoinsAgain(name, meta.StartUT, permanent ? double.PositiveInfinity : endUT);
             string standsInFor = dead ? null : FindChainOwner(name);
             if (standsInFor != null)
                 ParsekLog.Verbose(Tag,
@@ -1010,10 +1012,16 @@ namespace Parsek
             int standInHolds = 0;
             LogExtendedReservations();
 
+            // A provisional walk sees only the rows up to its cutoff. The seats stay as the last
+            // whole walk left them; the one that follows judges them.
+            bool provisional = nextWalkProvisional;
+            nextWalkProvisional = false;
+
             // Permanent-loss state is derived from the current reservation walk, not
             // sticky historical state. Rebuild it each pass from the current timeline.
             foreach (var slot in slots.Values)
             {
+                if (provisional) break;
                 slot.OwnerPermanentlyGone = false;
                 slot.OwnerNotOnCrewYet = false;
             }
@@ -1027,22 +1035,16 @@ namespace Parsek
             int temporaryReservations = 0;
             int releasedReservations = 0;
             int respawnPendingReservations = 0;
-            int slotsCreated = 0;
             int touristHolds = 0;
+            var mayGetStandIn = new HashSet<string>(StringComparer.Ordinal);
             int rescueHolds = 0;
             int hireHolds = 0;
             foreach (var kvp in reservations)
             {
                 if (kvp.Value.IsPermanent)
-                {
                     permanentReservations++;
-                    // Permanent: slot exits chain system. Mark owner as gone.
-                    KerbalSlot permanentSlot;
-                    if (slots.TryGetValue(kvp.Key, out permanentSlot))
-                        permanentSlot.OwnerPermanentlyGone = true;
-                    continue;
-                }
-                temporaryReservations++;
+                else
+                    temporaryReservations++;
 
                 // Released (design 9.3 / 9.4): the clock has reached the Recovered
                 // flight's end (or a recorded death's stock respawn instant), so the owner
@@ -1056,15 +1058,9 @@ namespace Parsek
                     continue;
                 }
 
-                // A recorded death waiting for its stock respawn: the owner is gone until
-                // then exactly like a permanent death (stock leaves a dead or missing
-                // kerbal unreplaced), so no stand-in is demanded; the walk that crosses the
-                // respawn instant releases him through the branch above. Decided against
-                // the walk's clock, so a LATER flight merged into the same hold (G6) does
-                // not turn the dead window into an ordinary hold with a stand-in: before
-                // the respawn he is Lost, from the respawn on the later flight holds him
-                // as an ordinary reservation.
-                if (IsLossHoldAt(kvp.Value, walkClockUT))
+                // A recorded death waiting for its stock respawn reads Lost on every surface
+                // until then, also when a LATER flight extends the same hold (G6).
+                if (!kvp.Value.IsPermanent && IsLossHoldAt(kvp.Value, walkClockUT))
                 {
                     respawnPendingReservations++;
                     if (!IsRespawnPendingHold(kvp.Value))
@@ -1074,10 +1070,16 @@ namespace Parsek
                             $"Death hold: '{kvp.Key}' lost until the respawn although a later flight " +
                             $"extends the hold (respawnUT={FormatClockUT(kvp.Value.DeathRespawnUT)} " +
                             $"holdEndUT={FormatClockUT(kvp.Value.ReservedUntilUT)} " +
-                            $"walkClockUT={FormatClockUT(walkClockUT)}); no stand-in until the respawn");
+                            $"walkClockUT={FormatClockUT(walkClockUT)})");
                     }
+                }
+
+                // Once his saved flights are over a dead kerbal is covered by nobody, matching
+                // stock (design 9.5); until then he is covered like any other (design 9.4.1).
+                if (WhereaboutsOf(kvp.Key) == CrewWhereabouts.Lost)
+                {
                     KerbalSlot goneSlot;
-                    if (slots.TryGetValue(kvp.Key, out goneSlot))
+                    if (!provisional && slots.TryGetValue(kvp.Key, out goneSlot))
                         goneSlot.OwnerPermanentlyGone = true;
                     continue;
                 }
@@ -1110,7 +1112,7 @@ namespace Parsek
                             kvp.Value.RowTreeEndUT.Keys))
                     {
                         rescueHolds++;
-                        KeepSeatClosed(kvp.Key);
+                        if (!provisional) KeepSeatClosed(kvp.Key);
                         ParsekLog.Verbose(Tag,
                             $"Rescued kerbal hold: '{kvp.Key}' stranded until the flight that rescued " +
                             $"him ends (tree '{rescueTreeId}' endUT={FormatClockUT(rescueEndUT)} " +
@@ -1135,7 +1137,7 @@ namespace Parsek
                 if (IsHireStillAhead(kvp.Key, out hireUT))
                 {
                     hireHolds++;
-                    KeepSeatClosed(kvp.Key);
+                    if (!provisional) KeepSeatClosed(kvp.Key);
                     ParsekLog.Verbose(Tag,
                         $"Not hired yet: '{kvp.Key}' held until {FormatClockUT(kvp.Value.ReservedUntilUT)}, " +
                         $"no stand-in before his hire (hireUT={FormatClockUT(hireUT)} " +
@@ -1143,24 +1145,9 @@ namespace Parsek
                     continue;
                 }
 
-                // Ensure slot exists
-                KerbalSlot slot;
-                if (!slots.TryGetValue(kvp.Key, out slot))
-                {
-                    slot = new KerbalSlot
-                    {
-                        OwnerName = kvp.Key,
-                        OwnerTrait = FindTraitForKerbal(kvp.Key),
-                    };
-                    slots[kvp.Key] = slot;
-                    slotsCreated++;
-                    ParsekLog.Verbose(Tag,
-                        $"Created slot for '{kvp.Key}' (trait={slot.OwnerTrait})");
-                }
-
-                // Walk chain: ensure each reserved level has a stand-in
-                EnsureChainDepth(slot);
+                mayGetStandIn.Add(kvp.Key);
             }
+            int slotsCreated = provisional ? 0 : ResolveCovers(mayGetStandIn);
 
             // 2. Identify retired stand-ins
             ComputeRetiredSet();
@@ -1168,11 +1155,12 @@ namespace Parsek
             // 3. Time-based release bookkeeping: the one-per-transition release /
             // re-reserve lines, and the earliest pending release the scene-level
             // crossed-an-end checks compare the live clock with.
-            bool provisional = nextWalkProvisional;
-            nextWalkProvisional = false;
             if (!provisional)
                 RecordReservationTransitions();
-            nextReservationReleaseUT = ComputeNextReleaseUT(ActiveReservations.Values, walkClockUT);
+            nextReservationReleaseUT = Math.Min(
+                ComputeNextReleaseUT(ActiveReservations.Values, walkClockUT), NextCoverChangeUT());
+            crewUnderWay = null;
+            crewOfHeldShips = null;
             unchecked { postWalkCount++; }
 
             // 4. Log summary

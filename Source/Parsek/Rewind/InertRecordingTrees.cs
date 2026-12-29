@@ -621,10 +621,37 @@ namespace Parsek
         // ---------------------------------------------------------------- notice
 
         /// <summary>
-        /// Pure: the one-shot screen message for a load that set <paramref name="count"/> trees
-        /// aside, or null for none. ParsekLog prefixes "[Parsek] ".
+        /// Pure: the one-shot screen message for a load that set trees aside, or null for none:
+        /// <paramref name="count"/> of another schema generation, then
+        /// <paramref name="unreadable"/> with a sidecar file that could not be read (owner,
+        /// 2026-12-29). ParsekLog prefixes "[Parsek] ".
         /// </summary>
-        internal static string BuildLoadNotice(int count)
+        internal static string BuildLoadNotice(int count, int unreadable = 0)
+        {
+            string schema = BuildSchemaNotice(count);
+            string damaged = BuildUnreadableNotice(unreadable);
+            if (schema == null || damaged == null)
+                return schema ?? damaged;
+            return schema + " " + damaged;
+        }
+
+        // "Read again when you load the save": the next cold load reads the node again
+        // (LoadRecordingTrees). "Does not bring back its ships": an inert tree is no committed
+        // row, so a rewind's restored-world reconcile leaves its ships out
+        // (UnrecordedWorldVessels counts them as recorded, and nothing replays them).
+        private static string BuildUnreadableNotice(int count)
+        {
+            if (count <= 0)
+                return null;
+            if (count == 1)
+                return "1 recorded mission could not be read. It is kept and read again when you load the save; "
+                    + "until then a rewind does not bring back its ships.";
+            return count.ToString(CultureInfo.InvariantCulture)
+                + " recorded missions could not be read. They are kept and read again when you load the save; "
+                + "until then a rewind does not bring back their ships.";
+        }
+
+        private static string BuildSchemaNotice(int count)
         {
             if (count <= 0)
                 return null;
@@ -637,28 +664,31 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The load notice for the trees of another schema generation the last
-        /// <c>LoadRecordingTrees</c> set aside, at most once per load (a second call returns null),
-        /// or null when none. A tree held back by an unreadable sidecar posts no notice: it is
-        /// read again on the next cold load, and its Warn and summary lines are in the log. Nor
-        /// does a held flight.
+        /// The load notice for the trees the last <c>LoadRecordingTrees</c> set aside (another
+        /// schema generation, or an unreadable sidecar file), at most once per load (a second
+        /// call returns null), or null when none. A held flight posts no notice.
         /// </summary>
         internal static string TakeLoadNotice()
         {
             if (loadNoticeTaken)
                 return null;
-            int schemaCount = 0;
+            int schemaCount = 0, unreadableCount = 0;
             for (int i = 0; i < entries.Count; i++)
             {
-                if (entries[i].HeldFlightKind == null && !IsUnreadableSidecarReason(entries[i].Reason))
+                if (entries[i].HeldFlightKind != null)
+                    continue;
+                if (IsUnreadableSidecarReason(entries[i].Reason))
+                    unreadableCount++;
+                else
                     schemaCount++;
             }
-            string notice = BuildLoadNotice(schemaCount);
+            string notice = BuildLoadNotice(schemaCount, unreadableCount);
             if (notice == null)
                 return null;
             loadNoticeTaken = true;
             ParsekLog.Info(Tag,
-                $"Load notice queued: {schemaCount.ToString(CultureInfo.InvariantCulture)} inert tree(s)");
+                $"Load notice queued: {schemaCount.ToString(CultureInfo.InvariantCulture)} inert tree(s) of another schema, " +
+                $"{unreadableCount.ToString(CultureInfo.InvariantCulture)} with an unreadable sidecar file");
             return notice;
         }
 

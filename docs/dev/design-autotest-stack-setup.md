@@ -245,7 +245,7 @@ on drift or partial failure.
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
   `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes`,
-  `modded-minor-planets`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-ferram`, `modded-lights`, `modded-background`, `modded-wildblue`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless`, `modded-krash`, `modded-funding` and `modded-paint`.
+  `modded-minor-planets`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-ferram`, `modded-lights`, `modded-background`, `modded-wildblue`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless`, `modded-krash`, `modded-funding`, `modded-paint` and `modded-pbr`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -681,8 +681,9 @@ dev install's Waterfall.
 `modded-lights.toml` (2026-12-28, todo MOD-LIGHTS-ON-REPLAYS) is `stock-minimal` plus three pinned light
 mods: Aviation Lights 4.2.1.2, Surface Mounted Lights 1.19 and Engine Lighting Relit 1.6.4.1. It is a
 profile of its own because Surface Mounted Lights replaces the module of every stock lamp and Engine
-Lighting Relit lights every engine. `test_provlib.ModdedLightsProfileTests` asserts every other key equal
-to stock-minimal's. kRPC port base 50600. Lane PP-123.
+Lighting Relit lights every engine. Mk-33 1.3.2 is on it too, because no Wild Blue plugin is there and
+its landing light is then a stock animation. `test_provlib.ModdedLightsProfileTests` asserts every other
+key equal to stock-minimal's. kRPC port base 50600. Lanes PP-123 and PP-154.
 
 `modded-background.toml` (2026-12-28, todo BACKGROUND-RESOURCE-PROCESSING) is `stock-minimal` plus
 Background Resource Processing 0.3.4 and the KSPBurst 1.7.4.15 and Burst compiler 1.7.4 of
@@ -714,11 +715,11 @@ Seamless 1.4.0.0. It is a profile of its own because the mod holds back and repe
 load. `test_provlib.ModdedSeamlessProfileTests` asserts every other key equal to stock-minimal's. kRPC
 port base 50840. Lanes SML-1 to SML-3.
 
-`modded-wildblue.toml` (2026-12-28, todo WILD-BLUE-LAB-SCIENCE-TWICE) is `stock-minimal` plus MOLE
-1.31.2 and Pathfinder 1.45.1 of Wild Blue Industries, each pinned: the install for the Wild Blue
-lanes. Both zips carry the same shared `0WBI*` folders, so the `mole` pin owns those.
+`modded-wildblue.toml` (2026-12-28, todos WILD-BLUE-LAB-SCIENCE-TWICE and WILD-BLUE-LOOKS-ON-REPLAYS) is
+`stock-minimal` plus MOLE 1.31.2, Pathfinder 1.45.1 and Mk-33 1.3.2 of Wild Blue Industries, each pinned:
+the install for the Wild Blue lanes. The first two zips carry the same shared `0WBI*` folders, so the `mole` pin owns those.
 `test_provlib.ModdedWildBlueProfileTests` asserts every other key equal to stock-minimal's. kRPC port
-base 50800. Lane WBI-1.
+base 50800. Lanes WBI-1, PP-152, PP-153 and PP-155.
 
 `modded-paint.toml` (2026-12-28, todo TEXTURES-UNLIMITED-SUPPORT) is `modded-restock` plus Textures
 Unlimited 1.6.4.30 (the pin of `modded-usi`) and ReStock Recolour 1.00.005, configs and pictures that make
@@ -729,6 +730,14 @@ leaves to the TURD pack, and puts a gold set on two stock fairings. For lane PP-
 Unlimited.
 `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base 50740.
 Lanes PP-142, PP-143, PP-157 and PP-158.
+
+`modded-pbr.toml` (2026-12-29, todo TECHNICOLOR-PAINT-ON-REPLAYS) is `modded-restock` plus ReStockPBR 0.0.6
+(an alpha, not on CKAN) and what draws it: Deferred 1.3.5.0, Shabby 0.4.2 and Resurfaced 1.3 with Technicolor.
+ReStockPBR's zip also holds test builds of Shabby and Technicolor and a second `0Harmony.dll`, as Resurfaced's
+does; the pins name the folders and files that go in, so none of those is installed. A profile of its own:
+the renderer changes every picture, and ReStock Recolour on `modded-paint` paints the same parts.
+`test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base 50900.
+Lanes PP-113 and PP-114.
 
 `modded-krash.toml` (2026-12-28, todo KRASH-PRACTICE-JOINS-THE-TIMELINE) is `stock-minimal` plus
 KRASH 0.5.34.2, pinned; the ToolbarControl and ClickThroughBlocker it needs are in every profile.
@@ -1159,7 +1168,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-wildblue 50800, modded-realplume 50640, modded-funding 50660, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-krash 50760, modded-seamless 50840, modded-paint 50740) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-wildblue 50800, modded-realplume 50640, modded-funding 50660, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-krash 50760, modded-seamless 50840, modded-paint 50740, modded-pbr 50900) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

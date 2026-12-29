@@ -7,6 +7,25 @@ namespace Parsek
     public partial class ParsekScenario
     {
         /// <summary>
+        /// The kerbals aboard every real ship that is held back at <paramref name="nowUT"/> because a
+        /// saved flight uses it later: the last rewind's holds and this flight's Re-Fly holds. Their
+        /// ships are out of the world, so no list of vessels names them, and they are not at home.
+        /// </summary>
+        internal static HashSet<string> ReadCrewOfHeldShips(double nowUT)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (RewindVesselHold.Hold hold in RewindVesselHold.Holds)
+                if (hold?.Entry != null)
+                    KerbalsModule.AddCrewOfHeldShip(names, hold.Snapshot, hold.Entry.FirstClaimUT, nowUT);
+            ParsekFlight flight = ParsekFlight.Instance;
+            if (ReferenceEquals(flight, null) || flight.vesselGhoster == null) return names;
+            foreach (KeyValuePair<uint, ChainClaimedVessel> held in flight.reFlyInvokeHolds)
+                KerbalsModule.AddCrewOfHeldShip(names, flight.vesselGhoster.GetGhostedInfo(held.Key)?.snapshot,
+                    held.Value.FirstClaimUT, nowUT);
+            return names;
+        }
+
+        /// <summary>
         /// Installs the vessel holds the loaded node carries when the policy cell says the save
         /// owns them (a cold load), clears them on a plain rewind and a Discard Re-fly (each then
         /// computes its own) and on a Re-Fly start, and keeps memory's on every other in-session load, except

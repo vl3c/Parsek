@@ -19,7 +19,7 @@ namespace Parsek
             for (int i = 0; prefab != null && prefab.Modules != null && i < prefab.Modules.Count; i++)
             {
                 string name = prefab.Modules[i] != null ? prefab.Modules[i].moduleName : null;
-                if (IsModPartVisualModuleName(name)) return true;
+                if (IsModPartVisualModuleName(name) || ModPartModuleTable.Covers(name, prefab.partInfo?.name)) return true;
             }
             return false;
         }

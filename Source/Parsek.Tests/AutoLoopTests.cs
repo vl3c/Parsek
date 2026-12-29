@@ -420,6 +420,15 @@ namespace Parsek.Tests
         [InlineData("", LoopTimeUnit.Min, false, 0.0)]    // empty string
         [InlineData("-5", LoopTimeUnit.Sec, true, -5.0)]  // negative allowed in recordings
         [InlineData("-1.5", LoopTimeUnit.Min, true, -1.5)]
+        [InlineData("NaN", LoopTimeUnit.Sec, false, 0.0)]
+        [InlineData("NaN", LoopTimeUnit.Min, false, 0.0)]
+        [InlineData("NaN", LoopTimeUnit.Hour, false, 0.0)]
+        [InlineData("Infinity", LoopTimeUnit.Min, false, 0.0)]
+        [InlineData("Infinity", LoopTimeUnit.Hour, false, 0.0)]
+        [InlineData("-Infinity", LoopTimeUnit.Hour, false, 0.0)]
+        [InlineData("1e999", LoopTimeUnit.Min, false, 0.0)]
+        [InlineData("1e308", LoopTimeUnit.Min, false, 0.0)]   // infinite once it is seconds
+        [InlineData("1e308", LoopTimeUnit.Hour, false, 0.0)]
         public void TryParseLoopInput_UnitRules(string text, LoopTimeUnit unit, bool expectedOk, double expectedVal)
         {
             double val;

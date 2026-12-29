@@ -130,6 +130,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Route, "kerbin-duna-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-probe-duna-orbit").Meets(),
             Row(Situations.PlanetToPlanet, Route, "kerbin-probe-duna-orbit").Refused("MissingRouteProof"),
+            Row(Situations.PlanetToPlanet, Loop, "kerbin-probe-duna-probe").Meets(),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-probe-duna-probe").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-probe-duna-station").Meets(),
             Row(Situations.PlanetToPlanet, Route, "kerbin-probe-duna-station").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-duna-landing").Meets(),
@@ -333,7 +335,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Route, "eve-gilly").Refused("MissingRouteProof"),
         };
 
-        internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows).Concat(TourRows);
+        internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows).Concat(TourRows).Concat(ByWayOfAMoonRows);
 
         // Five launches of these take 10 to 20 s of play on a slow machine, so each is held to its row in parts, a few launches
         // from each of these times on, in years after the flight. Of the flight past Eve switched on 12 to 20 years later one

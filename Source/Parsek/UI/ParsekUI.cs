@@ -886,14 +886,13 @@ namespace Parsek
 
             // --- Settings ---
             // The tooltip names only what the window ALWAYS draws: Interface (the
-            // Basic / Advanced toggle), Ghosts, and Data Management. The Recording section
-            // it used to advertise was retired by the 2026-08-27 simplification, and
-            // Looping / Diagnostics / Sample Density are Advanced-only, so three of the
-            // four topics the old wording promised could be absent (finding P18).
+            // Basic / Advanced toggle) and Ghosts. Looping, Diagnostics and Sample Density are
+            // Advanced-only, and there is no Data section any more (finding P18; owner,
+            // 2026-12-29).
             if (UiSurfaceVisibility.IsVisible(UiSurface.MainButtonSettings, complexity)
                 && GUILayout.Button(new GUIContent(
                     "Settings",
-                    "Interface, ghosts and data - plus more in Advanced.")))
+                    "Interface and ghosts - plus more in Advanced.")))
                 ToggleSettingsWindow();
 
             // --- Version footer (version on the left, Close button fills the rest) ---
@@ -1989,11 +1988,25 @@ namespace Parsek
         internal static bool IsLoopTextOfStoredValue(string text, double storedSeconds, LoopTimeUnit unit)
             => string.Equals(text, FormatStoredLoopSeconds(storedSeconds, unit), System.StringComparison.Ordinal);
 
+        /// <summary>
+        /// Reads a typed loop period in <paramref name="unit"/>. double.TryParse accepts "NaN"
+        /// and "Infinity", so only a number that is still finite in seconds is taken. Negative
+        /// numbers parse; the caller refuses them.
+        /// </summary>
         internal static bool TryParseLoopInput(string text, LoopTimeUnit unit, out double value)
         {
             if (unit == LoopTimeUnit.Min || unit == LoopTimeUnit.Hour)
-                return double.TryParse(text, System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture, out value);
+            {
+                if (double.TryParse(text, System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out value))
+                {
+                    double seconds = ConvertToSeconds(value, unit);
+                    if (!double.IsNaN(seconds) && !double.IsInfinity(seconds))
+                        return true;
+                }
+                value = 0.0;
+                return false;
+            }
             int intVal;
             bool ok = int.TryParse(text, System.Globalization.NumberStyles.Integer,
                 System.Globalization.CultureInfo.InvariantCulture, out intVal);

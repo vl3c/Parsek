@@ -186,20 +186,42 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Installs the alarm ships the loaded node carries when the policy cell says the save
+        /// owns them (every load: a plain rewind's and a Discard Re-fly's persistent.sfs splice
+        /// keeps the landed file's own rows), else clears them
+        /// (<see cref="LoadStateCategory.AlarmShips"/>).
+        /// </summary>
+        private static void LoadAlarmShips(ConfigNode node, EarlyLoadKind earlyLoadKind)
+        {
+            LoadReconcileDecision decision = LoadReconcilePolicy.DecideEarly(
+                earlyLoadKind, LoadStateCategory.AlarmShips);
+            AlarmShipLinks.Replace(
+                decision.Action == LoadReconcileAction.Save ? AlarmShipLinks.LoadFrom(node) : null,
+                "load " + earlyLoadKind);
+        }
+
+        /// <summary>
         /// Loads crew replacement mappings, kerbal slots, and group hierarchy from the save node.
         /// Skipped during rewind since in-memory state is the source of truth.
         /// </summary>
-        private static void LoadCrewAndGroupState(ConfigNode node)
+        private static void LoadCrewAndGroupState(ConfigNode node, EarlyLoadKind earlyLoadKind)
         {
             if (RewindContext.IsRewinding)
                 return;
 
+            // A Re-Fly start and its discard keep who stands in for whom: the rewind point's save
+            // is older than the stand-ins given since.
+            List<KerbalsModule.KerbalSlot> keptSlots =
+                LoadReconcilePolicy.DecideEarly(earlyLoadKind, LoadStateCategory.KerbalSlots).Action
+                    == LoadReconcileAction.Memory
+                    ? LedgerOrchestrator.Kerbals?.CaptureSlots() : null;
             CrewReservationManager.LoadCrewReplacements(node);
             LedgerOrchestrator.Initialize();
             var slotSummary = LedgerOrchestrator.Kerbals != null
                 ? LedgerOrchestrator.Kerbals.LoadSlots(node)
                 : default(KerbalSlotLoadSummary);
             KerbalLoadRepairDiagnostics.RecordSlotLoad(slotSummary);
+            LedgerOrchestrator.Kerbals?.RestoreSlots(keptSlots);
 
             if (!ShouldLoadGroupHierarchyFromSave(initialLoadDone, RewindContext.IsRewinding))
             {
