@@ -24,8 +24,8 @@ tier = "operator"
 # Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod install. (9)
 # flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-28. Flown once, 2026-12-29_0017: PASS, before the limit was lifted.
-description = "AUTHORED 2026-12-28, flown once, owed again (todo REALPLUME-SUPPORT): part ghost parity of RealPlume in air on modded-realplume: every rocket engine and jet of KSP and Making History burning full and low beside its Parsek ghost over the KSC, over 3 + 2 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# FLOWN 2026-12-29_0424: PASS, 77 pass, 15 warn, 0 fail.
+description = "PASS 2026-12-29_0424 (todo REALPLUME-SUPPORT): part ghost parity of RealPlume in air on modded-realplume: every rocket engine and jet of KSP and Making History burning full and low beside its Parsek ghost over the KSC, over 3 + 2 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-realplume"
 tags = ["part-parity", "ghost-visual", "modded-realplume", "PP-87"]
 
