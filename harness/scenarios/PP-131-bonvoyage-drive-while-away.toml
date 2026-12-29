@@ -18,8 +18,9 @@ tier = "operator"
 #     uncrewed autopilot give about 1.4 m/s: up to 2600 s, the warp goes to UT 5000.
 #   * THE VISIT: its Space Center marker's Fly, the drills out, commit. The drive is recorded before
 #     it, or in the hole of the flown-on recording, and the committed rows stay as they were.
-#   * THE REPLAY: the in-game cell draws the last 300 m of the drive beside the rover.
-description = "PP-131: with BonVoyage installed, a rover put back after a rewind with a drive order drives on at once, its drive is logged across a scene change, and committing the next visit records it: the replay rolls over the ground nose first and ends where the rover stands."
+#   * THE REPLAY: the in-game cell draws the last 300 m of the drive beside the rover, then the rover
+#     standing there until the visit begins, about 3790 s later.
+description = "PP-131: with BonVoyage installed, a rover put back after a rewind with a drive order drives on at once, its drive is logged across a scene change, and committing the next visit records it: the replay rolls over the ground nose first, ends where the rover stands and stays there until the visit."
 instanceProfile = "modded-background"
 tags = ["mod-support", "bonvoyage", "rover", "rewind", "time-jump", "ksc-marker-fly", "PP-131"]
 
@@ -124,6 +125,8 @@ required = [
   # Its verdict by name: one spec pins the batch line of its first batch only.
   "\\[TestRunner\\] PASSED: [A-Za-z.]*TheReplayOfADrive_RollsOverTheGround ",
   "\\[TestRunner\\] Drive replay: rec=[0-9a-f]{32} points=[0-9]+ ",
+  # The rover stands from the end of its drive to the visit, over 2000 s in this lane.
+  "\\[TestRunner\\] Drive stand: rec=[0-9a-f]{32} [^\\r\\n]*stoodS=[2-9][0-9]{3} looks=5 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
