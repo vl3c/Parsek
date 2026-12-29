@@ -94,7 +94,7 @@ function joins(q, p, today, at) {
     off = size(sub(far, placeOf(inner, u, today))),
     { l, bend = 0, turned: by = 0, out = 0 } = p.r,
     // the corner of a way in is at the edge of the space it lands in, or of the planet of the moon it comes to; that of a way out where it starts
-    told = today ? 0 : inner == c ? (inner == l.Y.b ? bend : by) : out;
+    told = today ? 0 : inner == c ? (inner == l.Y.b ? bend : by) : -out;
   // a few points of the picture
   if (off > 1.5 * O[inner].soi + 0.03 * O[inner].a && !(today && [p, q].some((x) => x.game.corner || x.game.kind[0] == "w"))) wrong("changes the picture away from the body", at, inner, (off / O[inner].soi).toFixed(1));
   if (today || [p, q].some((x) => ["load", "wait", "off", "past"].includes(x.k)) || (!q.way && !p.way)) return;
@@ -106,8 +106,8 @@ function joins(q, p, today, at) {
     w = speedOf((x) => RT.ship(p, x), p.a, h);
   if (inner == c) v = sub(v, body);
   else w = sub(w, body);
-  const corner = Math.abs(turned(dir(v), dir(w))) * DEG;
-  if (Math.abs(corner - Math.abs(told > 180 ? told - 360 : told)) > 25) wrong("comes from another side than it flew to", at, `${corner.toFixed(0)} degrees, told ${told.toFixed(0)}`);
+  const corner = turned(dir(v), dir(w)) * DEG;
+  if (Math.abs(turned(corner / DEG, told / DEG)) * DEG > 25) wrong("comes from another side than it flew to", at, `${corner.toFixed(0)} degrees, told ${told.toFixed(0)}`);
 }
 // ---- the picture at one moment
 function picture(p, u, me, today, at, all) {

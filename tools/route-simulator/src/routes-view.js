@@ -210,7 +210,7 @@ function onWay(p, u) {
     X = l.X,
     Y = l.Y,
     // a trip whose ends are drawn in the space of a body still flies its whole path at its own times
-    [a0, b0] = p.whole || [p.a, p.b],
+    [a0, b0] = p.whole ? p.whole.map((x, i) => x + p.late[i]) : [p.a, p.b],
     f = Math.min(1, Math.max(0, (u - a0) / (b0 - a0)));
   if (p.k == "load" || p.k == "wait") return spot(X.o, u);
   if (p.k == "off") return null;
@@ -248,8 +248,8 @@ function onWay(p, u) {
   const c = l.c,
     was = r.miss != null, // a launch of today's game
     off = r.miss >= 1e9,
-    Gt = off ? l.G0 : r.G,
-    Et = off ? l.E0 : r.E,
+    Gt = off ? l.G0 : r.G + (p.late ? p.late[0] : 0),
+    Et = off ? l.E0 : r.E + (p.late ? p.late[1] : 0),
     g2 = c.k2 ? bang(c.k2, Et) : R.ang(Y.o, off ? l.e0 : r.dock) - Y.sd,
     a1 = c.k1 ? bang(c.k1, Gt) : r.at ? r.at(Gt) : R.ang(X.o, off ? l.s0 : r.L) + X.sw,
     // today's ship to its own moon meets the moon, but may have started beside its station: then the path starts there too
@@ -367,14 +367,27 @@ function edges(Q) {
           way = { b: k, a, e: ec, s: 1, mu, w, far: Math.min(O[k].soi, 12 * e.o.r), back: 1, at: u + dir * wait, ring: { dir, r: e.o.r, w: speed }, wait };
         return { ...way, T: hyp(way, mu, way.far) + wait };
       };
+      const trip = { ...p, whole: [p.a, p.b], late: [0, 0] };
       const cut = (k, C, dir) => {
         const [e, orbit] = dir > 0 ? [l.X, z.at || z.n] : [l.Y, z.at2 || z.nb],
           direct = e.g && !orbit && e.b != DOT;
         if (!k || (!C.length && (!direct || !c.turn))) return [];
         const u = dir > 0 ? p.a : p.b,
           h = (p.b - p.a) * 1e-4,
-          v = (t) => from(k, (x) => ship(p, x), t, dir * h);
-        if (!C.length) return [cross(dir, u, 0.4 * (p.b - p.a), v, (v) => straight(k, e, dir, u, v))].filter(Boolean);
+          v = (t) => from(k, (x) => ship(trip, x), t, dir * h);
+        if (!C.length) {
+          // The trip is at the body as early, or as late, as the part of a lap takes. Where the body goes a good way round meanwhile, as the small moons of
+          // Sarnus do, its own space is left out.
+          for (let n = 0; ; n++) {
+            const way = cross(dir, u, 0.4 * (p.b - p.a), v, (v) => straight(k, e, dir, u, v));
+            if (!way || way.wait > 0.1 * O[k].T) {
+              trip.late[dir > 0 ? 0 : 1] = 0;
+              return [];
+            }
+            if (n == 3) return [way];
+            trip.late[dir > 0 ? 0 : 1] = dir * way.wait;
+          }
+        }
         const M = outer(C).m,
           far = Math.min(O[k].soi, 4 * O[M].a);
         let way = null,
@@ -401,7 +414,7 @@ function edges(Q) {
         a = p.a + (out.length && out[0].T),
         b = p.b - (into.length && into[0].T);
       out.reverse().forEach((way, n) => ph.push({ ...p, k: "out", a: n ? p.a + out[0].T : p.a, b: p.a + way.T, way }));
-      ph.push({ ...p, a, b, whole: [p.a, p.b] });
+      ph.push({ ...trip, a, b });
       into.forEach((way, n) => ph.push({ ...p, k: "in", a: p.b - way.T, b: into[n + 1] ? p.b - into[n + 1].T : p.b, way }));
       z.edge = out.length + into.length > 0;
     }
