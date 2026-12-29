@@ -39,11 +39,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## TURNED-PORT-VISITS: a looped ship or supply ship docks where the port was, not where it has been turned to since [FOUND 2026-12-28 by reading the code, not seen; loops and routes, visual, low; OPEN]
+## ~~TURNED-PORT-VISITS: a looped ship or supply ship docks where the port was, not where it has been turned to since~~ [FOUND 2026-12-28 by reading the code; loops and routes, visual, low; BUILT 2026-12-28, lane LSD-28 not flown yet]
 
-- Near a station the visitor is drawn relative to the station as one body (`route-and-loop-rules.md`, "Near a station the ghost is drawn relative to it"), and a station counts as moved by its orbit alone. So when the player turns the part of the station that carries the port after the recorded flight, by KSP's port rotation, Dock Rotate or any servo, the visitor still comes to the port's old place and hangs there beside it.
-- The design. A supply route always docks with the real station, "on its port up to the undock", so its ship belongs on the port as it stands now. A loop docks with the real station while that is where the recording left it, else with a ghost of it; a station with a turned port has not left its orbit, so the loop meets the real one, and its ship belongs on the port too. Deliveries, timing and holds are right in both.
-- Direction: draw the docked time, and the last metres before and after it, relative to the port's part instead of the station's root. The rule is written; nothing for the owner to decide, but a route or loop change goes on the simulator first.
+- The visitor was drawn relative to the station as one body, and a station counts as moved by its orbit alone. So after the player turned the part of the station that carries the port (KSP's port rotation, Dock Rotate, any servo), the visitor came to the port's old place and hung there beside it.
+- The design: a route always docks with the real station, "on its port up to the undock", and a loop meets the real one while it has not left its orbit. So both belong on the port as it stands now (`route-and-loop-rules.md`, "A port that was turned since").
+- Fix: near the port the station's pose is moved with the port before the recorded offset goes on it (`StationDockPort`, `StationPortTurn`; contract in the ghost trajectory rendering design, "A port turned since the recording"). No timing, hold or delivery changes.
+- Tests: `StationDockPortTests` (the port is found at the dock and the undock on four recorded flights) and lane LSD-28, LSD-24's drive with the port put on the hub's side by the new `[[fixture.partPose]]`, flown dry by `DockedHoldTests`.
 
 ---
 

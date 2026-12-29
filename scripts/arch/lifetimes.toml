@@ -408,6 +408,8 @@ RewindWritePersistentForTesting = "test-hook"
 name = "Parsek.SpawnIdentityMap"
 default = "save"
 reason = "persisted in VESSEL_NAMES with the link rows: VesselNameStore.Load clears it (ClearLinkState) and decodes SPAWN_IDS; the neighbour indexes are rebuilt from the rows after every change"
+[type.fields]
+Version = "process: change counter that a cache of port numbers (StationDockPort) keys on"
 
 [[type]]
 name = "Parsek.VesselNameStore"

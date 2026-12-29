@@ -1,0 +1,106 @@
+schema = 1
+id = "LSD-28-looped-ship-at-a-turned-port"
+tier = "operator"
+# =====================================================================================
+# LSD-28: A LOOPED SHIP DOCKS WITH, STANDS ON AND LEAVES THE STATION'S PORT AS IT STANDS NOW, NOT WHERE IT WAS WHEN
+# THE FLIGHT WAS RECORDED (todo TURNED-PORT-VISITS). AUTHORED 2026-12-28, NOT YET FLOWN.
+#
+# HOST AND DRIVE: LSD-24's, step for step (`minmus-station-recorded`, times and reasons there), with one picture more
+# while docked. What differs is the station: `[[fixture.partPose]]` stands its port on the side of the hub, a quarter
+# turn from where the recording has it, as a servo or a turned port under it leaves it. Recorded: the port 1.22 m above
+# the hub's middle, facing up. Now: 1.53 m to the side, facing right (hub `Rockomax16.BW`, 1.25 m in radius).
+#
+# WHAT IS CHECKED. The docked ship stood 2.97 m from the hub's middle, 1.75 m out from the port. On the port as it
+# stands now that is 3.28 m; on the recorded place it would stay 2.97 m. The turn is read twice, by the approach and by
+# the way out (`DockedHoldTests.Lane_SeesTheHoldAndTheLeave` flies the drive dry and works the 3.28 m out from this file).
+# The picture `lsd28-docked` shows the ship on the port, not beside the hub; nobody has to look at it for a verdict.
+#
+# A RED MEANS: `ghostToStation` near 2.97: drawn where the port was. No `station port turned`: the port was not found on
+# the live station, or stock put it back. The line once only: the ship leaves from the recorded place.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: LSD-24's save and drive. 2 explicit-UT waits only. 3 one stretch of 155 s at 1x, the length of what is
+#     looked at. 4 no burn. 5 one jump, 279,401 game s at up to 100000x. 6 a seam lane; retry once. 7 exact recording
+#     count. 8 tier operator (expected wall about 5 min). 9 flight_efficiency.py owed.
+# =====================================================================================
+description = "NOT YET FLOWN. LSD-28 a looped ship at a station whose port was turned by 90 degrees since the recording (todo TURNED-PORT-VISITS): on minmus-station-recorded it comes in to the port as it stands now, stands on it while docked and leaves from it."
+instanceProfile = "stock-minimal"
+tags = ["LSD28", "missions", "loop", "docking", "station", "minmus"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/minmus-station-recorded"
+injectedRecordings = "none"
+craft              = []
+
+# The live station's port, recorded at (0, 1.2192, 0) without a turn.
+[[fixture.partPose]]
+pid      = 3421361342
+part     = "dockingPort2"
+position = [1.53, 0.0, 0.0]
+rotation = [0.0, 0.0, -0.7071068, 0.7071068]
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "3421361342" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "bd38d22e72a24ab2ab7967b806b986c6", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "bd38d22e72a24ab2ab7967b806b986c6" }, label = "slp", expect = "OK", budget = 300 },
+  # ExitToSpaceCenter refuses with the switch-segment session the load leaves armed (IR-5).
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+275801}", maxRate = "100000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+279401}", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "3421361342", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+279606}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "lsd28-near" }, expect = "OK" },
+  # Docked since 21 s, gone in 18 s.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+279720}", maxRate = "1" }, expect = "OK", budget = 200 },
+  { cmd = "CaptureScreenshot", args = { label = "lsd28-docked" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+279761}", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "lsd28-gone" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["minmus", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the recorded flight: watching a loop records nothing.
+count = { min = 16, max = 16 }
+
+[expectations.logContracts]
+required = [
+  "(?s)MISSIONMARK label=lsd28-near (?:(?!MISSIONMARK label=lsd28-gone ).)*?\\[StationApproach\\] station port turned since the recording: port pid=[0-9]+ station pid=[0-9]+ moved=1\\.9[0-9]m turned=(?:89\\.9|90\\.[01])deg weight=[01]\\.[0-9]{2} ",
+  "(?s)MISSIONMARK label=lsd28-near (?:(?!MISSIONMARK label=lsd28-gone ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=LiveApproach origin=[a-z-]+ dockUT=279540\\.2[0-9] [^\\r\\n]* ghostToStation=3\\.[23][0-9]m ",
+  "(?s)MISSIONMARK label=lsd28-near (?:(?!MISSIONMARK label=lsd28-gone ).)*?\\[StationApproach\\] docked hold start: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ from=279540\\.25 to=279579\\.9[0-9] ",
+  "\\[StationApproach\\] station leave drawn beside the live station: rec=9d4b821e[0-9a-f]* station=1fee0e5d[0-9a-f]* stationPid=3421361342 ",
+  "(?s)\\[StationApproach\\] docked hold start: member=#[0-9]+ (?:(?!MISSIONMARK label=lsd28-gone ).)*?\\[StationApproach\\] station port turned since the recording: port pid=[0-9]+ station pid=[0-9]+ moved=1\\.9[0-9]m turned=(?:89\\.9|90\\.[01])deg weight=1\\.00 ",
+]
+forbidden = [
+  "missionconfig rejected", "missionconfig error",
+  "startloopplayback rejected", "startloopplayback error",
+  "StationApproach\\] docked hold refused:",
+  "StationApproach\\] station lost mid-cycle",
+  "StationApproach\\] station leave drawn as recorded: rec=9d4b821e",
+  "StationApproach\\] station port back where it was recorded",
+]
+
+[runtime]
+# A cold load, a jump, a warp of 279,401 game s, a second load and 155 s at 1x.
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

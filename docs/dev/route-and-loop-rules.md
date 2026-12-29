@@ -210,6 +210,12 @@ this replaces "docks and disappears" (12-10). Checked in the code and the record
 | Route, today | At the real station, blended in; docked, on its port up to the undock (from 12-24 on) | As for a loop |
 | On the ground | The recorded ground path, right while the base stands where it stood | The same |
 
+**A port that was turned since** (KSP's own port rotation, Dock Rotate, a servo or a hinge under it). The ship docks with, stands on and leaves the port as it
+stands on the real station now. Follows from his answer of 12-24 11:17 and from "docked, on its port": a station with a turned port has not left its orbit, so it does
+not count as moved, and loops and routes both meet the real one. From 100 m away the ship swings over from the recorded path to the port, all the way there from
+10 m on, and back the same way when it leaves. Launch times, holds and deliveries do not change. A loop that plays with a ghost of the station keeps the recorded
+place. BUILT 2026-12-28 (`StationDockPort.cs`), lane LSD-28.
+
 A stop of a route is a dock, a transfer of resources or stored parts, and an undock. Owner, 12-24 11:10: "we do not deliver crew; a route is defined by
 docking, transferring resources (not kerbals) and undocking; this is a clear rule". A claw counts as a dock. A flight beside a station without docking, or one that
 only swaps kerbals, has no stop there. What a start station gives goes by the cargo (12-24 11:09): each kind the flight took there, a fuel, ore or stored
@@ -255,7 +261,7 @@ In the sections below, what a loop does about a station (wait, line up, leave th
 the loop that stops while its station is moved or gone, with its message (12-10 and 12-12).
 
 **Today** (BUILT 2026-12-24): a loop times its launches to the real station and docks with it. For loops and routes, the coast before the dock is aimed for each launch
-at the place its station has then, so the ship arrives on time and where the station is. While docked, the ship stands on the real station's port in the flight view
+at the place its station has then, so the ship arrives on time and where the station is. While docked, the ship stands on the real station's port, where that is now, in the flight view
 (a flight with no recorded place there stays hidden while docked), and it leaves from there. While the station is moved or gone the loop keeps its launches, timed by the station's recorded
 orbit, and docks at the recorded place; nothing stops and there is no message. No loop draws a ghost of a station from another mission before the dock; only the
 docked pair is in the recording of the ship. Routes do what the table says, and no ship leaves for a full station.

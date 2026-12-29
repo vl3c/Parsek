@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+
+namespace Parsek
+{
+    // A looped or supply ship at a station whose port the player has turned since the recording: near the port it is
+    // drawn on the port as it stands now (StationDockPort). Every place that draws or reads such a ship comes through
+    // the two methods here, with the station's pose it is about to put the recorded offset on.
+    internal sealed partial class ParsekFlightGhostPositioner
+    {
+        // The port each ship leaves, null included, until the committed recordings change.
+        private readonly Dictionary<string, StationDockPort> leftPorts =
+            new Dictionary<string, StationDockPort>(StringComparer.Ordinal);
+        private int leftPortsVersion = int.MinValue;
+
+        /// <summary>Moves the station's pose with its port for a ship at <paramref name="offset"/> from the station's
+        /// root, by its distance from the port and by <paramref name="liveWeight"/>. Untouched when nothing was turned.</summary>
+        private void TurnWithPort(
+            uint stationPid, string stationGuid, StationDockPort port, Vector3d offset, double liveWeight,
+            ref Vector3d stationPos, ref Quaternion stationRot)
+        {
+            if (port == null || !(liveWeight > 0.0)
+                || !TryReadPort(stationPid, stationGuid, port, out Vector3 recordedPos, out Quaternion recordedRot,
+                    out Vector3 livePos, out Quaternion liveRot))
+                return;
+            bool turned = StationPortTurn.IsTurned(recordedPos, recordedRot, livePos, liveRot);
+            double weight = turned ? liveWeight * port.WeightAt(offset, recordedPos) : 0.0;
+            if (weight > 0.0)
+                StationPortTurn.Apply(recordedPos, recordedRot, livePos, liveRot, weight, ref stationPos, ref stationRot);
+            if (turned == port.TurnLogged || (turned && !(weight > 0.0)))
+                return;
+            port.TurnLogged = turned;
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.Info(LoopStationAnchor.Tag, "station port " + (turned ? "turned since the recording" : "back where it was recorded")
+                + ": port pid=" + port.PartPid.ToString(ic) + " station pid=" + stationPid.ToString(ic)
+                + " moved=" + (livePos - recordedPos).magnitude.ToString("F2", ic) + "m"
+                + " turned=" + TrajectoryMath.ComputeQuaternionAngleDegrees(recordedRot, liveRot).ToString("F1", ic) + "deg"
+                + " weight=" + weight.ToString("F2", ic) + " (the ship is drawn on the port as it stands)");
+        }
+
+        /// <summary><see cref="TurnWithPort"/> for a ship that leaves <paramref name="station"/>: only on a loop or
+        /// route whose ship is at that very station on this launch. A plain replay keeps to its recording, whose docked
+        /// pair stands beside it.</summary>
+        private void TurnWithLeftPort(
+            IReadOnlyDictionary<string, Recording> recordings, string recordingId, Recording station,
+            List<TrackSection> sections, int sectionIndex, double targetUT, double liveWeight,
+            ref Vector3d worldPos, ref Quaternion worldRotation)
+        {
+            if (station == null || !(liveWeight > 0.0))
+                return;
+            StationDockPort port = LeftPortOf(recordingId, station, sections);
+            if (port == null
+                || !LoopStationAnchor.TryInterpolateRelativeOffset(
+                    sections[sectionIndex].frames, targetUT, out Vector3d offset, out _)
+                || VisitsLiveStation(recordingId, station,
+                    StationLeaveBlend.StretchStartUT(sections, sectionIndex, recordings)) != true)
+                return;
+            TurnWithPort(station.VesselPersistentId, station.RecordedVesselGuid, port, offset, liveWeight,
+                ref worldPos, ref worldRotation);
+        }
+
+        private StationDockPort LeftPortOf(string recordingId, Recording station, List<TrackSection> sections)
+        {
+            recordingId = ShipRowId.Recorded(recordingId);
+            if (leftPortsVersion != RecordingStore.StateVersion)
+            {
+                leftPorts.Clear();
+                leftPortsVersion = RecordingStore.StateVersion;
+            }
+            string key = recordingId + "|" + station.RecordingId;
+            if (leftPorts.TryGetValue(key, out StationDockPort port))
+                return port;
+            if (TryFindRelativeAnchorFocusTree(recordingId, out RecordingTree tree))
+                port = StationLeavePort.Find(tree, recordingId, station, sections);
+            leftPorts[key] = port;
+            return port;
+        }
+
+        /// <summary>Where the port was on the station's root in the recording, and where it is on the live station:
+        /// the parts' transforms while it is loaded, its saved parts otherwise (both from the root part, which is the
+        /// vessel's transform; decompiled <c>Part.UpdateOrgPosAndRot</c>, <c>ProtoPartSnapshot</c>, KSP 1.12.5: a servo
+        /// and a turned port write <c>orgPos</c> before they are saved).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool TryReadPort(
+            uint stationPid, string stationGuid, StationDockPort port,
+            out Vector3 recordedPos, out Quaternion recordedRot, out Vector3 livePos, out Quaternion liveRot)
+        {
+            recordedPos = livePos = Vector3.zero;
+            recordedRot = liveRot = Quaternion.identity;
+            if (port.PartPid == 0u)
+                return false;
+            Vessel v = LiveStationVessels.Find(StationIdentityFor(stationPid, stationGuid), out _, out _);
+            if (v == null)
+                return false;
+            if (v.loaded)
+            {
+                if (v.rootPart == null || !port.TryRecordedPose(v.rootPart.persistentId, out recordedPos, out recordedRot))
+                    return false;
+                int at = LoadedPortIndex(port, v.parts);
+                if (at < 0)
+                    return false;
+                Transform root = v.rootPart.partTransform, part = v.parts[at].partTransform;
+                livePos = root.InverseTransformPoint(part.position);
+                liveRot = Quaternion.Inverse(root.rotation) * part.rotation;
+                return true;
+            }
+            ProtoVessel saved = v.protoVessel;
+            List<ProtoPartSnapshot> parts = saved?.protoPartSnapshots;
+            if (parts == null || saved.rootIndex < 0 || saved.rootIndex >= parts.Count
+                || !port.TryRecordedPose(parts[saved.rootIndex].persistentId, out recordedPos, out recordedRot))
+                return false;
+            int index = SavedPortIndex(port, parts);
+            if (index < 0)
+                return false;
+            livePos = parts[index].position;
+            liveRot = parts[index].rotation;
+            return true;
+        }
+
+        private static int LoadedPortIndex(StationDockPort port, List<Part> parts)
+        {
+            int hint = port.LiveIndexHint;
+            if (hint >= 0 && hint < parts.Count && parts[hint] != null && port.IsPort(parts[hint].persistentId))
+                return hint;
+            for (int i = 0; i < parts.Count; i++)
+                if (parts[i] != null && port.IsPort(parts[i].persistentId))
+                    return port.LiveIndexHint = i;
+            return -1;
+        }
+
+        private static int SavedPortIndex(StationDockPort port, List<ProtoPartSnapshot> parts)
+        {
+            int hint = port.LiveIndexHint;
+            if (hint >= 0 && hint < parts.Count && port.IsPort(parts[hint].persistentId))
+                return hint;
+            for (int i = 0; i < parts.Count; i++)
+                if (port.IsPort(parts[i].persistentId))
+                    return port.LiveIndexHint = i;
+            return -1;
+        }
+    }
+}

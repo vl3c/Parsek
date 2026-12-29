@@ -3841,6 +3841,7 @@ trusting the declaration. The CSV must be part names separated by bare commas.
 |---|---|---|---|---|
 | `[[fixture.crewInventory]]` | `kerbal`, `inventory` | `GAME / ROSTER / KERBAL / INVENTORY` of the named roster kerbal (a sibling of FLIGHTSTATE, loaded into the EVA kerbal when it leaves the vessel) | not exactly one ROSTER; the kerbal named zero or several times; not exactly one INVENTORY on the kerbal; an INVENTORY with no `inventory` key to rewrite | `crewInventory patched kerbal=... inventory <old>-><new> storedPartsDropped=N` |
 | `[[fixture.partInventory]]` | `pid`, `part`, `inventory` | the one `ModuleInventoryPart` MODULE on the FLIGHTSTATE vessel with that `persistentId`, on the part with that save name (the key is inserted beside `name = ModuleInventoryPart` when absent) | not exactly one FLIGHTSTATE vessel with the pid; not exactly one PART of that name on it; not exactly one `ModuleInventoryPart` on that part | `partInventory patched pid=... name=... part=... inventory <old, or ->-><new> storedPartsDropped=N` |
+| `[[fixture.partPose]]` | `pid`, `part`, `position`, `rotation` | `position` and `rotation` of the one PART of that save name on the FLIGHTSTATE vessel with that `persistentId`: a part that was turned or moved on its vessel since (a station's port, LSD-28) | not exactly one vessel with the pid; not exactly one PART of that name; the root, or a part others hang on; no `position` or `rotation` on it | `partPose patched pid=... name=... part=... position <old>-><new>`, and one for `rotation` |
 
 `partInventory` exists because a stock kerbal carries one Breaking Ground deployable at
 a time (2 slots, 40 L against 25-35 L per part): a cluster lane seeds a container (EVA-8
@@ -3848,7 +3849,7 @@ seeds the Mk1-3 pod) and the kerbal takes each part out with `EvaGroundScience
 action=take`. The container's slot count and volume are part-config properties the
 save does not carry, so the patch does not check them. A duplicate `kerbal`, or a
 duplicate (`pid`, `part`) pair, is INVALID-SPEC. `run.py::stage_fixture` applies the
-patches in the order `liveState`, `career`, `crewInventory`, `partInventory`, all on
+patches in the order `liveState`, `career`, `crewInventory`, `partInventory`, `partPose`, all on
 the staged copy. Contract and decompiled rationale: `harness/lib/savepatch.py`.
 
 ### The Tracking Station intro (`[fixture] trackingStationIntroDone = true`)

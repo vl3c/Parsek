@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using UnityEngine;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -136,14 +137,16 @@ namespace Parsek.Tests.LoopRules
             Assert.Empty(Drawn(new ReplayProbe(f), plan, dock + 1.0));
         }
 
-        // Lane LSD-24 flown dry: its last, slow stretch holds the approach, the whole hold and the whole way out of the ship
+        // Lanes LSD-24 and LSD-28 flown dry: its last, slow stretch holds the approach, the whole hold and the whole way out of the ship
         // that left at the lane's launch, in the game loaded again shortly before the dock, and its patterns fit the lines the
-        // code writes.
-        [Fact]
-        public void Lane_Lsd24_SeesTheHoldAndTheLeave()
+        // code writes. LSD-28 is the same drive to a station whose port was turned: see StandsOnTheTurnedPort.
+        [Theory]
+        [InlineData("LSD-24-looped-ship-docked-and-leaving")]
+        [InlineData("LSD-28-looped-ship-at-a-turned-port")]
+        public void Lane_SeesTheHoldAndTheLeave(string lane)
         {
             string spec = System.IO.File.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(
-                FixtureCorpus.HarnessSavesRoot(), "..", "..", "scenarios", "LSD-24-looped-ship-docked-and-leaving.toml")));
+                FixtureCorpus.HarnessSavesRoot(), "..", "..", "scenarios", lane + ".toml")));
             double[] stops = Regex.Matches(spec, @"\$\{slp\.relaunchUt\+([0-9.]+)\}").Cast<Match>()
                 .Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToArray();
             string[] patterns = Regex.Matches(spec, "(?m)^  \"(.*)\",\r?$").Cast<Match>()
@@ -154,7 +157,7 @@ namespace Parsek.Tests.LoopRules
             double launch = MissionsWindowUI.ComputeNextRelaunchUT(f.Unit, f.NowUT + 5.0);
             // The loop is built again from the save, with the ship on its way.
             Assert.DoesNotContain("cmd = \"TimeJump\"", spec);
-            double loaded = launch + stops[stops.Length - 3], from = stops[stops.Length - 2], to = stops[stops.Length - 1];
+            double loaded = launch + stops[1], from = stops[2], to = stops[stops.Length - 1];
             f = f.Reload(loaded);
             Assert.Null(f.Refusal);
             plan = f.Unit.StationApproach;
@@ -177,12 +180,49 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange(held, 38.0, 41.0);
             Assert.InRange(left, 14.0, 16.0);
 
+            Assert.True(GhostPlaybackLogic.TryGetDockOffset(plan, carrier, out Vector3d offset, out _));
+            if (spec.Contains("[[fixture.partPose]]"))
+            {
+                StandsOnTheTurnedPort(spec, plan.Port, offset, patterns);
+                return;
+            }
             StationLeaveStretch turned = StationLeaveInversion.Derive(f.Tree, next, out string refusal);
             Assert.Contains(patterns, p => Regex.IsMatch("[StationApproach] " + StationLeaveInversion.Describe(next, turned, refusal), p));
             Assert.Contains(patterns, p => Regex.IsMatch("[StationApproach] MissionLoopUnit: mission='m' tree=" + f.Tree.Id
                 + " station approach plan: " + plan.Describe() + " ", p));
-            Assert.True(GhostPlaybackLogic.TryGetDockOffset(plan, carrier, out Vector3d offset, out _));
             Assert.Contains(patterns, p => p.Contains("docked hold start") && p.Contains("offset=2\\.9") && offset.magnitude >= 2.9 && offset.magnitude < 3.0);
+        }
+
+        // Where the ship stands on the port the lane's save puts on the station, and that the lane's patterns want that place and
+        // refuse the recorded one.
+        private void StandsOnTheTurnedPort(string spec, StationDockPort port, Vector3d offset, string[] patterns)
+        {
+            float[] Numbers(string key) => Regex.Match(spec, "(?m)^" + key + @"\s*= \[([^\]]+)\]").Groups[1].Value.Split(',')
+                .Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+            float[] p = Numbers("position"), r = Numbers("rotation");
+            Vector3 livePos = new Vector3(p[0], p[1], p[2]);
+            Quaternion liveRot = new Quaternion(r[0], r[1], r[2], r[3]);
+            const uint hub = 2710032000u;
+            Assert.Equal(2710032001u, port.PartPid);
+            Assert.True(port.TryRecordedPose(hub, out Vector3 recordedPos, out Quaternion recordedRot));
+            Vector3d stationPos = Vector3d.zero;
+            Quaternion stationRot = Quaternion.identity;
+            StationPortTurn.Apply(recordedPos, recordedRot, livePos, liveRot, 1.0, ref stationPos, ref stationRot);
+            Vector3d ship = stationPos + (Vector3d)TrajectoryMath.PureRotateVector(stationRot, offset);
+            output.WriteLine("on the turned port: " + ship.x + ", " + ship.y + ", " + ship.z);
+            // Straight out of the port, as far from it as recorded.
+            Assert.InRange((ship - (Vector3d)livePos).magnitude - (offset - (Vector3d)recordedPos).magnitude, -0.001, 0.001);
+            Assert.InRange(ship.y, -0.1, 0.1);
+            string dock = Assert.Single(patterns.Where(x => x.Contains("ghostToStation=")));
+            string want = dock.Substring(dock.IndexOf("ghostToStation=", StringComparison.Ordinal));
+            string Said(double metres) => "ghostToStation=" + metres.ToString("F2", CultureInfo.InvariantCulture) + "m ";
+            Assert.Matches(want, Said(ship.magnitude));
+            Assert.DoesNotMatch(want, Said(offset.magnitude));
+            string line = "station port turned since the recording: port pid=1 station pid=1 moved="
+                + (livePos - recordedPos).magnitude.ToString("F2", CultureInfo.InvariantCulture) + "m turned="
+                + TrajectoryMath.ComputeQuaternionAngleDegrees(recordedRot, liveRot).ToString("F1", CultureInfo.InvariantCulture) + "deg weight=1.00 ";
+            Assert.Equal(2, patterns.Count(x => x.Contains("station port turned")
+                && Regex.IsMatch(line, x.Substring(x.LastIndexOf("station port turned", StringComparison.Ordinal)))));
         }
 
         // Lane LSD-1's map check flown dry: while the ship is docked the map keeps the icon of the probe it left in orbit, and
