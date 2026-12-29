@@ -1278,11 +1278,12 @@ Todo CAMERA-TOOLS-IN-WATCH, Camera Tools Continued 1.37.1 (BrettRyland), read 20
 ## Cockpit mods in the cabin (IVA) view of a Watch
 Todo IVA-VIEW-IN-WATCH, `design-far-watch.md` 7.9. A cabin whose interior a mod replaces or adds is shown like a stock one, by the interior's name in the part config. Parsek removes every script of its copy, because those of RasterPropMonitor, MOARdV's Avionics Systems and Free IVA read the active vessel, so their screens stay blank and their switches do nothing. Props, offset or scale written in a part's own `INTERNAL` node (not in the interior's config) are ignored; no pack looked at uses them.
 
-## Rescaled systems (Sigma Dimensions, Rescale!, JNSQ) - not supported yet
+## Rescaled systems (Sigma Dimensions, Rescale!; JNSQ not flown yet)
 
-Read, computed and flown at 2.5 times on 2026-12-28 (todo RESCALED-SYSTEMS-SUPPORT; findings and steps in
+Read, computed and flown at 2.5 times on 2026-12-28 and 2026-12-29 (todo RESCALED-SYSTEMS-SUPPORT; findings and steps in
 `docs/dev/plans/planet-mod-support-priority.md` section 6). Test install `modded-rescale` with Sigma Dimensions 0.11.7
-at 2.5 times, lanes PP-135 and PP-136, both green: a looped landing on Duna and a flight on the pad.
+at 2.5 times, lanes PP-135 to PP-138, all green: a looped landing on Duna, a flight on the pad, a loop to
+a Minmus station and base, and a supply route from a Mun station to a Minmus station. JNSQ itself is computed only.
 
 - Sigma Dimensions multiplies radii by `Resize`, orbits and SOIs by `Rescale`, gravity parameters by `Resize` squared, days by
   `dayLengthMultiplier` (a locked moon keeps turning once per orbit) and the air by `Atmosphere` and `atmoTopLayer`. All of it is in the
@@ -1703,7 +1704,8 @@ from the decompiled Waterfall 0.11:
   at all when real; its ghost keeps the recovered particles.
 - A mesh of the plume model the config pack turned off with a brightness of 0 (`CylinderMesh` in about half
   the packs' core effects) is not drawn: Waterfall draws it black every frame.
-- A ghost's plume moves with it at a chain seam (a spool up runs on), starts at the engine's power after a loop or a hidden
+- A ghost's plume moves with it at a chain seam (a spool up or a flame that dies down runs on, checked by the
+  `GhostSeamHandover` cells), starts at the engine's power after a loop or a hidden
   stretch, and is skipped by the distance fidelity pass (`Waterfall_FX_` subtrees).
 
 ## ReStock - engine glow, lamp patterns (and KSPCommunityFixes)

@@ -64,7 +64,7 @@ namespace Parsek
         // The UT from which on the timing rules that came with 1.0.7 hold for this loop: whole laps before a landing are left
         // out (MissionLoopUnitBuilder.FirstPassLanding), docked time in orbit is (TurnedStationsLaunch), and a big burn far from
         // any planet is flown (Reaim.TourKeptBurn); an interval nobody set flies one ship at a time, and the flight's own ships
-        // are no stations (LaunchSettings). One date for all of them, stamped and moved as the one above. Later than LoopAnchorUT means the loop ran before: what is under way
+        // are no stations (LaunchSettings), and the limits that are speeds grow with the home planet (Reaim.SpeedLimits). One date for all of them, stamped and moved as the one above. Later than LoopAnchorUT means the loop ran before: what is under way
         // then is finished by the timing of 1.0.6 (UnitTiming.AsOf106). NaN = unset, the rules hold from the start; saved
         // sparse as "loopRules107FromUT". A route's backing mission has the route's date (Route.LoopRules107FromUT), where NaN
         // means that they do not hold yet (LaunchSettings.TurnsPastMoons).

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Parsek.Reaim;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek
@@ -16,9 +17,8 @@ namespace Parsek
     {
         /// <summary>What a burn on the way may cost: the change of plane at its worst, one and a half times
         /// the sideways speed of the moon's own tilt (owner ruling 2026-12-23: 41 m/s for Minmus, 130 Pol,
-        /// 160 Gilly, 560 Bop), and what aiming a path may cost anywhere.</summary>
+        /// 160 Gilly, 560 Bop), beside what aiming a path may cost anywhere (<see cref="SpeedLimits.Aiming"/>).</summary>
         internal const double TiltShare = 1.5;
-        internal const double AimMetersPerSecond = 100.0;
 
         // Recorded samples may fill this much of the way between the orbits on the two sides of the edge.
         private const double MaxEdgeGapSeconds = 600.0;
@@ -153,8 +153,8 @@ namespace Parsek
 
         /// <summary>The most a burn on the way to a moon tilted by <paramref name="inclinationDegrees"/>
         /// and moving at <paramref name="moonSpeed"/> may cost (m/s). Pure.</summary>
-        internal static double BurnLimitFor(double inclinationDegrees, double moonSpeed)
-            => TiltShare * Math.Abs(Math.Sin(inclinationDegrees * Math.PI / 180.0)) * moonSpeed + AimMetersPerSecond;
+        internal static double BurnLimitFor(double inclinationDegrees, double moonSpeed, in SpeedLimits limits)
+            => TiltShare * Math.Abs(Math.Sin(inclinationDegrees * Math.PI / 180.0)) * moonSpeed + limits.Aiming;
 
         /// <summary>
         /// Reads the aimed coasts of <paramref name="trip"/>, one for every ship at every crossing. Null with

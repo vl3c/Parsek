@@ -54,6 +54,7 @@ namespace Parsek.InGameTests
                     + " parts=" + parts + " untouched=" + result.untouched
                     + " handedOver=" + result.handedOver + " differences=" + result.differences.Count
                     + " drawnBehind=" + result.drawnBehind.ToString("F3", CultureInfo.InvariantCulture)
+                    + " plumes=" + result.plumes
                     + " ownedAssets=" + result.assetsAtSeam + "->" + result.assetsAfterSeam + " freed=" + result.assetsChecked);
                 foreach (string difference in result.differences)
                     ParsekLog.Info("TestRunner", "GhostSeamHandover difference next=" + next + ": " + difference);
@@ -133,7 +134,7 @@ namespace Parsek.InGameTests
             }
 
             int handed = 0, built = 0, notDrawn = 0, different = 0, notReached = 0;
-            int timed = 0;
+            int timed = 0, plumes = 0;
             double worstBehind = 0.0;
             var firstDifferences = new List<string>();
             float startedAt = Time.realtimeSinceStartup;
@@ -146,6 +147,7 @@ namespace Parsek.InGameTests
                 if (!result.drawn) { notDrawn++; continue; }
                 if (!result.handedOver) { built++; continue; }
                 handed++;
+                if (result.plumes > 0) plumes++;
                 if (!double.IsNaN(result.drawnBehind)) timed++;
                 if (Math.Abs(result.drawnBehind) > Math.Abs(worstBehind)) worstBehind = result.drawnBehind;
                 if (result.differences.Count == 0) continue;
@@ -159,7 +161,8 @@ namespace Parsek.InGameTests
             ParsekLog.Info("TestRunner", "GhostSeamHandover: save pairs=" + pairs.Count + " handedOver=" + handed
                 + " built=" + built + " notDrawn=" + notDrawn + " refused=" + refused + " notReached=" + notReached
                 + " seconds=" + (Time.realtimeSinceStartup - startedAt).ToString("F0", CultureInfo.InvariantCulture)
-                + " different=" + different + " timed=" + timed + " worstBehind=" + worstBehind.ToString("F3", CultureInfo.InvariantCulture));
+                + " different=" + different + " timed=" + timed + " worstBehind=" + worstBehind.ToString("F3", CultureInfo.InvariantCulture)
+                + " plumes=" + plumes);
             InGameAssert.IsTrue(handed > 0, "no qualifying seam of the save handed its ghost over");
             InGameAssert.AreEqual(0, different, different + " of " + handed
                 + " handed-over ghosts differ from a fresh build:\n" + string.Join("\n", firstDifferences));
@@ -179,6 +182,8 @@ namespace Parsek.InGameTests
             /// <summary>Seconds the handed-over ghost's first frame was drawn before the clock; NaN for a ship that
             /// stands at one recorded point.</summary>
             public double drawnBehind;
+            /// <summary>Modules of the ship with Waterfall plumes, which run on over the seam.</summary>
+            public int plumes;
             public int assetsAtSeam;
             public int assetsAfterSeam;
             public int assetsChecked;
@@ -225,6 +230,7 @@ namespace Parsek.InGameTests
                 GhostAssetOwner owner = old.GetComponent<GhostAssetOwner>();
                 CollectOwned(old, owned);
                 result.assetsAtSeam = owned.Count;
+                GhostPlumeSeamCheck.Inputs plumesBefore = GhostPlumeSeamCheck.Read(handed.First);
                 SeamFrame(handed, built, first, committed);
                 result.handedOver = handed.Second != null && ReferenceEquals(handed.Second.ghost, old);
                 if (!result.handedOver) yield break;
@@ -232,6 +238,9 @@ namespace Parsek.InGameTests
                 if (Math.Abs(result.drawnBehind) >= 1e-6)
                     result.differences.Add("the ship stepped back: its first frame past the seam was drawn "
                         + result.drawnBehind.ToString("F4", CultureInfo.InvariantCulture) + " s before the clock");
+                GhostPlumeSeamCheck.CheckRunsOn(plumesBefore, handed.Second, TimeWarp.deltaTime, result.differences);
+                GhostPlumeSeamCheck.CheckMoves(plumesBefore, "seam", result.differences);
+                result.plumes = plumesBefore.plumes != null ? plumesBefore.plumes.sets.Count : 0;
                 result.samePivot = ReferenceEquals(handed.Second.cameraPivot, pivot);
                 result.pivotMoved = pivot != null ? (pivot.localPosition - pivotAt).magnitude : 0.0;
                 // An object destroyed this frame is still in the hierarchy until the next.
@@ -242,8 +251,10 @@ namespace Parsek.InGameTests
                 CollectOwned(old, ownedNow);
                 result.assetsAfterSeam = ownedNow.Count;
                 owned.AddRange(ownedNow);
+                GhostPlumeSeamCheck.Settle(handed.Second, built.Second, "seam", result.differences);
                 GhostLookComparer.Compare(handed.Second, built.Second, "seam", result.differences);
 
+                plumesBefore = GhostPlumeSeamCheck.Read(handed.Second);
                 double middle = first + (after - first) * 0.5;
                 handed.Frame(middle);
                 built.Frame(middle);
@@ -251,6 +262,8 @@ namespace Parsek.InGameTests
                 handed.Frame(after);
                 built.Frame(after);
                 yield return null;
+                GhostPlumeSeamCheck.CheckMoves(plumesBefore, "later", result.differences);
+                GhostPlumeSeamCheck.Settle(handed.Second, built.Second, "later", result.differences);
                 GhostLookComparer.Compare(handed.Second, built.Second, "later", result.differences);
                 result.blinks = probe != null ? probe.disabled : -1;
                 // An asset freed while the ghost still owns it was freed by somebody else, and the

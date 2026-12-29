@@ -546,7 +546,7 @@ namespace Parsek.Reaim
             IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers = null,
             IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = null, Func<double, double, bool, bool> alone = null,
             Func<string, double, bool> leftThere = null, IReadOnlyList<TourTie> stations = null, TourShipPlaces ship = null, bool parted = false,
-            TourPartings partings = null, bool keepsFarBurns = true, bool lapsAsFlown = false)
+            TourPartings partings = null, bool keepsFarBurns = true, bool lapsAsFlown = false, SpeedLimits limits = default)
         {
             partings = partings ?? new TourPartings();
             var segments = new List<OrbitSegment>();
@@ -569,7 +569,7 @@ namespace Parsek.Reaim
             List<string> leftOut = LeaveOutWeakPasses(segments, root, groundTouches, leftThere, bodies);
             var plan = new TourPlan
             {
-                LeftOut = leftOut,
+                LeftOut = leftOut, Limits = limits,
                 Root = root, RootMu = bodies.Find(root).Mu, StartUT = spanStartUT, EndUT = spanEndUT, Recorded = segments, lapsAsFlown = lapsAsFlown,
             };
             // Round a planet the start may be its ground, and the wait of a moon before the ship leaves another method's.
@@ -620,12 +620,12 @@ namespace Parsek.Reaim
                     if (left.Station == null)
                     {
                         // What turns with the piece goes out with the speed after the burn too.
-                        if (TourLeadOut.TryTake(left, bodies.Find(left.Planet), run, OneOrbitEach(run), plan.RootMu))
+                        if (TourLeadOut.TryTake(left, bodies.Find(left.Planet), run, OneOrbitEach(run), plan.RootMu, limits))
                             for (int i = pieces.Count - 2; i >= 0 && arcs[i].Stay != null && arcs[i].Stay.IsLaps && !arcs[i].Stay.Round.HasValue; i--)
                                 pieces[i].ExitVel = left.ExitVel;
                     }
                     else if (parted && pieces.Count == 1)
-                        TourParting.TakeTheBurn(left, run, OneOrbitEach(run), plan.RootMu);
+                        TourParting.TakeTheBurn(left, run, OneOrbitEach(run), plan.RootMu, limits);
                     TourArc arc = ReadArc(run, segments[end].startUT, plan.RootMu);
                     KeepTheBurn(ref arc, OneOrbitEach(run), plan, keepsFarBurns);
                     arcs.Add(arc);
@@ -881,7 +881,7 @@ namespace Parsek.Reaim
 
         private static void KeepTheBurn(ref TourArc arc, List<OrbitSegment> orbits, TourPlan plan, bool keepsFarBurns)
         {
-            TourKeptBurn burn = TourKeptBurn.Read(orbits, arc.EndUT, plan.RootMu, (some, until) => ReadArc(some, until, plan.RootMu), plan.BurnsNotKept);
+            TourKeptBurn burn = TourKeptBurn.Read(orbits, arc.EndUT, plan.RootMu, (some, until) => ReadArc(some, until, plan.RootMu), plan.BurnsNotKept, plan.Limits);
             if (burn != null && !keepsFarBurns)
                 plan.BurnsNotKept.Add(burn + ": the launches keep the timing they had");
             else if (burn != null)
@@ -891,6 +891,9 @@ namespace Parsek.Reaim
                 arc.PartTurnSeconds = burn.PartTurnSeconds;
             }
         }
+
+        /// <summary>The speeds a launch may differ by.</summary>
+        internal SpeedLimits Limits { get; private set; }
 
         // Laps are counted on the orbits they were flown on (ReaimLoiterCompressor.DetectRuns).
         private bool lapsAsFlown;

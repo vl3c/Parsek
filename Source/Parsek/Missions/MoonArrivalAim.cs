@@ -91,7 +91,7 @@ namespace Parsek
         private MoonArrivalAim(
             string moonName, in TwoBodyOrbit moon, in OrbitSegment elements, in BodyRotation planet, MoonPart part,
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, double moonGravParameter, double moonReachMeters,
-            double? groundRadius, bool goesOn, Vector3d? stationAxis, Passing? passing, out string reason)
+            double? groundRadius, bool goesOn, Vector3d? stationAxis, Passing? passing, in SpeedLimits limits, out string reason)
         {
             MoonName = moonName;
             this.planet = planet;
@@ -108,7 +108,7 @@ namespace Parsek
                 name => string.Equals(name, moonName, StringComparison.Ordinal) ? moonGravParameter : double.NaN,
                 moonReachMeters,
                 new MoonBend.Limits(
-                    MoonBends.BurnLimitFor(elements.inclination, TwoPi * elements.semiMajorAxis / moon.Period),
+                    MoonBends.BurnLimitFor(elements.inclination, TwoPi * elements.semiMajorAxis / moon.Period, limits),
                     part == MoonPart.StaysWithStation ? StationEdgeStep : MoonBend.MaxEdgeStep),
                 passing?.TurnsWithThePlanet == true ? PlaceInTheDay : (MoonBends.PlaceOnLap)PlaceOnLap, out reason,
                 passing?.ClearRadius ?? double.PositiveInfinity, ways: new MoonBends.Ways { MoonPartStays = part == MoonPart.StaysWithStation, GroundRadius = groundRadius, GoesOn = goesOn,
@@ -125,7 +125,8 @@ namespace Parsek
         /// </summary>
         internal static MoonArrivalAim TryRead(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, in StationLiveOrbit moonOrbit, in BodyRotation planet,
-            double moonGravParameter, double moonReachMeters, MoonPart part, out string reason, double? groundRadius = null, bool goesOn = false, Vector3d? stationAxis = null, Passing? passing = null)
+            double moonGravParameter, double moonReachMeters, MoonPart part, out string reason, double? groundRadius = null, bool goesOn = false, Vector3d? stationAxis = null, Passing? passing = null,
+            SpeedLimits limits = default)
         {
             if (trip.CrossingUTs == null || trip.CrossingUTs.Length == 0)
             {
@@ -146,7 +147,7 @@ namespace Parsek
                 return null;
             }
             var aim = new MoonArrivalAim(trip.MoonName, moon, moonOrbit.Elements, planet, part, trip, pieces,
-                moonGravParameter, moonReachMeters, groundRadius, goesOn, stationAxis, passing, out reason);
+                moonGravParameter, moonReachMeters, groundRadius, goesOn, stationAxis, passing, limits, out reason);
             return aim.bends == null ? null : aim;
         }
 
@@ -158,7 +159,7 @@ namespace Parsek
             string planet, string moon, double arrivalUT, MoonPart part,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders, IReadOnlyCollection<int> memberIndices,
-            IBodyInfo bodies, out string reason, string moonOfTheMoon = null, bool goesOn = false, Vector3d? stationAxis = null, bool? passesWithThePlanet = null,
+            IBodyInfo bodies, SpeedLimits limits, out string reason, string moonOfTheMoon = null, bool goesOn = false, Vector3d? stationAxis = null, bool? passesWithThePlanet = null,
             bool takesRiders = false)
         {
             TrajectoryMath.BoundaryFrame.BodyRotation? planetBody = (bodies as IStationGeometrySource)?.BodyRotationOf(planet);
@@ -174,7 +175,7 @@ namespace Parsek
                 bodies.GravParameter(moon), bodies.SoiRadius(moon), part, out reason, clearRadius, goesOn, stationAxis,
                 passesWithThePlanet.HasValue && clearRadius.HasValue
                     ? new Passing { ClearRadius = clearRadius.Value, TurnsWithThePlanet = passesWithThePlanet.Value, TakesRiders = takesRiders,
-                        ShipOf = id => committed.FirstOrDefault(r => r?.RecordingId == id)?.VesselPersistentId ?? 0 } : (Passing?)null);
+                        ShipOf = id => committed.FirstOrDefault(r => r?.RecordingId == id)?.VesselPersistentId ?? 0 } : (Passing?)null, limits);
         }
 
         // One moon stands over a turned path at the same place of its lap in every window.
