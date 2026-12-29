@@ -2673,6 +2673,27 @@ class NoiseCapTests(unittest.TestCase):
                                                  renderedDiffers=[{"key": key}]))
                 self.assertEqual(pp.VERDICT_FAIL, cv.verdict)
 
+    def test_the_usi_scanner_and_habitat_ring_turn_while_they_are_out(self):
+        # PP-67 2026-12-29: every renderer of the ring turned by one angle about its hub, 68.4 deg
+        # at the event and 119.1 at the start; the scanner's head turned on its boom.
+        ring = "model/UmbraSpaceIndustries/MKS/Assets/HabRing/HabRing"
+        boom = "model/UmbraSpaceIndustries/KarbonitePlus/Assets/KA_Scanner_01/portScan/scannerBoom05"
+        for part, keys, still in (
+                ("Tundra.HabRing", (ring, ring + "/Empty/Tube1_003", ring + "/Ring"),
+                 "model/UmbraSpaceIndustries/MKS/Assets/HabRing/base"),
+                ("KA.Scanner.01", (boom + "/scannerBoom06", boom + "/scannerBoom06/scannerSensor01"), boom)):
+            with self.subTest(part):
+                turned = [{"key": k, "positionDeltaM": 0.0, "rotationDeltaDeg": 68.4,
+                           "scaleDeltaPct": 0.0} for k in keys]
+                cv = pp.judge_case(self._scanner(part=part, entries=turned))
+                self.assertEqual(pp.VERDICT_PASS, cv.verdict)
+                self.assertIn("event:" + pp.REASON_SPIN_PHASE, cv.reasons)
+                self.assertIn("start:" + pp.REASON_SPIN_PHASE, cv.reasons)
+                # Another size (a ring half folded) or a still piece that turned stays a fail.
+                for bad in (dict(turned[-1], scaleDeltaPct=20.0), dict(turned[0], key=still)):
+                    cv = pp.judge_case(self._scanner(part=part, entries=turned + [bad]))
+                    self.assertEqual(pp.VERDICT_FAIL, cv.verdict)
+
     def test_the_aircraft_expansion_propellers_spin_too(self):
         # PP-127 2026-12-28. Every propeller and rotor of the mod, by a renderer that spins.
         parts = sorted(p for p in pp.SPIN_TRANSFORMS if p.startswith("kax"))

@@ -93,7 +93,14 @@ namespace Parsek.TestCommands
                 if (ctx.HostDamage != null) { unrun++; continue; }
                 PartParitySweepRunner.WriteInflight(ctx, new List<string> { wc.CaseId }, solo);
                 IEnumerator one = CaptureCase(ctx, wc);
-                try { while (one.MoveNext()) yield return one.Current; }
+                try
+                {
+                    while (one.MoveNext())
+                    {
+                        AdvanceUncapturedPlumes(ctx, wave, wc);
+                        yield return one.Current;
+                    }
+                }
                 finally { PartParitySweepRunner.DisposeNested(one); }
                 PartParitySweepRunner.Guard(ctx, wc, "write", () => PartParitySweepRunner.FinishCase(ctx, wc));
                 PartParitySweepRunner.DeleteInflight(ctx);
@@ -859,6 +866,12 @@ namespace Parsek.TestCommands
         /// case's ghosts: a Waterfall plume flickers and ramps frame by frame, as the real one does.</summary>
         private static void AdvanceWaterfallPlumes(WaveCase wc)
         {
+            if (wc.Fx != null)
+            {
+                // Once a frame: a pulse engine's clock counts this frame's time with every call.
+                if (wc.Fx.PlumesAdvancedFrame == Time.frameCount) return;
+                wc.Fx.PlumesAdvancedFrame = Time.frameCount;
+            }
             double ut = Planetarium.GetUniversalTime();
             foreach (GhostPlaybackState state in new[] { wc.Ghost?.State, wc.State?.StartGhost?.State, wc.Fx?.BrokenGhost?.State })
             {
@@ -869,6 +882,19 @@ namespace Parsek.TestCommands
             GhostPlaybackLogic.UpdateEngineLights(wc.Ghost?.State);
             GhostPlaybackLogic.UpdateEngineLights(wc.State?.StartGhost?.State);
             GhostPlaybackLogic.UpdateEngineLights(wc.Fx?.BrokenGhost?.State);
+        }
+
+        /// <summary>The frames of the capture loop that <paramref name="current"/> does not advance itself,
+        /// and those of the cases waiting behind it: a real pulse engine throws its charges all the while,
+        /// so ghosts that stood still until their own turn ran out of particles (PP-69, the Orion).</summary>
+        private static void AdvanceUncapturedPlumes(StepContext ctx, List<WaveCase> wave, WaveCase current)
+        {
+            for (int i = Math.Max(wave.IndexOf(current), 0); i < wave.Count; i++)
+            {
+                WaveCase wc = wave[i];
+                if (wc.Status != null || wc.Fx == null || !wc.Fx.Stochastic) continue;
+                PartParitySweepRunner.Guard(ctx, wc, "fx-ghost-plumes", () => AdvanceWaterfallPlumes(wc));
+            }
         }
 
         /// <summary>One line on an engine case's glow at its first body view: how far each of the real

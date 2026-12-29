@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using Parsek.InGameTests;
 using UnityEngine;
@@ -44,6 +45,7 @@ namespace Parsek.TestCommands
                 // The real part's depth masks are repaired before the state branch reads its
                 // renderers, the same repair, line, flags and setup fault as a stowed case.
                 RepairDepthMasks(wc, wc.Real.rootPart);
+                RepairRootFrames(wc, wc.Real.rootPart);
                 RepairColorChangerLeaks(wc, wc.Real.rootPart, wc.State.JettisonTransforms);
                 PartParityStateDriver.Prepare(ctx, wc);
                 return;
@@ -58,6 +60,7 @@ namespace Parsek.TestCommands
             if (!wc.ProbeOnly)
             {
                 RepairDepthMasks(wc, part);
+                RepairRootFrames(wc, part);
                 RepairColorChangerLeaks(wc, part, null);
             }
 
@@ -103,6 +106,48 @@ namespace Parsek.TestCommands
             else if (repaired > 0) ParsekLog.Info(PartParitySweepRunner.Tag, line);
             else ParsekLog.Verbose(PartParitySweepRunner.Tag, line);
         }
+
+        /// <summary>
+        /// Lets Konstruction's orbital shipyards hide the frames nobody has paid for, as they do on every
+        /// part but a vessel's root. <c>USI_DeployableMeshModule.OnAwake</c> looks its frame up by
+        /// <c>MeshName</c>, which a copy of the prefab carries; stock rebuilds a ROOT part's modules on the
+        /// vessel's object (<c>ProtoPartSnapshot.Load(loadAsRootPart: true)</c>, decompiled), so they awake
+        /// before their fields are filled, find nothing and leave every frame in sight. The lookup and the
+        /// shipyard's own <c>SetMeshVisibility</c> run once more; nothing on any other part.
+        /// </summary>
+        private static void RepairRootFrames(WaveCase wc, Part part)
+        {
+            int frames = 0;
+            foreach (PartModule m in part.Modules)
+            {
+                if (m == null || m.moduleName != RootFrameModule) continue;
+                m.OnAwake();
+                frames++;
+            }
+            if (frames == 0) return;
+            string error = null;
+            foreach (PartModule m in part.Modules)
+            {
+                if (m == null || m.moduleName != RootFrameOwnerModule) continue;
+                try
+                {
+                    m.GetType().GetMethod(RootFrameUpdate, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                        .Invoke(m, null);
+                }
+                catch (Exception e)
+                {
+                    error = (e.InnerException ?? e).GetType().Name;
+                }
+            }
+            string line = $"case {wc.CaseId}: shipyard frames of a root part looked up again, " +
+                $"modules={frames.ToString(CultureInfo.InvariantCulture)} error={error ?? "<none>"}";
+            if (error != null) ParsekLog.Warn(PartParitySweepRunner.Tag, line);
+            else ParsekLog.Verbose(PartParitySweepRunner.Tag, line);
+        }
+
+        internal const string RootFrameModule = "USI_DeployableMeshModule";
+        internal const string RootFrameOwnerModule = "USI_BasicDeployableModule";
+        internal const string RootFrameUpdate = "SetMeshVisibility";
 
         /// <summary>
         /// Resets the real part's colour-changer leaks (<see cref="PartParityColorChangerLeakRepair"/>)

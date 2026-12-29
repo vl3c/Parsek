@@ -415,6 +415,40 @@ namespace Parsek
             => fxObjectName != null && fxObjectName.Contains(LegacyFxKeepPositionMark) ? authoredPosition : fxOffset;
 
         /// <summary>
+        /// The emitters in the part's own model, for an engine whose pulse module switches them on with each
+        /// charge (<see cref="PulseChargePlan"/>). Flight scene only: the module does nothing in any other.
+        /// They emit in world space, but stock moves only the particles it finds through EFFECTS, an FXGroup
+        /// or an <c>FXPrefab</c> (decompiled <c>FloatingOrigin.setOffset</c>), so the real ones ride along
+        /// with the ship that flies. On the ghost they emit in their own space, which is that motion in any
+        /// ship's frame.
+        /// </summary>
+        private static bool AddPulsedModelEmitters(
+            Part prefab, EngineGhostInfo info, Transform modelRoot, Transform ghostModelNode,
+            Dictionary<Transform, Transform> cloneMap)
+        {
+            if (!HighLogic.LoadedSceneIsFlight
+                || PulseChargePlan.FindModule(prefab.partInfo?.partConfig, PulseChargePlan.ModuleName) == null)
+                return false;
+            foreach (KSPParticleEmitter source in prefab.GetComponentsInChildren<KSPParticleEmitter>(true))
+            {
+                Transform parent = GhostVisualBuilder.ResolveGhostFxParent(
+                    source.transform.parent, prefab.transform, modelRoot, ghostModelNode, cloneMap);
+                if (parent == null) continue;
+                GameObject fx = Object.Instantiate(source.gameObject, parent, false);
+                fx.GetComponent<KSPParticleEmitter>().useWorldSpace = false;
+                GhostVisualBuilder.StripKspFxControllers(fx, info.kspEmitters);
+                if (GhostVisualBuilder.ConfigureGhostEngineParticleSystems(fx, info.particleSystems) > 0)
+                    GhostFxEmissionProbe.AttachIfNew(fx, info.partName, info.moduleIndex, source.name);
+            }
+            info.pulsed = info.kspEmitters.Count > 0;
+            info.fxSource = info.pulsed ? EngineFxSource.ModelEmitters : EngineFxSource.None;
+            LogHotPathVerbose($"pulsed-model-emitters-{info.partName}-{info.moduleIndex}",
+                $"'{info.partName}' midx={info.moduleIndex}: {PulseChargePlan.ModuleName} switches " +
+                $"{info.kspEmitters.Count} emitter(s) of the part's own model");
+            return info.pulsed;
+        }
+
+        /// <summary>
         /// Processes legacy PART-level fx_* child entries when no EFFECTS node is present.
         /// Clones particle systems from prefab children onto ghost thrust anchors.
         /// Returns true if any particle systems were added to the info.
@@ -1684,6 +1718,8 @@ namespace Parsek
                         info.fxSource = EngineFxSource.Waterfall;
                         result.Add(info);
                     }
+                    else if (AddPulsedModelEmitters(prefab, info, modelRoot, ghostModelNode, cloneMap))
+                        result.Add(info);
                     else
                         ParsekLog.VerboseRateLimited("GhostVisual",
                             $"engine-no-legacy-{partName}-{moduleIndex}",

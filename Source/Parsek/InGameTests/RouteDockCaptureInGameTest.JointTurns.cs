@@ -197,9 +197,12 @@ namespace Parsek.InGameTests
         {
             /// <summary>Two docked ships, hanging by their root on the recorded ship.</summary>
             internal IEnumerator HangDockedShips(string label, Action<Part[]> onLive)
+                => HangShips(JointTurnGhostTests.DockedShips, label, onLive);
+
+            internal IEnumerator HangShips(JointTurnGhostTests.Link[] links, string label, Action<Part[]> onLive)
             {
                 Vessel ships = null;
-                IEnumerator spawn = JointTurnGhostTests.Spawn(JointTurnGhostTests.DockedShips, label, v => ships = v);
+                IEnumerator spawn = JointTurnGhostTests.Spawn(links, label, v => ships = v);
                 while (spawn.MoveNext()) yield return spawn.Current;
                 spawnedVessels.Add(ships);
                 Part[] parts = ships.parts.ToArray();
