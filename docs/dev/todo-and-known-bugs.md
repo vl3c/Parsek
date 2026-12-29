@@ -29,12 +29,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## LOADGAME-READS-THE-MENU-IT-LEAVES: the test command that loads a save reports a failed load when a mod holds the loading back [FOUND 2026-12-29 on the Steam copy with Seamless, run `2026-12-28_2353`; test tooling, no fault of the game; fix BUILT 2026-12-29, not flown]
+## LOADGAME-READS-THE-MENU-IT-LEAVES: the test commands that load a save or start a new game report a failure when a mod holds the loading back [FOUND 2026-12-29 on the Steam copy with Seamless, run `2026-12-28_2353`; test tooling, no fault of the game; fix BUILT 2026-12-29, not flown]
 
 - Stock asks for the new scene inside the call, so the command read any main menu afterwards as "fell back to the menu". Seamless keeps the menu open and asks later; the load was called failed after 0.3 s. A load from the Space Center to the Space Center would have been answered OK by the old scene.
 - Fix: the completion reads nothing off the scene before KSP has left the old one (`loadSceneChangeSeen`: the scene request or the level load, whichever comes first). A load that never asks for a scene ends `load-timeout`.
+- `NewGame` read the menu the same way when it starts the game it created, and waits the same way now.
 - The other commands that change the scene wait for another scene or for a new flight, so the scene they leave cannot answer them.
-- Tests: `TestCommandLoadGameTests`. Still to do: one load on an install with Seamless switched on.
+- Tests: `TestCommandLoadGameTests`, `TestCommandNewGameTests`. Still to do: one load on an install with Seamless switched on.
 
 ---
 

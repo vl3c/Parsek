@@ -385,9 +385,10 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>
-        /// Decide one completion poll. The pump polls only at settled scenes, and a scene load
-        /// raises its transition flag synchronously when requested, so the first settled
-        /// observation after either request is the destination scene.
+        /// Decide one completion poll. The pump polls only at settled scenes, and stock requests a
+        /// scene synchronously, so the first settled observation after either request is the
+        /// destination scene. A mod may hold the start's request back and keep the menu open
+        /// meanwhile (Seamless), so the start is judged only after <paramref name="sceneChangeSeen"/>.
         ///
         /// <para><see cref="NewGamePhase.Exiting"/>: the main menu must be up
         /// (<paramref name="mainMenuUp"/>: the menu object exists and <c>MainMenu.Start</c>
@@ -404,7 +405,7 @@ namespace Parsek.TestCommands
         internal static NewGamePollOutcome DecidePoll(
             NewGamePhase phase, TestCommandScene scene, bool mainMenuUp, int menuPolls,
             bool gameLoaded, bool scenarioPresent, bool saveFolderMatches, bool modeMatches,
-            bool presetMatches, bool poolsReady, int readyPolls, bool budgetExpired)
+            bool presetMatches, bool poolsReady, int readyPolls, bool budgetExpired, bool sceneChangeSeen)
         {
             if (phase == NewGamePhase.Exiting)
             {
@@ -414,6 +415,8 @@ namespace Parsek.TestCommands
                 return budgetExpired ? NewGamePollOutcome.ExitTimedOut : NewGamePollOutcome.NotYet;
             }
 
+            if (!sceneChangeSeen)
+                return budgetExpired ? NewGamePollOutcome.StartTimedOut : NewGamePollOutcome.NotYet;
             if (scene == TestCommandScene.MainMenu)
                 return NewGamePollOutcome.ReturnedToMenu;
             if (scene == TestCommandScene.SpaceCenter && gameLoaded && scenarioPresent

@@ -522,6 +522,8 @@ namespace Parsek.TestCommands
         /// keep the old scene open meanwhile (Seamless), so nothing is read off the scene
         /// before <paramref name="sceneChangeSeen"/>. After it a MAINMENU observation is a
         /// reliable "the load bounced back to the menu" signal with no grace period needed.
+        /// It defaults to true only for the callers whose expected scene is never the one they
+        /// leave; a caller that can start at the main menu or reload its own scene passes it.
         ///
         /// Order: a settled EXPECTED scene with a game loaded is the success; a settle-back to
         /// MAINMENU is the fast failure (checked before the budget so it does not have to wait

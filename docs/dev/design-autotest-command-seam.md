@@ -6529,7 +6529,8 @@ menu's `DefaultFlagURL` (fallback `Squad/Flags/default`), runs stock's calls (th
 skipped, it is internal) and moves to Starting. Starting: OK once the Space Center is loaded with a
 game whose save folder, mode and preset match, ParsekScenario present and the mode's pools up
 (Funding, R&D and Reputation in CAREER, R&D in SCIENCE_SANDBOX), held 3 consecutive polls. A
-return to the main menu is ERROR `newgame-returned-to-menu`, a game of another mode or preset
+return to the main menu, read only once KSP has left the one it starts from (`LoadGame`'s rule), is
+ERROR `newgame-returned-to-menu`, a game of another mode or preset
 `newgame-mismatch`; other failures are `newgame-delete-failed`, `newgame-create-failed`,
 `newgame-exit-timeout` and `newgame-start-timeout`. `ParsekScenario.OnMainMenuTransition` resets the
 save-folder tracking on the way out, so the next OnLoad is Cold and the first-contact backup skips

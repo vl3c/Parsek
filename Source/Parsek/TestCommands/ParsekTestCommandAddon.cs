@@ -95,7 +95,7 @@ namespace Parsek.TestCommands
         // Sourced from TestCommandLoadGame.ExpectedSceneFor(route). Reset with the other
         // two-phase state.
         private TestCommandScene loadExpectedScene = TestCommandScene.Flight;
-        // KSP left the old scene since the current LoadGame began (OnSceneChangeRequested or
+        // KSP left the old scene since the current LoadGame or NewGame start (OnSceneChangeRequested or
         // OnLevelWasLoaded). A mod may hold the request back and leave the old scene open meanwhile
         // (Seamless), and that scene says nothing about the load.
         private bool loadSceneChangeSeen;
@@ -1377,7 +1377,7 @@ namespace Parsek.TestCommands
             double flightWait = 0.0;
             Vessel activeForLoad = null;
             if (loadExpectedScene == TestCommandScene.Flight
-                && scene == TestCommandScene.Flight && gameLoaded)
+                && scene == TestCommandScene.Flight && gameLoaded && loadSceneChangeSeen)
             {
                 ParsekFlight flight = ParsekFlight.Instance;
                 int currentFlightId = flight != null ? flight.GetInstanceID() : 0;

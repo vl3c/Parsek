@@ -202,12 +202,14 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(TestCommandScene.MainMenu, TestCommandScene.SpaceCenter)]    // run 2026-12-28_2353: read as a failed load after 0.3 s
-        [InlineData(TestCommandScene.SpaceCenter, TestCommandScene.SpaceCenter)] // would be answered OK by the scene it leaves
-        [InlineData(TestCommandScene.Flight, TestCommandScene.Flight)]
+        [InlineData((int)TestCommandScene.MainMenu, (int)TestCommandScene.SpaceCenter)]    // run 2026-12-28_2353: read as a failed load after 0.3 s
+        [InlineData((int)TestCommandScene.SpaceCenter, (int)TestCommandScene.SpaceCenter)] // would be answered OK by the scene it leaves
+        [InlineData((int)TestCommandScene.Flight, (int)TestCommandScene.Flight)]
         public void DecideLoadCompletion_TheOldSceneStillOpen_SaysNothingAboutTheLoad(
-            TestCommandScene open, TestCommandScene expected)
+            int openScene, int expectedScene)
         {
+            var open = (TestCommandScene)openScene;
+            var expected = (TestCommandScene)expectedScene;
             Assert.Equal(LoadCompletionDecision.StillWaiting,
                 TestCommandLoadGame.DecideLoadCompletion(0.3, open, true, Budget, expected, sceneChangeSeen: false));
             Assert.Equal(LoadCompletionDecision.LoadTimeout,
