@@ -126,11 +126,11 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
 # Systems, SCANsat, KAS, Station Science, Infernal Robotics Next with its Canadarm and Kinematics packs,
 # HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Impact!, Dock Rotate,
-# KerBalloons, Feline Utility Rovers, Haystack and Tracking Station Evolved, the host of the
+# KerBalloons, Feline Utility Rovers, Haystack, Tracking Station Evolved, Crew Manifest and FreeIva, the host of the
 # mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105,
 # PP-124 and PP-125,
 # of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of PP-120, of BLN-1,
-# of PP-132 and of PP-133
+# of PP-132, of PP-133 and of CRM-1
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-parts also has Conformal Decals (with Shabby), drawn on a tank at the end of PP-51;
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
@@ -161,6 +161,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS).
 # modded-realplume is stock-minimal plus SmokeScreen, RealPlume and its stock configs, the host of
 # the part parity lanes PP-86 and PP-87 (todo REALPLUME-SUPPORT).
+# modded-avalanche is stock-minimal plus B9PartSwitch, Waterfall, SmokeScreen, Shabby, Community
+# Resource Pack, Avalanche and Pasiphae Launch Systems, the host of the part parity lane PP-141
+# (todo PASIPHAE-AVALANCHE).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
 # Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
@@ -199,7 +202,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-raidernick", "modded-realplume", "modded-terrain",
                                       "modded-strategia", "modded-range", "modded-ferram",
                                       "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
-                                      "modded-seamless")
+                                      "modded-avalanche", "modded-seamless")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture

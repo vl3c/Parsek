@@ -299,7 +299,7 @@ class ModdedFerramProfileTests(unittest.TestCase):
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
     PP-100, PP-101, PP-105, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, BLN-1, PP-117, PP-118,
-    PP-132, PP-133) is modded-restock
+    PP-132, PP-133, CRM-1) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
@@ -311,7 +311,7 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "ircanadarm", "irkinematics",
              "hullcamvds", "trajectories", "cameratools", "kerbalengineer",
              "easyvesselswitch",
-             "impact", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
+             "impact", "crewmanifest", "freeiva", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
              "kerballoons",
              "ksptethers", "felineutilityrovers",
              "haystack", "trackingstationevolved"]
@@ -458,6 +458,31 @@ class ModdedRealPlumeProfileTests(unittest.TestCase):
         self.assertTrue(all(o["required"] for o in added))
         for key in set(base) | set(prof):
             if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(base.get(key), prof.get(key), key)
+
+
+class ModdedAvalancheProfileTests(unittest.TestCase):
+    """modded-avalanche (todo PASIPHAE-AVALANCHE, lane PP-141) is stock-minimal plus the dev
+    install's B9PartSwitch and Waterfall and EXACTLY five pinned mods."""
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_is_stock_minimal_plus_the_two_mods_and_what_they_need(self):
+        base, prof = self._load("stock-minimal.toml"), self._load("modded-avalanche.toml")
+        self.assertEqual("modded-avalanche", prof["name"])
+        self.assertEqual("automation/modded-avalanche", prof["instanceDir"])
+        self.assertEqual(base["devSourcedMods"] + ["B9PartSwitch", "Waterfall"],
+                         prof["devSourcedMods"])
+        n = len(base.get("optionalMods", []))
+        self.assertEqual(base.get("optionalMods", []), prof["optionalMods"][:n])
+        added = prof["optionalMods"][n:]
+        self.assertEqual(["smokescreen", "shabby", "communityresourcepack", "avalanche", "pasiphae"],
+                         [o["pin"] for o in added])
+        self.assertTrue(all(o["required"] for o in added))
+        for key in set(base) | set(prof):
+            if key not in ("name", "instanceDir", "devSourcedMods", "optionalMods"):
                 self.assertEqual(base.get(key), prof.get(key), key)
 
 

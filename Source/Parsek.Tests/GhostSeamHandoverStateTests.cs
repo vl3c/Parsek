@@ -203,7 +203,7 @@ namespace Parsek.Tests
 
         // Built = never written after the build; Reset = back at its default after
         // ResetHandedOverNumbers; Restored = back at its built value (cells below); Restart = the
-        // nozzle re-bind starts it again; Carry = describes what is applied to the object; Written =
+        // nozzle or engine edge re-bind starts it again; Carry = describes what is applied to the object; Written =
         // remembers the last write to the object or the air it was sized in, and the in-game cells
         // compare the object; BehindFlag = read only behind a flag that is reset, and compared there
         // only while the flag is on; LogOnce = only words or a log line's timing; Redriven = what was
@@ -212,7 +212,7 @@ namespace Parsek.Tests
         // Unity write, pinned by the in-game equality cells, which also compare every Built field.
         private static readonly Dictionary<Type, string> PartInfoFields = new Dictionary<Type, string>
         {
-            { typeof(EngineGhostInfo), "currentPower:Reset thrustFraction:BehindFlag thrustAirSerial:Written thrustThrottle:BehindFlag partPersistentId:Built moduleIndex:Built partName:Built effectNames:Built fxSource:Built effectsNodeSystemCount:Built supplementSystemCount:Built legacySystemCount:Built particleSystems:Built kspEmitters:Built particleBaselines:Built emissionCurve:Built speedCurve:Built fxRules:Built engine:Built usesThrustFraction:Built usesAirFx:Built fxAir:Written fxAirSerial:Written smokeTrailFades:Built surfaceFx:Built" },
+            { typeof(EngineGhostInfo), "currentPower:Reset edge:Restart startEdge:Restart thrustFraction:BehindFlag thrustAirSerial:Written thrustThrottle:BehindFlag partPersistentId:Built moduleIndex:Built partName:Built effectNames:Built fxSource:Built effectsNodeSystemCount:Built supplementSystemCount:Built legacySystemCount:Built particleSystems:Built kspEmitters:Built particleBaselines:Built emissionCurve:Built speedCurve:Built fxRules:Built engine:Built usesThrustFraction:Built usesAirFx:Built fxAir:Written fxAirSerial:Written smokeTrailFades:Built surfaceFx:Built" },
             { typeof(GhostSmokeTrailFade), "appliedLevel:Reset renderer:Built maxAlpha:Built fadeStartDns:Built fadeEndDns:Built shaderColorName:Built fadedColor:Built fadeToColor:Built material:Written" },
             { typeof(RcsGhostInfo), "currentPower:Reset nozzleMask:Reset recordedNozzles:Built partPersistentId:Built moduleIndex:Built particleSystems:Built kspEmitters:Built particleBaselines:Built emissionCurve:Built speedCurve:Built emissionScale:Built speedScale:Built fxRules:Built activeNozzles:Built maskUsable:Built mappedNozzleMask:Built kspEmitterNozzles:Built fxRuleNozzles:Built particleThrusters:Built" },
             { typeof(AudioGhostInfo), "currentPower:Reset partPersistentId:Built moduleIndex:Built selectionOrder:Built priorityClass:Built audioSource:Built clip:Built volumeCurve:Built pitchCurve:Built" },
@@ -252,9 +252,9 @@ namespace Parsek.Tests
             { typeof(LightGhostInfo), "level:InGame lensFlareWritten:Written lensFlareWrittenOn:Written partPersistentId:Built lights:Built lensMaterials:Built lensOnColor:Built flareMaterials:Built stockDriven:Built onIntensities:Built brightenSpeed:Built dimSpeed:Built animationDim:Built kerbalLamp:Built waterfallFx:Built" },
             { typeof(WaterfallLightFxSet), "appliedLight:Redriven appliedAir:Redriven airInput:Redriven drives:Built roots:Built materials:Built usesAir:Built controllerLightDriven:Built controllerLightAuthoredIntensity:Built" },
             { typeof(WaterfallLightFxDrive), "written:Redriven lastValue:Redriven lastDrawn:Redriven renderer:Built material:Built property:Built testIntensity:Built initial:Built steps:Built" },
-            { typeof(GhostWaterfallPlumes), "sets:Built pulses:Built usesAir:Built hidden:Carry hdr:Carry ticks:LogOnce worstTicks:LogOnce frames:LogOnce written:LogOnce lastReport:LogOnce" },
+            { typeof(GhostWaterfallPlumes), "sets:Built pulses:Built usesAir:Built usesEngineEvents:Built startsAtSplit:Restart hidden:Carry hdr:Carry ticks:LogOnce worstTicks:LogOnce frames:LogOnce written:LogOnce lastReport:LogOnce" },
             { typeof(WaterfallPlumeSet), "snap:Redriven anyVisible:Redriven random:Redriven partPersistentId:Built partName:Built plan:Built controllers:Built instances:Built materials:Built sorted:Built mixedBlend:Built missingTargets:Built" },
-            { typeof(WaterfallPlumeController), "values:Redriven pushed:Redriven eventReady:Redriven eventTime:Redriven plan:Built engine:Built rcs:Built nozzles:Built engineModuleIndex:Built rcsModuleIndex:Built speedX:Built speedY:Built seed:Built" },
+            { typeof(WaterfallPlumeController), "values:Redriven pushed:Redriven plan:Built engine:Built rcs:Built nozzles:Built engineModuleIndex:Built rcsModuleIndex:Built speedX:Built speedY:Built seed:Built" },
             { typeof(WaterfallPlumeInstance), "groupHidden:Redriven groupStale:Redriven visible:Redriven hidden:Redriven plan:Built index:Built lightScale:Built root:Built intensity:Built others:Built plainRenderers:Built plainLights:Built plain:Built" },
             { typeof(WaterfallPlumeDrive), "last:Redriven written:Redriven drawn:Redriven plan:Built transform:Built renderer:Built material:Built light:Built propertyId:Built initial:Built" },
             { typeof(GhostPulseEngine), "running:Redriven progress:Redriven sequence:Redriven clipSeconds:Redriven clipRate:Redriven steady:Redriven partPersistentId:Built engineModuleIndex:Built plan:Built effects:Built clip:Built lookAtConstraints:Built others:Built light:Built emissive:Built engine:Built" },

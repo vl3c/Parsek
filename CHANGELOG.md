@@ -30,6 +30,10 @@ Not released yet.
   red, not both. (PARTS-WITH-TWO-VARIANT-CHOICES)
 - **RealPlume's engine plumes look right on replays:** wide and thin in space, short and bright at
   the pad, also in flights you recorded before. (REALPLUME-SUPPORT)
+- **Separation motors with Waterfall flames burn on replays** from the moment the stage comes off,
+  also in flights you recorded before. (WATERFALL-CURVE-AT-SEPARATION)
+- **Pasiphae Launch Systems and Avalanche are supported:** parts, booster flames and smoke look the
+  same on replays. (PASIPHAE-AVALANCHE)
 - **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
   (STERLING-AND-SMALL-PACKS)
 - **Supply routes no longer count a mod's heat, stored charge or intake gas as cargo,** just like
@@ -109,7 +113,9 @@ Not released yet.
 - **Tech a mod unlocks for free no longer costs you science,** now or later, for example with Tree
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
-  RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+  RasterPropMonitor, or float to a seat in another part. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **Crew Manifest is supported:** it can't seat, move or rename a kerbal a later flight needs, and a
+  kerbal it makes is still yours after a rewind. (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES)
 - **Light mods shine on replays:** Aviation Lights flash in the colour you chose, Surface Mounted
   Lights switch as they did, and Engine Lighting Relit's engines light up. (MOD-LIGHTS-ON-REPLAYS)
 - **Orbit decay mods leave replays on the map alone,** such as Space Weather and Atmospheric Orbital

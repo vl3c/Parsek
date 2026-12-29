@@ -558,6 +558,34 @@ Flights recorded before it stay without cables.
 
 ---
 
+## ~~PASIPHAE-AVALANCHE: Pasiphae Launch Systems' parts and Avalanche's booster flames and smoke on replays~~ [owner's go 2026-12-28; DONE 2026-12-29, PP-141 green; mods, ghosts, low]
+
+- Read from both mods' files, nothing had to be built; the flight showed one thing that had (WATERFALL-CURVE-AT-SEPARATION below). Pasiphae's parts use modules the ghosts already replay; Avalanche's flames are Waterfall's and its smoke is the SmokeScreen node that REALPLUME-SUPPORT finished. Facts: compatibility notes, "Pasiphae Launch Systems and Avalanche".
+- Tooling: the install `modded-avalanche`, lane PP-141, and the air controls of an effects sweep fall back to the LV-T45 where the solid boosters carry Waterfall (`PartParityFxRules.AirControlParts`).
+- First flight of PP-141 (`2026-12-29_0522`), read from its pictures: Avalanche's smoke is there, on the real boosters and on their replays. The boosters, Pasiphae's upper stage engine and the parts in their skins match. The two separation motors were photographed after their 4 s flame. The skin `pasiphae.225.nclong` "not applied" was the tool's: the part has two B9 modules with one `moduleID`, and the tool read the first for both; it now goes by their order.
+- Second flight (`2026-12-29_0733`, PASS): 91 pass, 5 warn, 1 fail, no error. The fail is no difference on replays, see PHOTO-TOOL-SLOW-PLUME. The warnings are one side view of the dual separation motor, whose flame looks the same in the pictures (thin smoke at its edge), and the engine choices of the upper stage engine, whose switched plume the tool cannot name but the replay draws.
+
+---
+
+## PHOTO-TOOL-SLOW-PLUME: the picture sweep photographs a Waterfall plume that is still growing [FOUND 2026-12-29 in PP-141; OPEN; test tooling, no fault of the game, low]
+
+- Pasiphae's upper stage engine lets its plume follow the throttle at 0.005 a second for each of the 12 settings that read it, so the real plume needs about 17 s to full size. The sweep builds its ghost with the engine already burning, and such a ghost starts at the engine's power. PP-141's second flight took the picture 8.0 s after the ignition, with the real plume about half grown, and the case failed (seen from below 0.42 of the brightness). The first flight took it after 24.2 s and the two were alike (brightness 1.00, colour the same).
+- A replay is not affected: it steps the same slow growth from the recorded ignition, and only one that comes into view later starts at full size.
+- To do: let `PartParityFxRules.MinBurnSeconds` wait for the plume's own response time, as it waits for a propeller disc.
+
+---
+
+## ~~WATERFALL-CURVE-AT-SEPARATION: a separation motor's Waterfall flame is missing on the replay when the recording begins at the separation~~ [FOUND 2026-12-29 in PP-141's pictures; FIXED the same day, PP-141 and MC-1 green; mods, ghosts, medium]
+
+- What was wrong: some Waterfall configs draw a flame with a curve that starts at the ignition (Waterfall's `ENGINEEVENTCONTROLLER`). Avalanche draws the whole flame of its separation motors that way, for 4 s, and for 8 s on KSP's Sepratron and launch escape system. The replay took an engine that burns in its first frame as one that had been running for long and skipped the curve, so a stage that begins with its motors lit had no flame. The glow of a burnt out booster (a 20 s curve from the flameout) was skipped the same way on a stage dropped after burnout.
+- Fix: the curve is read at the recorded seconds since the engine last started or stopped (`GhostEngineEdge`, `GhostPlaybackLogic.EngineEdges.cs`). That time comes from the recorded engine events; for a recording that begins at a separation, from the pieces before it and the ship it came off; when that ship says the motor was off, or nothing, from the separation itself. A curve that began plays to its end, as Waterfall does it, also when the motor burns out before (Pasiphae's single motor burns 2.7 s of its 4 s). The shutdown the recorder writes for an engine still burning when an undock or an EVA closes a piece counts as no stop when the next piece begins with the engine lit. The time stays unknown, and no curve plays, for an engine that already burns where a flight, a dock or a Re-Fly attempt begins. Because the curve hangs only on the recorded time that is drawn, a loop's next launch plays it once again, and a watch entered in the middle, a scrub or a replay that comes back into view shows what the flight showed at that moment. Nothing new is recorded, so old recordings show it too.
+- Other plumes with such a curve, in the installs `modded-avalanche`, `modded-compat` and `modded-nertea` (the others were not searched): the 2 s ignition flash Stock Waterfall Effects adds to the Skiff, the Rapier, the Vector and the Rhino. It lies over a flame that follows the throttle, so only the flash was at stake.
+- Tests: `GhostEngineEdgeTests`, `WaterfallPlumeTests.AnIgnition_PlaysOnceFromItsRecordedMomentAndNotWithoutOne`; in game `WaterfallPlumeGhostTests`.
+- Tooling: a part whose flame only an ignition curve draws now burns alone in its wave and is photographed at once; PP-141 requires the log line that says the last picture fell inside the curve.
+- Proven in the game: PP-141 (`2026-12-29_0733`), both separation motors with the same flame on the replay, last picture 2.2 s into the 4 s; MC-1 (`2026-12-29_0742`), every Waterfall engine and thruster of `modded-compat` lights and goes out.
+
+---
+
 ## ~~REALPLUME-SUPPORT: RealPlume's engine plumes on replays~~ [owner's go 2026-12-28; DONE 2026-12-29, PP-86 and PP-87 green; mods, ghosts, medium]
 
 - What was wrong, read from RealPlume's configs and SmokeScreen's public source: the ghost drew RealPlume's plumes since B9-SXT-VEN-PARTS, but without the settings only RealPlume uses: the cone the particles leave in, their spread along and across the plume, the push that differs along and across it, the colour, brightness and transparency multipliers, the spreading of one frame's particles, and SmokeScreen's own settings file, whose `atmDensityExp` changes how every curve reads the air.
@@ -710,7 +738,7 @@ Impact! (linuxgurugamer/kerbal-impact 1.9.2), read from its source and from deco
 - Known case: Dang It!'s SpareParts without Community Resource Pack. With that pack the resource has transfer `NONE`, stock refuses to move it, and no other `NO_FLOW` resource of the pack can be pumped.
 - Fix idea: ask for the transfer mode instead of the flow mode, in the code, the design doc and the tests that pin the refusal.
 
-## CREW-MANIFEST-SKIPS-THE-KERBAL-RULES: with the mod Crew Manifest, kerbals can be seated, moved, renamed, revived and made past Parsek's rules [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; OPEN, to be built after the bug fixes now in work (owner, 2026-12-28)]
+## ~~CREW-MANIFEST-SKIPS-THE-KERBAL-RULES~~: with the mod Crew Manifest, kerbals can be seated, moved, renamed, revived and made past Parsek's rules [FOUND 2026-12-28 by reading the mod's source; mod support, low; owner go 2026-12-28; FIXED 2026-12-28 (1.0.7), unit tests, lane CRM-1 green (2026-12-29_0858)]
 
 Crew Manifest 6.5.2 (github.com/linuxgurugamer/CrewManifest) works on the active ship in flight and on the whole crew roster. It calls `Part.AddCrewmember` / `RemoveCrewmember` and `ProtoCrewMember` setters itself, so none of the stock controls Parsek guards is on its path. A held kerbal keeps the roster status Available, so the mod offers him like any other.
 
@@ -724,9 +752,11 @@ Crew Manifest 6.5.2 (github.com/linuxgurugamer/CrewManifest) works on the active
 
 What works: moving a kerbal between parts is recorded within a second (`CrewSeatingTracker` reads the seats itself), and a transfer during a recording neither ends nor splits it.
 
-Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vessel and Add a Kerbal pick with `KerbalRoster.GetNextOrNewKerbal`, which returns the first Available kerbal, so the pick itself must pass over the held ones, or a held kerbal comes back for every seat. The roster's Add refuses a held kerbal. `MoveKerbal` asks `ShouldAllowTransfer`; it calls the same `AddCrew` after it has emptied the seat, so a check in `AddCrew` must stand down there or the kerbal is lost from the ship. Apply refuses a new name or type for a kerbal `KerbalsModule.ShouldBlockDismissal` protects. It should also cover a kerbal known only by a hire row: renamed, flown and rewound, he would come back twice. A kerbal made by Create Kerbal, Add a Kerbal or Fill Vessel gets a row that keeps him; the debug menu's row would show him as a cheat, which no ruling covers. Two pull requests: Parsek's own rules (built, below), then the mod's prefixes with one lane, the mod in `modded-compat`, which already has its three dependencies.
+Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vessel and Add a Kerbal pick with `KerbalRoster.GetNextOrNewKerbal`, which returns the first Available kerbal, so the pick itself must pass over the held ones, or a held kerbal comes back for every seat. The roster's Add refuses a held kerbal. `MoveKerbal` asks `ShouldAllowTransfer`; it calls the same `AddCrew` after it has emptied the seat, so a check in `AddCrew` must stand down there or the kerbal is lost from the ship. Apply refuses a new name or type for a kerbal `KerbalsModule.ShouldBlockDismissal` protects. It should also cover a kerbal known only by a hire row: renamed, flown and rewound, he would come back twice. A kerbal made by Create Kerbal, Add a Kerbal or Fill Vessel gets a row that keeps him; the debug menu's row would show him as a cheat, which no ruling covers. Two pull requests: Parsek's own rules, then the mod's prefixes with one lane (both built, below), the mod in `modded-parts`, which has its three dependencies.
 
 Built 2026-12-28, Parsek's own rules, for any mod and without its name (unit tests, not flown): `CrewTakenOutTracker` notes a kerbal who left a recorded ship alive and sits in no other (`Recording.CrewTakenOutAlive`, node `CREW_TAKEN_OUT`); he reads Unknown instead of Dead, his hold ends with that recording, those of the earlier parts of the flight end when he left, another ship he boarded later keeps him, and an idle visit that took him out is kept (design 9.3). `IsRepeatedVesselChangeOnThePad` keeps the first-change watch off when the vessel change names the ship already on the pad. Not covered: a kerbal taken out while nothing records (a parked ship before its first change), who stays aboard for the saved flight. Neither mod reports the change to stock (`onVesselCrewWasModified`), so he is noticed within a second; a quicksave or scene change inside that second misses him. The mod's prefixes can ask for the check at once. Known gap, rare: he left before a rewind point and that ship was then re-flown and merged; the earlier parts of the flight hold him until the game is next loaded.
+
+Built 2026-12-28, the mod's own methods (unit tests; lane CRM-1 on `modded-parts`, green 2026-12-29_0858): `ModCrewScope` is open while one of six methods of the mod runs (`CrewModCompat.CrewManifestScopes`). Inside it `KerbalRoster.GetNextAvailableKerbal` passes over held and lost kerbals, and the crew members the roster gained are filed when it closes, as free hires under the mod's name ("Hire (Crew Manifest): ..."), not as cheats. The roster's Add and the Transfer window's Out are refused with the dialogs of the crew dialog and of stock's Transfer; the Add stands down inside the mod's own move. Apply refuses a new name or type for a kerbal of the timeline, of the flight being recorded, or with a hire row, in the line the mod itself shows in red. The check for a kerbal taken out runs on the next frame. Two readings of ours, not rulings: a kerbal the mod makes is a free hire, and a rename is refused rather than followed.
 
 ---
 
@@ -759,10 +789,11 @@ A mod's Add and transfer methods are refused at their entry instead (`ShouldAllo
 
 ---
 
-## FREEIVA-SEAT-MOVES-A-HELD-KERBAL: with FreeIva, a kerbal a later flight needs can float to a seat in another part, which stock's Transfer refuses [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; OPEN, to be built with CREW-MANIFEST-SKIPS-THE-KERBAL-RULES (owner, 2026-12-28)]
+## ~~FREEIVA-SEAT-MOVES-A-HELD-KERBAL~~: with FreeIva, a kerbal a later flight needs can float to a seat in another part, which stock's Transfer refuses [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; owner go 2026-12-28; FIXED 2026-12-28 (1.0.7), unit tests, lane CRM-1 green (2026-12-29_0858)]
 
 - `FreeIva.MoveKerbalToSeat(crewMember, newSeat)` moves the kerbal with `RemoveCrewmember` / `AddCrewmemberAt`; no stock event can refuse it, and `onCrewTransferred` comes after the move. It matters only when that part, or a ship docked to it, later leaves with him: an EVA by the hatch is refused since COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD.
-- Direction: a prefix found by name, as `KerbalEngineerSwitchPatch` is, that hands the method the kerbal's own seat when `ShouldAllowTransfer` refuses and the part differs, so he is back where he sat. Needs FreeIva in a test install.
+- Direction: a prefix found by name, as `KerbalEngineerSwitchPatch` is, that hands the method the kerbal's own seat when `ShouldAllowTransfer` refuses and the part differs, so he is back where he sat.
+- Built so: `CrewFreeIvaSeatPatch`, in-game cell `FreeIvaSeat`. Release 0.2.20.2 has the method on `KerbalIvaAddon`, the newer source on the static class `FreeIva`; both are looked up. A full part, where the mod only shows him, is left alone. FreeIva is in `modded-parts` (the owner named it for the test copies, 2026-12-28).
 
 ---
 

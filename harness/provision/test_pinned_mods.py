@@ -499,8 +499,9 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        # RealPlume's plumes are SmokeScreen's too.
-        self.assertEqual({"modded-b9aero.toml", "modded-realplume.toml"}, holders)
+        # RealPlume's plumes and Avalanche's smoke are SmokeScreen's too.
+        self.assertEqual({"modded-b9aero.toml", "modded-realplume.toml", "modded-avalanche.toml"},
+                         holders)
 
     def test_the_realplume_pins_carry_their_digests(self):
         # Downloaded from KSP-RO's own releases 2026-12-28.
@@ -520,6 +521,26 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         self.assertEqual({"modded-realplume.toml"}, holders)
+
+    def test_the_avalanche_and_pasiphae_pins_carry_ckans_digests(self):
+        want = {
+            "shabby": ("0.4.2", "65a1bc1763c973623e6aad1452db913fb3ef1fb92d2854a199b95fdc71ba0031",
+                       ["Shabby"]),
+            "avalanche": ("1.0.7", "8c339110f32d255f21c21f886efcf724b1900f2e05edd0216e81e051362de8fb",
+                          ["Avalanche"]),
+            "pasiphae": ("0.6.1", "e719f9eb42a2a724b61c680642c05e4e534221677fdeed442135992b09d2ba51",
+                         ["PasiphaeLaunchSystems"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertTrue(pin["downloadUrl"].startswith("https://github.com/"), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        # Conformal Decals, on modded-parts, needs Shabby too.
+        self.assertEqual({"modded-avalanche.toml", "modded-parts.toml"}, holders)
 
     def test_the_station_pack_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.
@@ -669,7 +690,9 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        self.assertEqual({"modded-sterling.toml", "modded-raidernick.toml", "modded-usi.toml"}, holders)
+        # modded-avalanche takes the community resource pack, for Pasiphae's liquid hydrogen.
+        self.assertEqual({"modded-sterling.toml", "modded-raidernick.toml", "modded-usi.toml",
+                          "modded-avalanche.toml"}, holders)
 
     def test_the_launch_site_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.
