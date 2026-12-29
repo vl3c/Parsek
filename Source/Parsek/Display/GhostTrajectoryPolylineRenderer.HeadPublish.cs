@@ -79,7 +79,7 @@ namespace Parsek.Display
             Recording rec, LegPolyline leg, int legIndex, CelestialBody body, double headUT,
             double drawFromUT, double drawToUT, int frame, ref Orbit conicBefore, ref Orbit conicAfter,
             BodyFixedTurn turnBackSeconds = default(BodyFixedTurn), LoopTurnBack turnBack = default(LoopTurnBack),
-            List<OrbitSegment> anchorSegments = null, double inSpaceHeadUT = double.NaN)
+            List<OrbitSegment> anchorSegments = null, double inSpaceHeadUT = double.NaN, double flownHeadUT = double.NaN)
         {
             var head = new PolylineHeadPoint
             {
@@ -103,7 +103,8 @@ namespace Parsek.Display
 
             Vector3d bodyPos = body.position;
             if (TryComputeAnchoredHead(rec, leg, body, bodyPos, idx, frac,
-                    ref conicBefore, ref conicAfter, out Vector3d anchored, turnBack, anchorSegments))
+                    ref conicBefore, ref conicAfter, out Vector3d anchored, turnBack, anchorSegments,
+                    turnBackSeconds, flownHeadUT))
             {
                 head.Anchored = true;
                 head.BodyRelative = anchored;
@@ -130,7 +131,8 @@ namespace Parsek.Display
             Recording rec, LegPolyline leg, CelestialBody body, Vector3d bodyPos, int idx, double frac,
             ref Orbit conicBefore, ref Orbit conicAfter, out Vector3d head,
             LoopTurnBack turnBack = default(LoopTurnBack),
-            List<OrbitSegment> anchorSegments = null)
+            List<OrbitSegment> anchorSegments = null,
+            BodyFixedTurn turnBackSeconds = default(BodyFixedTurn), double flownHeadUT = double.NaN)
         {
             head = Vector3d.zero;
             int m = leg.PointCount;
@@ -142,6 +144,7 @@ namespace Parsek.Display
                 segs, leg.bodyName, leg.startUT, leg.endUT, out int beforeIdx, out int afterIdx);
             if (beforeIdx < 0 || afterIdx < 0)
                 return false;
+            LoopTurnBack flown = turnBack;
             bool afterAlone = turnBack.LeavesTheOrbitBefore(leg.startUT, segs[beforeIdx].startUT);
             turnBack = turnBack.ForSeamsOf(leg.startUT, segs[beforeIdx].startUT);
             OrbitSegment drawnBefore = AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, "head-publish");
@@ -160,6 +163,14 @@ namespace Parsek.Display
             if (!PolylineHeadMath.AnchorAcceptsRadii(first.magnitude, last.magnitude,
                     seamStart.magnitude, seamEnd.magnitude, ScaledSpace.InverseScaleFactor))
                 return false;
+
+            if (!double.IsNaN(flownHeadUT)) // the ship's own leg in a loop, as TryAnchorLegToConicSeam draws it
+            {
+                head = PolylineHeadMath.LerpHead(
+                    LiveBodyRelative(body, bodyPos, leg, idx, turnBackSeconds, flown, flownHeadUT),
+                    LiveBodyRelative(body, bodyPos, leg, idx + 1, turnBackSeconds, flown, flownHeadUT), frac);
+                return IsFiniteVec(head);
+            }
 
             HeadRotation rotEnd = PolylineHeadMath.FromToRotation(last, seamEnd);
             HeadRotation rotStart = afterAlone ? rotEnd : PolylineHeadMath.FromToRotation(first, seamStart);
@@ -266,7 +277,7 @@ namespace Parsek.Display
                         p.hasClip ? p.clipFromUT : double.NaN, p.hasClip ? p.clipToUT : double.NaN,
                         drawFrame, ref headConicBefore, ref headConicAfter,
                         p.turnBackSeconds, p.turnBack, p.anchorSegments,
-                        p.inSpace ? p.inSpaceHeadUT : double.NaN);
+                        p.inSpace ? p.inSpaceHeadUT : double.NaN, p.asFlown ? p.clipHeadUT : double.NaN);
                     publishedHeads[p.recordingId] = head;
                     if (head.State == PolylineHeadState.OnLeg)
                     {

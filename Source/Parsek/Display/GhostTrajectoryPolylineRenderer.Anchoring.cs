@@ -217,6 +217,11 @@ namespace Parsek.Display
                 recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out long _, copyCycle);
             if (resolved == null || ReferenceEquals(resolved, rec.OrbitSegments))
                 return false;
+            if (unit.DrawsEachLaunch)
+            {
+                filter.Path = unit.PathOf(GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT, copyCycle));
+                filter.RecordingId = rec.RecordingId;
+            }
             if (!string.IsNullOrEmpty(unit.AimedRootBody))
             {
                 filter.Transfer = resolved;
@@ -583,7 +588,8 @@ namespace Parsek.Display
         private static bool TryAnchorLegToConicSeam(
             Recording rec, LegPolyline leg, CelestialBody body, Transform scaledXform,
             LoopTurnBack turnBack = default(LoopTurnBack),
-            List<OrbitSegment> anchorSegments = null)
+            List<OrbitSegment> anchorSegments = null,
+            BodyFixedTurn turnBackSeconds = default(BodyFixedTurn), double flownHeadUT = double.NaN)
         {
             int m = leg.PointCount;
             if (rec == null || body == null || m < 2 || leg.scratchScaledSpace == null) return false;
@@ -607,6 +613,7 @@ namespace Parsek.Display
                 return false;
             }
 
+            LoopTurnBack flown = turnBack;
             // After a wait the orbit before the leg does not say where it begins (LoopTurnBack.LeavesTheOrbitBefore).
             bool afterAlone = turnBack.LeavesTheOrbitBefore(leg.startUT, segs[beforeIdx].startUT);
             turnBack = turnBack.ForSeamsOf(leg.startUT, segs[beforeIdx].startUT);
@@ -657,6 +664,24 @@ namespace Parsek.Display
                     $"before=seg{beforeIdx}(ecc={segB.eccentricity:F3} sma={segB.semiMajorAxis:F0}) after=seg{afterIdx}(ecc={segA.eccentricity:F3} sma={segA.semiMajorAxis:F0})",
                     2.0);
                 return false; // leave the leg body-fixed; the marker rides the body-fixed head
+            }
+
+            // THE SHIP'S OWN LEG in a loop (IsDrawnAsFlown): every sample where the ship is at it, as the
+            // published head has it (TryComputeAnchoredHead). No fit: the two orbits need not say where it is.
+            if (!double.IsNaN(flownHeadUT))
+            {
+                Vector3d centreWorld = body.position;
+                double toScaled = ScaledSpace.InverseScaleFactor;
+                for (int i = 0; i < m; i++)
+                    leg.scratchScaledSpace[i] = center + (Vector3)((LegDrawPosition(leg, i, turnBackSeconds, flown,
+                        LegPointSpinSeconds(leg, i, 0.0, flownHeadUT), body) - centreWorld) * toScaled);
+                ParsekLog.VerboseRateLimited(Tag, $"polyline.anchor.{rec.RecordingId}",
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"Anchor leg: rec={rec.RecordingId} leg=[{leg.startUT:F1},{leg.endUT:F1}] body={leg.bodyName ?? "(null)"} anchored=true basis=flown " +
+                    $"headUT={flownHeadUT:F1} offOrbitBefore={Vector3.Distance(leg.scratchScaledSpace[0], cBefore) * sf / 1000f:F0}km " +
+                    $"offOrbitAfter={Vector3.Distance(leg.scratchScaledSpace[m - 1], cAfter) * sf / 1000f:F0}km",
+                    2.0);
+                return true;
             }
 
             // INERTIAL RE-CAPTURE (2026-06-12 high-warp residual 3, anchored-leg curvature morph):
@@ -723,6 +748,17 @@ namespace Parsek.Display
                 2.0);
             return true;
         }
+
+        /// <summary>
+        /// Is an anchored leg drawn as it is flown, and not fitted between its two orbits? The leg the ship of a loop is
+        /// on is drawn by its own samples and the launch's turn, which is where the ship is. The fit
+        /// takes the two orbits at their recorded instants, and a launch may turn them by different angles or come to
+        /// one of them at another place on it (a tour between planets): the burn was then stretched between them, up to
+        /// 1,170 km beside the ship (todo MAP-BURN-LINE-BESIDE-THE-SHIP-ON-A-TOUR). A leg ahead of the ship keeps the
+        /// fit, which also holds across a wait the ship still has before it. Outside a loop the two agree. Pure.
+        /// </summary>
+        internal static bool IsDrawnAsFlown(bool shipsOwnLeg, LoopTurnBack turnBack)
+            => shipsOwnLeg && LoopTurnBack.IsUsableOffset(turnBack.ReplayOffsetSeconds);
 
         /// <summary>
         /// What a marker riding the polyline should do when the leg whose head-UT span it covers was NOT

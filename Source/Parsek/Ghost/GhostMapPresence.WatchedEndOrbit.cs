@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -107,7 +108,9 @@ namespace Parsek
                 ours ? "handed back to the lifecycle" : "nothing to hand back (removed, or another recording's now)"));
         }
 
-        // A map vessel with no stored window draws its whole orbit at the game clock.
+        // A map vessel with no stored window draws its whole orbit at the game clock. The Director's seed of
+        // the frame before goes too: it reads fresh for two more frames, and with no window left the line
+        // patch takes that for an orbit that is being replaced and hides line and icon.
         private static void DropStoredOrbitWindow(uint pid)
         {
             ghostOrbitBounds.Remove(pid);
@@ -116,6 +119,7 @@ namespace Parsek
             ghostOrbitEpochShift.Remove(pid);
             ghostOrbitLiveClockEpoch.Remove(pid);
             ghostIconDrivePropagation.Remove(pid);
+            Parsek.MapRender.ShadowRenderDriver.DropStockConicSeedOfEarlierFrame(pid, Time.frameCount);
         }
     }
 }

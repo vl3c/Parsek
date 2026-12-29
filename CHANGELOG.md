@@ -20,8 +20,8 @@ Not released yet.
   ones did, also in flights you recorded earlier with it. (LOSKET-MARKS-ON-REPLAYS)
 - **Procedural Tiled Heatshield is supported:** replayed ships wear their heat shield tiles, which
   glow and darken in reentry and open with doors and flaps. (TILED-HEAT-SHIELDS)
-- **KSP Tethers is supported:** kerbals' safety lines and cables between ships are drawn on replays
-  of new flights. On EVA the Y key is the mod's. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **KSP Tethers is supported:** kerbals' safety lines and ship cables show on replays of new
+  flights, and a kerbal put back keeps the line. Y is the mod's on EVA. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **KAS links are drawn on replays:** pipes, winch cables and hoses between two ships, or to the
   kerbal who carries the connector. New flights only. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **With Kerbal OverEngineering, replayed ships keep the paint of their stock parts.** The mod
@@ -37,7 +37,7 @@ Not released yet.
 - **In looped missions a part a kerbal places stands there at once,** not a minute or two later.
   (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
-  the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
+  the mod Dock Rotate, whose motors move and welds close up as well. (DOCKING-PORT-TURNS)
 - **Looped and supply ships dock at a turned port where it is now,** not where it was when you
   recorded the flight. (TURNED-PORT-VISITS)
 - **Ships welded with Konstruction stay whole on the replay,** and the welded half moves up as it
@@ -80,6 +80,12 @@ Not released yet.
   (BACKGROUND-RESOURCE-PROCESSING)
 - **MOLE, Pathfinder and Psi Wedge laboratories no longer pay twice after a rewind.**
   (WILD-BLUE-LAB-SCIENCE-TWICE)
+- **ReStockPBR (alpha) is supported:** replayed ships wear the paint you gave them with Technicolor,
+  also in recordings you made before. (TECHNICOLOR-PAINT-ON-REPLAYS)
+- **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
+  and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
+- **MOLE, Pathfinder and Psi Wedge laboratories no longer pay twice after a rewind,** nor for the
+  time a Parsek time jump skips. (WILD-BLUE-LAB-SCIENCE-TWICE)
 - **V shows a replay through the eyes of each kerbal**, in Watch and Rewatch. The view stays with
   them from cabin to cabin, on EVA, in an outside seat and back aboard. (KERBAL-EYES-OUTSIDE)
 - **BonVoyage is supported:** replays show the drives your rovers made while you were away, once you
@@ -222,6 +228,15 @@ Not released yet.
   tab does. (MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY)
 - **A stage left just as its parachutes open to full now lands** where Parsek recorded a crash.
   (CHUTE-LANDING-ESTIMATE-WHILE-OPENING)
+- **In looped flights the map draws a burn where the ship makes it,** not up to 1,100 km beside it,
+  and leaves out a burn the launch does not make. (MAP-BURN-LINE-BESIDE-THE-SHIP-ON-A-TOUR)
+- **A ship left in space or on the ground no longer keeps a second icon on the map** once a flight
+  of another mission docked with it. (MAP-VESSEL-STAYS-WHEN-ONLY-A-GHOST-CHAIN-HOLDS-THE-END)
+- **A replayed ship's orbit line and icon no longer blink on the map** as its recording ends.
+- **The map shows the way down after a last burn towards the ground,** not only the ship's icon.
+  (MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP)
+- **The map icon stays on the ship on a fast low pass,** where it could stand half a km aside.
+  (MAP-ICON-CURVES-BETWEEN-SPARSE-SAMPLES)
 - **The map shows a ship's burn right after it leaves a station,** also when the station's own
   recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
 - **Ghosts keep to their path where a recording goes over to an orbit:** no step aside, no stop,

@@ -264,6 +264,7 @@ members = [
 "Parsek.VesselSpawner::MaterializedSourceVesselExists(Parsek.Recording,bool)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/VesselSpawner.SourceIdentity.cs:331" }
 "Parsek.VesselSpawner::MaterializedSourceVesselExists(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/VesselSpawner.SourceIdentity.cs:310" }
 "Parsek.VesselSpawner::ProtoVesselExists(uint32,string&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/VesselSpawner.SourceIdentity.cs:408" }
+"Parsek.VesselSpawner::ReadLivePartPids()" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/VesselSpawner.Respawn.cs:416" }
 
 [sites.ghostMapVesselPids]
 "Parsek.GhostMapPresence::RefillVesselIdTableCore()" = { count = 1, codes = ["DRONE-NA"], audit = "todo TS-GHOST-MISSING-FROM-ID-TABLE: puts ghost map vessels back into the id table in the Tracking Station, where no drone exists" }
