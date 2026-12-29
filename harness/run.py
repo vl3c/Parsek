@@ -238,6 +238,8 @@ RP_SIDECAR_BY_PRESET = {
     # TSS-3's two landed deliveries on one spot and two long planes 20 m apart: four committed
     # single-recording trees, no RP.
     "spawn-stack": None,
+    # H86's two ships 6 m apart beside the host's rover: two committed trees, no RP.
+    "base-modules": None,
     # CI-13's landed ship with a part no install has: one committed tree, no RP.
     "spawn-missing-part": None,
     # TSS-4's lander on Mun ground below zero altitude: one committed tree, no RP.
@@ -260,6 +262,8 @@ RP_SIDECAR_BY_PRESET = {
     "measured-stay-map": None,
     # FRM-5's Mun flight with an EVA in its transfer coast: one committed tree, no RP.
     "eva-coast-map": None,
+    # FRM-7's Mun flight that docks in its parking orbit and leaves joined: one committed tree, no RP.
+    "docked-pair-map": None,
     # PLH-1's placed part whose recording starts before its first sample: one committed tree, no RP.
     "placed-part-hold": None,
     # PLH-2's placed part whose recording ends Landed just above the terrain: one committed tree, no RP.

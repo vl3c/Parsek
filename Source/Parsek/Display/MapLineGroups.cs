@@ -102,10 +102,17 @@ namespace Parsek
         /// or the group is not such a stay.</summary>
         public double LapSeconds = double.NaN;
 
-        /// <summary>A stay (G2) the Profile gives a bound, clear shape for (stored or measured
+        /// <summary>A stay in an orbit, flown alone (G2) or docked (G7): cut and drawn by the
+        /// same rules. A dock on the ground has no orbit, so every per-piece test refuses it.</summary>
+        public bool IsOrbitStay => IsOrbitStayRule(Rule);
+
+        internal static bool IsOrbitStayRule(MapGroupRule rule)
+            => rule == MapGroupRule.Orbit || rule == MapGroupRule.Docked;
+
+        /// <summary>A stay (G2, G7) the Profile gives a bound, clear shape for (stored or measured
         /// elements, 2.5); a held altitude has no shape.</summary>
         public bool HasStayElements
-            => Rule == MapGroupRule.Orbit && StartOrbit.HasShape && StartOrbit.Kind == ProfileOrbitKind.InOrbit;
+            => IsOrbitStay && StartOrbit.HasShape && StartOrbit.Kind == ProfileOrbitKind.InOrbit;
 
         public override string ToString()
             => string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} [{3:F1},{4:F1}) {5}->{6}",
@@ -291,7 +298,7 @@ namespace Parsek
                         bodyFacts(g.OpeningConic.bodyName), ProfileEvidenceTier.Stored);
                 g.AirPasses = AirPassesStartingIn(sections, g.StartUT, g.EndUT, g.IsLast);
                 g.Conics = ConicsOverlapping(sections, g.StartUT, g.EndUT, bodyFacts);
-                if (g.Rule == MapGroupRule.Orbit && !g.HasStayElements)
+                if (g.IsOrbitStay && !g.HasStayElements)
                     g.LapSeconds = StayLapSeconds(g, sections, bodyFacts);
                 // A plain section edge is named by the section that opens after it.
                 if (i > 0 && groups[i - 1].ClosedBy.Kind == MapGroupEdgeKind.Section)
@@ -501,7 +508,7 @@ namespace Parsek
                || k == ProfileBurnKind.PeriapsisLowering;
 
         // Stage two: one draft's groups. Every draft is cut at a change of body (R2; G3 for a
-        // Transfer); an orbit run (G2) also at each maneuver that changes the orbit (its last
+        // Transfer); an orbit run (G2) or a dock (G7) also at each maneuver that changes the orbit (its last
         // burn's end) or leaves it (its first burn's start), and then at each new stored conic
         // with no such maneuver before it (G2b).
         private static List<MapLineGroup> CutDraft(Draft d, List<ProfileManeuverSpan> maneuvers,
@@ -511,7 +518,7 @@ namespace Parsek
             foreach (RecordingSoiChange c in soi)
                 if (Inside(c.UT, d.Start, d.End))
                     cuts.Add(new Cut { UT = c.UT, Edge = new MapGroupEdge { Kind = MapGroupEdgeKind.Soi }, BodyAfter = c.ToBody });
-            if (d.Rule == MapGroupRule.Orbit)
+            if (MapLineGroup.IsOrbitStayRule(d.Rule))
                 foreach (ProfileManeuverSpan m in maneuvers)
                 {
                     double ut;
@@ -526,7 +533,7 @@ namespace Parsek
                 }
             SortCuts(cuts);
             DedupeCuts(cuts);
-            if (d.Rule == MapGroupRule.Orbit) AddImplicitCuts(d, cuts);
+            if (MapLineGroup.IsOrbitStayRule(d.Rule)) AddImplicitCuts(d, cuts);
 
             var list = new List<MapLineGroup>();
             double start = d.Start;
@@ -1011,7 +1018,7 @@ namespace Parsek
         internal static double GroupDrawStopUT(MapLineGroup group, double headUT)
         {
             if (group.Rule == MapGroupRule.AirPass) return AirPassDrawStopUT(group, headUT);
-            if (group.Rule == MapGroupRule.Orbit && !group.HasStayElements)
+            if (group.IsOrbitStay && !group.HasStayElements)
                 return UnknownShapeStayDrawStopUT(group, headUT);
             return double.PositiveInfinity;
         }
@@ -1080,9 +1087,9 @@ namespace Parsek
             if (group == null) return new MapLegClip { Draw = true, From = double.NaN, To = double.NaN };
             if (!headOnLeg && legEndUT <= headUT) return new MapLegClip { Draw = false, From = double.NaN, To = double.NaN };
             double stop = DrawStopUT(group, headUT, runDataEndUT, groupStop);
-            if (headOnLeg && !(stayDrawnAsEllipse && group.Rule == MapGroupRule.Orbit))
+            if (headOnLeg && !(stayDrawnAsEllipse && group.IsOrbitStay))
                 return new MapLegClip { Draw = true, From = headUT, To = stop };
-            if (stayDrawnAsEllipse && group.Rule == MapGroupRule.Orbit)
+            if (stayDrawnAsEllipse && group.IsOrbitStay)
             {
                 if (headOnLeg) return new MapLegClip { Draw = true, From = bracketBeforeUT, To = bracketAfterUT };
                 ProfileManeuverSpan closing = group.ClosingManeuver;
@@ -1159,7 +1166,7 @@ namespace Parsek
         {
             if (group == null || !(headUT >= segStartUT && headUT < segEndUT))
                 return new MapArcClip { Mode = MapArcClipMode.Segment, From = segStartUT, To = segEndUT };
-            if (boundClearEllipse && !hyperbolic && group.Rule == MapGroupRule.Orbit
+            if (boundClearEllipse && !hyperbolic && group.IsOrbitStay
                 && headUT < StayPieceEndUT(group))
                 return new MapArcClip { Mode = MapArcClipMode.FullEllipse, From = segStartUT, To = segEndUT };
             if (!hyperbolic && period > 0 && segEndUT - segStartUT >= period)
@@ -1396,10 +1403,10 @@ namespace Parsek
         }
 
         /// <summary>A conic the map draws as a full stay ellipse (2.5's per-piece test, R6):
-        /// in an orbit group, elliptic, bound and clear by <see cref="ProfileOrbitShape"/>.</summary>
+        /// in an orbit or docked group, elliptic, bound and clear by <see cref="ProfileOrbitShape"/>.</summary>
         internal static bool IsStayConic(MapLineGroup group, double sma, double ecc, double radius,
             double atmosphereDepth, double soiRadius)
-            => group != null && group.Rule == MapGroupRule.Orbit && ecc < 1 && sma > 0
+            => group != null && group.IsOrbitStay && ecc < 1 && sma > 0
                && ProfileOrbitShape.Classify(sma, ecc, radius, atmosphereDepth, soiRadius).IsBoundAndClear;
 
         // ------------------------------------------------------------------ 3.4 forward arc samples

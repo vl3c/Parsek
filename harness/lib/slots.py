@@ -72,6 +72,7 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-seamless": 50840,
     "modded-wildblue": 50800,
     "modded-paint": 50740,
+    "modded-buffalo": 50820,
     "modded-pbr": 50900,
 }
 

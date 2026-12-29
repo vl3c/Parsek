@@ -207,6 +207,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # KRASH-PRACTICE-JOINS-THE-TIMELINE).
 # modded-paint is modded-restock plus Textures Unlimited and ReStock Recolour, the host of the part
 # parity lanes PP-142, PP-143 and PP-157 and of PP-158 (todo TEXTURES-UNLIMITED-SUPPORT).
+# modded-buffalo is stock-minimal plus Buffalo 2, DSEV and Airships, the host of the lanes PP-159 to
+# PP-161 (todo WILD-BLUE-MOTIONS).
 # modded-pbr is modded-restock plus ReStockPBR, Deferred, Shabby and Resurfaced with Technicolor, the
 # host of the lanes PP-113 and PP-114 (todo TECHNICOLOR-PAINT-ON-REPLAYS).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
@@ -221,7 +223,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
                                       "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
                                       "modded-avalanche", "modded-seamless", "modded-krash",
-                                      "modded-funding", "modded-paint", "modded-pbr")
+                                      "modded-funding", "modded-paint", "modded-buffalo", "modded-pbr")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -690,6 +692,16 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # RP. Consumer:
                                         # TSS-3-two-deliveries-same-spot-ts.
                                         "spawn-stack",
+                                        # base-modules: TWO committed
+                                        # single-recording trees, "Base Module
+                                        # A" and "Base Module B", copies of
+                                        # miner-rover-landed's rover beside it,
+                                        # 6 and 12 m away, Landed 3,000 s after
+                                        # the save's clock.
+                                        # `--filter InjectBaseModules`. No RP.
+                                        # Consumer:
+                                        # H86-base-modules-back-while-away.
+                                        "base-modules",
                                         # spawn-missing-part: ONE committed
                                         # single-recording tree, "Missing Part
                                         # Lander", Landed on spawn-stack's
@@ -812,6 +824,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # No RP. Consumer:
                                         # FRM-5-map-line-across-eva.
                                         "eva-coast-map",
+                                        # docked-pair-map: ONE committed,
+                                        # NON-looped tree of two recordings
+                                        # opening 60 s after the save's
+                                        # clock: profile-sections-map's Mun
+                                        # flight, docked with a tanker in its
+                                        # second parking orbit and never
+                                        # undocked (the ship before the dock,
+                                        # the joined ship after it).
+                                        # `--filter InjectDockedPairMap`.
+                                        # No RP. Consumer:
+                                        # FRM-7-map-docked-pair-leaves.
+                                        "docked-pair-map",
                                         # placed-part-hold: ONE committed
                                         # tree, an EVA kerbal and the
                                         # DeployedSeismicSensor he places
@@ -12709,9 +12733,11 @@ LEDGER_WALK_ROW_LITERALS: Tuple[str, ...] = (
 
 def ledger_walk_row_literals_in(line: str) -> List[str]:
     """The walk row line heads a spec pattern names, read with its regex and TOML
-    backslashes taken out."""
+    backslashes taken out, and once more without its optional groups
+    (`Reservation(?: extended)?: '` names `Reservation: '`)."""
     plain = re.sub(r"\\+(.)", r"\1", line or "")
-    return [lit for lit in LEDGER_WALK_ROW_LITERALS if lit in plain]
+    bare = re.sub(r"\(\?:[^()]*\)\?", "", plain)
+    return [lit for lit in LEDGER_WALK_ROW_LITERALS if lit in plain or lit in bare]
 
 
 def spec_staged_tracers(spec: Dict) -> Tuple[str, ...]:

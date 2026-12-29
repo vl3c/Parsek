@@ -327,6 +327,8 @@ forbidden = [
 # of 1x game time, 3,200 s and 3,600 s of rails warp at 50x (79 + 87 s measured), the Space Center
 # stay and the pad warp at up to 1000x (61 + 43 s measured), the editor and a launch, a jump.
 budgetSeconds = 2400
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"

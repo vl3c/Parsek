@@ -33,6 +33,12 @@ namespace Parsek
     /// the one the old hiding filter used, so every kerbal that was hidden is exactly the
     /// kerbal that is greyed and refused now (the pairing rule). Every seat-placing path
     /// reads the same predicate (<see cref="ShouldAllowAssignment"/>), never the row's look.
+    /// <para>
+    /// A kerbal who may fly, but whose next flight closes a Re-Fly for good
+    /// (<see cref="ReFlyClosingCrew"/>, owner ruling 2026-12-29), carries a note: text only, in the
+    /// two places the block reason uses (trait line and tooltip), on a row left live (owner ruling
+    /// 2026-12-06: no tint, no greyed state). A seated row carries it too.
+    /// </para>
     /// </summary>
     internal static class StockUiCrewDialogDecoration
     {
@@ -47,6 +53,8 @@ namespace Parsek
         private sealed class RowState
         {
             internal bool Greyed;
+            internal bool Noted;
+            internal string StockNotedTrait;
             internal bool StockDragEnabled;
             internal bool StockMouseover;
             internal Sprite StockBackground;
@@ -87,7 +95,8 @@ namespace Parsek
             CommittedFutureIndex index,
             AstronautComplexContext context,
             Func<double, string> formatDate,
-            double currentUT = double.NaN)
+            double currentUT = double.NaN,
+            ReFlyClosingCrew.Closing? closesReFly = null)
         {
             var d = new StockUiDecoration
             {
@@ -97,6 +106,8 @@ namespace Parsek
                 Id = kerbalName,
                 UT = double.NaN
             };
+            if (!refused && closesReFly.HasValue && !string.IsNullOrEmpty(kerbalName))
+                d.Note = ReservationExplanation.ReFlyCrewNote(kerbalName, closesReFly.Value, formatDate);
             if (!refused || string.IsNullOrEmpty(kerbalName)) return d;
 
             context = context ?? new AstronautComplexContext();
@@ -186,12 +197,15 @@ namespace Parsek
             var kind = refused && kerbals != null
                 ? kerbals.GetReservationKind(kerbalName)
                 : KerbalReservationKind.NotManaged;
+            ReFlyClosingCrew.Closing closing;
             return Decide(kerbalName, refused,
                 kind,
                 refused ? CommittedFutureIndexCache.Current : null,
                 refused ? StockUiOverlayController.BuildLiveAstronautContext(null) : null,
                 formatDate,
-                refused ? CommittedFutureIndexCache.CurrentUT() : double.NaN);
+                refused ? CommittedFutureIndexCache.CurrentUT() : double.NaN,
+                !refused && ReFlyClosingCrew.TryGet(kerbalName, out closing)
+                    ? closing : (ReFlyClosingCrew.Closing?)null);
         }
 
         /// <summary>The refusal predicate alone: the one the old hiding filter used.</summary>
@@ -239,6 +253,7 @@ namespace Parsek
         private static Color disabledColor = new Color(1f, 1f, 1f, 0.5f);
         private static FieldInfo kerbalNameField;
         private static FieldInfo xpTraitField;
+        private static FieldInfo tooltipField;
         private static MethodInfo moveCrewToEmptySeat;
         private static bool fillFallbackWarned;
 
@@ -255,6 +270,7 @@ namespace Parsek
                     disabledColor = (Color)color.GetValue(null);
                 kerbalNameField = typeof(CrewListItem).GetField("kerbalName", BindingFlags.Instance | BindingFlags.Public);
                 xpTraitField = typeof(CrewListItem).GetField("xp_trait", BindingFlags.Instance | BindingFlags.Public);
+                tooltipField = AccessTools.Field(typeof(CrewListItem), "tooltipController");
                 moveCrewToEmptySeat = ResolveMoveCrewToEmptySeat();
             }
             catch (Exception ex)
@@ -296,7 +312,7 @@ namespace Parsek
             if (dialog == null) return;
             UIList list = dialog.scrollListAvail;
             var decorations = new List<StockUiDecoration>();
-            int greyed = 0, restored = 0;
+            int greyed = 0, restored = 0, noted = 0;
             if (list != null)
             {
                 for (int i = 0; i < list.Count; i++)
@@ -308,11 +324,13 @@ namespace Parsek
                     var look = ApplyRow(dialog, row, d);
                     if (look == CrewDialogRowLook.Grey) greyed++;
                     else if (look == CrewDialogRowLook.RestoreStock) restored++;
+                    if (d.Note != null) noted++;
                     decorations.Add(d);
                 }
             }
+            noted += NoteSeatedRows(dialog.scrollListCrew);
             ParsekLog.Verbose(Tag, "Crew assignment decoration pass (" + (reason ?? "build") + ")"
-                + " greyed=" + greyed + " restored=" + restored);
+                + " greyed=" + greyed + " restored=" + restored + " noted=" + noted);
             StockUiDecorationQuery.LogPass(StockUiScreen.CrewAssignment,
                 new[] { StockUiDecorationQuery.CrewAssignmentAvailableTab }, decorations);
         }
@@ -323,6 +341,7 @@ namespace Parsek
             var look = DecideLook(d.Blocked, state.Greyed);
             try
             {
+                if (d.Note == null) RemoveNote(row, state);
                 if (look == CrewDialogRowLook.Grey)
                 {
                     if (!state.Greyed) Capture(row, state);
@@ -338,6 +357,7 @@ namespace Parsek
                     state.Greyed = false;
                     ParsekLog.Verbose(Tag, "crew dialog row restored to stock look for " + d.Id + " (no longer reserved)");
                 }
+                if (d.Note != null) ApplyNote(row, state, d);
             }
             catch (Exception ex)
             {
@@ -345,6 +365,75 @@ namespace Parsek
                     "crew dialog row annotation failed for " + d.Id + " (" + ex.GetType().Name + ": " + ex.Message + ")");
             }
             return look;
+        }
+
+        /// <summary>The seated kerbals carry the note as well: the player sees a kerbal stock or
+        /// Parsek seated because nobody else was free. Returns how many rows carry it.</summary>
+        private static int NoteSeatedRows(UIList seats)
+        {
+            int noted = 0;
+            for (int i = 0; seats != null && i < seats.Count; i++)
+            {
+                CrewListItem row = RowAt(seats, i);
+                ProtoCrewMember crew = row != null && !row.isEmpty ? SafeCrew(row) : null;
+                if (crew == null || string.IsNullOrEmpty(crew.name)) continue;
+                var d = DescribeCurrent(crew.name);
+                // A seated kerbal who may not fly is the seat walk's business, not the row's.
+                if (d.Blocked) continue;
+                ApplyRow(null, row, d);
+                if (d.Note != null) noted++;
+            }
+            return noted;
+        }
+
+        /// <summary>The note on a live row: the trait line keeps the trade and adds the short note, and
+        /// the stock tooltip gets the sentences under its own text. The tooltip is written directly,
+        /// not through <c>SetButtonEnabled</c>, which would switch the row's hover off.</summary>
+        private static void ApplyNote(CrewListItem row, RowState state, StockUiDecoration d)
+        {
+            ResolveStockMembers();
+            object trait = xpTraitField != null ? xpTraitField.GetValue(row) : null;
+            string shown = trait != null ? StockUiText.Get(trait) : null;
+            // Stock writes the trade back whenever it sets the row's kerbal.
+            if (!state.Noted || !string.Equals(
+                    shown, ReservationExplanation.ReFlyCrewTraitLine(state.StockNotedTrait), StringComparison.Ordinal))
+                state.StockNotedTrait = shown;
+            state.Noted = true;
+            if (trait != null)
+            {
+                string line = ReservationExplanation.ReFlyCrewTraitLine(state.StockNotedTrait);
+                LetTraitLineOverflow(trait, state);
+                if (!string.Equals(shown, line, StringComparison.Ordinal) && StockUiText.Set(trait, line))
+                    ParsekLog.VerboseRateLimited(Tag, "crew-dialog-note-" + d.Id,
+                        "crew dialog row for " + d.Id + " shows '" + line + "': " + d.Note);
+            }
+
+            ProtoCrewMember crew = SafeCrew(row);
+            var tooltip = tooltipField != null
+                ? tooltipField.GetValue(row) as KSP.UI.TooltipTypes.TooltipController_CrewAC : null;
+            if (crew == null || tooltip == null)
+            {
+                ParsekLog.VerboseRateLimited(Tag, "crew-dialog-note-no-tooltip",
+                    "crew dialog row for " + d.Id + " has no stock tooltip to add the note to");
+                return;
+            }
+            tooltip.SetTooltip(crew);
+            tooltip.descriptionString = StockUiAstronautDecoration.AppendTooltip(
+                tooltip.descriptionString, ReservationExplanation.ReFlyCrewNoteTitle, d.Note);
+            tooltip.showTooltip = true;
+        }
+
+        private static void RemoveNote(CrewListItem row, RowState state)
+        {
+            if (!state.Noted) return;
+            state.Noted = false;
+            object trait = xpTraitField != null ? xpTraitField.GetValue(row) : null;
+            if (trait != null && string.Equals(StockUiText.Get(trait),
+                    ReservationExplanation.ReFlyCrewTraitLine(state.StockNotedTrait), StringComparison.Ordinal))
+                StockUiText.Set(trait, state.StockNotedTrait);
+            RestoreTraitLineOverflow(row, state);
+            ProtoCrewMember crew = SafeCrew(row);
+            if (crew != null) row.SetTooltip(crew);
         }
 
         /// <summary>
@@ -358,10 +447,18 @@ namespace Parsek
             if (trait == null) return;
             string status = TraitLineStatus(DescribeCurrent(kerbalName, ReservationExplanation.DateOnlyFormatter));
             if (string.IsNullOrEmpty(status)) return;
-            // The trait label is sized for a trait word and ellipsizes past it ("Reserved
-            // until Y1..." in the GUI-28 census), so the status line is drawn on one line
-            // past the label's own width, into the row's empty space; the stock overflow
-            // and wrapping go back in Restore.
+            LetTraitLineOverflow(trait, state);
+            if (!string.Equals(StockUiText.Get(trait), status, StringComparison.Ordinal)
+                && StockUiText.Set(trait, status))
+                ParsekLog.VerboseRateLimited(Tag, "crew-dialog-trait-" + kerbalName,
+                    "crew dialog row for " + kerbalName + " shows '" + status + "' in place of its trait");
+        }
+
+        // The trait label is sized for a trait word and ellipsizes past it ("Reserved until
+        // Y1..." in the GUI-28 census), so a longer line is drawn on one line past the label's
+        // own width, into the row's empty space.
+        private static void LetTraitLineOverflow(object trait, RowState state)
+        {
             if (!state.HasTraitOverflow)
             {
                 state.StockTraitOverflow = GetProperty(trait, "overflowMode");
@@ -370,10 +467,18 @@ namespace Parsek
             }
             SetEnumProperty(trait, "overflowMode", "Overflow");
             SetProperty(trait, "enableWordWrapping", false);
-            if (!string.Equals(StockUiText.Get(trait), status, StringComparison.Ordinal)
-                && StockUiText.Set(trait, status))
-                ParsekLog.VerboseRateLimited(Tag, "crew-dialog-trait-" + kerbalName,
-                    "crew dialog row for " + kerbalName + " shows '" + status + "' in place of its trait");
+        }
+
+        private static void RestoreTraitLineOverflow(CrewListItem row, RowState state)
+        {
+            if (!state.HasTraitOverflow || xpTraitField == null) return;
+            object trait = xpTraitField.GetValue(row);
+            if (trait != null)
+            {
+                if (state.StockTraitOverflow != null) SetProperty(trait, "overflowMode", state.StockTraitOverflow);
+                SetProperty(trait, "enableWordWrapping", state.StockTraitWrap);
+            }
+            state.HasTraitOverflow = false;
         }
 
         private static object GetProperty(object target, string name)
@@ -468,16 +573,7 @@ namespace Parsek
                 object trait = xpTraitField.GetValue(row);
                 if (trait != null) StockUiText.Set(trait, state.StockTraitText);
             }
-            if (state.HasTraitOverflow && xpTraitField != null)
-            {
-                object trait = xpTraitField.GetValue(row);
-                if (trait != null)
-                {
-                    if (state.StockTraitOverflow != null) SetProperty(trait, "overflowMode", state.StockTraitOverflow);
-                    SetProperty(trait, "enableWordWrapping", state.StockTraitWrap);
-                }
-                state.HasTraitOverflow = false;
-            }
+            RestoreTraitLineOverflow(row, state);
             if (state.HasSpriteColor && row.kerbalSprite != null) row.kerbalSprite.color = state.StockSpriteColor;
             row.MouseoverEnabled = state.StockMouseover;
             ProtoCrewMember crew = row.GetCrewRef();
@@ -503,7 +599,8 @@ namespace Parsek
         /// <c>ButtonFill</c> prefix. Stock fills every empty seat from the TOP of the
         /// available list, so one greyed kerbal at the top would stop the fill (the seat
         /// backstop refuses him on every seat). When at least one listed kerbal is refused,
-        /// this runs stock's loop over the first NOT-refused row instead and returns false;
+        /// or his next flight closes a Re-Fly (he is taken last), this runs stock's loop over
+        /// the first row that <see cref="PickFillRow"/> names instead and returns false;
         /// otherwise it returns true and stock's fill runs unchanged. The move goes through
         /// the virtual <c>MoveCrewToEmptySeat</c>, so the editor dialog's override still
         /// updates the ship manifest and rebuilds the lists after each seat.
@@ -514,8 +611,9 @@ namespace Parsek
             UIList avail = dialog.scrollListAvail;
             UIList seats = dialog.scrollListCrew;
             if (avail == null || seats == null) return true;
-            int refusedRows = CountRefusedRows(avail);
-            if (refusedRows == 0) return true;
+            int refusedRows = CountRows(avail, IsAssignmentRefused);
+            int closingRows = CountRows(avail, ReFlyClosingCrew.Closes);
+            if (refusedRows == 0 && closingRows == 0) return true;
 
             ResolveStockMembers();
             if (moveCrewToEmptySeat == null)
@@ -542,33 +640,53 @@ namespace Parsek
                 moveCrewToEmptySeat.Invoke(dialog, new object[] { avail, seats, next, seat });
                 placed++;
             }
-            ParsekLog.Info(BlockTag, "Fill skipped " + refusedRows + " reserved kerbal(s) in the available list: placed=" + placed);
+            ParsekLog.Info(BlockTag, "Fill skipped " + refusedRows + " reserved kerbal(s) in the available list: placed=" + placed
+                + (closingRows > 0 ? " (taken last, their next flight closes a Re-Fly: " + closingRows + ")" : ""));
             return false;
         }
 
-        private static int CountRefusedRows(UIList list)
+        private static int CountRows(UIList list, Func<string, bool> predicate)
         {
             int n = 0;
             for (int i = 0; i < list.Count; i++)
             {
                 ProtoCrewMember crew = SafeCrew(RowAt(list, i));
-                if (crew != null && IsAssignmentRefused(crew.name)) n++;
+                if (crew != null && predicate(crew.name)) n++;
             }
             return n;
         }
 
         private static UIListItem FirstAssignableRow(UIList list)
         {
+            var items = new List<UIListItem>();
+            var names = new List<string>();
             for (int i = 0; i < list.Count; i++)
             {
                 UIListItem item = SafeItemAt(list, i);
                 if (item == null) continue;
-                CrewListItem row = item.GetComponent<CrewListItem>();
-                ProtoCrewMember crew = SafeCrew(row);
-                if (crew != null && IsAssignmentRefused(crew.name)) continue;
-                return item;
+                items.Add(item);
+                names.Add(KerbalNameOf(item));
             }
-            return null;
+            int row = PickFillRow(names, IsAssignmentRefused, ReFlyClosingCrew.Closes);
+            return row >= 0 ? items[row] : null;
+        }
+
+        /// <summary>
+        /// Pure: the row Fill takes next: the first kerbal who may fly and whose flight closes no
+        /// Re-Fly, else the first who may fly, else -1. A row that names nobody counts as free, as
+        /// stock takes it.
+        /// </summary>
+        internal static int PickFillRow(
+            IReadOnlyList<string> names, Func<string, bool> refused, Func<string, bool> closes)
+        {
+            int closing = -1;
+            for (int i = 0; i < names.Count; i++)
+            {
+                if (names[i] != null && refused(names[i])) continue;
+                if (names[i] == null || !closes(names[i])) return i;
+                if (closing < 0) closing = i;
+            }
+            return closing;
         }
 
         /// <summary>The kerbal a dragged or clicked list item carries, or null.</summary>

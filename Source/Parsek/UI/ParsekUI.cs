@@ -1988,11 +1988,25 @@ namespace Parsek
         internal static bool IsLoopTextOfStoredValue(string text, double storedSeconds, LoopTimeUnit unit)
             => string.Equals(text, FormatStoredLoopSeconds(storedSeconds, unit), System.StringComparison.Ordinal);
 
+        /// <summary>
+        /// Reads a typed loop period in <paramref name="unit"/>. double.TryParse accepts "NaN"
+        /// and "Infinity", so only a number that is still finite in seconds is taken. Negative
+        /// numbers parse; the caller refuses them.
+        /// </summary>
         internal static bool TryParseLoopInput(string text, LoopTimeUnit unit, out double value)
         {
             if (unit == LoopTimeUnit.Min || unit == LoopTimeUnit.Hour)
-                return double.TryParse(text, System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture, out value);
+            {
+                if (double.TryParse(text, System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out value))
+                {
+                    double seconds = ConvertToSeconds(value, unit);
+                    if (!double.IsNaN(seconds) && !double.IsInfinity(seconds))
+                        return true;
+                }
+                value = 0.0;
+                return false;
+            }
             int intVal;
             bool ok = int.TryParse(text, System.Globalization.NumberStyles.Integer,
                 System.Globalization.CultureInfo.InvariantCulture, out intVal);

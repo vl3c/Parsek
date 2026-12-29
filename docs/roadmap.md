@@ -766,7 +766,7 @@ Done:
   also Kerbal Atomics, Cryo Engines, Cryo Tanks, Far Future Technologies, B9 Aerospace, SXT
   Continued, Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration
   Technologies, Universal Storage 2, USI Exploration Pack, Freight Transport Technologies,
-  Karbonite, Kerbal Foundries, and Firespitter's own flaps, slats, air brake and tilting engines. In
+  Karbonite, Kerbal Foundries, Buffalo 2, DSEV and Airships, and Firespitter's own flaps, slats, air brake and tilting engines. In
   1.0.7 also Sterling Systems, Modular Launch Pads, Raidernick's seven packs, FASA, Knes, Fuel Tanks
   Plus, Munar Industries, Rational Resources Parts, Asteroid Recycling Technologies, Malemute, USI
   Nuclear and Sounding Rockets, HabTech Robotics, Kerbal Aircraft Expansion, Mk2 Lobes, Moldavite
@@ -819,7 +819,7 @@ Done:
   build, with the base, so a rewind cannot spend the parts twice (1.0.7; pads on the ground not flown).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-lights`, `modded-background`, `modded-wildblue`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless`, `modded-funding`, `modded-paint`, `modded-pbr`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-lights`, `modded-background`, `modded-wildblue`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless`, `modded-funding`, `modded-paint`, `modded-buffalo`, `modded-pbr`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
 Picked by the owner on 2026-12-28, not built yet: 12 more jobs from a sorting of all CKAN mods for KSP 1.12

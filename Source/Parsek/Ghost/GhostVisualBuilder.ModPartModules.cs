@@ -296,10 +296,10 @@ namespace Parsek
             ref SynthesizedMotionGhostInfos synth)
         {
             var spins = new List<ModSpinGhostInfo>();
-            if (TryFindSpinRow(prefab, out ModPartModuleRow row))
+            if (TryFindSpinRow(prefab, out ModPartModuleRow row, out PartModule spinModule))
             {
                 ModSpinGhostInfo spin = BuildCentrifugeSpin(
-                    prefab, persistentId, partName, modelRoot, modelNode, cloneMap, deployable, row);
+                    prefab, persistentId, partName, modelRoot, modelNode, cloneMap, deployable, row, spinModule);
                 if (spin != null) spins.Add(spin);
             }
             int spinner = 0;
@@ -324,22 +324,27 @@ namespace Parsek
             synth.modSpins = spins;
         }
 
-        /// <summary>The first deploy row of the prefab that names a spin flag: the one the recorder reads.</summary>
-        private static bool TryFindSpinRow(Part prefab, out ModPartModuleRow row)
+        /// <summary>The first deploy row of the prefab that names a spin flag, or a spin row that names what it
+        /// turns: the one the recorder reads.</summary>
+        private static bool TryFindSpinRow(Part prefab, out ModPartModuleRow row, out PartModule module)
         {
-            row = null;
+            if (TryFindModPartModule(prefab, ModPartStateFamily.Spin, out module, out row) && row.spinBodies != null) return true;
             List<string> names = ModPartModulePoll.ModuleNames(prefab);
             bool stockDeploy = FlightRecorder.StockPosesDeploy(prefab);
             for (int m = 0; m < names.Count; m++)
+            {
+                module = prefab.Modules[m];
                 if (ModPartModuleTable.TryGetOwningRow(names, m, ModPartStateFamily.Deploy, stockDeploy, out row)
                     && row.spinField != null) return true;
+            }
             row = null;
             return false;
         }
 
         private static ModSpinGhostInfo BuildCentrifugeSpin(
             Part prefab, uint persistentId, string partName, Transform modelRoot, Transform modelNode,
-            Dictionary<Transform, Transform> cloneMap, DeployableGhostInfo deployable, ModPartModuleRow row)
+            Dictionary<Transform, Transform> cloneMap, DeployableGhostInfo deployable, ModPartModuleRow row,
+            PartModule module)
         {
             string name = prefab.partInfo != null ? prefab.partInfo.name : partName;
             ModSpinBodyRow[] bodies = row.spinBodies;
@@ -351,17 +356,19 @@ namespace Parsek
             var info = new ModSpinGhostInfo { partPersistentId = persistentId };
             for (int b = 0; b < bodies.Length; b++)
             {
-                Transform t = ResolveModPartTransform(bodies[b].transformName, modelRoot, modelNode, cloneMap, out _);
+                string bodyName = bodies[b].transformField != null
+                    ? ModPartMember.ReadText(module, bodies[b].transformField) : bodies[b].transformName;
+                Transform t = ResolveModPartTransform(bodyName, modelRoot, modelNode, cloneMap, out _);
                 if (t == null)
                 {
-                    LogModPartMiss(partName, persistentId, row.moduleName,
-                        $"no spin transform '{bodies[b].transformName}'");
+                    LogModPartMiss(partName, persistentId, row.moduleName, $"no spin transform '{bodyName}'");
                     continue;
                 }
+                ResolveSpinBody(bodies[b], module, out Vector3 axis, out float rate, out float acceleration);
                 var body = new ModSpinBody
                 {
-                    t = t, restRotation = t.localRotation, axisLocal = bodies[b].aboutY ? Vector3.up : Vector3.forward,
-                    degreesPerSecond = bodies[b].degreesPerSecond, acceleration = bodies[b].acceleration,
+                    t = t, restRotation = t.localRotation, axisLocal = axis,
+                    degreesPerSecond = rate, acceleration = acceleration,
                     unwindRate = bodies[b].unwindRate, limitDegrees = bodies[b].limitDegrees,
                 };
                 // A transform a deploy clip also turns spins from its deployed pose.
@@ -384,6 +391,19 @@ namespace Parsek
             return info;
         }
 
+        /// <summary>Pure over the module: the axis, rate and ramp of one turning transform.</summary>
+        internal static void ResolveSpinBody(
+            ModSpinBodyRow body, object module, out Vector3 axis, out float rate, out float acceleration)
+        {
+            if (body.axisField == null || !ModPartMember.TryReadVector(module, body.axisField, out axis))
+                axis = body.aboutY ? new Vector3(0f, 1f, 0f) : new Vector3(0f, 0f, 1f);
+            float share = body.shareField != null && ModPartMember.TryReadFloat(module, body.shareField, out float s) ? s : 1f;
+            rate = body.degreesPerSecond * share;
+            if (body.rateField != null && ModPartMember.TryReadFloat(module, body.rateField, out float factor)) rate *= factor;
+            acceleration = body.closeField != null && ModPartMember.TryReadFloat(module, body.closeField, out float close)
+                ? Math.Abs(rate) * close * share * 0.5f : body.acceleration;
+        }
+
         private static ModSpinGhostInfo BuildPropSpin(
             PartModule module, string mirrored, string reversed, uint persistentId, string partName,
             Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap)
@@ -392,6 +412,19 @@ namespace Parsek
             info.standardBlades = ResolveModPartTransforms(
                 SplitTransformNames(ModPartMember.ReadText(module, "standardBladesName")),
                 modelRoot, modelNode, cloneMap);
+            // A mirrored engine has blades of its own beside them, and one of the two sets is hidden for good.
+            List<Transform> mirroredBlades = ResolveModPartTransforms(
+                SplitTransformNames(ModPartMember.ReadText(module, "mirrorBladesName")), modelRoot, modelNode, cloneMap);
+            if (info.standardBlades != null && mirroredBlades != null)
+            {
+                bool showMirrored = IsTrueText(mirrored);
+                SetModPartTransformsActive(showMirrored ? info.standardBlades : mirroredBlades, false);
+                if (showMirrored) info.standardBlades = mirroredBlades;
+                // The part as the game keeps it for building hides the mirrored set.
+                SetModPartTransformsActive(info.standardBlades, true);
+            }
+            if (ModPartMember.TryReadFloat(module, "minThrustRotorBlur", out float blurPercent) && blurPercent > 0f)
+                info.blurPower = blurPercent / 100f;
             string blurredName = ModPartMember.ReadText(module, "blurredRotorName");
             info.blurredBlades = ResolveModPartTransforms(
                 SplitTransformNames(blurredName), modelRoot, modelNode, cloneMap);

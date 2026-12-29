@@ -104,7 +104,7 @@ namespace Parsek.Tests
         {
             F.Loaded f = Flight();
             GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, Loop(f)).UnitsByOwner.Values);
-            Assert.Contains("method=both-stations refused=[]", PlanLine());
+            Assert.Contains("method=both-stations refused=[long-wait: ", PlanLine());
             Assert.Contains(lines, l => l.Contains(" loops between its stations: start=2710512000 destination=2710513000 "));
             Assert.Equal(471.57, unit.SpanStartUT, 2);
             MissionRelaunchSchedule s = unit.RelaunchSchedule;
@@ -131,7 +131,7 @@ namespace Parsek.Tests
         {
             F.Loaded f = Flight(raised: false);
             GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, Loop(f)).UnitsByOwner.Values);
-            Assert.Contains("method=both-stations refused=[]", PlanLine());
+            Assert.Contains("method=both-stations refused=[long-wait: ", PlanLine());
             OrbitSegment a = f.Source.Live[F.StationAPid].Elements, b = f.Source.Live[F.StationBPid].Elements;
             double at = 4201.56 + 0.5 * BallisticExtrapolator.KerbinCalendarSecondsPerYear;
             for (int i = 0; i < 5; i++)
@@ -156,7 +156,7 @@ namespace Parsek.Tests
                 return o;
             });
             GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, Loop(f)).UnitsByOwner.Values);
-            Assert.Contains("method=both-stations refused=[]", PlanLine());
+            Assert.Contains("method=both-stations refused=[long-wait: ", PlanLine());
             Assert.Contains(lines, l => l.Contains(" (takes the closest launch) "));
             double at = 4201.56;
             for (int i = 0; i < 5; i++)
@@ -175,11 +175,11 @@ namespace Parsek.Tests
             F.Loaded f = Flight();
             Mission m = Loop(f, 60.0);
             Assert.Single(Build(f, m).UnitsByOwner);
-            Assert.Contains("refused=[both-stations: copies-overlap; ", PlanLine());
+            Assert.Contains("; both-stations: copies-overlap; ", PlanLine());
             Assert.DoesNotContain(lines, l => l.Contains("Loop destination lock:"));
             m.LoopIntervalSeconds = 5000.0;
             Assert.Single(Build(f, m).UnitsByOwner);
-            Assert.Contains("method=both-stations refused=[]", PlanLine());
+            Assert.Contains("method=both-stations refused=[long-wait: ", PlanLine());
         }
 
         // A loop the player only switched on flies one ship after the other between its real stations.
@@ -192,7 +192,7 @@ namespace Parsek.Tests
             Mission m = Loop(f, interval);
             m.LoopTimeUnit = unit;
             Assert.Single(Build(f, m).UnitsByOwner);
-            Assert.Contains("method=both-stations refused=[]", PlanLine());
+            Assert.Contains("method=both-stations refused=[long-wait: ", PlanLine());
         }
 
         // An interval nobody set is shorter than any flight. Whether that asks for copies is one constant.
@@ -287,7 +287,7 @@ namespace Parsek.Tests
         {
             F.Loaded f = Trio();
             GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, TrioLoop(f)).UnitsByOwner.Values);
-            Assert.Contains("method=both-stations refused=[]", PlanLine());
+            Assert.Contains("method=both-stations refused=[long-wait: ", PlanLine());
             Assert.Contains(" next=2710514000 in place stay=[653.43..6523.49 lap=1957.35s recorded=2] coast=[6614.63..8552.49 ", LoopLine());
             OrbitSegment b = f.Source.Live[TrioB].Elements, c = f.Source.Live[TrioC].Elements;
             double at = 16869.0;
@@ -363,7 +363,7 @@ namespace Parsek.Tests
             {
                 StationLaunchCommitment.ResetForTesting();
                 GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, Lane(20000.0, anchorUT)).UnitsByOwner.Values);
-                Assert.Contains("method=both-stations refused=[]", PlanLine());
+                Assert.Contains("method=both-stations refused=[long-wait: ", PlanLine());
                 double launch = unit.Launches.NextLaunchUT(anchorUT), shift = launch - unit.SpanStartUT;
                 Assert.Equal(59762.79, launch, 2);
                 OrbitSegment a = f.Source.Live[TrioA].Elements, b = f.Source.Live[TrioB].Elements;
@@ -376,7 +376,8 @@ namespace Parsek.Tests
             }
             // An interval the player set shorter than the flight: copies side by side, and no station times them.
             Build(f, Lane(60.0, 7360.0));
-            Assert.Contains("method=none refused=[both-stations: copies-overlap; ", PlanLine());
+            Assert.Contains("method=none refused=[long-wait: ", PlanLine());
+            Assert.Contains("; both-stations: copies-overlap; ", PlanLine());
         }
 
         // The same flight with no row touched: the tug flies up to Station A for 98.6 s, docks, leaves and docks
@@ -398,7 +399,7 @@ namespace Parsek.Tests
                 if (node.IsSelectable && node.StartUT < cutUT)
                     m.ExcludedIntervalKeys.Add(node.HeadLegId);
             GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, m).UnitsByOwner.Values);
-            Assert.Contains("method=both-stations refused=[]", PlanLine());
+            Assert.Contains("method=both-stations refused=[long-wait: ", PlanLine());
             Assert.Equal(startUT, unit.SpanStartUT, 2);
             // The lane's launch, as much earlier as the flight begins before the undock at 1044.95.
             Assert.Equal(59762.79 - (1044.95 - startUT), unit.Launches.NextLaunchUT(7350.0), 1);

@@ -60,7 +60,8 @@ namespace Parsek
             int index,
             string logContext,
             bool allowPreferredRotation = true,
-            bool stripEvaLadder = true)
+            bool stripEvaLadder = true,
+            Quaternion? groundTurn = null)
         {
             if (spawnSnapshot == null)
                 return;
@@ -87,7 +88,7 @@ namespace Parsek
                     snapshotLabel,
                     rotationBodyName,
                     rotationBodyRotation,
-                    surfaceRelativeRotation,
+                    TurnWithGround(groundTurn, surfaceRelativeRotation),
                     rotationSource);
             }
             else
@@ -281,7 +282,7 @@ namespace Parsek
                     return 0;
 
                 ConfigNode spawnNode = vesselNode.CreateCopy();
-                ConverterJumpPolicy.ApplyToSpawnSnapshot(spawnNode, "SpawnAtPosition");
+                ConverterJumpPolicy.ApplyToSpawnSnapshot(spawnNode, "SpawnAtPosition", nameSource);
 
                 // Determine situation from altitude and velocity
                 double orbitalSpeed = Math.Sqrt(body.gravParameter / (body.Radius + alt));

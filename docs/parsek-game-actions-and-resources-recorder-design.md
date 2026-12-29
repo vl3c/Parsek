@@ -42,7 +42,7 @@ Resources committed to future recordings are **reserved**. If you rewound to bef
 | Commit a recording | Science, funds, milestones, kerbal XP from that mission join the timeline. KSP state updates immediately. |
 | Rewind to earlier point | All committed data survives. Balances recalculated. Reserved resources reduce what you can spend. Stand-in kerbals fill reserved crew slots. |
 | Two recordings collect the same science | Chronologically first recording gets full credit. Later recording's effective science is reduced (subject cap). Total never exceeds the cap. |
-| Kerbal used in a committed recording | Reserved from the start of time until recovery. A free stand-in fills their roster slot. Original returns when their recording resolves. |
+| Kerbal used in a committed recording | Reserved from the start of time until recovery. While he is at home and booked for a later saved flight (after a rewind), a free stand-in fills his roster slot, until he is real again (9.4.1). Nobody stands in for a kerbal who is away: hire. |
 | Tech node unlocked at KSC | Science cost is reserved against the future science cashflow. Can't unlock if the projected science balance would dip negative. |
 | Facility upgraded at KSC | Fund cost reserved. After a rewind the building changes when the clock reaches the upgrade's date. |
 | Contract accepted | Active from its accept UT. After a rewind, Mission Control refuses an accept that would leave a later committed accept without a slot (section 8.2). |
@@ -195,7 +195,7 @@ There is no deletion event. Parsek doesn't delete recordings. KSP load handles r
 
 **Unassigned actions** carry no recording: Space Center purchases (tech, parts, upgrades, hires), events only the clock causes (3.14), what a discarded visit already earned or paid, and money from missions, other mods and cheats (3.15 item 9). They stay on the timeline and are removed only by loading a save made before them or by a stock revert of the flight they happened in.
 
-**System-generated actions** are created by Parsek itself in response to earning or spending actions. Kerbal stand-in generation is the primary example — when a kerbal is temporarily reserved by a committed recording, Parsek generates a replacement kerbal to maintain roster stability. These are not player actions and have no UT on the timeline, but they do modify KSP's game state (roster entries).
+**System-generated actions** are created by Parsek itself in response to earning or spending actions. Kerbal stand-in generation is the primary example — when a kerbal is at home but booked for a later committed flight (9.4.1), Parsek generates a replacement kerbal to maintain roster stability. These are not player actions and have no UT on the timeline, but they do modify KSP's game state (roster entries).
 
 ### 3.4 Timeline operations
 
@@ -2103,6 +2103,8 @@ The reservation is a single continuous block. There are no gaps. A kerbal is eit
 
 **Before the flight:** a reserved kerbal cannot be put in a crew. The VAB / SPH crew dialog greys him with the reason, every seat path refuses him, and in flight his EVA and crew transfer are refused (section 14.4). A commit is never refused because of crew.
 
+**Held is not covered (2026-12-29).** This section says who may not be put in a crew. Whether a free stand-in takes his place is a second question, answered by 9.4.1: only for a kerbal who is at home and booked.
+
 **On rewind:** all reservations are recomputed from scratch, just like science recalculation. Walk all committed recordings, compute reservations per kerbal. Reservation status is always derived, never stored.
 
 ### 9.3 End states and reservation duration
@@ -2130,7 +2132,7 @@ The design doc's `STRANDED` is mapped to `Aboard` (crew still on vessel, open-en
 
 **Implementation note: when a temporary reservation ends (2026-09-23).** The derived reservation keeps `ReservedUntilUT` (the Recovered flight's end, or `+inf`), and every consumer asks one predicate, `KerbalsModule.IsReservedAt(name, nowUT)`: a reservation exists AND it is permanent, open-ended, or `nowUT < ReservedUntilUT`. The kerbal is free AT the recovery instant (a commit usually runs at exactly that clock); with no readable clock the last decision stands for an unchanged hold and a new or changed hold is held. A cutoff recalculation's provisional first walk (cutoff-filtered rows) records no release transitions; the whole-ledger recompute is authoritative. A returned owner can fly again, and may be dismissed once no committed flight ahead holds him (owner, 2026-12-29; 9.12). "Now" is captured once per recalculation walk: the loaded save's time while a save is loading, else the walk's cutoff (rewind, time jump, current-UT walk), else the live clock. Scene loads, commits, rewinds and flight warp exit already recalculate; time passing in the Space Center or the Tracking Station, and the crew dialog opening, trigger one recalculation when a recovery time is crossed. When the hold ends the owner reclaims his slot through the 9.4 / 9.6 displacement rules, and a rewind to before the end reserves him again from the persisted chain (reusing its names, reactivating retired stand-ins). Before this, the code never compared `ReservedUntilUT` with the clock and a Recovered kerbal stayed reserved forever (todo KERBAL-RESERVATION-NEVER-LIFTS-WITH-TIME). Open-ended (Aboard / Unknown) holds are not ended by time; a recovery bounds them (next note).
 
-**Implementation note: a death follows the stock crew respawn (owner ruling S8, 2026-09-26).** Stock KSP marks a killed kerbal Dead and, only when `Difficulty.MissingCrewsRespawn` is on, Missing until death + `Difficulty.RespawnTimer`, then Available (decompiled `Part` death path, `ProtoCrewMember.StartRespawnPeriod` / `CheckRespawnTimer`). Parsek follows the policy AS IT STOOD AT THE DEATH: `KerbalsModule.PopulateCrewEndStates` stamps it on the recording the first time the end states record a death (`Recording.CrewDeathRespawns` / `CrewDeathRespawnSeconds`, persisted as the sparse keys `crewDeathRespawn` / `crewDeathRespawnSec`), keeps an existing stamp on every re-inference, and the optimizer split / merge carry it with the end states. The ledger `KerbalAssignment` rows are re-derived from the recording on load, which is why the recording and not the row holds it. The walk turns a Dead row whose recording is stamped ON into a temporary hold ending at the recording EndUT + the stamped timer (`KerbalReservation.DeathRespawnUT`); stamped OFF, or unstamped (deaths recorded before the stamp existed), stays permanent, and so does a death merged with an open-ended co-row that starts before the respawn (9.5); a looped segment elsewhere in the chain changes nothing (the loop is visual only, operator ruling 2026-09-27, which retired the looping-chain-death rule of 2026-09-26); the Timeline's respawn wording follows that resolved hold. While the respawn is pending the kerbal reads Lost everywhere (`KerbalsModule.IsLossHold`) and no stand-in covers him (9.5, as stock leaves a missing kerbal unreplaced); the 9.3 time release frees him at the respawn instant. A LATER flight of the same kerbal that outlasts the respawn extends the merged hold past it (9.2: one continuous block); the loss is then decided against the walk clock (`KerbalsModule.IsLossHoldAt`, trace item G6, fixed 2026-09-27): before the respawn he reads Lost until the respawn date with no stand-in, from the respawn to the later flight's end the hold is an ordinary reservation with a stand-in. The walk records that answer on the rebuilt reservation (`KerbalReservation.LossAtWalkClock`) so the clock-free `IsLossHold` readers agree, every Lost date reads `DeathRespawnUT` (not the hold's end), and `ComputeNextReleaseUT` also returns a respawn still ahead of the clock so crossing it recalculates. A future death (after a rewind) holds him from now until its respawn, and a tombstoned death row takes its respawn window with it. The stamped timer is stock's own decision at the death when the roster shows it (career settings audit 2026-11-04, 3.6): a dead kerbal stock holds as Missing gives respawn on and `UTaR - deathUT` (`KerbalsModule.TryResolveRespawnStampFromRoster`), because the difficulty dialog is reachable from the flight pause menu and the slider at commit can differ; with no Missing kerbal the live policy is stamped as before. After the respawn the kerbal is whatever stock left him (Available), with one exception (audit 3.5): stock re-reads `MissingCrewsRespawn` when the timer runs out and kills a Missing kerbal when it is now off, which would change a committed later flight that uses him. `Patches/CrewRespawnTimerPatch` (prefix on `ProtoCrewMember.CheckRespawnTimer`) therefore respawns a kerbal whose recorded death behind the current Missing spell (its respawn at or after stock's `UTaR`; an older death he already came back from does not count) was stamped with respawn on, as stock's respawn branch does (Available plus a unique Spawn flight-log entry), once Parsek's respawn instant is reached, and keeps him Missing until then; every other case runs stock unchanged.
+**Implementation note: a death follows the stock crew respawn (owner ruling S8, 2026-09-26).** Stock KSP marks a killed kerbal Dead and, only when `Difficulty.MissingCrewsRespawn` is on, Missing until death + `Difficulty.RespawnTimer`, then Available (decompiled `Part` death path, `ProtoCrewMember.StartRespawnPeriod` / `CheckRespawnTimer`). Parsek follows the policy AS IT STOOD AT THE DEATH: `KerbalsModule.PopulateCrewEndStates` stamps it on the recording the first time the end states record a death (`Recording.CrewDeathRespawns` / `CrewDeathRespawnSeconds`, persisted as the sparse keys `crewDeathRespawn` / `crewDeathRespawnSec`), keeps an existing stamp on every re-inference, and the optimizer split / merge carry it with the end states. The ledger `KerbalAssignment` rows are re-derived from the recording on load, which is why the recording and not the row holds it. The walk turns a Dead row whose recording is stamped ON into a temporary hold ending at the recording EndUT + the stamped timer (`KerbalReservation.DeathRespawnUT`); stamped OFF, or unstamped (deaths recorded before the stamp existed), stays permanent, and so does a death merged with an open-ended co-row that starts before the respawn (9.5); a looped segment elsewhere in the chain changes nothing (the loop is visual only, operator ruling 2026-09-27, which retired the looping-chain-death rule of 2026-09-26); the Timeline's respawn wording follows that resolved hold. While the respawn is pending the kerbal reads Lost everywhere (`KerbalsModule.IsLossHold`) and nobody is given in his place (9.5, as stock leaves a missing kerbal unreplaced); one given before the death stays while a later saved flight of his is still ahead (9.4.1 rule 3); the 9.3 time release frees him at the respawn instant. A LATER flight of the same kerbal that outlasts the respawn extends the merged hold past it (9.2: one continuous block); the loss is then decided against the walk clock (`KerbalsModule.IsLossHoldAt`, trace item G6, fixed 2026-09-27): before the respawn he reads Lost until the respawn date and nobody new is given, from the respawn on the hold is an ordinary reservation, and he is covered as 9.4.1 says. The walk records that answer on the rebuilt reservation (`KerbalReservation.LossAtWalkClock`) so the clock-free `IsLossHold` readers agree, every Lost date reads `DeathRespawnUT` (not the hold's end), and `ComputeNextReleaseUT` also returns a respawn still ahead of the clock so crossing it recalculates. A future death (after a rewind) holds him from now until its respawn, and a tombstoned death row takes its respawn window with it. The stamped timer is stock's own decision at the death when the roster shows it (career settings audit 2026-11-04, 3.6): a dead kerbal stock holds as Missing gives respawn on and `UTaR - deathUT` (`KerbalsModule.TryResolveRespawnStampFromRoster`), because the difficulty dialog is reachable from the flight pause menu and the slider at commit can differ; with no Missing kerbal the live policy is stamped as before. After the respawn the kerbal is whatever stock left him (Available), with one exception (audit 3.5): stock re-reads `MissingCrewsRespawn` when the timer runs out and kills a Missing kerbal when it is now off, which would change a committed later flight that uses him. `Patches/CrewRespawnTimerPatch` (prefix on `ProtoCrewMember.CheckRespawnTimer`) therefore respawns a kerbal whose recorded death behind the current Missing spell (its respawn at or after stock's `UTaR`; an older death he already came back from does not count) was stamped with respawn on, as stock's respawn branch does (Available plus a unique Spawn flight-log entry), once Parsek's respawn instant is reached, and keeps him Missing until then; every other case runs stock unchanged.
 
 **Implementation note: a recovery closes an open-ended hold (2026-09-23).** A STRANDED (Aboard) or Unknown hold is closed by the recovery of the real vessel that continues the flight, which is the "rescue recording closes it" rule for the case the recording itself cannot express: with auto-merge on, stock's in-flight Recover commits the flight at the scene change BEFORE it recovers the vessel, so the committed flight ends Landed with the crew aboard, and committed recordings are never re-stamped. At `onVesselRecovered` Parsek writes one `KerbalRecovered` ledger action per recovered kerbal (under the name the mission's crew rows carry, `CrewRecoveryReservationClose.NamesInCrewRows`: his own, or the seat owner's for a stand-in no crew row names; UT = the recovery; recordingId = the committed recording the vessel continues, identified by a POSITIVE launch-guid match or as the vessel Parsek spawned from it). The reservation walk ends that kerbal's Aboard / Unknown holds from the owner's tree that ended by the recovery at the recovery UT, so the block becomes UT 0 -> recovery UT and the 9.3 release rule above frees him; it is derived like every other hold, so a rewind to before the recovery reserves him again. Holds from other missions, later flights (the max-end merge stands) and permanent (Dead) holds are untouched, and a hold whose vessel is never recovered stays open. A re-fly that supersedes the owner recording tombstones the action with it. Parsek's own programmatic recoveries (crew-suppressed) and rewind strips write nothing. Todo KERBAL-ABOARD-RESERVATION-OUTLIVES-THE-REAL-VESSEL.
 
@@ -2167,7 +2169,7 @@ Traced (A: Jeb 1000 to 3000; B: Hanley 500 to 2500; all recovered):
 
 ### 9.4 Replacement system — temporary reservations
 
-When a kerbal is temporarily reserved (RECOVERED or STRANDED), the roster would shrink without intervention. Parsek auto-generates a **free stand-in kerbal** to fill the slot.
+When a rewind puts the player at a time when a kerbal is at home but booked for a later saved flight, the roster would be smaller than it was on that day the first time. Parsek auto-generates a **free stand-in kerbal** to fill the slot. 9.4.1 says for whom and for how long; nobody stands in for a kerbal who is away.
 
 Stand-in properties:
 - Same class as the reserved kerbal (pilot/engineer/scientist).
@@ -2175,7 +2177,7 @@ Stand-in properties:
 - 0 XP (level 0), as with any new kerbal.
 - Free — no funds cost. The reservation is a Parsek artifact, not a player choice, so Parsek covers the cost.
 
-The stand-in exists for the duration of the reservation. When the original kerbal's reservation ends (recovered, or rescued from stranding), the original reclaims their slot:
+The stand-in stays until the original kerbal is real again: home with nothing booked, or aboard his real ship at the end of his saved flights (9.4.1 rule 2). Then:
 
 - If the stand-in was **never used** in any recording → **deleted** from roster.
 - If the stand-in **was used** in a recording -> **retired** (unassignable, but remains in KSP's roster until the player dismisses them).
@@ -2191,7 +2193,7 @@ The stand-in exists for the duration of the reservation. When the original kerba
 
 **Implementation note: who sits in a ship that comes back (2026-12-22).** The stand-in fills the ROSTER slot, never the owner's seat in the ship his committed flight left. When that ship becomes real at the flight's end (9.1, "ghost-Jeb becomes real"), the kerbals who flew it are aboard, in a flight, in the Tracking Station and at the Space Center alike; the owner stays held until the ship is recovered (9.3), and his open flight log and carried inventory come back with him. Being aboard does not free him early: the hold is derived from the ledger, not from where he sits. The Space Center used to swap in the stand-in of every held kerbal (v1 todo 167), or leave the seat empty when that stand-in was away. A seat a stand-in FLEW is recorded under its owner's name with a `PARSEK_SEATED_STANDINS` record beside it (9.5), and in every scene it goes back to that stand-in (`KerbalsModule.SeatStandInsWhoFlew`): the owner was not aboard, and his own flight may still be ahead. Every spawn does it on its own copy, never in the stored snapshot (`VesselSpawner.SeatRecordedCrew`, called by the Space Center spawn, by `BuildValidatedRespawnSnapshot(Recording, ...)` for a flight and the Tracking Station, and by the chain-tip spawn), and the dead-crew guard judges the same kerbals (todo STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL). A kerbal who is dead or already aboard another real ship leaves his seat empty in every scene. The spawn that seats an owner drops his stand-in mapping and deletes the stand-in only when he is at the complex: one seated in the same ship or aboard any other real ship stays in the roster (`CrewReservationManager.CleanUpReplacement`; the roster status does not tell, because a rewind frees everybody). The crew of every ship Parsek spawns become Assigned at once (`VesselSpawner.AssignSpawnedCrew`), as stock's next save would make them, so no launch dialog offers a kerbal who is aboard a ship. Todo REWIND-CREW-XP-LOST-TO-STAND-IN.
 
-#### 9.4.1 Only for a kerbal who is at home and booked (owner rulings 2026-12-29; NOT BUILT YET, until then 9.4 to 9.6 describe the game)
+#### 9.4.1 Only for a kerbal who is at home and booked (owner rulings 2026-12-29)
 
 His words: "i fly Jeb on a mission and he's gone indefinitely; without rewinding, the stock game would require me to hire a new kerbal - so parsek should do the same; if I rewind to a moment after that mission launched, and Jeb is out on the ghost (or spawned) mission away from home, then I would also have to hire a new kerbal - this is stock behavior; if I rewind to before that mission - Jeb is basically available at the KSC but he's reserved [...] in this specific case we should offer a new Kerbal as a replacement for reserved Jeb, so we don't disadvantage the player". And, on how long: "stand-in stays until Jeb becomes real (not a ghost)".
 
@@ -2203,7 +2205,7 @@ His words: "i fly Jeb on a mission and he's gone indefinitely; without rewinding
 5. Unchanged: he starts as a rookie (9.4), one in flight finishes his flight first, one who flew turns grey and can be dismissed. Tourists, applicants not hired yet and kerbals not rescued yet get nobody.
 6. Stand-ins a career already has stay until their kerbal is home, by the old rule; the update takes nobody away.
 
-| Jeb launches on day 10, docks with the station on day 12 and stays there. The player is on | Jeb is | Until this is built | The rule |
+| Jeb launches on day 10, docks with the station on day 12 and stays there. The player is on | Jeb is | Before this rule | The rule |
 | --- | --- | --- | --- |
 | day 13, never rewound | on the station | free stand-in | hire |
 | day 11, after a rewind | on his way, as a replay | free stand-in | hire, unless one was given on day 9 |
@@ -2219,21 +2221,27 @@ His words: "i fly Jeb on a mission and he's gone indefinitely; without rewinding
 - *A new stand-in for each one used up*: going back to day 1 before a launch on day 100 fills any number of stations with free kerbals.
 - *A stand-in with the kerbal's own level* (dropped 2026-12-29): the same veteran twice on the same days, once more with each rewind.
 
-**For the build.** Held and covered become two questions: "held" keeps 9.2 as it is, "covered" is new and is asked by `EnsureChainDepth`, `ResolveActiveChainIndex`, `IsDisplacedChainEntry`, `StandInSeatCount` and `ResolveHeldStandInReplacement`. At home means outside every span from a crew row's start to the end `HoldForFlight` works out for it (dock, split, recovery, termination), with the small gaps between pieces of one flight closed; `LatestRowStartUT` is the wrong test, because a kerbal parked on a station whom a later flight brings home has a start ahead and is away. Ask whether he is aboard a real ship, not only what the clock says: a ship appears later than its flight ends, or not at all (`SpawnAbandoned`). Note on the chain entry when he was given (additive key; no key = a stand-in of an older build, rule 6), and carry it through a Re-Fly start and its discard. After Warp to time, judge on the day the player ends on, not at a stop on the way. `ComputeNextReleaseUT` must also stop at the end of an open flight and at a death. Auto-crew (`CrewAutoAssignPatch`) empties the seat of a kerbal who is away; it must seat the next free kerbal, a pilot first, or a pod launches empty. About 80 fixture saves hold stand-ins and load as they are; lanes that launch crewed twice without a rewind need a hired kerbal.
+**How it is built** (`KerbalsModule.StandInCover.cs`).
+- *Where a kerbal is* (`JudgeWhereabouts`): the crew walk notes a span for each of his saved flights, from its start to what ended its hold (recovery, split, dock, termination, respawn), and the clock says whether he is on one, home with another ahead, or past the last one. Two flights less than 5 s apart are one absence. A kerbal who sits in a real ship under way with a flight ahead is away, also when that ship is held back after a rewind or in a Re-Fly because a saved flight uses it later (`ParsekScenario.ReadCrewOfHeldShips`: such a ship is in no list of vessels); a ship on the pad counts as home. Past the last flight, being aboard a real ship decides, not the date: a ship appears later than its flight ends, or not at all.
+- *Who covers him* (`ResolveCover`): the walk goes from the slot's owner to whoever stands in for him, and on to whoever stands in for that stand-in, as long as each is held. A stand-in is given only to a kerbal who is home and booked: the first of the chain who is at home, so a rewind meets the same names, else a new one. A kerbal who gets nobody gets no slot.
+- *When he came and went*: `CHAIN_ENTRY` keeps `givenUT` and `endedUT` (additive keys, no format step). An entry with neither was given by an older build and covers his kerbal until that one is home (rule 6). A rewind to before `givenUT` does not count him; the end is dated once his kerbal is real, so he does not come back when that kerbal flies again.
+- *Loads*: a Re-Fly start and its discard keep the slots in memory (`LoadReconcilePolicy`, `KerbalSlots`), as a rewind does, because the rewind point's save does not know who was given since.
+- *Warp to time*: nobody is given while the jump is pending; the day it ends on decides (`IsCoverRecheckDue`).
+- *When it is judged again*: `ComputeNextReleaseUT` also stops where a kerbal comes home with another flight ahead and at the end of the last flight of one who is covered, and the seats are judged once more after a crewed ship appeared.
+- *Auto-crew* (`CrewAutoAssignPatch`): the seat of a reserved kerbal without a stand-in goes to the next free kerbal, a pilot first when the crew has none. A kerbal whose next flight closes a Re-Fly comes last (rewind design 1.8, rule 10).
+- Log lines: `Stand-in given:`, `Stand-in part over:`. Tests: `StandInAtHomeRuleTests`; lane RF-41.
 
 ### 9.5 Replacement system — permanent reservations
 
-(Rules 3 and 4 of 9.4.1, ruled 2026-12-29 and not built yet, change two points here: a kerbal who will die gets a stand-in until his last flight, and a stand-in who dies is not replaced.)
-
-When a **slot owner** is permanently reserved (DEAD or MIA), or dead and waiting for the stock crew respawn (S8 note in 9.3), Parsek does **not** auto-generate a replacement. A recorded death is a finite respawn-pending hold only when it was stamped with respawn on AND nothing keeps the kerbal committed across the dead window. A death merged with an open-ended co-row of the same kerbal (an un-closed Aboard / Unknown row) that starts BEFORE the respawn UT is a permanent loss even with respawn on (owner decision 2026-09-26; `ResolveOpenEndedRespawnDeaths` on the merged set, comparing the earliest open-ended co-row start carried through the merge). The co-row must belong to a flight still on the committed timeline: a Re-Fly merge retires the replaced flight's `Aboard` / `Unknown` crew rows as loss rows (rewind design 6.13, keyed by the row's end so a crew boarded before the rewind point is retired too), so after a merge made from 0.10.7 on a replaced (superseded) flight's crew row never keeps a kerbal from respawning, and a kerbal killed in a merged Re-Fly with respawn on keeps the respawn (REFLY-MERGED-DEATH-PERMANENT-VIA-SUPERSEDED-CO-ROW; a merge made on an older build keeps its untombstoned row, with no migration). A looped segment in the dead kerbal's chain no longer makes the death permanent (operator ruling 2026-09-27: the loop is visual only), so an overlapping open-ended hold can never hand a dead owner a stand-in. An open-ended co-row that starts at or after the respawn UT is a post-respawn reuse: the respawn stays intact and the later flight is an ordinary hold. Before the respawn instant such a merged hold (open-ended, or finite and ending after the respawn) still reads as a loss with no replacement; the stand-in appears only from the respawn on (G6, 9.3 note). The roster shrinks by one. The player must manually hire a new kerbal at KSC, at standard hiring cost, as a normal spending action on the timeline.
+When a **slot owner** is permanently reserved (DEAD or MIA), or dead and waiting for the stock crew respawn (S8 note in 9.3), Parsek does **not** auto-generate a replacement from his death on. After a rewind to before it he is at home and booked like any other and has a stand-in until his last saved flight is over (9.4.1 rule 3). A recorded death is a finite respawn-pending hold only when it was stamped with respawn on AND nothing keeps the kerbal committed across the dead window. A death merged with an open-ended co-row of the same kerbal (an un-closed Aboard / Unknown row) that starts BEFORE the respawn UT is a permanent loss even with respawn on (owner decision 2026-09-26; `ResolveOpenEndedRespawnDeaths` on the merged set, comparing the earliest open-ended co-row start carried through the merge). The co-row must belong to a flight still on the committed timeline: a Re-Fly merge retires the replaced flight's `Aboard` / `Unknown` crew rows as loss rows (rewind design 6.13, keyed by the row's end so a crew boarded before the rewind point is retired too), so after a merge made from 0.10.7 on a replaced (superseded) flight's crew row never keeps a kerbal from respawning, and a kerbal killed in a merged Re-Fly with respawn on keeps the respawn (REFLY-MERGED-DEATH-PERMANENT-VIA-SUPERSEDED-CO-ROW; a merge made on an older build keeps its untombstoned row, with no migration). A looped segment in the dead kerbal's chain no longer makes the death permanent (operator ruling 2026-09-27: the loop is visual only), so an overlapping open-ended hold can never hand a dead owner a stand-in. An open-ended co-row that starts at or after the respawn UT is a post-respawn reuse: the respawn stays intact and the later flight is an ordinary hold. Before the respawn instant such a merged hold (open-ended, or finite and ending after the respawn) still reads as a loss, and nobody new is given; one given before the death stays until the last saved flight is over (9.4.1 rule 3), and with none he gets one from the respawn on, once he is at home and booked (G6, 9.3 note). The roster shrinks by one. The player must manually hire a new kerbal at KSC, at standard hiring cost, as a normal spending action on the timeline.
 
 The hired kerbal is their own entity — not part of any replacement chain, just a new roster member. This matches vanilla KSP behavior: death has real consequences, the player pays to rebuild their crew.
 
-**Important distinction:** if a **stand-in** dies within a temporary chain (the slot owner is temporarily reserved and will return), the chain continues. A new stand-in is generated to keep the slot filled, because the slot is still needed — the original will eventually reclaim it. The "no auto-replacement" rule only applies when the slot owner themselves is permanently gone.
+**A stand-in who dies is not replaced either** (9.4.1 rule 4, 2026-12-29), nor one who is left on a station while the original kerbal still waits: he was the kerbal's place, and the player used it. Rewind to before the stand-in's own flight and he is at home and booked, so he gets a stand-in of his own (9.3).
 
 ```
-Slot owner dies → no auto-replacement, roster shrinks, player hires manually.
-Stand-in dies within temporary chain → chain continues, new stand-in generated.
+Slot owner dies -> no replacement from then on, roster shrinks, player hires manually.
+Stand-in dies or is left out there -> no replacement, player hires manually.
 ```
 
 **Implementation note: a crew row names the kerbal who flew (a death since 2026-11-03, every ending since 2026-12-23).** The recorder writes the slot owner's name in a stand-in's seat (`TryBackupSnapshot` reverse-maps it) and leaves a `PARSEK_SEATED_STANDINS` record (`seat = owner|standIn`) in the snapshot. `KerbalsModule.ReadCrewSeats` reads the seats of a recording from it (whose seat, who sat there, whether the recording says so), and the `KerbalAssignment` row names who sat there (`LedgerOrchestrator.ExtractCrewFromRecording`). When he dies, the owner keeps his slot and his committed flights, the stand-in takes the death hold (permanent, or until his stock respawn), and the Re-Fly world clause (rewind design section 2.12 Rule 5) reads the death against the stand-in, so a re-fly whose stand-in crashes is not refused because the owner flies later. Without a seat record the row names the owner (#337), except a death, which names the stand-in the snapshot seats (`ResolveCrewRowName`). Until 2026-12-23 only a death was filed this way, so a kerbal who was home stayed reserved while his stand-in was out, and a stand-in's recovery ended the owner's hold. The crew end states of a recording (`Recording.CrewEndStates`) stay keyed by the owner of the seat, so a place that says who flew asks who sat there (`KerbalsModule.WhoSatInSeatOf`, or `ReadCrewSeats` for the whole crew; 2026-12-23): the Timeline's `Lost:` row and launch hover, the Kerbals window, and the stock respawn read at a death. The crew in the Missions window and the Mission Profile still reads the owners (`MissionStructure`: the architecture gate keeps the mission model free of the crew module). Todos STAND-IN-DEATH-FILED-UNDER-THE-SLOT-OWNER, DESIGN-REVIEW-2026-12-23 (S4-G1, S4-G5).
@@ -2246,19 +2254,19 @@ Stand-in dies within temporary chain → chain continues, new stand-in generated
 
 ### 9.6 Replacement chains
 
-Temporary replacements form a per-slot chain. Each original kerbal owns a roster slot. Stand-ins fill the slot when the original is reserved.
+Temporary replacements form a per-slot chain. An original kerbal gets a roster slot the first time somebody stands in for him. Stand-ins fill the slot while he, or the stand-in before them, is at home and booked (9.4.1).
 
 ```
 Slot example:
   Owner: Jeb (Pilot)
   Chain: [Hanley, Kirrim]
 
-  Jeb reserved UT=0→2000 (recording A, recovered).
-  Hanley generated to fill slot. Free.
-  Hanley reserved UT=0→800 (recording B, recovered).
-  Kirrim generated to fill slot. Free.
+  Jeb flew recording A, UT=1000→2000 (recovered). Rewind to UT=100.
+  Jeb at home and booked: Hanley generated. Free.
+  Hanley flies recording B, UT=300→800 (recovered). Rewind to UT=100.
+  Hanley at home and booked too: Kirrim generated. Free.
 
-  Active occupant at UT=0: Kirrim (deepest in chain, both above reserved).
+  Active occupant at UT=100: Kirrim (deepest in chain, both above booked).
   At UT=800: Hanley reclaims (Kirrim deleted if unused, retired if used).
   At UT=2000: Jeb reclaims (Hanley deleted if unused, retired if used).
 ```
@@ -2270,7 +2278,7 @@ Slot example:
 
 Chain rules:
 - Chains are per-slot, ordered by generation.
-- The active occupant is the first free kerbal in the chain after the reserved ones.
+- The active occupant is the first free kerbal in the chain after the reserved ones. When the last one was used up (away, left behind or dead), there is none, and the player hires (9.4.1).
 - When a kerbal reclaims their slot, all deeper stand-ins are displaced (deleted or retired).
 - Chains only exist for temporary reservations. Permanent loss exits the chain system.
 
@@ -2395,22 +2403,27 @@ Not all kerbals exist from UT=0:
   - **After a rewind to before the hire (2026-12-23, todo DESIGN-REVIEW-2026-12-23 S4-G4):** nobody stands in for a kerbal who is not on the crew yet. He is held for the flights he flies later, but his seat does not exist, so the roster does not shrink (9.4) and a stand-in there would be a free hired kerbal who fills a crew place and makes the next hire dearer, the reason a tourist and a rescued kerbal get none. From the hire on, ordinary rules. Mechanics: per name the walk keeps the earliest roster row still ahead of the ledger's now; when it is a `KerbalHire`, the hold gets no slot (`KerbalsModule.IsHireStillAhead`). A kerbal dismissed and hired again counts as crew until the dismissal. A slot he has from the later timeline (a plain rewind keeps the slots in memory) keeps its names and offers nobody until then (`KerbalSlot.OwnerNotOnCrewYet`, derived each walk, not saved; the rescued kerbal's slot too). The clock crossing the hire row recalculates, so his stand-in appears then. Log line `Not hired yet: '<name>' held until ...`.
 - **Rescued kerbals**: exist from the recovery UT of the recording that rescued them. Rescue contracts spawn a stranded kerbal in orbit or on a surface; completing the rescue and recovering adds them to the roster for free (no hiring cost). This is a recording-associated action — the rescued kerbal's appearance is tied to the recording that brought them home.
   - **After a rewind (owner rulings 2026-11-30, `parsek-rewind-to-separation-design.md` section 1.8 rules 7-8):** a kerbal a committed mission rescued is a ghost until that rescue flight ends: not usable crew, no stand-in. When the rescue flight ends he becomes crew where the flight left him (aboard its end vessel, or at the Astronaut Complex if it was recovered); if the loaded save does not hold him at all (the contract appeared after the rewind point), he is created as crew then, under his name. The stranded vessel he was taken from is a ghost until the rescue, then a real empty derelict where the committed history left it. Mechanics: stock creates the stranded kerbal Unowned at the contract OFFER and flips him to Crew when the player acquires him (decompiled `RecoverAsset.OnParameterStateChange`: `type = Crew` when AcquireCrew completes, again when RecoverKerbal completes; RSQ-5's flight shows AcquireCrew completing at the map Switch-To onto his stranded vessel, before he leaves it), so the `KerbalRescue` row is dated at that switch and tagged to the switch segment the switch starts. The reached-rescue pass (after the reached hires, before the reached dismissals, in every applied patch pass; `KerbalsModule.PromoteReachedCommittedRescues`, todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER) acts when the clock reaches the rescue flight's end (`LedgerOrchestrator.ResolveRescueFlightEndUT`: the latest end among the rescue row's recording and his KerbalAssignment rows in that tree) and the rescue is still his name's latest committed roster row (a later dismissal, hire or stand-in of the name hides it: stock can give an expired applicant's name to a new Unowned contract kerbal). It makes an Unowned kerbal of that name Crew under the crew suppression; an Assigned one aboard no vessel also becomes Available (stock's `KerbalRoster.ValidateAssignments` does the same at every load); a missing one is created as Crew with the recorded trait, Available. Dead or Missing in the loaded world: left alone. While the walk clock is before that flight's end, his hold gets no slot and no stand-in, as for a tourist, whatever later flights also hold him (`KerbalsModule.IsStrandedByRescueFlight`; with no readable clock, only a hold whose every row is the rescue tree's, `IsRescueFlightHold`); from the end on, ordinary rules. A rescue no recording owns (no live recorder, no tag) is written to the ledger at once like a hire. The stranded vessel: a rewind holds it as a ghost until the committed pickup and then brings it back empty (rewind design section 10.13, todo REWOUND-RESCUE-POD-STAYS-LIVE).
-- **Stand-in kerbals**: exist from the moment they're generated (the commit that triggered the reservation).
+- **Stand-in kerbals**: exist from the moment they're given (a rewind to a time when their kerbal is at home and booked, 9.4.1).
 
 A kerbal cannot be assigned to a recording that starts before their existence UT. This is naturally enforced: hired kerbals don't appear in the roster until after the hire action, rescued kerbals don't appear until their rescue recording recovers, and stand-ins don't appear until they're generated.
 
 ### 9.11 Verified scenarios
 
-Note (2026-12-23): these scenarios and 9.6 / 9.7 hold as written: a flight holds the kerbal who flew it, a stand-in held for his own flight gets a stand-in of his own, and one who flew is kept as RETIRED. A death is filed under the stand-in, as shown. Limit: a flight with no seat record (before 2026-11-03) is read as the slot owner's.
+Note: a flight holds the kerbal who flew it, a stand-in booked for his own flight gets a stand-in of his own, and one who flew is kept as RETIRED (2026-12-23). A stand-in comes only after a rewind to a time when his kerbal is at home and booked (2026-12-29, 9.4.1); the scenarios were rewritten for it. A death is filed under the stand-in, as shown. Limit: a flight with no seat record (before 2026-11-03) is read as the slot owner's.
 
 **Simple reservation and return:**
 
 ```
 Starting roster: Jeb (P), Bill (E), Val (P), Bob (S). Size = 4.
 
-COMMIT Recording A: Jeb, UT=1000→2000 (recovered).
-  Jeb reserved UT=0→2000. Generate Hanley (P, random attrs). Free.
+COMMIT Recording A: Jeb, UT=1000→2000 (recovered). He is home: nobody stands in.
+
+REWIND to UT=900:
+  Jeb at home and booked for UT=1000. Generate Hanley (P, random attrs). Free.
   Active: [Hanley, Bill, Val, Bob] = 4 ✓
+
+FAST-FORWARD to UT=1500:
+  Jeb flies as a replay. Hanley stays.
 
 FAST-FORWARD to UT=2100:
   Jeb free. Reclaims slot. Hanley unused → DELETE.
@@ -2420,16 +2433,14 @@ FAST-FORWARD to UT=2100:
 **Deep chain, all stand-ins used:**
 
 ```
-COMMIT Recording A: Jeb, UT=1000→3000 (recovered).
-  Jeb reserved. Generate Hanley (P).
-  Active: [Hanley, Bill, Val, Bob] = 4 ✓
+COMMIT Recording A: Jeb, UT=1000→3000 (recovered). REWIND to UT=400:
+  Jeb booked. Generate Hanley (P).
 
-COMMIT Recording B: Hanley, UT=500→2500 (recovered).
-  Hanley reserved. Generate Kirrim (P).
-  Active: [Kirrim, Bill, Val, Bob] = 4 ✓
+COMMIT Recording B: Hanley, UT=500→2500 (recovered). REWIND to UT=100:
+  Jeb and Hanley booked. Generate Kirrim (P).
 
-COMMIT Recording C: Kirrim, UT=200→2000 (recovered).
-  Kirrim reserved. Generate Dunford (P).
+COMMIT Recording C: Kirrim, UT=200→2000 (recovered). REWIND to UT=100:
+  All three booked. Generate Dunford (P).
   Active: [Dunford, Bill, Val, Bob] = 4 ✓
 
 FAST-FORWARD to UT=2100:
@@ -2449,18 +2460,19 @@ FAST-FORWARD to UT=3100:
 **Stranded then rescued:**
 
 ```
-COMMIT Recording A: Jeb, UT=1000→STRANDED on Mun.
-  Jeb reserved UT=0→INDEFINITE (open-ended temporary).
-  Generate Hanley (P). Free.
-  Active: [Hanley, Bill, Val, Bob] = 4 ✓
+COMMIT Recording A: Jeb, UT=1000→STRANDED on Mun (landed UT=1400).
+  Jeb reserved UT=0→INDEFINITE (open-ended temporary). He is away: nobody stands in, hire.
+  Active: [Bill, Val, Bob] = 3.
 
 COMMIT Recording B: Rescue mission, picks up Jeb at UT=3000, recovers UT=3500.
-  Jeb's reservation updated: UT=0→3500.
-  Active: [Hanley, Bill, Val, Bob] = 4 ✓ (Jeb still reserved until 3500)
+  Jeb's reservation updated: UT=0→3500. He is home and free from then on.
 
-FAST-FORWARD to UT=3600:
-  Jeb free. Reclaims from Hanley. Hanley unused -> DELETE.
-  Active: [Jeb, Bill, Val, Bob] = 4 ✓
+REWIND to UT=900:
+  Jeb at home and booked. Generate Hanley (P). Free.
+  He stays while Jeb is on the Mun as part of A and until B is over at UT=3500.
+
+REWIND to UT=2000 instead, nobody given before:
+  Jeb is on the Mun, away. Nobody stands in: hire.
 ```
 
 **Rewind recomputes everything:**
@@ -2470,15 +2482,14 @@ State at UT=3100 from deep chain scenario:
   Active: [Jeb, Bill, Val, Bob] = 4
   Retired: [Kirrim, Hanley]
 
-REWIND to UT=500:
+REWIND to UT=100:
   Recalculate all reservations from ledger:
     Jeb: reserved UT=0→3000 (recording A)
     Hanley: reserved UT=0→2500 (recording B)
     Kirrim: reserved UT=0→2000 (recording C)
-  All three reserved at UT=500. Need stand-in.
-  Hanley reactivated as RESERVED (was retired).
-  Kirrim reactivated as RESERVED (was retired).
-  Generate new Dunford (P) for active slot.
+  All three at home and booked at UT=100. Need a stand-in.
+  Hanley and Kirrim reactivated as RESERVED (were retired).
+  Dunford made again (P) for the active slot.
   Active: [Dunford, Bill, Val, Bob] = 4 ✓
   Retired: [] (all reserved, none retired at this UT)
 ```
@@ -2486,9 +2497,8 @@ REWIND to UT=500:
 **Multi-crew mission:**
 
 ```
-COMMIT Recording A: Jeb + Bill, UT=1000→2000 (both recovered).
-  Jeb reserved UT=0→2000. Generate Hanley (P).
-  Bill reserved UT=0→2000. Generate Derrick (E).
+COMMIT Recording A: Jeb + Bill, UT=1000→2000 (both recovered). REWIND to UT=900:
+  Jeb booked. Generate Hanley (P). Bill booked. Generate Derrick (E).
   Active: [Hanley, Derrick, Val, Bob] = 4 ✓
 
 FAST-FORWARD to UT=2100:
@@ -2497,39 +2507,43 @@ FAST-FORWARD to UT=2100:
   Active: [Jeb, Bill, Val, Bob] = 4 ✓
 ```
 
-**Stand-in dies within a temporary chain:**
+**Stand-in dies, or is left on a station:**
 
 ```
-COMMIT Recording A: Jeb, UT=1000→2000 (recovered).
-  Jeb reserved UT=0→2000. Generate Hanley (P).
+COMMIT Recording A: Jeb, UT=1000→2000 (recovered). REWIND to UT=400:
+  Jeb booked. Generate Hanley (P).
   Active: [Hanley, Bill, Val, Bob] = 4 ✓
 
 COMMIT Recording B: Hanley, UT=500→700 (DEAD).
-  Hanley reserved UT=0→INDEFINITE. But Jeb's slot still needs filling.
-  Chain continues: generate Kirrim (P).
-  Chain: Jeb → [Hanley (dead), Kirrim]
-  Active: [Kirrim, Bill, Val, Bob] = 4 ✓
+  Jeb still waits, his place was used. Nobody new: hire.
+  Active: [Bill, Val, Bob] = 3.
+
+REWIND to UT=400:
+  Jeb and Hanley both at home and booked. Generate Kirrim (P).
+  He covers Hanley until Hanley's flight is over at UT=700.
 
 FAST-FORWARD to UT=2100:
-  Jeb free at UT=2000. Reclaims slot.
-  Kirrim unused → DELETE.
-  Hanley dead + used in recording B → RETIRED (dead).
+  Jeb free. Reclaims slot. Hanley is dead.
   Active: [Jeb, Bill, Val, Bob] = 4 ✓
-  Retired: [Hanley (dead)]
 ```
 
-The slot owner (Jeb) is temporary, so the chain continues even though the stand-in (Hanley) died. This contrasts with permanent loss of a slot owner:
-
-**Permanent loss — slot owner dies:**
+**Permanent loss: the kerbal himself dies on the saved flight:**
 
 ```
 COMMIT Recording A: Jeb, UT=1000→1200 (DEAD).
-  Jeb reserved UT=0→INDEFINITE. Permanent.
-  No auto-replacement. No chain. Roster shrinks.
+  Permanent. No replacement. Roster shrinks.
+  Active: [_, Bill, Val, Bob] = 3.
+
+REWIND to UT=900:
+  Jeb at home and booked. Generate Hanley (P). Free.
+  Active: [Hanley, Bill, Val, Bob] = 4 ✓
+
+FAST-FORWARD to UT=1300:
+  Jeb is lost, his last flight is over. Hanley unused → DELETE.
   Active: [_, Bill, Val, Bob] = 3.
 
 Player hires Wehrner (P) at KSC. Spending action: -25000 funds.
-  Wehrner is independent — not in any chain.
+  Wehrner is independent: not in any chain.
   Active: [Wehrner, Bill, Val, Bob] = 4 ✓
 ```
 
@@ -2591,7 +2605,7 @@ Traced (Jeb flies A, 1000 to 2000, recovered; fired at 3000):
 
 The Astronaut Complex building level caps how many kerbals the player can hire (Level 1: 5, Level 2: 12, Level 3: unlimited). This cap only restricts player-initiated hiring. In vanilla KSP, rescued kerbals bypass the cap.
 
-Parsek's system-generated kerbals (stand-ins and retired) also bypass the Astronaut Complex cap: a held owner, his stand-ins held for flights of their own and his active stand-in count as one, a retired stand-in not at all (`StandInSeatCount`; log line `Active crew count: raw= seatSharingPairs= result= [retired=] [heldStandIns=]`). They are not player hires - they are Parsek's internal roster management. The cap only governs what the player can do at the hiring screen.
+Parsek's system-generated kerbals (stand-ins and retired) also bypass the Astronaut Complex cap: a held owner, his stand-ins held for flights of their own and his active stand-in count as one, a retired stand-in not at all. A held kerbal nobody stands in for counts as himself, as in stock (`StandInSeatCount`; log line `Active crew count: raw= seatSharingPairs= result= [retired=] [heldStandIns=]`). They are not player hires - they are Parsek's internal roster management. The cap only governs what the player can do at the hiring screen.
 
 This means the total number of kerbals in KSP's roster can exceed the Astronaut Complex cap due to stand-ins and retired kerbals. This is consistent with vanilla behavior (rescued kerbals already exceed the cap) and should not cause KSP issues.
 

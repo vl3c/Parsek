@@ -21,6 +21,19 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## LANDED-ROVER-HOST-BREAKS-WHEELS-AT-LOAD: the test save `miner-rover-landed` sometimes drops its rover hard when it loads [FOUND 2026-12-29 by lane RLH-9, red on run `2026-12-29_2124`; test tooling, low; OPEN]
+
+- One second after the load the parked Mining Rover hits the ground at 41 to 56 m/s by stock's own count ("damaged wheel", four lines), then hops between LANDED and FLYING about 50 times a second. The lane's commit falls into a hop, so the flight ends as SubOrbital and no ship is due back; every missing line follows from that.
+- Not Parsek: the save holds no recording at that moment, and the log has no Parsek spawn before the first broken wheel. The same broken wheels stand in `2026-12-23_0009` (red) and `2026-12-26_1224` (green), and in none of six other runs. The unchanged lane passed on `2026-12-29_2208`.
+- Fix to make: the lanes that commit this rover (LF-1, LF-2, RLH-9) wait until it is landed and still, and end as an invalid flight, not as a Parsek fault, when a wheel broke. Not built. Size: S.
+
+## ~~TYPED-PERIOD-NOT-FINITE: a loop period box takes "NaN" and "Infinity" and stores them~~ [FOUND 2026-12-29 by reading; windows, loops and supply routes, low; FIXED 2026-12-29, unit tests]
+
+- `double.TryParse` accepts "NaN" and "Infinity", and the later checks (`< 0`, `< MinCycleDuration`) are false for NaN. So in minutes or hours the period of a recording, of a mission and of the auto-launch setting could become not finite. `1e308` min became infinite once it was seconds, and the setting, a float, already at `1e39` min.
+- A route's interval refused both words, but a number of more runs than an int holds (`1e15` s) wrapped in the cast and set the route to 1x, the most frequent.
+- Fix: `ParsekUI.TryParseLoopInput` takes only a number that is finite in seconds, `SettingsWindowPresentation.TryResolveAutoLoopEdit` also one that fits a float, and `RouteCadence.ParseAndSnapInterval` refuses more runs than an int holds. A refused text leaves the stored value and is logged, now in the Missions tab too. The warp date boxes read whole numbers and need nothing.
+- A save that already holds such a period keeps it until the player types a new one.
+
 ## ~~GHOST-FLAME-GONE-AT-ENGINE-STOP: on a replay an engine's flame and smoke vanished the moment it stopped, on the real ship they fade out~~ [FOUND 2026-12-29 in the log of lane GEN-5 (run 2026-12-29_1531); ghosts, visual; FIXED 2026-12-29, unit tests, lane PP-173 green (`2026-12-29_1812`: three engines and a thruster block fade as the real ones, within 0.1 s)]
 
 - Real part (stock, decompiled): at power 0 `ModelMultiParticleFX.OnEvent` only sets `emit = false`, `PrefabParticleFX.OnEvent` and `FXGroup.setActive(false)` call `ParticleSystem.Stop()`. The particles already in the air live out their time. RCS thrusters use the same effect classes.
@@ -166,7 +179,7 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - Not changed: a near watch of a ship that coasts in such a wait does not go over to the far watch, or end, when the ship drifts past 200 km from the player's; that comes when its next recording is drawn.
 - Tests: `WaitingShipAfterSceneChangeTests`. Act 3 of lane FW-44 loads a save made in the wait. The orbit has unit tests only.
 
-## ~~STANDING-SHIP-NOT-IN-THE-TRACKING-STATION: between two flights a replayed ship that landed is missing there~~ [FOUND 2026-12-29 by reading, review of LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT; map, low; FIXED 2026-12-29 for the Tracking Station, unit tests, lanes WSH-1 to WSH-4 not flown yet]
+## ~~STANDING-SHIP-NOT-IN-THE-TRACKING-STATION: between two flights a replayed ship that landed is missing there~~ [FOUND 2026-12-29 by reading, review of LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT; map, low; FIXED 2026-12-29 for the Tracking Station, unit tests, lanes WSH-1 to WSH-4 green 2026-12-29]
 
 - After a rewind a ship that waits for a later saved flight was missing in the Tracking Station: on the ground always, in orbit when the rewind held it. Owner, 2026-12-29: "Your call: Yes" to a list entry in orbit and on the ground, relays included (plan item 38).
 - Fix, the ship whose own replay ended: its map vessel stays past the end while the ship waits there (`GhostMapPresence.WaitsWhereItLanded`), its icon held at the landing's last sample, until the next flight or the removal.
@@ -598,8 +611,9 @@ Read from the source of all four mods and their library DockingFunctions, checke
 ## ~~WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP: a time jump paid a Wild Blue laboratory or converter for the skipped time~~ [FOUND 2026-12-28 by reading both sides; mod support, low; owner go 2026-12-28; FIXED 2026-12-28 with WILD-BLUE-LAB-SCIENCE-TWICE, flown green 2026-12-29 in WBI-1]
 
 - `ConverterJumpPolicy` moved only stock's `lastUpdateTime`, so that a jump is not production time. The Wild Blue converters and laboratories count their cycles from their own saved `cycleStartTime`, and run every cycle that passed at once.
-- Fix: rows for nine module classes in `ConverterJumpPolicy.ModClockKey`, so the clock moves on loaded ships, unloaded ships and ships put back after a jump. A ship put back keeps the progress of the cycle its recording ended in (`ShiftSpawnSnapshotClock` counts from the module's last work). The save-wide clock that runs the converters of unloaded ships once an hour (`WBIOmniScenario`, `WBIOmniManager` in WildBlueTools) moves too (`ConverterJumpPolicy.ShiftModScenarios`).
-- Not moved, because no part of the packs above uses it: `WBIModuleResourceConverterExtended` of WildBlueCore.
+- Fix: rows for ten module classes in `ConverterJumpPolicy.ModClockKey`, so the clock moves on loaded ships, unloaded ships and ships put back after a jump. A ship put back keeps the progress of the cycle its recording ended in (`ShiftSpawnSnapshotClock` counts from the module's last work). The save-wide clock that runs the converters of unloaded ships once an hour (`WBIOmniScenario`, `WBIOmniManager` in WildBlueTools) moves too (`ConverterJumpPolicy.ShiftModScenarios`).
+- The tenth, `WBIModuleResourceConverterExtended` of WildBlueCore, is on two Buffalo 2 parts (todo WILD-BLUE-MOTIONS).
+- CHANGED 2026-12-29 by the owner's ruling that a jump works "like stock time warp" (DESIGN-REVIEW-2026-12-23, S2-G3): a ship that was there works through the jump, so being paid for it is right and this entry's jump half is moot. What stays: the rows of `ModClockKey` for a ship put back after a jump. `ShiftModScenarios` is gone; `RunModScenarios` runs the hourly pass at the jump instead.
 
 ---
 
@@ -624,6 +638,28 @@ Read from the source of all four mods and their library DockingFunctions, checke
   - MOLE's retired Corvette engine (hidden in the parts list) has two covers for two sizes, each with a `ModuleJettison`; its mesh switch hides one. `PartStatePoller.PollJettisons` reads the hidden one as thrown, and an event covers the whole part, so the replay shows neither. An engine of another mod with two covers would do the same.
   - Mk-33 with Decals (`WBIDecal`, `WBIMeshSwitcher`): every tile set and decal is drawn, with the default picture. Logo panels show the default picture too.
   - MOLE's retired Bigby Fairing (hidden in the parts list) has its texture on replays and none on the real ship. Stock's `ModuleProceduralFairing.onVariantApplied` writes an empty texture into the variant's first material when the config names no `BaseMaterialName` and the model has no mesh called `Base`. Its successor is right.
+
+---
+
+## ~~WILD-BLUE-MOTIONS: turning, sliding and switched parts of Buffalo 2, DSEV and Airships stood still or showed everything at once on replays~~ [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; owner go 2026-12-28; FIXED 2026-12-28 and 12-29, flown green 2026-12-29 in PP-159 to PP-161, small gaps below open]
+
+- Wrong before: tilting engines, crane and arm joints, sliding booms, the cargo lift, the turning rings and the gas turbine's fan stood still. Every choice of doors, flags, logos and truss filling, and both blade sets of a mirrored propeller, were drawn at once.
+- Fix: rows in `ModPartModuleTable` (poses of the new kind `Shift`, joints that turn the way the real one does, turning bodies whose names and rates come from the part's config) and mesh rules in `GhostMeshSwitches`. The existing events ModulePoseSet and ModuleSpinStarted / Stopped carry them, so no new event type. What each module replays: compatibility notes, "Buffalo 2, DSEV and Airships".
+- Found by the flights of 2026-12-29 and fixed:
+  - Name tags, deck numbers and mission patches (`WBINameTag`) were always drawn. The real ones are hidden until switched on.
+  - A cargo bay of Buffalo 2 with two selectors lost its end caps. In the game both selectors read the first one's list, so the caps always show and the second one changes the doors again. The ghost does the same.
+  - DSEV's landing frame with the engine frame chosen had no frame. A rule of stock's variants names an object, and the model's own path ended in the same name, so the rule hid the whole model. The end of the path now counts only when no object bears the name (`GhostVisualBuilder.IsShortNameTaken`).
+  - The dish of the AE-35 array sat 12 units too low while it turned. A running clip now writes only what it has curves for, so the height stays where the unfolding left it (`ConverterLoopTransformState.written`, all parts).
+  - DSEV's fusion reactors stayed dark: their glow is a clip of a class of their own, which the ghost's colour pass did not know (`PartStateSeeder.IsAnimateGenericName`). A part saved unfolded by such a class is now also read as unfolded from the ship's snapshot.
+  - The Homestead Mk3 was drawn folded. Its model unfolds by itself, with no module (`GhostVisualBuilder.PoseSelfPlayedClips`).
+  - Two in-game cells were wrong, not the replay: the lift was compared in its scaled parent's units, and the turbine was awaited in the state that means spooling down.
+- OPEN, each small and cosmetic, unless the player asks for one:
+  - The two roof lamps of the Bison cab were white on the ghost and slightly yellow on the real part in one picture of PP-159 (382 pixels). The second flight showed the same (402 pixels). They matched in PP-160.
+  - Airships' Bison jump jet folds itself while its engine is off, so PP-160 can not unfold it by its button and reads `state-timeout`.
+  - The cargo lift's cables, the smoke of the gas turbine, the scrolling pictures of Buffalo 2's fusion reactor and warp core, and the glow and coolant spray of the Avatar radiator are not drawn.
+  - The lift's Fine Control buttons move the floor without the module counting it, so that part of the way is missing.
+  - A joint that takes a new target while its ship is out of physics range (only by another mod) may turn the wrong way round.
+  - A joint speed set in the actuator window is not recorded. A boom saved while it slides stands still after the load until that window is opened, while its replay goes on.
 
 ---
 
@@ -672,7 +708,7 @@ The mod moves unloaded ships along a path once per real second. What went wrong 
 The mod keeps each unloaded ship's tanks as an amount, a rate and a clock in its own vessel module and writes the ship's saved tanks only when a rate changes. What went wrong beside Parsek, and what is done now (`BackgroundResourceBridge`):
 
 - **A supply route read old amounts.** The saved tanks are as old as the last change of a rate, days sometimes, so a route waited for cargo that was there. Every route read and write of an unloaded ship settles that ship first (the constructors of the two probes and the two writers), and after a write the mod takes over the new amounts and works out its rates again, or a drill that stopped on full tanks never starts again. A ship that unloads gets its new tanks linked at once.
-- **A Parsek time jump counted as production time.** `ConverterJumpPolicy.Apply` now takes the jumped span out of the mod's clock too.
+- **A Parsek time jump counted as production time.** The jumped span was taken out of the mod's clock; since the owner's ruling of 2026-12-29 ("like stock time warp", DESIGN-REVIEW-2026-12-23) it is working time: the due changes of every unloaded ship are worked off at the jump, before a route or a load can come to it. Only a ship put back after the jump gets its clock moved.
 - **A ship put back from a recording came with the mod's state of the last game save** and under old part ids. The snapshot now gets the state of its own moment (or none), the spawn carries it to the new part ids, and the spans jumped before the spawn are taken out.
 - **The far watch's camera part was refused,** because the mod adds its module to every ship (`CameraDrone.AllowedModVesselModules`).
 - Checked, nothing to do: a depot that fills by itself is no proof of cargo flown there, because the mod does nothing on a loaded ship and a dock window is read on loaded ships. Routes still ignore electric charge.
@@ -1132,10 +1168,11 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 ## ~~NEOS-LAB-WORKS-THROUGH-A-JUMP: a lab of Orbital Material Science away from the player works through a Parsek time jump~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, small; FIXED 2026-12-28, unit tests]
 
-- What should happen: a Parsek time jump is not production time (`docs/parsek-flight-recorder-design.md` 15.7, `ConverterJumpPolicy`).
+- What should have happened by the rule of the day: a Parsek time jump is not production time (changed 2026-12-29, last line).
 - What happened: the policy moved the clock of stock's `BaseConverter` and its subclasses only. The mod's labs (`MPL_Module`, `MSL_Module`, `MEP_Module`, `Kemini_Module`, `KEES_Lab`) keep their own, `last_active`, and take `now - last_active` as work when their ship loads. So a station left working, or one put back after a jump, gets the jumped time for free, up to the electricity aboard. A lab that is loaded during the jump is right.
 - Fix: `ConverterJumpPolicy.ModClockKey` names a mod module's own clock, one row per class, and all three paths (unloaded, put back after a jump, loaded) move it like stock's. `last_active` is a text field, "0" while the lab rests, which stays 0. Another mod with a clock of its own is one more row.
-- Tests: `ConverterJumpPolicyTests` (`UnloadedOrbitalMaterialScienceLab_*`, `SpawnSnapshot_OrbitalMaterialScienceLab_*`, `LoadedModClock_*`).
+- CHANGED 2026-12-29 by the owner's ruling that a jump works "like stock time warp" (DESIGN-REVIEW-2026-12-23, S2-G3): a lab that was there before the jump works through it, an unloaded one by its own clock, a loaded one by `ConverterJumpPolicy.OweJumpToLoadedLab`. Only a lab on a ship put back after a jump still has its clock moved.
+- Tests: `ConverterJumpPolicyTests` (`SpawnSnapshot_OrbitalMaterialScienceLab_*`, `LoadedOrbitalMaterialScienceLab_*`).
 
 ---
 
@@ -2479,7 +2516,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOP-START-STILL-WAITS-AT-THE-EDGE: a few looped launches from the ground still wait beside their planet, or step at a moon on the way [FILED 2026-12-24 with step 5.1 of `plan-one-launch-planner.md`; flights with a stop at a moon first FIXED 2026-12-29 (1.0.7), lanes FFL-155 and FFL-156 owed; mission loops and supply routes, low; OPEN: the rest]
+## LOOP-START-STILL-WAITS-AT-THE-EDGE: a few looped launches from the ground still wait beside their planet, or step at a moon on the way [FILED 2026-12-24 with step 5.1 of `plan-one-launch-planner.md`; flights with a stop at a moon first FIXED 2026-12-29 (1.0.7, PR #4083), lanes FFL-155 and FFL-156 green; mission loops and supply routes, low; OPEN: the rest]
 
 - What the player sees: the ship lifts off up to a day early and stands beside its planet, just inside its edge, until the window. The owner wants no such wait (2026-12-24 11:12 and 11:15). A start straight from the ground no longer does it: it lifts off at the hour that points it the right way (`Reaim/GroundLaunch.cs`, `plan-reaim-moon-launch.md` 19).
 - Left, each named in the log (`ground launch ... keeps whole days: reason=`): a flight that meets a station in orbit (`launch-station`; a base on the ground is none since 2026-12-25, nor a probe of its own since 2026-12-26) or passes a moon (`launch-moon`) of the launch planet on its way out, one with something recorded there after the ship left (`launch-data-after-exit`), one with a dropped stage that still falls when the mission ends (`fall-past-span`), and one that would skip a window for want of the day of room it needs (`no-room`). A flight from Moho's ground with its big burn round the Sun is not aimed at all (`loop=refused reason=launch-launch-day`). The run an older loop still finishes keeps its old times by rule.
@@ -2487,6 +2524,30 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - Still open there, seen on made-up flights, each as before: a station round Kerbin first and then the ground of Minmus (a step of 41 at Minmus and 1,600 km off at the station) or a Minmus station (not timed); two moons one after the other; a stretched station orbit round the moon (e 0.2); a station and then the ground of one moon; the ground of Minmus out of a low orbit tilted by 20 degrees; and the ground of Duna by way of Ike, which turn together, to Kerbin (one step the size of Duna's space at Duna's edge).
 - Fix: the first needs the station or the moon in the choice of the hour (as the starts at two moons have it), the last a stage that falls on past the end of the mission.
 - Tests: `GroundLaunchTests.AStartThatCannotTurnWithItsHour_KeepsWholeDays_AndSaysWhy`, `TourWayThereTests`, the rows of `ForgedMatrixTests.ByWayOfAMoon.cs`.
+
+---
+
+## LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED: a looped flight with a long wait in it launches only once in that time [FILED and mostly FIXED 2026-12-29 (1.0.7), lane FFL-157 green, FFL-158 owed; mission loops and supply routes, medium; OPEN: the shapes below]
+
+- What the player saw: fly to the Mun, leave the ship at the base for 200 days, fly it home. Looped, a ship stood at the base for the whole 200 days, and since one ship flies at a time a launch came every 200 days. The same for a ship left in a parking orbit or docked at a station.
+- The rule (`route-and-loop-rules.md` section 15, owner 2026-12-23 19:16): landed and idle about 10 seconds, one lap in a parking orbit or docked, more only where a landing, a dock or a launch window needs it.
+- Fixed: a new first row of the launch table, `long-wait` (`MissionLoopUnitBuilder.Tour.cs` `TimeByLongWait`, `Reaim/TourPlan.AtHome.cs`). The flight is split at its longest wait, as a flight that stops at a moon on the way to a planet is (LOOP-START-STILL-WAITS-AT-THE-EDGE). The part before (`Reaim/TourWayThere.cs`) and the part after (`Reaim/TourSide.cs`) are each turned and timed for themselves. Launches come every 6 hours to 4 days for the 14 shapes measured first, and every 8 to 18 days on the way to or past Minmus and Gilly (the coasts to and from such a moon are aimed). A later dock with the same station is drawn beside the real one too (`ApproachesAt`).
+- Also where nobody recorded the wait: the player left the ship there and flew it on later, in a recording of its own (`VesselSwitchContinuation`). In orbit the split needs nothing from in between. On the ground the two recordings are one stand when the later one finds the ship within 100 m of where the earlier one left it (`MissionTour.StandsUntil`). Docked, the orbit is read at the dock (`TourWayThere.StopsIn`). The same on a flight past other planets: a ship left on Duna and flown home for the window later waited there for 32 million seconds at each launch, now for 12 million, as when it was recorded in one.
+- The ship under way at the update finishes its long wait first (`loopRules107FromUT`, missions design 7.5a).
+- Fixed on the way: the map icon of a supply ship stood up to 2.2 km beside it in the last second before a dock that ends the run, when the next launch follows at that instant (`Ghost/BesideStationPaths.cs` `TryReadClock`: the last sample read the clock of the next launch).
+- STILL LONG, as before: a long stop docked round the Mun and then home, one on the ground of Minmus and then home or to a Kerbin station, and one docked round Kerbin and then a station round the Mun (a launch every 200 to 250 days). Both ends of the way want their own time there. Each needs a coast flown up to 5% longer or shorter, or a shorter docked wait inside the meeting of two moons (`MoonMeeting`). Laps of a low orbit round Minmus cannot take it up: its orbit is tilted by 6 degrees, over the limit of 5 for the bend.
+- Also as before, because a turn and a time do not have everything in place (found by the review; each would have flown with a step of up to 1,385 km or landed up to 34 km off): laps beside a station of the same body that is tilted so far that the flight is turned about its axis (from about 0.6 degrees at 50 km over the Mun; Kerbin at 250 km and 0.5 degrees is still cut), a landing on the Mun together with such a station there on one side of the wait, laps with a burn into another plane among them, a landing on a moon whose orbit is stretched (Ike, Bop, Pol: the ground there runs ahead of the turn, or behind it), laps tilted by more than 2 degrees, and a trip to Gilly that reaches it in less than a tenth of its lap (it would launch less often than with the wait).
+- Kept on purpose: a loop whose interval the player set shorter than the flight sends several ships at a time already, so it keeps the wait and its ships (`launches-while-one-is-under-way`).
+- Also as before: a long stay on another planet, a second long wait of the same flight, a wait while another ship of the mission flies (`ship-gone` and its kin in the log), a wait in which a probe is let go, and one whose cut would gain less than 6 hours.
+- Tests: `LongWaitTests` (`AWaitIsCut_OnlyWhereAllStaysInPlace`: 13 of the shapes above, cut or not), the rows of `ForgedMatrixTests.LongWaits.cs` (`-left-and-flown-on`: the wait nobody recorded). Log: `method=long-wait`, `tour=Kerbin+laps-Kerbin`, or why not as `long-wait: <reason>`.
+
+---
+
+## LOOP-WAIT-ON-A-ROW-WITHOUT-ORBIT-NO-LINE: a looped ship that waits right where its climb ends has no orbit line on the map [FILED 2026-12-29 from FFL-158's first flight; map only, low]
+
+- What the player sees: the ship's icon goes round, but no orbit line is drawn, for the up to one lap it waits. After the wait the line is there.
+- Why: the clock stands at the last instant of the climb. When the climb is a recording of its own, with no orbit in it, that recording has no map vessel, and `GhostMapPresence.RunCirclingMapPass` puts only a map vessel that is there on the circling orbit. When the climb and the first laps are one recording the line is drawn.
+- Fix: make the map vessel of a member that circles (`TryResolveCirclingSegments`) when it has none.
 
 ---
 
@@ -2753,7 +2814,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules, and what it filed [RESUMED by the owner 2026-12-29; 20 bugs and the full-station rule FIXED and merged; all rules ANSWERED 2026-12-29, 3 of them and the texts BUILT, one thread each builds the others, see `docs/dev/plans/plan-design-review-2026-12-23.md`; faults and texts left below, all agreed]
+## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules, and what it filed [RESUMED by the owner 2026-12-29; 20 bugs and the full-station rule FIXED and merged; all rules ANSWERED 2026-12-29, most of them and the texts BUILT, one thread each builds the others, see `docs/dev/plans/plan-design-review-2026-12-23.md`; faults and texts left below, all agreed]
 
 - Every design doc was read against main 141c21762 as a player would live it, and each finding was checked a second time by a reviewer who did not write it. Write-ups and second checks: project files, `design-review-2026-12-23/` (`findings/`, `verify/`; `verify/` wins where they differ). Ids below are theirs. Paths are under `Source/Parsek`.
 - Compared again with main c0fbd8c63e on 2026-12-29, items and design docs both (by reading; about 90 doc lines corrected). The plan holds the state of each item.
@@ -2761,8 +2822,10 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 Bugs that wait for an answer of the owner
 
-- X2-G1: a Re-Fly can save a kerbal who has already flown again, so he is in two places and the later ship comes back with an empty seat. The 2026-11-30 seal is built for vessels only (`Rewind/SlotInteractionSeal.cs`); that ruling names contacts only. ANSWERED 2026-12-29: flying again seals too (rewind design 1.8, rule 10). Not built. By reading, a kerbal a crew mod took out of a ship alive (possible since 2026-12-28) has the same way in; not traced to the end.
-- S2-G2, second half: a lander whose spot is taken near the player is not placed at all (its path is too short to walk back). Side step instead: the owner's yes of 2026-12-29, with the base modules (plan items 7 and 8), so no answer is missing any more. Not built.
+- ~~X2-G1: a Re-Fly can save a kerbal who has already flown again, so he is in two places and the later ship comes back with an empty seat. The 2026-11-30 seal is built for vessels only (`Rewind/SlotInteractionSeal.cs`); that ruling names contacts only.~~ ANSWERED and BUILT 2026-12-29: flying again seals too (rewind design 1.8, rule 10; `Rewind/SlotInteractionSeal.Crew.cs`, `Rewind/ReFlyClosingCrew.cs`), also for a kerbal a crew mod took out alive. Lanes RF-46 and RF-47, flown green 2026-12-29. Left as it is: a recording from before the seat record names the owner when his stand-in flew, so such an old flight closes the owner's crash.
+- ~~S2-G2, second half: a lander whose spot is taken near the player is not placed at all, and base modules that ended close together come back 15 m apart~~ BUILT 2026-12-29 (owner's yes of the same day, plan items 7 and 8, text S2-G6 with them): a landed or splashed ship is tested at its recorded place by its own shape plus 0.25 m, everywhere, and is put on the nearest level spot beside it only when that place is taken, never left out (`Ghost/SpawnCollisionDetector.StandingShape.cs`, `Controllers/VesselSpawner.SpotBeside.cs`; flight recorder design 13.4). Lanes H85 to H88 green 2026-12-29. Left as it was: a chain tip whose spot is taken keeps its ghost and waits (ruling of 2026-10-01).
+
+- ~~S4-G2 and X1-G5: free stand-ins without any rewind.~~ BUILT 2026-12-29: a stand-in only for a kerbal who is at home and booked, until he is real again (game actions design 9.4.1, lane RF-41).
 
 Faults found or confirmed on 2026-12-29, no question open (the owner on the list: "sounds right")
 
@@ -2771,10 +2834,10 @@ Faults found or confirmed on 2026-12-29, no question open (the owner on the list
 - ~~A held relay gives no signal: after a rewind, a relay satellite that a later saved flight flies, recovers or terminates is drawn in flight but is no relay until that flight starts, against flight recorder design 15.6 rule 15.~~ FIXED 2026-12-29: held ships are offered to CommNet in flight and in the Tracking Station (lane WSH-2).
 - ~~S5-G7: Switch To on the map does nothing during a Re-Fly and is not greyed, nor is the Tracking Station Fly button.~~ FIXED 2026-12-29: greyed, with the reason in the stock tooltip.
 - ~~The period cell of a looped mission shows a period nobody flies.~~ FIXED 2026-12-29: it shows the real time between two launches. It was 30 s in amber for a 10 minute hop that leaves every 10 minutes, "~6h" for a 10 day orbit flight that leaves about every 10 days. `UI/MissionsWindowUI.Loop.cs` counts 20 copies and the bare period; the loop flies one ship at a time since 2026-12-27. The countdown is right. Low to medium, size S.
-- (In work in the thread for rare stations and moons.) The wait between two saved flights of one looped ship is not cut (`route-and-loop-rules.md` `long-wait`: about 10 seconds landed, one lap in orbit). `Missions/MissionStayCuts.cs` cuts docked stays only. Build it before S9-G2 (flying a looped ship again stretches its loop) is asked again: most of the stretch is this wait.
+- ~~The wait between two saved flights of one looped ship is not cut~~ (`route-and-loop-rules.md` `long-wait`: about 10 seconds landed, one lap in orbit). FIXED 2026-12-29 for flights round one planet, see LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED, which keeps the shapes still long. S9-G2 (flying a looped ship again stretches its loop) can be asked again.
 - ~~A route between two stations with no orbit to circle on, whose stations do not line up within 2 Kerbin days, leaves timed to the destination alone (`StationLadder.WaitCapSeconds`).~~ CLOSED 2026-12-29, not worth building: over 78 made-up route flights, 54 pairs of stations and every committed save the wait always finds a launch.
 - ~~The hover of an unknown span in the Mission Profile gives its reason twice.~~ FIXED 2026-12-29.
-- S11-G1: the Mission Profile shows a whole trip flown docked as one "Docked" section, against its rule that a maneuver that leaves a stay opens the next leg (design-mission-profile.md 4.8.3). Display only. Medium, size M.
+- ~~S11-G1: the Mission Profile shows a whole trip flown docked as one "Docked" section, against its rule that a maneuver that leaves a stay opens the next leg (design-mission-profile.md 4.8.3). Display only. Medium, size M.~~ BUILT 2026-12-29. Cause: `ApplyDockMarks` removed every phase start between the dock and the undock. Docks are now laid over the phases read without them (`MissionPhaseAnalyzer.Docks.cs`, rules in design-mission-profile.md 4.5): Docked ends at the undock or where the joined ships leave, a dock in a leg is an event of it, the hover says two ships fly together, and the map draws a docked stay as a full ellipse and cuts it at orbit changes (G7). Found with it and fixed: a second station had no Rendezvous of its own, because the first one was still open. No line of the committed fixtures reads differently; `MissionPhaseDockTests` holds the cases. Lane `FRM-7-map-docked-pair-leaves` (new) flown green 2026-12-29, with FRM-3, FRM-4, FRM-5 and MRW-6 beside it.
 - ~~S10-G3: a looped dock with a ship of another mission posts "X: joined by Y" at every run.~~ FIXED 2026-12-29: no message on a repeat, the first pass keeps it.
 - Warp to Spawn and the Real Spawn Control jumps ask nothing before a jump, so a ship lost in it is named only afterwards; the three jumps with a question name it before (flight recorder design 15.7). Low.
 - ~~The before and after compare of the RFF lanes (`harness/lib/careercmp.py`) reads no alarms, tank contents, stored parts or routes.~~ DONE 2026-12-29: alarms always (X1-G3); tank contents, stored parts and routes for a lane that asks for them (`also`).
@@ -2797,15 +2860,15 @@ Rules: the game does what was decided; the owner chose, and nothing waits for hi
 
 - Answered and built 2026-12-29: S4-G3 a kerbal who flew can be dismissed once home and not needed by a later saved flight; S7-G2 a route that was running comes back running after a plain rewind too, and after a stock Revert; S8-G4 no route offer for a flight that only took cargo.
 - Built 2026-12-29: ships that wait for a saved flight are listed in the Tracking Station and relay there (plan item 38, with S2-G4).
-- Answered 2026-12-29, to be built, one PR each: S2-G2 a ship comes back exactly where it stood, beside it only when that very place is taken, never left out.
-- Answered 2026-12-29 in a second and third round, to be built, one PR each: S4-G2 a stand-in only for a kerbal who is at home and booked (game actions design 9.4.1); X2-G1 above; S8-G6 a pushed station keeps its routes up to 5 m/s, and farther while the ship can reach it (route-and-loop-rules.md, simulator first); ~~X1-G3 a rewind keeps every alarm (flight recorder design 14.1)~~ BUILT 2026-12-29 (`AlarmCarry` merges the lists on the three time-travel loads, `AlarmShipLinks` finds the ship again; `AlarmCarryTests`; lanes RF-34 to RF-36 green; Kerbal Alarm Clock's own list is not covered); S2-G3 a time jump is working time for drills, refineries and labs (15.7).
+- Answered 2026-12-29, to be built, one PR each: ~~S2-G2 a ship comes back exactly where it stood, beside it only when that very place is taken, never left out~~ (built 2026-12-29).
+- Answered 2026-12-29 in a second and third round, to be built, one PR each: S4-G2 a stand-in only for a kerbal who is at home and booked (game actions design 9.4.1); X2-G1 above (built); S8-G6 a pushed station keeps its routes up to 5 m/s, and farther while the ship can reach it (route-and-loop-rules.md, simulator first); ~~X1-G3 a rewind keeps every alarm (flight recorder design 14.1)~~ BUILT 2026-12-29 (`AlarmCarry` merges the lists on the three time-travel loads, `AlarmShipLinks` finds the ship again; `AlarmCarryTests`; lanes RF-34 to RF-36 green; Kerbal Alarm Clock's own list is not covered); ~~S2-G3 a time jump is working time for drills, refineries and labs (15.7)~~ (built 2026-12-29).
 - ~~S5-G2 Unfinished Flights lists only ships that crashed or are falling (rewind design 1.9)~~ BUILT 2026-12-29 (`UnfinishedFlightsListRuleTests`, lanes RF-37 to RF-40): an open slot is listed when it crashed, is falling, or its landing is only predicted; a safe ship keeps its rewind point and its Fly and Seal, and an escape no longer counts as falling.
 - ~~X1-G4 a time jump stops at the first alarm that would stop a time warp (flight recorder design 14.6.1)~~ BUILT 2026-12-29: `Controllers/JumpAlarmStop.cs` gives every player jump its end; lanes H81 to H84. Left: the alarms of the mod Kerbal Alarm Clock are a list of their own and do not stop a jump (reach it by reflection, as `KerbalAlarmClockSwitch` does). Low, size S.
 - Answered 2026-12-29, nothing to build: X1-G2 what a route brought is taken out at a rewind, as today (stored parts too since then, above); S7-G6 a base built later takes over a lost depot's route, as today.
 - S8-G5 is a text now: the rule for a closed tank stays, the route names it.
 - Settled: ~~S5-G1~~ (2026-12-27, ROUTE-NOT-OFFERED-OPEN-REFLY), ~~S9-G1~~ (2026-12-25, LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES), ~~S14-G2~~ (2026-12-28, KERBAL-REPLAY-ANIMATIONS), ~~S5-G4~~ (2026-12-26, STASH-BUTTON-BECOMES-FLY), ~~X2-G4~~ (No, 2026-12-27, PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN), ~~S9-G3~~ (docs line), ~~S11-G6~~ (written down as a limit).
 
-Texts, small (his yes to all, 2026-12-29; plan section 4): BUILT 2026-12-29 but for two parts: the "Spawn blocked" words of S2-G6 (with S2-G2) and the crew words of S5-G5 (with X2-G1).
+Texts, small (his yes to all, 2026-12-29; plan section 4): BUILT 2026-12-29.
 
 The flights that proved the fixes: `done/todo-and-known-bugs-v14.md`.
 

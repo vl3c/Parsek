@@ -367,6 +367,7 @@ PurchaseStateRule                       core
 ReFlyAnchorSelection                    core
 ReFlyAutoSealPreviewer                  core
 ReFlyAwardTagging                       core
+ReFlyClosingCrew                        core
 ReFlyConclusionRoute                    core
 ReFlyInvokeHold                         core
 ReFlyMergeDominance                     core
@@ -567,6 +568,7 @@ SplitMutationLedger                     core
 SplitParentLinks                        core
 SplitRuleV4                             core
 SplitSnapshot                           core
+SpotBesideSearch                        core
 StandingShipCapture                     core
 StandingShipPose                        core
 StationApproachCoast                    core
@@ -629,6 +631,7 @@ StructureLocationFormatter              core
 StructureTimeFormatter                  core
 SupersedeCommit                         core
 SuppressionGuard                        core
+SurfaceSpawnPlace                       core
 SwitchSegmentAttempts                   core
 SwitchSegmentBuilder                    cut 3
 SwitchSegmentNoOpClassifier             core
@@ -662,6 +665,7 @@ TourPlan                                cut 1
 TourSearch                              cut 1
 TourShip                                cut 1
 TourShipLaunches                        cut 1
+TourSide                                cut 1
 TourStation                             cut 1
 TourStationVisit                        cut 1
 TourTie                                 cut 1

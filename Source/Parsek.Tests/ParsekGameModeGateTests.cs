@@ -279,6 +279,7 @@ namespace Parsek.Tests
             "Parsek.Patches.ClawGrabKerbalScopePatch.Prefix",
             "Parsek.Patches.ClawGrabScopePatch.Prefix",
             "Parsek.Patches.CrewAutoAssignPatch.Prefix",
+            "Parsek.Patches.CrewDefaultManifestPatch.Postfix",
             "Parsek.Patches.CrewRespawnTimerPatch.Prefix",
             "Parsek.Patches.AllowNegativeCurrencyLockDialogPatch.Prefix",
             "Parsek.Patches.AllowNegativeCurrencyLockInteractiblePatch.Postfix",

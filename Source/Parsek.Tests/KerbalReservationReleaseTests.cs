@@ -366,7 +366,7 @@ namespace Parsek.Tests
             var module = new KerbalsModule();
             var roster = new FakeRoster();
             roster.Add(Jeb, ProtoCrewMember.RosterStatus.Available);
-            Walk(module, actions, 200.0);
+            Walk(module, actions, 90.0); // before the launch: at home and booked
             module.ApplyToRoster(roster);
             Walk(module, actions, 400.0);
             module.ApplyToRoster(roster);
@@ -677,7 +677,7 @@ namespace Parsek.Tests
             var roster = new FakeRoster();
             roster.Add(Jeb, ProtoCrewMember.RosterStatus.Available);
 
-            Walk(module, actions, 200.0);
+            Walk(module, actions, 90.0); // before the launch: at home and booked
             module.ApplyToRoster(roster);
             string standIn = module.Slots[Jeb].Chain[0];
             Assert.Equal(1, roster.CreatedCount);
@@ -718,7 +718,7 @@ namespace Parsek.Tests
             var module = new KerbalsModule();
             var roster = new FakeRoster();
             roster.Add(Jeb, ProtoCrewMember.RosterStatus.Available);
-            Walk(module, actions, 200.0);
+            Walk(module, actions, 90.0); // before the launch: at home and booked
             module.ApplyToRoster(roster);
             string standIn = module.Slots[Jeb].Chain[0];
 

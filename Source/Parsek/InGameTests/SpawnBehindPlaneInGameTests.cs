@@ -104,8 +104,8 @@ namespace Parsek.InGameTests
                     rec, rec.VesselSnapshot, rec.Points[rec.Points.Count - 1], body, placedByOrbit: false);
                 Bounds bounds = spawnBox.Local;
                 var (blocked, blockedDist, blockerName, _) =
-                    SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                        endPos, spawnBox, VesselGhoster.SpawnCollisionPadding);
+                    SpawnCollisionDetector.CheckRecordedPlace(
+                        endPos, spawnBox, standing: true, exemptVesselPid: 0, spawningRecording: rec, site: "in-game-test");
                 Vector3 thin = Quaternion.FromToRotation(Vector3.up, up) * Vector3.forward;
                 ParsekLog.Info("TestRunner", string.Format(IC,
                     "SpawnBehindPlane fixture: plane='{0}' parts={1} situation={2} cockpitSpacing={3:F1}m " +

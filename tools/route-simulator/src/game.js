@@ -70,6 +70,8 @@ function truly(n, u) {
     q = (x * Math.sin(w) + y * Math.cos(w)) * Math.cos(i);
   return [p * Math.cos(o) - q * Math.sin(o), p * Math.sin(o) + q * Math.cos(o)];
 }
+// how far out a body goes on its true way
+const widest = (n) => O[n].a * (1 + bodiesOf(SYS)[n].e);
 // The flights of an example in the game: null when there are none here, { no } when the game does not fly it, else Q, the flights as the page
 // has them, T0, when the recorded flight ended, and stops, where the ship stops. name: of the example, P: its places on the page.
 // g, ways: what was written of it, when it is not one of the examples (trips-view.js).
@@ -264,7 +266,7 @@ function reachGame(p, u) {
     return Math.max(2.5 * R, v ? 1.35 * Math.hypot(...v) : top);
   }
   const moon = [z.before, z.after].map((q) => q && q.game.b).find((b) => b && O[b].par == z.b);
-  return Math.max(1.15 * R, 1.04 * top, moon ? 1.05 * O[moon].a : 0, ...[z.at, z.next].map((s) => (z.kind != "u" && z.kind != "d" && s && s.b == z.b ? 1.05 * s.r : 0)));
+  return Math.max(1.15 * R, 1.04 * top, moon ? 1.05 * widest(moon) : 0, ...[z.at, z.next].map((s) => (z.kind != "u" && z.kind != "d" && s && s.b == z.b ? 1.05 * s.r : 0)));
 }
 // ---- the words
 const stopName = (s) => (s && s.at.name ? nm(s.at) : "its next stop");

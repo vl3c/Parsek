@@ -203,7 +203,7 @@ namespace Parsek
                 IsUnclassified = p.Kind == ProfilePhaseKind.Unclassified,
             };
             SetRecorded(row, p.SpentRecorded, p.LeftAtEnd, p.SpentUnknown);
-            row.Hover = PhaseHover(ctx, p, label, row.Result);
+            row.Hover = PhaseHover(ctx, line.Plan, p, label, row.Result);
             ctx.Profile.Rows.Add(row);
             EmitChildren(ctx, line, p, depth + 1, key);
         }

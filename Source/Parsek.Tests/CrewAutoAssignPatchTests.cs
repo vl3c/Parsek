@@ -279,5 +279,38 @@ namespace Parsek.Tests
 
             Assert.Equal(CrewAutoAssignPatch.StandInPlacement.ClearNotAvailable, placement);
         }
+
+        // ── The next free kerbal for a seat a reserved one left (design 9.4.1) ──
+
+        [Theory]
+        [InlineData("Ann,Bea,Cal", "Cal", true, "Cal")] // nobody aboard is a pilot: the first pilot
+        [InlineData("Ann,Bea,Cal", "Bea,Cal", true, "Bea")]
+        [InlineData("Ann,Bea,Cal", "Cal", false, "Ann")] // a pilot is aboard: roster order
+        [InlineData("Ann,Bea", "", true, "Ann")] // no pilot is free: roster order
+        [InlineData("", "", true, null)] // nobody is free: the seat stays empty
+        public void PickNextFree_APilotFirst_ElseRosterOrder(string free, string pilots, bool needsPilot, string expected)
+        {
+            var pilotNames = pilots.Split(',');
+            Assert.Equal(expected, CrewAutoAssignPatch.PickNextFree(
+                free.Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries),
+                name => pilotNames.Contains(name), needsPilot, name => false));
+        }
+
+        // catches: Parsek seating a kerbal whose next flight closes a Re-Fly while another is free
+        // (rewind design 1.8, rule 10), also when the other is no pilot.
+        [Theory]
+        [InlineData("Jeb,Ann,Bea", "Jeb", "Jeb", true, "Ann")]
+        [InlineData("Jeb,Ann,Val", "Jeb,Val", "Jeb", true, "Val")]
+        [InlineData("Jeb,Ann", "Jeb", "Jeb", false, "Ann")]
+        [InlineData("Bob,Jeb", "Jeb", "Bob,Jeb", true, "Jeb")] // nobody else is free: the usual order
+        [InlineData("Bob,Jeb", "Jeb", "Bob,Jeb", false, "Bob")]
+        public void PickNextFree_AKerbalWhoClosesAReFly_ComesLast(
+            string free, string pilots, string closing, bool needsPilot, string expected)
+        {
+            var pilotNames = pilots.Split(',');
+            var closingNames = closing.Split(',');
+            Assert.Equal(expected, CrewAutoAssignPatch.PickNextFree(
+                free.Split(','), name => pilotNames.Contains(name), needsPilot, name => closingNames.Contains(name)));
+        }
     }
 }

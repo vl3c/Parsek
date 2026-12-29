@@ -24,6 +24,10 @@ namespace Parsek
         private const string Tag = "SpawnWarning";
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
+        /// <summary>The owner's text S2-G6 (2026-12-29).</summary>
+        internal const string StatusSpawnBlocked =
+            "Spawn blocked: something stands on its spot. It appears when the spot is clear.";
+
         internal const string TerminatedStatus =
             "Ghost: this ship was lost, recovered or dismantled later, so it does not come back.";
 
@@ -33,8 +37,7 @@ namespace Parsek
         /// Terminated chain (Destroyed, Recovered or Disassembled,
         /// <c>GhostChainWalker.IsChainTerminatingTerminal</c>): "Ghost: this ship was lost, ..."
         /// (both owner, 2026-12-29)
-        /// Blocked chain: "Spawn blocked -- waiting for clearance"
-        /// Walkback exhausted: "Spawn blocked -- spot occupied, appears when it clears"
+        /// Blocked chain: <see cref="StatusSpawnBlocked"/>
         /// </summary>
         /// <param name="formatDate">Writes a game time as a calendar date.</param>
         internal static string FormatChainStatus(
@@ -49,15 +52,11 @@ namespace Parsek
             string name = string.IsNullOrEmpty(vesselName) ? "(unknown)" : vesselName;
             string status;
 
-            if (chain.SpawnBlocked && chain.WalkbackExhausted)
+            if (chain.SpawnBlocked)
             {
-                // Operator ruling 2026-10-01: an exhausted chain-tip walkback keeps the ghost
-                // and keeps retrying, so nothing is abandoned and there is no placement UI.
-                status = "Spawn blocked -- spot occupied, appears when it clears";
-            }
-            else if (chain.SpawnBlocked)
-            {
-                status = "Spawn blocked -- waiting for clearance";
+                // Also after an exhausted walkback: the ghost stays and the spawn retries until the
+                // spot is clear (operator ruling 2026-10-01).
+                status = StatusSpawnBlocked;
             }
             else if (chain.IsTerminated)
             {

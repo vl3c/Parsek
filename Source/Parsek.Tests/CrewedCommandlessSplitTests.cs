@@ -369,14 +369,14 @@ namespace Parsek.Tests
         {
             var a = new Recording { ChainId = "c", ChainIndex = 0, ChainBranch = 0 };
             var b = new Recording { ChainId = "c", ChainIndex = 1, ChainBranch = 0 };
-            Assert.True(KerbalsModule.IsEarlierChainSegment(a, b));
-            Assert.False(KerbalsModule.IsEarlierChainSegment(b, a));
-            Assert.False(KerbalsModule.IsEarlierChainSegment(a, a));
-            Assert.False(KerbalsModule.IsEarlierChainSegment(
+            Assert.True(Recording.IsEarlierChainSegment(a, b));
+            Assert.False(Recording.IsEarlierChainSegment(b, a));
+            Assert.False(Recording.IsEarlierChainSegment(a, a));
+            Assert.False(Recording.IsEarlierChainSegment(
                 a, new Recording { ChainId = "c", ChainIndex = 1, ChainBranch = 1 }));
-            Assert.False(KerbalsModule.IsEarlierChainSegment(
+            Assert.False(Recording.IsEarlierChainSegment(
                 a, new Recording { ChainId = "d", ChainIndex = 1 }));
-            Assert.False(KerbalsModule.IsEarlierChainSegment(
+            Assert.False(Recording.IsEarlierChainSegment(
                 new Recording { ChainIndex = 0 }, new Recording { ChainIndex = 1 }));
         }
 

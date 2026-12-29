@@ -94,7 +94,7 @@ namespace Parsek
             => MissionCountingFlight.FlownAgainText + " (Re-Fly at " + ctx.Elapsed(ut)
                + "). The first attempt is not shown.";
 
-        private static string PhaseHover(ProfileRowContext ctx, ProfilePhase p, string label, string result)
+        private static string PhaseHover(ProfileRowContext ctx, PhasePlan plan, ProfilePhase p, string label, string result)
         {
             var sb = new StringBuilder(label).Append(": ").Append(ctx.Duration(p.Duration));
             string first = OrbitText(p.FirstOrbit), last = OrbitText(p.LastOrbit);
@@ -119,11 +119,40 @@ namespace Parsek
             if (evas > 0) sb.Append(", ").Append(evas.ToString(Ic)).Append(evas == 1 ? " EVA" : " EVAs");
             if (flags > 0) sb.Append(", ").Append(flags.ToString(Ic)).Append(flags == 1 ? " flag planted" : " flags planted");
             sb.Append('.');
+            string joined = JoinedSentence(plan, p);
+            if (!string.IsNullOrEmpty(joined)) sb.Append(' ').Append(joined);
             if (p.PredictedSeconds > 0)
                 sb.Append(' ').Append(p.PredictedSeconds >= p.Duration - 1e-6 ? PredictedSentence
                     : PredictedTailSentence(p.PredictedSeconds, ctx.Request.Calendar));
             if (p.Clipped) sb.Append(' ').Append(ExcludedSentence);
             return sb.ToString();
+        }
+
+        // How far a joined span may miss a phase's edge and still hold the whole phase: a dock and
+        // the section edge beside it are read from different events.
+        private const double JoinedEdgeSeconds = 1.0;
+
+        /// <summary>What the hover of a phase flown docked to another ship says of it: joined for
+        /// the whole phase, or for part of it. Empty for a Docked phase, whose row names the
+        /// partner, and for a phase no dock reaches into. Pure.</summary>
+        internal static string JoinedSentence(PhasePlan plan, ProfilePhase p)
+        {
+            if (plan == null || p == null || p.Kind == ProfilePhaseKind.Docked) return "";
+            var whole = new List<string>();
+            var part = new List<string>();
+            foreach (ProfileJoinedSpan s in plan.JoinedSpans)
+            {
+                if (Math.Min(s.EndUT, p.EndUT) - Math.Max(s.StartUT, p.StartUT) <= JoinedEdgeSeconds) continue;
+                bool all = s.StartUT <= p.StartUT + JoinedEdgeSeconds && s.EndUT >= p.EndUT - JoinedEdgeSeconds;
+                string name = string.IsNullOrEmpty(s.Partner) ? "another ship" : s.Partner;
+                List<string> into = all ? whole : part;
+                if (!into.Contains(name)) into.Add(name);
+            }
+            part.RemoveAll(whole.Contains);
+            string text = whole.Count > 0 ? "Flown docked together with " + string.Join(" and ", whole.ToArray()) + "." : "";
+            if (part.Count > 0)
+                text += (text.Length > 0 ? " " : "") + "Docked together with " + string.Join(" and ", part.ToArray()) + " for part of it.";
+            return text;
         }
 
         private static bool ShowsOrbitInHover(ProfilePhaseKind k)

@@ -8,12 +8,30 @@ using Xunit;
 // Stand-ins for the mods' save-wide managers, found by their full name.
 namespace WBIResources
 {
-    internal sealed class WBIOmniScenario { public double cycleStartTime; }
+    // The mod's own pass over the ships out of range: once an hour of the clock, all of it at once.
+    internal sealed class WBIOmniScenario
+    {
+        internal double Now, Worked;
+        internal bool Broken;
+        public double cycleStartTime;
+
+        public void FixedUpdate()
+        {
+            if (Broken) throw new System.InvalidOperationException("no ship");
+            if (Now - cycleStartTime < 3600.0) return;
+            Worked += Now - cycleStartTime;
+            cycleStartTime = Now;
+        }
+    }
 }
 
 namespace WildBlueIndustries
 {
-    internal sealed class WBIOmniManager { public double cycleStartTime; }
+    internal sealed class WBIOmniManager
+    {
+        internal int Passes;
+        public void FixedUpdate() { Passes++; }
+    }
 }
 
 namespace Parsek.Tests
@@ -21,8 +39,8 @@ namespace Parsek.Tests
     /// <summary>
     /// The laboratories and converters of Wild Blue Industries (MOLE, Pathfinder, Psi Wedge): what a
     /// laboratory pays carries a reason that names its part, also after Parsek put the ship back, so
-    /// a repeat after a rewind is counted once; and a time jump is no working time for the mods' own
-    /// clocks. Todo WILD-BLUE-LAB-SCIENCE-TWICE, WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP.
+    /// a repeat after a rewind is counted once; and a time jump is working time for the ships that
+    /// were there, not for one put back. Todo WILD-BLUE-LAB-SCIENCE-TWICE, WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP.
     /// </summary>
     [Collection("Sequential")]
     public class WildBlueTests : IDisposable
@@ -211,29 +229,29 @@ namespace Parsek.Tests
         [InlineData("WBIGreenhouse")]
         [InlineData("WBIBreakableResourceConverter")]
         [InlineData("WBIPowerGenerator")]
-        public void AnUnloadedConverter_KeepsOnlyTheCyclesItOwedBeforeTheJump(string moduleName)
+        [InlineData("WBIModuleResourceConverterExtended")]
+        public void AConverterPutBackAfterAJump_KeepsOnlyTheCyclesItOwed(string moduleName)
         {
-            var working = new ConfigNode("MODULE");
+            var ship = new ConfigNode("VESSEL");
+            ConfigNode part = ship.AddNode("PART");
+            ConfigNode working = part.AddNode("MODULE");
+            working.AddValue("name", moduleName);
             working.AddValue("lastUpdateTime", "990");
             working.AddValue("cycleStartTime", "900.5");
-            var neverRan = new ConfigNode("MODULE");
+            ConfigNode neverRan = part.AddNode("MODULE");
+            neverRan.AddValue("name", moduleName);
             neverRan.AddValue("lastUpdateTime", "0");
             neverRan.AddValue("cycleStartTime", "0");
-            var tally = new ConverterJumpPolicy.JumpTally();
 
-            ConverterJumpPolicy.ShiftUnloadedVesselModules(
-                new List<KeyValuePair<string, ConfigNode>>
-                {
-                    new KeyValuePair<string, ConfigNode>(moduleName, working),
-                    new KeyValuePair<string, ConfigNode>(moduleName, neverRan),
-                },
-                name => true, 1000.0, 51000.0, ref tally);
+            int shifted = ConverterJumpPolicy.ShiftSpawnSnapshotModules(ship,
+                new List<KeyValuePair<double, double>> { new KeyValuePair<double, double>(1000.0, 51000.0) },
+                51000.0, 990.0, name => true, out _);
 
+            Assert.Equal(1, shifted);
             Assert.Equal("50990", working.GetValue("lastUpdateTime"));
             Assert.Equal("50900.5", working.GetValue("cycleStartTime"));
+            Assert.Equal("0", neverRan.GetValue("lastUpdateTime"));
             Assert.Equal("0", neverRan.GetValue("cycleStartTime"));
-            Assert.Equal(2, tally.UnloadedShifted);
-            Assert.Equal(2, tally.NeverRan);
         }
 
         // catches: a cycle that began before the jump starting over when the ship is put back, so the
@@ -249,7 +267,7 @@ namespace Parsek.Tests
 
             int shifted = ConverterJumpPolicy.ShiftSpawnSnapshotModules(ship,
                 new List<KeyValuePair<double, double>> { new KeyValuePair<double, double>(340.0, 50000.0) },
-                50000.0, name => true, out double removed);
+                50000.0, 910.0, name => true, out double removed);
 
             Assert.Equal(1, shifted);
             Assert.Equal(49090.0, removed);
@@ -257,21 +275,31 @@ namespace Parsek.Tests
             Assert.Equal("49445.5", module.GetValue("cycleStartTime"));
         }
 
+        // catches: the jump taken out of the ships out of range (the clock moved, nothing worked), and
+        // the pass left to the mod's next fixed update, which would count a ship put back by then too.
         [Fact]
-        public void TheClockOfUnloadedShips_MovesWithTheJump_InBothPluginFamilies()
+        public void ShipsOutOfRange_WorkTheWholeJump_BeforeAShipIsPutBack()
         {
-            var current = new WBIResources.WBIOmniScenario { cycleStartTime = 900.0 };
-            var older = new WildBlueIndustries.WBIOmniManager { cycleStartTime = 950.0 };
-            var stranger = new GeoLab();
+            var current = new WBIResources.WBIOmniScenario { cycleStartTime = 900.0, Now = 51000.0 };
+            var older = new WildBlueIndustries.WBIOmniManager();
 
-            int moved = ConverterJumpPolicy.ShiftModScenarios(
-                new object[] { null, stranger, current, older }, 1000.0, 51000.0);
+            int ran = ConverterJumpPolicy.RunModScenarios(new object[] { null, new GeoLab(), current, older });
 
-            Assert.Equal(2, moved);
-            Assert.Equal(50900.0, current.cycleStartTime);
-            Assert.Equal(50950.0, older.cycleStartTime);
-            Assert.Contains(logLines, l => l.Contains("[TimeJump]") && l.Contains("WBIOmniScenario Shifted old=900.0 new=50900.0"));
-            Assert.Equal(0, ConverterJumpPolicy.ShiftModScenarios(null, 1000.0, 51000.0));
+            Assert.Equal(1, ran);
+            Assert.Equal(50100.0, current.Worked);
+            Assert.Equal(51000.0, current.cycleStartTime);
+            // The older plugin counts every pass as one hour, so an extra one would be extra work.
+            Assert.Equal(0, older.Passes);
+            Assert.Equal(0, ConverterJumpPolicy.RunModScenarios(null));
+        }
+
+        [Fact]
+        public void AFaultInTheModsPass_DoesNotStopTheJump()
+        {
+            var broken = new WBIResources.WBIOmniScenario { Broken = true };
+
+            Assert.Equal(0, ConverterJumpPolicy.RunModScenarios(new object[] { broken }));
+            Assert.Contains(logLines, l => l.Contains("[TimeJump]") && l.Contains("WBIOmniScenario threw InvalidOperationException: no ship"));
         }
     }
 }

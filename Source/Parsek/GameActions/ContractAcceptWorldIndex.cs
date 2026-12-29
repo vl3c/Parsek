@@ -22,6 +22,8 @@ namespace Parsek
         internal string Name;
         /// <summary>True when read from <c>FlightGlobals.Vessels</c>.</summary>
         internal bool Live;
+        /// <summary>Still on the launch pad or runway (stock's PRELAUNCH).</summary>
+        internal bool OnPad;
         internal readonly List<uint> PartFlightIds = new List<uint>();
         internal readonly List<string> Crew = new List<string>();
     }
@@ -75,6 +77,23 @@ namespace Parsek
             AddToIndex(index, saved, seenIds, liveOnly: false);
             AddToIndex(index, live, seenIds, liveOnly: true);
             return index;
+        }
+
+        /// <summary>The crew of every vessel that is off the pad. A vessel read from both lists is
+        /// judged by its live copy: the saved one is as old as the last save.</summary>
+        internal static HashSet<string> SelectCrewUnderWay(
+            IEnumerable<WorldVesselFact> saved, IEnumerable<WorldVesselFact> live)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            var liveIds = new HashSet<Guid>();
+            foreach (WorldVesselFact fact in live)
+            {
+                if (fact.Id != Guid.Empty) liveIds.Add(fact.Id);
+                if (!fact.OnPad) names.UnionWith(fact.Crew);
+            }
+            foreach (WorldVesselFact fact in saved)
+                if (!fact.OnPad && !liveIds.Contains(fact.Id)) names.UnionWith(fact.Crew);
+            return names;
         }
 
         private static void AddToIndex(ContractAcceptWorldIndex index, IEnumerable<WorldVesselFact> facts,

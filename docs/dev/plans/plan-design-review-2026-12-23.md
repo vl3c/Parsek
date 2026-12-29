@@ -26,18 +26,17 @@ rule stands with its reasons in the design doc that owns it, marked NOT BUILT YE
 
 | Item | Where the rule stands |
 | --- | --- |
-| 2 drills in a jump | flight recorder design 15.7 |
+| 2 drills in a jump (BUILT 2026-12-29) | flight recorder design 15.7 |
 | 4 stand-ins | game actions design 9.4.1 |
 | 6 a kerbal who flies again | rewind design 1.8, rule 10 |
-| 7, 8 a ship comes back where it stood | flight recorder design 13.4 |
+| 7, 8 a ship comes back where it stood (BUILT 2026-12-29, with the text S2-G6) | flight recorder design 13.4 |
 | 10 Unfinished Flights | rewind design 1.9; BUILT 2026-12-29, lanes RF-37 to RF-40 |
 | 13 a jump stops at an alarm (BUILT 2026-12-29) | flight recorder design 14.6.1 |
 | 14 alarms after a rewind; 38, 19 waiting ships (BUILT 2026-12-29) | flight recorder design 14.1, "What a rewind changes" |
 | 24 a pushed station | `../route-and-loop-rules.md`, "When a station counts as moved" |
 
-BUILT 2026-12-29, one PR of its own (it follows this text): 15, 20, 22, 23, 27, all texts (33, 36) except S2-G6 "Spawn
-blocked" (with item 7) and the crew
-words of S5-G5 (with item 6), and the period cell and the unknown span of section 7.
+BUILT 2026-12-29, one PR of its own (it follows this text): 15, 20, 22, 23, 27, all texts (33, 36) except the crew
+words of S5-G5 (with item 6; "Spawn blocked" of S2-G6 came with item 7), and the period cell and the unknown span of section 7.
 
 The review read every design doc against the code as a player would live it (main 141c21762), and each finding was
 checked a second time by a reviewer who did not write it (main e771fcc79). It was asked for by Vlad on 2026-12-22. The
@@ -67,16 +66,16 @@ tests, M several files with a lane, L a design of its own.
 | No. | List | Question or topic | Ids | Recommended | Size | State |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | | Offer a cargo flight as a route at once? | S5-G1 | | | DECIDED 2026-12-27, built |
-| 2 | keep, new 6 | Does a time jump count as warp for drills, refineries and labs? | S2-G3 | Yes, like stock | M | **YES, 2026-12-29** ("Like stock time warp") |
+| 2 | keep, new 6 | Does a time jump count as warp for drills, refineries and labs? | S2-G3 | Yes, like stock | M | **YES, 2026-12-29** ("Like stock time warp"); BUILT |
 | 3 | | Does a new loop fly one copy at a time? | S9-G1 | | | DECIDED 2026-12-25, built 2026-12-27 |
-| 4 | 4, new 1 | Is a stand-in given only when a rewind makes him needed? | S4-G2, X1-G5 | Only for a kerbal who is at home and booked, until he is real again; he stays a rookie | M | **YES, 2026-12-29** (his own model; three boxes, all A) |
+| 4 | 4, new 1 | Is a stand-in given only when a rewind makes him needed? | S4-G2, X1-G5 | Only for a kerbal who is at home and booked, until he is real again; he stays a rookie | M | **YES, 2026-12-29** (his own model; three boxes, all A), built |
 | 5 | 9 | Does free route cargo stay in a ship that a rewind brings back? | X1-G2 | (was: yes) | S | **NO, 2026-12-29**: what a route brought is taken out, as today; stored parts too, built |
-| 6 | 5, new 2 | Is a crash closed for Re-Fly once one of its kerbals has flown again? | X2-G1 | Yes, with a note on the kerbal's row first | S to M | **YES, 2026-12-29** ("A. He comes back") |
-| 7 | 2 | Is a lander whose spot is taken put down beside it instead of left out? | S2-G2 (second half) | Yes, with 8 | M | **YES, 2026-12-29** (replaces 2026-09-23) |
-| 8 | 2 | Do base modules come back exactly where they stood? | S2-G2 | Yes, if nothing stands in that exact place | S to M | **YES, 2026-12-29** |
-| 9 | later | A looped mission grows when its ship flies again | S9-G2 | Build the ruled short wait first, then look again | M | POSTPONED, no question now |
+| 6 | 5, new 2 | Is a crash closed for Re-Fly once one of its kerbals has flown again? | X2-G1 | Yes, with a note on the kerbal's row first | S to M | **YES, 2026-12-29** ("A. He comes back"), built |
+| 7 | 2 | Is a lander whose spot is taken put down beside it instead of left out? | S2-G2 (second half) | Yes, with 8 | M | **YES, 2026-12-29** (replaces 2026-09-23); BUILT 2026-12-29 |
+| 8 | 2 | Do base modules come back exactly where they stood? | S2-G2 | Yes, if nothing stands in that exact place | S to M | **YES, 2026-12-29**; BUILT 2026-12-29 |
+| 9 | later | A looped mission grows when its ship flies again | S9-G2 | The ruled short wait is built (2026-12-29); look again | M | POSTPONED, no question now |
 | 10 | 6, new 3 | Is a ship no longer listed as unfinished because it undocked from a station? | S5-G2 | The list shows only ships that crashed or are falling | M | **YES, 2026-12-29** ("A. Only crashed or falling ships") |
-| 11 | fix | "Docked" swallows the whole trip | S11-G1 | Docked ends where the joined ships leave together | M | FAULT, "sounds right" 2026-12-29 |
+| 11 | fix | "Docked" swallows the whole trip | S11-G1 | Docked ends where the joined ships leave together | M | FAULT, "sounds right" 2026-12-29, built |
 | 12 | | Do replayed kerbals stand, walk and run? | S14-G2 | | | DECIDED 2026-12-28, built |
 | 13 | 7, new 5 | Does a jump name the first alarm it passes? | X1-G4 | (was: yes, one line in the existing question) | M | **CHANGED, 2026-12-29**: the jump stops at the alarm. BUILT the same day (lanes H81 to H84) |
 | 14 | 7, new 4 | Does the alarm list survive a rewind? | X1-G3 | Yes, at once | M | **YES, 2026-12-29** ("Keep all my alarms"), built |
@@ -115,8 +114,8 @@ and in one line each 15, 23, 34.
 
 ### 2. Drills, refineries and labs in a time jump (S2-G3)
 
-**YES, LIKE STOCK** (owner, 2026-12-29 18:39, "Like stock time warp"; before it, at 17:43, "same as stock, right?"). To
-be built.
+**YES, LIKE STOCK** (owner, 2026-12-29 18:39, "Like stock time warp"; before it, at 17:43, "same as stock, right?").
+BUILT 2026-12-29; what follows is how it came to it.
 
 - Stock: `BaseConverter.GetDeltaTime` works off the whole time since a converter last ran, in slices of 6 hours, when its
   ship is loaded. So a base left working has produced for all of a time warp when the player comes back to it.
@@ -127,15 +126,15 @@ be built.
   its recording ended with and catches nothing up (his ruling of 2026-10-17 stays).
 - Against: flight recorder design 15.7 says "A Parsek time jump [...] is not production time"; no dated ruling of his
   says it for a ship that was there all along. PRs 3992, 3998 and 4016 built on it, for mods too.
-- For the build: undoes the shift for ships that exist before the jump, stock and mod clocks alike; keep the one for
-  ships put back in it. Lanes LAB-1, MINE-9, LAB-5 and PP-130 change. The open fault WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP
-  goes away with a yes. Size: M.
+- As built: no shift for ships that exist before the jump, stock and mod clocks alike; the one for ships put back in it
+  stays. Lanes LAB-1, MINE-9, LAB-5, PP-130 and WBI-1 changed. Size: M.
 
 ### 4. Free stand-ins without any rewind (S4-G2 and X1-G5)
 
 **YES, HIS OWN MODEL** (owner, 2026-12-29 20:00: "A. Until his saved flights are over", with "stand-in stays until Jeb
-becomes real (not a ghost)"; "A. Yes, until his last flight is over"; "A. No, hire"). To be built. The rule: game
-actions design 9.4.1. The "proposed rule" below is the older one it replaces.
+becomes real (not a ghost)"; "A. Yes, until his last flight is over"; "A. No, hire"). BUILT 2026-12-29 (lane RF-41). The
+rule: game actions design 9.4.1. The "proposed rule" below is the older one it replaces, and "today" is the game
+before it.
 
 - His words, 2026-12-29 18:29: he pictures it as "hire when Jeb is away", a stand-in only when the kerbal is at home but
   held for a saved flight, and asked to "analyze all the intricacies of the system" with an Opus and a Fable agent. Both
@@ -203,8 +202,8 @@ loads at). The text below is the proposal he turned down.
 
 **YES, A: HE COMES BACK** (owner, 2026-12-29 18:33, "A. He comes back", with "good idea"): he respawns as the game's
 setting says, his row in the crew list says beforehand that flying him closes the crash, and Parsek does not seat him by
-itself while another is free. It completes his ruling of 2026-11-30 (rewind design 1.8). To be built, with the crew words
-of S5-G5.
+itself while another is free. It completes his ruling of 2026-11-30 (rewind design 1.8). BUILT 2026-12-29 with the
+crew words of S5-G5 (rewind design 1.8, "A kerbal who has flown since"; lanes RF-46 and RF-47).
 
 - His idea, 2026-12-29 17:30: "analyze if we can block the respawn until that re-fly is sealed - and if this solves the
   problem". Checked by a second reader: it works. The catch: a lost kerbal has no stand-in and still counts toward the
@@ -239,7 +238,8 @@ of S5-G5.
 
 ### 7 and 8. Where a ship comes back when something is in the way (S2-G2)
 
-**YES** (owner, 2026-12-29, "Your call: Yes"; it replaces his ruling of 2026-09-23 for landers)
+**YES** (owner, 2026-12-29, "Your call: Yes"; it replaces his ruling of 2026-09-23 for landers). BUILT 2026-12-29, way (b);
+"today" below is the day before. Lanes H85 to H88.
 
 - Today, 7: near the player, a lander that comes back to a taken spot is not placed until the next scene load, and
   nothing says so: its last recording starts at touchdown, so the walk back along its path has nowhere to go. After a
@@ -488,7 +488,7 @@ BUILT 2026-12-29 with item 38, also for a scene that begins in the wait.
 - Code: `ParsekPlaybackPolicy.cs`, `ParsekPlaybackPolicy.ContinuationCoast.cs`, `GhostCommNet.cs`; the rule exists in
   `GhostMapPresence.SourceResolution.cs`. With item 38. Size: M.
 
-### 11. "Docked" swallows the whole trip (S11-G1)
+### 11. "Docked" swallows the whole trip (S11-G1) [BUILT 2026-12-29]
 
 - Today: lander and command ship dock in Kerbin orbit and fly to the Mun together. The Profile shows the trip as one
   section, "Docked", up to the undock; the map cuts it only at each change of body.
@@ -529,9 +529,8 @@ BUILT 2026-12-29 with item 38, also for a scene that begins in the wait.
 
 ### 33. Wrong or unclear texts
 
-BUILT 2026-12-29, all rows but two parts: "Spawn blocked" of S2-G6 waits for item 7 and the crew words of S5-G5 for item
-6. The final words are in the code and the GUI inventory; where the real cause or the space asked for it they differ a
-little from the table.
+BUILT 2026-12-29, all rows. The final words are in the code and the GUI inventory; where the real cause or the space asked
+for it they differ a little from the table.
 
 | Id | Where | Today | Better |
 | --- | --- | --- | --- |
@@ -541,7 +540,7 @@ little from the table.
 | S4-G6 | Kerbals window, a kerbal who will be dismissed later (also a retired stand-in) | "Available", under the closed fold when he never flew (a retired stand-in: "Retired") | "Dismissed on (date)", listed above the fold; reuse the words of `ReservationExplanation.cs` |
 | S10-G2 | Greyed Watch button | "Your ship must be landed, on the pad, or in an orbit clear of the atmosphere to follow this far", also when the orbit is not the cause | The ruled sentence stays for a ship that is really unsafe. Else the real cause, one sentence each: a manoeuvre or an alarm is too close, a docking, another ship of yours near by is in the air (crewed or not), the path is unknown. The hover is marked "(ruled)" in design-far-watch.md, so his yes covers the split |
 | S7-G4 | Route with a moved station or base | "Put it back", without saying how far off it is (a base says "within 100 m of it") | Add how far off it is, and the recorded orbit when it fits |
-| S5-G5 | Re-Fly column | Says only flights that ended badly (a ship that ended well shows Fly too), and not why a crashed stage that earned something is missing | "Fly a separated ship again from the moment it separated. A flight that earned something after that, or whose crew has flown again, stays as flown." (the crew part with item 6) |
+| S5-G5 | Re-Fly column | Says only flights that ended badly (a ship that ended well shows Fly too), and not why a crashed stage that earned something is missing | "Fly a separated ship again from the moment it separated. A flight that earned something after that, or whose crew has flown again, stays as flown." |
 | S5-G8 | Re-Fly questions, the Seal question, the message after a seal, the folder hover | Slot, line, entry and flight all mean the same; the Seal question shows a raw UT and an internal state name | "Flight" in the body texts, a date and a plain word in the Seal question. No button is renamed |
 | S6-G3 | Teleport question in a Hard career | Points to a save the game will not let you load | Add, only when the setting is off, that quickloading must be allowed first |
 | S6-G2 (item 17) | Revert to Launch after a cheat teleport | Parsek stays off without a word; the next real flight is not recorded | The notice the test mode has ("Parsek is off in this save ..."), once on that revert |
@@ -587,7 +586,7 @@ DONE 2026-12-29 in `CLAUDE.md` and `AGENTS.md`. The two umbrella copies on the P
 
 He was told so on 2026-12-29.
 
-- **2. Time jumps make no ore, fuel or science (S2-G3).** CHANGED: like stock, his answer of 2026-12-29 (section 2). The
+- **2. Time jumps make no ore, fuel or science (S2-G3).** CHANGED: like stock, his answer of 2026-12-29 (section 2), built. The
   case for keeping it was: Flight recorder design 15.7: "A Parsek time jump [...] is not
   production time"; the user guide says it since 2026-12-23. His ruling of 2026-10-17 says the same for a ship that
   appears in a jump, and his go of 2026-12-28 covers a mod lab that a jump pays (todo
@@ -596,9 +595,9 @@ He was told so on 2026-12-29.
   depot in a jump while the depot's refinery makes nothing; the jump question could say so when a running route draws on
   a depot. Changing it now also undoes the mod parts and lanes LAB-1, MINE-9, LAB-5 and PP-130.
 - **9. A looped mission grows when its ship flies again (S9-G2).** POSTPONED. Loop a Mun landing, fly the parked lander
-  again 200 days later, and the loop is 200 days long. Most of that is a rule he gave and that is not built between two
+  again 200 days later, and the loop is 200 days long. Most of that is a rule he gave and that was not built between two
   saved flights: "Landed and idle: about 10 seconds, once per stop", one lap in orbit (route-and-loop-rules.md
-  `long-wait`; section 7). Build that first; the loop then grows only by what was flown. The proposal of 2026-12-23, a
+  `long-wait`; section 7). Built 2026-12-29 for flights round one planet; the loop then grows only by what was flown. The proposal of 2026-12-23, a
   loop keeps the end it had when Loop was ticked, was invisible to the player and went against his words of 2026-12-26
   11:11, which take a later flight inside the loop for granted. If a question is left afterwards: a later flight gets
   its own include box from its first second.
@@ -654,8 +653,8 @@ Filed in todo DESIGN-REVIEW-2026-12-23. None needs a decision.
 - CLOSED 2026-12-29, not worth building. A route between two stations with no orbit to circle on, whose stations do not
   line up within 2 Kerbin days, leaves timed to the destination alone. Measured over 78 made-up route flights, 54 pairs
   of stations and every committed save: the wait always finds a launch, so the case does not come up.
-- The wait between two saved flights of one looped ship is not cut to 10 seconds or one lap (`long-wait`). Before item
-  9.
+- ~~The wait between two saved flights of one looped ship is not cut to 10 seconds or one lap (`long-wait`).~~ Built
+  2026-12-29 (todo LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED).
 - Warp to Spawn and the Real Spawn Control jumps ask nothing, so a ship that is lost in such a jump is named only
   afterwards; the other three jumps name it in their question (flight recorder design 15.7). Low.
 - Parked by himself on 2026-10-21 ("we will see how to deal with this later", logistics 10.6.1): free cargo of a Space

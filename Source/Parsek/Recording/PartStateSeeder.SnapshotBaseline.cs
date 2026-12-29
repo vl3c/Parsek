@@ -246,6 +246,15 @@ namespace Parsek
                     continue;
                 }
 
+                if (IsAnimateGenericName(moduleName))
+                {
+                    if (firstAnimateGeneric == null)
+                        firstAnimateGeneric = module;
+                    if (i == cargoDeployModuleIndex)
+                        cargoPairedAnimateGeneric = module;
+                    continue;
+                }
+
                 switch (moduleName)
                 {
                     case "ModuleWheelDeployment":
@@ -316,13 +325,6 @@ namespace Parsek
                         if (!baseline.animationGroupDeployed.HasValue
                             && TryParseSnapshotBool(module.GetValue("isDeployed"), out bool agDeployed))
                             baseline.animationGroupDeployed = agDeployed;
-                        continue;
-                    case AnimateGenericName:
-                    case AnimateGenericExtraName:
-                        if (firstAnimateGeneric == null)
-                            firstAnimateGeneric = module;
-                        if (i == cargoDeployModuleIndex)
-                            cargoPairedAnimateGeneric = module;
                         continue;
                     // The dedicated-handler families whose own baselines are deferred
                     // (see the audit's dead-probe / unverified-key lists) still have to
@@ -510,9 +512,17 @@ namespace Parsek
         /// its button can be hidden.</summary>
         internal const string AnimateGenericExtraName = "ModuleAnimateGenericExtra";
 
+        /// <summary>The classes that only add sounds, buttons or mass to stock's module. The last three are
+        /// Wild Blue's (DSEV 3.35.2, Airships 2.22.0, Buffalo 2 1.12.1).</summary>
+        private static readonly HashSet<string> AnimateGenericNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            AnimateGenericName, AnimateGenericExtraName,
+            "WBIModuleDSEVAnimated", "ModuleAnimateGenericSFX", "WBIModuleAnimateGenericExtended",
+        };
+
         /// <summary>Pure: whether a module of this cfg name works and saves as stock's ModuleAnimateGeneric.</summary>
         internal static bool IsAnimateGenericName(string moduleName)
-            => moduleName == AnimateGenericName || moduleName == AnimateGenericExtraName;
+            => moduleName != null && AnimateGenericNames.Contains(moduleName);
 
         private static bool IsSavedAnimateGeneric(ConfigNode module)
             => module != null && (IsAnimateGenericName(module.GetValue("name"))

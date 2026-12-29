@@ -299,6 +299,7 @@ The fact + rule + way-out composition above is retired. Every player-facing rese
 | Displaced chain member (Dismiss) | `Kept as a stand-in for Jebediah Kerman, reserved by timeline for 'Mun Lander' until Y1, D09, 18:40.`; no owner known: `Kept as a stand-in for a reserved kerbal, blocked by timeline.` |
 | Retired stand-in | `Retired after standing in for Jebediah Kerman, kept off new crews by timeline.`; its Dismiss: `Retired after standing in for Jebediah Kerman in 'Mun Lander' until Y1, D09, 18:40, blocked by timeline.` (his own flight that ends last) |
 | Returned owner (Dismiss) | none once he is home: he may be dismissed (owner, 2026-12-29). While he is aboard a ship: `Aboard a ship, blocked by timeline.` |
+| Kerbal whose next flight closes a Re-Fly (crew dialog row, live, text only; rewind design 1.8 rule 10, owner 2026-12-29) | Trait line `Pilot, closes a Re-Fly`; hover title `Closes a Re-Fly`, text `Jebediah Kerman was aboard Kerbal X, which can still be flown again from its separation on Y1, D06, 14:05. Once a new flight with Jebediah Kerman is saved, that Re-Fly is closed.` (several: `(and 2 more flights)`, `those Re-Flies are closed.`) |
 | Lost kerbal | `Lost on 'Mun Lander' on Y1, D09, 18:40.`; pending respawn: `..., back on DATE.` (the Re-Fly remedy sentence stays in the Kerbals window only) |
 | R&D science short | `Reserved for later research, blocked by timeline.`, detail `Needs 45.0 science, 12.0 free.` |
 

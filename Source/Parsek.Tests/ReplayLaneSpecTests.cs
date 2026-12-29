@@ -46,6 +46,8 @@ namespace Parsek.Tests
             { @"warptout rate requested=[5-7] applied=[4-7] [\s\S]*Older launches drawn again: #[\s\S]*exec id=[0-9]+ cmd=LoadGame start[\s\S]*Older launches drawn again: #", "TestCommands/ParsekTestCommandAddon.WarpToUT.cs" },
             { @"Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 [\s\S]*warptout rate requested=[5-7] ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
             { @"Older launches on the map: rec=#[\s\S]*ParsekTrackingStation initialized[\s\S]*Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
+            { @"circling starts: scene=[\s\S]*MISSIONMARK label=ffl158-out0 [\s\S]*Created ghost vessel 'Ghost: Forged ship' [\s\S]*MISSIONMARK label=ffl158-out0b ", "Ghost/LoopCircling.cs" },
+            { @"circling starts: scene=[\s\S]*MISSIONMARK label=ffl158-out1 [\s\S]*Created ghost vessel 'Ghost: Forged ship' [\s\S]*MISSIONMARK label=ffl158-out1b ", "Ghost/LoopCircling.cs" },
         };
         private static readonly string[] FlownLanes =
         {
@@ -496,7 +498,7 @@ namespace Parsek.Tests
                         o.Append("\n  ").Append(label).Append(" turns left out +").Append((m.LiveAt(cycle, cut.StartUT - 0.1) - at).ToString("F1", IC))
                             .Append(" of ").Append(cut.LengthSeconds.ToString("F1", IC));
                     // A window that lifts off early is a launch of its own on this clock until the ship leaves the planet.
-                    double from = m.Unit.FliesAimedOrbits ? m.Edges()[0].UT : double.NegativeInfinity;
+                    double from = m.Unit.FliesAimedOrbits && m.Edges().Any() ? m.Edges()[0].UT : double.NegativeInfinity;
                     foreach (int i in m.ShipRows().Where(r => m.Committed[r].EndUT > from))
                         o.Append("\n  ").Append(label).Append(" row #").Append(i).Append(' ').Append(m.Committed[i].RecordingId).Append(" ends +")
                             .Append((m.LiveAt(cycle, m.Committed[i].EndUT - 0.1) - at).ToString("F1", IC)).Append(" after ")

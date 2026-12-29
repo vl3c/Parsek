@@ -297,20 +297,23 @@ namespace Parsek
                 lastTriggeredReservationReleaseUT,
                 kerbals.PostWalkCount,
                 postWalkCountAfterReservationReleaseTrigger);
-            if (!KerbalsModule.IsReservationReleaseDue(nowUT, next, lastTriggered))
+            bool releaseDue = KerbalsModule.IsReservationReleaseDue(nowUT, next, lastTriggered);
+            if (!releaseDue && !kerbals.IsCoverRecheckDue())
                 return false;
             // A load or a rewind's UT adjustment in progress is not a clock to act on; the
             // load / post-rewind recalculation that follows judges the right instant.
             if (ParsekScenario.IsOnLoadInProgress || RecordingStore.RewindUTAdjustmentPending)
                 return false;
 
-            lastTriggeredReservationReleaseUT = next;
+            kerbals.ClearCoverRecheck();
+            if (releaseDue)
+                lastTriggeredReservationReleaseUT = next;
             string safeReason = string.IsNullOrEmpty(reason) ? "reservation-release" : reason;
             ParsekLog.Info(Tag,
                 "Kerbal reservation release due: nextReleaseUT="
                 + next.ToString("R", CultureInfo.InvariantCulture)
                 + " nowUT=" + nowUT.ToString("R", CultureInfo.InvariantCulture)
-                + " reason=" + safeReason + " - recalculating");
+                + " reason=" + safeReason + (releaseDue ? "" : " (seats only)") + " - recalculating");
             try
             {
                 beforeWalk?.Invoke();
