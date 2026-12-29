@@ -167,9 +167,9 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 1012.5 }, PartParityStateWave.EventRoutePrimeUTs(1000.0, new[] { 1002.0 }, 3.0, false, 1012.5).ToArray());
             Assert.Equal(new[] { 1006.0 }, PartParityStateWave.EventRoutePrimeUTs(1000.0, new[] { 1002.0 }, 3.0, false, 1001.0).ToArray());
             List<double> sun = PartParityStateWave.EventRoutePrimeUTs(1000.0, new[] { 1002.0 }, 3.0, true);
-            Assert.Equal(11, sun.Count);
+            Assert.Equal(21, sun.Count);
             Assert.Equal(1006.0, sun[0]);
-            Assert.Equal(1016.0, sun[10]);
+            Assert.Equal(1026.0, sun[20]);
             for (int i = 1; i < sun.Count; i++)
                 Assert.Equal(PartParityStateWave.PrimeStepSeconds, sun[i] - sun[i - 1], 9);
             // Each step at the synthesized-motion sample cap, so no prime re-seeds.
@@ -180,8 +180,30 @@ namespace Parsek.Tests
         public void StartRoutePrimes_FirstFrameThenSteps()
         {
             Assert.Equal(new[] { 50.0 }, PartParityStateWave.StartRoutePrimeUTs(50.0, false).ToArray());
-            Assert.Equal(Enumerable.Range(0, 11).Select(k => 50.0 + k).ToArray(),
+            Assert.Equal(Enumerable.Range(0, 21).Select(k => 50.0 + k).ToArray(),
                 PartParityStateWave.StartRoutePrimeUTs(50.0, true).ToArray());
+        }
+
+        [Theory]
+        [InlineData(180.0, 6.2)]
+        [InlineData(180.0, 1.0)]
+        [InlineData(95.0, 80.0)]
+        [InlineData(20.0, 45.0)]
+        public void SunTrackerPrimes_TurnAJointOnAnotherJointAllTheWay(double outerTurnDeg, double sunHeightDeg)
+        {
+            // The outer joint turns the Sun into the plane of the inner one, whose rest looks away from it.
+            double rad = System.Math.PI / 180.0;
+            float outer = 0f, inner = 0f;
+            for (int i = 0; i < PartParityStateWave.SunTrackerPrimeSteps; i++)
+            {
+                outer = Parsek.GhostPlaybackLogic.SlewTowardDegrees(outer, (float)outerTurnDeg,
+                    Parsek.GhostPlaybackLogic.SunTrackingSlewDegPerSec, PartParityStateWave.PrimeStepSeconds);
+                double aim = System.Math.Atan2(System.Math.Sin(sunHeightDeg * rad),
+                    -System.Math.Cos(sunHeightDeg * rad) * System.Math.Cos((outerTurnDeg - outer) * rad)) / rad;
+                inner = Parsek.GhostPlaybackLogic.SlewTowardDegrees(inner, (float)aim,
+                    Parsek.GhostPlaybackLogic.SunTrackingSlewDegPerSec, PartParityStateWave.PrimeStepSeconds);
+            }
+            Assert.Equal(180.0 - sunHeightDeg, inner, 2);
         }
 
         // ----- flags -----
