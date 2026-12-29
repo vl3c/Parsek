@@ -368,7 +368,7 @@ namespace Parsek
         /// <summary>Which silent moment this explains (R2 / R3).</summary>
         public GhostPlaybackLogic.SeamMarkerKind Kind;
 
-        /// <summary>Player-facing explanation, built by <c>LoopSeamMarkerBuilder</c>.</summary>
+        /// <summary>What happened at the dock in plain words, for the log, built by <c>LoopSeamMarkerBuilder</c>.</summary>
         public string Text;
 
         /// <summary>The seam's recorded UT (the dock UT), for logs and correlation.</summary>
