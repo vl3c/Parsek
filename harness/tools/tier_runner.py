@@ -217,7 +217,7 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # operator lanes PP-82 to PP-85 only), modded-terrain (stock-minimal plus BurstPQS and an orbit decay
 # mod, operator lanes BPQ-1, BPQ-2 and PP-134 only), modded-strategia (stock-minimal plus
 # ReStrategia, operator lanes SGA-1 and SGA-2 only), modded-starship (modded-restock plus
-# Starship Expansion Project and its launch tower, operator lanes PP-121 and PP-122 only),
+# Starship Expansion Project and its launch tower, operator lanes PP-121, PP-122, PP-163 only),
 # modded-range (stock-minimal plus Physics Range Extender, operator lanes PP-98 and PP-99 only),
 # modded-ferram (modded-restock plus Ferram Aerospace Research, operator lanes FERR-1, FERR-2,
 # PP-88 and PP-90 only), modded-lights (stock-minimal plus three light mods, operator lane PP-123

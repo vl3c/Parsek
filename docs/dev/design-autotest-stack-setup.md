@@ -661,7 +661,7 @@ tower mod has no release zip on GitHub, so its pin takes the repository's own ar
 KSPCommunityPartModules (`modded-rockets`' pin), CommunityResourcePack (`modded-sterling`'s pin) and the
 dev install's Waterfall.
 `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base
-50540. Lanes PP-121 and PP-122.
+50540. Lanes PP-121, PP-122 and PP-163.
 
 `modded-lights.toml` (2026-12-28, todo MOD-LIGHTS-ON-REPLAYS) is `stock-minimal` plus three pinned light
 mods: Aviation Lights 4.2.1.2, Surface Mounted Lights 1.19 and Engine Lighting Relit 1.6.4.1. It is a

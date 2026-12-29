@@ -323,7 +323,7 @@ namespace Parsek
                 AddEffect(plan, effectNode, null, relative, null, -1);
             foreach (ConfigNode templateNode in templatesFrom.GetNodes("TEMPLATE"))
             {
-                string templateName = templateNode.GetValue("templateName");
+                string templateName = WaterfallLightFxPlan.LastValue(templateNode, "templateName");
                 ConfigNode library = string.IsNullOrEmpty(templateName) || findTemplate == null
                     ? null : findTemplate(templateName);
                 if (library == null)
@@ -363,7 +363,8 @@ namespace Parsek
 
         /// <summary>
         /// How long an engine's plume shows when an ignition curve alone draws it (Avalanche's
-        /// separation motors): the shortest curve; 0 when any of its effects follows the engine's power.
+        /// separation motors, Starship Expansion Project's hot staging ring by its running
+        /// time): the shortest curve; 0 when any of its effects follows the engine's power.
         /// </summary>
         internal static float IgnitionPlumeSeconds(IList<WaterfallPlumeModulePlan> plans)
         {
@@ -378,11 +379,25 @@ namespace Parsek
                         WaterfallPlumeInput input = SourceInput(plans[p].controllers, c);
                         if (input == WaterfallPlumeInput.EngineEvent && plans[p].controllers[c].onIgnition)
                             seconds = plans[p].controllers[c].eventDuration;
+                        else if (input == WaterfallPlumeInput.RunTime)
+                            seconds = LastKeySeconds(effect, c);
                         else if (IsEngineInput(input)) return 0f;
                     }
                     if (seconds > 0f && (shortest == 0f || seconds < shortest)) shortest = seconds;
                 }
             return shortest;
+        }
+
+        // Where the brightness curves over a controller end.
+        private static float LastKeySeconds(WaterfallPlumeEffectPlan effect, int controller)
+        {
+            float last = 0f;
+            foreach (WaterfallPlumeDrivePlan drive in effect.intensityDrives)
+                foreach (WaterfallPlumeStep step in drive.steps)
+                    for (int i = 0; step.controller == controller && step.curves != null && i < step.curves.Length; i++)
+                        if (step.curves[i] != null && step.curves[i].Count > 0)
+                            last = Math.Max(last, step.curves[i][step.curves[i].Count - 1].time);
+            return last;
         }
 
         /// <summary>
@@ -428,7 +443,7 @@ namespace Parsek
         {
             // Counted before the skip decisions: Waterfall counts every modifier of every effect.
             CountReferences(plan.controllers, node);
-            string overrideParent = templateNode?.GetValue("overrideParentTransform");
+            string overrideParent = WaterfallLightFxPlan.LastValue(templateNode, "overrideParentTransform");
             WaterfallPlumeEffectPlan effect = ParseEffect(node, plan.controllers, overrideParent, out string reason);
             if (effect == null)
             {
@@ -443,9 +458,9 @@ namespace Parsek
             if (templateNode != null)
             {
                 // WaterfallEffectTemplate.Load: position defaults to one, rotation and scale to zero.
-                look.templatePosition = WaterfallLightFxPlan.ParseVector3(templateNode.GetValue("position"), Vector3.one);
-                look.templateRotation = WaterfallLightFxPlan.ParseVector3(templateNode.GetValue("rotation"), Vector3.zero);
-                look.templateScale = WaterfallLightFxPlan.ParseVector3(templateNode.GetValue("scale"), Vector3.zero);
+                look.templatePosition = WaterfallLightFxPlan.ParseVector3(WaterfallLightFxPlan.LastValue(templateNode, "position"), Vector3.one);
+                look.templateRotation = WaterfallLightFxPlan.ParseVector3(WaterfallLightFxPlan.LastValue(templateNode, "rotation"), Vector3.zero);
+                look.templateScale = WaterfallLightFxPlan.ParseVector3(WaterfallLightFxPlan.LastValue(templateNode, "scale"), Vector3.zero);
             }
             plan.effects.Add(effect);
         }

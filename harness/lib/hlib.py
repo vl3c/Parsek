@@ -177,7 +177,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
 # modded-starship is modded-restock plus Starship Expansion Project and its launch tower, the host
-# of the part parity lanes PP-121 and PP-122 (todo STARSHIP-EXPANSION-REPLAY).
+# of the part parity lanes PP-121, PP-122 and PP-163 (todo STARSHIP-EXPANSION-REPLAY).
 # modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights and Engine Lighting
 # Relit, the host of the lane PP-123 (todo MOD-LIGHTS-ON-REPLAYS).
 # modded-range is stock-minimal plus Physics Range Extender, the host of the lanes PP-98 and PP-99

@@ -21,13 +21,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## STARSHIP-EXPANSION-REPLAY: Starship Expansion Project and Starship Launch Expansion on replays [owner's go 2026-12-28; BUILT, test flight PP-121 outstanding, PP-122 to be flown again]
+## STARSHIP-EXPANSION-REPLAY: Starship Expansion Project and Starship Launch Expansion on replays [owner's go 2026-12-28; BUILT, flown once each, PP-121 and PP-122 to be flown again and PP-163 for the first time]
 
 What was wrong, by reading both mods' source: the ship's flaps and the tower's arms stood still, the booster's middle engines and the hot staging ring burned without a flame, and engines taken off a booster cluster were drawn.
 
 Fix. Two rows in `ModPartModuleTable` for `ModuleSEPControlSurface` and `ModuleSLEAnimate` (`ModulePoseSet` events, no new event type); `WaterfallCustomInputs` for the plume controllers the mod's own modules set; a mesh rule in `GhostMeshSwitches` for `ModuleSEPProceduralEngineGUI`. Rules and gaps: `mod-compatibility-notes.md`, "Starship Expansion Project and Starship Launch Expansion".
 
-Left: lanes PP-121 (the ship) and PP-122 (the tower) on the new install `modded-starship` are written. PP-122's first flight (2026-12-29, on ec4f495c7) was INVALID through the check, not the replay: the tower's own controllers had moved the arms and pushers off 0 before the press, and two pictures compared a real piece one frame past its target; both are handled in the check now (`design-part-ghost-parity.md` D.13), to be flown again. A caught ship standing on the arms after a rewind is the next entry.
+Found by PP-121's first flight (2026-12-29_0807, on ec4f495c7), both fixed 2026-12-29:
+
+- Seven of the booster clusters' engine groups burned without a flame on the replay. The mod writes their plumes as copies of one Waterfall template (Module Manager `+TEMPLATE`); a copy keeps the first one's `templateName` and `overrideParentTransform` and adds its own behind them. KSP takes the last of a repeated value, Parsek took the first, so every copy was drawn as the first template on the first engine, which is dark in space. In air all of the booster's fire would have stood on one engine. `WaterfallLightFxPlan.LastValue` reads them now.
+- The hot staging ring's flame (3.2 s after its ignition) was missing on a booster whose recording begins at the staging, because the count began when the ghost appeared. It is read from the recorded ignition now (`GhostEngineEdge.firstStartUT`), as the separation motors' is.
+
+The lane was green all the same: the part verdicts of a mod lane do not gate. PP-121 now requires those seven flames on the part and on its ghost, and the new lane PP-163 requires them in air. The two failed thruster cases (`rcs-fire` on both ships) are the ruled limit of 2026-12-11: a recording holds one strength for a thruster block, and the mod's nozzles differ (0.73 to 0.14).
+
+Left: fly the three lanes on the install `modded-starship`. PP-122's first flight (2026-12-29, on ec4f495c7) was INVALID through the check, not the replay: the tower's own controllers had moved the arms and pushers off 0 before the press, and two pictures compared a real piece one frame past its target; both are handled in the check now (`design-part-ghost-parity.md` D.13). A caught ship standing on the arms after a rewind is the next entry.
 
 ## SHIP-STANDING-ON-A-SHIP-MOVED-OFF: after a rewind, a ship that stood on another ship is put on the ground beside it, or is missing until the next scene [FOUND 2026-12-28 by reading the code, for a Starship caught by its launch tower, not seen in the game; vessel spawn, stock ships too, medium; rule given 2026-12-28; OPEN, own PR]
 

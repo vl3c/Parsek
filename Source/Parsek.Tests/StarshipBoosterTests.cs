@@ -48,6 +48,39 @@ namespace Parsek.Tests
         private static WaterfallPlumeInput[] Inputs(WaterfallCustomInputs custom, bool first = true)
             => WaterfallPlumePlan.ParseModule(Waterfall(), null, null, null, custom, first).controllers.Select(c => c.input).ToArray();
 
+        // ------------------------------------------------------------- copied templates
+
+        // Module Manager's "+TEMPLATE": the copy keeps the first one's values and has its own behind them.
+        private static ConfigNode Copied(params string[] own) => Node("TEMPLATE", new[] {
+            "templateName", "Full", "overrideParentTransform", "Engine_1", "position", "0,0,0.01",
+            "rotation", "0,0,0", "scale", "0.66,0.66,0.66" }.Concat(own).ToArray());
+
+        [Fact]
+        public void ACopiedTemplate_HasItsOwnNameAndPlace_NotThoseOfTheOneItWasCopiedFrom()
+        {
+            ConfigNode module = With(Node("MODULE", "name", "ModuleWaterfallFX", "moduleID", "cluster"),
+                Node("CONTROLLER", "name", "throttle", "linkedTo", "throttle"),
+                Copied(), Copied("overrideParentTransform", "Engine_2"),
+                Copied("templateName", "Glow", "overrideParentTransform", "Engine_1", "rotation", "180, 0, 0"));
+            ConfigNode Library(string name) => name == "Full" || name == "Glow"
+                ? With(Node("EFFECTTEMPLATE", "templateName", name), Effect("throttle")) : null;
+
+            WaterfallPlumeModulePlan plan = WaterfallPlumePlan.ParseModule(module, null, Library);
+
+            Assert.Equal(new[] { ("Full", "Engine_1", 0f), ("Full", "Engine_2", 0f), ("Glow", "Engine_1", 180f) },
+                plan.effects.Select(e => (e.look.templateName,
+                    WaterfallLightFxPlan.ResolveLiveParentName(e.look, Library), e.look.templateRotation.x)));
+            Assert.All(plan.effects, e => Assert.Equal((0.01f, 0.66f), (e.look.templatePosition.z, e.look.templateScale.x)));
+        }
+
+        [Fact]
+        public void TheLastOfARepeatedValueCounts_AndNoneIsNull()
+        {
+            Assert.Equal("b", WaterfallLightFxPlan.LastValue(Node("TEMPLATE", "k", "a", "k", "b"), "k"));
+            Assert.Null(WaterfallLightFxPlan.LastValue(Node("TEMPLATE"), "k"));
+            Assert.Null(WaterfallLightFxPlan.LastValue(null, "k"));
+        }
+
         // ------------------------------------------------------------- who sets a controller
 
         [Fact]
@@ -104,29 +137,55 @@ namespace Parsek.Tests
             return set.controllers[0].values[0];
         }
 
+        // The ring fires as the booster drops the ship, so the booster's recording often begins with it lit:
+        // the count is read from the recorded first ignition, not from when the ghost appears.
         [Fact]
-        public void TheRunTime_CountsFromTheFirstIgnition_ThroughAShutdown_AndOnlyOnce()
+        public void TheRunTime_IsReadFromTheRecordedFirstIgnition()
         {
             var engine = new EngineGhostInfo();
             WaterfallPlumeSet set = SetOf(WaterfallPlumeInput.RunTime, null, engine);
-            Assert.Equal(0f, Step(set, 1f));
-            Assert.Equal(0f, Step(set, 1f));
-            engine.currentPower = 0.4f;
-            Assert.Equal(1f, Step(set, 1f));
-            engine.currentPower = 0f;
-            Assert.Equal(3f, Step(set, 2f));
-            Assert.Equal(10f, Step(set, 50f));
-            engine.currentPower = 1f;
-            Assert.Equal(10f, Step(set, 1f));
+            float At(double ut)
+            {
+                WaterfallPlumeEval.Update(set, new WaterfallPlumeFrame { deltaTime = 0.02f, ut = ut });
+                return set.controllers[0].values[0];
+            }
+            PartEvent Event(double ut, bool on) => new PartEvent
+            {
+                ut = ut, value = on ? 1f : 0f, eventType = on ? PartEventType.EngineIgnited : PartEventType.EngineShutdown,
+            };
+            void Happens(double ut, bool on, bool atSplit = false, double rowStart = 100.0)
+                => engine.edge = GhostPlaybackLogic.StepEngineEdge(engine.edge, on, Event(ut, on), rowStart, atSplit);
 
-            // A loop that starts again with the engine off counts again; a ghost that comes into view with
-            // the engine running does not show the start.
-            engine.currentPower = 0f;
-            set.snap = true;
-            Assert.Equal(0f, Step(set, 1f));
-            engine.currentPower = 1f;
-            set.snap = true;
-            Assert.Equal(10f, Step(set, 1f));
+            Assert.Equal(0f, At(105));
+            Happens(100, false);
+            Happens(110, true);
+            Assert.Equal(1f, At(111));
+            Happens(112, false);
+            Assert.Equal(4f, At(114));
+            Happens(115, true);
+            Assert.Equal(6f, At(116));
+            Assert.Equal(10f, At(500));
+
+            // Lit as the recording begins at a split: from there. Burning already when it began: over.
+            engine.edge = GhostEngineEdge.Unknown;
+            Happens(100, true, atSplit: true);
+            Assert.Equal(2f, At(102));
+            engine.edge = GhostEngineEdge.Unknown;
+            Happens(100, true);
+            Happens(101, false);
+            Happens(102, true);
+            Assert.Equal(10f, At(103));
+        }
+
+        [Fact]
+        public void ARingWhoseFlameEndsByItself_IsPhotographedWhileItShows_AndKeepsItsStartTimes()
+        {
+            var part = With(new ConfigNode("PART"), Timer);
+            ConfigNode ring = With(Node("MODULE", "name", "ModuleWaterfallFX", "moduleID", "HSR"),
+                Node("CONTROLLER", "name", "engineStartup", "linkedTo", "custom"), Effect("engineStartup"));
+            WaterfallPlumeModulePlan plan = WaterfallPlumePlan.ParseModule(ring, null, null, null, WaterfallCustomInputs.Read(part));
+            Assert.Equal(1f, WaterfallPlumePlan.IgnitionPlumeSeconds(new[] { plan }));
+            Assert.True(GhostWaterfallPlumes.From(new List<WaterfallPlumeSet> { SetOf(WaterfallPlumeInput.RunTime) }).usesEngineEvents);
         }
 
         [Fact]

@@ -4,7 +4,7 @@ baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbr
 instanceDir = "automation/modded-starship"   # created by CLONE
 
 # modded-starship = modded-restock PLUS Starship Expansion Project and its launch tower,
-# Starship Launch Expansion (2026-12-28, todo STARSHIP-EXPANSION-REPLAY), pinned in pins.toml. The part ghost parity lanes PP-121 and PP-122
+# Starship Launch Expansion (2026-12-28, todo STARSHIP-EXPANSION-REPLAY), pinned in pins.toml. The part ghost parity lanes PP-121, PP-122 and PP-163
 # photograph the moving parts beside their ghosts.
 #
 # WHAT THEY NEED. ModuleManager, Harmony, B9PartSwitch, KSPCommunityFixes and Waterfall: the dev

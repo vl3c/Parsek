@@ -2265,7 +2265,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-terrain` (stock-minimal plus BurstPQS and an orbit decay mod, operator lanes BPQ-1, BPQ-2 and PP-134
   only), then `modded-strategia` (stock-minimal plus ReStrategia, operator lanes SGA-1 / SGA-2 only), then
   `modded-starship` (modded-restock plus Starship Expansion Project and its launch tower, operator lanes
-  PP-121 / PP-122 only), then `modded-range` (stock-minimal plus Physics Range Extender,
+  PP-121 / PP-122 / PP-163 only), then `modded-range` (stock-minimal plus Physics Range Extender,
   operator lanes PP-98 and PP-99 only), then `modded-ferram` (modded-restock plus Ferram Aerospace Research,
   operator lanes FERR-1, FERR-2, PP-88 and PP-90 only), then `modded-lights` (stock-minimal plus three light mods, operator
   lane PP-123 only), then `modded-background` (stock-minimal plus Background Resource

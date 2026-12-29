@@ -16,20 +16,22 @@ tier = "operator"
 # modules' own formulas (ModPartPoseGhostTests). Its first cell also reds when the installed
 # plugin lacks a member the table names.
 #
-# WHAT TO READ FIRST. The clusters' middle engines burned without a flame on a replay before
-# this fix, so look at their burn-full pictures. Not followed by design: the Raptors' outward
-# splay and a plume colour switched in flight (docs/dev/mod-compatibility-notes.md).
+# WHAT TO READ FIRST. The clusters' burn-full pictures, then the hot staging ring's `ignition
+# plume:` line (its flame lasts 3.2 s). Not followed by design: the Raptors' outward splay, a
+# plume colour switched in flight, and each thruster nozzle's own strength (the owner's ruling
+# of 2026-12-11), which two `rcs-fire` cases show (docs/dev/mod-compatibility-notes.md).
 #
-# SIZING, a guess: about 35 motion cases at 4.5 s, 50 states at 3 s, 60 effects at 6 s. If a last
-# step answers `done=false` the run reads INVALID(parity-incomplete): add a run step, never a
-# longer one.
+# SIZING. The first flight took 926 s in all. If a last step answers `done=false` the run reads
+# INVALID(parity-incomplete): add a run step, never a longer one.
 #
 # GATES. The instrument gates (controls, press, completeness, the Python recompute) gate. The
 # part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
 # baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The log
 # pins, per label: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line;
 # the three `cases:` lines, one flap that reached its pose with its event written, the plume plan
-# of a booster cluster, and no `[Parsek][ERROR]`.
+# of a booster cluster, the flame of seven booster engine groups on the part and on its ghost,
+# and no `[Parsek][ERROR]`. The flame pins came after the first flight, which was green with those
+# seven flames missing on the replay, because the part verdicts do not gate.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-70's host, one boot for every
 # kind of sweep of the mod. (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3)
@@ -38,8 +40,9 @@ tier = "operator"
 # keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-28, NEVER FLOWN.
-description = "AUTHORED 2026-12-28, NEVER FLOWN (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Expansion Project on modded-starship: the ship's flaps, doors and control surfaces pressed for real in LKO and photographed live beside their Parsek ghosts, their end poses, and the booster clusters', hot staging ring's and Raptors' plumes on a held test stand, over source-filtered PartParitySweep steps judged by the partParity verifier row (instrument gates gating, part verdicts report-only), and the ModPartPoses batch."
+# FIRST FLIGHT 2026-12-29_0807 on ec4f495c7: PASS, with 16 failed cases inside: 14 of the booster
+# clusters (a fault, fixed since) and 2 of the thrusters (the ruled limit above). NOT FLOWN SINCE.
+description = "PASS 2026-12-29_0807, before the booster flames were fixed and pinned; to be flown again (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Expansion Project on modded-starship: the ship's flaps, doors and control surfaces pressed for real in LKO and photographed live beside their Parsek ghosts, their end poses, and the booster clusters', hot staging ring's and Raptors' plumes on a held test stand, over source-filtered PartParitySweep steps judged by the partParity verifier row (instrument gates gating, part verdicts report-only), and the ModPartPoses batch."
 instanceProfile = "modded-starship"
 tags = ["part-parity", "ghost-visual", "modded-starship", "PP-121"]
 
@@ -106,6 +109,15 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] case sep\\.2[456]\\.ship\\.[a-z.]+--[^ ]*: pose ModuleSEPControlSurface\\.deployAngle moved for [0-9.]+s at [0-9.]+ frames a game second, steps=tick .*poseEvents=[1-9]",
   # The plumes of a booster cluster are drawn.
   "\\[Parsek\\]\\[INFO\\]\\[GhostWaterfallPlume\\] Waterfall plume plan 'SEP\\.2[56]\\.BOOSTER\\.CLUSTER[^']*': drawn modules=[1-9]",
+  # The flame of every booster engine group that burned without one on the first flight: pixels on
+  # the real part and on its ghost.
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case sep\\.25\\.booster\\.cluster--default--burn-full-m1--[0-9a-f]+: fx view fx-side-a event flame core=[1-9][0-9]{2,}/[1-9][0-9]{2,} ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case sep\\.25\\.booster\\.cluster--default--burn-full-m2--[0-9a-f]+: fx view fx-side-a event flame core=[1-9][0-9]{2,}/[1-9][0-9]{2,} ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case sep\\.25\\.booster\\.cluster--default--burn-full-m3--[0-9a-f]+: fx view fx-side-a event flame core=[1-9][0-9]{2,}/[1-9][0-9]{2,} ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case sep\\.26\\.booster\\.cluster--default--burn-full-m1--[0-9a-f]+: fx view fx-side-a event flame core=[1-9][0-9]{2,}/[1-9][0-9]{2,} ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case sep\\.26\\.booster\\.cluster--default--burn-full-m2--[0-9a-f]+: fx view fx-side-a event flame core=[1-9][0-9]{2,}/[1-9][0-9]{2,} ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case sep\\.26\\.booster\\.cluster--default--burn-full-m3--[0-9a-f]+: fx view fx-side-a event flame core=[1-9][0-9]{2,}/[1-9][0-9]{2,} ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case sep\\.26\\.booster\\.cluster--default--burn-full-m4--[0-9a-f]+: fx view fx-side-a event flame core=[1-9][0-9]{2,}/[1-9][0-9]{2,} ",
   "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=ModPartPoses scene=FLIGHT",
 ]
 forbidden = [
