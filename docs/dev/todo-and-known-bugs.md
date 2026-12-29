@@ -151,7 +151,7 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - Tests: `LandedShipBetweenFlightsTests` (linked and in a tree of its own, landed and splashed, watched and not, the recorded rovers), `PlaybackHostHeldVesselTests`. Lane FW-43.
 - Not changed, as for a pause in a chain: an unwatched ship can blink while the next recording's ghost is built, as in orbit, and the Tracking Station and the Space Center do not draw it (todo STANDING-SHIP-NOT-IN-THE-TRACKING-STATION).
 
-## ~~WAITING-SHIP-GONE-AFTER-A-SCENE-CHANGE: a replayed ship that waits for its next flight is not there when you come into the flight scene during the wait~~ [FOUND 2026-12-27 by reading (SHIP-GONE-IN-A-CHAIN-PAUSE, LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT); ghosts, low to medium; FIXED 2026-12-29, unit tests, act 3 of lane FW-44 not flown yet]
+## ~~WAITING-SHIP-GONE-AFTER-A-SCENE-CHANGE: a replayed ship that waits for its next flight is not there when you come into the flight scene during the wait~~ [FOUND 2026-12-27 by reading (SHIP-GONE-IN-A-CHAIN-PAUSE, LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT); ghosts, low to medium; FIXED 2026-12-29, unit tests, act 3 of lane FW-44 green (`2026-12-29_1853`)]
 
 - What the player sees: after a rewind a ship lands or reaches its orbit, and its next flight comes later. The ship waits there, seen, as long as he stays in the scene. When he launches another ship meanwhile and flies there, nothing is there until the next flight begins. A rewind INTO the wait does show it (lane RW-30).
 - Cause: the wait is only set up when a ghost reaches its recording's end (`ParsekPlaybackPolicy.TryStartContinuationCoast` needs its ghost). On a scene that starts past that end the completion comes without a ghost, and nothing is kept.
