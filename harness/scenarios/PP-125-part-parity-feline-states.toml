@@ -49,7 +49,7 @@ tier = "operator"
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
 # (8) Tier: operator, about 300 s expected (PP-29: 218 s, and about 30 real parts are spawned here). (9) flight_efficiency.py check owed.
 #
-# The hitch cell (todo FELINE-ROVER-HITCH, 2026-12-29) is written and not flown yet; the rest flew green 2026-12-28.
+# The hitch cell (todo FELINE-ROVER-HITCH) was red on 2026-12-29_0512 and is fixed; its green flight is owed. The rest flew green 2026-12-28.
 description = "LIVE-PROVEN 2026-12-28 (todo FELINE-ROVER-PARTS): part ghost parity of Feline Utility Rovers 1.3.6 on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-parts"
 tags = ["part-parity", "ghost-visual", "modded-parts", "PP-125", "flown"]
@@ -104,7 +104,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp125 elapsed=[0-9.]+s label=pp125 done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
-  # Six cells passed on 2026-12-28 (2026-12-28_2355); the hitch cell is not flown yet.
+  # Six cells passed on 2026-12-28 (2026-12-28_2355); the green flight of the hitch cell is owed.
   "BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=FelineRoverParts scene=FLIGHT",
   # A cell skips when no part carries its module; this install carries the mod, so each must pass.
   "PASSED: FelineRoverGhostTests\\.EverySwitchedPartLooksLikeTheRealOne ",

@@ -363,7 +363,7 @@ namespace Parsek.InGameTests
         /// the ship as it stands now, against what the ship itself showed.</summary>
         internal static void CompareGhosts(Vessel ship, List<Part> parts, ConfigNode before, List<PartEvent> events,
             double startUT, Dictionary<string, Pose> startPoses, double midUT, Dictionary<string, Pose> midPoses,
-            double endUT, Dictionary<string, Pose> endPoses, string what)
+            double endUT, Dictionary<string, Pose> endPoses, string what, bool asItStandsNow = true)
         {
             GhostCoOrbitalRig.LiveGhost ghost = null, atRest = null;
             try
@@ -378,6 +378,7 @@ namespace Parsek.InGameTests
                 GhostPlaybackLogic.ReapplySpawnTimeModuleBaselinesForLoopCycle(ghost.State, ghost.Recording);
                 CompareAt(ghost, startUT, startPoses, parts, what + ", next pass of a loop", RestMeters, RestDegrees);
                 CompareAt(ghost, endUT, endPoses, parts, what + ", end of the next pass", RestMeters, RestDegrees);
+                if (!asItStandsNow) return;
 
                 InGameAssert.IsTrue(GhostCoOrbitalRig.TryBuildGhostFromLiveVessel(ship, "parsektest-jointturn-rest",
                     "ParsekTest_JointTurnRest", out atRest, out fail), what + ": no ghost of the turned ships: " + fail);

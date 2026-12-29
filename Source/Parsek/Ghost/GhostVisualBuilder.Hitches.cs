@@ -85,8 +85,9 @@ namespace Parsek
                 ParsekLog.VerboseRateLimited("GhostVisual", $"hitch_{build.rootName}_{pid}",
                     string.Format(CultureInfo.InvariantCulture,
                         "Hitch built: pid={0} parentEnd={1} saved=({2:F1},{3:F1},{4:F1}) first=({5:F1},{6:F1},{7:F1}) deg " +
-                        "rings={8} {9}", pid, parentEnd, savedBend.x, savedBend.y, savedBend.z,
-                        hitch.bend.x, hitch.bend.y, hitch.bend.z, hitch.rings.Length, joint), 60.0);
+                        "rings={8} {9} saved text '{10}'", pid, parentEnd, savedBend.x, savedBend.y, savedBend.z,
+                        hitch.bend.x, hitch.bend.y, hitch.bend.z, hitch.rings.Length, joint,
+                        savedModule?.GetValue(HitchBend.BendFields[parentEnd]) ?? "none"), 60.0);
             }
         }
 

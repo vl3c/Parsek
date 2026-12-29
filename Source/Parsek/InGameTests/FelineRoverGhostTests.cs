@@ -452,6 +452,27 @@ namespace Parsek.InGameTests
             }
             JointTurnGhostTests.CompareGhosts(
                 ship, parts, before, events, startUT, startPoses, midUT, midPoses, ut, endPoses, what);
+
+            // The same bend run backwards, from the ship saved while bent.
+            ConfigNode bentShip = FlightRecorder.TryBackupSnapshot(ship);
+            InGameAssert.IsNotNull(bentShip, what + ": no snapshot of the bent ship");
+            JointTurnGhostTests.CompareGhosts(ship, parts, bentShip, Backwards(events, startUT + ut), startUT, endPoses,
+                startUT + ut - midUT, midPoses, ut, startPoses, what + " backwards", asItStandsNow: false);
+        }
+
+        /// <summary>The events in the opposite order: one at t comes at <paramref name="sum"/> - t.</summary>
+        private static List<PartEvent> Backwards(List<PartEvent> events, double sum)
+        {
+            var turned = new List<PartEvent>();
+            for (int i = events.Count - 1; i >= 0; i--)
+            {
+                PartEvent e = events[i];
+                e.ut = sum - e.ut;
+                if (e.eventType == PartEventType.RoboticMotionStarted) e.eventType = PartEventType.RoboticMotionStopped;
+                else if (e.eventType == PartEventType.RoboticMotionStopped) e.eventType = PartEventType.RoboticMotionStarted;
+                turned.Add(e);
+            }
+            return turned;
         }
 
         // ------------------------------------------------------------- lamps
