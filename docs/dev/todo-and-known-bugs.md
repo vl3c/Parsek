@@ -603,8 +603,8 @@ Read from the source of all four mods and their library DockingFunctions, checke
 ## ~~WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP: a time jump paid a Wild Blue laboratory or converter for the skipped time~~ [FOUND 2026-12-28 by reading both sides; mod support, low; owner go 2026-12-28; FIXED 2026-12-28 with WILD-BLUE-LAB-SCIENCE-TWICE, flown green 2026-12-29 in WBI-1]
 
 - `ConverterJumpPolicy` moved only stock's `lastUpdateTime`, so that a jump is not production time. The Wild Blue converters and laboratories count their cycles from their own saved `cycleStartTime`, and run every cycle that passed at once.
-- Fix: rows for nine module classes in `ConverterJumpPolicy.ModClockKey`, so the clock moves on loaded ships, unloaded ships and ships put back after a jump. A ship put back keeps the progress of the cycle its recording ended in (`ShiftSpawnSnapshotClock` counts from the module's last work). The save-wide clock that runs the converters of unloaded ships once an hour (`WBIOmniScenario`, `WBIOmniManager` in WildBlueTools) moves too (`ConverterJumpPolicy.ShiftModScenarios`).
-- Not moved, because no part of the packs above uses it: `WBIModuleResourceConverterExtended` of WildBlueCore.
+- Fix: rows for ten module classes in `ConverterJumpPolicy.ModClockKey`, so the clock moves on loaded ships, unloaded ships and ships put back after a jump. A ship put back keeps the progress of the cycle its recording ended in (`ShiftSpawnSnapshotClock` counts from the module's last work). The save-wide clock that runs the converters of unloaded ships once an hour (`WBIOmniScenario`, `WBIOmniManager` in WildBlueTools) moves too (`ConverterJumpPolicy.ShiftModScenarios`).
+- The tenth, `WBIModuleResourceConverterExtended` of WildBlueCore, is on two Buffalo 2 parts (todo WILD-BLUE-MOTIONS).
 - CHANGED 2026-12-29 by the owner's ruling that a jump works "like stock time warp" (DESIGN-REVIEW-2026-12-23, S2-G3): a ship that was there works through the jump, so being paid for it is right and this entry's jump half is moot. What stays: the rows of `ModClockKey` for a ship put back after a jump. `ShiftModScenarios` is gone; `RunModScenarios` runs the hourly pass at the jump instead.
 
 ---
@@ -630,6 +630,28 @@ Read from the source of all four mods and their library DockingFunctions, checke
   - MOLE's retired Corvette engine (hidden in the parts list) has two covers for two sizes, each with a `ModuleJettison`; its mesh switch hides one. `PartStatePoller.PollJettisons` reads the hidden one as thrown, and an event covers the whole part, so the replay shows neither. An engine of another mod with two covers would do the same.
   - Mk-33 with Decals (`WBIDecal`, `WBIMeshSwitcher`): every tile set and decal is drawn, with the default picture. Logo panels show the default picture too.
   - MOLE's retired Bigby Fairing (hidden in the parts list) has its texture on replays and none on the real ship. Stock's `ModuleProceduralFairing.onVariantApplied` writes an empty texture into the variant's first material when the config names no `BaseMaterialName` and the model has no mesh called `Base`. Its successor is right.
+
+---
+
+## ~~WILD-BLUE-MOTIONS: turning, sliding and switched parts of Buffalo 2, DSEV and Airships stood still or showed everything at once on replays~~ [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; owner go 2026-12-28; FIXED 2026-12-28 and 12-29, flown green 2026-12-29 in PP-159 to PP-161, small gaps below open]
+
+- Wrong before: tilting engines, crane and arm joints, sliding booms, the cargo lift, the turning rings and the gas turbine's fan stood still. Every choice of doors, flags, logos and truss filling, and both blade sets of a mirrored propeller, were drawn at once.
+- Fix: rows in `ModPartModuleTable` (poses of the new kind `Shift`, joints that turn the way the real one does, turning bodies whose names and rates come from the part's config) and mesh rules in `GhostMeshSwitches`. The existing events ModulePoseSet and ModuleSpinStarted / Stopped carry them, so no new event type. What each module replays: compatibility notes, "Buffalo 2, DSEV and Airships".
+- Found by the flights of 2026-12-29 and fixed:
+  - Name tags, deck numbers and mission patches (`WBINameTag`) were always drawn. The real ones are hidden until switched on.
+  - A cargo bay of Buffalo 2 with two selectors lost its end caps. In the game both selectors read the first one's list, so the caps always show and the second one changes the doors again. The ghost does the same.
+  - DSEV's landing frame with the engine frame chosen had no frame. A rule of stock's variants names an object, and the model's own path ended in the same name, so the rule hid the whole model. The end of the path now counts only when no object bears the name (`GhostVisualBuilder.IsShortNameTaken`).
+  - The dish of the AE-35 array sat 12 units too low while it turned. A running clip now writes only what it has curves for, so the height stays where the unfolding left it (`ConverterLoopTransformState.written`, all parts).
+  - DSEV's fusion reactors stayed dark: their glow is a clip of a class of their own, which the ghost's colour pass did not know (`PartStateSeeder.IsAnimateGenericName`). A part saved unfolded by such a class is now also read as unfolded from the ship's snapshot.
+  - The Homestead Mk3 was drawn folded. Its model unfolds by itself, with no module (`GhostVisualBuilder.PoseSelfPlayedClips`).
+  - Two in-game cells were wrong, not the replay: the lift was compared in its scaled parent's units, and the turbine was awaited in the state that means spooling down.
+- OPEN, each small and cosmetic, unless the player asks for one:
+  - The two roof lamps of the Bison cab were white on the ghost and slightly yellow on the real part in one picture of PP-159 (382 pixels). The second flight showed the same (402 pixels). They matched in PP-160.
+  - Airships' Bison jump jet folds itself while its engine is off, so PP-160 can not unfold it by its button and reads `state-timeout`.
+  - The cargo lift's cables, the smoke of the gas turbine, the scrolling pictures of Buffalo 2's fusion reactor and warp core, and the glow and coolant spray of the Avatar radiator are not drawn.
+  - The lift's Fine Control buttons move the floor without the module counting it, so that part of the way is missing.
+  - A joint that takes a new target while its ship is out of physics range (only by another mod) may turn the wrong way round.
+  - A joint speed set in the actuator window is not recorded. A boom saved while it slides stands still after the load until that window is opened, while its replay goes on.
 
 ---
 

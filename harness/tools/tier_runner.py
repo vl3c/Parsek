@@ -232,9 +232,11 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # only), modded-realplume (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only)
 # modded-seamless (stock-minimal plus Seamless, operator lanes SML-1 to SML-3 only),
 # modded-krash (stock-minimal plus KRASH, operator lane KRASH-1 only),
-# modded-funding (stock-minimal plus the budget mods, operator lane FMP-1 only)
+# modded-funding (stock-minimal plus the budget mods, operator lane FMP-1 only),
 # modded-paint (modded-restock plus Textures Unlimited and ReStock Recolour, operator lanes PP-142 / PP-143 /
-# PP-157 / PP-158 only) and modded-pbr (modded-restock plus ReStockPBR, operator lanes PP-113 / PP-114
+# PP-157 / PP-158 only),
+# modded-buffalo (stock-minimal plus Buffalo 2, DSEV and Airships, operator lanes PP-159 to PP-161
+# only) and modded-pbr (modded-restock plus ReStockPBR, operator lanes PP-113 / PP-114
 # only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
@@ -250,7 +252,7 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
                                            "modded-avalanche", "modded-seamless", "modded-krash",
                                            "modded-funding", "modded-paint", "modded-wildblue",
-                                           "modded-pbr")
+                                           "modded-buffalo", "modded-pbr")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

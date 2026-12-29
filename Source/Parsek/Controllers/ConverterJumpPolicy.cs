@@ -66,7 +66,7 @@ namespace Parsek
                 case "Kemini_Module":
                 case "KEES_Lab":
                     return LabClockKey;
-                // Wild Blue (WBIResources, WBIScience, WildBlueTools, Pathfinder): runs every cycle that
+                // Wild Blue (WBIResources, WBIScience, WildBlueTools, Pathfinder, WildBlueCore): runs every cycle that
                 // fits in now - cycleStartTime at once, a double set when the converter starts.
                 case "WBIOmniConverter":
                 case "WBIResourceConverter":
@@ -77,6 +77,7 @@ namespace Parsek
                 case "WBIGreenhouse":
                 case "WBIBreakableResourceConverter":
                 case "WBIPowerGenerator":
+                case "WBIModuleResourceConverterExtended":
                     return WildBlueCompat.ClockField;
                 default:
                     return null;

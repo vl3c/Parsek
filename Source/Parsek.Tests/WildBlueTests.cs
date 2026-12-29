@@ -229,6 +229,7 @@ namespace Parsek.Tests
         [InlineData("WBIGreenhouse")]
         [InlineData("WBIBreakableResourceConverter")]
         [InlineData("WBIPowerGenerator")]
+        [InlineData("WBIModuleResourceConverterExtended")]
         public void AConverterPutBackAfterAJump_KeepsOnlyTheCyclesItOwed(string moduleName)
         {
             var ship = new ConfigNode("VESSEL");

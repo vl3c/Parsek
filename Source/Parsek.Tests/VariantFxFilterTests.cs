@@ -66,6 +66,19 @@ namespace Parsek.Tests
             Assert.False(enabled);
         }
 
+        // catches: DSEV's landing frame, whose model root ends in the name of one of its two frames: the
+        // rule that hides that frame hid the whole model.
+        [Theory]
+        [InlineData("Mod/Parts/K2LandingFrame(Clone)", true)]
+        [InlineData("Mod/Parts/K2EngineFrame(Clone)", false)]
+        [InlineData("Mod/Parts/Other(Clone)", false)]
+        [InlineData("K2LandingFrame", false)]
+        public void AModelRootsShortName_CountsOnlyWhereNoObjectBearsIt(string root, bool taken)
+        {
+            var rules = new Dictionary<string, bool> { { "K2LandingFrame", false }, { "K2EngineFrame", true } };
+            Assert.Equal(taken, GhostVisualBuilder.IsShortNameTaken(root, rules, new[] { root, "K2LandingFrame", "legs" }));
+        }
+
         [Fact]
         public void NoMatchingRule_ReturnsTrue()
         {

@@ -106,6 +106,8 @@ Not released yet.
   (WILD-BLUE-LAB-SCIENCE-TWICE)
 - **ReStockPBR (alpha) is supported:** replayed ships wear the paint you gave them with Technicolor,
   also in recordings you made before. (TECHNICOLOR-PAINT-ON-REPLAYS)
+- **Buffalo 2, DSEV and Airships move on replays:** tilting engines, turning rings, cranes and the
+  cargo lift, with the doors and flags you picked. (WILD-BLUE-MOTIONS)
 - **V shows a replay through the eyes of each kerbal**, in Watch and Rewatch. The view stays with
   them from cabin to cabin, on EVA, in an outside seat and back aboard. (KERBAL-EYES-OUTSIDE)
 - **BonVoyage is supported:** replays show the drives your rovers made while you were away, once you
