@@ -446,7 +446,9 @@ RewindPointReaper                       core
 RewindSlotClaims                        core
 RewindSpawnScope                        core
 RewindVesselHold                        core
+RivalBreakups                           cut 2
 RivalFlightLoader                       core
+RivalGroundLift                         cut 2
 RivalMapPresence                        core
 RivalPlaces                             core
 RivalPlaybackPolicy                     cut 2

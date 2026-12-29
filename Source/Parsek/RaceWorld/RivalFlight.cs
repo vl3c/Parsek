@@ -309,6 +309,17 @@ namespace Parsek
         /// <summary>When the flight itself is over. <see cref="EndUT"/> is later when it left something.</summary>
         internal double FlightEndUT => flightEndUT;
 
+        /// <summary>The place its header ends at, in numbers: only a listed loader file names a recording's own types (design 15.4).</summary>
+        private bool TryGetEndPlace(out string body, out double latitude, out double longitude, out double altitude)
+        {
+            SurfacePosition? place = header.EndPlace;
+            body = place?.body;
+            latitude = place?.latitude ?? double.NaN;
+            longitude = place?.longitude ?? double.NaN;
+            altitude = place?.altitude ?? double.NaN;
+            return place.HasValue;
+        }
+
         double IOrbitsJoinPoints.LastFlownUT => flightEndUT;
 
         bool IOrbitsJoinPoints.IsPastItsEnd(in OrbitSegment segment) => segment.startUT >= leftoverFromUT;

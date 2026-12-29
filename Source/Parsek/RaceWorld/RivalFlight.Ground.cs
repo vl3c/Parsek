@@ -20,11 +20,14 @@ namespace Parsek
             if (points.Count == 0)
                 return "no-points";
             last = points[points.Count - 1];
-            SurfacePosition? place = header.EndPlace;
-            altitude = place?.altitude ?? last.altitude;
-            if (place.HasValue && (!string.Equals(place.Value.body, last.bodyName, StringComparison.Ordinal)
-                    || !(Apart(place.Value.latitude, place.Value.longitude, last, bodyRadius) <= SamePlaceMeters)))
-                return "ends-elsewhere";
+            altitude = last.altitude;
+            if (TryGetEndPlace(out string endBody, out double endLatitude, out double endLongitude, out double endAltitude))
+            {
+                altitude = endAltitude;
+                if (!string.Equals(endBody, last.bodyName, StringComparison.Ordinal)
+                    || !(Apart(endLatitude, endLongitude, last, bodyRadius) <= SamePlaceMeters))
+                    return "ends-elsewhere";
+            }
             // A launch may come down over other ground than was flown to.
             if (copyOf != null && copyOf.points.Count > 0 && !IsAt(copyOf.points[copyOf.points.Count - 1], last, bodyRadius, SamePlaceMeters))
                 return "lands-elsewhere";
