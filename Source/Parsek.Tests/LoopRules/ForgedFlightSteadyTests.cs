@@ -28,7 +28,7 @@ namespace Parsek.Tests.LoopRules
             LoopFlight.ForgetSearches();
         }
 
-        /// <summary>The flights the committed lanes fly, with stock planets and 2.5 times larger ones.</summary>
+        /// <summary>The flights the committed lanes fly, with stock planets, 2.5 times larger ones and JNSQ's.</summary>
         public static IEnumerable<object[]> Flown()
         {
             string lanes = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "harness", "scenarios"));

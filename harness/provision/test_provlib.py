@@ -796,6 +796,45 @@ class ModdedRescaleProfileTests(unittest.TestCase):
                                                 "dayLengthMultiplier")), m.groups())
 
 
+class ModdedJnsqProfileTests(unittest.TestCase):
+    """modded-jnsq (todo RESCALED-SYSTEMS-SUPPORT, lanes PP-165 to PP-168) is stock-minimal plus EXACTLY
+    JNSQ and what it needs."""
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_adds_exactly_jnsq_and_its_dependencies_to_stock_minimal(self):
+        sm, mj = self._load("stock-minimal.toml"), self._load("modded-jnsq.toml")
+        self.assertEqual(["kopernicus", "ksptextureloader", "kronometer", "jnsq"],
+                         [o.get("pin") for o in mj["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mj["optionalMods"]))
+        self.assertEqual(sm["devSourcedMods"] + ["ModularFlightIntegrator"], mj["devSourcedMods"])
+        self.assertEqual("modded-jnsq", mj["name"])
+        self.assertEqual("automation/modded-jnsq", mj["instanceDir"])
+        for key in set(sm) | set(mj):
+            if key not in ("name", "instanceDir", "optionalMods", "devSourcedMods"):
+                self.assertEqual(sm.get(key), mj.get(key), key)
+
+    def test_the_pin_leaves_out_every_dll_the_clouds_and_the_sky(self):
+        with open(os.path.join(os.path.dirname(PROFILES_DIR), "pins.toml"), "rb") as fh:
+            pin = tomllib.load(fh)["jnsq"]
+        self.assertIsNone(provlib.validate_pinned_mod_pin("jnsq", pin))
+        # One file of each folder of the zip.
+        zip_names = ["GameData/JNSQ/" + n for n in (
+            "AntennaRange.png", "Cache/Dak.bin", "JNSQ_Bodies/Kerbin.cfg", "JNSQ_Configs/Kronometer.cfg",
+            "JNSQ_Localization/en-us.cfg", "JNSQ_Plugins/Sigma/TweakChutes/Plugins/SigmaTweakChutes.dll",
+            "JNSQ_Skybox/a.dds", "JNSQ_Textures/EVE/a.dds", "JNSQ_Textures/Flare/a.dds",
+            "JNSQ_Textures/Icons/a.png", "JNSQ_Textures/KK/a.dds", "JNSQ_Textures/PluginData/a.dds",
+            "JNSQ_Textures/scatterer/a.cfg", "LoadingScreens/Sigma88LoadingScreens.dll", "Meshes/a.obj",
+            "Terrain/a.dds", "Version/JNSQ.version")] + ["Optional Mods/JNSQ_Rescale/a.cfg"]
+        plan = provlib.plan_pinned_mod_install(zip_names, pin["gamedataFolders"], pin.get("gamedataRoot"))
+        self.assertEqual([], list(provlib.pinned_mod_missing_entries(plan, pin["gamedataFolders"])))
+        self.assertEqual(["Cache", "JNSQ_Bodies", "JNSQ_Configs", "JNSQ_Localization", "JNSQ_Textures/Icons",
+                          "JNSQ_Textures/PluginData", "Meshes", "Terrain", "Version"],
+                         sorted(dest[len("GameData/JNSQ/"):].rpartition("/")[0] for _, dest in plan))
+
+
 class ModdedRangeProfileTests(unittest.TestCase):
     """modded-range (todo PHYSICS-RANGE-EXTENDER-SUPPORT, lanes PP-98 and PP-99) is stock-minimal plus
     EXACTLY Physics Range Extender."""

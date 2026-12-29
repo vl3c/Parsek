@@ -1296,7 +1296,9 @@ Todo IVA-VIEW-IN-WATCH, `design-far-watch.md` 7.9. A cabin whose interior a mod 
 Read, computed and flown at 2.5 times on 2026-12-28 and 2026-12-29 (todo RESCALED-SYSTEMS-SUPPORT; findings and steps in
 `docs/dev/plans/planet-mod-support-priority.md` section 6). Test install `modded-rescale` with Sigma Dimensions 0.11.7
 at 2.5 times, lanes PP-135 to PP-138, all green: a looped landing on Duna, a flight on the pad, a loop to
-a Minmus station and base, and a supply route from a Mun station to a Minmus station. JNSQ itself is computed only.
+a Minmus station and base, and a supply route from a Mun station to a Minmus station. JNSQ itself has its own
+test install since 2026-12-29, `modded-jnsq` (0.10.2 with its terrain and textures, without its clouds, sky, loading screens and
+two DLLs), lanes PP-165 to PP-168, not flown yet.
 
 - Sigma Dimensions multiplies radii by `Resize`, orbits and SOIs by `Rescale`, gravity parameters by `Resize` squared, days by
   `dayLengthMultiplier` (a locked moon keeps turning once per orbit) and the air by `Atmosphere` and `atmoTopLayer`. All of it is in the
@@ -1305,6 +1307,8 @@ a Minmus station and base, and a supply route from a Mun station to a Minmus sta
   asks that part for its factor.
 - Its TweakChutes part writes `deployAltitude` only inside the physics step of an armed chute and puts it back, and widens
   sliders. Recorded chutes are not touched by it.
+- JNSQ moves the space center: to the equator at 91.8 degrees west, 293 m up. Parsek reads the pad and the runway from the game
+  (`LiveHomeSpaceCenter`), as with KSC Switcher.
 - JNSQ keeps the stock names for bodies of other sizes and on other orbits, so a name alone never says which system a
   recording was flown in.
 

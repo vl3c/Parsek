@@ -281,6 +281,22 @@ downloadUrl = "https://github.com/linuxgurugamer/Kronometer/releases/download/1.
 sha256 = "f9a18d3744cc52474029ad663a212ce038486e01ace66bb97842d49aaf8a96df"
 gamedataFolders = ["Kronometer"]
 
+[jnsq]
+# JNSQ 0.10.2 (tag 0.10.2, commit e9886e58), the planet pack of the profile modded-jnsq alone (owner go
+# 2026-12-29, todo RESCALED-SYSTEMS-SUPPORT). CC-BY-NC-ND-3.0: installed unchanged, for tests, never shipped.
+# Digest from CKAN's metadata, equal to the zip downloaded on 2026-12-29. 2046110130 bytes.
+# The folders are what the bodies are made of. Left out: the two helper DLLs, for parachutes and loading
+# screens, which no body needs (JNSQ_Plugins, LoadingScreens), the clouds, air and sun glare of mods not installed here
+# (JNSQ_Textures/EVE, /scatterer, /Flare, /KK) and the sky (JNSQ_Skybox).
+mode = "release"
+kind = "gamedata-mod"
+version = "0.10.2"
+downloadUrl = "https://github.com/Galileo88/JNSQ/releases/download/0.10.2/JNSQ.0.10.2.zip"
+sha256 = "7384d08fab73f4952e37085090039340a31e3481bbb9efc5e0ae5c737b5e5be2"
+gamedataFolders = ["JNSQ/Cache", "JNSQ/JNSQ_Bodies", "JNSQ/JNSQ_Configs", "JNSQ/JNSQ_Localization",
+                   "JNSQ/JNSQ_Textures/Icons", "JNSQ/JNSQ_Textures/PluginData", "JNSQ/Meshes",
+                   "JNSQ/Terrain", "JNSQ/Version"]
+
 # ---------------------------------------------------------------------------
 # The part mods of the modded-parts profile (owner request 2026-12-21, todo
 # PART-MOD-SUPPORT-PRIORITY). Every zip below was downloaded and hashed on the owner's PC on

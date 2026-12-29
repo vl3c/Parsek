@@ -67,7 +67,8 @@ class PortTests(unittest.TestCase):
                           "modded-background": 50620, "modded-realplume": 50640,
                           "modded-rescale": 50680,
                           "modded-cryo": 50700,
-                          "modded-avalanche": 50720, "modded-seamless": 50840})
+                          "modded-avalanche": 50720, "modded-seamless": 50840,
+                          "modded-jnsq": 50860})
         for profile, base in (("modded-planes", 50200), ("modded-rockets", 50220),
                               ("modded-bluedog", 50240)):
             self.assertEqual(slots.krpc_ports(profile, 1), (base, base + 1))

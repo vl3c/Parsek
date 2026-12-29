@@ -1,0 +1,73 @@
+schema = 1
+name = "modded-jnsq"
+baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
+instanceDir = "automation/modded-jnsq"   # created by CLONE
+
+# modded-jnsq = stock-minimal PLUS JNSQ, whose 32 planets and moons replace stock's: the install that
+# shows whether replays, loops and routes fit a system that is not stock's (todo
+# RESCALED-SYSTEMS-SUPPORT, owner go 2026-12-29). A profile of its own because every save flown on it
+# has other planets. ModularFlightIntegrator (a Kopernicus dependency) is the dev install's.
+#
+# Its ground maps are large: the first lane, PP-165, flies alone so that its memory use is measured
+# before the others. No lane's save has a ship on the ground, because JNSQ puts the space center at
+# another place: each launches one from the editor. EVERY other key is stock-minimal's:
+# test_provlib.ModdedJnsqProfileTests asserts it.
+devSourcedMods = [
+  "000_Harmony", "ModuleManager.4.2.3.dll",
+  "000_ClickThroughBlocker", "001_ToolbarControl",
+  "KSPCommunityFixes",
+  "CommunityDeltaVMaps", "CommunityTechTree", "ProbesBeforeCrew",
+  "ModularFlightIntegrator",
+]
+
+stackComponents = ["krpc", "testingtools", "mechjeb2", "krpc_mechjeb", "parsek"]
+
+[[optionalMods]]
+name = "Kopernicus"
+required = true
+pin = "kopernicus"
+reason = "JNSQ's CKAN-declared dependency, pinned in pins.toml."
+
+[[optionalMods]]
+name = "KSPTextureLoader"
+required = true
+pin = "ksptextureloader"
+reason = "Kopernicus' CKAN-declared dependency, pinned in pins.toml."
+
+[[optionalMods]]
+name = "Kronometer"
+required = true
+pin = "kronometer"
+reason = "JNSQ's CKAN-declared dependency, its calendar of 12-hour days; pinned in pins.toml."
+
+[[optionalMods]]
+name = "JNSQ"
+required = true
+pin = "jnsq"
+reason = "Owner go 2026-12-29: JNSQ 0.10.2, pinned in pins.toml; lanes PP-165 to PP-168."
+
+# Same settings as stock-minimal; see that profile for the reasons.
+[settings]
+PHYSICS_FRAME_DT_LIMIT = "0.03"
+FRAMERATE_LIMIT = "60"
+QUALITY_PRESET = "0"
+TEXTURE_QUALITY = "3"
+SHADOWS_QUALITY = "0"
+AERO_FX_QUALITY = "0"
+TERRAIN_SHADER_QUALITY = "0"
+UI_SCALE = "1.0"
+FULLSCREEN = "False"
+SCREEN_RESOLUTION_WIDTH = "1280"
+SCREEN_RESOLUTION_HEIGHT = "720"
+SIMULATE_IN_BACKGROUND = "True"
+AUTOSTRUT_SYMMETRY = "False"
+CONIC_PATCH_DRAW_MODE = "3"
+CHECK_FOR_UPDATES = "False"
+MASTER_VOLUME = "0"
+SHIP_VOLUME = "1"
+AMBIENCE_VOLUME = "0"
+MUSIC_VOLUME = "0"
+UI_VOLUME = "0"
+VOICE_VOLUME = "0"
+MAX_VESSELS_BUDGET = "250"
+DECLUTTER_KSC = "True"

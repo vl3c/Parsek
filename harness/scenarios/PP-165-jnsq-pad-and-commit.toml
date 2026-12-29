@@ -1,0 +1,118 @@
+schema = 1
+id = "PP-165-jnsq-pad-and-commit"
+# =====================================================================================
+# JNSQ: THE INSTALL BOOTS, PARSEK FINDS ITS LAUNCH PAD, AND A FLIGHT RECORDED THERE IS CUT BY THE REAL BODIES.
+# AUTHORED 2026-12-29 (todo RESCALED-SYSTEMS-SUPPORT), not flown yet. THE FIRST LANE OF THE INSTALL `modded-jnsq`: fly it
+# first and alone, because nobody has measured how much memory JNSQ takes. It says so three times (`memprobe`).
+#
+# PP-136 on JNSQ: one flight on the pad, and before it the cells for the bodies, the terrain and the launch pad. The host
+# `fresh-sandbox` holds no ship, because every other host has one standing on stock's pad, which is no pad here.
+# The kerbal gets out onto the ladder and back in, no flag: off a Jumping Flea's ladder he lands in a heap (RLH-1).
+#
+# WHAT IT PROVES:
+#   1. JNSQ's space center stands at 91.8 degrees west on the equator, 17 degrees from stock's, and Parsek's pad and runway stand
+#      where the game puts a ship there, so ships left on that pad are put away and their replays hidden there.
+#   2. The 32 bodies fit together, and none has ground above the height up to which ghosts are kept over it.
+#   3. New recordings get split rules version 5 there (cut by the running system's own bodies), and the flight commits the
+#      four rows a kerbal's step out on the pad gives.
+# A RED MEANS: version 4 in the stamp line, the running bodies were read as stock's; no `moved` line, the pad of JNSQ was
+# taken for stock's; a terrain cell, see H43.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: PP-136's steps, every cell in one boot.   2 waits: none.   3/4/5 not applicable.
+#   6 fail fast: retry "none".   7 windows: exact recording count.   8 tier: operator; expected wall about 300 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "On the install with JNSQ: its 32 bodies fit together, no ground stands above the height ghosts are kept over, Parsek's launch pad and runway are where JNSQ put them, and a flight recorded on that pad (a kerbal gets out and back in) is committed with the split rules that read the real bodies. It also measures the memory JNSQ takes."
+instanceProfile = "modded-jnsq"
+tags = ["PP-165", "rescaled-system", "planet-pack", "jnsq", "modded-jnsq", "split-rules", "terrain", "launch-site", "eva", "kerbin", "ingame-batch", "editor-route", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MemoryProbe", args = { label = "pp165-space-center" }, expect = "OK" },
+  # Parsek's pad and runway against the game's own spawn points: JNSQ moves the space center.
+  { cmd = "RunTests", args = { category = "ModdedLaunchSites" }, expect = "OK", budget = 180 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 180 },
+  { cmd = "LaunchFromEditor", args = { site = "LaunchPad" }, label = "pad", expect = "OK", budget = 180 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "MemoryProbe", args = { label = "pp165-pad" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "SystemBodies" }, expect = "OK", budget = 300 },
+  { cmd = "RunTests", args = { category = "TerrainClearance" }, expect = "OK", budget = 540 },
+  { cmd = "CaptureScreenshot", args = { label = "pp165-pad" }, expect = "OK" },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "pp165-exit" }, expect = "OK" },
+  { cmd = "EvaExit", expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "pp165-out" }, expect = "OK" },
+  { cmd = "EvaBoard", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "MemoryProbe", args = { label = "pp165-committed" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["eva-branch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RW-15's four for a flight on the pad with a step out: the pod, its row after the exit, the kerbal, the pod after the boarding.
+count = { min = 4, max = 4 }
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "three batches in one boot, one at SPACECENTER and two in FLIGHT, no category twice: the first batch's line is pinned whole, SystemBodies and the terrain ceiling cell log their PASS lines after their checks, and a failed cell in any batch is forbidden"
+required = [
+  "\\[HomeSpaceCenter\\] Home space center moved: pad=-?0\\.[0-9]+,-91\\.[0-9]+ runway=-?0\\.[0-9]+,-9[12]\\.[0-9]+ version=1 was=0",
+  "ModdedLaunchSites home: facility=LaunchPad version=1 live=-?0\\.[0-9]+,-91\\.[0-9]+ ",
+  "ModdedLaunchSites home: facility=Runway version=1 live=-?0\\.[0-9]+,-9[12]\\.[0-9]+ ",
+  # The two cells of Kerbal Konstructs' own pads are skipped: the mod is not here.
+  "BATCH_COMPLETE v1 total=3 passed=1 failed=0 skipped=2 category=ModdedLaunchSites scene=SPACECENTER",
+  "SystemBodies \\(FLIGHT\\) PASS: bodies=32 splitRulesOfNewRecordings=5",
+  # Its line comes after its checks; one spec pins the batch line of its first batch only.
+  "\\[TerrainCorrect\\] Terrain clamp ceilings PASS: bodies=[0-9]+ groundAboveLeastCeiling=[0-9]+",
+  "memprobe label=pp165-space-center ",
+  "memprobe label=pp165-pad ",
+  "memprobe label=pp165-committed ",
+  "Recording started",
+  "Tree branch created: type=EVA",
+  "Tree board merge completed",
+  "Split rules: stamped version 5 on rec=",
+  "Split rules v4: judged lines=[1-9][0-9]* .* lines-by-own-bodies=[1-9]",
+  "committree committed=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[0-9]+ failed=[1-9]",
+  "Split rules: stamped version 4 on ",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 2100
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

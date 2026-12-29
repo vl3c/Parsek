@@ -7,14 +7,14 @@ namespace Parsek.InGameTests
     /// The bodies of the running system, whatever mod made them: prints every one with its numbers, for
     /// a lane to hold them to the table its made-up flights were computed with, and names the split
     /// rules new recordings get there (todo RESCALED-SYSTEMS-SUPPORT). Consumer: the lanes of the
-    /// <c>modded-rescale</c> install. Needs no mod.
+    /// <c>modded-rescale</c> and <c>modded-jnsq</c> installs. Needs no mod.
     /// </summary>
     public class SystemBodiesInGameTests
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         [InGameTest(Category = "SystemBodies", Scene = GameScenes.FLIGHT,
-            Description = "Every body orbits inside the sphere of influence of its planet and clear of the ground, and the split rules of new recordings are the ones for this system (prints every body; lanes PP-135 and PP-136)")]
+            Description = "Every body orbits inside the sphere of influence of its planet and clear of the ground, and the split rules of new recordings are the ones for this system (prints every body; lanes PP-135, PP-136, PP-165, PP-166)")]
         public void Bodies_FitTogether_AndNewRecordingsGetTheRulesOfThisSystem()
         {
             var problems = new List<string>();

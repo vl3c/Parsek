@@ -293,8 +293,8 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         # modded-nertea takes SystemHeat alone, which Far Future Technologies needs, and
-        # modded-terrain and modded-rescale KSPTextureLoader alone, which Kopernicus needs.
-        self.assertEqual({"modded-nertea.toml", "modded-parts.toml", "modded-rescale.toml", "modded-sterling.toml",
+        # modded-terrain, modded-rescale and modded-jnsq KSPTextureLoader alone, which Kopernicus needs.
+        self.assertEqual({"modded-jnsq.toml", "modded-nertea.toml", "modded-parts.toml", "modded-rescale.toml", "modded-sterling.toml",
                           "modded-terrain.toml"}, holders)
         self.assertEqual(["ksptextureloader"], [
             o["pin"] for o in _load("profiles/modded-terrain.toml")["optionalMods"] if o.get("pin") in want])
@@ -323,7 +323,7 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {pin: [n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                          if o.get("pin") == pin] for pin in want}
         terrain, background, ferram = "modded-terrain.toml", "modded-background.toml", "modded-ferram.toml"
-        self.assertEqual({"burstpqs": [terrain], "kopernicus": ["modded-rescale.toml", terrain],
+        self.assertEqual({"burstpqs": [terrain], "kopernicus": ["modded-jnsq.toml", "modded-rescale.toml", terrain],
                           "kspburst": [background, ferram, terrain], "kspburstcompiler": [background, terrain],
                           "backgroundresourceprocessing": [background], "bonvoyage": [background],
                           "spaceweatherdecay": [terrain]}, holders)
@@ -881,11 +881,12 @@ class PinnedModArtifactTests(unittest.TestCase):
 
     def test_only_the_planet_installs_pin_the_planet_pack_and_the_calendar_mod(self):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
-        for key in ("outerplanetsmod", "kronometer"):
+        # JNSQ sets its own days and years with the calendar mod too.
+        for key, more in (("outerplanetsmod", []), ("kronometer", ["modded-jnsq.toml"])):
             holders = [n for n in names
                        if any(o.get("pin") == key
                               for o in _load("profiles/" + n).get("optionalMods", []))]
-            self.assertEqual(["modded-minor-planets.toml", "modded-planets.toml"], holders, key)
+            self.assertEqual(more + ["modded-minor-planets.toml", "modded-planets.toml"], holders, key)
 
     def test_both_modded_profiles_pin_the_mod_parts(self):
         for prof in ("profiles/modded-compat.toml", "profiles/modded-restock.toml",

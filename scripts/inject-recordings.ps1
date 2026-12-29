@@ -178,7 +178,7 @@ for ($i = 0; $i -lt $args.Count; $i++) {
     }
 }
 
-# The one preset family: forged-<flight>, forged-opm-<flight>, forged-mpe-<flight> and forged-x25-<flight> name a made-up
+# The one preset family: forged-<flight>, forged-opm-<flight>, forged-mpe-<flight>, forged-x25-<flight> and forged-jnsq-<flight> name a made-up
 # flight of the test project (LoopRules/ForgedFlights.cs, LoopRules/OuterPlanetsFlights.cs, LoopRules/MinorPlanetsFlights.cs,
 # LoopRules/RescaledFlights.cs).
 $isForged = $Preset -cmatch '^forged-[a-z0-9-]+$'

@@ -65,9 +65,12 @@ namespace Parsek.Tests.LoopRules
                     s.Ecc *= larger; // the height it leaves the air for
                     break;
             }
+            if (system == Jnsq && s.Kind == StopKind.Ground && s.Body == "Kerbin" && s.Lon == StockKscLon)
+            {
+                s.Lat = KscLat;
+                s.Lon = KscLon;
+            }
             s.Times = null;
-            if (system == Jnsq && s.Body == "Jool")
-                s.Body = "Jool2";
             return s;
         }
 
@@ -76,7 +79,10 @@ namespace Parsek.Tests.LoopRules
             Name = Jnsq + ":" + name, Sections = sections.Split(' '), Stops = () => stops.Select(s => s()).ToArray(),
         });
 
-        private static Func<Stop> Pad => () => Stop.Ground("Kerbin", 0.0, -91.8);
+        // JNSQ moves the space center.
+        private const double StockKscLon = -74.5577, KscLat = 0.0, KscLon = -91.8;
+
+        private static Func<Stop> Pad => () => Stop.Ground("Kerbin", KscLat, KscLon);
         private static Func<Stop> Down(string body) => () => Stop.Ground(body);
         private static Func<Stop> Low(string body, double altitude, double laps = 1.0) => () => Stop.Orbit(body, altitude, laps);
         private static Func<Stop> At(string name, string body, double altitude) => () => Stop.Station(name, body, altitude);

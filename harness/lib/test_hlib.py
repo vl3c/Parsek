@@ -8947,7 +8947,7 @@ class BootStallWatchdogTests(unittest.TestCase):
         base = hlib.BootWatchdogLimits()
         for profile in hlib.INSTANCE_PROFILES + (None,):
             got = hlib.boot_limits_for_profile(base, profile)
-            if profile in ("modded-bluedog", "stock-nofixes", "modded-rescale"):
+            if profile in ("modded-bluedog", "stock-nofixes", "modded-rescale", "modded-jnsq"):
                 self.assertEqual(600.0, got.mainmenu_deadline_seconds)
                 self.assertEqual(base.no_growth_seconds, got.no_growth_seconds)
             else:

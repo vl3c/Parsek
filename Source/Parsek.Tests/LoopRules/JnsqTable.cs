@@ -6,12 +6,12 @@ namespace Parsek.Tests.LoopRules
 {
     /// <summary>
     /// The planets of JNSQ, a rebuilt system about 2.7 times the size of stock's, as a table for <see cref="LoopWorld.From"/>. It throws
-    /// stock's bodies away and makes its own, 16 of them under stock names; Jool is called <c>Jool2</c>.
+    /// stock's bodies away and makes its own, 17 of them under stock names.
     ///
     /// <para>Every number is the config's own (<c>GameData/JNSQ/JNSQ_Bodies/*.cfg</c>, https://github.com/Galileo88/JNSQ, version 0.10.2):
     /// the ones for a game without Principia, and Kerbin's start angle with <c>OffsetTime.cfg</c> applied. Mean anomalies in degrees
     /// (<c>meanAnomalyAtEpochD</c>) are written with <c>Deg</c>. What no config writes is worked out as <see cref="OuterPlanetsTable"/>
-    /// says; Minmus keeps the turn of its template.</para>
+    /// says; Minmus keeps the turn of its template. (The unreleased configs after 0.10.2 call Jool <c>Jool2</c>; the numbers are the same.)</para>
     /// </summary>
     internal static class JnsqTable
     {
@@ -59,12 +59,12 @@ namespace Parsek.Tests.LoopRules
             Add("Edna", "Sun", 94080000000, 0.07, 3, 30, 310, 0, 260000, 0.08, 0, 10800);
             Add("Dak", "Edna", 4770000, 0.01, 10, 120, 90, 0, 20000, 0.008, 30, 0.0);
             Add("Dres", "Sun", 112687000000, 0.145, 5, 280, 90, 3.9, 360000, 0.12, 0, 16200);
-            Add("Jool2", "Sun", 189765000000, 0.05, 1.304, 52, 30, 0.6, 14000000, 1.04, 0, 19800, 500000);
-            Add("Laythe", "Jool2", 87640000, 0.01, 0.2, 120, 120, 180 * Deg, 1100000, 0.58, 240, 0.0, 75000);
-            Add("Vall", "Jool2", 160230000, 0.03, 0.3, 90, 270, 180 * Deg, 550000, 0.18, 0, 0.0);
-            Add("Tylo", "Jool2", 292950000, 0.01, 0.1, 150, 285, 270 * Deg, 900000, 0.32, 165, 0.0, 85000);
-            Add("Bop", "Jool2", 582970000, 0.235, 15, 10, 25, 270 * Deg, 190000, 0.05, 125, 0.0);
-            Add("Pol", "Jool2", 739460000, 0.17085, 4.25, 2, 15, 1.8, 130000, 0.03, 0, 18000);
+            Add("Jool", "Sun", 189765000000, 0.05, 1.304, 52, 30, 0.6, 14000000, 1.04, 0, 19800, 500000);
+            Add("Laythe", "Jool", 87640000, 0.01, 0.2, 120, 120, 180 * Deg, 1100000, 0.58, 240, 0.0, 75000);
+            Add("Vall", "Jool", 160230000, 0.03, 0.3, 90, 270, 180 * Deg, 550000, 0.18, 0, 0.0);
+            Add("Tylo", "Jool", 292950000, 0.01, 0.1, 150, 285, 270 * Deg, 900000, 0.32, 165, 0.0, 85000);
+            Add("Bop", "Jool", 582970000, 0.235, 15, 10, 25, 270 * Deg, 190000, 0.05, 125, 0.0);
+            Add("Pol", "Jool", 739460000, 0.17085, 4.25, 2, 15, 1.8, 130000, 0.03, 0, 18000);
             Add("Lindor", "Sun", 359571000000, 0.03, 1.7, 80, 75, 3.3, 8000000, 0.94, 0, 25200, 420000);
             Add("Krel", "Lindor", 58600000, 0.02, 1.5, 60, 180, 0, 150000, 0.03, 60, 0.0);
             Add("Aden", "Lindor", 107140000, 0.01, 0.25, 120, 30, 270 * Deg, 300000, 0.07, 240, 0.0);
@@ -82,6 +82,36 @@ namespace Parsek.Tests.LoopRules
             return order.ToArray();
         }
 
-        internal static LoopWorld World(double zupAngleDeg = 0.0) => LoopWorld.From(Bodies(), zupAngleDeg);
+        /// <summary>The bodies in the order the game numbers them, which a save's ORBIT REF names. No config writes the numbers. Kopernicus
+        /// 257 (<c>Loader.AssignFlightGlobalsIndices</c>) gives a body the number of the stock body it is made from; the first to come keeps
+        /// it, going down from the Sun with the nearest first, and all others are counted on after the last. Each stock name is made
+        /// from its own namesake and comes first.</summary>
+        internal static LoopWorldBody[] InGameOrder()
+        {
+            LoopWorldBody[] all = Bodies();
+            var order = new List<LoopWorldBody>();
+            for (int i = 0; i < StockBodies; i++)
+                order.Add(all.Single(b => b.Name == OuterPlanetsTable.StockName(i)));
+            void Below(string parent)
+            {
+                foreach (LoopWorldBody b in all.Where(b => b.Parent == parent).OrderBy(b => b.Sma * (1.0 + b.Ecc)))
+                {
+                    if (!order.Contains(b)) order.Add(b);
+                    Below(b.Name);
+                }
+            }
+            Below("Sun");
+            return order.ToArray();
+        }
+
+        private const int StockBodies = 17;
+
+        internal static int GameNumber(string body)
+        {
+            int n = Array.FindIndex(InGameOrder(), b => b.Name == body);
+            return n >= 0 ? n : throw new ArgumentException("the game has no number for " + body);
+        }
+
+        internal static LoopWorld World(double zupAngleDeg = 0.0) => LoopWorld.From(InGameOrder(), zupAngleDeg); // a save names a station's body by its number
     }
 }

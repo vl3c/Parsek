@@ -81,6 +81,9 @@ namespace Parsek.Tests.LoopRules
             "Eeloo", "Sarnus", "Hale", "Ovok", "Slate", "Tekto", "Urlum", "Polta", "Priax", "Wal", "Tal", "Neidon", "Thatmo", "Nissee", "Plock", "Karen",
         };
 
+        /// <summary>The body the game gives a number below 17 without the mod.</summary>
+        internal static string StockName(int number) => GameOrder[number];
+
         /// <summary>The number the game gives a body, of stock or of the mod.</summary>
         internal static int GameNumber(string body)
         {
