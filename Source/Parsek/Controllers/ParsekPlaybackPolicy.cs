@@ -2735,10 +2735,8 @@ namespace Parsek
         /// per (marker, loop cycle), and markers raised in the same frame are joined here into one
         /// line rather than competing for the real-time floor.
         ///
-        /// <para>The design also asks for a ghost-label badge for the window duration. Parsek's only
-        /// floating-label mechanism (<c>ParsekFlight.DrawGhostLabels</c>) draws over
-        /// <c>activeGhostChains</c> - the chain-ghost system - and unit members are playback-ENGINE
-        /// ghosts, which have no label surface at all. Building one would be new per-frame
+        /// <para>The design also asks for a ghost-label badge for the window duration. A ghost has
+        /// no label surface over it in flight. Building one would be new per-frame
         /// per-ghost UI infrastructure, which is exactly what the design's performance budget
         /// (section 14) and the visual-design principle rule out for a v1 label. v1 therefore ships
         /// the ScreenMessages line plus this log line, and the badge stays a follow-up.</para>

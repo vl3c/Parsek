@@ -50,12 +50,6 @@ namespace Parsek
         private uint lastProximityActiveVesselPid;
         private bool proximitySkippedForWatch;
 
-        // ────────────────────────────────────────────────────────────
-        //  Phase 6d: Ghost labels, spawn warnings, chain status
-        // ────────────────────────────────────────────────────────────
-
-        private GUIStyle ghostLabelStyle;
-
         // Chains whose map stand-in waits, with the reason it waits: for the vessel to exist
         // (todo CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN), or while a recording of the vessel shows it
         // (todo CHAIN-STAND-IN-BESIDE-RECORDING-GHOST). Filled by FilterAndGhostChains and by
@@ -1478,71 +1472,6 @@ namespace Parsek
             if (BorrowedFocus.FlownVessel() == null)
                 return "no active vessel";
             return "unknown guard in FlightRecorder.StartRecording";
-        }
-
-        /// <summary>
-        /// Draws floating labels on all ghost GOs from active ghost chains.
-        /// Called from OnGUI. If ghost GOs are null (deferred from 6b-4), this is a no-op.
-        /// </summary>
-        internal void DrawGhostLabels()
-        {
-            if (host.activeGhostChains == null || host.activeGhostChains.Count == 0)
-                return;
-
-            Camera cam = FlightCamera.fetch?.mainCamera;
-            if (cam == null)
-                return;
-
-            if (ghostLabelStyle == null)
-            {
-                ghostLabelStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 12,
-                    fontStyle = FontStyle.Bold,
-                    alignment = TextAnchor.UpperCenter,
-                    normal = { textColor = new Color(1f, 0.9f, 0.5f, 0.9f) }
-                };
-            }
-
-            foreach (var kvp in host.activeGhostChains)
-            {
-                GhostChain chain = kvp.Value;
-                if (host.vesselGhoster == null) continue;
-
-                GameObject ghostGO = host.vesselGhoster.GetGhostGO(chain.OriginalVesselPid);
-                if (ghostGO == null) continue;
-
-                // Convert ghost world position to screen position
-                Vector3 screenPos = cam.WorldToScreenPoint(ghostGO.transform.position);
-
-                // Behind camera check
-                if (screenPos.z < 0) continue;
-
-                // Off-screen check
-                if (screenPos.x < 0 || screenPos.x > Screen.width ||
-                    screenPos.y < 0 || screenPos.y > Screen.height)
-                    continue;
-
-                // Get vessel name from ghosted info
-                var info = host.vesselGhoster.GetGhostedInfo(chain.OriginalVesselPid);
-                string vesselName = info != null ? info.vesselName : "(unknown)";
-
-                string labelText = SpawnWarningUI.ComputeGhostLabelText(
-                    vesselName, chain.SpawnUT, chain.IsTerminated, chain.SpawnBlocked,
-                    chain.WalkbackExhausted);
-
-                // Unity screen coordinates have Y=0 at bottom; GUI has Y=0 at top
-                float guiY = Screen.height - screenPos.y;
-                float labelWidth = 250f;
-                float labelHeight = 40f;
-                Rect labelRect = new Rect(
-                    screenPos.x - labelWidth / 2f,
-                    guiY - labelHeight,
-                    labelWidth,
-                    labelHeight);
-
-                GUI.Label(labelRect, labelText, ghostLabelStyle);
-            }
         }
 
         // ════════════════════════════════════════════════════════════════

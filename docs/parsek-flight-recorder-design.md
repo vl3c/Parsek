@@ -2569,7 +2569,7 @@ Ghosts are visible scenery. They make the world feel alive but do not participat
 
 ### 15.4 Ghost Visual Identity
 
-A ghost has no label in the flight view. On the map and in the Tracking Station it is named `Ghost: <vessel name>`. The state of a ghost chain (when it becomes real, blocked, ended) is in the hover of its Recordings row.
+A ghost has no label in the flight view. On the map and in the Tracking Station it is named `Ghost: <vessel name>`. The state of a ghost chain is in the hover of its Recordings row, with a date and never a raw UT: "Ghost until <date>, then the real ship appears.", or, when the chain ends in a lost, recovered or dismantled ship, "Ghost: this ship was lost, recovered or dismantled later, so it does not come back." (owner, 2026-12-29).
 
 A visual treatment (transparency, color tint, outline) is not built. One would have to leave the vessel's shape readable and look the same on every kind of ghost.
 
@@ -2952,7 +2952,7 @@ The ghost chain system, spawn safety, time jump, and ghost world presence are im
 | 6a — Ghost Chain Infrastructure | Chain walker, claiming logic, intermediate spawn suppression, PID preservation | Done (105 tests) |
 | 6b — Ghost Conversion + Chain-Aware Spawn | Real-to-ghost conversion, chain-aware spawn-at-end, save/load re-evaluation | Done (79 tests) |
 | 6c — Spawn Safety | Bounding box collision, ghost extension, terrain correction, trajectory walkback | Done (93 tests) |
-| 6d - UI | Chain status in the Recordings row hover | Done. The spawn warning was removed 2026-09-11; the floating ghost labels were never drawn (Section 15.4) |
+| 6d - UI | Chain status in the Recordings row hover | Done. The spawn warning was removed 2026-09-11; the floating ghost labels were never drawn and their code was removed 2026-12-29 (Section 15.4) |
 | 6e — Relative-State Time Jump | Discrete UT skip, TIME_JUMP event | Done (27 tests) |
 | 6f — Ghost World Presence | Map view, tracking station, CommNet relay (stock API), antenna specs | Done (47 tests); CommNet relay: see 15.6 |
 
