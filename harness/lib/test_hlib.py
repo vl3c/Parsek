@@ -11644,6 +11644,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "IVA-1-cabin-view-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the cabin view of a watched ship on stock-minimal (todo IVA-VIEW-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1345); owed: the ordinary promotion call",
         "KER-1-kerbal-engineer-switch-to-target.toml": "tier=operator by the calibration discipline, NOT debt: Kerbal Engineer's Switch to Target button on modded-parts takes the switch rules (todo KER-SWITCH-TO-TARGET-SKIPS-GATES). LIVE-PROVEN 2026-12-25 (run 2026-12-25_1452)",
         "CRM-1-crew-manifest-kerbal-holds.toml": "tier=operator by the calibration discipline, NOT debt: the mods Crew Manifest and FreeIva on modded-parts follow the kerbal holds (todos CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, FREEIVA-SEAT-MOVES-A-HELD-KERBAL, owner request 2026-12-28). LIVE-PROVEN 2026-12-29 (run 2026-12-29_0858); owed: the ordinary promotion call",
+        "CRM-2-ship-manifest-kerbal-holds.toml": "tier=operator by the calibration discipline, NOT debt: the mod Ship Manifest on modded-parts follows the kerbal holds (todo CREW-MODS-SKIP-THE-KERBAL-RULES, owner request 2026-12-28). AUTHORED 2026-12-28, not flown yet",
+        "CRM-3-crew-mod-hires.toml": "tier=operator by the calibration discipline, NOT debt: the hires of the mods Ship Manifest and TRP-Hire on modded-parts keep off reserved money and are on the timeline (todo CREW-MODS-SKIP-THE-KERBAL-RULES, owner request 2026-12-28). AUTHORED 2026-12-28, not flown yet",
         "PP-132-haystack-go-and-terminate.toml": "tier=operator by the calibration discipline, NOT debt: Haystack's list, Go and Terminate on modded-parts follow the rules (todo HAYSTACK-LIST-SKIPS-THE-RULES). PASS 2026-12-28_2315",
         "PP-133-tracking-station-evolved-list.toml": "tier=operator by the calibration discipline, NOT debt: Tracking Station Evolved's list on modded-parts shows replays and ships as stock's does. PASS 2026-12-28_2318",
         "TRJ-1-trajectories-off-in-watch.toml": "tier=operator by the calibration discipline, NOT debt: the Trajectories mod on modded-parts is off in a Mission Rewatch and in a near watch and back after each (todo TRAJECTORIES-OFF-IN-WATCH, owner request 2026-12-24). AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (run 2026-12-25_0137); owed: the ordinary promotion call",
@@ -22935,7 +22937,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                     "IRConnectionSystem", "DockingFunctions", "IRKinematics", "Trajectories", "CameraTools",
                     # Two still parts (Engineer7500, EngineerChip), read, not swept.
                     "KerbalEngineer",
-                    "EasyVesselSwitch", "CrewManifest", "FreeIva", "HaystackContinued", "TrackingStationEvolved",
+                    "EasyVesselSwitch", "CrewManifest", "FreeIva", "ShipManifest", "TRP-Hire", "HaystackContinued", "TrackingStationEvolved",
                     # Its motors turn beside their ghosts in PP-120's cells.
                     "DockRotate",
                     # A decal alone in space explodes; the PartOverlays cells put them on a tank.

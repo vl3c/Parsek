@@ -1,0 +1,97 @@
+schema = 1
+id = "CRM-2-ship-manifest-kerbal-holds"
+# =====================================================================================
+# CRM-2: THE MOD SHIP MANIFEST FOLLOWS THE KERBAL HOLDS.
+# AUTHORED 2026-12-28 (todo CREW-MODS-SKIP-THE-KERBAL-RULES;
+# docs/dev/mod-compatibility-notes.md "Ship Manifest").
+#
+# THE HOST. CRM-1's: `lab-pad-career`, the LABX Orbital Lab (pid 2200110055) PRELAUNCH on the pad,
+# Valentina in the full one-seat pod, Bob in the two-seat lab, Jebediah and Bill free, on
+# `modded-parts`, which pins the mod.
+#
+# THE ACT is one in-game cell, ShipManifest. It calls the methods behind the mod's buttons:
+#   1. the roster's Add of a held kerbal is refused, with one dialog;
+#   2. Fill passes over the held kerbal; with everybody held it makes one, who gets a free hire row;
+#   3. three transfers are refused at their start: Valentina held, the selected ones with her among
+#      them, and Bob into her full pod, which would put her in his place;
+#   4. aboard the ship of the flight that holds her she goes to the lab and back. The mod takes her
+#      out in one frame and seats her in a later one;
+#   5. the roster editor's Apply refuses a new name or profession for a kerbal of the timeline, and
+#      Create files a row under the typed name; none of it started a recording.
+# Who is held comes from the test seams, so no committed flight is needed.
+#
+# WHAT IS GATED. The mod found in the shape it was read in, one line of each step and the cell. Not
+# here: its Hire (CRM-3), Remove during a recording (CRM-1's note of a kerbal taken out, the same
+# tracker) and a mouse click on the mod's window.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: CRM-1's cells end with a
+# recording and other crew aboard, so its flight is not shared. 2 one explicit-UT WarpToUT, to
+# settle. 3 dwells: 1.5 s twice, and the mod's own transfer time (about 15 s) twice. 4/5 no burns, no
+# coasts. 6 retry "none". 7 exact count 0. 8 tier operator (modded install). 9 flight_efficiency.py
+# owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "AUTHORED 2026-12-28, not flown yet (todo CREW-MODS-SKIP-THE-KERBAL-RULES). On lab-pad-career with the mod Ship Manifest: a held kerbal is not added, picked, moved, exchanged or renamed through the mod's own methods, an allowed transfer arrives, and a kerbal it makes gets a free hire row."
+instanceProfile = "modded-parts"
+tags = ["CRM-2", "ship-manifest", "modded-parts", "crew", "ingame-batch", "kerbin", "career"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/lab-pad-career"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", focusPid = "2200110055" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # On, as in play: the crew changes on the pad must not start a recording through it.
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "370", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "ShipManifest" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "career", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[ModCrew\\] Ship Manifest found: crew scope on 8 of 8 method\\(s\\)",
+  # Not at the start of the program: that would break the mod's windows.
+  "Harmony patches applied once a game is up: 6 succeeded, 0 failed",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ShipManifest scene=FLIGHT",
+  "PASSED: CrewModHireInGameTests\\.ShipManifest_FollowsTheKerbalHolds ",
+  "Blocked crew assignment of '[^']+' via the mod's Add \\(Ship Manifest\\)",
+  "Blocked crew transfer of 'Valentina Kerman' via the mod's transfer \\(Ship Manifest\\)",
+  "Blocked crew transfer of 'Valentina Kerman' via the mod's transfer of the selected \\(Ship Manifest\\)",
+  "Blocked a roster edit by Ship Manifest: Your timeline needs [^\\r\\n]+: the name and profession can't change\\.",
+  # One made by Fill, then the one the player typed a name for.
+  "(?s)Ship Manifest made kerbal [^\\r\\n]*: filed as a free hire.*?Ship Manifest made kerbal [^\\r\\n]*Shipmod Kerman[^\\r\\n]*: filed as a free hire",
+  "Ship Manifest rules: made=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "has another shape than the version read",
+  "Filing the crew change of ",
+  "Taken-out crew check failed",
+]
+
+[runtime]
+budgetSeconds = 1800
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

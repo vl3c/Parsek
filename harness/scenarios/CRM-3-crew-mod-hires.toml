@@ -1,0 +1,83 @@
+schema = 1
+id = "CRM-3-crew-mod-hires"
+# =====================================================================================
+# CRM-3: HIRES THROUGH SHIP MANIFEST AND TRP-HIRE KEEP TO THE TIMELINE'S MONEY AND ARE ON IT.
+# AUTHORED 2026-12-28 (todo CREW-MODS-SKIP-THE-KERBAL-RULES;
+# docs/dev/mod-compatibility-notes.md "Ship Manifest").
+#
+# THE HOST. `lab-pad-career` at the Space Center: a career with 500000 funds and applicants, on
+# `modded-parts`, which pins both mods. TRP-Hire replaces the applicant list of the Astronaut Complex
+# there; no other lane of that install opens it.
+#
+# THE ACT is two in-game cells of the category CrewModHire, each first with a cost at a later time
+# that leaves 10 funds to spend, then without it:
+#   1. Ship Manifest's Hire of an applicant is refused with one dialog and takes nothing; then he is
+#      hired, with a row that has his price, and the money stays as the game left it;
+#   2. TRP-Hire's Hire of two kerbals is refused the same way; then both get a hire row without a
+#      price and the one price is one cost row under the mod's name.
+# The mod's screen is made without the Astronaut Complex around it and is not drawn.
+#
+# WHAT IS GATED. Both mods found in the shape they were read in, one line of each step, the two
+# cells. Not here: the rewind over the new rows (unit-tested; the rows are those of a kerbal the
+# debug menu makes and of a mod's cost, which have their own lanes).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: no lane of modded-parts
+# has a Space Center batch in a career. 2 no waits. 3 dwells: 1.5 s twice, inside the cells. 4/5 no
+# burns, no coasts. 6 retry "none". 7 exact count 0. 8 tier operator (modded install).
+# 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "AUTHORED 2026-12-28, not flown yet (todo CREW-MODS-SKIP-THE-KERBAL-RULES). At the Space Center of lab-pad-career: the Hire buttons of the mods Ship Manifest and TRP-Hire refuse when a later cost needs the money; else the kerbals get hire rows and the price is on the timeline once."
+instanceProfile = "modded-parts"
+tags = ["CRM-3", "ship-manifest", "trp-hire", "modded-parts", "crew", "money", "ingame-batch", "kerbin", "career"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/lab-pad-career"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "CrewModHire" }, expect = "OK", budget = 240 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[ModCrew\\] Ship Manifest found: crew scope on 8 of 8 method\\(s\\)",
+  "\\[ModCrew\\] TRP-Hire found: crew scope on 1 of 1 method\\(s\\)",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=CrewModHire scene=SPACECENTER",
+  "PASSED: CrewModHireInGameTests\\.ShipManifestHire_KeepsOffReservedMoney ",
+  "PASSED: CrewModHireInGameTests\\.TrpHire_FilesItsKerbalsAndItsPrice ",
+  "\\[KerbalHirePatch\\] blocking hire for name=[^\\r\\n]+ - reserved for later costs cost=",
+  "\\[ModCrew\\] Blocked a hire by TRP-Hire: reserved for later costs",
+  "(?s)TRP-Hire made kerbal [^\\r\\n]*: filed as a free hire.*?TRP-Hire made kerbal [^\\r\\n]*: filed as a free hire",
+  "Live-only loss filed: type=FundsSpending [^\\r\\n]*reason=TRP-Hire: hiring ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "has another shape than the version read",
+  "Filing the crew change of ",
+]
+
+[runtime]
+budgetSeconds = 1800
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
