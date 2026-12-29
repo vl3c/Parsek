@@ -2671,6 +2671,20 @@ by their owner's game. Proof: `RivalPausesTests`; in the game the lane `RACE-60`
 
 ---
 
+## MP-RIVAL-ROVER-GONE-AFTER-A-DRIVE: a rival's rover is gone from the end of a BonVoyage drive until its player's next visit [FOUND 2026-12-29 by reading, not seen in the game; needs main's BonVoyage support joined into `multiplayer`; OPEN]
+
+Main stores a drive of the mod BonVoyage as a recording between two visits, without an ending and without a vessel snapshot
+(`AwayDriveInsert.AddDriveBefore`). In the run of lane PP-131 the drive ended at 1213.5 s and the visit began at 5005.0 s: 3791.5 s in
+which the rover stood there. `StandWindowQuery` finds no ship left behind without an ending or a snapshot that says "landed", and `RivalPauses` looks
+at the pieces of a chain only, not at a flight added later. By reading, the player's own replay drops the ghost at the end of the drive too:
+`TryStartContinuationCoast` wants an ending and an orbit. So this belongs to main first, and a drive that says it ended on the ground would do for rivals.
+
+Not touched by it: every other flight added later. In 324 collected saves the piece before it has an ending (55 in orbit, 5 landed, 1 splashed),
+so the ship is shared as left behind. Test: `StandWindowQueryTests.APieceWithoutAnEnding_FlownOnMuchLater_StandsByItsSnapshotOnly` and, on a
+recorded flight with 3,349,028 s in between, `ARecordedShipFlownOnMuchLater_IsThereInBetween`.
+
+---
+
 ## ~~MP-RIVAL-SEAM-BLANK: a rival's next ghost appears a moment late at a chain seam and after a kerbal leaves a seat~~ [FIXED 2026-12-27, multiplayer R7-12; found building R3W-07, R3W-09]
 
 A rival's ship was gone for a few frames where one recording ends and the next begins: at a cut in the flight, a
