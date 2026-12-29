@@ -500,7 +500,7 @@ namespace Parsek
         // (Timeline row, Recordings table) needs that same resolution, so the message
         // names no control to retry from.
         internal const string MergeAndSealFailedMessage =
-            "Merged, but the Re-Fly slot could not be sealed";
+            "Merged, but the flight could not be sealed";
 
         // internal (not private) so the MergeAndSealReFlyClosesSlot in-game
         // test can drive the exact Merge & Seal post-merge step.
@@ -522,7 +522,7 @@ namespace Parsek
             {
                 ParsekLog.Info("MergeDialog",
                     $"Merge & Seal: sealed re-fly slot after merge rec={recId}");
-                SettledSceneNotices.Post("Re-Fly slot sealed", 3f);
+                SettledSceneNotices.Post("Flight sealed", 3f);
             }
             else
             {

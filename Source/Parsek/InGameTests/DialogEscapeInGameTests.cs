@@ -119,7 +119,7 @@ namespace Parsek.InGameTests
             };
             try
             {
-                UnfinishedFlightSealHandler.ShowConfirmation(rec);
+                UnfinishedFlightSealHandler.ShowConfirmation(rec, ParsekTimeFormat.PrintGameDate);
                 yield return WaitPopup(UnfinishedFlightSealHandler.DialogName);
                 PopupDialog dialog = FindPopup(UnfinishedFlightSealHandler.DialogName);
                 InGameAssert.IsNotNull(dialog, "the Seal confirmation did not open");

@@ -654,11 +654,6 @@ namespace Parsek
             return UnfinishedFlightClassifier.ResolveSlotListIndexForRecording(rp, rec);
         }
 
-        internal static string FormatFutureReplaysSentence(int futureCount)
-            => futureCount.ToString(CultureInfo.InvariantCulture)
-                + (futureCount == 1 ? " recording" : " recordings")
-                + " after this launch will replay as ghosts.";
-
         internal void ShowRewindConfirmation(Recording rec)
         {
             // Resolve the rewind save owner — may be the tree root for branch recordings.
@@ -667,20 +662,15 @@ namespace Parsek
             bool isTreeBranch = owner != rec;
 
             int futureCount = RecordingStore.CountFutureRecordings(owner.StartUT);
-            string futureText = futureCount > 0
-                ? "\n\n" + FormatFutureReplaysSentence(futureCount)
-                : "";
-
-            string launchDate = KSPUtil.PrintDateCompact(owner.StartUT, true);
-            string branchNote = isTreeBranch
-                ? $"\n(from branch \"{rec.VesselName}\")"
-                : "";
-            string message = $"Rewind to \"{owner.VesselName}\" launch at {launchDate}?" +
-                branchNote +
-                futureText +
-                "\n\nThis flight replays as a ghost; its recorded vessel reappears at the end" +
-                " if you do not re-fly it. Watch the ghost to bring it back." +
-                "\n\nAny uncommitted progress will be lost.";
+            string message = RewindLauncher.ComposeRewindQuestion(
+                KSPUtil.PrintDateCompact(Planetarium.GetUniversalTime(), true),
+                owner.VesselName,
+                KSPUtil.PrintDateCompact(owner.StartUT, true),
+                isTreeBranch ? rec.VesselName : null,
+                futureCount);
+            ParsekLog.Verbose("Rewind",
+                $"Rewind question shown: \"{owner.VesselName}\" branch={(isTreeBranch ? "true" : "false")} " +
+                $"futureRecordings={futureCount.ToString(CultureInfo.InvariantCulture)}");
 
             var capturedOwner = owner;
             PopupDialog.SpawnPopupDialog(

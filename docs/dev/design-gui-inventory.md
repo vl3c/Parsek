@@ -3,6 +3,18 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-29, the text corrections of the design review (owner, 2026-12-29, one yes to the
+whole table; todo DESIGN-REVIEW-2026-12-23, items 33 and 36): wording, no new window, dialog, overlay or
+control; one screen message producer leaves (3.14, **108**, was 109). What reads differently:
+- The rewind question says the date it is now, the date you go back to, that you arrive 15 seconds before it,
+  how many flights replay after it, and that what you bought since then stays on the timeline and arrives on
+  its date; the two Warp to time questions that go back end with that last sentence too, and none of them
+  warns that "uncommitted progress will be lost". The Re-Fly question starts with today's date, and names a
+  ship without a name `an unnamed ship`, never a slot number. The two refusals read
+  `Leave the flight first, then rewind` / `... then fast-forward`.
+- The Seal question gives the ending in words and on its date (`Seal "Lander" (landed on Y1, D06, 14:05)?`),
+  never a raw UT; it, the merge dialog and the hovers and messages around them say `flight`, never `slot`.
+
 SURFACE CHANGE 2026-12-28, a kerbal's own eyes in a watch (owner request, todo KERBAL-EYES-OUTSIDE,
 `docs/dev/design-far-watch.md` 7.11): wording only. The mode label and V message of the cabin view also
 name a kerbal on EVA or in an outside seat, `[EVA, Jebediah Kerman]` and `Camera: EVA, Jebediah Kerman`.
@@ -1484,7 +1496,7 @@ most W + one of FF / R + Go to. The first row after now shows its time as the ho
 
 The rewind gate is five preconditions evaluated in this order, and the failing one's string
 becomes both the hover and the disabled-hover echo: `Rewind already in progress`,
-`No rewind save available`, `Stop recording before rewinding`, `Merge or discard your last
+`No rewind save available`, `Leave the flight first, then rewind`, `Merge or discard your last
 flight first`, `Rewind save file missing` (`RewindLauncher.CanRewind`). Precondition 2 also removes
 the button, so only 1, 3, 4 and 5 are reachable as greyed states. The FF gate is a
 six-condition near-mirror (`RewindLauncher.CanFastForward`).
@@ -2454,7 +2466,7 @@ the full rows; the per-subsystem row counts are in the table above.
 | H28 | A player inside a Re-Fly session has no indicator anywhere; same for `SwitchSegmentSession` and `StockActionIntentMarker` | `ReFlySessionMarker.cs:32`, `SwitchSegmentSession.cs:85`, `StockActionIntentMarker.cs:136` |
 | H29 | `MergeState`, supersede rows and the 11-phase journal are named to the player exactly twice, both as refusals | `MergeJournal.cs:66-84`, `SupersedeCommit.cs:176`, `:839` |
 | D8 | Legacy `SupersedeCommit` public surfaces kept alive only by their in-game tests | `SupersedeCommit.cs:123`, `:773`, `:699` |
-| P11 | `Merged, but could not seal - seal it from the Timeline window` names a control that cannot exist in that state; FIXED 2026-10-24: reads `Merged, but the Re-Fly slot could not be sealed` | `MergeDialog.Commit.cs:371`, `:389` vs `UI/TimelineWindowUI.cs:1481`, `:1597` |
+| P11 | `Merged, but could not seal - seal it from the Timeline window` names a control that cannot exist in that state; FIXED 2026-10-24: reads `Merged, but the Re-Fly slot could not be sealed` (since 2026-12-29 `Merged, but the flight could not be sealed`) | `MergeDialog.Commit.cs:371`, `:389` vs `UI/TimelineWindowUI.cs:1481`, `:1597` |
 | P12 | Timeline `R` on a non-launch row rewinds the PARENT launch; the Recordings table suppresses this deliberately | `UI/TimelineWindowUI.cs:1385`, gate `:1555` vs `UI/RecordingsTableUI.cs:3741` |
 
 **3. Missions** (7 HIDDEN, 1 DEAD, 2 promised, 3 no-backend-truth)
@@ -2685,7 +2697,7 @@ One line each for the rest:
 | P4 | Real Spawn Control's row `Warp` has 15 silent refusals behind it: put the refusal reason in the existing disabled-hover echo, or rename the button to the action it performs? DECIDED + FIXED 2026-10-24 (owner: one message after the Warp): renamed `Warp` earlier; the refusals found only at spawn time cannot use the hover (the row leaves the list once the spawn time passes), so one message after the Warp names them |
 | P9 | Rename refusals (mission, group, re-parent) discard the typed name with a Warn: keep the field content and show the reason in the row tooltip, or leave it? DECIDED + FIXED 2026-10-24 (owner: go with the recommendation): the rule in the existing folder hover and a mission header hover; the field still closes; re-parent needs nothing (the picker offers no cycle-making parent) |
 | P10 | The mission `Log` is built from the tree and ignores the mission's include set, so clones render identical logs under different titles: is that the intended contract? DECIDED + FIXED 2026-10-01: no; the Log follows the mission's include set (MISSION-LOG-REWORK) |
-| P11 | `Merged, but could not seal - seal it from the Timeline window` names a control that cannot exist in exactly that state: reword, or make the control exist? DECIDED + FIXED 2026-10-24: reworded to `Merged, but the Re-Fly slot could not be sealed` |
+| P11 | `Merged, but could not seal - seal it from the Timeline window` names a control that cannot exist in exactly that state: reword, or make the control exist? DECIDED + FIXED 2026-10-24: reworded to `Merged, but the Re-Fly slot could not be sealed`; since 2026-12-29 `Merged, but the flight could not be sealed` |
 | P19 | The Candidates empty-state sentence tells the player to do what the near-miss list below shows they already did: reword, or suppress it when near-misses exist? DECIDED + FIXED 2026-10-24: reworded to point at the near-miss list when it has rows |
 | P20 | Four route cells read `Stops[0]` only while `RouteBuilder` builds multi-stop routes: is multi-stop display in scope, or should the labels be scoped to the first stop? CLOSED 2026-10-01: every stop is shown (section 4, P20) |
 | D3 | `GhostCommNetRelay` is dead while `GhostCommNetVesselPatch` cites it as the justification for destroying each ghost's `CommNetVessel`: do ghost relays contribute to CommNet or not? RULED A 2026-09-26: yes; rebuilt as `GhostCommNet` / `GhostCommNetManager` (design 15.6, todo GUI-D3) |

@@ -492,7 +492,7 @@ namespace Parsek.Tests
 
             string reason;
             Assert.False(RewindLauncher.CanRewind(rec, out reason, isRecording: true));
-            Assert.Equal("Stop recording before rewinding", reason);
+            Assert.Equal("Leave the flight first, then rewind", reason);
         }
 
         [Fact]

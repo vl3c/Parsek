@@ -866,12 +866,50 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        // catches: the rewind confirm going back to "1 recording(s)".
-        [InlineData(1, "1 recording after this launch will replay as ghosts.")]
-        [InlineData(12, "12 recordings after this launch will replay as ghosts.")]
-        public void FormatFutureReplaysSentence_UsesARealPlural(int count, string expected)
+        // catches: the rewind confirm going back to "1 recording(s)", or promising later flights
+        // that do not exist.
+        [InlineData(0, "This flight flies again as a ghost.")]
+        [InlineData(1, "This flight and the later ones fly again as ghosts (1 recording after this launch).")]
+        [InlineData(12, "This flight and the later ones fly again as ghosts (12 recordings after this launch).")]
+        public void FormatReplaysSentence_UsesARealPlural(int count, string expected)
         {
-            Assert.Equal(expected, RecordingsTableUI.FormatFutureReplaysSentence(count));
+            Assert.Equal(expected, RewindLauncher.FormatReplaysSentence(count));
+        }
+
+        // catches: the rewind question hiding where and when the player arrives, or warning of a
+        // loss that does not happen ("Any uncommitted progress will be lost."; owner, 2026-12-29).
+        [Fact]
+        public void ComposeRewindQuestion_SaysTheDatesTheArrivalAndWhatStays()
+        {
+            Assert.Equal(
+                "It is Y2, D07, 1:00 now. Go back to the launch of \"Mun 3\" on Y1, D12, 3:04?"
+                + "\n\nYou arrive at the Space Center 15 seconds before it. "
+                + "This flight and the later ones fly again as ghosts (3 recordings after this launch)."
+                + "\n\nWhat you bought since then stays on the timeline and arrives on its date.",
+                RewindLauncher.ComposeRewindQuestion("Y2, D07, 1:00", "Mun 3", "Y1, D12, 3:04", null, 3));
+            Assert.StartsWith(
+                "Go back to the launch of \"Mun 3\" on Y1, D12, 3:04?\n(from branch \"Mun 3 Lander\")\n\nYou arrive",
+                RewindLauncher.ComposeRewindQuestion(null, "Mun 3", "Y1, D12, 3:04", "Mun 3 Lander", 0));
+        }
+
+        // catches: the two Warp to time questions that go back still warning of a loss that does
+        // not happen; the forward one says nothing of purchases.
+        [Fact]
+        public void WarpToTimeQuestions_ThatGoBack_SayWhatStays()
+        {
+            var target = new WarpToTimeController.RewindTarget(
+                WarpToTimeController.RewindTargetKind.Launch, "rec", 100.0, "Mun 3");
+            foreach (bool earliest in new[] { false, true })
+            {
+                string body = WarpToTimeController.BuildConfirmMessage(
+                    new WarpToTimeMath.WarpPlan(WarpToTimeMath.WarpPlanKind.RewindThenForward, false, earliest, null),
+                    200.0, 5000.0, target);
+                Assert.EndsWith("?\n\n" + RewindLauncher.PurchasesStaySentence, body);
+            }
+            string forward = WarpToTimeController.BuildConfirmMessage(
+                new WarpToTimeMath.WarpPlan(WarpToTimeMath.WarpPlanKind.ForwardOnly, false, false, null),
+                6000.0, 5000.0, target);
+            Assert.DoesNotContain("bought", forward);
         }
 
         [Fact]

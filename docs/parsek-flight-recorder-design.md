@@ -2411,6 +2411,8 @@ The player is at UT=6000 and rewinds to Recording B's launch at UT=2000:
 4. Player resumes at UT=2000 with correct state.
 ```
 
+**What the question says (owner, 2026-12-29).** `Confirm: Rewind` opens with the date it is now, then the date the clock goes back to, that the player arrives at the Space Center 15 seconds before it, and how many recordings replay after the launch. Then: "What you bought since then stays on the timeline and arrives on its date." It is true because a purchase is a ledger row at its own time. `Confirm: Warp to Time` ends the same way when it goes back. Nothing is said about lost progress: a rewind takes no committed flight away. While a flight is being recorded the button is greyed: "Leave the flight first, then rewind" (Fast-Forward: "... then fast-forward"). Code: `RewindLauncher.ComposeRewindQuestion`, `WarpToTimeController.BuildConfirmMessage`.
+
 ### 14.3 Spawn at Recording End
 
 At each recording's end UT: if the vessel doesn't exist in the game world, spawn it from the recording's snapshot. If it already exists (from the quicksave), skip. On revert, spawn state is reconciled after vessel stripping (Section 13.11) to ensure re-spawn is not blocked by stale PID references.

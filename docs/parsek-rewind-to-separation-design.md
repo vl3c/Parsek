@@ -1107,10 +1107,10 @@ File: `Source/Parsek/RewindInvoker.cs`.
 
 The numbers are names, not the order. `EvaluateCanInvoke` asks 9, 1, 2, 3, 10, 11, 4, 5, 12, 7, 8, 6, and the first refusal wins.
 
-**Confirmation dialog** (`ShowDialog`, `RewindInvoker.cs:138`). A `PopupDialog.SpawnPopupDialog` with a MultiOptionDialog. Title `Confirm: Re-Fly`, dialog id `ParsekRewindInvoke`. The message asks "Fly this again?", names the date the clock goes back to (just after the separation) and the ship the player takes control of (`ComposeReFlyQuestion`). Then the advisory (`ComposeReFlyAdvisoryBody`) says, in this order:
+**Confirmation dialog** (`ShowDialog`, `RewindInvoker.cs:138`). A `PopupDialog.SpawnPopupDialog` with a MultiOptionDialog. Title `Confirm: Re-Fly`, dialog id `ParsekRewindInvoke`. The message says the date it is now (owner, 2026-12-29), asks "Fly this again?", names the date the clock goes back to (just after the separation) and the ship the player takes control of (`ComposeReFlyQuestion`). Then the advisory (`ComposeReFlyAdvisoryBody`) says, in this order:
 
 - The world goes back to the rewind point. The science, tech tree, funds, reputation, facility upgrades, milestones and contracts are carried forward (`PatchedCareerFacetsSummary`). This flight earned nothing after its separation, so a merge takes nothing back. Contract waypoint progress and deployed science gathered since then go back with the clock. Kerbal experience and resource surveys are not named: the ledger puts the first back at the merge or the discard and the second when the clock reaches it.
-- Which other craft of the same separation are put away and replayed as ghosts, by name.
+- Which other craft of the same separation are put away and replayed as ghosts, by name ("an unnamed ship" for one without a name, never a slot number).
 - That ships used or recovered later show as ghosts until then, and that what they earned stays (section 2.12 Rule 3).
 - That the player's other ships, stations, asteroids, comets and planted flags stay.
 
@@ -1720,13 +1720,15 @@ The same cell appears in two more places. The Missions tab draws it in its `Inte
 `PopupDialog.SpawnPopupDialog` with a `MultiOptionDialog`. Title: `Confirm: Seal Unfinished Flight`. Dialog id and input-lock id: `ParsekUFSealDialog` (`UnfinishedFlightSealHandler.DialogName` / `DialogLockId`). Body, as emitted by `UnfinishedFlightSealHandler` (`UnfinishedFlightSealHandler.cs:160`):
 
 ```
-Seal "<vessel-name>" (<terminal-state> at UT <ut>)?
+Seal "<vessel-name>" (<ending> on <date>)?
 
-This cannot be undone. After sealing, this entry is permanently merged
-to the timeline in its current state.
+This cannot be undone. After sealing, this flight is permanently merged
+to timeline in its current state.
 
-If you might want to re-fly this later, click Cancel.
+If you might want to re-fly this flight later, click Cancel.
 ```
+
+The ending is a plain word (`crashed`, `landed`, `in orbit`, ...) with its date, of the flight's current last recording; the date is left out when the game has no calendar yet. Player texts say `flight`, never `slot`: the two pre-merge lines ("Commit (don't seal) keeps this flight open for another Re-Fly. Merge & Seal closes it for good: you cannot Re-Fly this flight again."; "Auto-seal closes this flight for good: you cannot Re-Fly it again."), `Flight sealed`, `Merged, but the flight could not be sealed` (owner, 2026-12-29).
 
 Buttons: `Seal Permanently` (destructive style, fires the seal handler), `Cancel`.
 
@@ -1746,7 +1748,7 @@ Owner decision: the row of a ship that ended safely shows `Fly` where it showed 
 
 The group draws in the Recordings tab under the name `Unfinished Flights` (`UnfinishedFlightsGroup.GroupName`), and its header tooltip (`UnfinishedFlightsGroup.Tooltip`) reads:
 
-> Crashed or stranded flights to re-fly from their separation. Only flights that earned nothing after it are listed. Fly takes control at the separation; Seal closes the slot for good.
+> Crashed or stranded flights to re-fly from their separation. Only flights that earned nothing after it are listed. Fly takes control at the separation; Seal closes the flight for good.
 
 The middle sentence is section 2.12's (Rule 1): it tells the player why a crashed flight that earned something is missing. The whole text stays inside the single-line Recordings help-strip budget (`TooltipEchoBudgetTests.UnfinishedFlightsGroupTooltip_FitsTheRecordingsStrip`), which is why the older wording ("Vessels and kerbals you may want to re-fly - crashed, abandoned in orbit, stranded on a surface") was shortened rather than extended; an EVA kerbal is never offered anyway (section 1.5).
 

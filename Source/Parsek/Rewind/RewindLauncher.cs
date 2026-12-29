@@ -25,6 +25,44 @@ namespace Parsek
     internal static partial class RewindLauncher
     {
         /// <summary>
+        /// What a rewind does to later purchases, said in the rewind question and in the two Warp
+        /// to time questions that go back (owner, 2026-12-29): the ledger rows stay and each
+        /// applies when the clock reaches its date (docs/parsek-flight-recorder-design.md 14.1).
+        /// </summary>
+        internal const string PurchasesStaySentence =
+            "What you bought since then stays on the timeline and arrives on its date.";
+
+        /// <summary>The opening of the rewind and Re-Fly questions: today's game date, or nothing
+        /// when it cannot be printed. Pure.</summary>
+        internal static string NowSentence(string nowText)
+            => string.IsNullOrEmpty(nowText) ? "" : "It is " + nowText + " now. ";
+
+        /// <summary>
+        /// The rewind question (owner, 2026-12-29): today's date, the launch and its date, the
+        /// branch the button was on (<paramref name="branchName"/>, null on the flight's own row),
+        /// where and when the player arrives, what replays and what becomes of later purchases.
+        /// Pure; the caller prints the dates.
+        /// </summary>
+        internal static string ComposeRewindQuestion(string nowText, string vesselName, string launchDate,
+            string branchName, int futureCount)
+        {
+            return NowSentence(nowText) + "Go back to the launch of \"" + vesselName + "\" on " + launchDate + "?"
+                + (branchName != null ? "\n(from branch \"" + branchName + "\")" : "")
+                + "\n\nYou arrive at the Space Center "
+                + RecordingStore.RewindToLaunchLeadTimeSeconds.ToString("0", CultureInfo.InvariantCulture)
+                + " seconds before it. " + FormatReplaysSentence(futureCount)
+                + "\n\n" + PurchasesStaySentence;
+        }
+
+        /// <summary>Which flights replay after a rewind, with the number of later recordings. Pure.</summary>
+        internal static string FormatReplaysSentence(int futureCount)
+            => futureCount <= 0
+                ? "This flight flies again as a ghost."
+                : "This flight and the later ones fly again as ghosts ("
+                    + futureCount.ToString(CultureInfo.InvariantCulture)
+                    + (futureCount == 1 ? " recording" : " recordings") + " after this launch).";
+
+        /// <summary>
         /// Save-scoped reset (<see cref="RecordingStore.ResetSaveScopedStateForLoad"/>): drops the
         /// one-shot cleanup sets, as the store did before they moved here.
         /// </summary>
@@ -429,7 +467,7 @@ namespace Parsek
 
             if (isRecording)
             {
-                reason = "Stop recording before rewinding";
+                reason = "Leave the flight first, then rewind";
                 // Per-frame logging removed (was 3.7% of all log output); reason returned to caller
                 return false;
             }
@@ -529,7 +567,7 @@ namespace Parsek
 
             if (isRecording)
             {
-                reason = "Stop recording before fast-forwarding";
+                reason = "Leave the flight first, then fast-forward";
                 // Per-frame logging removed (was 20% of all log output); reason returned to caller
                 return false;
             }
