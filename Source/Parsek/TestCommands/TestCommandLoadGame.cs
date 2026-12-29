@@ -516,11 +516,12 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// Decide the two-phase LoadGame completion (F2). The addon polls this only at
-        /// SETTLED scenes (the pump gates off during LOADING / scene transition / settle),
-        /// and the scene-transition flag is raised synchronously when the load is initiated,
-        /// so the FIRST settled observation is already the destination scene. That makes a
-        /// MAINMENU observation a reliable "the load bounced back to the menu" signal with
-        /// no grace period needed.
+        /// SETTLED scenes (the pump gates off during LOADING / scene transition / settle).
+        /// Stock requests the scene synchronously when the load is initiated, so the first
+        /// settled observation is the destination scene. A mod may hold the request back and
+        /// keep the old scene open meanwhile (Seamless), so nothing is read off the scene
+        /// before <paramref name="sceneChangeSeen"/>. After it a MAINMENU observation is a
+        /// reliable "the load bounced back to the menu" signal with no grace period needed.
         ///
         /// Order: a settled EXPECTED scene with a game loaded is the success; a settle-back to
         /// MAINMENU is the fast failure (checked before the budget so it does not have to wait
@@ -559,8 +560,12 @@ namespace Parsek.TestCommands
             double elapsedSeconds, TestCommandScene currentScene, bool currentGameNonNull,
             double budgetSeconds, TestCommandScene expectedScene = TestCommandScene.Flight,
             bool flightReadyObserved = true, bool activeVesselUnpacked = true,
-            double flightReadyWaitSeconds = 0.0)
+            double flightReadyWaitSeconds = 0.0, bool sceneChangeSeen = true)
         {
+            if (!sceneChangeSeen)
+                return elapsedSeconds >= budgetSeconds
+                    ? LoadCompletionDecision.LoadTimeout
+                    : LoadCompletionDecision.StillWaiting;
             if (currentScene == expectedScene && currentGameNonNull)
             {
                 if (expectedScene != TestCommandScene.Flight)
