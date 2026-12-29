@@ -1,0 +1,133 @@
+schema = 1
+id = "FFL-159-start-station-moved-behind-the-ship-route"
+tier = "operator"
+# =====================================================================================
+# THE STATION A SUPPLY SHIP LEFT FOR DUNA IS MOVED BEHIND IT: THE SHIP FLIES ON AS IT LEFT AND DOCKS IN TIME.
+# AUTHORED 2026-12-29, NEVER FLOWN (todo ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION).
+#
+# RULES (docs/dev/route-and-loop-rules.md): when a station is moved, the ship under way flies on along its path and the next launches
+# go by where the station is now. The station the ship is still to dock with at another planet it follows.
+#
+# THE FLIGHT IS MADE UP: the one of FFL-34, `kerbin-station-duna-station` of `ForgedFlights`, written into `pad-runway-pair` by the
+# preset `forged-kerbin-station-duna-station`, with both stations, pids 2710512000 (K, Kerbin) and 2710513000 (D, Duna).
+#
+# THE DRIVE: make and start the route on the pad, jump to 1.5 hours after the ship undocked from K, move K 60 degrees on along its
+# orbit, watch 25 s; then from the Space Center warp to the dock and see it from beside the station round Duna.
+#
+# THE NUMBERS are those of FFL-34 and come from flying these steps with no game (`RouteTimelineLaneTests`): undock 24754430.56,
+# dock 30341913.99.
+#
+# WHAT IT PROVES: 1. the ship is kept on the way it left by (`flies on as it left`), which before drew it some 400 km from where it
+# was. 2. it still docks with the real station at the same instant. 3. one delivery of 10 LiquidFuel, once.
+# A RED MEANS: at `flies on as it left`, the move was read into the ship under way; at `dock reached` or `FIRED`, keeping it moved
+# the end of its run.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: the flight of FFL-34, whose own lane needs its station where it is for its second run.
+#   2 explicit-UT waits only.                  3 dwells: 15 s and 25 s at 1x round the move, 20 s at the dock.
+#   4 one jump, 5.6 million game s at 100000x. 5 no burn, no coast.
+#   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
+#   8 tier operator; expected wall about 350 s. 9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "A made-up flight (preset forged-kerbin-station-duna-station) from a station round Kerbin to one round Duna, run as a supply route: the station it left is moved 60 degrees on while the ship is on its way, the ship flies on as it left and docks with the real station round Duna in time, 10 LiquidFuel (todo ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-159", "forged-flight", "logistics", "route", "re-aim", "station", "station-moved", "docking", "kerbin", "duna"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-station-duna-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "6a17b8731fb3384f0914f50f468de491", name = "FFL159 Duna Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL159 Duna Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl159-active" }, expect = "OK" },
+  # 1.5 hours after the undock, 24754430.56. On the pad: a jump beside a station would move it on its orbit.
+  { cmd = "TimeJump", args = { ut = "24760000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "24760015", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl159-under-way" }, expect = "OK" },
+  { cmd = "SetVesselOrbit", args = { pid = "2710512000", op = "phase", dDeg = "60" }, label = "ph", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "24760040", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl159-moved" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # Its dock, 30341913.99, seen from the station round Duna.
+  { cmd = "WarpToUT", args = { ut = "30330000", maxRate = "100000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "30341500", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710513000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl159-at-duna" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "30341900", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "30341920", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl159-docked1" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:650", tolerance = "0.01" }, label = "r1a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo"]
+D11 = ["reaim-lambert"]
+D14 = ["kerbin", "duna", "sandbox", "scene-flight", "scene-ksc", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight; this lane records nothing.
+count = { min = 7, max = 7 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=6a17b8731fb3384f0914f50f468de491 route=[^ \\r\\n]+ name='FFL159 Duna Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL159 Duna Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "station launch Kerbin->Duna TIMED to the station: station launch: station=2710512000 late=[^\\r\\n]* turns about the pole ",
+  "docks with station=2710513000 at Duna: the arrival is timed to it",
+  "landing turn ELIGIBLE \\(Kerbin->Duna\\)[^\\r\\n]* station=2710513000 ",
+  "station approach plan: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=10692744\\.93 ",
+  "(?s)MISSIONMARK label=ffl159-at-duna (?:(?!MISSIONMARK label=ffl159-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=3034191[3-5]\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl159-at-duna (?:(?!MISSIONMARK label=ffl159-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station D pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
+  "(?s)MISSIONMARK label=ffl159-at-duna (?:(?!MISSIONMARK label=ffl159-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=10692744\\.93 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl159-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL159 Duna Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  # The station it left goes on by 60 degrees, and the ship under way does not go with it.
+  "(?s)MISSIONMARK label=ffl159-under-way (?:(?!MISSIONMARK label=ffl159-moved ).)*?MissionLoopUnit: mission='[^']*' the station it left was moved while its ship is on its way: the ship launched at 2475[0-9]{4}\\.[0-9] flies on as it left, until 303419[0-9]{2}\\.[0-9]",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "station launch Kerbin->Duna station=[0-9]+ keeps today's look",
+  "landing turn not eligible reason=",
+  "landing place: [^\\r\\n]* way=edge-wait ",
+  "departure turn declined: member=",
+  "reaim window fell back faithful",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "cycle=cycle-1 FIRED",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
