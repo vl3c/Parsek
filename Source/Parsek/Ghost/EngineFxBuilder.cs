@@ -208,18 +208,35 @@ namespace Parsek
         /// Empty set means the module names none (see <see cref="PlaysNoEffectsGroup"/> for the
         /// plain stock module, which plays none).
         /// </summary>
-        internal static HashSet<string> GetModuleEffectGroupNames(ModuleEngines engine)
+        internal static HashSet<string> GetModuleEffectGroupNames(GhostEngineEffectNames names)
         {
             var result = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
-            var engineFX = engine as ModuleEnginesFX;
-            if (engineFX == null)
-                return result;
-
-            if (!string.IsNullOrEmpty(engineFX.runningEffectName)) result.Add(engineFX.runningEffectName);
-            if (!string.IsNullOrEmpty(engineFX.powerEffectName)) result.Add(engineFX.powerEffectName);
-            if (!string.IsNullOrEmpty(engineFX.spoolEffectName)) result.Add(engineFX.spoolEffectName);
-            if (!string.IsNullOrEmpty(engineFX.directThrottleEffectName)) result.Add(engineFX.directThrottleEffectName);
+            if (!string.IsNullOrEmpty(names.running)) result.Add(names.running);
+            if (!string.IsNullOrEmpty(names.power)) result.Add(names.power);
+            if (!string.IsNullOrEmpty(names.spool)) result.Add(names.spool);
+            if (!string.IsNullOrEmpty(names.directThrottle)) result.Add(names.directThrottle);
             return result;
+        }
+
+        /// <summary>
+        /// The effect group names of an engine module: the prefab's, with those the part's chosen
+        /// B9PartSwitch subtypes load over them (B9 leaves the prefab untouched and loads a subtype's
+        /// DATA into the live module). <paramref name="ordinal"/> is the module's place among the
+        /// config's modules of its name.
+        /// </summary>
+        private static GhostEngineEffectNames ReadEffectNames(
+            ModuleEngines engine, ConfigNode partConfig, int ordinal, List<B9ModuleSelection> b9Selections)
+        {
+            var names = new GhostEngineEffectNames();
+            var engineFX = engine as ModuleEnginesFX;
+            if (engineFX == null) return names;
+            names.running = engineFX.runningEffectName;
+            names.power = engineFX.powerEffectName;
+            names.spool = engineFX.spoolEffectName;
+            names.directThrottle = engineFX.directThrottleEffectName;
+            return b9Selections == null || b9Selections.Count == 0 ? names
+                : names.WithSubtypeRules(b9Selections,
+                    GhostVisualBuilder.FindModuleNode(partConfig, engine.moduleName, ordinal));
         }
 
         /// <summary>
@@ -610,7 +627,8 @@ namespace Parsek
         }
 
         private static GhostEngineFxRule NewEffectsRule(
-            GhostEngineFxRuleKind kind, ModuleEngines engine, string groupName, GhostEngineFxCurves curves)
+            GhostEngineFxRuleKind kind, EngineGhostInfo info, ModuleEngines engine, string groupName,
+            GhostEngineFxCurves curves)
         {
             var engineFX = engine as ModuleEnginesFX;
             return new GhostEngineFxRule
@@ -618,8 +636,8 @@ namespace Parsek
                 kind = kind,
                 curves = curves,
                 channel = engineFX != null
-                    ? GhostEngineFxPower.ResolveChannel(groupName, engineFX.powerEffectName,
-                        engineFX.runningEffectName, engineFX.spoolEffectName)
+                    ? GhostEngineFxPower.ResolveChannel(groupName, info.effectNames.power,
+                        info.effectNames.running, info.effectNames.spool)
                     : GhostEngineFxChannel.Throttle,
                 spoolIdle = engineFX != null && engineFX.useEngineResponseTime ? engineFX.engineSpoolIdle : 0f
             };
@@ -636,7 +654,7 @@ namespace Parsek
             if (curves == null) return false;
             KSPParticleEmitter emitter = fxInstance.GetComponentInChildren<KSPParticleEmitter>(true);
             if (emitter == null) return false;
-            GhostEngineFxRule rule = NewEffectsRule(GhostEngineFxRuleKind.ModelEmitter, engine, groupName, curves);
+            GhostEngineFxRule rule = NewEffectsRule(GhostEngineFxRuleKind.ModelEmitter, info, engine, groupName, curves);
             rule.emitter = emitter;
             rule.minEmission = emitter.minEmission;
             rule.maxEmission = emitter.maxEmission;
@@ -659,7 +677,7 @@ namespace Parsek
             GhostSmokeScreenEmitter emitter = GhostSmokeScreenEmitter.Attach(
                 fxInstance, curves.smokeScreen, partScale, settings);
             if (emitter == null) return false;
-            GhostEngineFxRule rule = NewEffectsRule(GhostEngineFxRuleKind.SmokeScreen, engine, groupName, curves);
+            GhostEngineFxRule rule = NewEffectsRule(GhostEngineFxRuleKind.SmokeScreen, info, engine, groupName, curves);
             rule.emitter = emitter.emitter;
             rule.smokeScreen = emitter;
             info.fxRules.Add(rule);
@@ -687,7 +705,7 @@ namespace Parsek
             if (ps == null) return false;
             var emission = ps.emission;
             ParticleSystem.MinMaxCurve life = ps.main.startLifetime;
-            GhostEngineFxRule rule = NewEffectsRule(GhostEngineFxRuleKind.PrefabParticle, engine, groupName, curves);
+            GhostEngineFxRule rule = NewEffectsRule(GhostEngineFxRuleKind.PrefabParticle, info, engine, groupName, curves);
             rule.system = ps;
             rule.hasBursts = emission.burstCount > 0;
             if (rule.hasBursts)
@@ -1392,7 +1410,7 @@ namespace Parsek
             Transform modelRoot, Transform ghostModelNode,
             Dictionary<Transform, Transform> cloneMap,
             Dictionary<string, bool> selectedVariantGameObjects, GhostPartScaleResult partSize,
-            HashSet<int> waterfallPlumeModules = null)
+            HashSet<int> waterfallPlumeModules = null, List<B9ModuleSelection> b9Selections = null)
         {
             // Find all ModuleEngines on the part
             int midx = 0;
@@ -1449,6 +1467,9 @@ namespace Parsek
                     continue;
                 }
 
+                info.effectNames = ReadEffectNames(engine, partConfig,
+                    engineModules.FindAll(m => m.moduleIndex < moduleIndex && m.engine.moduleName == engine.moduleName).Count,
+                    b9Selections);
                 ConfigNode effectsNode = PristinePartFxResolver.ReadEffectsNode(partConfig);
 
                 // Scan EFFECTS for particle FX entries (MODEL_MULTI_PARTICLE, MODEL_PARTICLE, PREFAB_PARTICLE)
@@ -1476,7 +1497,7 @@ namespace Parsek
 
                     // Per-module EFFECTS group filtering: only scan groups referenced by
                     // this engine module's effect name fields (multi-mode support).
-                    HashSet<string> moduleGroups = GetModuleEffectGroupNames(engine);
+                    HashSet<string> moduleGroups = GetModuleEffectGroupNames(info.effectNames);
                     ConfigNode[] effectGroups;
                     string[] effectGroupNames;
 

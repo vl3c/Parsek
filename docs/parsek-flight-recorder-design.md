@@ -1273,6 +1273,7 @@ The decision is `FlightRecorder.DecideOnVesselSwitch` (`TransitionToBackground` 
 4. A drive you have not visited yet is not on the timeline. After a rewind to before it, the real ship comes back at the end of its last flight, with its order, and drives again.
 5. The drive has no buttons of its own (no Fly, no Stash) and decides nothing about the crew; the visit after it does.
 6. A Parsek time jump does not stop a drive: the ship has driven on when the jump ends.
+7. The replay is there the whole time between two visits with a drive: it stands where the ship was left until the drive begins, and where it arrived until the next visit begins.
 
 ### 5.5 Scene Changes
 
@@ -1957,7 +1958,7 @@ function IsIntermediateChainLink(chains, recording):
 
 *Cosmetic:* toggling lights, animations without physical effect. A mod part whose lights are an animation clip is recorded as a deploy so that the replay shows it, and counts as lights here and in the no-op check of Section 5.4 (`LightOnlyClips`, a list of parts whose clip was read to move nothing).
 
-*Observation:* switching focus to the vessel, switching focus away, camera movement, map view, recording the vessel's background trajectory, SAS mode changes, minor orbital perturbation from physics settling.
+*Observation:* switching focus to the vessel, switching focus away, camera movement, map view, recording the vessel's background trajectory, SAS mode changes, minor orbital perturbation from physics settling, a trailer hitch of Feline Utility Rovers that swings (`HitchBend`).
 
 **The dividing line:** Would removing this event from the timeline leave the vessel in a different physical state than if it had been left alone? If yes, the event triggers ghosting. If no, it does not.
 

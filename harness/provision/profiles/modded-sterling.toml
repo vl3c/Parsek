@@ -5,8 +5,10 @@ instanceDir = "automation/modded-sterling"  # created by CLONE
 
 # modded-sterling = modded-compat PLUS Sterling Systems, Modular Launch Pads, Fuel Tanks Plus, Munar
 # Industries, Rational Resources Parts and Knes with what they need, all PINNED in pins.toml (todo
-# STERLING-AND-SMALL-PACKS, Vlad's pick of 2026-12-28), and Heat Control, KARE, NRAP, Kerbonov and
-# Lithobrake Exploration Technologies with the two plugins they need (todo HEAT-CONTROL-AND-FOUR-PACKS).
+# STERLING-AND-SMALL-PACKS, Vlad's pick of 2026-12-28), four packs of JadeOfMaar: Mk2 Lobes,
+# Moldavite Machines, Tea Kettle RCS and Impulse Party (todo JADEOFMAAR-PACKS, his pick the same day),
+# and Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies with the two plugins
+# they need (todo HEAT-CONTROL-AND-FOUR-PACKS, his requests of the same day).
 #
 # EVERY other key is modded-compat's, byte for byte in meaning: the same devSourcedMods in the same
 # order, the same stack components, the same pinned optional mods ahead of the new entries, the same
@@ -167,6 +169,30 @@ name = "Knes"
 required = true
 pin = "knes"
 reason = "Vlad 2026-12-28 (the small ones): Knes 1.9.9, which needs Waterfall; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "Mk2Lobes"
+required = true
+pin = "mk2lobes"
+reason = "Vlad 2026-12-28 (all four JadeOfMaar packs): Mk2 Lobes 0.9.6; lanes PP-109 to PP-111."
+
+[[optionalMods]]
+name = "MoldaviteMachines"
+required = true
+pin = "moldavitemachines"
+reason = "Vlad 2026-12-28 (all four JadeOfMaar packs): Moldavite Machines 1.5.1; lanes PP-109 to PP-111."
+
+[[optionalMods]]
+name = "TeaKettleRCS"
+required = true
+pin = "teakettlercs"
+reason = "Vlad 2026-12-28 (all four JadeOfMaar packs): Tea Kettle RCS 1.4; lanes PP-109 to PP-111."
+
+[[optionalMods]]
+name = "ImpulseParty"
+required = true
+pin = "impulseparty"
+reason = "Vlad 2026-12-28 (all four JadeOfMaar packs): Impulse Party 0.6.1; lanes PP-109 to PP-111."
 
 [[optionalMods]]
 name = "B9AnimationModules"

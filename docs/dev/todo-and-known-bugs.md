@@ -21,6 +21,22 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT: a replayed ship that landed vanishes until the flight that takes it on~~ [FOUND 2026-12-29 by reading, multiplayer thread; ghosts and watch, medium; FIXED 2026-12-29, unit tests, lane FW-43 green (`2026-12-29_0535`)]
+
+- What the player sees: a ship lands and is left there, and a later flight takes it on, by a Fly from the Tracking Station, a switch or a docking of another ship. After a rewind the first flight replays, and at its end the ship was gone until the later flight began. A watched one went after 45 s.
+- Rule: a mission is one continuous replay (owner ruling 2026-11-29), and between two flights a ship is where it was left. In orbit it coasted there already (todo WATCH-END-CONTINUATION-COAST), and so did a landed one between two pieces of one chain (todo SHIP-GONE-IN-A-CHAIN-PAUSE).
+- Cause: no real ship comes at the end, because the end spawn belongs to the later flight. `ParsekPlaybackPolicy.TryStartContinuationCoast` keeps the ghost for that time, but it asked for an end orbit and gave up on a landed ship, and `SeamCarry` carries only the pieces of one chain. Shown without a flight on `rover-relay-recorded`: a rover's recording ends at UT 53.8, and the other rover docks with it at 218.
+- Fix: a ship that ended landed or splashed gets the same hold without an orbit (`ContinuationCoast.Stands`): `GhostPlaybackEngine.DrawStandingGhost` draws it at its recorded end each frame, with the warp and distance rules of a ghost inside its recording, and the later recording takes the ghost's place and the watch as it does from a coast.
+- Long waits: a parked ship inside its recording stays drawn at every warp, and one that stands past its end now does too, in a chain pause as well (`GhostPlaybackEngine.StandsPastItsEnd`); above 50x it was hidden. A recording that ends on the ground and leaves its end spawn to a later one runs its end during such a warp (`IsGroundEndDue`); before, the ship was gone from its end until the warp dropped. The flight map marks it at its end when its model is too far away to be drawn. A stand is one placement a frame, nothing at all once the model is unloaded by distance, and only for flights that ended in this scene.
+- Drawn once: after a rewind a ship held for a later flight has a stand-in ghost until that flight, and it gave way to the ship's own replay only inside the recording. Past its end both were drawn, in orbit since the coast exists (lane CI-14 required the stand-in there), and at two places when the ship had flown in between. The stand-in now also yields to a ghost kept past its end (`ParsekPlaybackPolicy.DrawsShipPastItsEnd`). CI-14 changed with it and is green (`2026-12-29_0550`).
+- Tests: `LandedShipBetweenFlightsTests` (linked and in a tree of its own, landed and splashed, watched and not, the recorded rovers), `PlaybackHostHeldVesselTests`. Lane FW-43.
+- Not changed, as for a pause in a chain: a ghost whose model was unloaded by distance when it ended does not come back during the pause, a flight scene entered in the middle of the pause shows nothing (a rewind INTO the pause does show the ship, lane RW-30), an unwatched ship can blink while the next recording's ghost is built, as in orbit, and the Tracking Station and the Space Center do not draw it (todo STANDING-SHIP-NOT-IN-THE-TRACKING-STATION).
+
+## STANDING-SHIP-NOT-IN-THE-TRACKING-STATION: between two flights a replayed ship that landed is missing there and at the Space Center [FOUND 2026-12-29 by reading, review of LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT; map, low; OPEN]
+
+- After a rewind to before a later flight, a ship in orbit keeps its icon in the Tracking Station until that flight takes over (`GhostMapPresence.TryDecideSuccessorTookOverPastEnd`). A landed one has no orbit for a ghost vessel, and its plain marker ends with the recording (`ParsekTrackingStation.ClassifyAtmosphericMarkerSkip`, `OutsideTimeRange`). The Space Center draws nothing past an end either. In flight the ship is drawn and marked.
+- A fix samples the marker at the recording's end while the same takeover lookup says the ship waits there. It is asked for every ended recording, so it needs a cache per store version.
+
 ## ~~LINE-BLINK-ON-A-LEG-SHORTER-THAN-A-FRAME: a test flight reports a blinking map line where one frame was longer than the stretch that draws no orbit line~~ [FOUND 2026-12-29 in a flight of the owner's career on the Steam copy; test tooling only; FIXED 2026-12-29, unit tests]
 
 - Seen once in an 85 minute lane, at a warp falling from 1000x, with the map closed. The ship was on a flown stretch of 26 s, which the trajectory line draws and the orbit line leaves out; the next frame came 40 s later, on the orbit behind it. Off and on again within two frames reads as a blink, but no line was on the screen at all.
@@ -52,6 +68,26 @@ An entry that is only partly done stays here with what is left, and its full tex
 - To check, because each loads a save or a scene: Rewind to launch, Re-Fly start and discard, Mission Rewatch in and out (its entry curtain and Seamless's card at once), the far watch, and the switch dialogs of the map. What Parsek has set up before a load now stands for seconds in the old scene.
 - Faults found by reading both sources: REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS (PR 4040). This entry is the flights.
 - Nothing wrong has been seen: the only flights with it on ended at their first load, by a fault of the test command (LOADGAME-READS-THE-MENU-IT-LEAVES).
+
+---
+
+## ~~REWATCH-HELD-SCENE-LOAD: a Mission Rewatch does not start when another mod holds its scene load back~~ [FILED 2026-12-29 from reading Seamless 1.4; rewatch, mod compatibility, high; FIXED 2026-12-29, MRW-33 and MRW-34 fly again after the order fix below]
+
+- What the player saw: the Space Center stood still after Rewatch, and about five minutes later the save was put back. Any mod that refuses the first `HighLogic.LoadScene` and repeats it later does this; Parsek refused the repeat as a foreign load.
+- Fixed: the flight start waits for the repeat, survives a save made meanwhile, and gives up only after the 300 s it already had. The return asks for its load again until it goes through. `design-mission-rewatch.md` 6.1 and 11.23.
+- The order fix: Parsek's `HighLogic.LoadScene` check was meant to run after every other mod's, but its priority sat on the patch class, where Harmony 2.2.1 ignores it. With Seamless on (MRW-11 on the Steam copy, `2026-12-29_0523`) it ran first and spent its one-time permission on the call Seamless then held. The same fault told a Fly click that its load had started when another mod had held it. The priority is on the methods now, in all three places that had it; tests `LoadSceneGate_RunsAfterAnotherModsRefusal`, `NoPatchClass_CarriesItsPriorityOnTheClass`.
+- Found on the way and fixed with it: while a rewatch returned, any scene load was let through, not only the return's own, and a save made before the return's load had run would have written the rewound game over the career.
+
+---
+
+## SEAMLESS-HELD-SCENE-LOADS: four more things go wrong with the mod Seamless [FILED 2026-12-29 from reading Seamless 1.4 (github.com/S4mpsa/ksp-seamless); mod compatibility, medium; owner go 2026-12-29, in work after REWATCH-HELD-SCENE-LOAD]
+
+Seamless holds nearly every scene load for seconds and repeats it, so whatever Parsek ties to the frame of the click misses. Read in both sources, nothing flown.
+
+1. Leaving a flight without saving keeps the flight: `NoSaveSceneExit` matches the frame of the click only.
+2. The Merge / Discard question after a Re-Fly stands behind the mod's transition for up to 120 s.
+3. Seamless switches to a far ship in place, without a scene load; the recorder may go on with the old ship (inferred).
+4. A Fly click loses its link to the ship's recording when the load comes late.
 
 ---
 
@@ -101,14 +137,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Small gaps, accepted: rotors that idle at zero power stand still on a replay (the recorder takes an engine without thrust for a stopped one; in the game they turn 3 times a second); the hover engines do not tilt while steering, as no engine gimbal follows the steering of a replay.
 - First flights (`2026-12-28_2258`, `2026-12-28_2301`): both lanes pass and every lamp glows as the real one. Four lit parts with two lamps differ in the picture because the sweep itself darkened the real one's windows: its repair of the stock colour leak took the cabin's own glow for a leak of the headlights. The repair now asks which lamp a surface belongs to (`docs/dev/design-part-ghost-parity.md`).
 - Known picture differences, no fault of the replay: the round housing of `Lynx.HoverengineRear` stands half a turn round (the mod turns it when the part starts, 2750 px on its blade seams), and wheels and the skid hang lower in free fall. Neither goes into `harness/partparity/accepted.toml`, which takes only cases of an install with a baseline.
-- PP-125 again with that repair (`2026-12-28_2355`): 29 of 33 states alike, the four lit parts among them; left are the known differences above. The hitch is FELINE-ROVER-HITCH.
+- PP-125 again with that repair (`2026-12-28_2355`): 29 of 33 states alike, the four lit parts among them; left are the known differences above. The hitch is FELINE-ROVER-HITCH, below.
 
 ---
 
-## FELINE-ROVER-HITCH: a trailer hitch of Feline Utility Rovers does not bend on a replay [FOUND 2026-12-28 by reading the mod's source; ghosts and recorder, medium; OPEN, a second PR]
+## ~~FELINE-ROVER-HITCH: a trailer hitch of Feline Utility Rovers does not bend on a replay~~ [FOUND 2026-12-28 by reading the mod's source; ghosts and recorder, medium; DONE 2026-12-29, lane PP-125 green]
 
-- `ModuleKerbetrotterHitch` (the active hitch and the bellowed joint) turns its two joints with the trailer; the ship is one vessel, so the trailer's parts stand rigid behind the rover on a replay and the bellows stay straight. The bend is saved as `rotation1` and `rotation2`.
-- Build it on the moving-part code of the Infernal Robotics packs (PR 3977), which carries attached parts along with a joint. The README says until then that a trailer hitch stays stiff.
+- `ModuleKerbetrotterHitch` (the active hitch and the bellowed joint) lets a trailer swing behind the rover; the ship is one vessel, so on a replay the trailer stood rigid behind it and the bellows stayed straight.
+- Fix: the bend is recorded on three servo channels of the hitch part, on the code of docked parts that turn (DOCKING-PORT-TURNS), and the ghost swings the part with everything below it, a second trailer included. How, how often and what counts as an action: `docs/dev/mod-compatibility-notes.md`, "Feline Utility Rovers".
+- The first flight with the new cell `AHitchBendsWithItsTrailer` (PP-125 `2026-12-29_0512`) was red: the swing itself matched the real ship within 0.3 degrees, but a hitch that stood bent in the saved ship was drawn with its two halves in line, 20 degrees off. Stock saves a persistent rotation or vector of a part module as "(x, y, z, w)", with brackets (`BaseField.GetStringValue`, decompiled), and `GhostVisualBuilder.TryParseQuaternion` / `TryParseVector3` read only the form without. Both now read both. That also mends the lamp colour a player chose for an Aviation Lights lamp (`ReadNavVector`), which fell back to the part's own colour. The cell now also runs the bend backwards from the ship saved while bent.
+- Not checked: RealChute's own reader of `originalSize` (`RealChuteGhostSpecReader.TryParseVector3`) reads the form without brackets only; look at how that mod writes it before changing it.
+- Flown green on PP-125 `2026-12-29_0632`, all seven cells: one hitch hung either way round and two trailers in a row, forwards and backwards.
 
 ---
 
@@ -130,11 +169,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## TURNED-PORT-VISITS: a looped ship or supply ship docks where the port was, not where it has been turned to since [FOUND 2026-12-28 by reading the code, not seen; loops and routes, visual, low; OPEN]
+## ~~TURNED-PORT-VISITS: a looped ship or supply ship docks where the port was, not where it has been turned to since~~ [FOUND 2026-12-28 by reading the code; loops and routes, visual, low; DONE 2026-12-29, lane LSD-28 green (`2026-12-29_0417`), LSD-24 green again (`2026-12-29_0511`)]
 
-- Near a station the visitor is drawn relative to the station as one body (`route-and-loop-rules.md`, "Near a station the ghost is drawn relative to it"), and a station counts as moved by its orbit alone. So when the player turns the part of the station that carries the port after the recorded flight, by KSP's port rotation, Dock Rotate or any servo, the visitor still comes to the port's old place and hangs there beside it.
-- The design. A supply route always docks with the real station, "on its port up to the undock", so its ship belongs on the port as it stands now. A loop docks with the real station while that is where the recording left it, else with a ghost of it; a station with a turned port has not left its orbit, so the loop meets the real one, and its ship belongs on the port too. Deliveries, timing and holds are right in both.
-- Direction: draw the docked time, and the last metres before and after it, relative to the port's part instead of the station's root. The rule is written; nothing for the owner to decide, but a route or loop change goes on the simulator first.
+- The visitor was drawn relative to the station as one body, and a station counts as moved by its orbit alone. So after the player turned the part of the station that carries the port (KSP's port rotation, Dock Rotate, any servo), the visitor came to the port's old place and hung there beside it.
+- The design: a route always docks with the real station, "on its port up to the undock", and a loop meets the real one while it has not left its orbit. So both belong on the port as it stands now (`route-and-loop-rules.md`, "A port that was turned since").
+- Fix: near the port the station's pose is moved with the port before the recorded offset goes on it (`StationDockPort`, `StationPortTurn`; contract in the ghost trajectory rendering design, "A port turned since the recording"). No timing, hold or delivery changes.
+- Tests: `StationDockPortTests` (the port is found at the dock and the undock on four recorded flights; a half turn), `SplitRuleV4JudgmentTests.TurnedPort` (a ship cut in two beside the station) and lane LSD-28, LSD-24's drive with the port put on the hub's side by the new `[[fixture.partPose]]`, flown dry by `DockedHoldTests`.
+
+---
+
+## LOOP-SHIP-STEPS-1-M-AT-A-SHORT-COAST: a looped ship steps 1.3 m where a coast of 0.7 s goes over to its samples [FOUND 2026-12-29 in the log of lane LSD-28; ghosts and loops, visual, very low; OPEN]
+
+- Seen on `minmus-station-recorded`, 92 m from the station and two seconds after the docking ship first appears: `stretch Lead->HandOver ... seamJump=1.32m distance=92.40m`. The same number stands in LSD-24's run of 2026-12-25, so it has nothing to do with a turned port. At the station both runs show 0.00 m.
+- Where: the ship's recording begins with one sample, a coast from 279489.49 to 279490.17, then samples. Computed without the game, the ship steps 1.316 m at the end of that coast, and 16 m, about as far from the station as before, where the first sample's section ends (279489.17). No log measures the second; it is not known whether the game draws it.
+- Same family as REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT, whose fix (`OrbitPointJoin`) did not remove it here. Why is open; a first sample written late would explain both numbers (the ship flies 130 m/s).
 
 ---
 
@@ -308,11 +356,35 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## GHOST-B9-COLOUR-BY-NAME: a part colour that B9PartSwitch takes by name shows as the default on replays [FOUND 2026-12-28 by reading Moldavite Machines, not seen in the game; mod parts, visual, small; OPEN]
+## ~~GHOST-B9-COLOUR-BY-NAME: a part colour that B9PartSwitch takes by name shows as the default on replays~~ [FOUND 2026-12-28 by reading Moldavite Machines, not seen in the game; mod parts, visual, small; FIXED 2026-12-28, unit tests; picture check green 2026-12-29, PP-109]
 
-- A B9PartSwitch choice can colour a material (`MATERIAL` with a `COLOR`). PR 3945 teaches the ghost colours written as hex digits or numbers; a colour's name is still left out, and the sweeps flag the part `skin-not-modelled:b9`.
+- A B9PartSwitch choice can colour a material (`MATERIAL` with a `COLOR`). PR 3945 taught the ghost colours written as hex digits or numbers; a colour's name was left out, and the sweeps flagged the part `skin-not-modelled:b9`.
 - Moldavite Machines' supply tanks mark their contents with three bands coloured that way (`Avocado`, `Ocean`, `BabyBlue` and others from `MMGH_COLORS`).
-- Fix idea: the names B9PartSwitch's `ColorParser` takes: Unity's `Color`, stock KSP's `XKCDColors` and its own resource colours. Built with the four JadeOfMaar packs, which start when PR 3945 has merged (part plan section 11).
+- Fix: `GhostB9Subtypes.TryNamedColor` takes the names B9PartSwitch's `ColorParser` takes: its own nine resource colours, stock KSP's `XKCDColors`, Unity's `Color`. Tests: `GhostB9SubtypesTests`.
+
+---
+
+## ~~PARTS-WITH-TWO-VARIANT-CHOICES: a part with two variant choices shows only the first one on replays~~ [FOUND 2026-12-29 by PP-109 on Impulse Party's scoops; mod parts, visual, small; FIXED 2026-12-29, unit tests; picture check green 2026-12-29, PP-109]
+
+- What should happen: each `ModulePartVariants` of a part shows its own choice, as stock does (each module's `OnStart` applies its own).
+- What happened: the ghost read the first module only, so everything the second one hides was drawn, and the part's own `moduleVariantName`, which stock takes from the LAST module (`PartLoader`), was looked up in the first.
+- Fix: `GhostVisualBuilder.ResolveSeveralVariantModules` reads every module's own `selectedVariant` (absent means the first choice) and the object rules are applied in module order. Texture rules of several modules are applied in the same order; stock's later module instead copies the plain materials over an earlier one's, which no part read so far shows. A part with one module goes the old way. The sweep gets a case per choice of a further module (`variant2=Red`) and proves it against that module.
+- Not followed: a stored part in an inventory slot keeps the first name found (`VesselSnapshotOps.ResolveStoredPartVariantName`), which only tells stacks apart.
+
+---
+
+## ~~JADEOFMAAR-PACKS: Mk2 Lobes, Moldavite Machines, Tea Kettle RCS and Impulse Party on replays~~ [owner's go 2026-12-28; DONE 2026-12-29, two faults fixed, PP-109 to PP-111 green]
+
+- Asked by the owner 2026-12-28 ("All four, plus the rim colours", part plan section 11). By reading, their parts need nothing but colours by name (entry above); verdicts in the compatibility notes, "JadeOfMaar's part packs".
+- First flights 2026-12-29 (runs `2026-12-29_0334`, `_0339`, `_0346` at c0ff5776): the greenhouses, tanks, thruster blocks of Tea Kettle and the parts of Mk2 Lobes match, rims and bands too. What differed:
+  - Impulse Party's scoops showed the blue and the red glow at once. They have two `ModulePartVariants` (glass on or off, glow blue or red) and the ghost read the first only. Entry PARTS-WITH-TWO-VARIANT-CHOICES.
+  - Impulse Party's engines in any colour but red burned on replays with the red effects alone: the B9PartSwitch choice loads a `runningEffectName` into the engine, which the ghost did not read. Fixed (`GhostEngineEffectNames.WithSubtypeRules`); the `SterlingParts` cell `EveryChosenFlameIsOnTheGhost` builds each choice.
+  - The same engines in the game also show the colours that are not chosen, engine off too: no module names those effect groups, and stock switches an effect off only through the module that plays it (`ModelMultiParticleFX.OnEvent`, decompiled; every effect model starts with `emit` on). A fault of the mod; a replay shows the effects the engine plays. PP-110 reads it as `missing-fx`. At 30 % throttle its colour (0.04 to 0.07) and size measures (width about 0.76, cross-section 0.61) differ too, for the same reason: stock and the replay shorten the chosen colour's glow by its `energy` curve (0.61 at 30 %), while the four others stay at full length and number. At full throttle all are alike in size, and only `missing-fx` is left.
+  - Mk2 Lobes' thruster block has no puffs in the game or on replays: its config names `Mk2Lobes/FX/RCS/soyuzShock` and `soyuzWide`, which the zip does not hold.
+  - No fault: Tea Kettle's second and third heat option warn `skin-not-modelled:b9` for a System Heat number that changes no look; the opening of three dish shields reads 0.157 where 0.150 is the limit and looks the same in the pictures.
+- Flown again 2026-12-29 at 3749db78 (runs `2026-12-29_0606`, `_0624`): the scoops match in both their choices, `SterlingParts` 8 of 8, and what is left is the mods' own as listed above.
+- With ReStock, Impulse Party's scoops, power cores and dishes (14 parts) use ReStock's converter animation, which replays follow (`GhostConverterClips`) but the state and motion sweeps do not plan; PP-109 runs the `SterlingParts` cells for them. The strutjet's air mode of Mk2 Lobes is judged by no lane: it gives no thrust below Mach 1, and the test holds the part still.
+- Impulse Party gives every part titled as a nose or a cockpit a `ModuleAblator` that changes nothing visible, so the other packs of the install stay comparable.
 
 ---
 
@@ -392,6 +464,7 @@ A kerbal frozen by DeepFreeze, or by the CryoTank of USI Life Support, is in no 
 The mod moves unloaded ships along a path once per real second. What went wrong beside Parsek, and what is done now (`BonVoyageBridge`, `AwayDriveLog`, `AwayDriveInsert`; rules in `docs/parsek-flight-recorder-design.md` 5.4):
 
 - **The drive was on no recording.** It is logged while it happens and saved with the game; the commit of the next visit puts it into the timeline as a recording between the old one and the visit, or into the hole of a recording that is not committed yet. Committed recordings are not changed.
+- **The replay was gone from the end of the drive to the next visit** [found 2026-12-29 by reading, by the multiplayer work, not seen in the game: 3791 s in one save; FIXED the same day, unit tests, lane PP-131 green (`2026-12-29_0528`)]. The drive's recording ended with the drive, and a replay on the ground ends with its recording. It now reaches from the end of the last visit to the start of the next, standing before and after the drive (`AwayDriveInsert.StandBeforeAndAfter`). With no time left open the drive needs no ending of its own. A ship on the ground with no drive between two flights is LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT (PR 4050): its hold belongs to a recording whose ship was put back once, which a drive never is, so a drive that only said "landed" would not be held.
 - **A visit that only gave a drive order was dropped as "nothing changed".** An order given, changed or cancelled keeps the visit now.
 - **A rover put back after a rewind with an order stood still until the next scene change.** It gets the mod's controller at once.
 - Checked, nothing to do: after a rewind or a Re-Fly the mod's own state is in the loaded save; a time jump lets the drive go on, as a ship in orbit flies on.
@@ -741,6 +814,7 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 - **An engine's light is worked out from the recorded engine power and nozzle glow; nothing new is recorded.** It uses Engine Lighting Relit's own numbers from the part and the player's settings for the mod. The mod's random flicker is drawn at its mean. A decoupler that fires on a replay gives the mod's flash.
 - **Cost rule:** every one of these lights is off beyond 1 km from the camera (the lamps at the Space Center: as long as the ghost is drawn) and casts no shadow; a lamp's lens glows on. A replay lights its 8 strongest engines at most, and all replays together 24, the nearest replays first (`EngineLightBudget`).
 - A replay whose light mod was removed later builds as its parts are now, dark.
+- Follow-up 2026-12-29 (with FELINE-ROVER-HITCH): a colour the player chose for an Aviation Lights lamp was drawn as the part's own, because the ship saves it in brackets, "(r, g, b)", which `ReadNavVector`'s parser refused. It reads both forms now (`ANavLampsEditorSettings_ComeFromTheShip_ElseThePart`; no lane flies a changed colour).
 - Known gaps: the light stock itself hangs in the flame of its older engines stays out of replays, as without the mod (GHOST-ENGINE-EXHAUST-LIGHT-MISSING, owner ruling 2026-11-24); an Aviation Lights lamp that goes dark for want of electricity burns on; the range and beam a kerbal gives a Surface lamp during the flight are shown as the start of the recording has them; the mod dims its engine light for the pilot's inside view, a replay does not; engines and decouplers light up in the flight scene only.
 
 ---
@@ -2658,7 +2732,7 @@ None of these was reported by the owner. Most were found by made-up flights or b
 - REMOVED-SEPARATOR-EXPLODES-IN-REPLAY: the ship the player flies, when a mod removes it whole.
 - CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION: a pause that crosses into another sphere of influence is coasted on one orbit, so the ghost steps at the start of its next piece.
 - SHIPS-BLINK-AT-DOCK-SEAM: a mission relaunched before it is over still shows the short gap; between two pieces a short pause apart the old ghost can step back for a frame or two. No case seen.
-- ~~SHIP-GONE-IN-A-CHAIN-PAUSE: on the ground a pause over 5 s still hides an unwatched ship that is not looped.~~ [FIXED 2026-12-27, not flown yet: unit tests only, no fixture recording holds such a pause] A piece that ends on the ground stands there until the next piece starts, however long that is (`SeamCarry.BuildLinks`), and at most 1 s past that start, whenever it began to stand (`ChainHandoffLogic.DecideBridgeHold`), so never beside the real ship. No draw path runs for it, so each frame shows or hides it by the rules of a ghost inside its recording (`GhostPlaybackEngine.DrawStandingGhost`): above 50x it is hidden like other ghosts and comes back after the warp, and it is hidden while it is too far away. Still open: a ghost whose model was already unloaded by distance when its piece ended does not appear when the player comes near during the pause, a piece that ends in the air is still hidden through a pause over 5 s (it is not where it ended, and nobody recorded where it went), the map, the Tracking Station and the Space Center do not draw the standing ship, and a flight scene entered in the middle of the pause shows nothing.
+- ~~SHIP-GONE-IN-A-CHAIN-PAUSE: on the ground a pause over 5 s still hides an unwatched ship that is not looped.~~ [FIXED 2026-12-27, not flown yet: unit tests only, no fixture recording holds such a pause] A piece that ends on the ground stands there until the next piece starts, however long that is (`SeamCarry.BuildLinks`), and at most 1 s past that start, whenever it began to stand (`ChainHandoffLogic.DecideBridgeHold`), so never beside the real ship. No draw path runs for it, so each frame shows or hides it by the rules of a ghost inside its recording (`GhostPlaybackEngine.DrawStandingGhost`): it is hidden while it is too far away, and since 2026-12-29 a warp hides it no more than a parked ship. Still open: a ghost whose model was already unloaded by distance when its piece ended does not appear when the player comes near during the pause, a piece that ends in the air is still hidden through a pause over 5 s (it is not where it ended, and nobody recorded where it went), the Tracking Station and the Space Center do not draw the standing ship (the flight map does since 2026-12-29), and a flight scene entered in the middle of the pause shows nothing.
 - ~~GHOST-STANDS-STILL-AT-A-SECTION-END: a recording's own last section holds its last sample to its end (1 to 3 s in about 40 fixture recordings).~~ [FIXED 2026-12-27, lane SGH-5 green, two made-up ships beside the real one; `mun-orbit-recorded` and the other fixtures with such an end load after it, so none can be replayed once] A ship in space goes on along the orbit it coasted in on, else along its last stretch, and is held where that ends (`ParsekFlightGhostPositioner.TryGoOnToTheRecordingsEnd`). Checked against the stored end orbit of the fixtures: up to 6 km behind before, at most 38 m off now. In the air and on the ground the last sample still holds, and debris beside its parent keeps its own coverage rule. Still open: a stretch of 8 s or more without samples before an orbit is held (one old debris recording, 22 s; a straight way over so long a hole would be a guess), and a recording that is one sample long stands (`bdock-recorded`, 0.94 s).
 - LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS, to be shown to the owner one by one: a ship docked with no recorded place beside the station; the short moments at a dock, undock or EVA on the map, at the Space Center and for the further ships; the mother ship during a landing that waits for its ground.
 - Not flown: a hull camera inside the far watch of a current flight and one that zooms (HULLCAM-CAMERAS-IN-WATCH); the Trajectories mod in a far watch from a flight, and one of its keys pressed in a watch (TRAJECTORIES-OFF-IN-WATCH).

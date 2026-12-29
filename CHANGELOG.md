@@ -16,10 +16,16 @@ Not released yet.
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
   the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
+- **Looped and supply ships dock at a turned port where it is now,** not where it was when you
+  recorded the flight. (TURNED-PORT-VISITS)
 - **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
   upright, and is let out or bursts where yours did. (KERBALLOONS-SUPPORT)
 - **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
   doors, panels, paint. Ten smaller part packs work too. (STERLING-AND-SMALL-PACKS)
+- **Moldavite Machines' supply tanks show their coloured bands on replays.**
+  (GHOST-B9-COLOUR-BY-NAME)
+- **Impulse Party's engines burn in the colour you chose on replays,** and its scoops glow blue or
+  red, not both. (PARTS-WITH-TWO-VARIANT-CHOICES)
 - **Parts of Heat Control, KARE, Kerbonov and Lithobrake work on replays,** and an NRAP test weight
   has the size you gave it. (HEAT-CONTROL-AND-FOUR-PACKS)
 - **RealPlume's engine plumes look right on replays:** wide and thin in space, short and bright at
@@ -40,8 +46,8 @@ Not released yet.
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **New flights in larger systems and planet packs are cut into recordings at the right places,** as
   in stock. (RESCALED-SYSTEMS-SUPPORT)
-- **Feline Utility Rovers look right on replays:** covers, mounts, tank labels, rotors, and each
-  lamp on its own switch. A hitch with a trailer still stays straight. (FELINE-ROVER-PARTS)
+- **Feline Utility Rovers look right on replays:** covers, mounts, tank labels, rotors, each lamp
+  on its own switch, and the hitch that bends with a trailer. (FELINE-ROVER-PARTS)
 - **Physics Range Extender is supported:** your recording stays on your ship, and its long range is
   off while you watch a ship far away. (PHYSICS-RANGE-EXTENDER-SUPPORT)
 - **Infernal Robotics Next: arms that walk from fixture to fixture replay as flown,** and spinning
@@ -100,8 +106,8 @@ Not released yet.
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
-- **Light mods shine on replays:** Aviation Lights flash as they did, Surface Mounted Lights switch
-  as they did, and Engine Lighting Relit's engines light their surroundings. (MOD-LIGHTS-ON-REPLAYS)
+- **Light mods shine on replays:** Aviation Lights flash in the colour you chose, Surface Mounted
+  Lights switch as they did, and Engine Lighting Relit's engines light up. (MOD-LIGHTS-ON-REPLAYS)
 - **Orbit decay mods leave replays on the map alone,** such as Space Weather and Atmospheric Orbital
   Decay. They lowered or removed them. (ORBIT-DECAY-MODS-MOVE-REPLAYS)
 - **A kerbal a crew mod takes out of a ship is free to fly again,** not counted as lost, for example
@@ -176,6 +182,8 @@ Not released yet.
   (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **A landed ghost near you stays on the ground until its flight goes on,** however long the pause
   between two of its recordings. (SHIP-GONE-IN-A-CHAIN-PAUSE)
+- **A replayed ship that landed stays there until its next flight starts,** where it used to vanish
+  at the end of the first one. (LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT)
 - **The windows of a replayed mod pod no longer shine white** while it burns through the air.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
@@ -244,6 +252,8 @@ Not released yet.
   (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 - **A ship that came back after one rewind and was then lost outside flight stays lost** after the
   next. (PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN)
+- **Mission Rewatch starts and returns when another mod delays the loading screen,** as camera
+  transition mods do. (REWATCH-HELD-SCENE-LOAD)
 
 ## 1.0.6
 

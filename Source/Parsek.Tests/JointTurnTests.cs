@@ -358,7 +358,8 @@ namespace Parsek.Tests
                     Assert.Equal(index, decoded);
                 }
             Assert.False(JointTurn.IsTurnChannel(JointTurn.PortJointBase - 1));
-            Assert.False(JointTurn.IsTurnChannel(JointTurn.PortRingBase + JointTurn.ChannelsPerKind));
+            Assert.Equal(JointTurn.PortRingBase + JointTurn.ChannelsPerKind, HitchBend.FirstChannel);
+            Assert.False(JointTurn.IsTurnChannel(HitchBend.FirstChannel + HitchBend.Channels));
             // A servo has its number among the servo modules of ONE part, counted from 0.
             Assert.True(JointTurn.PortJointBase >= 100);
         }

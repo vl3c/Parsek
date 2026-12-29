@@ -220,8 +220,11 @@ namespace Parsek.Tests
             Assert.Equal(200, after.Recordings["stay"].EndUT);
             Assert.Equal(2, after.Recordings["stay"].Points.Count);
             Recording drive = after.Recordings.Values.Single(r => r.RecordingId != "stay" && r.RecordingId != "visit");
-            Assert.Equal(210, drive.StartUT);
-            Assert.Equal(600, drive.EndUT);
+            // No time without the rover: it stands from the end of the stay to the drive, and on to the visit.
+            Assert.Equal(200, drive.StartUT);
+            Assert.Equal(1000, drive.EndUT);
+            Assert.Equal(new[] { 200.0, 209.0, 210.0, 400.0, 600.0, 1000.0 }, drive.Points.Select(p => p.ut));
+            Assert.Equal(new[] { 10.0, 10.0, 10.0, 10.2, 10.4, 10.4 }, drive.Points.Select(p => p.longitude));
             Assert.Equal(1000, after.Recordings["visit"].StartUT);
 
             BranchPoint first = after.BranchPoints.Single(b => b.Id == "switch");
@@ -234,15 +237,47 @@ namespace Parsek.Tests
             Assert.True(RecordingTree.ChildFliesVesselOn(drive, after.Recordings["visit"]));
             Assert.True(RecordingTree.ChildFliesVesselOn(after.Recordings["stay"], drive));
 
-            TrackSection section = Assert.Single(drive.TrackSections);
-            Assert.Equal(SegmentEnvironment.SurfaceMobile, section.environment);
+            Assert.Equal(200, first.UT);
+            Assert.Equal(1000, second.UT);
+            Assert.Equal(new[] { SegmentEnvironment.SurfaceStationary, SegmentEnvironment.SurfaceMobile, SegmentEnvironment.SurfaceStationary },
+                drive.TrackSections.Select(s => s.environment));
+            Assert.Equal(new[] { 200.0, 210.0, 210.0, 600.0, 600.0, 1000.0 }, drive.TrackSections.SelectMany(s => new[] { s.startUT, s.endUT }));
+            TrackSection section = drive.TrackSections[1];
             Assert.All(section.frames, p => Assert.Equal(1000.0, p.funds));
             Assert.All(section.frames, p => Assert.Equal(0.7, p.recordedGroundClearance));
             // Lit as it was found, and not switched off yet.
             Assert.Equal(PartEventType.LightOn, Assert.Single(drive.PartEvents).eventType);
-            Assert.Equal(210, drive.PartEvents[0].ut);
+            Assert.Equal(200, drive.PartEvents[0].ut);
 
             Assert.Equal(0, AwayDriveLog.Count);
+        }
+
+        // Parked as it was left until the drive, and as it arrived after it, however long that takes.
+        [Fact]
+        public void BeforeAndAfterTheDrive_TheRoverStandsStill()
+        {
+            RecordingTree committed = CommittedStay();
+            Quaternion left = committed.Recordings["stay"].Points[1].rotation;
+            Logged(Ship, At(9000, 10.0), At(9600, 10.4));
+            Assert.True(TreeCommitService.CommitTree(Visit(committed, 500000, 500100, 10.4)));
+            RecordingTree after = RecordingStore.FindCommittedTreeById("tree");
+            Recording drive = after.Recordings.Values.Single(r => r.RecordingId != "stay" && r.RecordingId != "visit");
+            Assert.Equal(new[] { 200.0, 8999.0, 9000.0, 9600.0, 500000.0 }, drive.Points.Select(p => p.ut));
+            Assert.Equal(left, drive.Points[0].rotation);
+            Assert.Equal(left, drive.Points[1].rotation);
+            Assert.Equal(drive.Points[3].rotation, drive.Points[4].rotation);
+        }
+
+        // It was moved before the log began: nothing says where it stood until then.
+        [Fact]
+        public void AStayThatEndedElsewhere_LeavesTheTimeBeforeTheDriveOpen()
+        {
+            RecordingTree committed = CommittedStay();
+            Logged(Ship, At(300, 11.0), At(600, 11.4));
+            Assert.True(TreeCommitService.CommitTree(Visit(committed, 1000, 1100, 11.4)));
+            RecordingTree after = RecordingStore.FindCommittedTreeById("tree");
+            Recording drive = after.Recordings.Values.Single(r => r.RecordingId != "stay" && r.RecordingId != "visit");
+            Assert.Equal(new[] { 300.0, 600.0, 1000.0 }, drive.Points.Select(p => p.ut));
         }
 
         // The drive is part of the way, never an ending: no ship to put back, no Fly or Stash button,

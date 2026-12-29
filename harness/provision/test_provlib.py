@@ -603,16 +603,17 @@ class ModdedNerteaProfileTests(unittest.TestCase):
 
 
 class ModdedSterlingProfileTests(unittest.TestCase):
-    """modded-sterling (todo STERLING-AND-SMALL-PACKS, lanes PP-78 to PP-81; todo
-    HEAT-CONTROL-AND-FOUR-PACKS, PP-95 to PP-97) is modded-compat plus EXACTLY Sterling Systems,
-    Modular Launch Pads, nine smaller packs and what they need, each folder owned by one pin."""
+    """modded-sterling (todos STERLING-AND-SMALL-PACKS, JADEOFMAAR-PACKS and
+    HEAT-CONTROL-AND-FOUR-PACKS, lanes PP-78 to PP-81, PP-109 to PP-111 and PP-95 to PP-97) is
+    modded-compat plus EXACTLY Sterling Systems, Modular Launch Pads, four smaller packs, four packs
+    of JadeOfMaar, the five of the third todo and what they need, each folder owned by one pin."""
 
     ADDED = ["communityresourcepack", "systemheat", "sterlingcore", "sterlingcommunication",
              "sterlingelectrics", "sterlingengines", "sterlingstructural", "sterlingtankage",
              "sterlingthermals", "sterlingutilities", "sterlingworldpower", "modularlaunchpads",
-             "fueltanksplus", "munarindustries", "rationalresourcesparts", "knes",
-             "b9animationmodules", "retractableliftingsurface", "heatcontrol", "kare", "nrap",
-             "kerbonov", "lithobrake"]
+             "fueltanksplus", "munarindustries", "rationalresourcesparts", "knes", "mk2lobes",
+             "moldavitemachines", "teakettlercs", "impulseparty", "b9animationmodules",
+             "retractableliftingsurface", "heatcontrol", "kare", "nrap", "kerbonov", "lithobrake"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
