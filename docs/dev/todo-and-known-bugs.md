@@ -57,6 +57,7 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
   - Tests: `StandingShipTests`; in-game category `ShipOnShip`; lane SOS-1.
 - As before, on purpose: recordings without the note; a ship that is not loaded when its recording ends; a walkback; a tower whose arms stand differently after the rewind than when the ship was set down (it counts as moved); a mod's moving part whose module saves no state (it cannot be compared).
 - Seen in the code, not built: a Landed ship (on wheels) that is moved aside from a floating ship follows the height of the sea floor (`ReFloorNudgedSurfaceSpawnAltitude`), so it can be put on the sea floor.
+- By reading, not built: a ship that stood on a floating ship of its OWN flight, both ending at the same moment. The upper one can be put back first; the lower one is not there yet, so the upper goes to sea level, and the lower one, exempt as a ship of the same flight, is put round it. The same before this change.
 - Left: fly SOS-1 (with SB-1, SB-2 and TSS-3), then the owner's own case once, a Starship on its tower's arms.
 
 ---
