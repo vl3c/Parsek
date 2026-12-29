@@ -1,0 +1,14 @@
+# Ships that wait between two saved flights: in the Tracking Station, in flight, and as relays
+
+Four new lanes for todos STANDING-SHIP-NOT-IN-THE-TRACKING-STATION, S2-G4 and the held relay of DESIGN-REVIEW-2026-12-23.
+They are not H lanes: an H lane is one batch of in-game tests, and these are whole stories. None has flown yet. The log
+patterns were run against sample lines in the format the code writes.
+
+Not covered by a lane: a waiting ship that floats (unit tests only), and the Space Center, which still shows nothing.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| WSH-1-landed-ship-listed-while-it-waits | operator by the calibration discipline (stock-minimal, `miner-rover-watched`) | NOT FLOWN YET. A rover on the ground is listed in the Tracking Station while it waits for its next flight: from the copy the rewind holds, and as the ghost its own replay left there; that flight takes it over | none claimed until green |
+| WSH-2-held-relay-listed-and-relaying | operator by the calibration discipline (stock-minimal, `b17-duna-pad`) | NOT FLOWN YET. A relay the rewind holds is listed in orbit, and a test receiver reaches home through it and only through it, in the Tracking Station and in flight (`GhostCommNet` batch in both scenes), until its second flight | none claimed until green |
+| WSH-3-ship-recovered-later-stands-until-then | operator by the calibration discipline (stock-minimal, `miner-rover-watched`) | NOT FLOWN YET. A rover recovered later stands where it landed until that day: in flight, in a scene that begins in the wait, and in the Tracking Station | none claimed until green |
+| WSH-4-relay-terminated-later-flies-on-until-then | operator by the calibration discipline (stock-minimal, `b17-duna-pad`) | NOT FLOWN YET. A relay terminated later flies on along its orbit and relays until that day, also in a scene that begins in the wait | none claimed until green |

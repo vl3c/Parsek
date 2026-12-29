@@ -21,8 +21,9 @@ namespace Parsek
     /// The holds are kept here, with the rewind save's copy of each vessel, and saved in the
     /// Parsek scenario node (<see cref="NodeName"/>), so the flight scene draws each held
     /// vessel's hold ghost in its rewind-time shape until its first claim, across scene changes
-    /// and save loads. The Space Center and the Tracking Station show nothing for it until the
-    /// committed recording's own ghost appears (owner ruling pending, recommended option).
+    /// and save loads. The Tracking Station lists it from the same copy (owner ruling
+    /// 2026-12-29, GhostMapPresence.HeldShips.cs); the Space Center shows nothing for it until
+    /// the committed recording's own ghost appears.
     /// </para>
     ///
     /// <para>
