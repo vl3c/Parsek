@@ -20,6 +20,7 @@ namespace Parsek.InGameTests
         private const double LoweredMetres = 3000.0;
         private const int WarpIndex = 2; // 10x: allowed from 30 km up
         private const float WaitSeconds = 20f;
+        private const float WarpAskSeconds = 0.5f;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         [InGameTest(Category = "SmallReplayFaults", Scene = GameScenes.FLIGHT,
@@ -210,11 +211,30 @@ namespace Parsek.InGameTests
                 yield return new WaitForSeconds(0.5f);
                 FlightRecorder recorder = flight.ActiveRecorderForSerialization;
 
-                TimeWarp.SetRate(WarpIndex, true, false);
+                // Stock keeps 1x while Vessel.geeForce, a mean of 20 physics frames, is over TimeWarp.GThreshold, as it is
+                // just after a load (TimeWarp.getMaxOnRailsRateIdx), and it forgets the refused rate: ask again.
                 float since = Time.realtimeSinceStartup;
-                while (!(ship.packed && recorder.IsOnRailsForTesting) && Time.realtimeSinceStartup - since < WaitSeconds)
+                float asked = float.NegativeInfinity;
+                int asks = 0;
+                double geeAtFirstAsk = ship.geeForce;
+                Func<bool> onRailsInWarp = () => TimeWarp.CurrentRateIndex == WarpIndex && ship.packed
+                    && recorder.IsOnRailsForTesting;
+                while (!onRailsInWarp() && Time.realtimeSinceStartup - since < WaitSeconds)
+                {
+                    if (TimeWarp.CurrentRateIndex != WarpIndex && Time.realtimeSinceStartup - asked > WarpAskSeconds)
+                    {
+                        asked = Time.realtimeSinceStartup;
+                        asks++;
+                        TimeWarp.SetRate(WarpIndex, true, false);
+                    }
                     yield return new WaitForFixedUpdate();
-                InGameAssert.IsTrue(ship.packed && recorder.IsOnRailsForTesting, "the ship did not go on rails");
+                }
+                string warp = string.Format(IC,
+                    "asks={0} geeAtFirstAsk={1:F3} gee={2:F3} rateIndex={3} mode={4} altitude={5:F0} packed={6} recorderOnRails={7}",
+                    asks, geeAtFirstAsk, ship.geeForce, TimeWarp.CurrentRateIndex, TimeWarp.WarpMode, ship.altitude,
+                    ship.packed, recorder.IsOnRailsForTesting);
+                ParsekLog.Info("TestRunner", "SmallReplayFaults: warp asked for " + warp);
+                InGameAssert.IsTrue(onRailsInWarp(), "the ship did not go on rails in warp: " + warp);
                 // The control: an orbit nobody touches is left alone, however often it is compared.
                 for (int i = 0; i < 3 * MovedOrbit.CheckFrames; i++)
                     yield return new WaitForFixedUpdate();
