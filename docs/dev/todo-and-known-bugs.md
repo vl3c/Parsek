@@ -3524,9 +3524,10 @@ Known limits, each minor:
   `BallisticExtrapolator`, once, when the store is built.
 - The two airfields' circles hide what a rival parked up to 2 km from the strip. Next: measure the strips' ends in the
   game and use strips, as for the runways.
-- Above 50x warp, a lander left on the ground counts as a moving ghost, so with more than three ghosts near the
-  player it is hidden with them until the warp is over (`GhostPlaybackLogic.IsSurfaceStationaryAtPlaybackUT` knows
-  a parked ghost by its track section, and a leftover is past its last one).
+- ~~Above 50x warp, a lander left on the ground counts as a moving ghost and is hidden with them until the warp is over.~~
+  FIXED 2026-12-29: `IsSurfaceStationaryAtPlaybackUT` knew a parked ghost by its track section, and a leftover or a ship in a
+  pause of its recording is past its last one. `RivalFlight.StandsOnTheGroundAt` says it now (`IStandsPastItsFlight`). Unit
+  tests in `RivalLeftoverTests` and `RivalPausesTests`; not seen in the game.
 - At most 300 leftovers of one rival are shown (`notLeft[too-many]`).
 
 ---

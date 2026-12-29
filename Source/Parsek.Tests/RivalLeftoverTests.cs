@@ -303,6 +303,10 @@ namespace Parsek.Tests
             Assert.Equal(199.5, GhostPlaybackEngine.ResolveRecordingEndpointPlaybackUT(flight));
             Assert.False(GhostPlaybackEngine.ShouldUseOrbitTailPlayback(flight, 5000));
             Assert.False(flight.IsNotDrawnAt(5000));
+            // A fast warp hides it on its way, and from its end on it is a parked ship.
+            Assert.True(GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(1000f, flight, 150));
+            Assert.False(GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(1000f, flight, 5000));
+            Assert.True(GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(1000f, flight, Until + 1));
             int index = -1;
             Assert.True(TrajectoryMath.InterpolatePoints(flight.Points, ref index, 5000, out _, out TrajectoryPoint after, out float t));
             Assert.Equal(199.5, after.ut);
@@ -319,6 +323,7 @@ namespace Parsek.Tests
             Open(flight, new List<OrbitSegment>(), At(100, 9, 20, 9000, body), At(150, lat, lon, alt, body));
             Assert.False(flight.IsNotDrawnAt(150));
             Assert.True(flight.IsNotDrawnAt(5000));
+            Assert.False(flight.StandsOnTheGroundAt(5000));
             // The end is the engine's to say.
             Assert.False(flight.IsNotDrawnAt(Until + 1));
         }

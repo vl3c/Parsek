@@ -114,4 +114,13 @@ namespace Parsek
         /// <summary>Whether <paramref name="segment"/> is what the ship is drawn on after that.</summary>
         bool IsPastItsEnd(in OrbitSegment segment);
     }
+
+    /// <summary>
+    /// A trajectory whose <see cref="IPlaybackTrajectory.EndUT"/> is later than its flight's end while the ship stands where
+    /// the flight left it. Its track sections end with the flight, so they do not say that it is parked.
+    /// </summary>
+    internal interface IStandsPastItsFlight
+    {
+        bool StandsOnTheGroundAt(double ut);
+    }
 }
