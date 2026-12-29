@@ -70,6 +70,13 @@ namespace Parsek
             };
         }
 
+        /// <summary>For testing: one poll of every part of a live ship on an injected loaded state.</summary>
+        internal void PollPartEventsForTesting(Vessel v, double ut)
+        {
+            BackgroundVesselState state = loadedStates[v.persistentId];
+            PollPartEvents(v, state, tree.Recordings[state.recordingId], ut);
+        }
+
         /// <summary>
         /// For testing: marks an engine / RCS module as running on an injected loaded state.
         /// </summary>

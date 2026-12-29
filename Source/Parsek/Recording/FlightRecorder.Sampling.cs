@@ -494,6 +494,7 @@ namespace Parsek
             if (isOnRails)
             {
                 TickDeltaVSnapshots(v);
+                RecaptureMovedOnRailsOrbit(v);
                 return;
             }
 

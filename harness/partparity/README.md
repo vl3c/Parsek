@@ -83,6 +83,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | read list |
 | PP-124 | modded-parts | `pp124` (Feline Utility Rovers, stowed, every skin) | read list |
 | PP-125 | modded-parts | `pp125` (Feline Utility Rovers, deployed states) | read list |
+| PP-116 | modded-parts | `pp116` (Orbital Material Science, stowed, every skin) | no |
 | PP-126 | modded-parts | `pp126` (Flexible Docking, three docking tubes out) | read list |
 | PP-142 | modded-paint | `pp142` (every part Textures Unlimited can paint, in loud colours, `skins=painted`), `pp142v` (Making History panels, every variant), `pp142d` (pods as they come) | read list |
 | PP-143 | modded-paint | `pp143st` (painted parts, deployed states), `pp143fx` (painted parts, plumes and glow) | no |
