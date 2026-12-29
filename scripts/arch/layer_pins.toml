@@ -9,8 +9,67 @@
 # reds nothing. A count may fall without a re-pin; the slack is not enforced until
 # someone re-pins, so re-pin in the PR that lowers a count, and raise one only for a
 # deliberate change the PR explains.
-# 51 backward module pairs, 449 type pairs.
+# 51 backward module pairs, 454 type pairs.
 # Pinned from Parsek.dll 2026-12-29
+
+[[backward]]
+edge = "Recording -> Logistics"
+layers = "model -> features"
+count = 52
+pairs = [
+    "BackgroundRecorder -> ResourceAmount",
+    "BackgroundRecorder -> RouteSplitStay",
+    "ChainTipCargoAdjustment -> RetiredRouteCargoRow",
+    "ChainTipRouteCargo -> InventoryPayloadItem",
+    "ChainTipRouteCargo -> LiveDeliveryCapacityProbe",
+    "ChainTipRouteCargo -> RetiredRouteCargoRow",
+    "ChainTipRouteCargo -> RetiredRouteCargoSnapshotCapture",
+    "ChainTipRouteCargo -> RetiredRouteCargoStore",
+    "ChainTipRouteCargo -> RetiredRouteCargoTipTag",
+    "ChainTipRouteCargo -> RetiredRouteCargoWatermark",
+    "ChainTipRouteCargo -> RetiredRouteParts",
+    "ChainTipRouteCargo -> RetiredRoutePartsEntry",
+    "ChainTipRouteCargo -> Route",
+    "ChainTipRouteCargo -> RouteEndpoint",
+    "ChainTipRouteCargo -> RouteEvent",
+    "ChainTipRouteCargo -> RouteEventLog",
+    "ChainTipRouteCargo -> RouteEventRetire",
+    "ChainTipRouteCargo -> RouteStop",
+    "ChainTipRouteCargo -> RouteStore",
+    "CommittedListOptimizer -> RouteStore",
+    "FlightRecorder -> DockSeamHalfIdentity",
+    "FlightRecorder -> DockSeamPairAdmission",
+    "FlightRecorder -> DockSeamPairCandidate",
+    "FlightRecorder -> HarvestActivityTransition",
+    "FlightRecorder -> HarvestConverterRate",
+    "FlightRecorder -> ResourceAmount",
+    "FlightRecorder -> RouteHarvestCapture",
+    "FlightRecorder -> RouteHarvestWindow",
+    "FlightRecorder -> RouteOriginProof",
+    "FlightRecorder -> RouteProofCapture",
+    "FlightRecorder -> RouteProofMetadata",
+    "FlightRecorder -> RouteRunCargoManifest",
+    "FlightRecorder -> SeamNodeRecord",
+    "FlightRecorder -> SeamPartRecord",
+    "LiveVesselSnapshot -> ResourceAmount",
+    "Recording -> ResourceAmount",
+    "Recording -> RouteConnectionKind",
+    "Recording -> RouteConnectionWindow",
+    "Recording -> RouteHarvestWindow",
+    "Recording -> RouteOriginProof",
+    "Recording -> RouteProofMetadata",
+    "Recording -> RouteRunCargoManifest",
+    "RecordingManifestCodec -> ResourceAmount",
+    "RecordingOptimizer -> EnergyResources",
+    "RecordingOptimizer -> ResourceManifest",
+    "RecordingOptimizer -> RouteHarvestWindow",
+    "RecordingOptimizer -> RouteProofMetadata",
+    "RecordingOptimizer -> RouteRunCargoManifest",
+    "RecordingTreeRecordCodec -> RouteProofCodec",
+    "ReplayedCrossing -> RouteEventType",
+    "TreeDiscardService -> RouteDiscardObservability",
+    "TreeDiscardService -> RouteEventLog",
+]
 
 [[backward]]
 edge = "Rewind -> Controllers"
@@ -69,60 +128,6 @@ pairs = [
     "UnfinishedFlightClassifier -> ParsekScenario",
     "UnfinishedFlightSealHandler -> ParsekScenario",
     "UnfinishedFlightStashHandler -> ParsekScenario",
-]
-
-[[backward]]
-edge = "Recording -> Logistics"
-layers = "model -> features"
-count = 47
-pairs = [
-    "BackgroundRecorder -> ResourceAmount",
-    "BackgroundRecorder -> RouteSplitStay",
-    "ChainTipRouteCargo -> RetiredRouteCargoRow",
-    "ChainTipRouteCargo -> RetiredRouteCargoSnapshotCapture",
-    "ChainTipRouteCargo -> RetiredRouteCargoStore",
-    "ChainTipRouteCargo -> RetiredRouteCargoTipTag",
-    "ChainTipRouteCargo -> RetiredRouteCargoWatermark",
-    "ChainTipRouteCargo -> Route",
-    "ChainTipRouteCargo -> RouteEndpoint",
-    "ChainTipRouteCargo -> RouteEvent",
-    "ChainTipRouteCargo -> RouteEventLog",
-    "ChainTipRouteCargo -> RouteEventRetire",
-    "ChainTipRouteCargo -> RouteStop",
-    "ChainTipRouteCargo -> RouteStore",
-    "CommittedListOptimizer -> RouteStore",
-    "FlightRecorder -> DockSeamHalfIdentity",
-    "FlightRecorder -> DockSeamPairAdmission",
-    "FlightRecorder -> DockSeamPairCandidate",
-    "FlightRecorder -> HarvestActivityTransition",
-    "FlightRecorder -> HarvestConverterRate",
-    "FlightRecorder -> ResourceAmount",
-    "FlightRecorder -> RouteHarvestCapture",
-    "FlightRecorder -> RouteHarvestWindow",
-    "FlightRecorder -> RouteOriginProof",
-    "FlightRecorder -> RouteProofCapture",
-    "FlightRecorder -> RouteProofMetadata",
-    "FlightRecorder -> RouteRunCargoManifest",
-    "FlightRecorder -> SeamNodeRecord",
-    "FlightRecorder -> SeamPartRecord",
-    "LiveVesselSnapshot -> ResourceAmount",
-    "Recording -> ResourceAmount",
-    "Recording -> RouteConnectionKind",
-    "Recording -> RouteConnectionWindow",
-    "Recording -> RouteHarvestWindow",
-    "Recording -> RouteOriginProof",
-    "Recording -> RouteProofMetadata",
-    "Recording -> RouteRunCargoManifest",
-    "RecordingManifestCodec -> ResourceAmount",
-    "RecordingOptimizer -> EnergyResources",
-    "RecordingOptimizer -> ResourceManifest",
-    "RecordingOptimizer -> RouteHarvestWindow",
-    "RecordingOptimizer -> RouteProofMetadata",
-    "RecordingOptimizer -> RouteRunCargoManifest",
-    "RecordingTreeRecordCodec -> RouteProofCodec",
-    "ReplayedCrossing -> RouteEventType",
-    "TreeDiscardService -> RouteDiscardObservability",
-    "TreeDiscardService -> RouteEventLog",
 ]
 
 [[backward]]

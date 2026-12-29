@@ -204,11 +204,6 @@ namespace Parsek
         /// <summary>True on a turn made <see cref="AtArrival"/>.</summary>
         internal bool IsArrival => !double.IsNegativeInfinity(StartUT);
 
-        /// <summary>True on an arrival nothing is timed for: a later piece of the ship then has its samples
-        /// turned with its orbits. One timed for a moon of the target or a station round it leaves them as recorded, and they take
-        /// this turn like the ship's own.</summary>
-        internal bool PiecesTurnTheirSamples => IsArrival && moon == null && !isTimedToAStation && !Stands;
-
         /// <summary>True when the turn is a rotation (about the moon's tilted orbit normal, or any one of a tour's), not a
         /// number of seconds of spin.</summary>
         public bool Tilts => axis != null || groundAngleDeg != null || atTheMoon.HasValue;

@@ -427,7 +427,7 @@ namespace Parsek
                     double.NegativeInfinity, double.PositiveInfinity);
             return AtTheMoon(a, arrivalShiftSeconds).PutInto(
                 OrbitArrivalTurn.TurnPieceSurface(
-                    turned, null, null, planet.BodyName, a.FurtherDeg, 0.0, fromUT: FarSideUT).Segments,
+                    turned, null, planet.BodyName, a.FurtherDeg, fromUT: FarSideUT).Segments,
                 recordingId, pathDeg + a.FurtherDeg);
         }
 
@@ -464,7 +464,7 @@ namespace Parsek
                     points = AimedCoast.Replace(points, a.Circle, planet) ?? points;
                 }
                 OrbitArrivalTurn.TurnedPieceSurface s = OrbitArrivalTurn.TurnPieceSurface(
-                    orbits, sections, points, planet.BodyName, a.FurtherDeg, 0.0, fromUT: FarSideUT);
+                    orbits, sections, planet.BodyName, a.FurtherDeg, fromUT: FarSideUT);
                 s.Sections = s.Sections ?? sections;
                 s.Points = s.Points ?? points;
                 surface.Recorded = recorded;
