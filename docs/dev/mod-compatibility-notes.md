@@ -1700,7 +1700,8 @@ from the decompiled Waterfall 0.11:
   at all when real; its ghost keeps the recovered particles.
 - A mesh of the plume model the config pack turned off with a brightness of 0 (`CylinderMesh` in about half
   the packs' core effects) is not drawn: Waterfall draws it black every frame.
-- A ghost's plume moves with it at a chain seam (a spool up runs on), starts at the engine's power after a loop or a hidden
+- A ghost's plume moves with it at a chain seam (a spool up or a flame that dies down runs on, checked by the
+  `GhostSeamHandover` cells), starts at the engine's power after a loop or a hidden
   stretch, and is skipped by the distance fidelity pass (`Waterfall_FX_` subtrees).
 
 ## ReStock - engine glow, lamp patterns (and KSPCommunityFixes)

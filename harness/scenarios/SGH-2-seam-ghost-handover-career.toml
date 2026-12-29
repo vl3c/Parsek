@@ -8,6 +8,12 @@ id = "SGH-2-seam-ghost-handover-career"
 # 2026-12-17 `2026-12-17_0134` PASS (182 s wall), after a red flight (`_0051`) on a start value of
 # the landing leg servos that the hand-over now sets as a fresh build does.
 #
+# RED 2026-12-29 (`_1124`, 45 of 209 seams, all in Waterfall plumes): the check was out of date, not the game. Plumes on
+#   ghosts came on 2026-12-23 (PR 3487); one runs on over a seam and dies down or spools up at its engine's rate, where a
+#   fresh ghost starts at the recorded power, and each flickers by its own random numbers. The cells now test that no plume
+#   jumps at the seam or stands still after it, and compare both ghosts once their plumes are settled (todo SEAM-CHECK-READS-PLUMES-IN-MOTION).
+#   `plumes=` counts what was compared, so the lane is not green without them. RE-FLIGHT OWED.
+#
 # HOST: the operator-local fixture `mun9-c1` (MRW-14's host). Staged with
 #   python harness/tools/stage_local_fixture.py --from "<saves>/<his career>" --as mun9-c1
 # It carries all eight piece changes his log of 2026-12-16 measured at 16 to 45 ms: seven of
@@ -54,11 +60,11 @@ gating = false
 [expectations.logContracts]
 required = [
   "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=GhostSeamHandover scene=FLIGHT",
-  "\\[TestRunner\\] GhostSeamHandover: save pairs=[1-9][0-9]+ handedOver=[1-9][0-9]+ built=[0-9]+ notDrawn=0 refused=[0-9]+ notReached=0 seconds=[0-9]+ different=0",
+  "\\[TestRunner\\] GhostSeamHandover: save pairs=[1-9][0-9]+ handedOver=[1-9][0-9]+ built=[0-9]+ notDrawn=0 refused=[0-9]+ notReached=0 seconds=[0-9]+ different=0 timed=[1-9][0-9]* worstBehind=-?0\\.000 plumes=[1-9][0-9]*",
   # ReStock has its own parts, so what the ship's first piece left `untouched` is only logged.
-  "\\[TestRunner\\] GhostSeamHandover: synthetic next=FlightGoesOn [^\\n]*handedOver=True differences=0",
-  "\\[TestRunner\\] GhostSeamHandover: synthetic next=EverythingOff [^\\n]*handedOver=True differences=0",
-  "\\[TestRunner\\] GhostSeamHandover: synthetic next=NoSeeds [^\\n]*handedOver=True differences=0",
+  "\\[TestRunner\\] GhostSeamHandover: synthetic next=FlightGoesOn [^\\n]*handedOver=True differences=0 [^\\n]*plumes=[1-9][0-9]* ",
+  "\\[TestRunner\\] GhostSeamHandover: synthetic next=EverythingOff [^\\n]*handedOver=True differences=0 [^\\n]*plumes=[1-9][0-9]* ",
+  "\\[TestRunner\\] GhostSeamHandover: synthetic next=NoSeeds [^\\n]*handedOver=True differences=0 [^\\n]*plumes=[1-9][0-9]* ",
   # The eight slow piece changes of 2026-12-16, handed over.
   "\\[Engine\\] Ghost seam #0->#1 rec=0886b80f [^\\n]*: handed over ms=[0-9.]+ ",
   "\\[Engine\\] Ghost seam #0->#1 rec=39ea3a0e [^\\n]*: handed over ms=[0-9.]+ ",

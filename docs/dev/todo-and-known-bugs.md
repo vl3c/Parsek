@@ -21,6 +21,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~SEAM-CHECK-READS-PLUMES-IN-MOTION: the in-game check of the ghost hand-over calls every burning Waterfall engine a difference~~ [FOUND 2026-12-29 by lane SGH-2, red on 45 of 209 seams; test code, low; FIXED 2026-12-29, unit tests, lane SGH-2 to be flown again]
+
+- Seen: where one recording of a ship ends and the next begins, the handed-over ghost differed from one built anew, only in Waterfall plumes. In the made-up flight the Swivel's plume and light were still on where the new ghost's were off, or brighter; in the career the tails of the Pug and Terrier plumes had another size.
+- The game is right. A plume goes on where it was and dies down or spools up at its engine's rate, as on the real engine; a new ghost has no flame before and starts at the recorded power (`docs/dev/mod-compatibility-notes.md`, Waterfall; `GhostPlaybackLogic.ResetHandedOverNumbers`). The tail sizes are the flicker: each ghost draws it from its own row of random numbers.
+- Since PR 3487 (2026-12-23), which draws the plumes. The check is from 2026-12-17 and the one lane that flies it with Waterfall, SGH-2, was last flown then; SGH-1's install has none.
+- Fix, in the check alone (`GhostPlumeSeamCheck`): no engine plume's throttle may jump in the frame of the seam or stand still while its engine has another power, and what the two ghosts show is compared with both plumes at the end of their ramps and on the same random numbers. A mesh whose plume is dark on both is compared for being dark, not for the size its last flame left.
+- Tests: `WaterfallPlumeTests.TheSeamCheck_*`, lane SGH-2, which now also requires `plumes=` to count some.
+
 ## ~~STARSHIP-EXPANSION-REPLAY: Starship Expansion Project and Starship Launch Expansion on replays~~ [owner's go 2026-12-28; DONE 2026-12-29, PP-121, PP-122 and PP-163 green; mods, ghosts, medium]
 
 What was wrong, by reading both mods' source: the ship's flaps and the tower's arms stood still, the booster's middle engines and the hot staging ring burned without a flame, and engines taken off a booster cluster were drawn.
