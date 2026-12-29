@@ -310,6 +310,7 @@ class PinnedModArtifactTests(unittest.TestCase):
             "spaceweatherdecay": ("3.1.0", "18d862a667064b80a43778bda812e25be3317557dcec0a10380d4ab7eed6bb53"),
             "backgroundresourceprocessing": (
                 "0.3.4", "6be891d106e9be3e75b935a29a63f106fc73416a4caa9200c1d1e245cdc8c9c0"),
+            "bonvoyage": ("1.5.1.4", "3ab72eabe281c2f181454534de1b58eaec6913c5786975a1772088945186c839"),
         }
         for key, (version, sha) in want.items():
             pin = self.pins[key]
@@ -322,7 +323,7 @@ class PinnedModArtifactTests(unittest.TestCase):
         terrain, background, ferram = "modded-terrain.toml", "modded-background.toml", "modded-ferram.toml"
         self.assertEqual({"burstpqs": [terrain], "kopernicus": ["modded-rescale.toml", terrain],
                           "kspburst": [background, ferram, terrain], "kspburstcompiler": [background, terrain],
-                          "backgroundresourceprocessing": [background],
+                          "backgroundresourceprocessing": [background], "bonvoyage": [background],
                           "spaceweatherdecay": [terrain]}, holders)
 
     def test_the_rescale_pin_carries_ckans_digest_and_leaves_the_burst_helper_out(self):

@@ -238,6 +238,23 @@ Background Resource Processing (Phantomical, MIT, read at 0.3.4; the release mat
 
 **Status:** Supported (owner go 2026-12-28). Unit tests on stand-ins (`BackgroundResourceBridgeTests`) and lane PP-130 on `modded-background`, live-proven 2026-12-28.
 
+## BonVoyage (rovers and boats that drive while you are away)
+
+BonVoyage (net-lisias-ksp, GPL-3.0, read at 1.5.1.4; the release matches the source) drives an unloaded, landed or floating ship, or a kerbal, to a target the player picks. It needs ModuleManager. Parsek reads it by name (`BonVoyageBridge`) and never moves a ship itself.
+
+- **How it drives.** `BonVoyage.Instance.BVControllers` holds one `BVController` per ship with its part module, made at the start of a flight, Space Center or Tracking Station scene and nowhere else. Once per real second it moves each unloaded ship with an order (`active`) along `path`, whose corners stand every `PathFinder.StepSize` = 1000 m, straight in between, and writes the ship's place, `distanceTravelled` and the clock `lastTimeUpdated` into the save. A loaded ship is never moved.
+- **What Parsek records.** Recordings hold loaded ships only, so without help a replay stands where the player left the rover and jumps to where the player found it again. `AwayDriveLog` looks at the controllers once per real second and keeps the start, the path's corners, the stops and the end, about one point per kilometre, in the save node `AWAY_DRIVES` (additive).
+- **Where the drive goes** (`AwayDriveInsert`, at the commit of the next visit; a committed recording is never changed). A visit that starts a recording of its own gets the drive as another recording before it: committed ship, drive, visit. The drive has no Fly or Stash button and no crew end state, and a visit that is dropped leaves the drive in the log. A visit that flies the committed recording on, or a ship of the same flight that drove off in the background, gets the drive into the hole where nothing was sampled.
+- **What it looks like.** The ship stands on the ground at its own height over the terrain, nose along the way, tilted with the slope.
+- **Orders.** An order given, changed or cancelled during a visit leaves no trace in a recording, so it counts as a change of its own and the visit is kept (`SwitchSegmentNoOpClassifier`). The change is kept in the same save node until the visit is committed, so a quickload does not lose it.
+- **Ships Parsek puts back.** The mod makes controllers at a scene's start only, so a ship put back with an order would stand until the next scene. Parsek makes the controller at once (`StartController`, with the mod's own `Create`).
+- **Loads.** The log belongs to the loaded world: a cold load (F9 and every Load menu are cold) takes the save's copy, every other load (a revert, a rewind, a scene change) forgets the points after the loaded world's UT (`LoadStateCategory.AwayDrives`), since the ship drives that stretch again.
+- **A time jump** does not stop a drive: the rover drives through the skipped time, as a ship in orbit flies on.
+- **A route's depot on a drive.** The route waits while the depot stands more than 100 m from its place and goes on when it is back (`RouteBaseGate`, which reads the live ship's place, the one the mod writes; read, not flown with the mod).
+- The mod's option to leave time warp when a ship arrives is its own; Parsek does not touch it.
+
+**Status:** Supported (owner go 2026-12-28). Unit tests on stand-ins (`AwayDriveTests`) and lane PP-131 on `modded-background`, green 2026-12-28 (`2026-12-28_2159`).
+
 ## Physics range mods (PhysicsRangeExtender and the like) - ghost map vessels
 
 A ghost map vessel (the one-part ProtoVessel behind a ghost's stock map icon) is kept unloaded

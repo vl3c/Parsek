@@ -1263,6 +1263,15 @@ The decision is `FlightRecorder.DecideOnVesselSwitch` (`TransitionToBackground` 
 9. Dropping a recording never takes away anything already earned. Contracts, milestones, lab science and other earnings the game already paid stay in the career (the discard re-homes them), and a merge only adds.
 10. A separation of a vessel you switched to but Parsek does not record yet (an undock or a decoupler firing) is a change: the watched vessel starts recording on the next frame, ahead of the settle wait, and the piece that came off gets its own recording from the separation (owner ruling 2026-11-18, never drop a separation). The watch captures the separated vessel at the split (`ParsekFlightPostSwitchAutoRecord.TryCapturePostSwitchStructuralSplit`) and feeds it to the crash coalescer once the recording runs.
 
+**Game rules: a ship that drives while you are away** (the mod BonVoyage; owner go 2026-12-28; `AwayDriveLog`, `AwayDriveInsert`; details in `docs/dev/mod-compatibility-notes.md`, "BonVoyage").
+
+1. A drive the mod made while nobody flew the ship is shown on replays: the ship rolls over the ground from where you left it to where you found it.
+2. The drive joins the timeline with your next visit to the ship. Flights already on the timeline are not changed by it.
+3. A visit that is dropped because nothing changed takes no drive with it: the drive waits for the next visit. Giving, changing or cancelling a drive order is a change.
+4. A drive you have not visited yet is not on the timeline. After a rewind to before it, the real ship comes back at the end of its last flight, with its order, and drives again.
+5. The drive has no buttons of its own (no Fly, no Stash) and decides nothing about the crew; the visit after it does.
+6. A Parsek time jump does not stop a drive: the ship has driven on when the jump ends.
+
 ### 5.5 Scene Changes
 
 When the player leaves the flight scene, all vessels go on rails and orbital/surface checkpoints are captured automatically. When the player returns, new checkpoints are captured and physics sampling resumes. The absence of trajectory points between checkpoints IS the gap, and playback propagates from checkpoints during these intervals.
