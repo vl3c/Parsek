@@ -110,8 +110,8 @@ class ReadGateTests(unittest.TestCase):
         self.assertEqual([B], silent)
 
     def test_a_flame_that_goes_dark_on_both_sides_is_lost(self):
-        def case(**kw):
-            return dict(tp._fx_case(**kw)[0], caseId=A)
+        def case(context="air", **kw):
+            return dict(tp._fx_case(**kw)[0], caseId=A, context=context)
         lit = case()
         section, _ = _section({A: lit})
         self.assertEqual(["event:flame", "event:smoke", "start:flame", "start:smoke"],
@@ -125,6 +125,15 @@ class ReadGateTests(unittest.TestCase):
             self.assertIn(gone, g.unmeasured[0].text())
         # A layer that was dark when it was read owes nothing.
         self.assertTrue(_gate({A: case(real=no_smoke)}, _section({A: case(real=no_smoke)})[0]).ok)
+
+        # In orbit which view catches a puff of smoke is chance: a list owes none, an older one that
+        # names it neither. The flame is owed all the same.
+        orbit, _ = _section({A: case("orbit")})
+        self.assertEqual(["event:flame", "start:flame"], orbit["judged"][A])
+        for listed in (orbit, section):
+            self.assertTrue(_gate({A: case("orbit", real=no_smoke)}, listed).ok)
+            self.assertIn("event:flame, start:flame",
+                          _gate({A: case("orbit", real=tp.NO_FX)}, listed).unmeasured[0].text())
 
     def test_an_effect_that_did_not_settle_is_lost_only_far_past_its_line(self):
         def gate(lines, listed=None):

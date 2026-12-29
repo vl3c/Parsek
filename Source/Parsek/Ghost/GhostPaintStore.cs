@@ -88,6 +88,41 @@ namespace Parsek
                 if (!ReferenceEquals(copies[i].sharedMaterial, before[i])) Replaced.Add(sources[i]);
         }
 
+        /// <summary>
+        /// Stock puts the materials a part variant holds back on the part's own ones (decompiled
+        /// <c>ModulePartVariants.OnStart</c> to <c>ApplyVariant</c>: shader and values, by name). A paint mod may
+        /// have painted the PREFAB and then not paint the part, so its shader must not stay on the ghost. The
+        /// variant's TEXTURE rules still reach such a mesh and come later. Only another shader counts: a material
+        /// that is the variant's already gets no copy.
+        /// </summary>
+        internal void WearVariantMaterials(List<Material> variantMaterials)
+        {
+            if (variantMaterials == null) return;
+            List<string> names = variantMaterials.ConvertAll(m => m != null ? m.name : null);
+            for (int i = 0; i < copies.Count; i++)
+            {
+                Material now = copies[i].sharedMaterial;
+                if (now == null || Replaced.Contains(sources[i])) continue;
+                int held = VariantMaterialFor(now.name, names);
+                if (held < 0 || ReferenceEquals(variantMaterials[held].shader, now.shader)) continue;
+                Material[] all = copies[i].sharedMaterials;
+                all[0] = new Material(variantMaterials[held]) { name = now.name };
+                copies[i].sharedMaterials = all;
+            }
+        }
+
+        /// <summary>Pure: which of a variant's materials a part material ends up with, -1 for none. Stock writes
+        /// every one whose name the part material's starts with, in order, so the last wins; it never takes hold
+        /// of flags and the automatic truss.</summary>
+        internal static int VariantMaterialFor(string materialName, IList<string> variantNames)
+        {
+            string lower = materialName.ToLowerInvariant();
+            if (lower.Contains("flag") || lower.Contains("auto truss")) return -1;
+            for (int i = variantNames.Count - 1; i >= 0; i--)
+                if (variantNames[i] != null && materialName.StartsWith(variantNames[i], StringComparison.Ordinal)) return i;
+            return -1;
+        }
+
         /// <summary>The materials of every renderer the paint changed, by the prefab's renderer.
         /// <paramref name="made"/> receives the new ones among them.</summary>
         internal Dictionary<Renderer, Material[]> Changed(HashSet<Material> made)

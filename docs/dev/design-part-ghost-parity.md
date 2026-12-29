@@ -7570,7 +7570,9 @@ the case, what fails, how far in fail lines, and why it stays. An armed lane the
   smoke that was judged then and is dark on both sides now (the list keeps `<route>:<layer>` for each
   effects case, in `judged`); an effect whose own two sample halves disagree and that reads 5 fail
   lines or more. No effect of 1,650 cases read more than 3.2 that way, and over 1,578 pairs of flights
-  one judged flame went dark, in a flight where it was a fault.
+  one judged flame went dark, in a flight where it was a fault. Smoke in orbit is left out since
+  2026-12-29: it is never judged when both sides draw it, and which view catches a puff is chance (PP-143
+  read INVALID over the smoke of two boosters that passed). In the air it still counts.
 - **notes**: each listed fail with its reason (`read-fail`), and a listed one that no longer fails
   (`read-fail-gone`): pin the list again, or the fault can come back unseen.
 

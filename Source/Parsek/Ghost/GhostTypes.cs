@@ -1073,6 +1073,9 @@ namespace Parsek
         // The throttle-driven colour changers that write the same property of these materials
         // before throttleGlow in a frame, in frame order; null when it is the only one.
         public List<ThrottleGlowCurve> throttleGlowUnder;
+        // The throttle-driven colour changers that bring throttleGlow's colour to these materials
+        // when it does not list them itself; null when it does.
+        public List<ThrottleGlowCurve> throttleGlowCarriers;
     }
 
     /// <summary>What BuildNozzleGlows needs of a throttle-driven ModuleColorChanger.</summary>
