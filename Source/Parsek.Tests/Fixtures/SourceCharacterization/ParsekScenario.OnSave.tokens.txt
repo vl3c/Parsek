@@ -86,6 +86,9 @@ A:savePhase
 S:"removed-replay-flags"
 C:RemovedReplayFlags.SaveInto
 A:savePhase
+S:"away-drives"
+C:SaveAwayDrives
+A:savePhase
 S:"unrecorded-departures"
 C:UnrecordedDepartures.SaveInto
 A:savePhase
