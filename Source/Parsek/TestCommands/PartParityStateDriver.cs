@@ -975,6 +975,7 @@ namespace Parsek.TestCommands
                     ParsekLog.Verbose(Tag, $"case {wc.CaseId}: reached {run.Option.State} after " +
                         $"{run.WaitSeconds.Value.ToString("0.00", Ic)}s ({field}={value}) events={run.Sink.Events.Count.ToString(Ic)}");
                     PartParityPoseDriver.ReportFrameRate(wc);
+                    PartParityPoseDriver.StandAtTarget(wc);
                 }
                 else if (run.FramesSincePress == PartParityStateWave.RefuseCheckFrames
                          && PartParityStateWave.PressRefused(run.SignatureBefore, Signature(part, run.Option), animating, false))

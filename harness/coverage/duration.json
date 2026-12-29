@@ -934,6 +934,16 @@
         "2026-12-29T04:52:05Z": 335.0
       }
     },
+    "FFL-153-older-ship-after-high-warp-and-load": {
+      "last": 154.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 154.0,
+      "p95": 154.0,
+      "samples": {
+        "2026-12-29T09:29:58Z": 154.0
+      }
+    },
     "FLY-1-ts-fly-committed-clone": {
       "last": 66.0,
       "lastVsP50": 1.0,

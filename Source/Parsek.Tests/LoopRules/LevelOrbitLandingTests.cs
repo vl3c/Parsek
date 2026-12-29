@@ -130,6 +130,10 @@ namespace Parsek.Tests.LoopRules
 
         private const double DunaDay = 65517.859375, DunaGm = 3.0136321e11;
 
+        private static LevelOrbitLaps.Found? Cut(OrbitSegment[] orbits, double fromUT, double untilUT, double daySeconds, double gm,
+            double airRadius = 0.0, double mostMetersPerSecond = 100.0)
+            => LevelOrbitLaps.CutOverTheGround(orbits, fromUT, untilUT, daySeconds, gm, airRadius, mostMetersPerSecond);
+
         // Where the ship is over the ground, in the frame that turns with it.
         private static Vector3d OverTheGround(in OrbitSegment orbit, double ut)
         {
@@ -148,7 +152,7 @@ namespace Parsek.Tests.LoopRules
         public void TheCut_EndsOverThePlaceItBeganAt(double inclination, double eccentricity, double withinMeters)
         {
             OrbitSegment orbit = Orbit(inclination, eccentricity);
-            LoopCut cut = LevelOrbitLaps.CutOverTheGround(new[] { orbit }, 0.0, 1e5, DunaDay, DunaGm).Value.Cut;
+            LoopCut cut = Cut(new[] { orbit }, 0.0, 1e5, DunaDay, DunaGm).Value.Cut;
             double lap = 2.0 * Math.PI * Math.Sqrt(Math.Pow(420e3, 3) / DunaGm);
             double overGround = 1.0 / (1.0 / lap - (inclination > 90.0 ? -1.0 : 1.0) / DunaDay);
             Assert.InRange(cut.StartUT, 0.0, overGround);
@@ -171,21 +175,23 @@ namespace Parsek.Tests.LoopRules
         public void TheCoastAfterIt_LeadsFromTheShipToItsOrbit(double inclination, double eccentricity)
         {
             OrbitSegment orbit = Orbit(inclination, eccentricity);
-            LevelOrbitLaps.Found found = LevelOrbitLaps.CutOverTheGround(new[] { orbit }, 0.0, 1e5, DunaDay, DunaGm, 370e3).Value;
+            LevelOrbitLaps.Found found = Cut(new[] { orbit }, 0.0, 1e5, DunaDay, DunaGm, 370e3).Value;
             OrbitSegment coast = found.Coast.Value;
             Assert.Equal(found.Cut.EndUT, coast.startUT);
             Assert.InRange((OverTheGround(coast, found.Cut.EndUT) - OverTheGround(orbit, found.Cut.StartUT)).magnitude, 0.0, 0.1);
             Assert.InRange((PlaceOn(coast, coast.endUT) - PlaceOn(orbit, coast.endUT)).magnitude, 0.0, 0.1);
             Assert.True((OverTheGround(orbit, found.Cut.EndUT) - OverTheGround(orbit, found.Cut.StartUT)).magnitude > 1.0);
-            Assert.Null(LevelOrbitLaps.CutOverTheGround(new[] { orbit }, 0.0, 1e5, DunaDay, DunaGm, 430e3)?.Coast);
+            Assert.Null(Cut(new[] { orbit }, 0.0, 1e5, DunaDay, DunaGm, 430e3)?.Coast);
+            // Dearer than a ship may aim for (rule G9).
+            Assert.Null(Cut(new[] { orbit }, 0.0, 1e5, DunaDay, DunaGm, 370e3, 1.0)?.Coast);
         }
 
         [Fact]
         public void ThereIsNoCut_WithoutAWholeLapOrADay()
         {
-            Assert.Null(LevelOrbitLaps.CutOverTheGround(new[] { Orbit(0.0) }, 0.0, 3000.0, DunaDay, DunaGm));
-            Assert.Null(LevelOrbitLaps.CutOverTheGround(new[] { Orbit(0.0) }, 0.0, 1e5, 0.0, DunaGm));
-            Assert.Null(LevelOrbitLaps.CutOverTheGround(new OrbitSegment[0], 0.0, 1e5, DunaDay, DunaGm));
+            Assert.Null(Cut(new[] { Orbit(0.0) }, 0.0, 3000.0, DunaDay, DunaGm));
+            Assert.Null(Cut(new[] { Orbit(0.0) }, 0.0, 1e5, 0.0, DunaGm));
+            Assert.Null(Cut(new OrbitSegment[0], 0.0, 1e5, DunaDay, DunaGm));
         }
 
         [Theory]

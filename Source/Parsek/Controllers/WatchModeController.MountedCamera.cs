@@ -7,7 +7,7 @@ using UnityEngine.EventSystems;
 namespace Parsek
 {
     /// <summary>
-    /// The cameras mounted on the watched ship (HullcamVDS parts, its crewed cabins, then the eyes of
+    /// The cameras mounted on the watched ship (HullcamVDS parts, the kerbals in its cabins, then the
     /// kerbals outside), stepped through with V after Free and Horizon (owner requests 2026-12-24 and
     /// 2026-12-28, docs/dev/design-far-watch.md 7.8, 7.9 and 7.11). The normal watch camera
     /// keeps running underneath; only the picture is shown from the mounted camera
@@ -99,6 +99,7 @@ namespace Parsek
         private void ChooseMountedCamera(List<WatchMountedCamera> usable, int index)
         {
             mountedChoice = usable[index];
+            StartKerbalFollow();
             mountedFov = mountedChoice.FovStart > 0f ? mountedChoice.FovStart : mountedChoice.FovMax;
             cabinView.ResetLook();
             kerbalView.ResetLook();
@@ -116,6 +117,33 @@ namespace Parsek
             ParsekLog.ScreenMessage(WatchMountedCameraRules.ChosenMessage(mountedChoice.Name, index, usable.Count), 2f);
         }
 
+        /// <summary>The chosen mounted camera and its lens, for the far watch's carry; null in the normal view.</summary>
+        internal WatchMountedCamera ReadMountedCameraForFarWatch(out float fov)
+        {
+            fov = mountedFov;
+            return mountedChoice;
+        }
+
+        /// <summary>
+        /// A watch that started again by itself (after the far watch's hand-back, or on the mission's next
+        /// copy) shows the view it had.
+        /// The ghost is matched on the next picture as after any change of ghost: a kerbal is found
+        /// where he is now, and a camera the ship no longer has gives the normal view back.
+        /// </summary>
+        internal void ResumeMountedCameraForFarWatch(WatchMountedCamera camera, float fov)
+        {
+            if (camera == null || watchedRecordingIndex < 0) return;
+            mountedChoice = camera;
+            StartKerbalFollow();
+            mountedFov = fov;
+            mountedMissingFrames = 0;
+            mountedShown = false;
+            mountedSuspendReason = null;
+            EnsureMountedFrameHooks();
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "Watch mounted camera carried from the far watch: rec=#{0} {1} fov={2:F1}", watchedRecordingIndex, camera, fov));
+        }
+
         /// <summary>Back to the normal watch view with nothing chosen.</summary>
         private void DropMountedCamera(string reason)
         {
@@ -123,6 +151,7 @@ namespace Parsek
             ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
                 "Watch mounted camera left: {0} reason={1}", mountedChoice, reason));
             mountedChoice = null;
+            ResetKerbalFollow();
             HideMountedView();
             cabinView.Close(reason);
         }
@@ -213,13 +242,15 @@ namespace Parsek
             int hullCameras = mountedCameras.Count;
             mountedCameras.AddRange(cabinView.ReadCabinCameras(snapshot, GhostVisualBuilder.TryExtractPartName,
                 GhostCabinRules.SeatingAt(seatings, playbackUT, snapshot)));
-            int cabins = mountedCameras.Count - hullCameras;
+            int inCabins = mountedCameras.Count - hullCameras;
+            var cabins = new HashSet<uint>();
+            for (int i = hullCameras; i < mountedCameras.Count; i++) cabins.Add(mountedCameras[i].PartPid);
             mountedCameras.AddRange(WatchKerbalView.ReadKerbalCameras(snapshot, GhostVisualBuilder.TryExtractPartName,
                 state.vesselName, WatchCabinView.ReadRestLens()));
             ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
-                "Watch mounted cameras read: rec=#{0} vessel='{1}' cameras={2} cabins={3} crewSeatings={4} inForce={5} playbackUT={6:F2} outside={7}",
-                watchedRecordingIndex, state.vesselName, hullCameras, cabins,
-                seatings != null ? seatings.Count : 0, seating, playbackUT, mountedCameras.Count - hullCameras - cabins));
+                "Watch mounted cameras read: rec=#{0} vessel='{1}' cameras={2} cabins={3} crewSeatings={4} inForce={5} playbackUT={6:F2} outside={7} inCabins={8}",
+                watchedRecordingIndex, state.vesselName, hullCameras, cabins.Count,
+                seatings != null ? seatings.Count : 0, seating, playbackUT, mountedCameras.Count - hullCameras - inCabins, inCabins));
         }
 
         // The recorded seats of the watched flight and the moment of it the replay shows.
@@ -270,11 +301,15 @@ namespace Parsek
                 RefreshMountedCameras(state);
                 // The same camera on another ghost of the ship (the next piece of a flight, the
                 // next lap of a loop) is another object with the same part and module.
+                // A kerbal who moved is looked for all over the ship.
                 int index = WatchMountedCameraRules.IndexOf(mountedCameras, mountedChoice);
                 part = index >= 0 ? FindMountedPart(state, mountedCameras[index]) : null;
                 if (part != null)
-                    mountedChoice = mountedCameras[index];
-                mountedMissingFrames = part != null ? 0 : mountedMissingFrames + 1;
+                    TakeMountedCamera(mountedCameras[index]);
+                else if (KerbalIsChangingRows)
+                    // The last picture stays until the ghost he goes to is there.
+                    part = GhostVisualBuilder.FindGhostPartTransform(state.ghost, mountedChoice.PartPid);
+                mountedMissingFrames = part != null || KerbalIsChangingRows ? 0 : mountedMissingFrames + 1;
             }
             WatchMountedCameraView view = WatchMountedCameraRules.DecideView(
                 flightView, ghostDrawn, part != null, mountedMissingFrames, out string reason);
@@ -335,6 +370,24 @@ namespace Parsek
             stockLabels.PlaceForCurrentCamera();
         }
 
+        // The chosen view as the ghost has it now. A kerbal who is now somewhere else looks ahead there,
+        // and the view counts as newly on, with its own picture check.
+        private void TakeMountedCamera(WatchMountedCamera found)
+        {
+            WatchMountedCamera before = mountedChoice;
+            mountedChoice = found;
+            if (string.IsNullOrEmpty(found.Kerbal) || found.SameCameraAs(before)) return;
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "Watch mounted camera moved with the kerbal: rec=#{0} from {1} to {2}", watchedRecordingIndex, before, found));
+            cabinView.ResetLook();
+            kerbalView.ResetLook();
+            if (found.Cabin == null)
+                cabinView.Close("the kerbal is outside");
+            else
+                kerbalView.ShowHead();
+            mountedShown = false;
+        }
+
         /// <summary>
         /// The picture's own step, before each camera draws: the ghosts are placed once more for
         /// the picture (ParsekFlight.OnCameraPreCull), so the view is written again from them.
@@ -361,7 +414,9 @@ namespace Parsek
         private Transform FindChosenPart()
         {
             GhostPlaybackState state = FindWatchedGhostState();
-            return state != null && state.ghost != null ? FindMountedPart(state, mountedChoice) : null;
+            if (state == null || state.ghost == null) return null;
+            return KerbalIsChangingRows ? GhostVisualBuilder.FindGhostPartTransform(state.ghost, mountedChoice.PartPid)
+                : FindMountedPart(state, mountedChoice);
         }
 
         private bool WriteMountedView(Transform part)

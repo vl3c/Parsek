@@ -265,6 +265,10 @@ class _Comparison(object):
         for r in expected:
             if r.get("k") == "x":
                 self.x[(r["n"], r["ut"], r["id"], self._cycle(r))] = r
+        self.rests = collections.defaultdict(dict)  # frame -> recording -> where its ship waits for its next recording
+        for r in expected:
+            if r.get("k") == "rest":
+                self.rests[(r["n"], r["ut"])][r["id"]] = r
         self.g = collections.defaultdict(dict)     # frame -> (row id, cycle) -> sample
         for r in samples:
             if r.get("k") == "g" and r.get("why") != "gone" and (r["n"], r["ut"]) in self.flight_of:
@@ -718,7 +722,8 @@ class _Comparison(object):
             frame, drawn = self.frames[key], collections.defaultdict(list)
             for (rid, c), g in self.g.get(key, {}).items():
                 drawn[self._key(fl, rid, c)].append(g)
-            for ship in set(wanted[key]) | set(drawn):
+            rests = {self._key(fl, rid, None): x for rid, x in self.rests.get(key, {}).items()}
+            for ship in set(wanted[key]) | set(drawn) | set(rests):
                 must = [w for w in wanted[key][ship] if w[2].get("lat") is not None]
                 shows = [self._shown(g, frame, must[0][2] if must else None, key) for g in drawn[ship]] or [self._shown(None, frame)]
                 best = min(shows, key=lambda s: _WORSE[s[0]])
@@ -732,10 +737,12 @@ class _Comparison(object):
                 else:
                     waits = best[0] == OK and self._waits_at_its_start(fl, drawn[ship])
                     held = best[0] == OK and frame.get("wc") == HOLDS_END and all(g["id"] == frame.get("watch") for g in drawn[ship] if g.get("on"))
-                    state = ("waits", "") if waits else ("held", "") if held else ("extra", "") if best[0] == OK else ("gone", "")
+                    rests_there = best[0] == OK and self._rests_between_recordings(key, drawn[ship])
+                    absent = best[0] != OK and ship in rests and self._absent(drawn[ship], frame, rests[ship], key)
+                    state = ("waits", "") if waits else ("held", "") if held else ("rests", "") if rests_there else absent if absent else ("extra", "") if best[0] == OK else ("gone", "")
                 tracks[ship].append((key[1], frame["rt"], state[0], state[1], rut))
             for ship in tracks:
-                if ship not in wanted[key] and ship not in drawn:
+                if ship not in wanted[key] and ship not in drawn and ship not in rests:
                     tracks[ship].append((key[1], frame["rt"], "gone", "", None))
         # Every line of a ghost that was drawn, those between the regular frames and its last one too: a gap is as long as the time
         # between the last moment it was seen and the next one.
@@ -765,6 +772,8 @@ class _Comparison(object):
                     rep.say(NOTE, "stands at its start before the replay begins", "", seconds, LEAD_SECONDS, "s", track[i][0], track[i][4])
                 elif state == "held":
                     rep.say(NOTE, "held at its end while it is watched", "", seconds, None, "s", track[i][0], track[i][4])
+                elif state == "rests":
+                    rep.say(NOTE, "drawn where it was left until its next recording begins", "", seconds, None, "s", track[i][0], track[i][4])
                 elif state == "placeless":
                     rep.say(NOT_MEASURED, "drawn where the calculated flight has no place for it", "", seconds, None, "s", track[i][0], track[i][4])
                 elif state in ("missing", "extra"):
@@ -790,21 +799,49 @@ class _Comparison(object):
         """The real time of a line that has no frame of its own, between two that have one."""
         return a[1] + (b[1] - a[1]) * ((at[0] - a[0]) / (b[0] - a[0]) if b[0] > a[0] else 0.0)
 
+    def _rests_between_recordings(self, key, drawn):
+        """Between two of its recordings a ship of a replay stands where the first one ended, or flies on along the orbit stored there."""
+        for g in drawn:
+            if not g.get("on"):
+                continue
+            x = self.rests.get(key, {}).get(g["id"])
+            if x is None or g["body"] != x["body"]:
+                return False
+            if _apart(self.bodies.place(g), self.bodies.place(x)) > PLACE_METERS + (g.get("org") or 0.0) * 2.0 ** -22:
+                return False
+        return True
+
+    def _absent(self, drawn, frame, rest, key):
+        """A ship that is not drawn between two of its recordings: missing where the scene is near enough to see it."""
+        g = next(iter(drawn), None)
+        if (frame.get("warp") or 1.0) > MESH_WARP and not frame.get("map"):
+            return "unseen", "warp above 50x hides the mesh"
+        away = self._away(g or {"id": rest["id"]}, frame, rest, key)
+        if away != "near":
+            return "unseen", "no watch was running" if away == "alone" else "too far away to be drawn"
+        if rest.get("real"):
+            return "unseen", "the real ship may stand there"
+        return "missing", "between two of its recordings"
+
     def _waits_at_its_start(self, fl, drawn):
         """A rewatch begins some seconds before the recording: the first ship stands where it will start."""
         if self.mode[fl] != "replay":
             return False
         if fl not in self._starts:
             rows = [x for (n, ut, _, _), x in self.x.items() if self.flight_of.get((n, ut)) == fl and x.get("lat") is not None]
-            self._starts[fl] = min(rows, key=lambda x: x["rut"]) if rows else None
-        first = self._starts[fl]
+            first = min(rows, key=lambda x: x["rut"]) if rows else None
+            after = [x for x in rows if x["id"] == first["id"] and x["body"] == first["body"] and 0.0 < x["rut"] - first["rut"] <= 1.0] if first else []
+            # The first calculated moment is a step into the climb already: allow what the ship flies in the step after it.
+            flown = _apart(self.bodies.place(min(after, key=lambda x: x["rut"])), self.bodies.place(first)) if after else 0.0
+            self._starts[fl] = (first, flown)
+        first, flown = self._starts[fl]
         if first is None:
             return False
         for g in drawn:
             at = self.bodies.place(g)
             if g["id"] != first["id"] or at is None or g["body"] != first["body"] or not 0.0 <= first["rut"] - g["ut"] <= LEAD_SECONDS:
                 return False
-            if _apart(at, self.bodies.place(first)) > PLACE_METERS + self._bend(first)[0]:
+            if _apart(at, self.bodies.place(first)) > PLACE_METERS + self._bend(first)[0] + flown:
                 return False
         return True
 

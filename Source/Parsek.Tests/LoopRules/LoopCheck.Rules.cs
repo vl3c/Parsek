@@ -115,7 +115,7 @@ namespace Parsek.Tests.LoopRules
                 if (was.bodyName != f.World.Root || then.bodyName != f.World.Root)
                     continue;
                 double burnt = (f.World.OrbitVel(then, then.startUT) - f.World.OrbitVel(was, then.startUT)).magnitude;
-                if (!(burnt > Situations.BigBurnSpeed))
+                if (!(burnt > Situations.BigBurnSpeed(f.World)))
                     continue;
                 string what = string.Format(IC, "the burn of {0:F0} m/s round the Sun", burnt);
                 // A burn that is cut out is told by its cut.
@@ -167,7 +167,7 @@ namespace Parsek.Tests.LoopRules
             else
             {
                 // Only what is no big burn may be made up for by the aim of the arc.
-                bool small = before == after && before == f.World.Root && burnt <= Situations.BigBurnSpeed;
+                bool small = before == after && before == f.World.Root && burnt <= Situations.BigBurnSpeed(f.World);
                 Told(small ? CheckVerdict.Accepted : CheckVerdict.Fault, string.Format(IC, "leaves out a change of orbit by {0:F0} m/s, {1} {2:F0} km to {3} {4:F0} km",
                     burnt, before, sizeBefore / 1000.0, after, sizeAfter / 1000.0),
                     small ? "a small burn on the way is left out where the arc is aimed anew (what each part may change, Transfer; fits-no-rule, 12-23 20:41)" : "");

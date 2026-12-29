@@ -246,7 +246,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | Mods | CKAN downloads | Guess |
 | --- | --- | --- |
 | Kerbal Engineer Redux | 1.94M | DONE 2026-12-25, see below the table |
-| Kerbal Alarm Clock, Docking Port Alignment Indicator, RasterPropMonitor, FreeIva | 0.68M to 2.08M | READ 2026-12-28 (compatibility notes, "Flight and cockpit mods read on 2026-12-28"). Alarm Clock's Jump to Ship button skips the switch rules (todo KAC-JUMP-TO-SHIP-SKIPS-GATES); the cockpit hatches are fixed; nothing else to build. In the cabin view of a watched ship the screens of RasterPropMonitor and FreeIva stay blank |
+| Kerbal Alarm Clock, Docking Port Alignment Indicator, RasterPropMonitor, FreeIva | 0.68M to 2.08M | READ 2026-12-28 (compatibility notes, "Flight and cockpit mods read on 2026-12-28"). Alarm Clock's Jump to Ship button takes the switch rules since 2026-12-28 (todo KAC-JUMP-TO-SHIP-SKIPS-GATES, install `modded-parts`, lane KAC-1); the cockpit hatches are fixed; nothing else to build. In the cabin view of a watched ship the screens of RasterPropMonitor and FreeIva stay blank |
 | Engine Lighting Relit, Aviation Lights, Surface Mounted Lights | not looked up | BUILT 2026-12-28 on the owner's go (todo MOD-LIGHTS-ON-REPLAYS, install `modded-lights`, lane PP-123; what replays and the gaps: compatibility notes, "Aviation Lights and Surface Mounted Lights" and "Engine Lighting Relit") |
 | Crew Light | not looked up | READ 2026-12-28 (compatibility notes, "Crew Light"). It switches stock lights, which Parsek records; nothing to build for the mod |
 | Pathfinder, Mk-33, MOLE, Psi Wedge | 0.02M to 0.08M | READ 2026-12-28 (compatibility notes, "Mk-33, MOLE, Pathfinder and the Wild Blue plugins"). Mk-33 should replay apart from two lights on its gear; Pathfinder and MOLE have a science fault after a rewind and some wrong looks. Owner's go of 2026-12-28: everything, the career part first, after the current bug fixes |
@@ -258,7 +258,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | USI Exploration Pack, Freight Transport Technologies, Karbonite; Kerbal Foundries with KSPWheel | 0.38M to 0.55M | Built 2026-12-24 (todo USI-FOUNDRIES-PARTS): rows of `ModPartModuleTable`, and the KSPWheel parts of any mod roll, steer and fold, at the frame cost of stock wheels |
 | Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | READ 2026-12-28 (same section). Joint Reinforcement: nothing to build. Ferram replaces every stock parachute, flap and spoiler module with its own. Owner go 2026-12-28: parachutes, the descent of dropped stages, flaps, spoilers and cargo bays built 2026-12-28 (install `modded-ferram`, lanes FERR-1, FERR-2, PP-88, PP-90; todo FERRAM-CHUTES-AND-FLAPS) |
 | The rest of Umbra Space Industries: Konstruction, MKS, Life Support, Alcubierre warp drive | 0.34M to 0.58M | READ 2026-12-28 (compatibility notes, "Umbra Space Industries"). Konstruction and the missing MKS motions: owner go 2026-12-28, after the current bug fixes; the warp drive advised against |
-| Losket (marks, no parts) | not looked up | READ 2026-12-28 (compatibility notes, "Losket"). No clash found; replays show clean parts (todo LOSKET-MARKS-ON-REPLAYS; owner's go 2026-12-28 for all three marks, after the current bug fixes) |
+| Losket (marks, no parts) | not looked up | DONE 2026-12-29 (todo LOSKET-MARKS-ON-REPLAYS, install `modded-realchute`, lane PP-151; how, and the limits: compatibility notes, "Losket"). |
 | RealPlume | 1.10M | BUILT 2026-12-28 (section 9) |
 | Resurfaced with Technicolor (shaders and a paint tool); ReStockPBR (alpha, not on CKAN); MirrorShields (one mirror part) | 0.24M / none / 0.09M | READ 2026-12-28 (compatibility notes, same names). No clash found. MirrorShields needs nothing. Technicolor paint, which ReStockPBR puts on most stock and ReStock parts, is missing on replays: owner's go 2026-12-28, after step 1 of Textures Unlimited (todo TECHNICOLOR-PAINT-ON-REPLAYS) |
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
@@ -303,7 +303,7 @@ per row:
 | Mods | What to look into |
 | --- | --- |
 | Dock Rotate | Turning docking ports on replays, and whether a stock port's own rotation is recorded correctly |
-| Starship Expansion Project, Starship Launch Expansion | Flaps and tower arms |
+| Starship Expansion Project, Starship Launch Expansion | DONE 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY, PP-121, PP-122, PP-163): flaps, tower arms, the booster's plumes |
 | Engine Lighting Relit, Surface Mounted Lights, Aviation Lights | Their own light modules |
 | Feline Utility Rovers | Its own part motions |
 | Buffalo 2, DSEV, Airships (Wild Blue) | After Mk-33, MOLE and Pathfinder |
@@ -333,6 +333,7 @@ packs and smaller part packs". The code is read and unit tested; the lanes are n
 | KSP Tethers | not looked up | Its safety lines and ship cables were missing (todo KSP-TETHERS-NOT-ON-REPLAYS; owner go 2026-12-28, "The same, plus KAS pipes and cables") | Built 2026-12-28, lane PP-117 green |
 | KAS, already supported | 0.61M | Its pipes and cables were not drawn | Built 2026-12-28, lane PP-118 green |
 | Impact! (owner, 2026-12-28: "sure, even if i don't use it, its good to have it for other players") | not looked up | The shots of its gun are missing and its large spectrometer stays folded | Done 2026-12-28 (todo IMPACT-GUN-SHOTS), lanes PP-91 and PP-92 green |
+| Procedural Tiled Heatshield (owner, 2026-12-28: "we need to support this also") | not looked up | No tiles at all on a replayed ship | Done 2026-12-29 (todo TILED-HEAT-SHIELDS), lanes PP-139 and PP-140 green |
 
 ## 10. Textures Unlimited (rank 11), picked 2026-12-28
 

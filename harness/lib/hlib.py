@@ -119,17 +119,18 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # copy of the owner's Steam install with all its mods (Scatterer, EVE and the
 # rest), the host of the render lanes for todo RENDER-PROBE-WHITE-MASK;
 # modded-realchute is modded-restock plus RealChute with its patches, the host of
-# the RealChute part ghost parity lane PP-16 (todo REALCHUTE-SUPPORT);
+# the RealChute part ghost parity lane PP-16 (todo REALCHUTE-SUPPORT), and Losket, of PP-151
+# (todo LOSKET-MARKS-ON-REPLAYS);
 # modded-planets is modded-compat plus Outer Planets Mod, the host of the planet
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
 # Systems, SCANsat, KAS, Station Science, Infernal Robotics Next with its Canadarm and Kinematics packs,
-# HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Impact!, Dock Rotate,
+# HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Kerbal Alarm Clock, Impact!, Dock Rotate,
 # KerBalloons, Feline Utility Rovers, Haystack, Tracking Station Evolved, Crew Manifest, FreeIva, Ship Manifest and TRP-Hire, the host of the
 # mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105,
 # PP-124 and PP-125,
-# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of PP-120, of BLN-1,
+# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of KAC-1, of PP-120, of BLN-1,
 # of PP-132, of PP-133 and of CRM-1 to CRM-3
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-parts also has Conformal Decals (with Shabby), drawn on a tank at the end of PP-51;
@@ -146,7 +147,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-procedural is modded-restock plus Procedural Parts, Procedural Fairings and B9
 # Procedural Wings, the host of the part parity lanes PP-49 and PP-50 (todo
 # PROCEDURAL-PART-SUPPORT), and Decoupler Shroud, the host of PP-93 and PP-94 (todo
-# DECOUPLER-SHROUD-SUPPORT).
+# DECOUPLER-SHROUD-SUPPORT); it and modded-usi also carry Procedural Tiled Heatshield, for PP-139
+# and PP-140 (todo TILED-HEAT-SHIELDS).
 # modded-b9aero is modded-restock without ReStock, plus B9 Aerospace, SXT Continued and Ven's
 # Stock Revamp, the host of the part parity lanes PP-58 to PP-61 (todo B9-SXT-VEN-PARTS).
 # modded-stations is modded-restock plus HabTech2, Planetside Exploration Technologies, Shuttle
@@ -176,6 +178,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # with the orbit decay mod of lane PP-134.
 # modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
+# modded-starship is modded-restock plus Starship Expansion Project and its launch tower, the host
+# of the part parity lanes PP-121, PP-122 and PP-163 (todo STARSHIP-EXPANSION-REPLAY).
 # modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights and Engine Lighting
 # Relit, the host of the lane PP-123 (todo MOD-LIGHTS-ON-REPLAYS).
 # modded-range is stock-minimal plus Physics Range Extender, the host of the lanes PP-98 and PP-99
@@ -186,7 +190,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # compiler and BonVoyage, the host of the lanes PP-130 and PP-131 (todos
 # BACKGROUND-RESOURCE-PROCESSING, BONVOYAGE-DRIVES-NOT-RECORDED).
 # modded-rescale is stock-minimal plus Sigma Dimensions (with Kopernicus) and the stock planets 2.5
-# times larger, the host of the lanes PP-135 and PP-136 (todo RESCALED-SYSTEMS-SUPPORT).
+# times larger, the host of the lanes PP-135 to PP-138 (todo RESCALED-SYSTEMS-SUPPORT).
 # modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
 # modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-3 (todo
@@ -200,7 +204,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-stations", "modded-usi", "stock-nofixes",
                                       "modded-minor-planets", "modded-sterling",
                                       "modded-raidernick", "modded-realplume", "modded-terrain",
-                                      "modded-strategia", "modded-range", "modded-ferram",
+                                      "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
                                       "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
                                       "modded-avalanche", "modded-seamless")
 
@@ -1626,7 +1630,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:601"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:604"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1668,7 +1672,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:961"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3196"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3223"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -5762,9 +5766,13 @@ ALARMJUMP_VESSEL_KEY = "vessel"
 ALARMJUMP_PID_KEY = "pid"
 ALARMJUMP_JUMP_KEY = "jump"
 ALARMJUMP_JUMP_VALUES: Tuple[str, ...] = ("shown", "always", "never")
+# `clock=kac` presses the Jump to Ship of the mod Kerbal Alarm Clock instead of stock's dialog.
+ALARMJUMP_CLOCK_KEY = "clock"
+ALARMJUMP_CLOCK_VALUES: Tuple[str, ...] = ("stock", "kac")
 ALARMJUMP_REASONS: Tuple[str, ...] = (
     "alarmjump-target-arg-missing", "alarmjump-target-arg-conflict",
     "alarmjump-pid-arg-invalid", "alarmjump-jump-arg-invalid",
+    "alarmjump-clock-arg-invalid", "alarmjump-no-kac",
     "alarmjump-no-alarm-clock", "alarmjump-target-not-found", "alarmjump-target-ambiguous",
 )
 ALARMJUMP_ERROR_REASONS: Tuple[str, ...] = (
@@ -5805,7 +5813,13 @@ def validate_alarm_jump_step(index: int, step_args: Dict) -> List[str]:
                       "alarmjump-jump-arg-invalid"
                       % (index, ALARMJUMP_JUMP_KEY, step_args.get(ALARMJUMP_JUMP_KEY),
                          "/".join(ALARMJUMP_JUMP_VALUES)))
-    known = (ALARMJUMP_VESSEL_KEY, ALARMJUMP_PID_KEY, ALARMJUMP_JUMP_KEY)
+    if ALARMJUMP_CLOCK_KEY in step_args and str(step_args.get(ALARMJUMP_CLOCK_KEY)) \
+            not in ALARMJUMP_CLOCK_VALUES:
+        errors.append("driver.steps[%d].args.%s: %r is not one of %s; the seam answers REJECTED "
+                      "alarmjump-clock-arg-invalid"
+                      % (index, ALARMJUMP_CLOCK_KEY, step_args.get(ALARMJUMP_CLOCK_KEY),
+                         "/".join(ALARMJUMP_CLOCK_VALUES)))
+    known = (ALARMJUMP_VESSEL_KEY, ALARMJUMP_PID_KEY, ALARMJUMP_JUMP_KEY, ALARMJUMP_CLOCK_KEY)
     extra = sorted(str(k) for k in step_args if k not in known)
     if extra:
         errors.append("driver.steps[%d].args: %s reads only %s, so %s would be silently ignored"
@@ -16544,6 +16558,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "alarmjump-target-arg-conflict": "driver-arg",
     "alarmjump-pid-arg-invalid": "driver-arg",
     "alarmjump-jump-arg-invalid": "driver-arg",
+    "alarmjump-clock-arg-invalid": "driver-arg",
+    "alarmjump-no-kac": "driver-gate",
     "alarmjump-no-alarm-clock": "driver-gate",
     "alarmjump-target-not-found": "driver-arg",
     "alarmjump-target-ambiguous": "driver-arg",

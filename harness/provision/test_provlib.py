@@ -232,8 +232,8 @@ class ModdedRestockProfileTests(unittest.TestCase):
 
 class ModdedRealchuteProfileTests(unittest.TestCase):
     """modded-realchute (todo REALCHUTE-SUPPORT, lane PP-16) is modded-restock plus
-    EXACTLY the pinned RealChute optional mod, appended after modded-restock's own
-    optional mods. Any other difference would make a RealChute parity verdict say
+    EXACTLY the pinned RealChute and Losket optional mods, appended after
+    modded-restock's own optional mods. Any other difference would make a RealChute parity verdict say
     something about another install change, so the profiles are compared key for key
     and can only drift on purpose."""
 
@@ -241,14 +241,14 @@ class ModdedRealchuteProfileTests(unittest.TestCase):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
             return tomllib.load(fh)
 
-    def test_modded_realchute_adds_exactly_the_realchute_pin(self):
+    def test_modded_realchute_adds_exactly_its_two_pins(self):
         mr = self._load("modded-restock.toml")
         rc = self._load("modded-realchute.toml")
-        self.assertEqual(mr["optionalMods"], rc["optionalMods"][:-1])
-        last = rc["optionalMods"][-1]
-        self.assertEqual("RealChute", last["name"])
-        self.assertEqual("realchute", last["pin"])
-        self.assertTrue(last["required"])
+        self.assertEqual(mr["optionalMods"], rc["optionalMods"][:-2])
+        added = rc["optionalMods"][-2:]
+        self.assertEqual([("RealChute", "realchute"), ("Losket", "losket")],
+                         [(o["name"], o["pin"]) for o in added])
+        self.assertTrue(all(o["required"] for o in added))
         self.assertNotIn("RealChute", rc["devSourcedMods"])
 
     def test_modded_realchute_matches_modded_restock_everywhere_else(self):
@@ -298,7 +298,7 @@ class ModdedFerramProfileTests(unittest.TestCase):
 
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
-    PP-100, PP-101, PP-105, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, BLN-1, PP-117, PP-118,
+    PP-100, PP-101, PP-105, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, KAC-1, BLN-1, PP-117, PP-118,
     PP-132, PP-133, CRM-1 to CRM-3) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
@@ -314,7 +314,7 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "impact", "crewmanifest", "freeiva", "shipmanifest", "trphire", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
              "kerballoons",
              "ksptethers", "felineutilityrovers",
-             "haystack", "trackingstationevolved"]
+             "haystack", "trackingstationevolved", "kerbalalarmclock"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -354,7 +354,8 @@ class PartPackProfileTests(unittest.TestCase):
     PP-93 and PP-94),
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
     (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69) and modded-raidernick (todo
-    STERLING-AND-SMALL-PACKS, PP-82 to PP-85) are each modded-restock plus EXACTLY
+    STERLING-AND-SMALL-PACKS, PP-82 to PP-85) and modded-starship
+    (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
 
@@ -368,16 +369,19 @@ class PartPackProfileTests(unittest.TestCase):
                            "kspcommunitypartmodules"],
         "modded-bluedog": ["bluedogdesignbureau", "fireflyapi", "firefly"],
         "modded-procedural": ["proceduralparts", "proceduralfairings", "b9proceduralwings",
-                              "routils", "serializationfix", "decouplershroud"],
+                              "routils", "serializationfix", "proceduraltiledheatshield",
+                              "decouplershroud"],
         "modded-stations": ["habtech2", "planetsideexploration", "shuttleorbiterkit",
                             "universalstorage2", None],
         "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
                        "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited",
-                       "asteroidrecycling", "malemuterover", "usinuclearrockets", "soundingrockets",
-                       "animateddecouplers"],
+                       "proceduraltiledheatshield", "asteroidrecycling", "malemuterover",
+                       "usinuclearrockets", "soundingrockets", "animateddecouplers"],
         "modded-raidernick": ["bdanimationmodules", "rnsovietrockets", "rnusrockets",
                               "rnsovietspacecraft", "rnsalyutstations", "rnskylab", "rnsovietprobes",
                               "rnusprobes", "texturesunlimited", "fasa"],
+        "modded-starship": ["starshiplaunchexpansion", "starshipexpansion",
+                            "kspcommunitypartmodules", "communityresourcepack", "shabby", None],
     }
     # GameData entries the packs need beside their own part folders.
     NEEDED = {
@@ -395,6 +399,8 @@ class PartPackProfileTests(unittest.TestCase):
                        "CommunityCategoryKit", "UmbraSpaceIndustries/USICore", "KSPWheel",
                        "000_TexturesUnlimited", "AnimatedDecouplers"},
         "modded-raidernick": {"BahaSP", "000_TexturesUnlimited", "FASA"},
+        "modded-starship": {"StarshipLaunchExpansion", "StarshipExpansionProject",
+                            "KSPCommunityPartModules", "CommunityResourcePack", "Shabby"},
     }
 
     def _load(self, name):

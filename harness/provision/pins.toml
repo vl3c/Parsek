@@ -939,6 +939,19 @@ downloadUrl = "https://github.com/jrbudda/KerbalEngineer/releases/download/1.1.9
 sha256 = "821e5b8a4af1c4af87b1e6aadd02ee9662be78ab3343844f9711c324aa3c2a3a"
 gamedataFolders = ["KerbalEngineer"]
 
+[kerbalalarmclock]
+# Kerbal Alarm Clock 3.14.2.7 (linuxgurugamer, MIT): its "Jump to Ship" button (todo
+# KAC-JUMP-TO-SHIP-SKIPS-GATES). It needs ToolbarControl and ClickThroughBlocker, both dev-sourced
+# on this profile, and adds no parts. The checksum is also CKAN's.
+# Zip layout confirmed at the download of 2026-12-28: GameData/TriggerTech/KerbalAlarmClock/ only.
+# 1484655 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.14.2.7"
+downloadUrl = "https://github.com/linuxgurugamer/KerbalAlarmClock/releases/download/3.14.2.7/KerbalAlarmClock-1.12.5-3.14.2.7.zip"
+sha256 = "cdc06631ce478de4656d309ed04df08a2ebeb19e1d3b7fe79b221e38c1e04410"
+gamedataFolders = ["TriggerTech"]
+
 [kerballoons]
 # KerBalloons Continued 0.6.0.1 (linuxgurugamer/KerballoonsReinflated, MIT): balloons that lift a ship
 # through the air of Kerbin, Duna, Eve and Laythe, parachutes and service bays (todo KERBALLOONS-SUPPORT,
@@ -1367,6 +1380,30 @@ version = "112.0.1"
 downloadUrl = "https://github.com/UmbraSpaceIndustries/USITools/releases/download/v112.0.1/USITools_112.0.1.zip"
 sha256 = "5c2c44fe7a840677982d12a3207c1f63d61501fdb03d3efd73ee31a1a7c87c24"
 gamedataFolders = ["000_USITools"]
+
+[starshipexpansion]
+# Starship Expansion Project 3.4.0 (Kari1407), the ship and its booster. Art and plugin All
+# Rights Reserved, source to view only: nothing of it is in this repository. The plugin comes
+# only in the release zip; its code equals the source at the tag (compared 2026-12-28).
+# 647045991 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.4.0"
+downloadUrl = "https://github.com/Kari1407/Starship-Expansion-Project/releases/download/v3.4.0/Starship-Expansion-Project-3.4.0.zip"
+sha256 = "0c3f862f5766e6032962d0a2f9540108c225f09565f935e3f2d5bcfa17142779"
+gamedataFolders = ["StarshipExpansionProject"]
+
+[starshiplaunchexpansion]
+# Starship Launch Expansion 0.5 (SAMCG14), the launch tower. All Rights Reserved: nothing of it is
+# in this repository. GitHub has no release zip, so this is the repository's archive at the 0.5
+# commit; its plugin equals the source beside it (compared 2026-12-28). 16142248 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.5"
+downloadUrl = "https://codeload.github.com/SAMCG14/StarshipLaunchExpansion/zip/2ae58f0f9133c7ec56ee39ad0c074b859d44388c"
+sha256 = "150de5147babb341d88b3397639362ff8219e61b2d5059ed2943bfced8a670ae"
+gamedataRoot = "StarshipLaunchExpansion-2ae58f0f9133c7ec56ee39ad0c074b859d44388c/GameData"
+gamedataFolders = ["StarshipLaunchExpansion"]
 
 [kerbalfoundries]
 # Kerbal Foundries Continued 2.4.8.18 (shadowmage45): tracks, wheels, legs, landing gear and
@@ -2023,8 +2060,9 @@ sha256 = "2070bd2ecade35f11e45104d16da9af18175d8c3bd2cd04c099a5d6dff54df2b"
 gamedataFolders = ["UmbraSpaceIndustries/LifeSupport", "000_USITools", "CommunityResourcePack", "CommunityCategoryKit"]
 
 [shabby]
-# Shabby 0.4.2 (KSPModdingLibs, GPL-3.0): the shader loader [conformaldecals] and [avalanche] need; it uses the
-# Harmony that KSPCommunityFixes needs too. Zip layout read 2026-12-28. 28874 bytes.
+# Shabby 0.4.2 (KSPModdingLibs, GPL-3.0): the shader loader [conformaldecals], [starshipexpansion] and
+# [avalanche] need; it uses the Harmony that KSPCommunityFixes needs too. Zip layout read and the plugin
+# compared with its source 2026-12-28. 28874 bytes.
 mode = "release"
 kind = "gamedata-mod"
 version = "0.4.2"
@@ -2043,6 +2081,17 @@ downloadUrl = "https://git.offworld.city/drewcassidy/KSP-Conformal-Decals/releas
 sha256 = "f3262f7ca91a9a0093e40a65c805098e86c9034515e08db9456a5d958a5a1b40"
 gamedataFolders = ["ConformalDecals"]
 gamedataRoot = "ConformalDecals-0.4.2/GameData"
+
+[proceduraltiledheatshield]
+# Procedural Tiled Heatshield 2.0.0 (timduebi, MIT): heat shield tiles laid on the part the shield is
+# glued to (GhostTiledShip). Needs ModuleManager. Its optional/ folder stays in the zip. Checksum from
+# CKAN, met by a download 2026-12-28. 20292218 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.0"
+downloadUrl = "https://github.com/timduebi/Procedural-Tiled-Heatshields/releases/download/v2.0.0/AblatorDecals-2.0.0.zip"
+sha256 = "44f368ba50dd248bad4d479985163490556c80b0298dd3948da5f6e6205028f7"
+gamedataFolders = ["AblatorDecals"]
 
 [avalanche]
 # Avalanche 1.0.7 (Adiri), flames and smoke for the solid boosters of KSP and many part packs: configs,
@@ -2074,3 +2123,13 @@ version = "1.4.0.0"
 downloadUrl = "https://github.com/S4mpsa/ksp-seamless/releases/download/v1.4.0.0/Seamless_1.4.0.0.zip"
 sha256 = "e685b6784ea21b98828d6a120fe61e7a09230c137878624f40162832c24d240c"
 gamedataFolders = ["Seamless"]
+
+[losket]
+# Losket 1.2.4 (Wylgrif, code MIT): scorch, soot and dust on parts (GhostMarks). The zip is the one CKAN
+# lists, and its DLL is the tagged source (built and compared 2026-12-28). It needs only Module Manager.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.2.4"
+downloadUrl = "https://github.com/Wylgrif/Losket/releases/download/v1.2.4/Losket1.2.4.zip"
+sha256 = "6c160eb666640f17c9eb2b58ddc4dee0e9afe7e3786df436a08af2164a23dcdd"
+gamedataFolders = ["Losket"]
