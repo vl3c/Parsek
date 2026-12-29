@@ -6,9 +6,9 @@ Todo WILD-BLUE-LAB-SCIENCE-TWICE and WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP. New ins
 Mobile Processing Lab also holds the mods' laboratory with 12 science. New test button
 `PartAction button=wildbluetransmit`, and `inspect` reads the laboratory's science and cycle start.
 
-Not flown yet. The "Science!" work of the station modules and the biome analysis go through the same
+The "Science!" work of the station modules and the biome analysis go through the same
 code (`WildBlueTests`) and are not flown: their yields are random or need a landed base.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| WBI-1-wild-blue-lab-science-counted-once | operator by the calibration discipline (modded-wildblue) | **AUTHORED 2026-12-28, NEVER FLOWN.** A committed ship's laboratory transmits 12 science; after a Rewind-to-Launch and a jump of 49,090 s the ship is put back with exactly those 12 and its research clock moved, transmits them again, and the pool stays 112 instead of 124 (`WildBlueMoneyScopePatch`, `SpawnIdentityMap.OriginalPartUid`, `ConverterJumpPolicy.ModClockKey`, `ConverterJumpPolicy.ShiftModScenarios`) | D8 science, recalc-engine, ksp-state-patcher; D9 rewind-to-launch, fast-forward; D14 kerbin, science-mode, scene-flight, scene-editor, warp-1x, warp-rails |
+| WBI-1-wild-blue-lab-science-counted-once | operator by the calibration discipline (modded-wildblue) | **LIVE-PROVEN 2026-12-29** (`2026-12-29_1601` PASS attempt 1, 187 s; the run before it was red on a pattern that expected the pool to be written before the ship's tree was closed). A committed ship's laboratory transmits 12 science; after a Rewind-to-Launch and a jump of 49,090 s the ship is put back with exactly those 12 and its research clock moved, transmits them again, and the pool stays 112 instead of 124 (`WildBlueMoneyScopePatch`, `SpawnIdentityMap.OriginalPartUid`, `ConverterJumpPolicy.ModClockKey`, `ConverterJumpPolicy.ShiftModScenarios`) | D8 science, recalc-engine, ksp-state-patcher; D9 rewind-to-launch, fast-forward; D14 kerbin, science-mode, scene-flight, scene-editor, warp-1x, warp-rails |

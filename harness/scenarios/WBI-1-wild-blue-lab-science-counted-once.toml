@@ -3,7 +3,7 @@ id = "WBI-1-wild-blue-lab-science-counted-once"
 tier = "operator"
 # WBI-1: a Wild Blue laboratory's science across a rewind and a time jump (todo
 # WILD-BLUE-LAB-SCIENCE-TWICE, WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP) on the install modded-wildblue
-# (MOLE 1.31.2, Pathfinder 1.45.1). AUTHORED 2026-12-28, NEVER FLOWN.
+# (MOLE 1.31.2, Pathfinder 1.45.1). LIVE-PROVEN 2026-12-29 (`2026-12-29_1601`, 187 s).
 #
 # THE MOD. MOLE and Pathfinder give the stock Mobile Processing Lab a second laboratory,
 # `WBIExperimentLab`. It researches in cycles of about 6 hours counted from its saved
@@ -37,7 +37,7 @@ tier = "operator"
 # (7) one committed recording. (8) operator. (9) flight_efficiency.py after the first green flight.
 description = "WBI-1: with MOLE and Pathfinder installed, an orbiting ship's Wild Blue laboratory transmits its 12 science after the flight is committed; after a Rewind-to-Launch and a time jump past eight research cycles the ship is put back with exactly those 12 science and its research clock moved over the jump, and transmitting them again is counted once, so the science pool ends where it was before the rewind."
 instanceProfile = "modded-wildblue"
-tags = ["mod-support", "wild-blue", "science", "ledger", "rewind", "rewind-to-launch", "time-jump", "real-spawn", "WBI-1", "pending-flight"]
+tags = ["mod-support", "wild-blue", "science", "ledger", "rewind", "rewind-to-launch", "time-jump", "real-spawn", "WBI-1", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/lab-lko-wildblue"

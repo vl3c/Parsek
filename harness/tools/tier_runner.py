@@ -224,13 +224,13 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # PP-88 and PP-90 only), modded-lights (stock-minimal plus three light mods, operator lane PP-123
 # only), modded-background (stock-minimal plus Background Resource Processing
 # and BonVoyage, operator lanes PP-130 / PP-131 only),
-# modded-wildblue (stock-minimal plus MOLE and Pathfinder, operator lane WBI-1 only),
 # modded-rescale (stock-minimal with planets 2.5 times larger, operator lanes PP-135 to PP-138 only),
 # modded-cryo (stock-minimal plus DeepFreeze and USI Life Support, operator lane FRZ-1 only),
 # modded-avalanche (stock-minimal plus Avalanche and Pasiphae Launch Systems, operator lane PP-141
 # only), modded-realplume (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only)
 # modded-seamless (stock-minimal plus Seamless, operator lanes SML-1 to SML-3 only)
-# and modded-funding (stock-minimal plus the budget mods, operator lane FMP-1 only) are last.
+# modded-funding (stock-minimal plus the budget mods, operator lane FMP-1 only)
+# and modded-wildblue (stock-minimal plus MOLE and Pathfinder, operator lane WBI-1 only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",
@@ -242,8 +242,8 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-minor-planets", "modded-sterling",
                                            "modded-raidernick", "modded-realplume", "modded-terrain",
                                            "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
-                                           "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
-                                           "modded-avalanche", "modded-seamless", "modded-funding")
+                                           "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
+                                           "modded-avalanche", "modded-seamless", "modded-funding", "modded-wildblue")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 
