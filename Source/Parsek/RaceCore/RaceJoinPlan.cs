@@ -13,6 +13,8 @@ namespace Parsek
         internal string DisplayName;
         /// <summary>Null: the first free one.</summary>
         internal int? Look;
+        /// <summary>Null: the suit of the color.</summary>
+        internal int? Suit;
         /// <summary>The player to start over as; null for a new seat.</summary>
         internal string StartOverPlayerId;
         /// <summary>Join although a player's record is still arriving (<see cref="RaceSetupReasons.PlayersArriving"/>).</summary>
@@ -110,9 +112,9 @@ namespace Parsek
 
         private readonly bool noRetakes;
 
-        private RaceJoinPlan(RaceLink link, string saveName, string sharedFolderPath, int look, bool startsOver,
+        private RaceJoinPlan(RaceLink link, string saveName, string sharedFolderPath, int look, int suit, bool startsOver,
             RaceJoinView view, RaceInstall install)
-            : base(link, saveName, sharedFolderPath, look)
+            : base(link, saveName, sharedFolderPath, look, suit)
         {
             StartsOver = startsOver;
             Late = view.Folders.Players.Exists(p => p.HasShared && p.PlayerId != link.PlayerId);
@@ -195,7 +197,7 @@ namespace Parsek
 
             string[] partSets;
             RacePartSets.TryOrder(race.PartSets, out partSets);
-            var built = new RaceJoinPlan(BuildLink(race, player, partSets), saveName, folder, player.Look, startsOver, view, install)
+            var built = new RaceJoinPlan(BuildLink(race, player, partSets), saveName, folder, player.Look, player.Suit, startsOver, view, install)
             {
                 RaceFile = view.RaceFile,
                 ContentFile = view.ContentFile,
@@ -205,6 +207,7 @@ namespace Parsek
                 SharedFolderPath = folder,
                 DisplayName = player.DisplayName,
                 Look = player.Look,
+                Suit = player.Suit,
                 // This game shares nothing before it has read what the others shared (design 7.5).
                 FirstImportDone = false,
             };
@@ -227,7 +230,7 @@ namespace Parsek
             string bad = RaceNames.CheckPlayer(request.DisplayName, out displayName);
             if (bad != null)
                 return Refuse(RaceSetupReasons.DisplayNamePrefix + bad, out reason);
-            if (request.Look < 0 || request.Look >= RaceSlots.LookCount)
+            if (request.Look < 0 || request.Look >= RaceSlots.LookCount || request.Suit < 0 || request.Suit >= RaceSlots.LookCount)
                 return Refuse(RaceSetupReasons.LookInvalid, out reason);
             // Before the seats: one who joined and never flew is offered his own seat back.
             PlayerManifest sameName = RaceSlots.WhoHasName(folders.Players, displayName, null);
@@ -249,7 +252,7 @@ namespace Parsek
             int slot = RaceSlots.FirstFreeSlot(seated);
             if (slot < 0)
                 return Refuse(RaceSetupReasons.RaceFull, out reason);
-            player = new PlayerManifest(RaceIds.NewPlayerId(), displayName, look, slot, utcNow, view.Race.RaceId);
+            player = new PlayerManifest(RaceIds.NewPlayerId(), displayName, look, slot, utcNow, view.Race.RaceId, suit: request.Suit);
             reason = null;
             return true;
         }

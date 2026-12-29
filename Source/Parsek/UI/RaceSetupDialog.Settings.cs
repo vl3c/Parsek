@@ -21,7 +21,7 @@ namespace Parsek
 
         private string newFolder, newName;
         internal string changeAnswer = " ";
-        private int newLook;
+        private int newLook, newSuit;
         private RaceStatus others;
 
         internal RaceSetupDialog(RaceSession session, IRaceFolder ownFiles,
@@ -57,8 +57,9 @@ namespace Parsek
             if (others == null)
                 return;
             newName = session.DisplayName ?? "";
-            // A look somebody else had first is not his any more, and its tile is greyed.
+            // A color somebody else had first is not his any more, and its tile is greyed.
             newLook = others.Clash != null ? others.Clash.Look : session.Look;
+            newSuit = Math.Max(0, session.Suit);
             Press(RaceSetupAct.ChangePlayer);
         }
 
@@ -85,13 +86,15 @@ namespace Parsek
             var parts = new List<DialogGUIBase>
             {
                 PlayerNameRow(newName, text => newName = text),
-                new DialogGUILabel("Your color and suit:", true),
-                SuitRow(newLook, look => newLook = look, WhoHas),
+                new DialogGUILabel("Your color:", true),
+                ColorRow(newLook, look => newLook = look, WhoHas),
+                new DialogGUILabel("Your suit:", true),
+                SuitRow(newSuit, suit => newSuit = suit),
                 WhiteLabel(RaceSetupText.PlayerNameLimit + " for your name. The others see a change once your game has synced again."),
             };
             if (others.StillArriving)
                 parts.Add(WhiteLabel(Problem("The files of a player are still on their way, so a color here can be taken.")));
-            parts.Add(BottomRow(Button(CancelText, RaceSetupAct.Cancel), CallButton("Save", () => SavePlayer(newName, newLook))));
+            parts.Add(BottomRow(Button(CancelText, RaceSetupAct.Cancel), CallButton("Save", () => SavePlayer(newName, newLook, newSuit))));
             return parts;
         }
 
@@ -121,15 +124,15 @@ namespace Parsek
             ShowOrStock(Popup);
         }
 
-        internal void SavePlayer(string name, int look)
+        internal void SavePlayer(string name, int look, int suit)
         {
             string reason;
-            if (RacePlayerSettings.TrySetPlayer(session, name, look, ownFiles, openFolder, out reason))
+            if (RacePlayerSettings.TrySetPlayer(session, name, look, suit, ownFiles, openFolder, out reason))
             {
                 Press(RaceSetupAct.Saved);
                 return;
             }
-            // Somebody can have taken the look since, so the tiles are drawn again from the folder.
+            // Somebody can have taken the color since, so the tiles are drawn again from the folder.
             others = RacePlayerSettings.ReadPlayers(session, openFolder, out _) ?? others;
             changeAnswer = Problem(RaceSettingsText.ForReason(reason));
             ShowOrStock(Popup);

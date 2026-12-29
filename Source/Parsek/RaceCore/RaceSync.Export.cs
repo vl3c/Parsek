@@ -447,7 +447,7 @@ namespace Parsek
 
         private static bool SameLook(StandingLook a, StandingLook b)
         {
-            return a.DisplayName == b.DisplayName && a.Look == b.Look && a.SiteSlot == b.SiteSlot;
+            return a.DisplayName == b.DisplayName && a.Look == b.Look && a.Wears == b.Wears && a.SiteSlot == b.SiteSlot;
         }
 
         private static string TextOf(ConfigNode node)

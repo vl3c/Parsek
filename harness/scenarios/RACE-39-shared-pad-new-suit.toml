@@ -9,7 +9,7 @@ tier = "operator"
 # WHAT IT PROVES. A sandbox game in which the other launch sites may be used, so both players have the desert pad.
 #   Ana   launches there at 600 s, and her pilot climbs out and lets go; she shares the flight
 #   Bob   has it, under the name Ana and in her first suit
-#   Ana   changes her name and her suit in the Settings window, by the controls a player uses
+#   Ana   changes her name, her color and her suit, one of another color, in the Settings window, by the controls a player uses
 #   Bob   has the new name on the board without a new flight, launches another ship from the same pad and is there
 #         when she is: her ship and her kerbal stand among his, solid to nothing, and the kerbal wears the new suit.
 #         When her flight ends the pad is his alone: nothing that is left on a launch site is shown (design 7.3)
@@ -21,7 +21,7 @@ tier = "operator"
 # only made in KSP. Each kind of defect turns a pattern red.
 #
 # PRE-REGISTERED READINGS:
-#   - `uiaction setup` refused at `#3`: the third suit is not the third control of the page. The lane's own.
+#   - `uiaction setup` refused at `#3` or `#8`: the third color and the fourth suit are not those controls of the page. The lane's own.
 #   - Bob's board still says Ana: the changed look did not go out with her next visit. A product defect. That it does
 #     not go out in the visit it was changed in, not even with "Sync now", is known: the exchange takes the look when a
 #     scene begins, and the page says "once your game has synced again".
@@ -92,13 +92,14 @@ steps = [
   { cmd = "SaveGame",                                                                        expect = "OK", budget = 120 },
   { cmd = "MissionMark",      args = { label = "race39-b-joined" },                          expect = "OK" },
 
-  # ---- Ana takes another name and the third suit ----
+  # ---- Ana takes another name, the third color and the fourth suit: the suits stand after the four colors ----
   { cmd = "LoadGame",         args = { save = "fresh-sandbox-a", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
   { cmd = "UiAction",         args = { op = "open", window = "main" },                       expect = "OK" },
   { cmd = "UiAction",         args = { op = "open", window = "settings" },                   expect = "OK" },
   { cmd = "UiAction",         args = { op = "setup", setupAct = "open", setupFrom = "settingsPlayer", setupThen = "ChangePlayer" }, expect = "OK" },
   { cmd = "UiAction",         args = { op = "setup", setupAct = "type", setupLabel = "Your name:", setupText = "Anja" }, expect = "OK" },
   { cmd = "UiAction",         args = { op = "setup", setupAct = "pick", setupLabel = "#3" }, expect = "OK" },
+  { cmd = "UiAction",         args = { op = "setup", setupAct = "pick", setupLabel = "#8" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race39-new-suit" },                         expect = "OK" },
   { cmd = "UiAction",         args = { op = "setup", setupAct = "press", setupLabel = "Save", setupThen = "Closed" }, expect = "OK" },
   # The exchange takes her look when a visit begins, so the visit after the change is the one that shares it.
@@ -147,14 +148,14 @@ required = [
   "racecommand sync: lastSync=\\S+ ownSeq=(\\d+) ownFlights=(\\d+) rivals=0\\s(?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race39-a-shared ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=(p_[0-9a-f]{32}),\\1,\\2,([1-9]\\d*)/\\4\\s[\\s\\S]*?listhandles rival index=0 player=\\S+ slot=0 look=0 [\\s\\S]*?listhandles board player index=\\d id=\\3 name='Ana' [\\s\\S]*?MISSIONMARK label=race39-b-joined ut=",
 
   # ---- she changes both, and shares that ----
-  "MISSIONMARK label=race39-b-joined ut=[\\s\\S]*?\\[Race\\] Look changed: name=changed look=0 to 2\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=[2-9] rivals=1 [\\s\\S]*?MISSIONMARK label=race39-a-changed ut=",
+  "MISSIONMARK label=race39-b-joined ut=[\\s\\S]*?\\[Race\\] Look changed: name=changed look=0 to 2 suit=0 to 3\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=[2-9] rivals=1 [\\s\\S]*?MISSIONMARK label=race39-a-changed ut=",
 
   # ---- he has the new name and suit, with the same flights ----
   "racecommand sync: lastSync=\\S+ ownSeq=(\\d+) ownFlights=(\\d+) rivals=1 (?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race39-a-changed ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=0 rivals=1 rival1=(p_[0-9a-f]{32}),\\1,\\2,([1-9]\\d*)/\\4\\s[\\s\\S]*?listhandles rival index=0 player=\\S+ slot=0 look=2 [\\s\\S]*?listhandles board player index=\\d id=\\3 name='Anja' [\\s\\S]*?MISSIONMARK label=race39-b-has-it ut=",
 
   # ---- on the same pad: her ship and her kerbal, dressed anew ----
   "MISSIONMARK label=race39-b-has-it ut=[\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Kerbal X pid=\\d+ site=Desert_Launch_Site [\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=2\\s(?:[\\s\\S]*?listhandles rivalGhost index=\\d rec=\\S+ player=\\S+ body=Kerbin alt=\\d+ verdict=play mesh=true vessel=false colliders=0 commNet=false [^\\n]*fromShip=\\d{1,2}\\s){2}[\\s\\S]*?MISSIONMARK label=race39-b-sees-her ut=",
-  "MISSIONMARK label=race39-b-has-it ut=[\\s\\S]*?\\[RaceLooks\\] Ghost kerbal: look=2 recorded=kerbalEVA\\S* part=kerbalEVA\\S* suit=[\\s\\S]*?MISSIONMARK label=race39-b-sees-her ut=",
+  "MISSIONMARK label=race39-b-has-it ut=[\\s\\S]*?\\[RaceLooks\\] Ghost kerbal: look=3 recorded=kerbalEVA\\S* part=kerbalEVA\\S* suit=[\\s\\S]*?MISSIONMARK label=race39-b-sees-her ut=",
 
   # ---- her flight is over: the pad is his ----
   "MISSIONMARK label=race39-b-sees-her ut=[\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=0\\s[\\s\\S]*?MISSIONMARK label=race39-end ut=",
@@ -165,7 +166,7 @@ forbidden = [
   "listhandles kind=rivals [^\\n]*lane=stopped",
   "\\[RivalLane\\] (?:open threw|map vessel not built|map tick threw)",
   # No kerbal of hers wears the old suit once she changed it.
-  "MISSIONMARK label=race39-a-changed ut=[\\s\\S]*Ghost kerbal: look=[013]",
+  "MISSIONMARK label=race39-a-changed ut=[\\s\\S]*Ghost kerbal: look=[012]",
   "\\[Race\\] Look change refused: ",
   "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
   "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",

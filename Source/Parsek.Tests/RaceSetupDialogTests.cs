@@ -628,12 +628,12 @@ namespace Parsek.Tests
             Assert.Equal(ControlTypes.All, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
 
             // Refused: the page again, and nothing kept.
-            dialog.SavePlayer("Vera", 0);
+            dialog.SavePlayer("Vera", 0, 0);
             Assert.Equal(RaceSetupPage.ChangePlayer, dialog.Page);
             Assert.Same(dialog.Popup, Assert.Single(dialog.Standing));
             Assert.Equal(1, session.Look);
 
-            dialog.SavePlayer("Vera", 2);
+            dialog.SavePlayer("Vera", 2, 1);
             Assert.Equal(2, session.Look);
             Assert.Equal(RaceSetupPage.Closed, dialog.Page);
             Assert.Empty(dialog.Standing);

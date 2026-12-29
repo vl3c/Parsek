@@ -99,6 +99,7 @@ namespace Parsek
             ConfigNode look = node.AddNode(NodeLook);
             look.AddValue(RaceManifestCodec.KeyDisplayName, s.Look.DisplayName);
             look.AddValue(RaceManifestCodec.KeyLook, Number(s.Look.Look));
+            RaceManifestCodec.WriteSuit(look, s.Look.Look, s.Look.Wears);
             look.AddValue(RaceLinkCodec.KeySiteSlot, Number(s.Look.SiteSlot));
             ConfigNode recordings = node.AddNode(NodeRecordings);
             foreach (StandingRecording rec in s.Recordings)

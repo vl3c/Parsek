@@ -191,7 +191,7 @@ These are binding. Quotes are the owner's words.
   playing keeps their seat and points, and nobody can remove a player (7.2; 8, cases 6, 7a).
 - The Space Race window opens in the Flight and Space Center scenes, not in the Tracking
   Station (7.13).
-- The race suit is locked: kerbals always wear the player's race look, and the suit choice of
+- The race suit is locked: kerbals always wear the suit the player picked for the game, and the suit choice of
   the stock suit picker is blocked in a race save (the owner chose this against the
   recommendation to leave the picker free; 7.4). Only the suit choice is blocked: the same
   stock window still lets the player take off a kerbal's helmet and neck ring and change the
@@ -617,7 +617,9 @@ board is a comparison, not an economy.
 | Home site | The site a player is assigned. Their working space center stands there. |
 | Alternate launch site | A stock non-KSC launch site (the Dessert pad and airfield, Woomerang, the Island airfield). They exist only with the Making History expansion (7.3). Common to all players. |
 | Launch area | The pad and the whole runway of each of the four sites, and the pad or airstrip of each alternate launch site, with a margin. Part of the site table, so identical in every game. A rival's leftovers inside one are never shown (section 7.7). |
-| Look | A player's suit style and the one UI color that goes with it. Four looks, one per player. |
+| Color | The one color a player's ships, orbits and messages show in. Four colors, no two players the same. `look` in the files. |
+| Suit | What a player's kerbals wear. Four suits, picked apart from the color; two players may wear the same. |
+| Look | A player's color and suit together. |
 | Shared folder | The folder synced by the players' file-sharing service. Parsek reads all of it and writes only the local player's subtree (the creator also writes the manifest, once). |
 | Standing | One immutable export file: a player's complete public state at one moment (section 6.1). |
 | Payload | The files a standing's flights are played from, stored under the player's subtree, each named by id and content hash so a file never changes: per flight a trajectory and a ghost snapshot, both copies made for sharing with everything private taken out (6.3), and per tree one small tree file. |
@@ -891,7 +893,9 @@ PlayerManifest (players/<id>/player.cfg, single writer = that player)
   raceId: string            - the race this record belongs to; a record of another
                               race in the same folder takes no seat (two creators at
                               once). Absent: this race's
-  look: int                 - 0..3 (7.4), as chosen at the join
+  look: int                 - 0..3 (7.4), the color as chosen at the join
+  suit: int                 - 0..3 (7.4), written only where it is not the suit of the
+                              same number as the color; absent = that one
   siteSlot: int             - 0..3 (7.3), as assigned at the join; the one case in
                               which it changes is two joins at the same moment (7.3)
   joinedRealTime: string
@@ -934,8 +938,8 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               for the writer their own word, for the others what the
                               writer had
   raceFormat: int
-  LOOK { displayName look siteSlot }
-                            - the player's name, look and site now (7.2, 7.3); they
+  LOOK { displayName look suit siteSlot }
+                            - the player's name, color, suit (as in player.cfg) and site now (7.2, 7.3); they
                               win over the ones in player.cfg
   RECORDINGS { REC id tree startUT endUT prec ghost
          recordingFormatVersion recordingSchemaGeneration launchSite
@@ -1138,12 +1142,12 @@ RaceLink (the race mark; in the save, in a scenario node of its own, 7.1)
   ship made each first fly-by and when, 7.8). A
   cold load and a quickload take it from the loaded save; a rewind, a Re-Fly start
   and a discarded Re-Fly keep what was known as well (15.7). No suit state is
-  kept: the suit is locked to the look, and every load dresses the roster in it
+  kept: the suit is the player's one for the game, and every load dresses the roster in it
   (7.4).
 
 RaceLocal (saves/<save>/Parsek/Race/local.cfg; this machine only, not in the save)
   sharedFolderPath: string  - chosen in the setup dialog, editable in Settings (7.2)
-  displayName, look         - the player's name and look now; they go out with the
+  displayName, look, suit   - the player's name, color and suit now; they go out with the
                               next standing
   saveFolder: string        - the name of the save this file belongs to, so that a
                               copy of the save on the same PC is noticed (8, 3a)
@@ -1613,8 +1617,9 @@ shared, so it says this and refuses nothing.
   local time. Check repeats an end that was typed, as it was read, and says nothing of the end when the field is
   empty or says "never" (owner, 2026-12-29);
 - the house rule "no retakes" (7.11), off unless the creator turns it on;
-- their own display name, of at most 8 characters (owner, 2026-12-23), and their look: "your color and suit", a row of four pictures of the
-  suits, each with its player color and name, and the player clicks one (owner, 2026-12-22). The
+- their own display name, of at most 8 characters (owner, 2026-12-23), and their look, picked in two rows (owner, 2026-12-29:
+  "separate the color selector from the suit selector, we should be able to pick separately"): "Your color", four color bars with their
+  names, and "Your suit", four pictures of the suits with theirs; the player clicks one of each. The
   pictures are photographs of a kerbal in the very suit the race puts on him, taken in the main menu
   the way stock's suit window takes its own (owner, 2026-12-23: the crew list's icons were "a bit
   squashed and unclear"). Without the vintage or the future suit's expansion the picture shows the
@@ -1624,7 +1629,7 @@ shared, so it says this and refuses nothing.
   how dates are displayed (6.6).
 
 There is no player count to set: a race always has four seats. Everything above except the creator's
-own name and look is fixed for good once the race is created: the mode, the difficulty the saves
+own name, color and suit is fixed for good once the race is created: the mode, the difficulty the saves
 start from, the end date, "no retakes", the shared launch sites, the gameplay mods, the counted part sets
 and whether others may play without scoring never change, and nothing can change them later. After creating, the creator
 is a player like the others. The one setting that can change later is each player's own difficulty,
@@ -1651,8 +1656,8 @@ ordinary save with no race.
 then shows the race name,
 mode, end date and house rules, and who has joined with which look. The player enters a
 display name (a name already used in the race is refused, so messages and the board never
-show two players alike), picks their color and suit from the same four pictures as on Create (a taken one is greyed and says
-who has it; owner, 2026-12-22). The page does not say which space center they will get (owner, 2026-12-29). Joining creates the player's id; it is stored in the new save. Join
+show two players alike), picks their color and their suit from the same two rows as on Create (a taken color is greyed and says
+who has it, a suit is never taken; owner, 2026-12-22 and 2026-12-29). The page does not say which space center they will get (owner, 2026-12-29). Joining creates the player's id; it is stored in the new save. Join
 creates their save from the manifest with the race mark written
 in before the start (as for Create), then writes their `player.cfg`, and starts the game at their
 home site, all or nothing as for Create. A joiner whose gameplay mods are not the game's reads first on the
@@ -1907,7 +1912,7 @@ dates stay in the race (owner, 2026-11-15; 8, cases 6 and 7a).
   Every game notices (edge case 3) and says so; nothing is merged.
 
 In a race save the existing Settings window gains a Multiplayer section: the shared folder
-location, the player's display name and look (both cosmetic, changeable to any free one; the
+location, the player's display name, color and suit (all cosmetic; name and color changeable to any free one, the suit to any; the
 change reaches the others with the player's next standing, 6.1),
 and status text: how far the sharing is, in one line. There is no button to sync by hand in normal play, for the folder is looked at
 every minute anyway (owner, 2026-12-29); Sync now appears only when sharing has stopped and waits for the player. "Synced 3 minutes ago" is said only when nothing
@@ -2006,7 +2011,7 @@ already be taken out of order: a recorded opponent (15.10) is tied to the site i
 were launched from and brings its slot with it.
 
 Two players who join at the same moment, before the folder synced, can claim the same slot or
-the same look. A site is never changed once its player has launched: the home site is part of the
+the same color. A site is never changed once its player has launched: the home site is part of the
 race mark, vessels stand on it, and a load must find it where the save left it. So:
 
 - *The same site* (owner, 2026-12-22): the later joiner (by
@@ -2018,9 +2023,9 @@ race mark, vessels stand on it, and a load must find it where the save left it. 
   a flight in their newest standing, because everybody shares an empty one right after joining.
   Has the later joiner launched already, both keep the site and each is told once: it only means
   that their ghosts overlap on the pad.
-- *The same look:* the later joiner's look is changed to the first free one, with one
-  on-screen message. A look is cosmetic and lives outside the save file (6.1), so this is
-  safe at any time; their kerbals are re-dressed once, at the next load.
+- *The same color:* the later joiner's color is changed to the first free one, with one
+  on-screen message; the suit stays. A color is cosmetic and lives outside the save file (6.1), so this is
+  safe at any time; it shows from the next load.
 
 A fifth player folder (five simultaneous joins) is ignored by every game. The creator, the player of
 site 0, is always seated, and site 0 is never given to anybody else. Then players who have shared
@@ -2217,45 +2222,50 @@ otherwise shows the one warning, Continue or Cancel, before the scene loads.
 
 ### 7.4 Looks
 
-A look is a suit style plus one fixed UI color. There are four, one per player, taken from the
-stock suits (owner preference: stock first):
+A player has a color and a suit, and picks the two apart (owner, 2026-12-29; until then a suit came with
+one color). The color belongs to one player of the game alone, for it is how the others tell whose ship they see.
+The suit is free: two players may wear the same. There are four of each, in one table; the
+suits are stock's (owner preference: stock first):
 
-| Look | Suit | Needs |
-|------|------|-------|
-| 0 | Base suit | nothing |
-| 1 | Slim suit | nothing |
-| 2 | Vintage suit, stock's orange one | Making History |
-| 3 | Future suit, stock's blue and grey one | Breaking Ground |
+| Number | Color | Suit | Needs |
+|--------|-------|------|-------|
+| 0 | Purple | Base suit | nothing |
+| 1 | Green | Slim suit | nothing |
+| 2 | Orange | Vintage suit, stock's orange one | Making History |
+| 3 | Blue | Future suit, stock's blue and grey one | Breaking Ground |
+
+A new player starts with the first free color and the suit beside it. Files from before the split name only
+`look`, and mean the suit of that row.
 
 The slim suit's EVA parts exist by name in the base game; which install folder ships them is
 checked by spike S3 on a copy of the game without the expansions. The race rules name the
 four suits with a list of their own, because the stock suit type cannot be named by the
 headless race core.
 
-Each look's UI color is fixed by the mod to match the suit's dominant color, but for the white base
-suit, whose color is a light purple (owner, 2026-12-23: white icons are too close to the player's own grey
+The four colors were chosen to match the suits' dominant colors, but for the white base
+suit, beside which stands a light purple (owner, 2026-12-23: white icons are too close to the player's own grey
 ones); green for the slim suit (a dark olive gray, too dark for a line on the map), orange for the
 vintage suit, blue for the future suit (owner, 2026-12-23; the other way round before). The color is used for that player's ghost labels and map icons, the icon
 of their row in the Tracking Station's list (owner, 2026-12-23: every rival icon in map view and in the Tracking Station
 has a tinge of its player's color, and the player's own icons stay grey as in singleplayer), orbit
-lines, and their column and cells in the Space Race window. The color belongs to the look
-and is not chosen separately, so four players always have four different colors.
+lines, and their column and cells in the Space Race window. Four players always have
+four different colors, whatever their kerbals wear.
 
 Stock has each expansion suit in three colors, and its kerbal parts come in a light blue vintage and an
-orange future suit, the reverse of the players' colors. So the race puts the orange vintage suit
+orange future suit, the reverse of the colors beside them in the table. So the race puts the orange vintage suit
 (`vintage_<gender>_0`) and the blue future one (`future_<gender>_1`) on its kerbals, own and rival
 alike (owner, 2026-12-23: "future suit has a lot of blue, vintage should be orange"). The glowing lines
 of the future suit are the kerbal's suit light, which stays the player's choice (orange in stock).
-The kerbals of the player's own ghosts wear his look as well, so nobody changes color when a ghost becomes
+The kerbals of the player's own ghosts wear his suit as well, so nobody changes color when a ghost becomes
 the real kerbal.
 
 **Where a DLC is missing.** The base game itself brings the base suit in four colors. A machine
 that lacks the DLC shows the orange one where the vintage look would show and the blue one where
 the future look would show: on the player's own kerbals if they picked it, and on a rival's ghost
-kerbals. A look is therefore always available and always distinct, with or without DLC.
+kerbals. A suit is therefore always available and always distinct, with or without DLC.
 
-- The blue one is dyed in the player's blue, on the suit's material in memory. Stock's own is mostly
-  white from the front, so it could be taken for the white player's; dyed it reads as blue from all sides,
+- The blue one is dyed in the table's blue, whatever the player's color, on the suit's material in memory. Stock's own is mostly
+  white from the front, so it could be taken for the base suit; dyed it reads as blue from all sides,
   its stripes stay visible and face and hair keep their color (seen in flight, 2026-12-23). The orange one
   needs no dye. The owner can still choose stock's untouched blue suit (card of 2026-12-23).
 - Nothing is drawn or shipped, and nothing is added to the stock suit picker: both are
@@ -2275,11 +2285,11 @@ kerbals. A look is therefore always available and always distinct, with or witho
 
 - Own kerbals: the race suit is locked (owner, 2026-11-15; the owner chose this against the
   recommendation to leave the picker free). Every kerbal of a race save wears the player's
-  look, always. A kerbal is dressed when it joins the roster (the starting crew of a new
+  suit for the game, always. A kerbal is dressed when it joins the roster (the starting crew of a new
   save, later hires and rescues), and at every load Parsek dresses every own kerbal that is
-  not in the look, so no suit state is kept in the save. The starting crew is created before
+  not in that suit, so no suit state is kept in the save. The starting crew is created before
   any scenario exists, so no hook sees it join; the first load of a new race save dresses
-  it. A look changed in Settings or by the clash rule (7.3) re-dresses the whole roster at
+  it. A suit changed in Settings re-dresses the whole roster at
   the next load. Stock resets a suit whose DLC is not installed to the default suit when it
   loads the save, before Parsek runs, so on a machine without the DLC the same load dresses
   the player's own kerbals in the replacement (spike S3 checks what stock does).
@@ -2294,7 +2304,7 @@ kerbals. A look is therefore always available and always distinct, with or witho
   on the suit choice that reads the same predicate, so a click that reaches it anyway changes
   nothing.
   In a single-player save the picker is untouched.
-- Rival ghost kerbals (EVA ghosts) are drawn with the rival's look, the suit every race
+- Rival ghost kerbals (EVA ghosts) are drawn in the rival's suit, the one every race
   kerbal wears; the ghost build does not read the suit from the recording. Today's EVA
   ghost is built from the kerbal part named in the
   recording, and the suit styles may be separate parts: on a machine that lacks the

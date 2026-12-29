@@ -72,7 +72,7 @@ namespace Parsek.Tests.Race
 
             LoadGame(Ana, ship, kerbal);
             IRaceFolder own = RaceFolder.ForSave(SaveDirectory(Ana));
-            Assert.True(RacePlayerSettings.TrySetPlayer(session, "Anja", 2, own, RaceSharedFolder.Open, out reason), reason);
+            Assert.True(RacePlayerSettings.TrySetPlayer(session, "Anja", 2, 3, own, RaceSharedFolder.Open, out reason), reason);
             LoadGame(Ana, ship, kerbal);
             Sync();
             Label("race39-a-changed");
@@ -84,7 +84,7 @@ namespace Parsek.Tests.Race
             Label("race39-b-has-it");
             Begin(inFlight: true);
             Launched("Kerbal X");
-            Assert.Equal("kerbalEVAVintage", new RaceLookDresser(2, name => true).SubstitutePartName("kerbalEVA"));
+            Assert.Equal("kerbalEVAFuture", new RaceLookDresser(3, name => true).SubstitutePartName("kerbalEVA"));
             ListRivals(true, ship.RecordingId, kerbal.RecordingId);
             Label("race39-b-sees-her");
             ListRivals(true);
@@ -122,7 +122,7 @@ namespace Parsek.Tests.Race
         [InlineData("the page changed the name only", "look=0 to 2", "look=0 to 0")]
         [InlineData("the new name does not reach him", "name='Anja'", "name='Ana'")]
         [InlineData("the new suit does not reach him", "slot=0 look=2", "slot=0 look=0")]
-        [InlineData("the kerbal keeps the old suit", "Ghost kerbal: look=2", "Ghost kerbal: look=0")]
+        [InlineData("the kerbal keeps the old suit", "Ghost kerbal: look=3", "Ghost kerbal: look=0")]
         [InlineData("her kerbal is not shown", "lane=on ghosts=2", "lane=on ghosts=1")]
         [InlineData("they stand elsewhere", "fromShip=24", "fromShip=2400")]
         [InlineData("something stays on the pad", "(race39-b-sees-her[\\s\\S]*?)lane=on ghosts=0", "$1lane=on ghosts=1")]

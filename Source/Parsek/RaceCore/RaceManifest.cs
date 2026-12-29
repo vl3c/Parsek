@@ -58,7 +58,10 @@ namespace Parsek
     {
         internal readonly string PlayerId;
         internal readonly string DisplayName;
+        /// <summary>His color, a row of <see cref="RaceLookTable"/>.</summary>
         internal readonly int Look;
+        /// <summary>The suit of his kerbals, a row too; <see cref="Look"/>'s when the file names none.</summary>
+        internal readonly int Suit;
         internal readonly int SiteSlot;
         internal readonly DateTime JoinedRealTime;
 
@@ -83,8 +86,9 @@ namespace Parsek
         internal readonly string RaceId;
 
         internal PlayerManifest(string playerId, string displayName, int look, int siteSlot, DateTime joinedRealTime,
-            string raceId = null, bool hasShared = false, bool hasFlown = false)
+            string raceId = null, bool hasShared = false, bool hasFlown = false, int? suit = null)
         {
+            Suit = suit ?? look;
             HasShared = hasShared;
             HasFlown = hasFlown;
             RaceId = raceId;
@@ -95,16 +99,16 @@ namespace Parsek
             JoinedRealTime = joinedRealTime;
         }
 
-        /// <summary>The same join brought up to date.</summary>
-        internal PlayerManifest AsNow(string displayName, int look, int siteSlot, bool hasShared, bool hasFlown)
+        /// <summary>The same join brought up to date. He keeps his suit whatever color he gets, unless <paramref name="suit"/> says another.</summary>
+        internal PlayerManifest AsNow(string displayName, int look, int siteSlot, bool hasShared, bool hasFlown, int? suit = null)
         {
-            return new PlayerManifest(PlayerId, displayName, look, siteSlot, JoinedRealTime, RaceId, hasShared, hasFlown);
+            return new PlayerManifest(PlayerId, displayName, look, siteSlot, JoinedRealTime, RaceId, hasShared, hasFlown, suit ?? Suit);
         }
 
         /// <summary>The same join as the player's standing <paramref name="now"/> has him.</summary>
         internal PlayerManifest AsIn(Standing now)
         {
-            return AsNow(now.Look.DisplayName, now.Look.Look, now.Look.SiteSlot, true, now.Recordings.Count > 0);
+            return AsNow(now.Look.DisplayName, now.Look.Look, now.Look.SiteSlot, true, now.Recordings.Count > 0, now.Look.Wears);
         }
     }
 
@@ -118,8 +122,10 @@ namespace Parsek
         internal string SharedFolderPath;
         /// <summary>Null when the key is absent: nobody could say when the file was written.</summary>
         internal string DisplayName;
-        /// <summary>-1 when the key is absent.</summary>
+        /// <summary>The color; -1 when the key is absent.</summary>
         internal int Look;
+        /// <summary>Null when the key is absent: the suit of <see cref="Look"/>.</summary>
+        internal int? Suit;
         /// <summary>The stamp text of the last sync; null before the first.</summary>
         internal string LastSyncRealTime;
         internal string LastStandingDigest;
@@ -177,6 +183,8 @@ namespace Parsek
         internal const string KeyDisplayName = "displayName";
         internal const string KeyKind = "kind";
         internal const string KeyLook = "look";
+        /// <summary>Optional, beside every <see cref="KeyLook"/>: absent, the suit is the look's own. Written only when it is another.</summary>
+        internal const string KeySuit = "suit";
         internal const string KeyJoinedRealTime = "joinedRealTime";
 
         internal const string KeySharedFolderPath = "sharedFolderPath";
@@ -202,7 +210,7 @@ namespace Parsek
         /// <summary>The values <see cref="WriteLocal"/> writes from a <see cref="RaceLocal"/>.</summary>
         private static readonly string[] LocalKeys =
         {
-            KeySharedFolderPath, KeyDisplayName, KeyLook, KeyLastSyncRealTime, KeyLastStandingDigest, KeyFirstImportDone, KeySaveFolder,
+            KeySharedFolderPath, KeyDisplayName, KeyLook, KeySuit, KeyLastSyncRealTime, KeyLastStandingDigest, KeyFirstImportDone, KeySaveFolder,
             KeyEndSoonTold, KeyEndPassedTold, KeyEndAsked,
         };
 
@@ -264,6 +272,7 @@ namespace Parsek
         {
             player = null;
             int format, look, slot;
+            int? suit;
             string id, name, raceId = null;
             DateTime joined;
             if (!TryReadFormat(node, out format, out reason))
@@ -280,10 +289,11 @@ namespace Parsek
             if (!TryReadId(node, RaceLinkCodec.KeyPlayerId, RaceIds.IsPlayerId, out id, out reason)
                 || !TryReadPlayerName(node, out name, out reason)
                 || !TryReadIndex(node, KeyLook, RaceSlots.LookCount, out look, out reason)
+                || !TryReadSuit(node, out suit, out reason)
                 || !TryReadIndex(node, RaceLinkCodec.KeySiteSlot, RaceSlots.SeatCount, out slot, out reason)
                 || !TryReadStamp(node, KeyJoinedRealTime, out joined, out reason))
                 return false;
-            player = new PlayerManifest(id, name, look, slot, joined, raceId);
+            player = new PlayerManifest(id, name, look, slot, joined, raceId, suit: suit);
             return true;
         }
 
@@ -307,7 +317,8 @@ namespace Parsek
             reason = null;
             var l = new RaceLocal { Look = -1 };
             if ((HasValue(node, KeyDisplayName) && !TryReadPlayerName(node, out l.DisplayName, out reason))
-                || (HasValue(node, KeyLook) && !TryReadIndex(node, KeyLook, RaceSlots.LookCount, out l.Look, out reason)))
+                || (HasValue(node, KeyLook) && !TryReadIndex(node, KeyLook, RaceSlots.LookCount, out l.Look, out reason))
+                || !TryReadSuit(node, out l.Suit, out reason))
                 return false;
             if (HasValue(node, KeySharedFolderPath))
                 l.SharedFolderPath = node.GetValue(KeySharedFolderPath);
@@ -406,6 +417,25 @@ namespace Parsek
             return node;
         }
 
+        internal static bool TryReadSuit(ConfigNode node, out int? suit, out string reason)
+        {
+            suit = null;
+            reason = null;
+            if (!HasValue(node, KeySuit))
+                return true;
+            int read;
+            if (!TryReadIndex(node, KeySuit, RaceSlots.LookCount, out read, out reason))
+                return false;
+            suit = read;
+            return true;
+        }
+
+        internal static void WriteSuit(ConfigNode node, int look, int suit)
+        {
+            if (suit != look)
+                node.AddValue(KeySuit, Text(suit));
+        }
+
         internal static ConfigNode WritePlayer(PlayerManifest player)
         {
             var node = new ConfigNode();
@@ -415,6 +445,7 @@ namespace Parsek
             node.AddValue(KeyDisplayName, player.DisplayName);
             node.AddValue(KeyKind, KindHuman);
             node.AddValue(KeyLook, Text(player.Look));
+            WriteSuit(node, player.Look, player.Suit);
             node.AddValue(RaceLinkCodec.KeySiteSlot, Text(player.SiteSlot));
             node.AddValue(KeyJoinedRealTime, RaceTimestamp.Format(player.JoinedRealTime));
             return node;
@@ -432,6 +463,8 @@ namespace Parsek
             AddIfSet(node, KeyDisplayName, local.DisplayName);
             if (local.Look >= 0)
                 node.AddValue(KeyLook, Text(local.Look));
+            if (local.Suit.HasValue)
+                WriteSuit(node, local.Look, local.Suit.Value);
             AddIfSet(node, KeyLastSyncRealTime, local.LastSyncRealTime);
             AddIfSet(node, KeyLastStandingDigest, local.LastStandingDigest);
             if (local.FirstImportDone.HasValue)

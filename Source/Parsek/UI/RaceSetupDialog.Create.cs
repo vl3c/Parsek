@@ -158,9 +158,12 @@ namespace Parsek
         {
             return new List<DialogGUIBase>
             {
-                new DialogGUILabel("Your color and suit:", true),
-                WhiteLabel("Click one. Your kerbals wear this suit, and your ships and orbits show in this color."),
-                SuitRow(create.Look, look => create.Look = look, look => null),
+                new DialogGUILabel("Your color:", true),
+                WhiteLabel("Your ships, orbits and messages show in this color."),
+                ColorRow(create.Look, look => create.Look = look, look => null),
+                new DialogGUILabel("Your suit:", true),
+                WhiteLabel("Your kerbals wear this suit."),
+                SuitRow(create.Suit, suit => create.Suit = suit),
                 new DialogGUIToggle(create.NoRetakes, "No retakes", on => create.NoRetakes = on, RowWidth, ControlHeight),
                 NoRetakesLine(),
                 WhiteLabel(RaceSetupText.DaysOf(calendar) + ", as your KSP is set.\nOnly your own name, color and suit can change after you press Create."),
@@ -296,41 +299,68 @@ namespace Parsek
         // ---- the parts both have ----
 
         /// <summary>
-        /// The four looks as pictures, each over its color and with its name; the player clicks one. A
-        /// taken one is greyed and says who has it. Where this install has no picture of a suit, the
-        /// color itself fills its place.
+        /// The four colors, each with its name; the player clicks one. A taken one is greyed and says who has it.
         /// </summary>
-        private DialogGUIBase SuitRow(int picked, Action<int> pick, Func<int, string> whoHas)
+        private DialogGUIBase ColorRow(int picked, Action<int> pick, Func<int, string> whoHas)
+        {
+            var colors = new DialogGUIToggle[RaceLookTable.LookCount];
+            for (int i = 0; i < colors.Length; i++)
+            {
+                int look = i;
+                string owner = whoHas(look);
+                var field = new DialogGUIImage(new Vector2(RaceSuitPictures.ShownWidth, 20f), Vector2.zero, ColorOf(look), Texture2D.whiteTexture);
+                playerColors.Add(field);
+                colors[i] = Tile(owner == null && look == picked, 70f, () => owner == null, () => pick(look),
+                    field, SuitLine(RaceLookTable.LookAt(look).ColorName, RowTitle), SuitLine(owner == null ? "" : owner + " has it", RowDetail));
+            }
+            return TileRow(colors);
+        }
+
+        /// <summary>
+        /// The four suits as pictures, each with its name; the player clicks one, and two players may wear the same.
+        /// Where this install has no picture of a suit, the suit's own color fills its place.
+        /// </summary>
+        private DialogGUIBase SuitRow(int picked, Action<int> pick)
         {
             var suits = new DialogGUIToggle[RaceLookTable.LookCount];
             for (int i = 0; i < suits.Length; i++)
             {
-                int look = i;
-                string owner = whoHas(look);
-                RaceLook row = RaceLookTable.LookAt(look);
-                var color = new Color32((byte)(row.UiRgb >> 16), (byte)(row.UiRgb >> 8), (byte)row.UiRgb, 255);
+                int suit = i;
                 var size = new Vector2(RaceSuitPictures.ShownWidth, RaceSuitPictures.ShownHeight);
-                DialogGUIImage picture = art.Suits[look] != null
-                    ? new DialogGUIImage(size, Vector2.zero, Color.white, art.Suits[look])
-                    : new DialogGUIImage(size, Vector2.zero, color, Texture2D.whiteTexture);
-                var bar = new DialogGUIImage(new Vector2(RaceSuitPictures.ShownWidth, 10f), Vector2.zero, color, Texture2D.whiteTexture);
-                playerColors.Add(bar);
-                if (art.Suits[look] == null)
+                DialogGUIImage picture = art.Suits[suit] != null
+                    ? new DialogGUIImage(size, Vector2.zero, Color.white, art.Suits[suit])
+                    : new DialogGUIImage(size, Vector2.zero, ColorOf(suit), Texture2D.whiteTexture);
+                if (art.Suits[suit] == null)
                     playerColors.Add(picture);
-                suits[i] = new DialogGUIToggleButton(owner == null && look == picked, string.Empty, on =>
-                {
-                    if (on && owner == null)
-                        pick(look);
-                }, 104f, 178f)
-                {
-                    guiStyle = art.Skin.customStyles[RowButton],
-                    OptionInteractableCondition = () => owner == null,
-                };
-                suits[i].AddChild(new DialogGUIVerticalLayout(false, false, 2f, new RectOffset(6, 6, 8, 6), TextAnchor.UpperCenter,
-                    picture, bar,
-                    SuitLine(SuitName(row.Suit), RowTitle), SuitLine(owner == null ? "" : owner + " has it", RowDetail)));
+                suits[i] = Tile(suit == picked, 148f, () => true, () => pick(suit), picture, SuitLine(SuitName(RaceLookTable.LookAt(suit).Suit), RowTitle));
             }
-            return new DialogGUIHorizontalLayout(false, false, 6f, new RectOffset(), TextAnchor.UpperLeft, new DialogGUIToggleGroup(suits));
+            return TileRow(suits);
+        }
+
+        private DialogGUIToggle Tile(bool picked, float height, Func<bool> free, Action pick, params DialogGUIBase[] parts)
+        {
+            var tile = new DialogGUIToggleButton(picked, string.Empty, on =>
+            {
+                if (on && free())
+                    pick();
+            }, 104f, height)
+            {
+                guiStyle = art.Skin.customStyles[RowButton],
+                OptionInteractableCondition = free,
+            };
+            tile.AddChild(new DialogGUIVerticalLayout(false, false, 2f, new RectOffset(6, 6, 8, 6), TextAnchor.UpperCenter, parts));
+            return tile;
+        }
+
+        private static DialogGUIBase TileRow(DialogGUIToggle[] tiles)
+        {
+            return new DialogGUIHorizontalLayout(false, false, 6f, new RectOffset(), TextAnchor.UpperLeft, new DialogGUIToggleGroup(tiles));
+        }
+
+        private static Color32 ColorOf(int look)
+        {
+            int rgb = RaceLookTable.LookAt(look).UiRgb;
+            return new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
         }
 
         private DialogGUILabel SuitLine(string text, int style)

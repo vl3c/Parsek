@@ -173,7 +173,7 @@ namespace Parsek.Tests
             driver.OnSessionStart(source, clock, transport, new SyncInputs
             {
                 PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = withoutRaceFile ? 0 : 1, Memory = memory,
-                Look = new StandingLook { DisplayName = look.DisplayName, Look = local.Look, SiteSlot = look.SiteSlot },
+                Look = new StandingLook { DisplayName = look.DisplayName, Look = local.Look, Suit = local.Suit, SiteSlot = look.SiteSlot },
                 LastStandingDigest = local.LastStandingDigest, FirstImportDone = local.FirstImportDone, Told = RaceTold.Read(local.Told),
                 Race = withoutRaceFile ? null : race.Manifest, InFlight = inFlight,
             }, payload);
@@ -1698,10 +1698,12 @@ namespace Parsek.Tests
             source.Flights.Add(new FakePublicState.Flight { Id = "v1" });
             WriteShared();
             Poll();
-            Assert.Equal(new[] { "Bo already has your look. Yours changes at the next load." }, messages);
+            Assert.Equal(new[] { "Bo already has your color. Yours changes at the next load." }, messages);
             Assert.Contains("look = 1", Encoding.UTF8.GetString(folder.Files["local.cfg"]));
             Standing own = OwnMirror.Scan(folder, Me).Latest;
             Assert.Equal(1, own.Look.Look);
+            // Another color, the same suit.
+            Assert.Equal(3, own.Look.Wears);
             StartGame();
             Poll();
             Assert.Single(messages);
@@ -1764,7 +1766,7 @@ namespace Parsek.Tests
             Joined(true);
             Poll();
             Assert.Equal(2, messages.Count);
-            Assert.StartsWith("Bo already has your look.", messages[0]);
+            Assert.StartsWith("Bo already has your color.", messages[0]);
             Assert.StartsWith("Bo joined at the same moment", messages[1]);
             Standing own = OwnMirror.Scan(folder, Me).Latest;
             Assert.Equal(1, own.Look.SiteSlot);

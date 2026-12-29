@@ -257,7 +257,7 @@ RACE = _allowed(
     DIFFICULTY=DIFFICULTY, PART_SETS=_allowed("SET"), MOD_LIST=MOD_LIST)
 # RaceGameTable.Build, one flat list of lines.
 CONTENT = _allowed("id mod node upgrade experiment resource physics world body part values variant")
-PLAYER = _allowed("raceFormat raceId playerId displayName kind look siteSlot joinedRealTime")
+PLAYER = _allowed("raceFormat raceId playerId displayName kind look suit siteSlot joinedRealTime")
 
 # StandingCodec.Write and AddStands. MILESTONES and the two lists of DISCLOSURE are the milestone and
 # disclosure tasks' (R3E-11, R3E-15), named ahead of them from design 6.1.
@@ -268,7 +268,7 @@ STANDING = _allowed(STANDING=_allowed(
     # The ends of the game: when, who set one, and which share of whom counts there.
     COUNTS=_allowed("at seq proof"), NEXT=_allowed("from to"),
     STAGES=_allowed(STAGE=_allowed("from to by madeAt", COUNTED=_allowed("playerId seq proof"))),
-    LOOK=_allowed("displayName look siteSlot"),
+    LOOK=_allowed("displayName look suit siteSlot"),
     RECORDINGS=_allowed(REC=_allowed(
         "id tree startUT endUT prec ghost recordingFormatVersion recordingSchemaGeneration launchSite",
         TOOL=_MARK, UNCOUNTED=_allowed("why name ut"))),

@@ -84,7 +84,7 @@ namespace Parsek
         private static StandingLook AtJoin(PlayerManifest record)
         {
             return record != null
-                ? new StandingLook { DisplayName = record.DisplayName, Look = record.Look, SiteSlot = record.SiteSlot }
+                ? new StandingLook { DisplayName = record.DisplayName, Look = record.Look, Suit = record.Suit, SiteSlot = record.SiteSlot }
                 : new StandingLook { Look = -1, SiteSlot = -1 };
         }
 
