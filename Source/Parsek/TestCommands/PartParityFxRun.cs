@@ -147,6 +147,9 @@ namespace Parsek.TestCommands
         internal GhostCoOrbitalRig.LiveGhost BrokenGhost;
         internal float WarmupStartRealtime;
         internal bool WarmupDone;
+
+        /// <summary>The frame the ghosts' plumes were last advanced in.</summary>
+        internal int PlumesAdvancedFrame = -1;
         internal float LastPrimeRealtime;
         internal int SampleCount;
         internal readonly Dictionary<string, PartParityFxAxis> Axes = new Dictionary<string, PartParityFxAxis>(StringComparer.Ordinal);

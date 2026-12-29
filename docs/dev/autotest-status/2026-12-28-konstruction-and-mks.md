@@ -50,3 +50,7 @@ On the merged build 132e8cf529, 2026-12-29:
 
 PP-66 PASS on a86b26839c (run 2026-12-29_1233): 459 of 469 match, 6 warn (wheels), 4 fail, all known. The two orbital
 shipyards match now.
+
+PP-69 PASS on a86b26839c (run 2026-12-29_1354): 135 of 142 match, 3 warn, 2 fail, 2 not set up. The real Orion throws its
+charges now. Its full burn matches the replay's; at 30% the replay had half the particles, because the test let it stand
+still while it pictured other parts (corrected, flies again). The rest is known.

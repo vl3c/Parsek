@@ -3541,7 +3541,8 @@ SUPERSEDED 2026-12-23 for the engine and RCS cases (owner go 2026-12-22, todo GH
 a ghost now draws the part's own Waterfall plume, so the sweep writes `fx.reference = null` and those
 cases are judged like any other. The analyzer still reads `reference` in older sweeps. During the
 warm-up and the samples the driver runs the plume pass on the case's ghosts every frame
-(`PartParityFxDriver.AdvanceWaterfallPlumes`), as playback does. The profile and the rest of this
+(`PartParityFxDriver.AdvanceWaterfallPlumes`), as playback does; since 2026-12-29 also while the wave's
+other cases are pictured, or a pulse engine's ghost stands still and runs out of particles. The profile and the rest of this
 section stand. What follows is the rule as it was:
 
 Owner ruling 2026-11-21 (todo RESTOCK-GHOST-SKIRT-AND-CHUTE): no Waterfall on ghosts. On

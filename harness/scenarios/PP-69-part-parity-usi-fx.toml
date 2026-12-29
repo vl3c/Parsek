@@ -42,8 +42,9 @@ tier = "operator"
 # Rockets and USI Sounding Rockets (todo STERLING-AND-SMALL-PACKS), about 57 parts more under the same
 # `source=`, and a fourth run step for them. PASS 2026-12-28 (2026-12-28_1529): 121 of 132 cases
 # match, four of the fails being the pulse blasts of `usi.medusa` and `usi.orion`, drawn since (todo
-# USI-PULSE-ENGINES-NO-BLASTS; not yet flown). EXPECTED DIFFERENCE: the RCS of
-# `ftt.engine.375.02`, whose model has no nozzles, cannot be set up.
+# USI-PULSE-ENGINES-NO-BLASTS). PASS 2026-12-29 (2026-12-29_1354): 135 of 142 match. EXPECTED
+# DIFFERENCES: the RCS of `ftt.engine.375.02`, whose model has no nozzles, cannot be set up; the plate of
+# `usi.orion` swings at its own moment on each side, so both its cases fail on the body pictures.
 description = "LIVE-PROVEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every working part's visual effects beside its Parsek ghosts on a held test stand in LKO, over four resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-usi"
 tags = ["part-parity", "ghost-visual", "modded-usi", "PP-69"]

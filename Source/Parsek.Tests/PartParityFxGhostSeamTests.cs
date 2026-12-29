@@ -310,5 +310,16 @@ namespace Parsek.Tests
                 Assert.DoesNotMatch(@"particleThrusters\s*\[", src);
             }
         }
+
+        /// <summary>The ghosts of a wave run on while its other cases are pictured, one step a frame. A
+        /// pulse engine's ghost that stood still until its turn had half the real one's particles.</summary>
+        [Fact]
+        public void CaptureLoop_AdvancesEveryWaitingCasesGhosts_OncePerFrame()
+        {
+            string src = PartParityStateRulesTests.StripComments(SourceTextCache.ReadAllText(Path.Combine(
+                GhostDir(), "..", "TestCommands", "PartParityFxDriver.Capture.cs")));
+            Assert.Matches(@"while \(one\.MoveNext\(\)\)\s*\{\s*AdvanceUncapturedPlumes\(ctx, wave, wc\);\s*yield return one\.Current;", src);
+            Assert.Matches(@"PlumesAdvancedFrame == Time\.frameCount\) return;", src);
+        }
     }
 }
