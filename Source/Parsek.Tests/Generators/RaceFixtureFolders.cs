@@ -26,6 +26,7 @@ namespace Parsek.Tests.Generators
             { "holder-gen2", () => Holder(2) },
             { "holder-gen3", () => Holder(3) },
             { "noretakes-seen-first", NoRetakesSeenFirst },
+            { "rival-pauses", RivalPauses },
             { "rival-station", RivalStation },
             { "science-start", ScienceStart },
             { "scoring-marks", ScoringMarks },
@@ -199,6 +200,54 @@ namespace Parsek.Tests.Generators
                 .Fly(OntoTheMun("bob-lander", 24000, "Bob Lander", "Bob Kerman", -124.6965)).Reaches("Mun/Landing", 24200, "bob-lander")
                 .Reaches("Mun/FlagPlant", 24300, "bob-lander").Share("2026-12-22T19:00:00Z");
             return race;
+        }
+
+        /// <summary>
+        /// The same sandbox game, in which two of Bob's flights each have a pause that nobody recorded (RACE-60): a ship on the round
+        /// orbit of <see cref="FriendNearby"/>, recorded to 2000 s and again from 2600 s on, and one that stands south of the stock
+        /// launch pad, recorded to 400 s and again from 1400 s to 1460 s.
+        /// </summary>
+        private static RaceFolderBuilder RivalPauses()
+        {
+            const double sma = 850000, ecc = 0.00001, inOrbit = 1200, goesOn = 2600, end = 9000;
+            double periapsis = PeriapsisOver(AscentEnd(1), inOrbit);
+            RaceFolderBuilder race = Plain("SANDBOX");
+            race.Player("Bob")
+                .Fly(ToOrbit(1, "bob-tug-1", 1000, 2000, "Bob Tug", VesselSnapshotBuilder.RelaySatellite("Bob Tug", 7), sma, ecc).WithChainId("bob-tug").WithChainIndex(0),
+                    InOrbit(new RecordingBuilder("Bob Tug").WithRecordingId("bob-tug-2").WithGhostVisualSnapshot(VesselSnapshotBuilder.RelaySatellite("Bob Tug", 7)),
+                        goesOn, end, sma, ecc, periapsis, inOrbit).WithChainId("bob-tug").WithChainIndex(1))
+                .Reaches("Kerbin/Orbit", inOrbit, "bob-tug-1")
+                .Fly(Stands("bob-camp-1", 50, 400).WithChainId("bob-camp").WithChainIndex(0), Stands("bob-camp-2", 1400, 1460).WithChainId("bob-camp").WithChainIndex(1))
+                .Share("2026-12-22T18:30:00Z");
+            return race;
+        }
+
+        // On an orbit over the equator from its first moment to its last, with a sample at both.
+        private static RecordingBuilder InOrbit(RecordingBuilder flight, double startUT, double endUT, double sma, double ecc, double periapsis, double periapsisUT)
+        {
+            foreach (double ut in new[] { startUT, endUT })
+            {
+                var orbit = new OrbitSegment { startUT = startUT, endUT = endUT, bodyName = "Kerbin", semiMajorAxis = sma, eccentricity = ecc, argumentOfPeriapsis = periapsis, epoch = periapsisUT };
+                TrajectoryMath.BoundaryFrame.BodyRotation kerbin = RivalFlightFlattenTests.Body("Kerbin").Value.Rotation;
+                kerbin.InitialRotationDeg = LoopRules.LoopWorld.StockInitialRotationDeg("Kerbin");
+                if (!TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(new List<OrbitSegment> { orbit }, ut, name => kerbin, out _, out _, out double longitude, out double altitude))
+                    throw new InvalidOperationException("no place on the orbit at " + ut);
+                // To a decimetre: the last digits depend on the machine's maths library.
+                flight.AddPoint(ut, 0, Math.Round(longitude, 6), Math.Round(altitude, 1));
+            }
+            return flight.AddOrbitSegment(startUT, endUT, ecc: ecc, sma: sma, argPe: periapsis, epoch: periapsisUT)
+                .WithTerminalState((int)TerminalState.Orbiting).WithTerminalOrbit("Kerbin", sma, ecc, 0, 0, periapsis, 0, periapsisUT);
+        }
+
+        /// <summary>South of the launch pad of the stock space center, and outside the area that is kept free around it.</summary>
+        internal const double CampSouthOfPadDegrees = 0.05;
+
+        private static RecordingBuilder Stands(string id, double startUT, double endUT)
+        {
+            double latitude = Math.Round(Site(0).PadLatitude - CampSouthOfPadDegrees, 6), longitude = Math.Round(Site(0).PadLongitude, 6), altitude = Site(0).GroundHeightMeters + 1;
+            return new RecordingBuilder("Bob Camp").WithRecordingId(id).WithGhostVisualSnapshot(VesselSnapshotBuilder.FlatProbeLander("Bob Camp", 7))
+                .AddPoint(startUT, latitude, longitude, altitude).AddPoint(endUT, latitude, longitude, altitude)
+                .WithTerminalState((int)TerminalState.Landed).WithTerminalPosition("Kerbin", latitude, longitude, altitude);
         }
 
         /// <summary>A science game before anybody shared: Ana's, whose save has a flight and its science already (RACE-40).</summary>

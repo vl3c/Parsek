@@ -96,6 +96,7 @@ namespace Parsek.Tests
         [InlineData("campaign-noretakes", "cs-career-noretakes/slot2", 7)]
         [InlineData("weeks-away", "cs-career/slot0 cs-career/slot2", 125)]
         [InlineData("friend-nearby", "plain-sandbox/slot0", 11)]
+        [InlineData("rival-pauses", "plain-sandbox/slot0", 14)]
         [InlineData("science-start", "plain-science/slot0", 2)]
         public void TheCampaignsSavesAndAFolderOfIts_AreOneRace(string name, string saves, int files)
         {

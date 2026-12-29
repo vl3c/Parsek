@@ -43,7 +43,7 @@ namespace Parsek.Tests.Generators
             { "cs-career/slot2", () => Files(RaceFixtureFolders.CampaignStart(), 2) },
             // RACE-26: Bob's save of the same race with "No retakes".
             { "cs-career-noretakes/slot2", () => Files(RaceFixtureFolders.CampaignNoRetakes(), 2) },
-            // RACE-36, RACE-37 and RACE-40: Ana's saves of a sandbox and of a science game that names no content table.
+            // RACE-36, RACE-37, RACE-60 and RACE-40: Ana's saves of a sandbox and of a science game that names no content table.
             { "plain-sandbox/slot0", () => Files(RaceFixtureFolders.FriendNearby(), 0) },
             { "plain-science/slot0", () => Files(RaceFixtureFolders.ScienceStart(), 0) },
             // RACE-15: no part set but the base game's counts.

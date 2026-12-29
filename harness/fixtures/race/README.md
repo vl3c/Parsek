@@ -27,6 +27,7 @@ shared folder").
 | `pair-handshake` | One token file for the paired lanes; no race | by hand |
 | `rival-base-route` | Ada alone, with a supply route from her station 150 km up to her base and back, a ship each 14490 s from 115240 s on. The base stands 314 m north of the launch pad of the second space center and has the persistentId of a stock Jumping Flea (`RACE-51`) | `FlownLoopFolders` |
 | `rival-long-stay` | Ada alone, with a supply route between three stations on orbits tilted by 20 degrees, the first ship at 322256 s; it stays docked at the second for 34 minutes. That station has the persistentId of a stock Jumping Flea (`RACE-50`) | `FlownLoopFolders` |
+| `rival-pauses` | A sandbox game in which two flights of Bob each have a pause that nobody recorded: a ship on the orbit of the station of `friend-nearby`, recorded to 2000 s and again from 2600 s on, and a camp 524 m south of the stock launch pad, to 400 s and again from 1400 s (`RACE-60`) | `RaceFixtureFolders.RivalPauses` |
 | `rival-station` | Ada alone: a station in orbit, a flight past the Mun, a lander on it with a flag; the station's mission is looped, a launch each turn of Kerbin from 22549 s on | `RaceFixtureFolders.RivalStation` |
 | `rival-tour-route` | Ada alone, with a supply route from her pad past Eve to her station round Duna: one launch, at 216489974 s, its orbits worked out for it (`RACE-53`) | `FlownLoopFolders` |
 | `science-start` | A science game before anybody shared: Ana alone (`RACE-40`) | `RaceFixtureFolders.ScienceStart` |

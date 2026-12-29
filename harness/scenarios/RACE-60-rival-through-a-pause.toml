@@ -1,0 +1,160 @@
+schema = 1
+id = "RACE-60-rival-through-a-pause"
+tier = "operator"
+# =====================================================================================
+# A RIVAL'S SHIP IN A PAUSE THAT NOBODY RECORDED (multiplayer; todo MP-RIVAL-CONTINUATION-COAST; design
+# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-29, never flown.
+#
+# WHAT IT PROVES. A flight can be recorded in two pieces with time between them. The rival's ship is drawn through that
+# time as the player's own ghost is, and the next piece takes it over:
+#   890 s          Bob's camp, recorded to 400 s and again from 1400 s on, stands south of the pad where Ana's ship is
+#   1370 - 1403 s  the next piece of the camp takes over: a ghost in every frame, in the same place
+#   1965 - 2003 s  the first piece of Bob's tug ends at 2000 s, 300 m in front of Ana's ship in orbit: it flies on
+#   2300 s         it is there in the middle of the pause, on its orbit
+#   2565 - 2603 s  the next piece takes over at 2600 s without a jump
+# Before the change both ships were gone from the end of the first piece to the beginning of the next.
+#
+# WHAT IT DOES NOT PROVE. The map (one picture for the eye); a pause of a few seconds in the air; a ship that leaves the
+# reach of its body in a pause.
+#
+# THE FOLDER. `fixtures/race/rival-pauses` (RaceFixtureFolders.RivalPauses). The tug is on the orbit of the station of
+# `friend-nearby`, so the teleport is the one of RACE-36. The camp stands 524 m south of the pad, on the levelled ground.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race60LaneLogTests (xUnit) plays the steps on copies of the same save,
+# overlay and folder; each kind of defect turns a pattern red.
+#
+# PRE-REGISTERED READINGS:
+#   - `RaceRivalBeside measured:` with `blank=` above 0 and no `OK`: the ship is gone for some frames at the beginning of
+#     the pause (first piece of the tug) or where the next piece takes over (`next=` says whether it did).
+#   - `jump` near 41 or a multiple: the ship in the pause, or the next piece, is a physics step off. A product defect.
+#   - `Pause before the next piece:` with another `how`: the pause is not told as what it is.
+#
+# TIME. One boot, one launch, about 130 s at normal speed: about 280 s expected.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - the camp and the tug share one flight, a teleport stands in for the
+# ascent; (2) explicit UTs; (3)-(5) no burns or coasts, normal speed only around the readings; (6) retry none; (7)
+# recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first flight.
+# =====================================================================================
+description = "A rival's ship through a pause of its flight that nobody recorded: Bob's camp beside the pad and his tug in orbit are drawn between two recorded pieces, and the next piece takes over without a gap or a jump."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-60", "editor", "teleport", "rivals", "ingame-batch"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft              = []
+
+[fixture.race]
+sharedFolder = "fixtures/race/rival-pauses"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/plain-sandbox"
+slot = 0
+
+[driver]
+kind = "seam"
+# Budgets: LoadGame 300, sync 60, GoToEditor 120, LaunchFromEditor 180, 11 WarpToUT 120, 3 RunTests 180, EnterMapView 60
+# = 2580; runtime 2900 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "race60-synced" }, expect = "OK" },
+
+  # ---- on the pad, his camp in its pause ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "880" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "890", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race60-stands" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race60-stands" }, expect = "OK" },
+
+  # ---- the next piece of the camp takes over at 1400 s ----
+  { cmd = "WarpToUT", args = { ut = "1370" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "RaceRivalBeside" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "race60-camp-goes-on" }, expect = "OK" },
+
+  # ---- to the orbit of his tug, whose first piece ends at 2000 s ----
+  { cmd = "WarpToUT", args = { ut = "1500" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "850000", axisUT = "2206.3717" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "1960" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1965", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "RaceRivalBeside" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "race60-tug-flies-on" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "2290" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "2300", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race60-coasts" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MapCamera", args = { focus = "Kerbin" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race60-on-map" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race60-coasts" }, expect = "OK" },
+
+  # ---- the next piece of the tug takes over at 2600 s ----
+  { cmd = "WarpToUT", args = { ut = "2555" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "2565", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "RaceRivalBeside" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "2610", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race60-end" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["rival-ghosts", "beside-a-rival", "ingame"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "one category batched three times in one boot; one pattern each requires its batch line and the line its cell writes after the last check, which a skipped cell does not write"
+required = [
+  # ---- she has all four pieces with all their files ----
+  "\\[Race\\] Gate: race save raceId=\\S+ playerId=p_1{32} slot=0 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_2{32},1,4,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race60-synced ut=",
+
+  # ---- the camp stands in its pause ----
+  "MISSIONMARK label=race60-synced ut=[\\s\\S]*?\\[RivalLane\\] Pause before the next piece: player=p_2{32} rec=bob-camp-1 endUT=400 nextUT=1400 drawnUntilUT=1400 how=stands[\\s\\S]*?listhandles rivalGhost index=\\d rec=bob-camp-1 player=p_222222 body=Kerbin alt=\\d{2,3} verdict=play mesh=true vessel=false colliders=0 commNet=false [^\\n]*fromShip=5[0-4]\\d\\s[\\s\\S]*?MISSIONMARK label=race60-stands ut=",
+
+  # ---- its next piece takes over ----
+  "MISSIONMARK label=race60-stands ut=[\\s\\S]*?RaceRivalBeside OK: rec=bob-camp-1 away=\\d+ [^\\n]*overEnd=true next=bob-camp-2\\s[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalBeside scene=FLIGHT[\\s\\S]*?MISSIONMARK label=race60-camp-goes-on ut=",
+
+  # ---- the tug flies on where its first piece ends ----
+  "MISSIONMARK label=race60-camp-goes-on ut=[\\s\\S]*?RaceRivalBeside OK: rec=bob-tug-1 away=\\d+ [^\\n]*overEnd=true next=none\\s[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalBeside scene=FLIGHT[\\s\\S]*?MISSIONMARK label=race60-tug-flies-on ut=",
+
+  # ---- it is told as a coast ----
+  "MISSIONMARK label=race60-synced ut=[\\s\\S]*?\\[RivalLane\\] Pause before the next piece: player=p_2{32} rec=bob-tug-1 endUT=2000 nextUT=2600 drawnUntilUT=2600 how=coasts[\\s\\S]*?MISSIONMARK label=race60-tug-flies-on ut=",
+
+  # ---- it is on its orbit in the middle of the pause ----
+  "MISSIONMARK label=race60-tug-flies-on ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=bob-tug-1 player=p_222222 body=Kerbin alt=(?:2499|2500)\\d{2} verdict=play mesh=true vessel=false colliders=0 commNet=false [^\\n]*fromShip=(?:2[5-9]\\d|3[0-4]\\d)\\s[\\s\\S]*?MISSIONMARK label=race60-coasts ut=",
+
+  # ---- its next piece takes over without a gap or a jump ----
+  "MISSIONMARK label=race60-coasts ut=[\\s\\S]*?RaceRivalBeside OK: rec=bob-tug-1 away=\\d+ [^\\n]*overEnd=true next=bob-tug-2\\s[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=RaceRivalBeside scene=FLIGHT[\\s\\S]*?listhandles rivalGhost index=\\d rec=bob-tug-2 player=p_222222 body=Kerbin alt=(?:2499|2500)\\d{2} verdict=play mesh=true vessel=false colliders=0 commNet=false [^\\n]*fromShip=(?:2[5-9]\\d|3[0-4]\\d)\\s[\\s\\S]*?MISSIONMARK label=race60-end ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built|map tick threw)",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 2900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

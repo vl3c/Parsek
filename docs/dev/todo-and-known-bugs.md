@@ -2651,7 +2651,7 @@ is drawn on by the same three rules, in flight, on the map and in the Tracking S
 (`RivalSeams`). A craft that leaves the body's reach in the pause is drawn to its edge, and one in a pause gives way to flights under way.
 No pause is seen where a piece in between cannot be played here. Not told: a stand of up to 5 seconds after an orbit that comes down with no
 sample at its end, and after a piece that was committed as destroyed and flown on. Not in a looped flight, whose launches are told
-by their owner's game. Proof: `RivalPausesTests`.
+by their owner's game. Proof: `RivalPausesTests`; in the game the lane `RACE-60`, not flown yet.
 
 ---
 
