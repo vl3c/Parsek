@@ -2,7 +2,7 @@ schema = 1
 id = "PP-171-realchute-canopies-recorded"
 # =====================================================================================
 # PP-171: THE TWO CANOPIES OF ONE REALCHUTE PART IN A REAL RECORDING.
-# AUTHORED 2026-12-29 (todo REALCHUTE-SUPPORT). NOT FLOWN.
+# AUTHORED 2026-12-29 (todo REALCHUTE-SUPPORT). LIVE-PROVEN the same day (`2026-12-29_1937`, PASS, 100 s wall).
 #
 # PP-16 opens every canopy for real and draws the ghost of written cut and repack events; no lane
 # recorded a cut and a repack of a part with two canopies. ASR-11 records six parts of one canopy.
@@ -24,9 +24,9 @@ id = "PP-171-realchute-canopies-recorded"
 # 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-29 (todo REALCHUTE-SUPPORT), not flown. On eva2-lko-crewed with RealChute, the two canopies of one part open, are cut and are packed again through RealChute's own methods, on the recorded ship and then on the ship that left it: both recordings hold each canopy's own events, in order."
+description = "LIVE-PROVEN 2026-12-29 `2026-12-29_1937` (todo REALCHUTE-SUPPORT). On eva2-lko-crewed with RealChute, the two canopies of one part open, are cut and are packed again through RealChute's own methods, on the recorded ship and then on the ship that left it: both recordings hold each canopy's own events, in order."
 instanceProfile = "modded-realchute"
-tags = ["PP-171", "parachute", "modded-realchute", "ingame-batch", "kerbin", "sandbox"]
+tags = ["PP-171", "parachute", "modded-realchute", "ingame-batch", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"

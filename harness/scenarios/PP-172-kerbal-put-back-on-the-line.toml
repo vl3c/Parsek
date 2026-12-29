@@ -2,7 +2,7 @@ schema = 1
 id = "PP-172-kerbal-put-back-on-the-line"
 # =====================================================================================
 # PP-172: A KERBAL PARSEK PUTS BACK HANGS ON THE SAFETY LINE AGAIN (KSP Tethers).
-# AUTHORED 2026-12-29 (todo KSP-TETHERS-NOT-ON-REPLAYS). NOT FLOWN.
+# AUTHORED 2026-12-29 (todo KSP-TETHERS-NOT-ON-REPLAYS). LIVE-PROVEN the same day (`2026-12-29_1707`, PASS, 306 s wall).
 #
 # BEFORE: she came back without it. The mod saves the part a line is clipped to by its two ids, and a
 # ship Parsek puts back has new ones.
@@ -21,10 +21,10 @@ id = "PP-172-kerbal-put-back-on-the-line"
 # 9 flight_efficiency.py after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-29 (todo KSP-TETHERS-NOT-ON-REPLAYS), not flown. KSP Tethers on modded-parts: Valentina floats beside Kerbal X on her line when the flight ends; after a rewind both are put back and the mod finds her line again, clipped to the same part of the ship that was put back."
+description = "LIVE-PROVEN 2026-12-29 `2026-12-29_1707` (todo KSP-TETHERS-NOT-ON-REPLAYS). KSP Tethers on modded-parts: Valentina floats beside Kerbal X on her line when the flight ends; after a rewind both are put back and the mod finds her line again, clipped to the same part of the ship that was put back."
 instanceProfile = "modded-parts"
 tags = ["PP-172", "ksp-tethers", "cables", "modded-parts", "eva", "spawn", "deferred-spawn", "rewind-to-launch",
-        "menus-key", "kerbin", "sandbox"]
+        "menus-key", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"

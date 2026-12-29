@@ -4,7 +4,7 @@ id = "PP-120-dock-rotate-turns"
 # PP-120: DOCK ROTATE'S TURNS AND WELDS IN A RECORDING AND ON ITS REPLAY.
 # AUTHORED 2026-12-28 (todo DOCK-ROTATE-TURNS; docs/dev/mod-compatibility-notes.md "Dock Rotate").
 # LIVE-PROVEN 2026-12-28 (`2026-12-28_2148`, PASS, 254 s wall). CHANGED 2026-12-29 (cell 4 also
-# compares the replay after the weld), not flown again since.
+# compares the replay after the weld) and green again (`2026-12-29_1623`, PASS, 266 s wall).
 #
 # THE HOST. PP-119's, on `modded-parts`, which pins the mod (1.12.1.57). The mod's ModuleManager
 # patch puts its module on every docking port; its own motor parts (NodeRotate) turn a part on a
@@ -27,7 +27,7 @@ id = "PP-120-dock-rotate-turns"
 # operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "LIVE-PROVEN 2026-12-28 `2026-12-28_2148` (todo DOCK-ROTATE-TURNS). On eva2-lko-crewed with Dock Rotate, two docked ships turned from either port, a motor that turns the part on it and a motor turned by its own joint each stand on the replay as the real ships do, and two ships the mod welds stay one recording, their ports gone without an explosion and the gap between them closed on the replay (that last part was added 2026-12-29, not flown yet)."
+description = "LIVE-PROVEN 2026-12-29 `2026-12-29_1623` (todo DOCK-ROTATE-TURNS). On eva2-lko-crewed with Dock Rotate, two docked ships turned from either port, a motor that turns the part on it and a motor turned by its own joint each stand on the replay as the real ships do, and two ships the mod welds stay one recording, their ports gone without an explosion and the gap between them closed on the replay."
 instanceProfile = "modded-parts"
 tags = ["PP-120", "dock-rotate", "docking", "modded-parts", "ghost-visual", "ingame-batch", "kerbin", "sandbox", "flown"]
 

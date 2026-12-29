@@ -2,7 +2,7 @@ schema = 1
 id = "SML-5-seamless-far-watch-and-rewind"
 # =====================================================================================
 # THE FAR WATCH AND REWIND TO LAUNCH WITH THE MOD SEAMLESS INSTALLED (todo SEAMLESS-NEVER-TRIED).
-# AUTHORED 2026-12-29. NOT FLOWN.
+# AUTHORED 2026-12-29. LIVE-PROVEN the same day (`2026-12-29_1941`, PASS, 120 s wall).
 #
 # HOST: FW-13's `refly-a-recorded` (its header): a ship on the pad and a looped ascent whose replay
 # crosses 190 km at relaunchUt+165, where the far watch takes over.
@@ -19,9 +19,9 @@ id = "SML-5-seamless-far-watch-and-rewind"
 # FAST LANE: one boot for the two; no burn; tier operator (own install).
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-29 (todo SEAMLESS-NEVER-TRIED), not flown. Seamless installed: the far watch takes over from the pad ship at 190 km and hands back, with no switch by the mod, then a committed pad recording is rewound to its launch and the Space Center comes up at that time."
+description = "LIVE-PROVEN 2026-12-29 `2026-12-29_1941` (todo SEAMLESS-NEVER-TRIED). Seamless installed: the far watch takes over from the pad ship at 190 km and hands back, with no switch by the mod, then a committed pad recording is rewound to its launch and the Space Center comes up at that time."
 instanceProfile = "modded-seamless"
-tags = ["SML-5", "seamless", "far-watch", "rewind", "scene-load", "loop-playback"]
+tags = ["SML-5", "seamless", "far-watch", "rewind", "scene-load", "loop-playback", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/refly-a-recorded"

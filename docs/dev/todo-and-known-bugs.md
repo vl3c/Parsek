@@ -195,11 +195,11 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - Cost, read from the code and not measured: a row that ends on predicted orbits without a way out is asked again every frame (`GhostPlaybackLogic.WayOutDigest`).
 - Tests: `TourShipsTests.APredictedWayOutOfTheLastPlanet_OfADirectFlight_GoesOnRoundTheSun`. Lane FFL-152.
 
-## SEAMLESS-NEVER-TRIED: some loads have never been flown with the mod Seamless [FILED 2026-12-29; mod support, the owner plays with it since 2026-12-28; lanes SML-4 and SML-5 written 2026-12-29, OPEN until they are flown]
+## ~~SEAMLESS-NEVER-TRIED: some loads have never been flown with the mod Seamless~~ [FILED 2026-12-29; mod support, the owner plays with it since 2026-12-28; CLOSED 2026-12-29, lanes SML-1 to SML-5 green]
 
 - Seamless 1.4 turns loading screens into camera moves. It takes over `HighLogic.LoadScene` (Harmony prefix), keeps the old scene open while its camera flies, and asks KSP for the scene later. It also hides the interface meanwhile, reads the next scene in the background, and switches to a craft in space without a reload (`inSceneSwitch`).
-- To check, because each loads a save or a scene: Rewind to launch, Re-Fly start and discard, Mission Rewatch in and out (its entry curtain and Seamless's card at once), the far watch, and the switch dialogs of the map. What Parsek has set up before a load now stands for seconds in the old scene.
-- Faults found by reading both sources: REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS, both fixed. This entry is the flights. Green 2026-12-29 on `modded-seamless`, SML-1 to SML-3: the Mission Rewatch in and out, a Re-Fly's start and its Merge / Discard exit, a switch to a far ship, a quit without saving and a Fly click. Lanes written 2026-12-29, not flown: SML-4 (Discard Re-Fly) and SML-5 (the far watch, then Rewind to launch).
+- Checked, because each loads a save or a scene: Rewind to launch, Re-Fly start and discard, Mission Rewatch in and out (its entry curtain and Seamless's card at once), the far watch, and the switch dialogs of the map. What Parsek has set up before a load now stands for seconds in the old scene.
+- Faults found by reading both sources: REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS, both fixed. This entry is the flights. Green 2026-12-29 on `modded-seamless`, SML-1 to SML-3: the Mission Rewatch in and out, a Re-Fly's start and its Merge / Discard exit, a switch to a far ship, a quit without saving and a Fly click. SML-4 (`2026-12-29_1939`): Discard Re-Fly. SML-5 (`2026-12-29_1941`): the far watch, then Rewind to launch. The mod held the load of both for its camera move, and nothing Parsek had set up was lost.
 - The switch dialogs of the map need no flight of their own: the dialog opens before any load, a near ship needs none, and a far one takes the reload SML-1 has flown. The test commands can not answer that dialog.
 
 ---
@@ -298,7 +298,7 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 
 ---
 
-## ~~DOCK-ROTATE-TURNS: the mod Dock Rotate's turns and welds on replays~~ [owner go 2026-12-28; mod support, medium; BUILT 2026-12-28, lane PP-120 green (`2026-12-28_2148`, 4 of 4); the gap after a weld FIXED 2026-12-29, PP-120 to be flown again]
+## ~~DOCK-ROTATE-TURNS: the mod Dock Rotate's turns and welds on replays~~ [owner go 2026-12-28; mod support, medium; BUILT 2026-12-28, lane PP-120 green (`2026-12-28_2148`, 4 of 4); the gap after a weld FIXED 2026-12-29, PP-120 green again (`2026-12-29_1623`)]
 
 - What is supported and why: `docs/dev/mod-compatibility-notes.md`, "Dock Rotate". Same events and ghost code as DOCKING-PORT-TURNS.
 - ~~After a weld the replay showed the two ports gone and a gap where they were, until the next recording of that ship began.~~ Fixed 2026-12-29 for new flights: the welder's last step is recorded as a `DockedEndSwitched` event, so the ghost closes the gap at once. The 4 s slide before it stays unshown (limit).
@@ -704,7 +704,7 @@ Details: `mod-compatibility-notes.md`, "Umbra Space Industries".
 
 ---
 
-## ~~KSP-TETHERS-NOT-ON-REPLAYS: the lines and cables of the mod KSP Tethers are not drawn on replays~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, ghosts, visual; owner go 2026-12-28 for KSP Tethers and KAS together; KSP Tethers and KAS BUILT 2026-12-28, lanes PP-117 and PP-118 green the same day; a line after a put-back BUILT 2026-12-29, lane PP-172 waits for its flight]
+## ~~KSP-TETHERS-NOT-ON-REPLAYS: the lines and cables of the mod KSP Tethers are not drawn on replays~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, ghosts, visual; owner go 2026-12-28 for KSP Tethers and KAS together; KSP Tethers and KAS BUILT 2026-12-28, lanes PP-117 and PP-118 green the same day; a line after a put-back BUILT 2026-12-29, lane PP-172 green (`2026-12-29_1707`)]
 
 The mod and what works beside it: `docs/dev/mod-compatibility-notes.md`, "KSP Tethers". The rule and how it works: `docs/parsek-flight-recorder-design.md` 4.17.
 
@@ -2798,7 +2798,7 @@ Dropped 2026-12-29, with the entry:
 
 ---
 
-## ~~REALCHUTE-SUPPORT: RealChute canopies on replays~~ [one canopy proven in a recorded flight 2026-12-25, lane RCH-1; two canopies on one part and a repack: lane PP-171 written 2026-12-29, waits for its flight]
+## ~~REALCHUTE-SUPPORT: RealChute canopies on replays~~ [one canopy proven in a recorded flight 2026-12-25, lane RCH-1; two canopies on one part and a repack: lane PP-171 green 2026-12-29 (`2026-12-29_1937`)]
 
 - FLIGHT, done: RCH-1 (`2026-12-25_0158`, PASS, 249 s, `modded-realchute`) flew B1's pad hop with its Mk16 as a RealChute part. The recorder wrote the canopy's semi event at 15.07 km, the full one at 1007 m and a cut at the touchdown, and the rewatch ghost built and opened the canopy. Its first flight (`2026-12-25_0129`) was INVALID: kRPC 0.5.4's deploy does nothing on a RealChute part (it looks for "Deploy chute", the event is "Deploy Chute"), so the lane opens the chute by staging.
 - Two canopies on one part, a cut and a repack in a real recording: the in-game cell `RealChuteRecording` (2026-12-29, lane PP-171) moves both canopies of RealChute's cone with RealChute's own methods, on the flown ship and in the background, and reads each canopy's events. How the replay shows a cut and a repack is proven since 2026-12-21 (`RealChuteGhostVisual`, lane PP-16).

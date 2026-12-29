@@ -2,7 +2,7 @@ schema = 1
 id = "SML-4-seamless-discard-refly"
 # =====================================================================================
 # DISCARD RE-FLY WITH THE MOD SEAMLESS INSTALLED (todo SEAMLESS-NEVER-TRIED).
-# AUTHORED 2026-12-29. NOT FLOWN.
+# AUTHORED 2026-12-29. LIVE-PROVEN the same day (`2026-12-29_1939`, PASS, 94 s wall).
 #
 # QL-5's flight (its header): the B9 split's crashed booster is flown again, then thrown away with
 # Esc > Revert Flight > Discard Re-Fly. That button puts the game of the separation back and loads
@@ -17,9 +17,9 @@ id = "SML-4-seamless-discard-refly"
 # point; tier operator (own install).
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-29 (todo SEAMLESS-NEVER-TRIED), not flown. Seamless installed: Discard Re-Fly from the Esc menu brings back the game of the separation at the Space Center, with the slot still open and no attempt left, whether or not the mod holds that load."
+description = "LIVE-PROVEN 2026-12-29 `2026-12-29_1939` (todo SEAMLESS-NEVER-TRIED). Seamless installed: Discard Re-Fly from the Esc menu brings back the game of the separation at the Space Center, with the slot still open and no attempt left, whether or not the mod holds that load."
 instanceProfile = "modded-seamless"
-tags = ["SML-4", "seamless", "rewind", "refly", "discard", "scene-load"]
+tags = ["SML-4", "seamless", "rewind", "refly", "discard", "scene-load", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
