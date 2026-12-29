@@ -394,6 +394,8 @@ namespace Parsek
             {
                 new DialogGUIButton(yes, () => onYes(), true), new DialogGUIButton(CancelText, () => onNo(), true),
             };
+            text = RaceText.ForDialog(text);
+            title = RaceText.ForDialog(title);
             PopupDialog question = SpawnWhole(width > 0f ? new MultiOptionDialog(QuestionPrefix + name, text, title, null, width, buttons)
                 : new MultiOptionDialog(QuestionPrefix + name, text, title, null, buttons), null, window =>
                 {
@@ -683,13 +685,13 @@ namespace Parsek
 
         private DialogGUILabel RowLine(string text, int style)
         {
-            return RowLine(new DialogGUILabel(text, art.Skin.customStyles[style], true));
+            return RowLine(new DialogGUILabel(RaceText.ForDialog(text), art.Skin.customStyles[style], true));
         }
 
         private DialogGUILabel RowLine(Func<string> text, int style)
         {
             // Stock asks a function first in the label's next update; until then the line shows this.
-            return RowLine(new DialogGUILabel(text, art.Skin.customStyles[style], true) { OptionText = text() });
+            return RowLine(new DialogGUILabel(() => RaceText.ForDialog(text()), art.Skin.customStyles[style], true) { OptionText = RaceText.ForDialog(text()) });
         }
 
         private DialogGUILabel RowLine(DialogGUILabel label)

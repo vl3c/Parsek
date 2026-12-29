@@ -579,6 +579,20 @@ namespace Parsek.Tests
             Assert.Equal(expected, RaceText.TypedName(text));
         }
 
+        /// <summary>What <c>Localizer.Format</c> does to each text of KSP's dialogs does nothing to a typed one.</summary>
+        [Theory]
+        [InlineData("...\\Sync\\new\\team", "...\\\u200bSync\\\u200bnew\\\u200bteam")]
+        [InlineData("#autoLOC_190662", "\u200b#autoLOC_190662")]
+        [InlineData("Ana #1", "Ana #1")]
+        [InlineData("two\nlines", "two\nlines")]
+        [InlineData(null, "")]
+        public void ForADialog(string text, string expected)
+        {
+            Assert.Equal(expected, RaceText.ForDialog(text));
+            Assert.DoesNotContain("\\n", RaceText.ForDialog(text));
+            Assert.DoesNotContain("\\t", RaceText.ForDialog(text));
+        }
+
         [Fact]
         public void LengthAndLines()
         {

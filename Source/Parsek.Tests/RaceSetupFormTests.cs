@@ -230,6 +230,8 @@ namespace Parsek.Tests
         {
             Assert.Equal("C:\\Sync\\Race", RaceSetupText.EndOfPath("C:\\Sync\\Race", 12));
             Assert.Equal("...\\Race", RaceSetupText.EndOfPath("C:\\Users\\Vera\\Race", 8));
+            // Typed, not checked yet, and shown in a label that reads styles.
+            Assert.Equal("C:\\size=90Race", RaceSetupText.EndOfPath("C:\\<size=90>Race", 46));
             Assert.Equal("a, b, c", RaceSetupText.Few(new[] { "a", "b", "c" }));
             Assert.Equal("a, b, c and 2 more", RaceSetupText.Few(new[] { "a", "b", "c", "d", "e" }));
             Assert.StartsWith("1 player found.", RaceSetupText.PlayersFound(1));

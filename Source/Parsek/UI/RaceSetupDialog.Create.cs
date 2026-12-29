@@ -353,7 +353,7 @@ namespace Parsek
             {
                 row,
                 WhiteLabel(() => RaceSetupText.StayOnThisPc
-                    + (now().Length > PathShown ? PathEndsIn + RaceSetupText.EndOfPath(now(), PathShown) : "")),
+                    + (now().Length > PathShown ? PathEndsIn + RaceText.ForDialog(RaceSetupText.EndOfPath(now(), PathShown)) : "")),
                 new DialogGUIHorizontalLayout(false, false, 8f, new RectOffset(), TextAnchor.MiddleLeft,
                     CallButton("Check", () => check()), WhiteLabel(answer)),
             };

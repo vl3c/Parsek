@@ -336,9 +336,13 @@ namespace Parsek
             return local.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>The path when it fits, else its end: a text field shows the beginning, and the folder it ends in is what matters.</summary>
+        /// <summary>
+        /// The path when it fits, else its end: a text field shows the beginning, and the folder it ends in is what matters. Without
+        /// the <c>&lt;</c> and <c>&gt;</c> that no folder can have and a label reads as a style.
+        /// </summary>
         internal static string EndOfPath(string path, int most)
         {
+            path = path.Replace("<", "").Replace(">", "");
             return path.Length <= most ? path : "..." + path.Substring(path.Length - most + 3);
         }
 
