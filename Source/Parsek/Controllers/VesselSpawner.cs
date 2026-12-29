@@ -563,29 +563,6 @@ namespace Parsek
         internal const double WalkbackClearanceAboveShapeMeters = 4.0;
 
         /// <summary>
-        /// The mask of KSP's Vessel.GetHeightFromSurface: ship parts and kerbals
-        /// (<c>LayerUtil.DefaultEquivalent</c>), the terrain with the buildings on it (layer 15)
-        /// and loose objects (layer 19). Unlike body.TerrainAltitude(), which is PQS-only, it
-        /// sees placed mesh objects. Read by <see cref="TryFindSurfaceAltitudeViaRaycast"/> only.
-        /// </summary>
-        private static int SurfaceRaycastLayerMask
-        {
-            get { return LayerUtil.DefaultEquivalent | 0x8000 | 0x80000; }
-        }
-
-        /// <summary>
-        /// Starting height above the expected surface for that raycast. We
-        /// cast downward from (startAltAboveSurface + this) to ensure the ray origin is
-        /// above any collider at the query point.
-        /// </summary>
-        private const double SurfaceRaycastOriginOffsetMeters = 1000.0;
-
-        /// <summary>
-        /// Maximum raycast distance: the ray reaches 1500 m below the altitude it is started for.
-        /// </summary>
-        private const float SurfaceRaycastMaxDistanceMeters = 2500f;
-
-        /// <summary>
         /// NaN-fallback clearance for ghost playback of Landed/Splashed recordings.
         /// Only used when <c>Recording.TerrainHeightAtEnd</c> is NaN (legacy recordings
         /// without surface data). When surface data is available,
