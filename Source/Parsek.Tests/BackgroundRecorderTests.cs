@@ -2513,12 +2513,12 @@ namespace Parsek.Tests
         // catches: UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT, a coasting background ship that a mod
         // moves to another orbit; and a cut written for an orbit that only looks different.
         [Fact]
-        public void OrbitWasMoved_AnotherPlaceOrSpeedOnly()
+        public void WasMoved_AnotherPlaceOrSpeedOnly()
         {
             const double kerbinMu = 3.5316e12;
             OrbitSegment recorded = OpenBgSegment(428.0);
             Func<OrbitSegment, bool> moved = live =>
-                BackgroundRecorder.OrbitWasMoved(recorded, live, kerbinMu, 900.0, out double _);
+                MovedOrbit.WasMoved(recorded, live, kerbinMu, 900.0, out double _);
 
             Assert.False(moved(recorded));
             OrbitSegment live2 = recorded;
@@ -2539,7 +2539,7 @@ namespace Parsek.Tests
             atPeriapsis.meanAnomalyAtEpoch = faster.meanAnomalyAtEpoch = 0.0;
             faster.eccentricity = 0.01;
             faster.semiMajorAxis = recorded.semiMajorAxis * (1.0 - recorded.eccentricity) / (1.0 - 0.01);
-            Assert.True(BackgroundRecorder.OrbitWasMoved(atPeriapsis, faster, kerbinMu, 900.0, out double _));
+            Assert.True(MovedOrbit.WasMoved(atPeriapsis, faster, kerbinMu, 900.0, out double _));
             OrbitSegment mun = recorded;
             mun.bodyName = "Mun";
             Assert.True(moved(mun));

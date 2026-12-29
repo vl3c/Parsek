@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **KRASH is supported:** a practice flight stays off your timeline, and only what KRASH charges
+  for it stays in your career. (KRASH-PRACTICE-JOINS-THE-TIMELINE)
 - **Losket is supported:** replayed ships get scorched, sooty and dusty along the flight as the real
   ones did, also in flights you recorded earlier with it. (LOSKET-MARKS-ON-REPLAYS)
 - **Procedural Tiled Heatshield is supported:** replayed ships wear their heat shield tiles, which
@@ -60,6 +62,8 @@ Not released yet.
   they throw. (USI-PULSE-ENGINES-NO-BLASTS)
 - **Flexible Docking's tubes move on replays:** out, bent to the other port while docked, and back.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
+- **Replays show the skins and paint of Textures Unlimited,** also in recordings you made before;
+  paint you change in flight, as with Lazy Painter, in new ones. (TEXTURES-UNLIMITED-SUPPORT)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
   and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
 - **V shows a replay through the eyes of each kerbal**, in Watch and Rewatch. The view stays with
@@ -102,6 +106,14 @@ Not released yet.
   is back. It used to deliver to an empty spot. (ROUTE-SERVES-A-BASE-DRIVEN-AWAY)
 - **A replayed ship no longer steps back for one frame where one recording ends and the next
   begins,** up to 40 m in low orbit when you fly close beside it. (SEAM-FIRST-FRAME-HELD-BACK)
+- **A ship that undocks in orbit is on the replay from the undock on.** One lander came 16 seconds
+  late, also in flights you already have. (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
+- **Cabin lights you switch on another ship nearby are on the replay too,** not only those of the
+  ship you fly. New flights only. (CABIN-LIGHTS-OF-THE-OTHER-SHIP)
+- **With an orbit decay mod, the ship you fly sinks on the replay as it did during time warp.** New
+  flights only. (FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT)
+- **In a Mission Rewatch the camera keeps its view when a switch to another ship fails.**
+  (REWATCH-SWITCH-TO-COASTING-PROBE-FAILS)
 - **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
   after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
 - **A supply route that was running switches itself back on after a Re-Fly** to before you made it,
@@ -304,6 +316,8 @@ Not released yet.
   transition mods do. (REWATCH-HELD-SCENE-LOAD)
 - **Seamless is supported:** its camera moves stay, except where Parsek asks or reloads at once:
   Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
+- **Orbital Material Science is supported:** the platform and robot arm of its MEP-825 lab move on
+  replays, jams and repairs too. (NEOS-PLATFORM-NOT-ON-REPLAYS)
 
 ## 1.0.6
 

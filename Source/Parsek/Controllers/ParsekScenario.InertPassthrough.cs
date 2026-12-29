@@ -387,7 +387,8 @@ namespace Parsek
                 {
                     int markers = CopyInertPassthroughNode(
                         OffTimelineMode.BuildMarkerOnlyNode(
-                            OffTimelineMode.ActiveReturnSave, OffTimelineMode.ActiveSinceUT),
+                            OffTimelineMode.ActiveReturnSave, OffTimelineMode.ActiveSinceUT,
+                            OffTimelineMode.ActiveCause),
                         node);
                     ParsekLog.Warn("Scenario",
                         "OnSave: off the Parsek timeline with no loaded Parsek node kept - wrote the "

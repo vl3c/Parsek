@@ -311,7 +311,7 @@ TrackSection
   boundaryDiscontinuityMeters: float — position gap vs previous section end
 ```
 
-**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, docked parts that turn at a port (`docs/dev/dock-undock-recording-structure.md` 2.3), a mod arm that changes the end it is docked by, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, EVA jetpack / ragdoll state, and what a kerbal does on EVA (Section 4.16).
+**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, docked parts that turn at a port (`docs/dev/dock-undock-recording-structure.md` 2.3), a mod arm that changes the end it is docked by, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, EVA jetpack / ragdoll state, what a kerbal does on EVA (Section 4.16), and paint changed in flight (Section 4.17).
 
 ```
 PartEvent
@@ -322,7 +322,7 @@ PartEvent
                       GearDeployed, GearRetracted, ParachuteDeployed, ParachuteCut,
                       CargoBayOpened, CargoBayClosed, FairingJettisoned, RCSActivated,
                       RCSStopped, Decoupled, Destroyed, Docked, Undocked, ... and more)
-  partName:         string
+  partName:         string; for PartRepainted the paint, not the name (Section 4.17)
   value:            float — event-specific (e.g., throttle percentage)
   moduleIndex:      int — which module on the part (for multi-module parts)
 ```
@@ -1243,6 +1243,37 @@ picture: it pulls nothing and nothing can be clipped to it. Flights recorded bef
   `Cable not drawn:` when no far end is in play. For a KAS link `kind=` is its
   `look`. In-game categories `GhostCables`, lane PP-117, and `GhostKasLinks`, lane PP-118.
 
+### 4.17 Paint Changed in Flight
+
+**Owner decision, 2026-12-28:** "Yes, plus paint changed in flight" (Textures Unlimited).
+
+**For the player.** A replay shows each part in the paint it had at that moment of the flight: before the
+repaint the old one, after it the new one, on a loop, a jump back and a rewind too. This holds for flights
+recorded from 1.0.7 on; an older one shows the paint saved with it.
+
+- **What is recorded.** One part event `PartRepainted` for each finished repaint of a part, dated at its last
+  change. A repaint is finished when nothing changed for one second, so dragging a colour slider gives one
+  event, and painting back within that second none. No event when nothing changed. Both recorders share
+  `PartPaintPoll`; a ship without a paint module costs one null check a frame.
+- **What the event holds.** `partName` holds the paint as text (`PartPaint`), not the part's name: which mod's
+  paint it is, and the values that mod saves on the part's modules (`TexturesUnlimited|KSPTextureSwitch 0
+  currentTextureSet=...|KSPTextureSwitch 0 persistentData=...`). Another mod's paint is one more row in
+  `PartPaint.Rows`. Additive, no format bump: a build that does not know the event leaves it out.
+- **No event at the start.** The start snapshot holds the paint. A recorder that starts later in a recording
+  compares the part with what the recording shows (its last repaint, else the snapshot) and writes the
+  difference, so a repaint made on rails or before a switch is not lost, only dated at the first look.
+- **What the ghost does** (`GhostRepaint.cs`). The part's meshes are built once more from its snapshot with the
+  paint of the event written in, through the same rules as the ghost itself, only for their materials. A mesh
+  with a shared material takes the new one; one with a copy of its own (glow, lamp, flag) keeps it and takes
+  over only what the paint changed on it. Each look is made once per ghost.
+- **The event is for the eyes only.** It does not make a ship a ghost and has no row in the Log. It does keep a
+  visit to a ship: the player changed something. A cut of a recording repeats the last paint at its start.
+- **Not shown.** A stock variant picked in flight that shows other meshes (only its materials follow); a shroud
+  drawn on another part's ghost.
+- **Log:** the recorder writes `Part event: PartRepainted '<part>' pid= ut= paint=`, the ghost `GhostPaint
+  repainted part= pid= meshes= ownMaterials= paint=`, or `GhostPaint not repainted part=` with the reason.
+  In-game categories `RepaintGhost` and `RepaintRecording`, lane PP-158.
+
 ---
 
 ## 5. Multi-Vessel Recording Sessions
@@ -1467,7 +1498,7 @@ SurfaceCheckpoint
 
 - Session start (all on-rails vessels)
 - Focus switch (vessel going on rails)
-- A background ship that a mod moves to another orbit while it is on rails: stock sends no event for that, so the recorder compares the live orbit with the open segment every 30 frames and cuts the segment when the two put the ship more than 100 m apart, now or a quarter turn on (`BackgroundRecorder.OrbitWasMoved`, todo UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT)
+- A background ship that a mod moves to another orbit while it is on rails: stock sends no event for that, so the recorder compares the live orbit with the open segment every 30 frames and cuts the segment when the two put the ship more than 100 m apart, now or a quarter turn on (`MovedOrbit.WasMoved`, todo UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT). The flown ship has the same check while it is on rails (`FlightRecorder.RecaptureMovedOnRailsOrbit`, todo FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT): a mod that lowers it during time warp is on the replay from the frame it is noticed, and the ship keeps its attitude over the cut
 - Time warp enter/exit (all session vessels): only a real change of the warp rate. Stock fires its warp-rate event again at 1x every frame for a while after a warp exit, and those repeats at an unchanged rate are skipped, so a background vessel's orbit is not cut into hundreds of tiny checkpoints (todo BG-CHECKPOINT-PER-FRAME-WARP-EVENT)
 - Scene change (all session vessels)
 - A save made during time warp: the active vessel's open rails orbit segment is closed at the save UT into the section the save writes and goes on from there with the same elements, so the save holds the whole on-rails span and a load of it resumes from the save (a segment of a spinning vessel, whose attitude is rebuilt from the segment start, is kept whole; todo ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP)
@@ -2669,6 +2700,7 @@ Where the samples end and an orbit goes on, the ghost goes on from where it was:
 
 - **A predicted orbit after the last sample.** What the sample and the orbit lie apart at the sample's own time fades over 5 to 10 s. Both are placed in space at that time (`ContinuityAnchorInSpace`): a sample is a place over the ground, and the ground has turned since.
 - **A moment left out beside a recorded orbit.** The recorder can leave up to 0.5 s between its samples and a stored orbit, on either side. The orbit is flown on across it (`OrbitAcrossShortHole`). Every draw path of the engine asks for it before it places a ghost by its flat points (`TryPositionAcrossShortHole`), with the orbits the launch flies: a launch turned or aimed again never takes the recorded one, and stays on its samples when it has none of its own there. Where the launch waits at the end of that orbit, the hole belongs to what follows the wait: the orbit is drawn there with the turn of the samples after it, and from the place its way down begins at. A longer hole is missing coverage, and an orbit of a ship on the ground is not used.
+- **A ship whose recording begins with missing seconds and then an orbit.** It is drawn from the recording's start on, on that orbit, when at most 30 s are missing (`PlaybackTrajectoryBoundsResolver.ResolveOrbitLeadInStartUT`; a lander undocked in orbit that came 16 s late, todo GHOST-OF-A-DEPLOYED-PART-COMES-LATE). Not for debris, not in the air, not on the ground, and not when anything was sampled before the orbit. The recording is not changed.
 
 **An anchor whose attitude nobody recorded.** A Relative section is an offset in its anchor's own axes. An anchor on a stored orbit without `orbitalFrameRotation` is drawn along its path, which is a guess, and such an offset would put the ship anywhere round it. The section's own `bodyFixedFrames` then place the ship (`RelativeAnchorResolver.SettleOnOwnSamples`), turned in a loop as the anchor is. An anchor on an orbit without points stays in space even where the ground turns on, and what is beside it goes with it (`LoopTurnBack.AnchoredShiftFor`).
 
