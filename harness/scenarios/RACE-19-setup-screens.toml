@@ -229,7 +229,7 @@ required = [
 
   # ---- Create: no folder is said, the switch stays, and it is no test game ----
   "uiaction setup ok act=press on=\\[Next\\] then=CreateGame page=CreateGame [^\\n]*fields=\\[[^\\n]*Name of the game:fresh-career\\|[^\\n]*Your name:Rita\\|[^\\n]*Shared folder:\\(empty\\)[^\\n]*says=\\[[^\\n]*Type the whole path of the folder",
-  "uiaction setup ok act=press on=\\[Check\\] then=CreateGame page=CreateGame [^\\n]*Shared folder:\\(path\\)[^\\n]*This folder is ready\\. The game never ends\\.",
+  "uiaction setup ok act=press on=\\[Check\\] then=CreateGame page=CreateGame [^\\n]*Shared folder:\\(path\\)[^\\n]*This folder is ready\\.",
   "uiaction setup ok act=pick on=\\[No retakes\\] [\\s\\S]*?uiaction setup ok act=press on=\\[Back\\] then=CreateMods [\\s\\S]*?uiaction setup ok act=press on=\\[Back\\] then=CreateGame [\\s\\S]*?uiaction setup ok act=press on=\\[Next\\] then=CreateMods page=CreateMods [\\s\\S]*?uiaction setup ok act=press on=\\[Next\\] then=CreateRules page=CreateRules [^\\n]*picked=\\[[^\\]\\n]*No retakes\\|Allow teleport test mode",
   # ---- the page of the gameplay mods: this install has none but the automation's own MechJeb ----
   "uiaction setup ok act=press on=\\[Next\\] then=CreateMods page=CreateMods lock=true [^\\n]*says=\\[[^\\n]*This KSP has no gameplay mods, so only players without gameplay mods score\\.",

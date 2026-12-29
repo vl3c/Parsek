@@ -315,7 +315,7 @@ namespace Parsek.Tests.Race
                         bool ok = RaceCreatePlan.TryBuild(create, Install(game), out plan, out reason);
                         if (ok)
                             reason = RaceFolderCheck.CheckForCreate(shared, SharedPath.Length);
-                        game.Answer = reason != null ? RaceSetupText.ForReason(reason) : RaceSetupText.FolderReady + " " + RaceSetupText.Ends(null);
+                        game.Answer = reason != null ? RaceSetupText.ForReason(reason) : RaceSetupText.Ready(null);
                         if (reason != null || on == "Check")
                             break;
                         game.Page = on == "Next" ? "CreateMods" : TestCommandUiSetup.PageClosed;

@@ -191,7 +191,7 @@ namespace Parsek
                 problem = host.CheckCreate(request, mode, difficulty, out reason) ? null : RaceSetupText.ForReason(reason);
             }
             createAnswer = problem != null ? Problem(problem)
-                : RaceSetupText.FolderReady + " " + RaceSetupText.Ends(request.EndRealTime);
+                : RaceSetupText.Ready(request.EndRealTime);
             return problem == null;
         }
 

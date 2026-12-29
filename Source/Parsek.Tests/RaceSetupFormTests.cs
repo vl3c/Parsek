@@ -208,6 +208,7 @@ namespace Parsek.Tests
             var local = new DateTime(2027, 1, 31, hour, minute, 0, DateTimeKind.Local);
             Assert.Equal(local.ToUniversalTime(), utc);
             Assert.Equal("Ends 31 Jan 2027, " + hour.ToString("00") + ":" + minute.ToString("00") + ", your time.", RaceSetupText.Ends(utc));
+            Assert.Equal("This folder is ready. " + RaceSetupText.Ends(utc), RaceSetupText.Ready(utc));
         }
 
         [Theory]
@@ -223,6 +224,7 @@ namespace Parsek.Tests
             Assert.Equal(reads, RaceSetupText.TryReadEnd(typed, out utc));
             Assert.Null(utc);
             Assert.Equal("The game never ends.", RaceSetupText.Ends(utc));
+            Assert.Equal("This folder is ready.", RaceSetupText.Ready(utc));
         }
 
         [Theory]

@@ -284,6 +284,12 @@ namespace Parsek
                 : "Ends " + LocalTime(utc.Value) + ", your time.";
         }
 
+        /// <summary>The answer to Check on the first Create page: a typed end as it was read, nothing of an end that was not typed.</summary>
+        internal static string Ready(DateTime? end)
+        {
+            return end == null ? FolderReady : FolderReady + " " + Ends(end);
+        }
+
         /// <summary><c>28 Feb 2027, 20:00</c>, in this PC's time.</summary>
         internal static string LocalTime(DateTime utc)
         {

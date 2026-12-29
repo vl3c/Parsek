@@ -1596,7 +1596,8 @@ shared, so it says this and refuses nothing.
   final;
 - an optional end date: a real-world date and time; without one the race never ends (7.10). It
   is typed in the creator's local time, stored in UTC, and shown to each player in their own
-  local time;
+  local time. Check repeats an end that was typed, as it was read, and says nothing of the end when the field is
+  empty (owner, 2026-12-29);
 - house rules: "no retakes" (7.11), off unless the creator turns it on, and "Allow teleport test mode" (7.12), on
   unless the creator turns it off (owner, 2026-12-26: "this should be a toggle when creating the multiplayer game");
 - their own display name, of at most 8 characters (owner, 2026-12-23), and their look: "your color and suit", a row of four pictures of the
