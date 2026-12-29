@@ -786,9 +786,9 @@ namespace Parsek
 
             // Button order (separator groups requested by the player):
             //   1. Real Spawn Control  (InFlight-only; its trailing separator is inside the block)
-            //   2. Timeline / Recordings
-            //   3. Kerbals
-            //   4. Space Race  (in a running multiplayer game only)
+            //   2. Space Race  (in a running multiplayer game only; its separator is inside the block too)
+            //   3. Timeline / Recordings
+            //   4. Kerbals
             //   5. Settings
             //
             // Basic / Advanced gating (design 7.1): EVERY launcher is wrapped in an
@@ -827,6 +827,14 @@ namespace Parsek
                             spawnControlUI.IsOpen ? "open" : "closed"));
                 }
                 GUI.enabled = true;
+                GUILayout.Space(SpacingLarge);
+            }
+
+            // --- Space Race: in a running multiplayer game, in both modes ---
+            if (spaceRaceUI.CanOpen)
+            {
+                if (GUILayout.Button(new GUIContent("Space Race", SpaceRaceText.LauncherHover)))
+                    ToggleSpaceRaceWindow();
                 GUILayout.Space(SpacingLarge);
             }
 
@@ -873,14 +881,6 @@ namespace Parsek
                     kerbalsUI.IsOpen = !kerbalsUI.IsOpen;
                     ParsekLog.Verbose("UI", $"Kerbals window toggled: {(kerbalsUI.IsOpen ? "open" : "closed")}");
                 }
-            }
-
-            // --- Space Race: in a running multiplayer game, in both modes ---
-            if (spaceRaceUI.CanOpen)
-            {
-                GUILayout.Space(SpacingLarge);
-                if (GUILayout.Button(new GUIContent("Space Race", SpaceRaceText.LauncherHover)))
-                    ToggleSpaceRaceWindow();
             }
 
             GUILayout.Space(SpacingLarge);
@@ -2081,7 +2081,6 @@ namespace Parsek
             spaceRaceUI.ReleaseInputLock();
             logisticsUI.ReleaseInputLock();
             testRunnerUI.ReleaseInputLock();
-            spaceRaceUI.DropLook();
             ResetCachedWindowStylesForSceneChange();
             // Map marker resources (icon atlas, fallback diamond, label style) are
             // owned by MapMarkerRenderer and reset per scene via ResetForSceneChange.

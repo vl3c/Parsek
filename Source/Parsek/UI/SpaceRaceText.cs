@@ -59,7 +59,7 @@ namespace Parsek
             }
         }
 
-        /// <summary>As the player typed it: the window's look reads no rich text (<see cref="StockSkin"/>).</summary>
+        /// <summary>As the player typed it: the window's own text styles read no rich text.</summary>
         internal static string Name(RacePlayerBlock player)
         {
             return RaceText.TypedName(player.DisplayName);

@@ -62,7 +62,7 @@ namespace Parsek.TestCommands
             SetExecResult(PendingVerdict, null, null);
         }
 
-        /// <summary>A Settings button is pressed at once, Start New by the poll once Parsek has it. A REJECTED reason, or null.</summary>
+        /// <summary>A Settings button is pressed at once (Sync now also while the window has no need to show it), Start New by the poll once Parsek has it. A REJECTED reason, or null.</summary>
         private static string OpenSetup(string from, UiSetupPending pending)
         {
             if (from == TestCommandUiSetup.FromStartNew)
@@ -70,8 +70,7 @@ namespace Parsek.TestCommands
             RaceSession session = RaceSession.Current;
             if (session == null)
                 return TestCommandUiSetup.NoRaceReason;
-            SettingsRaceButton button = from == TestCommandUiSetup.FromCheck ? SettingsRaceButton.Check
-                : from == TestCommandUiSetup.FromSync ? SettingsRaceButton.SyncNow
+            SettingsRaceButton button = from == TestCommandUiSetup.FromSync ? SettingsRaceButton.SyncNow
                 : from == TestCommandUiSetup.FromFolder ? SettingsRaceButton.ChangeFolder : SettingsRaceButton.ChangePlayer;
             if (SettingsRaceSection.WhyGreyed(session, button) != null)
                 return TestCommandUiSetup.GreyedReason;

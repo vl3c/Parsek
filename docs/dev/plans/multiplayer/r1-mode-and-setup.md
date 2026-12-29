@@ -1437,7 +1437,8 @@ Singleplayer / Multiplayer before the career type selection".
 ### R1-18 The Multiplayer section in Settings
 
 - **Changed 2026-12-29 (owner):** the player stands first and on one line (the kerbal's picture, the color as a bar as high as the
-  picture, the name, `Change player`), then the folder with `Change`, `Check` and `Sync now`, then the status; layout in the GUI inventory 3.8.
+  picture, the name, `Change player`), then the folder with `Change folder`, then the status; no `Check`, and `Sync now` only when
+  sharing has stopped and waits for it; layout in the GUI inventory 3.8.
 - **Change:** `UI/SettingsWindowUI.cs`: a Multiplayer section drawn only when
   `RaceGate.IsRaceActive` (no `UiSurface` key, design 15.14); during a Mission Rewatch its controls
   are greyed with the text "Not available while rewatching" (R1-25): the folder's end with

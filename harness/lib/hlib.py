@@ -4556,7 +4556,7 @@ UISETUP_THEN_KEY = "setupThen"
 UISETUP_KEYS: Tuple[str, ...] = (UISETUP_ACT_KEY, UISETUP_FROM_KEY, UISETUP_LABEL_KEY,
                                  UISETUP_TEXT_KEY, UISETUP_THEN_KEY)
 UISETUP_ACT_VALUES: Tuple[str, ...] = ("open", "read", "type", "pick", "press", "escape")
-UISETUP_FROM_VALUES: Tuple[str, ...] = ("startNew", "settingsCheck", "settingsFolder",
+UISETUP_FROM_VALUES: Tuple[str, ...] = ("startNew", "settingsFolder",
                                         "settingsPlayer", "settingsSync")
 UISETUP_THEN_GAME = "Game"
 UISETUP_THEN_VALUES: Tuple[str, ...] = (

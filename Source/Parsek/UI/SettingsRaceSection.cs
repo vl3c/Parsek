@@ -3,22 +3,21 @@ using UnityEngine;
 
 namespace Parsek
 {
-    internal enum SettingsRaceButton { Check, ChangeFolder, ChangePlayer, SyncNow }
+    internal enum SettingsRaceButton { ChangeFolder, ChangePlayer, SyncNow }
 
     /// <summary>
     /// The Multiplayer section of the Settings window (multiplayer plan R1-18; design 7.2): the player on one
-    /// line, where the shared folder is, how the sharing stands, and four buttons. It is there in a running
+    /// line, where the shared folder is and how the sharing stands. It is there in a running
     /// race only, in both interface modes.
     ///
     /// <para>The window is too narrow for a path or for the pictures to pick from, so both are changed in the race setup
-    /// dialog. The shared folder is read when a button is pressed and never while drawing: a folder a
+    /// dialog. The shared folder is read by the exchange and when a button is pressed and never while drawing: a folder a
     /// sync program keeps online can hold a read for seconds.</para>
     /// </summary>
     internal sealed class SettingsRaceSection
     {
         internal const string Header = "Multiplayer";
-        /// <summary>Beside "Shared folder: ", on one line.</summary>
-        private const int PathShown = 24;
+        private const int PathShown = 36;
         /// <summary>The Settings window's two-line hover strip.</summary>
         internal const int HoverMost = 71;
         private const float PlayerHeight = 42f, ColorWidth = 16f;
@@ -50,24 +49,24 @@ namespace Parsek
             SettingsRaceButton? pressed = null;
 
             GUILayout.Label(Header, header);
+            float half = SettingsWindowPresentation.OptionCellWidth(sectionWidth, 2);
             GUILayout.BeginHorizontal();
             DrawPlayer(session.Look, name);
-            Button(session, SettingsRaceButton.ChangePlayer, "Change player", RaceSettingsText.ChangePlayerHover,
-                SettingsWindowPresentation.OptionCellWidth(sectionWidth, 2), ref pressed, PlayerHeight);
+            Button(session, SettingsRaceButton.ChangePlayer, "Change player", RaceSettingsText.ChangePlayerHover, half, ref pressed, PlayerHeight);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Shared folder:", GUILayout.ExpandWidth(true));
+            Button(session, SettingsRaceButton.ChangeFolder, "Change folder", RaceSettingsText.ChangeFolderHover, half, ref pressed);
             GUILayout.EndHorizontal();
             GUILayout.Label(path == null ? new GUIContent(RaceSettingsText.NoFolder)
-                : new GUIContent("Shared folder: " + RaceSetupText.EndOfPath(path, PathShown), RaceSetupText.EndOfPath(path, HoverMost)));
-            float third = SettingsWindowPresentation.OptionCellWidth(sectionWidth, 3);
-            GUILayout.BeginHorizontal();
-            Button(session, SettingsRaceButton.ChangeFolder, "Change", RaceSettingsText.ChangeFolderHover, third, ref pressed);
-            Button(session, SettingsRaceButton.Check, "Check", RaceSettingsText.CheckHover, third, ref pressed);
-            Button(session, SettingsRaceButton.SyncNow, "Sync now", RaceSettingsText.SyncHover, third, ref pressed);
-            GUILayout.EndHorizontal();
-            // Only a folder that was looked at, or is not set, has something to say beside how the sharing stands.
-            if (status != RaceSettingsText.NotChecked)
+                : new GUIContent(RaceSetupText.EndOfPath(path, PathShown), RaceSetupText.EndOfPath(path, HoverMost)));
+            if (RaceSettingsText.IsProblem(status))
                 GUILayout.Label(status);
             if (sync.Length > 0)
                 GUILayout.Label(sync);
+            // Parsek syncs by itself, except where the line asks for this press (owner, 2026-12-29).
+            if (RaceSettingsText.AsksForSyncNow(sync))
+                Button(session, SettingsRaceButton.SyncNow, "Sync now", RaceSettingsText.SyncHover, half, ref pressed);
 
             if (pressed != null)
                 Press(session, pressed.Value);
@@ -94,9 +93,7 @@ namespace Parsek
 
         internal static void Press(RaceSession session, SettingsRaceButton button)
         {
-            if (button == SettingsRaceButton.Check)
-                RacePlayerSettings.CheckOwnFolder(session, RaceSharedFolder.Open);
-            else if (button == SettingsRaceButton.SyncNow)
+            if (button == SettingsRaceButton.SyncNow)
                 session.Sync.RequestSyncNow();
             else if (button == SettingsRaceButton.ChangeFolder)
                 RaceSetupDialog.InGame(session).ChangeFolder();

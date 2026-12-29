@@ -364,6 +364,8 @@ namespace Parsek
             {
                 wrappedTooltipStyle = new GUIStyle(GUI.skin.box)
                 {
+                    // Hovers carry names that players typed.
+                    richText = false,
                     wordWrap = true,
                     alignment = TextAnchor.UpperLeft,
                     // Explicit rather than inherited: the strip's whole contract is that

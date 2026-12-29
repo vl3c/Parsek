@@ -61,7 +61,7 @@ namespace Parsek
 
     /// <summary>
     /// The Space Race window (design 7.13): the players by points with what each reached, what happened on
-    /// every game day, and the table of every milestone. It wears the look of stock's dialogs (<see cref="StockSkin"/>) and
+    /// every game day, and the table of every milestone. It looks like every other Parsek window (owner, 2026-12-29) and
     /// reads the race only through <see cref="RaceRuntime"/>.
     ///
     /// <para>A rival's file can hold thousands of dates, so only the rows in view are drawn.</para>
@@ -79,7 +79,7 @@ namespace Parsek
         internal const float MinWindowHeight = 300f;
         private const float CascadeOffset = 40f;
 
-        private const float RowHeight = 20f;
+        private const float RowHeight = 20f, SwitchHeight = 20f;
         private const int HeaderLines = 4;
         private const float TabButtonWidth = 110f, BoardButtonWidth = 100f;
         private const float CellInset = 4f, StepIndent = 12f;
@@ -97,7 +97,6 @@ namespace Parsek
         private Vector2 scroll;
         private float scrollViewHeight;
 
-        private StockSkin skin;
         private GUIStyle title, cell, muted, onHeld, bold, right, nameLine, nameSwitch, panel;
         private GUIStyle center, big, bigRight, mutedRight, boldRight, dayLine;
 
@@ -228,15 +227,6 @@ namespace Parsek
             chrome.ReleaseInputLock();
         }
 
-        public void DropLook()
-        {
-            if (skin != null)
-                skin.Destroy();
-            skin = null;
-            // They are made of its pictures.
-            cell = null;
-        }
-
         public void DrawIfOpen(Rect mainWindowRect)
         {
             if (isOpen && !HasRace && galleryView == null)
@@ -249,10 +239,7 @@ namespace Parsek
                 ReleaseInputLock();
                 return;
             }
-            if (skin == null)
-                skin = StockSkin.Make();
-            StockSkin.Under(skin.Skin, () => GUI.skin, s => GUI.skin = s,
-                () => chrome.Draw(mainWindowRect, WindowTitle, drawBody, skin.Window));
+            chrome.Draw(mainWindowRect, WindowTitle, drawBody);
         }
 
         private void Close()
@@ -544,7 +531,7 @@ namespace Parsek
             bool may = race == null || RaceFreeze.WritesAllowed(out freeze);
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && may;
-            at.height = StockSkin.ToggleHeight;
+            at.height = SwitchHeight;
             NoteIfCut(at, name, nameSwitch);
             bool shown = GUI.Toggle(at, player.FlightsShown, name, nameSwitch);
             GUI.enabled = enabled;
@@ -680,23 +667,25 @@ namespace Parsek
                 margin = new RectOffset(0, 0, 0, 0),
             };
             cell.normal.textColor = Color.white;
+            // A style without a size of its own has its font's.
+            int size = cell.fontSize > 0 ? cell.fontSize : cell.font != null ? cell.font.fontSize : GUI.skin.font != null ? GUI.skin.font.fontSize : 13;
             nameLine = new GUIStyle(cell) { fontStyle = FontStyle.Bold };
             bold = new GUIStyle(cell) { fontStyle = FontStyle.Bold };
-            title = new GUIStyle(cell) { fontStyle = FontStyle.Bold, fontSize = cell.fontSize > 0 ? cell.fontSize + 2 : 0 };
+            title = new GUIStyle(cell) { fontStyle = FontStyle.Bold, fontSize = size + 2 };
             muted = new GUIStyle(cell);
             muted.normal.textColor = MutedText;
             onHeld = new GUIStyle(cell);
             onHeld.normal.textColor = Color.black;
             right = new GUIStyle(cell) { alignment = TextAnchor.MiddleRight };
             center = new GUIStyle(bold) { alignment = TextAnchor.MiddleCenter, padding = new RectOffset(0, 0, 0, 0) };
-            big = new GUIStyle(bold) { fontSize = cell.fontSize > 0 ? cell.fontSize + 4 : 0 };
+            big = new GUIStyle(bold) { fontSize = size + 4 };
             bigRight = new GUIStyle(big) { alignment = TextAnchor.MiddleRight };
             mutedRight = new GUIStyle(muted) { alignment = TextAnchor.MiddleRight };
             boldRight = new GUIStyle(bold) { alignment = TextAnchor.MiddleRight };
             dayLine = new GUIStyle(bold);
             dayLine.normal.textColor = Color.black;
             // White, so that the player's color comes out whole: the skin's own is a grey.
-            nameSwitch = new GUIStyle(GUI.skin.toggle);
+            nameSwitch = new GUIStyle(GUI.skin.toggle) { richText = false };
             foreach (GUIStyleState state in new[] { nameSwitch.normal, nameSwitch.hover, nameSwitch.active, nameSwitch.focused,
                 nameSwitch.onNormal, nameSwitch.onHover, nameSwitch.onActive, nameSwitch.onFocused })
                 state.textColor = Color.white;

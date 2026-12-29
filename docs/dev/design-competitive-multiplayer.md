@@ -1908,13 +1908,14 @@ dates stay in the race (owner, 2026-11-15; 8, cases 6 and 7a).
 In a race save the existing Settings window gains a Multiplayer section: the shared folder
 location, the player's display name and look (both cosmetic, changeable to any free one; the
 change reaches the others with the player's next standing, 6.1),
-Sync now, and status text: how far the sharing is, in one line. "Synced 3 minutes ago" is said only when nothing
+and status text: how far the sharing is, in one line. There is no button to sync by hand in normal play, for the folder is looked at
+every minute anyway (owner, 2026-12-29); Sync now appears only when sharing has stopped and waits for the player. "Synced 3 minutes ago" is said only when nothing
 waits; otherwise the line says what is under way ("Receiving: 120 of 900 files are here.") or what it
 waits for and what the player can do about it. Nothing waits when the player's own flights are out and every
 rival's newest share was looked at and is all here; a mission whose files are missing or damaged can never go
 out, and the line says that instead. A folder that is named during a scene is shared in from the next one, and
-until then the line says so and Sync now is grey. Sync now also ends the two pauses that wait for
-the player: two computers wrote the same player's files (7.15), and the save is a copy (8 case 3a). It looks at the folder at once instead of within
+until then the line says so. Sync now ends the two pauses that wait for
+the player, and is there only then: two computers wrote the same player's files (7.15), and the save is a copy (8 case 3a). It looks at the folder at once instead of within
 the minute, and once more for a press that comes while a look is under way. It is grey during a rewatch, like the other buttons there, and during a flight it leaves the folder alone
 (7.5). The rivals' last shared times are in the Space Race window.
 
@@ -2392,7 +2393,7 @@ first tick afterwards works from the state it finds.
 
 **Sync ticks.** Save load, entering the Space Center or the Tracking Station, after a tree
 commit or a Re-Fly merge, a low-frequency poll in the Space Center and the Tracking Station,
-and the Sync now button. During a flight the only ticks are the one after a commit and the
+and the Sync now button (since 2026-12-29 only there in the two pauses it ends). During a flight the only ticks are the one after a commit and the
 Sync now button, and both only export; nothing is polled and no rival standing is applied
 while a vessel is flying. While copies run on the main thread (15.9; whether a copy worker
 replaces that waits on spike S8, open: question Q-18, section 13), an export during a
@@ -3479,13 +3480,10 @@ a game with other planets cannot join (7.2).
 "first Timeline version is still the best"), and words in place of the one-letter marks.
 
 A new window, present only while a race is active (7.1), opened from a button in the main Parsek
-window. **It must look like stock KSP**, as every multiplayer screen does (owner,
-2026-12-22). It is a Parsek window on the shared table frame (A6), drawn with a skin copied from
-stock's own UI skin: same background, borders, buttons and text colors. A stock popup window would
+window. **It looks like every other Parsek window** (owner, 2026-12-29, in place of "like stock KSP" of 2026-12-22, which stays for the
+Start New window and the setup pages). It is a Parsek window on the shared table frame (A6). A stock popup window would
 not do for a table: it would hold hundreds of text objects, jump back to the top at every sync, and
-carry no hover text, and here the hover says why a date scores or not. Spike S6 proved the copy
-(2026-12-22: under 10 ms and 0.2 MB, made at the window's first use in a scene). If a piece is missing,
-the whole window uses the older stock skin instead, never half of each. It follows KSP's UI
+carry no hover text, and here the hover says why a date scores or not. It follows KSP's UI
 scale like every Parsek window; the board itself is new drawing (the existing log-table window has
 four fixed text columns and cannot draw a column per player). Like every Parsek window it exists in
 the Flight and Space Center scenes, the two scenes that host the Parsek UI, and not in the Tracking
@@ -4507,7 +4505,7 @@ S8 is about to run (listed again at the end of 13.C).
 | Resumed | Does the work go on? | DECIDED 2026-12-21: yes |
 | Merging | Does each task ask before it is pushed and merged? | DECIDED 2026-12-22: no; branches named `mp/...` may be pushed and merged into `multiplayer` after a review and green tests, from now on (decision card "From now on") |
 | Start New | Where does a player choose multiplayer? | DECIDED 2026-12-22: in a new window that Start New opens, Singleplayer or Multiplayer, before the window that picks the game type. It replaces the separate main menu entry of 2026-11-14, which is not built (7.1) |
-| Stock look | What do the multiplayer screens look like? | DECIDED 2026-12-22 ("the UI should look like stock KSP"): the new window, the setup dialog and the Space Race window. The first two are stock popup windows; the Space Race window is drawn with a copy of stock's skin (7.2, 7.13) |
+| Stock look | What do the multiplayer screens look like? | DECIDED 2026-12-22 ("the UI should look like stock KSP"): the new window and the setup dialog, both stock popup windows. The Space Race window looks like the other Parsek windows since 2026-12-29 (7.2, 7.13) |
 | Reopening | Where is a saved multiplayer game reopened? | DECIDED 2026-12-22 (decision card "Also under Start New, Multiplayer"): from stock's Resume Saved, and from a Continue page under Start New, Multiplayer (7.2) |
 | Loading | Which saves may a player load in a running multiplayer game? | DECIDED 2026-12-24 (in words, on a decision card): only one of the current flight, as long as it is not merged; no creator's option. A load of an older state would take back flights, flags and firsts that the others already have, and loading back and forth would make every board jump (7.16) |
 | Debris | May debris pile up in a long game? | DECIDED 2026-12-26 ("we should enforce having the auto-deletion of debris option on, so that the game does not slow down"; decision card "100 for everyone"): stock's Max Persistent Debris is at most 100 in a multiplayer game, no creator's option; a player's lower number stays (7.12) |
@@ -5300,7 +5298,7 @@ existing module needs no registration; a new module registers with its first fil
 | Sites | `Source/Parsek/RaceWorld/RaceSites.cs` (space center move, patches), `Source/Parsek/RaceWorld/RaceScenery.cs` |
 | Looks | `Source/Parsek/RaceWorld/RaceLooks.cs` (dressing the roster); the block of the suit choice in the stock suit picker in `Patches`, reading one predicate for its greyed state and its click-block (7.4). `Source/Parsek/RaceWorld/RaceLookDresser.cs` (a rival's ghost kerbals). Every suit is stock's, so no suit files ship |
 | Setup | `Source/Parsek/Controllers/ParsekRaceSetup.cs` (create, join, continue), behind `IRaceSetupHost`, declared in `Source/Parsek/UI/RaceSetupDialog.cs`; it calls the create-and-start core `Source/Parsek/LogIO/NewSaveStarter.cs` (P10) |
-| Start New window, setup dialog, Space Race window | `Source/Parsek/Controllers/ParsekRaceMenu.cs`, `Source/Parsek/UI/RaceSetupDialog.cs`, `Source/Parsek/UI/SpaceRaceWindowUI.cs` (new drawing on the shared window chrome of A6), `Source/Parsek/UI/StockSkin.cs` (the skin copied from stock, 7.13); the saves the Continue page lists are read by `Source/Parsek/RaceWorld/RaceSaveScanner.cs` |
+| Start New window, setup dialog, Space Race window | `Source/Parsek/Controllers/ParsekRaceMenu.cs`, `Source/Parsek/UI/RaceSetupDialog.cs`, `Source/Parsek/UI/SpaceRaceWindowUI.cs` (new drawing on the shared window chrome of A6); the saves the Continue page lists are read by `Source/Parsek/RaceWorld/RaceSaveScanner.cs` |
 | Flight checks (later) | `ClaimChecks` entries; where the analyzer's rules run is decided with step B (15.4) |
 
 ### 15.13 Cost: what the feature may spend

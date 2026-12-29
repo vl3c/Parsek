@@ -22,7 +22,6 @@ namespace Parsek.Tests
             yield return new object[] { nameof(SettingsWindowUI.AutoLaunchTooltip), SettingsWindowUI.AutoLaunchTooltip };
             yield return new object[] { nameof(SettingsWindowUI.VerboseLoggingTooltip), SettingsWindowUI.VerboseLoggingTooltip };
             yield return new object[] { nameof(SettingsWindowUI.ReadableMirrorsTooltip), SettingsWindowUI.ReadableMirrorsTooltip };
-            yield return new object[] { nameof(RaceSettingsText.CheckHover), RaceSettingsText.CheckHover };
             yield return new object[] { nameof(RaceSettingsText.SyncHover), RaceSettingsText.SyncHover };
             yield return new object[] { nameof(RaceSettingsText.ChangeFolderHover), RaceSettingsText.ChangeFolderHover };
             yield return new object[] { nameof(RaceSettingsText.ChangePlayerHover), RaceSettingsText.ChangePlayerHover };

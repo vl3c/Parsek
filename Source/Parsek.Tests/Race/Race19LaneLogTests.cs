@@ -367,8 +367,7 @@ namespace Parsek.Tests.Race
                 game.Answer = "";
                 return;
             }
-            SettingsRaceButton button = from == TestCommandUiSetup.FromCheck ? SettingsRaceButton.Check
-                : from == TestCommandUiSetup.FromSync ? SettingsRaceButton.SyncNow
+            SettingsRaceButton button = from == TestCommandUiSetup.FromSync ? SettingsRaceButton.SyncNow
                 : from == TestCommandUiSetup.FromFolder ? SettingsRaceButton.ChangeFolder : SettingsRaceButton.ChangePlayer;
             Assert.Null(SettingsRaceSection.WhyGreyed(RaceSession.Current, button));
             if (button == SettingsRaceButton.SyncNow)
@@ -378,7 +377,7 @@ namespace Parsek.Tests.Race
             }
             if (button != SettingsRaceButton.ChangeFolder)
                 RacePlayerSettings.CheckOwnFolder(RaceSession.Current, p => shared);
-            game.Page = button == SettingsRaceButton.Check ? TestCommandUiSetup.PageClosed : button.ToString();
+            game.Page = button.ToString();
         }
 
         private static string Shown(string key)

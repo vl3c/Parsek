@@ -12,7 +12,6 @@ namespace Parsek
     internal static class RaceSettingsText
     {
         // Hover texts, each within the Settings window's two-line strip (71 characters).
-        internal const string CheckHover = "See whether the folder can be reached and holds this game.";
         internal const string ChangeFolderHover = "Name another shared folder.";
         internal const string ChangePlayerHover = "Take another name, or another color and suit.";
         internal const string SyncHover = "Share what is new and get what the others shared, right now.";
@@ -87,6 +86,12 @@ namespace Parsek
             { RaceSync.ReasonReFly, "Waiting until you merge or discard your Re-Fly." },
         };
 
+        /// <summary>The line of a pause that lasts until the player presses Sync now, the only time the button is there.</summary>
+        internal static bool AsksForSyncNow(string syncLine)
+        {
+            return syncLine == Waits[RaceSync.SaveCopyPrefix] || syncLine == Waits[RaceSync.ReasonTwoComputers];
+        }
+
         /// <summary>Where the exchange stands. What the player can do something about, or waits for, comes first.</summary>
         internal static string Sync(RaceSyncReport sync, DateTime utcNow)
         {
@@ -124,7 +129,13 @@ namespace Parsek
             return "Synced " + SpaceRaceText.Ago(utcNow - sync.LookedAt.Value) + ".";
         }
 
-        /// <summary>The section's line under the folder.</summary>
+        /// <summary>Whether <see cref="Status"/> is worth a line beside how the sharing stands.</summary>
+        internal static bool IsProblem(string status)
+        {
+            return status != NotChecked && status != Reached;
+        }
+
+        /// <summary>What the last look at the folder by a page of the setup dialog found, or what the player misses without a folder.</summary>
         internal static string Status(bool hasFolder, string seen)
         {
             return !hasFolder ? NoFolderStatus
