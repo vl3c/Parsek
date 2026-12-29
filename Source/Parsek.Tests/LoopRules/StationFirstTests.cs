@@ -32,6 +32,7 @@ namespace Parsek.Tests.LoopRules
 
         private LoopFlight Play(params Stop[] stops)
         {
+            LoopFlight.ResetProduct();
             ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, stops);
             f.Name = "station-first";
             MissionLoopUnitBuilder.SuppressLogging = false;
