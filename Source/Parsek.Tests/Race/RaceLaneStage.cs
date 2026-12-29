@@ -722,8 +722,14 @@ namespace Parsek.Tests.Race
                 return null;
             UnrecordedCoastBridge.BridgeBody turned = body.Value;
             turned.Rotation.InitialRotationDeg = LoopWorld.StockInitialRotationDeg(name);
+            turned.Rotation.GravParameter = GravParameterInGame(name);
             return turned;
         }
+
+        // Duna's in the table is rounded: over a year that puts a station 60 m away from where the game has it. Stock works it out of
+        // GeeASL, 0.3 as a float (CelestialBody.Awake: GeeASL * 9.81 * Radius * Radius).
+        private static double GravParameterInGame(string name)
+            => name == "Duna" ? 301363211975.09772 : RecordingOptimizer.StockBodyFacts(name).GravParameter;
 
         private void Open(RivalFlight flight)
         {
@@ -760,7 +766,7 @@ namespace Parsek.Tests.Race
             at = default(Vector3d);
             bodyName = OwnOrbit?.bodyName ?? OwnGround?.body;
             if (OwnOrbit.HasValue)
-                Assert.True(BallisticExtrapolator.TryPropagate(OwnOrbit.Value, RecordingOptimizer.StockBodyFacts(bodyName).GravParameter, ut, out at, out _));
+                Assert.True(BallisticExtrapolator.TryPropagate(OwnOrbit.Value, GravParameterInGame(bodyName), ut, out at, out _));
             else if (OwnGround.HasValue)
                 at = OverTheGround(bodyName, OwnGround.Value.latitude, OwnGround.Value.longitude, OwnGround.Value.altitude, ut);
             return bodyName != null;
@@ -790,7 +796,7 @@ namespace Parsek.Tests.Race
             else if (place.PlaceKind == RivalMapKind.Orbit)
             {
                 RecordingOptimizer.BodyFacts facts = RecordingOptimizer.StockBodyFacts(place.BodyName);
-                Assert.True(BallisticExtrapolator.TryPropagate(place.Segment, facts.GravParameter, ut, out at, out _));
+                Assert.True(BallisticExtrapolator.TryPropagate(place.Segment, GravParameterInGame(place.BodyName), ut, out at, out _));
                 altitude = at.magnitude - facts.Radius;
             }
             else
