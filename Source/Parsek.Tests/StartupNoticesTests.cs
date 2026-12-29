@@ -63,6 +63,7 @@ namespace Parsek.Tests
         [InlineData("RecoveryScopeVesselRetrievalPatch", "science and milestone rewards")]
         [InlineData("EvaConstructionPickupScopePatch", "flight recording")]
         [InlineData("ClawGrabKerbalScopePatch", "flight recording")]
+        [InlineData("DockRotateWeldPortPatch", "flight recording")]
         [InlineData("FreeTechUnlockCapturePatch", "science and milestone rewards")]
         [InlineData("AutomationFocusLockSuppressionPatch", "automated testing")]
         [InlineData("EvaMoveInputPatch", "automated testing")]

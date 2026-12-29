@@ -92,13 +92,15 @@
  "generator": "scripts/arch/logtags.py",
  "nonLiteral": {
   "byKind": {
-   "call": 220,
+   "call": 222,
    "other": 35
   },
   "byMethod": {
    "Parsek.FlightRecorder::LogReFlyOrbitSegmentVelocityNonFinite": 1,
    "Parsek.GhostMapPlacementResolver::CarryRoundCirclingOrbit": 1,
    "Parsek.GhostMarkerPopup::Show": 2,
+   "Parsek.JointTurnPoll::FindSources": 1,
+   "Parsek.JointTurnPoll::Record": 1,
    "Parsek.LiveStationIdentity::NoteOutcome": 2,
    "Parsek.LiveStationIdentityCache::EvictLeastRecentlyUsedHalf": 1,
    "Parsek.ModPartModulePoll::Append": 1,
@@ -1816,7 +1818,7 @@
    "helperSites": 3,
    "levels": {
     "ERROR": 12,
-    "INFO": 92,
+    "INFO": 93,
     "VERBOSE": 184,
     "WARN": 52
    },
@@ -1824,9 +1826,9 @@
     "Controllers": 18,
     "Display": 54,
     "Ghost": 208,
-    "Patches": 60
+    "Patches": 61
    },
-   "sites": 340
+   "sites": 341
   },
   "GhostMapSituation": {
    "levels": {
@@ -1920,15 +1922,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 6,
-    "VERBOSE": 289,
+    "VERBOSE": 291,
     "WARN": 27
    },
    "modules": {
-    "Ghost": 320,
+    "Ghost": 322,
     "Patches": 1,
     "Recording": 2
    },
-   "sites": 323
+   "sites": 325
   },
   "GhostWarpFx": {
    "levels": {
@@ -2187,6 +2189,17 @@
     "Controllers": 1
    },
    "sites": 1
+  },
+  "JointWeld": {
+   "levels": {
+    "INFO": 2,
+    "WARN": 1
+   },
+   "modules": {
+    "Patches": 2,
+    "Recording": 1
+   },
+   "sites": 3
   },
   "KEI": {
    "levels": {
@@ -2844,13 +2857,13 @@
   "Optimizer": {
    "levels": {
     "INFO": 12,
-    "VERBOSE": 72,
+    "VERBOSE": 73,
     "WARN": 11
    },
    "modules": {
-    "Recording": 95
+    "Recording": 96
    },
-   "sites": 95
+   "sites": 96
   },
   "OrbitClearance": {
    "levels": {
@@ -2861,6 +2874,16 @@
     "Trajectory": 4
    },
    "sites": 4
+  },
+  "OrbitMods": {
+   "levels": {
+    "VERBOSE": 1,
+    "WARN": 1
+   },
+   "modules": {
+    "Patches": 2
+   },
+   "sites": 2
   },
   "OrbitReseed": {
    "levels": {
@@ -3262,7 +3285,7 @@
   },
   "Reaim": {
    "levels": {
-    "INFO": 76,
+    "INFO": 78,
     "VERBOSE": 24,
     "WARN": 5
    },
@@ -3270,10 +3293,10 @@
     "Controllers": 4,
     "Ghost": 9,
     "InGameTests": 3,
-    "Missions": 63,
+    "Missions": 65,
     "Reaim": 26
    },
-   "sites": 105
+   "sites": 107
   },
   "ReaimArrival": {
    "levels": {
@@ -4414,19 +4437,19 @@
    "sites": 34
   },
   "TestRunner": {
-   "helperSites": 12,
+   "helperSites": 13,
    "levels": {
     "ERROR": 12,
-    "INFO": 568,
+    "INFO": 577,
     "VERBOSE": 237,
     "WARN": 192,
     "mixed": 7
    },
    "modules": {
-    "InGameTests": 1015,
+    "InGameTests": 1024,
     "TestCommands": 1
    },
-   "sites": 1016
+   "sites": 1025
   },
   "TestSub": {
    "levels": {
@@ -4742,8 +4765,8 @@
  },
  "totals": {
   "forwarders": 88,
-  "nonLiteralSites": 255,
-  "sites": 13725,
-  "tags": 404
+  "nonLiteralSites": 257,
+  "sites": 13745,
+  "tags": 406
  }
 }

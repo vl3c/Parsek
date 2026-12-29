@@ -1437,9 +1437,9 @@ def validate_pinned_mod_pin(key: str, pin: Optional[Dict]) -> Optional[str]:
         return "[%s] kind=%r, expected %r" % (key, pin.get("kind"), PINNED_MOD_KIND)
     folders = pin.get("gamedataFolders")
     if not isinstance(folders, list) or not folders or not all(
-            _is_plain_relative_path(f, 2) for f in folders):
+            _is_plain_relative_path(f, 3) for f in folders):
         return ("[%s] gamedataFolders must be a non-empty list of plain folder names "
-                "(or Folder/Subfolder)" % key)
+                "(or up to two folders deeper)" % key)
     if "gamedataRoot" in pin and not _is_plain_relative_path(pin["gamedataRoot"], None):
         return "[%s] gamedataRoot must be a plain relative path inside the zip" % key
     return None

@@ -46,7 +46,8 @@ namespace Parsek.Tests
         [InlineData(2, true)]
         [InlineData(3, true)]
         [InlineData(4, false)]
-        [InlineData(5, true)]
+        [InlineData(5, false)]
+        [InlineData(6, true)]
         public void ResumeInPlaceWouldRewriteCommittedRow_ByVersion(int version, bool expected)
         {
             var target = new Recording { RecordingId = "t", SplitRuleVersion = version };
@@ -67,7 +68,7 @@ namespace Parsek.Tests
         [Fact]
         public void ResumeInPlaceWouldRewriteCommittedRow_NewerRow_NamesTheForwardGate()
         {
-            var target = new Recording { RecordingId = "t", SplitRuleVersion = RecordingOptimizer.SplitRuleVersionCurrent + 1 };
+            var target = new Recording { RecordingId = "t", SplitRuleVersion = RecordingOptimizer.SplitRuleVersionNewest + 1 };
             Assert.True(ParsekFlight.ResumeInPlaceWouldRewriteCommittedRow(target, out string reason));
             Assert.Contains("newer than this build", reason);
         }
@@ -116,7 +117,7 @@ namespace Parsek.Tests
             var v1 = new Recording { RecordingId = "v1", Hidden = true };
             var v3 = new Recording { RecordingId = "v3", SplitRuleVersion = 3, LoopPlayback = true };
             var v4 = new Recording { RecordingId = "v4", SplitRuleVersion = 4, Hidden = true };
-            var newer = new Recording { RecordingId = "v9", SplitRuleVersion = RecordingOptimizer.SplitRuleVersionCurrent + 1, Hidden = true };
+            var newer = new Recording { RecordingId = "v9", SplitRuleVersion = RecordingOptimizer.SplitRuleVersionNewest + 1, Hidden = true };
             var skipped = new Recording { RecordingId = "skip", SplitRuleVersion = 2, Hidden = true };
             var plain = new Recording { RecordingId = "plain", SplitRuleVersion = 2 };
             var rows = new List<Recording> { v1, v3, v4, newer, skipped, plain };
