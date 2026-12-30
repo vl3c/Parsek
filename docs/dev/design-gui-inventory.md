@@ -3,6 +3,15 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-30, ships a Real Spawn Control jump will lose (3.9, todo
+DESIGN-REVIEW-2026-12-23): wording only. When the jump of a live `Warp`, or of `Warp to Next Spawn`,
+loses another ship, its hover is `Warps to <date>. Lost on the way: Probe 3 (hits Mun).` (for a craft
+that leaves first `Warps to just before <date>. ...`; for `Warp to Next Spawn` `Warps to <craft>'s spawn,
+in 56s. ...` or `Warps to just before <craft> leaves, in 2m 0s. ...`). Two ships by name, a crew first, then
+`and 2 more`. One ship with a 20-character name fits the 102 characters of the strip at the window's
+first-open width; more scroll in it. The strip and its text scale together, so UI Scale 1.5 and 2
+change nothing. With no loss every hover is as before. No new control, window or question.
+
 SURFACE CHANGE 2026-12-30, the route rows of the Logistics window (owner, 3.6): a click anywhere on a
 route's or a candidate's row opens or closes its details, not only one on the name
 (`UI/RowClickArea.cs`). The Interact cell, and in Advanced the Every cell with its controls, are left
@@ -2185,7 +2194,8 @@ Footer: the single-line tooltip echo strip, then `Warp to Next Spawn` (expands; 
 listed craft can be warped to, with the hover `No craft here can be warped to right now; hover its
 Warp button for why.`, or the camera drone's reason; else its hover, `Warps to when <craft> is due to spawn here, in 56s.` or
 `Warps to just before <craft> leaves orbit in 2m 0s; it does not spawn here.`, is handed to
-the strip explicitly, because the button draws below it) and `Close` (132 px), the resize
+the strip explicitly, because the button draws below it; a jump that loses other ships names them in
+this hover and in a row's Warp hover, SURFACE CHANGE 2026-12-30) and `Close` (132 px), the resize
 handle and drag.
 
 Self-close: `ResolveAutoCloseReason(inFlight, hasFlight, candidateCount)` shuts the window on

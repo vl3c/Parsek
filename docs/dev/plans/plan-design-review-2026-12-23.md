@@ -656,7 +656,8 @@ Filed in todo DESIGN-REVIEW-2026-12-23. None needs a decision.
 - ~~The wait between two saved flights of one looped ship is not cut to 10 seconds or one lap (`long-wait`).~~ Built
   2026-12-29 (todo LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED).
 - Warp to Spawn and the Real Spawn Control jumps ask nothing, so a ship that is lost in such a jump is named only
-  afterwards; the other three jumps name it in their question (flight recorder design 15.7). Low.
+  afterwards; the other three jumps name it in their question (flight recorder design 14.5). Low. BUILT for Real Spawn
+  Control 2026-12-30: the hover of its Warp names it (14.6), wording only.
 - Parked by himself on 2026-10-21 ("we will see how to deal with this later", logistics 10.6.1): free cargo of a Space
   Center route can be recovered by hand for its funds value, again and again. Since 2026-12-27 routes are offered at
   once, so it is easier to reach. Worth his thought before a release that advertises routes; not asked now.

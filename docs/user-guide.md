@@ -374,7 +374,7 @@ The window lists ghost craft within 250 m of your vessel whose recording ends in
   - **Leaving** - it is leaving its orbit now.
   - **Too fast** - it is passing faster than 2 m/s relative to you; match its speed first.
   - **Passed** - its spawn time is already behind the clock.
-- **Actions** - the **Warp** button; its hover says where it goes, or why it is grayed out.
+- **Actions** - the **Warp** button; its hover says where it goes, or why it is grayed out. If another of your ships would crash on the way, the hover names it ("Lost on the way: Probe 3 (hits Mun)"), because this window asks no question before it warps. The hover of Warp to Next Spawn does the same.
 
 Click a column header (Craft, Dist, Speed, Spawns, Status) to sort; click again to reverse. Default sort is by distance. Sorting by Status puts the rows you can warp to first.
 
