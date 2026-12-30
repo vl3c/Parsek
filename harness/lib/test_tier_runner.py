@@ -25,6 +25,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from datetime import datetime, timezone
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -35,7 +36,9 @@ for _p in (_HERE, _TOOLS, _PROVISION):
         sys.path.insert(0, _p)
 
 import tier_runner as cr  # noqa: E402
+import hlib  # noqa: E402
 import provlib  # noqa: E402
+import sharedboot  # noqa: E402
 
 
 def _summary(verdict, scenario="B1-pad-hop", attempt=1, wall=1234, note=None):
@@ -119,6 +122,18 @@ class ClassifyOutcomeTests(unittest.TestCase):
         self.assertEqual(out.outcome, cr.OUTCOME_NO_SELECTION)
         self.assertEqual(out.exit_code, 1)
         self.assertIn("no scenario selection", out.detail)
+
+    def test_a_shared_boot_flight_that_flew_again_alone_is_no_invalid(self):
+        lines = ["2026-12-30T12:00:00Z INVALID A attempt=1 wall=20s note=forbidden line"
+                 + sharedboot.SUMMARY_REFLY_MARK,
+                 "2026-12-30T12:01:00Z PASS B attempt=1 wall=20s",
+                 "2026-12-30T12:02:00Z PASS A attempt=1 wall=70s"]
+        outcome = cr.classify_outcome(0, lines, [])
+        self.assertEqual((cr.OUTCOME_GREEN, "PASS=2 [1 shared-boot flight(s) decided by a "
+                                            "flight alone]"),
+                         (outcome.outcome, outcome.detail))
+        self.assertEqual({"A": ("PASS", 1), "B": ("PASS", 1)},
+                         cr.full_run_latest_verdicts(lines[1:] + lines[:1], "2026"))
 
     def test_exit_zero_with_no_result_lines_is_no_selection_not_green(self):
         """The whole point of the check: 'exited 0' and 'flew something' are
@@ -609,7 +624,20 @@ class BuildRunArgvTests(unittest.TestCase):
     def test_the_test_seam_appends_and_never_removes_the_tier(self):
         os.environ["PARSEK_TIER_RUNPY_ARGS"] = "--dry-run --no-coverage"
         argv = cr.build_run_argv("daily")
-        self.assertEqual(argv[2:], ["--tier", "daily", "--keep-stop-request", "--dry-run", "--no-coverage"])
+        self.assertEqual(argv[2:], ["--tier", "daily", "--shared-boot", "--keep-stop-request",
+                                    "--dry-run", "--no-coverage"])
+
+    def test_only_the_daily_tier_shares_a_boot(self):
+        for tier in cr.TIER_CHOICES:
+            self.assertEqual(tier == "daily", "--shared-boot" in cr.build_run_argv(tier), tier)
+        self.assertNotIn("--shared-boot", cr.build_run_argv("full", ids_file="plan.txt"))
+
+    def test_serial_verification_shares_no_boot(self):
+        # run.py refuses the pair with exit 2, which would read as "nothing selected".
+        with unittest.mock.patch.dict(os.environ, {hlib.SERIAL_VERIFY_ENV: "1"}):
+            self.assertNotIn("--shared-boot", cr.build_run_argv("daily"))
+        os.environ["PARSEK_TIER_RUNPY_ARGS"] = "--serial-verify"
+        self.assertNotIn("--shared-boot", cr.build_run_argv("daily"))
 
     def test_a_blank_seam_value_changes_nothing(self):
         os.environ["PARSEK_TIER_RUNPY_ARGS"] = "   "

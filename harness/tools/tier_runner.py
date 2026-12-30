@@ -161,6 +161,7 @@ import machinelock  # noqa: E402  (lock file I/O; the decision is provlib's)
 import leaseio  # noqa: E402  (copy-lease registry I/O; a live lease shares the machine)
 import leases  # noqa: E402
 import provlib  # noqa: E402
+import sharedboot  # noqa: E402  (how summary.txt marks a flight that is no verdict)
 
 SCENARIOS_DIR = os.path.join(HARNESS_ROOT, "scenarios")
 DURATION_PATH = os.path.join(HARNESS_ROOT, "coverage", "duration.json")
@@ -286,6 +287,11 @@ OUTCOME_EXIT_CODES: Dict[str, int] = {
     OUTCOME_ERROR: EXIT_ERROR,
 }
 
+# Tiers whose eligible lanes fly several to one KSP process. Only the daily set was flown
+# shared in both orders with nothing leaking; add a tier only after the same trial
+# (docs/dev/plans/plan-harness-shared-boot.md section 8).
+SHARED_BOOT_TIERS: Tuple[str, ...] = ("daily",)
+
 # summary.txt verdict vocabulary, in the order a tally reads best (the good news
 # first, then the things that cost a human time).
 KNOWN_VERDICTS: Tuple[str, ...] = (
@@ -361,16 +367,28 @@ def tally_verdicts(summary_lines: Sequence[str]) -> Dict[str, int]:
     so the verdict is the SECOND whitespace token. A line whose second token is
     not a known verdict counts as ``UNPARSED`` rather than being dropped: a
     format drift must show up in the tally, not silently shrink it.
+
+    A provisional flight of a shared boot is no verdict (the lane flies again alone and
+    writes its own line), so it is left out here and named by ``shared_boot_reflights``.
     """
     counts: Dict[str, int] = {}
     for raw in summary_lines:
         line = (raw or "").strip()
-        if not line:
+        if not line or is_shared_boot_refly(line):
             continue
         parts = line.split()
         verdict = parts[1] if len(parts) >= 2 and parts[1] in KNOWN_VERDICTS else UNPARSED_VERDICT
         counts[verdict] = counts.get(verdict, 0) + 1
     return counts
+
+
+def is_shared_boot_refly(line: str) -> bool:
+    """True for the summary line of a flight whose lane flies again alone."""
+    return (line or "").rstrip().endswith(sharedboot.SUMMARY_REFLY_MARK)
+
+
+def shared_boot_reflights(summary_lines: Sequence[str]) -> int:
+    return sum(1 for line in summary_lines if is_shared_boot_refly(line))
 
 
 def format_tally(counts: Dict[str, int]) -> str:
@@ -448,6 +466,9 @@ def classify_outcome(run_exit_code: int,
     killed = counts.get("KILLED", 0)
     if killed:
         tally += " [%d KILLED -- budget kill, investigate the run]" % killed
+    reflights = shared_boot_reflights(new_summary_lines)
+    if reflights:
+        tally += " [%d shared-boot flight(s) decided by a flight alone]" % reflights
 
     if run_exit_code == 2 or (run_exit_code == 0 and total == 0):
         reason = ("run.py reported no scenario selection" if run_exit_code == 2
@@ -689,6 +710,8 @@ def full_run_latest_verdicts(summary_lines: Sequence[str], since_iso: str) -> Di
     ``%Y-%m-%dT%H:%M:%SZ`` form, so a string compare is a time compare."""
     latest: Dict[str, Tuple[str, int]] = {}
     for line in summary_lines:
+        if is_shared_boot_refly(line):
+            continue
         fields = _summary_fields(line)
         if fields is None or fields[0] < since_iso:
             continue
@@ -1045,22 +1068,24 @@ def rotate_tier_run_logs(log: TeeLog, keep_days: int = TIER_RUN_LOG_KEEP_DAYS) -
 
 
 def build_run_argv(tier: str, ids_file: Optional[str] = None) -> List[str]:
-    """The run.py command line: ``--tier <tier>``, or ``--ids-file <path>`` for a
-    planned full run. ``PARSEK_TIER_RUNPY_ARGS`` (test seam, see the module
+    """The run.py command line: ``--tier <tier>`` (with ``--shared-boot`` for the tiers
+    in ``SHARED_BOOT_TIERS``), or ``--ids-file <path>`` for a planned full run. ``PARSEK_TIER_RUNPY_ARGS`` (test seam, see the module
     docstring) appends extra args; it can add flags but never removes the
-    selection."""
+    selection. With serial verification asked for (the env var or the seam's
+    ``--serial-verify``) no boot is shared: run.py refuses the two together."""
+    extra = shlex.split(os.environ.get("PARSEK_TIER_RUNPY_ARGS", "").strip())
     if ids_file:
         argv = [sys.executable, RUN_PY, "--ids-file", ids_file]
     else:
         argv = [sys.executable, RUN_PY, "--tier", tier]
+        if tier in SHARED_BOOT_TIERS and hlib.pipelined_verify_enabled(
+                os.environ, "--serial-verify" in extra):
+            argv.append("--shared-boot")
     # The runner clears a stale stop request at ITS start (clear_stale_stop_request),
     # so one present when run.py starts was sent during this invocation (during a
     # long --provision, say) and must be honoured, not dropped as stale.
     argv.append("--keep-stop-request")
-    extra = os.environ.get("PARSEK_TIER_RUNPY_ARGS", "").strip()
-    if extra:
-        argv.extend(shlex.split(extra))
-    return argv
+    return argv + extra
 
 
 def build_admit_only_argv(ids_file: str) -> List[str]:
