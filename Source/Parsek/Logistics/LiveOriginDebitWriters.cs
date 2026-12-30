@@ -136,6 +136,7 @@ namespace Parsek.Logistics
                     actualPerResource[resourceName] = existing + actual;
                 else
                     actualPerResource[resourceName] = actual;
+                RouteCargoMoves.NoteResource(vessel, resourceName, -actual);
             }
 
             // Re-read the same debitable-tank pool AFTER the write so the log

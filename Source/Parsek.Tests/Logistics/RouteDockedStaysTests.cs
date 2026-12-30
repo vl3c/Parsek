@@ -397,6 +397,14 @@ namespace Parsek.Tests.Logistics
         [InlineData("AB", 's', null)]
         [InlineData("AA", 's', "none")]
         [InlineData("B", 's', "none")]
+        // e: down to the base G after the last dock in orbit, where it can wait; g with it: on the way there.
+        [InlineData("CG", 'e', null)]
+        [InlineData("BCG", 'e', null)]
+        [InlineData("CCG", 'e', null)]
+        [InlineData("CAG", 'e', null)]
+        [InlineData("AG", 'e', null)]
+        [InlineData("CG", 'g', RouteDockedStays.ReasonLandingAfterOrbit)]
+        [InlineData("CGC", 'g', RouteDockedStays.ReasonLandingAfterOrbit)]
         public void StationStay_TheNextStation_IsToldUnlessTheRunOnlyComesBack(string rest, char flight, string reason)
         {
             const double sma = 700000.0;
@@ -425,6 +433,8 @@ namespace Parsek.Tests.Logistics
                 s.LegB.TrackSections.Add(Section(SegmentEnvironment.ExoBallistic, undock, last));
             if (flight == 'g')
                 s.LegB.TrackSections.Add(Section(SegmentEnvironment.SurfaceStationary, undock + 10.0, undock + 20.0));
+            if (flight == 'e')
+                s.LegB.TrackSections.Add(Section(SegmentEnvironment.SurfaceStationary, last - 500.0, last));
             if (flight == 'b')
                 s.LegB.OrbitSegments.Add(Segment(Mun, 250000.0, undock + 10.0, undock + 20.0));
 
@@ -451,9 +461,13 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(there, stay.NextStation.StationPid);
             Assert.Equal("guid-" + (rest[0] == 'A' ? "A" : "C"), stay.NextStation.StationGuid);
             double dockThere = rest[0] != 'B' ? undock + 1000.0 : last;
+            if (rest[0] == 'B' && flight == 'e')
+                dockThere = undock + 2000.0;
             Assert.Equal(dockThere, stay.NextStation.DockUT);
             Assert.Equal(dockThere < last, stay.NextStation.MoreStopsAfter);
             Assert.Equal(dockThere < last, line.Contains(RouteDockedStays.MoreStops));
+            Assert.Equal(flight == 'e', stay.NextStation.LandsAfter);
+            Assert.Equal(flight == 'e', line.Contains(" lands-after"));
             Assert.Equal(0L, stay.WholeLaps);
             Assert.Equal((1010.0 + undock - 10.0) / 2.0, stay.OnRailsHoldUT, 6);
 
@@ -463,7 +477,7 @@ namespace Parsek.Tests.Logistics
             RouteStayCutPlan off = RouteStayCuts.Plan(stays, 0.0, last, 1000.0);
             Assert.True(StationLadder.NextStationWaitsEnabled);
             Assert.Null(off.NextStation);
-            Assert.Equal(RouteDockedStays.ReasonOtherStationSearch, Assert.Single(off.Kept).Reason);
+            Assert.Equal(flight == 'e' ? RouteDockedStays.ReasonLandingAfterOrbit : RouteDockedStays.ReasonOtherStationSearch, Assert.Single(off.Kept).Reason);
             var untouched = new Mission();
             RouteBackingMission.HandOverWaits(off, 100u, untouched);
             Assert.True(double.IsNaN(untouched.RouteNextDockUT));
@@ -478,6 +492,7 @@ namespace Parsek.Tests.Logistics
             RouteBackingMission.HandOverWaits(on, 100u, mission);
             Assert.False(mission.RouteGoesBack);
             Assert.Equal(dockThere, mission.RouteNextDockUT);
+            Assert.Equal(flight == 'e', mission.RouteLandsAfterNext);
             Assert.True(mission.RouteLadderStay.HoldsClock);
             Assert.Equal(stay.OnRailsLapSeconds, mission.RouteLadderStay.LapSeconds);
             // A dock the route is not timed to waits for nobody.

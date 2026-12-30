@@ -75,6 +75,8 @@ namespace Parsek.Tests
         private readonly double saveUT;
         private Save launch, split, quick;
         private uint loaded;
+        // A far watch has handed back to the loaded ship, so Parsek waits there for the player's first change.
+        private bool waitsForAChange;
         private bool tracing, mapTracing, inMap;
         private string scene = "Flight";
 
@@ -179,6 +181,10 @@ namespace Parsek.Tests
             string id = RouteStore.CommittedRoutes.Single(r => r.Stops.Any(s => Env.Pid(s.Endpoint) == pid) || Env.Pid(r.Origin) == pid).Id,
                 name = Names[pid], path = " path=" + (pid == loaded ? "loaded" : "unloaded") + " parts=all";
             string Tank(double v) => v.ToString("R", IC);
+            if (waitsForAChange && pid == loaded)
+                Typed("Controllers/ParsekFlightPostSwitchAutoRecord.cs", "Flight", "Post-switch baseline took route cargo: pid=" + pid.ToString(IC)
+                    + " resource=" + resource + " amount=" + Tank(amount) + " - a supply route moved it, not the player",
+                    "Post-switch baseline took route cargo: pid=", " resource=", " amount=", " - a supply route moved it, not the player");
             if (amount > 0.0)
                 Typed("Logistics/LiveDeliveryWriters.cs", "Route", "Delivery write: route=" + id + " dest=" + name + " pid=" + pid.ToString(IC)
                     + " resource=" + resource + " requested=" + Tank(amount) + " written=" + Tank(amount) + " tankBefore=" + Tank(before)
@@ -274,6 +280,7 @@ namespace Parsek.Tests
                     case "LoadGame":
                         inMap = false;
                         loaded = Arg("focusPid") == null ? 0u : uint.Parse(Arg("focusPid"), IC);
+                        waitsForAChange = false;
                         if (quick != null)
                         {
                             RouteStore.LoadRoutesFrom(quick.Node);
@@ -290,6 +297,9 @@ namespace Parsek.Tests
                         // The cold load: a run under way in the save is finished on the timing it was started with.
                         RouteLoadReconcile.CountTodaysTimingFrom(RouteStore.CommittedRoutes, saveUT);
                         To(Now + BootSeconds, 1.0);
+                        break;
+                    case "FarWatch":
+                        waitsForAChange |= Arg("op") == "stop";
                         break;
                     case "SaveGame":
                         quick = Write(Now, Env);
