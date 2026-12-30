@@ -6282,17 +6282,17 @@ namespace Parsek.InGameTests
                 InGameAssert.IsNotNull(
                     AccessTools.Field(typeof(TrackingStationWidget), "onClickEventHandler").GetValue(row),
                     "The ghost row should have a click handler");
-                yield return ClickGhostRowExpectNoPopup(host, row, ghost, "The first row click");
+                yield return ClickGhostRowExpectNoPopup(host, tracking, ghost, "The first row click");
 
                 // Second click on the same row: stock's widget keeps its `selected` flag after
                 // the first click (SetVessel never runs for a ghost), so only the re-click
                 // patch lets a single click reach the handler again.
-                yield return ClickGhostRowExpectNoPopup(host, row, ghost, "The second row click");
+                yield return ClickGhostRowExpectNoPopup(host, tracking, ghost, "The second row click");
 
                 yield return ClickGhostIconExpectPopup(host, tracking, ghost);
 
                 // Right after the icon click, whose popup intent is still alive.
-                yield return ClickGhostRowExpectNoPopup(host, row, ghost, "A row click over the open popup");
+                yield return ClickGhostRowExpectNoPopup(host, tracking, ghost, "A row click over the open popup");
 
                 yield return ClickGhostIconExpectPopup(host, tracking, ghost);
 
@@ -6326,8 +6326,11 @@ namespace Parsek.InGameTests
         /// <summary>Clicks a ghost's list row and requires what the player sees: the map focuses
         /// the ghost, and no popup is open or opens.</summary>
         private static IEnumerator ClickGhostRowExpectNoPopup(
-            ParsekTrackingStation host, TrackingStationWidget row, Vessel ghost, string what)
+            ParsekTrackingStation host, SpaceTracking tracking, Vessel ghost, string what)
         {
+            // Looked up at each click: a new vessel (an asteroid) makes stock rebuild the list.
+            TrackingStationWidget row = FindTrackingStationRow(tracking, ghost);
+            InGameAssert.IsNotNull(row, what + " needs the ghost's Tracking Station list row");
             PlanetariumCamera.fetch.SetTarget(ghost.mainBody);
             ClickTrackingStationRow(row);
             yield return ExpectGhostFocusedWithoutPopup(host, ghost, what);
@@ -6418,7 +6421,7 @@ namespace Parsek.InGameTests
                 }
                 InGameAssert.IsNotNull(row, string.Format(CultureInfo.InvariantCulture,
                     "The landed ghost '{0}' should have a Tracking Station list row", ghost.vesselName));
-                yield return ClickGhostRowExpectNoPopup(host, row, ghost, "A landed ghost's row click");
+                yield return ClickGhostRowExpectNoPopup(host, tracking, ghost, "A landed ghost's row click");
 
                 Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-landed-row-test-done");
                 yield return null;
