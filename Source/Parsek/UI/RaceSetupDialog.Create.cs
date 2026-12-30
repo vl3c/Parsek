@@ -77,6 +77,7 @@ namespace Parsek
                 PictureBox(() => mode == Game.Modes.CAREER, art.Career,
                     Localizer.Format("#autoLOC_190758") + "\n\n" + Localizer.Format("#autoLOC_190759"), WhiteTextCareer),
                 FieldRow("Ends on (your time):", create.End, "never, or 2027-01-31 20:00", 16, text => create.End = text),
+                EndButtonRow(true, text => create.End = text),
             };
             parts.AddRange(FolderParts(create.SharedFolder, text => create.SharedFolder = text, () => create.SharedFolder,
                 () => CheckCreate(), () => answerBelow ? " " : createAnswer));
@@ -429,6 +430,24 @@ namespace Parsek
             return Row(label, field);
         }
 
+        /// <summary>The usual ends, one click each, for the field made last.</summary>
+        private DialogGUIBase EndButtonRow(bool canBeNever, Action<string> store)
+        {
+            DialogGUITextInput field = fields[fields.Count - 1].Key;
+            DialogGUIButton Fill(string text, float width, Func<string> end) => new DialogGUIButton(text, () =>
+            {
+                string typed = end();
+                store(typed);
+                PutText(field.uiItem, typed);
+            }, width, -1f, false);
+            var buttons = new List<DialogGUIBase> { new DialogGUIFlexibleSpace() };
+            if (canBeNever)
+                buttons.Add(Fill("Never", 60f, () => RaceSetupText.NeverEnds));
+            foreach (KeyValuePair<string, Func<DateTime, DateTime>> length in RaceSetupText.EndButtons)
+                buttons.Add(Fill(length.Key, 76f, () => RaceSetupText.EndIn(length.Value, DateTime.Now)));
+            return new DialogGUIHorizontalLayout(false, false, 4f, new RectOffset(), TextAnchor.MiddleLeft, buttons.ToArray());
+        }
+
         private DialogGUIBase PlayerNameRow(string name, Action<string> store)
         {
             return FieldRow("Your name:", name, RaceSetupText.PlayerNameLimit, RaceText.MaxPlayerNameLength,
@@ -525,10 +544,10 @@ namespace Parsek
 
         /// <summary>
         /// The height of the first Create page with its two texts, the end of a long path and an answer of two lines beside
-        /// Check, about 520, and the presets' row where stock's difficulty panel did not open. A 1080p screen at UI Scale 2
-        /// has 540, and there it does not scroll.
+        /// Check, 562 as RACE-21 measured it, and 34 more for the presets' row where stock's difficulty panel did not open. A 1080p screen at UI Scale 2
+        /// has 540, and there it scrolls.
         /// </summary>
-        private float CreateGameHeight => presetsOnly ? 560f : 526f;
+        internal float CreateGameHeight => presetsOnly ? 602f : 568f;
 
         /// <summary>
         /// The parts with the page's answer above the buttons, as they are when a window of <paramref name="height"/>

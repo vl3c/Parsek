@@ -59,7 +59,7 @@ slot = 0
 
 [driver]
 kind = "seam"
-# Budgets: LoadGame 2 x 300, 8 sync or press at 60 = 1080; runtime 1300 adds the reads and FlushAndQuit.
+# Budgets: LoadGame 2 x 300, 9 sync or press at 60 = 1140; runtime 1300 adds the reads and FlushAndQuit.
 steps = [
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },           expect = "OK" },
@@ -68,6 +68,8 @@ steps = [
   # ---- KSP's welcome window goes away, and the question comes ----
   { cmd = "RaceCommand",       args = { action = "press", button = "Thanks, I've got it" },  expect = "OK", budget = 60 },
   { cmd = "MissionMark",       args = { label = "race57-stage1" },                           expect = "OK" },
+  # The question opens a moment after the welcome window is gone; a sync takes longer than that.
+  { cmd = "RaceCommand",       args = { action = "sync", now = "true" },                     expect = "OK", budget = 60 },
   { cmd = "UiAction",          args = { op = "dialog" },                                     expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race57-stage1" },                           expect = "OK" },
 

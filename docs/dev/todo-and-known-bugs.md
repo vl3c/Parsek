@@ -4868,6 +4868,18 @@ Gates: `RaceMessagesTests`, `RaceEndNoticesTests`, `RaceBoardPresentationTests`,
 
 ---
 
+## MP-END-DATE-BUTTONS: the end date of a multiplayer game is filled in with one click [BUILT 2026-12-30, branch `mp/end-date-buttons`; owner ruling of that day, card "Add quick buttons"; multiplayer, design 7.2 and 7.10]
+
+What: under `Ends on` stand `Never`, `1 week`, `1 month` and `3 months` on the first Create page, and the same without `Never` on the page of a new stage. A button writes the date into
+the field, where it can still be changed: the first 20:00 that is at least a week, a month or three months and one hour ahead (`RaceSetupText.EndIn`; the hour keeps a week long enough where the
+clocks go forward on the way). The first Create page is one row higher (562) and scrolls on a 1080p screen at UI Scale 2, where it just fitted before.
+
+Owed: RACE-21 and RACE-57 photograph both pages, also at UI Scale 1.5 and 2.
+
+Gates: `RaceStagesTests.AButtonOfTheEnd_FillsInAnEveningThatCanBeSet`, `RaceSetupDialogTests`.
+
+---
+
 ## MP-STAGES: a multiplayer game goes on after a win, with a new end date and a winner for each stage [BUILT 2026-12-29, branch `mp/r7-16-stages`; multiplayer R7-16, design 7.10, cases 19a to 19h; flown 2026-12-29 (RACE-57)]
 
 What: at the Space Center a dialog says once for each end who leads or won, and offers `Play another stage`, `Play on without points` and `Stop here`. The winner is final when

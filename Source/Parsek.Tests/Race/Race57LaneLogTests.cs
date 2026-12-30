@@ -28,6 +28,7 @@ namespace Parsek.Tests.Race
                 ListBoard();
                 PressButton(TestCommandRaceCommand.WelcomeButton);
                 Mark("race57-stage1");
+                SyncNow();
                 PressButton(SpaceRaceText.PlayStage);
                 PressButton("Choose");
                 SyncNow();

@@ -36,6 +36,8 @@ Not released yet.
   the Space Center or fly another ship. (MP-FLYBY-OUTSIDE-FLIGHT)
 - **In a multiplayer game, a message says when a rival reaches a milestone for the first time,**
   or takes a first from you, in their color, also after you were away. (MP-RACE-MESSAGES)
+- **The end date of a multiplayer game is set with one click:** never, or in a week, a month or
+  three months. You can still type any other date. (MP-END-DATE-BUTTONS)
 - **When a multiplayer game's end date has passed, the winner is named, and you can play on.**
   Messages come an hour before it and when it passes, also in flight. (MP-RACE-END)
 - **After a multiplayer game has ended, two players can start another stage** with a new end date;
