@@ -381,7 +381,7 @@ namespace Parsek.Tests.Race.Sim
             {
                 SharedThrough = SharedThrough,
                 PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = Race, Told = RaceTold.Read(told), KnownBodies = KnownBodies, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
-                Look = new StandingLook { DisplayName = Name, Look = Settles ? local.Look : Seat, SiteSlot = Site }, LastStandingDigest = local.LastStandingDigest,
+                Look = new StandingLook { DisplayName = Name, Look = Settles ? local.Look : Seat, Suit = Settles ? local.Suit : null, SiteSlot = Site }, LastStandingDigest = local.LastStandingDigest,
             });
             IsLoaded = true;
             NoteRivals();

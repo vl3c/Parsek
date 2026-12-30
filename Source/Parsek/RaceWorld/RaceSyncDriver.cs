@@ -425,8 +425,21 @@ namespace Parsek
             last.NewLook = -1;
             if (look >= 0)
             {
+                // He gets another color and keeps his suit; without its key the file would give him the new color's.
+                // The file may be newer than the inputs: what he picked in Settings since this visit began stays.
+                string was = inputs.Look.Look.ToString(CultureInfo.InvariantCulture);
+                string suit = inputs.Look.Wears.ToString(CultureInfo.InvariantCulture);
+                inputs.Look.Suit = inputs.Look.Wears;
                 inputs.Look.Look = look;
-                NoteLocal(RaceManifestCodec.KeyLook, look.ToString(CultureInfo.InvariantCulture));
+                NoteLocal(RaceManifestCodec.KeyLook, node =>
+                {
+                    string picked = node.GetValue(RaceManifestCodec.KeyLook);
+                    if (!string.IsNullOrEmpty(picked) && picked != was)
+                        return;
+                    node.SetValue(RaceManifestCodec.KeyLook, look.ToString(CultureInfo.InvariantCulture), true);
+                    if (string.IsNullOrEmpty(node.GetValue(RaceManifestCodec.KeySuit)))
+                        node.SetValue(RaceManifestCodec.KeySuit, string.IsNullOrEmpty(picked) ? suit : picked, true);
+                });
             }
             bool moved = Move(last);
             Post(last);

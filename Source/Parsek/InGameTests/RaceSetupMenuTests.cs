@@ -143,7 +143,7 @@ namespace Parsek.InGameTests
 
         [InGameTest(Category = "RaceSetupMenu", Scene = GameScenes.MAINMENU,
             Description = "The Create pages over a folder of the cell's own: a bad folder is refused in words, stock's "
-                + "difficulty panel comes back to the page, the four suits are shown as pictures with their colors, "
+                + "difficulty panel comes back to the page, the four colors and the four suits as pictures are shown, "
                 + "the gameplay mods here are listed, what was typed is kept, a path pasted in quotes corrects itself, and nothing is made. Photographs "
                 + "the three pages, also at UI scale 1.5 and 2.")]
         public IEnumerator CreatePagesOpen()
@@ -207,13 +207,15 @@ namespace Parsek.InGameTests
                 yield return CheckMods(dialog);
                 yield return Click("Next");
                 InGameAssert.AreEqual(RaceSetupPage.CreateRules, dialog.Page, "Next from the mods");
-                CheckSuits(-1);
+                CheckTiles(-1);
                 CheckFits();
                 yield return Shot("r115-create-2");
                 yield return CheckNoRetakes(dialog);
-                Suits()[1].toggle.isOn = true;
+                // The second color, with the first suit still on.
+                Tiles()[1].toggle.isOn = true;
                 yield return Frames(3);
-                yield return Shot("r115-create-2-second-suit");
+                InGameAssert.IsTrue(Tiles()[1].toggle.isOn && Tiles()[RaceLookTable.LookCount].toggle.isOn, "the color changes alone");
+                yield return Shot("r115-create-2-second-color");
                 yield return Click("Back");
                 InGameAssert.AreEqual(RaceSetupPage.CreateMods, dialog.Page, "Back from the rules");
                 yield return Click("Back");
@@ -257,7 +259,7 @@ namespace Parsek.InGameTests
 
         [InGameTest(Category = "RaceSetupMenu", Scene = GameScenes.MAINMENU,
             Description = "The Join pages over a shared folder the cell fills with one game: a folder without a game is "
-                + "refused in words, the creator's suit is greyed with his name, and nothing "
+                + "refused in words, the creator's color is greyed with his name, and nothing "
                 + "is made. Photographs both pages, also at UI scale 1.5 and 2.")]
         public IEnumerator JoinPagesOpen()
         {
@@ -285,7 +287,7 @@ namespace Parsek.InGameTests
                 yield return Shot("r117-join-1");
                 yield return Click("Next");
                 InGameAssert.AreEqual(RaceSetupPage.JoinSeat, dialog.Page, "Next with a game found");
-                CheckSuits(2);
+                CheckTiles(2);
                 InGameAssert.AreEqual(1, Parts(dialog.Popup).OfType<DialogGUILabel>().Count(l => l.text != null
                     && l.text.text.Contains("1 player found.")), "the players are counted once");
                 InGameAssert.IsTrue(Shows("Mun or <b>Bust</b>") && Shows("<b>Vera has it"), "names stand as they were typed");
@@ -325,7 +327,7 @@ namespace Parsek.InGameTests
             {
                 LeavePages(shared);
             }
-            ParsekLog.Info(Tag, "JoinPagesOpen: both pages opened, the taken suit was greyed");
+            ParsekLog.Info(Tag, "JoinPagesOpen: both pages opened, the taken color was greyed");
         }
 
         /// <summary>The sets of parts, a plain row for each gameplay mod of this install, and the two choices for players who differ.</summary>
@@ -491,12 +493,12 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(over <= 0f && under <= 0f, "the answer is scrolled out of sight, over=" + over + " under=" + under + ": " + answer);
         }
 
-        private static List<DialogGUIToggleButton> Suits()
+        /// <summary>The four colors, then the four suits.</summary>
+        private static List<DialogGUIToggleButton> Tiles()
         {
             return Parts(Ours.Dialog.Popup).OfType<DialogGUIToggleButton>().ToList();
         }
 
-        /// <summary>Four looks, the base game's two with a picture, and <paramref name="taken"/> alone greyed.</summary>
         /// <summary>The part of a photograph that shows something.</summary>
         private static float Filled(Texture photo)
         {
@@ -515,15 +517,19 @@ namespace Parsek.InGameTests
             return filled;
         }
 
-        private static void CheckSuits(int taken)
+        /// <summary>Four colors, <paramref name="taken"/> alone greyed, and four suits, each with a picture and free.</summary>
+        private static void CheckTiles(int taken)
         {
-            List<DialogGUIToggleButton> suits = Suits();
-            InGameAssert.AreEqual(RaceLookTable.LookCount, suits.Count, "one tile for each look");
-            InGameAssert.AreEqual(1, suits.Count(s => s.toggle.isOn), "one look is picked");
+            List<DialogGUIToggleButton> tiles = Tiles();
+            InGameAssert.AreEqual(2 * RaceLookTable.LookCount, tiles.Count, "one tile for each color and each suit");
+            List<DialogGUIToggleButton> colors = tiles.Take(RaceLookTable.LookCount).ToList(), suits = tiles.Skip(RaceLookTable.LookCount).ToList();
+            InGameAssert.AreEqual(1, colors.Count(s => s.toggle.isOn), "one color is picked");
+            InGameAssert.AreEqual(1, suits.Count(s => s.toggle.isOn), "one suit is picked");
             for (int i = 0; i < suits.Count; i++)
             {
-                InGameAssert.AreEqual(i != taken, suits[i].toggle.interactable, "look " + i + " can be picked");
-                InGameAssert.IsTrue(i != taken || !suits[i].toggle.isOn, "the taken look is not picked");
+                InGameAssert.AreEqual(i != taken, colors[i].toggle.interactable, "color " + i + " can be picked");
+                InGameAssert.IsTrue(i != taken || !colors[i].toggle.isOn, "the taken color is not picked");
+                InGameAssert.IsTrue(suits[i].toggle.interactable, "suit " + i + " can be picked");
                 var parts = new List<DialogGUIBase>();
                 Walk(suits[i], parts);
                 Texture image = parts.OfType<DialogGUIImage>().First().image;

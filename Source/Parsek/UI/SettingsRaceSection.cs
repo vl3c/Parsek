@@ -51,7 +51,7 @@ namespace Parsek
             GUILayout.Label(Header, header);
             float half = SettingsWindowPresentation.OptionCellWidth(sectionWidth, 2);
             GUILayout.BeginHorizontal();
-            DrawPlayer(session.Look, name);
+            DrawPlayer(session.Look, session.Suit, name);
             Button(session, SettingsRaceButton.ChangePlayer, "Change player", RaceSettingsText.ChangePlayerHover, half, ref pressed, PlayerHeight);
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
@@ -102,11 +102,11 @@ namespace Parsek
         }
 
         /// <summary>The player on one line: a kerbal in his suit, his color as high as the kerbal, his name.</summary>
-        private void DrawPlayer(int look, string name)
+        private void DrawPlayer(int look, int suit, string name)
         {
             if (look >= 0)
             {
-                Texture picture = PictureOf(look);
+                Texture picture = PictureOf(suit);
                 if (picture != null)
                     GUI.DrawTexture(Place(PictureWidth), picture, ScaleMode.ScaleToFit);
                 int rgb = RaceLookTable.LookAt(look).UiRgb;
@@ -130,13 +130,13 @@ namespace Parsek
             return GUILayoutUtility.GetRect(width, PlayerHeight, GUILayout.Width(width), GUILayout.Height(PlayerHeight));
         }
 
-        /// <summary>The setup dialog's photograph of the look; null where none could be taken.</summary>
-        private Texture PictureOf(int look)
+        /// <summary>The setup dialog's photograph of the suit; null where none could be taken.</summary>
+        private Texture PictureOf(int suit)
         {
             // This section lives as long as its scene, and so do the pictures.
             if (pictures == null)
                 pictures = RaceSuitPictures.OfThisScene();
-            return pictures[look];
+            return pictures[suit];
         }
 
         /// <param name="rowHeight">Of a row higher than the button, which then stands in its middle.</param>

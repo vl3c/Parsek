@@ -1763,6 +1763,14 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>Right after a Rewind to Launch the ledger dates a Space Center row at the launch, seconds after the clock.</summary>
+        [Fact]
+        public void ACheatRightAfterARewindToLaunch_CountsFromWhenItWasDone()
+        {
+            Ledger.AddAction(new GameAction { Type = GameActionType.FundsEarning, UT = 100, CapturedUT = 85, IncomeReason = LiveOnlyIncome.CheatReason });
+            Assert.Equal(85, Assert.Single(RaceExportSource.SaveMarks(Ledger.Actions)).UT);
+        }
+
         /// <summary>Asked beside the token, which must not move when a look at an older save is saved.</summary>
         [Fact]
         public void AFlightWhoseFilesAreNotSaved_IsSaidAnew_AndMovesNoToken()

@@ -173,7 +173,7 @@ namespace Parsek.Tests
             driver.OnSessionStart(source, clock, transport, new SyncInputs
             {
                 PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = withoutRaceFile ? 0 : 1, Memory = memory,
-                Look = new StandingLook { DisplayName = look.DisplayName, Look = local.Look, SiteSlot = look.SiteSlot },
+                Look = new StandingLook { DisplayName = look.DisplayName, Look = local.Look, Suit = local.Suit, SiteSlot = look.SiteSlot },
                 LastStandingDigest = local.LastStandingDigest, FirstImportDone = local.FirstImportDone, Told = RaceTold.Read(local.Told),
                 Race = withoutRaceFile ? null : race.Manifest, InFlight = inFlight,
             }, payload);
@@ -1698,14 +1698,41 @@ namespace Parsek.Tests
             source.Flights.Add(new FakePublicState.Flight { Id = "v1" });
             WriteShared();
             Poll();
-            Assert.Equal(new[] { "Bo already has your look. Yours changes at the next load." }, messages);
+            Assert.Equal(new[] { "Bo already has your color. Yours changes at the next load." }, messages);
             Assert.Contains("look = 1", Encoding.UTF8.GetString(folder.Files["local.cfg"]));
             Standing own = OwnMirror.Scan(folder, Me).Latest;
             Assert.Equal(1, own.Look.Look);
+            // Another color, the same suit.
+            Assert.Equal(3, own.Look.Wears);
             StartGame();
             Poll();
             Assert.Single(messages);
             Assert.Equal(1, Exported());
+        }
+
+        /// <summary>Change player writes the file while the driver holds what the visit began with.</summary>
+        [Theory]
+        [InlineData("3", "2", "1", "2")]
+        [InlineData("2", "0", "2", "0")]
+        [InlineData("2", null, "2", null)]
+        public void ALookPickedInTheSameVisit_StaysWhenTheColorsClash(string color, string suit, string colorAfter, string suitAfter)
+        {
+            race.Players[1].Look.Look = 3;
+            race.Players[1].Fly(RaceFolderBuilder.Flight("b3", 180, 190)).Share("2026-12-22T19:00:00Z");
+            WriteShared();
+            RaceSyncDriver driver = Begin();
+            ConfigNode local;
+            Assert.True(RaceCfgText.TryParse(folder.Files["local.cfg"], out local, out _));
+            local.SetValue("look", color, true);
+            if (suit != null)
+                local.SetValue("suit", suit, true);
+            folder.With("local.cfg", local);
+            while (driver.Step()) { }
+            driver.Stop();
+            Assert.Single(messages);
+            Assert.True(RaceCfgText.TryParse(folder.Files["local.cfg"], out local, out _));
+            Assert.Equal(colorAfter, local.GetValue("look"));
+            Assert.Equal(suitAfter, local.GetValue("suit"));
         }
 
         [Fact]
@@ -1764,7 +1791,7 @@ namespace Parsek.Tests
             Joined(true);
             Poll();
             Assert.Equal(2, messages.Count);
-            Assert.StartsWith("Bo already has your look.", messages[0]);
+            Assert.StartsWith("Bo already has your color.", messages[0]);
             Assert.StartsWith("Bo joined at the same moment", messages[1]);
             Standing own = OwnMirror.Scan(folder, Me).Latest;
             Assert.Equal(1, own.Look.SiteSlot);

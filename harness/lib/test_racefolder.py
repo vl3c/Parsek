@@ -1002,7 +1002,7 @@ class WriterSourceSyncTests(unittest.TestCase):
         text = self._source("RaceCore", "RaceManifest.cs")
         for method, allowed, more in (("WriteRace", rf.RACE, {"contentTableId", "allowUnscoredPlay",
                                                               "MOD", "id", "version"}),
-                                      ("WritePlayer", rf.PLAYER, set())):
+                                      ("WritePlayer", rf.PLAYER, {"suit"})):
             with self.subTest(method=method):
                 start = text.index("static ConfigNode %s(" % method)
                 body = text[start:text.index("internal static", start + 10)]

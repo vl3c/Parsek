@@ -20,6 +20,8 @@ namespace Parsek
         internal string SharedFolder = "";
         internal string DisplayName = "";
         internal int Look { get; private set; }
+        /// <summary>That of the first color the page offers, until the player clicks another.</summary>
+        internal int Suit = -1;
         internal bool JoinAnyway;
 
         /// <summary>The mods of the game that the rules name; a table can list a thousand.</summary>
@@ -41,6 +43,8 @@ namespace Parsek
             settled = RaceSlots.Settle(read.Folders.Players);
             if (WhoHasLook(Look) != null)
                 Look = Math.Max(0, RaceSlots.FirstFreeLook(settled));
+            if (Suit < 0)
+                Suit = Look;
         }
 
         internal string GameName => view.Race.TitleOf(RaceText.TypedGameName(view.Race.Name));
@@ -54,14 +58,14 @@ namespace Parsek
 
         internal int PlayersFound => view.Folders.Players.Count;
 
-        /// <summary>A look somebody has is never picked, whatever the page's tiles say.</summary>
+        /// <summary>A color somebody has is never picked, whatever the page's tiles say.</summary>
         internal void Pick(int look)
         {
             if (WhoHasLook(look) == null)
                 Look = look;
         }
 
-        /// <summary>The name of the player with this look; null when it is free.</summary>
+        /// <summary>The name of the player with this color; null when it is free.</summary>
         internal string WhoHasLook(int look)
         {
             PlayerManifest player = settled.Find(p => p.Look == look);
@@ -128,6 +132,7 @@ namespace Parsek
                 SharedFolderPath = SharedFolder,
                 DisplayName = DisplayName,
                 Look = Look,
+                Suit = Suit,
                 JoinAnyway = JoinAnyway,
             };
         }

@@ -7,8 +7,13 @@ namespace Parsek
     internal struct StandingLook
     {
         internal string DisplayName;
+        /// <summary>The player's color, a row of <see cref="RaceLookTable"/>. No two players have the same.</summary>
         internal int Look;
+        /// <summary>The suit of his kerbals, a row too; null: that of <see cref="Look"/>.</summary>
+        internal int? Suit;
         internal int SiteSlot;
+
+        internal int Wears => Suit ?? Look;
     }
 
     /// <summary>What a player's game runs with, as the race's own file says it of the creator's.</summary>

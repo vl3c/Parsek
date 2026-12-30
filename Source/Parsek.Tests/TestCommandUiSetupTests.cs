@@ -126,7 +126,7 @@ namespace Parsek.Tests
         public void AControlIsFoundByItsPlace(string label, string found, string expected)
         {
             UiSetupSight sight = Page("ChangePlayer", Part(UiSetupPartKind.Choice, "Standard / Rita has it", live: false),
-                Part(UiSetupPartKind.Text, "Your color and suit:"), Part(UiSetupPartKind.Choice, "Slim"), Part(UiSetupPartKind.Choice, "Vintage"));
+                Part(UiSetupPartKind.Text, "Your suit:"), Part(UiSetupPartKind.Choice, "Slim"), Part(UiSetupPartKind.Choice, "Vintage"));
             UiSetupPart part;
             string reason;
             Assert.Equal(expected == null, TestCommandUiSetup.TryFind(sight, new UiSetupRequest { Act = UiSetupAct.Pick, Label = label }, out part, out reason));

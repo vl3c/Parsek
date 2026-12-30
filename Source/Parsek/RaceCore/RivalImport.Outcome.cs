@@ -172,7 +172,7 @@ namespace Parsek
             if (own == null)
                 Warn("own join record not used, reason=" + reason);
             return own?.AsNow(self.Look.DisplayName, self.Look.Look, self.Look.SiteSlot, Poll.HighestSeq > 0 || !Poll.StandingsListed && self.HadShared,
-                HasSharedAFlight);
+                HasSharedAFlight, self.Look.Wears);
         }
 
         private bool HasSharedAFlight => self.Mirror.Latest != null && self.Mirror.Latest.Recordings.Count > 0;
@@ -210,7 +210,7 @@ namespace Parsek
             {
                 PlayerManifest other = seated.Find(p => p != own && p.Look == own.Look);
                 result.NewLook = clash.Look;
-                result.Messages.Add(NameOf(other) + " already has your look. Yours changes at the next load.");
+                result.Messages.Add(NameOf(other) + " already has your color. Yours changes at the next load.");
             }
             // With more in the shared folder than this save knows of (he started over), it cannot tell whether he
             // has launched, and nothing it says would go out.

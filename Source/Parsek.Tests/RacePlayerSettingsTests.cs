@@ -228,7 +228,8 @@ namespace Parsek.Tests
             Assert.Equal("1", back.GetValue("raceFormat"));
             Assert.Equal("7", back.GetValue("somethingNew"));
             Assert.Equal("Mun/Landing", back.GetNode("TOLD").GetNode("ROW").GetValue("id"));
-            Assert.Equal(6, back.values.Count);
+            Assert.Equal("1", back.GetValue("suit"));
+            Assert.Equal(7, back.values.Count);
             Assert.Equal("3", back.GetNode("MOVED").GetValue("siteSlot"));
             Assert.Equal(3, back.nodes.Count);
         }
@@ -455,11 +456,32 @@ namespace Parsek.Tests
 
         // ---- the name and the look
 
-        private string SetPlayer(string name, int look, RaceSession of = null)
+        private string SetPlayer(string name, int look, RaceSession of = null, int? suit = null)
         {
             string reason;
-            Assert.Equal(RacePlayerSettings.TrySetPlayer(of ?? session, name, look, own, Open, out reason), reason == null);
+            of = of ?? session;
+            Assert.Equal(RacePlayerSettings.TrySetPlayer(of, name, look, suit ?? Math.Max(0, of.Suit), own, Open, out reason), reason == null);
             return reason;
+        }
+
+        [Fact]
+        public void ASuitAlone_AlsoOneAnotherPlayerWears()
+        {
+            shared.WithPlayer(PlayerCfg(PlayerId('a'), "Ana", 0, 0));
+            Assert.Null(SetPlayer("Vera", 1, suit: 0));
+            Assert.Equal(1, session.Look);
+            Assert.Equal(0, session.Suit);
+            Assert.Contains(log, l => l.Contains("look=1 to 1 suit=1 to 0"));
+            Assert.Equal(0, RaceSession.Open(RaceSessionTests.Link(), own).Suit);
+
+            // Another color later: he keeps the suit, and back in the color's own the file names none.
+            Assert.Null(SetPlayer("Vera", 3));
+            Assert.Equal(0, RaceSession.Open(RaceSessionTests.Link(), own).Suit);
+            Assert.Null(SetPlayer("Vera", 3, suit: 3));
+            RaceSession again = RaceSession.Open(RaceSessionTests.Link(), own);
+            Assert.Equal(3, again.Look);
+            Assert.Equal(3, again.Suit);
+            Assert.Equal("look-invalid", SetPlayer("Vera", 3, suit: 4));
         }
 
         [Fact]

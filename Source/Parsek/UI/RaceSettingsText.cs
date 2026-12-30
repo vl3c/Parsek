@@ -13,7 +13,7 @@ namespace Parsek
     {
         // Hover texts, each within the Settings window's two-line strip (71 characters).
         internal const string ChangeFolderHover = "Name another shared folder.";
-        internal const string ChangePlayerHover = "Take another name, or another color and suit.";
+        internal const string ChangePlayerHover = "Take another name, color or suit.";
         internal const string SyncHover = "Share what is new and get what the others shared, right now.";
         internal const string SetFolderFirst = "Set the shared folder first.";
         internal const string PutBackFirst = "A rewatch was cut off. Restart KSP to put this save back first.";

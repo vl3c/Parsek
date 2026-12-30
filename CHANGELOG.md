@@ -13,7 +13,7 @@ Not released yet.
 - **A multiplayer game uses the gameplay mods its creator has installed.** The creator chooses if
   players with others can play without scoring. All need the same planets. (MP-GAMEPLAY-MODS)
 - **In a multiplayer game, Settings has a Multiplayer section** for the shared folder, how
-  syncing stands, your name (up to 8 characters), color and suit. (MP-SETTINGS-SECTION)
+  syncing stands, your name, and your color and suit, picked separately. (MP-SETTINGS-SECTION)
 - **Settings scrolls when it is taller than your screen,** so Defaults and Close stay in reach.
   (MP-SETTINGS-HEIGHT)
 - **In a multiplayer game the reward and other progression settings stay as it was created:** their

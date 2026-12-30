@@ -69,6 +69,7 @@ namespace Parsek.Tests
                 Digest(State(new[] { Rec("a") }, "Trip 2"), Look),
                 Digest(State(new[] { Rec("a") }), new StandingLook { DisplayName = "Ada", Look = 1, SiteSlot = 2 }),
                 Digest(State(new[] { Rec("a") }), new StandingLook { DisplayName = "Vera", Look = 2, SiteSlot = 2 }),
+                Digest(State(new[] { Rec("a") }), new StandingLook { DisplayName = "Vera", Look = 1, Suit = 3, SiteSlot = 2 }),
                 Digest(State(new[] { Rec("a") }), new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 3 }),
                 Digest(State(new[] { Rec("a", ghostName: "11ff00ff00ff00ff") }), Look),
                 Digest(State(new[] { Rec("a", ghostName: "22ff00ff00ff00ff") }), Look),
@@ -147,7 +148,7 @@ namespace Parsek.Tests
             Assert.Equal("MilestoneId UT RecordingId NeverShown InOrbit Coast", fields(typeof(PublicMilestone)));
             Assert.Equal("Id Name Bytes Name64 Proof", fields(typeof(PublicTree)));
             Assert.Equal("TreeId Reason CanPass Recordings FlightIds", fields(typeof(PublicTreeNotReady)));
-            Assert.Equal("DisplayName Look SiteSlot", fields(typeof(StandingLook)));
+            Assert.Equal("DisplayName Look Suit SiteSlot", fields(typeof(StandingLook)));
             Assert.Equal("RecordingId FromUT UntilUT TypeName", fields(typeof(StandingLeftover)));
             // The one place where a kerbal's name is shared (design 4.3): the player put it on the flag.
             Assert.Equal("RecordingId SiteName PlacedBy Plaque FlagUrl BodyName Latitude Longitude Altitude Rotation UT PickupUT", fields(typeof(StandingFlag)));

@@ -23,7 +23,10 @@ namespace Parsek
         BreakingGround,
     }
 
-    /// <summary>One race look: a suit and the one color its player is drawn in (design 7.4).</summary>
+    /// <summary>
+    /// One row of the table: a suit, and a color beside it (design 7.4). A player picks the two apart (owner, 2026-12-29):
+    /// the row of his color says how he is drawn and what no other player has, the row of his suit what his kerbals wear.
+    /// </summary>
     internal sealed class RaceLook
     {
         internal readonly int Index;
@@ -39,14 +42,15 @@ namespace Parsek
         /// <see cref="Needs"/> is not installed; null for a look every install has.</summary>
         internal readonly string ReplacementVariant;
 
-        /// <summary>That variant is dyed in the player's color; stock's blue suit is mostly white from the front.</summary>
+        /// <summary>That variant is dyed in the row's own color, whatever the player's is; stock's blue suit is mostly white from the front.</summary>
         internal readonly bool ReplacementIsDyed;
 
-        /// <summary>The player's color, 0xRRGGBB.</summary>
+        /// <summary>The color, 0xRRGGBB.</summary>
         internal readonly int UiRgb;
+        internal readonly string ColorName;
 
         internal RaceLook(int index, RaceSuitStyle suit, RaceSuitExpansion needs,
-            string maleEvaPart, string femaleEvaPart, string suitVariant, string replacementVariant, bool replacementIsDyed, int uiRgb)
+            string maleEvaPart, string femaleEvaPart, string suitVariant, string replacementVariant, bool replacementIsDyed, int uiRgb, string colorName)
         {
             Index = index;
             Suit = suit;
@@ -57,11 +61,12 @@ namespace Parsek
             ReplacementVariant = replacementVariant;
             ReplacementIsDyed = replacementIsDyed;
             UiRgb = uiRgb;
+            ColorName = colorName;
         }
     }
 
     /// <summary>
-    /// The visual half of the look table (design 7.4): four looks, one per player. The kerbal
+    /// The visual half of the look table (design 7.4): four colors, one per player, and four suits. The kerbal
     /// part names are the ones stock's <c>ProtoCrewMember.GetKerbalEVAPartName()</c> returns
     /// (decompiled, KSP 1.12.5); the in-game cell <c>RaceLookPartsMatchStock</c> compares them.
     /// </summary>
@@ -82,7 +87,7 @@ namespace Parsek
 
         // Stock names its suits <suit>_<gender>_<variant>. Every kerbal part comes in its suit's _2: the
         // base one white, the vintage one light blue, the future one orange. So the vintage look wears
-        // the orange vintage suit and the future look the blue future one, each in its player's color.
+        // the orange vintage suit and the future look the blue future one, each in the color of its row.
         private const string PartVariant = "2";
         private const string OrangeVintage = "0";
         private const string BlueFuture = "1";
@@ -92,13 +97,13 @@ namespace Parsek
         private static readonly RaceLook[] Looks =
         {
             new RaceLook(0, RaceSuitStyle.Base, RaceSuitExpansion.None,
-                "kerbalEVA", "kerbalEVAfemale", PartVariant, null, false, LightPurpleRgb),
+                "kerbalEVA", "kerbalEVAfemale", PartVariant, null, false, LightPurpleRgb, "Purple"),
             new RaceLook(1, RaceSuitStyle.Slim, RaceSuitExpansion.None,
-                "kerbalEVASlimSuit", "kerbalEVASlimSuitFemale", PartVariant, null, false, GreenRgb),
+                "kerbalEVASlimSuit", "kerbalEVASlimSuitFemale", PartVariant, null, false, GreenRgb, "Green"),
             new RaceLook(2, RaceSuitStyle.Vintage, RaceSuitExpansion.MakingHistory,
-                "kerbalEVAVintage", "kerbalEVAfemaleVintage", OrangeVintage, OrangeBase, false, OrangeRgb),
+                "kerbalEVAVintage", "kerbalEVAfemaleVintage", OrangeVintage, OrangeBase, false, OrangeRgb, "Orange"),
             new RaceLook(3, RaceSuitStyle.Future, RaceSuitExpansion.BreakingGround,
-                "kerbalEVAFuture", "kerbalEVAfemaleFuture", BlueFuture, BlueBase, true, BlueRgb),
+                "kerbalEVAFuture", "kerbalEVAfemaleFuture", BlueFuture, BlueBase, true, BlueRgb, "Blue"),
         };
 
         internal const int LookCount = 4;

@@ -116,6 +116,17 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void TheSuitIsTheColorsOwn_UntilTheFileNamesAnother()
+        {
+            ConfigNode file = Node();
+            Assert.Equal(1, Read(Bytes(file)).Look.Wears);
+            file.GetNode("STANDING").GetNode("LOOK").AddValue("suit", "3");
+            StandingLook look = Read(Bytes(file)).Look;
+            Assert.Equal(1, look.Look);
+            Assert.Equal(3, look.Wears);
+        }
+
+        [Fact]
         public void ANewerFormat_ReadsAsOne()
         {
             ConfigNode file = Node();
@@ -142,6 +153,7 @@ namespace Parsek.Tests
         [InlineData("", "frontierUT", "1,5", "bad-value:frontierUT")]
         [InlineData("LOOK", null, null, "missing:LOOK")]
         [InlineData("LOOK", "look", "99", "bad-value:look")]
+        [InlineData("LOOK", "suit", "4", "bad-value:suit")]
         [InlineData("LOOK", "siteSlot", "-1", "bad-value:siteSlot")]
         [InlineData("RECORDINGS/REC", "id", "..", "unsafe-id:id")]
         [InlineData("RECORDINGS/REC", "id", "NUL", "unsafe-id:id")]
