@@ -14,17 +14,20 @@ id = "LSM-1-loading-screen-manager"
 # that quit back for its camera move, which no lane had flown before.
 #
 # PICTURES: Parsek's main window in flight (the mod makes stock's window texture opaque for the
-# session; Parsek's windows draw another skin) and the main menu with both mods' lines.
+# session; Parsek's windows draw another skin) and the main menu with the mod's entry and Parsek's
+# version line. The entry is in no log, so only the picture shows it.
 #
 # PRE-REGISTERED RED READINGS:
-#   - no `LSM: ` line: the mod did not rebuild the picture list, the run says nothing about it;
+#   - no `LSM: ` line: the mod never reached the picture list, the run says nothing about it. The
+#     line comes just before the rebuild, which the release DLL does not log: a throw in it is
+#     forbidden below, and a `displayTime` other than 5 in the mod's own cfg shows it finished;
 #   - no second `Version line added`: the mod's menu entry kept Parsek's line off the menu;
 #   - `lsm1-reloaded-0`: the commit was lost between the held load and its repeat.
 #
 # FAST LANE: QTM-1's steps plus one window and two pictures; no waits; tier operator (own install).
 # =====================================================================================
 tier = "operator"
-description = "Loading Screen Manager (and Seamless) installed: the game starts with the mod's pictures, a live recording is committed on Quit to Main Menu, Parsek's version line stands beside the mod's menu entry on both visits, and the save loads back from the menu with the recording."
+description = "Loading Screen Manager (and Seamless) installed: the game starts with the mod's pictures, a live recording is committed on Quit to Main Menu, Parsek's version line is added on both visits to the menu, and the save loads back from the menu with the recording."
 instanceProfile = "modded-seamless"
 tags = ["LSM-1", "loading-screen-manager", "seamless", "main-menu", "scene-load", "screenshots"]
 
@@ -45,6 +48,11 @@ steps = [
   { cmd = "MissionMark",       args = { label = "lsm1-exit" },                          expect = "OK" },
   { cmd = "ExitToMainMenu",                                                             expect = "OK", budget = 120 },
   { cmd = "MissionMark",       args = { label = "lsm1-at-main-menu" },                  expect = "OK" },
+  # Seamless's card dissolves over the menu for about a second, and no verb waits here: the last counts.
+  { cmd = "CaptureScreenshot", args = { label = "lsm1-card-1" },                        expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "lsm1-card-2" },                        expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "lsm1-card-3" },                        expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "lsm1-card-4" },                        expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "lsm1-main-menu" },                     expect = "OK" },
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
   { cmd = "ListHandles",       args = { kind = "committed" }, label = "c1",             expect = "OK" },
@@ -65,7 +73,7 @@ count = { min = 1, max = 1 }
 
 [expectations.logContracts]
 required = [
-  # The mod is there and has worked on the picture list of the start.
+  # The mod is there and has started on the picture list.
   "\\[KSPLoadingScreenManager\\] Version LoadingScreenManager, Version=1\\.2\\.8\\.3",
   "LSM: No custom tips file provided - not using custom tips",
   # The start's main menu, before the flight.
@@ -78,6 +86,8 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
+  # A stack frame of the mod's startup addon or of its menu addons.
+  "LoadingScreenManager\\.(?:LoadingScreenManager|SpaceLink|Settings|Config)[.:][A-Za-z.]+ \\(",
   "Version line not added",
   "exittomainmenu refused",
   "showing pre-transition dialog",

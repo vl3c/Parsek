@@ -1495,7 +1495,7 @@ All other camera moves stay.
 Loading Screen Manager 1.2.8.3 (linuxgurugamer, after paulprogart, CC BY-NC-SA), read 2026-12-30 from its source; the DLL of its GitHub release decompiles to the same code. No code in Parsek names it.
 
 **What was read.** The mod is not a second Seamless. It has no Harmony patches and hooks no scene load. It runs in two places:
-- **The start.** Its startup addon replaces the lists `LoadingScreen.Instance.loaders` and `Screens` with one entry per picture, stock's own loaders last. Stock uses `LoadingScreen` only while the game starts (`GameDatabase` starts it, `PartLoader` reads its frame time; decompiled, KSP 1.12.5). The addon removes itself at the main menu.
+- **The start.** Its startup addon replaces the lists `LoadingScreen.Instance.loaders` and `Screens` with one entry per picture, between stock's `GameDatabase` and its other loaders. Stock uses `LoadingScreen` only while the game starts (`GameDatabase` starts it, `PartLoader` reads its frame time; decompiled, KSP 1.12.5). The addon removes itself at the main menu.
 - **The main menu.** It turns the menu's web link into its settings entry and locks the menu's buttons while that window is open.
 
 **Why nothing had to be built.** The mask between two scenes is another stock class (`LoadingBufferMask`), which the mod leaves alone. Parsek adds no loader and reads none of the two lists. Its line on the main menu is appended to stock's version readout (`VersionReadout`), not to a button. While the main menu is up, the mod makes the window texture of `HighLogic.Skin` opaque, and it stays so for the session; Parsek's windows are drawn from `GUI.skin`.
