@@ -49,7 +49,7 @@ namespace Parsek.TestCommands
     /// without taking the focus. Windows only.</para>
     ///
     /// <para><b>Grammar.</b> <c>cmd=MenusKey op=press key=&lt;KeyCode&gt;</c> (A-Z,
-    /// Alpha0-Alpha9, F1-F12); <c>op=bind primary=&lt;KeyCode&gt; [secondary=&lt;KeyCode|None&gt;]</c>;
+    /// Alpha0-Alpha9, F1-F12, Comma, Period, Slash); <c>op=bind primary=&lt;KeyCode&gt; [secondary=&lt;KeyCode|None&gt;]</c>;
     /// <c>op=status</c>. <c>press</c> and <c>status</c> run in FLIGHT (map view included) and
     /// at the Space Center, the scenes whose host reads the key; <c>bind</c> in any scene with
     /// a loaded game.</para>
@@ -152,7 +152,8 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// Pure: the Windows virtual-key code of a key <c>op=press</c> can post: A-Z
-        /// (VK 0x41-0x5A), Alpha0-Alpha9 (0x30-0x39) and F1-F12 (0x70-0x7B). False otherwise.
+        /// (VK 0x41-0x5A), Alpha0-Alpha9 (0x30-0x39), F1-F12 (0x70-0x7B) and stock's warp keys Comma,
+        /// Period and Slash (VK_OEM_COMMA, VK_OEM_PERIOD, VK_OEM_2). False otherwise.
         /// </summary>
         internal static bool TryMapVirtualKey(KeyCode code, out ushort vk)
         {
@@ -171,6 +172,12 @@ namespace Parsek.TestCommands
             {
                 vk = (ushort)(0x70 + (c - (int)KeyCode.F1));
                 return true;
+            }
+            switch (code)
+            {
+                case KeyCode.Comma: vk = 0xBC; return true;
+                case KeyCode.Period: vk = 0xBE; return true;
+                case KeyCode.Slash: vk = 0xBF; return true;
             }
             vk = 0;
             return false;

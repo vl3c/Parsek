@@ -54,6 +54,8 @@ namespace Parsek
             {
                 defaultRect.height = WideWindowLayout.CapFirstOpenHeight(defaultRect.height,
                     defaultRect.y, ParsekUiScale.ScaledScreenHeight, minHeight);
+                defaultRect.x = WideWindowLayout.CapFirstOpenX(defaultRect.x, defaultRect.width,
+                    ParsekUiScale.ScaledScreenWidth);
                 WindowRect = defaultRect;
             }
 

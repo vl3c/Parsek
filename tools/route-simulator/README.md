@@ -86,7 +86,7 @@ for routes and loops (`rare`, `sinceRare`).
 | `src/kinds.js` | What a ship does at every moment of a flight, by one rule for both rows, and how long it does each |
 | `src/trips.json` | "Today's game" of the trips of "All trips", in the form of `game.json`: 5 launches and the way the first one flies, one line per trip, and a line per place with where it is. Written by `SimulatorTripsTests` |
 | `src/trips-view.js` | The tab "All trips": its places and trips, the small graphs, the order, and what a click opens |
-| `src/push.js` | The sums of "Pushed station": the last coast of the ship, aimed at where the station is now as the game's `StationApproachCoast` does it, and the limits of the rule, with those of today's game beside them |
+| `src/push.js` | The sums of "Pushed station": the last coast of the ship, aimed at where the station is now as the game's `StationApproachCoast` does it, and the limits of the rule, which today's game follows as well |
 | `src/push-pictures.js` | The two pictures of "Pushed station": where each of them draws the station, the ship and the recorded place at a second. Both stand still and turn counterclockwise |
 | `src/push-view.js` | The tab "Pushed station". Its address: `#pushed&at=Kerbin,100&raise=20&coast=300` (`push` in m/s, `raise` or `sink` in km; `coast` in seconds, `half` for half a lap, 0 for none), with `&loop` and `&today` |
 | `src/today.js` | "Today's game" of any other route, an estimate: its launches, the words about them, and the routes it is not worked out for |

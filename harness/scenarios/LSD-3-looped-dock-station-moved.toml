@@ -20,7 +20,8 @@ tier = "operator"
 #      live approach plan.
 #   2. StartLoopPlayback goes to the next launch (LSD-1's, 9203.52), then a 1x wait to 20 s after
 #      it: the looped mission is in flight when the station moves.
-#   3. `SetVesselOrbit op=shift dSma=20000`: the same orbit 20 km higher. The next build reads
+#   3. `SetVesselOrbit op=shift dSma=60000`: the same orbit 60 km higher (farther than its last coast
+#      reaches; 20 km until 2026-12-30). The next build reads
 #      `class=Moved`, puts the recorded orbit in its place and keeps the unit: the same launch, the
 #      plan `mode=Recorded`, no message.
 #   4. LSD-1's two warps to past the recorded dock (+8461.49): no lead, no hand-over and no dock with
@@ -28,8 +29,8 @@ tier = "operator"
 #   5. `SetVesselOrbit op=restore`: the station reads in place, the plan is live again.
 #
 # THE NUMBERS, derived (none measured): op=shift keeps the eccentricity, the angles and the
-# mean anomaly, so the radius scales by 1 + 20000/709690.8 = 1.02818 and the station moves
-# 0.02818 r, r in 702.0 to 717.4 km: 19.78 to 20.22 km. The miss at the recorded meeting
+# mean anomaly, so the radius scales by 1 + 60000/709690.8 = 1.08454 and the station moves
+# 0.08454 r, r in 702.0 to 717.4 km: 59.35 to 60.65 km. The miss at the recorded meeting
 # point is the same scale at that anomaly. The xUnit twin of steps 1, 3 and 5 over this fixture
 # is `StationLoopCancelTests.BdockRelativeRecorded_MovedStation_TheLoopGoesOn`.
 #
@@ -48,7 +49,7 @@ tier = "operator"
 #   8 tier: operator by the calibration discipline until its first green flight on these gates.
 #   9 run tools/flight_efficiency.py on that flight.
 # =====================================================================================
-description = "LSD-3 (todo LOOPED-DOCK-LIVE-STATION, owner ruling 2026-12-24): on bdock-relative-recorded the chaser's mission loops; 20 s into a launch the seam moves its station 20 km up on rails; the loop goes on at the same launch, timed by the recorded orbit and drawn with recorded ghosts through the dock, with no message; the seam puts the station back and the live approach plan returns."
+description = "LSD-3 (todo LOOPED-DOCK-LIVE-STATION, owner ruling 2026-12-24): on bdock-relative-recorded the chaser's mission loops; 20 s into a launch the seam moves its station 60 km up on rails; the loop goes on at the same launch, timed by the recorded orbit and drawn with recorded ghosts through the dock, with no message; the seam puts the station back and the live approach plan returns."
 instanceProfile = "stock-minimal"
 tags = ["LSD3", "missions", "loop", "docking", "station", "station-hold", "flown"]
 
@@ -71,9 +72,9 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "55111233ca554938af70def7a82db7a5" }, label = "slp", expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+20}", maxRate = "1" }, expect = "OK", budget = 120 },
 
-  # 3: the station 20 km higher; 5 s for the next build.
+  # 3: the station 60 km higher; 5 s for the next build.
   { cmd = "MissionMark", args = { label = "lsd3-move" }, expect = "OK" },
-  { cmd = "SetVesselOrbit", args = { pid = "3221171894", op = "shift", dSma = "20000" }, label = "mv", expect = "OK" },
+  { cmd = "SetVesselOrbit", args = { pid = "3221171894", op = "shift", dSma = "60000" }, label = "mv", expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+25}", maxRate = "1" }, expect = "OK", budget = 120 },
 
   # 4: the run flies on through the recorded approach (+8109.49 on), dock (+8461.49) and undock.
@@ -107,9 +108,9 @@ required = [
   "(?s)MISSIONMARK label=lsd3-loop (?:(?!MISSIONMARK label=lsd3-move ).)*?Station of a loop: mission='[^'\\r\\n]*' station=3620499050 name='[^'\\r\\n]*' inPlace=true class=Match [^\\r\\n]*-> the loop flies to the real one",
   "(?s)MISSIONMARK label=lsd3-loop (?:(?!MISSIONMARK label=lsd3-move ).)*?MissionLoopUnit: mission='[^'\\r\\n]*' tree=55111233ca554938af70def7a82db7a5 station approach plan: mode=LiveApproach ",
   "(?s)MISSIONMARK label=lsd3-loop (?:(?!MISSIONMARK label=lsd3-move ).)*?startloopplayback complete: mission='[^'\\r\\n]*' tree=55111233ca554938af70def7a82db7a5 relaunchUt=9203\\.5[0-9]* ",
-  # 3. The station moved 20 km up: read as recorded, the unit kept, its plan recorded.
-  "(?s)MISSIONMARK label=lsd3-move (?:(?!MISSIONMARK label=lsd3-goes-on ).)*?setvesselorbit applied: op=shift pid=3221171894 vessel='[^'\\r\\n]*' body=Kerbin ut=[0-9]+\\.[0-9] loaded=(?:true|false) packedBefore=(?:true|false) dSma=20000\\.0 dInc=0\\.000 smaBefore=709[0-9]{3}\\.[0-9] smaAfter=729[0-9]{3}\\.[0-9] [^\\r\\n]* posDelta=(?:19[6-9]|20[0-3])[0-9]{2}\\.[0-9] memory=new",
-  "(?s)MISSIONMARK label=lsd3-move (?:(?!MISSIONMARK label=lsd3-goes-on ).)*?Station of a loop: mission='[^'\\r\\n]*' station=3620499050 name='[^'\\r\\n]*' inPlace=false class=Moved miss=(?:19[6-9]|20[0-3])[0-9]{2}m [^\\r\\n]*-> the loop flies to the recorded one \\(from=recording sma=[0-9]{6}\\.[0-9] epoch=[0-9.]+\\)",
+  # 3. The station moved 60 km up: read as recorded, the unit kept, its plan recorded.
+  "(?s)MISSIONMARK label=lsd3-move (?:(?!MISSIONMARK label=lsd3-goes-on ).)*?setvesselorbit applied: op=shift pid=3221171894 vessel='[^'\\r\\n]*' body=Kerbin ut=[0-9]+\\.[0-9] loaded=(?:true|false) packedBefore=(?:true|false) dSma=60000\\.0 dInc=0\\.000 smaBefore=709[0-9]{3}\\.[0-9] smaAfter=769[0-9]{3}\\.[0-9] [^\\r\\n]* posDelta=(?:59[0-9]|60[0-9])[0-9]{2}\\.[0-9] memory=new",
+  "(?s)MISSIONMARK label=lsd3-move (?:(?!MISSIONMARK label=lsd3-goes-on ).)*?Station of a loop: mission='[^'\\r\\n]*' station=3620499050 name='[^'\\r\\n]*' inPlace=false class=Moved miss=(?:59[0-9]|60[0-9])[0-9]{2}m [^\\r\\n]*-> the loop flies to the recorded one \\(from=recording sma=[0-9]{6}\\.[0-9] epoch=[0-9.]+\\)",
   "(?s)MISSIONMARK label=lsd3-move (?:(?!MISSIONMARK label=lsd3-goes-on ).)*?MissionLoopUnit: mission='[^'\\r\\n]*' tree=55111233ca554938af70def7a82db7a5 station approach plan: mode=Recorded ",
   # 5. Back on its orbit: the real one again.
   "(?s)MISSIONMARK label=lsd3-restore (?:(?!MISSIONMARK label=lsd3-back ).)*?setvesselorbit applied: op=restore pid=3221171894 vessel='[^'\\r\\n]*' body=Kerbin [^\\r\\n]*smaAfter=709[0-9]{3}\\.[0-9] [^\\r\\n]*memory=restored",

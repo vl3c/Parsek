@@ -19,8 +19,11 @@ namespace Parsek
         /// <summary>False while the launch in the air at <paramref name="ut"/> is flown where it was recorded, on a schedule that
         /// turns only the launches that gain by it.</summary>
         internal bool TurnsItsPathAt(double ut)
-            => LadderAfterDock == null
-                || (TryResolveActiveLaunch(ut, out _, out long cycle) && TryGetLadderLaunch(cycle, out LadderLaunch at) && at.TurnedWaits != null);
+            => LadderAfterDock == null || (TryResolveActiveLaunch(ut, out _, out long cycle) && TurnsItsPath(cycle));
+
+        // The same for launch number `cycle`.
+        private bool TurnsItsPath(long cycle)
+            => LadderAfterDock == null || (TryGetLadderLaunch(cycle, out LadderLaunch at) && at.TurnedWaits != null);
 
         /// <summary>True when the launch in the air at <paramref name="ut"/> comes to its dock at <paramref name="dockUT"/> on a path
         /// turned after its first dock: a station it comes back to is met where it stands, not where the recording had it.</summary>
@@ -139,7 +142,7 @@ namespace Parsek
             path = null;
             changes = null;
             leavesAfterSeconds = double.NaN;
-            if ((LadderMeeting == null && LadderAfterDock == null) || !TryGetLadderLaunch(cycle, out LadderLaunch at))
+            if ((LadderMeeting == null && LadderAfterDock == null && !LandsFromSpace) || !TryGetLadderLaunch(cycle, out LadderLaunch at))
                 return false;
             path = at.Meeting?.Path ?? at.Path;
             changes = at.Meeting?.Changes ?? at.PathChanges;

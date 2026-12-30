@@ -71,6 +71,14 @@ namespace Parsek
         /// error at the station (positive: the ship is late). <paramref name="onTheWay"/>: what has aimed the launch before it
         /// comes there, null for nothing. Null when it flies the recorded coasts. The same object for the same launch.</summary>
         IStationCoastLaunch ForLaunch(double offsetSeconds, double turnedSeconds, double leftoverSeconds, IAimedLaunch onTheWay);
+
+        /// <summary>The same at a dock after the first, which the launch gets to <paramref name="offsetSeconds"/> later than recorded:
+        /// its time error there is read off the station's orbit. It is aimed only after <paramref name="changedUntilUT"/>, up to where
+        /// it waits or flies other laps than recorded: a lap flown again has to end where it began.</summary>
+        IStationCoastLaunch ForLaunchAtLaterDock(double offsetSeconds, double turnedSeconds, double changedUntilUT, IAimedLaunch onTheWay);
+
+        /// <summary>The body the station goes round.</summary>
+        string BodyName { get; }
     }
 
     /// <summary>One launch of <see cref="IStationCoast"/>.</summary>

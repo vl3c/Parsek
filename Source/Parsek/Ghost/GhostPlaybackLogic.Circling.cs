@@ -348,6 +348,28 @@ namespace Parsek
                     turn.Apply(Vector3d.zero, to), turn.Apply(Vector3d.zero, velocity), out carry);
         }
 
+        /// <summary>
+        /// Brings the stamps of <paramref name="state"/> to <paramref name="liveUT"/> when the ship has flown on from
+        /// its wait since the frame that stamped them: a read between two frames would else take the turn of the
+        /// wait, a planet's turn of the whole wait off (310 km after 1,536 s in a low orbit of Kerbin).
+        /// <paramref name="playbackUT"/> is the member's clock at that time. The next frame stamps it again. True when
+        /// it did. Pure.
+        /// </summary>
+        internal static bool LeaveWaitBetweenFrames(
+            GhostPlaybackState state, int index, IPlaybackTrajectory traj, double liveUT, double playbackUT, LoopUnitSet units)
+        {
+            if (state == null || (state.circling == null && state.coastLeadSeconds == 0.0)
+                || units == null || !units.TryGetUnitForMember(index, out LoopUnit unit) || unit.TakesLaunchCut
+                || TryGetCirclingOrbit(index, traj, liveUT, playbackUT, units, out _, CoastLeadClock.Flight)
+                || ComputeUnitMemberCoastLeadSeconds(index, liveUT, playbackUT, units, traj, CoastLeadClock.Flight) != 0.0)
+                return false;
+            state.circling = null;
+            state.coastLeadSeconds = 0.0;
+            state.loopTurnBackLiveUT = liveUT;
+            state.bodyFixedShiftSeconds = ComputeUnitMemberBodyFixedShiftSeconds(index, liveUT, playbackUT, units);
+            return true;
+        }
+
         /// <summary>Test seam: a member's recorded vessel pid in place of the committed list's.</summary>
         internal static Func<int, uint> CirclingMemberPidForTesting;
 

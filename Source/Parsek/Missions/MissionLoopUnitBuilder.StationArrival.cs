@@ -492,7 +492,7 @@ namespace Parsek
             OrbitWaitArrivalAim docked = OrbitWaitArrivalAim.TryReadDocked(
                 aim, pieces, stay.DockUT, undockUT, station, lapSeconds, planet,
                 WaitAtTheEdge(lap, lapSeconds, holdSeconds, firstShiftSeconds),
-                out reason, MoonStationLock.ClockOf(request.StationAtTheMoon));
+                out reason, MoonStationLock.ClockOf(request.StationAtTheMoon), lap?.PushedShare ?? 0.0);
             if (docked == null)
                 return null;
             if (RoomToWaitDocked(request, unit) >= lapSeconds + docked.LongestWaitSeconds)

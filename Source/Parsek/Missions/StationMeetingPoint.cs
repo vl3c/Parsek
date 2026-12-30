@@ -108,6 +108,9 @@ namespace Parsek
         /// <summary>That reading is the station's own, not the last of the pair it was docked in: the push
         /// of the undock is in it.</summary>
         public bool LeftAlone;
+        /// <summary>How far the ship of this meeting can follow the station when it is farther off than a push may bring
+        /// it; null when its recording is not known.</summary>
+        public IStationReach Reach;
     }
 
     internal static class StationMeetingPointMath

@@ -19,6 +19,9 @@ namespace Parsek
     // keep their shape. When the last coast is too short to turn that much, an earlier one starts it and those
     // after it are aimed between their moved ends.
     //
+    // A ship with no coast before the approach, or with none that reaches the station within the limit, keeps its
+    // path and slides over to the station in the last five minutes before the dock (owner, 2026-12-29).
+    //
     // Frame: the stored element frame of StationMeetingPoint, about the UNTURNED planet: whoever draws a
     // turned launch turns these orbits with the rest of the recorded path. Pure.
 
@@ -36,6 +39,23 @@ namespace Parsek
         internal const double ShortestCoastSeconds = 30.0;
         internal const int StartsPerCoast = 4;
         internal const int PathSamples = 48;
+
+        /// <summary>A ship that slides over to its station starts this long before the dock, and earlier when it would slide
+        /// faster than <see cref="SlideMetersPerSecond"/> (owner, 2026-12-29).</summary>
+        internal const double SlideSeconds = 300.0;
+        internal const double SlideMetersPerSecond = 30.0;
+        // The steepest a slide gets, over its mean.
+        private const double SlideSteepness = 1.5;
+        // An orbit the ship slides off is drawn as so many arcs: its speed changes at every joint, most on a slide of seconds.
+        private const int SlideArcCount = 40;
+        private const double SlideArcMetersPerSecond = 5000.0;
+        // The longest of them, as a share of a lap: near a whole one no arc joins its ends.
+        private const double SlideArcLap = 0.125;
+        // So near it a ship that slides keeps the side of the station it was recorded on, as a share of how far that is from the
+        // middle of its body. It costs the ship at most a hundredth of its height above that middle.
+        private const double BesideShare = 0.01;
+        // A ship that circles on while the clock waits is drawn on the orbit it is on at that very instant.
+        private const double JustAfterSeconds = 0.05;
         private const int LaunchesKept = 16;
 
         private readonly LoopStationApproachPlan plan;
@@ -49,13 +69,19 @@ namespace Parsek
         // The station's recorded place less stationThen's, where the recording gave it no speed of its own.
         private readonly Vector3d thenOffset;
         private readonly List<ShipCoast> coasts;
+        // The recorded orbits of the ship, and the first instant at which its path is its own alone.
+        private readonly List<OrbitSegment> orbits;
+        private readonly double ownPathUT;
         private readonly Dictionary<long, AimedApproach> launches = new Dictionary<long, AimedApproach>();
 
         private StationApproachCoast(
             LoopStationApproachPlan plan, in BodyRotation body, double lowestRadius, in StationMeetingPoint meeting,
             in TwoBodyOrbit station, in TwoBodyOrbit stationThen, Vector3d thenOffset, List<ShipCoast> coasts,
-            double mostMetersPerSecond)
+            List<OrbitSegment> orbits, double ownPathUT, double mostMetersPerSecond)
         {
+            this.orbits = new List<OrbitSegment>(orbits);
+            this.orbits.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
+            this.ownPathUT = ownPathUT;
             this.mostMetersPerSecond = mostMetersPerSecond;
             this.plan = plan;
             this.body = body;
@@ -104,14 +130,154 @@ namespace Parsek
                 thenOffset = meeting.Inertial - p;
             }
 
-            double from = Math.Max(fromUT, LastPartingUT(carrier, plan.MeetingUT, tree));
-            List<ShipCoast> coasts = ShipCoast.ReadCoasts(carrier.OrbitSegments, meeting.BodyName, body.GravParameter, from, plan.MeetingUT);
-            if (coasts.Count == 0)
-                return Refuse("no coast before the approach", out reason);
+            List<ShipCoast> coasts = CoastsBefore(carrier, meeting.BodyName, body.GravParameter, fromUT, plan.MeetingUT, tree);
+            double ownPathUT = Math.Max(fromUT, LastPartingUT(carrier, plan.MeetingUT, tree));
+            if (coasts.Count == 0 && !(plan.MeetingUT - ownPathUT >= ShortestCoastSeconds))
+                return Refuse("neither a coast nor a path of its own before the approach", out reason);
             return new StationApproachCoast(
                 plan, body, live.BodyRadius + (live.BodyHasAtmosphere ? live.BodyAtmosphereDepth : 0.0),
-                meeting, station, then, thenOffset, coasts, limits.Aiming);
+                meeting, station, then, thenOffset, coasts, carrier.OrbitSegments, ownPathUT, limits.Aiming);
         }
+
+        /// <summary>The coasts of <paramref name="carrier"/> from <paramref name="fromUT"/> on up to its meeting with the station
+        /// that may be aimed anew. Pure.</summary>
+        internal static List<ShipCoast> CoastsBefore(
+            Recording carrier, string bodyName, double mu, double fromUT, double meetingUT, RecordingTree tree)
+            => ShipCoast.ReadCoasts(
+                carrier.OrbitSegments, bodyName, mu, Math.Max(fromUT, LastPartingUT(carrier, meetingUT, tree)), meetingUT);
+
+        /// <summary>
+        /// The coasts that bring the ship to a station that is <paramref name="shift"/> (of the recorded time) off its recorded place:
+        /// the last one of <paramref name="all"/> from one of four places on, or an earlier one and those after it. The cheapest within
+        /// <paramref name="mostMetersPerSecond"/> that stays up (<see cref="StaysUp"/>), null when none does. The recorded path is
+        /// turned by <paramref name="tilted"/> first, and kept up to <paramref name="notBeforeUT"/>. Pure.
+        /// </summary>
+        internal static List<OrbitSegment> Aim(
+            List<ShipCoast> all, Func<double, Vector3d> shift, Func<Vector3d, Vector3d> tilted, double mu, double mostMetersPerSecond,
+            double lowestRadius, string bodyName, out double fromUT, out double cost, double notBeforeUT = double.NegativeInfinity)
+        {
+            List<OrbitSegment> best = null;
+            fromUT = cost = double.NaN;
+            for (int first = all.Count - 1; first >= 0 && first >= all.Count - MostCoasts; first--)
+            {
+                for (int k = 0; k < StartsPerCoast; k++)
+                {
+                    double begins = Math.Max(all[first].StartUT, notBeforeUT);
+                    double start = begins + (all[first].EndUT - begins) * k / StartsPerCoast;
+                    if (all[first].EndUT - start < ShortestCoastSeconds)
+                        break;
+                    if (TryAimFrom(all, first, start, shift, tilted, mu, mostMetersPerSecond, lowestRadius, bodyName,
+                            out List<OrbitSegment> aimed, out double costs) && !(costs >= cost))
+                    {
+                        best = aimed;
+                        fromUT = start;
+                        cost = costs;
+                    }
+                }
+                if (cost <= CheapMetersPerSecond || all[first].StartUT <= notBeforeUT)
+                    break;
+            }
+            return best;
+        }
+
+        private static bool TryAimFrom(
+            List<ShipCoast> all, int first, double startUT, Func<double, Vector3d> shift, Func<Vector3d, Vector3d> tilted, double mu,
+            double mostMetersPerSecond, double lowestRadius, string bodyName, out List<OrbitSegment> aimed, out double costs)
+        {
+            aimed = new List<OrbitSegment>();
+            costs = 0.0;
+            for (int i = first; i < all.Count; i++)
+            {
+                ShipCoast coast = all[i];
+                double start = i == first ? startUT : coast.StartUT;
+                coast.First.GetStateAtUT(start, out Vector3d p0, out Vector3d v0);
+                coast.Last.GetStateAtUT(coast.EndUT, out Vector3d p1, out Vector3d v1);
+                p0 = tilted(p0);
+                v0 = tilted(v0);
+                p1 = tilted(p1) + shift(coast.EndUT);
+                v1 = tilted(v1) + ShiftRate(shift, coast.EndUT);
+                if (i > first)
+                {
+                    p0 += shift(start);
+                    v0 += ShiftRate(shift, start);
+                }
+                if (!ShipCoast.TryAim(p0, v0, start, p1, coast.EndUT, mu, mostMetersPerSecond, out TwoBodyOrbit orbit))
+                    return false;
+                orbit.GetStateAtUT(start, out _, out Vector3d from);
+                orbit.GetStateAtUT(coast.EndUT, out _, out Vector3d to);
+                costs += (from - v0).magnitude + (to - v1).magnitude;
+                if (!(costs <= mostMetersPerSecond) || !StaysUp(coast.First, orbit, start, coast.EndUT, lowestRadius))
+                    return false;
+                aimed.Add(BallisticExtrapolator.CreateSegmentStoredFrame(orbit, bodyName, start, coast.EndUT));
+            }
+            return aimed.Count > 0;
+        }
+
+        /// <summary>How long a ship slides that has <paramref name="gapMeters"/> to go. Pure.</summary>
+        internal static double SlideSecondsFor(double gapMeters)
+            => Math.Max(SlideSeconds, SlideSteepness * gapMeters / SlideMetersPerSecond);
+
+        /// <summary>The fastest it slides. Pure.</summary>
+        internal static double SlideSpeed(double gapMeters, double seconds) => SlideSteepness * gapMeters / seconds;
+
+        /// <summary>0 to 1 for <paramref name="x"/> from 0 to 1, starting and ending at rest. Pure.</summary>
+        internal static double Eased(double x)
+        {
+            x = Math.Max(0.0, Math.Min(1.0, x));
+            return x * x * (3.0 - 2.0 * x);
+        }
+
+        /// <summary>Where a ship recorded at <paramref name="place"/>, beside a station at <paramref name="then"/>, is when it has
+        /// slid <paramref name="share"/> of the way to the station's place <paramref name="now"/>, from 0 (its own place) to 1 (moved
+        /// as far as the station). It goes round the body and keeps its height: straight across, a long slide would lead through
+        /// the ground. Pure.</summary>
+        internal static Vector3d SlidOver(Vector3d place, Vector3d then, Vector3d now, double share)
+        {
+            Vector3d axis = Vector3d.Cross(then, now);
+            double degrees = Math.Atan2(axis.magnitude, Vector3d.Dot(then, now)) * (180.0 / Math.PI);
+            axis = axis.magnitude > 0.0 ? axis.normalized : new Vector3d(0.0, 0.0, 1.0);
+            TrajectoryMath.AxisTurn whole = TrajectoryMath.AxisTurn.About(axis, degrees);
+            // Turned with the station, a ship beside it would stand on another side of it: made good there, and only there.
+            Vector3d beside = then - place;
+            double near = beside.sqrMagnitude / (BesideShare * BesideShare * then.sqrMagnitude);
+            return TrajectoryMath.AxisTurn.About(axis, share * degrees).Rotate(place) + (now - whole.Rotate(then)) * share + (whole.Rotate(beside) - beside) * (share / (1.0 + near * near));
+        }
+
+        /// <summary>What <paramref name="orbits"/>, sorted by time, are between the two times on a path that
+        /// <paramref name="moved"/> makes of each place and its time: arcs between places of that path. Empty where
+        /// it has no orbits, null when one cannot be drawn. Pure.</summary>
+        internal static List<OrbitSegment> SlideArcs(
+            List<OrbitSegment> orbits, double fromUT, double toUT, string bodyName, double mu,
+            Func<Vector3d, double, Vector3d> moved)
+        {
+            double longest = (toUT - fromUT) / SlideArcCount;
+            var arcs = new List<OrbitSegment>();
+            for (int i = 0; i < orbits.Count; i++)
+            {
+                OrbitSegment s = orbits[i];
+                double from = Math.Max(s.startUT, fromUT), to = Math.Min(s.endUT, toUT);
+                if (arcs.Count > 0)
+                    from = Math.Max(from, arcs[arcs.Count - 1].endUT);
+                if (!(to > from) || !string.Equals(s.bodyName, bodyName, StringComparison.Ordinal))
+                    continue;
+                if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(s, mu, out TwoBodyOrbit orbit))
+                    return null;
+                Vector3d At(double ut) => moved(orbit.GetPositionAtUT(ut), ut);
+                double most = orbit.Period > 0.0 ? Math.Min(longest, orbit.Period * SlideArcLap) : longest;
+                int parts = Math.Max(1, (int)Math.Ceiling((to - from) / most));
+                for (int k = 0; k < parts; k++)
+                {
+                    double a = from + (to - from) * k / parts, b = k + 1 < parts ? from + (to - from) * (k + 1) / parts : to;
+                    if (!ShipCoast.TryAim(
+                            At(a), At(a + 0.5) - At(a - 0.5), a, At(b), b, mu, SlideArcMetersPerSecond, out TwoBodyOrbit arc))
+                        return null;
+                    arcs.Add(BallisticExtrapolator.CreateSegmentStoredFrame(arc, bodyName, a, b));
+                }
+            }
+            return arcs;
+        }
+
+        private static Vector3d ShiftRate(Func<double, Vector3d> shift, double ut) => shift(ut + 0.5) - shift(ut - 0.5);
 
         private static StationApproachCoast Refuse(string why, out string reason)
         {
@@ -160,18 +326,41 @@ namespace Parsek
             double offsetSeconds, double turnedSeconds, double leftoverSeconds, IAimedLaunch onTheWay)
             => ForLaunch(offsetSeconds, turnedSeconds, leftoverSeconds, onTheWay);
 
+        public string BodyName => body.BodyName;
+
+        public IStationCoastLaunch ForLaunchAtLaterDock(
+            double offsetSeconds, double turnedSeconds, double changedUntilUT, IAimedLaunch onTheWay)
+        {
+            double turn = TurnOf(turnedSeconds), ut = meeting.UT + offsetSeconds, notBeforeUT = changedUntilUT + JustAfterSeconds;
+            // Asked for on every read of every frame, so a launch that is known is not looked up on the station's orbit again.
+            if (launches.TryGetValue(BitConverter.DoubleToInt64Bits(offsetSeconds), out AimedApproach known) && known.IsFor(turn, notBeforeUT))
+                return known.Aimed == null ? null : known;
+            PassesLookedUp++;
+            Vector3d met = AimedApproach.Turned(onTheWay?.TiltAt(body.BodyName)?.Rotate(meeting.Inertial) ?? meeting.Inertial, turn);
+            return StationOrbitMatch.TryNearestPoint(station, met, out double at, out _, out _)
+                ? ForLaunch(offsetSeconds, turnedSeconds, ut - StationOrbitMatch.PassUTNearest(station, at, ut), onTheWay,
+                    notBeforeUT) : null;
+        }
+
+        /// <summary>How often a launch was looked up on the station's orbit (tests).</summary>
+        internal int PassesLookedUp { get; private set; }
+
+        private double TurnOf(double turnedSeconds)
+            => body.Rotates ? 2.0 * Math.PI * (turnedSeconds / body.RotationPeriod % 1.0) : 0.0;
+
         internal AimedApproach ForLaunch(
-            double offsetSeconds, double turnedSeconds, double leftoverSeconds, IAimedLaunch onTheWay = null)
+            double offsetSeconds, double turnedSeconds, double leftoverSeconds, IAimedLaunch onTheWay = null,
+            double notBeforeUT = double.NegativeInfinity)
         {
             if (double.IsNaN(offsetSeconds) || double.IsNaN(turnedSeconds) || double.IsNaN(leftoverSeconds))
                 return null;
             long key = BitConverter.DoubleToInt64Bits(offsetSeconds);
-            if (!launches.TryGetValue(key, out AimedApproach launch) || launch.Leftover != leftoverSeconds)
+            if (!launches.TryGetValue(key, out AimedApproach launch) || launch.Leftover != leftoverSeconds || launch.NotBeforeUT != notBeforeUT)
             {
                 if (launches.Count >= LaunchesKept)
                     launches.Clear();
-                launch = new AimedApproach(this, offsetSeconds, body.Rotates ? 2.0 * Math.PI * (turnedSeconds / body.RotationPeriod % 1.0) : 0.0, leftoverSeconds,
-                    onTheWay?.TiltAt(body.BodyName));
+                launch = new AimedApproach(this, offsetSeconds, TurnOf(turnedSeconds), leftoverSeconds,
+                    onTheWay?.TiltAt(body.BodyName)) { NotBeforeUT = notBeforeUT };
                 launch.Solve();
                 launches[key] = launch;
                 launch.Log();
@@ -187,9 +376,13 @@ namespace Parsek
             private readonly TrajectoryMath.AxisTurn? tilt;
             private double passUT;
             internal readonly double Leftover;
+            /// <summary>The ship keeps its own path up to here.</summary>
+            internal double NotBeforeUT;
             internal List<OrbitSegment> Aimed;
             public bool OnTime { get; private set; }
             private double fromUT;
+            // Until when the ship slides over to the station from fromUT on; not a number when a coast brings it there.
+            private double slidesUntilUT = double.NaN;
             private double cost = double.NaN;
             private double gap = double.NaN;
             private List<OrbitSegment> recordedSegments, segments;
@@ -204,7 +397,9 @@ namespace Parsek
                 Leftover = leftover;
             }
 
-            private static Vector3d Turned(Vector3d v, double angle)
+            internal bool IsFor(double turnNow, double notBeforeUT) => turn == turnNow && NotBeforeUT == notBeforeUT;
+
+            internal static Vector3d Turned(Vector3d v, double angle)
             {
                 double c = Math.Cos(angle), s = Math.Sin(angle);
                 return new Vector3d(c * v.x - s * v.y, s * v.x + c * v.y, v.z);
@@ -214,11 +409,11 @@ namespace Parsek
 
             // How far the station stands from its recorded place when the ship is drawn at recorded time ut,
             // about the unturned planet.
-            private Vector3d Shift(double ut)
-                => Turned(owner.station.GetPositionAtUT(passUT + (ut - owner.meeting.UT)), -turn)
-                    - Tilted(owner.stationThen.GetPositionAtUT(ut) + owner.thenOffset);
+            private Vector3d Shift(double ut) => StationNow(ut) - StationThen(ut);
 
-            private Vector3d ShiftRate(double ut) => (Shift(ut + 0.5) - Shift(ut - 0.5));
+            private Vector3d StationNow(double ut) => Turned(owner.station.GetPositionAtUT(passUT + (ut - owner.meeting.UT)), -turn);
+
+            private Vector3d StationThen(double ut) => Tilted(owner.stationThen.GetPositionAtUT(ut) + owner.thenOffset);
 
             internal void Solve()
             {
@@ -234,12 +429,44 @@ namespace Parsek
                     return;
                 }
                 // Too much for the coasts: the clock takes up what it can, and the station has flown on by the rest.
+                // At a dock back at the station the launch is timed by, the clock takes up nothing.
                 LoopStationApproachPlan plan = owner.plan;
                 double lead = plan.MeetingUT - plan.RampStartUT;
-                double taken = lead > 0.0 ? LoopStationAnchor.ClampLeftoverToRate(Leftover, lead, out _) : 0.0;
-                if (taken != 0.0 && !double.IsNaN(taken))
-                    SolveFor(pass + Leftover - taken);
+                double taken = lead > 0.0 && (plan.IsLaterDock || !plan.ReadsItsOwnTurn)
+                    ? LoopStationAnchor.ClampLeftoverToRate(Leftover, lead, out _) : 0.0;
+                if (double.IsNaN(taken))
+                    taken = 0.0;
+                if (taken != 0.0 && SolveFor(pass + Leftover - taken))
+                    return;
+                if (TrySlide())
+                    OnTime = taken == 0.0;
             }
+
+            // Keeps the ship on its own path and moves that over to the station before the dock.
+            private bool TrySlide()
+            {
+                LoopStationApproachPlan plan = owner.plan;
+                double until = plan.HandOverEndUT > plan.MeetingUT ? plan.HandOverEndUT : plan.MeetingUT;
+                double from = Math.Max(Math.Max(owner.ownPathUT, NotBeforeUT),
+                    Math.Min(plan.DockUT - SlideSeconds, until - SlideSecondsFor(gap)));
+                if (!(plan.MeetingUT - from >= ShortestCoastSeconds))
+                    return false;
+                fromUT = from;
+                slidesUntilUT = until;
+                List<OrbitSegment> arcs = SlideArcs(
+                    owner.orbits, fromUT, plan.DockUT, owner.body.BodyName, owner.body.GravParameter,
+                    (place, ut) => Moved(Tilted(place), ut));
+                if (arcs == null)
+                    return false;
+                Aimed = arcs;
+                cost = SlideSpeed(gap, until - from);
+                return true;
+            }
+
+            // A place of the ship's own path at recorded time ut, moved with the station or as far as the ship has slid.
+            private Vector3d Moved(Vector3d place, double ut)
+                => double.IsNaN(slidesUntilUT) ? place + Shift(ut)
+                    : SlidOver(place, StationThen(ut), StationNow(ut), Eased((ut - fromUT) / (slidesUntilUT - fromUT)));
 
             // Aims at the station as it stands when it passes the meeting point at passAtUT. False when no
             // coast reaches it within the limit; true without orbits when it stands where it was recorded.
@@ -251,58 +478,10 @@ namespace Parsek
                 gap = Shift(owner.plan.MeetingUT).magnitude;
                 if (!(gap > SmallestGapMeters))
                     return true;
-                List<ShipCoast> all = owner.coasts;
-                for (int first = all.Count - 1; first >= 0 && first >= all.Count - MostCoasts; first--)
-                {
-                    for (int k = 0; k < StartsPerCoast; k++)
-                    {
-                        double start = all[first].StartUT + (all[first].EndUT - all[first].StartUT) * k / StartsPerCoast;
-                        if (all[first].EndUT - start < ShortestCoastSeconds)
-                            break;
-                        if (TrySolveFrom(first, start, out List<OrbitSegment> aimed, out double costs) && !(costs >= cost))
-                        {
-                            Aimed = aimed;
-                            fromUT = start;
-                            cost = costs;
-                        }
-                    }
-                    if (cost <= CheapMetersPerSecond)
-                        break;
-                }
+                Aimed = Aim(
+                    owner.coasts, Shift, Tilted, owner.body.GravParameter, owner.mostMetersPerSecond, owner.lowestRadius,
+                    owner.body.BodyName, out fromUT, out cost, NotBeforeUT);
                 return Aimed != null;
-            }
-
-            private bool TrySolveFrom(int first, double startUT, out List<OrbitSegment> aimed, out double costs)
-            {
-                aimed = new List<OrbitSegment>();
-                costs = 0.0;
-                for (int i = first; i < owner.coasts.Count; i++)
-                {
-                    ShipCoast coast = owner.coasts[i];
-                    double start = i == first ? startUT : coast.StartUT;
-                    coast.First.GetStateAtUT(start, out Vector3d p0, out Vector3d v0);
-                    coast.Last.GetStateAtUT(coast.EndUT, out Vector3d p1, out Vector3d v1);
-                    p0 = Tilted(p0);
-                    v0 = Tilted(v0);
-                    p1 = Tilted(p1);
-                    v1 = Tilted(v1);
-                    if (i > first)
-                    {
-                        p0 += Shift(start);
-                        v0 += ShiftRate(start);
-                    }
-                    p1 += Shift(coast.EndUT);
-                    v1 += ShiftRate(coast.EndUT);
-                    if (!ShipCoast.TryAim(p0, v0, start, p1, coast.EndUT, owner.body.GravParameter, owner.mostMetersPerSecond, out TwoBodyOrbit orbit))
-                        return false;
-                    orbit.GetStateAtUT(start, out _, out Vector3d from);
-                    orbit.GetStateAtUT(coast.EndUT, out _, out Vector3d to);
-                    costs += (from - v0).magnitude + (to - v1).magnitude;
-                    if (!(costs <= owner.mostMetersPerSecond) || !StaysUp(coast.First, orbit, start, coast.EndUT, owner.lowestRadius))
-                        return false;
-                    aimed.Add(BallisticExtrapolator.CreateSegmentStoredFrame(orbit, owner.body.BodyName, start, coast.EndUT));
-                }
-                return aimed.Count > 0;
             }
 
             // Whether the approach plan's ship flies this recorded time on an aimed coast (its orbit), beside
@@ -321,7 +500,7 @@ namespace Parsek
                     }
                 if (ut < fromUT)
                     return false;
-                place = recorded + Shift(ut);
+                place = Moved(recorded, ut);
                 return true;
             }
 
@@ -531,6 +710,9 @@ namespace Parsek
                     $"recorded flight, station {gap.ToString("F0", ic)}m from its recorded place: " +
                     (Aimed == null
                         ? gap > SmallestGapMeters ? "no coast reaches it, flown as recorded" : "flown as recorded"
+                        : !double.IsNaN(slidesUntilUT)
+                        ? $"no coast reaches it, slides over from ut={fromUT.ToString("F1", ic)} to {slidesUntilUT.ToString("F1", ic)}, " +
+                            $"{cost.ToString("F1", ic)}m/s at most, " + (OnTime ? "on time" : $"{Leftover.ToString("F1", ic)}s left to the approach")
                         : $"aimed from ut={fromUT.ToString("F1", ic)} in {Aimed.Count.ToString(ic)} coast(s), " +
                             $"{cost.ToString("F1", ic)}m/s, " +
                             (OnTime ? "on time" : $"{Leftover.ToString("F1", ic)}s left to the approach")), 60.0);

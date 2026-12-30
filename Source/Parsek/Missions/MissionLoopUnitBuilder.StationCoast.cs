@@ -8,6 +8,29 @@ namespace Parsek
     // The coast before a dock, aimed for each launch at the place its station has then (StationApproachCoast).
     internal static partial class MissionLoopUnitBuilder
     {
+        // What the coasts to the docks after the first are aimed by; nothing where another planet's window aims the launch.
+        private sealed class LaterCoastAim
+        {
+            internal IBodyInfo Bodies;
+            internal MissionRelaunchSchedule Schedule;
+            internal SpeedLimits Limits;
+
+            internal static LaterCoastAim Of(in LaunchPlanRequest request, LaunchPlan launch)
+                => launch.RelaunchSchedule == null || launch.RelaunchSchedule.DrawsEachLaunch ? null
+                    : new LaterCoastAim { Bodies = request.Bodies, Schedule = launch.RelaunchSchedule, Limits = request.Limits };
+        }
+
+        // The coasts of the ship to a dock after the first one. A plan that is guided along the station's orbit needs none.
+        private static void AimCoastToLaterStation(
+            LoopStationApproachPlan plan, in StationLockResult reading, LaterCoastAim by, RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed)
+        {
+            if (by == null || plan == null || plan.FramesAlongOrbit)
+                return;
+            plan.ReadsItsOwnTurn = true;
+            AimCoastToStation(plan, reading, tree, windows, committed, by.Bodies, by.Schedule, by.Limits);
+        }
+
         /// <summary>Gives <paramref name="plan"/> its coasts when the ship docks with a real station and
         /// coasts to it on its own path. Leaves it as it is otherwise. Where every launch changes the laps of its low orbit
         /// no coast is aimed: a ship that was beside the station for its last seconds alone is guided along the station's

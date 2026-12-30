@@ -3,6 +3,26 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-30, the route rows of the Logistics window (owner, 3.6): a click anywhere on a
+route's or a candidate's row opens or closes its details, not only one on the name
+(`UI/RowClickArea.cs`). The Interact cell, and in Advanced the Every cell with its controls, are left
+out; a press that moves over 5 px drags the window as before. In the details the next run's line
+leads, above `Delivers each run: ...`, which heads the cargo rows, and the block's buttons keep their
+lines.
+No new control, text or window.
+
+SURFACE CHANGE 2026-12-30, no cargo under the rows of the Route Trim window (owner, 3.7c): wording
+only. The summary line, create and trim form, no longer lists what the route picks up and delivers,
+which the Cargo column shows: `Route: KSC -> Depot A. One run takes 50m 1s. Runs about every 2h 5m.`
+The amber line of a mining start also names a delivery that start drops, which only the list told
+before. No new control, window or column.
+
+SURFACE CHANGE 2026-12-30, the windows of the Log's frame (Mission Log / Route History, Mission
+Profile, Route Trim) first open with their whole width on the screen: on a screen too narrow for
+their place beside the main window they open further left (`WideWindowLayout.CapFirstOpenX`). Seen on
+the 1280 x 720 picture of RVR-30, where Cancel and the Cargo column of the Trim window were cut off.
+A window the player moved is left alone.
+
 SURFACE CHANGE 2026-12-30, the small leftovers of the design review (todo DESIGN-REVIEW-2026-12-23): no
 new window, dialog, control or text. `Recording discarded - idle on pad` waits for the next settled
 scene on the way out of a flight (S12-G5; `SettledSceneNotices`, 6 s), and shows with auto-merge on too,
@@ -503,6 +523,13 @@ window, dialog, overlay, message or control.
   Phase cell is blank, so a Phase sort still leaves folders by name. A Diagnostics report drops the
   cached storage sizes first.
 - Tracking Station: a click on a plain Parsek marker moves the camera to the place it is drawn at.
+
+SURFACE CHANGE 2026-12-30, the time warp keys over a Parsek window (owner request 2026-12-30, todo
+WARP-KEYS-OVER-PARSEK-WINDOWS): no window, column or control joins or goes. A window under the
+pointer still locks every control but the cameras; stock's warp keys now go through it. The rules
+are on `ParsekWindowWarpKeys`: the lock opens for one `TimeWarp.Update` call only, so the stock warp
+gauge stays blocked behind a window; a focused text field keeps the key; any other holder of the warp
+lock keeps the keys blocked.
 
 SURFACE CHANGE 2026-12-21, the mission elapsed time (owner report 2026-12-21, todo
 MISSION-CLOCK-YEARS-DAYS; owner ruling 2026-12-22 (card)): no window, column or
@@ -1873,7 +1900,8 @@ width. Each cell is exactly one button in every state.
 | 1 | `Activate` (Paused table) / `Pause` (Active table) / live `Cancel` (Send-armed, before launch: `RouteOrchestrator.TryCancelSendOnce` clears the arm and returns the route to Paused with NO ledger row, so its Route History is unchanged; hover `Cancels the run before launch; nothing is spent.`) / greyed `Delivering...` (Send-armed, in flight, a run between two of its stops included since 2026-12-22; hover `Launched on <date>; arrives on <date>, then pauses again. A launched run cannot be called back.`, without the dates between two stops) / greyed `Pausing...` (Pause-armed in flight) | `Send`: live only on an unarmed Paused route; greyed with its reason otherwise (`Already running on its schedule; pause it first to send a single run`, `Already sending one run`, `Already armed: ...`, or `Stopped: <reason>. Fix or delete the route first` on a broken route) |
 | 2 | `Go to`: opens the Missions tab on the mission the route repeats, through `RecordingsTableUI.ShowMissionForRecording` / `MissionsWindowUI.RevealMissionForRecording` (the spelling every window uses); greyed `The mission this route was built from no longer exists` when no recording of its source tree is effective | `Watch` (owner request 2026-12-12): follows the route's ghost with the camera, the mission Watch's behaviour over the route's backing mission (`MissionsWindowUI.ResolveRouteWatchTarget`: the first member ghost of the route's loop at a watchable body and range, near or far watch); `W*` while the camera follows it (a press stops). Always drawn; greyed with its reason (`LogisticsRoutePresentation.DecideRouteWatch`): `Watching only works while you are flying` outside flight, `This route's ghost is not flying right now`, or the watch's own refusal (range, body, rewatch). Read at most every 0.25 s per route |
 
-**Detail block** (`DrawRouteDetail`, the route's basic information). Basic:
+**Detail block** (`DrawRouteDetail`, the route's basic information). Basic: the next run
+(`Next launch window on <date>; arrives <duration> later.`, the first line since 2026-12-30), then
 `Delivers each run: <manifest> to <destination>.` (a route that picks cargo up names every
 stop's cargo in visit order instead, a stop's pickup before its delivery: `Picks up each run:
 154.4 LiquidFuel at B.`, `Picks up each run: 154.4 LiquidFuel at B, then delivers 200.0
@@ -1883,8 +1911,7 @@ then the part types, `[x] LiquidFuel 200.0` and `[x] 2x EVA Science Kit   Slots:
 one delivering stop a line `At <stop>:` leads each stop's rows. Tick hover `Ticked: each run delivers
 this. Untick to leave it out.`; Slots hover, on the label and on the number, `Inventory slots this part may fill at the
 destination. Runs stop adding it when it fills this many.`; `-` greys at one slot, `+` at 99, both while the
-item is left out, each with its reason; everything greys in a Mission Rewatch), the next run (`Next launch window on
-<date>; arrives <duration> later.`), the dated hold (`Last run held on <date>: <clause>.`,
+item is left out, each with its reason; everything greys in a Mission Rewatch), the dated hold (`Last run held on <date>: <clause>.`,
 yellow; the date is `Route.LastHoldUT`, the LAST check, so it names the last held run, never
 when the hold began; a short of a resource, or of room for it, that sits in a closed tank names the tank
 while it is closed, `origin's LiquidFuel is in a closed tank ('FL-T400 Fuel Tank') - delivers when you open
@@ -2212,9 +2239,8 @@ each run` above the first ticked leg of a stop start that can start a route) and
 docking at <stop>`). A create form starts with every leg ticked (a flight that
 qualifies only in part: with that part ticked); a trim form with the route's
 current trim. Under the rows: `Now: ...`
-(trim form), then `After trim: ...` / `Route: ...` (origin -> destination, what it picks up and
-delivers where, one run's time without the docked time it leaves out, the docked time it keeps inside its real span, and the time between two runs, `Runs about every 2y 57d.`) or the selection's refusal, then at most one amber warning (a
-delivery the trim drops, said by the cut that drops it; else `The route keeps the recorded wait at <stop> (<time>).`), then a muted hint, the hover strip
+(trim form), then `After trim: ...` / `Route: ...` (origin -> destination, one run's time without the docked time it leaves out, the docked time it keeps inside its real span, and the time between two runs, `Runs about every 2y 57d.`) or the selection's refusal, then at most one amber warning (a
+delivery the trim drops, said by the cut that drops it, after the ghost note of a mining start; else `The route keeps the recorded wait at <stop> (<time>).`), then a muted hint, the hover strip
 (the other windows' `TooltipEchoBox`, one line, always drawn, empty while nothing is hovered) and
 the buttons. An invalid selection, or (trim form) one equal to the current trim, greys the
 confirm buttons with the reason as their hover. The window closes itself when a trim form's
@@ -2711,7 +2737,7 @@ One has left (117, 2026-12-29): the dock line of a looped mission (`ParsekPlayba
 | Watch mode | 7 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1, `WatchWarpCapController` 1) | the 200 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01); the watch warp cap message `Cannot warp faster than 100x while ...` (2026-12-13) |
 | Logistics | 10 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `RouteEndpointPartAdoption`, `UI/LogisticsWindowUI.cs` 2) | `RouteEndpointPartAdoption`: the `Add docked modules` press notice, one per confirmed `Update`, changed or not (owner request 2026-12-12) |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
-| Route station hold | 2 (`Missions/StationLoopCancel.cs`: `ObserveRouteHold` 2) | `Supply route <route> paused: ...` / `resumed: ...` for a loop route held because its station left the recorded orbit, naming the cause, how far off the station or base is (`3.2 km off; recorded orbit 101.9 x 97.6 km`, `2.6 m/s off`, `340 m away`; 2026-12-29) and the fix; one per transition, at most one per route every 10 s (a transition inside it is not posted, then or later), none on the first tick after a load or a pause (2026-12-12). A looped mission posts none (2026-12-24) |
+| Route station hold | 2 (`Missions/StationLoopCancel.cs`: `ObserveRouteHold` 2) | `Supply route <route> paused: ...` / `resumed: ...` for a loop route held because its station left the recorded orbit, naming the cause, how far off the station or base is (`57 km off, the ship can follow it up to 13 km; recorded orbit 101.9 x 97.6 km`, `2.6 m/s off`, `340 m away`; 2026-12-29, how far the ship can follow it 2026-12-30) and the fix; one per transition, at most one per route every 10 s (a transition inside it is not posted, then or later), none on the first tick after a load or a pause (2026-12-12). A looped mission posts none (2026-12-24) |
 | Recordings table | 4 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09), the refused Stash's with its button (2026-12-26) |
 | Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Multiplayer, the race is over | the same 1 | once, at the first look after the end date that could see the rivals: `The game has ended: so far Bogdan leads`, `so far you lead`, or, with everybody synced since the end, `Bogdan wins`, `you win`, `you and Bogdan are joint winners`, `nobody has points`; then once `Everybody has synced: Bogdan wins`, or `Bogdan won stage 1` when the next stage started first; later only when a share from before the end that came late changes who holds what: `A late share changed the final board: Carol wins now` (owner, 2026-11-15), or, with a later stage, `A late share changed stage 1: Carol wins it now` (owner, 2026-12-28). No change of hands is told after the end. Never in flight |

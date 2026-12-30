@@ -231,6 +231,7 @@ namespace Parsek
         /// orbit passes the recorded place at, or, when that is inside the limit, its speed
         /// against the recorded one there; then the recorded orbit when that is known. Against the
         /// orbit the recordings leave the station on when there is one, the same as the altitudes.
+        /// Between the two, how far the ship can follow it (<see cref="StationOrbitMatchResult.FarthestMeters"/>).
         /// Null for every other class. Pure.
         /// </summary>
         internal static string FormatHowFarOff(in StationOrbitMatchResult match)
@@ -243,6 +244,10 @@ namespace Parsek
             string off = miss <= match.MoveLimitMeters && StationOrbitMatch.IsFinite(speed)
                 ? speed.ToString("F1", CultureInfo.InvariantCulture) + " m/s off"
                 : FormatDistance(miss, " off");
+            // Rounded down, so that a station out of reach never reads as one within it.
+            if (off != null && match.FarthestMeters > 0.0 && match.FarthestMeters < miss)
+                off += ", the ship can follow it up to " + FormatDistance(
+                    match.FarthestMeters < 1000.0 ? Math.Floor(match.FarthestMeters) : Math.Floor(match.FarthestMeters / 100.0) * 100.0, "");
             if (off == null || !(match.RecordedPeriapsisMeters > 0.0))
                 return off;
             return off + "; recorded orbit " + FormatKm(match.RecordedApoapsisMeters)
@@ -731,15 +736,17 @@ namespace Parsek
         }
 
         /// <summary>How it stands to the orbit on which the recordings leave it, where that was asked
-        /// (<see cref="StationMeetingPoint.HasLeft"/>); empty otherwise. Pure.</summary>
+        /// (<see cref="StationMeetingPoint.HasLeft"/>), and what the ship changes to follow it where it is farther off than a
+        /// push brings it; empty otherwise. Pure.</summary>
         internal static string FormatAsLeft(in StationOrbitMatchResult m, in StationMeetingPoint meeting)
         {
-            return !meeting.HasLeft || double.IsNaN(m.LeftMissMeters) ? ""
+            return (!m.IsFollowed ? "" : " follows=" + StationOrbitMatch.FormatSpeed(m.FollowsForMetersPerSecond) + "m/s")
+                + (!meeting.HasLeft || double.IsNaN(m.LeftMissMeters) ? ""
                 : " asLeft=" + (m.AsLeft ? "true" : "false") +
                   " leftUT=" + meeting.LeftUT.ToString("F1", CultureInfo.InvariantCulture) +
                   " leftFrom=" + (meeting.LeftAlone ? "station" : "docked-pair") +
                   " leftMiss=" + m.LeftMissMeters.ToString("F0", CultureInfo.InvariantCulture) + "m" +
-                  " leftSpeedDelta=" + StationOrbitMatch.FormatSpeed(m.LeftSpeedDeltaMetersPerSecond) + "m/s";
+                  " leftSpeedDelta=" + StationOrbitMatch.FormatSpeed(m.LeftSpeedDeltaMetersPerSecond) + "m/s");
         }
 
         private static string NameOr(string name, string fallback)

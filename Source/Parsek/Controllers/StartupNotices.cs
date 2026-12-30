@@ -82,6 +82,7 @@ namespace Parsek
             (new[] { "RaceSuitDye" }, "the multiplayer suit colors"),
             (new[] { "Race", "VesselEndCapture", "DebugActionPress", "DebugObjectThrower", "DebugHeatSwitch", "DebugMilestoneComplete" }, "the multiplayer rules"),
             (new[] { "StockInputSettingsPatches." }, "the Parsek menus key setting"),
+            (new[] { "WindowWarpKeys" }, "warp keys over Parsek windows"),
         };
 
         /// <summary>

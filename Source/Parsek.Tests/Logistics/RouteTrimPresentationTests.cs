@@ -446,21 +446,19 @@ namespace Parsek.Tests.Logistics
             return p;
         }
 
+        // catches: the cargo listed a second time under the rows, whose Cargo column has it.
         [Fact]
-        public void SummaryLine_ReadsOriginStopsAndTime()
+        public void SummaryLine_ReadsOriginDestinationAndTimeWithoutTheCargo()
         {
-            string line = RouteTrimPresentation.SummaryLine("Now", Preview(), null);
-            Assert.StartsWith("Now: KSC -> Depot B. Picks up 10.0 LiquidFuel at Depot A, "
-                + "delivers 200.0 LiquidFuel to Depot B. One run takes ", line);
-            Assert.EndsWith(".", line);
-            Assert.EndsWith("One run takes 1h 0m, 35s of it docked at Depot A.",
-                RouteTrimPresentation.SummaryLine("Now", Preview(), null, ", 35s of it docked at Depot A"));
-            Assert.EndsWith("One run takes 1h 0m.", RouteTrimPresentation.SummaryLine("Now", Preview(), null, ""));
-            Assert.Null(RouteTrimPresentation.SummaryLine("Now", null, null));
-            Assert.Null(RouteTrimPresentation.SummaryLine("Now", new RouteTrimPreview(), null));
+            Assert.Equal("Now: KSC -> Depot B. One run takes 1h 0m.",
+                RouteTrimPresentation.SummaryLine("Now", Preview()));
+            Assert.Equal("Now: KSC -> Depot B. One run takes 1h 0m, 35s of it docked at Depot A.",
+                RouteTrimPresentation.SummaryLine("Now", Preview(), ", 35s of it docked at Depot A"));
+            Assert.Null(RouteTrimPresentation.SummaryLine("Now", null));
+            Assert.Null(RouteTrimPresentation.SummaryLine("Now", new RouteTrimPreview()));
             var empty = new RouteTrimPreview { Eligible = true, OriginName = "KSC" };
-            Assert.StartsWith("Now: KSC -> -. Carries nothing. One run takes ",
-                RouteTrimPresentation.SummaryLine("Now", empty, null));
+            Assert.StartsWith("Now: KSC -> -. One run takes ",
+                RouteTrimPresentation.SummaryLine("Now", empty));
         }
 
         // The player sees the time between two deliveries before he creates the route (design rule 4 of
@@ -470,12 +468,12 @@ namespace Parsek.Tests.Logistics
         {
             RouteTrimPreview p = Preview();
             p.RunGapSeconds = p.LongestRunGapSeconds = 7200.0;
-            Assert.EndsWith(" One run takes 1h 0m. Runs about every 2h 0m.", RouteTrimPresentation.SummaryLine("Route", p, null));
+            Assert.EndsWith(" One run takes 1h 0m. Runs about every 2h 0m.", RouteTrimPresentation.SummaryLine("Route", p));
             p.LongestRunGapSeconds = 18000.0;
-            Assert.EndsWith(" Runs about every 2h 0m, at times only after 5h 0m.", RouteTrimPresentation.SummaryLine("Route", p, null));
+            Assert.EndsWith(" Runs about every 2h 0m, at times only after 5h 0m.", RouteTrimPresentation.SummaryLine("Route", p));
             p.RunGapSeconds = p.LongestRunGapSeconds = double.NaN;
             p.NoLaunchFound = true;
-            Assert.EndsWith(" No launch that meets its station was found yet.", RouteTrimPresentation.SummaryLine("Route", p, null));
+            Assert.EndsWith(" No launch that meets its station was found yet.", RouteTrimPresentation.SummaryLine("Route", p));
         }
 
         [Fact]
@@ -483,27 +481,27 @@ namespace Parsek.Tests.Logistics
         {
             var ok = new RouteTrimSelection { Choice = new RouteTrimChoice() };
             Assert.StartsWith("Route: ", RouteTrimPresentation.ResultLine(
-                RouteTrimWindowMode.Create, ok, Preview(), null, out bool refused));
+                RouteTrimWindowMode.Create, ok, Preview(), out bool refused));
             Assert.False(refused);
             Assert.StartsWith("After trim: ", RouteTrimPresentation.ResultLine(
-                RouteTrimWindowMode.Trim, ok, Preview(), null, out refused));
+                RouteTrimWindowMode.Trim, ok, Preview(), out refused));
             Assert.False(refused);
             Assert.EndsWith(", 2m of it docked at stops.", RouteTrimPresentation.ResultLine(
-                RouteTrimWindowMode.Trim, ok, Preview(), null, out refused, ", 2m of it docked at stops"));
+                RouteTrimWindowMode.Trim, ok, Preview(), out refused, ", 2m of it docked at stops"));
 
             var bad = new RouteTrimSelection { Refusal = RouteTrimRefusals.Gap, Sentence = "Gap sentence." };
             Assert.Equal("Gap sentence.", RouteTrimPresentation.ResultLine(
-                RouteTrimWindowMode.Trim, bad, Preview(), null, out refused));
+                RouteTrimWindowMode.Trim, bad, Preview(), out refused));
             Assert.True(refused);
 
             var notEligible = new RouteTrimPreview { Eligible = false, Sentence = "No." };
             Assert.Equal("No.", RouteTrimPresentation.ResultLine(
-                RouteTrimWindowMode.Create, ok, notEligible, null, out refused));
+                RouteTrimWindowMode.Create, ok, notEligible, out refused));
             Assert.True(refused);
             Assert.Equal(RouteTrimRefusals.UnknownSentence, RouteTrimPresentation.ResultLine(
-                RouteTrimWindowMode.Create, ok, null, null, out refused));
+                RouteTrimWindowMode.Create, ok, null, out refused));
             Assert.Null(RouteTrimPresentation.ResultLine(
-                RouteTrimWindowMode.None, ok, Preview(), null, out refused));
+                RouteTrimWindowMode.None, ok, Preview(), out refused));
         }
 
         [Fact]
@@ -551,6 +549,13 @@ namespace Parsek.Tests.Logistics
             var noStops = new RouteTrimPreview { Eligible = true };
             Assert.Equal("The ghost shows the miner working, then the flight to the first stop.",
                 RouteTrimPresentation.WarningLine(harvest, noStops, null, null));
+
+            // catches: a delivery the mining start drops named nowhere in the window.
+            RouteTrimPreview drops = Preview();
+            drops.NoLongerDelivered["Ore"] = 50.0;
+            Assert.Equal("The ghost shows the miner working on Minmus, then the flight to Depot A. "
+                + "50.0 Ore came aboard before the new start, so the route no longer delivers it.",
+                RouteTrimPresentation.WarningLine(harvest, drops, "Minmus", null));
         }
 
         // ------------------------------------------------------------------ buttons

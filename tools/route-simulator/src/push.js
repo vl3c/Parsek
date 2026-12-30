@@ -115,19 +115,19 @@ function aim(f, now, most = Infinity) {
   }
   return best;
 }
-// ---- the rule. mode: "new" is the rule of 2026-12-29, "game" is today's game. loop: a looped mission instead of a supply route.
+// ---- the rule of 2026-12-29, which today's game follows as well.
 // how: "same" it stands where it was, "aim" the ship bends its coast, "slide" it slides over, "far" it cannot follow
-function follow(f, by, mode, coast = aim(f, station(f, by))) {
+function follow(f, by, coast = aim(f, station(f, by))) {
   const now = station(f, by),
     gap = gapOf(f, now),
     speed = speedOf(f, now),
-    // as far off, and as much faster or slower, as the largest push allowed can bring it, in today's game too: that one stops there
+    // as far off, and as much faster or slower, as the largest push allowed can bring it
     worst = station(f, { push: pushMost(f) }),
     small = gap <= gapOf(f, worst) + 1 && speed <= speedOf(f, worst) + 0.01,
-    most = mode == "new" ? reachMost(f) : REACH * GROW,
+    most = reachMost(f),
     aimed = coast && coast.cost <= most ? coast : null,
-    how = gap <= APART ? "same" : !small && !(mode == "new" && aimed) ? "far" : aimed ? "aim" : "slide",
-    lead = mode == "new" ? Math.max(SLIDE, (STEEP * gap) / SLIDE_FAST) : 20;
+    how = gap <= APART ? "same" : !small && !aimed ? "far" : aimed ? "aim" : "slide",
+    lead = Math.max(SLIDE, (STEEP * gap) / SLIDE_FAST);
   return { now, gap, speed, small, most, coast, aimed: how == "aim" ? aimed : null, how, lead, slide: (STEEP * gap) / lead };
 }
 // The most that a change may be, 0 to top, while the ship still follows
@@ -144,6 +144,6 @@ function most1(top, ok) {
   return lo;
 }
 // The farthest that a ship of this flight can follow a station that was raised, or sank (sign -1), km
-const reachKm = (f, sign = 1, mode = "new") => most1(sign > 0 ? 50 * (f.rs / 1e3) : f.h - O[f.b].min, (k) => follow(f, { raise: sign * k }, mode).how != "far"),
+const reachKm = (f, sign = 1) => most1(sign > 0 ? 50 * (f.rs / 1e3) : f.h - O[f.b].min, (k) => follow(f, { raise: sign * k }).how != "far"),
   // and how far off a station may pass that was pushed, km
-  pushedKm = (f) => gapOf(f, station(f, { push: most1(0.35 * f.vs, (v) => follow(f, { push: v }, "new").how != "far") })) / 1e3;
+  pushedKm = (f) => gapOf(f, station(f, { push: most1(0.35 * f.vs, (v) => follow(f, { push: v }).how != "far") })) / 1e3;

@@ -69,16 +69,17 @@ namespace Parsek
             };
         }
 
-        /// <summary>What a flight from the ground does with the ground after the stations it waits for: a landing there waits in
+        /// <summary>What a flight from the ground, or a loop from a station in orbit, does with the ground after the stations it waits for: a landing there waits in
         /// its last orbit as one after changed laps does. Null, with one line naming why, for a flight with no landing or
         /// one that cannot wait: it is flown as recorded.</summary>
         private static LandingAfterLaps ReadLandingAfterTheStations(in LaunchPlanRequest request)
         {
             if (!request.Settings.LandsAfterItsStations)
                 return null;
+            // From its launch on the ground goes on under a run that leaves a station.
             var run = new PhasingKnobInput
             {
-                RunStartUT = request.StationLock.Meeting.UT, RunEndUT = request.StationLock.Meeting.UT, BodyName = request.Extraction.LaunchBodyName,
+                RunStartUT = request.OriginRead ? request.OriginLock.Candidate.UT : request.StationLock.Meeting.UT, RunEndUT = request.StationLock.Meeting.UT, BodyName = request.Extraction.LaunchBodyName,
             };
             var landing = new LandingAfterLaps();
             string refusal = ReadLanding(

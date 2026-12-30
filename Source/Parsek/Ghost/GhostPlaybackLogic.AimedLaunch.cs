@@ -18,46 +18,57 @@ namespace Parsek
             aim = null;
             offsetSeconds = double.NaN;
             cycle = copyCycle;
-            IStationCoast toStation = StationCoastOf(unit);
             if (!AimsEachLaunch(unit))
                 return false;
             if (copyCycle == PrimaryCopyCycle && !TryComputeUnitLoopUT(unit, liveUT, out double _, out cycle))
                 return false;
-            IStationCoastLaunch toDock = toStation == null ? null : StationCoastLaunch(unit, toStation, cycle, out offsetSeconds);
             if (unit.Launches.TryGetAimedLaunch(cycle, out MoonTurn moon, out MoonLaunch launch))
-            {
                 aim = moon.Of(launch);
+            IAimedLaunch atTheMoon = aim;
+            for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
+                if (StationCoastLaunch(unit, plan, cycle, atTheMoon, out double offset) is IStationCoastLaunch toDock)
+                {
+                    aim = toDock.After(aim);
+                    if (double.IsNaN(offsetSeconds))
+                        offsetSeconds = offset;
+                }
+            if (atTheMoon != null)
                 offsetSeconds = launch.OffsetSeconds;
-            }
-            aim = unit.Launches.WithWaysDown(cycle, toDock?.After(aim) ?? aim, ref offsetSeconds);
+            aim = unit.Launches.WithWaysDown(cycle, aim, ref offsetSeconds);
             return aim != null;
         }
 
+        // The coasts of launch `cycle` to the dock of `plan`; null when it flies there as recorded.
         private static IStationCoastLaunch StationCoastLaunch(
-            in LoopUnit unit, IStationCoast toStation, long cycle, out double offsetSeconds)
+            in LoopUnit unit, LoopStationApproachPlan plan, long cycle, IAimedLaunch atTheMoon, out double offsetSeconds)
         {
             offsetSeconds = double.NaN;
+            IStationCoast toStation = plan.AsRecorded ? null : plan.Coast;
+            if (toStation == null)
+                return null;
+            if (plan.ReadsItsOwnTurn)
+                return unit.Launches.TryGetTurnAtLaterDock(
+                        cycle, plan.LaterDock, plan.DockUT, toStation.BodyName, out offsetSeconds, out double turned, out double changedUntilUT)
+                    ? toStation.ForLaunchAtLaterDock(offsetSeconds, turned, changedUntilUT, atTheMoon) : null;
             return unit.Launches.TryGetStationTurn(cycle, out offsetSeconds, out double turnedSeconds, out double leftover)
-                ? toStation.ForLaunch(offsetSeconds, turnedSeconds, leftover,
-                    unit.Launches.TryGetAimedLaunch(cycle, out MoonTurn moon, out MoonLaunch launch) ? moon.Of(launch) : null) : null;
+                ? toStation.ForLaunch(offsetSeconds, turnedSeconds, leftover, atTheMoon) : null;
         }
 
         /// <summary>Whether the aimed coasts of launch <paramref name="cycle"/> bring the ship to
         /// <paramref name="plan"/>'s station on time, so that its approach runs on the loop's own clock. Pure.</summary>
         internal static bool CoastArrivesOnTime(in LoopUnit unit, LoopStationApproachPlan plan, long cycle)
         {
-            IStationCoast toStation = plan.Coast == null ? null : StationCoastOf(unit);
-            return toStation != null && ReferenceEquals(toStation, plan.Coast)
-                && StationCoastLaunch(unit, toStation, cycle, out _)?.OnTime == true;
+            return plan.Coast != null && !plan.AsRecorded && StationCoastLaunch(
+                unit, plan, cycle, unit.Launches.TryGetAimedLaunch(cycle, out MoonTurn moon, out MoonLaunch launch) ? moon.Of(launch) : null,
+                out _)?.OnTime == true;
         }
 
-        // The coasts to a real station; a unit aimed at a moon on the way flies the moon's before them.
-        private static IStationCoast StationCoastOf(in LoopUnit unit)
+        private static bool AimsACoast(in LoopUnit unit)
         {
             for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
                 if (plan.Coast != null && !plan.AsRecorded)
-                    return plan.Coast;
-            return null;
+                    return true;
+            return false;
         }
 
         /// <summary>The orbits of <paramref name="rec"/> on the launch in the air, about the unturned planet:
@@ -108,7 +119,7 @@ namespace Parsek
 
         /// <summary>True when a launch of the unit may be aimed again (<see cref="TryGetAimedLaunch"/>).</summary>
         internal static bool AimsEachLaunch(in LoopUnit unit)
-            => unit.Launches.AimsItsCoasts || unit.Launches.AimsItsWaysDown || StationCoastOf(unit) != null;
+            => unit.Launches.AimsItsCoasts || unit.Launches.AimsItsWaysDown || AimsACoast(unit);
 
         internal static bool DrawsOwnOrbits(LoopUnitSet units, int memberIndex)
             => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit)

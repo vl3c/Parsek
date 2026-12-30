@@ -26,6 +26,13 @@ tier = "operator"
 # route's own ghost and the second press leaves it; run 1 then moves the trimmed cargo
 # (B 200 -> 45.6, A 200 -> 354.4 LiquidFuel).
 #
+# ADDED 2026-12-30: pictures of the open row and of the Trim window, whose lines no longer list the
+# cargo, and at the very end the in-game test `LogisticsRowClick` (a click anywhere on the row
+# toggles it, one among its buttons does not). `2026-12-30_1706` and `_1708_a2` were INVALID: the
+# test ran before the pictures and its scene reload closed the window, and Unity hid the test's
+# press because the pointer was outside the list. `2026-12-30_1728` PASS, 92 s, before the picture
+# `rvr30-next` and the Basic part of the test were added; `2026-12-30_1740` PASS with both, 99 s.
+#
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 RVR-24's host, a second
 # trim there would need its route untrimmed; 2 explicit-UT waits; 3 75 s at 1x to 10x; 4/5 no
 # burn or coast; 6 retry once; 7 recordings 10..10, amounts exact; 8 tier operator (about 2 min);
@@ -57,6 +64,9 @@ steps = [
   { cmd = "RouteCommand", args = { action = "goto", route = "relay-c" }, expect = "REJECTED", budget = 120 },
   { cmd = "UiAction", args = { op = "open", window = "logistics" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
+  # The open row, with the cargo rows.
+  { cmd = "UiAction", args = { op = "expand", window = "logistics", key = "all" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rvr30-details" }, expect = "OK" },
   # The Trim window: the launch leg unticked, Apply.
   { cmd = "UiAction", args = { op = "target", window = "routetrim", route = "relay-c" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "trim", window = "routetrim" }, expect = "OK" },
@@ -82,6 +92,14 @@ steps = [
   { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:45.6", tolerance = "0.01" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:354.4", tolerance = "0.01" }, expect = "OK" },
   { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  # A click anywhere on the route's row outside its buttons opens and closes it. Last, because a
+  # batch in FLIGHT ends by reloading the scene, which closes every window; its teardown puts the
+  # save above back.
+  { cmd = "UiAction", args = { op = "open", window = "logistics" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
+  # The route is active now, so the open row starts with the next run's line, above what it delivers.
+  { cmd = "CaptureScreenshot", args = { label = "rvr30-next" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "LogisticsRowClick" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit",                                                     expect = "OK" },
 ]
 
@@ -100,6 +118,16 @@ required  = [
   "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
   "routecommand complete action=create tree=88c012a6eed94bf09ff73397a4a31410 route=[0-9a-f]{32} name='relay-c' status=Paused [^\\r\\n]*stops=2 ",
   "routecommand rejected reason=logistics-window-closed action=goto route=[0-9a-f]{32}",
+  # The row's click area: number cell, Status, name, from/to line, among the buttons, the Every cell.
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LogisticsRowClick scene=FLIGHT",
+  "LogisticsRowClick: row=\\([^\\r\\n]*\\) every=\\([^\\r\\n]*\\) advanced=true",
+  "LogisticsRowClick: click where=number at=\\([^\\r\\n]*\\) expanded=false->true",
+  "LogisticsRowClick: click where=status at=\\([^\\r\\n]*\\) expanded=true->false",
+  "LogisticsRowClick: click where=every-cell at=\\([^\\r\\n]*\\) expanded=false->false",
+  # In Basic every column of the row toggles it, the Every column too.
+  "LogisticsRowClick: basic sweep points=9 all toggled",
+  "capturescreenshot ok label=rvr30-next",
+  "capturescreenshot ok label=rvr30-details",
   # The Trim window, pressed.
   "Route Trim window opened: mode=trim route=[0-9a-f]{32} name='relay-c' rows=4 ticks=1010 current=\\[start=Default\\]",
   "Route Trim window tick: row=0 now=unticked ticks=0010 choice=\\[start=Stop:dock-155\\.8200000000059-target-90564594\\]",

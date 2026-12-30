@@ -142,7 +142,7 @@ namespace Parsek
                     StationLegOn legOn = ReadGroundLegOn(
                         request, out StationLockResult nextLock, out FurtherStations further, out string legWords);
                     if (TimeByTurnedGrid(request, launch, station, overhead, legOn, nextLock, further, legWords, true, stayCuts, undockUT,
-                            stayCuts == null && legOn != null ? ReadLandingAfterTheStations(request) : null))
+                            legOn != null ? ReadLandingAfterTheStations(request) : null))
                         return null;
                     refusal = LaunchRefusals.NoSchedule;
                     reason = "the schedule did not build";

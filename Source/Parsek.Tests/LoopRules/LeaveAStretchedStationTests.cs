@@ -55,6 +55,7 @@ namespace Parsek.Tests.LoopRules
                 case "ends at a stretched one": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 0.0, 0.02) };
                 case "stretched, to the Mun": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 0.0, 0.01), Stop.Ground("Mun") };
                 case "stretched, down to the ground": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 0.0, 0.01), Stop.Ground("Kerbin", 0.0, 30.0) };
+                case "stretched, to a more stretched one and home": return new[] { Pad(), Stop.Station("A", "Kerbin", 200e3, 0.0, 0.02), Stop.Station("B", "Kerbin", 350e3, 0.0, 0.03), Pad() };
             }
             throw new ArgumentException(name);
         }
@@ -69,7 +70,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         // catches: a ship that slides 1 to 39 km over to its own path in the ten seconds after the undock, or steps over to it
-        // later (53 to 60 km); a dock or a landing given up for the coast; and a jump where the coast joins the path, also
+        // later (53 to 60 km, or up to 100 km where the burns are looked for at four places alone); a dock or a landing given up for the coast; and a jump where the coast joins the path, also
         // where the ship waits on it.
         [Theory]
         [InlineData("stretched to Duna", false)]
@@ -82,10 +83,11 @@ namespace Parsek.Tests.LoopRules
         [InlineData("ends at a stretched one", false)]
         [InlineData("stretched, to the Mun", false)]
         [InlineData("stretched, down to the ground", false)]
+        [InlineData("stretched, to a more stretched one and home", false)]
         public void AfterTheUndock_TheShipIsStillAtTheStation_AndArrivesAsBefore(string name, bool route)
         {
             LoopFlight f = Fly(name, route);
-            RuleAudit.Film film = RuleAudit.Play(f, 4);
+            RuleAudit.Film film = RuleAudit.Play(f, name.EndsWith("home", StringComparison.Ordinal) ? 8 : 4);
             AuditResult audit = film.Result;
             output.WriteLine(audit.Table());
             foreach (LoopEventKind met in new[] { LoopEventKind.Dock, LoopEventKind.Undock, LoopEventKind.Landing })
@@ -98,7 +100,8 @@ namespace Parsek.Tests.LoopRules
                 {
                     looked++;
                     double away = (ship.Pos - f.World.StationPos(pid, undock.LiveUT + 12.0)).magnitude;
-                    Assert.True(away < 100.0, string.Format(IC, "launch {0} is {1:F0} m from {2} 12 s after the undock", undock.Launch, away, undock.Event.Name));
+                    // The coast starts 10 s after the undock and may begin with up to 100 m/s.
+                    Assert.True(away < 250.0, string.Format(IC, "launch {0} is {1:F0} m from {2} 12 s after the undock", undock.Launch, away, undock.Event.Name));
                 }
             Assert.True(looked >= 4, "no undock looked at");
             Assert.All(Costs(), c => Assert.InRange(c, 0.0, default(SpeedLimits).Aiming));
@@ -189,16 +192,22 @@ namespace Parsek.Tests.LoopRules
         private const double Mu = 3.5316e12;
         private const double Radius = 600e3;
 
-        private static StationLeaveCoast Solve(double stretch, double coastSeconds, bool endsThere, out string reason)
+        // The coast of the ship that leaves, from ten seconds after the undock on.
+        private static OrbitSegment OwnPath(double coastSeconds)
+        {
+            Assert.True(TwoBodyOrbit.TryCreate(new Vector3d(800e3, 30, 0), new Vector3d(1, Math.Sqrt(Mu / 800e3), 0), Mu, 1000.0, out TwoBodyOrbit ship));
+            return BallisticExtrapolator.CreateSegmentStoredFrame(ship, "Kerbin", 1010.0, 1010.0 + coastSeconds);
+        }
+
+        private static StationLeaveCoast Solve(double stretch, double coastSeconds, bool endsThere, out string reason, bool maySlide = false)
         {
             const double undock = 1000.0, away = 1010.0;
             double speed = Math.Sqrt(Mu / 800e3);
             Assert.True(TwoBodyOrbit.TryCreate(new Vector3d(800e3, 0, 0), new Vector3d(0, speed, 0), Mu, undock, out TwoBodyOrbit then));
             Assert.True(TwoBodyOrbit.TryCreate(new Vector3d(800e3 * (1.0 - stretch), 0, 0),
                 new Vector3d(0, speed * (1.0 + stretch), 0), Mu, undock, out TwoBodyOrbit now));
-            Assert.True(TwoBodyOrbit.TryCreate(new Vector3d(800e3, 30, 0), new Vector3d(1, speed, 0), Mu, undock, out TwoBodyOrbit ship));
             var rec = new Recording { RecordingId = "leaver", VesselName = "Leaver" };
-            rec.OrbitSegments.Add(BallisticExtrapolator.CreateSegmentStoredFrame(ship, "Kerbin", away, away + coastSeconds));
+            rec.OrbitSegments.Add(OwnPath(coastSeconds));
             rec.ExplicitStartUT = undock;
             rec.ExplicitEndUT = away + coastSeconds;
             return StationLeaveCoast.TrySolve(new StationLeaveCoast.LeaveAsk
@@ -206,7 +215,7 @@ namespace Parsek.Tests.LoopRules
                 Ship = rec, Orbits = rec.OrbitSegments,
                 Body = new BodyRotation { BodyName = "Kerbin", Radius = Radius, GravParameter = Mu, Rotates = true, RotationPeriod = 21549.425 },
                 LowestRadius = Radius + 70e3, StartUT = undock, EndUT = away, UntilUT = away + coastSeconds, EndsThere = endsThere,
-                Now = now, Then = then,
+                Now = now, Then = then, MaySlide = maySlide,
             }, out reason);
         }
 
@@ -281,6 +290,35 @@ namespace Parsek.Tests.LoopRules
             Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(aimed, Mu, out TwoBodyOrbit coast));
             Vector3d wanted = TrajectoryMath.AxisTurn.About(new Vector3d(0, 0, 1), turned).Rotate(now.GetPositionAtUT(away));
             Assert.InRange((coast.GetPositionAtUT(away) - wanted).magnitude, 0.0, 1.0);
+        }
+
+        // catches: a ship that no coast brings back to its own path and that jumps there a few seconds after the undock.
+        [Fact]
+        public void WhereNoCoastJoins_TheShipSlidesBackToItsOwnPath()
+        {
+            StationLeaveCoast leave = Solve(0.08, 1500.0, false, out string reason, maySlide: true);
+            Assert.True(leave != null, reason);
+            Assert.Contains("slides over to it until ut=", leave.Describe());
+            Assert.Equal(Math.Min(2510.0, 1010.0 + StationApproachCoast.SlideSecondsFor(leave.GapMeters)), leave.JoinUT, 3); // no later than the coast ends
+            var own = new List<OrbitSegment> { OwnPath(1500.0) };
+            List<OrbitSegment> drawn = leave.OrbitsOf(own);
+            Vector3d PlaceOn(List<OrbitSegment> path, double ut)
+            {
+                Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(path.First(s => ut >= s.startUT && ut <= s.endUT), Mu, out TwoBodyOrbit o));
+                return o.GetPositionAtUT(ut);
+            }
+            Assert.InRange((PlaceOn(drawn, 1010.0) - PlaceOn(own, 1010.0)).magnitude, leave.GapMeters - 1.0, leave.GapMeters + 1.0);
+            double most = 0.1 * leave.GapMeters, was = leave.GapMeters;
+            for (double ut = 1020.0; ut < leave.JoinUT; ut += 10.0)
+            {
+                double left = (PlaceOn(drawn, ut) - PlaceOn(own, ut)).magnitude;
+                Assert.InRange(was - left, -most, most); // the station goes on along its own orbit meanwhile
+                was = left;
+            }
+            Assert.True((PlaceOn(drawn, leave.JoinUT - 0.01) - PlaceOn(own, leave.JoinUT - 0.01)).magnitude < 1.0);
+            // Too little time before something else happens: it stays as it was.
+            Assert.Null(Solve(0.08, 20.0, false, out reason, maySlide: true));
+            Assert.Contains("does not slide over to it", reason);
         }
 
         // catches: a ship pulled back onto a path that nothing follows.
