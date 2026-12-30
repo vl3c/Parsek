@@ -670,9 +670,21 @@ namespace Parsek
                     originLock = StationOriginLock.Read(
                         trip, tree, timingWindows, bodyInfo as IStationGeometrySource);
                     originRead = true;
+                    // Where the ship comes back to it the station may be farther off than it is where the ship left.
+                    StationLockResult holds = originLock;
                     if (!settings.ReadsStationsAsFlown)
+                    {
                         StationLockMemo.Remember(StationOriginLock.MemoKey(mission.Id), originLock);
-                    StationLoopCancel.ObserveRouteBackingOrigin(mission, originLock, committed);
+                        if (trip.ReturnFocus.IsSet)
+                        {
+                            StationLockResult back = StationOriginLock.ReadReturn(
+                                trip, tree, timingWindows, committed, bodyInfo as IStationGeometrySource);
+                            StationLockMemo.Remember(StationLockMemo.ReturnKey(mission.Id), back);
+                            if (originLock.State == StationLockState.NoConstraint && back.State == StationLockState.NotMatched)
+                                holds = back;
+                        }
+                    }
+                    StationLoopCancel.ObserveRouteBackingOrigin(mission, holds, committed);
                 }
                 else
                 {
@@ -682,6 +694,8 @@ namespace Parsek
                     StationLoopCancel.ForgetRouteBackingOrigin(mission);
                     StationLockMemo.Forget(StationOriginLock.MemoKey(mission.Id));
                 }
+                if (trip?.StartFocus.IsSet != true || !trip.ReturnFocus.IsSet)
+                    StationLockMemo.Forget(StationLockMemo.ReturnKey(mission.Id));
                 if (trip == null || (ReferenceEquals(trip.FromFirstStationAboveTheGround(), trip) && trip.FromSecondStation() == null))
                 {
                     StationLoopCancel.ForgetRouteBackingFirst(mission);
@@ -838,7 +852,7 @@ namespace Parsek
                 AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo, launch.RelaunchSchedule, request.Limits);
                 stationApproach = AddDocksBackAtTheMoon(stationApproach, stationLock, request, launch);
                 stationApproach = AddLaterApproach(
-                    stationApproach, launch, mission, tree, memberWindowByIndex, committed);
+                    stationApproach, launch, mission, tree, memberWindowByIndex, committed, LaterCoastAim.Of(request, launch));
                 stationApproach = AddDocksBackHere(stationApproach, stationLock, request, launch);
                 if (request.OriginRead && (launch.RelaunchSchedule.IsLoopChain || ComesToTheMoonsStationFirst(request, launch)))
                     stationApproach = AddStartStation(
@@ -2016,7 +2030,8 @@ namespace Parsek
                                 sb.Append("SL:").Append(StationLockMemo.SignatureToken(m.Id, stationSource))
                                     .Append("@SO:").Append(StationLockMemo.SignatureToken(
                                         StationOriginLock.MemoKey(m.Id), stationSource))
-                                    .Append(StationLockMemo.FirstSignatureToken(m.Id, stationSource));
+                                    .Append(StationLockMemo.OwnSignatureToken("@SF:", StationLockMemo.FirstKey(m.Id), stationSource))
+                                    .Append(StationLockMemo.OwnSignatureToken("@SR:", StationLockMemo.ReturnKey(m.Id), stationSource));
                                 StationLockMemo.AppendDocks(sb, m.Id, stationSource);
                                 // A later one round another moon, which the mission does not name.
                                 if (double.IsNaN(m.RouteNextDockUT))

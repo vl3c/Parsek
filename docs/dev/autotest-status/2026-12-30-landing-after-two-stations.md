@@ -20,6 +20,9 @@ its own path was left, 26 to 45 m of a way of 2.8 km, which the comparison took 
 launch 1) puts every sample of the last 10 seconds within 0.4 and 5.4 m of where it was drawn, and the way over ends without a step. The row now says how much of
 the own path is left (`over`), and a ship nearer to or farther from the station than the two shares can put it is a fault. The samples of this flight then have none.
 
+Since the coast to every later station is aimed (PR #4135, `2026-12-30-followed-stations.md`) the ship of launch 1 is at station L on time, 0.04 m from its place in
+the dry flight where it was 181 m away. The lane asks for that. Third flight, 2026-12-30_1817 at a1348902 with that change, 586 s: PASS.
+
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
 | FFL-171-two-stations-then-landing-loop | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-ground-two-stations-ground`) | **GREEN** (`2026-12-30_1554`). Docks with the real second station, circles until the landing place is back, lands there; two launches | D9 fast-forward; D11 station-phase-lock |

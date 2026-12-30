@@ -14,7 +14,8 @@ namespace Parsek
         /// <paramref name="beforeUT"/>.</summary>
         private static LoopStationApproachPlan AddDocksBack(
             LoopStationApproachPlan approaches, in StationLockResult first, double firstDockUT, in LaunchPlanRequest request,
-            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int timedDock = 0, double beforeUT = double.PositiveInfinity)
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int timedDock = 0, double beforeUT = double.PositiveInfinity,
+            LaterCoastAim aim = null)
         {
             if (!(request.Bodies is IStationGeometrySource source))
                 return approaches;
@@ -30,6 +31,7 @@ namespace Parsek
                 if (back == null)
                     continue;
                 GuideOntoTheStation(back, read, request);
+                AimCoastToLaterStation(back, read, aim, request.Tree, request.MemberWindowByIndex, request.Committed);
                 if (last == null)
                     approaches = back;
                 else
@@ -57,7 +59,7 @@ namespace Parsek
                 return approaches;
             double lastUT = docks[docks.Count - 1].DockUT;
             return StaysWithItsStation(schedule, firstDockUT, lastUT)
-                ? AddDocksBack(approaches, timed, firstDockUT, request, launch.LoiterCuts, second ? 1 : 0) : approaches;
+                ? AddDocksBack(approaches, timed, firstDockUT, request, launch.LoiterCuts, second ? 1 : 0, aim: LaterCoastAim.Of(request, launch)) : approaches;
         }
 
         // Nothing between those two docks takes the ship off the station: no wait in another orbit, and no other turn.
@@ -86,7 +88,7 @@ namespace Parsek
             if (docks.Count == 0 || !StaysWithItsStation(launch.RelaunchSchedule, fromUT, docks[docks.Count - 1].DockUT))
                 return approaches;
             LoopStationApproachPlan back = AddDocksBack(
-                goesOn ? approaches : null, atTheMoon, fromUT, request, launch.LoiterCuts, beforeUT: untilUT);
+                goesOn ? approaches : null, atTheMoon, fromUT, request, launch.LoiterCuts, beforeUT: untilUT, aim: LaterCoastAim.Of(request, launch));
             if (goesOn || back == null)
                 return approaches;
             for (LoopStationApproachPlan plan = back; plan != null; plan = plan.Next)

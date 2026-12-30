@@ -237,10 +237,10 @@ counts, and of that up to 5 m/s are allowed (the limit below). No number of its 
 drawn relative to the real station, and the coast before the approach is made to reach the orbit the station has now. A large recorded push (a ship that raises
 the station by many km) is fitted the same way, by the coast, not by a faster approach. Follows from his answers of 11:11, 11:16 and 11:17. BUILT 2026-12-24, for loops and routes (`StationLeftOrbit.cs`,
 `StationApproachCoast.cs`), no lane flown with a large push yet. A coast is aimed when that changes the ship's speed by at most 100 m/s (the small rule of 11:15); beyond
-that the ship slides over to the station in the last two kilometres, as before. The same holds the other way round for the first coast after an undock (BUILT 2026-12-27,
+that the ship slides over to the station (the limit below). The same holds the other way round for the first coast after an undock (BUILT 2026-12-27,
 `StationLeaveCoast.cs`, not flown yet): it starts at the real station, joins the flown path by its end and moves no launch, dock or landing.
 
-**The limit (owner, 2026-12-29; point 1's first sentence, 2 to 6 BUILT 2026-12-29 for the 5 m/s, lanes FFL-164 (route) and FFL-165 (loop) green; "farther while the ship can reach" and the slide of 5 minutes NOT BUILT; on the simulator, tab "Pushed station", seen by him).** It replaces the 500 m of 12-10 and the 2 m/s or 2% of 12-12. His words at 17:36 his time: "docking pushes the station a bit - this is normal in gameplay;
+**The limit (owner, 2026-12-29; BUILT: the 5 m/s 2026-12-29, lanes FFL-164 (route) and FFL-165 (loop) green; "farther while the ship can reach" and the slide of 5 minutes 2026-12-30, lanes FFL-166 (route) and FFL-167 (loop); on the simulator, tab "Pushed station", seen by him).** It replaces the 500 m of 12-10 and the 2 m/s or 2% of 12-12. His words at 17:36 his time: "docking pushes the station a bit - this is normal in gameplay;
 also while docking some players turn RCS on in the station which changes its orbit a bit.. so maybe we should accept up to 5 m/s changes and +/- 5km changes in orbital
 parameters AP/PE". After an Opus and a Fable analysis on his word he picked at 19:55 "A. Always 5 m/s, farther while the ship can reach":
 
@@ -269,18 +269,23 @@ Not taken: 5 m/s and no more; the reach alone, with 2 m/s for ships without a co
 and high up one docking passes 5 km); a limit from the fuel the ship had left (a tug would lose its route over any bump, a tanker could go anywhere); a button that accepts the new orbit
 (a station could wander to Minmus in small steps with a flight recorded to low orbit behind it).
 
-As built (`StationOrbitMatch.ReachOfAPush`): the game cannot see a push, only the orbit the station is on. It takes a station as in place while it passes the recorded place within what the largest allowed
+As built, the push (`StationOrbitMatch.ReachOfAPush`): the game cannot see a push, only the orbit the station is on. It takes a station as in place while it passes the recorded place within what the largest allowed
 push can do there: about 6 km and 15 m/s in a 100 km orbit round Kerbin (three times the push, on the far side of the orbit). Which way the push went and where on the orbit does not matter. The launch waits for the pushed
 station's own laps, a docked stay lasts as many of its laps as the flight needs, and the limits of a turned launch grow by what the push did (`DriftOf`), so a pushed station is met as often as before. A pushed station gains or
 loses time on every lap (about 25 s in low Kerbin orbit for 5 m/s), so after a long stay it is far along its orbit when the ship leaves. A flight between several stations and a tour of moons waits docked that much longer or shorter.
 Launches between planets and to a moon time one dock of each stay: there a LOOP with so long a stay that no coast joins the flown path flies to the station as recorded, whole (`StationsAsFlown.DriftsAway`), and a ROUTE goes on
 and its ship jumps along the orbit as it undocks (todo PUSHED-STATION-LONG-STAYS). Measured on 145 computed flights, pushed ahead, back, outward and sideways: none stops, and all but those of that todo entry dock and undock within 5 m.
 
-For the build of the rest: a push of 5 m/s changes the speed on the far side of the orbit by up to 15 m/s, so the speed test needs 15. Do not raise `StationMoveToleranceDeltaV` as it is: `StationOverhead.cs` and
-`StationTurn.cs` read it for other questions, and `SlantLimit` drops launches; a route must never read as running while no launch passes those filters. A ship that has no coast to aim, or one too
-short, starts its slide 5 minutes before the dock, at 30 m/s at most, instead of in the last 20 seconds. A coast flown without warp has no recorded orbit and is not aimed today, and only the first
-dock of a route is (todo TURNED-APPROACH-NOT-LED-AT-A-LATER-DOCK). Work the reach out once per build, not per launch, or the state flickers. Lanes LSD-3, LSD-5 and LSD-6 take 20 km as "moved": use 60
-when the reach is built (with the 5 m/s alone 20 km is still "moved").
+As built, farther than a push (`StationReach`, read once when the launches are worked out, so the answer does not flicker):
+
+- The game takes the last coast before the dock from the recording and asks what it would cost to end it at the station of now, at both ends together. While that is at most 100 m/s (10% of the station's speed if less, scaled in a
+  larger system as in G9) the station is followed. Every station the flight meets has a reach of its own, and one it comes back to has one at each dock: out of reach at either, a route holds. A flight with no such coast, or one flown without time warp, follows as far as 5 m/s go.
+- Every dock of a flight gets its aimed coast, a later one too, and so does a dock back at a station the ship was at before.
+- **The slide.** Where no coast reaches the station the ship goes over to it in the last 5 minutes, at 30 m/s at most, so for more than some 5 km it starts earlier. Where less time is left since the ship's last burn or dock it
+  is faster. The slide follows the planet round and never cuts through it. After an undock the ship goes back to its own path the same way, unless its first coast leads there.
+- A pushed orbit is a little stretched and tilted. The rules for a round, level orbit (2% and 2 degrees, `LowOrbitWait`) allow for that much more, or a route to two stations round Duna would miss the second.
+- The paused message says how far off the station is and how far the ship can follow it: "(57 km off, the ship can follow it up to 13 km)".
+- Lanes LSD-3, LSD-5 and LSD-6 move their station by 60 km: a ship with a long coast reaches the 20 km they used before.
 
 For the build (found in the code and the committed recordings, 12-24): the station's last recorded orbit equals its orbit in the save in every recording that
 could be matched. "The recordings" are those of the flight that the route or loop repeats: a later Fly adds pieces to the same tree, and those are the

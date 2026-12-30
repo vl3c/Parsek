@@ -574,15 +574,18 @@ namespace Parsek
         }
 
         /// <summary>The same meeting point with where the flight's recordings leave the station
-        /// (<see cref="StationLeftOrbit"/>), which is what a live station is judged against.</summary>
+        /// (<see cref="StationLeftOrbit"/>) and how far its ship can follow it (<see cref="StationReach"/>), which is what
+        /// a live station is judged against. Without <paramref name="committed"/> a trimmed start of the ship's recording is
+        /// not known.</summary>
         internal static bool TryReadMeetingPoint(
             in StationMeetingCandidate candidate, RecordingTree tree,
-            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
-            Func<string, BodyRotation?> bodies, out StationMeetingPoint meeting)
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed,
+            IStationGeometrySource source, out StationMeetingPoint meeting)
         {
-            if (!TryReadMeetingPoint(candidate, bodies, out meeting))
+            if (!TryReadMeetingPoint(candidate, source.BodyRotationOf, out meeting))
                 return false;
-            StationLeftOrbit.AddTo(ref meeting, candidate, tree, windows, bodies);
+            StationLeftOrbit.AddTo(ref meeting, candidate, tree, windows, source.BodyRotationOf);
+            meeting.Reach = StationReach.Of(candidate, tree, windows, committed, LaunchPlanRequest.LimitsOf(source as IBodyInfo));
             return true;
         }
 
@@ -638,7 +641,7 @@ namespace Parsek
             else if (!TryFindStation(tree, memberWindows, committed, emittedStationPid, out candidate))
                 return null;
 
-            bool haveMeeting = TryReadMeetingPoint(candidate, tree, memberWindows, source.BodyRotationOf, out StationMeetingPoint meeting);
+            bool haveMeeting = TryReadMeetingPoint(candidate, tree, memberWindows, committed, source, out StationMeetingPoint meeting);
             StationOrbitMatchResult match = default;
             if (haveMeeting)
             {
