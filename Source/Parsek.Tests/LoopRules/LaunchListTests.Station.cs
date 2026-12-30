@@ -281,16 +281,28 @@ namespace Parsek.Tests.LoopRules
         [InlineData("duna-two-stations-recorded", 1e-9, 0.0, 0.0)]
         [InlineData("duna-two-stations-recorded", 0.0, 1e-7, 0.0)]
         [InlineData("duna-two-stations-recorded", 0.0, 0.0, 1e-4)]
-        public void AStationThatShookALittle_LeavesTheLoopTheSame(string fixture, double share, double eccentricity, double inclination)
+        // Stations close to the equator, with ships that fly an aimed coast to them: also one that is a little further on.
+        [InlineData("bdock-recorded", 1e-9, 0.0, 0.0)]
+        [InlineData("bdock-recorded", 0.0, 0.0, 1e-4)]
+        [InlineData("bdock-recorded", 0.0, 0.0, 0.0, 0.01)]
+        [InlineData("station-direct-recorded", 0.0, 1e-7, 0.0)]
+        [InlineData("station-direct-recorded", 0.0, 0.0, 1e-4)]
+        [InlineData("station-direct-recorded", 0.0, 0.0, 0.0, 0.01)]
+        [InlineData("station-direct-recorded", 0.0, 0.0, 0.0, -0.01)]
+        public void AStationThatShookALittle_LeavesTheLoopTheSame(string fixture, double share, double eccentricity, double inclination, double degreesOn = 0.0)
         {
             Fly(fixture);
             Share(flight.NowUT);
-            Assert.Contains(rows.Single().LoopWays.SelectMany(w => w.Ships).SelectMany(s => s.Besides), b => b.Along.Count > 0);
+            Assert.Contains(rows.Single().LoopWays.SelectMany(w => w.Ships), s => s.Besides.Count > 0);
             double later = rows[0].Launches[Math.Min(2, rows[0].Launches.Count - 1)].UT + 10.0;
             for (int visit = 1; visit <= 3; visit++)
             {
                 foreach (uint pid in world.StationPids.Where(p => !world.StationOnSurface(p)).ToList())
+                {
                     world.ShakeStation(pid, share, eccentricity, inclination);
+                    if (visit == 1)
+                        world.DriftStation(pid, degreesOn);
+                }
                 flight.NowUT = later + visit;
                 Plan();
                 source = Source();

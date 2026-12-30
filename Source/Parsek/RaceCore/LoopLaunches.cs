@@ -196,11 +196,11 @@ namespace Parsek
             bool toAStation = row.LoopWays[a.Way].Ships.Exists(s => s.Besides.Count > 0);
             double seconds = toAStation ? StationSeconds : NoiseSeconds;
             if (Math.Abs(a.UT - b.UT) > NoiseSeconds || !IsSameAngle(a.TurnDegrees, b.TurnDegrees, NoiseDegrees) || a.Orbits.Count != b.Orbits.Count
-                || !IsSameWay(row.LoopWays[a.Way], plan.LoopWays[b.Way], seconds, seconds, NoiseDegrees, StationDegrees))
+                || !IsSameWay(row.LoopWays[a.Way], plan.LoopWays[b.Way], seconds, seconds, NoiseDegrees, StationDegrees, toAStation ? StationHandOverSeconds : BesideSeconds))
                 return false;
             for (int i = 0; i < a.Orbits.Count; i++)
             {
-                if (!(IsOfAStation(row.LoopWays[a.Way], i) ? IsSameStation(a.Orbits[i], b.Orbits[i]) : IsSameOrbit(a.Orbits[i], b.Orbits[i], toAStation ? StationNoiseOfOrbit : NoiseOfOrbit)))
+                if (!(IsOfAStation(row.LoopWays[a.Way], i) ? IsSameStation(a.Orbits[i], b.Orbits[i]) : toAStation ? IsSameAim(a.Orbits[i], b.Orbits[i]) : IsSameOrbit(a.Orbits[i], b.Orbits[i])))
                     return false;
             }
             foreach (StandingLoopWayShip ship in row.LoopWays[a.Way].Ships)
@@ -218,6 +218,10 @@ namespace Parsek
         // (StationDegrees): when it arrives, the orbit that takes it there and how it hurries.
         private const double StationSeconds = 1.0;
         private const double StationNoiseOfOrbit = 1e-4;
+        // A late ship is given its hand-over so much earlier for each second (LoopStationAnchor.EarlierHandOverEndUT).
+        private const double StationHandOverSeconds = 2.7 * StationSeconds;
+
+        private static bool IsSameAim(OrbitSegment a, OrbitSegment b) => SamePlaceOnOrbit.IsSame(a, b, StationNoiseOfOrbit, StationDegrees, NoiseSeconds);
 
         // By where it is, not hurry by hurry: a hair of one may be told at one share and not at the next.
         private static bool HurriesTheSame(List<StationHurry> a, List<StationHurry> b)
@@ -244,19 +248,14 @@ namespace Parsek
         private static bool IsOfAStation(StandingLoopWay way, int orbit) => way.Ships.Exists(s => s.Besides.Exists(b => b.Orbit == orbit));
 
         // How far a station may be from where the row has it, in degrees round its planet: about a kilometre in a low orbit. One that is
-        // loaded shakes, and where it is drawn is asked of the station itself. In an orbit that is nearly a circle the low point
-        // goes round with every shake, so the place is told by all three angles together.
+        // loaded shakes, and where it is drawn is asked of the station itself.
         private const double StationDegrees = 0.1;
         private const double StationOfOrbit = 1e-3;
 
         private static bool IsSameStation(OrbitSegment a, OrbitSegment b)
-            => a.bodyName == b.bodyName && Math.Abs(a.semiMajorAxis - b.semiMajorAxis) <= StationOfOrbit * Math.Abs(a.semiMajorAxis)
-                && Math.Abs(a.eccentricity - b.eccentricity) <= StationOfOrbit && IsSameAngle(a.inclination, b.inclination, StationDegrees)
-                && Math.Abs(a.epoch - b.epoch) <= NoiseSeconds && IsSameAngle(AllAngles(a), AllAngles(b), StationDegrees);
+            => SamePlaceOnOrbit.IsSame(a, b, StationOfOrbit, StationDegrees, NoiseSeconds);
 
-        private static double AllAngles(OrbitSegment o) => o.longitudeOfAscendingNode + o.argumentOfPeriapsis + o.meanAnomalyAtEpoch * (180.0 / Math.PI);
-
-        private static bool IsSameWay(StandingLoopWay a, StandingLoopWay b, double edge, double place, double degrees, double alongDegrees)
+        private static bool IsSameWay(StandingLoopWay a, StandingLoopWay b, double edge, double place, double degrees, double alongDegrees, double handOver = BesideSeconds)
         {
             if (a == b)
                 return true;
@@ -269,7 +268,7 @@ namespace Parsek
                 if (a.Ships[i].RecordingId != b.Ships[i].RecordingId || of.Count != with.Count || beside.Count != besides.Count)
                     return false;
                 for (int k = 0; k < beside.Count; k++)
-                    if (!IsSameBeside(beside[k], besides[k], alongDegrees))
+                    if (!IsSameBeside(beside[k], besides[k], alongDegrees, handOver))
                         return false;
                 for (int k = 0; k < of.Count; k++)
                 {
@@ -283,19 +282,24 @@ namespace Parsek
         }
 
         // Where the ship is on it is one number of the place, so it is held to the angle.
-        private static bool IsSameOrbit(OrbitSegment a, OrbitSegment b, double ofOrbit = NoiseOfOrbit)
-            => a.bodyName == b.bodyName && Math.Abs(a.semiMajorAxis - b.semiMajorAxis) <= ofOrbit * Math.Abs(a.semiMajorAxis)
-                && Math.Abs(a.eccentricity - b.eccentricity) <= ofOrbit && IsSameAngle(a.inclination, b.inclination, NoiseDegrees)
+        private static bool IsSameOrbit(OrbitSegment a, OrbitSegment b)
+            => a.bodyName == b.bodyName && Math.Abs(a.semiMajorAxis - b.semiMajorAxis) <= NoiseOfOrbit * Math.Abs(a.semiMajorAxis)
+                && Math.Abs(a.eccentricity - b.eccentricity) <= NoiseOfOrbit && IsSameAngle(a.inclination, b.inclination, NoiseDegrees)
                 && IsSameAngle(a.longitudeOfAscendingNode, b.longitudeOfAscendingNode, NoiseDegrees)
                 && IsSameAngle(a.argumentOfPeriapsis, b.argumentOfPeriapsis, NoiseDegrees)
-                && Math.Abs(a.meanAnomalyAtEpoch - b.meanAnomalyAtEpoch) <= NoiseDegrees * Math.PI / 180.0 && Math.Abs(a.epoch - b.epoch) <= NoiseSeconds;
+                && IsSameMean(a, b) && Math.Abs(a.epoch - b.epoch) <= NoiseSeconds;
+
+        // Of an ellipse it goes round: one place reads as nothing or as a whole lap.
+        private static bool IsSameMean(OrbitSegment a, OrbitSegment b)
+            => Math.Abs(a.eccentricity < 1.0 ? Math.IEEERemainder(a.meanAnomalyAtEpoch - b.meanAnomalyAtEpoch, 2.0 * Math.PI) : a.meanAnomalyAtEpoch - b.meanAnomalyAtEpoch)
+                <= NoiseDegrees * Math.PI / 180.0;
 
         private static bool IsSameAngle(double a, double b, double degrees) => Math.Abs(Math.IEEERemainder(a - b, 360.0)) <= degrees;
 
         /// <summary>The same station in the same place of the launch, and the ship beside it as before.</summary>
-        internal static bool IsSameBeside(StandingLoopBeside a, StandingLoopBeside b, double alongDegrees = SameAlongDegrees)
+        internal static bool IsSameBeside(StandingLoopBeside a, StandingLoopBeside b, double alongDegrees = SameAlongDegrees, double handOver = BesideSeconds)
         {
-            if (a.RecordingId != b.RecordingId || a.Orbit != b.Orbit || a.From != b.From || a.ByShipsClock != b.ByShipsClock || !IsSame(a.ComesFromUT, b.ComesFromUT) || !IsSame(a.ComesUntilUT, b.ComesUntilUT)
+            if (a.RecordingId != b.RecordingId || a.Orbit != b.Orbit || a.From != b.From || a.ByShipsClock != b.ByShipsClock || !IsSame(a.ComesFromUT, b.ComesFromUT) || !IsSame(a.ComesUntilUT, b.ComesUntilUT, handOver)
                 || !IsSame(a.LeavesFromUT, b.LeavesFromUT) || !IsSame(a.LeavesUntilUT, b.LeavesUntilUT) || !IsSameWay(a.Places, b.Places) || !IsSameAlong(a.Along, b.Along, alongDegrees)
                 || a.Then.HasValue != b.Then.HasValue || (a.Then.HasValue && !IsSameOrbit(a.Then.Value, b.Then.Value)))
                 return false;
@@ -342,7 +346,7 @@ namespace Parsek
 
         private const double BesideSeconds = 1e-3, BesideMeters = 1e-3;
 
-        private static bool IsSame(double? a, double? b)
-            => a.HasValue == b.HasValue && (!a.HasValue || Math.Abs(a.Value - b.Value) <= BesideSeconds);
+        private static bool IsSame(double? a, double? b, double seconds = BesideSeconds)
+            => a.HasValue == b.HasValue && (!a.HasValue || Math.Abs(a.Value - b.Value) <= seconds);
     }
 }
