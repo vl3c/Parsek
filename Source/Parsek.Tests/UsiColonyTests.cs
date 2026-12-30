@@ -161,17 +161,19 @@ namespace Parsek.Tests
         // What the career holds at the end. A flight named "visit" that ended with base A at
         // visitEnds, when that is a time.
         private static double Held(double visitEnds, (long hw, double ut)[] rewinds, params GameAction[] rows)
+            => HeldAfter(double.IsNaN(visitEnds) ? new (long, double)[0] : new[] { (6L, visitEnds) }, rewinds, rows);
+
+        // The same after any saved flights of base A: when each was filed and when it ended.
+        private static double HeldAfter((long filed, double end)[] visits, (long hw, double ut)[] rewinds, params GameAction[] rows)
         {
             var all = rows.ToList();
-            if (!double.IsNaN(visitEnds))
-                all.Add(new GameAction { UT = visitEnds, CaptureSequence = 6, Type = GameActionType.KerbalAssignment, RecordingId = "visit" });
+            foreach ((long filed, double end) in visits)
+                all.Add(new GameAction { UT = end, CaptureSequence = filed, Type = GameActionType.KerbalAssignment, RecordingId = "visit" + filed });
             List<GameAction> sorted = RecalculationEngine.SortActions(all);
             double absorbed = LiveOnlyIncome.DecideAbsorb(sorted,
                 rewinds.Select(b => new TimelineBreak { CaptureHighWater = b.hw, UT = b.ut, Kind = "PlainRewind" }).ToList(), 1,
-                part => double.IsNaN(visitEnds) || part != BaseA ? null : new List<LiveOnlyIncome.SavedLabFlight>
-                {
-                    new LiveOnlyIncome.SavedLabFlight { RecordingId = "visit", EndUT = visitEnds },
-                }).Sum(d => d.Absorbed);
+                part => part != BaseA ? null : visits.Select(v =>
+                    new LiveOnlyIncome.SavedLabFlight { RecordingId = "visit" + v.filed, EndUT = v.end }).ToList()).Sum(d => d.Absorbed);
             return rows.Sum(r => (double)r.ScienceAwarded) - absorbed;
         }
 
@@ -214,6 +216,51 @@ namespace Parsek.Tests
             => Assert.Equal(90.0, Held(200, new[] { (10L, 100.0), (20L, 100.0) },
                 Paid(180, 5, 60, 179), Paid(300, 11, 50, 95), Paid(300, 12, 20, 299),
                 Paid(320, 21, 50, 95), Paid(320, 22, 30, 319)), 4);
+
+        // Paid twice before the rewind, once on each side of its date: two payments, both kept.
+        // MUTATION NOTE: matched with each other they took the 20 of new money away.
+        [Fact]
+        public void APaymentFromBeforeTheRewindDate_IsNotTakenForPartOfALaterOne()
+            => Assert.Equal(110.0, Held(200, RewoundTo100, Paid(50, 3, 30, 49), Paid(180, 5, 60, 179), Paid(300, 11, 20, 299)), 4);
+
+        // The visit that was paid the old debt was saved too, so both payments are held from then on.
+        [Theory]
+        [InlineData(300, 0, 80)]
+        [InlineData(120, 0, 80)]
+        [InlineData(300, 25, 105)] // and the third timeline is paid the debt and 25 of its own
+        [InlineData(120, 25, 105)]
+        public void AnOldDebtPaidInASavedFlight_CountsOnceOnTheNextTimelineToo(double paidAt, double third, double held)
+        {
+            var rows = new List<GameAction> { Paid(180, 5, 60, 179), Paid(paidAt, 11, 50, 95), Paid(300, 12, 20, 299) };
+            if (third > 0) rows.AddRange(new[] { Paid(400, 21, 50, 95), Paid(400, 22, third, 399) });
+
+            Assert.Equal(held, HeldAfter(new[] { (6L, 200.0), (15L, 350.0) }, new[] { (10L, 100.0), (20L, 100.0) }, rows.ToArray()), 4);
+        }
+
+        // A second rewind to a save of the first timeline, after its payment. The flight saved in
+        // between had the base from before that payment, so its 70 has the 60 in it.
+        [Fact]
+        public void BackOnTheFirstTimeline_ItsPaymentIsPartOfTheSavedFlights()
+        {
+            var rows = new[] { Paid(180, 5, 60, 179), Paid(220, 11, 70, 219) };
+            var breaks = new List<TimelineBreak>
+            {
+                new TimelineBreak { CaptureHighWater = 10, UT = 100, Kind = "PlainRewind", SavedOnPlusOne = 1 },
+                new TimelineBreak { CaptureHighWater = 20, UT = 190, Kind = "PlainRewind", SavedOnPlusOne = 1 },
+            };
+            var all = rows.Concat(new[]
+            {
+                new GameAction { UT = 350, CaptureSequence = 15, Type = GameActionType.KerbalAssignment, RecordingId = "visit" },
+            });
+
+            double absorbed = LiveOnlyIncome.DecideAbsorb(RecalculationEngine.SortActions(all.ToList()), breaks, 1,
+                part => new List<LiveOnlyIncome.SavedLabFlight>
+                {
+                    new LiveOnlyIncome.SavedLabFlight { RecordingId = "visit", EndUT = 350 },
+                }).Sum(d => d.Absorbed);
+
+            Assert.Equal(70.0, 130.0 - absorbed, 4);
+        }
 
         // The rewind went to after the payment: nothing is owed twice, all of it is new.
         [Fact]

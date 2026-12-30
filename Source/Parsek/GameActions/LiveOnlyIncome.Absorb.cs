@@ -69,7 +69,9 @@ namespace Parsek
     // that keeps what it owes a ship beside the ship (MKS, by vessel id) has it twice then: once in
     // the held payment and once in its own save, which went back. So a payment says by when it was
     // earned (GameAction.EarnedUT), and what a timeline is paid that was earned by the time of a
-    // payment it holds is part of that payment, whichever of the two comes first (Overlap).
+    // payment it holds from another timeline is part of that payment, whichever of the two comes
+    // first and also when both are held (ForTheSameEarnings). Two payments of one timeline, or one
+    // paid before the rewind date and one after it, are never the same money.
     //
     // Pure over the rows, their capture order and the breaks, all saved with the ledger,
     // so a re-walk and a reload decide the same.
@@ -185,41 +187,49 @@ namespace Parsek
             return IsModIncomeRow(row) && !IsLoss(row) ? row.PayerPartId : 0u;
         }
 
-        // What of a payment no payment on the other side was matched with yet.
-        private sealed class Overlap
+        // One payment as one timeline counts it (header comment, "Ships").
+        private sealed class Counted
         {
-            internal double UT, Left;
+            internal GameAction Row;
+            internal int Own;
+            internal double Moment;
+            internal bool Held;
+            // What it added to the timeline's total, and how much of that each other timeline's own
+            // payments were found to be part of.
+            internal double Net;
+            internal double[] Matched;
         }
 
-        /// <summary>Takes from <paramref name="others"/> what <paramref name="amount"/> shares with
-        /// them and answers the rest, which is kept in <paramref name="own"/>. A held payment made at UT
-        /// h covers what was earned by h.</summary>
-        private static double LeaveOutOverlap(
-            double amount, double ut, bool held, List<Overlap> own, List<Overlap> others)
+        /// <summary>Whether two payments can be for the same earnings. Not when the later of their
+        /// timelines has the earlier one in its past. A ship no saved flight brought back went back
+        /// with the rewind, so all it is paid afterwards starts from there; one that a flight brought
+        /// back owes again only what was earned by the time of the flight's payment.</summary>
+        private static bool ForTheSameEarnings(Counted a, Counted b, IList<TimelineBreak> breaks)
         {
-            for (int i = 0; i < others.Count && amount > 0.0; i++)
+            if (a.Own == b.Own)
+                return false;
+            Counted early = a.Own < b.Own ? a : b, late = a.Own < b.Own ? b : a;
+            return !TimelineBreak.IsOnTimeline(early.Moment, early.Own, late.Own, breaks)
+                && (!early.Held || late.Row.EarnedUT <= early.Row.UT);
+        }
+
+        /// <summary>What a payment adds to a timeline beside <paramref name="there"/>, the payments the
+        /// timeline counts already: the part none of them was for.</summary>
+        private static double AddBeside(List<Counted> there, Counted payment, double amount, IList<TimelineBreak> breaks)
+        {
+            for (int i = 0; i < there.Count && amount > 0.0; i++)
             {
-                if (held ? others[i].UT > ut : others[i].UT < ut)
+                Counted other = there[i];
+                if (!ForTheSameEarnings(other, payment, breaks))
                     continue;
-                double shared = Math.Min(amount, others[i].Left);
-                others[i].Left -= shared;
+                double shared = Math.Min(amount, other.Net - other.Matched[payment.Own]);
+                other.Matched[payment.Own] += shared;
                 amount -= shared;
             }
-            if (amount > 0.0)
-                own.Add(new Overlap { UT = ut, Left = amount });
+            payment.Net = amount;
+            payment.Matched = new double[breaks.Count + 1];
+            there.Add(payment);
             return amount;
-        }
-
-        private static List<Overlap>[] OverlapsOf(
-            Dictionary<string, List<Overlap>[]> all, string key, int timelines)
-        {
-            if (!all.TryGetValue(key, out List<Overlap>[] lists))
-            {
-                all[key] = lists = new List<Overlap>[timelines];
-                for (int t = 0; t < timelines; t++)
-                    lists[t] = new List<Overlap>();
-            }
-            return lists;
         }
 
         private static bool IsLabPayout(GameAction row)
@@ -298,8 +308,8 @@ namespace Parsek
             var totals = new Dictionary<string, double[]>(StringComparer.Ordinal);
             // Per plan, what each timeline paid since its own last refund.
             var running = new Dictionary<string, double[]>(StringComparer.Ordinal);
-            var heldOverlaps = new Dictionary<string, List<Overlap>[]>(StringComparer.Ordinal);
-            var liveOverlaps = new Dictionary<string, List<Overlap>[]>(StringComparer.Ordinal);
+            // Per ship and currency, the payments each timeline counts.
+            var counted = new Dictionary<string, List<Counted>[]>(StringComparer.Ordinal);
             for (int i = 0; i < sorted.Count; i++)
             {
                 GameAction row = sorted[i];
@@ -333,19 +343,17 @@ namespace Parsek
                 bool heldByAFlight = IsPayoutASavedFlightHolds(row, sorted, breaks, flightsOnce);
                 for (int t = own; t <= current; t++)
                 {
-                    bool paidHere = TimelineBreak.IsOnTimeline(moment, own, t, breaks);
-                    if (!heldByAFlight && !paidHere)
+                    if (!heldByAFlight && !TimelineBreak.IsOnTimeline(moment, own, t, breaks))
                         continue;
-                    double counted = amount;
+                    double adds = amount;
                     if (!isCost && !isRefund && row.PayerPartId != 0u && !double.IsNaN(row.EarnedUT))
                     {
-                        List<Overlap> heldHere = OverlapsOf(heldOverlaps, key, current + 1)[t];
-                        List<Overlap> liveHere = OverlapsOf(liveOverlaps, key, current + 1)[t];
-                        counted = paidHere
-                            ? LeaveOutOverlap(amount, row.EarnedUT, false, liveHere, heldHere)
-                            : LeaveOutOverlap(amount, row.UT, true, heldHere, liveHere);
+                        if (!counted.TryGetValue(key, out List<Counted>[] payments))
+                            counted[key] = payments = new List<Counted>[current + 1];
+                        adds = AddBeside(payments[t] = payments[t] ?? new List<Counted>(),
+                            new Counted { Row = row, Own = own, Moment = moment, Held = heldByAFlight }, amount, breaks);
                     }
-                    sums[t] += counted;
+                    sums[t] += adds;
                     if (paid != null)
                         paid[t] = isRefund ? 0.0 : paid[t] + amount;
                 }
