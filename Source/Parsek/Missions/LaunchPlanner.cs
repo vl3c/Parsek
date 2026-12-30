@@ -30,6 +30,7 @@ namespace Parsek
                 {
                     if (log)
                         LogChoice(request.Mission, methods[i].Name, refused.ToString());
+                    launch.Method = methods[i].Name;
                     return launch;
                 }
                 if (log)
