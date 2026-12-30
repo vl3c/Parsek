@@ -60,6 +60,7 @@ namespace Parsek
             (new[] { "Strategia" }, "Strategia payments"),
             (new[] { "ScrapYard" }, "ScrapYard used parts and build counts"),
             (new[] { "WildBlue" }, "Wild Blue laboratory science"),
+            (new[] { "MksColony", "Wolf" }, "MKS colony rewards and WOLF payments"),
             (new[] { "PayingMod", "StateFunding", "Bureaucracy", "MissionController" }, "payments of State Funding, Bureaucracy and Mission Controller"),
             (new[] { "KerbalKonstructs" }, "Kerbal Konstructs launch site prices and repairs"),
             (new[] { "Krash" }, "the price of KRASH practice flights"),

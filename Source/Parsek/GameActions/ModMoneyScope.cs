@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Parsek
@@ -16,6 +17,10 @@ namespace Parsek
     /// per reason (<c>LiveOnlyIncome.DecideAbsorb</c>). A refund carries the same
     /// reason with <see cref="RefundSuffix"/> and ends what the reason has cost so far.</para>
     ///
+    /// <para>One call may pay for several things at once: MKS pays all colonies of a planet in one
+    /// sum. The scope then names its <see cref="Payer"/>s, and each gets a row of its own
+    /// (<c>LiveOnlyIncome.AddChangeRows</c>).</para>
+    ///
     /// <para>Scopes nest (the mod's plan method calls its research method); the innermost names
     /// the change. This type names no ledger or recorder type.</para>
     /// </summary>
@@ -33,14 +38,30 @@ namespace Parsek
         // Starts the part id that ends a vessel's reason (BuildVesselReason).
         private const string KeyStart = " #part";
 
+        /// <summary>One of the things a scope's money is for, and what the mod owes it.</summary>
+        internal struct Payer
+        {
+            /// <summary>Its subject in the reason (<see cref="WithSubject"/>); null for none.</summary>
+            internal string Subject;
+            /// <summary>The launch id of a part of the ship that earned it, 0 when no ship did.</summary>
+            internal uint PartId;
+            /// <summary>The UT the mod earned it by; NaN when it is earned at the payment.</summary>
+            internal double EarnedUT;
+            internal double Funds, Science, Reputation;
+        }
+
         private const int MaxDepth = 8;
         private static readonly string[] reasons = new string[MaxDepth];
         private static readonly bool[] takesCheats = new bool[MaxDepth];
         private static readonly bool[] costsOnly = new bool[MaxDepth];
+        private static readonly IList<Payer>[] payers = new IList<Payer>[MaxDepth];
         private static int depth;
 
         /// <summary>The innermost open scope's reason, or null when none is open.</summary>
         internal static string CurrentReason => depth > 0 ? reasons[depth - 1] : null;
+
+        /// <summary>What the innermost open scope pays for, or null when it names nothing.</summary>
+        internal static IList<Payer> CurrentPayers => depth > 0 ? payers[depth - 1] : null;
 
         /// <summary>
         /// The scope's reason for a change under <paramref name="stockReason"/>, or null when it is
@@ -108,9 +129,11 @@ namespace Parsek
         /// <paramref name="takesCheatReason"/>: the mod books this money under stock's
         /// <c>Cheating</c> reason (<see cref="ReasonFor"/>). <paramref name="costsAlone"/>: what the
         /// mod pays here is stock's own kind of money and keeps its stock channel (Mission
-        /// Controller 3 pays for a recovered stage as a vessel recovery).
+        /// Controller 3 pays for a recovered stage as a vessel recovery). <paramref name="paidFor"/>:
+        /// what the money is for, when the reason alone does not say (<see cref="Payer"/>).
         /// </summary>
-        internal static int Open(string reason, bool takesCheatReason = false, bool costsAlone = false)
+        internal static int Open(string reason, bool takesCheatReason = false, bool costsAlone = false,
+            IList<Payer> paidFor = null)
         {
             int before = depth;
             if (string.IsNullOrEmpty(reason))
@@ -123,6 +146,7 @@ namespace Parsek
             }
             takesCheats[depth] = takesCheatReason;
             costsOnly[depth] = costsAlone;
+            payers[depth] = paidFor;
             reasons[depth++] = reason;
             return before;
         }
@@ -134,7 +158,10 @@ namespace Parsek
             if (before < 0)
                 before = 0;
             while (depth > before)
+            {
                 reasons[--depth] = null;
+                payers[depth] = null;
+            }
         }
 
         /// <summary>Pure: a refund reason, and the cost reason it refunds.</summary>

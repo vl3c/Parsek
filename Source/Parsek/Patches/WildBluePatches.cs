@@ -164,8 +164,23 @@ namespace Parsek.Patches
             Part part = PartOf(payer);
             if (ReferenceEquals(part, null) || method == null)
                 return 0;
-            string reason = method.Name == BiomeMethod ? BiomeReasonOf(part.vessel) : LaboratoryReason(part.flightID);
-            return reason == null ? 0 : ModMoneyScope.Open(reason) + 1;
+            return method.Name == BiomeMethod ? OpenScope(BiomeReasonOf(part.vessel), 0u)
+                : OpenScope(LaboratoryReason(part.flightID), part.flightID);
+        }
+
+        /// <summary>A laboratory's payment names its part: a saved flight that ended with it holds the
+        /// payment, so what the laboratory pays after Parsek put the ship back is new science.</summary>
+        internal static int OpenScope(string reason, uint laboratoryPart)
+        {
+            if (reason == null)
+                return 0;
+            return ModMoneyScope.Open(reason, paidFor: laboratoryPart == 0u ? null : new[]
+            {
+                new ModMoneyScope.Payer
+                {
+                    PartId = SpawnIdentityMap.OriginalPartUid(laboratoryPart), EarnedUT = double.NaN,
+                },
+            }) + 1;
         }
 
         /// <summary>Closes what <see cref="Open"/> answered; 0 is nothing.</summary>
