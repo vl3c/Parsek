@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A GAME WITH THE PLANETS OF A MOD (multiplayer R7-17, docs/dev/plans/multiplayer/r7-owner-review.md; design
 # docs/dev/design-competitive-multiplayer.md 7.2, 7.3 and 7.9; owner 2026-12-29: all players use the same planets).
-# AUTHORED 2026-12-29, NEVER FLOWN.
+# AUTHORED 2026-12-29. First flight 2026-12-30_0004: red on the check of the places alone, see the readings.
 #
 # WHAT IT PROVES, on modded-planets (Outer Planets Mod 2.2.12 with Kopernicus, which builds all planets anew).
 #   stock-game   Ana's save is of a game with KSP's own planets that lets others play without scoring. It is not asked about here
@@ -29,6 +29,8 @@ tier = "operator"
 #   - `content-differs` or `content-not-confirmed` at the create: the table made from this install does not read as this install. The
 #     `Content check:` line and the reason name what. A product defect.
 #   - `kerbin-changed` at the create: something on this install changes Kerbin after all; the reason has the number.
+#   - `sites check` off by about 312 m for spaceCenter and recovery alone: the reading is held to KSP's own place of the space center object
+#     (first flight, 2026-12-30_0004). Kopernicus' place is known to the check since then.
 #   - CheckHome red on the camera alone: Kopernicus' opening view has another height over the space center than stock's. Read
 #     `cameraAboveSpaceCenter=`; 69 m too low means that it was lowered twice.
 #   - LadderMembersExistInStock wrong>0: an added planet has another name in KSP's progress tree than in the table.
@@ -135,13 +137,15 @@ required = [
   "contentTable=(game-[0-9a-f]{16}) mods=([1-9]\\d*) [\\s\\S]*?MISSIONMARK label=race62-flew [\\s\\S]*?\\[Race\\] Content check: result=pass table=\\1 differences=0 [\\s\\S]*?\\[Race\\] Join: raceId=\\S+ playerId=\\S+ save=fresh-sandbox-b slot=1 [^\\n]* contentTable=\\1 [\\s\\S]*?newgame complete action=join [^\\n]* contentTable=\\1 mods=\\2 [^\\n]* gameModsChanged=none [\\s\\S]*?MISSIONMARK label=race62-b-has-it ",
   # ---- his space center, in the Space Center and on the pad: none of the places more than 3 m off ----
   "\\[Race\\] Join: raceId=[\\s\\S]*?\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 [\\s\\S]*?listhandles sites checked site=1 tolerance=3\\.000 mismatches=0\\r?\\n[\\s\\S]*?MISSIONMARK label=race62-b-has-it [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Uncounted Flea [^\\n]* site=LaunchPad situation=PRELAUNCH [\\s\\S]*?listhandles sites checked site=1 tolerance=3\\.000 mismatches=0\\r?\\n[\\s\\S]*?MISSIONMARK label=race62-b-back ",
+  # ---- Kopernicus stands KSP's space center object on the middle of the buildings, 312 m from KSP's own place; so it is there at site 1 too ----
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 [\\s\\S]*?listhandles sites spaceCenter body=Kerbin lat=-0\\.0969\\d+ lon=106\\.739\\d+ alt=11[12]\\.\\d+\\r?\\n[\\s\\S]*?listhandles sites recovery lat=-0\\.0969\\d+ lon=106\\.739\\d+\\r?\\n[\\s\\S]*?MISSIONMARK label=race62-b-has-it ",
   # ---- camera: left where Kopernicus put it, 42.7 m and the site's 69 m above the sea ----
   "\\[Race\\] Join: raceId=[\\s\\S]*?\\[RaceSites\\] Space Center camera left: at=-111\\.[67][0-9], [\\s\\S]*?MISSIONMARK label=race62-b-has-it ",
   # ---- the in-game cells ----
   "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=RaceSites scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=SpaceRace scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=SpaceRace scene=SPACECENTER",
   "CheckHome: slot=1 cameraAboveSpaceCenter=",
-  "LadderMembersExistInStock: rows=[1-9][0-9]* found=[1-9][0-9]* wrong=0 absentBodies=0 paid=[1-9][0-9]* otherPay=[0-9]+ stockPay=(?:true|false) added=[1-9][0-9]* changedBodies=[0-9]+",
+  "LadderMembersExistInStock: rows=[1-9][0-9]* found=[1-9][0-9]* wrong=0 absentBodies=0 paid=[1-9][0-9]* otherPay=[0-9]+ stockPay=false added=[1-9][0-9]* changedBodies=[0-9]+",
   "LadderMembersExistInStock: added Sarnus/Orbit=54",
 ]
 forbidden = [

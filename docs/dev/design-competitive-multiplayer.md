@@ -2181,6 +2181,9 @@ What a move changes, at the scene request except where it says otherwise (as bui
   other sites. Parsek lowers it in every Space Center scene and places it at once, because the camera
   does not move by itself while a dialog is open. With Kopernicus installed stock's camera starts at the site's own
   height, so Parsek leaves it (R7-17).
+- *With Kopernicus* the point stock measures recovery from is the middle of the space center, 312 m east of stock's
+  own, at every site: Kopernicus puts it there when KSP starts, in single player too. Parsek turns it from where it
+  stands. The buildings, the pad and the runway are not affected (R7-17).
 - *The ground*: each of sites 1 to 3 is a copy of the patch that flattens the stock KSC, with another
   place, angle and height. Site 0's stock patch stays where it is in every game, and every race save,
   whatever its home site, has all three copies. No terrain restart is needed: stock starts the terrain

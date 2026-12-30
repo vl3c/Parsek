@@ -8328,7 +8328,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "RaceLooks": 2,
         }),
         # The same check of the space center under Kopernicus, and the ladder with the planets of a mod
-        # (multiplayer R7-17); not flown yet.
+        # (multiplayer R7-17). Its ladder cell skips: ProbesBeforeCrew changes stock's payments there.
         "RACE-62-planet-mod-game": ("SPACECENTER", {
             "RaceSites": 4,
             "SpaceRace": 2,
@@ -8406,7 +8406,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # PRB-1 ENTERED on 2026-12-27 and LEFT the same day on its green flight, pinned whole.
     # ESC-1 ENTERED on 2026-12-27 with MainWindow and LEFT the same day on its green flight, pinned whole.
     # PP-136 ENTERED on 2026-12-28 with TerrainClearance and LEFT the same day on its green flight, pinned whole.
-    INTERIM_PIN_IDS: set = {"RACE-62-planet-mod-game"}
+    # RACE-62 ENTERED on 2026-12-29 with SpaceRace alone and LEFT on its first flight (2026-12-30_0004: stockPay=false, one skip).
+    INTERIM_PIN_IDS: set = set()
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
@@ -8419,8 +8420,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # used by LT-2's `SceneAndPatch`, appended 2026-09-10 (claim-gap wave A1-4) and
     # converted to measured by reading run 2026-09-10_1734; used again by the
     # 2026-11-16 audit B11 appends to LT-5 and AH-1, measured the same day.
-    # RACE-62's ladder cell skips where a mod changed stock's payments, which its first flight will show.
-    INTERIM_CONSTITUENTS: dict = {"RACE-62-planet-mod-game": {"SpaceRace"}}
+    INTERIM_CONSTITUENTS: dict = {}
 
     def _constituent_is_interim(self, sid, category):
         if sid not in self.INTERIM_PIN_IDS:

@@ -4153,8 +4153,9 @@ the game was made on, and who has others cannot join or load. Added planets give
 - **Open:** a planet renamed by Kopernicus' `cbNameLater` gives no points. The ladder names it by `bodyName`, the recorder by the object's name
   (`GameStateRecorder.QualifyMilestoneId`). Found by the review of PR 4113, by reading.
 - **A game made before with planets of a mod** cannot exist: Kopernicus was refused.
-- Owed: the flights of RACE-62 (new), RACE-16 (moved to `modded-rescale`) and RACE-9 (KSP's own 17 places against a running game). Other packs
-  than Outer Planets Mod are not tried.
+- **Flown 2026-12-30:** RACE-9 and RACE-16 PASS. RACE-62 red once (`2026-12-30_0004`), on the check of the places alone: Kopernicus stands KSP's space center
+  object, and the recovery point with it, on the middle of the KSC (`Components/KSC.cs`, `Start`), 312 m from where the check had it. The places were right; the check knows both now.
+- Owed: RACE-62 again. Other packs than Outer Planets Mod are not tried.
 
 Gates: `RacePlanetPlaceTests`, `PlanetGroundTests`, `LadderWorldsTests`, `KerbinFingerprintTests`, `SitePlacementMathTests`, `Race62LaneLogTests`, `RefusedLoadLaneLogTests`.
 

@@ -394,7 +394,7 @@ Owner: "we need notification messages in the color of the player when they do so
 
 ### R7-17 A game with the planets of a mod
 
-- **Status:** ruled by the owner on 2026-12-29 (design section 0), built 2026-12-29 (todo MP-PLANET-MODS). Lanes RACE-62, RACE-16 and RACE-9: not flown yet.
+- **Status:** ruled by the owner on 2026-12-29 (design section 0), built 2026-12-29 (todo MP-PLANET-MODS). Lanes RACE-16 and RACE-9 green 2026-12-30; RACE-62 owed again after its check of the places was corrected.
 - **What the player gets:** design 7.2 "Every player has the same planets" and "What makes two planets the same", 7.9 "The planets of a planet mod", case 24.
 - **What was wrong:** every KSP with Kopernicus was refused as a changed Kerbin, though most packs leave Kerbin as it is.
 - **As built:**

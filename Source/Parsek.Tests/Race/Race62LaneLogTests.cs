@@ -113,8 +113,7 @@ Assert.Equal("content-differs Eeloo's radius (280000, stock 210000, and 12 more)
 
         private static void SitesAreRight()
         {
-            Race9LaneLogTests.Line("TestCommandListHandlesSitesCheck.cs", Seam, "", TestCommandSitesReadback.SitesLogLinePrefix, " checked site=", "1",
-                " tolerance=", "3.000", " mismatches=", "0");
+            SitesLaneReadings.Write(SitesLaneReadings.Rows[1], tolerance: 3.0, kopernicus: true);
         }
 
         private string PlayLane()
@@ -214,6 +213,7 @@ Assert.Equal("content-differs Eeloo's radius (280000, stock 210000, and 12 more)
         [InlineData("the added planet is no step of the game", ".*listhandles board row index=\\d+ id=Sarnus/Orbit.*\n", "")]
         [InlineData("Bob is in a game with another table", "(b slot=1 [\\s\\S]*?contentTable=game-)[0-9a-f]{4}", "${1}0000")]
         [InlineData("Bob's space center is off", "mismatches=0", "mismatches=2")]
+        [InlineData("the space center stands where KSP has it, not Kopernicus", "lat=-0\\.0969099 lon=106\\.7396082 alt=111\\.798", "lat=-0.0917500 lon=106.7103150 alt=136.525")]
         [InlineData("the camera goes down twice", "Space Center camera left: at=.*", "Space Center camera lowered: by=69.0 to=-180.70 at=0.0,0.0,0.0 placed=True")]
         [InlineData("a step KSP does not have", " wrong=0 ", " wrong=7 ")]
         [InlineData("another count of points", "added Sarnus/Orbit=54", "added Sarnus/Orbit=19")]

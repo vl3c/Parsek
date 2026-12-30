@@ -1628,6 +1628,8 @@ so it is flown last, and only in such a window (2026-12-22).
   spots) and the ground at the pad. SITES-1 asks for it in all twelve readings with 3 m; its own windows
   of 0.6 m stay, and so do SITES-2's, which compare stock Kerbin too. **PC:** SITES-1 once more, for the
   added arguments.
+- **2026-12-30** (R7-17): the space center and the recovery point are held together to stock's place or to
+  Kopernicus', which stands them on the middle of the KSC, 312 m further east (RACE-62's first flight).
 
 ### T-47 Rival fixture content for hosted cells
 
