@@ -25251,6 +25251,11 @@ class LaunchSiteProbeSourceSyncTests(unittest.TestCase):
                       text)
         self.assertEqual(list(hlib.LAUNCHSITEPROBE_ANSWER_VALUES),
                          StockScreenSourceSyncTests._cs_string_array(text, "AnswerTokens"))
+        self.assertIn('internal const string ProbeArg = "%s";' % hlib.LAUNCHSITEPROBE_PROBE_KEY,
+                      text)
+        self.assertIn('internal const string ShotArg = "%s";' % hlib.LAUNCHSITEPROBE_SHOT_KEY, text)
+        self.assertEqual(list(hlib.LAUNCHSITEPROBE_PROBE_VALUES),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ProbeTokens"))
         route = self._source("TestCommands", "TestCommandEditorRoute.cs")
         self.assertEqual(list(hlib.LAUNCHSITEPROBE_FACILITY_VALUES),
                          StockScreenSourceSyncTests._cs_string_array(route, "FacilityTokens"))
@@ -25259,6 +25264,7 @@ class LaunchSiteProbeSourceSyncTests(unittest.TestCase):
         self.assertEqual(list(hlib.LAUNCHSITEPROBE_ERROR_REASONS),
                          StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
         arg_reasons = {"launchsiteprobe-answer-arg-invalid", "launchsiteprobe-facility-arg-invalid",
+                       "launchsiteprobe-probe-arg-invalid", "launchsiteprobe-shot-arg-invalid",
                        "launchsiteprobe-craft-arg-invalid", "launchsiteprobe-arg-not-for-scene",
                        "launchsiteprobe-craft-arg-missing"}
         for reason in hlib.LAUNCHSITEPROBE_REASONS:
@@ -25295,8 +25301,9 @@ class LaunchSiteProbeSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {}))
         self.assertEqual([], v(0, {"answer": "abort"}))
         self.assertEqual([], v(0, {"facility": "SPH", "craft": "Kerbal X", "answer": "proceed"}))
+        self.assertEqual([], v(0, {"probe": "parts", "shot": "mp1-window", "answer": "proceed"}))
         for bad in ({"answer": "Proceed"}, {"answer": "recover"}, {"press": "OK"}, {"facility": "vab"},
-                    {"craft": "  "}, {"site": "LaunchPad"}):
+                    {"craft": "  "}, {"site": "LaunchPad"}, {"probe": "Parts"}, {"shot": "a b"}):
             with self.subTest(args=bad):
                 errs = v(4, bad)
                 self.assertEqual(1, len(errs), errs)

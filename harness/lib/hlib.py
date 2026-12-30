@@ -1343,6 +1343,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     one of its buttons through the button's own callback and reports the facts. OK
     #     `path= site= dialog= buttons= proceedOffered= proceedInteractable= pressed= outcome=
     #     obstructingBefore= obstructingAfter=`; the lane judges them in its log contract.
+    #     `probe=parts` probes stock's "Unavailable Experimental Parts" window instead (no
+    #     obstruction needed; outcome= may read `reopened`), `shot=<label>` photographs it.
     "LaunchSiteProbe",
     # ADDITIVE (58 -> 59 implemented, reserved unchanged at 4), the scripted campaign
     # program's CS-0 host.
@@ -6720,10 +6722,15 @@ LAUNCHSITEPROBE_VERB = "LaunchSiteProbe"
 LAUNCHSITEPROBE_FACILITY_KEY = "facility"
 LAUNCHSITEPROBE_CRAFT_KEY = "craft"
 LAUNCHSITEPROBE_ANSWER_KEY = "answer"
+LAUNCHSITEPROBE_PROBE_KEY = "probe"
+LAUNCHSITEPROBE_SHOT_KEY = "shot"
 LAUNCHSITEPROBE_ANSWER_VALUES: Tuple[str, ...] = ("abort", "proceed")
+LAUNCHSITEPROBE_PROBE_VALUES: Tuple[str, ...] = ("site", "parts")
 LAUNCHSITEPROBE_FACILITY_VALUES: Tuple[str, ...] = ("VAB", "SPH")
 LAUNCHSITEPROBE_REASONS: Tuple[str, ...] = (
     "launchsiteprobe-answer-arg-invalid",
+    "launchsiteprobe-probe-arg-invalid",
+    "launchsiteprobe-shot-arg-invalid",
     "launchsiteprobe-facility-arg-invalid",
     "launchsiteprobe-craft-arg-invalid",
     "launchsiteprobe-wrong-scene",
@@ -6752,7 +6759,8 @@ def validate_launch_site_probe_step(index: int, step_args: Dict) -> List[str]:
     SCENE takes (the editor takes only ``answer``; the Space Center needs ``craft``) is the
     seam's own REJECTED gate: the spec does not know the scene a step lands in."""
     errors: List[str] = []
-    known = (LAUNCHSITEPROBE_FACILITY_KEY, LAUNCHSITEPROBE_CRAFT_KEY, LAUNCHSITEPROBE_ANSWER_KEY)
+    known = (LAUNCHSITEPROBE_FACILITY_KEY, LAUNCHSITEPROBE_CRAFT_KEY, LAUNCHSITEPROBE_ANSWER_KEY,
+             LAUNCHSITEPROBE_PROBE_KEY, LAUNCHSITEPROBE_SHOT_KEY)
     extra = sorted(str(k) for k in step_args if k not in known)
     if extra:
         errors.append("driver.steps[%d].args: LaunchSiteProbe reads only %s, so %s would be "
@@ -6763,6 +6771,16 @@ def validate_launch_site_probe_step(index: int, step_args: Dict) -> List[str]:
             errors.append("driver.steps[%d].args.answer: %r is not one of %s"
                           % (index, step_args[LAUNCHSITEPROBE_ANSWER_KEY],
                              "/".join(LAUNCHSITEPROBE_ANSWER_VALUES)))
+    if LAUNCHSITEPROBE_PROBE_KEY in step_args:
+        if str(step_args[LAUNCHSITEPROBE_PROBE_KEY]) not in LAUNCHSITEPROBE_PROBE_VALUES:
+            errors.append("driver.steps[%d].args.probe: %r is not one of %s"
+                          % (index, step_args[LAUNCHSITEPROBE_PROBE_KEY],
+                             "/".join(LAUNCHSITEPROBE_PROBE_VALUES)))
+    if LAUNCHSITEPROBE_SHOT_KEY in step_args:
+        shot = str(step_args[LAUNCHSITEPROBE_SHOT_KEY])
+        if not _CAPTURE_LABEL_RE.match(shot) or len(shot) > CAPTURE_LABEL_MAX_LENGTH:
+            errors.append("driver.steps[%d].args.shot: %r is not a screenshot label"
+                          % (index, step_args[LAUNCHSITEPROBE_SHOT_KEY]))
     if LAUNCHSITEPROBE_FACILITY_KEY in step_args:
         v = str(step_args[LAUNCHSITEPROBE_FACILITY_KEY])
         if v not in LAUNCHSITEPROBE_FACILITY_VALUES:
@@ -16791,6 +16809,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # held launch lock, a site with nothing on it, no building / an open picker / no such
     # craft row) (LaunchSiteProbeSourceSyncTests).
     "launchsiteprobe-answer-arg-invalid": "driver-arg",
+    "launchsiteprobe-probe-arg-invalid": "driver-arg",
+    "launchsiteprobe-shot-arg-invalid": "driver-arg",
     "launchsiteprobe-facility-arg-invalid": "driver-arg",
     "launchsiteprobe-craft-arg-invalid": "driver-arg",
     "launchsiteprobe-arg-not-for-scene": "driver-arg",
