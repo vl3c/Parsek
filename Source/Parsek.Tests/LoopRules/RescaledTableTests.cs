@@ -101,7 +101,7 @@ namespace Parsek.Tests.LoopRules
             Assert.True(climb.PeriapsisRadius < home.Radius);
             SplitRuleV4.Body taken = SplitRuleV4.BodyOf("Kerbin");
             Assert.True(climb.PeriapsisRadius > taken.Floor);
-            Assert.False(SplitRuleV4.BodyOf("Jool2").Known);
+            Assert.False(SplitRuleV4.BodyOf("Lindor").Known);
         }
 
         public static IEnumerable<object[]> Flights => RescaledMatrixTests.Rows.Select(r => r.Name).Distinct().Select(n => new object[] { n });

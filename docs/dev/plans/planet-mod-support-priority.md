@@ -79,7 +79,7 @@ Downloads are CKAN lifetime totals (section 5).
 | - | ResearchBodies: planets hidden until found (owner go 2026-12-22, ahead of the ranks below) | 0.11M | DONE, lane RBD-1: replays find nothing, its money is counted once, and finds and research come back at their own date after a rewind | Done |
 | 3 | Real Solar System on its own, with KSC Switcher | 1.33M / 0.56M | Earth as home already works; to measure: 10x distances, the moved launch site | Medium, measure first |
 | 4 | Galileo's Planet Pack | 0.26M | Gael as home already works; own calendar (rank 2); to measure: launch to orbit and replays in a new system | Medium, measure first |
-| 5 | Rescaled stock systems: Sigma Dimensions, JNSQ, Rescale | 0.19M / 0.09M / 0.03M | Looked into 2026-12-28, section 6: over 9 in 10 computed loops and routes behave as in stock; rows can be cut in the wrong place, and some moon loops jump | Medium, five steps |
+| 5 | Rescaled stock systems: Sigma Dimensions, JNSQ, Rescale | 0.19M / 0.09M / 0.03M | Supported since 1.0.7, section 6: flown at 2.5 times 2026-12-28 and in JNSQ 2026-12-30; a few computed loops and routes still behave worse than in stock. Launches and landings recorded there are step 5, not started | Medium, step 5 left |
 | 6 | Packs with other stars: Kcalbeloh System (with Singularity), Extrasolar Planets Beyond Kerbol (no public source found, so not supported), Real Exoplanets, Grannus Expansion | 0.31M / 0.11M / 0.05M / 0.04M | Replayed solar panels face Kerbol; Kcalbeloh's wormhole crossing not checked; map drawing 29 light-years out not checked | Small for panels, medium for the rest |
 | 7 | Custom Asteroids | 0.10M | Changes where asteroids and comets appear; not tried with Parsek's asteroid and comet handling | Small, measure only |
 | 8 | Sigma Binary | 0.09M | Two planets orbit an unseen centre body; map lines and loop timing not tried with it | Small, measure only |
@@ -195,7 +195,7 @@ CurseForge or GitHub (Principia) are not counted.
 ## 6. Rescaled systems, looked into on 2026-12-28 (todo RESCALED-SYSTEMS-SUPPORT)
 
 The owner, 2026-12-28: "we should also in parallel look into how we can support JNSQ and other rescales, seems like
-a good first step before any other star systems". Read from source and computed; nothing was flown.
+a good first step before any other star systems". Read from source and computed first; what was flown since is in the steps below.
 
 **What the mods do.** All public source.
 
@@ -235,8 +235,8 @@ and routes, 406 made-up flights each as a loop and as a route, against the same 
 | 3 | Flights can be cut into rows at the wrong place when saved. Replays are right | medium: split rule version 5, which reads the bodies of the running game when a flight is saved | the owner's go 2026-12-28 ("Yes, both parts"); done the same day, proven in lane PP-136 |
 | 4 | Not known until 2026-12-28: nothing had been flown in a larger system | medium: a test install with Sigma Dimensions and Rescale at 2.5 times (small in memory), one lane with injected replays and two or three with made-up loops and routes | go given 2026-12-28; install `modded-rescale` and lanes PP-135 and PP-136 flown green the same day; PP-137 (a loop) and PP-138 (a route) came with step 2, green 2026-12-29 |
 | 5 | Launches and landings recorded there, not made up | medium: the mission scripts have to read the air and the sizes from the game (70 km is written into `harness/missions/*.schema.toml`), and a rocket with more fuel | after step 4 |
-| 6 | JNSQ itself, on its own install | medium, slow and heavy: 4 GB, flown alone | after step 4 |
-| 7 | README: the mods in the Supported Mods table | small | Sigma Dimensions done with step 2; JNSQ after step 6 |
+| 6 | JNSQ itself, on its own install | medium, slow and heavy: a 2 GB download, 3.6 GB on disk, up to 6.6 GB of memory | the owner's go 2026-12-29 ("ok, do it, but remind me to cleanup after they're done"); install `modded-jnsq` and lanes PP-165 (the pad, first and alone: it measures the memory), PP-166 (a looped landing on Edna), PP-167 (a loop to a Minmus station and base) and PP-168 (a supply route from the pad to a Minmus station), all flown green 2026-12-30 |
+| 7 | README: the mods in the Supported Mods table | small | done: Sigma Dimensions with step 2, JNSQ with step 6 |
 
 Adding or removing a rescale in a game under way stays unsupported, as for every planet pack: saved flights keep the orbits of the old sizes.
 
