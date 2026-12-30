@@ -46,6 +46,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Left: the 3 real seconds do not hold while the mission's first recording still plays in the same launch (a booster's line that ends early): the hold is then 3 game seconds, as before.
 - Left: at a loop's end the line `Watch ending: back to <ship> in N` does not count, as it does at the end of a flight that is not looped.
 
+## ~~UNDOCKED-DEPOT-NOT-RECORDED: a half with no command part and no kerbal that undocks from the ship you fly is not recorded~~ [FOUND 2026-12-30 by reading, after the owner missed his science lab after a rewind; recorder, high; FIXED 2026-12-30, 1.0.7, unit tests; lane DKN-13 not flown yet]
+
+- Undock from a fuel depot or a station module: the ship's recorder went on, and the undock handler had already taken the event from the break-up path, so nothing recorded the half. After a rewind it had no ghost from the undock on and never came back as a vessel. Only this shape: a decoupler, a port joined in the VAB, a second undock in the same frame and an undock of a ship in the background all recorded theirs.
+- Fix: the half gets a debris recording from the undock on (`ParsekFlightSplitBrancher.UndockedHalf.cs`), with the snapshot and pose of the undock itself. The ship's own recording is not cut. A claw that lets go a vehicle with no command part is the same path in stock (`ModuleGrappleNode.Release` calls `Part.Undock`) and is recorded now too.
+- Loops and supply routes are unchanged: the recording is marked (`undockedHalf`, an optional key) and they read the flight without it (`RecordingTree.WithoutUndockedHalves`), a later dock with the half included. So a loop does not show the half after the undock, as before. Tests: `SeparationPieceRecordedOnceTests` (the undocked half), `StationMeetingDiagnosticTests.Build_AnUndockedHalfWithNoCommandPart_ChangesNothing`, `RouteUnclosedStayTests`.
+- Left: a flight recorded before this fix has no such recording, and nothing in the save can bring it back.
+- Left: two halves with no command part let go in the same frame: the second one is recorded through the older path (`TryFeedConcurrentUndockToCoalescer`) and is drawn with a loop of the ship, as before.
+
+## ~~DEBRIS-GONE-UNTIL-ITS-DOCK: a debris piece a later flight docks with is gone from the end of its recording until that dock~~ [FOUND 2026-12-30 by reading, after the owner missed his science lab after a rewind; ghosts in flight, medium; FIXED 2026-12-30, 1.0.7, unit tests; a lane is owed]
+
+- A debris recording ends after 60 s at most. When a later flight docks with the piece or grabs it, its end spawn is held back for that flight (the dock's mark, or the ghost chain that claims it). A ship then waits as a ghost until the dock; debris was refused that wait, so nothing was there.
+- Fix: `TryResolveCoastTakeover` no longer refuses debris; it refuses debris that rides the clock of a looped flight. No map icon, no Tracking Station row and no CommNet node, as ruled for debris. Debris nobody takes over comes back as a real piece at its end, as before. Debris recovered or terminated on a later day now waits until that day too, as ships do. Tests: `ContinuationCoastTests` (section "debris a later flight takes over").
+- Lane owed: a flight that lets a piece go, a second flight that docks with it later, a rewind to before both. The log must show `Ghost coasts past its end for the later recording` (or `stands where it ended`) for the piece.
+
 ## ~~WARP-KEYS-OVER-PARSEK-WINDOWS: the time warp keys do nothing while the mouse is over a Parsek window~~ [ASKED by the owner 2026-12-30; windows, all scenes; FIXED 2026-12-30, unit tests; lanes KEY-4 and KEY-5 green, KEY-3 (real mouse) not flown yet]
 
 - Cause: a Parsek window under the pointer locks every control but the cameras, so that a click does not press what is behind it. Stock's `TimeWarp.Update` returns at once while TIMEWARP is locked. With ClickThroughBlocker's "focus follows click" (the stock test saves have it on) a click in a window sets the lock and it stays until a click elsewhere, so the keys were dead for as long as the player worked in a window.

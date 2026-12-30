@@ -1064,6 +1064,134 @@ namespace Parsek.Tests
             Assert.Empty(policy.continuationCoasts);
         }
 
+        // ---- debris a later flight takes over (todo DEBRIS-GONE-UNTIL-ITS-DOCK) ----
+
+        /// <summary>A depot half with no command part: its recording ended, and the joined ship of a later
+        /// dock, another launch, starts at 1082 and carries it on.</summary>
+        private static Recording[] DebrisThenDock(TerminalState end, bool marked, out PlaybackCompletedEvent evt,
+            bool ghostWasActive = true)
+        {
+            GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid => false);
+            Recording debris = Ended("half", 100, 160);
+            debris.IsDebris = true;
+            debris.TerminalStateValue = end;
+            Recording joined = Ended("joined", 1082, 1102);
+            joined.VesselPersistentId = 999;
+            joined.RecordedVesselGuid = "11112222333344445555666677778888";
+            if (marked)
+                debris.TerminalSpawnSupersededByRecordingId = joined.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(debris);
+            RecordingStore.AddRecordingWithTreeForTesting(joined);
+            evt = new PlaybackCompletedEvent
+            {
+                Index = IndexOf(debris), Trajectory = debris, Flags = Flags(debris),
+                CurrentUT = 161.0, GhostWasActive = ghostWasActive,
+            };
+            return new[] { debris, joined };
+        }
+
+        // catches: the end spawn of the debris refused (the dock's mark) while its wait was refused too,
+        // so the ship was gone from its recording's end to the dock.
+        [Theory]
+        [InlineData(TerminalState.Orbiting)]
+        [InlineData(TerminalState.Landed)]
+        [InlineData(TerminalState.Splashed)]
+        public void DebrisALaterFlightDocksWith_WaitsUntilTheDock(TerminalState end)
+        {
+            Recording[] recs = DebrisThenDock(end, marked: true, out PlaybackCompletedEvent evt);
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 161.0, () => 10f, () => -1, new List<string>(), () => false);
+            evt.State = engine.ghostStates[evt.Index] = new GhostPlaybackState { vesselName = "half" };
+
+            Assert.True(policy.TryStartContinuationCoast(evt, watched: false));
+
+            var coast = policy.continuationCoasts[recs[0].RecordingId];
+            Assert.Equal(1082.0, coast.TakeoverUT);
+            Assert.Equal(recs[1].RecordingId, coast.TakeoverRecordingId);
+            Assert.Equal(end != TerminalState.Orbiting, coast.Stands);
+        }
+
+        // The other way the end spawn is withheld: the ghost chain claims the debris for the dock.
+        [Fact]
+        public void DebrisAGhostChainClaims_WaitsUntilTheDock()
+        {
+            Recording[] recs = DebrisThenDock(TerminalState.Orbiting, marked: false, out PlaybackCompletedEvent evt);
+            recs[1].ParentBranchPointId = "dock";
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 161.0, () => 10f, () => -1, new List<string>(), () => false);
+            evt.State = engine.ghostStates[evt.Index] = new GhostPlaybackState { vesselName = "half" };
+            var chain = new GhostChain
+            {
+                OriginalVesselPid = 4242, SpawnUT = 1102, TipRecordingId = "joined", Links = new List<ChainLink>(),
+            };
+            chain.Links.Add(new ChainLink
+            {
+                recordingId = "docker", branchPointId = "dock", ut = 1082, interactionType = "MERGE",
+                claimedVesselPid = 4242, recordedVesselGuid = Guid,
+            });
+            policy.host.activeGhostChains = new Dictionary<uint, GhostChain> { { 4242, chain } };
+            evt.Flags.endSpawnLeftToGhostChain = true;
+
+            Assert.True(policy.TryStartContinuationCoast(evt, watched: false));
+            Assert.Equal(1082.0, policy.continuationCoasts["half"].TakeoverUT);
+        }
+
+        // A scene entered during the wait: a ghost with no model is kept for it, and no map vessel is asked
+        // for (owner: debris has no map icon and no Tracking Station row).
+        [Fact]
+        public void DebrisWaitEnteredLate_KeepsAGhost_AndAsksForNoMapVessel()
+        {
+            DebrisThenDock(TerminalState.Orbiting, marked: true, out PlaybackCompletedEvent evt, ghostWasActive: false);
+            evt.CurrentUT = 500.0;
+            GhostMapPresence.ResetForTesting();
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 500.0, () => 10f, () => -1, new List<string>(), () => false);
+
+            Assert.True(policy.TryStartContinuationCoast(evt, watched: false));
+            Assert.True(engine.HasGhost(evt.Index));
+            Assert.False(GhostMapPresence.flightPendingMapVessels.ContainsKey(evt.Index));
+        }
+
+        // Nobody takes it over: nothing waits, its end spawn brings the real vessel as before.
+        [Fact]
+        public void DebrisNobodyTakesOver_DoesNotWait()
+        {
+            DebrisThenDock(TerminalState.Orbiting, marked: false, out PlaybackCompletedEvent evt);
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 161.0, () => 10f, () => -1, new List<string>(), () => false);
+            evt.State = engine.ghostStates[evt.Index] = new GhostPlaybackState { vesselName = "half" };
+
+            Assert.False(policy.TryStartContinuationCoast(evt, watched: false));
+            Assert.Empty(policy.continuationCoasts);
+        }
+
+        // Debris is no loop member: it rides the clock of the recording it came off.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void DebrisRidingALoopedShip_DoesNotWait(bool missionLoop)
+        {
+            Recording[] recs = DebrisThenDock(TerminalState.Orbiting, marked: true, out PlaybackCompletedEvent evt);
+            Recording ship = Ended("ship", 0, 200);
+            ship.VesselPersistentId = 77;
+            RecordingStore.AddRecordingWithTreeForTesting(ship);
+            int si = IndexOf(ship);
+            recs[0].LoopSyncParentIdx = si;
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => 161.0, () => 10f, () => -1, new List<string>(), () => false);
+            evt.State = engine.ghostStates[evt.Index] = new GhostPlaybackState { vesselName = "half" };
+            if (missionLoop)
+                engine.SetLoopUnits(new GhostPlaybackLogic.LoopUnitSet(
+                    new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { si, new GhostPlaybackLogic.LoopUnit(
+                        ownerIndex: si, memberIndices: new[] { si },
+                        spanStartUT: 0, spanEndUT: 200, cadenceSeconds: 250, phaseAnchorUT: 0) } },
+                    new Dictionary<int, int> { { si, si } }));
+            else
+                ship.LoopPlayback = true;
+
+            Assert.False(policy.TryStartContinuationCoast(evt, watched: false));
+        }
+
         // ---- fixtures ----
 
         private static Recording Ended(string id, double start, double end)

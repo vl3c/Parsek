@@ -2321,6 +2321,7 @@ namespace Parsek
                     var childRec = ParsekFlight.CreateBreakupChildRecording(host.activeTree, breakupBp, pid, debrisVessel, true, "Debris",
                         preSnap, breakupChildPoint, parentGeneration: activeRec.Generation,
                         parentRecordingId: activeRec.RecordingId);
+                    childRec.UndockedHalf = pid == undockedHalfPid && pid != 0u;
 
                     if (debrisVessel != null && host.backgroundRecorder != null)
                     {
@@ -3282,6 +3283,8 @@ namespace Parsek
                     "undock owns this split, suppressing within-segment fallback");
             }
 
+            UndockedHalf leavingHalf = CaptureUndockedHalf(newVessel, undockRootPartSeed);
+
             // Tree mode: stop recorder synchronously to prevent OnPhysicsFrame interference,
             // then defer one frame so KSP fully settles the freshly created vessel before we
             // snapshot it (mirrors the proven decouple/EVA deferred-branch pattern).
@@ -3291,7 +3294,8 @@ namespace Parsek
             host.pendingSplitInProgress = true;
             host.Log($"onVesselsUndocking: vessel split off (recordedPid={recordedPid}, " +
                 $"oldPid={oldPid}, newPid={newPid}); starting deferred Undock branch");
-            StartDeferredSplit(host.DeferredUndockBranch(oldPid, newPid, undockRootPartSeed, undockPartPid));
+            StartDeferredSplit(host.DeferredUndockBranch(
+                oldPid, newPid, undockRootPartSeed, undockPartPid, leavingHalf));
         }
 
         /// <summary>
