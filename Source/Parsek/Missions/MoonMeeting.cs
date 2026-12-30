@@ -153,6 +153,10 @@ namespace Parsek
         internal MoonDock DocksAt { get; private set; }
         // The same for the stations it goes on to, in order.
         private MoonDock[] laterDocks;
+
+        /// <summary>How many docks after the first its launches are timed to.</summary>
+        internal int LaterDocks => laterDocks.Length;
+
         private bool meetsTwoOnTheWayOut;
 
         /// <summary>False for a flight that meets no station there.</summary>
