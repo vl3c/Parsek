@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **KIU Pack on replays:** longer tanks, all engine flames, the moving launch tower and a booster in
+  the net; one on a ship Parsek put back can be let go. (KIU-PACK-SUPPORT)
 - **A flight can no longer be re-flown once one of its kerbals has flown again,** so nobody is in
   two places. The crew list says it before you seat them. (DESIGN-REVIEW-2026-12-23)
 - **Ships come back exactly where they stood, base modules close together too,** and on the nearest

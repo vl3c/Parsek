@@ -17,22 +17,33 @@ namespace Parsek
         // config never changes after the game loads). Cleared with ClearAnimateHeatCache.
         private static readonly Dictionary<string, List<WaterfallPlumeModulePlan>> waterfallPlumePlanCache =
             new Dictionary<string, List<WaterfallPlumeModulePlan>>(StringComparer.Ordinal);
+        // Under the same keys: the modules that draw nothing in the game (a template not installed).
+        private static readonly Dictionary<string, List<WaterfallPlumeModulePlan>> waterfallEmptyPlanCache =
+            new Dictionary<string, List<WaterfallPlumeModulePlan>>(StringComparer.Ordinal);
 
         private static List<WaterfallPlumeModulePlan> GetWaterfallPlumePlans(
             Part prefab, string partName, List<B9ModuleSelection> b9Selections)
+            => GetWaterfallPlumePlans(prefab, partName, b9Selections, out _);
+
+        private static List<WaterfallPlumeModulePlan> GetWaterfallPlumePlans(
+            Part prefab, string partName, List<B9ModuleSelection> b9Selections,
+            out List<WaterfallPlumeModulePlan> empty)
         {
             string part = prefab.partInfo?.name ?? partName ?? "";
             string key = part;
             for (int i = 0; b9Selections != null && i < b9Selections.Count; i++)
                 if (b9Selections[i].ModuleRules.Count > 0) key += "|" + b9Selections[i].Index.ToString(CultureInfo.InvariantCulture)
                     + ":" + b9Selections[i].Subtype;
-            if (waterfallPlumePlanCache.TryGetValue(key, out List<WaterfallPlumeModulePlan> plans)) return plans;
+            if (waterfallPlumePlanCache.TryGetValue(key, out List<WaterfallPlumeModulePlan> plans)
+                && waterfallEmptyPlanCache.TryGetValue(key, out empty)) return plans;
 
             plans = new List<WaterfallPlumeModulePlan>();
+            empty = new List<WaterfallPlumeModulePlan>();
             var log = new StringBuilder();
             bool first = true;
             ConfigNode partConfig = prefab.partInfo?.partConfig;
             List<PulseEnginePlan> pulses = PulseEnginePlan.ParseAll(partConfig);
+            bool modes = EngineModeClusterPlan.IsOn(partConfig);
             WaterfallCustomInputs custom = WaterfallCustomInputs.Read(partConfig);
             if (partConfig != null)
                 foreach (ConfigNode module in partConfig.GetNodes("MODULE"))
@@ -42,16 +53,20 @@ namespace Parsek
                     WaterfallPlumeModulePlan plan = active
                         ? WaterfallPlumePlan.ParseModule(module, switched, FindWaterfallTemplate,
                             PulseEnginePlan.PushedControllers(
-                                pulses, module.GetValue("moduleID") ?? "", first), custom, first)
+                                pulses, module.GetValue("moduleID") ?? "", first), custom, first,
+                            modes ? EngineModeClusterPlan.Throttles(partConfig, module.GetValue("moduleID")) : null)
                         : new WaterfallPlumeModulePlan { moduleId = module.GetValue("moduleID") ?? "" };
                     first = false;
                     if (!active) plan.skipped.Add("switched off by the part's B9 subtype");
                     log.Append(' ').Append(WaterfallPlumePlan.Describe(plan));
                     if (switched != null) log.Append(" (B9 data)");
                     if (!plan.isLamp && plan.effects.Count > 0) plans.Add(plan);
+                    else if (WaterfallPlumePlan.DrawsNothingInGame(plan)) empty.Add(plan);
                 }
             waterfallPlumePlanCache[key] = plans;
-            ParsekLog.Info("GhostWaterfallPlume", $"Waterfall plume plan '{key}': drawn modules={plans.Count}{log}");
+            waterfallEmptyPlanCache[key] = empty;
+            ParsekLog.Info("GhostWaterfallPlume",
+                $"Waterfall plume plan '{key}': drawn modules={plans.Count} emptyInGame={empty.Count}{log}");
             return plans;
         }
 
@@ -66,6 +81,33 @@ namespace Parsek
         internal static double WaterfallPlumeGrowthSeconds(Part prefab, double throttle)
             => prefab != null && WaterfallCompat.PartHasWaterfallModule(prefab)
                 ? WaterfallPlumePlan.GrowthSeconds(GetWaterfallPlumePlans(prefab, null, null), throttle) : 0.0;
+
+        /// <summary>
+        /// The engine and RCS module indices whose Waterfall config names only templates that are
+        /// not installed, so the game shows no flame there and the ghost adds no stand-in. In every
+        /// scene, unlike the plumes themselves. Null where there is none.
+        /// </summary>
+        private static void FindFlamelessWaterfallModules(Part prefab, string partName,
+            List<B9ModuleSelection> b9Selections, out HashSet<int> engineModules, out HashSet<int> rcsModules)
+        {
+            engineModules = null;
+            rcsModules = null;
+            if (!WaterfallCompat.PartHasWaterfallModule(prefab)) return;
+            List<WaterfallPlumeModulePlan> drawing = GetWaterfallPlumePlans(
+                prefab, partName, b9Selections, out List<WaterfallPlumeModulePlan> empty);
+            if (empty.Count == 0) return;
+            var engines = new HashSet<int>();
+            var rcs = new HashSet<int>();
+            WaterfallPlumePlan.CollectFlamelessModules(empty, drawing,
+                id => FindEngineModuleIndex(prefab, id),
+                name => { FindWaterfallRcsModule(prefab, name, out int index); return index; },
+                engines, rcs);
+            if (engines.Count > 0) engineModules = engines;
+            if (rcs.Count > 0) rcsModules = rcs;
+            ParsekLog.VerboseRateLimited("GhostWaterfallPlume", "flameless-" + partName,
+                $"Waterfall templates not installed '{partName}': no stand-in flame for " +
+                $"engines=[{string.Join(",", engines)}] rcs=[{string.Join(",", rcs)}]", 30.0);
+        }
 
         /// <summary>
         /// Builds the Waterfall plumes of one ghost part, dark. Fills <paramref name="sets"/> and

@@ -11,7 +11,8 @@ namespace Parsek.TestCommands
     /// <c>ModuleChargeableEngine</c> wants a full capacitor, a <c>ModuleFusionEngine</c> a running
     /// reactor, which in turn burns a trace of its own fuel every tick and stops without it. Pure:
     /// it writes the authored MODULE node and names the fuels the part must carry. A part of
-    /// Universal Storage 2 with a choice of engines is saved with the case's engine chosen.
+    /// Universal Storage 2 with a choice of engines, and the KIU Pack's engine cluster, are saved with the
+    /// case's engine chosen.
     /// </summary>
     internal static class PartParityFxEngineCharge
     {
@@ -59,6 +60,24 @@ namespace Parsek.TestCommands
         }
 
         internal const string EngineSwitch = "USEngineSwitch";
+
+        internal const string ClusterModeKey = "currentMode";
+        private const string ClusterEngineName = "_Mode";
+
+        /// <summary>Saves the KIU Pack's nine-engine cluster in the mode of engine <paramref name="engineId"/>
+        /// (<see cref="EngineModeClusterPlan"/>): the mod shuts every engine down but its mode's own, nine
+        /// nozzles on a bare part. False for any other part.</summary>
+        internal static bool AuthorClusterMode(ConfigNode partConfig, ConfigNode savedPart, string engineId)
+        {
+            if (savedPart == null || !EngineModeClusterPlan.IsOn(partConfig)) return false;
+            int at = engineId == null ? -1 : engineId.LastIndexOf(ClusterEngineName, StringComparison.Ordinal);
+            if (at < 0 || !int.TryParse(engineId.Substring(at + ClusterEngineName.Length), NumberStyles.None,
+                CultureInfo.InvariantCulture, out int mode)) return false;
+            ConfigNode saved = ModuleConfig(savedPart, EngineModeClusterPlan.ModuleName);
+            if (saved == null) return false;
+            saved.SetValue(ClusterModeKey, mode.ToString(CultureInfo.InvariantCulture), true);
+            return true;
+        }
 
         /// <summary>Chooses engine <paramref name="engine"/> (its place among the part's engine modules)
         /// on a part with a <c>USEngineSwitch</c>, the way the editor's switch saves it: the mod keeps

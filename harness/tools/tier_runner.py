@@ -232,6 +232,7 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # only), modded-realplume (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only)
 # modded-seamless (stock-minimal plus Seamless, operator lanes SML-1 to SML-3 only),
 # modded-krash (stock-minimal plus KRASH, operator lane KRASH-1 only),
+# modded-kiu (modded-restock plus the KIU Pack, operator lanes PP-144 to PP-146 and PP-156 only),
 # modded-funding (stock-minimal plus the budget mods, operator lane FMP-1 only),
 # modded-paint (modded-restock plus Textures Unlimited and ReStock Recolour, operator lanes PP-142 / PP-143 /
 # PP-157 / PP-158 only),
@@ -251,7 +252,7 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-raidernick", "modded-realplume", "modded-terrain",
                                            "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
                                            "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
-                                           "modded-avalanche", "modded-seamless", "modded-krash",
+                                           "modded-avalanche", "modded-seamless", "modded-krash", "modded-kiu",
                                            "modded-funding", "modded-paint", "modded-wildblue",
                                            "modded-buffalo", "modded-pbr",
                                            "modded-scrapyard", "modded-jnsq")
