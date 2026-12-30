@@ -69,10 +69,13 @@ namespace Parsek.Tests
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.ClockOverrideForTesting = () => clock;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            // Dropping an orbit window asks for the frame number, a Unity call no test host has.
+            MapRenderTrace.FrameCounterOverrideForTesting = () => 42;
         }
 
         public void Dispose()
         {
+            MapRenderTrace.FrameCounterOverrideForTesting = null;
             HighLogic.LoadedScene = priorScene;
             GhostMapPresence.ResetForTesting();
             RecordingStore.ResetForTesting();

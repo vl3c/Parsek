@@ -117,11 +117,13 @@ namespace Parsek.Tests
                 new Recording { RecordingId = "r0", VesselPersistentId = 77, RecordedVesselGuid = b },
                 new Recording { RecordingId = "r1", VesselPersistentId = 77, RecordedVesselGuid = a },
             };
-            Assert.False(GhostMapPresence.IsShipDrawnByARecordingGhost(77, a, new[] { 0 }, rows));
-            Assert.True(GhostMapPresence.IsShipDrawnByARecordingGhost(77, a, new[] { 0, 1 }, rows));
-            Assert.False(GhostMapPresence.IsShipDrawnByARecordingGhost(78, a, new[] { 0, 1, 9 }, rows));
+            Assert.False(GhostMapPresence.IsShipDrawnByARecordingGhost(77, a, new[] { 0 }, rows, row => false));
+            Assert.True(GhostMapPresence.IsShipDrawnByARecordingGhost(77, a, new[] { 0, 1 }, rows, row => false));
+            Assert.False(GhostMapPresence.IsShipDrawnByARecordingGhost(78, a, new[] { 0, 1, 9 }, rows, row => false));
+            // catches: a member of a looped mission, hidden between two runs, taken for the ship.
+            Assert.False(GhostMapPresence.IsShipDrawnByARecordingGhost(77, a, new[] { 0, 1 }, rows, row => row == 1));
             rows[1].LoopPlayback = true;
-            Assert.False(GhostMapPresence.IsShipDrawnByARecordingGhost(77, a, new[] { 1 }, rows));
+            Assert.False(GhostMapPresence.IsShipDrawnByARecordingGhost(77, a, new[] { 1 }, rows, row => false));
         }
 
         [Fact]

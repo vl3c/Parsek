@@ -73,6 +73,7 @@ namespace Parsek
 
         internal const string ChainMapStandInBeforeVesselBorn = "before-vessel-born";
         internal const string ChainMapStandInOwnRecordingShown = "own-recording-shown";
+        internal const string ChainShipShownByItsHold = "(held-ship)";
 
         /// <summary>
         /// Real seconds nothing must show the vessel before a held stand-in comes back, so a
@@ -510,6 +511,13 @@ namespace Parsek
             uint chainPid, GhostChain chain, Recording tipRecording, double currentUT, string existsEvidence)
         {
             string reason = ResolveChainMapStandInDeferReason(chain, currentUT, existsEvidence != null);
+            if (reason == null && host.PlaybackHost.ShowsHeldShipOfChainOnMap(chain, currentUT))
+            {
+                // The chains were walked again in mid-flight while the hold shows the ship.
+                deferredChainMapStandIns[chainPid] = ChainMapStandInOwnRecordingShown;
+                LogChainMapStandInHeld(chainPid, chain, tipRecording, ChainShipShownByItsHold, true, currentUT);
+                return;
+            }
             if (reason == null)
             {
                 if (existsEvidence != null && existsEvidence != ClaimedVesselExistsInScene
@@ -619,7 +627,8 @@ namespace Parsek
         /// <summary>
         /// <see cref="ResolveChainOwnRecordingShown"/>, and between two flights the ghost that stands or coasts on
         /// where the first one left the ship: its marker is the ship, and the stand-in on the tip's final orbit
-        /// would show it twice.
+        /// would show it twice. Before its first use a held ship has the map vessel of its hold, which is where
+        /// the ship is; the tip's final orbit is not.
         /// </summary>
         internal string ResolveChainShipShown(
             GhostChain chain, Recording tip, IReadOnlyList<Recording> recordings, double currentUT,
@@ -628,7 +637,9 @@ namespace Parsek
             return ResolveChainOwnRecordingShown(chain, tip, recordings, currentUT, mapVesselRecordingIds, out byMapVessel)
                 ?? (chain != null && host.policy != null
                     && host.policy.DrawsShipPastItsEnd(chain.OriginalVesselPid, chain.LaunchGuid, currentUT, onMap: true)
-                    ? "(kept-past-its-end)" : null);
+                    ? "(kept-past-its-end)" : null)
+                ?? (chain != null && host.PlaybackHost.ShowsHeldShipOfChainOnMap(chain, currentUT)
+                    ? ChainShipShownByItsHold : null);
         }
 
         /// <summary>

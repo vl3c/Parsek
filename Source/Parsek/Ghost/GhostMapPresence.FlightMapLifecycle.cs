@@ -1389,7 +1389,8 @@ namespace Parsek
             out (string body, double sma, double ecc) orbitKey)
         {
             if (source == TrackingStationGhostSource.Segment
-                || source == TrackingStationGhostSource.TerminalOrbit)
+                || source == TrackingStationGhostSource.TerminalOrbit
+                || source == TrackingStationGhostSource.EndpointTail)
             {
                 orbitKey = (segment.bodyName, segment.semiMajorAxis, segment.eccentricity);
                 return true;
@@ -1815,7 +1816,8 @@ namespace Parsek
             flightLoopKeptMapVessels.Add(index);
             flightPendingMapVessels.Remove(index);
             // The chain-tip vessel keyed by the recorded pid is not the loop's map vessel.
-            if (rec.VesselPersistentId != 0 && vesselsByChainPid.ContainsKey(rec.VesselPersistentId))
+            if (rec.VesselPersistentId != 0 && vesselsByChainPid.ContainsKey(rec.VesselPersistentId)
+                && !IsHeldShipListed(rec.VesselPersistentId))
                 RemoveGhostVessel(rec.VesselPersistentId, "ghost-destroyed");
             // A rebuild at a cycle change stays in its window on a new loop epoch: reseed now.
             if (loopHide == LoopGhostHide.CycleRebuild)
