@@ -24,7 +24,7 @@ id = "WSH-3-ship-recovered-later-stands-until-then"
 # measured. (9) owed. Takes no mouse and no focus.
 # =====================================================================================
 # STATUS: LIVE-PROVEN 2026-12-29 (`2026-12-29_2254`).
-# The last pattern asks for the removal reason since 2026-12-30: that part owes its first flight.
+# The last pattern asks for the removal reason since 2026-12-30 (green in run 2026-12-30_2140).
 tier = "operator"
 description = "A ship recovered later stands where it landed until that day: a rover is recorded, left standing and recovered minutes later; after a Rewind to Launch its ghost stands past the end of its replay until the recovery, seen from a second rover, in a flight that begins during the wait, and in the Tracking Station."
 instanceProfile = "stock-minimal"

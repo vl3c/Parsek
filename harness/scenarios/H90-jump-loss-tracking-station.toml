@@ -2,7 +2,7 @@ schema = 1
 id = "H90-jump-loss-tracking-station"
 # =====================================================================================
 # H90: THE POPUP OF WARP TO SPAWN NAMES THE SHIP THE JUMP WILL LOSE, AND THE JUMP LOSES THAT SHIP.
-# NEVER FLOWN (design review 2026-12-23; flight recorder design 14.5).
+# First flight green 2026-12-30, run 2026-12-30_2147 (design review 2026-12-23; flight recorder design 14.5).
 #
 # THE HOST. RSC-2's and H83's save and preset (`eva2-lko-crewed` plus `leaves-departure`, a replay ship in
 # orbit from the save's UT 421.19 to 1321.19), loaded in the Tracking Station.
@@ -23,7 +23,7 @@ id = "H90-jump-loss-tracking-station"
 tier = "operator"
 description = "In the Tracking Station on eva2-lko-crewed plus the leaves-departure preset, at UI Scale 2: with a real probe about to hit the Mun, the popup of the selected replay names it on a line that fits, and Warp to Spawn then loses that probe."
 instanceProfile = "stock-minimal"
-tags = ["H90", "ingame-batch", "time-jump", "tracking-station", "ship-loss", "ui-scale", "injected-recordings", "kerbin", "sandbox"]
+tags = ["H90", "ingame-batch", "time-jump", "tracking-station", "ship-loss", "ui-scale", "injected-recordings", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"

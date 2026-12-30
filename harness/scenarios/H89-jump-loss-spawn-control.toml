@@ -2,7 +2,7 @@ schema = 1
 id = "H89-jump-loss-spawn-control"
 # =====================================================================================
 # H89: THE WARP OF REAL SPAWN CONTROL NAMES THE SHIP IT WILL LOSE, AND LOSES THAT SHIP.
-# NEVER FLOWN (design review 2026-12-23; flight recorder design 14.6).
+# First flight green 2026-12-30, run 2026-12-30_2146 (design review 2026-12-23; flight recorder design 14.6).
 #
 # THE HOST. RSC-1's and H82's: `gloops-airshow` plus `spawn-control-target`, a ship on the pad and one
 # landed replay 130 m away whose recording ends at UT 82.2; the save is at UT 21.5.
@@ -26,7 +26,7 @@ id = "H89-jump-loss-spawn-control"
 tier = "operator"
 description = "On gloops-airshow plus the spawn-control-target preset: with a real probe about to hit the Mun, the hover of Real Spawn Control's Warp names it, says nothing of it while an alarm ends the jump before the impact, and the Warp then loses that probe."
 instanceProfile = "stock-minimal"
-tags = ["H89", "ingame-batch", "time-jump", "real-spawn-control", "ship-loss", "injected-recordings", "kerbin", "sandbox"]
+tags = ["H89", "ingame-batch", "time-jump", "real-spawn-control", "ship-loss", "injected-recordings", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
