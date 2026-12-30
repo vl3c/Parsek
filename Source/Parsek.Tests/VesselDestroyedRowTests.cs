@@ -53,6 +53,7 @@ namespace Parsek.Tests
             RewindContext.ResetForTesting();
             GhostMapPresence.ResetForTesting();
             UnrecordedDepartures.ResetForTesting();
+            DamagedShips.ResetForTesting();
             VesselNameStore.ResetForTesting();
             ParsekScenario.ResetInstanceForTesting();
             ParsekScenario.SetOnLoadInProgressForTesting(false);
@@ -75,6 +76,7 @@ namespace Parsek.Tests
             RewindContext.ResetForTesting();
             GhostMapPresence.ResetForTesting();
             UnrecordedDepartures.ResetForTesting();
+            DamagedShips.ResetForTesting();
             VesselNameStore.ResetForTesting();
             ParsekScenario.ResetInstanceForTesting();
             ParsekScenario.SetOnLoadInProgressForTesting(false);
@@ -534,6 +536,135 @@ namespace Parsek.Tests
             Assert.Equal(0, rec.SpawnDeathCount);
             Assert.Contains(logLines, l => l.Contains("[Policy]") && l.Contains("Spawned vessel damaged:")
                 && l.Contains("spawn claim kept, no respawn"));
+        }
+
+        /// <summary>The base's root part died in an earlier flight, its habitat stands, and the
+        /// game has been saved and loaded since: a new flight scene, or none.</summary>
+        private static void DamagedInAnEarlierFlight()
+        {
+            FlyUnrecorded();
+            BaseDestroyed(putBack: true, losses: HabitatSplitOff(new HashSet<uint> { HabitatPart }));
+            var saved = new ConfigNode("SCENARIO");
+            Assert.Equal(1, DamagedShips.SaveInto(saved));
+            DamagedShips.ResetForTesting();
+            DamagedShips.Replace(DamagedShips.LoadFrom(saved), "test");
+            Assert.Empty(LossRows());
+        }
+
+        // Red before the fix: the damage was forgotten with the flight scene and no loss was written.
+        [Fact]
+        public void TheLastPieceDestroyedInALaterFlight_IsTheLossOfTheShip()
+        {
+            Recording rec = CommitBase(putBack: true);
+            DamagedInAnEarlierFlight();
+            RecordingTree tree = FlyRoverAndCrane();
+            var standing = new HashSet<uint> { HabitatPart };
+            var losses = new RecordedShipLosses
+            {
+                ShipsNear = pid => new List<(string recordingId, double metres)> { (LanderRec, 40.0), (CraneRec, 2.0) },
+                AnyPartStands = parts => parts.Any(standing.Contains),
+            };
+
+            losses.SettleDamagedShips(2505, ParsekScenario.NoteDamagedShipLost);
+            Assert.DoesNotContain(GameStateStore.Events, e => e.eventType == GameStateEventType.VesselDestroyed);
+
+            losses.JoinByParts(HabitatPid, new[] { 5u, HabitatPart });
+            losses.NotePieceEnding(HabitatPid, 2510);
+            standing.Clear();
+            losses.SettleDamagedShips(2510, ParsekScenario.NoteDamagedShipLost);
+            losses.SettleDamagedShips(2511, ParsekScenario.NoteDamagedShipLost);
+            CommitFlight(tree);
+
+            GameAction row = Assert.Single(LossRows());
+            Assert.Equal(2510, row.UT);
+            Assert.Equal(BaseRec, row.LostRecordingId);
+            Assert.Equal(CraneRec, row.RecordingId);
+            Assert.True(EffectiveState.IsTerminatedByLedgerRowLive(rec));
+            Assert.False(DamagedShips.Any);
+        }
+
+        // Nobody is left on it and nothing commands it, whichever way the last piece went.
+        [Theory]
+        [InlineData(UnrecordedDepartures.KindDestroyed)]
+        [InlineData(UnrecordedDepartures.KindTerminated)]
+        [InlineData(UnrecordedDepartures.KindRecovered)]
+        public void TheLastPieceLeavingOutsideFlight_IsTheLossOfTheShip(string kind)
+        {
+            Recording rec = CommitBase(putBack: true);
+            DamagedInAnEarlierFlight();
+
+            PieceLeavesOutsideFlight(999u, kind, 2600, (parts, leaving) => true);
+            Assert.Empty(LossRows());
+
+            // The leaving vessel is still in the world's list when stock tells of it.
+            PieceLeavesOutsideFlight(HabitatPid, kind, 2700, (parts, leaving) => leaving != HabitatPid);
+
+            Assert.Equal(2700, Assert.Single(LossRows()).UT);
+            Assert.True(EffectiveState.IsTerminatedByLedgerRowLive(rec));
+        }
+
+        private static void PieceLeavesOutsideFlight(
+            uint pid, string kind, double ut, Func<ICollection<uint>, uint, bool> anyPartStands)
+            => ParsekScenario.NoteDepartureCore(pid, "55555555555555555555555555555555", BaseName, "Ship", kind, "test",
+                ghost: false, rewinding: false, parsekRemoving: false, ut: ut,
+                departingPartUIds: null, isOwnVesselInWorld: (p, g) => false, anyPartStands: anyPartStands);
+
+        // Red before the fix: the next flight read the base as dead of its spawn and put it back
+        // beside its own habitat; so did a rewind to after the damage, which clears the claim.
+        [Fact]
+        public void AShipDamagedInAnEarlierFlight_IsNotPutBackBesideItsPiece()
+        {
+            Recording rec = CommitBase(putBack: true);
+            DamagedInAnEarlierFlight();
+            ParsekPlaybackPolicy policy = NewPolicy();
+            policy.ShipLosses.AnyPartStands = parts => parts.Contains(HabitatPart);
+
+            policy.RunSpawnDeathChecks();
+
+            Assert.True(rec.VesselSpawned);
+            Assert.Equal(0, rec.SpawnDeathCount);
+
+            ClearSpawnClaim(rec);
+            rec.SpawnedVesselPersistentId = 0;
+            (bool needsSpawn, string reason) = GhostPlaybackLogic.ShouldSpawnAtKscEnd(rec, 2700, null);
+            Assert.False(needsSpawn);
+            Assert.Equal(GhostPlaybackLogic.DamagedShipSpawnReason, reason);
+            DamagedShips.ResetForTesting();
+            Assert.True(GhostPlaybackLogic.ShouldSpawnAtKscEnd(rec, 2700, null).needsSpawn);
+        }
+
+        [Fact]
+        public void TheDamagedShips_BelongToTheSaveThatHoldsTheirPieces()
+        {
+            foreach (LoadKind kind in Enum.GetValues(typeof(LoadKind)))
+                Assert.Equal(LoadReconcileAction.Save,
+                    LoadReconcilePolicy.Decide(kind, LoadStateCategory.DamagedShips).Action);
+
+            CommitBase(putBack: true);
+            DamagedInAnEarlierFlight();
+            ConfigNode Node(bool damaged)
+            {
+                var n = new ConfigNode("SCENARIO");
+                n.AddValue("name", nameof(ParsekScenario));
+                if (damaged) DamagedShips.SaveInto(n);
+                return n;
+            }
+            ConfigNode landed = Node(damaged: true);
+            Assert.Null(RevertInterceptor.SpliceLiveParsekScenarioNode(landed, Node(damaged: false)));
+            Assert.Equal(new[] { HabitatPart }, DamagedShips.LoadFrom(landed).Single().Parts);
+            ConfigNode whole = Node(damaged: false);
+            Assert.Null(RevertInterceptor.SpliceLiveParsekScenarioNode(whole, Node(damaged: true)));
+            Assert.Empty(DamagedShips.LoadFrom(whole));
+        }
+
+        [Fact]
+        public void AnUnreadableDamagedShip_IsSkipped()
+        {
+            var n = new ConfigNode("SCENARIO");
+            ConfigNode root = n.AddNode(DamagedShips.NodeName);
+            root.AddNode(DamagedShips.RowName).AddValue("pid", "x");
+            Assert.Empty(DamagedShips.LoadFrom(n));
+            Assert.Contains(logLines, l => l.Contains("[RestoredWorld]") && l.Contains("Damaged ships: skipped 1"));
         }
 
         // Outside flight: no flight watched the ship stand, so the moment it was put back decides.

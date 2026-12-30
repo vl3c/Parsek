@@ -256,7 +256,7 @@ namespace Parsek
         internal void RunSpawnDeathChecks()
         {
             // Ahead of the Re-Fly return: a base can lose its last piece in the attempt too.
-            if (ShipLosses.AnyDamagedShip && !RewindContext.IsRewinding)
+            if (DamagedShips.Any && !RewindContext.IsRewinding)
                 ShipLosses.SettleDamagedShips(CurrentUniversalTimeSafe(), ParsekScenario.NoteDamagedShipLost);
 
             var scenario = ParsekScenario.Instance;

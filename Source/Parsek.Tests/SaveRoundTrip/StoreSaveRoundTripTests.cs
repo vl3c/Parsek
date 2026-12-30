@@ -30,6 +30,7 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(AwayDriveLog))]
     [SaveRoundTripCovers(typeof(RescueAcceptDeferrals))]
     [SaveRoundTripCovers(typeof(AlarmShipLinks))]
+    [SaveRoundTripCovers(typeof(DamagedShips))]
     [SaveRoundTripCovers(typeof(UnrecordedDepartures))]
     [SaveRoundTripCovers(typeof(RestoredWorldCarry))]
     [SaveRoundTripCovers(typeof(StockShadowTakeBack))]
@@ -66,6 +67,7 @@ namespace Parsek.Tests.SaveRoundTrip
             AwayDriveLog.ResetForTesting();
             RescueAcceptDeferrals.ResetForTesting();
             AlarmShipLinks.ResetForTesting();
+            DamagedShips.ResetForTesting();
             UnrecordedDepartures.ResetForTesting();
             RestoredWorldCarry.ResetForTesting();
             StockShadowTakeBack.ResetForTesting();
@@ -287,6 +289,20 @@ namespace Parsek.Tests.SaveRoundTrip
                 NestedSpecs = () => new[]
                 {
                     new FieldSpec(typeof(AlarmShip)).Fill("Guid", () => "e8ba5ea6570c4b7f99b444c9dee51030"),
+                },
+            },
+            new StoreCase
+            {
+                Name = "DamagedShips", Store = typeof(DamagedShips),
+                Save = n => DamagedShips.SaveInto(n), Reset = DamagedShips.ResetForTesting,
+                Load = n => DamagedShips.Replace(DamagedShips.LoadFrom(n), "round-trip test"),
+                Spec = () => new FieldSpec(typeof(DamagedShips)),
+                NestedSpecs = () => new[]
+                {
+                    new FieldSpec(typeof(DamagedShip))
+                        .Fill("Guid", () => "e8ba5ea6570c4b7f99b444c9dee51030")
+                        .NotPersisted("log text of the flight that saw it", "Source")
+                        .NotPersisted("a later stay in flight measures its own ships", "Cause"),
                 },
             },
             new StoreCase

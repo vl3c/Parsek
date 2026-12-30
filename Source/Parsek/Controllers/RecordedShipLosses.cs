@@ -12,27 +12,14 @@ namespace Parsek
     /// moment (<see cref="PickCause"/>), one that broke up seconds ago included. Whether it is one:
     /// stock splits a dying root part's children off as vessels of their own before the ship dies
     /// with it (<c>Part.Die</c>), so a ship is only damaged while a piece that has crew or a command
-    /// part stands. One instance per flight scene, on <see cref="ParsekPlaybackPolicy"/>.
+    /// part stands. One instance per flight scene, on <see cref="ParsekPlaybackPolicy"/>; the damaged
+    /// ships themselves outlive it (<see cref="DamagedShips"/>).
     /// </summary>
     internal sealed class RecordedShipLosses
     {
         internal const double CauseRangeMetres = 300.0;
         internal const double EndedShipMemorySeconds = 10.0;
 
-        /// <summary>A ship that died while a piece of it with crew or a command part stands.</summary>
-        internal sealed class DamagedShip
-        {
-            public uint Pid;
-            public string Guid;
-            public string Name;
-            public string TypeName;
-            public string Source;
-            /// <summary>The nearest of the running flight's ships when it or a piece of it was destroyed.</summary>
-            public (string recordingId, double metres) Cause;
-            internal uint PiecesOf;
-        }
-
-        private readonly List<DamagedShip> damaged = new List<DamagedShip>();
         private readonly Dictionary<uint, uint> shipOfPiece = new Dictionary<uint, uint>();
         // Ship pid -> the flightIDs of the split-off parts that keep it from being lost.
         private readonly Dictionary<uint, HashSet<uint>> vitalParts = new Dictionary<uint, HashSet<uint>>();
@@ -42,7 +29,7 @@ namespace Parsek
         /// <summary>The running flight's ships near a dying vessel (pid), live; tests replace it.</summary>
         internal Func<uint, List<(string recordingId, double metres)>> ShipsNear;
         /// <summary>Does a part with one of these flightIDs stand in the world, live; tests replace it.</summary>
-        internal Func<ICollection<uint>, bool> AnyPartStands = AnyPartStandsInWorld;
+        internal Func<ICollection<uint>, bool> AnyPartStands = parts => DamagedShips.AnyPartStandsInWorld(parts);
 
         internal RecordedShipLosses()
         {
@@ -134,6 +121,7 @@ namespace Parsek
             try
             {
                 double ut = Planetarium.GetUniversalTime();
+                JoinByParts(v);
                 NotePieceEnding(v.persistentId, ut);
                 string id = OwnShipRecording(v);
                 if (id == null)
@@ -205,6 +193,29 @@ namespace Parsek
 
         private uint ShipOf(uint pid) => shipOfPiece.TryGetValue(pid, out uint ship) ? ship : pid;
 
+        /// <summary>
+        /// Knows a piece of a ship damaged before this stay in flight by its parts: the vessels it
+        /// split into then were noted by an instance that is gone.
+        /// </summary>
+        internal void JoinByParts(uint pid, IEnumerable<uint> flightIds)
+        {
+            DamagedShip ship = DamagedShips.Any ? DamagedShips.FindByParts(flightIds) : null;
+            if (ship != null && pid != ship.PiecesOf)
+                shipOfPiece[pid] = ship.PiecesOf;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void JoinByParts(Vessel v)
+        {
+            if (!DamagedShips.Any || v.parts == null)
+                return;
+            var ids = new List<uint>();
+            for (int i = 0; i < v.parts.Count; i++)
+                if (v.parts[i] != null)
+                    ids.Add(v.parts[i].flightID);
+            JoinByParts(v.persistentId, ids);
+        }
+
         /// <summary>A piece came off a vessel (<c>onPartDeCoupleNewVesselComplete</c>).</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal void NotePieceSplit(Vessel from, Vessel piece)
@@ -214,6 +225,8 @@ namespace Parsek
                 return;
             try
             {
+                JoinByParts(from);
+                JoinByParts(piece);
                 var vital = new List<uint>();
                 for (int i = 0; i < piece.parts.Count; i++)
                 {
@@ -251,7 +264,14 @@ namespace Parsek
 
         /// <summary>Does a piece of the ship <paramref name="pid"/> with crew or a command part stand?</summary>
         internal bool PieceStands(uint pid)
-            => vitalParts.TryGetValue(pid, out HashSet<uint> parts) && AnyPartStands(parts);
+        {
+            if (vitalParts.TryGetValue(pid, out HashSet<uint> parts) && AnyPartStands(parts))
+                return true;
+            foreach (DamagedShip ship in DamagedShips.Rows)
+                if ((ship.Pid == pid || ship.PiecesOf == pid) && AnyPartStands(ship.Parts))
+                    return true;
+            return false;
+        }
 
         /// <summary>
         /// The ship that leaves with vessel <paramref name="leavingPid"/> is not lost while a piece
@@ -261,66 +281,30 @@ namespace Parsek
         {
             if (!PieceStands(leavingPid))
                 return false;
-            if (!damaged.Exists(d => d.Pid == ship.Pid))
+            if (vitalParts.TryGetValue(leavingPid, out HashSet<uint> parts))
             {
                 ship.PiecesOf = leavingPid;
+                ship.Parts.AddRange(parts);
                 ship.Cause = Nearest(leavingPid, ut);
-                damaged.Add(ship);
+                DamagedShips.Add(ship);
             }
             return true;
         }
 
-        internal bool AnyDamagedShip => damaged.Count > 0;
-
         internal void NotePieceEnding(uint pid, double ut)
         {
-            for (int i = 0; i < damaged.Count; i++)
+            foreach (DamagedShip ship in DamagedShips.Rows)
             {
-                if (damaged[i].PiecesOf != ShipOf(pid))
+                if (ship.PiecesOf != ShipOf(pid))
                     continue;
                 (string recordingId, double metres) cause = Nearest(pid, ut);
-                if (cause.metres < damaged[i].Cause.metres)
-                    damaged[i].Cause = cause;
+                if (cause.metres < ship.Cause.metres)
+                    ship.Cause = cause;
             }
         }
 
-        /// <summary>Every frame: hands each damaged ship no piece of which stands any more to <paramref name="lost"/>, once.</summary>
+        /// <summary>Every frame, with a damaged ship: hands each one whose last piece is gone to <paramref name="lost"/>.</summary>
         internal void SettleDamagedShips(double ut, Action<DamagedShip, double> lost)
-        {
-            for (int i = damaged.Count - 1; i >= 0; i--)
-            {
-                DamagedShip ship = damaged[i];
-                if (PieceStands(ship.PiecesOf))
-                    continue;
-                damaged.RemoveAt(i);
-                lost(ship, ut);
-            }
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool AnyPartStandsInWorld(ICollection<uint> flightIds)
-        {
-            List<Vessel> vessels = FlightGlobals.Vessels;
-            for (int i = 0; i < vessels.Count; i++)
-            {
-                Vessel v = vessels[i];
-                if (v == null || v.state == Vessel.State.DEAD || GhostMapPresence.IsGhostOrDroneVessel(v.persistentId))
-                    continue;
-                if (v.loaded)
-                {
-                    for (int p = 0; p < v.parts.Count; p++)
-                        if (v.parts[p] != null && v.parts[p].State != PartStates.DEAD
-                            && flightIds.Contains(v.parts[p].flightID))
-                            return true;
-                }
-                else if (v.protoVessel != null)
-                {
-                    for (int p = 0; p < v.protoVessel.protoPartSnapshots.Count; p++)
-                        if (flightIds.Contains(v.protoVessel.protoPartSnapshots[p].flightID))
-                            return true;
-                }
-            }
-            return false;
-        }
+            => DamagedShips.Settle(ut, AnyPartStands, lost);
     }
 }

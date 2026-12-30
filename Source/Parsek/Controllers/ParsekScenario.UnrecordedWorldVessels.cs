@@ -181,8 +181,10 @@ namespace Parsek
             uint pid, string guid, string name, string typeName, string kind, string source,
             bool ghost, bool rewinding, bool parsekRemoving, double ut,
             ICollection<uint> departingPartUIds, Func<uint, string, bool> isOwnVesselInWorld,
-            Func<uint, double, bool> isFreshSpawn = null, RecordedShipLosses losses = null)
+            Func<uint, double, bool> isFreshSpawn = null, RecordedShipLosses losses = null,
+            Func<ICollection<uint>, uint, bool> anyPartStands = null)
         {
+            anyPartStands = anyPartStands ?? DamagedShips.AnyPartStandsInWorld;
             Func<uint, string, bool> isRecorded = null;
             NoteOneDeparture(pid, guid, name, typeName, kind, source, ghost, rewinding, parsekRemoving, ut,
                 isFreshSpawn, losses, pid, ref isRecorded);
@@ -200,6 +202,11 @@ namespace Parsek
                     isFreshSpawn, losses, pid, ref isRecorded);
             }
             UnrecordedDepartures.PruneDepartedAbsorptions("departure of pid=" + pid.ToString(CultureInfo.InvariantCulture));
+
+            // A flight settles its damaged ships every frame. Outside flight a piece leaves only
+            // through here: destroyed, recovered or terminated.
+            if (losses == null && DamagedShips.Any)
+                DamagedShips.Settle(ut, parts => anyPartStands(parts, pid), NoteDamagedShipLost);
         }
 
         private static void NoteOneDeparture(
@@ -228,7 +235,7 @@ namespace Parsek
                 {
                     NoteRecordedVesselLost(pid, guid, name, typeName, ut, source, isFreshSpawn,
                         () => losses != null && losses.HoldWhilePieceStands(leavingPid,
-                            new RecordedShipLosses.DamagedShip
+                            new DamagedShip
                             {
                                 Pid = pid, Guid = guid, Name = name, TypeName = typeName, Source = source,
                             }, ut),
@@ -321,7 +328,7 @@ namespace Parsek
         }
 
         /// <summary>The last piece of a damaged ship is gone too: the ship is lost now.</summary>
-        internal static void NoteDamagedShipLost(RecordedShipLosses.DamagedShip ship, double ut)
+        internal static void NoteDamagedShipLost(DamagedShip ship, double ut)
             => NoteRecordedVesselLost(ship.Pid, ship.Guid, ship.Name, ship.TypeName, ut,
                 (ship.Source ?? "?") + ", its last piece", null, null, () => RecordedShipLosses.TagOf(ship.Cause));
 

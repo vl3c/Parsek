@@ -1143,6 +1143,8 @@ namespace Parsek
         /// names the clock of that file's world, and the session's later stamp would hide a gap.
         /// So do the ships of the alarms (<see cref="AlarmShipLinks.NodeName"/>): they belong to the
         /// alarm list of the written file, and <see cref="AlarmCarry"/> has just put both there.
+        /// And the damaged ships (<see cref="DamagedShips.NodeName"/>): their pieces are vessels of
+        /// the written file.
         /// Returns null on success, else why it refused (and leaves the target untouched).
         /// </summary>
         internal static string SpliceLiveParsekScenarioNode(ConfigNode target, ConfigNode live)
@@ -1162,6 +1164,7 @@ namespace Parsek
             List<RewindVesselHold.Hold> landedRescueHolds = RewindVesselHold.ReadRescueHolds(target);
             string landedSavedAtUT = target.GetValue(SavedAtUTStamp.Key);
             ConfigNode landedAlarmShips = target.GetNode(AlarmShipLinks.NodeName)?.CreateCopy();
+            ConfigNode landedDamagedShips = target.GetNode(DamagedShips.NodeName)?.CreateCopy();
             target.ClearData();
             live.CopyTo(target);
             // An earlier discard's route copy describes that discard's landing, not this one's.
@@ -1178,6 +1181,9 @@ namespace Parsek
             target.RemoveNodes(AlarmShipLinks.NodeName);
             if (landedAlarmShips != null)
                 target.AddNode(landedAlarmShips);
+            target.RemoveNodes(DamagedShips.NodeName);
+            if (landedDamagedShips != null)
+                target.AddNode(landedDamagedShips);
             string rescueLine =
                 "persistent.sfs splice kept the landed save's own " + RescueAcceptDeferrals.NodeName + ": landed=" +
                 landedRescueDeferralCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + " session=" +

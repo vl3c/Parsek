@@ -2847,7 +2847,7 @@ Left by bugs that are fixed and archived (small)
 
 - ~~S4-G5: the crew shown in the Missions window and the Mission Profile still names the owner, not the stand-in.~~ FIXED 2026-12-30: the windows hand `KerbalsModule.WhoSatInSeatOf` to `MissionStructureBuilder` (game actions design 9.4); loops and routes still read whose seat it is. `NamesWhoReallyFlewTests`.
 - S3-G1: a lab visit the player discards by hand, or flies with nothing recording, is still paid again after a rewind.
-- S2-G1: partial damage (recorder design 12.9.6) and the crew holds of the lost base; a base whose last piece is destroyed in a later stay in flight is not written as lost, and a put-back one can then come back beside its piece; the recovery and termination rows find a put-back copy only while its spawn pid is known.
+- S2-G1: partial damage (recorder design 12.9.6) and the crew holds of the lost base; the recovery and termination rows find a put-back copy only while its spawn pid is known. ~~A base whose last piece is destroyed in a later stay in flight is not written as lost, and a put-back one can then come back beside its piece.~~ FIXED 2026-12-30: the save keeps which parts are the pieces of which ship (`DamagedShips`, node `DAMAGED_SHIPS`), and a ship is not put back while a piece stands; the last piece leaving outside flight counts too. `VesselDestroyedRowTests`.
 - S14-G1: a rescue pod with missing parts is dropped from its hold.
 - S1-G1: a lone kerbal on EVA flown again from the Tracking Station still starts no recording.
 - X1-G1: a route already stopped before the rewind stays stopped; the message when a surface end's own ship is back still says "X not found, now delivering to X".
