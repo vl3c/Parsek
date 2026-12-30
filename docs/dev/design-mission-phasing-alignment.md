@@ -601,7 +601,7 @@ line up as recorded, the way a moon mission waits for its moon. Decided:
 - **Q5 and its amendment are replaced (owner ruling 2026-12-29):** a station is in place while it passes
   the meeting point within what a push of 5 m/s, or 5% of its speed, can do there, in metres and in m/s
   (`StationOrbitMatch.ReachOfAPush`, `MostPushMetersPerSecond`, `MostPushShare`): about 6 km and 15 m/s in low
-  Kerbin orbit. The rule and its reasons: `route-and-loop-rules.md`, "When a station counts as moved". The two
+  Kerbin orbit. Farther off it is in place while the ship's last coast reaches it (`StationReach`, 2026-12-30). The rule and its reasons: `route-and-loop-rules.md`, "When a station counts as moved". The two
   points below say what stood until then; how the velocities are read has not changed, and the 0.4 m/s
   (`StationMoveToleranceDeltaV`) is left for the limits of a turned launch.
 - **Q5, how far the station may move (until 2026-12-29).** The limit is orbit-scaled, not a flat distance: the miss
@@ -781,13 +781,14 @@ flight is part of the flight, and a later Fly in the same tree is the player's o
   approach is aimed anew for each launch so that it ends beside the station of that second, and the
   braking burn and the approach move along with it (`StationApproachCoast`, drawn through
   `IAimedLaunch` like an aimed trip to a moon). It changes the ship's speed by at most 100 m/s, all
-  aimed coasts together; with no coast, or beyond that, the approach's hand-over takes up what it can.
+  aimed coasts together; with no coast, or beyond that, the ship slides over in the 5 minutes before the dock
+  (30 m/s at most where time allows). At every dock of the flight since 2026-12-30.
 - **The ship leaves from where the station is** (loops and routes; todo LOOP-LEAVES-A-STRETCHED-STATION-ACROSS):
   the same run backwards. A station on a slightly stretched or tilted orbit stands some km beside its place on
   the turned recording, and the seconds recorded beside it are too few to slide over. The first coast after the
   undock is aimed so that it starts at the real station and ends on the ship's own path
   (`StationLeaveCoast`, at most 100 m/s over up to four coasts); the seconds before it, and a burn, move along
-  with the station. When the flight ends on that coast it is flown on from the station, at no cost.
+  with the station. Where no coast joins the flown path the ship slides back to it (2026-12-30). When the flight ends on that coast it is flown on from the station, at no cost.
   - It is put last on whatever path the launch has (as recorded, aimed at a moon or a station, a re-aimed
     window), by `GhostPlaybackLogic.LeaveOf`: the flight scene through `SubstituteLeaves`, the map through
     `ResolveEffectiveMapOrbitSegments` and `DrawnRecording`. A new reader of a launch's path takes it from one of these.

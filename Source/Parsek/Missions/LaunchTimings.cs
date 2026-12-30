@@ -203,6 +203,18 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>The same for a dock after the first (<see cref="LoopStationApproachPlan.DockUT"/>), with
+        /// <paramref name="offsetSeconds"/> as it is there: how much later than recorded the launch gets to it. How early or late the
+        /// station is there is read off its orbit. <paramref name="changedUntilUT"/>: up to where the launch flies other laps or
+        /// waits than recorded on the way there, minus infinity for none. False when the launch does not come to dock number
+        /// <paramref name="laterDock"/> (<see cref="LoopStationApproachPlan.LaterDock"/>, 0 for one that is there with the first) in time.</summary>
+        internal virtual bool TryGetTurnAtLaterDock(
+            long launch, int laterDock, double dockUT, string bodyName, out double offsetSeconds, out double turnedSeconds, out double changedUntilUT)
+        {
+            offsetSeconds = turnedSeconds = changedUntilUT = double.NaN;
+            return false;
+        }
+
         /// <summary>The real station the launches start from, with where the recording had it on its orbit
         /// (<c>MissionRelaunchSchedule.TryGetLadderStartStation</c>), as read for a ship that flies to its
         /// dock at <paramref name="dockUT"/> (NaN: the first). False without one.</summary>
@@ -440,6 +452,14 @@ namespace Parsek
                     || (!schedule.LaunchRetimesCoastToStation(launch)
                         && (asRecorded || ReferenceEquals(schedule.PathTurn, LoopPathTurn.WithGround))))
                 && schedule.TryGetStationLeftoverSeconds(launch, out leftoverSeconds);
+        }
+
+        internal override bool TryGetTurnAtLaterDock(
+            long launch, int laterDock, double dockUT, string bodyName, out double offsetSeconds, out double turnedSeconds, out double changedUntilUT)
+        {
+            changedUntilUT = schedule.LastChangeEndsAt(launch, dockUT);
+            return schedule.TryGetTurnAtLaterDock(launch, dockUT, bodyName, LaunchUT(launch) - spanStartUT, out offsetSeconds, out turnedSeconds)
+                && (laterDock <= 0 || schedule.TryGetLaterStationLeftoverSeconds(launch, laterDock, out _));
         }
 
         internal override bool TryGetStartStation(

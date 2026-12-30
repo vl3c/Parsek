@@ -66,8 +66,8 @@ Not released yet.
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **On replays an engine's flame and smoke fade out when it stops,** as on the real ship, instead of
   vanishing at once. RCS puffs too. (GHOST-FLAME-GONE-AT-ENGINE-STOP)
-- **Supply routes and loops go on when their station is pushed a little,** up to 5 m/s, as by a dock
-  or RCS: the ship flies to where the station is now. (PUSHED-STATION-LONG-STAYS)
+- **Supply routes and loops go on when their station was pushed,** by docks or RCS, or farther while
+  their ship's last coast can reach it. (PUSHED-STATION-LONG-STAYS)
 - **After high warp or a load every looped and supply ship on its way is drawn again,** not only the
   one that left last. (LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP)
 - **Struts and fuel lines keep their base on replays** when the ship at their other end leaves.

@@ -348,6 +348,8 @@ namespace Parsek.Tests
         [InlineData("FFL-141-three-stations-turned-at-the-dock-route.toml", true)]
         [InlineData("FFL-164-route-to-pushed-stations.toml", false)]
         [InlineData("FFL-164-route-to-pushed-stations.toml", true)]
+        [InlineData("FFL-166-route-follows-stations-farther-than-a-push.toml", false)]
+        [InlineData("FFL-166-route-follows-stations-farther-than-a-push.toml", true)]
         [InlineData("FFL-61-mun-stations-tug-route.toml", false)]
         [InlineData("FFL-61-mun-stations-tug-route.toml", true)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", false)]

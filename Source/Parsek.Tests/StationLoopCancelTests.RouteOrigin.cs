@@ -485,7 +485,7 @@ namespace Parsek.Tests
             Assert.Equal(new[]
             {
                 "Supply route Depot Run paused: Depot Beta was moved off the orbit the route was"
-                    + " recorded to (20.0 km off). Put it back to resume deliveries.",
+                    + " recorded to (20.0 km off, the ship can follow it up to 6.8 km). Put it back to resume deliveries.",
             }, RouteHoldMessages());
 
             clock += StationLoopCancel.MinMessageSpacingSeconds;

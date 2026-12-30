@@ -37,6 +37,9 @@ namespace Parsek.Reaim
         /// (<see cref="Missions.StationOrbitMatch.MostPushMetersPerSecond"/>), and the coast to the station takes it up.</summary>
         internal double StretchedShare { get; private set; }
 
+        /// <summary>What such a push made of it.</summary>
+        internal double PushedShare => MissShare - StretchedShare;
+
         private StationLap(double eccentricity, double recordedMean, int direction)
         {
             this.eccentricity = eccentricity;

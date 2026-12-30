@@ -246,7 +246,7 @@ namespace Parsek
             }
 
             result.HaveMeeting = StationMeetingDiagnostic.TryReadMeetingPoint(
-                candidate, tree, timingWindows, source.BodyRotationOf, out StationMeetingPoint meeting);
+                candidate, tree, timingWindows, committed, source, out StationMeetingPoint meeting);
             if (!result.HaveMeeting)
             {
                 result.State = StationLockState.NoMeetingPoint;
@@ -735,11 +735,14 @@ namespace Parsek
         /// planet. Pure.</summary>
         internal static string FirstKey(string missionId) => (missionId ?? "") + "|first";
 
-        /// <summary>The token of that station; nothing for a route without one.</summary>
-        internal static string FirstSignatureToken(string missionId, IStationGeometrySource source)
+        /// <summary>The key of the start station of a supply route where its ship docks with it again. Pure.</summary>
+        internal static string ReturnKey(string missionId) => (missionId ?? "") + "|return";
+
+        /// <summary>The token of what is kept under such a key, after its name; nothing for a route without one.</summary>
+        internal static string OwnSignatureToken(string name, string key, IStationGeometrySource source)
         {
-            string token = SignatureToken(FirstKey(missionId), source);
-            return token == "-" ? string.Empty : "@SF:" + token;
+            string token = SignatureToken(key, source);
+            return token == "-" ? string.Empty : name + token;
         }
 
         /// <summary>Drops what is kept under a key, for a station the mission no longer reads. False when

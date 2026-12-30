@@ -47,6 +47,8 @@ namespace Parsek
             internal TwoBodyOrbit Now, Then;
             internal double OffsetSeconds;
             internal SpeedLimits Limits;
+            /// <summary>Whether a ship that no coast brings back to its own path slides over to it.</summary>
+            internal bool MaySlide;
         }
 
         // One aimed coast, of the recorded path.
@@ -69,13 +71,16 @@ namespace Parsek
         internal double GapMeters { get; }
         /// <summary>Whether the last coast goes on to the end of the drawn path, which nothing follows.</summary>
         internal bool FliesFree { get; }
+        // Until when the ship slides over to its own path; not a number when a coast brings it there.
+        private readonly double slidesUntilUT;
 
-        private StationLeaveCoast(in LeaveAsk ask, List<LeaveLeg> legs, bool fliesFree, double cost)
+        private StationLeaveCoast(in LeaveAsk ask, List<LeaveLeg> legs, bool fliesFree, double cost, double slidesUntilUT = double.NaN)
         {
             this.ask = ask;
             this.legs = legs;
+            this.slidesUntilUT = slidesUntilUT;
             FliesFree = fliesFree;
-            JoinUT = legs[legs.Count - 1].EndUT;
+            JoinUT = double.IsNaN(slidesUntilUT) ? legs[legs.Count - 1].EndUT : slidesUntilUT;
             CostMetersPerSecond = cost;
             GapMeters = Shift(ask, ask.EndUT).magnitude;
             unchecked
@@ -91,6 +96,12 @@ namespace Parsek
         private static Vector3d Shift(in LeaveAsk ask, double ut) => ask.Now.GetPositionAtUT(ut) - ask.Then.GetPositionAtUT(ut);
 
         private static Vector3d ShiftRate(in LeaveAsk ask, double ut) => Shift(ask, ut + 0.5) - Shift(ask, ut - 0.5);
+
+        // A place of the ship's own path then, moved with the station or as far as the ship has not slid back yet.
+        private static Vector3d Moved(in LeaveAsk ask, double slidesUntilUT, Vector3d place, double ut)
+            => double.IsNaN(slidesUntilUT) ? place + Shift(ask, ut)
+                : StationApproachCoast.SlidOver(place, ask.Then.GetPositionAtUT(ut), ask.Now.GetPositionAtUT(ut),
+                    1.0 - StationApproachCoast.Eased((ut - ask.EndUT) / (slidesUntilUT - ask.EndUT)));
 
         /// <summary>The leave of <paramref name="ask"/>, or null with <paramref name="reason"/>.</summary>
         internal static StationLeaveCoast TrySolve(in LeaveAsk ask, out string reason)
@@ -136,8 +147,39 @@ namespace Parsek
                 if (cost <= StationApproachCoast.CheapMetersPerSecond)
                     break;
             }
-            return best == null ? Refuse("no coast joins the ship's own path", out reason)
-                : new StationLeaveCoast(ask, best, free, cost);
+            if (best != null)
+                return new StationLeaveCoast(ask, best, free, cost);
+            if (!ask.MaySlide)
+                return Refuse("no coast joins the ship's own path", out reason);
+            return TrySlide(ask, back, gap, out StationLeaveCoast slide, out string why) ? slide
+                : Refuse("no coast joins the ship's own path, and it does not slide over to it: " + why, out reason);
+        }
+
+        // Keeps the ship on its own path, moved with the station it leaves, and moves it back within minutes.
+        private static bool TrySlide(in LeaveAsk ask, in TrajectoryMath.AxisTurn back, double gap, out StationLeaveCoast slide, out string why)
+        {
+            slide = null;
+            why = "something leaves it, or it waits, too soon";
+            double until = Math.Min(ask.UntilUT, ask.EndUT + StationApproachCoast.SlideSecondsFor(gap));
+            if (!(until - ask.EndUT >= StationApproachCoast.ShortestCoastSeconds))
+                return false;
+            LeaveAsk of = ask;
+            TrajectoryMath.AxisTurn turn = back;
+            List<OrbitSegment> arcs = StationApproachCoast.SlideArcs(
+                ask.Orbits, ask.EndUT, until, ask.Body.BodyName, ask.Body.GravParameter,
+                (place, ut) => Moved(of, until, turn.Rotate(place), ut));
+            why = "no arcs between its places";
+            if (arcs == null)
+                return false;
+            var legs = new List<LeaveLeg>();
+            foreach (OrbitSegment arc in arcs)
+            {
+                if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(arc, ask.Body.GravParameter, out TwoBodyOrbit orbit))
+                    return false;
+                legs.Add(new LeaveLeg { StartUT = arc.startUT, EndUT = arc.endUT, Orbit = orbit });
+            }
+            slide = new StationLeaveCoast(ask, legs, false, StationApproachCoast.SlideSpeed(gap, until - ask.EndUT), until);
+            return true;
         }
 
         private static StationLeaveCoast Refuse(string why, out string reason)
@@ -476,12 +518,15 @@ namespace Parsek
             foreach (LeaveLeg leg in legs)
                 if (p.ut >= leg.StartUT - TrajectoryMath.EdgeHoleSeconds && p.ut <= leg.EndUT + TrajectoryMath.EdgeHoleSeconds)
                     return turn.Rotate(leg.Orbit.GetPositionAtUT(p.ut));
-            return Lift(p, ask.Body) + turn.Rotate(Shift(ask, p.ut));
+            return turn.Rotate(Moved(ask, slidesUntilUT, turn.Inverse().Rotate(Lift(p, ask.Body)), p.ut));
         }
 
         internal string Describe()
         {
             var ic = CultureInfo.InvariantCulture;
+            if (!double.IsNaN(slidesUntilUT))
+                return "no coast joins its own path, slides over to it until ut=" + slidesUntilUT.ToString("F1", ic)
+                    + ", " + CostMetersPerSecond.ToString("F1", ic) + "m/s at most";
             return (FliesFree ? "flies on beside it, nothing follows" : "joins its own path at ut=" + JoinUT.ToString("F1", ic))
                 + " after " + legs.Count.ToString(ic) + " coast(s), " + CostMetersPerSecond.ToString("F1", ic) + "m/s";
         }
