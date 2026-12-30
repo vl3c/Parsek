@@ -15,7 +15,9 @@ tier = "operator"
 #     perGhostLateMs=(..) perGhostScanMs= perGhostMoveMs= renderersPerGhost= stepMs= frameMs=(..) collections=
 # Arms: one-engine at 8, 16, 32, 64; eight-engines (the same 64 as 8 engines of 8); eight-of-64 (8
 # stepped, 56 standing); eight-again (the machine's noise: it should read as one-engine at 8).
-# HOW TO READ IT. one-engine at 64 above eight-engines = work that loops over all ghosts for each ghost.
+# HOW TO READ IT. one-engine at 64 above eight-engines = work inside an engine that loops over its ghosts for
+# each ghost. The scene's list of placed ghosts is one for all engines, so a search of it shows only between
+# 8 and 64, or between two builds.
 # eight-of-64 above eight-again = what a full scene costs a ghost by itself (cold memory). perGhostScanMs
 # is a walk over every renderer of a ghost, perGhostMoveMs one move of its root.
 #

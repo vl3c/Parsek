@@ -26,7 +26,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 With copies of a 73-part ship beside the player, Parsek's step per ghost was 0.26 ms at 8 ghosts, 0.30 at 16, 0.40 at
 32 and 0.44 at 64. One or two other games ran meanwhile (the two empty steps read 2.4 and 4.5 ms), so part may be noise.
 A step that loops over all ghosts for each ghost would keep rising in a straight line; this curve flattens, which fits
-memory going cold. Lane PP-174 times the same 64 ghosts in one playback engine and in eight, which tells the two apart.
+memory going cold. Lane PP-174 times the same 64 ghosts in one playback engine and in eight, which shows a loop inside the engine.
 
 Read in the code 2026-12-30, two wastes found and removed:
 

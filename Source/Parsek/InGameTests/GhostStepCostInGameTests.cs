@@ -11,7 +11,8 @@ namespace Parsek.InGameTests
     /// What Parsek's own step costs for each ghost as their number grows (todo MP-GHOST-STEP-GROWS, lane
     /// PP-174). Copies of the flown ship stand in a grid around it. The same 64 ghosts are stepped by one
     /// engine and by eight engines of 8: work that loops over an engine's ghosts for each ghost shows as a
-    /// difference between the two. Stepping 8 of them while the others stand beside shows what a scene with
+    /// difference between the two (the scene's list of placed ghosts is shared, so a search of that one does
+    /// not). Stepping 8 of them while the others stand beside shows what a scene with
     /// many ghosts costs a ghost by itself (colder memory, longer frames).
     /// </summary>
     public sealed class GhostStepCostInGameTests
