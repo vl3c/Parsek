@@ -1483,13 +1483,23 @@ Todos REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS, Seamless 1.4.0.0 (S
 
 All other camera moves stay.
 
-**When the mod changes.** The two methods and three fields are found by name at load. If one is gone: one warning per method, and the mod works as it does alone. If reading them throws: a warning, and the mod decides.
+**The map while its camera flies** (todo SEAMLESS-REPLAY-LINES-STAY-ON). On the way out of the Tracking Station the mod switches every `OrbitRendererBase` to draw nothing and hides the canvases, flies the camera, then holds a still picture up while the scene loads and lets it dissolve. Rule for the player: what the game's own lines do, the lines of the replays do. `Display/MapPictureHold.cs` reads the mod's `phase` once per frame (`Seamless.ReadMapHold`):
 
-**Log** (tag `Seamless`): `Seamless found: version=`, `Scene load goes through at once, without Seamless's camera move: dest= reason=`, `Ship switch reloads the flight, as without Seamless: targetPid=`; tag `SceneExit`: `Quit without saving held`.
+| The mod's phase | Parsek's flight paths, the replays' orbit lines and icons | Markers Parsek paints over the screen |
+| --- | --- | --- |
+| Idle | as ever | as ever |
+| Depart, Capture, PendingLoad, Arrive, ArriveKsc | off | off |
+| Loading, Reveal (the still picture, dissolving) | as ever: they come in with the new scene, as the game's own do | off, they would lie above the picture |
+
+Asked at the four places that draw: the pass in `GhostTrajectoryPolylineRenderer` before the camera renders, `GhostOrbitLinePatch`, `GhostIconPlacementPass` and `ParsekTrackingStation.OnGUI`. The walk that decides the lines runs on, so nothing has to be put back. `PlanetariumRig.Leave` in the mod restores the draw modes it changed; Parsek never writes them while the lines are off.
+
+**When the mod changes.** The two methods and three fields are found by name at load. If one is gone: one warning per method, and the mod works as it does alone. If reading them throws: a warning, and the mod decides, and the replays' lines stay on.
+
+**Log** (tag `Seamless`): `Seamless found: version=`, `Scene load goes through at once, without Seamless's camera move: dest= reason=`, `Ship switch reloads the flight, as without Seamless: targetPid=`; tag `SceneExit`: `Quit without saving held`; tag `GhostMap`: `Map lines off while another mod flies the camera: by= scene= legs= arcs= bridges=`, `Map lines no longer held off: frames= stockStillShown=` (the last must be 0).
 
 **Loads that need nothing.** Discard Re-Fly and Rewind to launch load the Space Center themselves and ask nothing on the way, so the mod may hold and repeat them. The far watch switches only to a loaded ship of its own, which the mod leaves to stock. The switch dialogs of the map open before any load; the answer then takes the reload of the table's last row.
 
-**Status:** xUnit-proven (`SeamlessPatchTests`, `NoSaveSceneExitTests`, `StockActionIntentLoadTieTests`); SML-1 to SML-5 on `modded-seamless` (SML-4: Discard Re-Fly; SML-5: far watch, Rewind to launch) and MRW-11 on steam-mirror flown green 2026-12-29.
+**Status:** xUnit-proven (`SeamlessPatchTests`, `NoSaveSceneExitTests`, `StockActionIntentLoadTieTests`); SML-1 to SML-5 on `modded-seamless` (SML-4: Discard Re-Fly; SML-5: far watch, Rewind to launch) and MRW-11 on steam-mirror flown green 2026-12-29; SML-6 (the map lines) written 2026-12-30.
 
 ## Haystack Continued - a ship list with its own Go and Terminate
 Todo HAYSTACK-LIST-SKIPS-THE-RULES, Haystack Continued 0.5.7.7 (linuxgurugamer, MIT), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code.

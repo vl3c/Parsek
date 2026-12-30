@@ -284,6 +284,15 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - Cost, read from the code and not measured: a row that ends on predicted orbits without a way out is asked again every frame (`GhostPlaybackLogic.WayOutDigest`).
 - Tests: `TourShipsTests.APredictedWayOutOfTheLastPlanet_OfADirectFlight_GoesOnRoundTheSun`. Lane FFL-152.
 
+## ~~SEAMLESS-REPLAY-LINES-STAY-ON: with Seamless, Parsek's lines stay on the map while its camera flies to a ship~~ [REPORTED by the owner 2026-12-30; mod compatibility, medium; FIXED 2026-12-30, lane SML-6]
+
+- What the player saw: a click on Fly in the Tracking Station starts Seamless's camera flight. The mod switches every orbit line off for it, and the lines of the replays stayed.
+- Cause, read in both sources: the mod sets every `OrbitRendererBase` to draw nothing. (1) Parsek draws its flight paths, forward arcs and seam bridges itself, which the mod cannot know. (2) `GhostOrbitLinePatch` and `GhostIconPlacementPass` set the replays' own orbit lines and icons again every frame, after the mod. (3) The plain markers of the Tracking Station are painted over the screen, above the mod's still picture too.
+- Fix: `MapPictureHold` reads the mod's phase once per frame. While its camera flies, none of the three draws; once its still picture is up only the painted markers wait on, so the lines come in with the Tracking Station as the mod wants. Nothing is remembered between frames: a camera flight that is broken off gives the lines back at once.
+- Tests: `SeamlessPatchTests` (which phases hide what, frame by frame, every drawing place asks); lane SML-6. Rule: `docs/dev/mod-compatibility-notes.md`, "Seamless".
+
+---
+
 ## ~~SEAMLESS-NEVER-TRIED: some loads have never been flown with the mod Seamless~~ [FILED 2026-12-29; mod support, the owner plays with it since 2026-12-28; CLOSED 2026-12-29, lanes SML-1 to SML-5 green]
 
 - Seamless 1.4 turns loading screens into camera moves. It takes over `HighLogic.LoadScene` (Harmony prefix), keeps the old scene open while its camera flies, and asks KSP for the scene later. It also hides the interface meanwhile, reads the next scene in the background, and switches to a craft in space without a reload (`inSceneSwitch`).

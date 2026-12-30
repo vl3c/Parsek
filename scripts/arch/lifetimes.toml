@@ -884,6 +884,15 @@ FrameForTesting = "test-hook: the current frame"
 reloadSwitchFrame = "scoped: counts only in the frame it was set"
 
 [[type]]
+name = "Parsek.Display.MapPictureHold"
+reason = "whether another mod flies the map camera with the orbit lines off, read from that mod once per frame"
+[type.fields]
+source = "process: the mod's state, set once when its patch is applied; null without such a mod"
+FrameForTesting = "test-hook: the current frame"
+current = "scoped: the answer of the frame in readFrame"
+readFrame = "scoped: a frame compare"
+
+[[type]]
 name = "Parsek.GhostSmokeScreenThinning"
 default = "process"
 reason = "the particle count of the replays' SmokeScreen plumes, keyed by Unity's frame number: a count from any but the frame before is ignored"

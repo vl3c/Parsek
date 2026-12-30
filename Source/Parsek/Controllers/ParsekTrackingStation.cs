@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using KSP.UI.Screens;
 using KSP.UI.Screens.Mapview;
+using Parsek.Display;
 using Parsek.Patches;
 using UnityEngine;
 using UnityEngine.UI;
@@ -767,6 +768,10 @@ namespace Parsek
             // Layout pass AND the Repaint draw are skipped so width-clamped
             // layouts can't flicker between events.
             if (PauseMenuGate.IsPauseMenuOpen())
+                return;
+
+            // Another mod flies the camera with the interface hidden, or holds its picture up.
+            if (MapPictureHold.MarksHidden)
                 return;
 
             // As in Update: without the scenario a replaced flight's marker would draw.

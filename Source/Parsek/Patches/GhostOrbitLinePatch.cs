@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using Parsek.Display;
 using UnityEngine;
 
 namespace Parsek.Patches
@@ -1347,11 +1348,19 @@ namespace Parsek.Patches
                 out bool lineActive, out OrbitRendererBase.DrawIcons icons, placement.LineRule);
             if (lineActive)
                 lineActive = !HoldLineAtDraw(__instance, pid, frame, d.Reason, hasPlacement);
+            // Another mod flies the map camera and has every orbit line off: this runs after its
+            // own switch-off of the frame and would put the replay's line back.
+            bool held = MapPictureHold.LinesHidden;
+            if (held)
+            {
+                lineActive = false;
+                icons = OrbitRendererBase.DrawIcons.NONE;
+            }
             line.active = lineActive;
             __instance.drawIcons = icons;
             LogOrbitLineDecision(
                 pid,
-                d.Reason,
+                held ? MapPictureHold.Reason : d.Reason,
                 line.active,
                 __instance.drawIcons,
                 GhostMapPresence.IsIconSuppressed(pid),
