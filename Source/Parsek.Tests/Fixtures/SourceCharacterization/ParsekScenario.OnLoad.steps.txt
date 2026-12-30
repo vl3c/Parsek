@@ -72,6 +72,8 @@ phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase alarm-ships-load
 call ParsekScenario.LoadAlarmShips
+phase damaged-ships-load
+call ParsekScenario.LoadDamagedShips
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -278,6 +280,8 @@ phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase alarm-ships-load
 call ParsekScenario.LoadAlarmShips
+phase damaged-ships-load
+call ParsekScenario.LoadDamagedShips
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -398,6 +402,8 @@ phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase alarm-ships-load
 call ParsekScenario.LoadAlarmShips
+phase damaged-ships-load
+call ParsekScenario.LoadDamagedShips
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -588,6 +594,8 @@ phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase alarm-ships-load
 call ParsekScenario.LoadAlarmShips
+phase damaged-ships-load
+call ParsekScenario.LoadDamagedShips
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -781,6 +789,8 @@ phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase alarm-ships-load
 call ParsekScenario.LoadAlarmShips
+phase damaged-ships-load
+call ParsekScenario.LoadDamagedShips
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -988,6 +998,8 @@ phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase alarm-ships-load
 call ParsekScenario.LoadAlarmShips
+phase damaged-ships-load
+call ParsekScenario.LoadDamagedShips
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over
@@ -1179,6 +1191,8 @@ phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase alarm-ships-load
 call ParsekScenario.LoadAlarmShips
+phase damaged-ships-load
+call ParsekScenario.LoadDamagedShips
 phase rewind-point-carry-over
 call RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
 phase rewind-staged-lists-carry-over

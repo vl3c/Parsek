@@ -726,7 +726,7 @@ namespace Parsek
                 " reason='" + (m.Reason ?? "-") + "'" +
                 " speedDelta=" + (double.IsNaN(m.SpeedDeltaMetersPerSecond) || double.IsInfinity(m.SpeedDeltaMetersPerSecond) ? "n/a"
                     : StationOrbitMatch.FormatSpeed(m.SpeedDeltaMetersPerSecond) + "m/s") +
-                " speedLimit=" + StationOrbitMatch.FormatSpeed(StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond) + "m/s" +
+                " speedLimit=" + StationOrbitMatch.FormatSpeed(m.SpeedLimitMetersPerSecond) + "m/s" +
                 " speedFrom=" + (haveMeeting ? meeting.VelocitySource.ToString() : "n/a") + FormatAsLeft(m, meeting);
         }
 

@@ -571,7 +571,8 @@ namespace Parsek
                 case GameActionType.ScienceLabEarning:
                     return (a.RecordingId ?? "") + ":" + (int)a.Method + ":" +
                            a.ScienceAwarded.ToString("R", CultureInfo.InvariantCulture) +
-                           (string.IsNullOrEmpty(a.ScanBodyName) ? "" : ":survey=" + a.ScanBodyName);
+                           (string.IsNullOrEmpty(a.ScanBodyName) ? "" : ":survey=" + a.ScanBodyName) +
+                           (a.LabPartId == 0u ? "" : ":lab=" + a.LabPartId.ToString(CultureInfo.InvariantCulture));
                 // The query-family reputation OUTPUT leg. Same shape and same two honest
                 // limitations as the science rows above: no strategy identity is available
                 // at that seam and the KSC clock is FROZEN, so the pre-curve NominalRep is

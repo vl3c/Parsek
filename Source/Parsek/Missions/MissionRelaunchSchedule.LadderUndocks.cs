@@ -66,7 +66,18 @@ namespace Parsek
             if (double.IsNaN(undock.WaitUT) || !(error <= s.ToleranceSeconds) || !(-error <= s.LateLimitSeconds))
                 return 0.0;
             long laps = undock.Place >= 0 && later != null ? later[undock.Place] : 0;
-            double stay = laps * s.PeriodSeconds - error;
+            // A pushed station has gone on by another part of its lap in the recorded stay.
+            double drift = double.IsNaN(undock.BiasSeconds) ? 0.0
+                : MissionPeriodicity.SignedPhaseWrap(undock.BiasSeconds - s.BiasSeconds, s.PeriodSeconds);
+            if (Math.Abs(drift) < StationUndock.LeastPushedSeconds)
+                drift = 0.0;
+            if (undock.ForAPushOnly)
+            {
+                if (drift == 0.0)
+                    return 0.0;
+                error = 0.0;
+            }
+            double stay = laps * s.PeriodSeconds - error - drift;
             while (stay < -undock.MostCutSeconds)
                 stay += s.PeriodSeconds;
             double seconds = stay - laps * undock.PlaceLapSeconds;
@@ -122,7 +133,7 @@ namespace Parsek
         {
             int place = ladder.Undocks[undock].Place;
             return launch.UndockWaits[undock]
-                + (place >= 0 && launch.LaterSteps != null ? launch.LaterSteps[place] * ladder.Later[place].LapSeconds : 0.0);
+                + (place >= 0 && launch.LaterSteps != null ? launch.LaterSteps[place] * LadderLapOf(launch, place) : 0.0);
         }
 
         // Whether the changed laps of `place` are part of a stay LadderStayChange answers for.

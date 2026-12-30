@@ -57,8 +57,8 @@ function because() {
     off = `It now passes ${offBy()} from the place where the ship met it`;
   if (old)
     return G.how == "far"
-      ? `${off}. Today's game takes more than about ${far1(gapOf(F, station(F, { push: NOW_PUSH })))}, or ${ms1(Math.min(NOW_SPEED, NOW_SHARE * F.vs))} more or less speed there, as "moved".`
-      : `${off}. That is so little that today's game goes on too.`;
+      ? `${off}. Today's game goes on up to about ${far1(gapOf(F, station(F, { push: pushMost(F) })))}, as far as a push of ${ms1(pushMost(F))} can bring it, and takes more as "moved".`
+      : `${off}. A push of ${ms1(pushMost(F))} can do that much, so today's game goes on too.`;
   const low = reachKm(F, -1),
     reach = W.k == "push" ? `when it is pushed up to ${down(pushedKm(F))} off` : `up to ${down(reachKm(F))} higher` + (low >= 0.5 ? ` or ${down(low)} lower` : "");
   if (G.how == "far") return `${off}, more than a push of ${ms1(pushMost(F))} can do, and ${G.coast ? `the ship would have to change its coast by ${ms1(G.coast.cost)}, over the limit of ${nf(reachMost(F))}` : "it has no coast that reaches there"}. This flight follows the station ${reach}. When it is back in reach, ${isLoop() ? "the loop docks with the real one again" : "the route goes on by itself"}.`;

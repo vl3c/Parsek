@@ -65,6 +65,8 @@ namespace Parsek
         private readonly double lateLimitSeconds;
         // How much a launch has to move for each second the station is late: both the planet and the station go on.
         private double passStepsPerSecondLate;
+        // SlantLimit, and what a push of the station added to it.
+        private double slantLimit = SlantLimit;
 
         /// <summary>The seconds between two passes over the turned meeting point.</summary>
         public double PeriodSeconds { get; private set; }
@@ -149,6 +151,9 @@ namespace Parsek
             double correction = MaxCorrectionShare * Length(velocity) * leadSeconds / LoopStationAnchor.SmoothstepPeakSlope;
             if (correction > overhead.MissLimitMeters)
                 overhead.MissLimitMeters = correction;
+            StationOrbitMatch.DriftOf(meeting, live, orbit, out double pushed, out double pushedSpeed);
+            overhead.MissLimitMeters += pushed;
+            overhead.slantLimit += pushedSpeed / Length(velocity);
             overhead.UsableShare = overhead.ReadUsableShare();
             return overhead;
         }
@@ -240,7 +245,7 @@ namespace Parsek
                 && (MeetsAsTurned(offsetSeconds - leftover, angleRadians, miss, slant) || (TurnsIntoOrbit && TryTurnIntoOrbit(offsetSeconds - leftover, angleRadians, out _)))
                 ? leftover : double.NaN;
 
-        private bool IsNear(double missMeters, double slant) => missMeters <= MissLimitMeters && slant <= SlantLimit;
+        private bool IsNear(double missMeters, double slant) => missMeters <= MissLimitMeters && slant <= slantLimit;
 
         /// <summary>For a ship that leaves the station again: the recorded instant it does. On the path turned about the pole
         /// alone the station has to stand near its turned place then too, or the ship cannot be handed back to its own path

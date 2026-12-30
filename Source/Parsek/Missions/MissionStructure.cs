@@ -101,7 +101,8 @@ namespace Parsek
         public int SeatCount;    // ExternalSeat controllers
         public int CrewCount;    // total crew aboard at start (sum of StartCrew counts)
 
-        // Crew kerbal NAMES aboard this leg (from Recording.CrewEndStates keys, sorted), used
+        // Crew kerbal NAMES aboard this leg (from Recording.CrewEndStates keys, sorted, each read
+        // as the kerbal who sat there when the build was given MissionStructure.WhoSatIn), used
         // to render named crew leaves in the composition roster. Empty when names are not
         // recorded (legacy / uncrewed) - the renderer then falls back to a "crew xN" count.
         public readonly List<string> CrewNames = new List<string>();
@@ -117,6 +118,19 @@ namespace Parsek
         public readonly Dictionary<string, MissionLeg> LegsById =
             new Dictionary<string, MissionLeg>();
         public readonly List<string> RootLegIds = new List<string>();
+
+        /// <summary>
+        /// Who sat in a seat of a recording: (recording, the name its crew end states carry) to the
+        /// kerbals who flew it. The end states are keyed by the owner of the seat, also when a
+        /// stand-in flew (S4-G5). The windows hand in the crew module's answer, which the mission
+        /// model may not ask for itself; null (loops, routes) leaves the owners' names.
+        /// </summary>
+        public Func<Recording, string, List<string>> WhoSatIn;
+
+        // The seats somebody else than their owner sat in: recording id, then who sat there, to the
+        // owner, whose name finds the end state.
+        public readonly Dictionary<string, Dictionary<string, string>> SeatOwners =
+            new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
     }
 
     internal static class MissionStructureBuilder
@@ -135,7 +149,8 @@ namespace Parsek
         /// caller that already had a flag set keeps it, and one that did not is not left
         /// silenced for later frames.
         /// </summary>
-        internal static MissionStructure BuildForDisplay(RecordingTree tree)
+        internal static MissionStructure BuildForDisplay(
+            RecordingTree tree, Func<Recording, string, List<string>> whoSatIn = null)
         {
             bool prevStructSuppress = SuppressLogging;
             bool prevPeriodicitySuppress = MissionPeriodicity.SuppressLogging;
@@ -143,7 +158,7 @@ namespace Parsek
             MissionPeriodicity.SuppressLogging = true;
             try
             {
-                return Build(tree);
+                return Build(tree, whoSatIn);
             }
             finally
             {
@@ -159,9 +174,12 @@ namespace Parsek
         /// ChainIndex; cross-run fork/merge/continuation edges come from
         /// RecordingTree.BranchPoints. Roots are legs with no predecessor.
         /// </summary>
-        internal static MissionStructure Build(RecordingTree tree)
+        internal static MissionStructure Build(RecordingTree tree) => Build(tree, null);
+
+        internal static MissionStructure Build(
+            RecordingTree tree, Func<Recording, string, List<string>> whoSatIn)
         {
-            var structure = new MissionStructure { TreeId = tree?.Id };
+            var structure = new MissionStructure { TreeId = tree?.Id, WhoSatIn = whoSatIn };
             if (tree == null || tree.Recordings == null || tree.Recordings.Count == 0)
             {
                 if (!SuppressLogging)
@@ -196,7 +214,7 @@ namespace Parsek
                     EvaCrewName = rec.EvaCrewName,
                     IsAnchoredOffshoot = !string.IsNullOrEmpty(rec.ParentAnchorRecordingId)
                 };
-                PopulateComposition(leg, rec);
+                PopulateComposition(structure, leg, rec);
                 structure.LegsById[rec.RecordingId] = leg;
             }
 
@@ -263,7 +281,7 @@ namespace Parsek
         // classified by ControllerInfo.type (KerbalEVA contributes nothing here - an EVA
         // kerbal leg is labeled by EvaCrewName, not a controller count). Crew is the sum of
         // the per-trait StartCrew manifest. Both are null-safe (legacy / uncrewed recordings).
-        private static void PopulateComposition(MissionLeg leg, Recording rec)
+        private static void PopulateComposition(MissionStructure structure, MissionLeg leg, Recording rec)
         {
             if (rec.Controllers != null)
             {
@@ -288,7 +306,7 @@ namespace Parsek
             {
                 foreach (var name in rec.CrewEndStates.Keys)
                     if (!string.IsNullOrEmpty(name))
-                        leg.CrewNames.Add(name);
+                        AddWhoSatIn(structure, leg, rec, name);
                 leg.CrewNames.Sort(System.StringComparer.Ordinal);
             }
             // Many recordings carry no per-trait StartCrew manifest but DO carry the named
@@ -296,6 +314,24 @@ namespace Parsek
             // a crewed pod would show no crew at all). The names remain the authoritative roster.
             if (leg.CrewCount == 0 && leg.CrewNames.Count > 0)
                 leg.CrewCount = leg.CrewNames.Count;
+        }
+
+        private static void AddWhoSatIn(MissionStructure structure, MissionLeg leg, Recording rec, string owner)
+        {
+            List<string> fliers = structure.WhoSatIn?.Invoke(rec, owner);
+            if (fliers == null || fliers.Count == 0)
+            {
+                if (!leg.CrewNames.Contains(owner)) leg.CrewNames.Add(owner);
+                return;
+            }
+            foreach (string flier in fliers)
+            {
+                if (!leg.CrewNames.Contains(flier)) leg.CrewNames.Add(flier);
+                if (string.Equals(flier, owner, StringComparison.Ordinal)) continue;
+                if (!structure.SeatOwners.TryGetValue(rec.RecordingId, out Dictionary<string, string> owners))
+                    structure.SeatOwners[rec.RecordingId] = owners = new Dictionary<string, string>(StringComparer.Ordinal);
+                owners[flier] = owner;
+            }
         }
 
         private static int BuildSequenceLinks(MissionStructure structure)

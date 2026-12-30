@@ -146,6 +146,9 @@ namespace Parsek.Tests
                 lines.Clear(); // what reading the fixture wrote
                 ParsekLog.ResetRateLimitsForTesting();
                 MissionLoopUnitBuilder.SuppressLogging = false;
+                // Stations the lane pushes before it makes its route: the whole lane flies with them there.
+                foreach (ReplayLaneSpecTests.Step push in steps.TakeWhile(x => x.Cmd != "RouteCommand").Where(x => x.Cmd == "SetVesselOrbit" && x.Args["op"] == "shift"))
+                    m.World.ShiftStation(uint.Parse(push.Args["pid"], IC), m.SwitchOnUT - 5.0, double.Parse(push.Args["dSma"], IC));
                 // What the player sees of the route: the unit the scene draws, and where its ships are.
                 LoopFlight drawn = LoopFlight.FromStore(m.World, preset ?? host);
                 drawn.Mode = ParsekSettings.LandingBodyAlignmentMode;
@@ -209,7 +212,7 @@ namespace Parsek.Tests
                 };
                 dry.Docked = (from, to) => docks.Where(d => d.LiveUT > from && d.LiveUT <= to
                     && RouteStore.CommittedRoutes[0].Stops.Any(x => x.Endpoint.VesselPersistentId == d.Event.StationPid && dry.Env.Pid(x.Endpoint) == dry.Loaded)
-                    && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => RouteLaneDryFlight.DockLine(d, drawn.Unit))
+                    && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => RouteLaneDryFlight.DockLine(d, drawn.Unit, d.Event.StationDistance))
                     .Concat(HoldEnds(drawn.Unit, seen, dry.Loaded, from, to));
                 GhostPlaybackLogic.LoopUnitSet live = null;
                 dry.Frame = ut =>
@@ -343,6 +346,8 @@ namespace Parsek.Tests
         [InlineData("FFL-132-duna-station-ike-station-kerbin-station-route.toml", true)]
         [InlineData("FFL-141-three-stations-turned-at-the-dock-route.toml", false)]
         [InlineData("FFL-141-three-stations-turned-at-the-dock-route.toml", true)]
+        [InlineData("FFL-164-route-to-pushed-stations.toml", false)]
+        [InlineData("FFL-164-route-to-pushed-stations.toml", true)]
         [InlineData("FFL-61-mun-stations-tug-route.toml", false)]
         [InlineData("FFL-61-mun-stations-tug-route.toml", true)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", false)]

@@ -2666,9 +2666,12 @@ namespace Parsek
         /// </summary>
         internal static GameStateEvent BuildScienceLabCreditEvent(
             double ut, float scienceBefore, float scienceAfter, string reasonKey, string vesselName,
-            string surveyBodyName = null)
+            string surveyBodyName = null, uint labPartId = 0u)
         {
             string detail = string.IsNullOrEmpty(vesselName) ? "" : "vessel=" + vesselName;
+            if (labPartId != 0u)
+                detail = "lab=" + labPartId.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + (detail.Length > 0 ? ";" + detail : "");
             if (!string.IsNullOrEmpty(surveyBodyName))
                 detail = "survey=" + surveyBodyName + (detail.Length > 0 ? ";" + detail : "");
             return new GameStateEvent
@@ -2696,7 +2699,7 @@ namespace Parsek
         /// </summary>
         internal static void OnScienceLabCredited(
             double ut, float scienceBefore, float scienceAfter, string reasonKey, string vesselName,
-            uint vesselPersistentId = 0u, string surveyBodyName = null)
+            uint vesselPersistentId = 0u, string surveyBodyName = null, uint labPartId = 0u)
         {
             if (IsReplayingActions || SuppressResourceEvents)
             {
@@ -2714,7 +2717,7 @@ namespace Parsek
             }
 
             var evt = BuildScienceLabCreditEvent(
-                ut, scienceBefore, scienceAfter, reasonKey, vesselName, surveyBodyName);
+                ut, scienceBefore, scienceAfter, reasonKey, vesselName, surveyBodyName, labPartId);
             // Design section 2.12 Rule 3: during a Re-Fly session the lab payout is filed
             // under the lab's own vessel.
             string causeTag;
@@ -2728,7 +2731,8 @@ namespace Parsek
                 $"reason='{reasonKey}' vessel='{vesselName}' " +
                 (string.IsNullOrEmpty(surveyBodyName) ? "" : $"survey='{surveyBodyName}' ") +
                 $"ut={ut.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
-                $"recordingId='{evt.recordingId ?? ""}'");
+                $"recordingId='{evt.recordingId ?? ""}'" +
+                (labPartId == 0u ? "" : $" lab={labPartId.ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
 
             if (ShouldForwardDirectLedgerEvent(evt.recordingId, HasClaimingLiveRecorder()))
                 LedgerOrchestrator.OnKscSpending(evt);

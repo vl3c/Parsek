@@ -157,10 +157,10 @@ namespace Parsek.Tests
                 besideItsStation = Approaches().Any(p => p.StationPid == station) || drawn.Trip()?.StartFocus.StationPid == station;
                 if (!besideItsStation) return;
                 int said = log.Count;
-                AuditResult seen = RuleAudit.Run(drawn, GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, now, out _, out long underWay) ? Math.Max(3, (int)underWay + 1) : 3);
+                AuditResult seen = RuleAudit.Run(drawn, GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, now, out _, out long underWay) ? Math.Max(m.FinishesARun ? 1 : 3, (int)underWay + 1) : 3);
                 // The coasts it draws are the ones the player sees, and the launches it searched are found for the lane too; the audit's
                 // other lines are not the lane's.
-                List<string> coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("launch worked out: ")).ToList();
+                List<string> coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("launch worked out: ") || l.Contains("] way down after the wait: rec=")).ToList();
                 log.RemoveRange(said, log.Count - said);
                 log.AddRange(coasts);
                 ReaimPlaybackResolver.Shared.ResetForTesting(); // the windows it solved are solved again on the lane's steps
@@ -171,8 +171,18 @@ namespace Parsek.Tests
                 leaves.AddRange(seen.Of(LoopEventKind.Undock).Where(u => u.Event.StationPid == station));
             }
 
-            // The game says a dock as the launch's clock gets there: a ship that is early stands at the port by then.
+            // The game says a dock as the launch's clock gets there: a ship that is early stands at the port by then, and one that is
+            // late is some seconds of its recorded approach away.
             private double SaidAt(AuditRow dock) => m.LiveAt(dock.Launch, dock.Event.UT);
+
+            private string DockLine(AuditRow dock)
+            {
+                LoopStationApproachPlan plan = m.Unit.StationApproachOf(dock.Event.Member);
+                double at = GhostPlaybackLogic.DockedHoldUT(m.Unit, dock.Event.Member, plan, SaidAt(dock), plan.DockUT);
+                double away = at < plan.DockUT && GhostPlaybackLogic.TryGetDockOffset(plan, m.Committed[dock.Event.Member], out Vector3d offset, out _, at)
+                    ? offset.magnitude : dock.Event.StationDistance;
+                return RouteLaneDryFlight.DockLine(dock, m.Unit, away);
+            }
 
             // What the game writes at 1x as the ship leaves the station the player sits on: the end of its docked hold, and
             // the code's own line of where it puts the ship beside the station.
@@ -228,10 +238,17 @@ namespace Parsek.Tests
             private bool IsMeasured(SeamCrossingTracker.Crossing c) => c.Verdict != SeamCrossingTracker.VerdictClean
                 || now - (c.RecordedUT + c.Shift) <= SeamCrossingTracker.MaxReadPastLegSeconds;
 
+            private void DrawAnew()
+            {
+                drawn.SetUnit(m.Unit);
+                if (seat != 0) SitOn(seat);
+            }
+
             private void MoveTo(double ut, string why)
             {
                 Assert.True(ut > now, why + " goes back: " + ut.ToString("R", IC) + " from " + now.ToString("R", IC));
                 now = ut;
+                if (m.FollowBuild(now)) DrawAnew(); // the run a push let it finish is over
                 NoteWaits(now);
                 foreach (SeamCrossingTracker.Crossing c in m.ObserveAt(census, now).Where(IsMeasured))
                     log.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c));
@@ -345,6 +362,17 @@ namespace Parsek.Tests
                             Assert.False(besideItsStation, "a jump beside a station the loop meets moves it on its orbit: " + s.Args["ut"]);
                             MoveTo(At(s.Args["ut"]), "a jump");
                             break;
+                        case "SetVesselOrbit": // a push while the loop runs: the game builds it again
+                            Assert.Equal("shift", s.Args["op"]);
+                            uint pushed = uint.Parse(s.Args["pid"], IC);
+                            Assert.True(looping && pushed != seat, "a push is written for a station the player is not on, with the loop on");
+                            double metres = double.Parse(s.Args["dSma"], IC);
+                            OrbitSegment was = m.World.StationOrbit(pushed);
+                            m.World.ShiftStation(pushed, now, metres);
+                            log.Add("[Parsek][INFO][TestCommands] " + RouteLaneDryFlight.PushLine(m.World, pushed, "Station", now, was, metres));
+                            m.BuildAgain(now);
+                            DrawAnew();
+                            break;
                         case "WarpToUT":
                             double to = At(s.Args["ut"]);
                             if (!looping && to == now) break; // the wait the loop is switched on after
@@ -357,11 +385,11 @@ namespace Parsek.Tests
                                 if (i % 10 == 0) CheckWatchRange();
                                 now = from;
                             }
-                            log.AddRange(docks.Where(d => SaidAt(d) > now && SaidAt(d) <= to).Select(d => RouteLaneDryFlight.DockLine(d, m.Unit)));
+                            log.AddRange(docks.Where(d => SaidAt(d) > now && SaidAt(d) <= to).Select(d => DockLine(d)));
                             bool atOne = s.Args.TryGetValue("maxRate", out string most) && most == "1";
                             if (watching && atOne)
                                 log.AddRange(docksElsewhere.Where(d => SaidAt(d) > now && SaidAt(d) <= to)
-                                    .Select(d => RouteLaneDryFlight.DockLine(d, m.Unit)));
+                                    .Select(d => DockLine(d)));
                             if (atOne)
                                 foreach (AuditRow leave in leaves.Where(u => u.LiveUT > now && u.LiveUT <= to))
                                     log.AddRange(LeaveLines(leave).ToList());

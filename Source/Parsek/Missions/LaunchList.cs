@@ -45,6 +45,11 @@ namespace Parsek
         private readonly IReadOnlyList<Recording> rows;
         private readonly IBodyInfo bodies;
         private readonly ReaimPlaybackResolver beside = ReaimPlaybackResolver.Beside();
+        // The run that a loop finishes on the path and by the dates it left with, when its launches became others: a station of it was
+        // pushed (LoopUnit.EarlierRun). Its ship is told first, then the launches of the loop as it is now.
+        private readonly GhostPlaybackLogic.EarlierLoopRun finishes;
+        private readonly IReadOnlyList<Recording> finishingRows;
+        private bool readsFinishing;
 
         // The dates looked at, those of launches that cannot be said among them.
         private readonly List<double> looked = new List<double>();
@@ -54,15 +59,19 @@ namespace Parsek
         private int longOnes, tooLongOnes;
 
         private LaunchList(Mission mission, RecordingTree tree, int ship, in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units,
-            IReadOnlyList<Recording> rows, IBodyInfo bodies)
+            Func<Recording, double, Recording, Recording> drawnOn, IBodyInfo bodies, GhostPlaybackLogic.EarlierLoopRun finishes)
         {
             this.mission = mission;
             this.tree = tree;
             Ship = ship;
             this.unit = unit;
             this.units = units;
-            this.rows = rows;
+            rows = new DrawnRows(unit, drawnOn);
             this.bodies = bodies;
+            this.finishes = finishes;
+            readsFinishing = finishes != null;
+            if (readsFinishing)
+                finishingRows = new DrawnRows(finishes.Unit, drawnOn);
         }
 
         /// <summary>Which of the flight's ships it is of: one that takes longer than the time to the next window has several under
@@ -98,11 +107,22 @@ namespace Parsek
             for (int s = 0; s < (ships?.Count ?? 1) && why == null; s++)
             {
                 GhostPlaybackLogic.LoopUnit of = ships != null ? ships[s] : unit;
-                why = LaunchStretchReader.WhyNoLaunchIsSaid(mission, of, PlaybackRows.WithoutTails, nowUT);
-                lists.Add(new LaunchList(mission, tree, s, of, units, new DrawnRows(of, drawnOn), bodies));
+                // A route tells which of its launches stay home by their numbers, and those of the two runs are not of one count.
+                GhostPlaybackLogic.EarlierLoopRun finishes = mission.IsRouteOwned || of.EarlierRun == null || !ReferenceEquals(of.EarlierRunAt(nowUT), of.EarlierRun)
+                    ? null : of.EarlierRun;
+                why = LaunchStretchReader.WhyNoLaunchIsSaid(mission, of, PlaybackRows.WithoutTails, finishes?.UntilUT ?? nowUT);
+                // That ends by itself, and then the loop is asked for again.
+                if (why == null && finishes != null && !IsOverByItself(mission, finishes, nowUT))
+                    why = LaunchStretchReader.FinishesEarlier;
+                lists.Add(new LaunchList(mission, tree, s, of, units, drawnOn, bodies, finishes));
             }
             return why == null;
         }
+
+        // A loop on the clock of 1.0.6 may hand a ship over on its way, to a launch of the clock of today: that ship is of both.
+        private static bool IsOverByItself(Mission mission, GhostPlaybackLogic.EarlierLoopRun run, double nowUT)
+            => LaunchStretchReader.WhyNoLaunchIsSaid(mission, run.Unit, PlaybackRows.WithoutTails, nowUT) == null
+                && !(run.Unit.Launches.TryGetActive(run.UntilUT - 1e-3, out long last) && run.Unit.Launches.EndUT(last) > run.UntilUT + 1.0);
 
         internal bool IsBetweenPlanets => unit.FliesAimedOrbits;
         /// <summary>A supply route flies it, and a launch may stay home.</summary>
@@ -217,7 +237,9 @@ namespace Parsek
                 if (any)
                 {
                     newest = launch;
-                    said = LaunchStretchReader.TryRead(mission, unit, units, rows, bodies, launch, nowUT, out drawn, out why, tree);
+                    said = readsFinishing
+                        ? LaunchStretchReader.TryRead(mission, finishes.Unit, units.TimedAt(nowUT), finishingRows, bodies, launch, nowUT, out drawn, out why, tree)
+                        : LaunchStretchReader.TryRead(mission, unit, units, rows, bodies, launch, Math.Max(nowUT, finishes?.UntilUT ?? nowUT), out drawn, out why, tree);
                 }
             }
             if (any)
@@ -262,23 +284,37 @@ namespace Parsek
         // last one found may have left long ago, and none is not that none flies. Asking does a share of the work.
         private bool IsSearchedFor(double nowUT)
         {
-            if (!unit.Launches.IsBeingWorkedOut(nowUT))
+            LaunchTimings launches = readsFinishing ? finishes.Unit.Launches : unit.Launches;
+            if (!launches.IsBeingWorkedOut(nowUT))
                 return false;
-            unit.Launches.TryGetActive(nowUT, out _);
-            return unit.Launches.IsBeingWorkedOut(nowUT);
+            launches.TryGetActive(nowUT, out _);
+            return launches.IsBeingWorkedOut(nowUT);
         }
 
         private bool TryNext(double nowUT, out long launch, out double launchUT)
         {
-            if (looked.Count == 0 && unit.Launches.TryGetActive(nowUT, out launch))
+            if (readsFinishing)
             {
-                launchUT = unit.Launches.LaunchUT(launch);
+                if (TryNextOf(finishes.Unit.Launches, nowUT, out launch, out launchUT) && launchUT < finishes.UntilUT)
+                    return true;
+                readsFinishing = false;
+                // The loop as it is now counts its launches anew.
+                newest = -1L;
+            }
+            return TryNextOf(unit.Launches, nowUT, out launch, out launchUT);
+        }
+
+        private bool TryNextOf(LaunchTimings launches, double nowUT, out long launch, out double launchUT)
+        {
+            if (looked.Count == 0 && launches.TryGetActive(nowUT, out launch))
+            {
+                launchUT = launches.LaunchUT(launch);
                 return !double.IsNaN(launchUT);
             }
             launch = -1L;
-            launchUT = unit.Launches.NextLaunchUT(looked.Count == 0 ? nowUT : looked[looked.Count - 1] + 1.0);
+            launchUT = launches.NextLaunchUT(looked.Count == 0 ? nowUT : looked[looked.Count - 1] + 1.0);
             // Who flies a moment after it left: the list names a launch by no other means.
-            return !double.IsNaN(launchUT) && !double.IsInfinity(launchUT) && unit.Launches.TryGetActive(launchUT + 1e-3, out launch) && launch > newest;
+            return !double.IsNaN(launchUT) && !double.IsInfinity(launchUT) && launches.TryGetActive(launchUT + 1e-3, out launch) && launch > newest;
         }
     }
 }

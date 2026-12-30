@@ -12,11 +12,12 @@ namespace Parsek
         private UnitTiming(bool earlierRules, bool earlierReserve, double notBeforeUT,
             GhostPlaybackLogic.EarlierLoopRun earlierRun, bool isTrial, double windowBeforeSeconds = 0.0,
             double startUT = 0.0, double lapsLeftOutSeconds = 0.0, bool isOf106 = false, bool stockLimits = false, bool finishesOneShip = false,
-            bool docksBackAreOneStop = false)
+            bool leavesDriftingStations = false, bool docksBackAreOneStop = false)
         {
             IsOf106 = isOf106;
             StockLimits = stockLimits;
             FinishesOneShip = finishesOneShip;
+            LeavesDriftingStations = leavesDriftingStations;
             DocksBackAreOneStop = docksBackAreOneStop;
             WindowBeforeSeconds = windowBeforeSeconds;
             StartUT = startUT;
@@ -46,37 +47,45 @@ namespace Parsek
         /// (<see cref="LaunchSettings.UntouchedFliesOneShip"/>), and the flight's own ships are read as stations
         /// (<see cref="LaunchSettings.LeavesOutOwnShips"/>).</summary>
         internal UnitTiming AsOf106()
-            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, IsTrial, WindowBeforeSeconds, StartUT, LapsLeftOutSeconds, true, StockLimits, FinishesOneShip, DocksBackAreOneStop);
+            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, IsTrial, WindowBeforeSeconds, StartUT, LapsLeftOutSeconds, true, StockLimits, FinishesOneShip, LeavesDriftingStations, DocksBackAreOneStop);
 
         /// <summary>The same timing by the speed limits of the stock system (<see cref="Reaim.SpeedLimits"/>), for a loop whose
         /// copies fly one after the other on one clock: one that is up cannot keep its path while the next ones get another.</summary>
         internal UnitTiming WithStockLimits()
-            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, IsTrial, WindowBeforeSeconds, StartUT, LapsLeftOutSeconds, IsOf106, true, FinishesOneShip, DocksBackAreOneStop);
+            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, IsTrial, WindowBeforeSeconds, StartUT, LapsLeftOutSeconds, IsOf106, true, FinishesOneShip, LeavesDriftingStations, DocksBackAreOneStop);
 
         /// <summary>The same timing for a loop that begins at <paramref name="startUT"/> of its recording, a whole
         /// number of laps, <paramref name="lapsSeconds"/> in all, into it.</summary>
         internal UnitTiming BeginningAt(double startUT, double lapsSeconds)
-            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, IsTrial, WindowBeforeSeconds, startUT, lapsSeconds, IsOf106, StockLimits, FinishesOneShip, DocksBackAreOneStop);
+            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, IsTrial, WindowBeforeSeconds, startUT, lapsSeconds, IsOf106, StockLimits, FinishesOneShip, LeavesDriftingStations, DocksBackAreOneStop);
 
         /// <summary>The same timing for a unit worked out only to be read: it announces nothing.</summary>
         internal UnitTiming AsTrial()
-            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, true, WindowBeforeSeconds, StartUT, LapsLeftOutSeconds, IsOf106, StockLimits, FinishesOneShip, DocksBackAreOneStop);
+            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, true, WindowBeforeSeconds, StartUT, LapsLeftOutSeconds, IsOf106, StockLimits, FinishesOneShip, LeavesDriftingStations, DocksBackAreOneStop);
 
         /// <summary>The same timing counted from the transfer window before its first, one period of
         /// <paramref name="synodicSeconds"/> earlier: its even step is over, its own path not yet
         /// (<see cref="Reaim.WindowPaths.WindowBeforeIsOpen"/>).</summary>
         internal UnitTiming FromTheWindowBefore(double synodicSeconds)
-            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, IsTrial, synodicSeconds, StartUT, LapsLeftOutSeconds, IsOf106, StockLimits, FinishesOneShip, DocksBackAreOneStop);
+            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, IsTrial, synodicSeconds, StartUT, LapsLeftOutSeconds, IsOf106, StockLimits, FinishesOneShip, LeavesDriftingStations, DocksBackAreOneStop);
 
         /// <summary>The same timing for a tour that sends a ship in every window, and before
         /// <see cref="Mission.LoopRules107FromUT"/> sent one at a time: its launches finish that ship's run themselves.</summary>
         internal UnitTiming FinishingOneShip()
-            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, IsTrial, WindowBeforeSeconds, StartUT, LapsLeftOutSeconds, IsOf106, StockLimits, true, DocksBackAreOneStop);
+            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, IsTrial, WindowBeforeSeconds, StartUT, LapsLeftOutSeconds, IsOf106, StockLimits, true, LeavesDriftingStations, DocksBackAreOneStop);
+
+        /// <summary>The same timing for a loop that nothing times to where a pushed station has gone by the end of a long stay: it goes on
+        /// with the recorded one (<see cref="StationsAsFlown.DriftsAway"/>).</summary>
+        internal UnitTiming LeavingDriftingStations()
+            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, IsTrial, WindowBeforeSeconds, StartUT, LapsLeftOutSeconds, IsOf106, StockLimits, FinishesOneShip, true, DocksBackAreOneStop);
 
         /// <summary>The same timing for a flight whose docks back at one station no launch can be timed to: they are one stop, as in
         /// 1.0.6 (<see cref="LaunchSettings.MeetsAStationAgain"/>), and its other places are met.</summary>
         internal UnitTiming WithDocksBackAsOneStop()
-            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, IsTrial, WindowBeforeSeconds, StartUT, LapsLeftOutSeconds, IsOf106, StockLimits, FinishesOneShip, true);
+            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, IsTrial, WindowBeforeSeconds, StartUT, LapsLeftOutSeconds, IsOf106, StockLimits, FinishesOneShip, LeavesDriftingStations, true);
+
+        /// <summary><see cref="LeavingDriftingStations"/>.</summary>
+        internal bool LeavesDriftingStations { get; }
 
         /// <summary>How much before the first possible launch the even steps are counted from.</summary>
         internal double WindowBeforeSeconds { get; }

@@ -59,7 +59,7 @@ namespace Parsek
                 return null;
 
             StationTurn from = StationTurn.TryBuild(
-                source.ReadStationOrbit(start.Candidate.StationPid, start.Candidate.StationGuid), start.Match.BiasSeconds,
+                source.ReadStationOrbit(start.Candidate.StationPid, start.Candidate.StationGuid), start.Meeting, start.Match.BiasSeconds,
                 start.Candidate.UT, out reason);
             if (from == null)
                 return null;
@@ -187,7 +187,8 @@ namespace Parsek
                 if (undock < 0 || double.IsNaN(undocks[undock].WaitUT))
                     return false;
                 from = StationTurn.TryBuild(
-                    source.ReadStationOrbit(met.Candidate.StationPid, met.Candidate.StationGuid), met.Match.BiasSeconds, left.UndockUT, out reason);
+                    source.ReadStationOrbit(met.Candidate.StationPid, met.Candidate.StationGuid), met.Meeting,
+                    StationOriginLock.BiasWhenLeft(met, left.UndockUT, request.Tree, windows, source), left.UndockUT, out reason);
                 if (from == null || !TryAddLeg(request, round, from, next, station, legs, out reason))
                     return false;
                 TurnedStationsLaunch.Leg leg = legs[legs.Count - 1];
@@ -203,7 +204,8 @@ namespace Parsek
                 // What it flies after the last station begins there too: a tilted or stretched one stands off a path turned with
                 // the station before it.
                 from = StationTurn.TryBuild(
-                    source.ReadStationOrbit(met.Candidate.StationPid, met.Candidate.StationGuid), met.Match.BiasSeconds, last.UndockUT, out reason);
+                    source.ReadStationOrbit(met.Candidate.StationPid, met.Candidate.StationGuid), met.Meeting,
+                    StationOriginLock.BiasWhenLeft(met, last.UndockUT, request.Tree, windows, source), last.UndockUT, out reason);
                 if (from == null)
                     return false;
                 int undock = undocks.FindIndex(u => u.DockUT == last.DockUT);

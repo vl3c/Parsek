@@ -256,13 +256,13 @@ namespace Parsek.Tests
             Assert.True(fresh.RelaunchSchedule.IsStationLadder);
             Assert.Equal(0L, fresh.RelaunchSchedule.LadderFirstCycle);
 
-            F.MoveStation(f, F.StationBPid, 5000.0);
+            F.MoveStation(f, F.StationBPid, 20000.0);
             StationLockMemo.ResetForTesting();
             GhostPlaybackLogic.LoopUnit moved = BuildUnit(f, route, 4210.0, out _);
             Assert.False(moved.RelaunchSchedule != null && moved.RelaunchSchedule.IsStationLadder);
 
             StampLatticeCursors(route, 22);
-            F.MoveStation(f, F.StationBPid, -5000.0);
+            F.MoveStation(f, F.StationBPid, -20000.0);
             StationLockMemo.ResetForTesting();
             CaptureLogs();
             GhostPlaybackLogic.LoopUnit restored = BuildUnit(f, route, 8000.5, out Mission backing);
@@ -534,7 +534,7 @@ namespace Parsek.Tests
             Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit, 4400.0));
             Assert.True(route.HasLadderBase);
 
-            F.MoveStation(f, F.StationBPid, 5000.0);
+            F.MoveStation(f, F.StationBPid, 20000.0);
             StationLockMemo.ResetForTesting();
             StationLaunchCommitment.ResetForTesting();
             GhostPlaybackLogic.LoopUnit movedB = BuildUnit(f, route, 4400.0, out Mission b2);
@@ -551,8 +551,8 @@ namespace Parsek.Tests
                 && l.Contains("Route ladder base: route ") && l.Contains("cleared (was cycle=0 rung=1")
                 && l.Contains("the unit is not a station ladder now"));
 
-            F.MoveStation(f, F.StationBPid, -5000.0);
-            F.MoveStation(f, F.StationAPid, 5000.0);
+            F.MoveStation(f, F.StationBPid, -20000.0);
+            F.MoveStation(f, F.StationAPid, 20000.0);
             StationLockMemo.ResetForTesting();
             StationLaunchCommitment.ResetForTesting();
             StationLoopCancel.ResetForTesting();

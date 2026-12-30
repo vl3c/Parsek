@@ -171,7 +171,7 @@ namespace Parsek
             {
                 ParsekLog.Verbose(Tag,
                     $"PrePass: {terminationClosures.ToString(CultureInfo.InvariantCulture)} aboard crew " +
-                    "hold(s) end at a VesselTerminated row (not a recovery)");
+                    "hold(s) end at a VesselTerminated or VesselDestroyed row (not a recovery)");
             }
 
             int takenOutClosures = 0;
@@ -486,7 +486,8 @@ namespace Parsek
                 {
                     endUT = closedAtUT;
                     string closedBy = closing.IsKscRetirement ? "KSC retirement"
-                        : closing.IsTermination ? "termination"
+                        : closing.IsTermination
+                            ? closing.TerminatedRow?.Type == GameActionType.VesselDestroyed ? "loss of the ship" : "termination"
                         : closing.IsTakenOut ? "leaving the ship" : "recovery";
                     ParsekLog.Verbose(Tag,
                         $"Reservation bounded by {closedBy}: '{name}' recording '{recordingId}' " +
@@ -513,7 +514,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Stock made the kerbals aboard a terminated ship Missing: one the row names is lost until
+        /// Stock made the kerbals aboard a terminated ship Missing, and killed those aboard a
+        /// destroyed one, with the same respawn time: one the row names is lost until
         /// his respawn, or for good, exactly as a recorded death (owner ruling S8). Anybody else
         /// keeps the end he has: the termination.
         /// </summary>
@@ -638,6 +640,10 @@ namespace Parsek
         /// it. One closure per (kerbal, owner): the earliest row. A kerbal a crew mod had taken
         /// out before was not aboard and gets none (<see cref="IsTakenOutAliveRow"/>). Returns the
         /// closures added.
+        /// <para>A <see cref="GameActionType.VesselDestroyed"/> row does the same for the recording of
+        /// the ship that was lost (<see cref="GameAction.LostRecordingId"/>; its own recording is the
+        /// flight that did it). One without the crew stamp, from before it, closes nothing: nobody
+        /// knows whether the crew died with the ship.</para>
         /// Pure.
         /// </summary>
         internal static int CollectTerminationClosures(
@@ -650,12 +656,14 @@ namespace Parsek
             for (int i = 0; i < actions.Count; i++)
             {
                 var a = actions[i];
-                if (a == null || a.Type != GameActionType.VesselTerminated) continue;
-                if (string.IsNullOrEmpty(a.RecordingId)) continue;
+                if (a == null) continue;
+                string owner = a.Type == GameActionType.VesselTerminated ? a.RecordingId
+                    : a.Type == GameActionType.VesselDestroyed && a.CrewRespawns.HasValue ? a.LostRecordingId : null;
+                if (string.IsNullOrEmpty(owner)) continue;
                 if (double.IsNaN(a.UT) || double.IsInfinity(a.UT)) continue;
                 GameAction prior;
-                if (!terminatedByOwner.TryGetValue(a.RecordingId, out prior) || a.UT < prior.UT)
-                    terminatedByOwner[a.RecordingId] = a;
+                if (!terminatedByOwner.TryGetValue(owner, out prior) || a.UT < prior.UT)
+                    terminatedByOwner[owner] = a;
             }
             if (terminatedByOwner.Count == 0) return 0;
 

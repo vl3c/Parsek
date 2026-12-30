@@ -163,20 +163,24 @@ namespace Parsek
             };
             if (stay.RecordedLaps == 0)
                 stay.HoldUT = orbit.HoldUT;
-            stay = StayBeside(stay, beside);
+            stay = StayBeside(stay.WithLapOf(dockLock), beside);
             return stay.IsSet ? null : "another ship moves meanwhile";
         }
 
         // The stations in orbit a loop's ship docks at once and leaves again, and how much each stay may change.
         // One the player moved or lost keeps these changes: no launch may change by such a move, and the station after it
-        // is met with them counted. The ground turns on under a ship that leaves seconds later: with a descent after it,
-        // the stay is as recorded.
-        private static List<StationUndock> ReadUndocks(in LaunchPlanRequest request, bool ofRoutesToo = false)
+        // is met with them counted. A supply route's stays change for a push alone (ofRoutesToo: as a loop's). The ground turns on
+        // under a ship that leaves seconds later: with a descent after it, the stay is as recorded, but where that waits for its
+        // place itself (`landingWaits`).
+        private static List<StationUndock> ReadUndocks(in LaunchPlanRequest request, bool ofRoutesToo = false, bool landingWaits = false)
         {
             var undocks = new List<StationUndock>();
-            if (!(request.Settings.CountsFromItsAnchor || ofRoutesToo) || request.Settings.FollowsEarlierRules || request.Trip == null)
+            if (request.Settings.FollowsEarlierRules || request.Trip == null)
                 return undocks;
-            double flownAloftUT = LastNearTheGroundUT(request);
+            var source = request.Bodies as IStationGeometrySource;
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows =
+                MissionMemberWindows.ComputeTimingMemberWindows(request.MemberWindowByIndex, request.Committed);
+            double flownAloftUT = landingWaits ? double.NegativeInfinity : LastNearTheGroundUT(request);
             foreach (MissionTripStop stop in request.Trip.Stops)
             {
                 if (stop.OnGround || stop.Docks != 1 || !(stop.UndockUT < request.SpanEndUT))
@@ -186,6 +190,10 @@ namespace Parsek
                     stop.DockUT, stop.UndockUT, request.Span, ship >= 0 ? ShipsBeside(request, ship) : null);
                 if (ship < 0 || stop.UndockUT < flownAloftUT)
                     undock.WaitUT = double.NaN;
+                undock.ForAPushOnly = !request.Settings.CountsFromItsAnchor && !ofRoutesToo;
+                if (source != null && stop.Station != null)
+                    undock.BiasSeconds = StationOriginLock.BiasWhenLeft(
+                        stop.Station.Pid, stop.Station.Guid, stop.UndockUT, request.Tree, windows, source);
                 undocks.Add(undock);
             }
             return undocks;

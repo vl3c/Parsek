@@ -288,7 +288,7 @@ namespace Parsek.Tests
             F.Loaded f = Trio();
             GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, TrioLoop(f)).UnitsByOwner.Values);
             Assert.Contains("method=both-stations refused=[long-wait: ", PlanLine());
-            Assert.Contains(" next=2710514000 in place stay=[653.43..6523.49 lap=1957.35s recorded=2] coast=[6614.63..8552.49 ", LoopLine());
+            Assert.Contains(" next=2710514000 in place stay=[653.43..6523.49 lap=1958.57s recorded=2] coast=[6614.63..8552.49 ", LoopLine());
             OrbitSegment b = f.Source.Live[TrioB].Elements, c = f.Source.Live[TrioC].Elements;
             double at = 16869.0;
             for (int i = 0; i < 30; i++)

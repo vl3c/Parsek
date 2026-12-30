@@ -222,8 +222,9 @@ SystemHeat, Station Parts Expansion and two or three part packs, then the existi
 sweeps (stowed, deployed, effects, motion; `harness/partparity/README.md`) photograph every part
 beside its replay. That turns ranks 5 and 6 from guesses into a list of real gaps per mod with
 no code written, at the cost of one PC turn. Each mod then lands as: the fix, the mod pinned on
-a test install with a parity baseline (`harness/provision/pins.toml`), and a row in the
-README's Supported Mods table.
+a test install with a parity baseline (`harness/provision/pins.toml`), and its name in the
+README's Supported Mods table (owner, 2026-12-30: one row per general category and short notes, so a mod
+joins a row and gets none of its own; what it does with Parsek goes in the user guide, Supported Mods in Detail).
 
 ## 7. How popularity was measured
 
@@ -261,6 +262,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | USI Exploration Pack, Freight Transport Technologies, Karbonite; Kerbal Foundries with KSPWheel | 0.38M to 0.55M | Built 2026-12-24 (todo USI-FOUNDRIES-PARTS): rows of `ModPartModuleTable`, and the KSPWheel parts of any mod roll, steer and fold, at the frame cost of stock wheels |
 | Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | READ 2026-12-28 (same section). Joint Reinforcement: nothing to build. Ferram replaces every stock parachute, flap and spoiler module with its own. Owner go 2026-12-28: parachutes, the descent of dropped stages, flaps, spoilers and cargo bays built 2026-12-28 (install `modded-ferram`, lanes FERR-1, FERR-2, PP-88, PP-90; todo FERRAM-CHUTES-AND-FLAPS) |
 | The rest of Umbra Space Industries: Konstruction, MKS, Life Support, Alcubierre warp drive | 0.34M to 0.58M | READ 2026-12-28 (compatibility notes, "Umbra Space Industries"). BUILT and flown green 2026-12-29 on the owner's go: Konstruction (welds, arms, shipyard frames), the MKS habitat ring and tank, and ships built by Konstruction or Extraplanetary Launchpads (todos KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP and USI-KONSTRUCTION-AND-MKS, install `modded-usi`, lanes PP-147 to PP-150). MKS colonies are not covered; the warp drive advised against |
+| Contrails (jet trails, no parts) | not looked up | DONE 2026-12-30 on the owner's go of 2026-12-29 (todo CONTRAILS-ON-REPLAYS, install `modded-planes`, lane PP-164 green; how, and the limits: compatibility notes, "Contrails"). |
 | Losket (marks, no parts) | not looked up | DONE 2026-12-29 (todo LOSKET-MARKS-ON-REPLAYS, install `modded-realchute`, lane PP-151; how, and the limits: compatibility notes, "Losket"). |
 | RealPlume | 1.10M | BUILT 2026-12-28 (section 9) |
 | Resurfaced with Technicolor (shaders and a paint tool); ReStockPBR (alpha, not on CKAN); MirrorShields (one mirror part) | 0.24M / none / 0.09M | READ 2026-12-28 (compatibility notes, same names). No clash found. MirrorShields needs nothing. Technicolor paint, which ReStockPBR puts on most stock and ReStock parts, shows on replays: owner's go 2026-12-28, DONE 2026-12-29, flown green in PP-113 and PP-114 (todo TECHNICOLOR-PAINT-ON-REPLAYS) |

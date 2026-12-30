@@ -544,6 +544,9 @@ namespace Parsek
         /// </summary>
         internal const string IntermediateChainSegmentSpawnReason = "intermediate chain segment (not tip)";
 
+        internal const string DamagedShipSpawnReason =
+            "damaged, a piece of it with crew or a command part stands";
+
         internal const string SpawnedDebrisGoneReason =
             "spawned debris gone (the player's to clear; comes back only after a rewind)";
 
@@ -601,6 +604,14 @@ namespace Parsek
             if (EffectiveState.IsTerminatedByLedgerRowLive(rec))
             {
                 reason = SpawnRejectReasonText.TerminatedAfterCommit(rec.TerminalStateValue);
+                return true;
+            }
+
+            // Damaged: the ship died but a piece of it with crew or a command part stands. It is
+            // never put back beside its own piece, also when its spawn claim is gone.
+            if (DamagedShips.IsShipOf(rec))
+            {
+                reason = DamagedShipSpawnReason;
                 return true;
             }
 

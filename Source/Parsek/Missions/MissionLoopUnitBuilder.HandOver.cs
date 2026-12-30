@@ -390,7 +390,8 @@ namespace Parsek
                 Stations = ReadStations(unit, source), FinishingStations = last?.FinishingStations,
             };
             bool moved = last != null && (!SameTiming(last.Unit, unit) || !SameStations(last.StationsAsRecorded, asRecorded));
-            bool changed = moved || (last != null && (betweenPlanets || TurnsWithStations(unit)));
+            // A station that was pushed goes round in another time, so its launches may all be others while it is still in place.
+            bool changed = last != null;
             double nowUT = changed ? ReadClock(MeetsAStationInItsWindows(unit) ? unit : last.Unit, source) : double.NaN;
             GhostPlaybackLogic.LoopUnit flying = default;
             if (nowUT > 0.0)
@@ -669,12 +670,15 @@ namespace Parsek
             return true;
         }
 
-        // The run in the air now is on the same launch by both builds, or none is by either: nothing to finish.
+        // Past this a ship stands somewhere else by the clock of another build (some 200 m in a low orbit round Kerbin).
+        private const double SameClockAtSeconds = 0.1;
+
+        // The run in the air now is on the same launch by both builds and as far on, or none is by either: nothing to finish.
         private static bool SameRunAt(in GhostPlaybackLogic.LoopUnit flying, in GhostPlaybackLogic.LoopUnit unit, double nowUT)
         {
-            bool flew = TryGetRunUnderWay(flying, nowUT, out double launchUT, out _);
-            bool flies = TryGetRunUnderWay(unit, nowUT, out double nextUT, out _);
-            return flew == flies && (!flew || Math.Abs(launchUT - nextUT) <= SameLaunchSeconds);
+            bool flew = TryGetRunUnderWay(flying, nowUT, out double launchUT, out _, out double wasAtUT);
+            bool flies = TryGetRunUnderWay(unit, nowUT, out double nextUT, out _, out double isAtUT);
+            return flew == flies && (!flew || (Math.Abs(launchUT - nextUT) <= SameLaunchSeconds && Math.Abs(wasAtUT - isAtUT) <= SameClockAtSeconds));
         }
 
         // Past this one path read twice is another one (radians, some 300 m in a low orbit round Kerbin).
@@ -684,6 +688,8 @@ namespace Parsek
         // so one that was pushed since would carry a ship along that is on its way already.
         private static bool SameTurnAt(in GhostPlaybackLogic.LoopUnit flying, in GhostPlaybackLogic.LoopUnit unit, double nowUT)
         {
+            if (!MissionRelaunchSchedule.AimsAlike(flying.RelaunchSchedule, unit.RelaunchSchedule, nowUT, SameClockAtSeconds, SameWayRadians))
+                return false;
             if (!TurnsWithStations(flying) || !TurnsWithStations(unit) || !TryGetRunUnderWay(flying, nowUT, out double launchUT, out _))
                 return true;
             double offsetSeconds = launchUT - flying.SpanStartUT;
@@ -715,12 +721,9 @@ namespace Parsek
                 : new GhostPlaybackLogic.EarlierLoopRun(run.Unit.WithStationApproach(marked), run.UntilUT, run.LaunchesFromUT);
         }
 
-        // Null for launches at which the stations are back at their recorded places: such a run finishes by those.
         private static Dictionary<uint, StationLiveOrbit> ReadStations(in GhostPlaybackLogic.LoopUnit unit, IStationGeometrySource source)
         {
             Dictionary<uint, StationLiveOrbit> stations = null;
-            if (!TurnsWithStations(unit) && !MeetsAStationInItsWindows(unit))
-                return null;
             for (LoopStationApproachPlan plan = source == null ? null : unit.StationApproach; plan != null; plan = plan.Next)
                 (stations = stations ?? new Dictionary<uint, StationLiveOrbit>())[plan.StationPid] = source.ReadStationOrbit(plan.StationPid, plan.StationGuid);
             return stations;
@@ -851,7 +854,10 @@ namespace Parsek
         // 1.0.6 did not time one back at the same station after a trip to a moon.
         private static bool SameTiming(in GhostPlaybackLogic.LoopUnit a, in GhostPlaybackLogic.LoopUnit b)
             => IsTimedByItsStations(a) == IsTimedByItsStations(b) && TurnsWithStations(a) == TurnsWithStations(b)
-                && MeetsTheSameDocks(a, b);
+                && MeetsTheSameDocks(a, b) && WaitsAfterItsStations(a) == WaitsAfterItsStations(b);
+
+        // 1.0.6 let no landing after two stations wait for its place.
+        private static bool WaitsAfterItsStations(in GhostPlaybackLogic.LoopUnit unit) => unit.RelaunchSchedule?.LandsAfterItsStations == true;
 
         // On a flight to a moon: the laps there and on the way home are those that the docks it is timed to need.
         private static bool MeetsTheSameDocks(in GhostPlaybackLogic.LoopUnit a, in GhostPlaybackLogic.LoopUnit b)

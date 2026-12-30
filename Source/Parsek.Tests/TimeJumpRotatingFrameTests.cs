@@ -326,12 +326,16 @@ namespace Parsek.Tests
             };
         }
 
+        // The limit of that flight: an impulse of 0.4 m/s.
+        private static double LimitThen(OrbitSegment e, StationMeetingPoint meeting)
+            => StationOrbitMatch.ComputeMoveLimitMeters(e.semiMajorAxis, e.eccentricity, KerbinMu, meeting.Inertial.magnitude, 0.4);
+
         /// <summary>
         /// The station's orbit turned about Kerbin's axis by Kerbin's rotation over the 4000 s
         /// jump (a LAN shift: the axis is the stored frame's pole) reproduces the three numbers
         /// LSD-5 logged, with the meeting point 19 deg short of the station's apoapsis (fitted,
         /// not read from the flight): before, Match with limit 511 m; after, Moved with a miss of
-        /// 6.4 km (logged 6399 m) and limit 504 m. No smaller cause fits: a path miss of 6.4 km on
+        /// 6.4 km (logged 6399 m), 13 times that limit. (Since 2026-12-29 the limit is the 6.4 km that a push of 5 m/s makes.) No smaller cause fits: a path miss of 6.4 km on
         /// this orbit needs the apsis line turned by at least 52 deg (2 a e sin(turn / 2)).
         /// </summary>
         [Fact]
@@ -344,7 +348,7 @@ namespace Parsek.Tests
                 meeting, "aaaa1111bbbb2222cccc3333dddd4444", Live(before));
             Assert.Equal(StationOrbitClass.Match, pre.Class);
             Assert.True(pre.MissDistanceMeters < 1.0, "pre miss " + pre.MissDistanceMeters);
-            Assert.InRange(pre.MoveLimitMeters, 509.0, 513.0);
+            Assert.InRange(LimitThen(before, meeting), 509.0, 513.0);
 
             double turn = TimeJumpManager.ComputeRotatingFrameTurnDegrees(4000.0, KerbinRotationPeriod);
             OrbitSegment turned = before;
@@ -352,10 +356,7 @@ namespace Parsek.Tests
 
             StationOrbitMatchResult post = StationOrbitMatch.Classify(
                 meeting, "aaaa1111bbbb2222cccc3333dddd4444", Live(turned));
-            Assert.Equal(StationOrbitClass.Moved, post.Class);
-            Assert.False(post.MovedBySpeed);
             Assert.InRange(post.MissDistanceMeters, 6300.0, 6500.0);
-            Assert.InRange(post.MoveLimitMeters, 502.0, 506.0);
 
             double minTurnForMiss = 2.0 * Math.Asin(6399.0 / (2.0 * StationSma * StationEcc)) * 180.0 / Math.PI;
             Assert.InRange(minTurnForMiss, 52.0, 53.0);

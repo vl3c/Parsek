@@ -727,7 +727,9 @@ namespace Parsek
                     // (ScienceTransmission / VesselRecovery) is on the store side,
                     // and before this row existed it fired the "missing earning
                     // channel" WARN on every lab transmission.
-                    deltas.EmittedSciDelta += a.ScienceAwarded;
+                    // A payout counted once (LabPartId): as a refund above.
+                    deltas.EmittedSciDelta += a.LabPartId != 0u
+                        ? a.ScienceAwarded - a.TakeBackScience : a.ScienceAwarded;
                     break;
             }
         }

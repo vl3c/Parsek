@@ -1,0 +1,147 @@
+schema = 1
+id = "CI-17-base-loses-last-piece-in-later-stay"
+tier = "operator"
+# CI-17: a base is damaged in one stay in flight and its last piece is destroyed in a later one (todo
+# DESIGN-REVIEW-2026-12-23, S2-G1). The base is lost then, and it does not come back.
+#
+# THE PLAYER'S STORY. A recorded flight docks a rover with a depot: one ship now, the base, with two
+# command parts. Later he stands beside it with another rover when the rover half blows up. The depot half
+# stands, so the base is damaged and not lost. He goes to the Space Center, comes back, records a flight,
+# and in it the depot half loses its command part too: now the base is lost. He rewinds to the docking
+# flight and lets the time pass: the base must not stand there at the end.
+#
+# HOW IT READS WITHOUT THE FIX. The memory of what is a piece of what ended with the flight scene: no
+# `Damaged ships installed` line, no `its last piece` line, no row, and after the rewind the base is put
+# back whole (`Vessel spawn for #N (Mining Rover RC)`, forbidden here).
+#
+# HOST: `rover-crash-watched` (RVC-1's): SANDBOX, UT 30, `Mining Rover RC` (pid 110406740, its own probe core
+# is the root, part pid 2300437286) with `Ore Depot` (its core is part pid 400278579) 1.5 m ahead, and `Miner
+# Watcher` (pid 3179797026) 120 m away. RVC-1's dock, measured: they couple at UT 64, the rover keeps
+# its pid, 52 parts.
+#
+# WHY TWO EXPLOSIONS. Stock splits the children of a dying part off as vessels of their own. The first one takes
+# the rover's `adapterSmallMiniShort`, whose only child is its docking port with the whole depot behind it:
+# one new vessel, so `newPid` names the piece. The second takes the rover's core, the root: the base's own
+# vessel ends while the piece stands.
+#
+# THE CLOCK: record 31..95, commit; watcher from its Space Center marker; 110 the adapter, 116 the core, 122
+# out; watcher again, record from 140, 148 the depot's core (120 m away, inside stock's 200 m and the
+# 300 m of the loss), 153 commit; Rewind to Launch lands at about 16; 175 is past everything.
+#
+# LEFT OPEN BY THE PATTERNS: the base's name after the dock (the patterns leave it open) and the number of
+# recordings (the rover before and after the dock, and the watcher's).
+# NOT HERE: a real impact (CI-13's note); a rewind to between the damage and the loss.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) RVC-1's host and dock; no lane damages a base first; (2)
+# explicit-UT waits; (3) 6 s after each explosion; (4)(5) none; (6) retry once; (7) window;
+# (8) operator; (9) flown green 2026-12-30_1332.
+description = "A base made by a recorded dock loses one half in a later stay in flight and stands on as its other half (damaged, not lost); in the stay after that the other half loses its last command part, in a recorded flight, and the base is lost: after a rewind to the docking flight it is not put back."
+instanceProfile = "stock-minimal"
+tags = ["CI-17", "sandbox", "seam-verbs", "dock", "rewind-to-launch", "spawn-policy", "vessel-destroyed", "damaged-ship"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-crash-watched"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- ACT 1: the recorded dock makes the base.
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "PartAction",          args = { button = "controlfrom", part = "probeStackSmall", partPid = "2300437286" }, expect = "OK" },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",            args = { ut = "60", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "DriveVessel",         args = { wheelThrottle = "0.5", seconds = "20", untilDocked = "true", maxSpeed = "0.25" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "95", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  # CommitTree takes the committed tree back for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                            expect = "OK", budget = 120 },
+  # ---- ACT 2: beside it with another rover, nothing recording: one half blows up.
+  { cmd = "SimulateStockSwitchClick", args = { site = "ksc", pid = "3179797026" },        expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "110", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "ci17-damage" },                        expect = "OK" },
+  { cmd = "PartAction",          args = { button = "explode", pid = "110406740", part = "adapterSmallMiniShort", partPid = "2262720717" }, label = "half", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "116", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "PartAction",          args = { button = "explode", pid = "110406740", part = "probeStackSmall", partPid = "2300437286" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "122", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "ci17-damaged-${half.newPid}" },        expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                            expect = "OK", budget = 120 },
+  # ---- ACT 3: a later stay, a recorded flight: the last piece goes.
+  { cmd = "SimulateStockSwitchClick", args = { site = "ksc", pid = "3179797026" },        expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "140", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",            args = { ut = "148", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "ci17-last-piece" },                    expect = "OK" },
+  { cmd = "PartAction",          args = { button = "explode", pid = "${half.newPid}", part = "probeStackSmall", partPid = "400278579" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "153", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  # ---- ACT 4: back to the docking flight, and past the loss again.
+  { cmd = "MissionMark",         args = { label = "ci17-rewind" },                        expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${c0.rec0tree}" },                     expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "170", maxRate = "5" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "175", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "ci17-end" },                           expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED: the rover before the dock, the base after it, and the watcher's flight.
+count = { min = 3, max = 4 }
+
+[expectations.logContracts]
+required = [
+  "drivevessel dock end: outcome=docked vessel=Mining Rover RC pid=110406740 [^\\r\\n]*activeParts=52",
+  # --- ACT 2: the piece with the depot's core comes off, then the base's own vessel ends: damaged ---
+  "MISSIONMARK label=ci17-damage [\\s\\S]*?\\[RestoredWorld\\] Piece with crew or a command part split off: ship pid=110406740 piece pid=([1-9][0-9]*) parts=1[\\s\\S]*?\\[RestoredWorld\\] Recorded ship destroyed: pid=110406740 \\([^\\r\\n]*not noted: damaged only, a piece with crew or a command part stands[\\s\\S]*?MISSIONMARK label=ci17-damaged-\\1 ",
+  # --- the save carries it into the next stay ---
+  "MISSIONMARK label=ci17-damaged-[\\s\\S]*?\\[RestoredWorld\\] Damaged ships installed \\([^)\\r\\n]*\\): rows=1 [\\s\\S]*?MISSIONMARK label=ci17-last-piece ",
+  # --- ACT 3: the last piece's command part goes, and the base is lost, in the flight that is recording ---
+  "MISSIONMARK label=ci17-last-piece [\\s\\S]*?\\[RestoredWorld\\] Recorded ship destroyed: pid=110406740 \\([^\\r\\n]* ut=14[7-9]\\.[0-9] [^\\r\\n]*, its last piece\\): event of flight [0-9a-f]{32}[\\s\\S]*?MISSIONMARK label=ci17-rewind ",
+  # --- ACT 4: the rewind knows the loss is ahead ---
+  "MISSIONMARK label=ci17-rewind [\\s\\S]*?\\[RewindHold\\] Destroyed ships ahead of the cutoff: claims=[1-9][0-9]* [\\s\\S]*?invokerewindtolaunch complete [\\s\\S]*?MISSIONMARK label=ci17-end ",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "switchclick (?:refused|failed)",
+  "drivevessel rejected",
+  "partaction rejected",
+  "partaction error ",
+  "invokerewindtolaunch refused",
+  # The base lost while a piece of it stands.
+  "(?s)MISSIONMARK label=ci17-damage (?:(?!MISSIONMARK label=ci17-last-piece ).)*Recorded ship destroyed: pid=110406740 [^\\r\\n]*: (?:event of flight|row, nothing recording)",
+  # The base put back, beside its piece or after its loss.
+  "[Vv]essel spawn for #[0-9]+ \\(Mining Rover RC\\)",
+  "Vessel spawned for #[0-9]+ \"Mining Rover RC\"",
+]
+
+[runtime]
+# One LoadGame, two stock Fly clicks and one rewind (300 each budgeted), two Space Center exits, about
+# 130 s at 1x, two commits and a save. Expected about 4 min.
+budgetSeconds = 4200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

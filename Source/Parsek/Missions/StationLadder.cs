@@ -199,6 +199,11 @@ namespace Parsek
         /// <summary>How the path is turned at each dock from the destination on; null for a run that waits for its later
         /// stations at their recorded places alone.</summary>
         public TurnedAfterDock AfterDock;
+        /// <summary>A landing after the last station of a run whose path turns with the ground: it waits in its last orbit until
+        /// its place is back under the ship, by what the launch waited before. Null for none.</summary>
+        public LandingAfterLaps Landing;
+        /// <summary>The longest such a wait can be.</summary>
+        public double LongestLandingSeconds;
         /// <summary>The recorded run's length, not a number while nothing needs it.</summary>
         public double SpanSeconds = double.NaN;
         /// <summary>The run flies on to one more station, which every launch must meet on every
@@ -302,10 +307,15 @@ namespace Parsek
         /// <see cref="Circling"/> with it; null on every other ladder.</summary>
         public LowOrbitMeeting.Launch Meeting;
         /// <summary>The wait before a landing after the station it meets; 0 for none.</summary>
-        public double LandingSeconds => Meeting?.LandingSeconds ?? 0.0;
+        public double LandingSeconds => Meeting?.LandingSeconds ?? LandingWaitSeconds;
+        /// <summary>The same on a run that waits at its later stations (<see cref="StationLadderInput.Landing"/>).</summary>
+        public double LandingWaitSeconds;
         /// <summary>Changed laps per later place (<see cref="StationLadderInput.Later"/>); null when
         /// every one is as recorded.</summary>
         public long[] LaterSteps;
+        /// <summary>The docked laps a saved launch was counted in, per later place, where the station's lap is another one
+        /// by now; null while every place has the lap of <see cref="StationLadderInput.Later"/>.</summary>
+        public double[] LaterLaps;
         /// <summary>The circling of the leg after the docked wait, null for none.</summary>
         public LadderCircling CirclingBack;
         /// <summary>How much longer than recorded, or shorter, the ship stays docked at each station it leaves, on a path that is
@@ -615,7 +625,7 @@ namespace Parsek
             StationLadderBase ladderBase, string tag, StationLadderCoast coast = null,
             double buildUT = double.NaN, StationLadderStay stay = default, StationLadderCoast coastBack = null,
             CirclingDeparture circling = null, CirclingDeparture circlingBack = null, IReadOnlyList<StationLegOn> further = null,
-            TurnedAfterDock afterDock = null)
+            TurnedAfterDock afterDock = null, IReadOnlyList<StationUndock> undocks = null)
         {
             schedule = null;
             if (double.IsNaN(floorUT) || double.IsInfinity(floorUT))
@@ -623,6 +633,7 @@ namespace Parsek
             if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, coast, stay, coastBack, circling, circlingBack, further))
                 return false;
             input.AfterDock = afterDock;
+            ApplyUndocks(input, undocks);
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT);
             if (double.IsNaN(candidate.FirstLaunchUT) && !candidate.IsPendingNoLaunch)
@@ -676,7 +687,8 @@ namespace Parsek
         /// <paramref name="loopChain"/> counts them as a loop's (<see cref="StationLadderInput.LoopChain"/>).
         /// <paramref name="spanSeconds"/> is the recorded run's length, asked for only when a launch can wait
         /// before its dock (<see cref="LowOrbitMeeting"/>). Every launch leaves out <paramref name="stayCuts"/>, all of
-        /// them after the last thing that is timed, <paramref name="lastTimedEventUT"/>. False
+        /// them after the last thing that is timed, <paramref name="lastTimedEventUT"/>. <paramref name="landing"/>: what waits
+        /// for its place on the ground after them. False
         /// when the input is degenerate. Pure apart from one Verbose line.
         /// </summary>
         internal static bool TryBuildOverheadSchedule(
@@ -686,7 +698,7 @@ namespace Parsek
             string tag, double buildUT = double.NaN, StationLegOn next = null, double spanSeconds = double.NaN,
             bool isLoop = false, bool loopChain = false, bool meetsLaterToo = false,
             IReadOnlyList<StationLegOn> further = null, IReadOnlyList<StationUndock> undocks = null,
-            MissionRelaunchSchedule.StayCuts stayCuts = null, double lastTimedEventUT = double.NaN)
+            MissionRelaunchSchedule.StayCuts stayCuts = null, double lastTimedEventUT = double.NaN, LandingAfterLaps landing = null)
         {
             schedule = null;
             if (overhead == null || !IsValidLadderStation(station)
@@ -704,6 +716,8 @@ namespace Parsek
                 DestinationBiasSeconds = station.LivePhaseBiasSeconds,
                 Strict = new[] { ToStrict(destination, ut0, overhead) },
                 Overhead = overhead,
+                Landing = landing,
+                LongestLandingSeconds = landing?.Wait?.LongestNeeded() ?? 0.0,
                 LoopChain = loopChain,
                 LoopSearchSeconds = LoopOverheadSearchSeconds,
                 IsLoop = isLoop,

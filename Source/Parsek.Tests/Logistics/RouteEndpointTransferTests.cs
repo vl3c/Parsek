@@ -569,6 +569,25 @@ namespace Parsek.Tests.Logistics
             Assert.Contains("now delivering to A", screenMessages[0]);
         }
 
+        // The end's own ship, put back by Parsek under a new identity: the route is bound to it,
+        // and the player reads no "X not found, now delivering to X" (X1-G1).
+        [Fact]
+        public void ApplyTransfers_TheEndsOwnShipBack_RebindsWithoutAMessage()
+        {
+            RouteEndpoint recorded = RecordedEndpoint();
+            Route route = new RouteFixtureBuilder().WithId("route-back").WithStop(DeliveryStop(recorded)).Build();
+
+            Assert.Equal(1, RouteEndpointTransfer.ApplyTransfers(
+                RouteEndpointTransfer.FindOwners(new List<Route> { route }, recorded), recorded,
+                resolvedPid: SubstitutePid, resolvedLaunchGuid: null, resolvedName: "A", resolvedRootPartFlightId: 987654u,
+                step: RouteEndpointResolver.EndpointResolutionStep.SurfaceProximity,
+                distanceMeters: 1.0, distanceKnown: true, ut: 1600.0, ownShipBack: true));
+
+            Assert.Equal(SubstitutePid, route.Stops[0].Endpoint.VesselPersistentId);
+            Assert.Empty(screenMessages);
+            Assert.Contains(logLines, l => l.Contains("Route endpoint transferred:") && l.EndsWith(" ownShipBack=1"));
+        }
+
         // A running route that lost an end reads as broken until its next run (S7-G3), so a rebind
         // of that end drops the recorded loss; a loss of another end, a hold that is no loss and a
         // stopped route (which Re-scan restarts) keep theirs.

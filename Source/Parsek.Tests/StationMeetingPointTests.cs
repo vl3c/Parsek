@@ -709,10 +709,10 @@ namespace Parsek.Tests
         public void AfterDock_AStubSectionsMisreadSpeed_IsCheckedAgainstTheCoastAfterIt()
         {
             OrbitSegment station = Conic(700000.0, 0.001);
-            Recording stack = StubThenCoast(station, 3e-5);
+            Recording stack = StubThenCoast(station, 2.4e-4);
             StationOrbitMatchResult r = ClassifyAfter(stack, station, station, out StationMeetingPoint m);
             Assert.True(m.HasSettledVelocity);
-            Assert.True(Dist(m.InertialVelocity, VelocityOf(station, DockUT)) > 2.0, "the stub does not misread");
+            Assert.True(Dist(m.InertialVelocity, VelocityOf(station, DockUT)) > 15.1, "the stub does not misread");
             Assert.True(Dist(m.SettledVelocity, VelocityOf(station, DockUT)) < 0.05);
             Assert.Equal(StationOrbitClass.Match, r.Class);
 
@@ -725,10 +725,10 @@ namespace Parsek.Tests
         {
             OrbitSegment station = Conic(700000.0, 0.001);
             StationOrbitMatchResult r = ClassifyAfter(
-                StubThenCoast(station, 3e-5), ClosingConic(station, DockUT, 4.0), station, out StationMeetingPoint m);
+                StubThenCoast(station, 2.4e-4), ClosingConic(station, DockUT, 20.0), station, out StationMeetingPoint m);
             Assert.True(m.HasSettledVelocity);
             Assert.True(r.MovedBySpeed);
-            Assert.InRange(r.SpeedDeltaMetersPerSecond, 3.8, 4.2);
+            Assert.InRange(r.SpeedDeltaMetersPerSecond, 19.8, 20.2);
         }
 
         [Theory]

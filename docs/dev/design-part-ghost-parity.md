@@ -5569,6 +5569,40 @@ As built:
 - Tests: `GhostFireflyFxTests` (the numbers, the refusal of a changed Firefly, the picture measure), the
   in-game categories `FireflyGhost` (4) and `FireflyGhostCost` (1).
 
+Contrails behind replayed jets (built 2026-12-30, todo CONTRAILS-ON-REPLAYS, lane PP-164; owner's go
+2026-12-29). The rule, as a player meets it: with the mod Contrails installed a replayed jet leaves the
+trail its real plane would leave at that place now, by the player's settings of the mod: inside the mod's
+height band, from each running nozzle, with the mod's width, look and life, at every warp the replay is
+drawn at. The replay being watched comes first and has all of its trails, then the nearest while places
+are left: 4 nozzles in all in the mod's look `arcade`, 1 in `realistic`. A ship has all of its trails or
+none, never a part of them. Engines that burn no air leave none, as in the mod.
+
+As built:
+- Nothing is recorded and nothing of the mod is in Parsek. `ContrailsBinding` (`ContrailsCompat.cs`)
+  reads the loaded assembly by reflection; one missing member refuses the whole binding with its name.
+- Nozzles are found once, when the ghost is built (`GhostVisualBuilder.ContrailNozzles.cs`), and only on
+  a part that carries the mod's module: without the mod a ghost has none and costs nothing. The test for
+  an engine that burns air and the width (the model's smaller size across the thrust axis, 0.3 to 6 m,
+  halved from four nozzles on, a propeller at most 1.2 m) are the mod's own, `ModuleContrail`. A jet
+  without a flame of its own (a propeller) gets an engine entry, so its recorded throttle is read.
+- `GhostContrails` runs once a frame after the ghosts stand in their final place and before the mod
+  builds its mesh. The engine offers each ghost at the end of its effects step, drawn or not. A trail
+  grows only behind a ghost that flew on: its replay clock moved with the game's (0.5 s of slack), and it
+  covered no more than 5000 m/s. A loop restart, a jump of either clock or a cut therefore ends the
+  trail, and the next one starts at the new place, so no line is drawn across the sky.
+- A ghost not offered as drawn in a frame (hidden, too far, retired, destroyed, another planet) loses its
+  trails in that frame. Losing one lets go of it: the mod ages it out by itself, as behind a plane that
+  is gone. A seam hand-over carries the trail on, so it does not break where one recording takes over
+  from the next.
+- Only the first ship's first nozzle casts a shadow.
+- The cap is for the mod's cost, not for Parsek's 0.024 ms: the mod rebuilds every point of every trail
+  once a frame on the main thread, about 2 ms for 1000 points on the owner's PC (PP-164 logs both, `cost
+  own` and `cost mod`). `PlacesFor` allows 2000 points, counted as full-length trails from the look's life
+  and the emit interval, and never more than 4 nozzles: about 4 ms of the 16.7 ms a frame has at 60 fps.
+  The first ship may go over it: in `realistic` a plane of four nozzles costs 12 ms, flown or replayed.
+- Tests: `GhostContrailsTests` (the rules, the refusal of a changed mod), the in-game category
+  `GhostContrails` (3).
+
 Condensation as built (2026-11-28, branch `p9-condensation`, no flight; xUnit
 `GhostAeroCondensationTests`). The white condensation of a fast craft in dense air needed no new
 draw path: Y1 already draws it.

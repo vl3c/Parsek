@@ -110,6 +110,7 @@ namespace Parsek.Tests
             var v = new ConfigNode("VESSEL");
             v.AddValue("name", "Bill's Shipwreck");
             ConfigNode part = v.AddNode("PART");
+            part.AddValue("name", "mk1pod.v2");
             part.AddValue("crew", "Bill Kerman");
             part.AddValue("crew", "Ride Kerman");
             return v;
@@ -184,6 +185,50 @@ namespace Parsek.Tests
             Assert.Equal(0, RewindVesselHold.ReleaseDueRescuePods(600, n => true, null, (h, l) => 0u));
             Assert.Empty(RewindVesselHold.Holds);
             Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("Rescue pod release failed"));
+        }
+
+        // A pod with parts that are not installed keeps its hold and comes back once they are (S14-G1).
+        [Fact]
+        public void ReleaseDue_APodWithMissingParts_KeepsItsHold_AndTellsThePlayerOnce()
+        {
+            var messages = new List<string>();
+            ParsekLog.ScreenMessageSinkForTesting = (text, seconds) => messages.Add(text);
+            VesselSpawner.ResetMissingPartsAnnouncedForTesting();
+            RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting = name => false;
+            try
+            {
+                var calls = new List<string>();
+                for (int load = 0; load < 2; load++)
+                {
+                    RewindVesselHold.Replace(new List<RewindVesselHold.Hold>
+                    {
+                        Hold(ReFlyInvokeHold.EvidenceRescue, 500, PodSnapshot())
+                    }, "test");
+                    for (int frame = 0; frame < 2; frame++)
+                        Assert.Equal(0, RewindVesselHold.RunRescuePodReleasePass(600 + frame, false, null, null,
+                            pid => calls.Add("prepare"), (h, l) => { calls.Add("spawn"); return PodPid; },
+                            VesselSpawner.HoldsRescuePodForMissingParts));
+
+                    Assert.Empty(calls);
+                    Assert.Single(RewindVesselHold.Holds);
+                    Assert.False(RewindVesselHold.HasDueRescuePod(RewindVesselHold.Holds, 700));
+                }
+                Assert.Contains("stays away until its missing parts are installed", Assert.Single(messages));
+
+                RewindVesselHold.Replace(new List<RewindVesselHold.Hold>
+                {
+                    Hold(ReFlyInvokeHold.EvidenceRescue, 500, PodSnapshot())
+                }, "test");
+                RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting = name => true;
+                Assert.Equal(1, RewindVesselHold.RunRescuePodReleasePass(700, false, null, null,
+                    null, (h, l) => PodPid, VesselSpawner.HoldsRescuePodForMissingParts));
+            }
+            finally
+            {
+                RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting = null;
+                VesselSpawner.ResetMissingPartsAnnouncedForTesting();
+                ParsekLog.ScreenMessageSinkForTesting = null;
+            }
         }
 
         [Fact]
@@ -547,6 +592,7 @@ namespace Parsek.Tests
             Assert.Contains("RecordingStore.RewindUTAdjustmentPending", release);
             Assert.Contains("CollectSurvivingVesselIdentities(protoVessels)", release);
             Assert.Contains("preserveIdentity: true", release);
+            Assert.Contains("VesselSpawner.HoldsRescuePodForMissingParts", release);
 
             string load = Between(text, "private static void LoadRewindVesselHolds(", "private static int CountRescueHolds(");
             Assert.Contains("RewindVesselHold.MergeRescueHoldsFromSave(", load);

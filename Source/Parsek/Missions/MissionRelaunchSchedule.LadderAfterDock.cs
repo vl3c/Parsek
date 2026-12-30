@@ -36,7 +36,7 @@ namespace Parsek
             if (waits == null)
                 return launch;
             if (LadderMeetsItsLaterDocks(launch)
-                && (SumOf(waits) > LadderLaterSeconds(launch.LaterSteps, launch.CirclingBack, ladder.Later.Length) - TurnGainsAtLeastSeconds
+                && (SumOf(waits) > LadderLaterSeconds(launch.LaterSteps, launch.CirclingBack, ladder.Later.Length, launch.LaterLaps) - TurnGainsAtLeastSeconds
                     || SumOf(waits) > LadderDockedLapsSeconds(launch)))
                 return launch;
             return LadderWithTurnedWaits(launch, waits);
@@ -48,7 +48,7 @@ namespace Parsek
             double sum = 0.0;
             for (int i = 0; launch.LaterSteps != null && i < launch.LaterSteps.Length; i++)
                 if (ladder.Later[i].Kind == WaitKind.DockedLaps)
-                    sum += launch.LaterSteps[i] * ladder.Later[i].LapSeconds;
+                    sum += launch.LaterSteps[i] * LadderLapOf(launch, i);
             return sum;
         }
 
@@ -56,6 +56,8 @@ namespace Parsek
         {
             launch.TurnedWaits = waits;
             launch.LaterSteps = null;
+            launch.LaterLaps = null;
+            launch.UndockWaits = null;
             launch.CirclingBack = null;
             launch.Later = StationLadder.ToWaits(waits);
             double error = LadderTurnedError(launch, 0);
@@ -79,7 +81,7 @@ namespace Parsek
             double firstLeg = LadderFirstLegSeconds(launch.Laps, launch.Circling);
             foreach (StationLadderStrict s in ladder.Strict)
                 if (s.Role != StationRole.Destination
-                    && !(Math.Abs(ErrorAtUT(launch.LaunchUT, firstLeg, launch.LaterSteps, s, launch.CirclingBack)) <= s.ToleranceSeconds))
+                    && !(Math.Abs(ErrorAtUT(launch.LaunchUT, firstLeg, launch.LaterSteps, s, launch.CirclingBack, laps: launch.LaterLaps)) <= s.ToleranceSeconds))
                     return false;
             for (int leg = 0; leg < ladder.FurtherLegs.Length; leg++)
                 if (!(Math.Abs(LadderFurtherError(launch, leg)) <= ladder.FurtherLegs[leg].Station.ToleranceSeconds))

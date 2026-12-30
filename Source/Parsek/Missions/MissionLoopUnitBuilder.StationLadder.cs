@@ -76,7 +76,7 @@ namespace Parsek
                     LapsBesideOtherShips besideLater = waitsAfterDock
                         ? ShipsBeside(request, FindMemberIndex(committed, memberIndices, (fliesOn ? nextLock : returnLock).Candidate.Carrier))
                         : null;
-                    StationLadderStay stay = LadderStayOf(mission, waitsAfterDock, spanStartUT, spanEndUT, besideLater);
+                    StationLadderStay stay = LadderStayOf(mission, waitsAfterDock, stationLock, spanStartUT, spanEndUT, besideLater);
                     string noCoastBack = "not asked";
                     StationLadderCoast coastBack = waitsAfterDock && stationLock.HaveMeeting
                         ? ReadCoastBack(committed, memberIndices, tree, fliesOn ? nextLock : returnLock, stationLock.Meeting,
@@ -90,7 +90,7 @@ namespace Parsek
                         fliesOn = false;
                         further = FurtherStations.None;
                         waitsAfterDock = mission.RouteGoesBack;
-                        stay = LadderStayOf(mission, false, spanStartUT, spanEndUT, null);
+                        stay = LadderStayOf(mission, false, stationLock, spanStartUT, spanEndUT, null);
                         coastBack = null;
                     }
                     // A run on is brought back to the start station by its own waits.
@@ -145,7 +145,7 @@ namespace Parsek
                             ladderExtraction.LaunchBodyName, request.RotationMode, null, pins, false,
                             mission.RouteLadderBase, mission.Id, coast, mission.RouteLadderBuildUT,
                             stay, coastBack, ladderCircling: circling, ladderCirclingBack: circlingBack,
-                            ladderFurther: further.Legs, ladderAfterDock: afterDock)
+                            ladderFurther: further.Legs, ladderAfterDock: afterDock, ladderUndocks: ReadUndocks(request))
                         && sched.IsStationLadder)
                     {
                         // Without a clock a launch let go may have been re-derived in the past: the

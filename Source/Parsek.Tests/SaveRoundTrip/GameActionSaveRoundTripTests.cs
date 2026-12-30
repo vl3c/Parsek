@@ -104,6 +104,7 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.VesselDestroyed] = new[]
             {
                 "RecoveredVesselName", "RecoveredVesselPid", "LostRecordingId", "LostVesselGuid",
+                "CrewRespawns", "CrewRespawnSeconds", "LostCrew",
             },
             [GameActionType.MilestoneKindAchieved] = new[] { "MilestoneId", "MilestoneKind" },
             [GameActionType.MilestoneRecordReached] = new[] { "MilestoneId", "MilestoneRecordReach" },
@@ -113,7 +114,7 @@ namespace Parsek.Tests.SaveRoundTrip
                 "ModId", "ModSubject", "ModPayload", "ModProgressClear", "ModLabel", "ModReFlySessionId",
             },
             [GameActionType.ResourceScanUnlocked] = new[] { "ScanBodyName", "ScanBiomeName" },
-            [GameActionType.ScienceLabEarning] = new[] { "ScienceAwarded", "Method", "ScanBodyName" },
+            [GameActionType.ScienceLabEarning] = new[] { "ScienceAwarded", "Method", "ScanBodyName", "LabPartId" },
             [GameActionType.StockPoolAdjustment] = new[] { "AdjustmentPool", "AdjustmentAmount", "AdjustmentCarriedFrom" },
             [GameActionType.FacilityUpgrade] = new[] { "FacilityId", "ToLevel", "FacilityCost", "FacilityDowngrade", "FacilityLevelIndex", "FacilityLevelCount" },
             [GameActionType.FacilityDestruction] = new[] { "FacilityId" },

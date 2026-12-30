@@ -19,7 +19,7 @@ namespace Parsek
         internal const double MissingPartsLogIntervalSeconds = 60.0;
         internal const int MissingPartsNamedInMessage = 3;
 
-        // Recording ids whose missing parts the player has been told about since the game started.
+        // Recording ids and rescue pods whose missing parts the player has been told about since the game started.
         private static readonly HashSet<string> missingPartsAnnounced = new HashSet<string>(StringComparer.Ordinal);
 
         internal static void ResetMissingPartsAnnouncedForTesting()
@@ -47,7 +47,7 @@ namespace Parsek
                 return false;
 
             string key = rec.RecordingId ?? rec.VesselName ?? "(unknown)";
-            bool announce = missingPartsAnnounced.Add(key);
+            bool announce = AnnounceMissingParts(key, rec.VesselName, missing);
             ParsekLog.InfoRateLimited("Spawner",
                 "missing-parts-hold|" + key + "|" + string.Join(",", missing.ToArray()),
                 string.Format(CultureInfo.InvariantCulture,
@@ -57,9 +57,33 @@ namespace Parsek
                     missing.Count, string.Join(", ", missing.ToArray()), rec.SpawnAttempts,
                     announce ? "now" : "earlier"),
                 MissingPartsLogIntervalSeconds);
-            if (announce)
-                SettledSceneNotices.Post(
-                    FormatMissingPartsMessage(rec.VesselName, missing), MissingPartsMessageSeconds);
+            return true;
+        }
+
+        /// <summary>
+        /// The same rule for the pod a rescued kerbal left behind, which its rewind hold brings back
+        /// and no recording does: true when its saved copy has parts this install lacks, so the
+        /// hold stays and the pod returns once they are there. Same message, once per game start.
+        /// </summary>
+        internal static bool HoldsRescuePodForMissingParts(RewindVesselHold.Hold hold)
+        {
+            if (hold?.Entry == null || !RewindInvoker.PartLoaderPrecondition.TryFindMissingParts(
+                    hold.Snapshot, out List<string> missing))
+                return false;
+            string pid = hold.Entry.Pid.ToString(CultureInfo.InvariantCulture);
+            bool announce = AnnounceMissingParts("pod-" + pid, hold.VesselName, missing);
+            ParsekLog.Info("Spawner", string.Format(CultureInfo.InvariantCulture,
+                "Rescue pod held for missing parts: \"{0}\" pid={1} missing={2} [{3}] - the hold stays, playerTold={4}",
+                hold.VesselName ?? "(unknown)", pid, missing.Count, string.Join(", ", missing.ToArray()),
+                announce ? "now" : "earlier"));
+            return true;
+        }
+
+        private static bool AnnounceMissingParts(string key, string vesselName, IReadOnlyList<string> missing)
+        {
+            if (!missingPartsAnnounced.Add(key))
+                return false;
+            SettledSceneNotices.Post(FormatMissingPartsMessage(vesselName, missing), MissingPartsMessageSeconds);
             return true;
         }
 

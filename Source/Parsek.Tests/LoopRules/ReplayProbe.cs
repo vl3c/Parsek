@@ -26,6 +26,11 @@ namespace Parsek.Tests.LoopRules
         /// <summary>The live station it is drawn beside, 0 when on its own place: then only its distance from the station is
         /// known, not the side it is on (<see cref="ReplayProbe.StationAttitude"/>).</summary>
         internal uint Beside;
+        /// <summary>How far from the live station it is drawn by that station alone, m: its recorded distance, less while it still
+        /// comes over from its own path. A station turned another way moves it by up to twice that.</summary>
+        internal double BySide;
+        /// <summary>How far from the live station its own path alone still draws it while it comes over, m; 0 once it is there.</summary>
+        internal double ByOwnPath;
         /// <summary>The docking ship after its dock, held on the live station while the docked recording is hidden for it
         /// (<c>GhostPlaybackLogic.TryGetStationDockedHold</c>): <see cref="ReplayUT"/> stands at the dock.</summary>
         internal bool Held;
@@ -598,6 +603,8 @@ namespace Parsek.Tests.LoopRules
                     return;
             }
             LoopStationAnchor.ResolveLiveAnchoredPose(station.xzy, AttitudeOf(pid, live), offset, rot, out Vector3d onStation, out _);
+            g.BySide = frame.Weight * offset.magnitude;
+            g.ByOwnPath = (1.0 - frame.Weight) * (g.Pos - origin - station).magnitude;
             g.Pos = LoopStationAnchor.BlendPosition((g.Pos - origin).xzy, onStation, frame.Weight).xzy + origin;
         }
 

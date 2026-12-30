@@ -1717,7 +1717,8 @@ namespace Parsek
             StationLadderCoast ladderCoastBack = null,
             MissionRelaunchSchedule.StayCuts stayCuts = null,
             CirclingDeparture ladderCircling = null, CirclingDeparture ladderCirclingBack = null,
-            IReadOnlyList<StationLegOn> ladderFurther = null, TurnedAfterDock ladderAfterDock = null)
+            IReadOnlyList<StationLegOn> ladderFurther = null, TurnedAfterDock ladderAfterDock = null,
+            IReadOnlyList<StationUndock> ladderUndocks = null)
         {
             schedule = null;
             if (support != Support.Supported)
@@ -1733,7 +1734,7 @@ namespace Parsek
                 return StationLadder.TryBuildSchedule(
                     constraints, ut0, floorUT, out schedule, minSpacingSeconds,
                     committedLaunches, ladderBase, ladderTag, ladderCoast, ladderBuildUT, ladderStay,
-                    ladderCoastBack, ladderCircling, ladderCirclingBack, ladderFurther, ladderAfterDock);
+                    ladderCoastBack, ladderCircling, ladderCirclingBack, ladderFurther, ladderAfterDock, ladderUndocks);
             // The lone station (lock plan gap 5, rung 4 and owner ruling Q6): a locked station
             // that is the mission's only constraint builds a schedule anchored on that station,
             // ahead of the two-constraint guards below, so no other input reaches this branch.
@@ -4341,13 +4342,13 @@ namespace Parsek
                 || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
                     && (l.Later != null || l.UndockWaits != null));
 
-        /// <summary>The same for what lies before the dock the launches are timed to: later waits, and a changed stay
-        /// at that station, leave the way to it as it was.</summary>
+        /// <summary>The same for what lies before the dock the launches are timed to: later waits, a changed stay at that
+        /// station, and the wait for a landing after its last station, leave the way to it as it was.</summary>
         internal bool LaunchRetimesCoastToStation(long cycleIndex)
         {
             return knob != null
                 || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
-                    && (l.Laps != 0 || l.Circling != null || l.LandingSeconds > 0.0));
+                    && (l.Laps != 0 || l.Circling != null || (l.Meeting?.LandingSeconds ?? 0.0) > 0.0));
         }
 
         /// <summary>

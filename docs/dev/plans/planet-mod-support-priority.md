@@ -182,8 +182,8 @@ but not yet". The PR that adds one takes it out of that table.
 First step when resumed: the calendar fix (rank 2, built 2026-12-21) plus one test install with Outer Planets Mod
 (rank 1) running the existing daily lanes: one small code PR and one PC turn, which tells whether
 add-on packs need anything before a larger pack is tried. Each pack then lands as its fixes, the
-pack pinned on a test install, and its name in the README's Supported Mods row for planets, which says
-that other planet packs are not tested.
+pack pinned on a test install, and its name in the README's Supported Mods row for planets and launch sites,
+with its details in the user guide (Supported Mods in Detail), which says that other planet packs are not tested.
 
 Popularity: CKAN's own download totals, read 2026-12-16 from
 https://github.com/KSP-CKAN/CKAN-meta/blob/master/download_counts.json . They are lifetime

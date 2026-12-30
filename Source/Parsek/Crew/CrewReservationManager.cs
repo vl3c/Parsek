@@ -1242,7 +1242,7 @@ namespace Parsek
             // Feed roster-creation rows as well as assignments so tombstoned
             // roster cleanup can preserve kerbals still created by surviving ELS,
             // and dismissals so a dismissed stand-in stays out of his chain.
-            // VesselTerminated rows end the terminated vessel's crew holds
+            // VesselTerminated and VesselDestroyed rows end the lost vessel's crew holds
             // (KerbalsModule.CollectTerminationClosures).
             var els = EffectiveState.ComputeELS();
             var kerbalActions = new List<GameAction>();
@@ -1258,7 +1258,8 @@ namespace Parsek
                         && a.Type != GameActionType.KerbalStandIn
                         && a.Type != GameActionType.KerbalDismissal
                         && a.Type != GameActionType.KerbalRecovered
-                        && a.Type != GameActionType.VesselTerminated)
+                        && a.Type != GameActionType.VesselTerminated
+                        && a.Type != GameActionType.VesselDestroyed)
                         continue;
                     kerbalActions.Add(a);
                 }
