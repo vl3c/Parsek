@@ -4158,7 +4158,7 @@ the game was made on, and who has others cannot join or load. Added planets give
 - **A game made before with planets of a mod** cannot exist: Kopernicus was refused.
 - **Flown 2026-12-30:** RACE-9 and RACE-16 PASS. RACE-62 red once (`2026-12-30_0004`), on the check of the places alone: Kopernicus stands KSP's space center
   object, and the recovery point with it, on the middle of the KSC (`Components/KSC.cs`, `Start`), 312 m from where the check had it. The places were right; the check knows both now.
-- Owed: RACE-62 again. Other packs than Outer Planets Mod are not tried.
+- **Green the same day:** RACE-62 `2026-12-30_1202`, and SITES-1 `2026-12-30_1205` for the same check on KSP's own planets. No flight is owed. Other packs than Outer Planets Mod are not tried.
 
 Gates: `RacePlanetPlaceTests`, `PlanetGroundTests`, `LadderWorldsTests`, `KerbinFingerprintTests`, `SitePlacementMathTests`, `Race62LaneLogTests`, `RefusedLoadLaneLogTests`.
 
