@@ -65,7 +65,13 @@ namespace Parsek
                 // the ground as before: nothing waits for that station.
                 LandingAfterLaps landing = ReadLandingFromAStation(request);
                 if (landing != null && (request.Trip == null || request.Trip.Stops.Exists(s => !s.OnGround && s.DockUT > landing.Wait.HoldUT)))
+                {
                     landing = null;
+                    if (!SuppressLogging)
+                        ParsekLog.VerboseRateLimited("Mission", "landing-between-stations|" + mission.Id,
+                            $"MissionLoopUnit: mission='{mission.Name}' tree={request.Tree?.Id ?? "?"} that landing is not waited for: " +
+                            "a dock in orbit follows it", 60.0);
+                }
                 if (landing != null)
                     ladderExtraction = WithoutTheGround(ladderExtraction, extraction.LaunchBodyName);
                 if (StationLadder.TryApplyLadderRoles(ref ladderExtraction, originLock, out reason))

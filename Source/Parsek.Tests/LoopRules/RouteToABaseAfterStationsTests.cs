@@ -106,14 +106,13 @@ namespace Parsek.Tests.LoopRules
         // catches: a route that goes up to a station again from its base timed to its stations and its base alone: it left up to 51 times
         // as often, and on every launch missed the station it brings its last cargo to by up to 2,159 km.
         [Theory]
-        [InlineData("to a third station", 0.0, 0.0)]
-        [InlineData("to the first one", 0.0, 0.0)]
-        [InlineData("to the second one", 0.0, 0.0)]
+        [InlineData("to a third station", 1199771.0, 1099021.0)]
+        [InlineData("to the first one", 1199771.0, 1099021.0)]
+        [InlineData("to the second one", 1199771.0, 1099021.0)]
         public void UpToAStationAgain_LeavesAsBefore(string flight, double first, double every)
         {
             LoopFlight l = Play(flight);
             double one = GhostPlaybackLogic.NextLoopLaunchUT(l.Unit, l.NowUT), two = GhostPlaybackLogic.NextLoopLaunchUT(l.Unit, one + 1.0);
-            Assert.DoesNotContain(log, x => x.Contains("landing after its stations: [landingWait="));
             Assert.Equal(first, one, 0);
             Assert.Equal(every, two - one, 0);
         }

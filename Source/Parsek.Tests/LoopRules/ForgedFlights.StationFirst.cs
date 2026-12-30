@@ -29,9 +29,9 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-two-stations-ground", "orbit-to-landing next-station station-to-station",
                 () => S(Stop.Station("K", "Kerbin", 200e3), Stop.Station("L", "Kerbin", 350e3), Down("Kerbin")));            // Two stations and then a base: a supply run that delivers at all three, begun at a station and on the ground.
             Add("kerbin-two-stations-base", "orbit-to-landing next-station station-to-station",
-                () => S(Stop.Station("K", "Kerbin", 200e3), Stop.Station("L", "Kerbin", 350e3), Stop.AtBase("G", "Kerbin", 0.0, 60.0)));
+                () => S(Stop.Station("K", "Kerbin", 200e3), Stop.Station("L", "Kerbin", 350e3), Stop.AtBase("G", "Kerbin")));
             Add("kerbin-ground-two-stations-base", "orbit-to-landing next-station ground-to-station",
-                () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("L", "Kerbin", 350e3), Stop.AtBase("G", "Kerbin", 0.0, 60.0)));
+                () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("L", "Kerbin", 350e3), Stop.AtBase("G", "Kerbin")));
         }
     }
 }
