@@ -2,6 +2,7 @@ using System;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using Parsek.Display;
 using UnityEngine;
 
 namespace Parsek.Patches
@@ -15,6 +16,8 @@ namespace Parsek.Patches
     /// load after the answer, a load of a Mission Rewatch or a Re-Fly, and a ship switch, whose
     /// recording is already closed for the reload. All other camera moves stay: Parsek waits for
     /// the repeated load itself (<see cref="NoSaveSceneExit"/>, <see cref="StockActionIntentLoadTie"/>).
+    /// While the mod flies the Tracking Station's camera it hides KSP's orbit lines; Parsek's own
+    /// follow through <see cref="MapPictureHold"/>.
     /// </summary>
     internal static class Seamless
     {
@@ -28,6 +31,8 @@ namespace Parsek.Patches
         internal const string PhaseField = "phase";
         internal const string BypassField = "bypass";
         internal const string IdlePhase = "Idle";
+        internal const string LoadingPhase = "Loading";
+        internal const string RevealPhase = "Reveal";
 
         internal const string ReasonRewatch = "rewatch";
         internal const string ReasonReFly = "refly-start";
@@ -103,6 +108,33 @@ namespace Parsek.Patches
             return phase != null && phase.ToString() == IdlePhase;
         }
 
+        /// <summary>
+        /// The mod's name while it has the map's lines off, else null. Its camera flight ends with a
+        /// still picture over the screen (Loading), which dissolves over the new scene (Reveal). The
+        /// lines of the Tracking Station come in with that; in every other scene the mod keeps them
+        /// off until it is done. Marks painted over the screen need no answer: the mod blanks every
+        /// OnGUI repaint while it hides the interface.
+        /// </summary>
+        internal static string HidesMapLines(Type transitions)
+        {
+            try
+            {
+                object instance = AccessTools.DeclaredField(transitions, InstanceField).GetValue(null);
+                if (ReferenceEquals(instance, null))
+                    return null;
+                string phase = AccessTools.DeclaredField(transitions, PhaseField).GetValue(instance).ToString();
+                bool shown = phase == IdlePhase || phase == LoadingPhase
+                    || (phase == RevealPhase && HighLogic.LoadedScene == GameScenes.TRACKSTATION);
+                return shown ? null : Tag;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(Tag, "map-hold-threw", "reading whether Seamless hides the map lines threw "
+                    + ex.GetType().Name + ": " + ex.Message + "; they stay on", 30.0);
+                return null;
+            }
+        }
+
         /// <summary>The prefix's answer: true lets the mod decide, false has the load run now.</summary>
         internal static bool LetTheModDecide(GameScenes scene, Type transitions, ref bool result)
         {
@@ -173,8 +205,9 @@ namespace Parsek.Patches
             if (!Seamless.CanPatch(Seamless.AllowLoadSceneMethod,
                     "the Merge / Discard question can stand behind its picture for up to two minutes"))
                 return false;
-            ParsekLog.Info(Seamless.Tag, "Seamless found: version="
-                + AccessTools.TypeByName(Seamless.TransitionsTypeName).Assembly.GetName().Version);
+            Type transitions = AccessTools.TypeByName(Seamless.TransitionsTypeName);
+            MapPictureHold.SetSource(() => Seamless.HidesMapLines(transitions));
+            ParsekLog.Info(Seamless.Tag, "Seamless found: version=" + transitions.Assembly.GetName().Version);
             return true;
         }
 

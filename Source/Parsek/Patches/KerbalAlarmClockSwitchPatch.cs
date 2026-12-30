@@ -18,12 +18,11 @@ namespace Parsek.Patches
     {
         internal const string Tag = "KerbalAlarmClock";
         internal const string Label = "Kerbal Alarm Clock Jump to Ship";
-        internal const string ClockTypeName = "KerbalAlarmClock.KerbalAlarmClock";
         internal const string PendingFieldName = "vesselToJumpTo";
         internal const string WorkerMethodName = "RepeatingWorker";
         internal const string JumpMethodName = "JumpToVessel";
 
-        internal static readonly Type Clock = AccessTools.TypeByName(ClockTypeName);
+        internal static readonly Type Clock = KerbalAlarmClockAlarms.Clock;
         private static readonly AccessTools.FieldRef<Vessel> Pending = ResolvePending(Clock);
 
         /// <summary>The ship the mod's next <c>RepeatingWorker</c> will switch to; null for none.</summary>
