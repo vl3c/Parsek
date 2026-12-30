@@ -21,7 +21,7 @@ launch 1) puts every sample of the last 10 seconds within 0.4 and 5.4 m of where
 the own path is left (`over`), and a ship nearer to or farther from the station than the two shares can put it is a fault. The samples of this flight then have none.
 
 Since the coast to every later station is aimed (PR #4135, `2026-12-30-followed-stations.md`) the ship of launch 1 is at station L on time, 0.04 m from its place in
-the dry flight where it was 181 m away. The lane asks for that; to be flown again with that change.
+the dry flight where it was 181 m away. The lane asks for that. Third flight, 2026-12-30_1817 at a1348902 with that change, 586 s: PASS.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
