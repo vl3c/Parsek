@@ -1621,7 +1621,7 @@ shared, so it says this and refuses nothing.
   is typed in the creator's local time, stored in UTC, and shown to each player in their own
   local time. Check repeats an end that was typed, as it was read, and says nothing of the end when the field is
   empty or says "never" (owner, 2026-12-29). Four buttons under the field fill in the usual ends: `Never`, `1 week`, `1 month`
-  and `3 months`, each at the first 20:00 that is at least that long ahead (28 and 91 days for the last two);
+  and `3 months`, each at the first 20:00 that is at least that long ahead (owner, 2026-12-30, decision card "Add quick buttons");
 - the house rule "no retakes" (7.11), off unless the creator turns it on;
 - their own display name, of at most 8 characters (owner, 2026-12-23), and their look, picked in two rows (owner, 2026-12-29:
   "separate the color selector from the suit selector, we should be able to pick separately"): "Your color", four color bars with their

@@ -449,7 +449,7 @@ namespace Parsek
             var buttons = new List<DialogGUIBase> { new DialogGUIFlexibleSpace() };
             if (canBeNever)
                 buttons.Add(Fill("Never", 60f, () => RaceSetupText.NeverEnds));
-            foreach (KeyValuePair<string, int> length in RaceSetupText.EndButtons)
+            foreach (KeyValuePair<string, Func<DateTime, DateTime>> length in RaceSetupText.EndButtons)
                 buttons.Add(Fill(length.Key, 76f, () => RaceSetupText.EndIn(length.Value, DateTime.Now)));
             return new DialogGUIHorizontalLayout(false, false, 4f, new RectOffset(), TextAnchor.MiddleLeft, buttons.ToArray());
         }

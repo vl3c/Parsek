@@ -4840,10 +4840,10 @@ Gates: `RaceMessagesTests`, `RaceEndNoticesTests`, `RaceBoardPresentationTests`,
 
 ---
 
-## MP-END-DATE-BUTTONS: the end date of a multiplayer game is filled in with one click [BUILT 2026-12-30, branch `mp/end-date-buttons`; not merged before the owner's answer; multiplayer, design 7.2 and 7.10]
+## MP-END-DATE-BUTTONS: the end date of a multiplayer game is filled in with one click [BUILT 2026-12-30, branch `mp/end-date-buttons`; owner ruling of that day, card "Add quick buttons"; multiplayer, design 7.2 and 7.10]
 
 What: under `Ends on` stand `Never`, `1 week`, `1 month` and `3 months` on the first Create page, and the same without `Never` on the page of a new stage. A button writes the date into
-the field, where it can still be changed: the first 20:00 that is at least 7, 28 or 91 days and one hour ahead (`RaceSetupText.EndIn`; the hour keeps a week long enough where the
+the field, where it can still be changed: the first 20:00 that is at least a week, a month or three months and one hour ahead (`RaceSetupText.EndIn`; the hour keeps a week long enough where the
 clocks go forward on the way). The first Create page is one row higher (560) and scrolls on a 1080p screen at UI Scale 2, where it just fitted before.
 
 Owed: RACE-21 and RACE-57 photograph both pages, also at UI Scale 1.5 and 2.

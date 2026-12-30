@@ -335,23 +335,24 @@ namespace Parsek
             return EndToType(localNow.Date.AddDays(28).AddHours(20));
         }
 
-        /// <summary>What stands on the buttons under the field of an end, and how many days each is.</summary>
-        internal static readonly KeyValuePair<string, int>[] EndButtons =
+        /// <summary>What stands on the buttons under the field of an end, and the time that is so long after another.</summary>
+        internal static readonly KeyValuePair<string, Func<DateTime, DateTime>>[] EndButtons =
         {
-            new KeyValuePair<string, int>("1 week", 7), new KeyValuePair<string, int>("1 month", 28),
-            new KeyValuePair<string, int>("3 months", 91),
+            new KeyValuePair<string, Func<DateTime, DateTime>>("1 week", t => t.AddDays(7)),
+            new KeyValuePair<string, Func<DateTime, DateTime>>("1 month", t => t.AddMonths(1)),
+            new KeyValuePair<string, Func<DateTime, DateTime>>("3 months", t => t.AddMonths(3)),
         };
 
         internal const string NeverEnds = "never";
 
         /// <summary>
-        /// The first evening at least <paramref name="days"/> days ahead, as <see cref="TryReadEnd"/> reads it. An hour is to
+        /// The first evening at least so far ahead as a button of <see cref="EndButtons"/> says, as <see cref="TryReadEnd"/> reads it. An hour is to
         /// spare: where summer time begins on the way a week is an hour shorter, and a stage may not be shorter than one.
         /// </summary>
-        internal static string EndIn(int days, DateTime localNow)
+        internal static string EndIn(Func<DateTime, DateTime> after, DateTime localNow)
         {
-            DateTime evening = localNow.Date.AddDays(days).AddHours(20);
-            return EndToType(evening < localNow.AddDays(days).AddHours(1) ? evening.AddDays(1) : evening);
+            DateTime evening = after(localNow.Date).AddHours(20);
+            return EndToType(evening < after(localNow).AddHours(1) ? evening.AddDays(1) : evening);
         }
 
         /// <summary>A time of this PC as <see cref="TryReadEnd"/> reads it.</summary>
