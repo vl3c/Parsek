@@ -1045,6 +1045,10 @@ namespace Parsek.Tests
                     action.RecoveredVesselName = "Vessel " + rng.Next(0, 8).ToString(IC);
                     action.RecoveredVesselPid = (uint)rng.Next(1, 1000000);
                     break;
+                // VesselDamaged: a VesselDestroyed row with the lost parts.
+                case GameActionType.VesselDamaged:
+                    action.LostPartUids = new List<uint> { (uint)rng.Next(1, 1000000) };
+                    goto case GameActionType.VesselDestroyed;
                 // VesselDestroyed: the same, plus the lost ship's recording and launch.
                 case GameActionType.VesselDestroyed:
                     action.RecoveredVesselName = "Vessel " + rng.Next(0, 8).ToString(IC);

@@ -255,9 +255,11 @@ namespace Parsek
         /// </summary>
         internal void RunSpawnDeathChecks()
         {
-            // Ahead of the Re-Fly return: a base can lose its last piece in the attempt too.
+            // Ahead of the Re-Fly return: a base can lose parts or its last piece in the attempt too.
             if (DamagedShips.Any && !RewindContext.IsRewinding)
                 ShipLosses.SettleDamagedShips(CurrentUniversalTimeSafe(), ParsekScenario.NoteDamagedShipLost);
+            if (ShipLosses.Damage.Any && !RewindContext.IsRewinding)
+                ShipLosses.SettleDamage(CurrentUniversalTimeSafe());
 
             var scenario = ParsekScenario.Instance;
             if (!object.ReferenceEquals(null, scenario)
@@ -1246,6 +1248,7 @@ namespace Parsek
         {
             if (TryHoldCompletionForContinuationCoast(evt))
                 return;
+            NoteCompletionBeforeDamage(evt);
             bool isWatched = IsWatchedCompletion(CurrentWatchedRecordingIndex(), evt);
 
             ParsekLog.Verbose("Policy",
@@ -2455,8 +2458,10 @@ namespace Parsek
                 return false;
 
             // A ghost chain refuses the end spawn just as a mark or a link does: its later flight brings the ship.
-            // For one that is recovered, terminated or destroyed later no ship comes either.
-            if (rec.SpawnSuppressedByRewind || GhostPlaybackLogic.WaitsPastItsEnd(rec)
+            // For one that is recovered, terminated or destroyed later no ship comes either. One another flight only
+            // damages later does come back, at the last hit, so its map vessel waits for it.
+            if (rec.SpawnSuppressedByRewind || GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec)
+                || !double.IsNaN(GhostPlaybackLogic.LeavesTheWorldLaterAtUT(rec))
                 || ChainHoldingTheEndInFlight(rec) != null)
             {
                 return false;
@@ -2766,6 +2771,7 @@ namespace Parsek
             warpHeldWatchRecordingId = null;
             heldGhosts.Clear();
             continuationCoasts.Clear();
+            completedBeforeDamage.Clear();
             ghostlessSpawnRetries.Clear();
             WatchedEndOrbitMapHold = null;
             GhostMapPresence.ClearFlightMapPresenceState();
@@ -2786,6 +2792,7 @@ namespace Parsek
             engine.OnAllGhostsDestroying -= HandleAllGhostsDestroying;
             heldGhosts.Clear();
             continuationCoasts.Clear();
+            completedBeforeDamage.Clear();
             ghostlessSpawnRetries.Clear();
             WatchedEndOrbitMapHold = null;
             GhostMapPresence.ClearFlightMapPresenceState();

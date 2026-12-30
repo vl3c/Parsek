@@ -48,6 +48,8 @@ Not released yet.
   station is there again, also in orbit. (DESIGN-REVIEW-2026-12-23)
 - **What a science lab pays counts once after a rewind,** also when you discarded the visit or
   flew it with nothing recording. (DESIGN-REVIEW-2026-12-23)
+- **A base that another ship broke parts off stays without them after a rewind:** a ghost until
+  the hit, then the real base as it was left. (DESIGN-REVIEW-2026-12-23)
 - **A base whose last piece is destroyed in a later flight counts as lost,** and no longer comes
   back beside that piece. (DESIGN-REVIEW-2026-12-23)
 - **The crew that died with a base another ship destroyed is back after the respawn time,** instead

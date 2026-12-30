@@ -178,6 +178,38 @@ namespace Parsek.Tests
             Assert.True(VesselSpawner.TryAbandonEndOfRecordingSpawnForDeadCrew(rec, 9));
         }
 
+        // catches: a base given up for good because its only crew died in the cabin another flight broke off.
+        [Fact]
+        public void TheDeadCrewGuard_DoesNotCountTheCrewOfAPartLostLater()
+        {
+            KerbalRoster roster = NewGame(Jeb, Mitcal);
+            SetField(roster[Jeb], "_rosterStatus", ProtoCrewMember.RosterStatus.Dead);
+            var ship = new ConfigNode("VESSEL");
+            ship.AddValue("root", "0");
+            ship.AddNode("PART").AddValue("uid", "11");
+            ConfigNode cabin = ship.AddNode("PART");
+            cabin.AddValue("uid", "12");
+            cabin.AddValue("crew", Jeb);
+            foreach (ConfigNode part in ship.GetNodes("PART")) part.AddValue("parent", "0");
+            var rec = new Recording
+            {
+                RecordingId = "base", VesselName = "Base", VesselSnapshot = ship,
+                ExplicitStartUT = 0.0, ExplicitEndUT = 100.0, TerminalStateValue = TerminalState.Landed,
+            };
+            Ledger.AddAction(new GameAction
+            {
+                UT = 150.0, Type = GameActionType.VesselDamaged, RecordingId = "lander",
+                LostRecordingId = "base", LostPartUids = new List<uint> { 12u },
+            });
+
+            Assert.False(VesselSpawner.TryAbandonEndOfRecordingSpawnForDeadCrew(rec, 3));
+            Assert.False(rec.SpawnAbandoned);
+
+            Ledger.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            Assert.True(VesselSpawner.TryAbandonEndOfRecordingSpawnForDeadCrew(rec, 3));
+        }
+
         // The chain tip makes its own copy in a method that needs a running game.
         [Fact]
         public void Wiring_TheChainTipSpawn_SeatsItsCopyBeforeTheDeadCrewGuard()
