@@ -58,6 +58,45 @@ namespace Parsek.InGameTests
             }
         }
 
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "A drawn ghost counts as shown once: also when the renderer that proved it goes off, and again only after all of it was gone; a ghost placed twice in a frame keeps one entry (lane PP-174)")]
+        public IEnumerator ShownGhostIsCountedOnce()
+        {
+            Rig rig = Rig.Require();
+            try
+            {
+                yield return rig.Build(engines: 1, each: 2);
+                GhostPlaybackState state = rig.FirstState;
+                Renderer proof = state.shownRenderer;
+                InGameAssert.AreEqual(1, state.appearanceCount, "a ghost built and drawn has appeared once");
+                InGameAssert.IsTrue(proof != null, "the ghost keeps the renderer that proved it is drawn");
+
+                proof.enabled = false;
+                rig.Step(1, out _, out _);
+                yield return null;
+                InGameAssert.IsTrue(state.hadVisibleRenderersLastFrame, "the rest of the ghost is still drawn");
+                InGameAssert.IsTrue(state.shownRenderer != null && state.shownRenderer != proof,
+                    "another renderer took over as the proof");
+                InGameAssert.AreEqual(1, state.appearanceCount, "a part that goes dark is no new appearance");
+                proof.enabled = true;
+
+                GameObject parts = GhostVisualBuilder.GetGhostPartContainer(state.ghost.transform).gameObject;
+                parts.SetActive(false);
+                rig.Step(1, out _, out _);
+                yield return null;
+                InGameAssert.IsFalse(state.hadVisibleRenderersLastFrame, "nothing of the ghost is drawn");
+                parts.SetActive(true);
+                rig.Step(1, out _, out _);
+                yield return null;
+                InGameAssert.AreEqual(2, state.appearanceCount, "a ghost that comes back has appeared again");
+                rig.PlaceTwice();
+            }
+            finally
+            {
+                rig.Clear();
+            }
+        }
+
         /// <summary>Copies of the flown ship on engines of their own, placed by the scene's real positioner.</summary>
         private sealed class Rig
         {
@@ -68,6 +107,25 @@ namespace Parsek.InGameTests
             private readonly List<GhostPlaybackEngine> engines = new List<GhostPlaybackEngine>();
             private readonly List<List<Recording>> flights = new List<List<Recording>>();
             private readonly List<Renderer> scan = new List<Renderer>();
+
+            internal GhostPlaybackState FirstState => engines[0].ghostStates[0];
+
+            /// <summary>Two passes over the ghosts in one frame leave one place entry for each.</summary>
+            internal void PlaceTwice()
+            {
+                for (int round = 0; round < 2; round++)
+                {
+                    flight.ghostPosEntries.Clear();
+                    for (int pass = 0; pass < 2; pass++)
+                        foreach (GhostPlaybackState state in engines[0].ghostStates.Values)
+                            flight.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+                                { ghost = state.ghost, pointUT = pass });
+                    InGameAssert.AreEqual(flights[0].Count, flight.ghostPosEntries.Count, "one entry for each ghost");
+                    foreach (ParsekFlight.GhostPosEntry entry in flight.ghostPosEntries)
+                        InGameAssert.AreEqual(1.0, entry.pointUT, "the later place wins");
+                }
+                flight.ghostPosEntries.Clear();
+            }
 
             internal static Rig Require()
             {

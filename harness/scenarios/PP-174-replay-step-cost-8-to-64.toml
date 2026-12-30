@@ -19,7 +19,10 @@ tier = "operator"
 # eight-of-64 above eight-again = what a full scene costs a ghost by itself (cold memory). perGhostScanMs
 # is a walk over every renderer of a ghost, perGhostMoveMs one move of its root.
 #
-# GATES. Every ghost built and still drawn, and one line per arm. No millisecond gates: they are the
+# THE SECOND CELL holds what the fix keeps per ghost in place of a walk over all its parts each frame: a
+# ghost counts as shown once, whichever of its parts goes dark, and again only after all of it was gone.
+#
+# GATES. Every ghost built and still drawn, one line per arm, and the second cell. No millisecond gates: they are the
 # machine's. Read it only from a flight with no other game or build running.
 #
 # FAST-LANE CHECKLIST (harness/README.md): 1 its own lane because the cell lifts the frame cap and wants
@@ -60,7 +63,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=GhostStepCost scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=GhostStepCost scene=FLIGHT",
   "\\[GhostStepCost\\] Ghost step cost: arm=one-engine stepped=8 standing=8 drawn=8 ",
   "\\[GhostStepCost\\] Ghost step cost: arm=one-engine stepped=16 standing=16 drawn=16 ",
   "\\[GhostStepCost\\] Ghost step cost: arm=one-engine stepped=32 standing=32 drawn=32 ",

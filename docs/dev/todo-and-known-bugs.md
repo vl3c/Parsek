@@ -21,12 +21,22 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## MP-GHOST-STEP-GROWS: each ghost costs more when there are many of them [FOUND 2026-12-23 by multiplayer spike S11, in single player too; ghosts, frame time, low; OPEN, lane PP-174 to be flown]
+## MP-GHOST-STEP-GROWS: each ghost costs more when there are many of them [FOUND 2026-12-23 by multiplayer spike S11, in single player too; ghosts, frame time, low; OPEN, fixes built, lane PP-174 to be flown]
 
 With copies of a 73-part ship beside the player, Parsek's step per ghost was 0.26 ms at 8 ghosts, 0.30 at 16, 0.40 at
 32 and 0.44 at 64. One or two other games ran meanwhile (the two empty steps read 2.4 and 4.5 ms), so part may be noise.
 A step that loops over all ghosts for each ghost would keep rising in a straight line; this curve flattens, which fits
 memory going cold. Lane PP-174 times the same 64 ghosts in one playback engine and in eight, which tells the two apart.
+
+Read in the code 2026-12-30, two wastes found and removed:
+
+- `TrackGhostAppearance` walked every renderer of every drawn ghost each frame, read its bounds and threw the answer
+  away once the ghost had been shown. It now keeps the renderer that proved the ghost visible
+  (`GhostPlaybackState.shownRenderer`) and walks again only when that one is no longer drawn.
+- `AddOrReplaceGhostPosEntry` searched the frame's list of placed ghosts, copying a large struct per step, for each
+  ghost placed: the one loop over all ghosts per ghost that was found. A set answers it for a ghost placed the first time.
+
+Owed: PP-174 before (a45449fd69) and after, with no other game running; then close this or write what is left.
 
 ---
 

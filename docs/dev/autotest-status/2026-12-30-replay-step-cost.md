@@ -6,4 +6,4 @@ It is flown with no other game or build on the PC.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| PP-174-replay-step-cost-8-to-64 | operator by the calibration discipline (stock-minimal, `fresh-sandbox`) | NEVER FLOWN (todo MP-GHOST-STEP-GROWS). Parsek's update and late pass per ghost at 8, 16, 32 and 64 ghosts; every ghost is built and stays drawn | D14 kerbin, sandbox, scene-flight |
+| PP-174-replay-step-cost-8-to-64 | operator by the calibration discipline (stock-minimal, `fresh-sandbox`) | NEVER FLOWN (todo MP-GHOST-STEP-GROWS). Parsek's update and late pass per ghost at 8, 16, 32 and 64 ghosts; every ghost is built and stays drawn; a drawn ghost counts as shown once, and a ghost placed twice in a frame keeps one entry | D14 kerbin, sandbox, scene-flight |
