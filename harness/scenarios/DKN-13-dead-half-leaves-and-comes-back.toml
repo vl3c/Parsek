@@ -1,0 +1,178 @@
+# =============================================================================
+# DKN-13: A TUG LETS GO OF A DEPOT THAT HAS NOTHING TO COMMAND IT, AND THE DEPOT IS THE NEW SHIP.
+#
+# THE STORY. A tug docks with a fuel depot (a battery and a port here), undocks and stays with the
+# player. The mission is committed and rewound to its launch. Watched again, both ships must be
+# there after the undock as before the dock, and past the end both must be real again, once each.
+#
+# WHAT WAS BROKEN (todo UNDOCKED-DEPOT-NOT-RECORDED, found by code reading). The undock handler
+# told the break-up path that the split was handled, and then only resumed the ship's recorder,
+# because a half with no command part and no kerbal gets no branch of its own. Nothing recorded
+# the half: no ghost after the undock and no ship at the end. It gets a debris recording now, from
+# the snapshot and pose of the undock itself.
+#
+# WHY NOT DKN-5's OR DKN-11's HOST. There the DEAD half keeps the old vessel id (the depot outranks
+# the tug, or the root is on the base), so the leaving half is the one with the probe core and is
+# branched. Here the depot is of the tug's own rank and lighter, so stock's
+# `Vessel.GetDominantVessel` keeps the tug and the undock makes the depot the new vessel.
+#
+# HOST: `dkn-drift-dock-tug-keeps` (build_dock_neighbours_fixtures.py), UT 355.83, a 94 km orbit:
+# `DKN Tug` (active, 2710524000, 3 parts) closing at 0.15 m/s on `DKN Depot` (2710525000, 2 parts),
+# `DKN Watcher` (2710522000) 100 m off. The ports meet at about UT 406.
+#
+# THE FLIGHT. Docked by UT 425, undocked there, to UT 440; commit; Rewind to Launch (lands about
+# UT 343 at the Space Center); save, load on the watcher, 1x to UT 436 beside the ghosts, then
+# past the end to UT 450. The undock pushes a 0.03 t half off at several m/s, so the two stand well
+# apart by UT 440 and neither end spawn meets the other.
+#
+# HOW THE GHOST IS READ. The flight ghost census (`[GhostCensus] ... rows=`, needs
+# ghostRenderTracing) writes `idx:rec8:state:visible/attached/snapshot`. The half's row must read
+# `drawn:2/2/2` and the joined ship's `drawn:3/3/5`: two parts left it. The ids come from the
+# `dkn13-ids` mark.
+#
+# READING A RED. No dock before `dkn13-docked`: the drift, not Parsek. A dock with
+# `child=... (pid=2710525000)`: the depot outranked the tug, so the host is wrong and the undock
+# took DKN-5's path.
+#
+# WHAT IT DOES NOT SHOW. A later flight that docks with the half (todo DEBRIS-GONE-UNTIL-ITS-DOCK)
+# needs the half to stand where a second tug can drift onto it, and the undock throws it off.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) no lane's flight has this undock; (2) explicit-UT
+# waits; (3) 15 s after the undock, the watched span is 1x because it is the subject; (4)(5) no
+# burn, no coast; (6) no retry, the drift is deterministic; (7) three recordings expected, to be
+# read on the first flight; (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-30, not flown.
+# =============================================================================
+schema = 1
+id = "DKN-13-dead-half-leaves-and-comes-back"
+tier = "operator"
+description = "DKN-13 (todo UNDOCKED-DEPOT-NOT-RECORDED): a tug docks with a depot that has no command part, undocks and keeps the player; the depot leaves as the new vessel. It must get a recording of its own, and after a Rewind to Launch its ghost must be drawn beside the tug's from the undock on and both must come back as real ships, each once."
+instanceProfile = "stock-minimal"
+tags = ["DKN-13", "dock", "undock", "debris", "rewind", "end-spawn", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/dkn-drift-dock-tug-keeps"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- 1: dock, undock, keep the tug ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "425", maxRate = "1" },                          expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "dkn13-docked" },                             expect = "OK" },
+  { cmd = "PartAction",     args = { button = "undock" }, label = "und",                   expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "430", maxRate = "1" },                          expect = "OK", budget = 120 },
+  # activeRec = the ship that goes on, bg0rec = the half.
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "a",                       expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "dkn13-ids_${a.bg}_${a.bg0rec}_${a.activeRec}" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "440", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "dkn13-apart" },                              expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  # ---- 2: rewind the mission ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "dkn13-rewound" },                            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ghostRenderTracing", value = "true" },        expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
+  # ---- 3: watch it again from the third ship ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", focusPid = "2710522000" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "dkn13-watching" },                           expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "436", maxRate = "1" },                          expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "dkn13-between" },                            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "450", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "dkn13-after" },                              expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.bg0rec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "dkn13-half-read" },                          expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${a.activeRec}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "dkn13-tug-read" },                           expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# cross-tree-foreign-dock <- `Tree merge created: type=Dock, ...`
+# undock-split            <- `SEPARATION emitted: ... splitCause=UNDOCK ...`
+D5  = ["cross-tree-foreign-dock", "undock-split", "bg-recording"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The tug, the joined ship (which goes on as the tug) and the half. 4 if a recorder CommitTree
+# re-takes got two frames in (ASR-9). To be read on the first flight.
+count = { min = 3, max = 4 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+branchPoints   = { Dock = { min = 1, max = 1 }, JointBreak = { min = 1, max = 1 } }
+spawnedVessels = { min = 2, max = 2 }
+vesselNames    = { "DKN Depot" = { min = 1, max = 1 }, "DKN Tug" = { min = 1, max = 1 }, "DKN Watcher" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  # The tug keeps its id through the dock, and the depot is the vessel that leaves.
+  "Tree merge created: type=Dock, bp=[^,\\r\\n]+, parents=\\[[^\\]\\r\\n]*\\], child=[0-9a-f]+ \\(pid=2710524000\\)[\\s\\S]*?MISSIONMARK label=dkn13-docked ",
+  "MISSIONMARK label=dkn13-docked [\\s\\S]*?partaction applied button=undock pid=2710524000 part='dockingPort3' partId=[0-9]+ event=Undock newPid=[1-9][0-9]* [^\\r\\n]*activePid=2710524000 ",
+  # THE SUBJECT, 1: the half is handed over with its split-time snapshot and pose, as an undock ...
+  "MISSIONMARK label=dkn13-docked [\\s\\S]*?Undocked half with no command part gets its own recording: childPid=([1-9][0-9]*) parentRec=[0-9a-f]+ ut=[0-9.]+ port=[1-9][0-9]* preSnapshot=True pose=True[\\s\\S]*?SEPARATION emitted: ut=[0-9.]+ type=JointBreak splitCause=UNDOCK decouplerPartId=[1-9][0-9]* controlledChildren=0 debris=1 [\\s\\S]*?ProcessBreakupEvent: debris child created: pid=\\1, name='DKN Depot', recId=[0-9a-f]+, alive=True ",
+  # ... and it is the one ship recorded beside the tug.
+  "MISSIONMARK label=dkn13-ids_1_[0-9a-f]+_[0-9a-f]+ ",
+  "MISSIONMARK label=dkn13-apart [\\s\\S]*?committree committed=true",
+  "MISSIONMARK label=dkn13-apart [\\s\\S]*?Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=dkn13-rewound ",
+  # 2: after the undock both are drawn: the half whole, the joined ship without the half's parts.
+  "MISSIONMARK label=dkn13-ids_1_([0-9a-f]{8})[0-9a-f]*_[0-9a-f]+ [\\s\\S]*?MISSIONMARK label=dkn13-watching [\\s\\S]*?\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:\\1:drawn:2/2/2[\\s\\S]*?MISSIONMARK label=dkn13-between ",
+  "MISSIONMARK label=dkn13-ids_1_[0-9a-f]+_([0-9a-f]{8})[0-9a-f]* [\\s\\S]*?MISSIONMARK label=dkn13-watching [\\s\\S]*?\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:\\1:drawn:3/3/5[\\s\\S]*?MISSIONMARK label=dkn13-between ",
+  # 3: both come back at the end of their recordings.
+  "MISSIONMARK label=dkn13-between [\\s\\S]*?End spawn screen message skipped for debris #[0-9]+ \\(DKN Depot\\) pid=[1-9][0-9]*[\\s\\S]*?MISSIONMARK label=dkn13-after ",
+  "MISSIONMARK label=dkn13-after [\\s\\S]*?readvesselresources vessel index=0 rec=[0-9a-f]+ found=true pid=[1-9][0-9]* name='DKN Depot[^'\\r\\n]*' loaded=(?:true|false) parts=2[^0-9][\\s\\S]*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [\\s\\S]*?MISSIONMARK label=dkn13-half-read ",
+  "MISSIONMARK label=dkn13-half-read [\\s\\S]*?readvesselresources vessel index=0 rec=[0-9a-f]+ found=true pid=[1-9][0-9]* name='DKN Tug[^'\\r\\n]*' loaded=(?:true|false) parts=3[^0-9][\\s\\S]*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [\\s\\S]*?MISSIONMARK label=dkn13-tug-read ",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction (?:rejected|error|refused)",
+  "Undocked half not recorded",
+  # The ship's own recording is not cut at such an undock.
+  "Tree branch created: type=Undock",
+  # The half twice, too early, or its ghost never built.
+  "End spawn screen message skipped for debris #[0-9]+ \\(DKN Depot\\)[\\s\\S]*End spawn screen message skipped for debris #[0-9]+ \\(DKN Depot\\)",
+  "MISSIONMARK label=dkn13-rewound [\\s\\S]*End spawn screen message skipped for debris [\\s\\S]*MISSIONMARK label=dkn13-between ",
+  "MISSIONMARK label=dkn13-ids_1_([0-9a-f]{8})[\\s\\S]*\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:\\1:missing:",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+]
+
+[expectations.rewind]
+gating        = false
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+# Two loads and the rewind 300 each, the start 180, the two long waits 240, the others, the commit
+# and the three saves 120 each; about 190 s of 1x game time.
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
