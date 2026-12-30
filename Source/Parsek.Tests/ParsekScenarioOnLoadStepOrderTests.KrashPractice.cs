@@ -182,6 +182,37 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a part bought after Revert to VAB dated by the end of the flight that was taken back (todo
+        // EDITOR-CLOCK-LATE-AFTER-REVERT), or the clock of a flight, a Space Center or a save Parsek is off in moved.
+        [Theory]
+        [InlineData(GameScenes.EDITOR, false, 640.5)]
+        [InlineData(GameScenes.FLIGHT, false, 5000.0)]
+        [InlineData(GameScenes.SPACECENTER, false, 5000.0)]
+        [InlineData(GameScenes.EDITOR, true, 5000.0)]
+        public void ALoadIntoTheEditor_PutsItsClockBackToTheSave(GameScenes scene, bool practice, double expected)
+        {
+            using (new OffTimelineFixture(this))
+            {
+                double clock = double.NaN;
+                List<string> rows = RunScenario(new Scenario
+                {
+                    Kind = "StockRevert", Scene = scene, LastOnSaveScene = GameScenes.FLIGHT, PreChangeUT = 5000.0,
+                    Arm = () =>
+                    {
+                        if (!practice)
+                            RevertDetector.SetPendingForTesting(RevertKind.Prelaunch);
+                        InstallPlanetarium(5000.0);
+                        LoadGameWith(practice, 640.5);
+                    },
+                    AfterLoad = () => clock = Planetarium.GetUniversalTime(),
+                });
+
+                Assert.DoesNotContain(rows, r => r.StartsWith("threw ", StringComparison.Ordinal));
+                Assert.Equal(practice, rows[0] == "classified <none>");
+                Assert.Equal(expected, clock);
+            }
+        }
+
         // catches: a quicksave or autosave of a practice, loaded after the practice, taken for the
         // timeline; or its message naming the KRASH save that the practice's end deleted.
         [Theory]

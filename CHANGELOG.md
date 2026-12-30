@@ -448,6 +448,18 @@ Not released yet.
 - **Time jumps stop at alarms, as time warp does:** Fast-Forward, every Warp to and Real Spawn
   Control end just before one; press again to go on. (DESIGN-REVIEW-2026-12-23)
 - **The Parsek toolbar icon is redrawn** in a painted look, with a brighter blue planet.
+- **Replays follow a cargo bay's Deploy Limit slider** when you move it during the flight.
+  (DEPLOY-SLIDER-MOVED-IN-FLIGHT)
+- **Looped flights and routes no longer freeze the game for half a second** each time their station
+  loads or unloads. (LOOPED-FLIGHTS-LONG-FRAMES)
+- **A looped ship that waits in orbit right after its climb has its orbit line on the flight map.**
+  (LOOP-WAIT-ON-A-ROW-WITHOUT-ORBIT-NO-LINE)
+- **A replayed ship's mission time counts from its launch,** in the Tracking Station and on the map,
+  no longer from when its icon appeared. (GHOST-ROW-MET-FROM-BUILD)
+- **A part bought in the VAB or SPH after a revert** is dated at the time you went back to, not at
+  the end of the reverted flight. (EDITOR-CLOCK-LATE-AFTER-REVERT)
+- **A kerbal still flying in a cabin stays reserved when you terminate the ship it came off.**
+  (TERMINATED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN)
 
 ## 1.0.6
 

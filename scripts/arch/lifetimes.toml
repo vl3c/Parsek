@@ -1048,6 +1048,7 @@ instance = "scene: the flight scene's driver object; the first jet offered with 
 name = "Parsek.GhostMapPresence"
 reason = "ghost map presence"
 [type.fields]
+nextLaunchTimeRefresh = "process: the real time at which the launch times of the map ghosts are looked at next; 0 at every build of one, and a value from before the clock is ignored"
 CurrentUTNow = "test-hook: clock provider; only the type initialiser and ResetForTesting write it in production"
 "<AutomaticMapFocusMoves>k__BackingField" = "process: a running count of Parsek's own map focus moves, only ever compared with the value a watch read a frame earlier; carries no save data"
 gapGlideBodyFixedFallbackCount = "process: diagnostic counter, carries no save data"

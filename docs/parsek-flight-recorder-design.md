@@ -311,7 +311,7 @@ TrackSection
   boundaryDiscontinuityMeters: float — position gap vs previous section end
 ```
 
-**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, docked parts that turn at a port (`docs/dev/dock-undock-recording-structure.md` 2.3), a mod arm that changes the end it is docked by, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, EVA jetpack / ragdoll state, what a kerbal does on EVA (Section 4.16), and paint changed in flight (Section 4.17).
+**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, docked parts that turn at a port (`docs/dev/dock-undock-recording-structure.md` 2.3), a mod arm that changes the end it is docked by, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, EVA jetpack / ragdoll state, what a kerbal does on EVA (Section 4.16), paint changed in flight (Section 4.17), and a Deploy Limit slider moved in flight (Section 4.18).
 
 ```
 PartEvent
@@ -324,7 +324,7 @@ PartEvent
                       RCSStopped, Decoupled, Destroyed, Docked, Undocked, ... and more)
   partName:         string; for PartRepainted the paint, not the name (Section 4.17)
   value:            float — event-specific (e.g., throttle percentage)
-  moduleIndex:      int — which module on the part (for multi-module parts)
+  moduleIndex:      int — which module on the part (for multi-module parts); 255 in DeployLimitSet is the clip of a cargo bay
 ```
 
 LightOn / LightOff: a part can carry several lamps that are switched one by one (todo MOD-LIGHTS-ON-REPLAYS). `moduleIndex` 0 is the part's stock lamp, whose value means nothing. A higher number is a lamp of a supported mod, by its module's place on the part plus 1, and its LightOn value is the mod's own setting: the flash pattern of an Aviation Lights lamp. Flashes are never recorded; the replay works them out from its own time, and above 4x warp it draws a flashing lamp steadily lit. The light Engine Lighting Relit gives an engine is not an event at all: the replay works it out from the recorded engine power, for the 8 strongest engines of a ship and 24 over all replays, nearest first, within 1 km.
@@ -1278,6 +1278,22 @@ recorded from 1.0.7 on; an older one shows the paint saved with it.
   In-game categories `RepaintGhost` and `RepaintRecording`, lane PP-158.
 
 ---
+
+### 4.18 A Deploy Limit Moved in Flight
+
+**For the player.** When you move the Deploy Limit slider of a cargo bay, or of a mod's leg or arm, during a flight,
+the replay moves the doors at the same moment. This holds for flights recorded from 1.0.7 on; an older one keeps the
+limit the ship was saved with. (Todo DEPLOY-SLIDER-MOVED-IN-FLIGHT, 2026-12-30.)
+
+- **Stock.** A new limit puts the clip at the new stop at once, from any state, shut too, with no motion
+  (`ModuleAnimateGeneric.FixedUpdate`, state `CLAMPED`, decompiled 1.12.5). So the slider alone can open or shut a bay.
+- **What is recorded.** One part event `DeployLimitSet` for each finished move, dated at its last change. A move is
+  finished when the slider stood still for 0.5 s and the clip is at its stop, so dragging gives one event. `value` is the
+  clip time it rests at. No event when nothing moved. Both recorders share `DeployLimitPoll`; a ship without such a
+  slider costs one null check a frame.
+- **Beside opened and closed.** While the slider moves, the bay's own opened and closed events are held; the one the move
+  caused stands right after the level at the same UT, so the replay plays no motion for it.
+- **Not recorded.** A clip outside a cargo bay with `revClampSpeed`. A limit of about 2% or less reads neither open nor shut.
 
 ## 5. Multi-Vessel Recording Sessions
 

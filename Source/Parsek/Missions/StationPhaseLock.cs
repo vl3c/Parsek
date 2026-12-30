@@ -753,9 +753,9 @@ namespace Parsek
         /// <summary>
         /// The signature token for one mission: <c>-</c> before its first build or when it meets
         /// no station; else the station pid and <c>nm</c> (no meeting point), <c>G</c> (no live
-        /// vessel), or the class (<see cref="StationOrbitClass"/>), then <c>@</c> the bias rounded
-        /// to 0.1 s for a matching station on rails (a loaded station's bias carries physics
-        /// noise, so it is left out), then, for any class but Match, <c>~</c> the miss distance in
+        /// vessel), or the class (<see cref="StationOrbitClass"/>), then <c>@</c> the bias in steps
+        /// of 0.1 s for a matching station, as last read on rails (a loaded station's bias carries physics
+        /// noise, <see cref="TokenBias"/>), then, for any class but Match, <c>~</c> the miss distance in
         /// whole 100 m (<see cref="RoundMissTo100m"/>; <c>-</c> when it did not propagate). The
         /// class decides a route's hold and which station a loop flies to, and the miss the route's
         /// standing reason, so a change of class, or of the miss while not Match, rebuilds the unit; a Match token stays the same
@@ -792,11 +792,11 @@ namespace Parsek
             long miss100 = match.Class == StationOrbitClass.Match
                 ? MatchTokenMiss
                 : RoundMissTo100m(match.MissDistanceMeters);
-            double bias10 = live.Packed && match.Class == StationOrbitClass.Match
-                ? Math.Round(match.BiasSeconds * 10.0) / 10.0
+            double bias10 = match.Class == StationOrbitClass.Match
+                ? TokenBias(match.BiasSeconds, live.Packed,
+                    e.HaveCachedToken && e.CachedClass == StationOrbitClass.Match ? e.CachedBias10 : double.NaN)
                 : double.NaN;
             bool sameToken = e.HaveCachedToken
-                && e.CachedPacked == live.Packed
                 && e.CachedClass == match.Class
                 && e.CachedMiss100 == miss100
                 && (e.CachedBias10 == bias10 || (double.IsNaN(e.CachedBias10) && double.IsNaN(bias10)));
@@ -820,6 +820,22 @@ namespace Parsek
             e.CallsSinceClassify = 0;
             return e.CachedToken;
         }
+
+        /// <summary>
+        /// The bias a Match token carries: the last one read on rails while the station is loaded, and also once it is on
+        /// rails again as long as it reads within <see cref="BiasStepSeconds"/> of that. So a station that only loads or goes
+        /// back on rails, as at every start and end of warp beside it, does not have the whole plan of its loops made again
+        /// in one frame (todo LOOPED-FLIGHTS-LONG-FRAMES). NaN before the first reading on rails. Pure.
+        /// </summary>
+        internal static double TokenBias(double biasSeconds, bool packed, double lastOnRails)
+        {
+            if (!packed || Math.Abs(biasSeconds - lastOnRails) < BiasStepSeconds)
+                return lastOnRails;
+            return Math.Round(biasSeconds / BiasStepSeconds) * BiasStepSeconds;
+        }
+
+        /// <summary>The step of the bias in the token.</summary>
+        internal const double BiasStepSeconds = 0.1;
 
         // The cached miss of a Match token: never a RoundMissTo100m result, so a class change
         // to or from Match always differs.

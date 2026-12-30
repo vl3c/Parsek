@@ -1225,7 +1225,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     breakpanel|breakwheel (stock's breakPanels() / DamageWheel(), the physics path's break;
     #     refusals deployable-not-found / wheel-not-found)|jettison (a shroud's own "Jettison",
     #     ModuleJettison's or ModuleDecouplerShroud's)|repaint (Textures Unlimited's own
-    #     enableTextureSet / setSectionColors: magenta, then yellow)|takedata|collectall|takeall (the EVA
+    #     enableTextureSet / setSectionColors: magenta, then yellow)|deploylimit (the Deploy
+    #     Limit slider of a ModuleAnimateGeneric: 100, 20, 0, 100 percent ...)|takedata|collectall|takeall (the EVA
     #     kerbal's "Take Data" on another vessel's experiment, ModuleScienceExperiment.
     #     CollectDataExternalEvent with the kerbal active; a container's "Collect All",
     #     ModuleScienceContainer.CollectAllAction on the active vessel; takeall is the EVA
@@ -5080,6 +5081,7 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
     "collectall", "takeall", "jettison", "wildbluetransmit", "menu", "repaint",
+    "deploylimit",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")

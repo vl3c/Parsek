@@ -183,9 +183,6 @@ namespace Parsek
                     CheatTeleportTestMode.ClearPending("off-timeline-return");
                     ArmColdReturnForOffTimelineExit();
                     offTimelineReturnCheckPending = true;
-                    // Before anything of this load dates a row or reads the clock.
-                    if (scene == GameScenes.EDITOR)
-                        KrashPractice.RestoreEditorClock(scene, ReadLoadedFlightStateUTRaw());
                     // OnAwake skipped its gravity restore while the save was still off.
                     GravityHackDetector.RestoreActiveHack("ParsekScenario.OnLoad(off-timeline-return)");
                     return false;

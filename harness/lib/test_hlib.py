@@ -19516,7 +19516,8 @@ class PartActionSourceSyncTests(unittest.TestCase):
                   "RunTestToken", "TransferToken", "ServoMaxToken", "ServoMinToken",
                   "RotorOnToken", "RotorOffToken", "RotorBrakeToken", "BreakPanelToken",
                   "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken",
-                  "JettisonToken", "WildBlueTransmitToken", "MenuToken", "RepaintToken")
+                  "JettisonToken", "WildBlueTransmitToken", "MenuToken", "RepaintToken",
+                  "DeployLimitToken")
         self.assertEqual(len(consts), len(hlib.PARTACTION_BUTTON_VALUES))
         for token, const in zip(hlib.PARTACTION_BUTTON_VALUES, consts):
             self.assertIn('internal const string %s = "%s";' % (const, token), text)
@@ -24570,6 +24571,47 @@ class RepaintInFlightLaneTests(unittest.TestCase):
         self.assertEqual(presses[:3] * 2, presses)
         self.assertEqual(3, len(set(presses)))
         self.assertFalse(any(re.search(p, "\n".join(lines)) for p in contracts["forbidden"]))
+
+
+class DeployLimitInFlightLaneTests(unittest.TestCase):
+    """BAY-1 (todo DEPLOY-SLIDER-MOVED-IN-FLIGHT): the log patterns against the lines the code writes."""
+
+    def test_the_patterns_read_three_moves_recorded_and_replayed(self):
+        spec = load_spec("BAY-1-runway-cargo-bays.toml")
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        contracts = spec["expectations"]["logContracts"]
+        event = ("[Parsek][INFO][Recorder] Part event: DeployLimitSet 'mk3CargoBayM' pid=7 midx=255 ut=%s "
+                 "stop=%s percent=%s with=%s")
+        shown = ("[Parsek][VERBOSE][GhostVisual] Deploy limit moved: pid=7 midx=255 ut=%s stop=%s travel=%s "
+                 "open=%s motion=%ss")
+        lines = [event % ("90.10", "0.000", "100.0", "CargoBayOpened"),
+                 event % ("94.12", "0.800", "20.0", "none"),
+                 event % ("98.14", "1.000", "0.0", "CargoBayClosed"),
+                 "MISSIONMARK label=bay1-rewound ut=15",
+                 shown % ("90.10", "0.000", "1.000", "True", "9.30"),
+                 "[Parsek][VERBOSE][GhostPartEvents] apply family=DeployLimitSet surface=deployable rec=0 pid=7 "
+                 "applied=1 skipped=0 reason=applied",
+                 shown % ("94.12", "0.800", "0.200", "True", "1.86"),
+                 shown % ("98.14", "1.000", "0.000", "False", "1.86"),
+                 "MISSIONMARK label=bay1-dwell-done ut=110",
+                 "[Parsek][INFO][TestRunner] Deploy limit cell: parts=12 bays=7 moved=36 of 36 problems=0",
+                 "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=DeployLimitGhost scene=SPACECENTER"]
+        mine = [p for p in contracts["required"] if re.search("DeployLimit|Deploy limit", p)]
+        met = lambda text: [bool(re.search(p, text)) for p in mine]
+        self.assertEqual([True] * 5, met("\n".join(lines)))
+        # One move not recorded, one not replayed, and moves in another order.
+        for n in (0, 1, 2):
+            self.assertEqual([False, True, True, True, True], met("\n".join(lines[:n] + lines[n + 1:])))
+        for n in (4, 6, 7):
+            self.assertEqual([True, False, True, True, True], met("\n".join(lines[:n] + lines[n + 1:])))
+        self.assertFalse(met("\n".join([lines[1], lines[0]] + lines[2:]))[0])
+        self.assertFalse(any(re.search(p, "\n".join(lines)) for p in contracts["forbidden"]))
+        other = lines[0].replace("mk3CargoBayM", "mk3CargoBayL")
+        self.assertTrue(any(re.search(p, other) for p in contracts["forbidden"]))
+        presses = [s["args"]["part"] for s in spec["driver"]["steps"] if s.get("args", {}).get("button") == "deploylimit"]
+        self.assertEqual(["mk3CargoBayM"] * 3, presses)
 
 
 class PartParityNerteaLanesShapeTests(unittest.TestCase):

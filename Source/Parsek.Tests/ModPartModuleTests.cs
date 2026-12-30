@@ -379,10 +379,15 @@ namespace Parsek.Tests
             => (names.Length == 0 ? new[] { "CheckModPartModuleState" } : names)
                 .Select(n => recorder.GetMethod(n, BindingFlags.Instance | BindingFlags.NonPublic)).ToList();
 
+        private static void CollectDeployLimits(object owner, Type declaring, Vessel v)
+            => ((DeployLimitPoll)declaring.GetField("deployLimitPoll",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).GetValue(owner)).Collect(v);
+
         internal static Side ActiveSide(Vessel v, params string[] checks)
         {
             var rec = new FlightRecorder();
             SetField(rec, typeof(FlightRecorder), "cachedModPartModules", ModPartModulePoll.Cache(v, "Recorder"));
+            CollectDeployLimits(rec, typeof(FlightRecorder), v);
             List<MethodInfo> polls = Checks(typeof(FlightRecorder), checks);
             return new Side
             {
@@ -403,6 +408,7 @@ namespace Parsek.Tests
             SetField(state, stateType, "vesselPid", v.persistentId);
             SetField(state, stateType, "recordingId", "rec_bg");
             SetField(state, stateType, "cachedModPartModules", ModPartModulePoll.Cache(v, "BgRecorder"));
+            CollectDeployLimits(state, stateType, v);
             var rec = new Recording { RecordingId = "rec_bg" };
             var bg = new BackgroundRecorder(new RecordingTree { Id = "t", TreeName = "T", RootRecordingId = "r", ActiveRecordingId = "r" });
             List<MethodInfo> polls = Checks(typeof(BackgroundRecorder), checks);
