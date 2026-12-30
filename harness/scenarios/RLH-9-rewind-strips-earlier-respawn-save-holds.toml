@@ -107,7 +107,17 @@ id = "RLH-9-rewind-strips-earlier-respawn-save-holds"
 # RLH-8 measured 210 s for a comparable step list). (9) flight_efficiency.py after the first
 # green flight.
 #
-# STATUS: RE-HOSTED 2026-12-22 (above), NOT RE-FLOWN. LIVE-PROVEN on the old host 2026-12-12.
+# THE BROKEN WHEELS (todo LANDED-ROVER-HOST-BREAKS-WHEELS-AT-LOAD, 2026-12-30). On this host the
+# lane flew five times: `2026-12-23_0147`, `2026-12-26_1224` and `2026-12-29_2208` PASS,
+# `2026-12-23_0009` and `2026-12-29_2124` PARSEK-FAIL. In all but the first the warp to 300 began
+# 0.2 to 0.3 s after the unpack with the rover still settling (`stockMode=LOW`), ran as 4x
+# physics warp and broke its wheels 0.6 s later; a commit in one of its hops then ended the
+# flight in the air. In the first the rover stood 0.4 s after the unpack (`stockMode=HIGH`) and
+# the warp ran on rails at 50x. `WarpToUT` now waits for the rover to stand, and the settle step
+# before the recording makes a rover that never does an invalid run.
+#
+# STATUS: LIVE-PROVEN on the old host 2026-12-12 and on this one `2026-12-23_0147`; the re-flight
+# with the settle step is owed.
 # =====================================================================================
 tier = "nightly"
 description = "Save-stamped earlier respawn stripped on a plain rewind (todo RESPAWN-DUP-SAVE-STAMP): on miner-rover-landed the landed rover recorded where it stands as R at ~300, a Timeline warp back onto it (R end-spawns S1), a recorded Kerbal X pad launch B at ~600 whose launch save holds S1, a second warp back onto R (R end-spawns S2, memory now stamps S2), and a Timeline warp onto B's save: the rewind must strip the save's S1 by the save's own stamp, so R's end spawn leaves exactly one rover. RE-HOSTED 2026-12-22 off fresh-sandbox's Runway by the runway start spot ruling, NOT RE-FLOWN."
@@ -137,6 +147,9 @@ steps = [
 
   # ---- R: the landed rover at ~300, recorded 12 s where it stands, left there ----
   { cmd = "WarpToUT",       args = { ut = "300", maxRate = "100" },                        expect = "OK", budget = 120 },
+  # A rover that never comes to rest (a broken wheel) ends the run here as INVALID, before
+  # Parsek records anything (header, THE BROKEN WHEELS).
+  { cmd = "DriveVessel",    args = { settleBelow = "0.05", seconds = "8" },                expect = "OK" },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
   { cmd = "WarpToUT",       args = { ut = "312", maxRate = "1" },                          expect = "OK", budget = 60 },
   { cmd = "RecordingState",                                                                expect = "OK" },
