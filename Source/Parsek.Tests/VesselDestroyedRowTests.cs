@@ -63,6 +63,8 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            KerbalsModule.CrewRespawnPolicyProviderForTesting = null;
+            KerbalsModule.RosterLossProbeForTesting = null;
             GameStateRecorder.ResetForTesting();
             GameStateRecorder.SuppressCrewEvents = priorSuppressCrewEvents;
             EffectiveState.ResetRecoveredIndexForTesting();
@@ -758,7 +760,103 @@ namespace Parsek.Tests
             Assert.True(handler >= 0 && ending > handler && loss > ending);
             string scenario = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(
                 System.IO.Path.Combine(dir, "Controllers", "ParsekScenario.UnrecordedWorldVessels.cs")));
-            Assert.Contains("ParsekFlight.Instance?.policy?.ShipLosses);", scenario);
+            Assert.Contains("ParsekFlight.Instance?.policy?.ShipLosses, crewLost: crewLost);", scenario);
+            Assert.Contains("crewLost: CrewNames(v.GetVesselCrew())", scenario);
+        }
+
+        // ---------- the crew of the lost base ----------
+
+        private const string Jeb = "Jebediah Kerman", Bill = "Bill Kerman", Val = "Valentina Kerman";
+
+        private static void SetCrewRespawn(bool respawns, double seconds)
+            => KerbalsModule.CrewRespawnPolicyProviderForTesting = (out bool r, out double s) =>
+            {
+                r = respawns;
+                s = seconds;
+                return true;
+            };
+
+        /// <summary>The base with Jeb, Bill and Val in it. At the loss Jeb is still aboard, Bill died in
+        /// a module that went first and Val has left it alive.</summary>
+        private static void CrewedBaseIsDestroyed()
+        {
+            Recording rec = CommitBase(putBack: false);
+            rec.CrewEndStates = new Dictionary<string, KerbalEndState>
+            {
+                { Jeb, KerbalEndState.Aboard }, { Bill, KerbalEndState.Aboard }, { Val, KerbalEndState.Aboard },
+            };
+            int sequence = 0;
+            foreach (string name in rec.CrewEndStates.Keys)
+                Ledger.AddAction(new GameAction
+                {
+                    UT = 1000, Type = GameActionType.KerbalAssignment, RecordingId = BaseRec, KerbalName = name,
+                    KerbalRole = "Pilot", StartUT = 1000, EndUT = (float)BaseEndUT,
+                    KerbalEndStateField = KerbalEndState.Aboard, Sequence = ++sequence,
+                });
+            KerbalsModule.RosterLossProbeForTesting = name => name == Bill;
+            FlyLander();
+            ParsekScenario.NoteDepartureCore(CraftPid, LaunchGuid, BaseName, "Base",
+                UnrecordedDepartures.KindDestroyed, "test",
+                ghost: false, rewinding: false, parsekRemoving: false, ut: LossUT,
+                departingPartUIds: null, isOwnVesselInWorld: (p, g) => false, crewLost: new[] { Jeb });
+            CommitLander();
+        }
+
+        private static KerbalsModule.KerbalReservation HoldAt(double ut, string name)
+        {
+            LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineUT(ut, "test");
+            return LedgerOrchestrator.Kerbals.Reservations[name];
+        }
+
+        // Red before the fix: the three were held for good, whatever became of them.
+        [Fact]
+        public void TheCrewOfALostBase_IsHeldUntilItsRespawn_AndOneWhoLeftOnlyUntilTheLoss()
+        {
+            SetCrewRespawn(true, 7200);
+            CrewedBaseIsDestroyed();
+            SetCrewRespawn(false, 10); // changed afterwards: the setting of the loss stands
+
+            GameAction row = Assert.Single(LossRows());
+            Assert.True(row.LosesKerbal(Jeb) && row.LosesKerbal(Bill));
+            Assert.False(row.LosesKerbal(Val));
+            Assert.Equal(LossUT + 7200, HoldAt(2200, Jeb).ReservedUntilUT, 3);
+            Assert.True(LedgerOrchestrator.Kerbals.IsReservedNow(Val));
+            Assert.Equal(LossUT + 7200, HoldAt(2700, Bill).ReservedUntilUT, 3);
+            Assert.True(KerbalsModule.IsLossHold(LedgerOrchestrator.Kerbals.Reservations[Jeb]));
+            Assert.True(LedgerOrchestrator.Kerbals.IsReservedNow(Jeb));
+            Assert.False(LedgerOrchestrator.Kerbals.IsReservedNow(Val));
+            HoldAt(LossUT + 7201, Jeb);
+            Assert.False(LedgerOrchestrator.Kerbals.IsReservedNow(Jeb));
+            Assert.Contains(logLines, l => l.Contains("Recorded ship destroyed:")
+                && l.Contains("lostCrew=[" + Jeb + "|" + Bill + "]"));
+        }
+
+        [Fact]
+        public void TheCrewOfALostBase_WithRespawnOff_IsLostForGood()
+        {
+            SetCrewRespawn(false, 7200);
+            CrewedBaseIsDestroyed();
+
+            Assert.True(HoldAt(1.0e7, Jeb).IsPermanent);
+            Assert.False(HoldAt(1.0e7, Val).IsPermanent);
+            Assert.False(LedgerOrchestrator.Kerbals.IsReservedNow(Val));
+        }
+
+        // A row from before the stamp does not say who died, so nobody comes back by it.
+        [Fact]
+        public void ALossRowWithoutTheCrewStamp_EndsNoHold()
+        {
+            KerbalsModule.CrewRespawnPolicyProviderForTesting = (out bool r, out double s) =>
+            {
+                r = false;
+                s = double.NaN;
+                return false;
+            };
+            CrewedBaseIsDestroyed();
+
+            Assert.Null(Assert.Single(LossRows()).CrewRespawns);
+            Assert.True(double.IsPositiveInfinity(HoldAt(1.0e7, Jeb).ReservedUntilUT));
+            Assert.False(LedgerOrchestrator.Kerbals.Reservations[Jeb].IsPermanent);
         }
 
         // ---------- the flight that did it is not committed yet ----------

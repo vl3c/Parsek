@@ -28,6 +28,8 @@ Not released yet.
   flew it with nothing recording. (DESIGN-REVIEW-2026-12-23)
 - **A base whose last piece is destroyed in a later flight counts as lost,** and no longer comes
   back beside that piece. (DESIGN-REVIEW-2026-12-23)
+- **The crew that died with a base another ship destroyed is back after the respawn time,** instead
+  of staying reserved for good with a stand-in in their place. (DESIGN-REVIEW-2026-12-23)
 - **The Missions window and the Mission Profile name the stand-in who flew,** with how the flight
   ended for them, instead of the kerbal they replaced. (DESIGN-REVIEW-2026-12-23)
 - **Unfinished Flights lists only ships that crashed or are still falling.** A ship left safely in

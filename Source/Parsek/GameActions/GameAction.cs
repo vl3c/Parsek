@@ -1338,6 +1338,9 @@ namespace Parsek
         /// aboard. Null on a row written before the stamp, of a ship with nobody aboard and on
         /// every other type; the crew's hold then ends at the termination. Additive keys, written
         /// only when set; no schema bump.
+        /// <para>A <see cref="GameActionType.VesselDestroyed"/> row carries the same three for the crew
+        /// that died with the ship (decompiled <c>Part.Die</c>), also with nobody lost: a row without
+        /// them, from before the stamp, ends no hold.</para>
         /// </summary>
         public bool? CrewRespawns;
 
@@ -1360,6 +1363,27 @@ namespace Parsek
         {
             return !string.IsNullOrEmpty(kerbalName) && !string.IsNullOrEmpty(LostCrew)
                 && Array.IndexOf(LostCrew.Split('|'), kerbalName) >= 0;
+        }
+
+        private void SerializeLostCrew(ConfigNode node)
+        {
+            if (!CrewRespawns.HasValue)
+                return;
+            node.AddValue(CrewRespawnsKey, CrewRespawns.Value.ToString());
+            if (!double.IsNaN(CrewRespawnSeconds))
+                node.AddValue(CrewRespawnSecondsKey, CrewRespawnSeconds.ToString("R", IC));
+            if (!string.IsNullOrEmpty(LostCrew))
+                node.AddValue(LostCrewKey, LostCrew);
+        }
+
+        private static void DeserializeLostCrew(ConfigNode node, GameAction a)
+        {
+            if (!bool.TryParse(node.GetValue(CrewRespawnsKey), out bool crewRespawns))
+                return;
+            a.CrewRespawns = crewRespawns;
+            if (double.TryParse(node.GetValue(CrewRespawnSecondsKey), NumberStyles.Float, IC, out double respawnSeconds))
+                a.CrewRespawnSeconds = respawnSeconds;
+            a.LostCrew = node.GetValue(LostCrewKey);
         }
 
         // ---- Lost ship fields (VesselDestroyed) ----
@@ -1793,19 +1817,13 @@ namespace Parsek
                     break;
                 case GameActionType.VesselTerminated:
                     SerializeVesselRecovered(node);
-                    if (CrewRespawns.HasValue)
-                    {
-                        node.AddValue(CrewRespawnsKey, CrewRespawns.Value.ToString());
-                        if (!double.IsNaN(CrewRespawnSeconds))
-                            node.AddValue(CrewRespawnSecondsKey, CrewRespawnSeconds.ToString("R", IC));
-                        if (!string.IsNullOrEmpty(LostCrew))
-                            node.AddValue(LostCrewKey, LostCrew);
-                    }
+                    SerializeLostCrew(node);
                     break;
                 case GameActionType.VesselDestroyed:
                     SerializeVesselRecovered(node);
                     if (LostRecordingId != null) node.AddValue(LostRecordingIdKey, LostRecordingId);
                     if (LostVesselGuid != null) node.AddValue(LostVesselGuidKey, LostVesselGuid);
+                    SerializeLostCrew(node);
                     break;
                 case GameActionType.ResourceScanUnlocked:
                     SerializeResourceScanUnlocked(node);
@@ -2010,18 +2028,13 @@ namespace Parsek
                     break;
                 case GameActionType.VesselTerminated:
                     DeserializeVesselRecovered(node, a);
-                    if (bool.TryParse(node.GetValue(CrewRespawnsKey), out bool crewRespawns))
-                    {
-                        a.CrewRespawns = crewRespawns;
-                        if (double.TryParse(node.GetValue(CrewRespawnSecondsKey), NumberStyles.Float, IC, out double respawnSeconds))
-                            a.CrewRespawnSeconds = respawnSeconds;
-                        a.LostCrew = node.GetValue(LostCrewKey);
-                    }
+                    DeserializeLostCrew(node, a);
                     break;
                 case GameActionType.VesselDestroyed:
                     DeserializeVesselRecovered(node, a);
                     a.LostRecordingId = node.GetValue(LostRecordingIdKey);
                     a.LostVesselGuid = node.GetValue(LostVesselGuidKey);
+                    DeserializeLostCrew(node, a);
                     break;
                 case GameActionType.ResourceScanUnlocked:
                     DeserializeResourceScanUnlocked(node, a);

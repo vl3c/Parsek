@@ -103,6 +103,7 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.VesselDestroyed] = new[]
             {
                 "RecoveredVesselName", "RecoveredVesselPid", "LostRecordingId", "LostVesselGuid",
+                "CrewRespawns", "CrewRespawnSeconds", "LostCrew",
             },
             [GameActionType.MilestoneKindAchieved] = new[] { "MilestoneId", "MilestoneKind" },
             [GameActionType.MilestoneRecordReached] = new[] { "MilestoneId", "MilestoneRecordReach" },
