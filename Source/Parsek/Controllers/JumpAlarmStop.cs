@@ -5,17 +5,20 @@ using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
-    /// <summary>What a clock jump needs to know of one alarm of stock's Alarm Clock.</summary>
+    /// <summary>What a clock jump needs to know of one alarm of stock's Alarm Clock or of the mod
+    /// Kerbal Alarm Clock.</summary>
     internal struct JumpAlarm
     {
-        internal uint Id;
+        /// <summary>For the log: stock's number, or <c>kac-</c> and the mod's id.</summary>
+        internal string Id;
         internal string Title;
-        /// <summary>The time it rings; stock has already taken the player's margin off it.</summary>
+        /// <summary>The time it rings; both clocks have already taken the player's margin off it.</summary>
         internal double UT;
-        /// <summary>It has rung (or is ringing); stock does not ring it twice.</summary>
+        /// <summary>It has rung (or is ringing) and does not ring twice.</summary>
         internal bool Triggered;
         /// <summary>Set to stop warp (stock's default) or to pause the game: the two for which
-        /// <c>AlarmClockScenario.Update</c> calls <c>HandleWarpActions</c>.</summary>
+        /// <c>AlarmClockScenario.Update</c> calls <c>HandleWarpActions</c>, and the mod slows the
+        /// warp.</summary>
         internal bool StopsWarp;
     }
 
@@ -30,7 +33,7 @@ namespace Parsek
         /// <summary>The alarm on the way rings within the next moment: no jump is made.</summary>
         internal bool AlarmDueNow;
         internal double AlarmUT;
-        internal uint AlarmId;
+        internal string AlarmId;
         internal string AlarmTitle;
 
         /// <summary>The jump goes all the way, so what was to happen on arrival happens.</summary>
@@ -49,8 +52,8 @@ namespace Parsek
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         /// <summary>
-        /// How long before the alarm a stopped jump lands. Stock rings the alarm by itself on the
-        /// first Update past its time; the second lets a placement jump put the ships down first,
+        /// How long before the alarm a stopped jump lands. Its clock rings the alarm by itself on
+        /// the first update past its time; the second lets a placement jump put the ships down first,
         /// because an alarm set to pause the game stops the physics it needs.
         /// </summary>
         internal const double LeadSeconds = 1.0;
@@ -95,7 +98,7 @@ namespace Parsek
             return end;
         }
 
-        /// <summary><see cref="Resolve"/> over stock's alarm list, for a jump that is about to be
+        /// <summary><see cref="Resolve"/> over the player's alarms, for a jump that is about to be
         /// made; logs what it found. <paramref name="entry"/> names the caller.</summary>
         internal static JumpEnd ForJump(string entry, double nowUT, double targetUT)
         {
@@ -110,7 +113,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// <see cref="Resolve"/> over stock's alarm list for a question or a greyed state, silent.
+        /// <see cref="Resolve"/> over the player's alarms for a question or a greyed state, silent.
         /// An alarm due now has rung by the time the player answers, so the one after it counts.
         /// </summary>
         internal static JumpEnd Preview(double nowUT, double targetUT)
@@ -172,19 +175,40 @@ namespace Parsek
         private static List<JumpAlarm> AlarmsNow()
         {
             var alarms = new List<JumpAlarm>();
+            AddFrom(ReadStockAlarms, "Stock's", "read-failed", alarms);
+            AddFrom(ReadKerbalAlarmClock, KerbalAlarmClockAlarms.ModName + "'s", "kac-read-failed", alarms);
+            return alarms;
+        }
+
+        /// <summary>One clock's alarms. A list that cannot be read stops no jump and costs the
+        /// other clock's nothing.</summary>
+        internal static void AddFrom(
+            Action<List<JumpAlarm>> read, string whose, string warnKey, List<JumpAlarm> into)
+        {
+            int before = into.Count;
             try
             {
-                ReadStockAlarms(alarms);
+                read(into);
             }
             catch (Exception ex)
             {
-                // No list, no stop: the jump goes all the way, as before the rule.
-                ParsekLog.WarnRateLimited(Tag, "read-failed",
-                    "Stock's alarm list could not be read, alarms do not stop this jump: "
+                ParsekLog.WarnRateLimited(Tag, warnKey,
+                    whose + " alarm list could not be read, its alarms do not stop this jump: "
                     + ex.GetType().Name + ": " + ex.Message, 60.0);
-                alarms.Clear();
+                into.RemoveRange(before, into.Count - before);
             }
-            return alarms;
+        }
+
+        private static void ReadKerbalAlarmClock(List<JumpAlarm> into)
+        {
+            KerbalAlarmClockAlarms.ReadForJump((id, title, ut, triggered, stopsWarp) => into.Add(new JumpAlarm
+            {
+                Id = "kac-" + id,
+                Title = title,
+                UT = ut,
+                Triggered = triggered,
+                StopsWarp = stopsWarp,
+            }));
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -200,7 +224,7 @@ namespace Parsek
                     continue;
                 into.Add(new JumpAlarm
                 {
-                    Id = a.Id,
+                    Id = a.Id.ToString(IC),
                     Title = a.title,
                     UT = a.ut,
                     Triggered = a.Triggered,

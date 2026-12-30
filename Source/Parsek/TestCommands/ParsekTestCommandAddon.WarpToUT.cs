@@ -49,6 +49,13 @@ namespace Parsek.TestCommands
         private TimeWarp.Modes warpModeBefore;
         private int warpPhysicsModeAsserts;
 
+        // The wait for a ship on the ground to come to rest before an auto-ladder warp raises
+        // the rate (ShouldWaitForGroundRest): when this warp first waited and when the ship last
+        // touched the ground (wall seconds, negative = never), and whether it waits now.
+        private double warpGroundRestWaitStartedAt;
+        private double warpLastGroundContactAt;
+        private bool warpGroundRestWaiting;
+
         // The post-load physics-hold defer: which head first saw a physicsHold-only TIMEWARP
         // lock, and when (wall seconds), so the dispatcher's bound is measured per head.
         private string warpHoldHeadId;
@@ -204,6 +211,9 @@ namespace Parsek.TestCommands
                 ? previousModeBefore
                 : (SafeStockInPhysicsWarp() ? TimeWarp.Modes.LOW : TimeWarp.Modes.HIGH);
             warpPhysicsModeAsserts = 0;
+            warpGroundRestWaitStartedAt = -1.0;
+            warpLastGroundContactAt = -1.0;
+            warpGroundRestWaiting = false;
 
             // A far watch owns the warp: an auto ladder starts on the rails ladder, as the far
             // watch's own tick would put it (design-far-watch.md 8.4), so the start never reads
@@ -523,6 +533,12 @@ namespace Parsek.TestCommands
                 remaining, physicsRequested ? SafePhysicsWarpRates() : SafeWarpRates(), ceiling, warpMaxRateCap,
                 SafeCurrentWarpRateIndex());
 
+            if (WaitsForGroundRest(desired, currentUt))
+            {
+                warpLastRequestedIndex = -1;
+                return;
+            }
+
             bool assertMode = TestCommandWarpToUT.ShouldAssertPhysicsMode(
                 warpRequestedMode, SafeStockInPhysicsWarp(), desired);
             if (assertMode)
@@ -571,6 +587,41 @@ namespace Parsek.TestCommands
                 + $"clamped={(applied < desired ? "true" : "false")} "
                 + $"remaining={Inv(remaining)}s ut={Inv(warpTargetUt)} "
                 + $"instant={(instant ? "true" : "false")}");
+        }
+
+        /// <summary>
+        /// Samples the active ship for <see cref="TestCommandWarpToUT.ShouldWaitForGroundRest"/>
+        /// and logs the first wait's start and each end (at rest, off the ground, or given up).
+        /// The bound is one budget for the whole warp, so a ship that stops and
+        /// starts cannot wait again and again.
+        /// </summary>
+        private bool WaitsForGroundRest(int desired, double currentUt)
+        {
+            double now = WallClockSeconds();
+            bool landed = SafeActiveShipOnGround(out bool isEva, out double speed);
+            if (landed) warpLastGroundContactAt = now;
+            double sinceContact = warpLastGroundContactAt < 0.0
+                ? double.PositiveInfinity : now - warpLastGroundContactAt;
+            double waited = warpGroundRestWaitStartedAt < 0.0 ? 0.0 : now - warpGroundRestWaitStartedAt;
+            bool wait = TestCommandWarpToUT.ShouldWaitForGroundRest(
+                warpRequestedMode, SafeStockInPhysicsWarp(), SafeCurrentWarpRateIndex(), desired,
+                isEva, sinceContact, waited);
+            if (wait == warpGroundRestWaiting) return wait;
+
+            warpGroundRestWaiting = wait;
+            bool firstWait = wait && warpGroundRestWaitStartedAt < 0.0;
+            if (firstWait) warpGroundRestWaitStartedAt = now;
+            string detail = $"mode={SafeWarpModeName()} landed={(landed ? "true" : "false")} "
+                + $"srfSpeed={Inv(speed)} reachedUT={Inv(currentUt)} ut={Inv(warpTargetUt)}";
+            if (firstWait)
+                ParsekLog.Info(Tag,
+                    $"warptout waits at 1x for the ship to come to rest on the ground {detail} "
+                    + $"maxWait={Inv(TestCommandWarpToUT.GroundRestMaxWaitSeconds)}s");
+            else if (!wait)
+                ParsekLog.InfoRateLimited(Tag, "warptout-ground-rest-end",
+                    $"warptout ground wait over waited={waited.ToString("F2", CultureInfo.InvariantCulture)}s "
+                    + $"gaveUp={(waited >= TestCommandWarpToUT.GroundRestMaxWaitSeconds ? "true" : "false")} {detail}");
+            return wait;
         }
 
         /// <summary>Force rate index 0 instantly and log the reason. Idempotent.</summary>
@@ -673,6 +724,25 @@ namespace Parsek.TestCommands
                 return tw.physicsWarpRates.Length - 1;
             }
             catch (Exception) { return 0; }
+        }
+
+        /// <summary>Whether FLIGHT's active vessel touches the ground (not water), with its
+        /// surface speed. False when there is none or it cannot be read, and while a far watch
+        /// owns the warp: the active vessel is then its drone.</summary>
+        private static bool SafeActiveShipOnGround(out bool isEva, out double speed)
+        {
+            isEva = false;
+            speed = 0.0;
+            try
+            {
+                if (!HighLogic.LoadedSceneIsFlight || FarWatchOwnsWarp()) return false;
+                Vessel v = FlightGlobals.ActiveVessel;
+                if (v == null) return false;
+                isEva = v.isEVA;
+                speed = v.srfSpeed;
+                return v.Landed;
+            }
+            catch (Exception) { return false; }
         }
 
         private static bool FarWatchOwnsWarp()
