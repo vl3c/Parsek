@@ -113,7 +113,7 @@ id = "RLH-9-rewind-strips-earlier-respawn-save-holds"
 # 0.2 to 0.3 s after the unpack with the rover still settling (`stockMode=LOW`), ran as 4x
 # physics warp and broke its wheels 0.6 s later; a commit in one of its hops then ended the
 # flight in the air. In the first the rover stood 0.4 s after the unpack (`stockMode=HIGH`) and
-# the warp ran on rails at 50x. `WarpToUT` now waits for the rover to stand, and the settle step
+# the warp ran on rails at 100x. `WarpToUT` now waits for the rover to stand, and the settle step
 # before the recording makes a rover that never does an invalid run.
 #
 # STATUS: LIVE-PROVEN on the old host 2026-12-12 and on this one `2026-12-23_0147`; the re-flight
