@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**
+  dock with both real stations before every window. (LOOP-TILTED-MOON-AND-PLANET-STATIONS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   dock it stays with the station for 3 seconds. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**
