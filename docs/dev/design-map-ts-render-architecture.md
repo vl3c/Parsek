@@ -1087,14 +1087,18 @@ or `TracedPathTreatment`.
 - Stock draws the map node (`DrawNodes`) before the Postfix in the same `LateUpdate`, so `drawIcons`
   set on frame N shows from N + 1.
 
-### What the player sees: map icons and list rows (owner rulings 2026-11-29)
+### What the player sees: map icons and list rows (owner rulings 2026-11-29, row click 2026-12-30)
 
-The rules the map icon steps (2 to 12) build, as the owner ruled them on the 2026-11-29 cards:
+The rules the map icon steps (2 to 12) build, as the owner ruled them on the 2026-11-29 cards, with
+the row click as he ruled it on 2026-12-30:
 
 - Every visible ghost keeps one Tracking Station list row, `Ghost: <name>`
-  (`GhostMapPresence.GhostVesselNamePrefix`), for its whole life (step 8). A click on the row opens
-  the ghost popup, as an icon click does, and a second click on the same row opens it again (step 4,
-  `GhostTrackingRequestVesselPatch`, `GhostTrackingRowReclickPatch`); Fly, Recover and Delete
+  (`GhostMapPresence.GhostVesselNamePrefix`), for its whole life (step 8). A click on the row
+  selects and focuses the ghost, each time it is clicked, and opens no popup (owner, 2026-12-30: "when
+  i click a ghost entry in the TS list, it should not show the Ghost Warp to Spawn status
+  mini-window"; it replaces the 2026-11-29 ruling that the row opens it). A left click on the ghost's
+  map icon or Parsek marker opens the popup (`GhostTrackingRequestVesselPatch`,
+  `GhostTrackingVesselIconClickPatch`, `GhostTrackingRowReclickPatch`); Fly, Recover and Delete
   stay blocked for a ghost. The far-watch camera drone is never listed (it carries
   `DiscoveryLevels.None`, `design-far-watch.md` 6.2). A loop copy outside its window and a group
   member that is not the icon carrier leave the list and the filter counts (step 10).
@@ -1110,6 +1114,9 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   a drawn conic (`GhostTargetApproachMarksPatch`).
 - A ghost's orbit shows its icon and its line, and no Ap, Pe, AN or DN markers (owner ruling
   2026-12-17, todo GHOST-ORBIT-NODE-MARKERS).
+- While another mod flies the map camera with the game's orbit lines off (Seamless), every line and
+  icon of a replay is off too, and comes back when the game's own do (`MapPictureHold`, todo
+  SEAMLESS-REPLAY-LINES-STAY-ON; phases in `mod-compatibility-notes.md`, "Seamless").
 
 ### One placement record per ghost per frame (map icons step 6, 2026-12-07)
 

@@ -229,7 +229,7 @@ namespace Parsek.InGameTests
             }
         }
 
-        private static IEnumerator Until(Func<bool> done, string what)
+        internal static IEnumerator Until(Func<bool> done, string what)
         {
             for (float end = Time.realtimeSinceStartup + WaitSeconds; Time.realtimeSinceStartup < end;)
             {
@@ -240,7 +240,7 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>Drops the running flight unsaved, as the batch restore after the cell expects.</summary>
-        private static void DropRecording()
+        internal static void DropRecording()
         {
             ParsekFlight flight = ParsekFlight.Instance;
             if (flight == null) return;

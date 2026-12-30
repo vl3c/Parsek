@@ -4372,6 +4372,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H82-jump-alarm-landed":     ("JumpAlarmLanded", 1, "FLIGHT"),
         "H83-jump-alarm-tracking-station": ("JumpAlarmTrackingStation", 1, "TRACKSTATION"),
         "H84-jump-alarm-space-center": ("JumpAlarmSpaceCenter", 1, "SPACECENTER"),
+        # The ships a jump without a question will lose (design 14.6). Authored 2026-12-30, never
+        # flown; the only Skip is for a host without its recording, so pinned whole.
+        "H89-jump-loss-spawn-control": ("JumpLossSpawnControl", 1, "FLIGHT"),
+        "H90-jump-loss-tracking-station": ("JumpLossTrackingStation", 1, "TRACKSTATION"),
         # H34's driver over `gloops-airshow-career` (H34's host converted to CAREER by
         # harness/tools/build_route_career.py). Same (category, scene), so the same
         # attribute derivation; the split is MEASURED at 2/0/45, H34's, off
@@ -5366,8 +5370,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # cell below cannot catch either, because it compares two sets that shrink
         # together. Same shape as CommittedBatchTallySourceSyncTests's
         # test_the_source_tree_is_actually_readable.
-        self.assertEqual(55, len(self.GROUP),
-                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H88 group is 55 "
+        self.assertEqual(57, len(self.GROUP),
+                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H90 group is 57 "
                          "specs; if it genuinely changed size, update this floor AND the "
                          "counts in docs/dev/autotest-ingame-category-inventory.md and "
                          "docs/dev/autotest-status.md in the same commit")
@@ -5615,6 +5619,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
                          "H82-jump-alarm-landed": ("spawn-control-target", 1),
                          "H83-jump-alarm-tracking-station": ("leaves-departure", 1),
                          "H84-jump-alarm-space-center": ("leaves-departure", 1),
+                         "H89-jump-loss-spawn-control": ("spawn-control-target", 1),
+                         "H90-jump-loss-tracking-station": ("leaves-departure", 1),
                          "H86-base-modules-back-while-away": ("base-modules", 2)}
         self.assertEqual(set(), corpus_backed & recorded_fixture,
                          "a member cannot be both corpus-backed and "
@@ -7315,6 +7321,7 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # reads where the flown ship stands.
         "JumpAlarmOrbit": "orbiting",
         "JumpAlarmLanded": "loaded-vessel",
+        "JumpLossSpawnControl": "loaded-vessel",
     }
 
     # spec id -> the requirement THAT LANE's host is held to, consulted BEFORE
@@ -11699,6 +11706,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
         "IVA-1-cabin-view-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the cabin view of a watched ship on stock-minimal (todo IVA-VIEW-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1345); owed: the ordinary promotion call",
         "KAC-1-kerbal-alarm-clock-jump-to-ship.toml": "tier=operator by the calibration discipline, NOT debt: Kerbal Alarm Clock's Jump to Ship button on modded-parts takes the switch rules in flight and from the Tracking Station (todo KAC-JUMP-TO-SHIP-SKIPS-GATES). LIVE-PROVEN 2026-12-28 (run 2026-12-28_1518)",
+        "KAC-2-kerbal-alarm-clock-alarms.toml": "tier=operator by the calibration discipline, NOT debt: a rewind keeps the alarms of Kerbal Alarm Clock and a time jump stops at one, on modded-parts (todo DESIGN-REVIEW-2026-12-23, X1-G3 and X1-G4). LIVE-PROVEN 2026-12-30 (run 2026-12-30_2151)",
         "KER-1-kerbal-engineer-switch-to-target.toml": "tier=operator by the calibration discipline, NOT debt: Kerbal Engineer's Switch to Target button on modded-parts takes the switch rules (todo KER-SWITCH-TO-TARGET-SKIPS-GATES). LIVE-PROVEN 2026-12-25 (run 2026-12-25_1452)",
         "CRM-1-crew-manifest-kerbal-holds.toml": "tier=operator by the calibration discipline, NOT debt: the mods Crew Manifest and FreeIva on modded-parts follow the kerbal holds (todos CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, FREEIVA-SEAT-MOVES-A-HELD-KERBAL, owner request 2026-12-28). LIVE-PROVEN 2026-12-29 (run 2026-12-29_0858); owed: the ordinary promotion call",
         "CRM-2-ship-manifest-kerbal-holds.toml": "tier=operator by the calibration discipline, NOT debt: the mod Ship Manifest on modded-parts follows the kerbal holds (todo CREW-MODS-SKIP-THE-KERBAL-RULES, owner request 2026-12-28). LIVE-PROVEN 2026-12-29 (run 2026-12-29_1242); owed: the ordinary promotion call",
@@ -20778,6 +20786,8 @@ class AlarmsSourceSyncTests(unittest.TestCase):
                          re.findall(r'const string Type(?:Raw|Maneuver) = "([a-z]+)";', text))
         self.assertEqual(list(hlib.ALARMS_SHIPS),
                          re.findall(r'const string Ship(?:Active|None) = "([a-z]+)";', text))
+        self.assertEqual(list(hlib.ALARMS_CLOCKS),
+                         re.findall(r'const string Clock(?:Stock|Kac) = "([a-z]+)";', text))
         self.assertEqual(list(hlib.ALARMS_REASONS),
                          StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
         self.assertEqual(list(hlib.ALARMS_ERROR_REASONS),
@@ -20807,7 +20817,9 @@ class AlarmsSourceSyncTests(unittest.TestCase):
         for good in ({"op": "list"}, {"op": "list", "title": "a"}, {"op": "delete", "title": "a"},
                      {"op": "add", "title": "a", "dt": "30"},
                      {"op": "add", "title": "a", "dt": "30", "ship": "active"},
-                     {"op": "add", "title": "a", "dt": "30", "type": "maneuver"}):
+                     {"op": "add", "title": "a", "dt": "30", "type": "maneuver"},
+                     {"op": "add", "title": "a", "dt": "30", "ship": "active", "clock": "kac"},
+                     {"op": "list", "clock": "stock"}):
             self.assertEqual([], v(0, good), good)
         for reason, bad in (
                 ("alarms-op-arg-missing", {}), ("alarms-op-arg-invalid", {"op": "drop"}),
@@ -20818,6 +20830,9 @@ class AlarmsSourceSyncTests(unittest.TestCase):
                 ("alarms-ship-arg-invalid", {"op": "add", "title": "a", "dt": "1", "ship": "all"}),
                 ("alarms-ship-arg-invalid", {"op": "add", "title": "a", "dt": "1",
                                              "type": "maneuver", "ship": "none"}),
+                ("alarms-clock-arg-invalid", {"op": "list", "clock": "KAC"}),
+                ("alarms-type-arg-invalid", {"op": "add", "title": "a", "dt": "1",
+                                             "type": "maneuver", "clock": "kac"}),
                 ("silently ignored", {"op": "list", "dt": "1"})):
             self.assertEqual(1, len(v(0, bad)), bad)
             self.assertIn(reason, v(0, bad)[0])
@@ -25243,6 +25258,11 @@ class LaunchSiteProbeSourceSyncTests(unittest.TestCase):
                       text)
         self.assertEqual(list(hlib.LAUNCHSITEPROBE_ANSWER_VALUES),
                          StockScreenSourceSyncTests._cs_string_array(text, "AnswerTokens"))
+        self.assertIn('internal const string ProbeArg = "%s";' % hlib.LAUNCHSITEPROBE_PROBE_KEY,
+                      text)
+        self.assertIn('internal const string ShotArg = "%s";' % hlib.LAUNCHSITEPROBE_SHOT_KEY, text)
+        self.assertEqual(list(hlib.LAUNCHSITEPROBE_PROBE_VALUES),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ProbeTokens"))
         route = self._source("TestCommands", "TestCommandEditorRoute.cs")
         self.assertEqual(list(hlib.LAUNCHSITEPROBE_FACILITY_VALUES),
                          StockScreenSourceSyncTests._cs_string_array(route, "FacilityTokens"))
@@ -25251,6 +25271,7 @@ class LaunchSiteProbeSourceSyncTests(unittest.TestCase):
         self.assertEqual(list(hlib.LAUNCHSITEPROBE_ERROR_REASONS),
                          StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
         arg_reasons = {"launchsiteprobe-answer-arg-invalid", "launchsiteprobe-facility-arg-invalid",
+                       "launchsiteprobe-probe-arg-invalid", "launchsiteprobe-shot-arg-invalid",
                        "launchsiteprobe-craft-arg-invalid", "launchsiteprobe-arg-not-for-scene",
                        "launchsiteprobe-craft-arg-missing"}
         for reason in hlib.LAUNCHSITEPROBE_REASONS:
@@ -25287,8 +25308,9 @@ class LaunchSiteProbeSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {}))
         self.assertEqual([], v(0, {"answer": "abort"}))
         self.assertEqual([], v(0, {"facility": "SPH", "craft": "Kerbal X", "answer": "proceed"}))
+        self.assertEqual([], v(0, {"probe": "parts", "shot": "mp1-window", "answer": "proceed"}))
         for bad in ({"answer": "Proceed"}, {"answer": "recover"}, {"press": "OK"}, {"facility": "vab"},
-                    {"craft": "  "}, {"site": "LaunchPad"}):
+                    {"craft": "  "}, {"site": "LaunchPad"}, {"probe": "Parts"}, {"shot": "a b"}):
             with self.subTest(args=bad):
                 errs = v(4, bad)
                 self.assertEqual(1, len(errs), errs)
