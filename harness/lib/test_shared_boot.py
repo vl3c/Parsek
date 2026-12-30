@@ -356,6 +356,10 @@ class SharedSelectionSmokeTests(unittest.TestCase):
         self.assertEqual("PASS", self.counted("B")["verdict"])
         self.assertIn("LEAK SUSPECT", self.log)
         self.assertEqual("PASS", self.counted("C")["verdict"])
+        with open(os.path.join(run.RESULTS_DIR, "summary.txt"), encoding="utf-8") as fh:
+            marked = [ln.split()[1:3] for ln in fh
+                      if ln.rstrip("\n").endswith(sharedboot.SUMMARY_REFLY_MARK)]
+        self.assertEqual([["INVALID", "B"]], marked)
 
     def test_a_real_red_stays_red_alone(self):
         self.fly([self.lane("A"), self.lane("B", required=["never printed"]), self.lane("C")],

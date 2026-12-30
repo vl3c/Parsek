@@ -33,6 +33,8 @@ BOUNDARY_STEP_ID = "shared-boot-menu"
 BOUNDARY_WAIT_SECONDS = 150.0
 
 PROVISIONAL_SUBKIND = "shared-boot-refly"
+# Ends the summary.txt line of a provisional flight, so a tally can leave it out.
+SUMMARY_REFLY_MARK = " mode=%s" % hlib.RESULT_MODE_SHARED_PROVISIONAL
 
 # Verbs that change process state no save load resets, end or restart the process, or
 # answer for the whole process. A lane driving one flies alone.
