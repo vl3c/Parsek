@@ -475,6 +475,40 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The launch window's note over the committed purchases its one button would come
+        /// before (<paramref name="partCount"/> parts bought at once). One part reads as
+        /// <see cref="PurchaseEarlierNote"/>; several give the number: <c>2 of the 3 unlocked
+        /// parts are purchased later on timeline. You can purchase earlier: the later purchases
+        /// are then not charged.</c> Null when no part has such a row.
+        /// </summary>
+        internal static string PurchasesEarlierNote(
+            IReadOnlyList<CommittedFutureEntry> rows, int partCount, Func<double, string> formatDate)
+        {
+            if (rows == null || rows.Count == 0) return null;
+            if (partCount <= 1) return PurchaseEarlierNote(rows[0], formatDate);
+            int free = 0;
+            for (int i = 0; i < rows.Count; i++)
+                if (IsFree(rows[i])) free++;
+            string all = partCount.ToString(CultureInfo.InvariantCulture) + " unlocked parts ";
+            string fact = rows.Count >= partCount
+                ? "The " + all + "are purchased later"
+                : rows.Count.ToString(CultureInfo.InvariantCulture) + " of the " + all
+                    + (rows.Count == 1 ? "is" : "are") + " purchased later";
+            if (free == rows.Count) return EarlierNoteFree(fact, "purchase");
+            string later = free > 0 ? "you pay for it now, and no later purchase is charged."
+                : rows.Count == 1 ? "the later purchase is then not charged."
+                : "the later purchases are then not charged.";
+            return fact + OnTimeline + " " + EarlierNoteMarker + "purchase earlier: " + later;
+        }
+
+        /// <summary>A live button is greyed because the player's own funds do not cover it.</summary>
+        internal const string NotEnoughFunds = "Not enough funds.";
+
+        /// <summary>The launch window's button is greyed while stock refuses every part
+        /// purchase (the R&amp;D building is destroyed).</summary>
+        internal const string PartPurchaseRnDClosed = "Repair Research and Development to buy parts.";
+
+        /// <summary>
         /// The Upgrade button's note over the counted upgrade rows an upgrade now is left to
         /// the purchase state rule for (walk order), or null for none: one row reads
         /// <c>Upgraded to level 2 on D on timeline. You can upgrade earlier: the later upgrade

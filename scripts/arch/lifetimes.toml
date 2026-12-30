@@ -1194,6 +1194,12 @@ default = "process"
 reason = "the Alarm Clock app's Switch To mark: a decision cache keyed on the selected alarm's vessel pid and RecordingStore.StateVersion, re-decided at least once a second (AlarmAppSwitchTo.NeedsReevaluation), so a load or a commit never reads a stale entry for longer than that second"
 
 [[type]]
+name = "Parsek.Patches.MissingPartsPurchase"
+reason = "the purchase button on stock's missing-parts launch window"
+[type.fields]
+memos = "scene: what the standing window offers, weakly keyed on stock's own check object; every launch click makes a new one and the entry goes with it"
+
+[[type]]
 name = "Parsek.Patches.VesselRenameDialogGhostSeedPatch"
 reason = "the ghost rename dialog seed (design-vessel-and-mission-names.md 7.12)"
 [type.fields]
