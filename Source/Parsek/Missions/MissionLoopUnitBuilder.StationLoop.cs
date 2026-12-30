@@ -86,9 +86,45 @@ namespace Parsek
             if (startsAtStation)
                 read.OriginLock = StationOriginLock.Read(read.Trip, read.Tree, timingWindows, read.Bodies as IStationGeometrySource);
             read.OriginRead = startsAtStation;
-            return (read.Extraction.RendezvousFocusApplied && ReadMoonMeeting(read, out _, out _, out _, out _, out _, out _) != null)
+            return LandsFromItsStations(read)
+                || (read.Extraction.RendezvousFocusApplied && ReadMoonMeeting(read, out _, out _, out _, out _, out _, out _) != null)
                 || (startsAtStation && (read.Settings.CountsFromItsAnchor || ComesBackFromTheGround(read.Trip))
                     && ReadGroundBetweenStations(read, out _, out _) != null);
+        }
+
+        // A loop from one orbiting station to another that comes down after the last one: a landing that waits for its place
+        // leaves the stations alone to be timed.
+        private static bool LandsFromItsStations(in LaunchPlanRequest read)
+        {
+            if (!read.OriginRead || !read.Settings.CountsFromItsAnchor || !read.OriginLock.HaveMeeting || !read.StationLock.HaveMeeting
+                || !read.HasDestinationStation || read.OriginLock.Meeting.BodyName != read.StationLock.Meeting.BodyName)
+                return false;
+            string body = read.Extraction.LaunchBodyName;
+            return TimesByDestination(WithoutTheGround(read.Extraction, body), read.StationLock, read.Trip) && ReadLandingFromAStation(read) != null;
+        }
+
+        private static bool IsTheGroundOf(in PhaseConstraint c, string body)
+            => c.Kind == ConstraintKind.Rotation && string.Equals(c.BodyName, body, StringComparison.Ordinal);
+
+        private static ConstraintExtraction WithoutTheGround(ConstraintExtraction extraction, string body)
+        {
+            extraction.Constraints = extraction.Constraints?.FindAll(c => !IsTheGroundOf(c, body));
+            return extraction;
+        }
+
+        // The landing of such a flight; null for one that calls at the ground before its last station too.
+        private static LandingAfterLaps ReadLandingFromAStation(in LaunchPlanRequest request)
+        {
+            string body = request.Extraction.LaunchBodyName;
+            if (!request.OriginRead || !request.StationLock.HaveMeeting || request.StationLock.Meeting.BodyName != body)
+                return null;
+            LaunchPlanRequest inSpace = request;
+            inSpace.Extraction = WithoutTheGround(request.Extraction, body);
+            LandingAfterLaps landing = ReadLandingAfterTheStations(inSpace);
+            double startUT = request.Extraction.UT0;
+            return landing == null || request.Extraction.Constraints.Exists(
+                    c => IsTheGroundOf(c, body) && startUT + c.PhaseOffsetSeconds <= landing.Wait.HoldUT)
+                || !TryReadShipsAwayFromTheGround(request, body, landing, out _, out _) ? null : landing;
         }
 
         /// <summary>
@@ -107,9 +143,13 @@ namespace Parsek
             string refusal = LaunchRefusals.StationsNotTimed;
             ConstraintExtraction stations = request.Extraction;
             stations.Constraints = stations.Constraints != null ? new List<PhaseConstraint>(stations.Constraints) : null;
+            // Its landing place is brought back by a wait of its own.
+            LandingAfterLaps landing = ReadLandingFromAStation(request);
+            if (landing != null)
+                stations = WithoutTheGround(stations, request.Extraction.LaunchBodyName);
             if (StationLadder.TryApplyLadderRoles(ref stations, request.OriginLock, out string reason))
             {
-                if (TimeByTurnedStations(request, launch, stations.Constraints.Find(c => c.Role == StationRole.Destination)))
+                if (TimeByTurnedStations(request, launch, stations.Constraints.Find(c => c.Role == StationRole.Destination), landing))
                     return null;
                 double cadence = request.CadenceSeconds, buildUT = BuildClockUT(request);
                 string wayOn = ReadWayOn(
@@ -118,7 +158,7 @@ namespace Parsek
                 MissionRelaunchSchedule sched = StationLadder.TryBuildLoopSchedule(
                     stations.Constraints, stations.UT0, request.ReferenceUT, cadence, mission.Id, out reason,
                     stay, coastOn, committedLaunches: StationLaunchCommitment.For(mission.Id, cadence, stations.UT0, ChainOf(request.Settings)), buildUT: buildUT,
-                    further: further.Legs, undocks: ReadUndocks(request));
+                    further: further.Legs, undocks: ReadUndocks(request, landingWaits: landing != null), landing: landing);
                 if (sched != null)
                 {
                     launch.PhaseLocked = true;

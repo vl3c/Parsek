@@ -123,11 +123,13 @@ namespace Parsek
             bool sendingOnce = IsSendingOnce(route);
             bool pausingAfterRun = IsPausingAfterRun(route);
 
+            rowClicks.Begin(rowKey);
             GUILayout.BeginHorizontal();
 
             GUILayout.Label(rowNum.ToString(CultureInfo.InvariantCulture), GUILayout.Width(ColW_Num));
 
-            // Route: line 1 the caret + name (click to expand), line 2 the grey
+            // Route: line 1 the caret + name (a click anywhere on the row outside its buttons
+            // expands it, rowClicks), line 2 the grey
             // "KSC [U+2192] Depot Station Duna I" at the same font size; the hover carries the
             // full origin and destination including coordinates.
             GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
@@ -146,7 +148,10 @@ namespace Parsek
             // armed by Send shows the read-only form in both modes: its one run ignores the
             // schedule, and an edit in progress on it is dropped (its field is gone).
             if (drawTuning && !sendingOnce)
+            {
                 DrawIntervalCell(route, leg);
+                rowClicks.Exclude();
+            }
             else
             {
                 if (sendingOnce && string.Equals(intervalEditRouteId, route.Id, System.StringComparison.Ordinal))
@@ -175,9 +180,12 @@ namespace Parsek
             DrawRouteInteractCell(route, section, sendingOnce, pausingAfterRun,
                 RouteStatusPolicy.Broken(route.Status)
                     ? LogisticsRoutePresentation.BrokenShortReason(leg.Status) : null, leg);
+            rowClicks.Exclude();
 
             GUILayout.EndHorizontal();
             CaptureRevealRow(route);
+            if (rowClicks.End(rowKey))
+                ToggleExpanded(rowKey, route.Name);
 
             if (expanded)
                 DrawRouteDetail(route, currentUT);
@@ -649,6 +657,7 @@ namespace Parsek
             string name = display?.Name
                 ?? RouteCreationFormatters.GenerateDefaultRouteName(candidate.Analysis, candidate.Tree);
 
+            rowClicks.Begin(rowKey);
             GUILayout.BeginHorizontal();
 
             GUILayout.Label(rowNum.ToString(CultureInfo.InvariantCulture), GUILayout.Width(ColW_Num));
@@ -683,8 +692,11 @@ namespace Parsek
                 GUILayout.Width(ColW_Interval));
 
             DrawCandidateInteractCell(candidate, name);
+            rowClicks.Exclude();
 
             GUILayout.EndHorizontal();
+            if (rowClicks.End(rowKey))
+                ToggleExpanded(rowKey, name);
 
             if (expanded)
                 DrawCandidateDetail(candidate);

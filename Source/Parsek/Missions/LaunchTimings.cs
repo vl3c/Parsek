@@ -444,8 +444,8 @@ namespace Parsek
             long launch, out double offsetSeconds, out double turnedSeconds, out double leftoverSeconds)
         {
             offsetSeconds = LaunchUT(launch) - spanStartUT;
-            // A path that turns after its first dock comes to that one as recorded.
-            bool asRecorded = schedule.PathTurn == null || schedule.LadderAfterDock != null;
+            // A path that turns after its first dock, or for its landing, comes to that one as recorded.
+            bool asRecorded = schedule.PathTurn == null || schedule.LadderAfterDock != null || schedule.LandsFromSpace;
             turnedSeconds = asRecorded ? 0.0 : offsetSeconds;
             leftoverSeconds = double.NaN;
             return (schedule.TryGetTurnAtMeeting(launch, ref turnedSeconds)

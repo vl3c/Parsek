@@ -298,6 +298,8 @@ decisions behind it.
   16:28 route stops 10 s. 16:29 every trip goes forward.
 - 12-23 13:50 one ship at a time per route, except a trip longer than its window (12-20). 12-24 11:03 one at a time for the
   Mun too, "it looks better on the map", so only trips from one planet to another overlap; "having one rule for everything is not good" (11:02).
+- 2026-12-30 19:36 his time: "for short routes definitely make sure we finish the current one before we send another - i prefer it to be more rare but
+  not crowded". Confirms one ship at a time near one planet; planet to planet stays one for each window.
 - 12-24 10:57 (card) a round, level low orbit is left at any point of a lap. 10:58 (card) a pass that turned the path by less than 5
   degrees is left out, the one exception to the design rule. 11:04 (card) the flight time stays within 20% of the flown one, for at most 10% more (built the same day, `parsek-missions-design.md` 7.5).
 - 12-23 12:07 nothing flies until the next launch after switching on. 12:09 loops keep to the best
@@ -326,6 +328,11 @@ Looped missions:
 
 ### 5.4 Supply routes
 
+- 2026-12-30 18:22 his time, on a picture of the Create Route window: "we already enumerate what cargo we deliver in the list Cargo column entry -
+  no need to repeat it at the bottom text". Built for the create and the trim form (design 6.8, "The UI").
+- 2026-12-30 18:25 his time, on a picture of a route's row without its buttons: "i want to be able to clock anywhere in this area (excluding buttons from
+  Advanced UI mode) to expand the route", "expand and contract, toggle". Built for candidate rows too. 18:26, on the "Next launch window on ..." line
+  under the cargo rows: "move that line closer to the top". Built: right under "Delivers each run".
 - 2026-12-29, the design review (`plans/plan-design-review-2026-12-23.md`, his marks and comments, 17:23 to 17:45 his time):
   - What a route brought to a ship is taken out again when a rewind goes back to before it: "when we rewind, we restore the state of the ship at that
     particular moment - so if it was half empty, it goes back to being half empty, and requires the routes to play out to fill it back up". Built since

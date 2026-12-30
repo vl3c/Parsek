@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-171-two-stations-then-landing-loop"
 # =====================================================================================
 # A LOOPED FLIGHT TO TWO STATIONS ROUND KERBIN AND DOWN AGAIN COMES DOWN ON ITS RECORDED PLACE.
-# AUTHORED 2026-12-30, not flown yet. Flown dry by `ReplayLaneSpecTests` (todo LOOP-HOME-TO-A-DEPOT-NOT-AIMED).
+# FLOWN GREEN 2026-12-30. Flown dry by `ReplayLaneSpecTests` (todo LOOP-HOME-TO-A-DEPOT-NOT-AIMED).
 #
 # In gameplay terms: lift off, dock with one station, then with a second one, and land. Looped, the ship waits docked at the
 # first station until the second one is in place. Kerbin turns on meanwhile, and until 1.0.7 the ship then went down at once and

@@ -11,16 +11,16 @@ namespace Parsek
         /// <summary>
         /// Times such a loop, whose stations and docks <see cref="TimeLoopByBothStations"/> read:
         /// <paramref name="destination"/> is the first one it docks with. False, with the reason on one rate-limited
-        /// line, for a flight that no turn fits: one that also comes down or stops on the ground, orbits so tilted or
-        /// stretched that the turned path fits them more rarely than the recorded one, a station that cannot be read, a ship
+        /// line, for a flight that no turn fits: one that stops on the ground, or comes down there with no wait
+        /// (<paramref name="landing"/>) to bring its place back, orbits so tilted or stretched that the turned path fits them more rarely than the recorded one, a station that cannot be read, a ship
         /// beside it that has to be somewhere while this one waits docked. It then waits for its stations to be back at their
         /// recorded places.
         /// </summary>
         private static bool TimeByTurnedStations(
-            in LaunchPlanRequest request, LaunchPlan launch, in PhaseConstraint destination)
+            in LaunchPlanRequest request, LaunchPlan launch, in PhaseConstraint destination, LandingAfterLaps landing)
         {
             TurnedStationsLaunch grid = ReadTurnedStations(
-                request, destination, out List<StationLockResult> later, out string reason);
+                request, destination, landing, out List<StationLockResult> later, out string reason);
             if (grid != null && TimeByTurnedGrid(
                     request, launch, destination, grid, null, default, FurtherStations.None, " turned with the stations it leaves", true))
             {
@@ -42,7 +42,8 @@ namespace Parsek
         internal static bool KeepsRecordedPlacesForTesting;
 
         private static TurnedStationsLaunch ReadTurnedStations(
-            in LaunchPlanRequest request, in PhaseConstraint destination, out List<StationLockResult> later, out string reason)
+            in LaunchPlanRequest request, in PhaseConstraint destination, LandingAfterLaps landing,
+            out List<StationLockResult> later, out string reason)
         {
             later = new List<StationLockResult>();
             reason = "it finishes a run it began on its earlier launches";
@@ -55,7 +56,7 @@ namespace Parsek
             if (source == null || !start.HaveMeeting || !met.HaveMeeting || start.Meeting.BodyName != met.Meeting.BodyName)
                 return null;
             var round = new StationsRoundOneBody { Source = source, Body = met.Meeting.BodyName };
-            if (!TryReadTheirBody(request, ref round, out LowOrbitCompanions companions, out reason))
+            if (!TryReadTheirBody(request, ref round, out LowOrbitCompanions companions, out reason, landing))
                 return null;
 
             StationTurn from = StationTurn.TryBuild(
@@ -65,7 +66,10 @@ namespace Parsek
                 return null;
             var legs = new List<TurnedStationsLaunch.Leg>();
             if (!TryAddLeg(request, round, from, met, destination, legs, out reason)
-                || !TryReadLegsOn(request, round, met, companions, legs, later, out reason))
+                || !TryReadLegsOn(request, round, met, companions, legs, later, out reason, landing))
+                return null;
+            reason = "a ship of the flight flies on beside the docked one and beside its last orbit too";
+            if (landing != null && GoesOnTwice(request, companions, landing))
                 return null;
             // Rarer than the two are back at their recorded places, or than any loop may stand still: not turned.
             double spacing = Math.Max(request.CadenceSeconds, request.Span);
@@ -75,7 +79,7 @@ namespace Parsek
                 spacing));
             TurnedStationsLaunch grid = TurnedStationsLaunch.TryBuild(
                 legs.ToArray(), round.Turning.RotationPeriod, spacing, unturned, companions, out reason,
-                request.Span, RequestedCadence(request.Mission, 0.0));
+                request.Span, RequestedCadence(request.Mission, 0.0), landing);
             // The turned path goes with this station, so the ship is drawn beside it as it stands: it is named, with no phase
             // to look it up at in the recording.
             if (grid != null)
@@ -127,7 +131,8 @@ namespace Parsek
         // False for a flight whose path cannot turn with its stations: round a body that does not turn, one that flies
         // elsewhere too, or one with a ship on the ground.
         private static bool TryReadTheirBody(
-            in LaunchPlanRequest request, ref StationsRoundOneBody round, out LowOrbitCompanions companions, out string reason)
+            in LaunchPlanRequest request, ref StationsRoundOneBody round, out LowOrbitCompanions companions, out string reason,
+            LandingAfterLaps landing = null)
         {
             companions = null;
             TrajectoryMath.BoundaryFrame.BodyRotation? turning = round.Source.BodyRotationOf(round.Body);
@@ -137,7 +142,16 @@ namespace Parsek
             round.Turning = turning.Value;
             reason = "it flies elsewhere than round " + round.Body;
             return StaysAt(round.Body, request.Committed, request.MemberIndices)
-                && TryReadShipsAwayFromTheGround(request, round.Body, out companions, out reason);
+                && TryReadShipsAwayFromTheGround(request, round.Body, landing, out companions, out reason);
+        }
+
+        // What waits at a station for the ship to go on has no second turn for the wait before the landing.
+        private static bool GoesOnTwice(in LaunchPlanRequest request, LowOrbitCompanions companions, LandingAfterLaps landing)
+        {
+            foreach (int m in request.MemberWindowByIndex.Keys)
+                if (companions.GoesOn(m, out _) && landing.PlaysOn(request.Committed[m].RecordingId))
+                    return true;
+            return false;
         }
 
         // The way from the station `leaves` is of to the one `to` read. False when the turned path does not meet it.
@@ -159,10 +173,10 @@ namespace Parsek
         }
 
         // The ways on from the station of the flight's destination, `met`, one for each stop after it, and what it flies after the
-        // last one. False for a stop that no turn fits.
+        // last one. A stop on the ground after `landing` is over its own ground again. False for a stop that no turn fits.
         private static bool TryReadLegsOn(
             in LaunchPlanRequest request, in StationsRoundOneBody round, StationLockResult met, LowOrbitCompanions companions,
-            List<TurnedStationsLaunch.Leg> legs, List<StationLockResult> later, out string reason)
+            List<TurnedStationsLaunch.Leg> legs, List<StationLockResult> later, out string reason, LandingAfterLaps landing = null)
         {
             MissionTrip trip = request.Trip;
             IStationGeometrySource source = round.Source;
@@ -170,10 +184,13 @@ namespace Parsek
             StationTurn from;
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows =
                 MissionMemberWindows.ComputeTimingMemberWindows(request.MemberWindowByIndex, request.Committed);
-            List<StationUndock> undocks = ReadUndocks(request, ofRoutesToo: true);
+            List<StationUndock> undocks = ReadUndocks(request, ofRoutesToo: true, landingWaits: landing != null);
+            MissionTripStop last = trip.Stops[trip.DestinationIndex];
             for (int i = trip.DestinationIndex + 1; i < trip.Stops.Count; i++)
             {
                 MissionTripStop left = trip.Stops[i - 1], stop = trip.Stops[i];
+                if (stop.OnGround && stop.DockUT > landing?.Wait.HoldUT)
+                    break;
                 reason = "it stops on the ground, or at a station the recording does not tell";
                 StationLockFocus focus = stop.OnGround ? StationLockFocus.None : trip.FocusAt(stop.DockUT);
                 if (!focus.IsSet)
@@ -197,8 +214,8 @@ namespace Parsek
                 legs[legs.Count - 1] = leg;
                 later.Add(next);
                 met = next;
+                last = stop;
             }
-            MissionTripStop last = trip.Stops[trip.Stops.Count - 1];
             if (last.UndockUT < request.SpanEndUT)
             {
                 // What it flies after the last station begins there too: a tilted or stretched one stands off a path turned with
@@ -249,16 +266,16 @@ namespace Parsek
         }
 
         // The ground does not turn with a path that turns with a station: a dropped stage that comes down is left out.
-        // False for a ship of the flight that is on the ground, or in the air low over it.
+        // False for a ship of the flight that is on the ground, or in the air low over it, but for the way down `landing` waits for.
         private static bool TryReadShipsAwayFromTheGround(
-            in LaunchPlanRequest request, string body, out LowOrbitCompanions companions, out string reason)
+            in LaunchPlanRequest request, string body, LandingAfterLaps landing, out LowOrbitCompanions companions, out string reason)
         {
             companions = new LowOrbitCompanions();
             reason = null;
             IReadOnlyList<Recording> committed = request.Committed;
-            bool Meets(Recording rec) => MeetsGround(rec, body, double.NegativeInfinity, double.PositiveInfinity, committed);
+            bool Meets(Recording rec, double untilUT = double.PositiveInfinity) => MeetsGround(rec, body, double.NegativeInfinity, untilUT, committed);
             foreach (int m in request.MemberWindowByIndex.Keys)
-                if (!committed[m].IsDebris && Meets(committed[m]))
+                if (!committed[m].IsDebris && Meets(committed[m], landing?.ConicsTurnFromUT(m) ?? double.PositiveInfinity))
                 {
                     reason = $"'{committed[m].VesselName}' is on the ground of {body} or in its air";
                     return false;
@@ -267,7 +284,8 @@ namespace Parsek
             foreach (int m in request.MemberIndices)
                 stages.Add(committed[m]);
             for (int i = 0; i < committed.Count; i++)
-                if (stages.Contains(committed[i]) && Meets(committed[i]))
+                if (stages.Contains(committed[i]) && Meets(committed[i]) && !ComesDownWithTheLanding(i, landing)
+                    && landing?.ConicsTurnFromUT(i) == null)
                     companions.AddComesDown(i);
             return true;
         }

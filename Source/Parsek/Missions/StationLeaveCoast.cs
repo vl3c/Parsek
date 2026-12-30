@@ -29,6 +29,9 @@ namespace Parsek
         // A launch that is aimed on this very coast already starts it where it was recorded.
         private const double SamePlaceMeters = 2000.0;
 
+        // How close together the burns of the wider search are looked for: a twelfth of a lap, and at most 36 joins.
+        private const double PlacesPerLap = 12.0, MostPlaces = 36.0;
+
         /// <summary>What a leave is solved from.</summary>
         internal struct LeaveAsk
         {
@@ -147,6 +150,8 @@ namespace Parsek
                 if (cost <= StationApproachCoast.CheapMetersPerSecond)
                     break;
             }
+            if (best == null)
+                best = SearchBurnTimes(ask, coasts, back, leaves, out cost);
             if (best != null)
                 return new StationLeaveCoast(ask, best, free, cost);
             if (!ask.MaySlide)
@@ -182,6 +187,31 @@ namespace Parsek
             return true;
         }
 
+        // A station on a stretched orbit that the launch meets at another place of it leaves the ship an orbit stretched another
+        // way. Turning it costs least where the two orbits come close, so the ship may stay on the station's orbit for a part
+        // of a lap first, and the join is looked for at more places. Asked only when the plain search finds nothing, so a leave
+        // that has a coast keeps it.
+        private static List<LeaveLeg> SearchBurnTimes(
+            in LeaveAsk ask, List<ShipCoast> coasts, in TrajectoryMath.AxisTurn back, TwoBodyOrbit? leaves, out double cost)
+        {
+            cost = double.NaN;
+            List<LeaveLeg> best = null;
+            for (int last = 0; last < coasts.Count && last < StationApproachCoast.MostCoasts && best == null; last++)
+            {
+                ShipCoast coast = coasts[last];
+                double length = coast.EndUT - coast.StartUT, lap = coast.First.IsElliptic ? coast.First.Period : length;
+                double step = Math.Max(lap / PlacesPerLap, length / MostPlaces);
+                for (double burn = 0.0; burn < Math.Min(lap, length); burn += step)
+                    for (double end = coast.EndUT; end - coast.StartUT - burn >= Math.Max(step, StationApproachCoast.ShortestCoastSeconds); end -= step)
+                        if (TrySolveTo(ask, coasts, back, leaves, last, end, false, out List<LeaveLeg> legs, out double costs, burn) && !(costs >= cost))
+                        {
+                            best = legs;
+                            cost = costs;
+                        }
+            }
+            return best;
+        }
+
         private static StationLeaveCoast Refuse(string why, out string reason)
         {
             reason = why;
@@ -190,7 +220,7 @@ namespace Parsek
 
         private static bool TrySolveTo(
             in LeaveAsk ask, List<ShipCoast> coasts, in TrajectoryMath.AxisTurn back, TwoBodyOrbit? leaves, int last,
-            double endUT, bool free, out List<LeaveLeg> legs, out double costs)
+            double endUT, bool free, out List<LeaveLeg> legs, out double costs, double burnAfterSeconds = 0.0)
         {
             legs = new List<LeaveLeg>();
             costs = 0.0;
@@ -207,6 +237,15 @@ namespace Parsek
                 p0 += Shift(ask, start);
                 v0 += ShiftRate(ask, start);
                 TwoBodyOrbit orbit;
+                if (i == last && burnAfterSeconds > 0.0)
+                {
+                    if (!TwoBodyOrbit.TryCreate(p0, v0, mu, start, out orbit)
+                        || !StationApproachCoast.StaysUp(coast.First, orbit, start, start + burnAfterSeconds, ask.LowestRadius))
+                        return false;
+                    legs.Add(new LeaveLeg { StartUT = start, EndUT = start + burnAfterSeconds, Orbit = orbit });
+                    start += burnAfterSeconds;
+                    orbit.GetStateAtUT(start, out p0, out v0);
+                }
                 if (i == last && free)
                 {
                     if (!TwoBodyOrbit.TryCreate(p0, v0, mu, start, out orbit))

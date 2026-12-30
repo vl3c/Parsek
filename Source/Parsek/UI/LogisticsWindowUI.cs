@@ -244,6 +244,10 @@ namespace Parsek
         // Expand/collapse state, keyed by route Id (routes) or "cand:"+treeId (candidates).
         private readonly HashSet<string> expandedRows = new HashSet<string>();
 
+        // Opens and closes a route or candidate row on a click anywhere outside its buttons.
+        private readonly RowClickArea rowClicks = new RowClickArea();
+        internal RowClickArea RowClicksForTesting => rowClicks;
+
         // Throttled candidate cache: deriving candidates walks every committed
         // tree through RouteAnalysisEngine, so recompute at most once per second
         // while the window is open rather than every IMGUI frame.

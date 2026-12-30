@@ -668,7 +668,7 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(30.0, preview.Stops[0].Delivery["Ore"], 6);
         }
 
-        // catches: the summary line reading "Route: KSC -> -. Delivers ... to -." when no
+        // catches: the summary line reading "Route: KSC -> -." when no
         // live vessel answers for a stop, while the table rows name its place.
         [Fact]
         public void Preview_UnresolvedStopName_FallsBackToThePlace()
@@ -684,7 +684,7 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(place, preview.DestinationName);
             Assert.Equal("Depot", RouteTrimService.NameOrPlace(_ => "Depot", preview.Stops[0].Endpoint));
             Assert.Equal(place, RouteTrimService.NameOrPlace(_ => "", preview.Stops[0].Endpoint));
-            string line = RouteTrimPresentation.SummaryLine("Route", preview, null);
+            string line = RouteTrimPresentation.SummaryLine("Route", preview);
             Assert.DoesNotContain("-> -", line);
             Assert.Contains("-> " + place, line);
         }

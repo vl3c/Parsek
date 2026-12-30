@@ -34,15 +34,15 @@ namespace Parsek
             waitSeconds = 0.0;
             turnedSeconds = double.NaN;
             double past = way.WaitUT + PastTheWaitSeconds;
-            if (TryGetMeetingLaunch(cycle, out LowOrbitMeeting.Launch launch))
+            if (TryGetPathLaunch(cycle, out LoopPathLaunch path, out PathChange[] changes, out double leavesAfterSeconds))
             {
-                foreach (PathChange c in launch.Changes)
+                foreach (PathChange c in changes)
                     if (LoopPathTurn.IsAt(c.AtUT, way.WaitUT))
                         waitSeconds += c.Seconds;
                     else if (c.AtUT > past && c.AtUT < way.EndUT)
                         return false;
                 LoopPathTurn turn = PathTurnOf(way.RecordingId);
-                turnedSeconds = TurnedAt(turn, launch, way, past) - TurnedAt(turn, launch, way, way.WaitUT);
+                turnedSeconds = TurnedAt(turn, path, leavesAfterSeconds, way, past) - TurnedAt(turn, path, leavesAfterSeconds, way, way.WaitUT);
                 return waitSeconds > 0.0;
             }
             if (Landing?.Wait == null || Landing.Wait.HoldUT != way.WaitUT || !TryGetLaunchTiming(cycle, out LaunchTimingEntry timing))
@@ -58,10 +58,10 @@ namespace Parsek
         }
 
         // The turn of an orbit of the ship at that recorded instant.
-        private double TurnedAt(LoopPathTurn turn, LowOrbitMeeting.Launch launch, IWayDown way, double ut)
+        private double TurnedAt(LoopPathTurn turn, LoopPathLaunch path, double leavesAfterSeconds, IWayDown way, double ut)
         {
-            double late = launch.LeavesAfterSeconds + launch.Path.LateAt(ut);
-            return turn.At(ut).SecondsAt(way.BodyName, late - StayCutSecondsBefore(ut)) - launch.Path.KnobSeconds(turn, ut, late);
+            double late = leavesAfterSeconds + path.LateAt(ut);
+            return turn.At(ut).SecondsAt(way.BodyName, late - StayCutSecondsBefore(ut)) - path.KnobSeconds(turn, ut, late);
         }
     }
 }

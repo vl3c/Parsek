@@ -8,6 +8,11 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A click anywhere on a supply route's row opens or closes its details,** except on its buttons.
+  The next launch now stands above the cargo list there.
+- **The Create Route and Trim Route windows no longer list the cargo twice:** it stays in the Cargo
+  column, and the line below gives the route and its times.
+- **The Log, Profile and Trim Route windows open fully on a small screen,** no longer past its edge.
 - **KIU Pack on replays:** longer tanks, all engine flames, the moving launch tower and a booster in
   the net; one on a ship Parsek put back can be let go. (KIU-PACK-SUPPORT)
 - **A flight can no longer be re-flown once one of its kerbals has flown again,** so nobody is in
@@ -220,6 +225,12 @@ Not released yet.
   every launch, on the way back too, and no longer jumps on the way. (MOON-TURN)
 - **A looped flight that docks at two or more Kerbin stations and then lands** comes down on its
   recorded place, not up to 1,200 km beside it. (LOOP-HOME-TO-A-DEPOT-NOT-AIMED)
+- **A looped flight that starts docked at a station, goes to more stations and then lands** meets
+  them all and lands on its place, not up to 1,900 km off. (LOOP-TWO-STATIONS-NOT-TIMED)
+- **A looped flight that leaves the ground, docks at two stations and lands at a base** no longer
+  misses the second one by up to 1,700 km. (LOOP-TWO-STATIONS-NOT-TIMED)
+- **A looped ship no longer jumps 50 to 145 km after it undocks from a second station** on a
+  slightly stretched orbit. (LOOP-LEAVES-AN-OVAL-SECOND-STATION)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way

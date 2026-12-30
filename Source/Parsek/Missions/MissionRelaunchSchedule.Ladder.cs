@@ -399,7 +399,7 @@ namespace Parsek
         /// <summary>How each body draws a schedule whose every launch flies the whole recorded flight
         /// turned (<see cref="ITurnedLaunchGrid"/>), so its orbits are drawn turned too; null when the
         /// launches do not turn.</summary>
-        internal LoopPathTurn PathTurn => ladder?.Overhead?.PathTurn ?? LadderAfterDock?.PathTurn;
+        internal LoopPathTurn PathTurn => ladder?.Overhead?.PathTurn ?? LadderAfterDock?.PathTurn ?? ladder?.LandsFromSpace;
 
         /// <summary>True when every launch's ships are aimed again at the planet's moon on the way.</summary>
         internal bool AimsItsCoasts => LadderMoon?.Bends != null;
@@ -973,7 +973,8 @@ namespace Parsek
         {
             launch = LadderWithItsLanding(LadderWithItsPath(launch));
             ladderLaunches.Add(launch);
-            if (launch.Laps != 0 || launch.Circling != null || launch.Later != null || launch.UndockWaits != null)
+            if (launch.Laps != 0 || launch.Circling != null || launch.Later != null || launch.UndockWaits != null || launch.Meeting?.Changes.Length > 0
+                || launch.LandingWaitSeconds > 0.0)
                 ladderTimings[launch.Cycle] = LadderTiming(launch);
             resolvedStationLaunches.Add(new StationCommittedLaunch
             {
@@ -995,7 +996,8 @@ namespace Parsek
         {
             if (launch.Meeting != null)
                 return LadderMeetingTiming(launch);
-            List<GhostPlaybackLogic.LoopCut> cuts = null;
+            // The docked time every launch leaves out stays left out.
+            List<GhostPlaybackLogic.LoopCut> cuts = stayCuts != null ? new List<GhostPlaybackLogic.LoopCut>(stayCuts.Cuts) : null;
             List<LoopInsert> inserts = null;
             LadderCircling circling = launch.Circling;
             if (circling != null)
@@ -1018,6 +1020,8 @@ namespace Parsek
             AddTurnedWaits(launch, ref cuts, ref inserts);
             if (launch.LandingWaitSeconds > 0.0)
                 (inserts = inserts ?? new List<LoopInsert>()).Add(ladder.Landing.Wait.ToInsert(launch.LandingWaitSeconds));
+            if (stayCuts != null)
+                cuts.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
             double error = Math.Abs(launch.DestinationErrorSeconds);
             return MakeTimingEntry(
                 (ladder.Coast?.RecordedLaps ?? 0) + launch.Laps, error, error <= ladder.Strict[0].ToleranceSeconds,

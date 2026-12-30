@@ -142,7 +142,7 @@ namespace Parsek
             path = null;
             changes = null;
             leavesAfterSeconds = double.NaN;
-            if ((LadderMeeting == null && LadderAfterDock == null) || !TryGetLadderLaunch(cycle, out LadderLaunch at))
+            if ((LadderMeeting == null && LadderAfterDock == null && !LandsFromSpace) || !TryGetLadderLaunch(cycle, out LadderLaunch at))
                 return false;
             path = at.Meeting?.Path ?? at.Path;
             changes = at.Meeting?.Changes ?? at.PathChanges;

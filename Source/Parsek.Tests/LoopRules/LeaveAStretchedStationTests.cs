@@ -55,6 +55,7 @@ namespace Parsek.Tests.LoopRules
                 case "ends at a stretched one": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 0.0, 0.02) };
                 case "stretched, to the Mun": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 0.0, 0.01), Stop.Ground("Mun") };
                 case "stretched, down to the ground": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 0.0, 0.01), Stop.Ground("Kerbin", 0.0, 30.0) };
+                case "stretched, to a more stretched one and home": return new[] { Pad(), Stop.Station("A", "Kerbin", 200e3, 0.0, 0.02), Stop.Station("B", "Kerbin", 350e3, 0.0, 0.03), Pad() };
             }
             throw new ArgumentException(name);
         }
@@ -69,7 +70,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         // catches: a ship that slides 1 to 39 km over to its own path in the ten seconds after the undock, or steps over to it
-        // later (53 to 60 km); a dock or a landing given up for the coast; and a jump where the coast joins the path, also
+        // later (53 to 60 km, or up to 100 km where the burns are looked for at four places alone); a dock or a landing given up for the coast; and a jump where the coast joins the path, also
         // where the ship waits on it.
         [Theory]
         [InlineData("stretched to Duna", false)]
@@ -82,10 +83,11 @@ namespace Parsek.Tests.LoopRules
         [InlineData("ends at a stretched one", false)]
         [InlineData("stretched, to the Mun", false)]
         [InlineData("stretched, down to the ground", false)]
+        [InlineData("stretched, to a more stretched one and home", false)]
         public void AfterTheUndock_TheShipIsStillAtTheStation_AndArrivesAsBefore(string name, bool route)
         {
             LoopFlight f = Fly(name, route);
-            RuleAudit.Film film = RuleAudit.Play(f, 4);
+            RuleAudit.Film film = RuleAudit.Play(f, name.EndsWith("home", StringComparison.Ordinal) ? 8 : 4);
             AuditResult audit = film.Result;
             output.WriteLine(audit.Table());
             foreach (LoopEventKind met in new[] { LoopEventKind.Dock, LoopEventKind.Undock, LoopEventKind.Landing })
@@ -98,7 +100,8 @@ namespace Parsek.Tests.LoopRules
                 {
                     looked++;
                     double away = (ship.Pos - f.World.StationPos(pid, undock.LiveUT + 12.0)).magnitude;
-                    Assert.True(away < 100.0, string.Format(IC, "launch {0} is {1:F0} m from {2} 12 s after the undock", undock.Launch, away, undock.Event.Name));
+                    // The coast starts 10 s after the undock and may begin with up to 100 m/s.
+                    Assert.True(away < 250.0, string.Format(IC, "launch {0} is {1:F0} m from {2} 12 s after the undock", undock.Launch, away, undock.Event.Name));
                 }
             Assert.True(looked >= 4, "no undock looked at");
             Assert.All(Costs(), c => Assert.InRange(c, 0.0, default(SpeedLimits).Aiming));
