@@ -814,6 +814,9 @@ namespace Parsek
                 UpdateLaunchDust(index, state, traj, warpRate);
                 ApplyUnsuppressedFxRestore(state, priorVisualFxSuppressed);
             }
+            if (state.contrails != null)
+                GhostContrails.Offer(state.contrails, ut, state.lastInterpolatedBodyName, !suppressVisualFx,
+                    IsWatchedGhostStateResolver != null && IsWatchedGhostStateResolver(index, state), index);
 
             // Per-frame atmosphere attenuation — smoothly fade audio as ghost ascends/descends.
             // Runs after part events (which may start/stop audio) and after mute/unmute.

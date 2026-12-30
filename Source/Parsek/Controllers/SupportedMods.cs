@@ -471,6 +471,11 @@ namespace Parsek
                 Type("Firefly.ConfigManager", "Instance", "TryGetBodyConfig", "partConfigs", "particleConfigs"),
                 Type("Firefly.ModSettings", "I", "fields"),
                 Type("Firefly.GUI.WindowManager", "Instance", "fireflyWindow")),
+            Mod("Contrails", ContrailsBinding.AssemblyName, Module(ContrailsBinding.ModuleName, ContrailsBinding.DiameterField),
+                Type(ContrailsBinding.ManagerTypeName, "Instance", "S", "trails"),
+                Type(ContrailsBinding.SettingsTypeName, "minAltitude:Single", "maxAltitude:Single", "fadeBand:Single",
+                    "emitInterval:Single"),
+                Type(ContrailsBinding.TrailTypeName, "source:Transform", "pts", "Emit")),
             // RealPlume has no plugin of its own: its plumes are SmokeScreen's.
             Mod("SmokeScreen", GhostSmokeScreenSettings.AssemblyName,
                 Type(GhostSmokeScreenSettings.ConfigTypeName, "Instance", "atmDensityExp:Single",

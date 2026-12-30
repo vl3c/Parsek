@@ -1610,6 +1610,7 @@ namespace Parsek
         public List<AudioGhostInfo> audioInfos = new List<AudioGhostInfo>();
         public List<WaterfallPlumeSet> waterfallPlumeSets = new List<WaterfallPlumeSet>();
         public List<GhostPulseEngine> pulseEngines = new List<GhostPulseEngine>();
+        public List<GhostContrailNozzle> contrailNozzles = new List<GhostContrailNozzle>();
         /// <summary>The skin each variant part's visuals were built with, keyed by persistentId.</summary>
         public Dictionary<uint, GhostAppliedSkin> appliedSkins = new Dictionary<uint, GhostAppliedSkin>();
         /// <summary>
@@ -1649,6 +1650,8 @@ namespace Parsek
         public List<AudioGhostInfo> audioInfos;
         /// <summary>The Waterfall engine and thruster plumes; null when the ghost has none.</summary>
         public GhostWaterfallPlumes waterfallPlumes;
+        /// <summary>The nozzles that leave a trail of the mod Contrails; null when the ghost has none.</summary>
+        public GhostContrailSet contrails;
         /// <summary>
         /// Per-part snapshot module baselines (M1), keyed by persistentId. Null when the
         /// snapshot carried nothing readable — which is also the pre-M1 behaviour.

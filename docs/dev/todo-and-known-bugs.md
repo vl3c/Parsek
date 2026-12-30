@@ -1084,6 +1084,17 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". What t
 
 ---
 
+## CONTRAILS-ON-REPLAYS: with the mod Contrails, a replayed jet leaves no vapour trail where the real one did [FOUND 2026-12-29 by reading the mod's source after the owner's question; mod support, visual; owner go 2026-12-29; BUILT 2026-12-30, unit tests; lane PP-164 not flown yet]
+
+What was built and its limits: `mod-compatibility-notes.md`, "Contrails"; the rules: `design-part-ghost-parity.md` G.7 "Contrails behind replayed jets". Nothing new is recorded and no save changes.
+
+- Code: `ContrailsBinding` (the mod by name), `GhostVisualBuilder.ContrailNozzles.cs` (the nozzles of a ghost), `GhostContrails` (which ghosts have a trail, its points, its end).
+- Test install: `modded-planes`, with our own build of the mod's public source (pin `contrails`, `seedOnly`).
+- Tests: `GhostContrailsTests`; in game the category `GhostContrails`: the watched plane beside the real one, who gets a trail and when one ends, the cost of a frame.
+- Owed: the first flight of PP-164, and with its numbers a look at the cap of 4 ships and 8 nozzles.
+
+---
+
 ## ~~LOSKET-MARKS-ON-REPLAYS: with the mod Losket, a replayed ship stays clean where the real one was scorched, sooty or dusty~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question; mod support, visual; owner go 2026-12-28 "Yes, all three marks"; DONE, LIVE-PROVEN 2026-12-29 by lane PP-151 (`2026-12-29_1215`)]
 
 What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing new is recorded and no save changes.

@@ -364,7 +364,7 @@ class PartPackProfileTests(unittest.TestCase):
     ADDED = {
         "modded-planes": ["mk2expansion", "mk3expansion", "markivsystem", "optreconfig",
                           "optcontinued", "optlegacy", "airplaneplus", "firespitter",
-                          "interstellarfuelswitch", "kerbalaircraftexpansion"],
+                          "interstellarfuelswitch", "kerbalaircraftexpansion", "contrails"],
         "modded-rockets": ["tantares", "tantareslv", "tantaressp", "tantaressaf",
                            "simpleadjustablefairings", "spaceylifters", "spaceyexpanded",
                            "firespitter", "tundraexploration", "kerbalreusabilityexpansion",
@@ -392,7 +392,7 @@ class PartPackProfileTests(unittest.TestCase):
     # GameData entries the packs need beside their own part folders.
     NEEDED = {
         "modded-planes": {"CommunityResourcePack", "NearFutureProps", "OPT_Reconfig",
-                          "Firespitter", "999_Scale_Redist.dll"},
+                          "Firespitter", "999_Scale_Redist.dll", "Contrails"},
         "modded-rockets": {"SimpleAdjustableFairings", "SpaceY/SpaceYLifters", "SpaceY/SpaceYCorp",
                            "Firespitter", "KerbalReusabilityExpansion", "KSPCommunityPartModules"},
         "modded-bluedog": {"DMagicScienceAnimate", "SimpleAdjustableFairings",

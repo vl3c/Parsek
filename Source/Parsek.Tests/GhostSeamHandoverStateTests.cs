@@ -130,6 +130,7 @@ namespace Parsek.Tests
             { "lightPlaybackStates", Decision.Derive },
             { "waterfallAirLightFxCount", Decision.Carry },
             { "waterfallPlumes", Decision.Carry },
+            { "contrails", Decision.Carry },
             { "colorChangerInfos", Decision.Carry },
             { "fairingInfos", Decision.Carry },
             { "snapshotBaselines", Decision.Carry },
@@ -275,6 +276,8 @@ namespace Parsek.Tests
             { typeof(FairingGhostInfo), "partPersistentId:Built fairingMeshObject:Built shellBuiltByStockPanels:Built structureNodes:Built" },
             { typeof(CompoundPartGhostInfo), "partPersistentId:Built targetPersistentId:Built partTransform:Built linkPieces:Built" },
             { typeof(LaunchDustInfo), "lastIntensity:Carry terrain:Built water:Built terrainUnavailable:Built waterUnavailable:Built" },
+            { typeof(GhostContrailSet), "listedFrame:Redriven drawn:Redriven watched:Redriven playbackUT:Redriven bodyName:Redriven recIdx:Redriven lastStep:Carry lastPlaybackUT:Carry lastSpot:Carry nextEmitUT:Carry nozzles:Built" },
+            { typeof(GhostContrailNozzle), "trail:Carry points:Carry engine:Built source:Built width:Built" },
             { typeof(EvaJetpackPlumeInfo), "plumeObject:Built particles:Built" },
             { typeof(ReentryFxInfo), "lastIntensity:Carry aeroState:Carry lastInputs:Carry fullFireFrame:Carry lastSeenAeroRegime:Carry lastLoggedAeroRegime:LogOnce aeroRegimeChangesUnlogged:LogOnce regimeLogKey:LogOnce regimeLogKeyIdx:LogOnce intensityLogKey:LogOnce intensityLogKeyIdx:LogOnce sheathMaterialsLogged:LogOnce sheathLogKey:LogOnce sheathLogKeyIdx:LogOnce lastSheathDecision:LogOnce fireflyStrength:Carry fireRestarts:Carry isolationArmed:Carry fireHiddenForIsolation:Carry fireShellMeshes:InGame glowMaterials:Built vesselLength:Built tiledShip:Carry" },
             { typeof(NozzleGlowInfo), "modulePowers:Restart initialLevel:Restored initialUT:Restored initialRamp:Restored basePower:Restored writtenBy:Restored builtValuesKept:Built builtLevel:Built builtRamp:Built builtUT:Built startLevel:Restart startRamp:Restart targetLevel:Restart startUT:Restart writtenLevel:Written partPersistentId:Built moduleName:Built animationName:Built isRcs:Built moduleKeys:Built powerScale:Built approachRate:Built colors:Built vesselThrottleUnrecorded:Built vesselThrottle:Built isColorChanger:Built samples:Built under:Built carriers:Built setterOrder:Built rampOrder:Built ramps:Built rampRate:Built settledShowsScalar:Built rampsToLevel:Built pose:Built spin:Built drive:Built" },
@@ -402,8 +405,9 @@ namespace Parsek.Tests
             var behindFlag = new HashSet<string>();
             foreach (var kvp in PartInfoFields)
             {
-                // Entry glow, launch dust and Waterfall plumes run on over a seam and are not compared.
+                // Entry glow, launch dust, Waterfall plumes and a jet's trail run on over a seam and are not compared.
                 if (kvp.Key == typeof(ReentryFxInfo) || kvp.Key == typeof(LaunchDustInfo)
+                    || kvp.Key == typeof(GhostContrailSet) || kvp.Key == typeof(GhostContrailNozzle)
                     || kvp.Key == typeof(GhostWaterfallPlumes) || kvp.Key.Name.StartsWith("WaterfallPlume", StringComparison.Ordinal)) continue;
                 foreach (FieldInfo field in FieldsOf(kvp.Key))
                 {

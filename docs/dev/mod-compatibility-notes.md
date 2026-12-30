@@ -1599,6 +1599,17 @@ Read from its public source (Wylgrif/Losket, MIT, version 1.2.4 of 2026-12-25) a
 
 **Status:** built 2026-12-28 on version 1.2.4, unit tests (`GhostMarkTests`); LIVE-PROVEN 2026-12-29 by lane PP-151 (`modded-realchute`, `2026-12-29_1215`): ship and ghost have the same marks to the pixel, and 300 growing marks on five ghosts cost under 0.4 ms a frame.
 
+## Contrails - vapour trails behind jets (read on 2026-12-29)
+Read whole from its public source (AMAYORI-git/Contrails, MIT, commit fe279f1 of the plugin that calls itself 1.5). Built on the owner's go of 2026-12-29.
+
+- **What it does.** Its part patch adds `ModuleContrail` to every part with an engine. In flight the module decides which engines burn air (an intake-air propellant, or an Advanced Jet Engine module that uses oxygen) and measures the width of each nozzle. Between 8 and 13 km (its settings) each running nozzle leaves a trail that lives 50 s (the look `arcade`) or 120 s (`realistic`). One manager in the flight scene rebuilds the mesh of all trails for each camera. A rocket engine leaves none, on the real ship and on the replay.
+- **No clash found.** No Harmony patches, no network use, and the only file it writes is its own `settings.cfg`. It looks at real parts only, so it leaves replays alone, and a replay had no trail.
+- **How replays get trails.** Nothing new is recorded, so flights recorded earlier have them too. `ContrailsBinding` calls the installed version by name: it reads the mod's settings, makes the mod's own trail objects and adds points to them. The mod draws them, with its look, life and shadow. Parsek decides which replays have one and when a trail ends: design `design-part-ghost-parity.md` G.7 "Contrails behind replayed jets". When a version lacks a member, replays leave no trails, with one warning.
+- **The limits.** The replay watched and the nearest others, 4 ships and 8 nozzles at most (a watched ship keeps all of its own), because the mod rebuilds every trail each frame on the main thread. In flight only, as the mod itself, and only where the replay is drawn with its effects. After a jump or a loop's restart the old trail fades by itself and a new one starts. The height band and the look are today's settings of the mod, not those of the day of the flight.
+- **The mod's toolbar window** (ContrailsUI) needs two more mods and is not on the test install.
+
+**Status:** built 2026-12-30, unit tests (`GhostContrailsTests`); lane PP-164 (`modded-planes`) not flown yet.
+
 ## Crew Light (read on 2026-12-28)
 Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after the owner's question. The code in the GitHub release is the code in the repository (decompiled and compared with a build of the source). Not flown with Parsek. Nothing to build for the mod itself.
 
