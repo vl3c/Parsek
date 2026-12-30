@@ -62,6 +62,8 @@ namespace Parsek.Tests.LoopRules
             ["far ones"] = new[] { Pad, At("B", "Bop", 30e3), At("P", "Pol", 20e3) },
             ["steep"] = new[] { At("K", "Kerbin", 200e3), Stop.Station("L", "Laythe", 70e3, 80.0), Stop.Station("T", "Tylo", 40e3, 60.0) },
             ["steepest"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, 90.0), Stop.Station("T", "Tylo", 40e3, 90.0) },
+            ["three at 60 degrees"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, 60.0), Stop.Station("V", "Vall", 20e3, 60.0), Stop.Station("T", "Tylo", 50e3, 60.0) },
+            ["three slow ones, tilted"] = new[] { Pad, Stop.Station("T", "Tylo", 60e3, 20.0), Stop.Station("B", "Bop", 30e3, 20.0), Stop.Station("P", "Pol", 20e3, 20.0) },
             ["two round one moon"] = new[] { Pad, Stop.Orbit("Vall", 50e3, 2), At("L", "Laythe", 70e3), At("M", "Laythe", 150e3) },
             ["three laps later"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, waitSeconds: 60000.0), Stop.Station("V", "Vall", 20e3, waitSeconds: 60000.0) },
         };
@@ -121,20 +123,26 @@ namespace Parsek.Tests.LoopRules
         // catches: a station that is missed by as much as it has gone round since the recording, and a ship that jumps to a
         // station out of its way.
         [Theory]
-        [InlineData("three", false, 1)]
+        [InlineData("three", false, 8)]
+        [InlineData("three", true, 8)]
         [InlineData("three level ones", true, 8)]
-        [InlineData("three, one tilted", true, 7)]
-        [InlineData("two", false, 7)]
+        [InlineData("three, one tilted", true, 8)]
+        [InlineData("three at 60 degrees", true, 8)]
+        [InlineData("three slow ones, tilted", false, 8)]
+        [InlineData("four", false, 8)]
+        [InlineData("two", false, 8)]
         [InlineData("orbit, then a station", false, 8)]
         [InlineData("station, then an orbit", false, 8)]
         [InlineData("from a station", true, 8)]
+        [InlineData("from a station", false, 8)]
+        [InlineData("steepest", false, 5)]
         [InlineData("Jool first", false, 8)]
         [InlineData("base, then a station", false, 8)]
         [InlineData("station, then a base", true, 8)]
         [InlineData("there and back", false, 5)]
-        [InlineData("tilted", false, 6)]
+        [InlineData("tilted", false, 8)]
         [InlineData("stretched", false, 8)]
-        [InlineData("far ones", false, 4)]
+        [InlineData("far ones", false, 8)]
         [InlineData("three laps later", true, 8)]
         public void EveryLaunchDocksWithTheStationsInItsReach(string flight, bool route, int meetAll)
         {
@@ -165,24 +173,119 @@ namespace Parsek.Tests.LoopRules
             Assert.True(all >= (route ? launches : meetAll), all + " launches meet all");
         }
 
-        // catches: a route timed to three stations in steep orbits, which seldom are in place together, so hardly a ship would leave.
-        [Fact]
-        public void ARouteWithThreeSteepStations_IsTimedToTheMoonsAlone()
+        // catches: a ship that flies past the second or third station because it is not in place with the first (V, 2026-12-20: it
+        // waits docked until it is), a loop and a route that differ, and ships of one flight that do.
+        [Theory]
+        [InlineData("three", false, 2)]
+        [InlineData("three", true, 2)]
+        [InlineData("from a station", false, 1)]
+        [InlineData("from a station", true, 1)]
+        [InlineData("far ones", false, 1)]
+        [InlineData("far ones", true, 1)]
+        public void StationsSeldomInPlaceTogether_AreMetByWaitingDocked(string flight, bool route, int stays)
         {
-            LoopFlight l = Played(true, Flights["three"]);
-            ReaimMissionPlan plan = l.Unit.ReaimPlan.Value;
-            Assert.NotNull(plan.MoonAim);
-            Assert.Null(plan.MoonStations);
-            Assert.False(plan.SkipsMissedStations);
-            Assert.All(LaunchTable.First(l.Unit, 6), a => Assert.False(l.Unit.Launches.LeavesOut(a.Cycle)));
+            LoopFlight l = Played(route, Flights[flight]);
+            for (int ship = 0; ship < l.Ships; ship++)
+            {
+                ReaimMissionPlan plan = l.EveryShip[ship].ReaimPlan.Value;
+                Assert.Equal(stays, ((MoonsArrivalAim)plan.MoonAim).DockedStays.Count);
+                Assert.All(Enumerable.Range(0, 3), k => Assert.True(plan.MeetsAllMoonStations(k)));
+            }
+            Assert.All(Enumerable.Range(0, 12), k => Assert.False(l.Unit.Launches.LeavesOut(k)));
+            Assert.InRange(l.Ships, 1, GhostPlayback.MaxOverlapMissionInstances);
         }
+
+        // catches: a ship under way at the update that is put elsewhere, made to wait or dropped when the flight gets more ships and
+        // longer runs; a window without a ship after it, or with two; a route that counts its launches on with another number of
+        // ships (it goes on as it did until it is started again).
+        [Theory]
+        [InlineData("three", false, 0.4)]
+        [InlineData("three", true, 0.7)]
+        [InlineData("from a station", false, 0.7)]
+        [InlineData("from a station", true, 0.4)]
+        public void ShipsUnderWayAtTheUpdate_FinishAsTheyLeft_AndTheNextOnesOfALoopWaitDocked(string flight, bool route, double into)
+        {
+            LoopFlight l = Played(route, Flights[flight]);
+            double startUT = l.NowUT, lasts = l.Unit.SpanEndUT - l.Unit.SpanStartUT;
+            LoopFlight UpdatedAt(double updateUT, double loadUT)
+            {
+                if (route)
+                    l.Route.LoopRules107FromUT = updateUT;
+                else
+                    l.Mission.LoopRules107FromUT = double.IsNaN(updateUT) ? startUT + 30.0 * lasts : updateUT;
+                LoopFlight again = l.Reload(loadUT);
+                Assert.True(again.Refusal == null, again.Refusal);
+                return again;
+            }
+            IReadOnlyList<MoonsArrivalAim.Stay> Stays(LoopFlight of, int ship, double ut) => ((MoonsArrivalAim)of.EveryShip[ship].At(ut).ReaimPlan.Value.MoonAim).DockedStays;
+            LoopFlight was = UpdatedAt(double.NaN, startUT);
+            Assert.Null(Stays(was, 0, startUT));
+            double[] launches = LaunchesOfEveryShip(was, startUT);
+            double window = launches[2] - launches[1], loadUT = launches[2] + into * lasts;
+            List<double> uts = Enumerable.Range(1, 40).Select(i => loadUT + i * lasts / 40.0).ToList();
+            Dictionary<double, List<(double LeftUT, Vector3d Pos)>> before = ShipsAt(was, uts);
+            Assert.True(before[uts[0]].Where(s => s.LeftUT <= loadUT).Select(s => s.LeftUT).Distinct().Count() > 1, "one ship");
+
+            LoopFlight now = UpdatedAt(loadUT, loadUT);
+            Assert.All(Enumerable.Range(0, now.Ships), ship => Assert.Equal(route, Stays(now, ship, loadUT + 9.0 * lasts) == null));
+            Dictionary<double, List<(double LeftUT, Vector3d Pos)>> after = ShipsAt(now, uts);
+            int seen = 0;
+            foreach (double ut in uts)
+                foreach ((double leftUT, Vector3d pos) in before[ut].Where(s => s.LeftUT <= loadUT))
+                {
+                    Assert.Contains(after[ut], s => Math.Abs(s.LeftUT - leftUT) < 1.0 && (s.Pos - pos).magnitude < 5.0);
+                    seen++;
+                }
+            Assert.True(seen > 40, "seen " + seen);
+            double[] later = LaunchesOfEveryShip(now, loadUT);
+            Assert.All(later.Prepend(launches.Last(ut => ut <= loadUT)).Zip(later, (a, b) => b - a), step => Assert.InRange(step, 0.98 * window, 1.02 * window));
+        }
+
+        // The launches of all ships from `ut` on, for the time of three rounds.
+        private static double[] LaunchesOfEveryShip(LoopFlight l, double ut)
+        {
+            var all = new List<double>();
+            for (int ship = 0; ship < l.Ships; ship++)
+            {
+                GhostPlaybackLogic.LoopUnit unit = l.EveryShip[ship];
+                double until = ut + 3.0 * unit.CadenceSeconds;
+                for (double at = ut; (at = GhostPlaybackLogic.NextLoopLaunchUT(unit, at + 1.0)) < until;)
+                    all.Add(at);
+            }
+            all.Sort();
+            return all.ToArray();
+        }
+
+        // Where the ghosts of every ship of the flight are at each of these times, with when that ship left.
+        private static Dictionary<double, List<(double LeftUT, Vector3d Pos)>> ShipsAt(LoopFlight l, List<double> uts)
+        {
+            var at = uts.ToDictionary(ut => ut, ut => new List<(double, Vector3d)>());
+            for (int ship = 0; ship < l.Ships; ship++)
+            {
+                LoopFlight one = ship == 0 ? l : l.FurtherShip(ship);
+                GhostPlaybackLogic.LoopUnit today = one.Unit;
+                foreach (double ut in uts)
+                {
+                    one.SetUnit(today.At(ut));
+                    if (GhostPlaybackLogic.TryGetRunUnderWay(one.Unit, ut, out double leftUT, out _))
+                        at[ut].AddRange(new ReplayProbe(one).Flight(ut).Where(g => g.Placed).Select(g => (leftUT, g.Pos)));
+                }
+                one.SetUnit(today);
+            }
+            return at;
+        }
+
+        // catches: a wait where every window finds the stations in place already, which makes the flight longer for nothing.
+        [Fact]
+        public void StationsAlwaysInPlaceTogether_AskForNoWait()
+            => Assert.Null(((MoonsArrivalAim)Played(false, Flights["three level ones"]).Unit.ReaimPlan.Value.MoonAim).DockedStays);
 
         // catches: cargo handed over by a ship that flies past its station, a run counted as missed that never left, and a row
         // that promises a ship no one sees leave.
         [Fact]
         public void ARouteSendsNoShipThatWouldMissAStation()
         {
-            LoopFlight l = Played(true, Flights["from a station"]);
+            LoopFlight l = Played(true, Flights["there and back"]);
             List<(int Stop, double UT)> got = HandOver();
             Launches(l, l.NowUT, l.NowUT, 1.0);
             // Of the ships under way at once, all of them.
@@ -203,7 +306,7 @@ namespace Parsek.Tests.LoopRules
             Launches(l, world.ClockUT, u.Launches.EndUT(windows - 1) + 0.2 * (Leaves(1) - Leaves(0)), 0.01 * u.CadenceSeconds);
             int sent = windows - leftOut.Length;
             Assert.Equal((sent, 0), ((int)l.Route.CompletedCycles, (int)l.Route.SkippedCycles));
-            Assert.Equal(2 * sent, got.Count);
+            Assert.Equal(3 * sent, got.Count);
             // A launch is forgotten once its ship leaves again.
             Assert.InRange(l.Route.HeldLaunches?.Count ?? 0, 0, u.Ships.Count + 1);
         }
@@ -213,7 +316,7 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void ALaunchNobodyChecked_StillSendsNoShipThatWouldMissAStation()
         {
-            LoopFlight l = Played(true, Flights["from a station"]);
+            LoopFlight l = Played(true, Flights["there and back"]);
             HandOver();
             Launches(l, l.NowUT, l.NowUT, 1.0);
             GhostPlaybackLogic.LoopUnit u = l.Route.CachedLoopUnit.Value;
@@ -229,10 +332,7 @@ namespace Parsek.Tests.LoopRules
         // seconds) and the others not, so its cargo is handed over in passing; and such a route that is no longer timed to its
         // moons either.
         [Theory]
-        [InlineData("steepest")]
         [InlineData("two round one moon")]
-        [InlineData("three slow ones")]
-        [InlineData("four")]
         public void StationsNeverInPlaceTogether_LeaveTheRouteTimedToItsMoons(string flight)
         {
             LoopFlight l = Played(true, Flights[flight]);
@@ -263,7 +363,7 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void EverySecondWindow_DrawsNoShipThatWouldMissAStation()
         {
-            LoopFlight l = Played(true, Flights["from a station"]);
+            LoopFlight l = Played(true, Flights["there and back"]);
             HandOver();
             l.Route.CadenceMultiplier = 2;
             Launches(l, l.NowUT, l.NowUT, 1.0);
@@ -284,7 +384,7 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void TheTimeBetweenTwoRuns_CountsTheShipsThatLeave()
         {
-            GhostPlaybackLogic.LoopUnit u = Played(true, Flights["from a station"]).Unit;
+            GhostPlaybackLogic.LoopUnit u = Played(true, Flights["there and back"]).Unit;
             Assert.True(u.Launches.TryGetGaps(out double usual, out double longest));
             Assert.InRange(usual, 1.05 * u.CadenceSeconds, 2.0 * u.CadenceSeconds);
             Assert.InRange(longest, 1.99 * u.CadenceSeconds, 6.01 * u.CadenceSeconds);

@@ -49,7 +49,8 @@ namespace Parsek
             if (stations?.AskAgain == true)
                 return "docked-waits-need-another-reading";
             if (stations == null || stations.NeverWaitDocked || !request.Settings.WaitsDockedAtItsMoons || stations.Stops.Count < 2
-                || aimed.FindsAllStationsAlways(LongestSearchSeconds, windowSeconds))
+                // Asked before there is more room: with it, a longer wait at the planet's edge might do.
+                || !(stations.RoomToWaitDocked > 0.0) && aimed.FindsAllStationsAlways(LongestSearchSeconds, windowSeconds))
                 return null;
             List<MoonsArrivalAim.Stay> stays = StaysAtMoons(stations, trip, pieces, bodies, out string reason);
             double room = RoomToWaitDocked(request, unit) - LandingTurnHold.HoldSnapSeconds;

@@ -164,12 +164,12 @@ namespace Parsek
         {
             double shortest = double.PositiveInfinity;
             lapsLeft = MostLapsAsked;
-            foreach (Meeting way in MeetingsIn(dockedLegs[0].Way, arrives).OrderBy(m => m.WaitSeconds))
+            foreach (Meeting way in SoonestFirst(MeetingsIn(dockedLegs[0].Way, arrives)))
             {
                 if (shortest <= enough)
                     break;
                 if (TryGoOn(way, arrives, Math.Min(most, shortest), MoonTour.Prices - 1))
-                    shortest = Math.Min(shortest, way.WaitSeconds + way.Legs.Sum(l => l.WaitSeconds));
+                    shortest = Math.Min(shortest, AllWaits(way));
             }
             return shortest;
         }
@@ -197,23 +197,28 @@ namespace Parsek
             var found = new List<Meeting>();
             double most = dockedRoomSeconds;
             lapsLeft = MostLapsAsked;
-            List<Meeting> waysIn = MeetingsIn(dockedLegs[0].Way, arrives).OrderBy(m => m.WaitSeconds).ToList();
+            List<Meeting> waysIn = SoonestFirst(MeetingsIn(dockedLegs[0].Way, arrives));
             foreach (Meeting way in waysIn)
             {
                 if (!TryGoOn(way, arrives, most, 0))
                     continue;
                 found.Add(way);
                 // The others are for a way in that cannot be flown.
-                most = Math.Min(most, LongerWaitsOfOthers * (way.WaitSeconds + way.Legs.Sum(l => l.WaitSeconds)));
+                most = Math.Min(most, LongerWaitsOfOthers * AllWaits(way));
             }
             // Looking for a cheap one may have taken all there was to look at.
             lapsLeft = MostLapsAsked;
             if (found.Count == 0)
                 found.AddRange(waysIn.Where(m => TryGoOn(m, arrives, dockedRoomSeconds, MoonTour.Prices - 1)));
-            return found.OrderBy(m => m.WaitSeconds + m.Legs.Sum(l => l.WaitSeconds)).ToList();
+            return SoonestFirst(found);
         }
 
         private const double LongerWaitsOfOthers = 2.0;
+
+        private static double AllWaits(Meeting way) => way.WaitSeconds + (way.Legs?.Sum(l => l.WaitSeconds) ?? 0.0);
+
+        // By whole seconds: two turns at one moment wait alike, and a rounding error is not to choose between them.
+        private static List<Meeting> SoonestFirst(List<Meeting> ways) => ways.OrderBy(m => Math.Round(AllWaits(m))).ToList();
 
         // `cheapest`: the first price asked for.
         private bool TryGoOn(Meeting meeting, double arrives, double roomSeconds, int cheapest)
