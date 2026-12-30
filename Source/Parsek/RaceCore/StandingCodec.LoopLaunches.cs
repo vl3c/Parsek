@@ -46,8 +46,10 @@ namespace Parsek
 
         /// <summary>The most launches of one loop: more than a writer keeps (<see cref="LoopLaunches"/>).</summary>
         internal const int MaxLoopLaunches = 100;
-        /// <summary>The most parts of one ship, and the most orbits of one launch.</summary>
+        /// <summary>The most parts of one ship.</summary>
         internal const int MaxLoopParts = 200;
+        /// <summary>The most orbits of one launch: a slide over to a station takes up to 40 of them.</summary>
+        internal const int MaxLoopOrbits = 1000;
         /// <summary>A flight goes to a station round a few moons at most.</summary>
         internal const int MaxLoopTilts = 10;
         /// <summary>The most hidden parts of one recording: a station of so many is more than the game runs.</summary>
@@ -225,7 +227,7 @@ namespace Parsek
                 part.Stands = part.InSpace || words[4] == PartStands;
                 string at = part.InSpace ? words[4].Substring(PartHangs.Length) : words[4];
                 if (words[4] != PartStands && words[4] != PartAsRecorded && words[4] != PartHangs
-                    && !(int.TryParse(at, NumberStyles.None, CultureInfo.InvariantCulture, out part.Orbit) && part.Orbit < MaxLoopParts))
+                    && !(int.TryParse(at, NumberStyles.None, CultureInfo.InvariantCulture, out part.Orbit) && part.Orbit < MaxLoopOrbits))
                     return Bad(KeyPart, out reason);
                 if (words.Length >= 6 && !(int.TryParse(words[5], NumberStyles.None, CultureInfo.InvariantCulture, out part.Beside)
                     && (part.Beside > 0 || words.Length == 7) && part.Beside <= ship.Besides.Count))

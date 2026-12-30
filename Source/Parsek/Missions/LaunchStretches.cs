@@ -145,6 +145,8 @@ namespace Parsek
         private const int MostParts = 4000;
         /// <summary>The most stretches of one ship that another game reads.</summary>
         internal const int MostStretches = 200;
+        /// <summary>The most orbits of one launch that another game reads.</summary>
+        internal const int MostOrbits = 1000;
         /// <summary>The most parts of one ship that another game is told to leave out.</summary>
         internal const int MostHiddenParts = 2000;
         /// <summary>The most turns of a launch that another game reads.</summary>
@@ -261,8 +263,28 @@ namespace Parsek
                 drawn.EndUT = Math.Max(drawn.EndUT, StationHurry.WhenAt(ship.Hurries, ship.Stretches[ship.Stretches.Count - 1].UntilUT));
                 drawn.Ships.Add(ship);
             }
-            ReadTilts(drawn);
+            if (OrbitsOf(drawn) > MostOrbits)
+                refusal = TooManyParts;
+            else
+                ReadTilts(drawn);
             return drawn;
+        }
+
+        /// <summary>How many orbits a launch is told with, at most: those of its ships, and those of the stations
+        /// beside them. Pure.</summary>
+        internal static int OrbitsOf(DrawnLaunch drawn)
+        {
+            var orbits = new HashSet<(string, double, double, double, double, double, double, double)>();
+            var sides = new HashSet<LaunchSide>();
+            foreach (LaunchShip ship in drawn.Ships)
+                foreach (LaunchStretch stretch in ship.Stretches)
+                {
+                    if (stretch.Orbit is OrbitSegment o)
+                        orbits.Add((o.bodyName, o.semiMajorAxis, o.eccentricity, o.inclination, o.longitudeOfAscendingNode, o.argumentOfPeriapsis, o.meanAnomalyAtEpoch, o.epoch));
+                    for (LaunchSide side = stretch.AtStation; side != null; side = side.From)
+                        sides.Add(side);
+                }
+            return orbits.Count + sides.Count;
         }
 
         // No ship stands on ground that is turned: the ground turns about the pole.

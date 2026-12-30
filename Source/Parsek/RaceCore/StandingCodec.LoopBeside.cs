@@ -90,7 +90,7 @@ namespace Parsek
                     return false;
                 if (!RaceLinkCodec.TryReadInt(of, KeyOrbit, out beside.Orbit, out reason))
                     return false;
-                if (beside.Orbit < 0 || beside.Orbit >= MaxLoopParts)
+                if (beside.Orbit < 0 || beside.Orbit >= MaxLoopOrbits)
                     return Bad(KeyOrbit, out reason);
                 orbits = Math.Max(orbits, beside.Orbit + 1);
                 beside.ByShipsClock = of.HasValue(KeyClock);

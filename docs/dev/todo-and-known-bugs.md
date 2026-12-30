@@ -4005,10 +4005,10 @@ the save back when it ends. By the code the race pauses as after a load fault an
 
 ---
 
-## MP-LAUNCH-ORBIT-LIMIT: a launch told with 200 or more orbits would be refused by the rivals [OPEN, minor; found by the review of PR 4162, 2026-12-30]
+## ~~MP-LAUNCH-ORBIT-LIMIT: a launch told with 200 or more orbits would be refused by the rivals~~ [DONE 2026-12-31; found by the review of PR 4162, 2026-12-30]
 
-The reader of a standing refuses a loop whose launch names 200 or more orbits (`StandingCodec.MaxLoopParts`); the writer (`LaunchList`) counts only the stretches of each ship. A slide over to a station that moved takes up to 40 orbits. The most seen in the example flights is 99, with three slides, so about five slides in one launch are needed for it: the rivals would not see that loop at all.
-Fix: the writer counts the orbits of a launch too, and tells the loop as one it cannot tell, with its reason in the log, or the limit goes up.
+The reader of a standing refused a loop whose launch names 200 or more orbits (`StandingCodec.MaxLoopParts`); the writer (`LaunchList`) counted only the stretches of each ship. A slide over to a station that moved takes up to 40 orbits. The most seen in the example flights is 99, with three slides, so about five slides in one launch are needed for it: the rivals would not see that loop at all.
+Fix: the reader takes 1000 orbits (`StandingCodec.MaxLoopOrbits`), and the writer counts them (`LaunchStretchReader.OrbitsOf`): a launch with more is not told, reason `too-many-parts` in the log.
 
 ## MP-GHOST-STEP-GROWS: each ghost costs more when there are many of them [OPEN, minor; found by multiplayer spike S11, 2026-12-23]
 
