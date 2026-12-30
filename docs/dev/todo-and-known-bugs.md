@@ -3898,14 +3898,16 @@ So both are drawn a little off from where the owner sees them, whose station is 
 
 ---
 
-## MP-RIVAL-ICON-AT-A-NEW-BODY: the map icon of a rival's looped ship can blink aside as it leaves for the Sun [OPEN, minor; found in RACE-53's log, 2026-12-29]
+## ~~MP-RIVAL-ICON-AT-A-NEW-BODY: the map icon of a rival's looped ship can blink aside as it leaves for the Sun~~ [FIXED 2026-12-30, branch `mp/rival-icon-new-body`; found in RACE-53's log, 2026-12-29; the flight on the fix is owed]
 
 The last sample of the way out of a planet is already told round the Sun. The launch's own orbit there is aimed anew, but that one sample
 is written as recorded and turned with the planet's part, so in run `2026-12-29_0340` it was 2.5 million km (about 10 degrees round the Sun)
 from the orbit that begins at the same moment. While the clock runs fast the icon stood there for about 0.2 s, until the map had the new
 orbit; then it is right. The ship itself is drawn on the orbit. Not looked at: whether the player's own loop does the same.
 
-Fix idea: where a part ends on a sample of another body and an orbit of the launch's own follows, leave that sample out (`RivalFlight.AddRecorded`).
+Fix: where a part ends on a sample round another body and an orbit of the launch's own round that body follows, the sample is left out; the orbit that
+led there has the ship until then (`RivalFlight.IsAtTheNextBody`). The way in needs nothing: the recorder tells the moment of the change round the new
+body, which is right where a recorded part begins. Gate: `RivalListedLaunchTests.TheSampleAtTheNextBody_GivesWayToTheLaunchsOwnOrbitThere`.
 
 ---
 

@@ -345,6 +345,37 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 4990.0, 5050, 6400, 6550, 6650 }, copy.PartEvents.Select(e => e.ut));
         }
 
+        /// <summary>The recorder tells the moment a ship leaves a planet already round the next body. Where a launch goes on there on an
+        /// orbit of its own, that sample is far off it; where it goes on as recorded, the sample is right.</summary>
+        [Theory]
+        [InlineData("Mun", 0, false)]
+        [InlineData("Mun", -1, true)]
+        [InlineData("Kerbin", 0, true)]
+        public void TheSampleAtTheNextBody_GivesWayToTheLaunchsOwnOrbitThere(string ownBody, int orbit, bool kept)
+        {
+            OrbitSegment there = Orbit(500, 700);
+            there.bodyName = "Mun";
+            TrajectoryPoint arrived = At(500, 30, 90000);
+            arrived.bodyName = "Mun";
+            RivalFlight flown = Flown();
+            var flight = new RivalFlight(flown.Header);
+            string reason;
+            Assert.True(flight.AttachPayload(new RivalFlightPayload
+            {
+                Points = new List<TrajectoryPoint> { At(100, -74, 70), At(300, -60, 80000), arrived },
+                OrbitSegments = new List<OrbitSegment> { Orbit(300, 500), there },
+                TrackSections = new List<TrackSection>(), PartEvents = new List<PartEvent>(), NotDrawnWindows = new List<RivalUtWindow>(),
+            }, RivalFlightFlattenTests.Body, out reason), reason);
+            StandingLoop loop = Loop(new[] { 5000.0 }, Part(0, 100, 400), Part(400, 500, 200, 5, orbit: orbit));
+            OrbitSegment own = Orbit(0, 0);
+            own.bodyName = ownBody;
+            loop.Launches[0].Orbits.Add(own);
+            RivalFlight copy = Launch(flight, loop);
+            Assert.Equal(kept, copy.Points.Any(p => p.ut == 5400 && p.bodyName == "Mun"));
+            // Up to that moment the orbit that led there has the ship.
+            Assert.Contains(copy.OrbitSegments, o => o.bodyName == "Kerbin" && o.endUT == 5400);
+        }
+
         [Fact]
         public void AShipThatWaitsOnTheGround_StaysOverIt_AndNothingIsDrawnInAGap()
         {
