@@ -1225,6 +1225,8 @@ namespace Parsek
         internal void FastForwardToRecording(Recording rec) => SpawnHost.FastForwardToRecording(rec);
         internal void FastForwardToEventUT(double eventUT, string label) => SpawnHost.FastForwardToEventUT(eventUT, label);
         internal void WarpToNextCraftSpawn() => SpawnHost.WarpToNextCraftSpawn();
+        internal void ReadSpawnWarpLosses(JumpLossHover hover, NearbySpawnCandidate cand, double currentUT) =>
+            ParsekFlightSpawnHost.ReadSpawnWarpLosses(hover, cand, currentUT);
         internal bool TimeJumpTo(double targetUT) => SpawnHost.TimeJumpTo(targetUT);
 
         // Entry points other types call on the flight instance; the bodies live on PlaybackHost.

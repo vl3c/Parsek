@@ -222,15 +222,23 @@ namespace Parsek
         /// <summary>
         /// Pure: format the tooltip for the "Warp to Next Spawn" button. A craft that
         /// leaves its orbit before it would spawn is warped to just before it leaves, and
-        /// the hover says it does not spawn here.
+        /// the hover says it does not spawn here. When the jump loses other ships
+        /// (<paramref name="losses"/>, <see cref="TimeJumpManager.BuildLossHover"/>), the hover
+        /// is shorter and names them.
         /// </summary>
         internal static string FormatNextSpawnTooltip(
-            NearbySpawnCandidate? candidate, double currentUT)
+            NearbySpawnCandidate? candidate, double currentUT, string losses = null)
         {
             if (candidate == null)
                 return "No craft here can be warped to right now; hover its Warp button for why.";
 
             var c = candidate.Value;
+            if (!string.IsNullOrEmpty(losses))
+                return string.Format(IC,
+                    c.willDepart
+                        ? "Warps to just before {0} leaves, in {1}. {2}."
+                        : "Warps to {0}'s spawn, in {1}. {2}.",
+                    c.vesselName, ParsekTimeFormat.FormatDuration(EffectiveWarpUT(c) - currentUT), losses);
             if (c.willDepart)
             {
                 double depDelta = c.departureUT - currentUT;

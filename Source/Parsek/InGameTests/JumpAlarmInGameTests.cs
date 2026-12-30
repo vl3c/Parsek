@@ -275,7 +275,7 @@ namespace Parsek.InGameTests
         // ---------- shared ----------
 
         /// <summary>An alarm as the player's own window adds it: with a message, deleted once closed.</summary>
-        private static AlarmTypeBase AddAlarm(
+        internal static AlarmTypeBase AddAlarm(
             List<AlarmTypeBase> added, string title, double ut, AlarmActions.WarpEnum warp)
         {
             var alarm = new AlarmTypeRaw
@@ -292,7 +292,7 @@ namespace Parsek.InGameTests
 
         /// <summary>Closes the messages, as the player's Close button does, and drops alarms that
         /// have not rung.</summary>
-        private static void RemoveAlarms(List<AlarmTypeBase> alarms)
+        internal static void RemoveAlarms(List<AlarmTypeBase> alarms)
         {
             foreach (AlarmTypeBase alarm in alarms)
             {

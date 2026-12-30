@@ -21,6 +21,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~LAUNCH-BUY-MISSING-PARTS: after a rewind the launch window lists parts to buy but gives no way to buy them~~ [ASKED by the owner 2026-12-30; launch, career, stock screens; BUILT 2026-12-30, unit tests, lane LS-4 green `2026-12-30_2206`]
+
+- After a rewind a ship built with parts bought later on the timeline does not launch: stock's "Unavailable Experimental Parts" window lists them with one button, "Unable to Launch", and the player had to find each one in R&D or the part list.
+- Built: one more button above it, "Buy all parts for 12,000 funds". With some parts still locked in the tech tree it buys the others and says so, "Buy 2 unlocked parts for 2,000 funds"; the locked ones stay in the window until they are researched (owner, 2026-12-30). After the purchase the launch checks go on by themselves. The rule is in the game actions design, section 3.13, "Buying a ship's missing parts at launch".
+- It is stock's own second button of that window, not a Parsek one (`UI/StockUiMissingParts.cs`, `Patches/MissingPartsPurchasePatches.cs`), in the VAB, the SPH and the Space Center's launch pad and runway lists.
+- Left: with money for some of the parts and not for all, the button is greyed; those are bought one by one as before.
+
 ## ~~TS-LIST-CLICK-OPENS-GHOST-POPUP: a click on a ghost in the Tracking Station list opens its Warp to Spawn popup~~ [ASKED by the owner 2026-12-30; Tracking Station, low; FIXED 2026-12-30, unit tests; lanes H23 `2026-12-30_2123` and PP-133 `2026-12-30_2125` green]
 
 - It was built that way on the owner's ruling of 2026-11-29 (todo TS-GHOST-ROW-CLICK-POPUP, volume 12); he replaced it: a click in the list should not show the popup.
@@ -258,11 +265,12 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - With it S2-G4 (a ship recovered or terminated later waits for that date) and the silent held relay, both of DESIGN-REVIEW-2026-12-23.
 - Not built: the Space Center. Its markers are stock's own, made from real vessels, and Parsek draws none for ghosts there; `ParsekKSC` ends a landed replay at its end. Low; ask before building it.
 
-## WAITING-GHOST-REMOVED-UNDER-A-WRONG-REASON: the log names the wrong reason when a landed ghost leaves the Tracking Station at its ship's recovery [FOUND 2026-12-29 by lane WSH-3 (`2026-12-29_2237`); log only, low; OPEN]
+## ~~WAITING-GHOST-REMOVED-UNDER-A-WRONG-REASON: the log names the wrong reason when a landed ghost leaves the Tracking Station at its ship's recovery~~ [FOUND 2026-12-29 by lane WSH-3 (`2026-12-29_2237`); log only, low; FIXED 2026-12-30, unit tests, lane WSH-3 green (`2026-12-30_2140`)]
 
-- The ghost goes at the right time (UT 200.3 for a recovery at 200.2), but its `destroy:` and `Removed tracking-station ghost` lines say `reason=no-state-vector-point`. A ghost in orbit says `vessel-removed`.
+- Seen: the ghost goes at the right time (UT 200.3 for a recovery at 200.2), but its `destroy:` and `Removed tracking-station ghost` lines say `reason=no-state-vector-point`. A ghost in orbit says `vessel-removed`.
 - Why: past its end only `GhostMapPresence.WaitsWhereItLanded` keeps a landed ghost, and that rule already asks `TryDecideVesselGonePastEnd`. With no source left, `ResolveTrackingStationGhostSourceCore` keeps the reason of the last source it tried; it takes the reason of `TryDecideVesselGonePastEnd` only when a source is left. A later flight that takes the ship over reads the same way.
-- Fix: with `oneOwnerPerChain`, let that rule name the reason when no source is left too, and put `reason=vessel-removed` back into WSH-3's last pattern.
+- Fix: `WaitsWhereItLanded` hands out what ended the wait, and the resolver names it when no source is left (`vessel-removed`, or the takeover reason of a later flight). A ship the list leaves out for a reason of its own (hidden, already real, suppressed) keeps that reason. With an orbit on the way the old line read `terminal-Landed`; fixed with it.
+- Tests: `WaitingShipsInTheTrackingStationTests`, `MapShipHeldByAGhostChainTests`. WSH-3's last pattern asks for `reason=vessel-removed` again.
 
 ## ~~SEAM-FIRST-FRAME-HELD-BACK: a ghost steps back for one frame where one recording ends and the next begins~~ [FOUND 2026-12-29 by the multiplayer lane RACE-60; ghosts, low; FIXED 2026-12-29, unit tests, lane SGH-1 green (`2026-12-29_0653`)]
 
@@ -3000,7 +3008,7 @@ Faults found or confirmed on 2026-12-29, no question open (the owner on the list
 - ~~The hover of an unknown span in the Mission Profile gives its reason twice.~~ FIXED 2026-12-29.
 - ~~S11-G1: the Mission Profile shows a whole trip flown docked as one "Docked" section, against its rule that a maneuver that leaves a stay opens the next leg (design-mission-profile.md 4.8.3). Display only. Medium, size M.~~ BUILT 2026-12-29. Cause: `ApplyDockMarks` removed every phase start between the dock and the undock. Docks are now laid over the phases read without them (`MissionPhaseAnalyzer.Docks.cs`, rules in design-mission-profile.md 4.5): Docked ends at the undock or where the joined ships leave, a dock in a leg is an event of it, the hover says two ships fly together, and the map draws a docked stay as a full ellipse and cuts it at orbit changes (G7). Found with it and fixed: a second station had no Rendezvous of its own, because the first one was still open. No line of the committed fixtures reads differently; `MissionPhaseDockTests` holds the cases. Lane `FRM-7-map-docked-pair-leaves` (new) flown green 2026-12-29, with FRM-3, FRM-4, FRM-5 and MRW-6 beside it.
 - ~~S10-G3: a looped dock with a ship of another mission posts "X: joined by Y" at every run.~~ FIXED 2026-12-29: no message on a repeat, the first pass keeps it.
-- Warp to Spawn and the Real Spawn Control jumps ask nothing before a jump, so a ship lost in it is named only afterwards; the three jumps with a question name it before (flight recorder design 15.7). Low.
+- ~~Warp to Spawn and the Real Spawn Control jumps ask nothing before a jump, so a ship lost in it is named only afterwards; the three jumps with a question name it before (flight recorder design 14.5).~~ BUILT 2026-12-30: the hover of its two Warp buttons names the ships (flight recorder design 14.6; `UI/JumpLossHover.cs`, `TimeJumpManager.LossHoverBeforeJump`), and the popup of Warp to Spawn has one more line for them (`ParsekTrackingStation.BuildGhostPopupText`). Wording only, no question (that would be a new popup). Lanes H89 and H90 green 2026-12-30.
 - ~~The before and after compare of the RFF lanes (`harness/lib/careercmp.py`) reads no alarms, tank contents, stored parts or routes.~~ DONE 2026-12-29: alarms always (X1-G3); tank contents, stored parts and routes for a lane that asks for them (`also`).
 
 Left by bugs that are fixed and archived (small)

@@ -74,7 +74,8 @@
 "career-pad-craft-zero-funds" = ["Settings Probe"]
 # RW-23 / RW-24's host (harness/tools/build_career_pad_craft_purchase.py): career-pad-craft's
 # two ships, since it is that save with entry purchases on and a reputation seed.
-"career-pad-craft-purchase" = ["Jumping Flea", "Settings Probe"]
+# LS-4 launches the other two: parts on nodes the save has not researched or not bought.
+"career-pad-craft-purchase" = ["CS Flea Probe", "GS1 Auto-Chute Booster", "Jumping Flea", "Settings Probe"]
 # FMP-1's host (harness/tools/build_career_pad_craft_funding_mods.py): the lane launches the probe.
 "career-pad-craft-funding-mods" = ["Settings Probe"]
 # `fresh-science` gains the probe for SH-1, the one lane on it that launches (a pad flight to
