@@ -30,9 +30,12 @@ namespace Parsek.Tests.LoopRules
         private static Stop Pad => Stop.Ground("Kerbin", -0.0972, -74.5577);
         private static Stop K => Stop.Station("K", "Kerbin", 200e3);
 
+        private static Stop L => Stop.Station("L", "Kerbin", 350e3);
+
         private LoopFlight Play(params Stop[] stops)
         {
             LoopFlight.ResetProduct();
+            ParsekLog.TestSinkForTesting = log.Add;
             ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, stops);
             f.Name = "station-first";
             MissionLoopUnitBuilder.SuppressLogging = false;
@@ -89,7 +92,21 @@ namespace Parsek.Tests.LoopRules
         public void TheShipUnderWay_FinishesAsItStarted(string name)
         {
             MissionLoopUnitBuilder.SuppressLogging = false;
-            LoopFlight l = ForgedFlights.Play(world, name, false);
+            AssertFinishesAsItStarted(ForgedFlights.Play(world, name, false), 0.4);
+        }
+
+        // catches: the same launches as before the update, but other laps at the moon and on the way home, which the dock back
+        // needs: the ship under way jumped 20 minutes ahead.
+        [Theory]
+        [InlineData(false, 0.4)]
+        [InlineData(false, 0.7)]
+        [InlineData(true, 0.7)]
+        public void TheShipUnderWayFromAnOrbitAndDownHome_FinishesAsItStarted(bool roundTheMun, double updatedAt)
+            => AssertFinishesAsItStarted(
+                Play(Stop.Orbit("Kerbin", 100e3, 2), K, roundTheMun ? Stop.Orbit("Mun", 60e3, 2) : Stop.Ground("Mun"), Stop.Again("K"), Pad), updatedAt);
+
+        private static void AssertFinishesAsItStarted(LoopFlight l, double updatedAt)
+        {
             double onUT = l.Mission.LoopAnchorUT, lasts = l.Unit.SpanEndUT - l.Unit.SpanStartUT;
             LoopFlight At(double updateUT, double loadUT)
             {
@@ -99,7 +116,7 @@ namespace Parsek.Tests.LoopRules
                 return again;
             }
             LoopFlight before = At(onUT + 1000.0 * lasts, onUT);
-            double leftUT = GhostPlaybackLogic.NextLoopLaunchUT(before.Unit, onUT), updatedUT = leftUT + 0.4 * lasts;
+            double leftUT = GhostPlaybackLogic.NextLoopLaunchUT(before.Unit, onUT), updatedUT = leftUT + updatedAt * lasts;
             LoopFlight after = At(updatedUT, updatedUT);
             for (double ut = updatedUT + 1.0; ut < leftUT + 0.98 * lasts; ut += lasts / 23.0)
             {
@@ -107,6 +124,46 @@ namespace Parsek.Tests.LoopRules
                 Assert.Equal(was, Assert.Single(FirstPassLandingTests.ShipsAt(after, ut).Values), 0);
             }
             Assert.True(GhostPlaybackLogic.NextLoopLaunchUT(after.Unit, updatedUT) >= leftUT + 0.99 * lasts);
+        }
+
+        private static readonly Dictionary<string, Func<Stop[]>> NeverTimedToEveryDock = new Dictionary<string, Func<Stop[]>>
+        {
+            ["to a second station and back"] = () => new[] { Pad, K, Stop.Ground("Mun"), Stop.Again("K"), L, Stop.Again("K") },
+            ["to a second station and home"] = () => new[] { Pad, K, Stop.Ground("Mun"), Stop.Again("K"), L, Pad },
+            ["to the Mun twice"] = () => new[] { Pad, K, Stop.Ground("Mun"), Stop.Again("K"), Stop.Ground("Mun"), Stop.Again("K"), L },
+            ["from an orbit round the Mun"] = () => new[] { Stop.Orbit("Mun", 60e3, 2), K, Stop.Ground("Mun"), Stop.Again("K"), L },
+            ["by way of Duna, begun in an orbit"] = () => new[] { Stop.Orbit("Kerbin", 100e3, 2), K, Stop.Ground("Duna"), Stop.Again("K"), L },
+        };
+
+        public static IEnumerable<object[]> NeverTimedToEveryDockNames => NeverTimedToEveryDock.Keys.Select(k => new object[] { k });
+
+        // catches: a flight that nothing times once its docks back are stops of their own, which then flew as recorded: it missed
+        // every station and jumped at the edge of the Mun, where it had met most of its places. Begun in an orbit and by way of
+        // another planet it is no trip of three docks either.
+        [Theory]
+        [MemberData(nameof(NeverTimedToEveryDockNames))]
+        public void AFlightNothingTimesToEveryDock_LaunchesAsBefore(string flight)
+        {
+            LoopFlight l = Play(NeverTimedToEveryDock[flight]());
+            Assert.Contains(l.Trip().Stops, s => s.ComesBack);
+            Assert.Equal(!flight.StartsWith("by way of Duna"), log.Exists(x => x.Contains("[Mission]") && x.Contains("(method=none): both docks are read as one stop")));
+            double[] launches = RuleAudit.Run(l, 2).Launches.Select(x => x.LaunchUT).ToArray();
+            l.Mission.LoopRules107FromUT = l.Mission.LoopAnchorUT + 1000.0 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT);
+            double[] before = RuleAudit.Run(l.Reload(l.Mission.LoopAnchorUT), 2).Launches.Select(x => x.LaunchUT).ToArray();
+            Assert.Equal(before.Length, launches.Length);
+            for (int i = 0; i < before.Length; i++)
+                Assert.Equal(before[i], launches[i], 3);
+        }
+
+        // catches: a route that waits 430 days until the Mun, both stations and the launch site stand as recorded, where it launched
+        // about every 5 days and missed one dock.
+        [Fact]
+        public void ARouteNothingTimesToEveryDock_KeepsLaunchingOften()
+        {
+            LoopFlight l = Play(NeverTimedToEveryDock["to a second station and back"]()).AsRoute();
+            Assert.True(l.Refusal == null, l.Refusal);
+            List<double> launches = RuleAudit.Run(l, 3).Launches.Select(x => x.LaunchUT).ToList();
+            Assert.InRange(launches[2] - launches[0], 1.0, 20.0 * 21600.0);
         }
     }
 }

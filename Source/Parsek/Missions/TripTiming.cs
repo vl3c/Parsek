@@ -42,8 +42,8 @@ namespace Parsek
         /// a moon goes by its planet each time, and what is flown at the moon turns with the moon, so both docks there are one stop. So
         /// are those round the Sun, which every other planet lies between. Pure.
         /// </summary>
-        internal static Predicate<string> PartsDocksBackAt(IBodyInfo bodies)
-            => body => bodies.ReferenceBodyName(body) is string sun && sun.Length > 0 && string.IsNullOrEmpty(bodies.ReferenceBodyName(sun));
+        internal static bool PartsDocksBackAt(IBodyInfo bodies, string body)
+            => bodies.ReferenceBodyName(body) is string sun && sun.Length > 0 && string.IsNullOrEmpty(bodies.ReferenceBodyName(sun));
 
         /// <summary>
         /// Reads the trip of <paramref name="mission"/>'s drawn part. A reader that throws gives a
@@ -53,11 +53,11 @@ namespace Parsek
         internal static MissionTrip Read(
             Mission mission, RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
-            IReadOnlyList<Recording> committed, Predicate<string> partsDocksBackAt = null)
+            IReadOnlyList<Recording> committed, IBodyInfo partsDocksBackBy = null)
         {
             try
             {
-                return MissionTripReader.Read(tree, memberWindows, committed, partsDocksBackAt);
+                return MissionTripReader.Read(tree, memberWindows, committed, partsDocksBackBy);
             }
             catch (Exception ex)
             {

@@ -160,6 +160,9 @@ namespace Parsek.Tests.LoopRules
                 Assert.Equal(f.Stations[0].OnGround, trip.StartOnGround);
                 flown.RemoveAt(0);
             }
+            // A route of a flight that begins in space starts at the station it leaves last before its delivery.
+            else if (trip.StartStation != null)
+                flown.RemoveRange(0, flown.LastIndexOf(trip.StartStationPid) + 1);
             // A second visit with a landing between reads as one more dock at the same stop.
             Assert.Equal(Distinct(flown), Distinct(read));
         }

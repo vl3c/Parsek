@@ -501,7 +501,7 @@ namespace Parsek
             // not read it.
             MissionTrip readTrip = bodyInfo != null
                 && (!SuppressLogging || (settings.UsesTripStations && (TripTiming.KnowsItsStations(mission) || HasDock(tree, orUndock: true))))
-                ? TripTiming.Read(mission, tree, memberWindowByIndex, committed, settings.MeetsAStationAgain ? TripTiming.PartsDocksBackAt(bodyInfo) : null)
+                ? TripTiming.Read(mission, tree, memberWindowByIndex, committed, settings.MeetsAStationAgain ? bodyInfo : null)
                 : null;
             string tripRefusal = null;
             MissionTrip trip = TripTiming.KnowsItsStations(mission) ? TripTiming.Deciding(mission, readTrip)
@@ -753,6 +753,16 @@ namespace Parsek
                     request.StationsAtMoons = null;
                     ChooseLaunches(ref request, mission, asRecorded, out launch);
                 }
+                if (TimesNoDockBack(readTrip, launch))
+                {
+                    if (!SuppressLogging)
+                        ParsekLog.InfoRateLimited("Mission", "docks-back-one-stop|" + mission.Id,
+                            $"MissionLoopUnit: mission='{mission.Name}' no launch meets its station again after the flight to another body " +
+                            $"(method={launch.Method ?? "none"}): both docks are read as one stop", 60.0);
+                    return TryBuildMissionUnit(
+                        mission, trees, committed, indexById, autoLoopIntervalSeconds, realBodies, transitedBodyRotationMode,
+                        forceFaithful, dockGraph, allMissions, supersedes, timing.WithDocksBackAsOneStop(), out unit, out memberArray);
+                }
                 HoldByMoonStations(request, launch);
                 if (launch.RelaunchSchedule != null)
                     launch.RelaunchSchedule.StopUTs = StopUTsOf(trip ?? readTrip, spanEndUT);
@@ -970,6 +980,12 @@ namespace Parsek
 
             return true;
         }
+
+        // The flight docks again with a station it left for another body, and nothing times that: it would fly as recorded, or
+        // wait until each of its places is back where it was, most of them missed or its launches years apart. With both docks
+        // as one stop (UnitTiming.WithDocksBackAsOneStop) it launches as it did in 1.0.6.
+        private static bool TimesNoDockBack(MissionTrip read, LaunchPlan launch)
+            => read != null && read.Stops.Exists(s => s.ComesBack) && (launch.Method == null || launch.Method == WholePeriods);
 
         // Which way the launches are timed: LaunchMethods, one row per way.
         private static void ChooseLaunches(ref LaunchPlanRequest request, Mission mission, LaunchPlan asRecorded, out LaunchPlan launch)

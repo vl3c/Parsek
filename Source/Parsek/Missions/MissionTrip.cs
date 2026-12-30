@@ -67,6 +67,11 @@ namespace Parsek
         /// <summary>Each undock of the stop with the next dock, for a ship that flew off and came back.</summary>
         public readonly List<KeyValuePair<double, double>> Away = new List<KeyValuePair<double, double>>();
         public bool OnGround;
+        /// <summary>The ship comes back here from a flight to another body, and docked here last before it
+        /// (<see cref="TripTiming.PartsDocksBackAt"/>).</summary>
+        public bool ComesBack;
+        /// <summary>That body is a moon of the planet the station goes round.</summary>
+        public bool ComesBackFromAMoon;
     }
 
     /// <summary>
@@ -181,13 +186,13 @@ namespace Parsek
         /// station in orbit before anything else is on its way there from the first moment, so what stands for
         /// a flight that begins docked stands for it too (<see cref="StartDockUT"/> tells them apart). Itself
         /// for every other start, for a first station on the ground and for one it never leaves, and for a flight that comes back
-        /// to that station from another body and goes on to a further one: all three docks are timed as those of a flight from the
+        /// to that station from a moon and goes on to a further one: all three docks are timed as those of a flight from the
         /// ground are, which a trip that starts there has no place for. Pure.
         /// </summary>
         internal MissionTrip FromFirstStation() => Start == MissionTripStart.Space && !ComesBackAndGoesOn ? LeavingTheFirstStation() : this;
 
         private bool ComesBackAndGoesOn
-            => NextStationIndex > 1 && !Stops[0].OnGround && !Stops[1].OnGround && ReferenceEquals(Stops[1].Station, Stops[0].Station);
+            => NextStationIndex > 1 && !Stops[0].OnGround && !Stops[1].OnGround && Stops[1].ComesBackFromAMoon;
 
         /// <summary>The same for a flight that goes up from the ground, or from a base it is docked at there, to its first
         /// station: the flight on from there begins at that station. Itself for every other start. Pure.</summary>

@@ -167,10 +167,13 @@ namespace Parsek.Tests.LoopRules
         }
 
         /// <summary>Whether the rules want a supply route of the flight: it takes cargo on at the space center, a station or a base,
-        /// and brings it to a station or a base that it did not start from.</summary>
+        /// and brings it to a station or a base that it did not start from. One that begins in an orbit takes it on at its first
+        /// station.</summary>
         internal static bool Delivers(Stop[] stops)
         {
             Stop start = stops[0];
+            if (start.Kind == StopKind.Orbit && Array.FindIndex(stops, s => s.Kind == StopKind.Station) is int first && first >= 0)
+                return Delivers(stops.Skip(first).ToArray());
             bool loaded = start.Kind == StopKind.Station || start.Kind == StopKind.Base || start.Kind == StopKind.Ground && (start.Body == "Kerbin" || start.Name != null);
             return loaded && stops.Skip(1).Any(s => (s.Kind == StopKind.Station || s.Kind == StopKind.Base) && s.Name != start.Name);
         }

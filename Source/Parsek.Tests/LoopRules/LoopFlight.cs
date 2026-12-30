@@ -329,7 +329,7 @@ namespace Parsek.Tests.LoopRules
         internal Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> Windows()
             => Members.ToDictionary(i => i, i => new GhostPlaybackLogic.LoopUnit.MemberWindow(StartOf(i), EndOf(i)));
 
-        internal MissionTrip Trip() => MissionTripReader.Read(Tree, Windows(), Committed, TripTiming.PartsDocksBackAt(World.Bodies));
+        internal MissionTrip Trip() => MissionTripReader.Read(Tree, Windows(), Committed, World.Bodies);
     }
 
     internal static class FlownEnds

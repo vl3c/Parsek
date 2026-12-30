@@ -62,7 +62,7 @@ namespace Parsek
         private readonly HashSet<string> open = new HashSet<string>(StringComparer.Ordinal);
         private readonly List<MissionTripStation> stations = new List<MissionTripStation>();
         private string problem;
-        private Predicate<string> partsDocksBackAt;
+        private IBodyInfo partsDocksBackBy;
 
         private MissionTripReader(RecordingTree tree)
         {
@@ -92,13 +92,13 @@ namespace Parsek
         /// <summary>
         /// The trip of the tree's recordings that <paramref name="memberWindows"/> (indices into
         /// <paramref name="committed"/>) draws; members of another tree are left out. Null when the
-        /// tree has no drawn recording of the mission's own ships. <paramref name="partsDocksBackAt"/>: a dock back at one
-        /// station round such a body after a flight to another one is a stop of its own (<see cref="TripTiming.PartsDocksBackAt"/>); null for none.
+        /// tree has no drawn recording of the mission's own ships. With <paramref name="partsDocksBackBy"/> a dock back at
+        /// one station after a flight to another body is a stop of its own (<see cref="TripTiming.PartsDocksBackAt"/>).
         /// </summary>
         internal static MissionTrip Read(
             RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
-            IReadOnlyList<Recording> committed, Predicate<string> partsDocksBackAt = null)
+            IReadOnlyList<Recording> committed, IBodyInfo partsDocksBackBy = null)
         {
             if (tree?.Recordings == null || memberWindows == null || committed == null)
                 return null;
@@ -110,7 +110,7 @@ namespace Parsek
                     && tree.Recordings.ContainsKey(rec.RecordingId))
                     windows[rec.RecordingId] = kv.Value;
             }
-            return windows.Count == 0 ? null : new MissionTripReader(tree) { partsDocksBackAt = partsDocksBackAt }.Read(windows);
+            return windows.Count == 0 ? null : new MissionTripReader(tree) { partsDocksBackBy = partsDocksBackBy }.Read(windows);
         }
 
         /// <summary>The ships that came with the flight of <paramref name="tree"/>; null for none. Pure.</summary>
@@ -285,7 +285,10 @@ namespace Parsek
         private void AddDock(MissionTrip trip, BranchPoint bp, MissionTripStation station)
         {
             MissionTripStop last = trip.Stops.Count > 0 ? trip.Stops[trip.Stops.Count - 1] : null;
-            if (last != null && ReferenceEquals(last.Station, station) && !FlewToAnotherBody(bp, last.UndockUT))
+            string home = null, away = null;
+            bool again = last != null && ReferenceEquals(last.Station, station);
+            bool comesBack = again && FlewToAnotherBody(bp, last.UndockUT, out home, out away) && TripTiming.PartsDocksBackAt(partsDocksBackBy, home);
+            if (again && !comesBack)
             {
                 last.Docks++;
                 if (!double.IsNaN(last.UndockUT))
@@ -302,21 +305,23 @@ namespace Parsek
                 StationGuid = guid,
                 DockUT = bp.UT,
                 OnGround = stack != null && IsGround(stack),
+                ComesBack = comesBack,
+                ComesBackFromAMoon = comesBack && string.Equals(partsDocksBackBy.ReferenceBodyName(away), home, StringComparison.Ordinal),
             });
         }
 
-        // The ship that docks here was at another body since `sinceUT`: it comes back from a trip of its own, and nothing
-        // holds the station to where it left it.
-        private bool FlewToAnotherBody(BranchPoint dock, double sinceUT)
+        // The ship that docks here round `home` was at another body since `sinceUT`, last at `away`: it comes back from a trip of
+        // its own, and nothing holds the station to where it left it.
+        private bool FlewToAnotherBody(BranchPoint dock, double sinceUT, out string home, out string away)
         {
-            if (partsDocksBackAt == null || double.IsNaN(sinceUT))
+            home = away = null;
+            if (partsDocksBackBy == null || double.IsNaN(sinceUT))
                 return false;
-            string home = null;
             foreach (Recording parent in RecordingsOf(dock.ParentRecordingIds))
                 for (Recording rec = ContentsOf(parent).Own ? parent : null; rec != null && rec.EndUT > sinceUT; rec = BeforeIt(rec))
                     for (int i = (rec.OrbitSegments?.Count ?? 0) - 1; i >= 0 && rec.OrbitSegments[i].endUT > sinceUT; i--)
-                        if (!string.Equals(home = home ?? rec.OrbitSegments[i].bodyName, rec.OrbitSegments[i].bodyName, StringComparison.Ordinal))
-                            return partsDocksBackAt(home);
+                        if (!string.Equals(home = home ?? rec.OrbitSegments[i].bodyName, away = rec.OrbitSegments[i].bodyName, StringComparison.Ordinal))
+                            return true;
             return false;
 
             Recording BeforeIt(Recording rec)

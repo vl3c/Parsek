@@ -143,7 +143,7 @@ namespace Parsek
             // Other limits may move the launches of a loop its stations time too.
             bool sameLaunches = (byStations && unit.Limits.AreStock) || SameLaunchesFrom(before.At(fromUT), unit.At(fromUT), fromUT);
             // The same launches may meet a station again on the way home, which they did not before.
-            if (sameLaunches && LaterDocks(before) == LaterDocks(unit) && (!byStations || (SameTiming(before, unit) && TurnedWithStations(unit)?.LetsDockedStaysOut != true)))
+            if (sameLaunches && MeetsTheSameDocks(before, unit) && (!byStations || (SameTiming(before, unit) && TurnedWithStations(unit)?.LetsDockedStaysOut != true)))
             {
                 // Asked again as it was above: a loop updated twice also counts its launches from its first update.
                 bool BuildOnItsClock(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
@@ -851,9 +851,15 @@ namespace Parsek
         // 1.0.6 did not time one back at the same station after a trip to a moon.
         private static bool SameTiming(in GhostPlaybackLogic.LoopUnit a, in GhostPlaybackLogic.LoopUnit b)
             => IsTimedByItsStations(a) == IsTimedByItsStations(b) && TurnsWithStations(a) == TurnsWithStations(b)
-                && LaterDocks(a) == LaterDocks(b);
+                && MeetsTheSameDocks(a, b);
 
-        private static int LaterDocks(in GhostPlaybackLogic.LoopUnit unit) => (unit.RelaunchSchedule?.LadderGrid as MoonMeeting)?.LaterDocks ?? 0;
+        // On a flight to a moon: the laps there and on the way home are those that the docks it is timed to need.
+        private static bool MeetsTheSameDocks(in GhostPlaybackLogic.LoopUnit a, in GhostPlaybackLogic.LoopUnit b)
+        {
+            var one = a.RelaunchSchedule?.LadderGrid as MoonMeeting;
+            var other = b.RelaunchSchedule?.LadderGrid as MoonMeeting;
+            return (one?.LaterDocks ?? 0) == (other?.LaterDocks ?? 0) && one?.DocksAt == other?.DocksAt;
+        }
 
         private static TurnedStationsLaunch TurnedWithStations(in GhostPlaybackLogic.LoopUnit unit)
             => unit.RelaunchSchedule?.LadderGrid as TurnedStationsLaunch;
