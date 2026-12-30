@@ -9,8 +9,10 @@ id = "SML-6-seamless-hides-replay-lines"
 #
 # TWO WAYS OUT, because each shows another line. Back to the Space Center the replays' map vessels
 # stay to the end, so their own orbit lines are on trial. On a Fly Parsek removes those vessels before
-# the save (`TS Fly pre-stock ghost strip`), and only the paths Parsek draws itself are left: what the
-# owner saw. The first flight (`2026-12-30_2129`) asked for the orbit line on the Fly and was red.
+# the save (`TS Fly pre-stock ghost strip`) and its next look at the list makes them again, during the
+# camera flight or not at all: 40 ms after the click in `2026-12-30_2149`, never in `2026-12-30_2129`,
+# which asked for the orbit line there and was red. So the Fly requires only the paths Parsek draws.
+# LIVE-PROVEN 2026-12-30, `2026-12-30_2149` PASS, 165 s (6ac30c7057).
 #
 # HOST: V6T's looped Kerbin -> Mun mission on `mun-orbit-recorded`, 142 s past the edge of the Mun's
 # space (V6T's and TP-2's instant). TP-2 (`2026-12-26_1130`) read there, in the Tracking Station, one
@@ -30,7 +32,7 @@ id = "SML-6-seamless-hides-replay-lines"
 tier = "operator"
 description = "Seamless installed: a looped Mun mission's flight path and orbit line are on the Tracking Station's map; on the way back to the Space Center and after a click on Fly the mod's camera flies, and none of them is on in any picture of it."
 instanceProfile = "modded-seamless"
-tags = ["SML-6", "seamless", "scene-load", "tracking-station-fly", "map-render", "loop-playback", "mun", "sandbox", "pending-flight"]
+tags = ["SML-6", "seamless", "scene-load", "tracking-station-fly", "map-render", "loop-playback", "mun", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-orbit-recorded"
@@ -100,7 +102,7 @@ required = [
   # ---- to the Space Center: the paths, the orbit line and the icon off in every picture ----
   "MISSIONMARK label=sml6-leave ut=(?:(?!MISSIONMARK label=sml6-left )[\\s\\S])*?\\[Seamless\\] Tracking Station -> Space Center(?:(?!MISSIONMARK label=sml6-left )[\\s\\S])*?Map lines off while another mod flies the camera: by=Seamless scene=TRACKSTATION legs=[1-9](?:(?!MISSIONMARK label=sml6-left )[\\s\\S])*?Map lines no longer held off: frames=[1-9]\\d+ stockStillShown=0 ",
   "MISSIONMARK label=sml6-leave ut=(?:(?!MISSIONMARK label=sml6-left )[\\s\\S])*?Orbit line decision: pid=\\d+ reason=another-mod-flies-the-map-camera lineActive=False drawIcons=NONE [^\\r\\n]*scene=TRACKSTATION",
-  # ---- a Fly: the replays' map vessels go before the save, the paths go off with the mod ----
+  # ---- a Fly: the replays' map vessels go before the save (and may come back), the paths go off ----
   "MISSIONMARK label=sml6-fly ut=(?:(?!MISSIONMARK label=sml6-fly-out )[\\s\\S])*?TS Fly pre-stock ghost strip: targetPid=2708531065 ghostCount=[1-9](?:(?!MISSIONMARK label=sml6-fly-out )[\\s\\S])*?\\[Seamless\\] Tracking Station -> (?:(?!MISSIONMARK label=sml6-fly-out )[\\s\\S])*?Map lines off while another mod flies the camera: by=Seamless scene=TRACKSTATION legs=[1-9](?:(?!MISSIONMARK label=sml6-fly-out )[\\s\\S])*?Map lines no longer held off: frames=[1-9]\\d+ stockStillShown=0 ",
   "switchclick complete site=ts targetPid=2708531065 [^\\r\\n]*switched=true",
 ]

@@ -1500,7 +1500,7 @@ Asked at the three places that draw: the pass in `GhostTrajectoryPolylineRendere
 
 **Loads that need nothing.** Discard Re-Fly and Rewind to launch load the Space Center themselves and ask nothing on the way, so the mod may hold and repeat them. The far watch switches only to a loaded ship of its own, which the mod leaves to stock. The switch dialogs of the map open before any load; the answer then takes the reload of the table's last row.
 
-**Status:** xUnit-proven (`SeamlessPatchTests`, `NoSaveSceneExitTests`, `StockActionIntentLoadTieTests`); SML-1 to SML-5 on `modded-seamless` (SML-4: Discard Re-Fly; SML-5: far watch, Rewind to launch) and MRW-11 on steam-mirror flown green 2026-12-29; SML-6 (the map lines) written 2026-12-30.
+**Status:** xUnit-proven (`SeamlessPatchTests`, `NoSaveSceneExitTests`, `StockActionIntentLoadTieTests`); SML-1 to SML-5 on `modded-seamless` (SML-4: Discard Re-Fly; SML-5: far watch, Rewind to launch) and MRW-11 on steam-mirror flown green 2026-12-29; SML-6 (the map lines) 2026-12-30.
 
 ## Haystack Continued - a ship list with its own Go and Terminate
 Todo HAYSTACK-LIST-SKIPS-THE-RULES, Haystack Continued 0.5.7.7 (linuxgurugamer, MIT), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code.
