@@ -61,8 +61,11 @@ namespace Parsek
                 ladderExtraction.Constraints = extraction.Constraints != null
                     ? new List<PhaseConstraint>(extraction.Constraints)
                     : null;
-                // Its landing place is brought back by a wait of its own.
+                // Its landing place is brought back by a wait of its own. A run that goes up to a station again from there is timed by
+                // the ground as before: nothing waits for that station.
                 LandingAfterLaps landing = ReadLandingFromAStation(request);
+                if (landing != null && (request.Trip == null || request.Trip.Stops.Exists(s => !s.OnGround && s.DockUT > landing.Wait.HoldUT)))
+                    landing = null;
                 if (landing != null)
                     ladderExtraction = WithoutTheGround(ladderExtraction, extraction.LaunchBodyName);
                 if (StationLadder.TryApplyLadderRoles(ref ladderExtraction, originLock, out reason))

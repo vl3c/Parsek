@@ -66,11 +66,19 @@ namespace Parsek.Tests.LoopRules
             ["from the ground, two bases"] = () => new[] { Pad, K, L, G, Stop.AtBase("H", "Kerbin", 5.0, 90.0) },
         };
 
+        // On to a station again from the base: no wait brings that station yet (todo LOOP-STATIONS-GROUND-STATION).
+        private static readonly Dictionary<string, Func<Stop[]>> UpAgain = new Dictionary<string, Func<Stop[]>>
+        {
+            ["to a third station"] = () => new[] { K, L, G, C },
+            ["to the first one"] = () => new[] { K, L, G, Stop.Again("K") },
+            ["to the second one"] = () => new[] { K, L, G, Stop.Again("L") },
+        };
+
         public static IEnumerable<object[]> FlightNames => Flights.Keys.Select(k => new object[] { k });
 
         private LoopFlight Play(string flight)
         {
-            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, Flights[flight]());
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, (Flights.TryGetValue(flight, out Func<Stop[]> stops) ? stops : UpAgain[flight])());
             f.Name = "stations-then-a-base";
             MissionLoopUnitBuilder.SuppressLogging = false;
             LoopFlight l = ForgedFlights.Play(world, f, true);
@@ -93,6 +101,21 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange(audit.WorstJump, 0.0, flight.StartsWith("from the ground", StringComparison.Ordinal) ? 2500.0 : 20.0);
             double every = (audit.Launches[3].LaunchUT - audit.Launches[0].LaunchUT) / 3.0;
             Assert.InRange(every, 0.0, 5.0 * 21549.4);
+        }
+
+        // catches: a route that goes up to a station again from its base timed to its stations and its base alone: it left up to 51 times
+        // as often, and on every launch missed the station it brings its last cargo to by up to 2,159 km.
+        [Theory]
+        [InlineData("to a third station", 0.0, 0.0)]
+        [InlineData("to the first one", 0.0, 0.0)]
+        [InlineData("to the second one", 0.0, 0.0)]
+        public void UpToAStationAgain_LeavesAsBefore(string flight, double first, double every)
+        {
+            LoopFlight l = Play(flight);
+            double one = GhostPlaybackLogic.NextLoopLaunchUT(l.Unit, l.NowUT), two = GhostPlaybackLogic.NextLoopLaunchUT(l.Unit, one + 1.0);
+            Assert.DoesNotContain(log, x => x.Contains("landing after its stations: [landingWait="));
+            Assert.Equal(first, one, 0);
+            Assert.Equal(every, two - one, 0);
         }
 
         // Where the ship of the route is in its recording, not a number for none.
