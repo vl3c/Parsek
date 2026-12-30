@@ -26,6 +26,7 @@ namespace Parsek.Tests
             "SpaceObjectGhostVisual::Attach",          // the generated rock
             "GhostDecal::Cover",                       // a decal's own material over a dressed hull
             "ProceduralPartCopy::AttachShroud",        // on the hidden part copy; AddPartVisuals copies and dresses it
+            "GhostPaintCopy::Mirror",                  // a hidden part copy for a paint mod; GhostPaintStore puts its paint on the dressed ghost
         };
 
         /// <summary>Methods that copy what a kerbal holds, from a prefab of its own. A dresser is asked for the renderers of a
@@ -110,14 +111,16 @@ namespace Parsek.Tests
                     .Select(m => m.DeclaringType.Name + "." + m.Name));
         }
 
-        // Fails if: a part built outside the main loop (a lent shroud, a held part) skips the dresser.
+        // Fails if: a part built outside the main loop (a lent shroud, a held part) skips the dresser. The donor of a repaint
+        // is asked for a part's own paint and thrown away: a dresser changes a kerbal's suit, and no kerbal is repainted.
         [Fact]
         public void EveryPartBuild_PassesTheDressing()
         {
             string[] calls = GhostSource().SelectMany(s => Regex.Matches(s, @"(?<!static bool )AddPartVisuals\([^;]*;")
                 .Cast<Match>()).Select(m => m.Value).ToArray();
-            Assert.Equal(3, calls.Length);
-            Assert.All(calls, c => Assert.Matches(@"[ .]dressing, out meshCount", c));
+            Assert.Equal(4, calls.Length);
+            Assert.Single(calls, c => c.Contains("ap.partPrefab, persistentId, partName, null, out _"));
+            Assert.Equal(3, calls.Count(c => Regex.IsMatch(c, @"[ .]dressing, out meshCount")));
         }
 
         // Fails if: a fairing ring built from a dressed material enters the session cache that every

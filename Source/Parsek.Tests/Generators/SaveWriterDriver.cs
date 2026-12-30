@@ -891,6 +891,7 @@ namespace Parsek.Tests.Generators
                 e.Type = type;
                 RouteEventLog.Add(e);
             }
+            RecordingMetadataSpecs.hashCounter = 0;
             var cargoRt = new FieldRoundTrip(RetiredRouteCargoSaveRoundTripTests.Specs(), seed: 64000);
             RetiredRouteCargoSaveRoundTripTests.Populate(cargoRt, RouteEventType.RouteCargoDelivered);
         }
