@@ -98,6 +98,7 @@ namespace Parsek.Tests
         private static readonly string[] FlownLanes =
         {
             "LSD-17-route-orbital-f9-and-cold-load.toml", "IR-5-mun-route-dispatch-delivery.toml", "IR-3-route-refly-discard-merge.toml", "IR-14-route-on-off-back-to-save.toml",
+            "FFL-172-docked-start-second-station-landing-loop.toml",
         };
 
         // A log's lines, each with its end. A pattern that looks for the line round a word tries again at every letter of it: seconds.
@@ -175,6 +176,8 @@ namespace Parsek.Tests
                 List<string> plans = lines.ToList();
                 AuditResult seen = RuleAudit.Run(drawn, 2); // no lane stays for a third launch
                 var probe = new ReplayProbe(drawn);
+                // How a ship leaves its station is worked out, and said, once for each launch: the audit was the first to ask.
+                plans.AddRange(lines.Skip(plans.Count).Where(l => l.Contains("] coast from the station: ")).ToList());
                 lines.Clear();
                 lines.AddRange(plans);
                 ParsekLog.ResetRateLimitsForTesting();
@@ -346,6 +349,8 @@ namespace Parsek.Tests
         [InlineData("FFL-132-duna-station-ike-station-kerbin-station-route.toml", true)]
         [InlineData("FFL-141-three-stations-turned-at-the-dock-route.toml", false)]
         [InlineData("FFL-141-three-stations-turned-at-the-dock-route.toml", true)]
+        [InlineData("FFL-187-circles-from-beside-the-station-route.toml", false)]
+        [InlineData("FFL-187-circles-from-beside-the-station-route.toml", true)]
         [InlineData("FFL-164-route-to-pushed-stations.toml", false)]
         [InlineData("FFL-164-route-to-pushed-stations.toml", true)]
         [InlineData("FFL-166-route-follows-stations-farther-than-a-push.toml", false)]

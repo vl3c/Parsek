@@ -75,14 +75,14 @@ namespace Parsek.Tests.LoopRules
                 Assert.Equal(burnsUT, Place(own, recordedUT, mu, out TwoBodyOrbit after), 2);
                 other.GetStateAtUT(burnsUT, out Vector3d at, out Vector3d before);
                 after.GetStateAtUT(burnsUT, out Vector3d p, out Vector3d v);
-                Assert.InRange((p - at).magnitude, 0.0, 1000.0);
+                Assert.InRange((p - at).magnitude, 0.0, 1.0);
                 Assert.InRange((v - before).magnitude, push - 1.0, push + 1.0);
                 if (coasts <= 0.0)
                     continue;
                 // Until it burns it is with the ship it left.
                 Assert.Equal(burnsUT - coasts, Place(own, leavesUT, mu, out TwoBodyOrbit with), 2);
                 with.GetStateAtUT(burnsUT, out p, out v);
-                Assert.InRange((p - at).magnitude, 0.0, 1000.0);
+                Assert.InRange((p - at).magnitude, 0.0, 1.0);
                 Assert.InRange((v - before).magnitude, 0.0, 0.01);
             }
         }

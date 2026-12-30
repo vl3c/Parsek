@@ -314,6 +314,20 @@ namespace Parsek.Tests.LoopRules
         /// The other checks of a loop hold a ghost to the bare orbit.</summary>
         internal void JoinOrbits() => OrbitPointJoin.BodiesForTesting = BridgeBodyOf;
 
+        /// <summary>The same until it is disposed.</summary>
+        internal IDisposable OrbitsJoined()
+        {
+            Func<string, UnrecordedCoastBridge.BridgeBody?> before = OrbitPointJoin.BodiesForTesting;
+            JoinOrbits();
+            return new Until { End = () => OrbitPointJoin.BodiesForTesting = before };
+        }
+
+        private sealed class Until : IDisposable
+        {
+            internal Action End;
+            public void Dispose() => End();
+        }
+
         /// <summary>The bodies as the trajectory finalizer reads them, every ground at sea level.</summary>
         internal Dictionary<string, ExtrapolationBody> ExtrapolationBodies()
             => bodies.Values.ToDictionary(b => b.bodyName, b => new ExtrapolationBody

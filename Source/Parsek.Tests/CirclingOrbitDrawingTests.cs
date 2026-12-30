@@ -259,6 +259,28 @@ namespace Parsek.Tests
             Assert.True(Circles(debris, held, out _, index: 40));
         }
 
+        // catches: a ship still beside the real station it left when it begins to circle, that steps 1.7 km over to its own orbit.
+        [Fact]
+        public void AShipThatBeginsBesideItsStation_MovesOverToItsOrbitDuringTheWait()
+        {
+            var aside = new Vector3d(300.0, -1600.0, 40.0);
+            LoopInsert wait = Insert;
+            Vector3d Carried(double lead, Vector3d starts, bool inSpace = false)
+            {
+                var turn = default(GhostPlaybackLogic.TailPlanetTurn);
+                Assert.True(GhostPlaybackLogic.TryCreateCirclingCarry(new LoopCircling(wait, lead, startsAside: starts), Mu, turn, out LoopCirclingCarry carry, drawsTheRecording: inSpace));
+                Assert.True(GhostPlaybackLogic.TryComputeTailWorldOffset(wait.Orbit, Mu, wait.AtUT, out Vector3d held, out _));
+                return carry.Place(Vector3d.zero, held);
+            }
+            double Off(double lead) => (Carried(lead, aside) - Carried(lead, Vector3d.zero)).magnitude;
+            Assert.Equal(aside.magnitude, Off(0.0), 3);
+            Assert.Equal(0.5 * aside.magnitude, Off(0.5 * wait.Seconds), 3);
+            Assert.Equal(0.0, Off(wait.Seconds), 3);
+            Assert.Equal(0.0, (Carried(0.0, aside, true) - Carried(0.0, Vector3d.zero, true)).magnitude, 3);
+            for (double lead = 0.0; lead < wait.Seconds; lead += 1.0)
+                Assert.InRange(Math.Abs(Off(lead + 1.0) - Off(lead)), 0.0, 2.0);
+        }
+
         [Fact]
         public void AWaitThatDoesNotCircle_IsUntouched()
         {

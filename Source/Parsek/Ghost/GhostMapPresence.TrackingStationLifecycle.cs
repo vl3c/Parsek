@@ -343,9 +343,11 @@ namespace Parsek
                     }
                     if (chainDecision == ChainRepointDecision.Wait)
                         continue;
+                    IPlaybackTrajectory createPath = DrawnStateVectorPath(
+                        loopUnits, i, rec, source, currentUT, effUT, ref stateVectorPoint);
                     Vessel v = CreateGhostVesselFromSource(
                         i,
-                        rec,
+                        createPath,
                         source,
                         segment,
                         stateVectorPoint,
@@ -2018,9 +2020,11 @@ namespace Parsek
                     // currentUT), so their seed is byte-identical to before.
                     double tsLoopEpochShift = ResolveMapLoopEpochShift(
                         i, rec, source, currentUT, effUT, loopUnits);
+                    IPlaybackTrajectory createPath = DrawnStateVectorPath(
+                        loopUnits, i, rec, source, currentUT, effUT, ref stateVectorPoint);
                     Vessel v = CreateGhostVesselFromSource(
                         i,
-                        rec,
+                        createPath,
                         source,
                         segment,
                         stateVectorPoint,

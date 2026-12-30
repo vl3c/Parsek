@@ -410,7 +410,7 @@ namespace Parsek.Tests.LoopRules
                 unit.ArrivalTurnSource, committed[i].RecordingId, cycle), live);
             LoopCircling circling = null;
             bool rides = copyCycle == GhostPlaybackLogic.PrimaryCopyCycle && !unit.IsDescentMember(i)
-                && GhostPlaybackLogic.TryGetCirclingOrbit(unit, recorded[i], live, ut, out circling, approachLead)
+                && GhostPlaybackLogic.TryGetCirclingOrbit(unit, recorded[i], live, ut, units, i, out circling, approachLead)
                 && !GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, ut);
             if (BesideLiveStation(ref g, drawn, live, startStation, state))
             {

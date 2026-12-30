@@ -24,7 +24,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.FitsNoRule, Loop, "kerbin-station-duna-ground-kerbin-second-station").Meets(),
             Row(Situations.FitsNoRule, Route, "kerbin-station-duna-ground-kerbin-second-station").Meets(),
             Row(Situations.GroundToStation, Loop, "kerbin-ground-two-stations-ground").Gap(S5Stay, Wait(13700)),
-            Row(Situations.GroundToStation, Route, "kerbin-ground-two-stations-ground").Gap(S5Stay, Wait(2993)).Gap(LeavesB, Jump(1693)),
+            Row(Situations.GroundToStation, Route, "kerbin-ground-two-stations-ground").Gap(S5Stay, Wait(2993)),
             Row(Situations.StationToStation, Loop, "kerbin-two-stations-ground").Meets(),
             Row(Situations.StationToStation, Route, "kerbin-two-stations-ground").Meets(),
         };

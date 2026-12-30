@@ -295,6 +295,14 @@ namespace Parsek.Tests.LoopRules
             if (one == null || other == null)
                 return;
             string what = at.Type + " of " + other.Said.Name + " and " + one.Said.Name + ", place to each other";
+            // One of the two can be on its orbit and the other on its samples, which lie up to 2e-8 rad beside it: hundreds of metres
+            // far round the Sun. The game draws the orbit joined to the samples then.
+            using (f.World.OrbitsJoined())
+                Parting(launch, cycle, at, parts, a, b, one, other, what);
+        }
+
+        private void Parting(int launch, long cycle, BranchPoint at, bool parts, int a, int b, Ship one, Ship other, string what)
+        {
             double First(int m) => Math.Max(f.StartOf(m), GhostPlaybackEngine.ResolveGhostActivationStartUT(f.Committed[m]));
             double ut = parts ? Math.Max(at.UT, Math.Max(First(a), First(b))) + 0.02 : Math.Min(at.UT, Math.Min(f.EndOf(a), f.EndOf(b))) - 0.02;
             void NotMeasured(string why) => Say("A3", CheckVerdict.NotMeasured, launch, other, what, why, recorded: at.UT);
@@ -320,7 +328,9 @@ namespace Parsek.Tests.LoopRules
                 NotMeasured((p == null ? one : other).Said.Name + " is not drawn then");
                 return;
             }
-            if (!probe.Recorded(a, p.Value.ReplayUT, out ProbeGhost r) || !probe.Recorded(b, q.Value.ReplayUT, out ProbeGhost s))
+            // Both as recorded at one time: a launch can wait or leave out laps on the way of one of the two from this very moment on, and
+            // round the Sun a hundredth of a second is a hundred metres.
+            if (!probe.Recorded(a, ut, out ProbeGhost r) || !probe.Recorded(b, ut, out ProbeGhost s))
             {
                 NotMeasured("the recording has no place then");
                 return;
@@ -331,11 +341,12 @@ namespace Parsek.Tests.LoopRules
             if (p.Value.Beside != q.Value.Beside)
                 what += ", one of them drawn beside the live vessel " + Math.Max(p.Value.Beside, q.Value.Beside).ToString(IC);
             Vector3d now2 = beside ? q.Value.Pos - p.Value.Pos : AlongTheWay(p.Value, q.Value, live, Speed(a, live, cycle));
-            Vector3d then = AlongTheWay(r, s, p.Value.ReplayUT, FlownSpeed(a, p.Value.ReplayUT));
+            Vector3d then = AlongTheWay(r, s, ut, FlownSpeed(a, ut));
             double off = beside ? Math.Abs(now2.magnitude - (s.Pos - r.Pos).magnitude) : (now2 - then).magnitude;
             double limit = beside ? Situations.ExactMeters : SideLimit(then.magnitude);
             Say("A3", double.IsNaN(off) ? CheckVerdict.NotMeasured : off > limit ? CheckVerdict.Fault : CheckVerdict.Ok, launch, other, what,
-                double.IsNaN(off) ? "no speed to tell its way by" : "", off, limit, "m", at.UT, live);
+                double.IsNaN(off) ? "no speed to tell its way by"
+                    : off > limit ? string.Format(IC, "{0:F1} m apart, recorded {1:F1} m", now2.magnitude, then.magnitude) : "", off, limit, "m", at.UT, live);
         }
 
         private Vector3d Speed(int m, double live, long cycle)

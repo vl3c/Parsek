@@ -86,6 +86,8 @@ namespace Parsek
             // round that orbit, and no line is drawn.
             internal LoopCircling Circling;
             internal double HeadUT;
+            // It circles before the stretch beside the station ends, and is beside the station up to then.
+            internal bool StaysBeside;
 
             internal bool IsLive => Beside.Found || Met.Found;
         }
@@ -339,6 +341,7 @@ namespace Parsek
                 : GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, index, then);
             if (start.IsSet && piece.Station != null && start.Pid == piece.Station.VesselPersistentId)
                 now.Beside.Start = start;
+            now.StaysBeside = !copy && now.Beside.Found && StaysBeside(units, index, unit, liveUT, offset);
             if (before.HasValue && before.Value.IsLive)
             {
                 now.Turn = before.Value.Turn;
@@ -388,7 +391,7 @@ namespace Parsek
             if (old.IsLive != now.IsLive)
                 return false;
             return !now.IsLive
-                || (old.Visits == now.Visits && old.Circling == null && now.Circling == null && IsKept(old.Turn, now.Turn, now) && IsKept(old.OwnTurn, now.OwnTurn, now)
+                || (old.Visits == now.Visits && old.StaysBeside == now.StaysBeside && old.Circling == null && now.Circling == null && IsKept(old.Turn, now.Turn, now) && IsKept(old.OwnTurn, now.OwnTurn, now)
                     && IsKept(old, old.Beside, now, now.Beside, piece, atUT, liveUT) && IsKept(old, old.Met, now, now.Met, piece, atUT, liveUT));
         }
 
@@ -636,6 +639,7 @@ namespace Parsek
                 return false;
             drawn.GetStateAtUT(at, out Vector3d from, out Vector3d along);
             orbit.GetStateAtUT(orbitUT, out Vector3d to, out Vector3d velocity);
+            to += s.Circling.AsideAt(orbitUT, to, velocity);
             BodyFixedTurn turn = s.OwnTurn.At(at);
             return TryLower(from, at, s, turn, out from) && TryLower(along, at, s, turn, out along)
                 && TryLower(to, at, s, turn, out to) && TryLower(velocity, at, s, turn, out velocity)
@@ -671,7 +675,7 @@ namespace Parsek
                 return false;
             Vector3d ownPlace = AnchorOf(ownShip, ownShipAttitude, offset, relative, out Quaternion ownAttitude);
             Quaternion attitude = IsRotation(s.Beside.Attitude) ? AttitudeAt(s, s.Beside, liveUT) : ownAttitude;
-            double weight = StationLeaveBlend.LiveWeight(ut, piece.HandOverStartUT, piece.HandOverEndUT);
+            double weight = s.StaysBeside ? 1.0 : StationLeaveBlend.LiveWeight(ut, piece.HandOverStartUT, piece.HandOverEndUT);
             if (StationLeaveBlend.Settle(weight, s.Visits, ownPlace, ownAttitude, ref place, ref attitude, out _) == StationLeaveBlend.Side.OwnPath
                 && turn.Equals(ownTurn))
                 return false;

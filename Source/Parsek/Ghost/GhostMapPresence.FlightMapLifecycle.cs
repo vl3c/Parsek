@@ -383,12 +383,15 @@ namespace Parsek
                             // re-entry.
                             double pendingLoopEpochShift = ResolveMapLoopEpochShift(
                                 idx, traj, toCreate[i].source, currentUT, toCreate[i].effUT, loopUnits);
+                            TrajectoryPoint createPoint = toCreate[i].point;
+                            IPlaybackTrajectory createPath = DrawnStateVectorPath(
+                                loopUnits, idx, traj, toCreate[i].source, currentUT, toCreate[i].effUT, ref createPoint);
                             Vessel ghost = GhostMapPresence.CreateGhostVesselFromSource(
                                 idx,
-                                traj,
+                                createPath,
                                 toCreate[i].source,
                                 toCreate[i].segment,
-                                toCreate[i].point,
+                                createPoint,
                                 toCreate[i].effUT,
                                 out bool retryLater,
                                 loopEpochShiftSeconds: pendingLoopEpochShift);
