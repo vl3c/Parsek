@@ -2598,7 +2598,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ~~LOOP-TILTED-MOON-AND-PLANET-STATIONS~~: a station of Minmus or Gilly and one of its planet, then another planet: the loop is not timed [FILED 2026-12-26 out of LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET; mission loops and supply routes, low; FIXED 2026-12-30, not flown yet]
+## ~~LOOP-TILTED-MOON-AND-PLANET-STATIONS~~: a station of Minmus or Gilly and one of its planet, then another planet: the loop is not timed [FILED 2026-12-26 out of LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET; mission loops and supply routes, low; FIXED 2026-12-30, lanes FFL-178 (loop) and FFL-179 (route) green the same day]
 
 - What the player saw: a loop or route from a station round Minmus to one round Kerbin and on to Duna (or first Kerbin's, then Minmus'; the same with Gilly and Eve) missed its docks near home by hundreds of km and jumped at the edges.
 - Cause: the way between the two stations is turned about the planet's pole as far as the moon has gone round. A moon on a tilted orbit is on that way only when it is as high over the equator as it was, and with both stations in place too that comes once in 5 Kerbin years at Minmus, up to 13, and never in the time looked through at Gilly.
