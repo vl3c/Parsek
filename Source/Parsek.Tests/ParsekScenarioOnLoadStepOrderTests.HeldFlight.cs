@@ -398,6 +398,68 @@ namespace Parsek.Tests
             }
         }
 
+        // The held flight comes back uncut: its ship's end is settled first and its commit cuts it after.
+        // catches: the mark left on the first half, so the end half brings the ship back a second time.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void HeldFlight_FreshFlightMerged_AndCutByItsCommit_TheEndHalfSpawnsNoSecondShip(bool shipThere)
+        {
+            using (var folder = new HeldFolder(this))
+            {
+                RecordingTree flight = HeldFlight();
+                Recording climb = flight.Recordings["rec_rocket"];
+                climb.Points.Clear();
+                for (int i = 0; i <= 20; i++)
+                    climb.Points.Add(new TrajectoryPoint
+                    {
+                        ut = 10.0 + 10 * i, altitude = 50000.0 + 2000 * i, bodyName = "Kerbin",
+                        rotation = new UnityEngine.Quaternion(0, 0, 0, 1),
+                    });
+                climb.TrackSections.Clear();
+                foreach (SegmentEnvironment environment in new[] { SegmentEnvironment.Atmospheric, SegmentEnvironment.ExoPropulsive })
+                {
+                    double from = environment == SegmentEnvironment.Atmospheric ? 10.0 : 110.0;
+                    climb.TrackSections.Add(new TrackSection
+                    {
+                        environment = environment, referenceFrame = ReferenceFrame.Absolute, startUT = from, endUT = from + 100.0,
+                        sampleRateHz = 1f, minAltitude = float.NaN, maxAltitude = float.NaN,
+                        frames = climb.Points.Where(p => p.ut >= from && p.ut <= from + 100.0).ToList(),
+                    });
+                }
+                PendingTreeSlot.StashPendingTree(flight, PendingTreeState.Limbo);
+                folder.Next = UnwritableFlightMemberTests.Save();
+                byte[] good = File.ReadAllBytes(folder.File("rec_rocket"));
+                File.WriteAllBytes(folder.File("rec_rocket"), Garbled);
+                folder.ClockUT = 300.0;
+                folder.Load(GameScenes.FLIGHT, () =>
+                {
+                    var fresh = new RecordingTree { Id = "tree_fresh", TreeName = "Mun Rocket", RootRecordingId = "rec_fresh" };
+                    AddHeldLeg(fresh, "rec_fresh", "Mun Rocket", RocketPid, 210.4);
+                    Recording leg = fresh.Recordings["rec_fresh"];
+                    leg.RecordedVesselGuid = RocketGuid;
+                    leg.TreeOrder = 1;
+                    leg.VesselSnapshot = HeldShip("Mun Rocket", RocketPid);
+                    leg.GhostVisualSnapshot = HeldShip("Mun Rocket", RocketPid);
+                    HeldFolder.AddCommitted(fresh);
+                });
+                File.WriteAllBytes(folder.File("rec_rocket"), good);
+                folder.ClockUT = shipThere ? 300.0 : 5.0;
+                if (!shipThere)
+                    folder.World.Clear();
+
+                folder.Load(GameScenes.SPACECENTER, () =>
+                {
+                    List<Recording> halves = Committed(HeldTreeId).Recordings.Values
+                        .Where(r => r.VesselPersistentId == RocketPid).OrderBy(r => r.StartUT).ToList();
+                    Assert.Equal(2, halves.Count);
+                    Assert.Equal("rec_fresh", halves[1].TerminalSpawnSupersededByRecordingId);
+                    Assert.Null(halves[0].TerminalSpawnSupersededByRecordingId);
+                    Assert.All(halves, half => Assert.False(WouldSpawn(half)));
+                });
+            }
+        }
+
         // A finished flight waiting for its merge is held the same way; nothing starts recording.
         [Fact]
         public void HeldFlight_PendingTree_HeldAndReturned()

@@ -21,6 +21,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~CUT-HELD-FLIGHT-SPAWNS-SECOND-SHIP: a flight from before a rewind, cut in two at its commit, puts a second ship beside the flight that continued it~~ [FOUND 2026-12-30 by reading, proven by a test; rewinds and commit, medium; FIXED 2026-12-30, unit tests]
+
+- Seen by a player: rewind with a flight not saved yet, fly its ship on, merge. When the older flight crosses from air to space (or any other phase change) its end could spawn a second copy of the ship beside the newer flight's.
+- Cause: `ParsekScenario.HeldFlights` marks the older flight as continued by the newer one (`TerminalSpawnSupersededByRecordingId`) before it is committed. Its commit then cuts it by phase: the second half got the end and the end snapshot, the mark stayed on the first half. The other places that set the mark do it on rows already cut, and the test table of field fates said the same of all of them.
+- Fix: the optimizer's cut moves the mark with the end (`CommittedListOptimizer.MoveTerminalSpawnMarkToSplitTail`). The cut that appends a later flight to a live copy and the cut a Re-Fly merge makes leave it where it is, on purpose: there the first half is the old tip.
+- Tests: `HeldFlight_FreshFlightMerged_AndCutByItsCommit_TheEndHalfSpawnsNoSecondShip`, the row in `RecordingCutAndJoinFieldTests`.
+- Left: a save whose flight was cut this way before the fix keeps its mark on the wrong half.
+
 ## ~~SECOND-REWIND-LOSES-HELD-SHIPS: a ship that waits for its saved flight is gone after another rewind~~ [FOUND 2026-12-30 by reading, after the owner's rule of that day; rewinds, high; FIXED 2026-12-30, unit tests; lane WSH-7 not flown yet]
 
 - Owner's rule: "both should be visible when they existed as ghosts before the merge". A ship that exists at a time and is used later by a saved flight is there as a ghost until that flight takes it over.

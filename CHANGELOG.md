@@ -10,6 +10,8 @@ Not released yet.
 
 - **A ship that waits for its saved flight stays in sight through further rewinds and reverts,**
   and after you merge a Re-Fly: a ghost until that flight takes it. (SECOND-REWIND-LOSES-HELD-SHIPS)
+- **No second copy of a ship appears where its older flight ends** when you rewound, flew the ship
+  on and then merged both flights. (CUT-HELD-FLIGHT-SPAWNS-SECOND-SHIP)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
   part unlocked in the tech tree, with the price on the button. (LAUNCH-BUY-MISSING-PARTS)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
