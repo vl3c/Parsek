@@ -434,7 +434,8 @@ namespace Parsek
             {
                 flying = last.Finishing != null && nowUT < last.Finishing.UntilUT ? last.Finishing.Unit : last.Unit.At(nowUT);
                 changed = !SameTiming(last.Unit, unit) || !SameRunAt(flying, unit.At(nowUT), nowUT) || !SameTurnAt(flying, unit.At(nowUT), nowUT)
-                    || (betweenPlanets && !SameArrivalStation(flying, unit)) || LeavesItsDock(flying, unit, nowUT);
+                    || (betweenPlanets && !SameArrivalStation(flying, unit)) || LeavesItsDock(flying, unit, nowUT)
+                    || MissesADock(flying, unit.At(nowUT), nowUT);
             }
             else
                 changed = betweenPlanets ? changed && !SameArrivalStation(last.Unit, unit) : moved;

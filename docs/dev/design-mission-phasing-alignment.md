@@ -479,8 +479,9 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
   commitment at all. One Verbose `station lock window: ... kept (committed by the previous
   build)` line for a kept launch, `station lock commitment released: launch#i launchUT=...
   d=...: <why>` for a release, `station lock commitment not used: ... relaunch spacing
-  changed` for a spacing change. Runtime only: every scenario load clears it
-  (`StationLaunchCommitment.ResetForLoad`), since a load starts another timeline. A launch is
+  changed` for a spacing change. Every scenario load clears it
+  (`StationLaunchCommitment.ResetForLoad`), since a load starts another timeline, and the first build after it takes
+  up what the save has (`LOOP_RUNS`, `MissionLoopUnitBuilder.SaveRuns`). A launch is
   never kept outside the station tolerance: a station that really moved in phase moves the
   launch (off its orbit it is read as recorded by a loop, 5.8, and holds a route, 5.9). With the first-fit search a launch still
   admitted by every constraint can only move EARLIER on a re-read (or take another rev shift
@@ -790,7 +791,7 @@ flight is part of the flight, and a later Fly in the same tree is the player's o
   (`StationLeaveCoast`, at most 100 m/s over up to four coasts); the seconds before it, and a burn, move along
   with the station. Where no coast joins the flown path the ship slides back to it (2026-12-30). When the flight ends on that coast it is flown on from the station, at no cost.
   - It is put last on whatever path the launch has (as recorded, aimed at a moon or a station, a re-aimed
-    window), by `GhostPlaybackLogic.LeaveOf`: the flight scene through `SubstituteLeaves`, the map through
+    window; only the way over to a new path after a push, `PathCrossOver`, goes on top), by `GhostPlaybackLogic.LeaveOf`: the flight scene through `SubstituteLeaves`, the map through
     `ResolveEffectiveMapOrbitSegments` and `DrawnRecording`. A new reader of a launch's path takes it from one of these.
   - It moves no clock: launches, waits, docks and landings are those without it, and it joins the path at least
     a second before the next wait, because a ship that waits goes round on the orbit it is on.

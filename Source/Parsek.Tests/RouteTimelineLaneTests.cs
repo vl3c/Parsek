@@ -149,7 +149,7 @@ namespace Parsek.Tests
                 MissionLoopUnitBuilder.SuppressLogging = false;
                 // Stations the lane pushes before it makes its route: the whole lane flies with them there.
                 foreach (ReplayLaneSpecTests.Step push in steps.TakeWhile(x => x.Cmd != "RouteCommand").Where(x => x.Cmd == "SetVesselOrbit" && x.Args["op"] == "shift"))
-                    m.World.ShiftStation(uint.Parse(push.Args["pid"], IC), m.SwitchOnUT - 5.0, double.Parse(push.Args["dSma"], IC));
+                    m.World.ShiftStation(uint.Parse(push.Args["pid"], IC), m.SwitchOnUT - 5.0, RouteLaneDryFlight.Number(push, "dSma"), RouteLaneDryFlight.Number(push, "dInc"));
                 // What the player sees of the route: the unit the scene draws, and where its ships are.
                 LoopFlight drawn = LoopFlight.FromStore(m.World, preset ?? host);
                 drawn.Mode = ParsekSettings.LandingBodyAlignmentMode;
@@ -221,6 +221,23 @@ namespace Parsek.Tests
                 {
                     if (dry.Drawn == null && RouteStore.CommittedRoutes.Count > 0 && RouteStatusPolicy.GhostDriving(RouteStore.CommittedRoutes[0].Status))
                         live = MissionLoopUnitBuilder.ResolveLiveUnits("Flight", drawn.Units, live, ut);
+                };
+                dry.Anew = ut =>
+                {
+                    Assert.Equal(1, drawn.Ships);
+                    drawn.Route = RouteStore.CommittedRoutes.Single();
+                    drawn.Mission = RouteBackingMission.BuildMission(drawn.Route, ut);
+                    drawn.BuildAgain(ut);
+                    Assert.True(drawn.Refusal == null, drawn.Refusal);
+                    // The run under way, by the clock that flies it, is what this lane still sees.
+                    drawn.SetUnit(drawn.Unit.At(ut));
+                    int said = lines.Count;
+                    seen = RuleAudit.Run(drawn, 2);
+                    lines.RemoveRange(said, lines.Count - said);
+                    docks = seen.Of(LoopEventKind.Dock).ToList();
+                    events = seen.Rows.Select(r => r.LiveUT).Where(at => !double.IsNaN(at)).ToList();
+                    probe = new ReplayProbe(drawn);
+                    m.Show(drawn.Unit);
                 };
                 m.Show(drawn.Unit);
                 SeamCrossingTracker census = m.NewCensus();

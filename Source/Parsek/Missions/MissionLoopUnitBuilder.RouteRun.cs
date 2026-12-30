@@ -27,6 +27,9 @@ namespace Parsek
                 return false;
             string flight = FlightKey(mission, unit, committed);
             StationLaunchCommitment.LoopRun last = StationLaunchCommitment.RouteRunOf(mission.Id, flight);
+            // Out of reach it holds, and no ship leaves by these launches. Back in reach it goes on by those from before.
+            if (last?.Finishing == null && StationLoopCancel.RouteBackingMissesAStation(mission.Id))
+                return false;
             var now = new StationLaunchCommitment.LoopRun
             {
                 Flight = flight, Unit = unit, OwnClock = unit, Stations = ReadStations(unit, source),
@@ -68,9 +71,18 @@ namespace Parsek
                 return false;
             double near = was.IsReaim && unit.IsReaim ? SameWindowSeconds(unit, was) : SameShipSeconds;
             return !TryGetRunUnderWay(unit, nowUT, out double readUT, out _, out double readAtUT) || Math.Abs(readUT - launchUT) > near
-                || MissesADock(was, recordedUT, unit, readAtUT, nowUT)
+                || (!StaysOnItsWay(unit, nowUT) && MissesADock(was, recordedUT, unit, readAtUT, nowUT))
                 || (GhostPlaybackLogic.CirclesNow(was, nowUT, recordedUT) && WaitsAnotherTime(was, unit, recordedUT, nowUT));
         }
+
+        // Between two docks it flies on as it left without a run of its own, and its launch keeps its number (KeepsShipOnItsWay).
+        private static bool StaysOnItsWay(in GhostPlaybackLogic.LoopUnit unit, double nowUT)
+            => TurnsWithStations(unit) && TryGetWayUnderWay(unit, nowUT, out _);
+
+        // The same launch by both clocks, for a loop: it would go to where the station was, and leave from where it is.
+        private static bool MissesADock(in GhostPlaybackLogic.LoopUnit was, in GhostPlaybackLogic.LoopUnit unit, double nowUT)
+            => TryGetRunUnderWay(was, nowUT, out _, out _, out double recordedUT) && TryGetRunUnderWay(unit, nowUT, out _, out _, out double readAtUT)
+                && MissesADock(was, recordedUT, unit, readAtUT, nowUT);
 
         // A dock the ship is still to make, or is at, by the first clock and not by the second, or is over by that one.
         private static bool MissesADock(

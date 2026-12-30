@@ -525,13 +525,14 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>The station on an orbit so many metres higher at <paramref name="ut"/>, all else the same, as the seam's
         /// op=shift dSma= leaves it.</summary>
-        internal void ShiftStation(uint pid, double ut, double meters)
+        internal void ShiftStation(uint pid, double ut, double meters, double degrees = 0.0)
         {
             Station s = Get(pid);
             OrbitSegment o = s.Orbit;
             o.meanAnomalyAtEpoch += Math.Sqrt(this[o.bodyName].gravParameter / Math.Pow(o.semiMajorAxis, 3)) * (ut - o.epoch);
             o.epoch = ut;
             o.semiMajorAxis += meters;
+            o.inclination += degrees;
             s.Orbit = o;
         }
 
