@@ -646,7 +646,8 @@ namespace Parsek
             => new ProfileAnchorInput { Kind = kind, UT = bp.UT, Ref = reference, RefName = name, Cause = cause };
 
         // The line's end: Recovered, or End with the terminal state; none for a leg that ends
-        // Docked / Boarded (the line it joined goes on, or a board names the vessel).
+        // Docked / Boarded (the line it joined goes on, or a board names the vessel), or in a predicted
+        // crash another ship called off.
         private static void AddEndAnchor(MissionProfileRequest req, MissionProfileLine line)
         {
             Recording last = line.Pieces[line.Pieces.Count - 1];
@@ -667,7 +668,7 @@ namespace Parsek
                 line.Anchors.Add(new ProfileAnchorInput { Kind = ProfileEventKind.Board, UT = ut, RefName = vessel, Terminal = t });
                 return;
             }
-            if (t == TerminalState.Docked || !t.HasValue) return;
+            if (t == TerminalState.Docked || !t.HasValue || PredictedTouchdownStockFate.IsMergedAwayCrash(last)) return;
             line.Anchors.Add(new ProfileAnchorInput { Kind = ProfileEventKind.End, UT = ut, Terminal = t, Biome = last.EndBiome,
                 Escaping = EscapingEnding.Is(last) });
         }

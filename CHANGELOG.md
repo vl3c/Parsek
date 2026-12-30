@@ -19,6 +19,8 @@ Not released yet.
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**
 - **A parked ship that a mod puts into orbit while you fly another one replays that too:** it stands
   until the move, then orbits. A ship put back on the ground as well. (UNFOCUSED-SHIP-MOVED)
+- **A falling ship you catch by docking no longer counts as crashed, nor its crew as dead,** when
+  you then discard the flight that caught it. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT)
 - **The time warp keys (, . /) work with the mouse over a Parsek window;** while you type in a
   text field they still type. (WARP-KEYS-OVER-PARSEK-WINDOWS)
 - **A click anywhere on a supply route's row opens or closes its details,** except on its buttons.

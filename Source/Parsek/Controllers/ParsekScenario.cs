@@ -1705,8 +1705,12 @@ namespace Parsek
         {
             if (!StockShadowTakeBack.IsTimeTravelLoad(kind))
                 return;
+            var crashesAgain = new List<Recording>();
             PredictedTouchdownStockFate.ForgetStockHeldAfterTimeTravel(
-                CollectStockFateBookkeepingRecordings(), loadedWorldUT, kind.ToString());
+                CollectStockFateBookkeepingRecordings(), loadedWorldUT, kind.ToString(), crashesAgain);
+            // The load's own recalculation walks these rows. A ledger still to be read from the
+            // save re-derives them itself (MigrateKerbalAssignments).
+            LedgerOrchestrator.RederiveCrewRows(crashesAgain, "TimeTravelLoad:" + kind);
         }
 
         /// <summary>

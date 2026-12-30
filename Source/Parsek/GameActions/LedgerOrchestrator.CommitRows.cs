@@ -223,6 +223,68 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The ledger half of a predicted crash another ship called off in a flight that is not
+        /// committed (<see cref="PredictedTouchdownStockFate.IsMergedAwayCrash"/>): the crew rows
+        /// of every such committed recording read Aboard, not Dead. Run before every walk; a
+        /// recording whose rows already say so is left alone, so a second call changes nothing.
+        /// The recording itself keeps its ending: a load from before the merge puts the rows back
+        /// (<see cref="RederiveCrewRows"/>), and a committed dock takes the ending over
+        /// (<see cref="RefreshTakenOverMergePartnerCrewRows"/>). Returns the recordings changed.
+        /// </summary>
+        internal static int RefreshMergedAwayCrashCrewRows(string context)
+        {
+            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
+            List<Recording> called = null;
+            for (int i = 0; committed != null && i < committed.Count; i++)
+            {
+                if (!PredictedTouchdownStockFate.IsMergedAwayCrash(committed[i]))
+                    continue;
+                if (called == null)
+                    called = new List<Recording>();
+                called.Add(committed[i]);
+            }
+            return RederiveCrewRows(called, context);
+        }
+
+        /// <summary>
+        /// Derives the KerbalAssignment rows of each recording again and replaces the filed ones
+        /// where they differ, keeping action ids (tombstones key on them) and tourist roles as the
+        /// load migration does. A recording with no rows filed gets none: its commit, or the
+        /// ledger load, files them. Returns the recordings changed.
+        /// </summary>
+        internal static int RederiveCrewRows(IReadOnlyList<Recording> recordings, string context)
+        {
+            if (recordings == null || recordings.Count == 0)
+                return 0;
+            Dictionary<string, List<GameAction>> filed = IndexKerbalAssignmentRowsByRecording();
+            var done = new HashSet<string>(StringComparer.Ordinal);
+            int changed = 0;
+            for (int i = 0; i < recordings.Count; i++)
+            {
+                Recording rec = recordings[i];
+                if (rec == null || string.IsNullOrEmpty(rec.RecordingId) || !done.Add(rec.RecordingId)
+                    || !filed.TryGetValue(rec.RecordingId, out List<GameAction> existing))
+                    continue;
+                List<GameAction> rows = CreateKerbalAssignmentActions(
+                    rec.RecordingId, rec.StartUT, rec.EndUT, existing);
+                CarryTouristRoles(existing, rows);
+                if (KerbalAssignmentActionsMatch(existing, rows))
+                    continue;
+                int inherited = InheritKerbalAssignmentActionIds(existing, rows, out int fresh, CrewSlotOwnerName);
+                int dead = rows.FindAll(a => a.KerbalEndStateField == KerbalEndState.Dead).Count;
+                Ledger.ReplaceActionsForRecording(GameActionType.KerbalAssignment, rec.RecordingId, rows);
+                changed++;
+                ParsekLog.Info(Tag,
+                    $"{context ?? "(none)"}: crew rows of recording='{rec.RecordingId}' vessel='{rec.VesselName ?? ""}' " +
+                    $"derived again (predicted crash called off={PredictedTouchdownStockFate.IsMergedAwayCrash(rec)}): " +
+                    $"rows={rows.Count.ToString(CultureInfo.InvariantCulture)} dead={dead.ToString(CultureInfo.InvariantCulture)} " +
+                    $"inheritedActionIds={inherited.ToString(CultureInfo.InvariantCulture)} " +
+                    $"freshActionIds={fresh.ToString(CultureInfo.InvariantCulture)}");
+            }
+            return changed;
+        }
+
+        /// <summary>
         /// Removes actions from the candidate list that already exist in the ledger.
         /// Matches on Type + occurrence UT (within epsilon) + key field (SubjectId, NodeId,
         /// FacilityId, MilestoneId, or ContractId depending on type). Science dedup compares
@@ -1342,7 +1404,8 @@ namespace Parsek
         /// the snapshot itself is reverse-mapped to the slot owner, the identity CrewEndStates use.
         /// Roles come from KerbalsModule.FindTraitForKerbal (roster, tourist rows, baselines;
         /// a tourist reads "Tourist").
-        /// End states come from rec.CrewEndStates if populated.
+        /// End states come from rec.CrewEndStates if populated, read as they stand now
+        /// (<see cref="KerbalsModule.CrewEndStateNow"/>).
         /// </summary>
         internal static List<CrewInfo> ExtractCrewFromRecording(Recording rec)
         {
@@ -1353,7 +1416,10 @@ namespace Parsek
             {
                 KerbalEndState endState = KerbalEndState.Unknown;
                 if (rec.CrewEndStates != null)
+                {
                     rec.CrewEndStates.TryGetValue(seat.Owner, out endState);
+                    endState = KerbalsModule.CrewEndStateNow(rec, seat.Owner, endState);
+                }
 
                 // The flight holds the kerbal who flew it, however it ended. A seat the recording
                 // says nothing about keeps its owner, except for a death (design section 9.11:

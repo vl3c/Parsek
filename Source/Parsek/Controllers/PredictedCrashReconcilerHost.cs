@@ -253,6 +253,12 @@ namespace Parsek
                 applied += recovered;
             }
 
+            // A dock with no recorder running files no ledger event, so the crew rows of a crash it
+            // called off are read again here (a dropped flight's own recalculation did it already).
+            if (pass.Count(PredictedCrashReconcileOutcome.MergedIntoAnotherShip) > 0
+                && LedgerOrchestrator.RefreshMergedAwayCrashCrewRows("PredictedCrashReconcile:" + SceneName) > 0)
+                LedgerOrchestrator.RecalculateAndPatchForLiveTimelineEvent(ut, "merged-away-crew");
+
             int newlyGone = 0;
             for (int i = 0; i < pass.Gone.Count; i++)
             {

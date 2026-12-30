@@ -740,7 +740,7 @@ namespace Parsek
             var resolvedHolds = LedgerOrchestrator.Kerbals?.Reservations;
             foreach (var kvp in rec.CrewEndStates)
             {
-                if (kvp.Value != KerbalEndState.Dead)
+                if (KerbalsModule.CrewEndStateNow(rec, kvp.Key, kvp.Value) != KerbalEndState.Dead)
                     continue;
 
                 // The end states are keyed by the owner of the seat; the row names who died in it.

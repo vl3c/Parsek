@@ -476,7 +476,7 @@ namespace Parsek
                 kerbal = owner;
             if (last?.CrewEndStates != null && last.CrewEndStates.TryGetValue(kerbal, out KerbalEndState s))
             {
-                switch (s)
+                switch (KerbalsModule.CrewEndStateNow(last, kerbal, s))
                 {
                     case KerbalEndState.Dead: return "lost";
                     case KerbalEndState.Recovered: return "recovered";
