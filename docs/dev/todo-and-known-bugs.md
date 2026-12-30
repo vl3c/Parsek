@@ -34,6 +34,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Left: the 3 real seconds do not hold while the mission's first recording still plays in the same launch (a booster's line that ends early): the hold is then 3 game seconds, as before.
 - Left: at a loop's end the line `Watch ending: back to <ship> in N` does not count, as it does at the end of a flight that is not looped.
 
+## ~~WARP-KEYS-OVER-PARSEK-WINDOWS: the time warp keys do nothing while the mouse is over a Parsek window~~ [ASKED by the owner 2026-12-30; windows, all scenes; FIXED 2026-12-30, unit tests; lanes KEY-4 and KEY-5 green, KEY-3 (real mouse) not flown yet]
+
+- Cause: a Parsek window under the pointer locks every control but the cameras, so that a click does not press what is behind it. Stock's `TimeWarp.Update` returns at once while TIMEWARP is locked. With ClickThroughBlocker's "focus follows click" (the stock test saves have it on) a click in a window sets the lock and it stays until a click elsewhere, so the keys were dead for as long as the player worked in a window.
+- Fix: `ParsekWindowWarpKeys` opens TIMEWARP for the one `TimeWarp.Update` call of a frame in which a warp key went down, and only when nothing but Parsek windows locks it. The lock stays whole otherwise, as the stock warp gauge's buttons read the same bit: a click on a window over the gauge still changes nothing. A key typed into a text field stays with the field, and a dialog, the end of a rewatch or another mod's window still blocks the keys.
+- Rebound keys work the same (`GameSettings.TIME_WARP_INCREASE`, `_DECREASE`, `_STOP`). The other game keys stay blocked over a window, as before.
+- Seen once (KEY-5, `2026-12-30_1814`): a `.` about 1 s after a flight loaded reached stock and the warp stayed at 1x. Stock refuses rails warp above 0.1 g, which a ship may pass as it comes off rails; not measured. Without a window stock runs the same code, so nothing is to be done here.
+
+---
+
 ## ~~PROVISION-KEEPS-REMOVED-MODS: a test copy keeps the mods that were taken out of its profile~~ [FOUND 2026-12-29 by lane PP-170, INVALID twice; test tooling; FIXED 2026-12-30, unit tests]
 
 - `provision.py` added what the profile names and never looked at the rest of GameData, so KSP loaded ProbesBeforeCrew and CommunityTechTree in `modded-scrapyard`, whose profile had dropped both.

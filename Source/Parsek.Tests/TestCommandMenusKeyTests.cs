@@ -136,6 +136,9 @@ namespace Parsek.Tests
         [InlineData(KeyCode.Alpha9, 0x39)]
         [InlineData(KeyCode.F1, 0x70)]
         [InlineData(KeyCode.F12, 0x7B)]
+        [InlineData(KeyCode.Comma, 0xBC)]
+        [InlineData(KeyCode.Period, 0xBE)]
+        [InlineData(KeyCode.Slash, 0xBF)]
         public void TryMapVirtualKey_MapsTheSupportedKeys(KeyCode code, int vk)
         {
             Assert.True(TestCommandMenusKey.TryMapVirtualKey(code, out ushort mapped));
@@ -143,12 +146,12 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TryMapVirtualKey_CoversEveryLetterDigitAndFunctionKeyContiguously()
+        public void TryMapVirtualKey_CoversEveryLetterDigitFunctionAndWarpKey()
         {
             int mapped = 0;
             foreach (KeyCode code in Enum.GetValues(typeof(KeyCode)))
                 if (TestCommandMenusKey.TryMapVirtualKey(code, out _)) mapped++;
-            Assert.Equal(26 + 10 + 12, mapped);
+            Assert.Equal(26 + 10 + 12 + 3, mapped);
         }
 
         [Theory]
