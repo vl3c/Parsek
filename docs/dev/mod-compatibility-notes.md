@@ -1483,13 +1483,24 @@ Todos REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS, Seamless 1.4.0.0 (S
 
 All other camera moves stay.
 
-**When the mod changes.** The two methods and three fields are found by name at load. If one is gone: one warning per method, and the mod works as it does alone. If reading them throws: a warning, and the mod decides.
+**The map while its camera flies** (todo SEAMLESS-REPLAY-LINES-STAY-ON). On the way out of the Tracking Station the mod switches every `OrbitRendererBase` to draw nothing and hides the canvases, flies the camera, then holds a still picture up while the scene loads and lets it dissolve. Rule for the player: what the game's own lines do, the lines of the replays do. `Display/MapPictureHold.cs` reads the mod's `phase` once per frame (`Seamless.HidesMapLines`):
 
-**Log** (tag `Seamless`): `Seamless found: version=`, `Scene load goes through at once, without Seamless's camera move: dest= reason=`, `Ship switch reloads the flight, as without Seamless: targetPid=`; tag `SceneExit`: `Quit without saving held`.
+| The mod's phase | Parsek's flight paths, the replays' orbit lines and icons |
+| --- | --- |
+| Idle | as ever |
+| Depart, Capture, PendingLoad, Arrive, ArriveKsc | off |
+| Loading (the still picture is up) | as ever, behind the picture |
+| Reveal (it dissolves over the new scene) | in the Tracking Station they come in with it; in any other scene off until the mod is done |
+
+Asked at the three places that draw: the pass in `GhostTrajectoryPolylineRenderer` before the camera renders, `GhostOrbitLinePatch` and `GhostIconPlacementPass`. The plain markers Parsek paints over the screen need nothing: the mod blanks every OnGUI repaint while it hides the interface (`HarmonyHook.BeginGuiPostfix`). The walk that decides the lines runs on, so nothing has to be put back. `PlanetariumRig.Leave` in the mod restores the draw modes it changed; Parsek never writes them while the lines are off.
+
+**When the mod changes.** The two methods and three fields are found by name at load. If one is gone: one warning per method, and the mod works as it does alone. If reading them throws: a warning, and the mod decides, and the replays' lines stay on.
+
+**Log** (tag `Seamless`): `Seamless found: version=`, `Scene load goes through at once, without Seamless's camera move: dest= reason=`, `Ship switch reloads the flight, as without Seamless: targetPid=`; tag `SceneExit`: `Quit without saving held`; tag `GhostMap`: `Map lines off while another mod flies the camera: by= scene= legs= arcs= bridges=`, `Map lines no longer held off: frames= stockStillShown=` (the last must be 0).
 
 **Loads that need nothing.** Discard Re-Fly and Rewind to launch load the Space Center themselves and ask nothing on the way, so the mod may hold and repeat them. The far watch switches only to a loaded ship of its own, which the mod leaves to stock. The switch dialogs of the map open before any load; the answer then takes the reload of the table's last row.
 
-**Status:** xUnit-proven (`SeamlessPatchTests`, `NoSaveSceneExitTests`, `StockActionIntentLoadTieTests`); SML-1 to SML-5 on `modded-seamless` (SML-4: Discard Re-Fly; SML-5: far watch, Rewind to launch) and MRW-11 on steam-mirror flown green 2026-12-29.
+**Status:** xUnit-proven (`SeamlessPatchTests`, `NoSaveSceneExitTests`, `StockActionIntentLoadTieTests`); SML-1 to SML-5 on `modded-seamless` (SML-4: Discard Re-Fly; SML-5: far watch, Rewind to launch) and MRW-11 on steam-mirror flown green 2026-12-29; SML-6 (the map lines) 2026-12-30.
 
 ## Haystack Continued - a ship list with its own Go and Terminate
 Todo HAYSTACK-LIST-SKIPS-THE-RULES, Haystack Continued 0.5.7.7 (linuxgurugamer, MIT), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code.
@@ -1534,10 +1545,28 @@ Todo KAC-JUMP-TO-SHIP-SKIPS-GATES, Kerbal Alarm Clock 3.14.2.7 (linuxgurugamer, 
 
 **Status:** xUnit-proven (`KerbalAlarmClockSwitchPatchTests`), in-game cell `KerbalAlarmClockSwitch` (1, FLIGHT, skips without the mod); lane KAC-1 on `modded-parts`, live-proven `2026-12-28_1518`.
 
+## Kerbal Alarm Clock - its alarms
+Todo DESIGN-REVIEW-2026-12-23 (X1-G3, X1-G4), Kerbal Alarm Clock 3.14.2.7, read 2026-12-30 from its source and its release DLL. The owner's rules of 2026-12-29 for the stock alarms (flight recorder design 14.1 and 14.6.1) hold for the mod's.
+
+**The mod's list.** One static `List<KACAlarm>` (`KerbalAlarmClock.alarms`) for every scene, saved by the scenario module `KerbalAlarmClockScenario` (`KACAlarmListStorage` / `list` / one node for each alarm). An alarm has an id of its own, names its ship by `Vessel.id` (a crew alarm keeps the kerbal's name in that field), and rings once: `Triggered`, then `Actioned`. It stops the warp or pauses the game by its `Actions.Warp`.
+
+**What Parsek does** (`KerbalAlarmClockAlarms`, everything by name).
+- A time jump reads the list beside stock's. An alarm set by the real clock (`EarthTime`) has no game time and is left out.
+- The three time-travel loads have the live module save itself, and merge that into the loaded game's node: the save's alarms first, one in both as it is now, the live ones after. One whose time is ahead of the landing is armed again.
+- The mod deletes a contract alarm whose contract is not in the game (`MonitorContracts`, on by default), also when the timeline brings the contract back later. The merge writes such an alarm as `Raw` with its contract id kept; once a second the hosts look, and it is a `Contract` alarm again when the contract is in the mod's own list.
+- When a repeating alarm rings, the mod adds a copy at the next time (`CreateAlarmRepeats`). A copy whose original rings again after the rewind is left out, else the two would go on side by side and double at each rewind. So is the next window of a repeating transfer alarm: the mod looks for one at the window's own time, but stores it a margin earlier, so with a margin it never finds it. The Ap and Pe alarms of a ship all stay, and only the last keeps `RepeatAlarm`: the mod makes the next one only while the ship is in the world, which after a rewind may be later than the first ones ring.
+- A ship Parsek put back has a new `Vessel.id`. Its alarm is pointed at it by the same once-a-second look, through `SpawnIdentityMap`.
+
+**When the mod changes.** One warning; its alarms stop no jump, and after a rewind they are those of the save, as before.
+
+**Log** (tag `Alarms`): `live Kerbal Alarm Clock alarms captured:`, `Kerbal Alarm Clock alarms merged: total= saveOnly= both= nowOnly= armedAgain= shipChanged= onContract= repeatsLeftOut= repeatsHandedOn=`, `Kerbal Alarm Clock alarm points at its ship again:`, `... is on its contract again:`. In `[JumpAlarm]` lines its alarms have the id `kac-<id>`.
+
+**Status:** xUnit-proven (`KerbalAlarmClockAlarmsTests`), in-game cell `KerbalAlarmClockJump` (1, SPACECENTER, skips without the mod); lane KAC-2 on `modded-parts`, PASS on its first flight (`2026-12-30_2151`). Unit tests only: contract, repeating and replay-ship alarms, Re-Fly and Discard Re-fly.
+
 ## Flight and cockpit mods read on 2026-12-28
 Read from their public source after the owner's question; none of them was flown with Parsek except where a lane is named. Nothing of them is copied.
 
-- **Kerbal Alarm Clock 3.14.2.7.** Alarms live in the mod's own scenario module, so after a rewind they are those of the save it goes back to, and later ones ring again. A ringing alarm drops the time warp, which a replay and a rewatch jump already allow for. Its Jump to Ship button was the one gap, see the section above.
+- **Kerbal Alarm Clock 3.14.2.7.** Alarms live in the mod's own scenario module; since 2026-12-30 a rewind keeps them all, see the section above. A ringing alarm drops the time warp, which a replay and a rewatch jump already allow for. Its Jump to Ship button was a gap, see its section above.
 - **Kerbal Joint Reinforcement, Continued 3.9.1.0 and Next 4.2.28.** Both add joints between the parts of loaded ships and write nothing to the save. Replays have no parts and get none. An added joint that breaks reaches stock's `PartJoint.OnJointBreak` on the same part, which takes the part off, so the break Parsek records is a real one. For the first moments after a ship loads its parts are held unbreakable. Nothing to build.
 - **Docking Port Alignment Indicator 6.13.1.0.** Reads the target and the active ship's ports, never switches ships, and saves only the port's name with the part. It lists ports of loaded ships only, so a replay on the map is a target without ports. Nothing to build.
 - **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to a seat in another part is put back in his own when stock's Transfer would refuse him (`CrewFreeIvaSeatPatch`, log tag `ModCrew`: `FreeIva found: version=`; todo FREEIVA-SEAT-MOVES-A-HELD-KERBAL; in-game cell `FreeIvaSeat`, lane CRM-1 on `modded-parts`, green 2026-12-29). FreeIva's release has every name its source has at that tag, and no network, process or native calls; it was not built and compared.

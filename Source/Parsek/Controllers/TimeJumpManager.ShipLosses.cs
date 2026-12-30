@@ -45,6 +45,8 @@ namespace Parsek
     internal static partial class TimeJumpManager
     {
         private const int MaxNamedLosses = 5;
+        /// <summary>A hover has one line, and the Tracking Station's popup is narrow.</summary>
+        private const int MaxNamedLossesInHover = 2;
         private const float LossMessageSeconds = 10f;
 
         /// <summary>
@@ -120,24 +122,43 @@ namespace Parsek
         /// <summary>Pure: the confirm dialog's first paragraph, empty when nothing named is lost.</summary>
         internal static string BuildLossWarning(IReadOnlyList<JumpShipLoss> losses)
         {
-            string list = BuildLossList(losses, "hits");
+            string list = BuildLossList(losses, "hits", MaxNamedLosses);
             return list == null ? "" : "Will be lost on the way: " + list + ".\n\n";
         }
 
         /// <summary>Pure: the one screen message after the jump, null when nothing named was lost.</summary>
         internal static string BuildLossMessage(IReadOnlyList<JumpShipLoss> losses)
         {
-            string list = BuildLossList(losses, "hit");
+            string list = BuildLossList(losses, "hit", MaxNamedLosses);
             return list == null ? null : "Lost on the way: " + list;
         }
 
-        private static string BuildLossList(IReadOnlyList<JumpShipLoss> losses, string verb)
+        /// <summary>
+        /// Pure: the same list as a clause for a control that jumps without a question, empty when
+        /// nothing named is lost. It names two ships, those with a crew first.
+        /// </summary>
+        internal static string BuildLossHover(IReadOnlyList<JumpShipLoss> losses)
+        {
+            var crewFirst = new List<JumpShipLoss>();
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int i = 0; losses != null && i < losses.Count; i++)
+                {
+                    if (losses[i].CrewCount > 0 == (pass == 0))
+                        crewFirst.Add(losses[i]);
+                }
+            }
+            string list = BuildLossList(crewFirst, "hits", MaxNamedLossesInHover);
+            return list == null ? "" : "Lost on the way: " + list;
+        }
+
+        private static string BuildLossList(IReadOnlyList<JumpShipLoss> losses, string verb, int maxNamed)
         {
             var text = new StringBuilder();
             int named = 0;
             for (int i = 0; losses != null && i < losses.Count; i++)
             {
-                if (!IsNamedLoss(losses[i]) || ++named > MaxNamedLosses)
+                if (!IsNamedLoss(losses[i]) || ++named > maxNamed)
                     continue;
                 if (named > 1)
                     text.Append(", ");
@@ -155,8 +176,8 @@ namespace Parsek
             }
             if (named == 0)
                 return null;
-            if (named > MaxNamedLosses)
-                text.Append(string.Format(ic, " and {0} more", named - MaxNamedLosses));
+            if (named > maxNamed)
+                text.Append(string.Format(ic, " and {0} more", named - maxNamed));
             return text.ToString();
         }
 
@@ -181,18 +202,11 @@ namespace Parsek
                 double now = Planetarium.GetUniversalTime();
                 if (!IsValidJump(now, targetUT))
                     return "";
-                OtherShipPlans plans = PlanOtherShips("preview", now, targetUT,
-                    airKills: !runsAtSpaceCenter && StockAirKillsNow(), includeLoaded: runsAtSpaceCenter);
-                var losses = new List<JumpShipLoss>();
-                for (int i = 0; i < plans.Plans.Count; i++)
-                {
-                    if (plans.Fates[i] == ShipPathEndFate.Lost)
-                        losses.Add(ReadLoss(plans.Ships[i], plans.Plans[i]));
-                }
+                List<JumpShipLoss> losses = ReadLossesBeforeJump(now, targetUT, runsAtSpaceCenter, out int followed);
                 string warning = BuildLossWarning(losses);
                 ParsekLog.Info(Tag, string.Format(ic,
                     "Time jump (preview): target={0:F1} atSpaceCenter={1} followed={2} willBeLost={3} warned={4}",
-                    targetUT, runsAtSpaceCenter, plans.Ships.Count, losses.Count, warning.Length > 0));
+                    targetUT, runsAtSpaceCenter, followed, losses.Count, warning.Length > 0));
                 return warning;
             }
             catch (Exception ex)
@@ -201,6 +215,50 @@ namespace Parsek
                     "Time jump (preview): the ships on the way could not be read: {0}: {1}", ex.GetType().Name, ex.Message));
                 return "";
             }
+        }
+
+        /// <summary>
+        /// The ships a jump to <paramref name="targetUT"/> would lose, as <see cref="BuildLossHover"/>
+        /// words them, for a button that jumps from this scene without a question. Changes nothing.
+        /// Every call follows the ships anew, so a hover asks through <see cref="JumpLossHover"/>.
+        /// </summary>
+        internal static string LossHoverBeforeJump(double targetUT)
+        {
+            try
+            {
+                double now = Planetarium.GetUniversalTime();
+                if (!IsValidJump(now, targetUT))
+                    return "";
+                List<JumpShipLoss> losses = ReadLossesBeforeJump(now, targetUT, false, out int followed);
+                string text = BuildLossHover(losses);
+                ParsekLog.VerboseOnChange(Tag, "loss-hover",
+                    string.Format(ic, "{0:F1}|{1}|{2}", targetUT, losses.Count, text),
+                    string.Format(ic, "Time jump (hover): target={0:F1} followed={1} willBeLost={2} text='{3}'",
+                        targetUT, followed, losses.Count, text));
+                return text;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(Tag, "loss-hover-failed", string.Format(ic,
+                    "Time jump (hover): the ships on the way could not be read: {0}: {1}", ex.GetType().Name, ex.Message), 60.0);
+                return "";
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static List<JumpShipLoss> ReadLossesBeforeJump(
+            double now, double targetUT, bool runsAtSpaceCenter, out int followed)
+        {
+            OtherShipPlans plans = PlanOtherShips("preview", now, targetUT,
+                airKills: !runsAtSpaceCenter && StockAirKillsNow(), includeLoaded: runsAtSpaceCenter);
+            followed = plans.Ships.Count;
+            var losses = new List<JumpShipLoss>();
+            for (int i = 0; i < plans.Plans.Count; i++)
+            {
+                if (plans.Fates[i] == ShipPathEndFate.Lost)
+                    losses.Add(ReadLoss(plans.Ships[i], plans.Plans[i]));
+            }
+            return losses;
         }
 
         /// <summary>Live: whether stock deletes an on-rails ship in air over 1 kPa right now.</summary>

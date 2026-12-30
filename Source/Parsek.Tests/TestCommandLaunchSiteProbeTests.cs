@@ -17,7 +17,7 @@ namespace Parsek.Tests
     {
         private static bool Parse(TestCommandScene scene, string facility, string craft, string press,
             out LaunchSiteProbeRequest r, out string reason)
-            => TestCommandLaunchSiteProbe.TryParse(scene, facility, craft, press, out r, out reason, out _);
+            => TestCommandLaunchSiteProbe.TryParse(scene, facility, craft, press, null, null, out r, out reason, out _);
 
         // ----- parse -----
 
@@ -325,6 +325,56 @@ namespace Parsek.Tests
             Assert.Equal(all.Count, all.Distinct().Count());
             Assert.All(all, r => Assert.StartsWith("launchsiteprobe-", r));
             Assert.Equal(new[] { "abort", "proceed" }, TestCommandLaunchSiteProbe.AnswerTokens);
+        }
+
+        // ---- probe=parts: stock's missing-parts window ----
+
+        [Fact]
+        public void PartsArgs_ParseInBothScenes_AndBadOnesAreRefused()
+        {
+            Assert.True(TestCommandLaunchSiteProbe.TryParse(TestCommandScene.Editor, null, null, "proceed",
+                "parts", "mp1-window", out var r, out _, out _));
+            Assert.Equal(LaunchSiteProbeTarget.Parts, r.Target);
+            Assert.Equal("mp1-window", r.Shot);
+            Assert.True(TestCommandLaunchSiteProbe.TryParse(TestCommandScene.SpaceCenter, null, "X", null,
+                "parts", null, out r, out _, out _));
+            Assert.Null(r.Shot);
+            Assert.False(TestCommandLaunchSiteProbe.TryParse(TestCommandScene.Editor, null, null, null,
+                "Parts", null, out _, out var reason, out _));
+            Assert.Equal(TestCommandLaunchSiteProbe.ProbeArgInvalidReason, reason);
+            Assert.False(TestCommandLaunchSiteProbe.TryParse(TestCommandScene.Editor, null, null, null,
+                null, "a b", out r, out reason, out _));
+            Assert.Equal(TestCommandLaunchSiteProbe.ShotArgInvalidReason, reason);
+            Assert.Equal(LaunchSiteProbeTarget.Site, r.Target);
+        }
+
+        [Fact]
+        public void PartsWindow_NeedsNoObstruction_AndIsAPreFlightCheckWindowInBothScenes()
+        {
+            Assert.Null(TestCommandLaunchSiteProbe.DecideEditorGate(true, 5, true, 0, LaunchSiteProbeTarget.Parts));
+            Assert.Null(TestCommandLaunchSiteProbe.DecideSiteGate(0, LaunchSiteProbeTarget.Parts));
+            foreach (var path in new[] { LaunchSiteProbePath.Editor, LaunchSiteProbePath.SpaceCenter })
+            {
+                Assert.Equal("TestWarning", TestCommandLaunchSiteProbe.TargetDialogName(path, LaunchSiteProbeTarget.Parts));
+                Assert.Equal(LaunchSiteProbePath.Editor,
+                    TestCommandLaunchSiteProbe.ButtonShape(path, LaunchSiteProbeTarget.Parts));
+                Assert.Equal(path, TestCommandLaunchSiteProbe.ButtonShape(path, LaunchSiteProbeTarget.Site));
+            }
+            Assert.Equal("LaunchSiteWarning", TestCommandLaunchSiteProbe.TargetDialogName(
+                LaunchSiteProbePath.SpaceCenter, LaunchSiteProbeTarget.Site));
+        }
+
+        [Fact]
+        public void PartsWindow_UpAgainAfterThePress_IsReopened()
+        {
+            int f = TestCommandLaunchSiteProbe.MinSettleFrames;
+            double s = TestCommandLaunchSiteProbe.MinSettleSeconds;
+            Assert.Equal(LaunchSiteProbeSettleOutcome.Reopened,
+                TestCommandLaunchSiteProbe.DecideSettle(false, true, f, s, false, LaunchSiteProbeTarget.Parts));
+            Assert.Equal(LaunchSiteProbeSettleOutcome.NotYet,
+                TestCommandLaunchSiteProbe.DecideSettle(false, true, f - 1, s, false, LaunchSiteProbeTarget.Parts));
+            Assert.Equal(LaunchSiteProbeSettleOutcome.Launched,
+                TestCommandLaunchSiteProbe.DecideSettle(true, true, f, s, false, LaunchSiteProbeTarget.Parts));
         }
 
         [Theory]

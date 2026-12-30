@@ -1978,6 +1978,7 @@ namespace Parsek.Display
                 // the actual-draw set repopulates only on an actual draw this frame,
                 // so a stale ownership can never leak a hidden proto into the next phase.
                 drewNonOrbitalLegRecordings.Clear();
+                NoteMapLinesBack();
 
                 // Phase 8e S0 (PURELY ADDITIVE diagnostics): clear this frame's coverage-closure sets on
                 // the SAME pre-early-return lifecycle as the ownership sets, so they reflect only the
@@ -2810,6 +2811,11 @@ namespace Parsek.Display
                 // the draw pass, and the per-frame guard de-dupes if onPreCull fires more than once.
                 if (PlanetariumCamera.fetch == null || cam != PlanetariumCamera.Camera) return;
                 int frame = Time.frameCount;
+                if (MapPictureHold.LinesHidden)
+                {
+                    HoldMapLines(frame);
+                    return;
+                }
                 if (pendingDrawsFrame != frame) return; // nothing decided this frame (early-returned LateUpdate)
                 if (precullDrawnFrame == frame) return;  // already drew this frame
                 precullDrawnFrame = frame;
@@ -3043,14 +3049,8 @@ namespace Parsek.Display
                 // forward arc not drawn this frame (window advanced past it, gap-hold, recording removed).
                 int fwdArcsDeactivated = RunForwardArcDeactivationSweep(frame);
                 // Bridge deactivation sweep: hide any bridge line not drawn this frame (icon left the
-                // body-fixed head leg, gap closed at handoff, run cleared). Entries are classes, so the
-                // in-place mutation never invalidates the enumerator.
-                foreach (var kvp in bridgeLineByRecording)
-                {
-                    var entry = kvp.Value;
-                    if (entry.line != null && entry.line.active && entry.lastDrawnFrame != frame)
-                        entry.line.active = false;
-                }
+                // body-fixed head leg, gap closed at handoff, run cleared).
+                RunBridgeDeactivationSweep(frame);
 
                 // ALWAYS-ON onPreCull draw summary (run-model diagnosis). Unlike the arc-only "Forward arcs
                 // drawn" line above (gated on fwdArcsDrawn>0), this fires every frame the map onPreCull

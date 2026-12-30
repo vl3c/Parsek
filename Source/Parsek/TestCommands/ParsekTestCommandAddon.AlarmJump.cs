@@ -245,7 +245,7 @@ namespace Parsek.TestCommands
                 {
                     MethodInfo jump = KerbalAlarmClockSwitch.ResolveJump(KerbalAlarmClockSwitch.Clock);
                     if (jump == null)
-                        throw new MissingMethodException(KerbalAlarmClockSwitch.ClockTypeName,
+                        throw new MissingMethodException(KerbalAlarmClockAlarms.ClockTypeName,
                             KerbalAlarmClockSwitch.JumpMethodName);
                     object done = jump.Invoke(kacAddon, new object[] { target });
                     ParsekLog.Info(Tag, $"alarmjump press Kerbal Alarm Clock Jump to Ship targetPid={pid} answered={done}");
