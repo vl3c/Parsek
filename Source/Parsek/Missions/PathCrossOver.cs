@@ -92,6 +92,46 @@ namespace Parsek
             return over.arcs == null ? null : over;
         }
 
+        internal void SaveInto(ConfigNode node)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            void Vector(string key, Vector3d v) => node.AddValue(key, string.Join(",", v.x.ToString("R", ic), v.y.ToString("R", ic), v.z.ToString("R", ic)));
+            node.AddValue("body", ask.Body.BodyName);
+            node.AddValue("fromUT", ask.FromUT.ToString("R", ic));
+            node.AddValue("untilUT", ask.UntilUT.ToString("R", ic));
+            Vector("now", ask.Now);
+            Vector("drawn", ask.Drawn);
+            node.AddValue("toldUT", toldUT.ToString("R", ic));
+            Vector("toldPlace", toldPlace);
+            Vector("toldSpeed", toldSpeed);
+        }
+
+        /// <summary>The way over that <see cref="SaveInto"/> wrote, on <paramref name="orbits"/>, those the launch flies by now; null
+        /// with <paramref name="reason"/> where they are other ones.</summary>
+        internal static PathCrossOver TryLoad(ConfigNode node, List<OrbitSegment> orbits, in BodyRotation body, out string reason)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            bool Number(string text, out double value) => double.TryParse(text, NumberStyles.Float, ic, out value);
+            bool Vector(string key, out Vector3d v)
+            {
+                v = default;
+                string[] at = (node.GetValue(key) ?? "").Split(',');
+                return at.Length == 3 && Number(at[0], out v.x) && Number(at[1], out v.y) && Number(at[2], out v.z);
+            }
+            reason = "it cannot be read";
+            if (!Number(node.GetValue("fromUT"), out double fromUT) || !Number(node.GetValue("untilUT"), out double untilUT)
+                || !Number(node.GetValue("toldUT"), out double toldUT) || !Vector("now", out Vector3d now) || !Vector("drawn", out Vector3d drawn)
+                || !Vector("toldPlace", out Vector3d toldPlace) || !Vector("toldSpeed", out Vector3d toldSpeed))
+                return null;
+            reason = "it flies another orbit";
+            if (!TryTurnOf(orbits, body, toldUT, toldPlace, toldSpeed, out TrajectoryMath.AxisTurn turn))
+                return null;
+            return TryMake(new Ask
+            {
+                Orbits = orbits, Body = body, FromUT = fromUT, UntilUT = untilUT, Now = turn.Rotate(now), Drawn = turn.Rotate(drawn),
+            }, out reason);
+        }
+
         /// <summary>The orbit round <paramref name="bodyName"/> at <paramref name="ut"/>, or the one that ended or begins nearest
         /// to it, and the time on it. Pure.</summary>
         internal static bool TryNearestOrbit(List<OrbitSegment> orbits, string bodyName, double ut, out OrbitSegment nearest, out double at)
@@ -121,10 +161,16 @@ namespace Parsek
         private bool TryTurnOf(List<OrbitSegment> drawn, out TrajectoryMath.AxisTurn turn)
         {
             turn = NoTurn;
-            if (ReferenceEquals(drawn, ask.Orbits))
-                return true;
-            if (!TryNearestOrbit(drawn, ask.Body.BodyName, toldUT, out OrbitSegment segment, out double at) || Math.Abs(at - toldUT) > 1.0
-                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(segment, ask.Body.GravParameter, out TwoBodyOrbit orbit))
+            return ReferenceEquals(drawn, ask.Orbits) || TryTurnOf(drawn, ask.Body, toldUT, toldPlace, toldSpeed, out turn);
+        }
+
+        // The turn that takes the orbit told by its state at toldUT onto the one `drawn` has then; false where that is another orbit.
+        private static bool TryTurnOf(
+            List<OrbitSegment> drawn, in BodyRotation body, double toldUT, Vector3d toldPlace, Vector3d toldSpeed, out TrajectoryMath.AxisTurn turn)
+        {
+            turn = NoTurn;
+            if (!TryNearestOrbit(drawn, body.BodyName, toldUT, out OrbitSegment segment, out double at) || Math.Abs(at - toldUT) > 1.0
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(segment, body.GravParameter, out TwoBodyOrbit orbit))
                 return false;
             orbit.GetStateAtUT(toldUT, out Vector3d place, out Vector3d speed);
             if (StationLeaveCoast.Mismatch(toldPlace, toldSpeed, place, speed) >= 1.0)

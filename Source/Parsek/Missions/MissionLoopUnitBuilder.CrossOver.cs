@@ -19,6 +19,27 @@ namespace Parsek
         /// <summary>Every OnLoad: a load starts another timeline.</summary>
         internal static void ForgetDrawnUnits() => drawnBy.Clear();
 
+        // By recording id, until the first build that has the recording takes it up.
+        private static readonly Dictionary<string, ConfigNode> savedCrossOvers = new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
+        private const string CrossOverNode = "GOES_OVER";
+
+        private static void SaveCrossOvers(ConfigNode parent)
+        {
+            var written = new HashSet<string>(savedCrossOvers.Keys, StringComparer.Ordinal);
+            foreach (ConfigNode waiting in savedCrossOvers.Values)
+                parent.AddNode(waiting.CreateCopy());
+            foreach (DrawnBy by in drawnBy.Values)
+                by.Units.BesideStations?.SaveCrossOvers(parent, CrossOverNode, written);
+        }
+
+        private static void LoadCrossOvers(ConfigNode parent)
+        {
+            savedCrossOvers.Clear();
+            foreach (ConfigNode node in parent?.GetNodes(CrossOverNode) ?? new ConfigNode[0])
+                if (!string.IsNullOrEmpty(node.GetValue("recording")))
+                    savedCrossOvers[node.GetValue("recording")] = node.CreateCopy();
+        }
+
         private static void LetShipsGoOver(
             GhostPlaybackLogic.LoopUnitSet units, List<KeyValuePair<Mission, GhostPlaybackLogic.LoopUnit>> built,
             IReadOnlyList<Recording> rows, double nowUT)
@@ -44,6 +65,14 @@ namespace Parsek
                 if (drawnBy.TryGetValue(pair.Key.Id, out DrawnBy before))
                     units.BesideStations.GoOverFrom(
                         before.Units, before.Rows, id => before.RowById.TryGetValue(id, out int row) ? row : -1, units, members, nowUT);
+                else
+                    foreach (int i in members)
+                        if (savedCrossOvers.Count > 0 && rows[i]?.RecordingId != null && savedCrossOvers.TryGetValue(rows[i].RecordingId, out ConfigNode saved))
+                        {
+                            savedCrossOvers.Remove(rows[i].RecordingId);
+                            if (IsAtTheSavedTime(nowUT))
+                                units.BesideStations.TakeUpCrossOver(units, i, saved, nowUT);
+                        }
                 drawnBy[pair.Key.Id] = by;
             }
         }

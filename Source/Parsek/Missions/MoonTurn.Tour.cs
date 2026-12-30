@@ -160,7 +160,7 @@ namespace Parsek
         /// <summary>Whether both turn the part of a flight at each moon alike on a launch so long after the recorded one: that
         /// part goes with the station there, so with another reading of the station it is another path. Pure.</summary>
         internal static bool TurnAlike(MoonTurn a, MoonTurn b, double offsetSeconds, double radians)
-            => MoonTour.TurnAlike(a.tour, b.tour, offsetSeconds, radians);
+            => a == null || b == null ? a == b : MoonTour.TurnAlike(a.tour, b.tour, offsetSeconds, radians);
 
         /// <summary>How much longer that is on a launch <paramref name="offsetSeconds"/> after the recorded one. False when it
         /// cannot be flown. Pure.</summary>

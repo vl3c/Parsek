@@ -31,11 +31,14 @@ namespace Parsek
             {
                 Flight = flight, Unit = unit, OwnClock = unit, Stations = ReadStations(unit, source),
                 Finishing = last?.Finishing, LaunchesFromUT = last?.LaunchesFromUT ?? 0.0, FinishingStations = last?.FinishingStations,
+                By = source as StationReadings, FinishingBy = last?.FinishingBy, FinishingKept = last?.FinishingKept, FinishingFromUT = last?.FinishingFromUT ?? 0.0,
             };
             if (unit.EarlierRun == null && last != null && last.Finishing == null && LosesItsShip(last.Unit, unit, nowUT, out double launchUT, out double untilUT))
             {
                 GhostPlaybackLogic.LoopUnit flying = last.Unit;
                 now.FinishingStations = last.Stations;
+                now.FinishingBy = last.By;
+                now.FinishingKept = last.Kept;
                 now.LaunchesFromUT = LaunchesFrom(untilUT, launchUT, flying.RelaunchSchedule?.MinSpacingSeconds > 0.0
                     ? flying.RelaunchSchedule.SpacingAfterLaunchAt(launchUT) : 0.5 * WindowSeconds(flying));
                 now.Finishing = new GhostPlaybackLogic.EarlierLoopRun(flying, untilUT, now.LaunchesFromUT);

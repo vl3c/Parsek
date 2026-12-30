@@ -190,8 +190,11 @@ namespace Parsek.Tests.LoopRules
                 Mission.Save(node);
                 again.Mission = Mission.Load(node);
             }
+            var parsekNode = new ConfigNode("PARSEK");
+            MissionLoopUnitBuilder.SaveRuns(parsekNode, ut);
             ForgetBuilds();
             ForgetSearches();
+            MissionLoopUnitBuilder.LoadRuns(parsekNode);
             World.TellStationsAnewAt(ut);
             if (again.Route != null)
                 again.Mission = RouteBackingMission.BuildMission(again.Route, ut);
@@ -204,7 +207,9 @@ namespace Parsek.Tests.LoopRules
             StationLockMemo.ResetForTesting();
             StationLaunchCommitment.ResetForTesting();
             MissionLoopUnitBuilder.ForgetDrawnUnits();
+            MissionLoopUnitBuilder.ForgetSavedRuns();
             StationLoopCancel.ResetForTesting();
+            StationsLeft.Forget();
         }
 
         // What the launches found for a tour or a moon's turn do not say: the bodies they were found among. A search is seconds

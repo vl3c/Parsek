@@ -105,6 +105,42 @@ namespace Parsek
             }
         }
 
+        /// <summary>The ways over of these paths, for the save.</summary>
+        internal void SaveCrossOvers(ConfigNode parent, string nodeName, HashSet<string> written)
+        {
+            foreach (KeyValuePair<string, CrossOver> over in crossOvers)
+            {
+                if (!written.Add(over.Key))
+                    continue;
+                ConfigNode node = parent.AddNode(nodeName);
+                node.AddValue("recording", over.Key);
+                node.AddValue("launchUT", over.Value.LaunchUT.ToString("R", CultureInfo.InvariantCulture));
+                over.Value.Path.SaveInto(node);
+            }
+        }
+
+        /// <summary>The way over of row <paramref name="index"/> goes on as it was saved in <paramref name="node"/>, where the ship is
+        /// still on that launch.</summary>
+        internal void TakeUpCrossOver(GhostPlaybackLogic.LoopUnitSet units, int index, ConfigNode node, double liveUT)
+        {
+            units = units.TimedAt(liveUT);
+            string id = rows[index].RecordingId, outcome = "it is on no launch";
+            if (double.TryParse(node.GetValue("launchUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out double launchUT)
+                && units.TryGetUnitForMember(index, out GhostPlaybackLogic.LoopUnit unit)
+                && IsOnLaunch(unit, liveUT, GhostPlaybackLogic.PrimaryCopyCycle, launchUT)
+                && GhostMapPresence.TryReadDrawnShip(units, rows, index, liveUT, null, source, out GhostMapPresence.DrawnShip now)
+                && string.Equals(now.BodyName, node.GetValue("body"), StringComparison.Ordinal))
+            {
+                PathCrossOver path = PathCrossOver.TryLoad(node, now.Orbits, source.BodyRotationOf(now.BodyName).Value, out outcome);
+                if (path != null)
+                {
+                    crossOvers[id] = new CrossOver { LaunchUT = launchUT, Path = path };
+                    outcome = path.Describe();
+                }
+            }
+            ParsekLog.Info(LoopStationAnchor.Tag, $"path moved under way before the save: rec={id} launch={node.GetValue("launchUT")} {outcome}");
+        }
+
         // The path the ship goes over to is the one it was going over to.
         private static bool IsUnchanged(
             BesideStationPaths pathsBefore, GhostPlaybackLogic.LoopUnitSet before, IReadOnlyList<Recording> rowsBefore, int was,

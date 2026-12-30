@@ -291,7 +291,7 @@ namespace Parsek.Tests
             "\"load-classify\"", "\"save-scoped-reset\"", "\"crew-groups\"",
             "\"refly-state-load\"", "\"stock-pool-reference-load\"", "\"ledger-held-window-load\"",
             "\"rewind-vessel-holds-load\"", "\"playback-replay-scope-load\"",
-            "\"removed-replay-flags-load\"", "\"shipyard-builds-load\"", "\"away-drives-load\"", "\"rescue-accept-deferrals-load\"", "\"alarm-ships-load\"", "\"damaged-ships-load\"",
+            "\"removed-replay-flags-load\"", "\"shipyard-builds-load\"", "\"away-drives-load\"", "\"rescue-accept-deferrals-load\"", "\"alarm-ships-load\"", "\"damaged-ships-load\"", "\"loop-runs-load\"",
             "\"rewind-point-carry-over\"",
             "\"rewind-staged-lists-carry-over\"", "\"in-session-staged-handoff\"",
             "\"pre-parsek-backup\"", "\"game-state-recorder\"", "\"initial-baseline\"",

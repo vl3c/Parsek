@@ -1,0 +1,263 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace Parsek
+{
+    // The ships of loops and routes that are on their way by a timing that is none of their mission's any more, over a save
+    // and a load: what StationLaunchCommitment knows for the session.
+    internal static partial class MissionLoopUnitBuilder
+    {
+        internal const string SavedRunsNode = "LOOP_RUNS";
+        private const string SavedRunNode = "RUN";
+
+        // A save is taken up at its own time: loaded with the clock further back than this it is another timeline's.
+        private const double SavedClockSlackSeconds = 60.0;
+
+        private enum RunKind { Loop, Route, Way }
+
+        private delegate bool BuildBySavedReadings(StationReadings by, double buildUT, double fromUT, out GhostPlaybackLogic.LoopUnit built);
+
+        private struct SavedRun
+        {
+            public RunKind Kind;
+            public ulong Flight;
+            public double LaunchesFromUT, WayFromUT, ShipFromUT, LaunchUT, UntilUT;
+            /// <summary>What its ship flies by; none where no ship was in the air.</summary>
+            public GhostPlaybackLogic.LoopUnit? Ship;
+            public StationReadings By;
+            public Dictionary<string, StationLaunchCommitment.Entry> Kept;
+        }
+
+        // By mission id, until the first build of that mission takes them up.
+        private static readonly Dictionary<string, List<ConfigNode>> savedRuns = new Dictionary<string, List<ConfigNode>>(StringComparer.Ordinal);
+
+        // The kept launches, likewise, and the UT all of it was saved at.
+        private static Dictionary<string, StationLaunchCommitment.Entry> savedLaunches = new Dictionary<string, StationLaunchCommitment.Entry>(StringComparer.Ordinal);
+        private static double savedRunsUT = double.NaN;
+
+        internal static void ForgetSavedRuns()
+        {
+            savedRuns.Clear();
+            savedLaunches.Clear();
+            savedRunsUT = double.NaN;
+            savedCrossOvers.Clear();
+        }
+
+        /// <summary>Writes the runs that are finished by an earlier timing at <paramref name="nowUT"/>: when its launches begin
+        /// again, and what the stations answered as the ship in the air was timed. Nothing for a mission whose stations never
+        /// moved. A mission that no scene has built since the load keeps what was loaded.</summary>
+        internal static int SaveRuns(ConfigNode parsekNode, double nowUT)
+        {
+            parsekNode.RemoveNodes(SavedRunsNode);
+            var all = new ConfigNode(SavedRunsNode);
+            // What no scene has taken up yet is of the time it was saved at first.
+            bool stillWaits = savedRuns.Count + savedLaunches.Count + savedCrossOvers.Count > 0;
+            all.AddValue("savedUT", (stillWaits ? savedRunsUT : nowUT).ToString("R", CultureInfo.InvariantCulture));
+            int waiting = 0;
+            foreach (List<ConfigNode> ofMission in savedRuns.Values)
+                foreach (ConfigNode node in ofMission)
+                {
+                    all.AddNode(node.CreateCopy());
+                    waiting++;
+                }
+            int kept = 0;
+            foreach ((string missionId, bool ofRoute, StationLaunchCommitment.LoopRun run) in StationLaunchCommitment.Runs())
+            {
+                bool onItsWay = run.LeftBy != null;
+                RunKind kind = ofRoute ? RunKind.Route : onItsWay ? RunKind.Way : RunKind.Loop;
+                bool inTheAir = run.Finishing != null && (nowUT < run.Finishing.UntilUT || kind == RunKind.Route);
+                if (savedRuns.ContainsKey(missionId) || !(inTheAir || (kind == RunKind.Loop && run.LaunchesFromUT > 0.0)))
+                    continue;
+                StationReadings by = onItsWay ? run.LeftBy.By : run.FinishingBy;
+                ConfigNode node = WriteRun(missionId, kind, run, nowUT, inTheAir ? by : null, onItsWay ? run.LeftBy.Kept : run.FinishingKept);
+                if (node == null)
+                    continue;
+                all.AddNode(node);
+                kept++;
+            }
+            int runs = all.CountNodes;
+            StationLaunchCommitment.SaveAll(all, savedLaunches, nowUT);
+            int chains = all.CountNodes - runs;
+            int left = StationsLeft.SaveInto(all, nowUT);
+            SaveCrossOvers(all);
+            if (all.CountNodes > 0)
+                parsekNode.AddNode(all);
+            if (all.CountNodes > 0)
+                ParsekLog.Info("Mission", $"loop runs saved: finished={kept} waitingForABuild={waiting} chains={chains} left={left} goingOver={all.CountNodes - runs - chains - left} ut={nowUT.ToString("F1", CultureInfo.InvariantCulture)}");
+            return kept + waiting;
+        }
+
+        private static ConfigNode WriteRun(string missionId, RunKind kind, StationLaunchCommitment.LoopRun run, double nowUT, StationReadings by, Dictionary<string, StationLaunchCommitment.Entry> launches)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            var node = new ConfigNode(SavedRunNode);
+            node.AddValue("mission", missionId);
+            node.AddValue("kind", kind.ToString());
+            node.AddValue("flight", FlightHash(run.Flight).ToString("x16", ic));
+            if (kind == RunKind.Way)
+                node.AddValue("wayFromUT", run.WayFromUT.ToString("R", ic));
+            else
+                node.AddValue("launchesFromUT", run.LaunchesFromUT.ToString("R", ic));
+            if (run.Finishing == null || (kind != RunKind.Route && !(nowUT < run.Finishing.UntilUT)))
+                return node;
+            if (by == null || (!TryGetRunUnderWay(run.Finishing.Unit, Math.Min(nowUT, run.Finishing.UntilUT - SameClockSeconds), out double launchUT, out _)))
+                return null;
+            node.AddValue("launchUT", launchUT.ToString("R", ic));
+            node.AddValue("untilUT", run.Finishing.UntilUT.ToString("R", ic));
+            node.AddValue("shipFromUT", (kind == RunKind.Way ? 0.0 : run.FinishingFromUT).ToString("R", ic));
+            by.SaveInto(node);
+            if (launches != null)
+                StationLaunchCommitment.Save(node, launches, nowUT);
+            return node;
+        }
+
+        internal static void LoadRuns(ConfigNode parsekNode)
+        {
+            ForgetSavedRuns();
+            ConfigNode all = parsekNode?.GetNode(SavedRunsNode);
+            if (all == null || !double.TryParse(all.GetValue("savedUT"), NumberStyles.Float, CultureInfo.InvariantCulture, out savedRunsUT))
+                return;
+            LoadCrossOvers(all);
+            savedLaunches = StationLaunchCommitment.Load(all);
+            int left = StationsLeft.LoadFrom(all);
+            ConfigNode[] nodes = all.GetNodes(SavedRunNode);
+            foreach (ConfigNode node in nodes)
+            {
+                string missionId = node.GetValue("mission");
+                if (string.IsNullOrEmpty(missionId))
+                    continue;
+                if (!savedRuns.TryGetValue(missionId, out List<ConfigNode> ofMission))
+                    savedRuns[missionId] = ofMission = new List<ConfigNode>();
+                ofMission.Add(node.CreateCopy());
+            }
+            ParsekLog.Info("Mission", $"loop runs loaded: runs={nodes.Length} missions={savedRuns.Count} chains={savedLaunches.Count} left={left} goingOver={savedCrossOvers.Count} savedUT={savedRunsUT.ToString("F1", CultureInfo.InvariantCulture)}");
+        }
+
+        private static bool IsAtTheSavedTime(double nowUT) => nowUT >= savedRunsUT - SavedClockSlackSeconds;
+
+        // The recorded flight and its settings, without the rows it stands in: a load may list the recordings anew.
+        private static ulong FlightHash(string flight)
+        {
+            ulong hash = 14695981039346656037UL;
+            foreach (string part in (flight ?? "").Split('|'))
+            {
+                int row = part.IndexOf(':');
+                for (int i = row + 1; i < part.Length; i++)
+                    hash = (hash ^ part[i]) * 1099511628211UL;
+                hash = (hash ^ '|') * 1099511628211UL;
+            }
+            return hash;
+        }
+
+        /// <summary>The saved runs of <paramref name="mission"/>, once: each ship is timed again as it was, by what its stations
+        /// answered then, and taken up where it launches when it did.</summary>
+        private static List<SavedRun> TakeUpSavedRuns(Mission mission, StationReadings now, BuildBySavedReadings build)
+        {
+            if (savedRuns.Count + savedLaunches.Count == 0 || string.IsNullOrEmpty(mission.Id) || now == null)
+                return null;
+            double nowUT = mission.RouteLadderBuildUT > 0.0 ? mission.RouteLadderBuildUT : now.NowUT;
+            if (!(nowUT > 0.0))
+                return null;
+            bool inTime = IsAtTheSavedTime(nowUT);
+            if (StationLaunchCommitment.TakeUp(mission.Id, savedLaunches, inTime) > 0 && !inTime && !SuppressLogging)
+                ParsekLog.Info("Mission", $"MissionLoopUnit: mission='{mission.Name}' saved launches not taken up: the clock is further back");
+            if (!savedRuns.TryGetValue(mission.Id, out List<ConfigNode> nodes))
+                return null;
+            savedRuns.Remove(mission.Id);
+            var ic = CultureInfo.InvariantCulture;
+            var runs = new List<SavedRun>();
+            foreach (ConfigNode node in nodes)
+            {
+                double Read(string key) => double.TryParse(node.GetValue(key), NumberStyles.Float, ic, out double value) ? value : double.NaN;
+                var run = new SavedRun
+                {
+                    LaunchesFromUT = Read("launchesFromUT"), WayFromUT = Read("wayFromUT"), ShipFromUT = Read("shipFromUT"), LaunchUT = Read("launchUT"), UntilUT = Read("untilUT"),
+                };
+                bool isRead = Enum.TryParse(node.GetValue("kind"), out run.Kind) & ulong.TryParse(node.GetValue("flight"), NumberStyles.HexNumber, ic, out run.Flight);
+                string refusal = !isRead ? "it cannot be read"
+                    : !inTime ? "the clock is further back"
+                    : run.UntilUT > 0.0 && (nowUT < run.UntilUT || run.Kind == RunKind.Route) ? TimeAgain(mission.Id, ref run, node, now, nowUT, build)
+                    : run.Kind != RunKind.Loop ? "its ship has ended its run" : null;
+                if (refusal == null)
+                    runs.Add(run);
+                if (!SuppressLogging)
+                    ParsekLog.Info("Mission",
+                        $"MissionLoopUnit: mission='{mission.Name}' saved run ({run.Kind}) " + (refusal == null ? "taken up" : "not taken up: " + refusal) +
+                        (run.UntilUT > 0.0 ? $", its ship launched at {run.LaunchUT.ToString("F1", ic)} flies until {run.UntilUT.ToString("F1", ic)}" : "") +
+                        (run.LaunchesFromUT > 0.0 ? $", new launches from {run.LaunchesFromUT.ToString("F1", ic)}" : ""));
+            }
+            return runs;
+        }
+
+        private static string TimeAgain(string missionId, ref SavedRun run, ConfigNode node, StationReadings now, double nowUT, BuildBySavedReadings build)
+        {
+            run.By = now.AskedAgain(node);
+            if (run.By == null)
+                return "its stations cannot be read";
+            Dictionary<string, StationLaunchCommitment.Entry> kept = StationLaunchCommitment.EntriesOf(missionId);
+            StationLaunchCommitment.SetEntries(missionId, StationLaunchCommitment.Load(node));
+            bool built = build(run.By, run.By.AskedUT, run.ShipFromUT, out GhostPlaybackLogic.LoopUnit ship);
+            run.Kept = StationLaunchCommitment.EntriesOf(missionId);
+            StationLaunchCommitment.SetEntries(missionId, kept);
+            if (!built)
+                return "it cannot be timed again";
+            double atUT = Math.Min(nowUT, run.UntilUT - SameClockSeconds);
+            ship = ship.At(atUT);
+            if (!TryGetRunUnderWay(ship, atUT, out double launchUT, out double untilUT) || Math.Abs(launchUT - run.LaunchUT) > SameClockSeconds)
+                return "timed again it launches at " + launchUT.ToString("F1", CultureInfo.InvariantCulture);
+            if (run.Kind != RunKind.Way)
+                run.UntilUT = untilUT;
+            run.Ship = ship;
+            return null;
+        }
+
+        // As if the session had gone on: the next questions (FinishesItsRun, FinishesItsLostRun, KeepsShipOnItsWay) find them.
+        private static void KeepSavedRuns(
+            Mission mission, in GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> committed, StationReadings by, List<SavedRun> saved)
+        {
+            if (saved == null)
+                return;
+            foreach (SavedRun run in saved)
+            {
+                string flight = run.Kind == RunKind.Way ? RowsKey(mission, unit, committed) : FlightKey(mission, unit, committed);
+                if (FlightHash(flight) != run.Flight)
+                {
+                    if (!SuppressLogging)
+                        ParsekLog.Info("Mission", $"MissionLoopUnit: mission='{mission.Name}' saved run ({run.Kind}) dropped: it is of another flight or other settings");
+                    continue;
+                }
+                var kept = new StationLaunchCommitment.LoopRun
+                {
+                    Flight = flight, Unit = unit, OwnClock = unit, By = by, Stations = ReadStations(unit, by),
+                    StationsAsRecorded = StationsAsFlown.ReadAsRecorded(mission.Id),
+                };
+                if (run.Kind == RunKind.Way)
+                {
+                    kept.WayFromUT = run.WayFromUT;
+                    kept.LeftBy = new StationLaunchCommitment.LoopRun
+                    {
+                        Flight = flight, Unit = run.Ship.Value, OwnClock = run.Ship.Value, By = run.By, Kept = run.Kept, Stations = run.By.ByPid(),
+                    };
+                    kept.Finishing = new GhostPlaybackLogic.EarlierLoopRun(run.Ship.Value, run.UntilUT, run.UntilUT);
+                    StationLaunchCommitment.KeepRun(mission.Id, kept);
+                    continue;
+                }
+                kept.LaunchesFromUT = run.LaunchesFromUT;
+                if (run.Ship.HasValue)
+                {
+                    kept.Finishing = new GhostPlaybackLogic.EarlierLoopRun(run.Ship.Value, run.UntilUT, Math.Max(run.UntilUT, run.LaunchesFromUT));
+                    kept.FinishingBy = run.By;
+                    kept.FinishingKept = run.Kept;
+                    kept.FinishingFromUT = run.ShipFromUT;
+                    kept.FinishingStations = run.By.ByPid();
+                }
+                if (run.Kind == RunKind.Route)
+                    StationLaunchCommitment.KeepRouteRun(mission.Id, kept);
+                else
+                    StationLaunchCommitment.KeepRun(mission.Id, kept);
+            }
+        }
+    }
+}

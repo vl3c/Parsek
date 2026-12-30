@@ -112,6 +112,10 @@ A:savePhase
 S:"damaged-ships"
 C:DamagedShips.SaveInto
 A:savePhase
+S:"loop-runs"
+C:MissionLoopUnitBuilder.SaveRuns
+C:ReadLoadedFlightStateUTRaw
+A:savePhase
 S:"save-stamp"
 C:WriteSaveStamp
 A:savePhase

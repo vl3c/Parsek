@@ -12,12 +12,12 @@ namespace Parsek
     /// another window. The next build hands this list to its schedule, which keeps each launch,
     /// in order, while it is still admissible under the new reading
     /// (<c>MissionRelaunchSchedule</c>), so a launch never moves while the station still
-    /// meets it. Runtime only, never saved: every OnLoad clears it (<see cref="ResetForLoad"/>),
-    /// since a load starts another timeline. Keyed by mission id.
+    /// meets it. Every OnLoad clears it (<see cref="ResetForLoad"/>), since a load starts another timeline; what that
+    /// timeline knew is in its save (<c>MissionLoopUnitBuilder.SaveRuns</c>). Keyed by mission id.
     /// </summary>
-    internal static class StationLaunchCommitment
+    internal static partial class StationLaunchCommitment
     {
-        private sealed class Entry
+        internal sealed class Entry
         {
             public double MinSpacingSeconds;
             public double RecordedStartUT;
@@ -96,6 +96,14 @@ namespace Parsek
             /// finishes was timed by: one that has left its place since is no place for that run to dock at.</summary>
             public Dictionary<uint, StationLiveOrbit> Stations, FinishingStations;
 
+            /// <summary>What <see cref="Unit"/> was built by, and the unit of <see cref="Finishing"/>, whose launches were counted
+            /// from <see cref="FinishingFromUT"/>: with these a loaded save has the ship on its way again
+            /// (<c>MissionLoopUnitBuilder.SaveRuns</c>). Null where the source of the build cannot be asked again.</summary>
+            public StationReadings By, FinishingBy;
+            /// <summary>The launches of the mission as they were kept after that build (<see cref="EntriesOf"/>).</summary>
+            public Dictionary<string, Entry> Kept, FinishingKept;
+            public double FinishingFromUT;
+
             /// <summary>Of a supply route: the build by which its ship under way left its last stop
             /// (<c>MissionLoopUnitBuilder.KeepsShipOnItsWay</c>), and when it did. Null on a loop and while the ship is docked.
             /// Between planets the time is the ship's launch.</summary>
@@ -112,6 +120,7 @@ namespace Parsek
                     Flight = Flight, StationsAsRecorded = StationsAsRecorded, LaunchesFromUT = LaunchesFromUT,
                     Unit = Unit.WithRowsMoved(by), OwnClock = OwnClock.WithRowsMoved(by),
                     Finishing = Finishing?.WithRowsMoved(by), Stations = Stations, FinishingStations = FinishingStations,
+                    By = By, FinishingBy = FinishingBy, Kept = Kept, FinishingKept = FinishingKept, FinishingFromUT = FinishingFromUT,
                 };
             }
         }
@@ -139,7 +148,18 @@ namespace Parsek
         internal static void KeepRouteRun(string missionId, LoopRun run) => KeepRun(RouteRunKey(missionId), run);
 
         // A mission id holds no line break.
-        private static string RouteRunKey(string missionId) => string.IsNullOrEmpty(missionId) ? null : missionId + "\nrun";
+        private const string RouteRunEnd = "\nrun";
+        private static string RouteRunKey(string missionId) => string.IsNullOrEmpty(missionId) ? null : missionId + RouteRunEnd;
+
+        /// <summary>Every kept run with the mission it is of; <c>ofRoute</c> for those of <see cref="KeepRouteRun"/>.</summary>
+        internal static IEnumerable<(string missionId, bool ofRoute, LoopRun run)> Runs()
+        {
+            foreach (KeyValuePair<string, LoopRun> kept in runs)
+            {
+                bool ofRoute = kept.Key.EndsWith(RouteRunEnd, StringComparison.Ordinal);
+                yield return (ofRoute ? kept.Key.Substring(0, kept.Key.Length - RouteRunEnd.Length) : kept.Key, ofRoute, kept.Value);
+            }
+        }
 
         /// <summary>The unit the scenes were handed, where a hand-over made it another one than the kept run's.</summary>
         internal static void KeepDrawnUnit(string missionId, in GhostPlaybackLogic.LoopUnit unit)
