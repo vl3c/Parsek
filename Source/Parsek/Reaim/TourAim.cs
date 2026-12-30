@@ -38,6 +38,8 @@ namespace Parsek.Reaim
         /// than the first piece the flight up to it is turned. Set once the times are exact.</summary>
         internal LadderCircling LowOrbit;
         internal double LowOrbitDeg;
+        /// <summary>The way to the stop near home it begins with (<see cref="TourPlan.WayThere"/>), null on every other flight.</summary>
+        internal TourWayThere.FlownWay WayThere;
         /// <summary>The largest corner at an edge or bend on the way, or miss of a moon, degrees.</summary>
         internal double CornerDeg;
 
@@ -686,6 +688,11 @@ namespace Parsek.Reaim
                 ? Plan.MoonAims[piece].LagDeg(turnDeg, anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT) - tie.RecordedUT, Bodies.Find(tie.Body).LapSeconds)
                 : Wrap180(turnDeg + BearingDeg(MoonPlace(piece, tie.Body, tie.RecordedUT))
                 - BearingDeg(MoonPlace(piece, tie.Body, anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT))));
+
+        /// <summary>The turn that leads to an aimed moon at that time; NaN for a moon that is not aimed at.</summary>
+        internal double TurnToTheMoonDeg(int piece, in TourTie tie, double anchorUT)
+            => IsAimedAt(piece, tie)
+                ? Plan.MoonAims[piece].TurnFor(anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT) - tie.RecordedUT, Bodies.Find(tie.Body).LapSeconds) : double.NaN;
 
         // A moon that has no say in the launch is measured as one the ship is not aimed at, or the day it leaves would change.
         private bool IsAimedAt(int piece, in TourTie tie) => Plan.MoonAims[piece]?.LimitsTheLaunch == true && !tie.IsExact;

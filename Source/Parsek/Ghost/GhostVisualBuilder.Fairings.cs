@@ -493,6 +493,19 @@ namespace Parsek
             Material panelMat = GetFairingPanelMaterial(host, prefab, partName, variant, variantName, cone: false);
             Material coneMat = GetFairingPanelMaterial(host, prefab, partName, variant, variantName, cone: true);
             if (panelMat == null || coneMat == null) { declineReason = "no-material"; return null; }
+            TexturesUnlimitedPaint paint = TexturesUnlimitedPaint.ForFairing(prefab, partNode, variantName);
+            if (paint != null)
+            {
+                panelMat = GetPaintedPanelMaterial(paint, panelMat, partName, persistentId);
+                coneMat = GetPaintedPanelMaterial(paint, coneMat, partName, persistentId);
+            }
+            // Technicolor puts materials of its own on the panels a frame after everything else.
+            TechnicolorPaint colours = TechnicolorPaint.For(prefab, partNode);
+            if (colours != null)
+            {
+                panelMat = GetTechnicolorPanelMaterial(colours, panelMat, false, partName, persistentId);
+                coneMat = GetTechnicolorPanelMaterial(colours, coneMat, true, partName, persistentId);
+            }
 
             var xSections = new List<ProceduralFairings.FairingXSection>(sections.Count);
             for (int i = 0; i < sections.Count; i++)
@@ -799,6 +812,63 @@ namespace Parsek
             mat.name = "ParsekGhostFairing_" + key;
             fairingPanelMaterialCache[key] = mat;
             return mat;
+        }
+
+        /// <summary>The panel material <paramref name="plain"/> in a Textures Unlimited look, one per look and
+        /// shared like the plain one. A look that cannot be made leaves the plain material.</summary>
+        private static Material GetPaintedPanelMaterial(
+            TexturesUnlimitedPaint paint, Material plain, string partName, uint persistentId)
+        {
+            string key = plain.name + "|" + paint.LookKey;
+            Material painted;
+            if (fairingPanelMaterialCache.TryGetValue(key, out painted) && painted != null)
+                return painted;
+            painted = new Material(plain);
+            try
+            {
+                paint.PaintPanel(painted);
+                ParsekLog.Verbose("GhostVisual", $"GhostPaint made part='{partName}' " +
+                    $"pid={persistentId.ToString(CultureInfo.InvariantCulture)} look={paint.LookKey} " +
+                    $"fairing='{plain.name}'");
+            }
+            catch (System.Exception ex)
+            {
+                UnityEngine.Object.Destroy(painted);
+                painted = plain;
+                System.Exception cause = ex is System.Reflection.TargetInvocationException && ex.InnerException != null
+                    ? ex.InnerException : ex;
+                ParsekLog.Warn("GhostVisual", $"GhostPaint failed part='{partName}' " +
+                    $"pid={persistentId.ToString(CultureInfo.InvariantCulture)} look={paint.LookKey} " +
+                    $"fairing='{plain.name}': {cause.GetType().Name}: {cause.Message}; the panels keep the default look");
+            }
+            if (painted != plain) painted.name = key;
+            fairingPanelMaterialCache[key] = painted;
+            return painted;
+        }
+
+        /// <summary>The panel or cone material Technicolor gives a fairing, one per look. Without the mod's
+        /// fairing shader the panels keep <paramref name="plain"/>.</summary>
+        private static Material GetTechnicolorPanelMaterial(
+            TechnicolorPaint colours, Material plain, bool cone, string partName, uint persistentId)
+        {
+            string key = plain.name + "|" + colours.LookKey;
+            Material painted;
+            if (fairingPanelMaterialCache.TryGetValue(key, out painted) && painted != null)
+                return painted;
+            painted = colours.NewPanelMaterial(cone);
+            if (painted == null)
+            {
+                ParsekLog.WarnRateLimited("GhostVisual", "technicolor-panel|" + partName,
+                    $"TechnicolorPaint failed part='{partName}' pid={persistentId.ToString(CultureInfo.InvariantCulture)} " +
+                    $"fairing='{plain.name}': no shader '{TechnicolorPaint.FairingShader}'; the panels keep the stock look");
+                return plain;
+            }
+            painted.name = key;
+            fairingPanelMaterialCache[key] = painted;
+            ParsekLog.Verbose("GhostVisual", $"  TechnicolorPaint fairing part='{partName}' " +
+                $"pid={persistentId.ToString(CultureInfo.InvariantCulture)} look={colours.LookKey} " +
+                $"panel={(cone ? "cap" : "side")}");
+            return painted;
         }
     }
 }

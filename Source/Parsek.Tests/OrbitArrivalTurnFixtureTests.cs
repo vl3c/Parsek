@@ -491,12 +491,11 @@ namespace Parsek.Tests
             }
         }
 
-        // A stage dropped at the target (owner ruling 2026-12-19: keep today's look): an IsDebris
-        // recording parented to the transfer member, holding a Duna orbit after the arrival, is
-        // not a member (MissionStructure leaves debris out) but replays on the member's loop
-        // clock unturned, so the builder must decline the turn for it.
+        // A stage dropped at the target: an IsDebris recording parented to the transfer member, holding a
+        // Duna orbit after the arrival, is not a member (MissionStructure leaves debris out) but replays on
+        // the member's loop clock, so its orbit has to turn with the ship's.
         [Fact]
-        public void DebrisDroppedAtTarget_DeclinesTheTurn()
+        public void DebrisDroppedAtTarget_TurnsWithTheShip()
         {
             LoadedUnit baseline = BuildUnit("duna-direct-recorded");
             Assert.True(baseline.Plan.OrbitArrivalTurnEligible, "baseline decline=" + baseline.Plan.OrbitArrivalTurnDecline);
@@ -527,8 +526,9 @@ namespace Parsek.Tests
                 committed.Add(stage);
             });
             Assert.Equal(tm.RecordingId, withDebris.Committed[withDebris.TransferMemberIndex].RecordingId);
-            Assert.False(withDebris.Plan.OrbitArrivalTurnEligible);
-            Assert.Equal(OrbitArrivalTurn.ReasonDebrisAtTarget, withDebris.Plan.OrbitArrivalTurnDecline);
+            Assert.True(withDebris.Plan.OrbitArrivalTurnEligible, withDebris.Plan.OrbitArrivalTurnDecline);
+            Assert.Equal(new[] { "stage-at-duna" }, withDebris.Plan.LaterPieces.TurnedIds);
+            Assert.True(withDebris.Plan.LaterPieces.SwitchOn);
 
             // The same stage dropped before the arrival (all its data ends earlier) does not count.
             LoadedUnit early = BuildUnit("duna-direct-recorded", committed =>

@@ -111,9 +111,9 @@ namespace Parsek.InGameTests
                 // synthetic target recording must be discoverable there.
                 RecordingStore.AddCommittedInternal(rec);
 
-                UnfinishedFlightSealHandler.ShowConfirmation(rec);
+                UnfinishedFlightSealHandler.ShowConfirmation(rec, ParsekTimeFormat.PrintGameDate);
                 yield return WaitForPopupDialog(UnfinishedFlightSealHandler.DialogName, 2f);
-                UnfinishedFlightSealHandler.ShowConfirmation(rec);
+                UnfinishedFlightSealHandler.ShowConfirmation(rec, ParsekTimeFormat.PrintGameDate);
                 yield return WaitForPopupDialog(UnfinishedFlightSealHandler.DialogName, 2f);
                 yield return null;
 

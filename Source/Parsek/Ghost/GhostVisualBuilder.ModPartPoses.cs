@@ -38,13 +38,15 @@ namespace Parsek
                         ? BindKerBalloon(module, saved, modelRoot, modelNode, cloneMap, out missing)
                         : pose.kind == ModPoseKind.LimitClip
                         ? BindModPoseClip(pose, module, prefab, modelRoot, modelNode, cloneMap, out missing)
+                        : pose.kind == ModPoseKind.LabArm
+                        ? BindLabArm(prefab, modelRoot, modelNode, cloneMap, out missing)
                         : pose.IsChoice
                         ? BindModPoseChoice(pose, prefab, module, partNode, modelRoot, modelNode, cloneMap, out missing)
                         : BindModPose(pose, module, saved, left, prefab, modelRoot, modelNode, cloneMap, out missing);
                     if (info == null)
                     {
                         LogModPartMiss(partName, persistentId, row.moduleName,
-                            $"no {(pose.kind == ModPoseKind.LimitClip ? "clip" : "transform")} '{missing}'");
+                            $"no {(pose.kind == ModPoseKind.LimitClip || pose.kind == ModPoseKind.LabArm ? "clip" : "transform")} '{missing}'");
                         continue;
                     }
                     if (info.limitClip != null && i + 1 < row.poses.Length && row.poses[i + 1].kind == ModPoseKind.ClipSpeed)
@@ -60,8 +62,10 @@ namespace Parsek
                     info.partPersistentId = persistentId;
                     info.ordinal = first + i;
                     if (pose.IsChoice)
-                        GhostPlaybackLogic.SetModPoseSpawn(info, info.defaultTarget = pose.ReadTarget(
-                            saved?.GetValue(pose.targetField)) ?? DefaultChoice(pose, module));
+                        GhostPlaybackLogic.SetModPoseSpawn(info, info.defaultTarget = 
+                            (saved != null ? ModPartPoses.ReadSaved(pose, saved) : null)
+                            ?? (pose.onlyWhileFlag != null && !ModPartPoses.ReadFlag(module, pose.onlyWhileFlag)
+                                ? 0f : DefaultChoice(pose, module)));
                     if (poses == null) poses = new List<ModPoseGhostInfo>();
                     poses.Add(info);
                     ControlSurfaceGhostInfo steering = BuildModSteering(pose, module, saved, info);
@@ -173,6 +177,8 @@ namespace Parsek
         internal static bool StandsOnTheLeft(ModPoseRow pose, object module, ConfigNode saved, ConfigNode partNode)
         {
             if (pose.leftFlag == null) return false;
+            if (pose.leftKnownFlag == null)
+                return IsTrueText(saved?.GetValue(pose.leftFlag) ?? ModPartMember.ReadText(module, pose.leftFlag));
             if (IsTrueText(saved?.GetValue(pose.leftKnownFlag))) return IsTrueText(saved.GetValue(pose.leftFlag));
             if (pose.leftGate != null && !ModPartPoses.ReadFlag(module, pose.leftGate)) return false;
             return TryParseQuaternion(GetPartRotationRaw(partNode), out Quaternion rotation)
@@ -198,6 +204,28 @@ namespace Parsek
             info.spawnUnitsPerSecond = info.unitsPerSecond;
             info.maxValue = info.clipFull;
             info.minValue = 0.0;
+            return info;
+        }
+
+        /// <summary>A lab's robot arm; null when the model lacks one of its clips or a clip moves nothing.</summary>
+        private static ModPoseGhostInfo BindLabArm(
+            Part prefab, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap, out string missing)
+        {
+            missing = null;
+            int count = MepLabArm.Clips.Length;
+            var info = new ModPoseGhostInfo { armClips = new ModClipGhostInfo[count], armSeconds = new double[count] };
+            for (int c = 0; c < count; c++)
+            {
+                missing = MepLabArm.Clips[c];
+                ModClipSamples samples = GetModClipSamples(modelRoot, ProceduralPartCopy.CacheName(prefab), missing);
+                ModClipGhostInfo clip = samples == null ? null
+                    : BindModClip(samples, modelRoot, modelNode, cloneMap, new HashSet<Material>());
+                if (clip == null || clip.transforms.Count == 0) return null;
+                clip.kind = ModClipKind.Held;
+                info.armClips[c] = clip;
+                info.armSeconds[c] = samples.seconds;
+            }
+            info.transform = info.armClips[1].transforms[0].t;
             return info;
         }
 
@@ -228,8 +256,21 @@ namespace Parsek
             missing = name;
             Transform ghost = ResolveModPartTransform(name, modelRoot, modelNode, cloneMap, out Transform source);
             if (ghost == null) return null;
-            var info = new ModPoseGhostInfo { transform = ghost, slides = pose.kind == ModPoseKind.Slide };
+            var info = new ModPoseGhostInfo
+            {
+                transform = ghost, round = pose.round, inMetres = pose.kind == ModPoseKind.Shift,
+                slides = pose.kind == ModPoseKind.Slide || pose.kind == ModPoseKind.Shift,
+            };
             info.unitsPerSecond = ResolveModPoseRate(pose, module, saved);
+            if (info.inMetres)
+            {
+                if (!ModPartMember.TryReadVector(module, pose.axisField, out Vector3 along)) along = new Vector3(0f, 1f, 0f);
+                Vector3 metre = source.TransformDirection(along * pose.sign);
+                info.fromPosition = source.localPosition;
+                info.toPosition = info.fromPosition
+                    + (source.parent != null ? source.parent.InverseTransformVector(metre) : metre);
+                return info;
+            }
             if (!info.slides)
             {
                 if (!ModPartMember.TryReadVector(module, pose.axisField, out Vector3 axis)) axis = new Vector3(1f, 0f, 0f);
@@ -298,7 +339,7 @@ namespace Parsek
             return info.shownFrom.Count > 0 ? info : null;
         }
 
-        /// <summary>What a Show, Label or Clip pose works on; null when the model has none of it.</summary>
+        /// <summary>What a Show, Label, Clip or Emit pose works on; null when the model has none of it.</summary>
         private static ModPoseGhostInfo BindModPoseChoice(
             ModPoseRow pose, Part prefab, PartModule module, ConfigNode partNode, Transform modelRoot, Transform modelNode,
             Dictionary<Transform, Transform> cloneMap, out string missing)
@@ -308,12 +349,14 @@ namespace Parsek
             switch (pose.kind)
             {
                 case ModPoseKind.Show:
-                    List<List<string>> names = ModPartPoses.GroupNames(pose, missing);
+                    List<List<string>> names = ModPartPoses.ModuleGroups(pose, module);
+                    if (pose.firstMatch && !pose.oneGroup)
+                        names.RemoveAll(group => !group.Exists(name => FindNamedModelTransform(modelRoot, name) != null));
                     info.groups = new List<Transform>[names.Count];
                     int found = 0;
                     for (int g = 0; g < names.Count; g++)
                     {
-                        info.groups[g] = GhostTransformsNamed(names[g], modelRoot, modelNode, cloneMap);
+                        info.groups[g] = GhostTransformsNamed(names[g], modelRoot, modelNode, cloneMap, !pose.firstMatch);
                         found += info.groups[g].Count;
                     }
                     return found > 0 ? info : null;
@@ -322,6 +365,10 @@ namespace Parsek
                     info.labels = BindLabels(ModPartMember.ReadText(module, pose.groupField), prefab.partInfo?.partConfig,
                         modelRoot, modelNode, cloneMap);
                     return info.labels.Count > 0 ? info : null;
+                case ModPoseKind.Emit:
+                    missing = "particle emitter";
+                    info.emitters = CloneModelEmitters(modelRoot, modelNode, cloneMap);
+                    return info.emitters.Count > 0 ? info : null;
                 default:
                     ModClipSamples samples = GetModClipSamples(modelRoot, ProceduralPartCopy.CacheName(prefab), missing);
                     info.heldClip = samples == null ? null
@@ -332,6 +379,36 @@ namespace Parsek
                     info.startsFolded = ModPartPoses.IsDeployFolded(partNode);
                     return info;
             }
+        }
+
+        /// <summary>The ghost's copies of a part model's particle emitters, off.</summary>
+        private static List<KspEmitterRef> CloneModelEmitters(
+            Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap)
+        {
+            var emitters = new List<KspEmitterRef>();
+            foreach (KSPParticleEmitter source in modelRoot.GetComponentsInChildren<KSPParticleEmitter>(true))
+            {
+                GameObject copy = UnityEngine.Object.Instantiate(source.gameObject,
+                    source.transform == modelRoot ? modelNode
+                        : MirrorTransformChain(source.transform, modelRoot, modelNode, cloneMap), false);
+                copy.transform.localPosition = Vector3.zero;
+                copy.transform.localRotation = Quaternion.identity;
+                copy.transform.localScale = Vector3.one;
+                StripKspFxControllers(copy, emitters);
+                foreach (ParticleSystem system in copy.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    ParticleSystem.MainModule main = system.main;
+                    main.playOnAwake = false;
+                    main.prewarm = false;
+                    // The emitter makes the particles; the system's own emission would add blank ones.
+                    ParticleSystem.EmissionModule emission = system.emission;
+                    emission.enabled = false;
+                    system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                }
+                copy.SetActive(true);
+            }
+            foreach (KspEmitterRef emitter in emitters) emitter.emitter.enabled = true;
+            return emitters;
         }
 
         /// <summary>The target of a part whose snapshot names none: the config's, or its first contents.</summary>
@@ -347,11 +424,12 @@ namespace Parsek
         }
 
         private static List<Transform> GhostTransformsNamed(
-            List<string> names, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap)
+            List<string> names, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap,
+            bool everyMatch = true)
         {
             var result = new List<Transform>();
             foreach (string name in names)
-                foreach (Transform source in SwitchedTransforms(modelRoot, name, true))
+                foreach (Transform source in SwitchedTransforms(modelRoot, name, everyMatch))
                 {
                     Transform ghost = ResolveGhostTransformForPrefabTransform(source, modelRoot, modelNode, cloneMap);
                     if (ghost != null) result.Add(ghost);
@@ -427,7 +505,7 @@ namespace Parsek
                     && ModPartMember.TryReadFloat(module, other ? pose.otherReachSecondsField : pose.reachSecondsField,
                         out float seconds) && seconds > 0f ? Math.Abs(reach) / seconds : rate;
             }
-            if (pose.rateField != null && ModPartMember.TryReadFloat(module, pose.rateField, out float factor) && factor > 0f)
+            if (TryReadSaved(saved, module, pose.rateField, out float factor) && factor > 0f)
                 rate *= factor;
             return rate;
         }

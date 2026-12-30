@@ -766,8 +766,10 @@ namespace Parsek.Tests
             Assert.Contains("samples = SampleColorChangerCurves(node),", changers);
             Assert.Contains("throttleGlow = plan.throttleGlow,", changers);
             Assert.Contains("throttleGlowUnder = under,", changers);
-            Assert.Contains("MaterialsOf(plan, under).Add(", changers);
-            Assert.Contains("if (under.Count > 0) glow.under = under.ToArray();", nozzle);
+            Assert.Contains("throttleGlowCarriers = carriers,", changers);
+            Assert.Contains("MaterialsOf(plan, under, carriers).Add(", changers);
+            Assert.Contains("glow.under = BuildOtherWriters(drivers, partNode, ref heatInfo, info.throttleGlowUnder, persistentId);", nozzle);
+            Assert.Contains("glow.carriers = BuildOtherWriters(drivers, partNode, ref heatInfo, info.throttleGlowCarriers, persistentId);", nozzle);
             // KSPCommunityFixes.dll: new Harmony("KSPCommunityFixes").
             Assert.Equal("KSPCommunityFixes", GhostVisualBuilder.KspCommunityFixesHarmonyId);
         }
@@ -811,6 +813,77 @@ namespace Parsek.Tests
             GhostPlaybackLogic.UpdateNozzleGlows(state, 120.0 + after);
             Assert.Equal((double)expected, g[1].writtenLevel, 3);
             Assert.Same(heatShows ? g[0] : g[1], g[1].writtenBy);
+        }
+
+        // ReStock Recolour paints the Ant's EngineCore with a shader that has _EmissiveColor. heatColor
+        // excludes that mesh, throttleColor lists it and brings the part's shared block along: the
+        // heat it holds then. PP-143 `2026-12-29_1629`: the real core read the full heat colour in the
+        // body pictures, about 9 s into the burn, where the bell stood at 0.22 of its ramp.
+        [Theory]
+        [InlineData(true, 1f, 0.5, 0.0125f)]
+        [InlineData(true, 1f, 9.0, 1f)]
+        [InlineData(true, 1f, 60.0, 1f)]
+        [InlineData(true, 0.3f, 9.0, 0.3f)]
+        [InlineData(false, 1f, 9.0, 0.225f)]
+        [InlineData(false, 0.3f, 9.0, 0f)]
+        public void Carried_ShowsTheHeatTheBlockHeldAtTheCarriersLastWrite(
+            bool kspcf, float power, double after, float expected)
+        {
+            NozzleGlowInfo[] g = BoosterGlows(kspcf);
+            NozzleGlowInfo heat = g[0], throttle = g[1];
+            throttle.under = null;
+            heat.carriers = new[] { throttle };
+            GhostPlaybackState state = StateWith(100.0, throttle, heat);
+            Apply(state, Evt(PartEventType.EngineIgnited, 120.0, power));
+            GhostPlaybackLogic.UpdateNozzleGlows(state, 120.0 + after);
+            Assert.Equal((double)expected, heat.writtenLevel, 3);
+            Assert.Same(heat, heat.writtenBy);
+        }
+
+        [Fact]
+        public void Carried_GoesDarkWithTheSetterAtTheShutdown_AndIsWrittenNoMoreOnceAllStands()
+        {
+            NozzleGlowInfo[] g = BoosterGlows(true);
+            NozzleGlowInfo heat = g[0], throttle = g[1];
+            throttle.under = null;
+            heat.carriers = new[] { throttle };
+            GhostPlaybackState state = StateWith(100.0, throttle, heat);
+            Apply(state, Evt(PartEventType.EngineIgnited, 120.0, 1f));
+            GhostPlaybackLogic.UpdateNozzleGlows(state, 170.0);
+            Assert.Equal(1f, heat.writtenLevel);
+            Assert.Same(heat, GhostPlaybackLogic.RestingNozzleGlow(heat, out float rest));
+            Assert.Equal(1f, rest);
+            Apply(state, Evt(PartEventType.EngineShutdown, 170.0));
+            GhostPlaybackLogic.UpdateNozzleGlows(state, 170.5);
+            Assert.Equal((double)0.9875f, heat.writtenLevel, 3);
+            GhostPlaybackLogic.UpdateNozzleGlows(state, 175.0);
+            Assert.Equal(0f, heat.writtenLevel);
+        }
+
+        // A carrier that writes before the heat does in the frame applies the frame before's last heat.
+        [Fact]
+        public void Carried_ACarrierBeforeTheHeatHoldsTheFrameBefores()
+        {
+            NozzleGlowInfo[] g = BoosterGlows(true);
+            g[1].under = null;
+            g[0].carriers = new[] { g[1] };
+            g[1].setterOrder = 0;
+            GhostPlaybackState state = StateWith(100.0, g[1], g[0]);
+            Apply(state, Evt(PartEventType.EngineIgnited, 120.0, 1f));
+            GhostPlaybackLogic.UpdateNozzleGlows(state, 129.0);
+            Assert.Equal((double)0.225f, g[0].writtenLevel, 3);
+            Assert.False(GhostPlaybackLogic.CarriedNozzleGlowShowsRamp(g[0], 0.0, resting: true));
+        }
+
+        [Fact]
+        public void Carried_OnlyByGlowsAndOnlyWhereTheWriterDoesNotListTheRenderer()
+        {
+            var keeps = new List<bool[]> { new[] { true, false, false }, new[] { true, true, true }, new[] { false, false, true } };
+            var glow = new List<bool> { true, true, false };
+            Assert.Empty(GhostVisualBuilder.ResolveThrottleGlowCarriers(keeps, glow, 0, 0));
+            Assert.Equal(new[] { 1 }, GhostVisualBuilder.ResolveThrottleGlowCarriers(keeps, glow, 0, 1));
+            Assert.Empty(GhostVisualBuilder.ResolveThrottleGlowCarriers(keeps, glow, 0, 2));
+            Assert.Empty(GhostVisualBuilder.ResolveThrottleGlowCarriers(keeps, glow, 2, 0));
         }
 
         // The spool: 12 throttle events from 0.05 up. Below 0.5 nothing ramps (the setter shows);

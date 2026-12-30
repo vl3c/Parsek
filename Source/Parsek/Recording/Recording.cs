@@ -2152,6 +2152,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when <paramref name="earlier"/> is an earlier segment of the same chain and
+        /// branch as <paramref name="later"/> (same non-empty <c>ChainId</c> and
+        /// <c>ChainBranch</c>, lower <c>ChainIndex</c>). Pure.
+        /// </summary>
+        internal static bool IsEarlierChainSegment(Recording earlier, Recording later)
+        {
+            return earlier != null && later != null
+                && !string.IsNullOrEmpty(later.ChainId)
+                && string.Equals(earlier.ChainId, later.ChainId, StringComparison.Ordinal)
+                && earlier.ChainBranch == later.ChainBranch
+                && earlier.ChainIndex >= 0
+                && earlier.ChainIndex < later.ChainIndex;
+        }
+
+        /// <summary>
         /// Returns true if this recording is "logically loopable" — meaning it is
         /// actually viewable by the player as a flying ghost: a launch, atmospheric
         /// descent, airless-body approach, surface departure/landing, a docking

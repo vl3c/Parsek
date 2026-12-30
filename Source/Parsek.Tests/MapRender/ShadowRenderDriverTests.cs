@@ -362,6 +362,33 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: no line at all from the end of a deorbit burn to the ground when nothing is flown after the coast.
+        [Theory]
+        [InlineData(true)]     // a landing burn follows: the flown path is drawn on over the coast
+        [InlineData(false)]    // the flight ends on it
+        public void ACoastIntoTheGround_AfterABurn_IsDrawnOnItsOrbitWhenItIsTheLast(bool flownOn)
+        {
+            RenderSegment Path(double s, double e) => new RenderSegment(
+                SegmentKind.Other, Treatment.TracedPath, s, e, "Dres", SegmentPayload.Traced);
+            var coast = new RenderSegment(SegmentKind.Loiter, Treatment.StockConic, 140, 900, "Dres",
+                SegmentPayload.ForConic(new OrbitSegment { bodyName = "Dres", semiMajorAxis = 809000, eccentricity = 0.8541 }));
+            var chain = new GhostRenderChain("rec-deorbit", 0, 0,
+                flownOn ? new[] { Path(100, 140), Path(900, 950) } : new[] { Path(100, 140) }, 100, flownOn ? 950 : 900,
+                leftOutCoasts: new[] { coast });
+            GhostRenderIntent At(double ut, GhostRenderIntent before) => GhostRenderDirector.Decide(
+                ChainSampler.Sample(chain, ut, GhostPlaybackLogic.LoopUnitSet.Empty), before, "X");
+
+            GhostRenderIntent burn = At(130, default(GhostRenderIntent));
+            Assert.Equal(Treatment.TracedPath, burn.Treatment);
+            GhostRenderIntent now = burn;
+            foreach (double ut in new[] { 140.1, 500.0, 899.0 })
+            {
+                now = At(ut, now);
+                Assert.True(now.Visible);
+                Assert.Equal(flownOn ? Treatment.TracedPath : Treatment.StockConic, now.Treatment);
+            }
+        }
+
         private static GhostTrajectoryPolylineRenderer.LegPolyline Leg(double startUT, double endUT)
             => new GhostTrajectoryPolylineRenderer.LegPolyline { startUT = startUT, endUT = endUT };
 

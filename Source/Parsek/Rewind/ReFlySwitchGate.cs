@@ -53,6 +53,11 @@ namespace Parsek
         internal const string ReasonTargetUnknown = "targetUnknown";
         internal const string ReasonSessionVesselUnresolved = "sessionVesselUnresolved";
 
+        /// <summary>The reason on a stock switch control the gate refuses, shown on its own stock
+        /// tooltip (owner ruling D1, 2026-09-25; the same words as a greyed Watch, held equal by a test
+        /// because a reference would pull the far watch into the dependency knot).</summary>
+        internal const string GreyedHoverText = "Not available during a Re-Fly";
+
         /// <summary>Hard bound on the allowed-set walk (the visited set already makes it cycle-safe).</summary>
         internal const int MaxWalkRecordings = 4096;
 
@@ -306,6 +311,25 @@ namespace Parsek
             if (log)
                 ParsekLog.Info(LogTag, FormatRefusal(session.Marker.SessionId, path, targetPid, decision.Reason));
             return true;
+        }
+
+        /// <summary>
+        /// The mark paired with the click-block at a stock control that has a disabled state
+        /// (the map menu's Switch To, the Tracking Station's Fly, the Space Center marker's
+        /// Fly): the reason to show on its stock tooltip when a click would be refused, null
+        /// when the control stays live. It asks <see cref="IsRefused(uint,string,bool)"/>, so
+        /// the greyed set and the refused set are one.
+        /// </summary>
+        internal static string GreyReason(uint targetPid, string path)
+        {
+            string reason;
+            if (!IsRefused(targetPid, path, false, out reason))
+                return null;
+            ParsekLog.VerboseRateLimited(LogTag,
+                "switch-greyed-" + path + "-" + targetPid.ToString(CultureInfo.InvariantCulture),
+                string.Format(CultureInfo.InvariantCulture,
+                    "Switch control greyed path={0} target={1} reason={2}", path, targetPid, reason), 5.0);
+            return GreyedHoverText;
         }
     }
 }

@@ -180,13 +180,16 @@ namespace Parsek.Tests.SaveRoundTrip
                 {
                     new FieldSpec(typeof(KerbalsModule.KerbalSlot)).NotPersisted(
                         "derived: every crew walk clears and sets it from the rows and the clock",
-                        "OwnerNotOnCrewYet"),
+                        "OwnerNotOnCrewYet", "PendingMark", "CoverPath", "CoverActiveIndex"),
                 });
                 var slots = new Dictionary<string, KerbalsModule.KerbalSlot>();
                 for (int i = 0; i < 2; i++)
                 {
                     var slot = rt.Build<KerbalsModule.KerbalSlot>();
                     slots[slot.OwnerName] = slot; // the save keys a slot by its owner
+                    // and writes a mark with the chain name it belongs to
+                    slot.Marks = slot.Marks.Values.Select((mark, at) => new { mark, name = slot.Chain[at] })
+                        .ToDictionary(e => e.name, e => e.mark, StringComparer.Ordinal);
                 }
 
                 var module = new KerbalsModule();
@@ -205,11 +208,13 @@ namespace Parsek.Tests.SaveRoundTrip
         [Fact]
         public void KerbalSlot_FieldSetIsTheOneTheSaveWrites()
         {
-            // SaveSlots writes owner, trait, permanentlyGone and the chain; OwnerNotOnCrewYet is
-            // derived by every crew walk and not saved. A new KerbalSlot field reds here so it is
+            // SaveSlots writes owner, trait, permanentlyGone and the chain with its marks;
+            // OwnerNotOnCrewYet and the Cover fields are derived by every crew walk, and an entry
+            // with no name yet (PendingMark) is not saved. A new KerbalSlot field reds here so it is
             // either saved or classified, not silently dropped on load.
             var fields = FieldRoundTrip.GetFields(typeof(KerbalsModule.KerbalSlot)).Select(FieldRoundTrip.LogicalName);
-            Assert.Equal(new[] { "Chain", "OwnerName", "OwnerNotOnCrewYet", "OwnerPermanentlyGone", "OwnerTrait" },
+            Assert.Equal(new[] { "Chain", "CoverActiveIndex", "CoverPath", "Marks", "OwnerName",
+                    "OwnerNotOnCrewYet", "OwnerPermanentlyGone", "OwnerTrait", "PendingMark" },
                 fields.OrderBy(n => n, StringComparer.Ordinal).ToArray());
         }
     }

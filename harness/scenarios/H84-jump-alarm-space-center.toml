@@ -1,0 +1,73 @@
+schema = 1
+id = "H84-jump-alarm-space-center"
+# =====================================================================================
+# H84: A WARP TO TIME AT THE SPACE CENTER STOPS AT AN ALARM, AND GOES ON WHEN ASKED AGAIN.
+# LIVE-PROVEN 2026-12-29 (2026-12-29_1930 PASS, its first flight; design review 2026-12-23, X1-G4; flight recorder design 14.6.1).
+#
+# THE HOST. H83's save and preset, loaded at the Space Center; the replay is there so that the cell knows
+# its lane.
+#
+# THE CELL, category `JumpAlarmSpaceCenter`: a Warp to Time 200 s ahead with an alarm set to do nothing after
+# 50 s and one that stops warp after 100 s. It runs past the first and ends 1 s before the second. Stock
+# rings it. The same Warp again reaches its time. The way forward after a rewind runs the same method.
+#
+# THE TRUTH IS STOCK'S OWN ALARM CLOCK: the cell adds real alarms, runs the entry a player's button
+# runs, and waits for stock to ring the alarm by itself. On the code before the rule the jump goes
+# past the alarm: the `Jump end` lines do not exist and the cell fails on its first clock check.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: no host presses a jump
+# with an alarm in the list, and the jump moves the clock, so it cannot ride in another batch. 2 no
+# WarpToUT. 3 dwells: the second before each alarm. 4/5 no burns, no coasts. 6 the cell fails at once
+# when it starts too late for its clock. 7 exact count 1. 8 tier operator until its first green
+# flights. 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "Warp to Time at the Space Center, on eva2-lko-crewed plus the leaves-departure preset: the jump runs past a stock alarm set to do nothing, ends one second before one that stops warp, and reaches its time when asked again after stock rang the alarm."
+instanceProfile = "stock-minimal"
+tags = ["H84", "ingame-batch", "time-jump", "alarm-clock", "injected-recordings", "kerbin", "sandbox", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "leaves-departure"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "JumpAlarmSpaceCenter" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+# The injected recording only: nothing records.
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=JumpAlarmSpaceCenter scene=SPACECENTER",
+  "\\[Parsek\\]\\[INFO\\]\\[JumpAlarm\\] Jump end \\(Warp to Time\\): now=[0-9.]+ requested=[0-9.]+ alarms=2 stop=alarm end=[0-9.]+ alarmUT=[0-9.]+ alarmId=[0-9]+ title='ksc stop'",
+  "\\[JumpAlarmTest\\] cell=space-center from=[0-9.]+ alarm=[0-9.]+ stoppedAt=[0-9.]+ secondWarpTo=[0-9.]+ target=[0-9.]+",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# LoadGame 660, RunTests 300 + 60, the other four steps at 60.
+budgetSeconds = 1260
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -48,10 +48,18 @@ namespace Parsek
         public Vector3 fromPosition, toPosition;
         public Quaternion fromRotation, toRotation;
         public bool slideTurns;
+        /// <summary>A shift: the slide's two places are one metre apart and the value is metres.</summary>
+        public bool inMetres;
+        /// <summary>An angle from 0 to 360 whose events say which way round (<see cref="ModPoseRow.round"/>).</summary>
+        public bool round;
         public double unitsPerSecond = 1.0;
         /// <summary>A KerBalloons balloon, posed by <see cref="GhostPlaybackLogic.UpdateKerBalloons"/>; null
         /// for every other pose.</summary>
         public KerBalloonGhost balloon;
+        /// <summary>LabArm: the clips of <see cref="MepLabArm.Clips"/> on this ghost and their lengths. The
+        /// target is then a point of <see cref="MepLabArm.SecondsAt"/>; null for every other kind.</summary>
+        public ModClipGhostInfo[] armClips;
+        public double[] armSeconds;
         /// <summary>The rate on the way to the rest; NaN when it is the same.</summary>
         public double backUnitsPerSecond = double.NaN;
 
@@ -66,6 +74,8 @@ namespace Parsek
         public List<Transform>[] groups;
         /// <summary>Label: what the target moves.</summary>
         public List<ModPoseLabel> labels;
+        /// <summary>Emit: the emitters that run while the target is not 0.</summary>
+        public List<KspEmitterRef> emitters;
         /// <summary>Clip: the clip the target poses.</summary>
         public ModClipGhostInfo heldClip;
         /// <summary>Clip: where it stands until the part first deploys, and whether the start snapshot is
@@ -110,11 +120,11 @@ namespace Parsek
 
     internal static partial class GhostPlaybackLogic
     {
-        /// <summary>Pure: a pose's angle or share of the way at <paramref name="ut"/>. A shown group and a label
-        /// change at once.</summary>
+        /// <summary>Pure: a pose's angle or share of the way at <paramref name="ut"/>. A shown group, a label
+        /// and smoke change at once.</summary>
         internal static double ModPoseValueAt(ModPoseGhostInfo p, double ut)
         {
-            if (p.groups != null || p.labels != null) return p.target;
+            if (p.groups != null || p.labels != null || p.emitters != null) return p.target;
             double elapsed = ut - p.segmentStartUT;
             if (double.IsNaN(elapsed) || double.IsInfinity(elapsed) || elapsed < 0.0) elapsed = 0.0;
             double travel = p.target - p.segmentStartValue;
@@ -132,11 +142,26 @@ namespace Parsek
                 SendKerBalloon(p, target, ut, snap);
                 return;
             }
-            p.segmentStartValue = snap ? target : ModPoseValueAt(p, ut);
+            if (p.round)
+            {
+                bool up = target >= 0.0;
+                target = ModPartPoses.Round(target);
+                double at = ModPoseValueAt(p, ut);
+                p.segmentStartValue = snap ? target
+                    : TryRoundOnTheWay(p, at, target, out double start) ? start : RoundStart(at, target, up);
+            }
+            else
+                p.segmentStartValue = snap ? target : ModPoseValueAt(p, ut);
             p.segmentStartUT = ut;
             p.segmentRate = double.NaN;
             p.target = target;
         }
+
+        /// <summary>Pure: the target a recorded value stands for on this ghost.</summary>
+        internal static double ModPoseTargetOf(ModPoseGhostInfo p, float recorded)
+            => p.balloon != null ? KerBalloonModule.StateOf(recorded)
+                : p.armClips != null ? (float)MepLabArm.SecondsAt(recorded, p.armSeconds)
+                : p.round ? ModPartPoses.Round(recorded) : recorded;
 
         /// <summary>Pure: a clip's speed changes at <paramref name="ut"/>, from where it stands.</summary>
         internal static void SetModPoseSpeed(ModPoseGhostInfo p, float speed, double ut)
@@ -169,6 +194,26 @@ namespace Parsek
                     ? ComputeSynthDeflectionDegrees(bodyRate, ControlSurfaceGainDegPerDegPerSec, p.steerRange) : 0f;
                 p.steer = SlewTowardDegrees(p.steer, target, SynthDeflectionSlewDegPerSec, deltaSeconds);
             }
+        }
+
+        /// <summary>Pure: the angle to start from, below or above the target by the way there. A ghost still
+        /// behind an earlier step may be just past the target: it goes back, not all the way round.</summary>
+        internal static double RoundStart(double from, double to, bool up)
+        {
+            double way = ModPartPoses.Round(up ? to - from : from - to);
+            if (way > 330.0) way -= 360.0;
+            return up ? to - way : to + way;
+        }
+
+        /// <summary>Pure: a pose still turning is sent to a place on the way it is on, as when the player stops
+        /// the joint: it goes straight there, ahead or back. The recorded way round is the real part's, which
+        /// may turn faster than the ghost and so stop on its other side.</summary>
+        private static bool TryRoundOnTheWay(ModPoseGhostInfo p, double at, double to, out double start)
+        {
+            double low = Math.Min(p.segmentStartValue, p.target);
+            double place = low + ModPartPoses.Round(to - low);
+            start = at + (to - place);
+            return at != p.target && place <= Math.Max(p.segmentStartValue, p.target);
         }
 
         private static List<ModPoseGhostInfo> ModPosesOf(GhostPlaybackState state)
@@ -240,7 +285,7 @@ namespace Parsek
                     if (baseline.modPoseTargets[n].Key == p.speedOrdinal)
                         p.unitsPerSecond = p.spawnUnitsPerSecond = p.unitsPerSpeed * baseline.modPoseTargets[n].Value;
                 }
-                SetModPoseSpawn(p, saved);
+                SetModPoseSpawn(p, p.armClips != null ? (float)ModPoseTargetOf(p, saved) : saved);
                 if (p.balloon != null) DriveKerBalloon(state, p, KerBalloonFillAt(p, 0.0));
                 else if (MayWriteModPose(state, p)) WriteModPose(p, ModPoseShown(p, p.spawnTarget));
                 applied++;
@@ -292,9 +337,10 @@ namespace Parsek
             p.held = evt.value;
             p.refolded = false;
             if (p.folded) return GhostPartEventOutcome.Applied;
-            if (p.target == (p.balloon != null ? KerBalloonModule.StateOf(evt.value) : evt.value)) return GhostPartEventOutcome.AlreadyInState;
+            if (p.target == ModPoseTargetOf(p, evt.value)) return GhostPartEventOutcome.AlreadyInState;
             double since = evt.ut - p.segmentStartUT;
-            SendModPose(p, evt.value, evt.ut, IsAtTrajectoryStart(evt, trajectoryStartUT));
+            SendModPose(p, p.armClips != null ? ModPoseTargetOf(p, evt.value) : evt.value, evt.ut,
+                IsAtTrajectoryStart(evt, trajectoryStartUT));
             // The module moves its clips by drawn frames, and faster back on Retract than after an undock.
             if (p.clip != null && since > 0.0) p.segmentRate = Math.Abs(p.target - p.segmentStartValue) / since;
             return GhostPartEventOutcome.Applied;
@@ -358,9 +404,10 @@ namespace Parsek
                 TrajectoryMath.PureMultiply(p.before, EulerRotation(p.baseAngles + p.anglesPerDegree * (float)value)),
                 p.after);
 
-        /// <summary>Pure: the local position of a pose that slides, at a share of the way.</summary>
+        /// <summary>Pure: the local position of a pose that slides, at a share of the way or in metres.</summary>
         internal static Vector3 ModPosePosition(ModPoseGhostInfo p, double value)
-            => p.fromPosition + (p.toPosition - p.fromPosition) * (float)Math.Min(Math.Max(value, 0.0), 1.0);
+            => p.fromPosition + (p.toPosition - p.fromPosition)
+                * (float)(p.inMetres ? value : Math.Min(Math.Max(value, 0.0), 1.0));
 
         /// <summary>Pure: whether an object that comes into sight at one value is in sight at another.</summary>
         internal static bool ModPoseShows(float from, double value) => value >= from - 1e-4;
@@ -443,7 +490,15 @@ namespace Parsek
                 WriteModClip(p.limitClip, value / p.clipFull);
                 return;
             }
-            if (p.groups != null || p.labels != null || p.heldClip != null)
+            if (p.armClips != null)
+            {
+                int clip = MepLabArm.ClipAt(value, p.armSeconds, out double position);
+                // The jam on the way back does not move the sample rack, so the way out puts that in its place first.
+                if (clip != 1) WriteModClip(p.armClips[1], clip == 0 ? 0.0 : 1.0);
+                WriteModClip(p.armClips[clip], position);
+                return;
+            }
+            if (p.groups != null || p.labels != null || p.emitters != null || p.heldClip != null)
             {
                 WriteModPoseChoice(p, value);
                 return;
@@ -476,6 +531,7 @@ namespace Parsek
                 Material material = p.labels[i].renderer != null ? p.labels[i].renderer.sharedMaterial : null;
                 if (material != null) material.SetTextureOffset(p.labels[i].property, p.labels[i].OffsetOf(value));
             }
+            SetKspEmittersEnabled(p.emitters, value != 0.0);
             // Positions only: the deploy clip scales a transform this one moves.
             for (int i = 0; p.heldClip != null && i < p.heldClip.transforms.Count; i++)
             {

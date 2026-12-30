@@ -142,7 +142,7 @@ namespace Parsek.Tests
             int detect = IndexOrFail(body, "DetectSaveFolderChange();");
             int consume = IndexOrFail(body, "DiscardReFlyLoadIntent.TryConsume(");
             int early = IndexOrFail(body, "LoadReconcilePolicy.ClassifyEarly(");
-            int crew = IndexOrFail(body, "LoadCrewAndGroupState(node);");
+            int crew = IndexOrFail(body, "LoadCrewAndGroupState(node, earlyLoadKind);");
             int staging = IndexOrFail(body, "LoadRewindStagingState(node);");
             int rpCarry = IndexOrFail(body, "RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad(");
             int listCarry = IndexOrFail(body, "RewindCarry.ReinstallRewindCarriedStagedListsAfterLoad(");
@@ -230,7 +230,7 @@ namespace Parsek.Tests
             int notDone = body.IndexOf("initialLoadDone = false;", coldGate, StringComparison.Ordinal);
             int drop = IndexOrFail(body, "InSessionStagedStateHandoff.Drop(InSessionStagedStateHandoff.DropSaveFileLoad);");
             int reset = IndexOrFail(body, "ResetSaveScopedSessionState(coldReason);");
-            int crew = IndexOrFail(body, "LoadCrewAndGroupState(node);");
+            int crew = IndexOrFail(body, "LoadCrewAndGroupState(node, earlyLoadKind);");
             int stepA = IndexOrFail(body, "ApplyInSessionStagedStateHandoffStepA(earlyLoadKind);");
             int inSessionBranch = IndexOrFail(body, "if (initialLoadDone)");
             int revertConsume = IndexOrFail(body, "RevertDetector.Consume(");

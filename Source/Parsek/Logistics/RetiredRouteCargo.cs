@@ -100,6 +100,12 @@ namespace Parsek.Logistics
         internal uint ActualVesselPid;
         /// <summary>Positive per-resource amounts the crossing moved.</summary>
         internal Dictionary<string, double> Resources;
+        /// <summary>
+        /// The stored parts the crossing moved, by kind; null when it moved none or when the
+        /// build that wrote the route event named none (1.0.6 deliveries). A pickup and an
+        /// origin debit carry each part's own snapshot, which putting it back needs.
+        /// </summary>
+        internal List<InventoryPayloadItem> Parts;
         /// <summary>The end-of-recording snapshots (chain tips and ordinary leaves) that carry this crossing.</summary>
         internal List<RetiredRouteCargoTipTag> Tips = new List<RetiredRouteCargoTipTag>();
 
@@ -145,6 +151,7 @@ namespace Parsek.Logistics
         private const string WatermarkNodeName = "WATERMARK";
         private const string CaptureNodeName = "CAPTURE";
         private const string ResourceNodeName = "RESOURCE";
+        private const string PartsNodeName = "PARTS";
 
         private static readonly List<RetiredRouteCargoRow> rows = new List<RetiredRouteCargoRow>();
         private static readonly List<RetiredRouteCargoWatermark> watermarks = new List<RetiredRouteCargoWatermark>();
@@ -172,7 +179,7 @@ namespace Parsek.Logistics
             return (routeId ?? "") + "|" + stopIndex.ToString(IC) + "|" + ((int)type).ToString(IC);
         }
 
-        /// <summary>The route row types that change a vessel's tanks.</summary>
+        /// <summary>The route row types that change a vessel's tanks or stored parts.</summary>
         internal static bool IsCargoRowType(RouteEventType t)
         {
             return t == RouteEventType.RouteCargoDelivered
@@ -182,8 +189,8 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// Pure: the stash entry for one retired row, or null when it moved no resource
-        /// (marker and inventory-only rows). The endpoint comes from
+        /// Pure: the stash entry for one retired row, or null when it moved neither a resource
+        /// nor a stored part (marker rows). The endpoint comes from
         /// <paramref name="route"/> (null when the route is gone: the entry then matches by the
         /// row's own vessel pid only).
         /// </summary>
@@ -193,7 +200,8 @@ namespace Parsek.Logistics
                 || !RouteEventRetire.IsPhysicalRouteMutation(retired))
                 return null;
             Dictionary<string, double> resources = CopyPositive(retired.RouteResourceManifest);
-            if (resources == null)
+            List<InventoryPayloadItem> parts = CopyParts(retired.RouteInventoryManifest);
+            if (resources == null && parts == null)
                 return null;
 
             var row = new RetiredRouteCargoRow
@@ -207,7 +215,8 @@ namespace Parsek.Logistics
                 ActualVesselPid = retired.Type == RouteEventType.RouteCargoDelivered
                     ? 0u
                     : retired.RouteOriginVesselPid,
-                Resources = resources
+                Resources = resources,
+                Parts = parts
             };
 
             if (route != null)
@@ -248,6 +257,18 @@ namespace Parsek.Logistics
                 if (copy == null)
                     copy = new Dictionary<string, double>(StringComparer.Ordinal);
                 copy[kv.Key] = kv.Value;
+            }
+            return copy;
+        }
+
+        private static List<InventoryPayloadItem> CopyParts(List<InventoryPayloadItem> manifest)
+        {
+            List<InventoryPayloadItem> copy = null;
+            for (int i = 0; manifest != null && i < manifest.Count; i++)
+            {
+                if (manifest[i] == null || manifest[i].Quantity <= 0 || string.IsNullOrEmpty(manifest[i].IdentityHash))
+                    continue;
+                (copy ?? (copy = new List<InventoryPayloadItem>())).Add(manifest[i].DeepClone());
             }
             return copy;
         }
@@ -463,6 +484,7 @@ namespace Parsek.Logistics
                         res.AddValue("amount", row.Resources[names[k]].ToString("R", IC));
                     }
                 }
+                RouteEvent.WriteInventoryManifest(r, PartsNodeName, row.Parts);
             }
             for (int i = 0; i < watermarks.Count; i++)
             {
@@ -632,7 +654,8 @@ namespace Parsek.Logistics
                     row.Resources = new Dictionary<string, double>(StringComparer.Ordinal);
                 row.Resources[name] = amount;
             }
-            if (row.Resources == null || row.Tips.Count == 0)
+            row.Parts = RouteEvent.ReadInventoryManifest(r, PartsNodeName);
+            if ((row.Resources == null && row.Parts == null) || row.Tips.Count == 0)
                 return null;
             return row;
         }

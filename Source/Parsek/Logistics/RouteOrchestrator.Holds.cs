@@ -422,10 +422,12 @@ namespace Parsek.Logistics
             // pause-after-cycle arm is not a run the player is watching for.
             if (wasSendOnce)
             {
+                RouteClosedTank? closedTank = TryFindClosedTankLive(route, out RouteClosedTank tank)
+                    ? tank : (RouteClosedTank?)null;
                 ParsekLog.ScreenMessage(
                     RouteSendOncePresentation.BuildBlockedMessage(
                         route.Name, route.Id, route.LastHoldKind, route.LastHoldDetail,
-                        route.LastHoldShortfall),
+                        route.LastHoldShortfall, closedTank),
                     RouteSendOncePresentation.ToastSeconds);
             }
             return true;

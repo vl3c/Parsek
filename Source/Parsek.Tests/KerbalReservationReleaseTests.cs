@@ -366,7 +366,7 @@ namespace Parsek.Tests
             var module = new KerbalsModule();
             var roster = new FakeRoster();
             roster.Add(Jeb, ProtoCrewMember.RosterStatus.Available);
-            Walk(module, actions, 200.0);
+            Walk(module, actions, 90.0); // before the launch: at home and booked
             module.ApplyToRoster(roster);
             Walk(module, actions, 400.0);
             module.ApplyToRoster(roster);
@@ -398,10 +398,10 @@ namespace Parsek.Tests
             Assert.True(KerbalsModule.ResolveHoldWithUnknownClock(Res(300.0, permanent: true), true, false, 300.0));
         }
 
-        // catches: a returned owner becoming dismissable while committed flights still name
-        // him (a sacked kerbal a rewind must re-reserve), and an unrelated kerbal blocked.
+        // catches: a returned owner refused for a flight that is over (owner ruling 2026-12-29:
+        // home and not needed, he may be dismissed), and the timeline forgetting his name.
         [Fact]
-        public void ReturnedOwner_StaysBlockedFromDismissal()
+        public void ReturnedOwner_MayBeDismissed()
         {
             CommitFlight(KerbalEndState.Recovered);
             LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineUT(10000.0, "release-test");
@@ -409,11 +409,10 @@ namespace Parsek.Tests
 
             AssertReleased("10000");
             Assert.True(kerbals.IsNamedByCommittedFlight(Jeb));
-            Assert.True(kerbals.ShouldBlockDismissal(Jeb));
-            Assert.False(kerbals.ShouldBlockDismissal("Valentina Kerman"));
-            Assert.Equal("Flown in an earlier flight, blocked by timeline.",
-                KerbalDismissalPatch.DescribeDismissalBlock(
-                    kerbals.GetReservationKind(Jeb), kerbals.IsNamedByCommittedFlight(Jeb)));
+            Assert.False(kerbals.ShouldBlockDismissal(Jeb));
+            Assert.Null(KerbalDismissalPatch.DescribeDismissalRefusal(kerbals, Jeb));
+            Assert.True(kerbals.HasPartInTimeline(Jeb));
+            Assert.False(kerbals.HasPartInTimeline("Valentina Kerman"));
         }
 
         // catches: a release line printed on every walk instead of once per transition.
@@ -678,7 +677,7 @@ namespace Parsek.Tests
             var roster = new FakeRoster();
             roster.Add(Jeb, ProtoCrewMember.RosterStatus.Available);
 
-            Walk(module, actions, 200.0);
+            Walk(module, actions, 90.0); // before the launch: at home and booked
             module.ApplyToRoster(roster);
             string standIn = module.Slots[Jeb].Chain[0];
             Assert.Equal(1, roster.CreatedCount);
@@ -719,7 +718,7 @@ namespace Parsek.Tests
             var module = new KerbalsModule();
             var roster = new FakeRoster();
             roster.Add(Jeb, ProtoCrewMember.RosterStatus.Available);
-            Walk(module, actions, 200.0);
+            Walk(module, actions, 90.0); // before the launch: at home and booked
             module.ApplyToRoster(roster);
             string standIn = module.Slots[Jeb].Chain[0];
 

@@ -762,8 +762,8 @@ namespace Parsek
                     SplitFaultForTesting(origin);
                 if (tip == null)
                 {
-                    // SplitAtUT's remaining guards (debris contract
-                    // minimum bodyFixedFrames sample count, precondition
+                    // SplitAtUT's remaining guards (a parent-anchored
+                    // half with no body-fixed sample at all, precondition
                     // violations such as origin not strictly spanning
                     // splitUT or NaN splitUT) all return null without
                     // mutating origin. The caller's AppendRelations then

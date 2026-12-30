@@ -99,6 +99,10 @@ namespace Parsek.Tests
         [InlineData("CleanVessel", true)]
         // CheatTeleport writes the return save, reloads the flight and teleports the vessel.
         [InlineData("CheatTeleport", true)]
+        // KrashPractice saves, changes the scene and moves money.
+        [InlineData("KrashPractice", true)]
+        // Alarms changes the save's alarm list, and may add a maneuver node.
+        [InlineData("Alarms", true)]
         // MenusKey stores a setting (bind) and presses a key stock also reads (press).
         [InlineData("MenusKey", true)]
         // SetVesselOrbit moves a vessel onto another orbit.

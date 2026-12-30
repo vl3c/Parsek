@@ -1421,8 +1421,8 @@ namespace Parsek.InGameTests
                 Part p = station.parts[i];
                 PartResource pr = p != null && p.Resources != null ? p.Resources.Get(LiquidFuelName) : null;
                 if (pr == null) continue;
-                ResourceFlowMode mode = pr.info != null ? pr.info.resourceFlowMode : ResourceFlowMode.ALL_VESSEL;
-                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, mode)) continue;
+                bool moves = RouteOrchestrator.StockMovesResource(pr.info);
+                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, moves)) continue;
                 double take = Math.Min(left, pr.maxAmount);
                 pr.amount = pr.maxAmount - take;
                 left -= take;
@@ -1486,7 +1486,7 @@ namespace Parsek.InGameTests
             ProtoVessel pv = vessel != null ? vessel.protoVessel : null;
             if (pv == null || pv.protoPartSnapshots == null)
                 InGameAssert.Skip("PRECONDITION: the shared source has no proto snapshot to drain");
-            ResourceFlowMode mode = RouteOrchestrator.LookupResourceFlowMode(LiquidFuelName);
+            bool moves = RouteOrchestrator.StockMovesResource(LiquidFuelName);
             ProtoPartResourceSnapshot keeper = null;
             int emptied = 0;
             for (int i = 0; i < pv.protoPartSnapshots.Count; i++)
@@ -1499,7 +1499,7 @@ namespace Parsek.InGameTests
                     if (prs == null) continue;
                     if (!string.Equals(prs.resourceName, LiquidFuelName, StringComparison.Ordinal)) continue;
                     if (keeper == null && prs.amount >= total
-                        && RouteOrchestrator.ShouldDeliverToResource(prs.flowState, mode))
+                        && RouteOrchestrator.ShouldDeliverToResource(prs.flowState, moves))
                     {
                         keeper = prs;
                         prs.amount = total;

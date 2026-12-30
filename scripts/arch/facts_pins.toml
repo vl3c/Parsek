@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 405
+bound = 404
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -397,7 +397,6 @@ keys = [
     "Parsek.ScienceModule::GetTechDebtCharged()",
     "Parsek.ScienceModule::GetTotalCommittedSpendings()",
     "Parsek.ScienceModule::get_SubjectCount()",
-    "Parsek.SeamMessageAccumulator::get_BufferedCount()",
     "Parsek.SessionMerger::ComputeBoundaryDiscontinuity(Parsek.TrackSection,Parsek.TrackSection)",
     "Parsek.SessionMerger::ResolveOverlaps(System.Collections.Generic.List`1<Parsek.TrackSection>)",
     "Parsek.SessionMerger::ResolveOverlaps(System.Collections.Generic.List`1<Parsek.TrackSection>,int32)",
@@ -558,7 +557,7 @@ keys = [
     "Parsek.Reaim.OrbitDepartureTurn::DecideEligibility",
     "Parsek.Reaim.ReaimClassifier::Classify",
     "Parsek.Reaim.ReaimPlaybackResolver::BuildWindowSegments",
-    "Parsek.Reaim.TourPlan::Read",
+    "Parsek.Reaim.TourPlan::ReadOnce",
     "Parsek.Reaim.TourSearch::MakeExact",
     "Parsek.RecordThresholdBook::Credit",
     "Parsek.RecordingOptimizer::BuildTransientStateSeeds",

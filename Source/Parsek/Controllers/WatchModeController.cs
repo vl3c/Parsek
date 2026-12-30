@@ -2022,6 +2022,7 @@ namespace Parsek
             float preservedCameraDistance = savedCameraDistance;
             float preservedCameraPitch = savedCameraPitch;
             float preservedCameraHeading = savedCameraHeading;
+            LostWatchView leftView = switching ? TakeViewForLostWatch() : default(LostWatchView);
             if (switching)
             {
                 // Another ship is a cut (7.7): no turn of the last picture runs on over it.
@@ -2059,6 +2060,8 @@ namespace Parsek
                 // the far watch, finding no watched ghost, hands back on its next tick.
                 if (switching)
                 {
+                    // The old watch is over: a rewatch finds its ship again, in the view it had.
+                    lostWatchView = leftView;
                     if (!host.TryRetargetCameraToDroneAfterFailedSwitch())
                         RestoreCameraToAnchorVessel(
                             preservedCameraVessel, preservedCameraDistance,

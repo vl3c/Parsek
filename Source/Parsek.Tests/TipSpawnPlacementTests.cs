@@ -303,9 +303,11 @@ namespace Parsek.Tests
             Assert.DoesNotContain("ClampSplashedSpawnAltitude", eor);
 
             string helper = ExtractMethodBody(eor, "private static void ApplyEndOfRecordingLandedDeOverlap(");
-            Assert.Contains("ReFloorNudgedSurfaceSpawnAltitude(", helper);
+            Assert.Contains("spawnAlt = place.Altitude;", helper);
             string ksc = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "ParsekKSC.cs")));
-            Assert.Contains("VesselSpawner.ReFloorNudgedSurfaceSpawnAltitude(", ksc);
+            Assert.Contains("spawnAlt = place.Altitude;", ksc);
+            string beside = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "VesselSpawner.SpotBeside.cs")));
+            Assert.Contains("ReFloorNudgedSurfaceSpawnAltitude(", beside);
         }
 
         [Fact]
@@ -618,7 +620,7 @@ namespace Parsek.Tests
             // The overlap check lives in ResolveChainTipSpawnOverlap, which an orbital tip
             // reaches with its propagated orbit (the orbit-route clearance).
             int check = body.IndexOf("ResolveChainTipSpawnOverlap(", StringComparison.Ordinal);
-            Assert.Contains("SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(",
+            Assert.Contains("SpawnCollisionDetector.CheckRecordedPlace(",
                 ExtractMethodBody(ghoster, "Vessel blocker) ResolveChainTipSpawnOverlap("));
             Assert.True(resolve >= 0 && check >= 0);
             Assert.True(resolve < check,
@@ -705,7 +707,7 @@ namespace Parsek.Tests
                 "ShouldDeOverlapEndOfRecordingSpawn(isEva, useRecordedTerminalOrbit, rec.TerminalStateValue)",
                 StringComparison.Ordinal);
             int apply = spawn.IndexOf(
-                "ApplyEndOfRecordingLandedDeOverlap(rec, index, body, ref spawnLat, ref spawnLon, ref spawnAlt)",
+                "ApplyEndOfRecordingLandedDeOverlap(\n                    rec, index, body, ref spawnLat, ref spawnLon, ref spawnAlt, ref groundTurn)",
                 StringComparison.Ordinal);
             int pos = spawn.IndexOf("body.GetWorldSurfacePosition(spawnLat, spawnLon, spawnAlt)", StringComparison.Ordinal);
             // The collision check runs through ResolveEndOfRecordingSpawnCollision, which keeps
@@ -718,9 +720,8 @@ namespace Parsek.Tests
                 "the de-overlap must run after the endpoint is resolved and before the spawn position and collision check");
 
             string helper = ExtractMethodBody(eor, "private static void ApplyEndOfRecordingLandedDeOverlap(");
-            Assert.Contains("DeOverlapLandedSpawn(body, rec, spawnLat, spawnLon, spawnAlt, footprint,", helper);
+            Assert.Contains("ResolveSurfaceSpawnPlace(rec, index, body, rec.VesselSnapshot,", helper);
             Assert.Contains("includeLoadedVessels: false", helper);
-            Assert.Contains("ReFloorNudgedSurfaceSpawnAltitude(rec, index, body,", helper);
 
             string gather = ExtractMethodBody(eor,
                 "internal static List<LandedSpot> GatherExistingLandedVesselPositions(");
@@ -728,7 +729,7 @@ namespace Parsek.Tests
 
             // The Space Center spawn keeps every landed vessel, loaded ones included.
             string ksc = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "ParsekKSC.cs")));
-            Assert.Contains("VesselSpawner.DeOverlapLandedSpawn(", ksc);
+            Assert.Contains("VesselSpawner.ResolveSurfaceSpawnPlace(", ksc);
             Assert.Contains("includeLoadedVessels: true", ksc);
         }
 

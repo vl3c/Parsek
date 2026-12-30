@@ -554,9 +554,9 @@ namespace Parsek
             // On an approach the flight scene draws the ship at the frame's own time, not at the map's.
             double drawnUT = p.ut, besideUT = p.ut, onStation = 0.0;
             LoopStationApproachFrame frame = default(LoopStationApproachFrame);
-            if (s.Met.Found && GhostPlaybackLogic.TryComputeUnitLoopUT(unit, liveUT, out double loopUT, out _))
+            if (s.Met.Found && TryReadClock(unit, p.ut, liveUT, out double clockUT, out double loopUT))
             {
-                frame = GhostPlaybackEngine.ResolveStationApproachFrame(unit, index, liveUT, loopUT);
+                frame = GhostPlaybackEngine.ResolveStationApproachFrame(unit, index, clockUT, loopUT);
                 if (frame.IsLiveStretch || frame.Stretch == StationApproachStretch.Docked)
                 {
                     drawnUT = frame.PositionUT;
@@ -604,6 +604,24 @@ namespace Parsek
             p.latitude = lat;
             p.longitude = lon;
             p.altitude = radius - s.Rotation.Radius;
+            return true;
+        }
+
+        // A launch that ends with its dock, as a supply run does, may be followed by the next at that very instant: the clock of
+        // the last sample is already the next launch's then.
+        private static bool TryReadClock(
+            in GhostPlaybackLogic.LoopUnit unit, double recordedUT, double liveUT, out double clockUT, out double loopUT)
+        {
+            const double justBefore = 1e-3;
+            clockUT = liveUT;
+            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(unit, liveUT, out loopUT, out long cycle))
+                return false;
+            if (GhostPlaybackLogic.TryComputeUnitLoopUT(unit, liveUT - justBefore, out double before, out long last) && last != cycle
+                && Math.Abs(before - recordedUT) < Math.Abs(loopUT - recordedUT))
+            {
+                clockUT = liveUT - justBefore;
+                loopUT = before;
+            }
             return true;
         }
 

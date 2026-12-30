@@ -241,6 +241,35 @@ namespace Parsek.Tests
                 && l.Contains("Predicted crash recovered by the player") && l.Contains(StageId));
         }
 
+        [Theory]
+        [InlineData(0u, false)]
+        [InlineData(9100u, false)]
+        [InlineData(0u, true)]
+        [InlineData(9100u, true)]
+        public void StageRecoveredAfterAPredictedCrash_IsPaidOnce(uint partId, bool payoutBeforeConversion)
+        {
+            PostWalkActionReconciler.SetResourceTrackingAvailabilityForTesting(true, null, null);
+            GameStateRecorder.TagResolverForTesting = () => "";
+            F.CommitTreeWith(F.Core(), ChutedStagePredictedToCrash());
+            // OnVesselRecovered's order: convert, then the payout. A recovery skipped during a
+            // Re-Fly converts later (ApplyDeferredRecoveryOfCommittedPredictions): payout first.
+            if (!payoutBeforeConversion) Assert.Equal(1, ApplyRecovery(StageGuid, 1310.0));
+            var id = RecoveredVesselIdentity.FromRawName("Chuted Stage", StageGuid, StagePid);
+            RecoveryDispatchScope.Open(id, StagePid, "tracking-station-recover", false, partId);
+            LedgerOrchestrator.OnVesselRecoveryFunds(1310.0, id, false, VesselType.Debris, null, StagePid, false);
+            var evt = new GameStateEvent { ut = 1310.0, eventType = GameStateEventType.FundsChanged,
+                key = LedgerOrchestrator.VesselRecoveryReasonKey,
+                detail = GameStateRecorder.BuildVesselRecoveryFundsDetail(1310.0), valueBefore = 5000, valueAfter = 5200 };
+            GameStateRecorder.Emit(ref evt, "FundsChanged");
+            LedgerOrchestrator.OnRecoveryFundsEventRecorded(evt, false);
+            RecoveryDispatchScope.Close("tracking-station-recover");
+            Assert.Single(Rows(GameActionType.FundsEarning, StageId));
+            if (payoutBeforeConversion) Assert.Equal(1, ApplyRecovery(StageGuid, 1310.0));
+            // The mission's next commit (a ship of it flown on, or a Re-Fly merged).
+            else LedgerOrchestrator.NotifyLedgerTreeCommitted(RecordingStore.FindCommittedTreeById(F.TreeId));
+            Assert.Single(Rows(GameActionType.FundsEarning, StageId));
+        }
+
         // A predicted touchdown keeps the old rule: recovered at or after its touchdown, the
         // replay already landed it, an ordinary landed recovery.
         [Fact]

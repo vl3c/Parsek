@@ -1,0 +1,175 @@
+schema = 1
+id = "FFL-158-long-low-orbit-kerbin-station-loop"
+tier = "operator"
+# =====================================================================================
+# A LOOPED FLIGHT THAT CIRCLED FOR 200 DAYS IN A LOW ORBIT BEFORE IT WENT TO ITS STATION: THE LAPS ARE LEFT OUT.
+# AUTHORED 2026-12-29. First flight 2026-12-29_2224: the loop was right, the stops were not (they hung on the instant the loop was switched on).
+#
+# In gameplay terms: launch a ship, park it at 100 km, come back to it 200 days later and dock it at the station. Looped, one launch
+# came every 200 days. Now one comes every few hours, and each circles only until the station is in place.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 15, `long-wait`, 12-23 19:16): a ship that landed and idles stays about 10 seconds, one in a
+# parking orbit goes round about once, and more stays only where a dock, a landing or a launch window needs it.
+#
+# THE FLIGHT IS MADE UP: `kerbin-long-low-orbit-station` of `ForgedFlights`. The preset writes it into `pad-runway-pair` through the
+# product's own writers and stands the station in the save, pid 2710512000.
+#
+# WHAT IT PROVES, on the two launches that follow the switch (1 and 2):
+#   1. the ship goes into its laps and leaves them with the map open, both read at 1x, with no icon-teleport or line-blink;
+#   2. the drawn ship reaches the live station (`dock reached ... ghostToStation=` under 100 m) both times.
+# A RED MEANS: at the laps, the turn of the orbit after the cut (`Reaim/TourWayThere.cs`, `Reaim/TourLaunch.cs`); at the dock alone, the
+# last stretch against the live station.
+#
+# THE SWITCH: each launch follows right after the one before, so all of them hang on the instant the loop is switched on: a tenth of a second
+# there is 1 s at the end of the first wait and 10 s at that of the second. The lane therefore warps to a set instant first, and the stops of
+# launch 1 are wide.
+# NOT PINNED: a map line of the laps. The ship waits where its first row ends, which holds no orbit, so the map shows its icon without one
+# (todo LOOP-WAIT-ON-A-ROW-WITHOUT-ORBIT-NO-LINE); that it goes on is read from the map vessel of the next row.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`). `ReplayLaneSpecTests` injects the
+# same flight, flies these steps dry over the unit the real builder makes of it, runs every log pattern below over the
+# lines the code writes, and prints the new stops when they move.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no recording has this shape; one boot, two launches.
+#   2 waits: explicit-UT.                      3 dwells: 16 to 50 s at 1x a stop, 31 and 50 s at the docks.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 480 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "A made-up flight (preset forged-kerbin-long-low-orbit-station) that circled for 200 days in a low orbit before it docked at its station, looped for two launches running: the laps are left out, it leaves them with no step and docks at the live station"
+instanceProfile = "stock-minimal"
+tags = ["FFL-158", "forged-flight", "player-loop", "loop-playback", "tour", "low-orbit", "station", "docking", "kerbin", "map-render", "long-wait"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-long-low-orbit-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "4410100", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionConfig", args = { tree = "83f0c4dedd19b4335092ba1f2850d4ee", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "83f0c4dedd19b4335092ba1f2850d4ee" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: into the laps of its low orbit.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+222}" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "ffl158-in0" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+238}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl158-in0b" }, expect = "OK" },
+  # Launch 0: out of them.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+938}" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "ffl158-out0" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+960}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl158-out0b" }, expect = "OK" },
+  # Launch 0: its dock, seen from beside the station. The jumps are made from the pad: one beside the station would move
+  # it on its orbit.
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+15470}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl158-dock0" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl158-dock0", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl158-near0" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+15749}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+15780}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl158-docked0" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl158-away0" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl158-away0", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "83f0c4dedd19b4335092ba1f2850d4ee" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: into the laps of its low orbit.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+222}" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "ffl158-in1" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+238}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl158-in1b" }, expect = "OK" },
+  # Launch 1: out of them.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+1050}" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "ffl158-out1" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1100}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl158-out1b" }, expect = "OK" },
+  # Launch 1: its dock, seen from beside the station. The jumps are made from the pad: one beside the station would move
+  # it on its orbit.
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5815}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl158-dock1" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl158-dock1", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl158-near1" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6080}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6130}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl158-docked1" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl158-away1" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl158-away1", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D11 = ["station-phase-lock"]
+D14 = ["kerbin", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=83f0c4dedd19b4335092ba1f2850d4ee loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "MissionLoopUnit: mission='[^']*' tree=83f0c4dedd19b4335092ba1f2850d4ee tour=Kerbin\\+laps-Kerbin\\*2 ",
+  "Launch plan: mission='[^']*' method=long-wait ",
+  "launch worked out: mission=\\S+ launch=1 at=[0-9.]+ plays=[0-9]+ clean=[01] way=Kerbin ",
+  "launch worked out: mission=\\S+ launch=2 at=[0-9.]+ plays=[0-9]+ clean=[01] way=Kerbin ",
+  "station approach plan: mode=LiveApproach station=2710512000 [^\\r\\n]* dock=4409226\\.74 ",
+  "(?s)MISSIONMARK label=ffl158-in0 (?:(?!MISSIONMARK label=ffl158-in0b ).)*?circling starts: scene=flight rec=",
+  "circling starts: scene=[\\s\\S]*MISSIONMARK label=ffl158-out0 [\\s\\S]*Created ghost vessel 'Ghost: Forged ship' [\\s\\S]*MISSIONMARK label=ffl158-out0b ",
+  "(?s)MISSIONMARK label=ffl158-near0 (?:(?!MISSIONMARK label=ffl158-docked0 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=4409226\\.74 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl158-in1 (?:(?!MISSIONMARK label=ffl158-in1b ).)*?circling starts: scene=flight rec=",
+  "circling starts: scene=[\\s\\S]*MISSIONMARK label=ffl158-out1 [\\s\\S]*Created ghost vessel 'Ghost: Forged ship' [\\s\\S]*MISSIONMARK label=ffl158-out1b ",
+  "(?s)MISSIONMARK label=ffl158-near1 (?:(?!MISSIONMARK label=ffl158-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=2 mode=LiveApproach origin=[a-z-]+ dockUT=4409226\\.74 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "warptout refused",
+  "FORCED FAITHFUL",
+  "its station is not timed past other planets: ",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

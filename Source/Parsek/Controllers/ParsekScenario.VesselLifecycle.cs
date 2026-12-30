@@ -680,8 +680,11 @@ namespace Parsek
             // VesselTerminated row, so the next flight scene does not read the vanished
             // vessel as a spawn death and spawn it again. The pending-tree stamp below cannot
             // reach a committed recording.
+            var crewAboard = new List<string>();
+            foreach (ProtoCrewMember pcm in pv.GetVesselCrew())
+                if (pcm != null) crewAboard.Add(pcm.name);
             LedgerOrchestrator.OnRealVesselTerminated(
-                now, pv.persistentId, launchGuid, identity.DisplayName);
+                now, pv.persistentId, launchGuid, identity.DisplayName, crewAboard);
 
             // A mod's ship list (Haystack) can terminate during a flight: a ship the running
             // flight records gets the same ending there.
@@ -988,6 +991,16 @@ namespace Parsek
                     "Recovery of a vessel no recording owns stays with the Re-Fly attempt: {0} pid={1}",
                     identity.FormatForLog(), vesselPid));
             return outside;
+        }
+
+        /// <summary><see cref="RecoveryDispatchScope.UncoveredDebrisPartId"/> over the live and
+        /// pending trees.</summary>
+        internal static uint UncoveredDebrisPartId(
+            RecoveredVesselIdentity identity, uint vesselPid, VesselType vesselType, uint rootFlightId)
+        {
+            return RecoveryDispatchScope.UncoveredDebrisPartId(vesselType, rootFlightId,
+                ParsekFlight.LiveTreeRecordsVessel(identity, vesselPid),
+                HasPendingLedgerRecordingForVessel(identity, vesselPid));
         }
 
         /// <summary>

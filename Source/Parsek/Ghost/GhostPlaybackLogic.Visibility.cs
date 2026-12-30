@@ -345,6 +345,8 @@ namespace Parsek
             state.evaJetpackThrusting = false;
             state.evaRagdoll = false;
             state.evaJetpackPuffBurstWalkUT = double.NaN;
+            // The restart's hidden prime clears every particle (StopVisualFxForFrame).
+            state.stoppedFxFadeUT = double.NaN;
 
             if (state.colorChangerInfos != null)
             {
@@ -422,6 +424,8 @@ namespace Parsek
             GhostPlaybackState state, IPlaybackTrajectory traj)
         {
             if (state == null || state.ghost == null) return;
+
+            RestoreBuiltPaint(state);
 
             // 1. Heat: reset every part to cold.
             if (state.heatInfos != null)

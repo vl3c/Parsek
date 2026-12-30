@@ -95,6 +95,16 @@ namespace Parsek.Tests
         private static ProfilePiece Orbiting(string id, double t0, double t1)
             => new ProfilePiece(id).Cp(t0, t1, "Kerbin", 680000, 0.005);
 
+        // catches: "no delta-v" beside a delta-v figure in the same hover (S11-G4).
+        [Fact]
+        public void InferredOrbit_ExplainsAMissingDeltaVOnlyWhenNoneIsShown()
+        {
+            Assert.Equal(" Orbit after inferred from the altitude holding at 140 km.",
+                MissionProfileBuilder.InferredOrbitSentence(140000.0, deltaVShown: true));
+            Assert.Equal(" Orbit after inferred from the altitude holding at 140 km; no orbit sample, so no delta-v.",
+                MissionProfileBuilder.InferredOrbitSentence(140000.0, deltaVShown: false));
+        }
+
         // catches: the dock read from the wrong side: this mission's ship was the side KSP
         // kept (its leg does not end Docked), so the partner came aboard.
         [Fact]
@@ -1133,6 +1143,16 @@ namespace Parsek.Tests
                 && l.Contains("Unclassified(space-start)"));
             Assert.Contains(logLines, l => l.Contains("[Profile]") && l.Contains("In space phase: line=lost")
                 && l.Contains("reason=orbit unknown"));
+        }
+
+        // catches: the hover of an In space row saying why no rule named it twice.
+        [Fact]
+        public void InSpaceHover_GivesItsReasonOnce()
+        {
+            Recording r = Leg(new ProfilePiece("lost").Sec(SegmentEnvironment.ExoBallistic, 0, 500, alt0: 200000, alt1: 300000),
+                0, 500, 1);
+            MissionProfileRow row = Assert.Single(Build(Tree("lost", new[] { r }, new BranchPoint[0])).Rows, x => x.IsUnclassified);
+            Assert.EndsWith("In space: 8m 20s, " + MissionPhaseAnalyzer.ReasonOrbitUnknown + ".", row.Hover);
         }
 
         // catches (S11-G3): the vessel row and the phase row showing what the readable burns spent

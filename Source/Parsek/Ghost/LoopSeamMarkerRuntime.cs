@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 
 namespace Parsek
 {
@@ -9,12 +8,10 @@ namespace Parsek
     // allocations).
     //
     // The RUNTIME half of the loop seam markers: the per-member cursor + dedup the flight engine
-    // drives, and the same-frame message accumulator the policy layer posts through. Both live here,
-    // outside the engine, so the rules are headlessly testable - the engine is a MonoBehaviour-hosted
-    // class that no unit test can construct.
+    // drives. It lives here, outside the engine, so the rules are headlessly testable.
     //
-    // PURITY CONTRACT (mirroring LoopSeamMarkerBuilder.cs): no Unity types, no store reads. The frame
-    // number and the marker lists arrive as PARAMETERS; the source-text gate in DockEventGraphTests
+    // PURITY CONTRACT (mirroring LoopSeamMarkerBuilder.cs): no Unity types, no store reads. The
+    // marker lists arrive as PARAMETERS; the source-text gate in DockEventGraphTests
     // pins that, and the gate is a LITERAL scan, so RecordingStore / ParsekScenario / EffectiveState /
     // MissionStore may never be written with a trailing dot here, even in a comment.
 
@@ -101,73 +98,6 @@ namespace Parsek
             if (index >= 0)
                 st.FiredKeys.Add(GhostPlaybackLogic.SeamMarkerDedupKey(index, unitCycle));
             return index;
-        }
-    }
-
-    /// <summary>
-    /// Joins the seam messages raised within ONE frame into a single line.
-    ///
-    /// <para><b>Why.</b> Several markers can share one seam UT - a two-parent merge with the docked
-    /// stretch excluded raises an R3 for each parent at the same instant - and they arrive in the
-    /// same engine pass. Posting them as separate screen messages runs them into the emission floor
-    /// (the real-time throttle that keeps a high-warp loop from stacking unreadable lines), which
-    /// would drop the second one EVERY cycle: permanently invisible, not merely delayed. Joining
-    /// first means one seam moment is one message, and the floor then only ever separates genuinely
-    /// distinct moments.</para>
-    ///
-    /// <para>Pure: the frame number is a parameter. The caller flushes once per frame after the
-    /// engine pass so a buffered line never sits unposted when no further event arrives.</para>
-    /// </summary>
-    internal sealed class SeamMessageAccumulator
-    {
-        internal const string Separator = "\n";
-
-        private readonly List<string> buffered = new List<string>();
-        private int bufferedFrame = int.MinValue;
-
-        internal int BufferedCount => buffered.Count;
-
-        /// <summary>
-        /// Buffers <paramref name="text"/> for <paramref name="frame"/>. Returns the joined text of
-        /// a DIFFERENT, now-closed frame that the caller must post first, or null when there is
-        /// nothing owed. Empty / null text is ignored.
-        /// </summary>
-        internal string Offer(int frame, string text)
-        {
-            if (string.IsNullOrEmpty(text))
-                return null;
-            string due = null;
-            if (buffered.Count > 0 && frame != bufferedFrame)
-                due = TakeJoined();
-            bufferedFrame = frame;
-            if (!buffered.Contains(text))     // the same sentence twice in one frame says nothing new
-                buffered.Add(text);
-            return due;
-        }
-
-        /// <summary>The joined buffered text (buffer cleared), or null when nothing is buffered.</summary>
-        internal string Flush() => buffered.Count > 0 ? TakeJoined() : null;
-
-        private string TakeJoined()
-        {
-            string joined;
-            if (buffered.Count == 1)
-            {
-                joined = buffered[0];
-            }
-            else
-            {
-                var sb = new StringBuilder();
-                for (int i = 0; i < buffered.Count; i++)
-                {
-                    if (i > 0)
-                        sb.Append(Separator);
-                    sb.Append(buffered[i]);
-                }
-                joined = sb.ToString();
-            }
-            buffered.Clear();
-            return joined;
         }
     }
 }

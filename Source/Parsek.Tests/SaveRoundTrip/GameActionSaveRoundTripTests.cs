@@ -65,7 +65,7 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.ScienceSpending] = new[] { "NodeId", "Cost" },
             [GameActionType.StrategyScienceDebit] = new[] { "Cost", "ConversionSource" },
             [GameActionType.StrategyScienceCredit] = new[] { "ScienceAwarded" },
-            [GameActionType.FundsEarning] = new[] { "FundsAwarded", "FundsSource", "DedupKey" },
+            [GameActionType.FundsEarning] = new[] { "FundsAwarded", "FundsSource", "DedupKey", "RecoveredPartId" },
             [GameActionType.FundsSpending] = new[] { "FundsSpent", "FundsSpendingSource", "DedupKey" },
             [GameActionType.MilestoneAchievement] = new[]
             {
@@ -99,7 +99,7 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.KerbalExperience] = Kerbal.Concat(new[] { "KerbalCareerEntries" }).ToArray(),
             [GameActionType.KerbalRecovered] = Kerbal,
             [GameActionType.VesselRecovered] = new[] { "RecoveredVesselName", "RecoveredVesselPid" },
-            [GameActionType.VesselTerminated] = new[] { "RecoveredVesselName", "RecoveredVesselPid" },
+            [GameActionType.VesselTerminated] = new[] { "RecoveredVesselName", "RecoveredVesselPid", "CrewRespawns", "CrewRespawnSeconds", "LostCrew" },
             [GameActionType.VesselDestroyed] = new[]
             {
                 "RecoveredVesselName", "RecoveredVesselPid", "LostRecordingId", "LostVesselGuid",

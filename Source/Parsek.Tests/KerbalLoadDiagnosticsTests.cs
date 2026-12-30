@@ -30,6 +30,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            KerbalsModule.LiveClockUTProviderForTesting = null;
             RecordingStore.ResetForTesting();
             CrewReservationManager.ResetReplacementsForTesting();
             GroupHierarchyStore.ResetGroupsForTesting();
@@ -211,6 +212,9 @@ namespace Parsek.Tests
                 new[] { "Jebediah Kerman" },
                 TerminalState.Recovered,
                 20);
+            // Before both launches: the stand-in is at home and booked too, so he is covered.
+            ownerRec.ExplicitStartUT = 10;
+            KerbalsModule.LiveClockUTProviderForTesting = () => 5.0;
             RecordingStore.AddRecordingWithTreeForTesting(ownerRec);
 
             var standInRec = MakeSnapshotRecording(
@@ -219,6 +223,7 @@ namespace Parsek.Tests
                 new[] { "Hanley Kerman" },
                 TerminalState.Recovered,
                 20);
+            standInRec.ExplicitStartUT = 10;
             RecordingStore.AddRecordingWithTreeForTesting(standInRec);
 
             Ledger.AddAction(new GameAction
@@ -631,7 +636,7 @@ namespace Parsek.Tests
             try
             {
                 initialLoadDoneField.SetValue(null, initialLoadDoneValue);
-                loadMethod.Invoke(null, new object[] { node });
+                loadMethod.Invoke(null, new object[] { node, EarlyLoadKind.InSession });
             }
             finally
             {

@@ -84,7 +84,17 @@ namespace Parsek.Logistics
                 return false;
             }
 
-            int n = Route.ClampCadenceMultiplier((int)System.Math.Ceiling(target / span));
+            // Past int range the cast wraps, and the floor clamp would turn "very rarely" into 1x.
+            double runs = System.Math.Ceiling(target / span);
+            if (runs > int.MaxValue)
+            {
+                ParsekLog.Verbose("Route",
+                    $"RouteCadence.ParseAndSnapInterval text='{text.Trim()}' target={FormatR(target)} " +
+                    $"span={FormatR(span)} -> reject (too many runs)");
+                return false;
+            }
+
+            int n = Route.ClampCadenceMultiplier((int)runs);
             multiplier = n;
             ParsekLog.Verbose("Route",
                 $"RouteCadence.ParseAndSnapInterval text='{text.Trim()}' target={FormatR(target)} " +

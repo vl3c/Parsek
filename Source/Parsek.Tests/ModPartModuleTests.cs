@@ -89,10 +89,14 @@ namespace Parsek.Tests
         [Fact]
         public void EveryRow_IsCompleteForItsFamily_AndNamesNoStockModule()
         {
-            // One row per module and family: only the bathymetry scanner and the docking tube have two families.
+            // One row per module and family: only four modules have two families.
             Assert.Equal(ModPartModuleTable.Rows.Length,
                 ModPartModuleTable.Rows.Select(r => (r.moduleName, r.family)).Distinct().Count());
-            Assert.Equal(new[] { ModPartModuleTable.BathymetryModuleName, ModPartModuleTable.FlexoTubeModuleName },
+            Assert.Equal(new[]
+                {
+                    ModPartModuleTable.BathymetryModuleName, ModPartModuleTable.CoolingTower, ModPartModuleTable.FlexoTubeModuleName,
+                    ModPartModuleTable.MepLabModuleName,
+                },
                 ModPartModuleTable.Rows.GroupBy(r => r.moduleName).Where(g => g.Count() > 1).Select(g => g.Key));
             foreach (ModPartModuleRow row in ModPartModuleTable.Rows)
             {
@@ -108,7 +112,7 @@ namespace Parsek.Tests
                 Assert.All(row.poses ?? new ModPoseRow[0], p => Assert.True(
                     p.targetField != null && p.rate > 0f && (p.kind == ModPoseKind.ShowFrom
                         ? p.showModule != null && p.showObject != null && p.showFrom != null
-                        : (p.transformField ?? p.clipName) != null), row.moduleName));
+                        : (p.transformField ?? p.clipName) != null || p.kind == ModPoseKind.LabArm), row.moduleName));
                 if (row.family == ModPartStateFamily.Deploy)
                 {
                     // A KSPWheel leg's clip is another module's: KspWheelSpec reads it.
@@ -121,7 +125,14 @@ namespace Parsek.Tests
                 if (row.family == ModPartStateFamily.Light && !ModPartModuleTable.IsFusionReactor(row.moduleName))
                     Assert.True(row.shaderProperty != null && (row.transformName != null || row.lamps != null), row.moduleName);
             }
-            Assert.False(ModPartModuleTable.Covers("ModuleAnimateGeneric"));
+            // Only Mk-33's landing gear has a stock animation and a stock status light that are lamps.
+            foreach (string stock in new[] { "ModuleAnimateGeneric", ModPartModuleTable.StatusLight })
+            {
+                Assert.False(ModPartModuleTable.Covers(stock));
+                Assert.False(ModPartModuleTable.Covers(stock, "GearSmall"));
+                Assert.True(ModPartModuleTable.Covers(stock, "wbiMk33NoseGear"));
+                Assert.True(ModPartModuleTable.Covers(stock, "wbiMk33MainGear"));
+            }
             Assert.False(ModPartModuleTable.Covers(null));
         }
 

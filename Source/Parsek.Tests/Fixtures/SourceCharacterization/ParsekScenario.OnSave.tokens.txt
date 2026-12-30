@@ -106,6 +106,9 @@ A:savePhase
 S:"rescue-accept-deferrals"
 C:RescueAcceptDeferrals.SaveInto
 A:savePhase
+S:"alarm-ships"
+C:AlarmShipLinks.SaveInto
+A:savePhase
 S:"save-stamp"
 C:WriteSaveStamp
 A:savePhase

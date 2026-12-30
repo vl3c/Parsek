@@ -149,7 +149,7 @@ namespace Parsek
             {
                 Body = read.Meeting.BodyName, RecordedUT = recordedUT, Undocks = undocks,
                 Station = Steady(dock,
-                    new TourStation(read.Candidate.StationPid, lap, read.Match.PeriodSeconds, passUT), live),
+                    new TourStation(read.Candidate.StationPid, lap, read.Match.PeriodSeconds, passUT, live.Elements), live),
             });
             return null;
         }
@@ -204,7 +204,7 @@ namespace Parsek
         private static LoopStationApproachPlan ApproachesAt(
             List<StationLockResult> docks, in LaunchPlanRequest request, List<double> besideFromUT = null)
         {
-            LoopStationApproachPlan first = null, last = null;
+            var plans = new List<LoopStationApproachPlan>();
             for (int i = 0; docks != null && i < docks.Count; i++)
             {
                 LoopStationApproachPlan next = LaterApproach(
@@ -212,12 +212,18 @@ namespace Parsek
                 if (next == null)
                     continue;
                 GuideOntoTheStation(next, docks[i], request, besideFromUT?[i] ?? double.NaN);
-                first = first ?? next;
-                if (last != null)
-                    last.Next = next;
-                last = next;
+                plans.Add(next);
+                // Each dock back there is in place as the first one is, whatever is flown and waited for between them.
+                if (docks.FindIndex(d => d.Candidate.StationPid == docks[i].Candidate.StationPid) == i)
+                    for (LoopStationApproachPlan back = AddDocksBack(null, docks[i], next.DockUT, request, null, i + 1); back != null; back = back.Next)
+                        if (!docks.Exists(d => Math.Abs(d.Dock.UT - back.DockUT) < StationOriginLock.UndockMatchSeconds))
+                            plans.Add(back);
             }
-            return first;
+            // The readers go through them in the order they are flown.
+            plans.Sort((a, b) => a.DockUT.CompareTo(b.DockUT));
+            for (int i = 0; i < plans.Count; i++)
+                plans[i].Next = i + 1 < plans.Count ? plans[i + 1] : null;
+            return plans.Count > 0 ? plans[0] : null;
         }
     }
 }

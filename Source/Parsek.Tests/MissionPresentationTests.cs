@@ -492,25 +492,55 @@ namespace Parsek.Tests
 
         // ===================== T1.5 - the state tooltips =====================
 
-        [Fact]
-        public void BuildPeriodStateTooltip_NamesEachState()
+        // catches: the period cell showing or explaining a period nobody flies (owner, 2026-12-29): the 30 s
+        // of Settings > Looping on auto, an amber 30 for the 10 s a mission starts with, or an amber value
+        // whose hover blames the wrong thing.
+        [Theory]
+        // Loop off: the player's own number, nothing on auto.
+        [InlineData(false, false, 300.0, double.NaN, false, "300", false, MissionPresentation.PeriodTooltipLoopOff)]
+        [InlineData(false, true, 0.0, double.NaN, false, "-", false, MissionPresentation.PeriodTooltipAutoLoopOff)]
+        // A 10 min 12 s hop whose period nobody set.
+        [InlineData(true, true, 0.0, 612.0, false, "10m", false,
+            "Auto: one ship flies after the other, a launch about every 10m 12s.")]
+        [InlineData(true, false, 10.0, 612.0, false, "10m", false,
+            "No period set: one ship flies after the other, a launch about every 10m 12s.")]
+        // The player's period, flown and not.
+        [InlineData(true, false, 300.0, 300.0, true, "300", false, null)]
+        [InlineData(true, false, 900.0, 900.0, false, "900", false, null)]
+        [InlineData(true, false, 12.0, 30.6, true, "30s", true,
+            "A launch every 30s, not the shorter period you set: at most 20 ships of a loop fly at once.")]
+        [InlineData(true, false, 900.0, 9000.0, false, "2.5h", true,
+            "A launch about every 2h 30m, not the period you set: each waits until the flight lines up again.")]
+        // On, with no launch known: the number set.
+        [InlineData(true, false, 300.0, double.NaN, false, "300", false, null)]
+        [InlineData(true, true, 0.0, double.NaN, false, "-", false, null)]
+        public void PeriodCell_ShowsAndExplainsTheTimeBetweenTwoLaunches(bool looping, bool auto, double setSeconds,
+            double flownSeconds, bool overlaps, string text, bool amber, string hover)
         {
-            // Fails if a period-cell state stops naming itself (the states are otherwise
-            // distinguished by greyness / editability / tint alone). The `locked` parameter
-            // was dropped 2026-09-11: its branch could not fire, because the only production
-            // call site passed literal false.
-            Assert.Equal(MissionPresentation.PeriodTooltipLoopOff,
-                MissionPresentation.BuildPeriodStateTooltip(false, false, false));
-            // Loop off wins over everything else - nothing is running.
-            Assert.Equal(MissionPresentation.PeriodTooltipLoopOff,
-                MissionPresentation.BuildPeriodStateTooltip(false, true, true));
-            Assert.Equal(MissionPresentation.PeriodTooltipClamped,
-                MissionPresentation.BuildPeriodStateTooltip(true, true, true));
-            Assert.Equal(MissionPresentation.PeriodTooltipAuto,
-                MissionPresentation.BuildPeriodStateTooltip(true, true, false));
-            // Plain manual period: nothing to explain.
-            Assert.Null(MissionPresentation.BuildPeriodStateTooltip(true, false, false));
+            var mission = new Mission("m", "t", "M")
+            {
+                LoopTimeUnit = auto ? LoopTimeUnit.Auto : LoopTimeUnit.Sec, LoopIntervalSeconds = setSeconds,
+            };
+            MissionPresentation.LoopPeriodState state = MissionPresentation.ResolveLoopPeriodState(
+                looping, MissionLoopUnitBuilder.IsUntouchedInterval(mission), setSeconds, flownSeconds, overlaps);
+            Assert.Equal(text, MissionsWindowUI.LoopPeriodCellText(state, auto,
+                ParsekUI.FormatStoredLoopSeconds(setSeconds, mission.LoopTimeUnit), flownSeconds));
+            Assert.Equal(amber, MissionPresentation.IsNotThePeriodSet(state));
+            string tip = MissionsWindowUI.LoopPeriodCellTooltip(state, auto, flownSeconds);
+            Assert.Equal(hover, tip);
+            Assert.True((tip ?? "").Length <= TooltipEchoBudgetTests.BudgetChars(1355f, TooltipEchoBox.SingleLine), tip);
         }
+
+        // catches: a flown time too long for the 26 px value field, or one that lost its unit.
+        [Theory]
+        [InlineData(5.0, "5s")]
+        [InlineData(44.0, "44s")]
+        [InlineData(90.0, "1.5m")]
+        [InlineData(599.0, "10m")]
+        [InlineData(3500.0, "58m")]
+        [InlineData(9000.0, "2.5h")]
+        public void FormatFlownPeriod_FitsTheValueField(double seconds, string text)
+            => Assert.Equal(text, MissionsWindowUI.FormatFlownPeriod(seconds));
 
         // catches: PeriodTooltipLocked losing its OWN consumer. It survived the `locked`
         // parameter's removal because a route-owned mission renders its period as the label
@@ -698,9 +728,14 @@ namespace Parsek.Tests
         {
             // The F2 fix: fails if the tooltip stops correcting the "this hides the ghost"
             // assumption, which is the whole reason it exists.
-            Assert.Contains("loop unit", MissionPresentation.IncludeCheckboxTooltip);
-            Assert.Contains("Does not hide the ghost", MissionPresentation.IncludeCheckboxTooltip);
-            Assert.Contains("Recordings tab", MissionPresentation.IncludeCheckboxTooltip);
+            // Names what the box really covers (owner, 2026-12-29).
+            Assert.Equal("Part of this mission's loop, Log and Profile. Its first flight still plays.",
+                MissionPresentation.IncludeCheckboxTooltip);
+            // The per-vessel box says the same and keeps its part on partly included ships.
+            Assert.StartsWith("Part of this mission's loop, Log and Profile. Its first flight still plays.",
+                MissionPresentation.VesselIncludeCheckboxTooltip);
+            Assert.Contains("partly-included", MissionPresentation.VesselIncludeCheckboxTooltip);
+            Assert.True(MissionPresentation.VesselIncludeCheckboxTooltip.Length <= 189);
         }
 
         // catches: the chapter header row's tri-state toggle going back to carrying no
@@ -712,9 +747,10 @@ namespace Parsek.Tests
         {
             string tip = MissionPresentation.ChapterIncludeCheckboxTooltip;
 
-            Assert.Contains("loop unit", tip);
+            Assert.Contains("this mission's loop, Log and Profile", tip);
             Assert.Contains("[~]", tip);
-            Assert.Contains("Does not hide the ghost", tip);
+            Assert.Contains("Its first flight still plays", tip);
+            Assert.DoesNotContain("loop unit", tip);
             // Single-line strip in the host Recordings window: 1355 px wide, budgeted at
             // 189 characters by TooltipEchoBudgetTests' Missions row.
             Assert.True(tip.Length <= 189,
@@ -728,13 +764,26 @@ namespace Parsek.Tests
         public void BuildLoopMovedScreenMessage_NamesWinnerAndLosers()
         {
             Assert.Equal(
-                "Loop moved to 'Munport Resupply' - one loop per recording tree ('Munport Survey' unlooped)",
+                "Loop moved to 'Munport Resupply'. It shares a flight with 'Munport Survey', so only one of them can loop.",
                 MissionPresentation.BuildLoopMovedScreenMessage(
                     "Munport Resupply", new List<string> { "Munport Survey" }));
             Assert.Equal(
-                "Loop moved to 'A' - one loop per recording tree ('B', 'C' unlooped)",
+                "Loop moved to 'A'. It shares a flight with 'B' and 'C', so only one of them can loop.",
                 MissionPresentation.BuildLoopMovedScreenMessage(
                     "A", new List<string> { "B", "C" }));
+            Assert.Equal(
+                "Loop moved to 'A'. It shares a flight with 'B', 'C' and 'D', so only one of them can loop.",
+                MissionPresentation.BuildLoopMovedScreenMessage(
+                    "A", new List<string> { "B", "C", "D" }));
+        }
+
+        // catches: the loop hover going back to the retired "several missions per flight" rule
+        // or to words of the code ("unit", "recording tree").
+        [Fact]
+        public void LoopToggleTooltip_SaysWhatALoopIsAndCosts()
+        {
+            Assert.Equal("Fly this mission again and again as a ghost. It costs nothing and earns nothing.",
+                MissionPresentation.LoopToggleTooltip);
         }
 
         [Fact]
@@ -749,7 +798,7 @@ namespace Parsek.Tests
         public void BuildLoopMovedScreenMessage_UnnamedMissionsReadAsPlaceholders()
         {
             Assert.Equal(
-                "Loop moved to '(mission)' - one loop per recording tree ('(mission)' unlooped)",
+                "Loop moved to '(mission)'. It shares a flight with '(mission)', so only one of them can loop.",
                 MissionPresentation.BuildLoopMovedScreenMessage("", new List<string> { null }));
         }
 

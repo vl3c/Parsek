@@ -580,7 +580,7 @@ namespace Parsek.Tests
             Assert.Equal(new[]
             {
                 "Supply route Station Supply paused: Station Alpha was moved off the orbit the route was"
-                    + " recorded to. Put it back to resume deliveries.",
+                    + " recorded to (20.0 km off). Put it back to resume deliveries.",
             }, RouteHoldMessages());
             Assert.Contains(logLines, l => l.Contains("Station route hold screen message") && l.Contains(" held text='"));
 
@@ -616,7 +616,10 @@ namespace Parsek.Tests
             LogisticsWindowUI.ApplyStandingEndpointHold(route, ref leg, 1100.0,
                 (RouteEndpoint e, out string reason) => { reason = string.Empty; return true; }, null);
             Assert.Equal("Held: " + LogisticsHoldClauses.CompactDestinationStationMoved, leg.HoldCellText);
-            Assert.Equal("Held: " + LogisticsHoldClauses.DestinationStationMovedOffOrbit + ".", leg.HoldText);
+            // How far off it is, inside the same clause (owner, 2026-12-29).
+            Assert.Equal("Held: " + LogisticsHoldPresentation.WithHowFarOff(
+                LogisticsHoldClauses.DestinationStationMovedOffOrbit, "20.0 km off") + ".", leg.HoldText);
+            Assert.Contains("was recorded to (20.0 km off) - deliveries resume", leg.HoldText);
         }
 
         // catches: a load (or the first tick ever) announcing a hold the save already had, or a

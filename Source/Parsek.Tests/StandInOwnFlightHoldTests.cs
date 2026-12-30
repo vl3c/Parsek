@@ -136,6 +136,21 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void OldBuildFlight_StandInAboardTerminatedShip_IsLost_AndTheOwnerIsNot()
+        {
+            LoadSlot(module, Jeb, Hanley);
+            Recording b = Flight("B", 411, 425, Jeb, end: KerbalEndState.Aboard);
+            foreach (ConfigNode n in new[] { b.GhostVisualSnapshot, b.VesselSnapshot })
+                n.GetNode("PART").SetValue("crew", Hanley);
+            var row = new GameAction { UT = 500, Type = GameActionType.VesselTerminated, RecordingId = "B",
+                CrewRespawns = false, CrewRespawnSeconds = 7200, LostCrew = Hanley };
+            Walk(600, Kirrim, row);
+            string state = string.Join(";", module.Reservations.Select(k => k.Key + " perm=" + k.Value.IsPermanent + " until=" + k.Value.ReservedUntilUT));
+            Assert.False(module.Reservations.ContainsKey(Jeb) && module.Reservations[Jeb].IsPermanent, state);
+            Assert.True(module.Reservations.ContainsKey(Hanley) && module.Reservations[Hanley].IsPermanent, state);
+        }
+
+        [Fact]
         public void RewoundTwice_TheSameNamesTakeTheSameSeats()
         {
             HanleyFlewB();
@@ -200,6 +215,7 @@ namespace Parsek.Tests
         public void LeftAboardHisShip_HeIsHeldUntilItIsRecovered()
         {
             HanleyFlewB(KerbalEndState.Aboard);
+            Walk(409); // before both flights: his own stand-in is given (design 9.4.1)
             Walk(430);
             AssertSeat(Hanley, double.PositiveInfinity, Kirrim);
 
@@ -382,6 +398,7 @@ namespace Parsek.Tests
             Flight("D", 490, 530, Jeb);
             GameAction fired = Row(GameActionType.KerbalDismissal, 500, Hanley);
 
+            Walk(485, Kirrim, fired); // both at home and booked: Kirrim is given
             Walk(510, Kirrim, fired);
             AssertSeat(Hanley, 520, Kirrim);
 
@@ -396,19 +413,21 @@ namespace Parsek.Tests
         [Fact]
         public void LeftAboardAShipThatNeverComesBack_HisDismissalStillTakesHim()
         {
-            // His hold has no end, so the exit is decided without it. The owner is held by a
-            // flight of his own, so his seat needs a stand-in.
+            // His hold has no end, so the exit is decided without it. One left on a ship is not
+            // replaced, and the owner is away on a flight of his own when he goes (design 9.4.1).
             HanleyFlewB(KerbalEndState.Aboard);
             Flight("D", 490, 600, Jeb);
             GameAction fired = Row(GameActionType.KerbalDismissal, 500, Hanley);
 
             Walk(499, Kirrim, fired);
-            AssertSeat(Hanley, double.PositiveInfinity, Kirrim);
+            Assert.True(module.IsReservedNow(Hanley));
+            Assert.Null(module.GetActiveOccupant(Jeb));
             Walk(500, Kirrim, fired);
             Assert.True(module.HasLeftChain(Hanley));
             Assert.False(module.IsReservedNow(Hanley));
             Assert.True(module.IsReservedNow(Jeb));
-            Assert.Equal(Kirrim, module.GetActiveOccupant(Jeb));
+            Assert.Null(module.GetActiveOccupant(Jeb));
+            Assert.False(roster.IsCrew(Kirrim));
             Assert.Contains(logLines, l => l.Contains("[KerbalsModule]")
                 && l.Contains("Stand-in hold skipped: 'Hanley Kerman' left the chain of 'Jebediah Kerman'"));
         }

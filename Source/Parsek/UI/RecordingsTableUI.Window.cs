@@ -498,8 +498,8 @@ namespace Parsek
                 List<RootDrawItem> rootItems = treeModel.RootItems;
 
                 // Unfinished Flights is a virtual group of recordings whose
-                // parent split left a re-flyable crashed, stranded, or stable
-                // unconcluded sibling. It used to render at root level, but that made the
+                // parent split left a re-flyable sibling that crashed or is
+                // still falling. It used to render at root level, but that made the
                 // row float detached from the mission it belongs to. Now it is
                 // rendered NESTED under each owning tree's auto-generated root
                 // group (see DrawGroupTree → DrawVirtualUnfinishedFlightsGroup

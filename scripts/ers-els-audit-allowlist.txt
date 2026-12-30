@@ -274,10 +274,9 @@ Source/Parsek/UI/TimelineWindowUI.cs
 # [ERS-exempt] comment.
 Source/Parsek/UI/MissionsWindowUI.cs
 # MissionsWindowUI's partial-class split (scripts/refactor/split_missionswindowui.py):
-# the raw reads MissionsWindowUI.cs held now sit in these four partials, same
+# the raw reads MissionsWindowUI.cs held now sit in these partials, same
 # rationale.
 Source/Parsek/UI/MissionsWindowUI.Interact.cs
-Source/Parsek/UI/MissionsWindowUI.Loop.cs
 Source/Parsek/UI/MissionsWindowUI.Periodicity.cs
 Source/Parsek/UI/MissionsWindowUI.ViewData.cs
 

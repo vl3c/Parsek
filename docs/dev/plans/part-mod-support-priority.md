@@ -6,7 +6,7 @@ rank 4, rank 5 and rank 7 (todo KPBS-BASE-MODULES). Rank 3 (RealChute) built 202
 lanes flew 2026-12-21, a recorded flight flew 2026-12-25 (RCH-1). Owner's go of 2026-12-22: the rest of the list
 except Textures Unlimited and the procedural parts; in work since 2026-12-23 (ranks 2, 4 Station
 Science, 6, 8, 9, 10 and 11), all done 2026-12-23. Owner's go of 2026-12-23 for rank 12, all three mods, built the same day
-(todo PROCEDURAL-PART-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5, with Far Future Technologies: built 2026-12-24 (todo NERTEA-PARTS-2). Left: Textures Unlimited of rank 11, picked 2026-12-28 (section 10). In work since the owner's go of 2026-12-28:
+(todo PROCEDURAL-PART-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5, with Far Future Technologies: built 2026-12-24 (todo NERTEA-PARTS-2). Textures Unlimited of rank 11, picked 2026-12-28: steps 1 and 2 built, wait for their flights (section 10). In work since the owner's go of 2026-12-28:
 the mods of section 9. The ranking below is the owner's order of 2026-12-16 (13:46Z to
 13:56Z); the per-mod gaps of the rows not yet built are read from Parsek's code and notes plus the mods' public pages, and are
 not yet checked in the mods' source or in game. Working copy of the same list:
@@ -93,11 +93,14 @@ Downloads are CKAN lifetime totals (section 6).
 | 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | DONE, flown 2026-12-23 (engines and thrusters show the Waterfall plume of the real part in flight) | Large; covers every Waterfall user |
 | 9 | SCANsat | 1.45M | Built and flown green 2026-12-23 (scanners unfold on replays; after a rewind each part of a map returns on the date it was scanned) | Small for the scanners; large for the maps |
 | 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Built and flown green 2026-12-23: servos move on replays with everything they carry. ConnectionSystem, Canadarm and Kinematics: built and flown green 2026-12-28 (lanes PP-100, PP-101). The legacy version is not covered (owner, 2026-12-28) | Medium |
-| 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | DONE for B9 textures (2026-12-22), Firespitter and Interstellar Fuel Switch (flown 2026-12-23): replays draw the picked look. Textures Unlimited still shows the default | Medium to large for Textures Unlimited; picked by the owner 2026-12-28, not started (section 10) |
+| 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | DONE for B9 textures (2026-12-22), Firespitter and Interstellar Fuel Switch (flown 2026-12-23): replays draw the picked look. Textures Unlimited: skins and paint, parts built on the spot and fairing panels and paint changed in flight built 2026-12-28, not flown yet | Medium for Textures Unlimited (section 10) |
 | 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | DONE, flown 2026-12-23, lanes PP-49 and PP-50 (replays draw the tank, booster, fairing or wing the player built, by running the mod's own shape code on a hidden copy of the part); gaps in the compatibility notes | Medium each |
 
 Not ranked, built 2026-12-28 on the owner's go: KerBalloons Reinflated (todo KERBALLOONS-SUPPORT).
 Lanes BLN-1 and PP-105, both green.
+
+Not ranked, built 2026-12-29 on the owner's go: Orbital Material Science (todo NEOS-PLATFORM-NOT-ON-REPLAYS),
+the platform and robot arm of its MEP-825 lab. Lane PP-116, green.
 
 Not ranked, asked for by the owner on 2026-12-28: Decoupler Shroud (todo DECOUPLER-SHROUD-SUPPORT). Built
 the way of row 12: replays draw the shroud and the mod's own decoupler in the size the player gave
@@ -249,7 +252,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | Kerbal Alarm Clock, Docking Port Alignment Indicator, RasterPropMonitor, FreeIva | 0.68M to 2.08M | READ 2026-12-28 (compatibility notes, "Flight and cockpit mods read on 2026-12-28"). Alarm Clock's Jump to Ship button takes the switch rules since 2026-12-28 (todo KAC-JUMP-TO-SHIP-SKIPS-GATES, install `modded-parts`, lane KAC-1); the cockpit hatches are fixed; nothing else to build. In the cabin view of a watched ship the screens of RasterPropMonitor and FreeIva stay blank |
 | Engine Lighting Relit, Aviation Lights, Surface Mounted Lights | not looked up | BUILT 2026-12-28 on the owner's go (todo MOD-LIGHTS-ON-REPLAYS, install `modded-lights`, lane PP-123; what replays and the gaps: compatibility notes, "Aviation Lights and Surface Mounted Lights" and "Engine Lighting Relit") |
 | Crew Light | not looked up | READ 2026-12-28 (compatibility notes, "Crew Light"). It switches stock lights, which Parsek records; nothing to build for the mod |
-| Pathfinder, Mk-33, MOLE, Psi Wedge | 0.02M to 0.08M | READ 2026-12-28 (compatibility notes, "Mk-33, MOLE, Pathfinder and the Wild Blue plugins"). Mk-33 should replay apart from two lights on its gear; Pathfinder and MOLE have a science fault after a rewind and some wrong looks. Owner's go of 2026-12-28: everything, the career part first, after the current bug fixes |
+| Pathfinder, Mk-33, MOLE, Psi Wedge | 0.02M to 0.08M | READ 2026-12-28 (compatibility notes, "Mk-33, MOLE, Pathfinder and the Wild Blue plugins"). Owner's go of 2026-12-28: everything, the career part first. Both parts BUILT 2026-12-28: laboratory science counted once after a rewind and none for a time jump (lane WBI-1), and the looks (todo WILD-BLUE-LOOKS-ON-REPLAYS, installs `modded-wildblue` and `modded-lights`, lanes PP-152 to PP-155). Psi Wedge is not on a test install |
 | Dang It! | not looked up | READ 2026-12-28 (compatibility notes, "Dang It!"). Parts fail on the flown ship only; a failed lamp goes dark on replays since (todo LOST-LAMP-STAYS-LIT); two cosmetic gaps open; not flown with Parsek |
 | Oh Scrap! (with ScrapYard) | not looked up | READ 2026-12-28 (compatibility notes, "Oh Scrap! and ScrapYard"). Failures replay like any other change of the ship; ScrapYard's used parts and build counts follow the timeline since 2026-12-29 (todo SCRAPYARD-PARTS-LOST-AFTER-A-REWIND); Oh Scrap! itself needs nothing |
 | B9 Aerospace, SXT Continued, Ven's Stock Revamp | 0.53M to 1.19M | BUILT 2026-12-24 (todo B9-SXT-VEN-PARTS, install `modded-b9aero`, lanes PP-58 to PP-61; what replays and the gaps: compatibility notes, "B9 Aerospace, SXT Continued and Ven's Stock Revamp") |
@@ -260,7 +263,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | The rest of Umbra Space Industries: Konstruction, MKS, Life Support, Alcubierre warp drive | 0.34M to 0.58M | READ 2026-12-28 (compatibility notes, "Umbra Space Industries"). BUILT and flown green 2026-12-29 on the owner's go: Konstruction (welds, arms, shipyard frames), the MKS habitat ring and tank, and ships built by Konstruction or Extraplanetary Launchpads (todos KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP and USI-KONSTRUCTION-AND-MKS, install `modded-usi`, lanes PP-147 to PP-150). MKS colonies are not covered; the warp drive advised against |
 | Losket (marks, no parts) | not looked up | DONE 2026-12-29 (todo LOSKET-MARKS-ON-REPLAYS, install `modded-realchute`, lane PP-151; how, and the limits: compatibility notes, "Losket"). |
 | RealPlume | 1.10M | BUILT 2026-12-28 (section 9) |
-| Resurfaced with Technicolor (shaders and a paint tool); ReStockPBR (alpha, not on CKAN); MirrorShields (one mirror part) | 0.24M / none / 0.09M | READ 2026-12-28 (compatibility notes, same names). No clash found. MirrorShields needs nothing. Technicolor paint, which ReStockPBR puts on most stock and ReStock parts, is missing on replays: owner's go 2026-12-28, after step 1 of Textures Unlimited (todo TECHNICOLOR-PAINT-ON-REPLAYS) |
+| Resurfaced with Technicolor (shaders and a paint tool); ReStockPBR (alpha, not on CKAN); MirrorShields (one mirror part) | 0.24M / none / 0.09M | READ 2026-12-28 (compatibility notes, same names). No clash found. MirrorShields needs nothing. Technicolor paint, which ReStockPBR puts on most stock and ReStock parts, shows on replays: owner's go 2026-12-28, DONE 2026-12-29, flown green in PP-113 and PP-114 (todo TECHNICOLOR-PAINT-ON-REPLAYS) |
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
 
 Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It works beside Parsek by
@@ -306,7 +309,7 @@ per row:
 | Starship Expansion Project, Starship Launch Expansion | DONE 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY, PP-121, PP-122, PP-163): flaps, tower arms, the booster's plumes |
 | Engine Lighting Relit, Surface Mounted Lights, Aviation Lights | Their own light modules |
 | Feline Utility Rovers | Its own part motions |
-| Buffalo 2, DSEV, Airships (Wild Blue) | After Mk-33, MOLE and Pathfinder |
+| Buffalo 2, DSEV, Airships (Wild Blue) | DONE 2026-12-29, flown green (todo WILD-BLUE-MOTIONS, install `modded-buffalo`, lanes PP-159 to PP-161) |
 | Flexible Docking | The tube that extends |
 | Kerbal Aircraft Expansion | Done 2026-12-28 (PP-127): only Firespitter modules, nothing of its own needed |
 | State Funding, Bureaucracy, Mission Controller 3 | Money paid on the mod's own calendar, which a rewind may count twice |
@@ -338,48 +341,38 @@ packs and smaller part packs". The code is read and unit tested; the lanes are n
 
 ## 10. Textures Unlimited (rank 11), picked 2026-12-28
 
-Owner, 2026-12-28, on a decision card: "Yes, plus paint changed in flight", to start after the current
-bug fixes. Not started. Read from the source of Textures Unlimited 1.6.4.30 (KSPModStewards) and from
-Parsek's code; nothing was flown. todo TEXTURES-UNLIMITED-SUPPORT.
+Owner, 2026-12-28, on a decision card: "Yes, plus paint changed in flight". All three steps are built
+(lanes PP-142, PP-143, PP-157 and PP-158, flown green 2026-12-29). Read from the source of Textures Unlimited 1.6.4.30 (KSPModStewards).
+todo TEXTURES-UNLIMITED-SUPPORT.
 
 **Rule: a replay shows the skin and the paint the ship had at that moment of the flight.** A
 recording made before in-flight paint was recorded shows the paint saved with it.
 
-What is wrong today, on replays only: a picked texture set and the player's own colours show the default
-look. Looks a pack puts on the model itself (`KSP_MODEL_SHADER`) are right already, and a real ship that
-Parsek spawns keeps its paint. The set and the colours are saved on the part, so recordings made with the
-mod installed gain them once step 1 is built.
+The set and the colours are saved on the part, so recordings made with the mod installed gain them. Looks
+a pack puts on the model itself (`KSP_MODEL_SHADER`) were right already, and a real ship that Parsek
+spawns keeps its paint.
 
-1. **Skins and paint (medium to large).** `KSPTextureSwitch` and `TUPartVariant`. The mod's public
-   `TextureSet.enable(root, colours)` runs by reflection on a throwaway copy of the prefab's `model`
-   object, never on the prefab and never as one hidden part per look; the materials are kept per distinct
-   look (part, module, set, colours, variant) and shared by every ghost with that look.
-   - `KSPTextureSwitch`: the saved `currentTextureSet` and `persistentData`. The mod applies it as the
-     part loads, so it goes before the B9PartSwitch material rules, and those rules must then test the
-     skinned material's texture name, not the prefab's (`ApplyB9MaterialRules`).
-   - `TUPartVariant`: the set comes from the selected stock variant's `EXTRA_INFO`, as the mod does in
-     `variantApplied`, not from the saved name alone; the colours count only while the saved
-     `variantName` is that variant. Goes after the stock variant rules.
-   - Both before the early return for carried shrouds (`meshesAndJettisonOnly`), and so before lamps,
-     heat, colour changers and the reentry copies.
-   - **One store, a reader per mod.** The store of shared materials does not know Textures Unlimited: a
-     reader names the look and makes its material, the store shares it. This mod's reader calls
-     `TextureSet.enable`. Technicolor's (todo TECHNICOLOR-PAINT-ON-REPLAYS, not approved) would read
-     saved part data and config only, and go after the variant rules. A material that the B9PartSwitch
-     or variant rules made for one ghost never enters the store, or looks would mix; those rules copy a
-     shared material before they change it. Losket's marks go on last and share only the order.
-   - A missing shader makes `enable` throw for a set that creates its material, and is assigned as null
-     for one that updates it: check for both, log it, keep the default look.
-   - `GhostAssetOwnershipGateTests` reads Parsek's own code and cannot see materials the mod makes. The
-     cache owns them itself and never destroys one a ghost still draws.
-   - The part parity sweep only tags such modules as not modelled (`PartParityCaseAuthoring`), so it
-     needs cases for sets and colours, and a test install needs a recolour pack.
-2. **Left over (small).** Stock fairing panels, B9 Procedural Wings and Procedural Parts with a set.
-3. **Paint changed in flight (small to medium).** The Lazy Painter mod can repaint a flying ship, and a
+1. **Skins and paint (built 2026-12-28).** `KSPTextureSwitch` and `TUPartVariant`. How it works, and in
+   which order the skins go on, is in the compatibility notes, "Textures Unlimited". For the next mod:
+   - **One store, a reader per mod** (`GhostPaintStore`, `IGhostPaintReader`). A reader names the look and
+     paints it on a throwaway copy of the part, once per look; the store keeps the materials and every
+     ghost with that look shares them. The store knows no mod.
+   - This mod's reader (`TexturesUnlimitedPaint`) goes BEFORE the B9PartSwitch and variant rules, because
+     the mod paints as the part loads. Technicolor's (`TechnicolorPaint`, `SharedCopy`) reads config only
+     and goes AFTER them; a mesh on which those rules made a material for one ghost gets its values
+     written there and stays out of the store. Losket's marks go on last.
+   - The rules copy a shared material before they change it, so a stored one is never written on.
+   - The sweep's `skins=painted` (`PartParityPaintRules`) is where another paint mod's cases go.
+2. **Parts built on the spot, and fairing panels (built 2026-12-28).** Procedural Parts, B9 Procedural
+   Wings, Decoupler Shroud and mirrored wheels: the mod's own module loads the paint on the hidden copy the
+   replay is made from. Stock fairing panels: a painted material, where the mod paints the real ones.
+   Compatibility notes, same section.
+3. **Paint changed in flight (built 2026-12-28).** The Lazy Painter mod can repaint a flying ship, and a
    pack may let a set be switched in flight (`canChangeInFlight`; no config read so far does). The
    recorder stores one event per finished repaint of a part, never a sample per frame, and the
-   replay swaps to that look at that time, forwards and backwards. New recordings only. Read Lazy
-   Painter's source again, and settle the event's shape, before building.
+   replay swaps to that look at that time, forwards and backwards. New recordings only. The event
+   (`PartRepainted`, 56) names the mod whose paint it is; another painter that saves its paint in fields of
+   its module is one more row in `PartPaint.Rows`. Recorder design 4.17.
 
 ## 11. JadeOfMaar's other packs, read 2026-12-28
 

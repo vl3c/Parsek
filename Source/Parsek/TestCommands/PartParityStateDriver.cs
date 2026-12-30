@@ -567,7 +567,7 @@ namespace Parsek.TestCommands
             run.StowedSnapshot = FlightRecorder.TryBackupSnapshot(v);
             run.Sets = new PartTrackingSets();
             PartStateSeeder.SeedPartStates(v, run.Sets, FlightRecorder.CacheEngineModules(v),
-                FlightRecorder.CacheRcsModules(v), seedColorChangerLights: true, logTag: Tag);
+                FlightRecorder.CacheRcsModules(v), logTag: Tag);
             run.SeedUT = Planetarium.GetUniversalTime();
             run.StowedSeeds = PartStateSeeder.EmitSeedEvents(run.Sets, PartNames(v), run.SeedUT, Tag, v);
             foreach (PartModule m in part.Modules)
@@ -710,6 +710,7 @@ namespace Parsek.TestCommands
                 return;
             }
             AnimateUnseen(wc, part);
+            WaiveDeployCosts(wc, part);
             if (run.Option.Family == PartParityStateRules.FamilyDeployable) run.RealRest = LocalPoses(part);
             run.Pressed = true;
             string result = PartParityStateRules.ActionInvoked;
@@ -772,6 +773,25 @@ namespace Parsek.TestCommands
             }
             if (changed > 0)
                 ParsekLog.Verbose(Tag, $"case {wc.CaseId}: {changed.ToString(Ic)} animation(s) that stop out of view set to always run");
+        }
+
+        private static readonly string[] DeployCostFields = { "startEventRequiresResources", "startEventRequiresSkillCheck" };
+
+        /// <summary>
+        /// Lets Pathfinder's bases unfold on a case vessel with no crew and no Equipment:
+        /// <c>WBIManagedAnimation.Toggle</c> answers a press with a message alone while these two are on
+        /// (<c>canToggleAnimation</c>; its OnStart takes them from the mod's settings).
+        /// </summary>
+        private static void WaiveDeployCosts(WaveCase wc, Part part)
+        {
+            foreach (PartModule m in part.Modules)
+                foreach (string name in DeployCostFields)
+                {
+                    BaseField field = m.Fields[name];
+                    if (field == null || !(field.GetValue(m) is bool on) || !on) continue;
+                    field.SetValue(false, m);
+                    ParsekLog.Verbose(Tag, $"case {wc.CaseId}: {m.moduleName}.{name} set to false, the case vessel can't pay");
+                }
         }
 
         private static Dictionary<Transform, Vector3[]> LocalPoses(Part part)
@@ -1415,6 +1435,7 @@ namespace Parsek.TestCommands
                         wc.Fx?.Option != null && wc.Fx.Option.DiscSwapSeconds > 0.0 ? Planetarium.GetUniversalTime() : double.NaN)
                     : new List<double> { run.SeedUT };
                 Place(evGhost, partT);
+                TellPlanet(wc, run, evGhost);
                 wc.SeedEvents = events.Count;
                 foreach (double ut in primes) wc.SeedApplied = GhostCoOrbitalRig.ApplySeedPrefix(evGhost, ut);
                 run.GhostEvent = run.FourRows ? OutcomeOf(run, evGhost.State, subjectPid) : null;
@@ -1452,7 +1473,7 @@ namespace Parsek.TestCommands
             ConfigNode deployed = FlightRecorder.TryBackupSnapshot(v);
             var sets = new PartTrackingSets();
             PartStateSeeder.SeedPartStates(v, sets, FlightRecorder.CacheEngineModules(v),
-                FlightRecorder.CacheRcsModules(v), seedColorChangerLights: true, logTag: Tag);
+                FlightRecorder.CacheRcsModules(v), logTag: Tag);
             double t1 = Planetarium.GetUniversalTime();
             List<PartEvent> seeds = PartStateSeeder.EmitSeedEvents(sets, PartNames(v), t1, Tag, v);
             if (!GhostCoOrbitalRig.TryBuildGhostFromSnapshot(deployed, NewRecId(), name + "_start", seeds,
@@ -1470,6 +1491,7 @@ namespace Parsek.TestCommands
             before.PartEvents.AddRange(run.Sink.Events);
             GhostPlaybackLogic.BindEngineEdges(g.State, g.Recording, null, r => r == g.Recording ? before : null);
             Place(g, partT);
+            TellPlanet(wc, run, g);
             List<double> primes = PartParityStateWave.StartRoutePrimeUTs(t1, run.SunTracker);
             GhostCoOrbitalRig.ApplySeedPrefix(g, primes[0]);
             run.StartFirstFrameAtTarget = OutcomeOf(run, g.State, subjectPid) == PartParityStateRules.GhostApplied;
@@ -1554,6 +1576,14 @@ namespace Parsek.TestCommands
             => SunInfo(state, pid, moduleIndex)?.pivotTransform;
 
         internal static string NewRecId() => "pp-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+
+        /// <summary>Names the planet on the ghost of a part with a tracker, as playback does every
+        /// frame: a tracker that turns to the planet the ship is at holds still without it
+        /// (<c>GhostPlaybackLogic.ResolveTrackingBody</c>).</summary>
+        private static void TellPlanet(WaveCase wc, PartParityStateRun run, GhostCoOrbitalRig.LiveGhost g)
+        {
+            if (run.SunTracker && wc.Real.mainBody != null) g.State.lastInterpolatedBodyName = wc.Real.mainBody.name;
+        }
 
         internal static void Place(GhostCoOrbitalRig.LiveGhost g, Transform partT)
         {
