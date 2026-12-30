@@ -1114,7 +1114,8 @@ namespace Parsek
             bool loopMemberInWindow = false,
             bool liveLaunchMatchedAnchorOfActiveMember = false,
             bool transferMemberDescentContinuation = false,
-            bool allowPlacedSource = false)
+            bool allowPlacedSource = false,
+            bool waitsPastItsEnd = false)
         {
             segment = default(OrbitSegment);
             stateVectorPoint = default(TrajectoryPoint);
@@ -1191,7 +1192,7 @@ namespace Parsek
                 && allowPlacedSource
                 && TryResolvePlacedPresenceSource(
                     traj, currentUT, skipReason, ref stateVectorCachedIndex,
-                    out TrajectoryPoint placedPoint, out string placedDetail))
+                    out TrajectoryPoint placedPoint, out string placedDetail, waitsPastItsEnd))
             {
                 segment = default(OrbitSegment);
                 stateVectorPoint = placedPoint;
@@ -2631,7 +2632,8 @@ namespace Parsek
                 loopMemberInWindow: loopMemberInWindow,
                 liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember,
                 transferMemberDescentContinuation: transferMemberDescentContinuation,
-                allowPlacedSource: allowPlacedSource);
+                allowPlacedSource: allowPlacedSource,
+                waitsPastItsEnd: allowPlacedSource && !loopMemberInWindow && WaitsWhereItLanded(rec, currentUT));
 
             // Map icons step 9, one map vessel per ship: past its own end a recording whose vessel
             // a later recording took over, or the player removed, resolves nothing, even where it

@@ -334,7 +334,9 @@ namespace Parsek
                     if (committed[i] != null && string.Equals(committed[i].RecordingId, recId, StringComparison.Ordinal))
                         return committed[i];
             int index = GhostMapPresence.FindRecordingIndexByVesselPid(ghostPid);
-            return index >= 0 && index < committed.Count ? committed[index] : null;
+            return index >= 0 && index < committed.Count
+                ? committed[index]
+                : GhostMapPresence.RecordingOfHeldShipGhost(ghostPid);
         }
 
         /// <summary>The outcome of the last ghost accept this process handled, for the seam's

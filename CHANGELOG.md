@@ -313,6 +313,10 @@ Not released yet.
   between two of its recordings. (SHIP-GONE-IN-A-CHAIN-PAUSE)
 - **A replayed ship left on the ground or in orbit stays there until its next flight starts,** also
   when you come back to it from elsewhere. (LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT)
+- **After a rewind the Tracking Station lists ships that wait for a later flight,** in orbit and
+  landed, and waiting relays carry signal. (STANDING-SHIP-NOT-IN-THE-TRACKING-STATION)
+- **After a rewind a ship you recovered or terminated later stays there until that day,** and keeps
+  relaying, instead of vanishing when its replay ends. (S2-G4)
 - **The windows of a replayed mod pod no longer shine white** while it burns through the air.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.

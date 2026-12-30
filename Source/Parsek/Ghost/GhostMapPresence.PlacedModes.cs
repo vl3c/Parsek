@@ -650,6 +650,7 @@ namespace Parsek
             switch (outcome)
             {
                 case PlacedModeOutcome.KeptPlaced:
+                    HoldPlacedWhereItLanded(idx, rec, effUT);
                     return null;
 
                 case PlacedModeOutcome.ToConic:
