@@ -8,6 +8,11 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A click anywhere on a supply route's row opens or closes its details,** except on its buttons.
+  The next launch now stands above the cargo list there.
+- **The Create Route and Trim Route windows no longer list the cargo twice:** it stays in the Cargo
+  column, and the line below gives the route and its times.
+- **The Log, Profile and Trim Route windows open fully on a small screen,** no longer past its edge.
 - **KIU Pack on replays:** longer tanks, all engine flames, the moving launch tower and a booster in
   the net; one on a ship Parsek put back can be let go. (KIU-PACK-SUPPORT)
 - **A flight can no longer be re-flown once one of its kerbals has flown again,** so nobody is in

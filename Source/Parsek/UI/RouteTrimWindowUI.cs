@@ -224,7 +224,6 @@ namespace Parsek
                 RouteAnalysisLogMode.Quiet, CurrentMode(), storedWhole: currentChoice == null);
             RouteTrimService.FillRunGaps(now, CurrentUT());
             nowLine = RouteTrimPresentation.SummaryLine(RouteTrimPresentation.NowPrefix, now,
-                StructureListWindowUI.ResolvePartTitle,
                 RouteTrimPresentation.DockedClause(sections.Rows, now, EndpointName));
             Recompute();
             MarkOpen();
@@ -359,8 +358,7 @@ namespace Parsek
                     storedWhole: mode == RouteTrimWindowMode.Trim && currentChoice == null)
                 : null;
             RouteTrimService.FillRunGaps(preview, CurrentUT());
-            resultLine = RouteTrimPresentation.ResultLine(mode, selection, preview,
-                StructureListWindowUI.ResolvePartTitle, out resultRefused,
+            resultLine = RouteTrimPresentation.ResultLine(mode, selection, preview, out resultRefused,
                 RouteTrimPresentation.DockedClause(sections.Rows, preview, EndpointName));
             warningLine = resultRefused ? null : RouteTrimPresentation.WarningLine(selection.Choice, preview,
                 MiningBodyName(), StructureListWindowUI.ResolvePartTitle)
