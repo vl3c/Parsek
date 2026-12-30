@@ -342,11 +342,38 @@ namespace Parsek.Tests.LoopRules
                 what += ", one of them drawn beside the live vessel " + Math.Max(p.Value.Beside, q.Value.Beside).ToString(IC);
             Vector3d now2 = beside ? q.Value.Pos - p.Value.Pos : AlongTheWay(p.Value, q.Value, live, Speed(a, live, cycle));
             Vector3d then = AlongTheWay(r, s, ut, FlownSpeed(a, ut));
+            if (PartingsText != null)
+                WriteParting(launch, at, live, ut, p.Value, q.Value, r, s, now2, then);
             double off = beside ? Math.Abs(now2.magnitude - (s.Pos - r.Pos).magnitude) : (now2 - then).magnitude;
             double limit = beside ? Situations.ExactMeters : SideLimit(then.magnitude);
             Say("A3", double.IsNaN(off) ? CheckVerdict.NotMeasured : off > limit ? CheckVerdict.Fault : CheckVerdict.Ok, launch, other, what,
                 double.IsNaN(off) ? "no speed to tell its way by"
                     : off > limit ? string.Format(IC, "{0:F1} m apart, recorded {1:F1} m", now2.magnitude, then.magnitude) : "", off, limit, "m", at.UT, live);
+        }
+
+        /// <summary>Where every parting is written with the orbits both ships are drawn and recorded on, without their names; null: nowhere.</summary>
+        internal static System.IO.TextWriter PartingsText;
+
+        private void WriteParting(int launch, BranchPoint at, double live, double ut, in ProbeGhost p, in ProbeGhost q, in ProbeGhost r, in ProbeGhost s, Vector3d now, Vector3d then)
+        {
+            string V(Vector3d v) => string.Format(IC, "({0:F2} {1:F2} {2:F2})", v.x, v.y, v.z);
+            string Orbit(OrbitSegment o) => string.Format(IC, "{0} {1:R}..{2:R} a={3:R} e={4:R} i={5:R} lan={6:R} w={7:R} m={8:R} epoch={9:R} clock={10:R}{11}", o.bodyName, o.startUT, o.endUT,
+                o.semiMajorAxis, o.eccentricity, o.inclination, o.longitudeOfAscendingNode, o.argumentOfPeriapsis, o.meanAnomalyAtEpoch, o.epoch, o.aimedClockSeconds, o.isPredicted ? " predicted" : "");
+            PartingsText.WriteLine(string.Format(IC, "PARTING launch={0} {1} at={2:R} read={3:R} live={4:R} apart={5:F2} {6} recorded={7:F2} {8}", launch, at.Type, at.UT, ut, live, now.magnitude, V(now), then.magnitude, V(then)));
+            foreach ((ProbeGhost drawn, ProbeGhost flown) in new[] { (p, r), (q, s) })
+            {
+                Recording rec = f.Committed[drawn.Member];
+                IPlaybackTrajectory way = probe.Trajectory(drawn.Member, live);
+                PartingsText.WriteLine(string.Format(IC, "  member={0} {1} replay={2:R} beside={3} rec={4:R}..{5:R} drawn={6} source={7}", drawn.Member, way.GetType().Name, drawn.ReplayUT, drawn.Beside, rec.StartUT, rec.EndUT,
+                    V(drawn.Pos - f.World.BodyPos(drawn.Body, live)), Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(way, drawn.ReplayUT)?.GetType().Name));
+                foreach (OrbitSegment o in way.OrbitSegments.Where(o => o.endUT >= drawn.ReplayUT - 600.0 && o.startUT <= drawn.ReplayUT + 600.0))
+                    PartingsText.WriteLine("    drawn " + Orbit(o));
+                foreach (OrbitSegment o in rec.OrbitSegments.Where(o => o.endUT >= ut - 600.0 && o.startUT <= ut + 600.0))
+                    PartingsText.WriteLine("    flown " + Orbit(o));
+                foreach (TrackSection t in rec.TrackSections.Where(t => t.endUT >= ut - 600.0 && t.startUT <= ut + 600.0))
+                    PartingsText.WriteLine(string.Format(IC, "    section {0}/{1} {2:R}..{3:R} frames={4} {5:R}..{6:R} seam={7}", t.referenceFrame, t.environment, t.startUT, t.endUT, t.frames?.Count ?? 0,
+                        t.frames?.Count > 0 ? t.frames[0].ut : double.NaN, t.frames?.Count > 0 ? t.frames[t.frames.Count - 1].ut : double.NaN, t.isBoundarySeam));
+            }
         }
 
         private Vector3d Speed(int m, double live, long cycle)
