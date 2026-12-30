@@ -34,8 +34,8 @@ id = "LS-4-launch-buy-missing-parts"
 # THE MONEY. An in-session load keeps the ledger, so the cheat of A comes back when the clock
 # passes it again; B gives the 499,000 back.
 #
-# STATUS: AUTHORED 2026-12-30. First flight 2026-12-30_2156 INVALID in C (the two nodes above
-# were not researched) and B had no money; both corrected, not flown since.
+# STATUS: LIVE-PROVEN 2026-12-30_2206 (PASS attempt 1, 126 s). The first flight 2026-12-30_2156
+# was INVALID in C (the two nodes above were not researched) and B had no money.
 # =====================================================================================
 tier = "operator"
 description = "The purchase button on stock's missing-parts launch window: on career-pad-craft-purchase the GS1 booster is launched from the VAB with 1,000 funds (button greyed, a press buys nothing) and with enough (the unlocked parts are bought, the locked ones stay listed), then two parts of the CS Flea Probe are bought at UT 200, a Rewind-to-Launch goes before that, and the CS Flea Probe launched from the Space Center picker buys all four missing parts and flies; the later purchases are not charged at the crossing."

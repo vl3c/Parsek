@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~LAUNCH-BUY-MISSING-PARTS: after a rewind the launch window lists parts to buy but gives no way to buy them~~ [ASKED by the owner 2026-12-30; launch, career, stock screens; BUILT 2026-12-30, unit tests; lane LS-4 not flown yet]
+## ~~LAUNCH-BUY-MISSING-PARTS: after a rewind the launch window lists parts to buy but gives no way to buy them~~ [ASKED by the owner 2026-12-30; launch, career, stock screens; BUILT 2026-12-30, unit tests, lane LS-4 green `2026-12-30_2206`]
 
 - After a rewind a ship built with parts bought later on the timeline does not launch: stock's "Unavailable Experimental Parts" window lists them with one button, "Unable to Launch", and the player had to find each one in R&D or the part list.
 - Built: one more button above it, "Buy all parts for 12,000 funds". With some parts still locked in the tech tree it buys the others and says so, "Buy 2 unlocked parts for 2,000 funds"; the locked ones stay in the window until they are researched (owner, 2026-12-30). After the purchase the launch checks go on by themselves. The rule is in the game actions design, section 3.13, "Buying a ship's missing parts at launch".
