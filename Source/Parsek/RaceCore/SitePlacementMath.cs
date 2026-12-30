@@ -39,6 +39,17 @@ namespace Parsek
         internal static double LongitudeEast(double longitude, double degreesEast)
             => LaunchAreaGeometry.WrappedDeltaLongitudeDegrees(longitude + degreesEast, 0.0);
 
+        /// <summary>
+        /// Stock's Space Center camera starts at a fixed height that is right for the stock place alone, so it goes down
+        /// by what the site is higher. Kopernicus' starts at minus the space center's own height above the sea
+        /// (its patch of <c>SpaceCenterCamera2.Start</c>), so it is down already, and going down again puts the view under the ground.
+        /// </summary>
+        /// <param name="cameraHeight">The camera's <c>altitudeInitial</c>.</param>
+        /// <param name="centerHeight">Of the space center where it stands now, above the sea.</param>
+        /// <param name="metersUp">What the site is higher than the stock one.</param>
+        internal static double CameraDrop(double cameraHeight, double centerHeight, double metersUp)
+            => Math.Abs(cameraHeight + centerHeight) < 1.0 ? 0.0 : metersUp;
+
         /// <summary>Latitude and longitude of a point of that frame; NaN for the centre.</summary>
         internal static void LatLonOf(double x, double y, double z, out double latitude, out double longitude)
         {

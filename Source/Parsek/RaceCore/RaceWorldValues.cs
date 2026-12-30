@@ -14,6 +14,8 @@ namespace Parsek
     {
         internal readonly Dictionary<string, double[]> Physics = new Dictionary<string, double[]>(StringComparer.Ordinal);
         internal readonly Dictionary<string, double[]> Planets = new Dictionary<string, double[]>(StringComparer.Ordinal);
+        /// <summary>Of each of <see cref="Planets"/>.</summary>
+        internal readonly Dictionary<string, RacePlanetPlace> Places = new Dictionary<string, RacePlanetPlace>(StringComparer.Ordinal);
     }
 
     /// <summary>One value that is another one than the table's. <see cref="What"/> is null for a planet that is not there.</summary>
@@ -24,6 +26,8 @@ namespace Parsek
         /// <summary>A curve's point, or which of the planet's values; empty for a plain setting.</summary>
         internal string What;
         internal double Here, There;
+        /// <summary>What a player reads in their place, for a value that is no number.</summary>
+        internal string HereText, ThereText;
     }
 
     /// <summary>
@@ -134,7 +138,7 @@ namespace Parsek
 
         /// <summary>
         /// Every value that is another one here: a setting once, a curve at its first point that is, a planet
-        /// once per value. Only the table's planets are asked for; <see cref="PlanetsNotIn"/> has the others.
+        /// once per value, and then its <see cref="RacePlanetPlace"/>. Only the table's planets are asked for; <see cref="PlanetsNotIn"/> has the others.
         /// </summary>
         internal static void Compare(RaceWorldReading table, RaceWorldReading here, List<RaceValueDifference> physics,
             List<RaceValueDifference> planets)
@@ -165,6 +169,8 @@ namespace Parsek
                     if (!Near(seen[i], known.Value[i]))
                         planets.Add(new RaceValueDifference { Name = known.Key, What = PlanetValues[i], Here = seen[i], There = known.Value[i] });
                 }
+                foreach (string[] other in RacePlanetPlace.Differences(here.Places[known.Key], table.Places[known.Key]))
+                    planets.Add(new RaceValueDifference { Name = known.Key, What = other[0], HereText = other[1], ThereText = other[2] });
             }
         }
     }

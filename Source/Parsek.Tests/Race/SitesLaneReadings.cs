@@ -42,15 +42,24 @@ namespace Parsek.Tests.Race
                 Altitude = alt + home.HeightAboveStockMeters,
             };
 
+        /// <param name="kopernicus">The space center object where Kopernicus stands it.</param>
         /// <param name="race">False: stock Kerbin, whose home is site 0 and whose ground is natural elsewhere.</param>
-        internal static SitesReading Reading(SiteRow home, bool race = true, bool fullyBuilt = false)
+        internal static SitesReading Reading(SiteRow home, bool race = true, bool fullyBuilt = false, bool kopernicus = false)
         {
             double lon = SitePlacementMath.LongitudeEast(Lifted(TestCommandSitesCheck.StockSpaceCenterLongitude, OriginLongitude, home), home.LongitudeShift);
             double latitude = Lifted(TestCommandSitesCheck.StockSpaceCenterLatitude, OriginLatitude, home);
+            double altitude = TestCommandSitesCheck.StockSpaceCenterAltitude;
+            if (kopernicus)
+            {
+                // As RACE-62 read it at site 1 under Outer Planets Mod (run 2026-12-30_0004), turned to the others.
+                latitude = -0.0969099;
+                lon = SitePlacementMath.LongitudeEast(106.7396082, home.LongitudeShift - Rows[1].LongitudeShift);
+                altitude = 111.798 - Rows[1].HeightAboveStockMeters;
+            }
             return new SitesReading
             {
                 BodyName = "Kerbin", SpaceCenterFound = true, SpaceCenterLatitude = latitude, SpaceCenterLongitude = lon,
-                SpaceCenterAltitude = TestCommandSitesCheck.StockSpaceCenterAltitude + home.HeightAboveStockMeters,
+                SpaceCenterAltitude = altitude + home.HeightAboveStockMeters,
                 RecoveryFound = true, RecoveryLatitude = latitude, RecoveryLongitude = lon,
                 LaunchSites = new List<LaunchSitePointRow>
                 {
@@ -67,9 +76,9 @@ namespace Parsek.Tests.Race
         }
 
         /// <param name="tolerance">Above 0: the lane's step also compares the reading with the home's row.</param>
-        internal static void Write(SiteRow home, bool race = true, bool fullyBuilt = false, double tolerance = 0.0)
+        internal static void Write(SiteRow home, bool race = true, bool fullyBuilt = false, double tolerance = 0.0, bool kopernicus = false)
         {
-            SitesReading reading = Reading(home, race, fullyBuilt);
+            SitesReading reading = Reading(home, race, fullyBuilt, kopernicus);
             List<KeyValuePair<string, string>> payload = TestCommandSitesReadback.BuildPayload(reading);
             TestCommandSitesCheck.AddTo(payload, reading, tolerance > 0.0 ? home.SiteSlot : -1, tolerance);
             foreach (string line in TestCommandSitesReadback.LogLines(payload, ListHandlesKind.Sites)

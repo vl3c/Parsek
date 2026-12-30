@@ -189,7 +189,7 @@ namespace Parsek.Tests
             Assert.Null(Refused(r => r.AlternateSites = true));
             Assert.Equal("making-history-missing",
                 Refused(r => r.AlternateSites = true, i => i.PartSets = new[] { "breaking-ground" }));
-            Assert.Equal("kerbin-changed mod:Kopernicus", Refused(r => { }, i => i.KerbinDifference = "mod:Kopernicus"));
+            Assert.Equal("kerbin-changed mod:KSCSwitcher", Refused(r => { }, i => i.KerbinDifference = "mod:KSCSwitcher"));
             Assert.Equal("save-path-too-long", Refused(r => { }, i => i.SavesRootLength = 120));
             Assert.Equal("save-path-too-long",
                 Refused(r => r.SaveName = new string('a', 31), i => i.SavesRootLength = 101));
@@ -523,8 +523,8 @@ namespace Parsek.Tests
             race.AlternateSites = true;
             Assert.Equal("making-history-missing", RaceInstallCheck.Check(race, stock));
             Assert.Null(RaceInstallCheck.Check(race, makingHistory));
-            makingHistory.KerbinDifference = "mod:Kopernicus";
-            Assert.Equal("kerbin-changed mod:Kopernicus", RaceInstallCheck.Check(race, makingHistory));
+            makingHistory.KerbinDifference = "mod:KSCSwitcher";
+            Assert.Equal("kerbin-changed mod:KSCSwitcher", RaceInstallCheck.Check(race, makingHistory));
             race.PartSets = new[] { "restock-plus", "near-future" };
             Assert.Equal("part-set-unknown", RaceInstallCheck.Check(race, makingHistory));
             // A race of a newer Parsek names a table this build does not ship.

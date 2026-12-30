@@ -30,7 +30,8 @@ namespace Parsek
 
     /// <summary>
     /// Whether Kerbin is the stock one (multiplayer design 7.2, 7.3, case 24). The site tables and
-    /// everything players share are places on stock Kerbin, so a race runs on no other.
+    /// everything players share are places on stock Kerbin, so a race runs on no other. The other planets may
+    /// be a planet mod's (<see cref="RacePlanetPlace"/>).
     /// </summary>
     internal static class KerbinFingerprint
     {
@@ -90,16 +91,16 @@ namespace Parsek
             new GroundPoint(-5.0, -162.3, 770.30439933482558),
         };
 
-        // KSC Switcher moves the space center; Kopernicus builds the planets anew, stock's too, and lets
-        // any pack change them.
-        private static readonly string[] PlanetMods = { "Kopernicus", "KSCSwitcher" };
+        // KSC Switcher moves the space center when the player says so, also after this was read. Kopernicus is
+        // not one: it builds Kerbin anew from KSP's own numbers, and what a pack changes on it is measured below.
+        private static readonly string[] PlanetMods = { "KSCSwitcher" };
 
         internal static bool IsPlanetMod(string assemblyName)
             => Array.Exists(PlanetMods, m => string.Equals(m, assemblyName, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>
         /// Null when <paramref name="kerbin"/> is stock Kerbin, else the first difference, without
-        /// blanks: <c>mod:Kopernicus</c>, <c>radius:1200000</c>, <c>height:45.29,136.11=903.1</c>.
+        /// blanks: <c>mod:KSCSwitcher</c>, <c>radius:1200000</c>, <c>height:45.29,136.11=903.1</c>.
         /// </summary>
         internal static string FindDifference(KerbinReading kerbin)
         {

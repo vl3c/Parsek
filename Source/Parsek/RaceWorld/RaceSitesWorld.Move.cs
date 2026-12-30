@@ -178,7 +178,14 @@ namespace Parsek
             // It has a view only once its own Start has run, which sets the height.
             if (camera == null || camera.GetCameraTransform() == null)
                 return false;
-            camera.altitudeInitial -= (float)meters;
+            double drop = SitePlacementMath.CameraDrop(camera.altitudeInitial, city.repositionRadiusOffset, meters);
+            if (drop == 0.0)
+            {
+                ParsekLog.Info(MoveTag, string.Format(CultureInfo.InvariantCulture,
+                    "Space Center camera left: at={0:F2}, a mod put it at the site's height", camera.altitudeInitial));
+                return true;
+            }
+            camera.altitudeInitial -= (float)drop;
             camera.ResetCamera();
             // Its own update does not run while a dialog holds the camera, as the one after a
             // recovery does, and would leave the view up there until the player closes it.
@@ -189,7 +196,7 @@ namespace Parsek
             Vector3 at = camera.transform.localPosition;
             ParsekLog.Info(MoveTag, string.Format(CultureInfo.InvariantCulture,
                 "Space Center camera lowered: by={0:F1} to={1:F2} at={2:F1},{3:F1},{4:F1} placed={5}",
-                meters, camera.altitudeInitial, at.x, at.y, at.z, place != null));
+                drop, camera.altitudeInitial, at.x, at.y, at.z, place != null));
             return true;
         }
 

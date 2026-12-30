@@ -223,6 +223,18 @@ namespace Parsek.Tests
             Assert.Equal(offset, 42.7 + Site(slot).HeightAboveStockMeters, 9);
         }
 
+        /// <summary>Stock's camera is lowered by what the site is higher; Kopernicus' stands at the site's height already.</summary>
+        [Theory]
+        [InlineData(1, 0.0, 69.0)]
+        [InlineData(1, -42.7, 69.0)]
+        [InlineData(1, -111.7, 0.0)]
+        [InlineData(3, -692.7, 0.0)]
+        public void TheCamera_GoesDownOnce(int slot, double cameraHeight, double drop)
+        {
+            double up = Site(slot).HeightAboveStockMeters;
+            Assert.Equal(drop, SitePlacementMath.CameraDrop(cameraHeight, 42.7 + up, up), 9);
+        }
+
         [Theory]
         [InlineData(1)]
         [InlineData(2)]

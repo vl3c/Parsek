@@ -121,7 +121,7 @@ namespace Parsek.Tests.Race
             switch (lane)
             {
                 case Modded:
-                    world.Kerbin.PlanetMod = "Kopernicus";
+                    world.Kerbin.RadiusMeters = 1500000;
                     seen.Nodes.RemoveAt(0);
                     Assert.False(Load(lane, "fresh-career"));
                     break;
@@ -172,7 +172,7 @@ namespace Parsek.Tests.Race
         [InlineData(Launch, "an install that differs", "result=pass (.*) differences=0", "result=warn $1 differences=1")]
         [InlineData(Launch, "a race that is not on", "active=True", "active=False")]
         [InlineData(Modded, "no refusal", ".*Race load refused.*", "")]
-        [InlineData(Modded, "the parts blamed", "reason=kerbin-changed mod:Kopernicus path", "reason=content-differs path")]
+        [InlineData(Modded, "the parts blamed", "reason=kerbin-changed radius:1500000 path", "reason=content-differs path")]
         [InlineData(Modded, "the save's first scene", "\\z", "[Race] Gate: race save raceId=race_1 \n")]
         [InlineData(Unscored, "no refusal", ".*Race load refused.*", "")]
         [InlineData(Unscored, "a question", "result=refuse", "result=warn")]

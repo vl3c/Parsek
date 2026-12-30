@@ -29,8 +29,8 @@ tier = "operator"
 #     points (RACE-6). `marks=` with the teleport alone says that the parts are no reason.
 #   - A joiner on another install, with a mod too few: one lane has one install, and a folder that names
 #     mods it does not have needs a committed fixture with a table of its own. xUnit RaceModdedGameTests.
-#   - A real part pack: every profile that has one also has Kopernicus, and is refused before its mods are
-#     looked at (RACE-16). MechJeb2 is a mod with parts of its own all the same.
+#   - A real part pack: when this was written every profile that has one was refused for its Kopernicus
+#     (until R7-17, RACE-62). MechJeb2 is a mod with parts of its own all the same.
 #   - The mod page: RACE-19 and RACE-21.
 #
 # MECHJEB HERE. While the automation is armed MechJeb2 keeps nobody out and is in a game only when a step

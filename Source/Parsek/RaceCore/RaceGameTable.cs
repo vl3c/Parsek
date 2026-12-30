@@ -43,8 +43,9 @@ namespace Parsek
         /// The bytes of the game's table, which <see cref="IdOf"/> names.
         /// <para>The tree is the creator's, and so are the upgrades, the experiments, the science of the planets and
         /// the resources; what only the shipped table has of these stays, for a player with an expansion the creator
-        /// lacks. Physics and stock's planets stay the shipped table's; a planet it lacks comes in as it is
-        /// here.</para>
+        /// lacks. Physics and Kerbin stay the shipped table's. Every other planet is as it is here, KSP's own too: Outer
+        /// Planets Mod makes Eeloo a moon of its Sarnus, and what the creator does not have, the game does not have (R7-17). A
+        /// creator whose Kerbin is another one, or who has a cheat on that changes gravity, makes no game (<see cref="KerbinFingerprint"/>).</para>
         /// <para>Every part of a mod of the game is in the set that always counts. A part of the shipped table keeps its
         /// versions there while the creator's is one of them; else his is the only one.</para>
         /// </summary>
@@ -62,17 +63,18 @@ namespace Parsek
             foreach (KeyValuePair<string, double[]> value in shipped.World.Physics)
                 Add(body, "physics", value.Key, RaceWorldValues.LineOf(value.Value));
 
-            var planets = new Dictionary<string, double[]>(shipped.World.Planets);
             foreach (KeyValuePair<string, double[]> planet in world.Planets)
             {
-                if (!planets.ContainsKey(planet.Key) && seen.Bodies.ContainsKey(planet.Key) && planet.Value.All(IsNumber))
-                    planets.Add(planet.Key, planet.Value);
-            }
-            foreach (KeyValuePair<string, double[]> planet in planets)
-            {
+                RacePlanetPlace place;
                 string science;
-                Add(body, "world", planet.Key, RaceWorldValues.LineOf(planet.Value));
-                Add(body, "body", planet.Key, seen.Bodies.TryGetValue(planet.Key, out science) ? science : shipped.Bodies[planet.Key]);
+                // One that no line can hold leaves the game without it, and its creator is told so (RaceContentCheck).
+                if (!world.Places.TryGetValue(planet.Key, out place) || !seen.Bodies.TryGetValue(planet.Key, out science)
+                    || !planet.Value.All(IsNumber) || !place.IsWhole)
+                    continue;
+                bool isHome = planet.Key == RacePlanetPlace.Home;
+                Add(body, "world", planet.Key, RaceWorldValues.LineOf(isHome ? shipped.World.Planets[planet.Key] : planet.Value));
+                Add(body, "body", planet.Key, science);
+                Add(body, "place", planet.Key, (isHome ? RacePlanetPlace.Stock[planet.Key] : place).AsLine());
             }
             AddParts(body, shipped, seen, gameMods);
 

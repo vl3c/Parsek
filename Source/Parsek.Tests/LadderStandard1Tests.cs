@@ -81,7 +81,7 @@ namespace Parsek.Tests
         /// <c>CelestialBody.scienceValues.RecoveryValue</c>. It is in the game's assets, not in its code:
         /// <see cref="CareersWerePaidWhatTheFormulaSays"/> holds each to what stock paid in a career there.
         /// </summary>
-        private static readonly Dictionary<string, double> RecoveryValues = new Dictionary<string, double>
+        internal static readonly Dictionary<string, double> RecoveryValues = new Dictionary<string, double>
         {
             { "Kerbin", 1 }, { "Mun", 2 }, { "Minmus", 2.5 }, { "Moho", 7 }, { "Eve", 5 }, { "Gilly", 6 }, { "Duna", 5 }, { "Ike", 5 },
             { "Dres", 6 }, { "Jool", 6 }, { "Laythe", 8 }, { "Vall", 8 }, { "Tylo", 8 }, { "Bop", 8 }, { "Pol", 8 }, { "Eeloo", 10 },

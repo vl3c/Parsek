@@ -491,7 +491,7 @@ class SourceSyncTests(unittest.TestCase):
     def test_the_ladder_is_the_games(self):
         extra = self._extra_entries()
         text = self._source("RaceCore", "LadderStandard1.cs")
-        build, add_body = text.split("private static void AddBody", 1)
+        build, add_body = text.split("internal static void AddBody", 1)
         rows = [((name,), int(points)) for points, name in re.findall(
             r'(?:new LadderMilestone|LadderMilestone\.InOrbitOnly)\((\d+), "([^"]+)"\)', build)]
         steady = [(row.ids, row.points) for row in rb.LADDER if row.row_id not in extra]
