@@ -539,8 +539,8 @@ namespace Parsek.Tests
             // A mod for the eye cannot be a game's.
             Assert.Equal("mods-missing Scatterer", TryPlan(out plan, Install(), allow, "CommunityTechTree", "MechJeb2", "Scatterer"));
             RaceInstall changed = Install();
-            changed.KerbinDifference = "mod:Kopernicus";
-            Assert.Equal("kerbin-changed mod:Kopernicus", TryPlan(out plan, changed, allow));
+            changed.KerbinDifference = "mod:KSCSwitcher";
+            Assert.Equal("kerbin-changed mod:KSCSwitcher", TryPlan(out plan, changed, allow));
             RaceInstall unread = Install();
             unread.ReadContent = () => throw new FormatException();
             Assert.Equal("install-unreadable FormatException", TryPlan(out plan, unread, allow, "CommunityTechTree", "MechJeb2"));

@@ -115,7 +115,8 @@ namespace Parsek
             { "StageRecovery", "StageRecovery" }, { "FMRS", "FMRS" }, { "ScrapYard", "ScrapYard" }, { "MonthlyBudgets", "Monthly Budgets" },
             { "KRASH", "KRASH" }, { "SCANsat", "SCANsat" },
             // Planets and launch sites.
-            { "REPOSoftTech/ResearchBodies", "ResearchBodies" }, { "OPM", "Outer Planets Mod" }, { "RealSolarSystem", "Real Solar System" },
+            { "REPOSoftTech/ResearchBodies", "ResearchBodies" }, { "OPM", "Outer Planets Mod" }, { "MPE", "Minor Planets Expansion" },
+            { "RealSolarSystem", "Real Solar System" },
             { "SigmaDimensions", "Sigma Dimensions" }, { "KerbalKonstructs", "Kerbal Konstructs" }, { "KSCSwitcher", "KSC Switcher" },
             { "CustomPreLaunchChecks", "Custom Pre-Launch Checks" }, { "ExtraplanetaryLaunchpads", "Extraplanetary Launchpads" },
             // Teleports.

@@ -32,7 +32,7 @@ namespace Parsek.TestCommands
         internal const string MismatchResult = "mismatch";
 
         /// <summary>What is compared, in report order: the working space center (place and height),
-        /// the recovery reference point, the pad's and the runway's launch points (place only, their
+        /// the recovery reference point (both where stock has them or both where Kopernicus puts them), the pad's and the runway's launch points (place only, their
         /// height goes with the building's level) and the terrain height at the site's pad.</summary>
         internal static readonly string[] CheckNames = { "spaceCenter", "recovery", "pad", "runway", "ground" };
 
@@ -41,6 +41,14 @@ namespace Parsek.TestCommands
         internal const double StockSpaceCenterLongitude = -74.629685;
         internal const double StockSpaceCenterAltitude = 67.525;
         internal const double StockPadTerrainMeters = 64.785;
+
+        // Kopernicus stands stock's SpaceCenter object, and with it the recovery reference point, on the
+        // origin of the "KSC" city when the game starts (its Components/KSC.cs, Start), 312 m east of
+        // stock's place for it. The city, pad and runway stay. The origin is stock's own radial
+        // (157000, -1000, -570000) at its offset of 42.7 m.
+        internal const double CityOriginLatitude = -0.09691;
+        internal const double CityOriginLongitude = -74.60039;
+        internal const double CityOriginAltitude = 42.7;
 
         private const double BodyRadiusMeters = 600000.0;
 
@@ -81,15 +89,27 @@ namespace Parsek.TestCommands
             if (r.BodyName != SiteTable.BodyName)
                 return off;
             double rise = site.HeightAboveStockMeters;
-            double centreLongitude = SitePlacementMath.LongitudeEast(StockSpaceCenterLongitude, site.LongitudeShift);
-            if (r.SpaceCenterFound)
+            if (r.SpaceCenterFound || r.RecoveryFound)
             {
-                double along = Distance(r.SpaceCenterLatitude, r.SpaceCenterLongitude, StockSpaceCenterLatitude, centreLongitude);
-                double up = r.SpaceCenterAltitude - (StockSpaceCenterAltitude + rise);
-                off[0] = Math.Sqrt(along * along + up * up);
+                // One of the two places for both facts: the object on one and the reference on the other is
+                // an error, so the second fact is not free to pick its own.
+                double lat = r.SpaceCenterFound ? r.SpaceCenterLatitude : r.RecoveryLatitude;
+                double lon = r.SpaceCenterFound ? r.SpaceCenterLongitude : r.RecoveryLongitude;
+                double stockLongitude = SitePlacementMath.LongitudeEast(StockSpaceCenterLongitude, site.LongitudeShift);
+                double cityLongitude = SitePlacementMath.LongitudeEast(CityOriginLongitude, site.LongitudeShift);
+                bool onCity = Distance(lat, lon, CityOriginLatitude, cityLongitude)
+                    < Distance(lat, lon, StockSpaceCenterLatitude, stockLongitude);
+                double centreLatitude = onCity ? CityOriginLatitude : StockSpaceCenterLatitude;
+                double centreLongitude = onCity ? cityLongitude : stockLongitude;
+                if (r.SpaceCenterFound)
+                {
+                    double along = Distance(lat, lon, centreLatitude, centreLongitude);
+                    double up = r.SpaceCenterAltitude - ((onCity ? CityOriginAltitude : StockSpaceCenterAltitude) + rise);
+                    off[0] = Math.Sqrt(along * along + up * up);
+                }
+                if (r.RecoveryFound)
+                    off[1] = Distance(r.RecoveryLatitude, r.RecoveryLongitude, centreLatitude, centreLongitude);
             }
-            if (r.RecoveryFound)
-                off[1] = Distance(r.RecoveryLatitude, r.RecoveryLongitude, StockSpaceCenterLatitude, centreLongitude);
             if (r.LaunchSites != null)
                 foreach (LaunchSitePointRow point in r.LaunchSites)
                 {

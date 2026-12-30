@@ -154,11 +154,12 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(camera != null, "the Space Center's camera");
             // The same at every site when the camera hangs where stock hangs it: 458 to 460 m in a scene's
             // opening view, over the stock KSC and over all three race sites (flown 2026-12-23). Zoom or
-            // turn the view first and this fails.
+            // turn the view first and this fails. Kopernicus hangs it a little off that (SitePlacementMath.CameraDrop); the least a
+            // site is off when nothing or twice as much is done about its height is 69 m.
             double above = world.GetAltitude(camera.GetCameraTransform().position) - world.GetAltitude(city.transform.position);
             ParsekLog.Info(Tag, "CheckHome: slot=" + site.SiteSlot + " cameraAboveSpaceCenter=" + F(above)
                 + " altitudeInitial=" + F(camera.altitudeInitial));
-            InGameAssert.IsTrue(Math.Abs(above - CameraAboveSpaceCenterMeters) < 20.0,
+            InGameAssert.IsTrue(Math.Abs(above - CameraAboveSpaceCenterMeters) < 45.0,
                 "the opening view of the Space Center hangs " + F(above) + " m over it");
         }
 

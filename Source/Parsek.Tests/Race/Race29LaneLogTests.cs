@@ -53,6 +53,10 @@ namespace Parsek.Tests.Race
         private static RaceContentSeen Seen()
         {
             RaceContentSeen seen = SyntheticRaceContent.Seen();
+            RaceContentTable shipped;
+            Assert.True(RaceContentTables.TryGet(RaceContentTables.CurrentId, out shipped));
+            foreach (KeyValuePair<string, string> body in shipped.Bodies)
+                seen.Bodies[body.Key] = body.Value;
             RaceSeenPart box = seen.Parts.Single(p => p.FolderName == "MechJeb2");
             foreach (string name in new[] { Case, "mk1pod.v2", "solidBooster.sm.v2", "parachuteSingle" })
                 seen.Parts.Add(new RaceSeenPart { Name = name, Title = name, Node = "start", Values = box.Values, FolderName = "MechJeb2" });

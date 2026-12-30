@@ -1,0 +1,170 @@
+schema = 1
+id = "RACE-62-planet-mod-game"
+tier = "operator"
+# =====================================================================================
+# A GAME WITH THE PLANETS OF A MOD (multiplayer R7-17, docs/dev/plans/multiplayer/r7-owner-review.md; design
+# docs/dev/design-competitive-multiplayer.md 7.2, 7.3 and 7.9; owner 2026-12-29: all players use the same planets).
+# AUTHORED 2026-12-29. LIVE-PROVEN 2026-12-30_1202 PASS (134 s). The first flight, 2026-12-30_0004, was red on the check of the places alone, see the readings.
+#
+# WHAT IT PROVES, on modded-planets (Outer Planets Mod 2.2.12 with Kopernicus, which builds all planets anew).
+#   stock-game   Ana's save is of a game with KSP's own planets that lets others play without scoring. It is not asked about here
+#                and not opened: the refusal names the planets that game does not have, and the save is as it was.
+#   made         A game made here has the planets that are here: the table it brings reads as this install, Kerbin with it.
+#   flown        A ship in orbit of Sarnus. "Sarnus orbit" is on her board and then on Bob's: a step only that game has.
+#   joined       Bob, on the same install, joins without a question. His space center stands at site 1 while Kopernicus runs:
+#                the seam's own check of the places in the Space Center and on the pad, a launch there, and the in-game cells RaceSites.
+#   camera       Kopernicus puts the Space Center's camera at the site's height by itself, and it is not lowered again.
+#   ladder       Every step of the ladder with the added planets is one KSP has here (LadderMembersExistInStock).
+#
+# NOT PROVED HERE.
+#   - Points: CheatTeleport marks the flight, so the orbit has no holder and 0 points (RACE-6). xUnit LadderWorldsTests has the sums.
+#   - What stock pays for the added steps, if ProbesBeforeCrew changes more than the base of the payments: `stockPay=false`.
+#   - A player with other planets who joins: a lane has one install. The join asks the same check as the load; xUnit RaceContentCheckTests.
+#   - A Kerbin that a pack changes: RACE-16.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race62LaneLogTests (xUnit) plays these steps with both saves and a
+# shared folder on the disk through the game's own gate, setup, exchange, import and seam formatters.
+#
+# PRE-REGISTERED READINGS:
+#   - `content-differs` or `content-not-confirmed` at the create: the table made from this install does not read as this install. The
+#     `Content check:` line and the reason name what. A product defect.
+#   - `kerbin-changed` at the create: something on this install changes Kerbin after all; the reason has the number.
+#   - `sites check` off by about 312 m for spaceCenter and recovery alone: the reading is held to KSP's own place of the space center object
+#     (first flight, 2026-12-30_0004). Kopernicus' place is known to the check since then.
+#   - CheckHome red on the camera alone: Kopernicus' opening view has another height over the space center than stock's. Read
+#     `cameraAboveSpaceCenter=`; 69 m too low means that it was lowered twice.
+#   - LadderMembersExistInStock wrong>0: an added planet has another name in KSP's progress tree than in the table.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no other lane makes a game on a planet pack; (2) two explicit-UT waits, 3 s on
+# the pad and 10 s in orbit, each keyed on a mark (RACE-29's); (3)-(5) no burns, dwells or coasts; (6) every step is
+# deterministic, retry none; (7) recordings {0,0}: the save the lane was staged with has none; (8) operator, as every race lane;
+# (9) flight_efficiency.py is owed. EXPECTED about 200 s behind a slow boot: one refused load, one load, two new games, two launches.
+# =====================================================================================
+description = "A multiplayer game on Outer Planets Mod (R7-17): a save of a game with KSP's own planets is refused by the names of the planets it does not have; a game made there has the mod's planets, an orbit of Sarnus is on both players' boards, and the second player's space center, launch pad and camera stand right at site 1 under Kopernicus."
+instanceProfile = "modded-planets"
+tags = ["race", "RACE-62", "planet-pack", "outer-planets", "modded-planets", "content-check", "refusal", "sandbox", "new-game", "two-saves", "editor", "teleport", "board", "sites", "ingame-batch"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-a", "${runSave}-b"]
+
+[fixture.race]
+sharedFolder = "empty"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/sandbox"
+slot = 0
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- a game with KSP's own planets; then the same save without its race ----
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter", playerLoad = "true", unscoredConfirm = "continue" }, expect = "ERROR", budget = 540 },
+  { cmd = "CaptureScreenshot", args = { label = "race62-refused" },                          expect = "OK" },
+  { harness = "raceSave",      args = { op = "unchanged", save = "${runSave}" } },
+  { harness = "raceSave",      args = { op = "single", save = "${runSave}" } },
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",       args = { label = "race62-host" },                             expect = "OK" },
+
+  # ---- the game with the planets that are here ----
+  { cmd = "RaceSetup",         args = { action = "create", race = "Planets", name = "Ana", folder = "${raceShared}", mode = "SANDBOX", preset = "Normal", unscored = "off", as = "fresh-sandbox-a" }, expect = "OK", budget = 300 },
+  { harness = "raceSave",      args = { op = "craft", save = "${runSave}-a" } },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },           expect = "OK" },
+  { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "MissionMark",       args = { label = "race62-made" },                             expect = "OK" },
+
+  # ---- an orbit of one of them ----
+  { cmd = "GoToEditor",        args = { facility = "VAB", craft = "Uncounted Flea" },        expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                  expect = "OK", budget = 180 },
+  { cmd = "MissionMark",       args = { label = "race62-on-pad" },   label = "pad",          expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${pad.ut+3}", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",     args = { op = "orbit-direct", body = "Sarnus", sma = "8000000" }, expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race62-in-orbit" }, label = "orbit",        expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${orbit.ut+10}", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "race62-sarnus" },                           expect = "OK" },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race62-flew" },                             expect = "OK" },
+
+  # ---- Bob has the same planets; his space center is the one on the other side of Kerbin ----
+  { cmd = "RaceSetup",         args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-sandbox-b" }, expect = "OK", budget = 300 },
+  { harness = "raceSave",      args = { op = "craft", save = "${runSave}-b" } },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },           expect = "OK" },
+  { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
+  { cmd = "ListHandles",       args = { kind = "sites", expectSite = "1", tolerance = "3" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race62-b-space-center" },                   expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race62-b-has-it" },                         expect = "OK" },
+  { cmd = "GoToEditor",        args = { facility = "VAB", craft = "Uncounted Flea" },        expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "ListHandles",       args = { kind = "sites", expectSite = "1", tolerance = "3" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race62-b-pad" },                            expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "race62-b-back" },                           expect = "OK" },
+  { cmd = "RunTests",          args = { category = "RaceSites,SpaceRace" },                  expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["create", "join", "two-saves", "content-check", "refused-load", "gameplay-mods", "player-sites", "ingame"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  # ---- stock-game: no question, no scene, and the planets by name ----
+  "\\[Race\\] Content check: result=refuse table=race-content-1 [^\\n]* planets=differs [^\\n]*[\\r\\n](?:(?!\\[Race\\] (?:Content (?:check|warning)|Gate: race save|Session: raceId=)|\\[RaceSites\\] Sites applied: )[\\s\\S])*?\\[Race\\] Race load refused: reason=content-differs [^\\n]*is not in this game\\.[^\\n]* All players need the same planets\\. path=MAINMENU->SPACECENTER save=fresh-sandbox[\\r\\n](?:(?!\\[Race\\] (?:Content (?:check|warning)|Gate: race save|Session: raceId=)|\\[RaceSites\\] Sites applied: )[\\s\\S])*?MISSIONMARK label=race62-host ",
+  # ---- made: the table before the race file, and the install that made it is its own ----
+  "MISSIONMARK label=race62-host [\\s\\S]*?\\[Race\\] Content check: result=pass table=(game-[0-9a-f]{16}) differences=0 [\\s\\S]*?\\[Race\\] Create: raceId=\\S+ playerId=\\S+ save=fresh-sandbox-a slot=0 [^\\n]* contentTable=\\1 unscored=off wrote=[^\\n]*,content\\.cfg,race\\.cfg [^\\n]*mods=[^\\n]*OPM[\\s\\S]*?newgame complete action=create [^\\n]* contentTable=\\1 mods=[1-9]\\d* unscored=off [\\s\\S]*?MISSIONMARK label=race62-made ",
+  # ---- flown: a step of a planet only this game has, on both boards ----
+  "launchfromeditor complete scene=FLIGHT vessel=Uncounted Flea [\\s\\S]*?MISSIONMARK label=race62-on-pad [\\s\\S]*?Tool used in this flight: kind=CheatTeleport [\\s\\S]*?Game state: MilestoneAchieved 'Sarnus/Orbit' [\\s\\S]*?listhandles board row index=\\d+ id=Sarnus/Orbit holders=none names='' ut=none points=0\\.00 marks='(p_[0-9a-f]{32}@[0-9.]+):tool:CheatTeleport[^']*'\\s[\\s\\S]*?MISSIONMARK label=race62-flew [\\s\\S]*?listhandles board row index=\\d+ id=Sarnus/Orbit holders=none names='' ut=none points=0\\.00 marks='\\1:tool:CheatTeleport[^']*'\\s[\\s\\S]*?MISSIONMARK label=race62-b-has-it ",
+  "MISSIONMARK label=race62-on-pad [\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* trees=1 [^\\n]* milestones=[1-9]\\d* withoutFlight=0 leftOut=0 [\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?MISSIONMARK label=race62-flew ",
+  # ---- joined: without a question ----
+  "contentTable=(game-[0-9a-f]{16}) mods=([1-9]\\d*) [\\s\\S]*?MISSIONMARK label=race62-flew [\\s\\S]*?\\[Race\\] Content check: result=pass table=\\1 differences=0 [\\s\\S]*?\\[Race\\] Join: raceId=\\S+ playerId=\\S+ save=fresh-sandbox-b slot=1 [^\\n]* contentTable=\\1 [\\s\\S]*?newgame complete action=join [^\\n]* contentTable=\\1 mods=\\2 [^\\n]* gameModsChanged=none [\\s\\S]*?MISSIONMARK label=race62-b-has-it ",
+  # ---- his space center, in the Space Center and on the pad: none of the places more than 3 m off ----
+  "\\[Race\\] Join: raceId=[\\s\\S]*?\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 [\\s\\S]*?listhandles sites checked site=1 tolerance=3\\.000 mismatches=0\\r?\\n[\\s\\S]*?MISSIONMARK label=race62-b-has-it [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Uncounted Flea [^\\n]* site=LaunchPad situation=PRELAUNCH [\\s\\S]*?listhandles sites checked site=1 tolerance=3\\.000 mismatches=0\\r?\\n[\\s\\S]*?MISSIONMARK label=race62-b-back ",
+  # ---- Kopernicus stands KSP's space center object on the middle of the buildings, 312 m from KSP's own place; so it is there at site 1 too ----
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 [\\s\\S]*?listhandles sites spaceCenter body=Kerbin lat=-0\\.0969\\d+ lon=106\\.739\\d+ alt=11[12]\\.\\d+\\r?\\n[\\s\\S]*?listhandles sites recovery lat=-0\\.0969\\d+ lon=106\\.739\\d+\\r?\\n[\\s\\S]*?MISSIONMARK label=race62-b-has-it ",
+  # ---- camera: left where Kopernicus put it, 42.7 m and the site's 69 m above the sea ----
+  "\\[Race\\] Join: raceId=[\\s\\S]*?\\[RaceSites\\] Space Center camera left: at=-111\\.[67][0-9], [\\s\\S]*?MISSIONMARK label=race62-b-has-it ",
+  # ---- the in-game cells ----
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=RaceSites scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=SpaceRace scene=SPACECENTER",
+  "CheckHome: slot=1 cameraAboveSpaceCenter=",
+  "LadderMembersExistInStock: rows=[1-9][0-9]* found=[1-9][0-9]* wrong=0 absentBodies=0 paid=[1-9][0-9]* otherPay=[0-9]+ stockPay=false added=[1-9][0-9]* changedBodies=[0-9]+",
+  "LadderMembersExistInStock: added Sarnus/Orbit=54",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "MISSIONMARK label=race62-host [\\s\\S]*\\[Race\\] Content check: result=(?:warn|refuse) ",
+  "\\[Race\\] Race load refused: [\\s\\S]*\\[Race\\] Race load refused: ",
+  "\\[Race\\] Content warning: ",
+  "\\[RaceSites\\] Space Center camera lowered: ",
+  "\\[RaceSites\\] Sites (?:apply|restore) failed at step=",
+  "listhandles sites check index=[^\\n]* result=mismatch",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+]
+
+[runtime]
+budgetSeconds = 3900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

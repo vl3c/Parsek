@@ -195,6 +195,7 @@ KscActionExpectationClassifier          core
 KscActionReconciler                     core
 KspStatePatcher                         core
 LadderLaunch                            cut 1
+LadderWorlds                            with LadderWorlds
 LandingAim                              cut 1
 LapsBesideOtherShips                    cut 1
 LaunchIndex                             cut 4
@@ -375,9 +376,14 @@ ProfileRowContext                       core
 ProgressSeedProbe                       core
 PurchaseOwnershipBook                   core
 PurchaseStateRule                       core
+RaceContentTable                        with LadderWorlds
+RaceContentTables                       with LadderWorlds
+RaceGameTable                           with LadderWorlds
+RaceLadder                              with LadderWorlds
 RaceLookDresser                         core
 RaceLooks                               core
 RaceOwnSuits                            cut 2
+RacePlanetPlace                         with RacePlanetPlace
 RacePlayerSettings                      core
 RaceRuntime                             core
 RaceSaveScan                            core
@@ -385,6 +391,8 @@ RaceSession                             core
 RaceSettingsText                        core
 RaceSetupDialog                         core
 RaceSuitPictures                        core
+RaceWorldReading                        with RacePlanetPlace
+RaceWorldValues                         with RacePlanetPlace
 ReFlyAnchorSelection                    core
 ReFlyAutoSealPreviewer                  core
 ReFlyAwardTagging                       core

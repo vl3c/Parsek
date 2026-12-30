@@ -8327,6 +8327,12 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "SpaceRace": 2,
             "RaceLooks": 2,
         }),
+        # The same check of the space center under Kopernicus, and the ladder with the planets of a mod
+        # (multiplayer R7-17). Its ladder cell skips: ProbesBeforeCrew changes stock's payments there.
+        "RACE-62-planet-mod-game": ("SPACECENTER", {
+            "RaceSites": 4,
+            "SpaceRace": 2,
+        }),
         # The pad half of the rival cells (multiplayer T-35); RACE-24 is the orbit half.
         "RACE-23-rival-cells-pad": ("FLIGHT", {
             "RaceRivalLane": 20,
@@ -8400,6 +8406,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # PRB-1 ENTERED on 2026-12-27 and LEFT the same day on its green flight, pinned whole.
     # ESC-1 ENTERED on 2026-12-27 with MainWindow and LEFT the same day on its green flight, pinned whole.
     # PP-136 ENTERED on 2026-12-28 with TerrainClearance and LEFT the same day on its green flight, pinned whole.
+    # RACE-62 ENTERED on 2026-12-29 with SpaceRace alone and LEFT on its first flight (2026-12-30_0004: stockPay=false, one skip).
     INTERIM_PIN_IDS: set = set()
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
@@ -8680,8 +8687,9 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
                                       % (sid, category, gap))
 
     # Categories whose cells compare the lane's OWN save with the live world, so two lanes
-    # that batch one at the same scene prove two different things.
-    READS_THE_LANES_OWN_WORLD = {"LeafVesselPlacement"}
+    # that batch one at the same scene prove two different things. RACE-62's two read the space center
+    # and the progress tree that Kopernicus and a planet mod made.
+    READS_THE_LANES_OWN_WORLD = {"LeafVesselPlacement", "RaceSites", "SpaceRace"}
 
     def test_no_two_members_at_one_scene_share_a_constituent(self):
         # Two lanes batching the same category at the same scene derive the same
@@ -11600,7 +11608,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-12-flown-rival-campaign.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the race folder RCA-1-first-orbit left: a player joins, launches, and has the rival's really flown ship from its climb to its recovery, over two changes of recording (multiplayer T-33). LIVE-PROVEN 2026-12-24 (`2026-12-24_0232`, first flight)",
         "RACE-4-isolation-whole-save.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with a race folder of one rival: one session played twice from one save, without her and with her, and the two saves compared value by value (multiplayer T-27). LIVE-PROVEN 2026-12-23 (`2026-12-23_1846`, the comparison armed, no difference)",
         "RACE-10-flight-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, a ship on his pad, then the flight and Tracking Station race categories that need a race save (multiplayer T-35, T-36). LIVE-PROVEN 2026-12-23_1831, with the two RaceFacts cells of R3E-09 2026-12-24_0236",
-        "RACE-16-refused-load-modded-kerbin.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (modded-compat, for its Kopernicus) with the race overlay `career-no-unscored` over it: the load is refused at the main menu and the race's part of the save is as it was (multiplayer T-42). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
+        "RACE-16-refused-load-modded-kerbin.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (modded-rescale, for its larger Kerbin) with the race overlay `career-no-unscored` over it: the load is refused at the main menu and the race's part of the save is as it was (multiplayer T-42). LIVE-PROVEN 2026-12-24_0050 on modded-compat; moved 2026-12-29 (R7-17), not flown since; owed: that flight",
+        "RACE-62-planet-mod-game.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-sandbox` (modded-planets, for Outer Planets Mod) with the race overlay `sandbox` over it: a game with KSP's own planets is refused there, a game made there has the mod's planets, an orbit of Sarnus is on both boards, and the second player's space center stands right under Kopernicus (multiplayer R7-17). LIVE-PROVEN 2026-12-30_1202 PASS; the first flight, 2026-12-30_0004, was red on the lane's own check of the places",
         "RACE-17-unscored-off-at-load.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-minimal, for its two gameplay mods) with the race overlay `career-no-unscored` over it: the load is refused at the main menu by the names of the two mods, without a question (multiplayer T-42). LIVE-PROVEN 2026-12-24_0045; the reason changed 2026-12-24 for R1-28, not flown since; owed: that flight",
         "RACE-29-gameplay-mods.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-sandbox` (stock-minimal, for its gameplay mods) with the race overlay `sandbox` over it: a game without the mods asks at its load and stays closed on a no, a strict one without them cannot be made, one with them is made, a craft with a MechJeb case flies in it without a mark for the part, and a second player joins (multiplayer R1-28). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
         "RACE-19-setup-screens.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the Start New window, the Create, Join and Continue pages and the Settings section walked through their own controls (`UiAction op=setup`), with one real race made and joined and a picture of each page (multiplayer T-43). LIVE-PROVEN 2026-12-23 (`2026-12-23_1007`, 65 s, 14 pictures); the page of the gameplay mods (R1-28) added 2026-12-24, not flown since; owed: that flight",
@@ -35700,6 +35709,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-58-rivals-hurrying-ship.toml", "RACE-59-rivals-ship-led-in.toml",
                          "RACE-60-rival-through-a-pause.toml",
                          "RACE-61-clock-set-back.toml",
+                         "RACE-62-planet-mod-game.toml",
                          "RACE-6-two-saves-in-turn.toml", "RACE-8-export-self-heal-offline.toml",
                          "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                          "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
@@ -36012,6 +36022,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
                             "RACE-12-flown-rival-campaign.toml": 1,
                             "RACE-39-shared-pad-new-suit.toml": 2, "RACE-40-science-game.toml": 1,
                             "RACE-19-setup-screens.toml": 2, "RACE-29-gameplay-mods.toml": 2,
+                            "RACE-62-planet-mod-game.toml": 2,
                             "SITES-1-four-sites.toml": 4, "SITES-2-sites-restore.toml": 4,
                             "SITES-3-launch-rules.toml": 3}
 
@@ -36278,7 +36289,8 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
     # The committed specs that spoil a race save of their own, or look whether a refused load
     # left it alone (`raceSave`).
     RACE_SAVE_STEP_SPECS = {"RACE-19-setup-screens.toml", "RACE-16-refused-load-modded-kerbin.toml",
-                            "RACE-17-unscored-off-at-load.toml", "RACE-29-gameplay-mods.toml"}
+                            "RACE-17-unscored-off-at-load.toml", "RACE-29-gameplay-mods.toml",
+                            "RACE-62-planet-mod-game.toml"}
     # The single lanes that change their own folder between two steps: SITES-3 (multiplayer R2-14)
     # takes its first race out of it before it creates the second, RACE-7 (T-32) gets a rival's
     # newer share, RACE-47 (R7-12) one in which her route is paused, and RACE-8 (T-25) damages its player's files in it, which her game must put back.
@@ -36416,6 +36428,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                                    "RACE-15-content-check-launch-warning.toml",
                                    "RACE-16-refused-load-modded-kerbin.toml",
                                    "RACE-17-unscored-off-at-load.toml",
+                                   "RACE-62-planet-mod-game.toml",
                                    "RACE-29-gameplay-mods.toml",
                                    "RACE-28-older-saves-refused.toml", "RACE-42-saves-need-parsek.toml",
                                    "SITES-2-sites-restore.toml", "SITES-3-launch-rules.toml"}

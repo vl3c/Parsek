@@ -371,7 +371,10 @@ namespace Parsek.InGameTests
             foreach (KeyValuePair<string, double[]> value in before.Physics)
                 table.World.Physics.Add(value.Key, value.Value);
             foreach (KeyValuePair<string, double[]> planet in before.Planets)
+            {
                 table.World.Planets.Add(planet.Key, planet.Value);
+                table.World.Places.Add(planet.Key, before.Places[planet.Key]);
+            }
             float drag = PhysicsGlobals.DragMultiplier;
             RaceContentDiff changed;
             try

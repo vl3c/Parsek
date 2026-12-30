@@ -4139,11 +4139,28 @@ scrolled out of sight; a page that scrolls shows it above the buttons now.
 Flown green 2026-12-24: RACE-29, RACE-17, RACE-19, RACE-21 and SITES-2.
 
 Owed: the page seen on a KSP with many mods (the
-list's scrolling, the time of `Mods read: ... ms=`); a real part pack flown for points. An install without Kopernicus and
-with a part pack does not exist among the harness profiles.
+list's scrolling, the time of `Mods read: ... ms=`); a real part pack flown for points, which no lane does yet.
 
 Gates: `RaceModsTests`, `RaceGameTableTests`, `RaceModdedGameTests`, `Race29LaneLogTests`, `RaceSetupFormTests`,
 `RaceSetupDialogTests`, `TestCommandRaceSetupTests`; the harness's `test_racefolder.py` and `test_raceoverlay.py`.
+
+---
+
+## MP-PLANET-MODS: a multiplayer game can have the planets of a planet mod, the same for every player [BUILT 2026-12-29, branch `mp/planet-mods`; owner's ruling of 2026-12-29; multiplayer R7-17, design 7.2 and 7.9]
+
+Before, any KSP with Kopernicus was refused as a changed Kerbin. Now what counts is Kerbin itself; every other planet is the one of the KSP
+the game was made on, and who has others cannot join or load. Added planets give points by stock's formula.
+
+- **Refused still:** a pack that changes Kerbin (a rescale), KSCSwitcher.
+- **Not seen:** a height map whose picture was changed under the same name; a mod that shapes the ground by code of its own.
+- **Open:** a planet renamed by Kopernicus' `cbNameLater` gives no points. The ladder names it by `bodyName`, the recorder by the object's name
+  (`GameStateRecorder.QualifyMilestoneId`). Found by the review of PR 4113, by reading.
+- **A game made before with planets of a mod** cannot exist: Kopernicus was refused.
+- **Flown 2026-12-30:** RACE-9 and RACE-16 PASS. RACE-62 red once (`2026-12-30_0004`), on the check of the places alone: Kopernicus stands KSP's space center
+  object, and the recovery point with it, on the middle of the KSC (`Components/KSC.cs`, `Start`), 312 m from where the check had it. The places were right; the check knows both now.
+- **Green the same day:** RACE-62 `2026-12-30_1202`, and SITES-1 `2026-12-30_1205` for the same check on KSP's own planets. No flight is owed. Other packs than Outer Planets Mod are not tried.
+
+Gates: `RacePlanetPlaceTests`, `PlanetGroundTests`, `LadderWorldsTests`, `KerbinFingerprintTests`, `SitePlacementMathTests`, `Race62LaneLogTests`, `RefusedLoadLaneLogTests`.
 
 ---
 

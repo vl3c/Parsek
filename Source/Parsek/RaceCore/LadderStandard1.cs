@@ -62,7 +62,7 @@ namespace Parsek
         }
 
         /// <summary>A body's steps in the order of the board; one of 0 points is not on the ladder.</summary>
-        private static void AddBody(List<LadderMilestone> rows, string body, int flyby, int orbit, int landing, int kerbal,
+        internal static void AddBody(List<LadderMilestone> rows, string body, int flyby, int orbit, int landing, int kerbal,
             int orbitReturn, int surfaceReturn)
         {
             rows.Add(new LadderMilestone(flyby, body + "/Flyby"));

@@ -75,8 +75,12 @@ namespace Parsek
 
         private readonly Dictionary<string, int> rowOf = new Dictionary<string, int>(StringComparer.Ordinal);
 
-        private RaceLadder(IReadOnlyList<LadderMilestone> rows)
+        /// <summary>The ladder this one is with the rows of a game's own planets behind it; null for a table of the build.</summary>
+        internal readonly RaceLadder Base;
+
+        private RaceLadder(IReadOnlyList<LadderMilestone> rows, RaceLadder baseLadder = null)
         {
+            Base = baseLadder;
             Rows = rows;
             for (int row = 0; row < rows.Count; row++)
             {
@@ -95,6 +99,28 @@ namespace Parsek
         {
             ladder = ladderId == RaceFormat.LadderStandard1 ? Standard1 : null;
             return ladder != null;
+        }
+
+        /// <summary>
+        /// The ladder of a game: the one it names and, with a planet mod, the rows of the planets that mod adds (design 7.9).
+        /// They are worked out from the game's own content table, which is one file for all its players, and never from what is
+        /// installed here. A game whose table is not known here is refused before it has a board.
+        /// </summary>
+        internal static bool TryGet(RaceManifest race, out RaceLadder ladder)
+        {
+            RaceContentTable table;
+            if (!TryGet(race.LadderId, out ladder))
+                return false;
+            if (RaceGameTable.IsGameId(race.ContentTableId) && RaceContentTables.TryGet(race.ContentTableId, out table))
+                ladder = table.LadderOver(ladder);
+            return true;
+        }
+
+        internal RaceLadder With(IReadOnlyCollection<LadderMilestone> more)
+        {
+            var rows = new List<LadderMilestone>(Rows);
+            rows.AddRange(more);
+            return new RaceLadder(rows.AsReadOnly(), this);
         }
 
         /// <summary>The place in <see cref="Rows"/> of the row a stock milestone reaches; false for one outside the ladder.</summary>

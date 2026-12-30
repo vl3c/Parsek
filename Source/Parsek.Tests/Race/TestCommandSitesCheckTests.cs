@@ -71,19 +71,59 @@ namespace Parsek.Tests.Race
         }
 
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void EverySite_ReadsItsOwnRowAndNoOther(bool fullyBuilt)
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void EverySite_ReadsItsOwnRowAndNoOther(bool fullyBuilt, bool kopernicus)
         {
             foreach (SiteRow home in SitesLaneReadings.Rows)
                 foreach (SiteRow asked in SitesLaneReadings.Rows)
                 {
-                    SitesReading reading = SitesLaneReadings.Reading(home, fullyBuilt: fullyBuilt);
+                    SitesReading reading = SitesLaneReadings.Reading(home, fullyBuilt: fullyBuilt, kopernicus: kopernicus);
                     Dictionary<string, string> payload = Check(reading, asked.SiteSlot, 3.0, out List<string> lines);
                     // The ground is flat at all four sites whoever's home it is.
                     Assert.Equal(home.SiteSlot == asked.SiteSlot ? "0" : "4", payload["mismatches"]);
                     Assert.Equal(TestCommandSitesCheck.CheckNames.Length + 1, lines.Count);
                 }
+        }
+
+        /// <summary>The object and the recovery reference stand together, on stock's place or on Kopernicus',
+        /// and on neither is more than the tolerance let through.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheReference_StandsWhereTheObjectDoes(bool kopernicus)
+        {
+            SiteRow home = SitesLaneReadings.Rows[1];
+            SitesReading reading = SitesLaneReadings.Reading(home, kopernicus: kopernicus);
+            SitesReading other = SitesLaneReadings.Reading(home, kopernicus: !kopernicus);
+            reading.RecoveryLatitude = other.RecoveryLatitude;
+            reading.RecoveryLongitude = other.RecoveryLongitude;
+            Dictionary<string, string> payload = Check(reading, 1, 3.0, out _);
+            Assert.Equal("ok", payload["check0result"]);
+            Assert.Equal("mismatch", payload["check1result"]);
+
+            // The height goes with the place.
+            reading = SitesLaneReadings.Reading(home, kopernicus: kopernicus);
+            reading.SpaceCenterAltitude = other.SpaceCenterAltitude;
+            Assert.Equal("mismatch", Check(reading, 1, 3.0, out _)["check0result"]);
+
+            // 4 m north of the place, and left at the stock KSC while the rest moved.
+            reading = SitesLaneReadings.Reading(home, kopernicus: kopernicus);
+            reading.SpaceCenterLatitude += 4.0 / 10471.98;
+            reading.RecoveryLongitude = SitesLaneReadings.Reading(SitesLaneReadings.Rows[0], kopernicus: kopernicus).RecoveryLongitude;
+            payload = Check(reading, 1, 3.0, out _);
+            Assert.Equal("mismatch", payload["check0result"]);
+            Assert.Equal("mismatch", payload["check1result"]);
+        }
+
+        /// <summary>The constants of the city's origin are stock's own radial.</summary>
+        [Fact]
+        public void TheCitysOrigin_IsStocksRadial()
+        {
+            SitePlacementMath.LatLonOf(157000.0, -1000.0, -570000.0, out double latitude, out double longitude);
+            Assert.Equal(latitude, TestCommandSitesCheck.CityOriginLatitude, 5);
+            Assert.Equal(longitude, TestCommandSitesCheck.CityOriginLongitude, 5);
         }
 
         [Fact]
