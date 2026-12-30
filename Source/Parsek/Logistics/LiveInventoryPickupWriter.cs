@@ -304,11 +304,12 @@ namespace Parsek.Logistics
                 return false;
 
             bool removed = false;
+            bool slotEmptied = false;
             try
             {
                 removed = isLoaded
-                    ? RemoveOneLoaded(item.IdentityHash)
-                    : RemoveOneUnloaded(item.IdentityHash);
+                    ? RemoveOneLoaded(item.IdentityHash, out slotEmptied)
+                    : RemoveOneUnloaded(item.IdentityHash, out slotEmptied);
             }
             catch (Exception ex)
             {
@@ -319,6 +320,8 @@ namespace Parsek.Logistics
                 removed = false;
             }
 
+            if (removed)
+                RouteCargoMoves.NoteStoredParts(vessel, item.PartName, -1, slotEmptied ? -1 : 0);
             return removed;
         }
 
@@ -330,8 +333,9 @@ namespace Parsek.Logistics
         /// <see cref="ModuleInventoryPart.ClearPartAtSlot"/>. Lowest slot index
         /// wins (deterministic partial-match).
         /// </summary>
-        private bool RemoveOneLoaded(string identityHash)
+        private bool RemoveOneLoaded(string identityHash, out bool slotEmptied)
         {
+            slotEmptied = false;
             if (vessel?.parts == null)
                 return false;
 
@@ -374,6 +378,7 @@ namespace Parsek.Logistics
                         $"part={p.partInfo?.name ?? "<none>"} slot={matchSlot.ToString(IC)} " +
                         $"hash={ShortHash(identityHash)} stackBefore={stackAmount.ToString(IC)} " +
                         $"removed={(removed ? "1" : "0")}");
+                    slotEmptied = stackAmount <= 1;
                     if (removed)
                         return true;
                 }
@@ -436,8 +441,9 @@ namespace Parsek.Logistics
         /// node is removed via <see cref="ConfigNode.RemoveNode(ConfigNode)"/>
         /// so the slot frees on next OnLoad.
         /// </summary>
-        private bool RemoveOneUnloaded(string identityHash)
+        private bool RemoveOneUnloaded(string identityHash, out bool slotEmptied)
         {
+            slotEmptied = false;
             ProtoVessel pv = vessel?.protoVessel;
             if (pv?.protoPartSnapshots == null)
                 return false;
@@ -472,6 +478,7 @@ namespace Parsek.Logistics
                         $"slot={slotForLog} " +
                         $"hash={ShortHash(identityHash)} stackBefore={stackBefore.ToString(IC)} " +
                         $"action={action} removed={(removed ? "1" : "0")}");
+                    slotEmptied = stackBefore <= 1;
                     if (removed)
                         return true;
                 }

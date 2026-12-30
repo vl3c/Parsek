@@ -1185,6 +1185,12 @@ namespace Parsek
         // the entry points other types call (by name too: the in-game tests reflect on the private
         // scene-exit discard and finalize); the bodies live on MergeFlow.
         private void OnTreeCommittedFromMergeDialog(RecordingTree tree) => MergeFlow.OnTreeCommittedFromMergeDialog(tree);
+
+        private void OnRouteMovedResource(uint vesselPid, string resourceName, double amount) =>
+            ParsekFlightPostSwitchAutoRecord.TakeRouteResource(postSwitchAutoRecord, vesselPid, resourceName, amount);
+
+        private void OnRouteMovedStoredParts(uint vesselPid, string partName, int units, int slots) =>
+            ParsekFlightPostSwitchAutoRecord.TakeRouteStoredParts(postSwitchAutoRecord, vesselPid, partName, units, slots);
         public void CommitTreeFlight() => MergeFlow.CommitTreeFlight();
         // The pre-switch dialog's Merge: the player switches away from the active vessel, and
         // leaves the flight scene when the target is unloaded (the far Switch-To reloads FLIGHT).
@@ -1411,6 +1417,8 @@ namespace Parsek
             GameEvents.onVesselCreate.Add(OnVesselCreateForGunShot);
             GameEvents.onTimeWarpRateChanged.Add(OnTimeWarpRateChanged);
             MergeDialog.OnTreeCommitted += OnTreeCommittedFromMergeDialog;
+            Logistics.RouteCargoMoves.ResourceMoved += OnRouteMovedResource;
+            Logistics.RouteCargoMoves.StoredPartsMoved += OnRouteMovedStoredParts;
             GameEvents.afterFlagPlanted.Add(OnAfterFlagPlanted);
             GameEvents.onGamePause.Add(OnGamePause);
             GameEvents.onGameUnpause.Add(OnGameUnpause);
@@ -2031,6 +2039,8 @@ namespace Parsek
             GameEvents.onVesselCreate.Remove(OnVesselCreateForGunShot);
             GameEvents.onTimeWarpRateChanged.Remove(OnTimeWarpRateChanged);
             MergeDialog.OnTreeCommitted -= OnTreeCommittedFromMergeDialog;
+            Logistics.RouteCargoMoves.ResourceMoved -= OnRouteMovedResource;
+            Logistics.RouteCargoMoves.StoredPartsMoved -= OnRouteMovedStoredParts;
             GameEvents.afterFlagPlanted.Remove(OnAfterFlagPlanted);
             GameEvents.onGamePause.Remove(OnGamePause);
             GameEvents.onGameUnpause.Remove(OnGameUnpause);

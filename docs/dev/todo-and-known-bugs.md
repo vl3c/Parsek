@@ -26,6 +26,11 @@ An entry that is only partly done stays here with what is left, and its full tex
 - `provision.py` added what the profile names and never looked at the rest of GameData, so KSP loaded ProbesBeforeCrew and CommunityTechTree in `modded-scrapyard`, whose profile had dropped both.
 - Fix: a provision refuses (`EC-17`) a copy that holds a mod the profile does not name, before it writes to the game, and names the folders. It moves and deletes nothing. `provision.py --check-leftovers` lists them for every copy (`docs/dev/design-autotest-stack-setup.md`, EC-17).
 
+## ~~ROUTE-CARGO-STARTS-A-RECORDING: a supply route that delivers to the ship you sit in starts a recording of that ship~~ [FOUND 2026-12-30 by lane FFL-173, run `2026-12-30_1925`; FIXED 2026-12-30, 1.0.7, unit tests; the lane has not flown with it yet]
+
+- After you switch to a parked ship, or a watch hands back to it, Parsek waits for your first change to it and then records. It compared the ship with a picture taken at the switch, and the route's 10 units of fuel were a difference like any other: `trigger=ResourceChange`, then `Recording started`. A pickup by a route, and stored parts either way, would have done the same.
+- Fix: the route's writers say what they moved (`RouteCargoMoves`) and the picture moves by the same amount, so what you burn or pump in the same moment still counts (`ParsekFlightPostSwitchAutoRecord.TakeRouteResource` / `TakeRouteStoredParts`). Tests: `PostSwitchRouteCargoTests`. Lane FFL-173 allows 13 recordings, which is what it has without the wrong one.
+
 ## LANDED-ROVER-HOST-BREAKS-WHEELS-AT-LOAD: the test save `miner-rover-landed` sometimes drops its rover hard when it loads [FOUND 2026-12-29 by lane RLH-9, red on run `2026-12-29_2124`; test tooling, low; OPEN]
 
 - One second after the load the parked Mining Rover hits the ground at 41 to 56 m/s by stock's own count ("damaged wheel", four lines), then hops between LANDED and FLYING about 50 times a second. The lane's commit falls into a hop, so the flight ends as SubOrbital and no ship is due back; every missing line follows from that.

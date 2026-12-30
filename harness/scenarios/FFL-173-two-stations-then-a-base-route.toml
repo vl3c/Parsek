@@ -2,8 +2,9 @@ schema = 1
 id = "FFL-173-two-stations-then-a-base-route"
 # =====================================================================================
 # A SUPPLY ROUTE FROM ONE STATION OVER A SECOND TO A BASE ON THE GROUND MEETS THE STATION AND COMES DOWN AT THE BASE, BOTH ON EVERY RUN.
-# AUTHORED 2026-12-30. First flight `2026-12-30_1902` INVALID on ac1af87822: run 0 was right (docks, wait, way down, both deliveries), but the lane
-# stopped a watch that had ended by itself, and the base then stood inside a hill. Changed since, not flown again. Flown dry by `RouteTimelineLaneTests` (todo ROUTE-ENDS-AT-A-BASE-AFTER-TWO-STATIONS).
+# AUTHORED 2026-12-30. First flight `2026-12-30_1902` INVALID on ac1af87822: run 0 was right, but the lane stopped a watch that had
+# ended by itself, and the base then stood inside a hill. Second, `2026-12-30_1925` on e201a91cb9: both runs right, RED for one recording too many, the
+# fault ROUTE-CARGO-STARTS-A-RECORDING. Corrected since, not flown again. Flown dry by `RouteTimelineLaneTests` (todo ROUTE-ENDS-AT-A-BASE-AFTER-TWO-STATIONS).
 #
 # In gameplay terms: a ship leaves one station, brings fuel to a higher one and then to a base on Kerbin. Until 1.0.7 such a route
 # left once in 1.1 million s (50 days) and jumped 1,590 km on the way. Now it leaves about every 11,000 s: it circles after the
@@ -23,7 +24,7 @@ id = "FFL-173-two-stations-then-a-base-route"
 # WHAT IT PROVES, on both runs: 1. the dock at the real Station L, seen from that station. 2. The ship circles 2,077 and 20 s in its last
 # orbit, with no step at either end of that wait, and comes down on its place: the camera goes with it, and every place it was
 # drawn at is compared with the calculated flight afterwards (`ghostSamples`). 3. The station and the base each get their fuel
-# once a run, at the dock.
+# once a run, at the dock. 4. The fuel a route brings to the ship the player sits in starts no recording of it.
 # A RED MEANS: at the plan lines, the route is not read as one that lands after its stations (`MissionLoopUnitBuilder.WayBack.cs`
 # `ReadGroundLegOn`); at `way down`, the wait has another length; at a `runUT` or a tank, the route's books.
 #
@@ -145,6 +146,8 @@ required = [
   # RUN 1.
   "(?s)MISSIONMARK label=ffl173-base0 (?:(?!MISSIONMARK label=ffl173-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=102202\\.00 [^\\r\\n]*ghostToStation=[0-9]\\.[0-9]{2}m ",
   "(?s)MISSIONMARK label=ffl173-base0 (?:(?!MISSIONMARK label=ffl173-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station L pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 capacity=720 path=loaded ",
+  # The watch has handed back to the station the player sits in, so Parsek waits there for the player's first change: the route's fuel is none.
+  "(?s)MISSIONMARK label=ffl173-base0 (?:(?!MISSIONMARK label=ffl173-docked1 ).)*?Post-switch baseline took route cargo: pid=2710513000 resource=LiquidFuel amount=10 ",
   "(?s)MISSIONMARK label=ffl173-docked1 (?:(?!MISSIONMARK label=ffl173-base1 ).)*?\\[StationApproach\\] docked hold end: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 from=102202\\.00 to=102802\\.00 [^\\r\\n]* station pid=2710513000 ",
   "way down after the wait: rec=f6441040[0-9a-f]{24} body=Kerbin launched 19139\\.[0-9]s after the recorded flight, waited 20\\.[0-9]s, [0-9]m beside its recorded place: ",
   "(?s)MISSIONMARK label=ffl173-docked1 (?:(?!MISSIONMARK label=ffl173-base1 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=1 last dock reached [^\\r\\n]*window stop=1 emitted=1 [^\\r\\n]*completedCycles=2 skippedCycles=0 lostUndelivered=0 [^\\r\\n]*runUT=(?:125847|125848|125849|125850|125851|125852)(?:\\.[0-9]+)?",
@@ -163,6 +166,7 @@ forbidden = [
   "maxGhostDevM=[0-9]{5,}",
   "LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-[0-9]+ cMin=[0-9]+ BLOCKED",
   "RouteHeld: route ",
+  "trigger=ResourceChange",
   "no station ladder: constraints=",
   "no coast takes that up",
   "no coast reaches it",

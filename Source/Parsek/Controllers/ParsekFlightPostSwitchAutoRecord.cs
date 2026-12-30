@@ -681,6 +681,46 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// A supply route put a resource into the watched vessel or took some out: the baseline
+        /// moves by the amount the route moved, so its cargo is not read as the player changing
+        /// the vessel, while anything the player pumped or burned in the same moment still is.
+        /// A resource the baseline does not hold is one the comparison leaves out too (electric
+        /// charge, intake air), so there is nothing to move.
+        /// </summary>
+        internal static void TakeRouteResource(
+            ParsekFlight.PostSwitchAutoRecordState state, uint vesselPid, string resourceName, double amount)
+        {
+            if (state == null || !state.BaselineCaptured || state.VesselPid != vesselPid
+                || state.BaselineResources == null
+                || !state.BaselineResources.TryGetValue(resourceName, out ResourceAmount held))
+                return;
+            held.amount += amount;
+            state.BaselineResources[resourceName] = held;
+            ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                "Post-switch baseline took route cargo: pid={0} resource={1} amount={2:R} - a supply route moved it, not the player",
+                vesselPid, resourceName, amount));
+        }
+
+        /// <summary>The same for parts a supply route stored in the watched vessel or took out
+        /// (<see cref="TakeRouteResource"/>).</summary>
+        internal static void TakeRouteStoredParts(
+            ParsekFlight.PostSwitchAutoRecordState state, uint vesselPid, string partName, int units, int slots)
+        {
+            if (state == null || !state.BaselineCaptured || state.VesselPid != vesselPid)
+                return;
+            // A vessel with nothing stored has no manifest at all.
+            if (state.BaselineInventory == null)
+                state.BaselineInventory = new Dictionary<string, InventoryItem>();
+            state.BaselineInventory.TryGetValue(partName, out InventoryItem held);
+            held.count += units;
+            held.slotsTaken += slots;
+            state.BaselineInventory[partName] = held;
+            ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                "Post-switch baseline took route cargo: pid={0} part={1} units={2} slots={3} - a supply route moved it, not the player",
+                vesselPid, partName, units, slots));
+        }
+
         private static HashSet<string> CapturePostSwitchPartStateTokens(Vessel v)
         {
             var tokens = new HashSet<string>();

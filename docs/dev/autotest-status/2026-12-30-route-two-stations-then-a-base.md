@@ -9,6 +9,10 @@ First flight `2026-12-30_1902` on ac1af87822: INVALID (driver-verdict-mismatch) 
 real second station, a wait of 2,077 s, the way down 0 m beside its place, both deliveries. But the lane stopped a watch that had already ended with the run, and the
 made-up base stood where Kerbin's ground is 1,335 m high, so the ship was lifted off its place there. The base now stands where FFL-172 lands, over the sea.
 
+Second flight `2026-12-30_1925` on e201a91cb9: PARSEK-FAIL for one reason, 14 recordings where the save has 13. The route was right on both runs, and the ship at most
+0.028 m from its calculated place. The 14th was Station L, where the player sits: the watch had handed back to it, and Parsek took the route's 10 units of fuel for the player's
+first change to it (todo ROUTE-CARGO-STARTS-A-RECORDING, corrected in the same pull request). The lane now asks for the line that says so, and still for 13 recordings.
+
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
 | FFL-173-two-stations-then-a-base-route | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-two-stations-base`) | Dry; not flown to its end yet. Docks with the real second station, circles until the base is there, lands and docks at it, delivers once at each stop; two runs | D10 delivery, resource-cargo, dispatch-cadence |
