@@ -180,9 +180,14 @@ namespace Parsek
         /// This trip as one that starts at its first station: a flight that begins in space and docks with a
         /// station in orbit before anything else is on its way there from the first moment, so what stands for
         /// a flight that begins docked stands for it too (<see cref="StartDockUT"/> tells them apart). Itself
-        /// for every other start, for a first station on the ground and for one it never leaves. Pure.
+        /// for every other start, for a first station on the ground and for one it never leaves, and for a flight that comes back
+        /// to that station from another body and goes on to a further one: all three docks are timed as those of a flight from the
+        /// ground are, which a trip that starts there has no place for. Pure.
         /// </summary>
-        internal MissionTrip FromFirstStation() => Start == MissionTripStart.Space ? LeavingTheFirstStation() : this;
+        internal MissionTrip FromFirstStation() => Start == MissionTripStart.Space && !ComesBackAndGoesOn ? LeavingTheFirstStation() : this;
+
+        private bool ComesBackAndGoesOn
+            => NextStationIndex > 1 && !Stops[0].OnGround && !Stops[1].OnGround && ReferenceEquals(Stops[1].Station, Stops[0].Station);
 
         /// <summary>The same for a flight that goes up from the ground, or from a base it is docked at there, to its first
         /// station: the flight on from there begins at that station. Itself for every other start. Pure.</summary>

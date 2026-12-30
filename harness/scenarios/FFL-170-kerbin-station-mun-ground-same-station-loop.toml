@@ -3,7 +3,7 @@ id = "FFL-170-kerbin-station-mun-ground-same-station-loop"
 tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT TO A STATION ROUND KERBIN, DOWN TO THE MUN AND BACK TO THE SAME STATION: BOTH DOCKS ARE AT THE REAL ONE.
-# AUTHORED 2026-12-30, not flown yet.
+# AUTHORED 2026-12-30, flown green 2026-12-29_2358 (UTC run id).
 #
 # In gameplay terms: dock with your station round Kerbin, fly on to the Mun, land, come home and dock with that station again.
 # Looped, the ship met the station the first time and came some 1,600 km beside it the second, because the two docks were read as one

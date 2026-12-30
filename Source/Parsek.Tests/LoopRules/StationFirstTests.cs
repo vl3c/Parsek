@@ -53,8 +53,22 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(-1, trip.NextStationIndex);
             Assert.Equal(2, Assert.Single(round.Trip().Stops).Docks);
             Assert.Equal(-1, round.Trip().BackAtDestinationIndex);
+            // One round the Mun turns with it: the way back by an orbit round Kerbin parts nothing.
+            MissionTrip atTheMun = Play(Pad, Stop.Station("M", "Mun", 60e3), Stop.Orbit("Kerbin", 300e3, 2), Stop.Again("M")).Trip();
+            Assert.Equal(2, Assert.Single(atTheMun.Stops).Docks);
             // The launches of 1.0.6 are worked out again from what it read.
-            Assert.Equal(2, Assert.Single(MissionTripReader.Read(byTheMun.Tree, byTheMun.Windows(), byTheMun.Committed, false).Stops).Docks);
+            Assert.Equal(2, Assert.Single(MissionTripReader.Read(byTheMun.Tree, byTheMun.Windows(), byTheMun.Committed).Stops).Docks);
+        }
+
+        // catches: a flight begun in an orbit taken as one that starts at its first station, which leaves the dock back there between
+        // start and destination untimed: every dock was 460 to 1,870 km off.
+        [Fact]
+        public void BegunInAnOrbit_BackAtTheStationAndOnToAnother_KeepsAllThreeDocksAsStops()
+        {
+            MissionTrip on = Play(Stop.Orbit("Kerbin", 100e3, 2), K, Stop.Ground("Mun"), Stop.Again("K"), Stop.Station("L", "Kerbin", 350e3)).Trip();
+            Assert.Same(on, on.FromFirstStation());
+            MissionTrip back = Play(Stop.Orbit("Kerbin", 100e3, 2), K, Stop.Ground("Mun"), Stop.Again("K")).Trip();
+            Assert.True(back.FromFirstStation().ReturnFocus.IsSet);
         }
 
         // catches: a station on a tilted orbit that gets no launch at all: it is met exactly, but seldom.
@@ -71,6 +85,7 @@ namespace Parsek.Tests.LoopRules
         [Theory]
         [InlineData("kerbin-station-mun-ground-same-station")]
         [InlineData("kerbin-station-duna-ground-and-back")]
+        [InlineData("low-orbit-kerbin-station-mun-ground-same-station-and-another")]
         public void TheShipUnderWay_FinishesAsItStarted(string name)
         {
             MissionLoopUnitBuilder.SuppressLogging = false;

@@ -2694,19 +2694,22 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## MOON-TURN: a flight between a planet and its own moon launches whenever the two stand as recorded [BUILT 2026-12-24 to 26 (1.0.6), stations and bases at both ends and on the way included, every lane green; back to the same station FIXED 2026-12-30 (1.0.7), lane FFL-170 owed; OPEN: the shapes below; mission loops and supply routes, low]
+## MOON-TURN: a flight between a planet and its own moon launches whenever the two stand as recorded [BUILT 2026-12-24 to 26 (1.0.6), stations and bases at both ends and on the way included, every lane green; back to the same station FIXED 2026-12-30 (1.0.7), lane FFL-170 green; OPEN: the shapes below; mission loops and supply routes, low]
 
 Fixed 2026-12-30, from the ground to a station round Kerbin, to the Mun (orbit, ground or both) and back to the same station: the ship docked with the real station the first time and 1,600 km beside it the second.
 
 - Cause: two docks with one station were read as one stop, also with a flight to another body between them, so nothing timed the second (`MissionTripReader`).
-- Fix: such a dock is a stop of its own (`MissionTrip.BackAtDestinationIndex`), and the launch and the laps in low orbit are chosen for it like for a second station (`MoonMeeting`, `AddFurtherStations`). A route that goes on to another station after it, too. Measured on seven made-up flights: every dock and landing within 5 m, a launch every 3 to 5 days as before. With the station tilted by 5 degrees a launch comes about every 129 days, each exact.
+- Fix: such a dock with a station round a planet is a stop of its own (`TripTiming.PartsDocksBackAt`, `MissionTrip.BackAtDestinationIndex`), and the launch and the laps in low orbit are chosen for it like for a second station (`MoonMeeting`, `AddFurtherStations`). A route that goes on to another station after it, too. Measured on seven made-up flights: every dock and landing within 5 m, a launch every 3 to 5 days as before. With the station tilted by 5 degrees a launch comes about every 129 days, each exact.
 - A loop or route that runs at the update keeps its launches of 1.0.6 and finishes the flight under way as it left (`LaunchSettings.MeetsAStationAgain`, `LaterDocks`).
+- A station round a moon stays one stop, however often the ship goes to the planet and back: what is flown at the moon turns with the moon, so every dock there is in place already. A loop that begins in an orbit, docks with a station round Kerbin, comes back to it from a moon and goes on to a second station meets all three (`MissionTrip.FromFirstStation`); before, it came up to 1,570 km beside the first.
 - Tests: `StationFirstTests`, the rows of `ForgedMatrixTests.StationFirst.cs`.
 
 Not timed, or not exact:
 
 - From the ground to a station round Kerbin, to an orbit round the Mun, on to one round Minmus and back to the station: 1,590 km beside it. From a Kerbin station to a Mun station, on to an orbit round Minmus and back to the Mun station: 498 km beside it.
 - Between a Kerbin station tilted by 5 degrees and one round the Mun and back: a launch only about every 169 days.
+- Docked at a station round Kerbin at the start, to the Mun, back to that station and on to a second one, as a loop: 270 to 1,730 km beside the stations (`the flight stops at another station on its way`: the dock back at the start is read only after the destination, `MissionTrip.ReturnDockUT`). A route on the same flight delivers to the first and is exact.
+- From the ground to a station round Kerbin, the Mun, back to that station, down to a base on Kerbin and up to the station once more: a loop comes 1,570 km beside it at the last two docks. A route meets every dock, but launches only every 430 days (before 2026-12-30 every day, with one dock 13 to 370 km off).
 
 - From Kerbin's ground to a station, down to a base on Kerbin and up to a second station (made up, 150 and 300 km): the loop jumps 1,589 km and the route comes 1,718 km beside the second station.
 - From one station round a moon to its ground and on to another round the same moon (made up, Mun 50 and 200 km; planned with the one-launch planner).
