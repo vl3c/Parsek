@@ -79,6 +79,11 @@ namespace Parsek
             // released; a scaled draw after a scale-1 one leaves it set, so the record is
             // released when the window stops drawing.
             internal string ClickThroughTitle;
+
+            // The name ClickThroughBlocker gave that lock: the title of the window's FIRST draw
+            // since its record was made (CTBWin's constructor), which a window whose title
+            // follows its content keeps while ClickThroughTitle moves on.
+            internal string ClickThroughLockName;
         }
 
         private static readonly Dictionary<int, ScaledLockState> scaledLocks =
@@ -439,8 +444,10 @@ namespace Parsek
             if (scale == 1f)
             {
                 ReleaseScaledLock(id, "scale-1");
-                drawn = ClickThruBlocker.GUILayoutWindow(id, rect, func, title, style, options);
+                // Noted first: ClickThroughBlocker sets its lock inside the call, and the
+                // Space Center clock check runs on that very lock change.
                 NoteClickThroughDraw(id, title);
+                drawn = ClickThruBlocker.GUILayoutWindow(id, rect, func, title, style, options);
             }
             else
             {
@@ -549,6 +556,7 @@ namespace Parsek
                 scaledLocks[id] = state;
             }
             state.LastDrawFrame = frame;
+            if (state.ClickThroughTitle == null) state.ClickThroughLockName = title;
             state.ClickThroughTitle = title;
         }
 
@@ -560,6 +568,17 @@ namespace Parsek
         {
             ScaledLockState state;
             return scaledLocks.TryGetValue(id, out state) ? state.ClickThroughTitle : null;
+        }
+
+        /// <summary>Whether a lock id is the click block of a Parsek window: Parsek's own under a
+        /// UI scale, or the one ClickThroughBlocker named at scale 1.</summary>
+        internal static bool IsWindowLockId(string lockId)
+        {
+            if (string.IsNullOrEmpty(lockId)) return false;
+            if (lockId.StartsWith(ScaledLockPrefix, StringComparison.Ordinal)) return true;
+            foreach (KeyValuePair<int, ScaledLockState> kv in scaledLocks)
+                if (kv.Value.ClickThroughTitle != null && kv.Value.ClickThroughLockName == lockId) return true;
+            return false;
         }
 
         /// <summary>

@@ -540,7 +540,9 @@ namespace Parsek.Tests
                 File.ReadAllText(Path.Combine(SourceRoot(), "UI", "ParsekUiScale.cs")));
             int ctb = scale.IndexOf("ClickThruBlocker.GUILayoutWindow(", StringComparison.Ordinal);
             int note = scale.IndexOf("NoteClickThroughDraw(id, title);", StringComparison.Ordinal);
-            Assert.True(ctb > 0 && note > ctb, "the scale-1 draw must note its ClickThroughBlocker title");
+            // Before the call, which sets the lock: the Space Center clock check runs on that
+            // lock change and must know the window (ParsekWindowWarpKeys).
+            Assert.True(note > 0 && ctb > note, "the scale-1 draw must note its ClickThroughBlocker title first");
             int sweep = scale.IndexOf("internal static void SweepStaleLocks()", StringComparison.Ordinal);
             int sweepRelease = scale.IndexOf("ReleaseClickThroughLock(stale[i], ", sweep, StringComparison.Ordinal);
             int nextMember = scale.IndexOf("internal static void ReleaseAllScaledLocks(", sweep, StringComparison.Ordinal);

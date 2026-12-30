@@ -14,6 +14,7 @@ Parsek runs in Career, Science and Sandbox games only. In Making History mission
 | **F** | In a Mission Rewatch: open or close the mission's Profile, to warp to a moment of the mission |
 | **V** | While watching: change the camera between Free Orbit and Horizon-Locked, then through each camera on the ship you watch (HullcamVDS Continued mod), and the eyes of each kerbal, in a cabin (IVA), on EVA or in an outside seat |
 | **Esc** | Close the Parsek window in front, as its Close button does (the main window last; closing the main window closes every Parsek window). With no Parsek window open, Esc works as in stock |
+| **,** **.** **/** | KSP's own time warp keys (slower, faster, stop) also work with the mouse over a Parsek window, except while you type in a text field |
 | **Ctrl+Shift+T** | Open the in-game Test Runner (any scene) |
 
 The Parsek window is available from the toolbar button in Flight, Map, and KSC views. The Tracking Station has no Parsek window and no toolbar button: every recording, mission, loop and watch control lives in the Parsek window in Flight or at the Space Center. Recording is triggered automatically on launch/EVA; there is no start/stop hotkey.

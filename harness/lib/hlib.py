@@ -1483,7 +1483,7 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     vessel= from= to= ut=`; confirm=1 refused.
     "CheatTeleport",
     # ADDITIVE (74 -> 75 implemented, reserved unchanged at 4), todo PARSEK-MENUS-KEY:
-    #   MenusKey op=press key=<KeyCode: A-Z, Alpha0-Alpha9, F1-F12> | op=bind
+    #   MenusKey op=press key=<KeyCode: A-Z, Alpha0-Alpha9, F1-F12, Comma, Period, Slash> | op=bind
     #     primary=<KeyCode> [secondary=<KeyCode|None>] | op=status, any scene with a loaded
     #     game (press / status refuse outside FLIGHT and the Space Center,
     #     menuskey-wrong-scene). press is TWO-PHASE, 60 s, Windows only: WM_KEYDOWN /
@@ -7056,7 +7056,7 @@ ALARMS_ERROR_REASONS: Tuple[str, ...] = ("alarms-add-failed",)
 
 # MenusKey: mirrored from TestCommands/TestCommandMenusKey.cs (MenusKeySourceSyncTests).
 # `op=press key=` | `op=bind primary= [secondary=]` | `op=status`; a key is a KeyCode member
-# NAME (case-sensitive), press takes only A-Z, Alpha0-Alpha9 and F1-F12.
+# NAME (case-sensitive), press takes only A-Z, Alpha0-Alpha9, F1-F12 and the stock warp keys.
 MENUSKEY_VERB = "MenusKey"
 MENUSKEY_OP_KEY = "op"
 MENUSKEY_KEY_KEY = "key"
@@ -7072,7 +7072,8 @@ MENUSKEY_ARG_KEYS_BY_OP: Dict[str, Tuple[str, ...]] = {
 MENUSKEY_PRESS_KEYS: Tuple[str, ...] = (
     tuple(chr(c) for c in range(ord("A"), ord("Z") + 1))
     + tuple("Alpha%d" % d for d in range(10))
-    + tuple("F%d" % f for f in range(1, 13)))
+    + tuple("F%d" % f for f in range(1, 13))
+    + ("Comma", "Period", "Slash"))
 MENUSKEY_REASONS: Tuple[str, ...] = (
     "menuskey-op-arg-missing", "menuskey-op-arg-invalid",
     "menuskey-key-arg-missing", "menuskey-key-arg-invalid",
@@ -7351,7 +7352,7 @@ def validate_menus_key_step(index: int, step_args: Dict) -> List[str]:
                           "REJECTED menuskey-key-arg-missing" % (index, MENUSKEY_KEY_KEY))
         elif str(key) not in MENUSKEY_PRESS_KEYS:
             errors.append("driver.steps[%d].args.%s: %r is not a key op=press can post (A-Z, "
-                          "Alpha0-Alpha9, F1-F12); the seam answers REJECTED menuskey-key-arg-invalid"
+                          "Alpha0-Alpha9, F1-F12, Comma, Period, Slash); the seam answers REJECTED menuskey-key-arg-invalid"
                           % (index, MENUSKEY_KEY_KEY, key))
     elif op == "bind":
         primary = step_args.get(MENUSKEY_PRIMARY_KEY)
