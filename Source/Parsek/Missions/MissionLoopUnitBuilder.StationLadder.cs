@@ -61,14 +61,20 @@ namespace Parsek
                 ladderExtraction.Constraints = extraction.Constraints != null
                     ? new List<PhaseConstraint>(extraction.Constraints)
                     : null;
+                // Its landing place is brought back by a wait of its own.
+                LandingAfterLaps landing = ReadLandingFromAStation(request);
+                if (landing != null)
+                    ladderExtraction = WithoutTheGround(ladderExtraction, extraction.LaunchBodyName);
                 if (StationLadder.TryApplyLadderRoles(ref ladderExtraction, originLock, out reason))
                 {
                     // A round trip: the start station is strict at the return dock too (R-3).
                     StationLockResult returnLock = StationOriginLock.ReadReturn(
                         trip, tree, MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed),
                         committed, bodyInfo as IStationGeometrySource);
-                    bool fliesOn = ReadNextStation(mission, trip, tree, memberWindowByIndex, committed, bodyInfo,
-                        out StationLockFocus next, out StationLockResult nextLock);
+                    StationLockFocus next = StationLockFocus.None;
+                    StationLockResult nextLock = default;
+                    bool fliesOn = MayFlyOnTo(mission, landing)
+                        && ReadNextStation(mission, trip, tree, memberWindowByIndex, committed, bodyInfo, out next, out nextLock);
                     // A run back to the start station, or on to one more, also waits after its first
                     // dock: docked, and on the leg that follows.
                     bool waitsAfterDock = mission.RouteGoesBack || fliesOn;
@@ -137,7 +143,7 @@ namespace Parsek
                             spanStartUT, spanEndUT, bodyInfo, out noCirclingBack, besideLater)
                         : null;
                     string notTurned = null;
-                    TurnedAfterDock afterDock = waitsAfterDock
+                    TurnedAfterDock afterDock = waitsAfterDock && landing == null
                         ? ReadTurnedAfterDock(request, (fliesOn || returnStrict ? 1 : 0) + further.Legs.Count, out notTurned) : null;
                     if (MissionPeriodicity.TryBuildRelaunchSchedule(
                             ladderExtraction.Constraints, ladderExtraction.Support, ladderExtraction.UT0,
@@ -145,7 +151,8 @@ namespace Parsek
                             ladderExtraction.LaunchBodyName, request.RotationMode, null, pins, false,
                             mission.RouteLadderBase, mission.Id, coast, mission.RouteLadderBuildUT,
                             stay, coastBack, ladderCircling: circling, ladderCirclingBack: circlingBack,
-                            ladderFurther: further.Legs, ladderAfterDock: afterDock, ladderUndocks: ReadUndocks(request))
+                            ladderFurther: further.Legs, ladderAfterDock: afterDock, ladderUndocks: ReadUndocks(request, landingWaits: landing != null),
+                            ladderLanding: landing)
                         && sched.IsStationLadder)
                     {
                         // Without a clock a launch let go may have been re-derived in the past: the
