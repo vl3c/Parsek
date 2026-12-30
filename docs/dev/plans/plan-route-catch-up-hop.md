@@ -94,7 +94,8 @@ counts the lead, as today; the ship's place is `Orbit` at `P + lead`. Unset on e
   body-fixed shadow after P, turned with the added seconds.
 - Beside the live station at P (since 1.0.7): when the wait begins before the stretch recorded beside the station has ended, the
   ship is still drawn from the real one, up to some kilometres from its own path. It stays beside the station up to P, goes on
-  from there, and moves over to the circling orbit during the wait (`LoopCircling.AsideAt`, smooth, 0 at the end of the wait).
+  from there, and moves over to the circling orbit during the wait (`LoopCircling.AsideAt`, smooth, 0 at the end of the wait). "Beside" is where
+  that station is and as it is turned when the wait begins; that start is kept when the route is built anew during the wait.
 
 As built (G3; `GhostPlaybackLogic.Circling.cs`, `LoopCircling.cs`, one `.Circling.cs` partial per scene, cells
 `CirclingOrbitDrawingTests`):

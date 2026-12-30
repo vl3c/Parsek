@@ -374,7 +374,7 @@ namespace Parsek
                 return default(LiveStation);
             return new LiveStation
             {
-                Found = true, Elements = live.Elements, Orbit = orbit, Attitude = live.SurfaceAttitude, AttitudeUT = liveUT,
+                Found = true, Elements = live.Elements, Orbit = orbit, Attitude = live.SurfaceAttitude, AttitudeUT = live.ReadUT > 0.0 ? live.ReadUT : liveUT,
             };
         }
 
@@ -407,10 +407,15 @@ namespace Parsek
                 return false;
             if (!IsRotation(station.Attitude) || !IsRotation(was.Attitude))
                 return IsRotation(station.Attitude) == IsRotation(was.Attitude);
-            Quaternion a = TrajectoryMath.PureNormalize(AttitudeAt(old, was, liveUT));
-            Quaternion b = TrajectoryMath.PureNormalize(AttitudeAt(now, station, liveUT));
+            return RadiansBetween(AttitudeAt(old, was, liveUT), AttitudeAt(now, station, liveUT)) * piece.FarthestMeters <= KeptMeters;
+        }
+
+        private static double RadiansBetween(Quaternion a, Quaternion b)
+        {
+            a = TrajectoryMath.PureNormalize(a);
+            b = TrajectoryMath.PureNormalize(b);
             double dot = Math.Abs((double)a.x * b.x + (double)a.y * b.y + (double)a.z * b.z + (double)a.w * b.w);
-            return 2.0 * Math.Acos(Math.Min(1.0, dot)) * piece.FarthestMeters <= KeptMeters;
+            return 2.0 * Math.Acos(Math.Min(1.0, dot));
         }
 
         private static bool IsKept(BodyFixedTurn old, BodyFixedTurn now, in Setting s)

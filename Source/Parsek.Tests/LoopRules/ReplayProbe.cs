@@ -88,7 +88,7 @@ namespace Parsek.Tests.LoopRules
         private readonly ParsekFlight host;
         private readonly GhostMapPlacementResolver marker;
 
-        internal Quaternion StationAttitude = Quaternion.identity;
+        internal Quaternion StationAttitude;
 
         internal ReplayProbe(LoopFlight flight) : this(flight.World, flight.Units, flight.Committed) => planted = flight.Planted;
 
@@ -98,6 +98,7 @@ namespace Parsek.Tests.LoopRules
         internal ReplayProbe(LoopWorld world, GhostPlaybackLogic.LoopUnitSet units, List<Recording> committed, GhostPlaybackLogic.LoopUnit? ship = null)
         {
             this.world = world;
+            StationAttitude = world.StationAttitude;
             this.units = units;
             this.committed = committed = DrawnRows(units, committed);
             oneShip = ship != null;
@@ -114,6 +115,7 @@ namespace Parsek.Tests.LoopRules
         private ReplayProbe(LoopWorld world, List<Recording> committed)
         {
             this.world = world;
+            StationAttitude = world.StationAttitude;
             this.committed = committed;
             units = GhostPlaybackLogic.LoopUnitSet.Empty;
             recorded = committed.Cast<IPlaybackTrajectory>().ToList();
