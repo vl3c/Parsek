@@ -33,7 +33,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Left: two launches of one craft that both wait: one of them is drawn, because the ghosts of waiting ships are kept by the craft's own number. An older limit.
 - Left: a save that lost such a ship before this fix does not get it back.
 
-## ~~MERGED-REFLY-LOSES-HELD-SHIPS: a ship that waits for its saved flight is gone after a Re-Fly is merged~~ [FOUND 2026-12-30 by reading; Re-Fly, high; FIXED 2026-12-30, unit tests; no lane yet, see the lane note]
+## ~~MERGED-REFLY-LOSES-HELD-SHIPS: a ship that waits for its saved flight is gone after a Re-Fly is merged~~ [FOUND 2026-12-30 by reading; Re-Fly, high; FIXED 2026-12-30, unit tests; lane WSH-8 not flown yet]
 
 - Seen by a player: start a Re-Fly while a station of another mission is used later by a saved flight. During the Re-Fly the station is a ghost. Merge, go to the Space Center: the station was in no scene until its flight began.
 - Cause: a Re-Fly kept its waiting ships only in the flight scene and in the session's marker, and both end with the merge. The ships had left the world at the start, so no save had them either.
