@@ -9,69 +9,8 @@
 # reds nothing. A count may fall without a re-pin; the slack is not enforced until
 # someone re-pins, so re-pin in the PR that lowers a count, and raise one only for a
 # deliberate change the PR explains.
-# 51 backward module pairs, 456 type pairs.
+# 51 backward module pairs, 454 type pairs.
 # Pinned from Parsek.dll 2026-12-29
-
-[[backward]]
-edge = "Rewind -> Controllers"
-layers = "features -> entry"
-count = 54
-pairs = [
-    "EffectiveState -> ParsekScenario",
-    "HighLogic_LoadScene_Outcome_Patch -> NoSaveSceneExit",
-    "HighLogic_LoadScene_Patch -> NoSaveSceneExit",
-    "HighLogic_LoadScene_Patch -> ParsekFlight",
-    "HighLogic_LoadScene_Patch -> ParsekFlightMergeFlow",
-    "HighLogic_LoadScene_Patch -> ParsekScenario",
-    "LoadTimeSweep -> ParsekFlight",
-    "LoadTimeSweep -> ParsekScenario",
-    "MarkerValidator -> ParsekScenario",
-    "MergeDialog -> ParsekFlight",
-    "MergeDialog -> ParsekScenario",
-    "MergeDialog -> VesselSpawner",
-    "MergeJournalOrchestrator -> ParsekFlight",
-    "MergeJournalOrchestrator -> ParsekScenario",
-    "ReFlyAnchorSelection -> ParsekScenario",
-    "ReFlyAwardTagging -> ParsekScenario",
-    "ReFlyMergeDominance -> ParsekScenario",
-    "ReFlyRevertButtonGate -> ParsekScenario",
-    "ReFlyRevertDialog -> ParsekScenario",
-    "ReFlySwitchGate -> ParsekFlight",
-    "ReFlySwitchGate -> ParsekScenario",
-    "ReconciliationBundle -> ParsekScenario",
-    "RecordingTreeSplitter -> ParsekScenario",
-    "RevertInterceptor -> ParsekFlight",
-    "RevertInterceptor -> ParsekScenario",
-    "RewindCarry -> ParsekScenario",
-    "RewindInvoker -> ClaimedVesselHoldGhost",
-    "RewindInvoker -> ClaimedVesselRemoval",
-    "RewindInvoker -> LiveClaimedVesselRemovalTarget",
-    "RewindInvoker -> ParsekFlight",
-    "RewindInvoker -> ParsekFlightPlaybackHost",
-    "RewindInvoker -> ParsekScenario",
-    "RewindInvoker -> SessionSuppressionState",
-    "RewindLauncher -> ClaimedVesselHoldGhost",
-    "RewindLauncher -> ParsekFlight",
-    "RewindLauncher -> ParsekScenario",
-    "RewindLauncher -> TerminalOrbitSpawnSafety",
-    "RewindPointAuthor -> ParsekScenario",
-    "RewindPointAuthorContext -> ParsekScenario",
-    "RewindPointDiskUsage -> ParsekScenario",
-    "RewindPointReaper -> ParsekScenario",
-    "RewindSpawnScope -> ForeignInventoryTransfer",
-    "RewindVesselHold -> ParsekFlight",
-    "SceneExitInterceptor -> InFlightRecoveryRequest",
-    "SceneExitInterceptor -> NoSaveSceneExit",
-    "SceneExitInterceptor -> ParsekFlight",
-    "SceneExitInterceptor -> ParsekFlightMergeFlow",
-    "SceneExitInterceptor -> ParsekFlightSwitchContinuation",
-    "SceneExitInterceptor -> ParsekScenario",
-    "SceneExitInterceptor -> SaveFileLoadIntent",
-    "SupersedeCommit -> ParsekScenario",
-    "UnfinishedFlightClassifier -> ParsekScenario",
-    "UnfinishedFlightSealHandler -> ParsekScenario",
-    "UnfinishedFlightStashHandler -> ParsekScenario",
-]
 
 [[backward]]
 edge = "Recording -> Logistics"
@@ -130,6 +69,65 @@ pairs = [
     "ReplayedCrossing -> RouteEventType",
     "TreeDiscardService -> RouteDiscardObservability",
     "TreeDiscardService -> RouteEventLog",
+]
+
+[[backward]]
+edge = "Rewind -> Controllers"
+layers = "features -> entry"
+count = 52
+pairs = [
+    "EffectiveState -> ParsekScenario",
+    "HighLogic_LoadScene_Outcome_Patch -> NoSaveSceneExit",
+    "HighLogic_LoadScene_Patch -> NoSaveSceneExit",
+    "HighLogic_LoadScene_Patch -> ParsekFlight",
+    "HighLogic_LoadScene_Patch -> ParsekFlightMergeFlow",
+    "HighLogic_LoadScene_Patch -> ParsekScenario",
+    "LoadTimeSweep -> ParsekFlight",
+    "LoadTimeSweep -> ParsekScenario",
+    "MarkerValidator -> ParsekScenario",
+    "MergeDialog -> ParsekFlight",
+    "MergeDialog -> ParsekScenario",
+    "MergeDialog -> VesselSpawner",
+    "MergeJournalOrchestrator -> ParsekFlight",
+    "MergeJournalOrchestrator -> ParsekScenario",
+    "ReFlyAnchorSelection -> ParsekScenario",
+    "ReFlyAwardTagging -> ParsekScenario",
+    "ReFlyMergeDominance -> ParsekScenario",
+    "ReFlyRevertButtonGate -> ParsekScenario",
+    "ReFlyRevertDialog -> ParsekScenario",
+    "ReFlySwitchGate -> ParsekFlight",
+    "ReFlySwitchGate -> ParsekScenario",
+    "ReconciliationBundle -> ParsekScenario",
+    "RecordingTreeSplitter -> ParsekScenario",
+    "RevertInterceptor -> ParsekFlight",
+    "RevertInterceptor -> ParsekScenario",
+    "RewindCarry -> ParsekScenario",
+    "RewindInvoker -> ClaimedVesselRemoval",
+    "RewindInvoker -> LiveClaimedVesselRemovalTarget",
+    "RewindInvoker -> ParsekFlight",
+    "RewindInvoker -> ParsekFlightPlaybackHost",
+    "RewindInvoker -> ParsekScenario",
+    "RewindInvoker -> SessionSuppressionState",
+    "RewindLauncher -> ParsekFlight",
+    "RewindLauncher -> ParsekScenario",
+    "RewindLauncher -> TerminalOrbitSpawnSafety",
+    "RewindPointAuthor -> ParsekScenario",
+    "RewindPointAuthorContext -> ParsekScenario",
+    "RewindPointDiskUsage -> ParsekScenario",
+    "RewindPointReaper -> ParsekScenario",
+    "RewindSpawnScope -> ForeignInventoryTransfer",
+    "RewindVesselHold -> ParsekFlight",
+    "SceneExitInterceptor -> InFlightRecoveryRequest",
+    "SceneExitInterceptor -> NoSaveSceneExit",
+    "SceneExitInterceptor -> ParsekFlight",
+    "SceneExitInterceptor -> ParsekFlightMergeFlow",
+    "SceneExitInterceptor -> ParsekFlightSwitchContinuation",
+    "SceneExitInterceptor -> ParsekScenario",
+    "SceneExitInterceptor -> SaveFileLoadIntent",
+    "SupersedeCommit -> ParsekScenario",
+    "UnfinishedFlightClassifier -> ParsekScenario",
+    "UnfinishedFlightSealHandler -> ParsekScenario",
+    "UnfinishedFlightStashHandler -> ParsekScenario",
 ]
 
 [[backward]]

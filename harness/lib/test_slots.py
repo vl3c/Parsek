@@ -65,7 +65,7 @@ class PortTests(unittest.TestCase):
                           "modded-starship": 50540, "modded-range": 50560, "modded-ferram": 50580,
                           "modded-lights": 50600,
                           "modded-background": 50620, "modded-wildblue": 50800, "modded-realplume": 50640,
-                          "modded-funding": 50660, "modded-rescale": 50680,
+                          "modded-funding": 50660, "modded-scrapyard": 50880, "modded-rescale": 50680,
                           "modded-cryo": 50700,
                           "modded-avalanche": 50720, "modded-krash": 50760, "modded-kiu": 50780,
                           "modded-seamless": 50840,

@@ -868,6 +868,14 @@ class PinnedModArtifactTests(unittest.TestCase):
                              [n for n in names if any(o.get("pin") == key
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
 
+    def test_the_scrapyard_pin_is_the_build_whose_source_was_read(self):
+        pin = self.pins["scrapyard"]
+        self.assertEqual(("2.2.1.0-prerelease", ["ScrapYard"]), (pin["version"], pin["gamedataFolders"]))
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        self.assertEqual(["modded-scrapyard.toml"],
+                         [n for n in names if any(o.get("pin") == "scrapyard"
+                                                  for o in _load("profiles/" + n).get("optionalMods", []))])
+
     def test_the_strategia_pins_are_the_builds_whose_source_was_read(self):
         want = {
             "restrategia": ("2.0.0", "983e9635716d1fbd29e67843ea6dc7466b4016fda766190d2fdd1694d5ba23af",
