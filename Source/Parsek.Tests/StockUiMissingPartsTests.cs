@@ -114,6 +114,15 @@ namespace Parsek.Tests
             Assert.Empty(StockUiMissingParts.ParseIdenticalParts(null));
         }
 
+        // Stock charges a twin of another tech node, so the price must count it too.
+        [Fact]
+        public void FreeTwins_OnlyOfTheSameTechNode()
+        {
+            var techs = new Dictionary<string, string> { { "same", "basicRocketry" }, { "other", "stability" } };
+            Assert.Equal(new[] { "same" }, StockUiMissingParts.FreeTwins("same,other,unknown", "basicRocketry",
+                n => techs.TryGetValue(n, out string t) ? t : null));
+        }
+
         [Fact]
         public void NotEnoughFunds_Greyed_WithTheNumbers()
         {

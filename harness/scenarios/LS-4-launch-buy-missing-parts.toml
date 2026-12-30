@@ -16,7 +16,7 @@ id = "LS-4-launch-buy-missing-parts"
 #       are bought, the window comes back with the locked parts and stock's one button. The
 #       purchase is in persistent.sfs (the next load is that file).
 #   C (Space Center picker, V's own case)        parts bought later on the timeline, a
-#       Rewind-to-Launch before that, the ship launched: "Buy all parts for 2,400 funds" with
+#       Rewind-to-Launch before that, the ship launched: "Buy all parts for 11,650 funds" with
 #       the earlier-purchase note; bought at the clock, and the launch goes on into FLIGHT.
 #       At the crossing the later purchases are not charged.
 #
@@ -26,12 +26,19 @@ id = "LS-4-launch-buy-missing-parts"
 # THE SHIPS. GS1 Auto-Chute Booster lists Decoupler.1 (engineering101, 1600) and liquidEngine2
 # (basicRocketry, entry cost 0) as unlocked, and fuelTankSmall, parachuteRadial and
 # probeCoreOcto2.v2 as locked. CS Flea Probe lists fuelTankSmallFlat (basicRocketry, 1200)
-# and radialDecoupler (stability, 1200), every other part of it is bought in the host.
+# and radialDecoupler (stability, 1200). stock-minimal carries ProbesBeforeCrew: mk1pod.v2 is on
+# simpleCommandModules (5750) and parachuteSingle on survivability (3500), so both ships list
+# them too, and the Space Center picker lets a ship go to its launch checks only once every one
+# of its parts is on a researched node (CraftProfileInfo): C researches those nodes first.
 #
-# STATUS: AUTHORED 2026-12-30, NEVER FLOWN.
+# THE MONEY. An in-session load keeps the ledger, so the cheat of A comes back when the clock
+# passes it again; B gives the 499,000 back.
+#
+# STATUS: AUTHORED 2026-12-30. First flight 2026-12-30_2156 INVALID in C (the two nodes above
+# were not researched) and B had no money; both corrected, not flown since.
 # =====================================================================================
 tier = "operator"
-description = "The purchase button on stock's missing-parts launch window: on career-pad-craft-purchase the GS1 booster is launched from the VAB with 1,000 funds (button greyed, a press buys nothing) and with enough (the unlocked parts are bought, the locked ones stay listed), then two parts are bought at UT 200, a Rewind-to-Launch goes before that, and the CS Flea Probe launched from the Space Center picker buys both and flies; the later purchases are not charged at the crossing."
+description = "The purchase button on stock's missing-parts launch window: on career-pad-craft-purchase the GS1 booster is launched from the VAB with 1,000 funds (button greyed, a press buys nothing) and with enough (the unlocked parts are bought, the locked ones stay listed), then two parts of the CS Flea Probe are bought at UT 200, a Rewind-to-Launch goes before that, and the CS Flea Probe launched from the Space Center picker buys all four missing parts and flies; the later purchases are not charged at the crossing."
 instanceProfile = "stock-minimal"
 tags = ["LS-4", "career", "ledger", "launch", "stock-ui", "part-purchase", "editor",
         "rewind", "rewind-to-launch", "ground-truth", "ingame-batch", "reading-run"]
@@ -62,6 +69,7 @@ steps = [
 
   # ---- B: some parts locked, the unlocked ones bought ----
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "ls4-start", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "KscAction",      args = { action = "cheat-currency", pool = "funds", amount = "499000" }, expect = "OK", budget = 60 },
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "GS1 Auto-Chute Booster" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "ls4-b" },                                    expect = "OK" },
   { cmd = "LaunchSiteProbe", args = { probe = "parts", answer = "proceed", shot = "ls4-b-some-locked" }, expect = "OK", budget = 120 },
@@ -71,7 +79,11 @@ steps = [
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
   { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "KscAction",      args = { action = "cheat-currency", pool = "science", amount = "100" }, expect = "OK", budget = 60 },
   { cmd = "KscAction",      args = { action = "research-node", node = "stability" },       expect = "OK", budget = 60 },
+  { cmd = "KscAction",      args = { action = "research-node", node = "survivability" },   expect = "OK", budget = 60 },
+  { cmd = "KscAction",      args = { action = "research-node", node = "enhancedSurvivability" }, expect = "OK", budget = 60 },
+  { cmd = "KscAction",      args = { action = "research-node", node = "simpleCommandModules" }, expect = "OK", budget = 60 },
 
   # ---- C: V, the pad Flea, recorded 60..100, committed, recovered (RW-23's shape) ----
   { cmd = "WarpToUT",       args = { ut = "60", maxRate = "100" },                         expect = "OK", budget = 120 },
@@ -127,20 +139,20 @@ count = { min = 1, max = 1 }
 [expectations.logContracts]
 required = [
   # ---- A: greyed with the reason, and the press behind it buys nothing ----
-  "MISSIONMARK label=ls4-a ut=(?:(?!MISSIONMARK label=ls4-a-done )[\\s\\S])*?launchsiteprobe dialog path=editor name=TestWarning buttons=2 labels=\\[Buy [12] unlocked parts? for 1,600 funds\\|Unable to Launch\\] interactable=0,1 proceedOffered=1 proceedInteractable=0 title=Unavailable Experimental Parts description=[^\\n]*Not enough funds\\. Needs 1,600 funds, 1,000 free\\.",
-  "MISSIONMARK label=ls4-a ut=(?:(?!MISSIONMARK label=ls4-a-done )[\\s\\S])*?\\[MissingParts\\] Missing parts not bought, the window is shown again(?:(?!MISSIONMARK label=ls4-a-done )[\\s\\S])*?launchsiteprobe reopened path=editor labels=\\[Buy [12] unlocked parts? for 1,600 funds\\|Unable to Launch\\]",
+  "MISSIONMARK label=ls4-a ut=(?:(?!MISSIONMARK label=ls4-a-done )[\\s\\S])*?launchsiteprobe dialog path=editor name=TestWarning buttons=2 labels=\\[Buy 2 unlocked parts for 1,600 funds\\|Unable to Launch\\] interactable=0,1 proceedOffered=1 proceedInteractable=0 title=Unavailable Experimental Parts description=[^\\n]*Not enough funds\\. Needs 1,600 funds, 1,000 free\\.",
+  "MISSIONMARK label=ls4-a ut=(?:(?!MISSIONMARK label=ls4-a-done )[\\s\\S])*?\\[MissingParts\\] Missing parts not bought, the window is shown again(?:(?!MISSIONMARK label=ls4-a-done )[\\s\\S])*?launchsiteprobe reopened path=editor labels=\\[Buy 2 unlocked parts for 1,600 funds\\|Unable to Launch\\]",
 
   # ---- B: the unlocked parts bought, the window back with the locked ones ----
-  "MISSIONMARK label=ls4-b ut=(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?launchsiteprobe dialog path=editor name=TestWarning buttons=2 labels=\\[Buy [12] unlocked parts? for 1,600 funds\\|Unable to Launch\\] interactable=1,1 ",
+  "MISSIONMARK label=ls4-b ut=(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?launchsiteprobe dialog path=editor name=TestWarning buttons=2 labels=\\[Buy 2 unlocked parts for 1,600 funds\\|Unable to Launch\\] interactable=1,1 ",
   "MISSIONMARK label=ls4-b ut=(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?Game state: PartPurchased 'Decoupler\\.1' \\(chargedCost=1600, entryCost=1600, costsFunds=True\\)",
-  "MISSIONMARK label=ls4-b ut=(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?\\[MissingParts\\] Bought missing parts: bought=[12] freeWithThem=0 of listed=[45] price=1600 fundsBefore=500000 fundsAfter=498400",
-  "MISSIONMARK label=ls4-b ut=(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?\\[MissingParts\\] Resuming the launch checks after the purchase: partTypesStillMissing=3(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?launchsiteprobe reopened path=editor labels=\\[Unable to Launch\\] title=Unavailable Experimental Parts ",
+  "MISSIONMARK label=ls4-b ut=(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?\\[MissingParts\\] Bought missing parts: bought=2 freeWithThem=0 of listed=7 price=1600 fundsBefore=500000 fundsAfter=498400",
+  "MISSIONMARK label=ls4-b ut=(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?\\[MissingParts\\] Resuming the launch checks after the purchase: partTypesStillMissing=5(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?launchsiteprobe reopened path=editor labels=\\[Unable to Launch\\] title=Unavailable Experimental Parts ",
   "MISSIONMARK label=ls4-b ut=(?:(?!MISSIONMARK label=ls4-b-done )[\\s\\S])*?launchsiteprobe complete path=editor [^\\n]* pressed=proceed outcome=reopened [^\\n]* lockHeld=0 ",
 
   # ---- C: after the rewind, everything bought from the Space Center and the ship flies ----
   "MISSIONMARK label=ls4-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=ls4-c ut=",
-  "MISSIONMARK label=ls4-c ut=(?:(?!MISSIONMARK label=ls4-c-done )[\\s\\S])*?launchsiteprobe dialog path=spacecenter name=TestWarning buttons=2 labels=\\[Buy all parts for 2,400 funds\\|Unable to Launch\\] interactable=1,1 proceedOffered=1 proceedInteractable=1 title=Unavailable Experimental Parts description=[^\\n]*The 2 unlocked parts are purchased later on timeline\\. You can purchase earlier: the later purchases are then not charged\\.",
-  "MISSIONMARK label=ls4-c ut=(?:(?!MISSIONMARK label=ls4-c-done )[\\s\\S])*?\\[MissingParts\\] Bought missing parts: bought=2 freeWithThem=0 of listed=2 price=2400 ",
+  "MISSIONMARK label=ls4-c ut=(?:(?!MISSIONMARK label=ls4-c-done )[\\s\\S])*?launchsiteprobe dialog path=spacecenter name=TestWarning buttons=2 labels=\\[Buy all parts for 11,650 funds\\|Unable to Launch\\] interactable=1,1 proceedOffered=1 proceedInteractable=1 title=Unavailable Experimental Parts description=[^\\n]*2 of the 4 unlocked parts are purchased later on timeline\\. You can purchase earlier: the later purchases are then not charged\\.",
+  "MISSIONMARK label=ls4-c ut=(?:(?!MISSIONMARK label=ls4-c-done )[\\s\\S])*?\\[MissingParts\\] Bought missing parts: bought=4 freeWithThem=0 of listed=4 price=11650 ",
   "MISSIONMARK label=ls4-c ut=(?:(?!MISSIONMARK label=ls4-c-done )[\\s\\S])*?\\[MissingParts\\] Resuming the launch checks after the purchase: partTypesStillMissing=0",
   "MISSIONMARK label=ls4-c ut=(?:(?!MISSIONMARK label=ls4-c-done )[\\s\\S])*?launchsiteprobe complete path=spacecenter [^\\n]* pressed=proceed outcome=launched ",
   # The purchases at UT 200, walked after the early ones, are not charged.

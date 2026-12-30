@@ -56,6 +56,7 @@ namespace Parsek.TestCommands
             internal string ProceedInteractable;
             internal string Pressed;
             internal bool ShotTaken;
+            internal bool Reopened;
         }
 
         private LaunchSiteProbePending launchSiteProbePending;
@@ -417,12 +418,21 @@ namespace Parsek.TestCommands
                             + " dialogOpen=" + Bool(dialogOpen) + " pressed=" + TestCommandLaunchSiteProbe.Token(p.Pressed), null, now);
                         return;
                     }
-                    if (settle == LaunchSiteProbeSettleOutcome.Reopened) CloseReopenedDialog(p, open);
+                    if (settle == LaunchSiteProbeSettleOutcome.Reopened && !p.Reopened)
+                    {
+                        // Stock's abort frees the launch lock a frame later (EditorLogic.DelayedAbort):
+                        // settle once more, or the complete line reads a lock that is on its way out.
+                        p.Reopened = true;
+                        CloseReopenedDialog(p, open);
+                        p.StageStartFrame = Time.frameCount;
+                        p.StageStartTime = now;
+                        return;
+                    }
                     if (settle != LaunchSiteProbeSettleOutcome.Launched && p.Request.Path == LaunchSiteProbePath.SpaceCenter)
                         ClosePickerIfOpen("probe settled");
                     FinishLaunchSiteProbe(p, "OK", null,
                         settle == LaunchSiteProbeSettleOutcome.Launched ? "launched"
-                        : settle == LaunchSiteProbeSettleOutcome.Reopened ? "reopened" : "stayed", now);
+                        : p.Reopened ? "reopened" : "stayed", now);
                     return;
                 }
             }

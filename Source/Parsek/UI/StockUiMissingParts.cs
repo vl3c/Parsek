@@ -75,6 +75,16 @@ namespace Parsek
             return names;
         }
 
+        /// <summary>The identical parts stock gives free with a part: only those of the same
+        /// tech node (PartListTooltipController.onPurchaseProceed). One of another node is
+        /// bought, and charged, on its own.</summary>
+        internal static List<string> FreeTwins(string identicalParts, string tech, Func<string, string> techOf)
+        {
+            List<string> names = ParseIdenticalParts(identicalParts);
+            names.RemoveAll(n => !string.Equals(techOf(n), tech, StringComparison.Ordinal));
+            return names;
+        }
+
         /// <summary>What the parts cost together: each once, a part stock gives free with one
         /// bought before it at nothing.</summary>
         internal static double TotalCost(IList<ListedPart> buy)

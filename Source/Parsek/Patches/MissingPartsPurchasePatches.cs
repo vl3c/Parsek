@@ -105,7 +105,8 @@ namespace Parsek.Patches
             };
             if (!part.Unlocked) return part;
             part.Cost = PriceNow(ap, bypass);
-            part.FreeWithIt = StockUiMissingParts.ParseIdenticalParts(ap.identicalParts);
+            part.FreeWithIt = StockUiMissingParts.FreeTwins(ap.identicalParts, ap.TechRequired,
+                name => PartLoader.getPartInfoByName(name)?.TechRequired);
             StockUiPartPurchase.Decision d = StockUiPartPurchase.Decide(
                 index, ap.name, nowUT, bypass, false, ReservationExplanation.DefaultDateFormatter);
             if (d.Blocked) part.HeldWhy = d.Why;
