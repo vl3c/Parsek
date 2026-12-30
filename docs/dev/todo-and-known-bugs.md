@@ -4482,7 +4482,7 @@ Gates: `RaceSetupFormTests`, `RaceJoinFormTests`, `RaceSetupTextTests`, `RaceSet
 
 ---
 
-## MP-ALL-PARTS-SCORE: every part gives points in a multiplayer game [BUILT 2026-12-30, branch `mp/all-parts-score`; owner ruling of that day; design 7.2, 7.12]
+## MP-ALL-PARTS-SCORE: every part gives points in a multiplayer game [MERGED 2026-12-30 (PR 4136), lanes green; owner ruling of that day; design 7.2, 7.12]
 
 What: the three ticks for Making History, Breaking Ground and ReStock+ are gone from Create. A new game writes `SET = all-parts`
 (`RaceCore/RacePartSets.cs`), and with it `UncountedParts.Classify` leaves out only changed parts. A game made before keeps its sets and
@@ -4496,7 +4496,7 @@ the old rule; a build from before refuses a new game with `part-set-unknown`.
   A mod's part that loads only with an expansion the creator lacks is in no table: it stays without points, as before this rule.
 - **Automation:** `RaceSetup parts=` is gone (no lane used it). RACE-15 stays the lane of the old rule: its game file has no set ticked.
 
-Owed on the PC: RACE-1 (the new token in the files), RACE-15, RACE-19 and RACE-21 (the page without ticks, pictures).
+Flown green 2026-12-30: RACE-1 (the new token in the files), RACE-15, RACE-19 and RACE-21 (the page without ticks, pictures).
 
 Gates: `UncountedPartsTests`, `RaceContentCheckTests`, `RaceModsTests`, `RaceSetupFormTests`, `RaceJoinTests`.
 
@@ -4910,13 +4910,13 @@ Gates: `RaceMessagesTests`, `RaceEndNoticesTests`, `RaceBoardPresentationTests`,
 
 ---
 
-## MP-END-DATE-BUTTONS: the end date of a multiplayer game is filled in with one click [BUILT 2026-12-30, branch `mp/end-date-buttons`; owner ruling of that day, card "Add quick buttons"; multiplayer, design 7.2 and 7.10]
+## MP-END-DATE-BUTTONS: the end date of a multiplayer game is filled in with one click [MERGED 2026-12-30 (PR 4129), lanes green; owner ruling of that day, card "Add quick buttons"; multiplayer, design 7.2 and 7.10]
 
 What: under `Ends on` stand `Never`, `1 week`, `1 month` and `3 months` on the first Create page, and the same without `Never` on the page of a new stage. A button writes the date into
 the field, where it can still be changed: the first 20:00 that is at least a week, a month or three months and one hour ahead (`RaceSetupText.EndIn`; the hour keeps a week long enough where the
 clocks go forward on the way). The first Create page is one row higher (562) and scrolls on a 1080p screen at UI Scale 2, where it just fitted before.
 
-Owed: RACE-21 and RACE-57 photograph both pages, also at UI Scale 1.5 and 2.
+Flown green 2026-12-30: RACE-21 and RACE-57 photograph both pages, the first also at UI Scale 1.5 and 2.
 
 Gates: `RaceStagesTests.AButtonOfTheEnd_FillsInAnEveningThatCanBeSet`, `RaceSetupDialogTests`.
 
