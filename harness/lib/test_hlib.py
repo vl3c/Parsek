@@ -11699,6 +11699,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
         "IVA-1-cabin-view-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the cabin view of a watched ship on stock-minimal (todo IVA-VIEW-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1345); owed: the ordinary promotion call",
         "KAC-1-kerbal-alarm-clock-jump-to-ship.toml": "tier=operator by the calibration discipline, NOT debt: Kerbal Alarm Clock's Jump to Ship button on modded-parts takes the switch rules in flight and from the Tracking Station (todo KAC-JUMP-TO-SHIP-SKIPS-GATES). LIVE-PROVEN 2026-12-28 (run 2026-12-28_1518)",
+        "KAC-2-kerbal-alarm-clock-alarms.toml": "tier=operator by the calibration discipline, NOT debt: a rewind keeps the alarms of Kerbal Alarm Clock and a time jump stops at one, on modded-parts (todo DESIGN-REVIEW-2026-12-23, X1-G3 and X1-G4). LIVE-PROVEN 2026-12-30 (run 2026-12-30_2151)",
         "KER-1-kerbal-engineer-switch-to-target.toml": "tier=operator by the calibration discipline, NOT debt: Kerbal Engineer's Switch to Target button on modded-parts takes the switch rules (todo KER-SWITCH-TO-TARGET-SKIPS-GATES). LIVE-PROVEN 2026-12-25 (run 2026-12-25_1452)",
         "CRM-1-crew-manifest-kerbal-holds.toml": "tier=operator by the calibration discipline, NOT debt: the mods Crew Manifest and FreeIva on modded-parts follow the kerbal holds (todos CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, FREEIVA-SEAT-MOVES-A-HELD-KERBAL, owner request 2026-12-28). LIVE-PROVEN 2026-12-29 (run 2026-12-29_0858); owed: the ordinary promotion call",
         "CRM-2-ship-manifest-kerbal-holds.toml": "tier=operator by the calibration discipline, NOT debt: the mod Ship Manifest on modded-parts follows the kerbal holds (todo CREW-MODS-SKIP-THE-KERBAL-RULES, owner request 2026-12-28). LIVE-PROVEN 2026-12-29 (run 2026-12-29_1242); owed: the ordinary promotion call",
@@ -20778,6 +20779,8 @@ class AlarmsSourceSyncTests(unittest.TestCase):
                          re.findall(r'const string Type(?:Raw|Maneuver) = "([a-z]+)";', text))
         self.assertEqual(list(hlib.ALARMS_SHIPS),
                          re.findall(r'const string Ship(?:Active|None) = "([a-z]+)";', text))
+        self.assertEqual(list(hlib.ALARMS_CLOCKS),
+                         re.findall(r'const string Clock(?:Stock|Kac) = "([a-z]+)";', text))
         self.assertEqual(list(hlib.ALARMS_REASONS),
                          StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
         self.assertEqual(list(hlib.ALARMS_ERROR_REASONS),
@@ -20807,7 +20810,9 @@ class AlarmsSourceSyncTests(unittest.TestCase):
         for good in ({"op": "list"}, {"op": "list", "title": "a"}, {"op": "delete", "title": "a"},
                      {"op": "add", "title": "a", "dt": "30"},
                      {"op": "add", "title": "a", "dt": "30", "ship": "active"},
-                     {"op": "add", "title": "a", "dt": "30", "type": "maneuver"}):
+                     {"op": "add", "title": "a", "dt": "30", "type": "maneuver"},
+                     {"op": "add", "title": "a", "dt": "30", "ship": "active", "clock": "kac"},
+                     {"op": "list", "clock": "stock"}):
             self.assertEqual([], v(0, good), good)
         for reason, bad in (
                 ("alarms-op-arg-missing", {}), ("alarms-op-arg-invalid", {"op": "drop"}),
@@ -20818,6 +20823,9 @@ class AlarmsSourceSyncTests(unittest.TestCase):
                 ("alarms-ship-arg-invalid", {"op": "add", "title": "a", "dt": "1", "ship": "all"}),
                 ("alarms-ship-arg-invalid", {"op": "add", "title": "a", "dt": "1",
                                              "type": "maneuver", "ship": "none"}),
+                ("alarms-clock-arg-invalid", {"op": "list", "clock": "KAC"}),
+                ("alarms-type-arg-invalid", {"op": "add", "title": "a", "dt": "1",
+                                             "type": "maneuver", "clock": "kac"}),
                 ("silently ignored", {"op": "list", "dt": "1"})):
             self.assertEqual(1, len(v(0, bad)), bad)
             self.assertIn(reason, v(0, bad)[0])
