@@ -125,6 +125,8 @@ required = [
   # Run 1: the pass and the dock at 50x.
   "(?s)MISSIONMARK label=fw45-far1 (?:(?!MISSIONMARK label=fw45-pass3 ).)*?\\[FarWatch\\] ghost only passes the ship distToShipKm=1(?:[34][0-9]\\.[0-9]|50\\.0) closestKm=(?:9[5-9]|10[0-9])\\.[0-9] awayInS=[0-9]+ rec=#[0-9]+; the far watch goes on(?:(?!MISSIONMARK label=fw45-pass3 ).)*?farwatch status state=Following ",
   "(?s)MISSIONMARK label=fw45-pass3 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?station hold: the camera stays with the live station pid=2710512000 after the dock of #[0-9]+ offsetM=[0-9]{1,3}\\.[0-9] from=(?:last-drawn|dock-place)(?:(?!MISSIONMARK label=fw45-docked1 ).)*?line end hold over: #[0-9]+ shownS=[3-9]\\.[0-9] pastDueS=[0-9.]+ station=2710512000(?:(?!MISSIONMARK label=fw45-docked1 ).)*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
+  # The stop at 115700 asks for warp while the ship is put back: it waits, and the parked ship stands where it stood.
+  "(?s)MISSIONMARK label=fw45-pass3 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?\\[FarWatchWarp\\] warp stays as it is while the ship comes back: requested=[1-9] current=0 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?ship after the far watch verdict=Settled shipPid=95298807 ",
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle ",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
 ]
@@ -148,6 +150,7 @@ forbidden = [
   "StationApproach\\] station lost mid-cycle",
   "maxGhostDevM=[0-9]{5,}",
   "a camera drone is left in the flight",
+  "ship after the far watch verdict=Moved",
   "player ship lost during far watch",
   "reason=InvalidState",
   "stillUnder=True",

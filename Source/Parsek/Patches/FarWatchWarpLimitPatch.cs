@@ -90,4 +90,38 @@ namespace Parsek
             }
         }
     }
+
+    /// <summary>
+    /// A warp raise while a far watch puts the player's ship back (8.4): every warp key, button and
+    /// <c>TimeWarp.SetRate</c> call goes through stock's private <c>setRate</c>, and one that asks for
+    /// more than the present rate is refused until the ship stands. Any exception leaves it to stock.
+    /// </summary>
+    [HarmonyPatch]
+    internal static class FarWatchReturnWarpPatch
+    {
+        static MethodBase TargetMethod()
+        {
+            return AccessTools.Method(typeof(TimeWarp), "setRate",
+                new[] { typeof(int), typeof(bool), typeof(bool), typeof(bool), typeof(bool) });
+        }
+
+        static bool Prefix(TimeWarp __instance, int rateIdx, ref bool __result)
+        {
+            if (ParsekGameModeGate.CheckInert("FarWatchReturnWarpPatch.Prefix")) return true; // S9 game-mode gate
+            try
+            {
+                FarWatchController fw = ParsekFlight.Instance != null ? ParsekFlight.Instance.FarWatch : null;
+                if (__instance == null || fw == null || !fw.RefusesWarpRaise(__instance.current_rate_index, rateIdx))
+                    return true;
+                __result = false;
+                return false;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited("FarWatchWarp", "return-warp-patch-threw",
+                    "return-warp patch threw " + ex.GetType().Name + "; stock's request applies", 5.0);
+                return true;
+            }
+        }
+    }
 }
