@@ -29,8 +29,8 @@
 <rect x="-8.25" y="-1.97" width="16.51" height="3.93" rx="1.54" transform="translate(198.08 252.24) rotate(-55.87)"/>
 <rect x="-10.26" y="-2.53" width="20.51" height="5.06" rx="1.85" transform="translate(197.1 172.14) rotate(-41.85)"/>
 <rect x="-8.32" y="-2" width="16.65" height="3.99" rx="1.63" transform="translate(213.03 231.6) rotate(-52.75)"/>
-<rect x="-6.47" y="-1.53" width="12.93" height="3.05" rx="1.47" transform="translate(250.52 368.77) rotate(-94.54)"/>
-<rect x="-7.29" y="-1.51" width="14.57" height="3.02" rx="1.39" transform="translate(249.83 347.37) rotate(-90.43)"/>
+<rect x="-6.47" y="-1.53" width="12.93" height="3.05" rx="1.47" transform="translate(250.52 368.77) rotate(85.46)"/>
+<rect x="-7.29" y="-1.51" width="14.57" height="3.02" rx="1.39" transform="translate(249.83 347.37) rotate(89.57)"/>
 <rect x="-7.45" y="-1.61" width="14.9" height="3.21" rx="1.48" transform="translate(250.75 324.81) rotate(-85.57)"/>
 <rect x="-7.05" y="-1.98" width="14.1" height="3.97" rx="1.61" transform="translate(228.34 212.8) rotate(-49.26)"/>
 <rect x="-7.37" y="-1.7" width="14.75" height="3.39" rx="1.56" transform="translate(253.67 302.36) rotate(-80.39)"/>
@@ -51,5 +51,11 @@
 <rect x="-9.76" y="-2.11" width="19.52" height="4.23" rx="1.82" transform="translate(381.87 103.36) rotate(-37.65)"/>
 <rect x="-11.24" y="-2.72" width="22.48" height="5.44" rx="2.25" transform="translate(391.93 58.47) rotate(-20)"/>
 <rect x="-9.87" y="-2.16" width="19.75" height="4.32" rx="1.73" transform="translate(406.65 85.91) rotate(-32.9)"/>
+<rect x="-7.71" y="-2.15" width="15.42" height="4.3" rx="1.57" transform="translate(7.01 458.87) rotate(-74.06)"/>
+<rect x="-7.71" y="-2.15" width="15.42" height="4.3" rx="1.57" transform="translate(1.1 481.36) rotate(-76.54)"/>
+<rect x="-7.71" y="-2.15" width="15.42" height="4.3" rx="1.57" transform="translate(-3.82 504.1) rotate(-79.02)"/>
+<rect x="-7.71" y="-2.15" width="15.42" height="4.3" rx="1.57" transform="translate(-7.76 527.02) rotate(-81.5)"/>
+<rect x="-7.12" y="-1.63" width="14.23" height="3.26" rx="1.43" transform="translate(127.77 492.25) rotate(89.05)"/>
+<rect x="-7.12" y="-1.63" width="14.23" height="3.26" rx="1.43" transform="translate(128.69 513.94) rotate(86.1)"/>
 </g>
 </svg>
