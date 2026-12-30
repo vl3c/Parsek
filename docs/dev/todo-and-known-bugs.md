@@ -1498,7 +1498,7 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 - Settled: with `KRASHRevert.sfs` missing or KRASH removed the save stays off, the notice then names any save from before the practice, and an unmarked save brings Parsek back.
 - Tests: `KrashPracticeTests`, `ParsekScenarioOnLoadStepOrderTests.KrashPractice.cs`, `TestCommandKrashPracticeTests`; lane KRASH-1 on the new install `modded-krash`.
 
-## ~~EDITOR-CLOCK-LATE-AFTER-REVERT: after stock's Revert to VAB or SPH the clock stays at the end of the reverted flight until the editor is left~~ [FOUND 2026-12-29 in the review of the KRASH clock repair, read from the code, not seen in the game; career, only without KSPCommunityFixes, low; FIXED 2026-12-30 (1.0.7), RVT-2 reads the new line, not flown with it yet]
+## ~~EDITOR-CLOCK-LATE-AFTER-REVERT: after stock's Revert to VAB or SPH the clock stays at the end of the reverted flight until the editor is left~~ [FOUND 2026-12-29 in the review of the KRASH clock repair, read from the code, not seen in the game; career, only without KSPCommunityFixes, low; FIXED 2026-12-30 (1.0.7), RVT-2 reads the new line, green `2026-12-30_2336`]
 
 - What was wrong: `FlightDriver.RevertToPrelaunch` starts the editor from the pre-launch save, and stock sets no clock in the editor (`Game.Load` loads the flight state only in scenes with a planetarium). A part bought there was dated at the end of the reverted flight, and lay in the future once back at the Space Center. KSPCommunityFixes hides it: `GetUniversalTime` then answers from the save.
 - Fix: `KrashPractice.RestoreEditorClock` runs at the start of every `OnLoad` into the editor, before anything is dated, not only after a KRASH practice. A step under 1 s is a Verbose line. Discard Re-Fly to the editor goes the same way.
@@ -2687,7 +2687,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ~~LOOP-WAIT-ON-A-ROW-WITHOUT-ORBIT-NO-LINE: a looped ship that waits right where its climb ends has no orbit line on the map~~ [FILED 2026-12-29 from FFL-158's first flight; map only, low; FIXED 2026-12-30 (1.0.7), FFL-158 reads it, not flown with it yet]
+## ~~LOOP-WAIT-ON-A-ROW-WITHOUT-ORBIT-NO-LINE: a looped ship that waits right where its climb ends has no orbit line on the map~~ [FILED 2026-12-29 from FFL-158's first flight; map only, low; FIXED 2026-12-30 (1.0.7), FFL-158 reads it, green `2026-12-30_2330`]
 
 - What the player saw: in flight the ship's icon went round with no orbit line for the up to one lap it waits. After the wait the line was there. The Tracking Station was right.
 - Why (corrected): a launch of a loop with several launches is drawn by `ReaimedTrajectory`, which carries orbits and no samples. A climb that is a recording of its own has no orbit, so the flight map found nothing to make a map vessel from, for the whole climb and not only the wait, and `RunCirclingMapPass` had no vessel to put on the waiting orbit.
