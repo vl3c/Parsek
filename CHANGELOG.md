@@ -18,6 +18,26 @@ Not released yet.
   big to store,** and keep the period you had. (TYPED-PERIOD-NOT-FINITE)
 - **A free stand-in comes only for a kerbal who is at home but booked for a later flight,** until
   that kerbal is real again. For one who is away you hire. (DESIGN-REVIEW-2026-12-23)
+- **A kerbal left outside whom no flight recorded starts recording at the first step** when you fly
+  or switch to them again, like a parked ship. (DESIGN-REVIEW-2026-12-23)
+- **A ship that comes back while you are at the Space Center has its marker at once,** so you can
+  fly or recover it without leaving and coming back. (DESIGN-REVIEW-2026-12-23)
+- **"Recording discarded - idle on pad" now shows when you leave a flight that never left the pad**
+  with auto-merge on; before, it went away without a word. (DESIGN-REVIEW-2026-12-23)
+- **A rescue pod with parts of a mod you removed waits for those parts** instead of being lost,
+  and a message names them. (DESIGN-REVIEW-2026-12-23)
+- **The Mission Profile keeps a rover's drive as one row** when it jumps over a crest on a small
+  moon, instead of calling the jump a flight. (DESIGN-REVIEW-2026-12-23)
+- **A supply route that stopped because its station was gone goes on by itself** when that very
+  station is there again, also in orbit. (DESIGN-REVIEW-2026-12-23)
+- **What a science lab pays counts once after a rewind,** also when you discarded the visit or
+  flew it with nothing recording. (DESIGN-REVIEW-2026-12-23)
+- **A base whose last piece is destroyed in a later flight counts as lost,** and no longer comes
+  back beside that piece. (DESIGN-REVIEW-2026-12-23)
+- **The crew that died with a base another ship destroyed is back after the respawn time,** instead
+  of staying reserved for good with a stand-in in their place. (DESIGN-REVIEW-2026-12-23)
+- **The Missions window and the Mission Profile name the stand-in who flew,** with how the flight
+  ended for them, instead of the kerbal they replaced. (DESIGN-REVIEW-2026-12-23)
 - **Unfinished Flights lists only ships that crashed or are still falling.** A ship left safely in
   orbit keeps Fly and Seal on its own row. (DESIGN-REVIEW-2026-12-23)
 - **After a rewind a ship comes back without the stored parts a supply route brought later,** and

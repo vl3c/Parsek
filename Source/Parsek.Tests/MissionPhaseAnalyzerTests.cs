@@ -1328,21 +1328,26 @@ namespace Parsek.Tests
 
         // A rover off the runway: a drive, some seconds in the air, and a drive on.
         private static PhasePlan RoverOverABump(double air, string body = "Kerbin",
-            SegmentEnvironment label = SegmentEnvironment.Atmospheric)
-            => Analyze(new ProfilePiece("rover").Launch("Runway").StartsOn(body)
+            SegmentEnvironment label = SegmentEnvironment.Atmospheric, bool powered = false)
+        {
+            ProfilePiece rover = new ProfilePiece("rover").Launch("Runway").StartsOn(body)
                 .Sec(SegmentEnvironment.SurfaceMobile, 0, 100, body)
-                .Sec(label, 100, 100 + air, body, alt0: 70, alt1: 71)
-                .Sec(SegmentEnvironment.SurfaceMobile, 100 + air, 300, body)
+                .Sec(label, 100, 100 + air, body, alt0: 70, alt1: 71);
+            if (powered) rover.Engine(100.5, 102);
+            return Analyze(rover.Sec(SegmentEnvironment.SurfaceMobile, 100 + air, 300, body)
                 .Ends(TerminalState.Landed, body).Build());
+        }
 
         // catches (S11-G2): a rover bouncing over a bump read as a flight that cuts its drive in
         // two, and a rover that only drives with no row at all (its Prelaunch is not drawn).
         [Theory]
-        [InlineData(1.0)]
-        [InlineData(3.0)]
-        public void Rover_BouncingForUpTo3s_IsOneDriveOnTheSurface(double air)
+        [InlineData(1.0, true)]
+        [InlineData(3.0, true)]
+        [InlineData(3.5, false)]
+        [InlineData(10.0, false)]
+        public void Rover_BouncingWithNothingFiring_IsOneDriveOnTheSurface(double air, bool powered)
         {
-            PhasePlan plan = RoverOverABump(air);
+            PhasePlan plan = RoverOverABump(air, powered: powered);
             Assert.True("SurfaceStay" == Kinds(plan), Trace(plan));
             Assert.Equal("0-300", Drives(plan));
             Assert.Equal(1, plan.GroundHops);
@@ -1350,12 +1355,14 @@ namespace Parsek.Tests
             Assert.Empty(Events(plan, ProfileEventKind.Touchdown));
         }
 
-        // catches: a real short hop swallowed with the bounces. It comes down 105 m on, so it is
-        // no low hop either (LowHop_* below).
-        [Fact]
-        public void Rover_InTheAirForLonger_StillFlew()
+        // catches: a real short hop swallowed with the bounces: one flown on an engine, or a long
+        // one. It comes down over 100 m on, so it is no low hop either (LowHop_* below).
+        [Theory]
+        [InlineData(3.5, true)]
+        [InlineData(10.5, false)]
+        public void Rover_InTheAirForLonger_StillFlew(double air, bool powered)
         {
-            PhasePlan plan = RoverOverABump(3.5);
+            PhasePlan plan = RoverOverABump(air, powered: powered);
             Assert.True("Prelaunch,Flight,SurfaceStay" == Kinds(plan), Trace(plan));
             Assert.Equal(0, plan.GroundHops);
             Assert.Single(Events(plan, ProfileEventKind.Liftoff));

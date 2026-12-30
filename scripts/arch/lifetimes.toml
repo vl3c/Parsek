@@ -540,6 +540,11 @@ default = "save"
 reason = "Replace installs the save's alarm ships on every load kind (LoadAlarmShips) and resets the tick state with them"
 
 [[type]]
+name = "Parsek.DamagedShips"
+default = "save"
+reason = "Replace installs the save's damaged ships on every load kind (LoadDamagedShips)"
+
+[[type]]
 name = "Parsek.RemovedReplayFlags"
 default = "save"
 reason = "Replace installs the save's removed flags on a cold load"

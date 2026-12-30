@@ -229,6 +229,9 @@ namespace Parsek
 
         private readonly ScenarioAbsenceGate scenarioGate = new ScenarioAbsenceGate("KSC");
 
+        // A ship that comes back while the player is here gets its stock marker.
+        private readonly KscMarkerRefresh markerRefresh = new KscMarkerRefresh();
+
         void Start()
         {
             // S9 game-mode gate: no UI, toolbar button, KSC ghosts or store subscriptions
@@ -249,6 +252,7 @@ namespace Parsek
             ui = ParsekWindowSet.BuildUI(UIMode.KSC);
             GameEvents.onGamePause.Add(OnGamePause);
             GameEvents.onGameUnpause.Add(OnGameUnpause);
+            markerRefresh.Subscribe();
             // kscGhosts and its side tables are keyed by committed index; a table delete or
             // a pending-tree commit can restructure the list while they are populated.
             RecordingStore.CommittedRecordingRemoving += OnCommittedRecordingRemoving;
@@ -492,6 +496,7 @@ namespace Parsek
             // A claimed player vessel's leave from FLIGHT queued its one screen message for
             // this scene (stock drops messages on a scene load). Inert when none is queued.
             ClaimedPlayerVesselLeave.TickPendingNotice();
+            markerRefresh.Tick();
 
             // The scene is being left and its scenario is gone: nothing below may read the
             // timeline without the supersede rows.
@@ -3821,6 +3826,7 @@ namespace Parsek
             RecordingStore.CommittedRecordingInserted -= OnCommittedRecordingInserted;
             GameEvents.onGamePause.Remove(OnGamePause);
             GameEvents.onGameUnpause.Remove(OnGameUnpause);
+            markerRefresh.Unsubscribe();
 
             // Clean up all KSC ghosts (primary + overlap)
             int primaryCount = kscGhosts.Count;

@@ -256,7 +256,7 @@ namespace Parsek
         internal void RunSpawnDeathChecks()
         {
             // Ahead of the Re-Fly return: a base can lose its last piece in the attempt too.
-            if (ShipLosses.AnyDamagedShip && !RewindContext.IsRewinding)
+            if (DamagedShips.Any && !RewindContext.IsRewinding)
                 ShipLosses.SettleDamagedShips(CurrentUniversalTimeSafe(), ParsekScenario.NoteDamagedShipLost);
 
             var scenario = ParsekScenario.Instance;
@@ -394,7 +394,8 @@ namespace Parsek
 
                 // Its root part died and a piece with crew or a command part stands: damaged, not
                 // gone. Never put it back beside its own piece.
-                if (ShipLosses.PieceStands(rec.SpawnedVesselPersistentId))
+                if (ShipLosses.PieceStands(rec.SpawnedVesselPersistentId,
+                        rec.SpawnedVesselPersistentId == rec.VesselPersistentId ? rec.RecordedVesselGuid : null))
                 {
                     ParsekLog.InfoRateLimited("Policy", "spawn-claim-piece-stands|" + rec.RecordingId,
                         $"Spawned vessel damaged: #{i} \"{rec.VesselName}\" pid={rec.SpawnedVesselPersistentId} " +

@@ -420,7 +420,7 @@ namespace Parsek
                 RecordingTree tree = FindTree(targetId);
                 if (tree != null)
                 {
-                    MissionStructure structure = MissionStructureBuilder.Build(tree);
+                    MissionStructure structure = MissionStructureBuilder.Build(tree, KerbalsModule.WhoSatInSeatOf);
                     string treeId = tree.Id;
                     // The names the Missions vessel rows use (numbered same-named vessels,
                     // another mission's vessel as its partner phrase), one helper for both;
@@ -649,7 +649,7 @@ namespace Parsek
                 return request;
 
             IReadOnlyList<RecordingSupersedeRelation> supersedes = EffectiveState.CurrentSupersedesOrEmpty();
-            MissionStructure structure = MissionStructureBuilder.Build(tree);
+            MissionStructure structure = MissionStructureBuilder.Build(tree, KerbalsModule.WhoSatInSeatOf);
             var partnerLegIds = new HashSet<string>(StringComparer.Ordinal);
             request.Structure = structure;
             request.VesselNames = MissionVesselNaming.Build(tree, structure,

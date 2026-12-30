@@ -37,7 +37,7 @@ namespace Parsek.Logistics
     ///     stop vessels fail OPEN (the endpoint gate owns that failure).</item>
     /// </list>
     /// </remarks>
-    internal sealed class LiveRouteRuntimeEnvironment : IRouteRuntimeEnvironment
+    internal sealed class LiveRouteRuntimeEnvironment : IRouteRuntimeEnvironment, IRouteOwnShipProbe
     {
         private const string Tag = RouteOrchestrator.Tag;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
@@ -68,6 +68,10 @@ namespace Parsek.Logistics
             // here so the env interface stays narrowly scoped for dispatch.
             return RouteEndpointResolver.TryResolveEndpoint(endpoint, out _, out reason);
         }
+
+        public bool OwnShipIsBack(RouteEndpoint endpoint)
+            => RouteEndpointResolver.TryResolveEndpoint(endpoint, out _, out string reason, ownShipOnly: true)
+                || RouteEndpointChainHold.IsHold(reason);
 
         public bool TryResolveEndpointVessel(RouteEndpoint endpoint, out Vessel vessel, out string reason)
         {

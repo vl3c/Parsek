@@ -114,6 +114,10 @@ namespace Parsek
         /// rewind (owner ruling 2026-12-29, flight recorder design 14.1), saved in the PARSEK
         /// node.</summary>
         AlarmShips,
+        /// <summary><c>DamagedShips</c>: the recorded ships that died while a piece of them with
+        /// crew or a command part stands, and which parts of the world those pieces are (flight
+        /// recorder design 12.9.6), saved in the PARSEK node.</summary>
+        DamagedShips,
         /// <summary><c>UnrecordedDepartures</c>: when vessels no recording covers left the world
         /// (recovered, terminated, destroyed), so a restored world that still holds one never
         /// pays it twice (todo REWIND-RESTORED-WORLD-PHASE-3 part B), saved in the PARSEK
@@ -596,6 +600,7 @@ namespace Parsek
                 case LoadStateCategory.AwayDrives:
                 case LoadStateCategory.RescueAcceptDeferrals:
                 case LoadStateCategory.AlarmShips:
+                case LoadStateCategory.DamagedShips:
                     return true;
                 case LoadStateCategory.UntaggedLedgerRowsAfterCutoff:
                 case LoadStateCategory.PendingScience:
@@ -672,6 +677,7 @@ namespace Parsek
                 case LoadStateCategory.AwayDrives: return DecideAwayDrives(kind);
                 case LoadStateCategory.RescueAcceptDeferrals: return DecideRescueAcceptDeferrals(kind);
                 case LoadStateCategory.AlarmShips: return DecideAlarmShips(kind);
+                case LoadStateCategory.DamagedShips: return DecideDamagedShips(kind);
                 case LoadStateCategory.UnrecordedDepartures: return DecideUnrecordedDepartures(kind);
                 case LoadStateCategory.RestoredWorldCarry: return DecideRestoredWorldCarry(kind);
                 case LoadStateCategory.LiveOnlyLedgerRows: return DecideLiveOnlyLedgerRows(kind);
@@ -1683,6 +1689,30 @@ namespace Parsek
                 case LoadKind.QuickloadFlight:
                 case LoadKind.InSessionOther:
                     return Today(LoadReconcileAction.Save, RescueAcceptDeferralsFromSave);
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string DamagedShipsFromSave =
+            "ParsekScenario.LoadDamagedShips -> DamagedShips.LoadFrom installs the loaded node's DAMAGED_SHIPS: "
+            + "which parts of the same save's vessels are pieces of a damaged recorded ship";
+
+        // The rows describe the loaded world's own vessels, so they come from the file the world
+        // comes from, on every kind.
+        private static LoadReconcileDecision DecideDamagedShips(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                case LoadKind.ReFlyStart:
+                case LoadKind.StockRevert:
+                case LoadKind.QuickloadFlight:
+                case LoadKind.InSessionOther:
+                    return Today(LoadReconcileAction.Save, DamagedShipsFromSave);
+                case LoadKind.PlainRewind:
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.Save, DamagedShipsFromSave
+                        + "; RevertInterceptor.SpliceLiveParsekScenarioNode keeps the landed file's rows");
             }
             throw UnknownKind(kind);
         }

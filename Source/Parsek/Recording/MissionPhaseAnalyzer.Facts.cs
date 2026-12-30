@@ -156,6 +156,12 @@ namespace Parsek
         /// that nothing shows it left the ground.</summary>
         internal const double UnsampledHopMaxSeconds = 10.0;
 
+        /// <summary>... and for at most this long when it stood or drove on the ground on both sides
+        /// and nothing of it fired meanwhile: thrown up over a crest or by its own landing, it did
+        /// not fly. In low gravity that takes longer than <see cref="GroundHopMaxSeconds"/> and, at
+        /// a rover's speed, farther than a low hop.</summary>
+        internal const double UnpoweredHopMaxSeconds = 10.0;
+
         /// <summary>A low hop (owner ruling 2026-12-26: "Leave low hops out"): off the ground for
         /// less than this between two stretches on it ...</summary>
         internal const double LowHopMaxSeconds = 60.0;
@@ -170,7 +176,8 @@ namespace Parsek
         // is read as the ground it lies on, for this reading only: the section keeps its label.
         // The ground has to follow it, and to come before it unless the line starts in it; a
         // vessel lost in the air, and one coming down from space, are not on the ground. A
-        // kerbal's jump is left to the EVA rules. A longer stretch that stays low and near its
+        // kerbal's jump is left to the EVA rules. A longer stretch in which nothing fired
+        // (IsUnpoweredHop) reads the same, and so does one that stays low and near its
         // takeoff (IsLowHop) reads the same: a lander hopping on its engines has not gone anywhere.
         private static void ReadGroundHops(Ctx ctx)
         {
@@ -181,7 +188,7 @@ namespace Parsek
                 if (!IsLowFlight(secs[i])) continue;
                 int first = i;
                 while (i + 1 < secs.Count && IsLowFlight(secs[i + 1])) i++;
-                if (!IsGroundHop(secs, first, i) && !IsLowHop(ctx, first, i)) continue;
+                if (!IsGroundHop(secs, first, i) && !IsUnpoweredHop(ctx, first, i) && !IsLowHop(ctx, first, i)) continue;
                 for (int k = first; k <= i; k++)
                 {
                     secs[k].Regime = ProfileRegime.Surface;
@@ -214,6 +221,20 @@ namespace Parsek
             if (freshStart)
                 seconds -= EnvironmentHysteresis.GetDebounceFor(secs[last].S.environment, ground.S.environment);
             return seconds <= GroundHopMaxSeconds + 1e-6;
+        }
+
+        private static bool IsUnpoweredHop(Ctx ctx, int first, int last)
+        {
+            List<Sec> secs = ctx.Secs;
+            if (first == 0 || last + 1 >= secs.Count) return false;
+            Sec before = secs[first - 1], ground = secs[last + 1];
+            if (before.Regime != ProfileRegime.Surface || ground.Regime != ProfileRegime.Surface) return false;
+            if (!SameBody(before.Body, ground.Body) || !SameBody(secs[first].Body, ground.Body)) return false;
+            double start = secs[first].Start, end = secs[last].End;
+            if (!(end - start <= UnpoweredHopMaxSeconds + 1e-6)) return false;
+            foreach (MeasuredOrbit.FiringSpan f in FiringSpans(ctx))
+                if (f.StartUT <= end && f.EndUT >= start) return false;
+            return true;
         }
 
         // Between two stretches on the same ground, short, low and near its takeoff, by the
