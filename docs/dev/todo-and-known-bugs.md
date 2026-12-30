@@ -3462,6 +3462,10 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
   while the ship was on its way, and that one run is not told (`launch left out:` `too-many-parts`): it is gone in the others' games until the next ship leaves. The runs after it are right (made-up tour of 150, 400 and 900 km and back: under 1 m).
   Telling it needs the date the ship is at beside its station in the file, beside the one on its own path.
 - A loop at Duna whose station is gone was not told (`beside-another-ship`), though its owner's game flies it on without the station. Found and FIXED 2026-12-28 (`IsBesideAKnownShip`), unit tests.
+- A ship that circles a planet for months or years before its window (Eve or Duna, up to some ten thousand laps) was not told at all, or not in every launch (`launch left out:` `too-many-parts`): its clock runs the recorded lap again and
+  again, and each lap was read by itself. Found 2026-12-30 by trying all made-up flights as loops (made-up tours `kerbin-eve-orbit-duna-ground-and-back` and `-orbit-and-back`), before any player had it. FIXED 2026-12-30: laps alike are found at
+  once and are one part of the clock (`LaunchStretchReader.MoreLaps`, `IsLapsLater`), test `AFriendSeesTheShipsOfAMadeUpLoop_WhereItsOwnerDoes`. With it all 300 made-up flights are told as loops, and all 24 routes that came with main's work
+  of 2026-12-29 and 30 (by way of a moon, long waits, back to the station it left) are told and tested.
 - RACE-49 (a station round the Mun) is green in KSP. RACE-50 (a long stay docked) is green in KSP. RACE-51 (a base) is green in KSP (run 2026-12-28_0031). RACE-46 (a ship docks
   with its rival's station and comes home) is green (run 2026-12-27_1351), and RACE-47 (a supply route) too (run 2026-12-27_1422).
 - Open: loops launched again before they are over round one planet. Until then each shows its flight once, and the owner's log says `loop not shared: tree= reason=` or, for one launch alone, `launch left out: tree= at= reason=`.
