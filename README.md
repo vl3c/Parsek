@@ -5,7 +5,7 @@
 [![code: MIT](https://img.shields.io/badge/code-MIT-lightgrey)](LICENSE)
 [![CKAN: Available](https://img.shields.io/badge/CKAN-Available-green)](https://github.com/KSP-CKAN/CKAN)
 
-![Parsek](img/ksp-parsek-stylized.jpg)
+![Parsek](img/parsek%20banner%20-%202x.png)
 
 *Persistent universe KSP with a timeline you can rewind: parallel and rewatchable missions, re-flyable dropped stages, automated supply routes, mission profiles and more.*
 
