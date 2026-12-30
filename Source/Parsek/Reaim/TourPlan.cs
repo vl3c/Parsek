@@ -576,23 +576,32 @@ namespace Parsek.Reaim
             TourPartings partings = null, bool keepsFarBurns = true, bool lapsAsFlown = false, SpeedLimits limits = default,
             bool waitsAtAMoonOfHome = false, Func<string, double, Vector3d?> placeAt = null)
         {
-            TourPlan Once(bool splits, out string why) => ReadOnce(recorded, groundTouches, bodies, spanStartUT, spanEndUT, out why, moonsMetByOthers,
+            TourPlan Once(HomeStop splits, out string why) => ReadOnce(recorded, groundTouches, bodies, spanStartUT, spanEndUT, out why, moonsMetByOthers,
                 stands, alone, leftThere, stations, ship, parted, partings ?? new TourPartings(), keepsFarBurns, lapsAsFlown, limits, splits, placeAt);
             // What is flown after the stop may be nothing a launch can time; then the flight is read as one of no stop.
-            TourPlan plan = waitsAtAMoonOfHome ? Once(true, out reason) : null;
+            TourPlan plan = waitsAtAMoonOfHome ? Once(HomeStop.AtAMoon, out reason) : null;
             if (plan == null)
-                plan = Once(false, out reason);
+                plan = Once(HomeStop.None, out reason);
             else
                 reason = null;
+            // Launched to a station of home first, the launch site and the station each want their own time.
+            if (plan == null && reason == ReasonStationAndMore && waitsAtAMoonOfHome && Once(HomeStop.AtHome, out _) is TourPlan docked && !docked.IsDirect)
+            {
+                plan = docked;
+                reason = null;
+            }
             return plan;
         }
+
+        /// <summary>Where on the way out from home a flight is split at a stop (<see cref="TourWayThere"/>).</summary>
+        private enum HomeStop { None, AtAMoon, AtHome }
 
         private static TourPlan ReadOnce(
             IReadOnlyList<OrbitSegment> recorded, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
             ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers,
             IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands, Func<double, double, bool, bool> alone,
             Func<string, double, bool> leftThere, IReadOnlyList<TourTie> stations, TourShipPlaces ship, bool parted,
-            TourPartings partings, bool keepsFarBurns, bool lapsAsFlown, SpeedLimits limits, bool waitsAtAMoonOfHome, Func<string, double, Vector3d?> placeAt)
+            TourPartings partings, bool keepsFarBurns, bool lapsAsFlown, SpeedLimits limits, HomeStop splits, Func<string, double, Vector3d?> placeAt)
         {
             List<OrbitSegment> segments = FlownIn(recorded, spanStartUT, spanEndUT, parted);
             if (segments.Count == 0)
@@ -700,11 +709,12 @@ namespace Parsek.Reaim
                     // What was flown before a parting is another ship's, so the first piece after one is only where that one is.
                     TourStay stay = !leadsOn || pieces.Count == 0 && (at > 0 || parted) ? null : piece.Station != null ? piece.Station.LongestDocked(alone) : StayIn(plan, piece, run, groundTouches, stations, stands, alone, bodies, partings);
                     IReadOnlyList<KeyValuePair<string, double>> grounds = groundTouches;
-                    if (at == 0 && !parted && piece.HasExit && segments[0].bodyName == planet && run.Exists(s => s.bodyName != planet))
+                    bool leavesHome = at == 0 && !parted && piece.HasExit && segments[0].bodyName == planet, passesAMoon = leavesHome && run.Exists(s => s.bodyName != planet);
+                    if (passesAMoon || leavesHome && splits == HomeStop.AtHome)
                     {
-                        plan.PassesAMoonAtHome = true;
-                        if (waitsAtAMoonOfHome && leadsOn && partings.At.Count == 0
-                            && TourWayThere.Split(plan, piece, run, groundTouches, moonsMetByOthers, stations, stands, alone, bodies, placeAt, out TourPiece onward) is TourWayThere way)
+                        plan.PassesAMoonAtHome = passesAMoon;
+                        if (splits != HomeStop.None && leadsOn && partings.At.Count == 0
+                            && TourWayThere.Split(plan, piece, run, splits == HomeStop.AtHome, groundTouches, moonsMetByOthers, stations, stands, alone, bodies, placeAt, out TourPiece onward) is TourWayThere way)
                         {
                             plan.WayThere = way;
                             piece = onward;
@@ -728,7 +738,9 @@ namespace Parsek.Reaim
                         // The laps of the stay itself are the launch's to leave out.
                         if (part.Station != null || parted && pieces.Count == 1)
                             continue;
-                        double lapsFromUT = stay != null && !stay.OnTheGround && part.FromUT == stay.AtUT ? stay.UntilUT : part.FromUT;
+                        // So are those of the stop near home it begins in.
+                        double lapsFromUT = stay != null && !stay.OnTheGround && part.FromUT == stay.AtUT ? stay.UntilUT
+                            : pieces.Count == 1 && plan.WayThere != null ? plan.WayThere.Stay.UntilUT : part.FromUT;
                         reason = ReadTiesAndCuts(plan, part, Between(run, part), lapsFromUT, grounds, moonsMetByOthers, stations, bodies, partings);
                         if (reason != null)
                             return null;
@@ -782,7 +794,7 @@ namespace Parsek.Reaim
         private static bool HasTheDock(TourPiece piece, TourTie dock) => piece.Ties.Exists(tie => tie.Station != null && tie.RecordedUT == dock.RecordedUT);
 
         /// <summary>
-        /// The way to a stop at <paramref name="moon"/> as a plan of its own (<see cref="TourWayThere"/>): the part of
+        /// The way to a stop at <paramref name="moon"/> (null: at the planet itself) as a plan of its own (<see cref="TourWayThere"/>): the part of
         /// <paramref name="whole"/> up to <paramref name="untilUT"/>, which it is counted from. Its ground says nothing of its own when it
         /// comes round with the moon (<paramref name="groundComesWithTheMoon"/>). Null when two things in it each want their own time. Pure.
         /// </summary>
@@ -793,9 +805,10 @@ namespace Parsek.Reaim
             var piece = new TourPiece { Planet = whole.Planet, UntilUT = untilUT, CountedFromUT = untilUT };
             var plan = new TourPlan
             {
+                waitsBetweenGroundAndStation = moon == null,
                 LeftOut = new List<string>(), Limits = flight.Limits, Root = flight.Root, RootMu = flight.RootMu, StartUT = flight.StartUT, EndUT = untilUT,
                 lapsAsFlown = flight.lapsAsFlown, Recorded = Between(flown, piece), Pieces = new[] { piece }, Arcs = new TourArc[0],
-                FreeStart = new List<OrbitSegment>(), FreeEnd = new List<OrbitSegment>(), moonAims = new TourMoonAim[1], PassesAMoonAtHome = true,
+                FreeStart = new List<OrbitSegment>(), FreeEnd = new List<OrbitSegment>(), moonAims = new TourMoonAim[1], PassesAMoonAtHome = moon != null,
             };
             var run = new List<OrbitSegment>(plan.Recorded);
             var partings = new TourPartings();
@@ -811,7 +824,7 @@ namespace Parsek.Reaim
             if (!groundComesWithTheMoon)
                 grounds.AddRange(there);
             if (ReadTiesAndCuts(plan, piece, run, piece.FromUT, grounds, moonsMetByOthers, stations, bodies, partings) != null
-                || !piece.Ties.TrueForAll(tie => tie.IsExact || tie.Body == moon) || !piece.Ties.Exists(tie => !tie.IsExact))
+                || !piece.Ties.TrueForAll(tie => tie.IsExact || tie.Body == moon) || moon != null && !piece.Ties.Exists(tie => !tie.IsExact))
                 return null;
             // Laps before a landing are kept: the ground goes on under them. And the clock cannot stand at a time a launch leaves out.
             double comesUT = run.Find(s => s.bodyName == moon).startUT;

@@ -335,7 +335,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Route, "eve-gilly").Refused("MissingRouteProof"),
         };
 
-        internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows).Concat(TourRows).Concat(ByWayOfAMoonRows).Concat(LongWaitRows);
+        internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows).Concat(TourRows).Concat(ByWayOfAMoonRows).Concat(LongWaitRows).Concat(StationFirstRows);
 
         // Five launches of these take 10 to 20 s of play on a slow machine, so each is held to its row in parts, a few launches
         // from each of these times on, in years after the flight. Of the flight past Eve switched on 12 to 20 years later one

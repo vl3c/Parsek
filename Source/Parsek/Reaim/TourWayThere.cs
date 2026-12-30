@@ -45,23 +45,24 @@ namespace Parsek.Reaim
         /// <paramref name="onward"/> is what is flown after it. Pure.
         /// </summary>
         /// <param name="placeAt">Where the ship was at a recorded time, from the centre of the body it was at; null when not known.</param>
-        internal static TourWayThere Split(TourPlan plan, TourPiece whole, List<OrbitSegment> run, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
+        /// <param name="atHome">The stop is one docked round the planet itself, after a launch from its ground.</param>
+        internal static TourWayThere Split(TourPlan plan, TourPiece whole, List<OrbitSegment> run, bool atHome, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
             IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers, IReadOnlyList<TourTie> stations,
             IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands, Func<double, double, bool, bool> alone, ITourBodies bodies,
             Func<string, double, Vector3d?> placeAt, out TourPiece onward)
         {
             onward = null;
             int first = run.FindIndex(s => s.bodyName != whole.Planet);
-            if (first <= 0 || alone == null)
+            if (first <= 0 && !atHome || alone == null)
                 return null;
-            foreach (TourWayThere way in StopsIn(whole, run, run[first].startUT, whole.ExitUT, false, groundTouches, stations, stands, alone, bodies, placeAt))
+            foreach (TourWayThere way in StopsIn(whole, run, atHome ? plan.StartUT : run[first].startUT, whole.ExitUT, atHome, groundTouches, stations, stands, alone, bodies, placeAt))
             {
                 List<OrbitSegment> flown = run.FindAll(s => s.startUT < way.Stay.AtUT);
                 // Past another moon first, or back at one: only one of them would be in place.
-                if (flown.Exists(s => s.bodyName != whole.Planet && s.bodyName != way.Moon) || flown[flown.Count - 1].bodyName != way.Moon
-                    || flown.FindLastIndex(s => s.bodyName == whole.Planet) > first)
+                if (flown.Exists(s => s.bodyName != whole.Planet && s.bodyName != way.Moon) || (atHome ? way.Moon != null || way.Stay.OnTheGround
+                    : flown[flown.Count - 1].bodyName != way.Moon || flown.FindLastIndex(s => s.bodyName == whole.Planet) > first))
                     continue;
-                TourPlan there = TourPlan.OfAWayThere(plan, whole, flown, way.Stay.AtUT, way.Moon, KeepsItsSide(bodies.Find(way.Moon)), groundTouches,
+                TourPlan there = TourPlan.OfAWayThere(plan, whole, flown, way.Stay.AtUT, way.Moon, way.Moon != null && KeepsItsSide(bodies.Find(way.Moon)), groundTouches,
                     moonsMetByOthers, stations, alone, bodies);
                 way.side = there != null ? TourSide.Read(there, way.Stay.AtUT, bodies) : null;
                 if (way.side == null)

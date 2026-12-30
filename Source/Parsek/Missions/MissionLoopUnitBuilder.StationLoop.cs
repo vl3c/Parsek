@@ -29,8 +29,8 @@ namespace Parsek
 
         /// <summary>
         /// The stations a loop's launches wait for: <paramref name="read"/> when the flight leaves a
-        /// station in orbit or a base, or the ground, and docks with two of them one after the other, or leaves
-        /// a station in orbit and comes back to it, else null with
+        /// station in orbit or a base, or the ground, and docks with two of them one after the other or twice with one
+        /// (<see cref="MissionTrip.BackAtDestinationIndex"/>), or leaves a station in orbit and comes back to it, else null with
         /// <paramref name="refusal"/> (null for a flight that is no such trip; one from the ground to a
         /// single station needs no trip to be timed). A flight that begins in space and docks with Station A
         /// first, as one does whose rows the player left alone, starts there
@@ -238,9 +238,10 @@ namespace Parsek
         /// stop on the ground. Pure.</summary>
         internal static bool WaitsForNext(MissionTrip trip) => trip.WayOnIndex >= 0;
 
-        // From the ground to one station and past a base to another: only a launch timed to a moon between them meets both.
+        // From the ground to one station and past a base to another, or to a moon and back to the first: only a launch timed
+        // to a moon between them meets both.
         private static bool GoesOnPastTheGround(MissionTrip trip)
-            => !trip.StartFocus.IsSet && !trip.StartOnGround && !WaitsForNext(trip) && trip.NextStationIndex >= 0;
+            => !trip.StartFocus.IsSet && !trip.StartOnGround && !WaitsForNext(trip) && (trip.NextStationIndex >= 0 || trip.BackAtDestinationIndex >= 0);
 
         private static string ReadWaitAtDestination(
             in LaunchPlanRequest request, LapsBesideOtherShips beside, out StationLadderStay stay)

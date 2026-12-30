@@ -142,8 +142,8 @@ Not released yet.
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **New flights in larger systems and planet packs are cut into recordings at the right places,** as
   in stock. (RESCALED-SYSTEMS-SUPPORT)
-- **Loops and supply routes jump less in a rescaled system such as JNSQ:** the speed they may spend
-  on aiming grows with the planets. Stock stays the same. (RESCALED-SYSTEMS-SUPPORT)
+- **JNSQ and larger stock systems are supported:** the speed loops and supply routes may spend on
+  aiming grows with the planets. Stock stays the same. (RESCALED-SYSTEMS-SUPPORT)
 - **Feline Utility Rovers look right on replays:** covers, mounts, tank labels, rotors, each lamp
   on its own switch, and the hitch that bends with a trailer. (FELINE-ROVER-PARTS)
 - **Physics Range Extender is supported:** your recording stays on your ship, and its long range is
@@ -210,6 +210,8 @@ Not released yet.
   cut. (LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT)
 - **A looped flight to a moon no longer misses it** because its own lander, crew or a rescue ship it
   brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
+- **A looped flight that docks with a Kerbin station before the Mun or another planet** meets it on
+  every launch, on the way back too, and no longer jumps on the way. (MOON-TURN)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way
