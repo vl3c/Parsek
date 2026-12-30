@@ -954,11 +954,17 @@ namespace Parsek
         /// </summary>
         internal static double CurrentUT()
         {
+            return LedgerHeldWindow.ResolveLedgerNowUT(CurrentClockUT());
+        }
+
+        /// <summary>The game's own clock, also behind the ledger's held-through UT.</summary>
+        internal static double CurrentClockUT()
+        {
             var provider = NowUtProviderForTesting;
-            if (provider != null) return LedgerHeldWindow.ResolveLedgerNowUT(provider());
+            if (provider != null) return provider();
             try
             {
-                return LedgerHeldWindow.ResolveLedgerNowUT(ReadPlanetariumUT());
+                return ReadPlanetariumUT();
             }
             catch (Exception ex)
             {

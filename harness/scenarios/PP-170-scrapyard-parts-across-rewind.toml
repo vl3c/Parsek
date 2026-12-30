@@ -1,0 +1,174 @@
+schema = 1
+id = "PP-170-scrapyard-parts-across-rewind"
+# =====================================================================================
+# PP-170: SCRAPYARD'S USED PARTS AND BUILD COUNTS ACROSS A REWIND (todo
+# SCRAPYARD-PARTS-LOST-AFTER-A-REWIND; game actions design 3.16).
+#
+# THE HOST. `career-pad-craft` on `modded-scrapyard` (stock-tree plus ScrapYard).
+#
+# WHY A USED PART GETS ONTO A SHIP HERE. The recovered pad Flea was saved without the mod, so
+# ScrapYard keeps its eight parts under the ids of the save, which are the ids in `Jumping Flea.craft`.
+# With "automatically quick apply" (on in the shipped settings) the editor finds them by id within a
+# second of the craft's load (`InventoryManagement.ApplyInventoryToVessel`), and the launch takes them.
+# The FrameProbe step is that second. A ship launched from new parts gets new ids at the launch.
+#
+# PLAN (UTs are the plan):
+#   10    the pad Flea is recovered: 8 parts in the store, 1 recovery each. basicScience is researched
+#         (45 of 100 science): the probe core of mission Z is on that node in the stock tech tree.
+#   100   mission Z: a new probe on the pad, recorded to 130, committed, recovered: 9 parts.
+#   300   mission A: the Flea from the 8 used parts, recorded to 330, committed, recovered: the 8 are
+#         back with 2 recoveries each. 9 parts, 17 recoveries. The Tracking Station visit logs the store.
+#   rewind to Z's launch, about 90: the save holds the 8 parts with 1 recovery, and mission A takes
+#         them later, so they are held back.
+#   160   Z's probe is back in the store since its date. N, a new Flea, finds no used part.
+#   400   A's rows are crossed: its 8 parts are back with 2 recoveries, its build counts beside N's.
+#         9 + 8 parts of N = 17 parts, 17 + 8 = 25 recoveries.
+#
+# FIRST THINGS TO READ if a flight reds:
+#   - `ScrapYard is loaded but Parsek cannot read it` or `was not found`: the DLL is not its source.
+#   - `solidBooster.sm.v2 has been used 1/1/0` at mission A: the editor did not apply the used parts
+#     (the mod's `_autoApplyInventory`, or stock gave the craft new part ids). Test problem, not Parsek.
+#   - Fewer than 8 held back: the mod compares ids AND dry costs, so a part can fall out by its cost.
+#
+# STATUS: LIVE-PROVEN 2026-12-29, `2026-12-29_2358` PASS, 236 s (docs/dev/autotest-status/2026-12-29-scrapyard.md).
+# FAST-LANE CHECKLIST: seam only, explicit-UT waits, recordings 30 s, warps at up to 10x; no mission.
+# =====================================================================================
+tier = "operator"
+description = "ScrapYard's used parts and build counts across a rewind (todo SCRAPYARD-PARTS-LOST-AFTER-A-REWIND): a probe is launched and recovered, then a Flea is built from used parts, flown and recovered; after a Rewind-to-Launch before both, the parts the Flea takes later are held back from a ship built meanwhile, each part returns to the store on the date it was recovered, and the build counts add up."
+instanceProfile = "modded-scrapyard"
+tags = ["PP-170", "career", "ledger", "rewind", "rewind-to-launch", "mod-compat", "ingame-batch", "editor"]
+
+[fixture]
+saveTemplate = "fixtures/saves/career-pad-craft"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "KscMarkerRecover", args = { pid = "2905720181" },                               expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "pp170-pad-recovered" },                      expect = "OK" },
+  { cmd = "KscAction",      args = { action = "research-node", node = "basicScience" },    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "100", maxRate = "10" },                         expect = "OK", budget = 120 },
+  # ---- mission Z: a probe of new parts ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },         expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "z",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "130", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" },        label = "ca",            expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${z.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "pp170-z-recovered" },                        expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "300", maxRate = "10" },                         expect = "OK", budget = 120 },
+  # ---- mission A: the Flea from used parts ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "FrameProbe",     args = { label = "used-parts-applied", frames = "240" },       expect = "OK" },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "pp170-a-launched" },                         expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "330", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${a.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "pp170-a-recovered" },                        expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "pp170-01-before-rewind" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "pp170-before-rewind" },                      expect = "OK" },
+  # ---- back to Z's launch: both recoveries and mission A's launch lie ahead ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ca.rec0tree}" },                      expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "pp170-rewound" },                            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "160", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "pp170-z-crossed" },                          expect = "OK" },
+  # ---- N: a Flea built while the used parts are held back, not recorded ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "FrameProbe",     args = { label = "no-used-parts", frames = "240" },            expect = "OK" },
+  { cmd = "LaunchFromEditor",                                     label = "n",             expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "pp170-n-launched" },                         expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${n.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "pp170-n-recovered" },                        expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "pp170-a-crossed" },                          expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "pp170-store-read" },                         expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "ScrapYard" },                             expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Z and A; the pad ship and N are not recorded.
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "\\[ScrapYard\\] hook resolved: VesselRecovered",
+  "\\[ScrapYard\\] hook resolved: VesselRolloutEvent",
+  "\\[ScrapYard\\] hook resolved: OnLoad",
+  "\\[ScrapYard\\] ScrapYard found - its used parts and build counts follow the timeline",
+  # The first time through: each act is a row at its own date.
+  "\\[ModProgress\\] ScrapYard: progress subject='parts' [^\\r\\n]*\\(recovery\\)[\\s\\S]*?MISSIONMARK label=pp170-pad-recovered ut=",
+  "MISSIONMARK label=pp170-z-recovered ut=(?:(?!MISSIONMARK label=pp170-a-launched )[\\s\\S])*?\\[ScrapYard\\] solidBooster\\.sm\\.v2 has been used 1/0/1 \\(T/N/I\\) times",
+  "MISSIONMARK label=pp170-z-recovered ut=(?:(?!MISSIONMARK label=pp170-a-launched )[\\s\\S])*?\\[ModProgress\\] ScrapYard: progress subject='parts' [^\\r\\n]*\\(launch\\)",
+  "MISSIONMARK label=pp170-z-recovered ut=(?:(?!MISSIONMARK label=pp170-a-launched )[\\s\\S])*?\\[ModProgress\\] ScrapYardBuilds: progress subject='builds' [^\\r\\n]*\\(launch\\)",
+  "MISSIONMARK label=pp170-a-recovered ut=(?:(?!MISSIONMARK label=pp170-before-rewind )[\\s\\S])*?\\[ScrapYard\\] store read with the save: parts=9 recoveries=17",
+  "MISSIONMARK label=pp170-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=pp170-rewound ut=[89][0-9]\\.",
+  # THE CLAIM, part 1: what mission A takes later is out of the store.
+  "MISSIONMARK label=pp170-before-rewind ut=(?:(?!MISSIONMARK label=pp170-z-crossed )[\\s\\S])*?\\[ScrapYard\\] held back 8 used part\\(s\\) that a later flight or sale on the timeline takes",
+  # Part 2: the probe returns on its date, and a ship built now gets no used part.
+  "MISSIONMARK label=pp170-rewound ut=(?:(?!MISSIONMARK label=pp170-z-crossed )[\\s\\S])*?\\[ScrapYard\\] the timeline put back 1 used part\\(s\\) \\[[0-9]+\\], took 0 ",
+  "MISSIONMARK label=pp170-z-crossed ut=(?:(?!MISSIONMARK label=pp170-n-launched )[\\s\\S])*?\\[ScrapYard\\] solidBooster\\.sm\\.v2 has been used 1/1/0 \\(T/N/I\\) times",
+  # Part 3: mission A's parts return on their date and its build counts beside N's.
+  "MISSIONMARK label=pp170-n-recovered ut=(?:(?!MISSIONMARK label=pp170-a-crossed )[\\s\\S])*?\\[ScrapYard\\] the timeline put back 8 used part\\(s\\) \\[",
+  "MISSIONMARK label=pp170-n-recovered ut=(?:(?!MISSIONMARK label=pp170-a-crossed )[\\s\\S])*?\\[ScrapYard\\] build counts raised for [1-9][0-9]* part type\\(s\\)",
+  "MISSIONMARK label=pp170-a-crossed ut=(?:(?!MISSIONMARK label=pp170-store-read )[\\s\\S])*?\\[ScrapYard\\] store read with the save: parts=17 recoveries=25",
+  # The store and the counts are what the timeline's rows add up to.
+  "\\[ScrapYardTest\\] used part live check passed: parts=17",
+  "\\[ScrapYardTest\\] build counts live check passed: ",
+  "\\[ScrapYardTest\\] timeline agrees live check passed: parts=17 recoveries=25 counts=[^\\r\\n]*;solidBooster\\.sm\\.v2=2/1/1/2/1/1",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=ScrapYard scene=SPACECENTER",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Parsek\\]\\[WARN\\]\\[ScrapYard\\]",
+  "ScrapYard is loaded but ",
+  "ScrapYard(?:Builds)?: [^\\r\\n]* threw ",
+  "not restored [1-9]",
+  # Nothing Parsek cleans up around the rewind may land in the store.
+  "MISSIONMARK label=pp170-before-rewind ut=(?:(?!MISSIONMARK label=pp170-n-launched )[\\s\\S])*?\\[ModProgress\\] ScrapYard: progress subject='parts'",
+]
+
+[runtime]
+# LoadGame 300 + 3 marker recoveries 180 + the pad one 60 + warps 120 x 7 + three editor launches 900 +
+# two StartRecording 360 + two CommitTree 240 + exits 360 + Tracking Station 480 + rewind 300 + two
+# SaveGame 240 + RunTests 300, plus short steps.
+budgetSeconds = 4800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

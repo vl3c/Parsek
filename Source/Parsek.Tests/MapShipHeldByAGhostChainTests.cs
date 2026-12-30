@@ -61,6 +61,18 @@ namespace Parsek.Tests
             RecordingStore.AddCommittedInternal(joined);
         }
 
+        // catches: the depot on the ground leaving the Tracking Station at the end of its flight, days before the docking.
+        [Fact]
+        public void ALandedDepot_StaysListed_UntilTheDocking()
+        {
+            Recording depot = Depot(TerminalState.Landed);
+            Assert.False(GhostMapPresence.WaitsWhereItLanded(depot, 500));
+            DockATug(555);
+            Assert.True(GhostMapPresence.WaitsWhereItLanded(depot, 500));
+            Assert.False(GhostMapPresence.WaitsWhereItLanded(depot, End));
+            Assert.False(GhostMapPresence.WaitsWhereItLanded(depot, Dock));
+        }
+
         private static bool Gone(Recording rec, double ut, out string reason)
             => GhostMapPresence.TryDecideVesselGonePastEnd(rec, ut, out reason, out string _);
 
@@ -116,6 +128,9 @@ namespace Parsek.Tests
             mission.AddOrReplaceRecording(probe);
             RecordingStore.AddCommittedInternal(probe);
             Assert.True(GhostChainWalker.LiveChainHoldingTheEndOf(depot).IsTerminated);
+            depot.TerminalStateValue = TerminalState.Landed;
+            Assert.False(GhostMapPresence.WaitsWhereItLanded(depot, 500));
+            depot.TerminalStateValue = TerminalState.Orbiting;
             Assert.True(ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn(depot, false));
             Assert.False(ParsekPlaybackPolicy.ShouldRetainMapPresenceForContinuationHold(
                 depot, false, false, End + 1, RecordingStore.CommittedRecordings, out _, out _));

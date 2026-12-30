@@ -4455,7 +4455,7 @@ namespace Parsek
                     $"Watch hold expired for #{idx} at t={watchEndHoldUntilRealTime:F1} \u2014 destroying ghost and exiting watch");
                 watchEndHoldUntilRealTime = -1;
                 GhostPlaybackState held;
-                if (ghostStates.TryGetValue(idx, out held) && held != null)
+                if (ghostStates.TryGetValue(idx, out held) && held != null && !StaysAfterTheWatch(idx))
                 {
                     if (idx >= 0 && idx < committed.Count)
                     {

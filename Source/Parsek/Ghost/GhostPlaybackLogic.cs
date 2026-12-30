@@ -310,6 +310,15 @@ namespace Parsek
         }
 
         /// <summary>
+        /// <see cref="RealVesselExistsForRecording"/> for a ship known by its pid and launch guid alone (a held one).
+        /// </summary>
+        internal static bool RealVesselOfLaunchExists(uint pid, string launchGuid)
+        {
+            return pid != 0 && RealVesselExists(pid)
+                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(launchGuid, ResolveLiveVesselGuid(pid));
+        }
+
+        /// <summary>
         /// Ghost CommNet one-node rule (design 15.6, scenarios 13 and 15): true when a real
         /// vessel of the recording's launch is in the world and is NOT chain-ghosted, so its
         /// own stock node already relays for it. Unlike

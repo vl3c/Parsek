@@ -69,6 +69,25 @@ namespace Parsek
         string Label(string subject, object delta);
     }
 
+    /// <summary>
+    /// An adapter whose state can also go down: what a later flight on the timeline uses up is
+    /// held back before that flight has it (game actions design 3.16, ScrapYard).
+    /// </summary>
+    internal interface IModTimelineAdapter : IModProgressAdapter
+    {
+        /// <summary>Called before every step with the clock; <paramref name="first"/>: the first
+        /// look after a load.</summary>
+        void Begin(double clockUT, bool first);
+
+        /// <summary>
+        /// What the rows after the clock add up to, per subject, on their own. Called at the
+        /// first look and whenever the rows changed, before the due rows are merged. Holds back
+        /// at once what they use up, and <see cref="IModProgressAdapter.MergeIntoLive"/> does the
+        /// same later. Returns how much it took out of the mod.
+        /// </summary>
+        int SetAhead(IDictionary<string, object> states);
+    }
+
     /// <summary>The pure half of the mod progress rows: text safety, packing, folding.</summary>
     internal static class ModProgressRows
     {

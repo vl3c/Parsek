@@ -1497,8 +1497,10 @@ namespace Parsek
                     }
 
                     // A later recording of the same vessel owns the continuation: the watch
-                    // stays on the ghost coasting its end orbit until that recording starts.
-                    if (TryStartContinuationCoast(evt, watched: true))
+                    // stays on the ghost coasting its end orbit until that recording starts. A ship
+                    // that only waits to leave the world stays too, but has nothing to show: the
+                    // watch ends as for any ship at rest.
+                    if (TryStartContinuationCoast(evt, watched: true) && !WaitsForItsRemoval(evt.Index))
                         return;
 
                     // No continuation found — hold ghost for camera (3-5 real seconds).
@@ -2452,7 +2454,8 @@ namespace Parsek
                 return false;
 
             // A ghost chain refuses the end spawn just as a mark or a link does: its later flight brings the ship.
-            if (rec.SpawnSuppressedByRewind || GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec)
+            // For one that is recovered, terminated or destroyed later no ship comes either.
+            if (rec.SpawnSuppressedByRewind || GhostPlaybackLogic.WaitsPastItsEnd(rec)
                 || ChainHoldingTheEndInFlight(rec) != null)
             {
                 return false;
@@ -2563,7 +2566,7 @@ namespace Parsek
         /// <summary>
         /// Live form of <see cref="DecideContinuationHoldMapRetention"/> over the committed list
         /// and the loaded timeline-inactive rows. <paramref name="takeoverUT"/> and
-        /// <paramref name="carrierId"/> name the later recording (NaN / null when none).
+        /// <paramref name="carrierId"/> name the later recording (NaN / null when none), or the day the ship leaves the world.
         /// </summary>
         internal static bool ShouldRetainMapPresenceForContinuationHold(
             Recording rec,
@@ -2580,12 +2583,13 @@ namespace Parsek
                 || rec.TerminalStateValue != TerminalState.Orbiting)
                 return false;
             GhostChain chain = ChainHoldingTheEndInFlight(rec);
-            if (chain == null && !GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec))
+            double removalUT = GhostPlaybackLogic.RemovedLaterAtUT(rec);
+            if (chain == null && double.IsNaN(removalUT) && !GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec))
                 return false;
-            ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
-                rec, committed, chain, out Recording carrier);
+            ContinuationTakeover takeover = GhostCommNetMath.EndedByRemoval(
+                GhostCommNetMath.ResolveContinuationTakeover(rec, committed, chain, out Recording carrier), removalUT);
             takeoverUT = takeover.TakeoverUT;
-            carrierId = carrier != null ? carrier.RecordingId : null;
+            carrierId = takeover.ShipRemoved ? "(ship removed)" : carrier?.RecordingId;
             return DecideContinuationHoldMapRetention(hasFutureSegment, loopReplay, rec.IsDebris,
                 rec.ChainBranch, rec.TerminalStateValue, true,
                 VesselSpawner.HasRecordedTerminalOrbit(rec) || rec.HasOrbitSegments,
