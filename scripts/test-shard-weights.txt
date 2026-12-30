@@ -5,6 +5,7 @@
 # the mean of the classes left out. Weights move only how even the shards are.
 # The Race classes are on the branch multiplayer, which reads this file too.
 default	0.036
+Parsek.Tests.LoopRules.LaunchListTests	316.349
 Parsek.Tests.LoopRules.ForgedMatrixTests	239.861
 Parsek.Tests.LoopRules.StationsOfOtherPlanetsTests	159.082
 Parsek.Tests.RouteTimelineLaneTests	139.221

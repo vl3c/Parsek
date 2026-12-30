@@ -69,6 +69,18 @@ namespace Parsek.Tests.LoopRules
             "kerbin-station-minmus-station-ground-and-back", "gilly-base-pol-station",
             // Turned into the orbits of two stations of one planet, or into one and then not.
             "duna-station-ike-station-kerbin-station", "kerbin-duna-tilted-station-base",
+            // By way of a moon.
+            "kerbin-minmus-station-duna-orbit", "kerbin-minmus-base-duna-station", "kerbin-station-minmus-ground-duna-orbit", "kerbin-mun-station-duna-orbit",
+            "kerbin-minmus-ground-duna-station", "kerbin-minmus-orbit-station-duna-orbit", "kerbin-past-ike-duna-base", "kerbin-past-ike-duna-laps-base",
+            "kerbin-past-ike-two-duna-bases", "kerbin-past-eve-burn-duna-station",
+            // A long wait on the way.
+            "kerbin-long-docked-landing", "kerbin-long-docked-landing-left-and-flown-on", "kerbin-mun-long-base-kerbin-station",
+            "kerbin-mun-long-base-kerbin-station-left-and-flown-on", "kerbin-long-low-orbit-station", "kerbin-long-low-orbit-station-left-and-flown-on",
+            "kerbin-mun-long-ground-mun-station",
+            // Back to the station it left.
+            "kerbin-station-mun-ground-same-station", "kerbin-station-mun-ground-same-station-and-another",
+            "low-orbit-kerbin-station-mun-ground-same-station-and-another", "kerbin-station-mun-station-low-orbit-same-station",
+            "mun-station-low-orbit-same-station-kerbin-station", "kerbin-station-duna-ground-and-back", "kerbin-station-duna-ground-kerbin-second-station",
         };
 
         public static IEnumerable<object[]> EveryToldRoute() => ToldRoutes.Select(n => new object[] { n });
@@ -77,23 +89,99 @@ namespace Parsek.Tests.LoopRules
         private void FlyRoute(string name, double laterSeconds = 0.0, Action change = null)
         {
             asRoute = true;
-            if (Directory.Exists(Path.Combine(FixtureCorpus.HarnessSavesRoot(), name)))
-                flight = LoopFlight.Fixture(world, name);
-            else
-            {
-                ForgedFlight forged = ForgedFlights.Make(world, name);
-                forged.AddStationsTo(world);
-                forged.PutInStore();
-                if (forgedSave != null)
-                    ForgedSave.WriteSidecars(ForgedSave.Prefix + name, forged, Path.Combine(forgedSave, "Parsek", "Recordings"));
-                flight = LoopFlight.FromStore(world, name);
-            }
+            if (IsMadeUp(name))
+                PutInStore(name);
+            flight = IsMadeUp(name) ? LoopFlight.FromStore(world, name) : LoopFlight.Fixture(world, name);
             change?.Invoke();
             flight.NowUT += laterSeconds;
             flight.AsRoute();
             Assert.True(flight.Refusal == null, flight.Refusal);
             At(flight.EveryUnit, flight.NowUT);
             source = Source();
+        }
+
+        private static bool IsMadeUp(string name) => !Directory.Exists(Path.Combine(FixtureCorpus.HarnessSavesRoot(), name));
+
+        private Action<ForgedFlight> asRecorded;
+
+        private ForgedFlight PutInStore(string name)
+        {
+            ForgedFlight forged = ForgedFlights.Make(world, name);
+            forged.AddStationsTo(world);
+            asRecorded?.Invoke(forged);
+            forged.PutInStore();
+            if (forgedSave != null)
+                ForgedSave.WriteSidecars(ForgedSave.Prefix + name, forged, Path.Combine(forgedSave, "Parsek", "Recordings"));
+            return forged;
+        }
+
+        private void FlyMadeUpLoop(string name)
+        {
+            HashSet<string> leftOut = PutInStore(name).AsLoopMission().ExcludedIntervalKeys;
+            flight = LoopFlight.FromStore(world, name).Loop(m => m.ExcludedIntervalKeys.UnionWith(leftOut));
+            Loop(leftOut);
+        }
+
+        /// <summary>Loops that wait long, that go by way of a moon or a planet, and that come home. The first two circle Eve
+        /// and Duna for up to three years, lap after lap, until their window.</summary>
+        [Theory]
+        [InlineData("kerbin-eve-orbit-duna-ground-and-back", 3)]
+        [InlineData("kerbin-eve-orbit-duna-orbit-and-back", 3)]
+        [InlineData("kerbin-past-eve-burn-duna", 3)]
+        [InlineData("kerbin-duna-laps-landing", 3)]
+        [InlineData("kerbin-past-ike-duna-ground-and-back", 6)]
+        [InlineData("kerbin-station-mun-ground-same-station", 12)]
+        [InlineData("mun-orbit-landing", 0)]
+        public void AFriendSeesTheShipsOfAMadeUpLoop_WhereItsOwnerDoes(string name, int launches)
+            => InASave(name, () =>
+            {
+                asRoute = false;
+                Drawn drawn = FlyBeside(name);
+                Assert.Equal(launches, rows.Sum(r => r.Launches.Count));
+                Assert.True(drawn.Places >= 40, "only " + drawn.Places + " places compared");
+                Assert.True(drawn.Worst <= Within(name), drawn.Worst + " m: " + drawn.Where);
+                Assert.True(drawn.WorstOnMap <= WithinOnMap(name), drawn.WorstOnMap + " m on the map");
+                Assert.True(drawn.WorstHanging < 1000.0, drawn.WorstHanging + " m where it hangs in space");
+                Assert.DoesNotContain(log, l => l.Contains("launch left out") || l.Contains("loop not shared"));
+            });
+
+        /// <summary>A recording may be cut anywhere in the lap that is flown again and again; the ship is on the same orbit before
+        /// and after.</summary>
+        [Fact]
+        public void ALapRecordedInTwoPieces_IsToldLikeOneInOnePiece()
+        {
+            int cuts = 0;
+            asRecorded = forged =>
+            {
+                foreach (Recording rec in forged.Committed)
+                {
+                    cuts += Cut(rec.OrbitSegments);
+                    foreach (TrackSection section in rec.TrackSections)
+                        Cut(section.checkpoints);
+                }
+            };
+            AFriendSeesTheShipsOfAMadeUpLoop_WhereItsOwnerDoes("kerbin-eve-orbit-duna-ground-and-back", 3);
+            Assert.True(cuts > 0, "no orbit round Eve was cut");
+
+            int Cut(List<OrbitSegment> orbits)
+            {
+                int cut = 0;
+                for (int i = 0; orbits != null && i < orbits.Count; i++)
+                {
+                    OrbitSegment whole = orbits[i];
+                    if (whole.bodyName != "Eve" || whole.eccentricity >= 1.0)
+                        continue;
+                    double lap = 2.0 * Math.PI * Math.Sqrt(Math.Pow(whole.semiMajorAxis, 3.0) / world.Bodies.GravParameter("Eve"));
+                    OrbitSegment first = whole, rest = whole;
+                    first.endUT = rest.startUT = whole.endUT - 0.4 * lap;
+                    if (first.endUT <= whole.startUT)
+                        continue;
+                    orbits[i] = first;
+                    orbits.Insert(++i, rest);
+                    cut++;
+                }
+                return cut;
+            }
         }
 
         // Neither what a route carries, what its stations hold, what it costs or why it waits, nor that it is one.
