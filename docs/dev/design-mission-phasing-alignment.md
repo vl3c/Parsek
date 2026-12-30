@@ -797,8 +797,11 @@ flight is part of the flight, and a later Fly in the same tree is the player's o
     a second before the next wait, because a ship that waits goes round on the orbit it is on.
   - The station is looked at again until the undock. From there on the launch keeps its coast, also when the loop
     is built anew (`StationsLeft`, dropped on a load from the main menu).
-  - Without it (too dear, no coast, a tour with a path for each launch, overlapping ships) `StationLeaveBlend`
-    takes the ship over to its own path beside the station, as before.
+  - Also on flights whose launches are searched for and have a path each (tours, long waits in orbit; 2026-12-31): such a path
+    begins where the station was when the launch was found. A slide ends before the ship leaves the body the station goes round.
+  - Without it (too dear, no coast, overlapping ships) `StationLeaveBlend` takes the ship over to its own path beside the
+    station, as before. Whether the ship is at the real station is asked of the dock that the stretch beside it belongs to
+    (`LoopUnitSet.DockOfStretch`), since a flight may come to one station twice.
 - **A vessel the flight brought along** and parted from on the way to another body (the ship a lander
   comes back to) is no station once the real one is gone or elsewhere: the loop replays it on the
   ship's own clock and turns it with the ship, so nothing waits for it and a landing after or before
@@ -807,6 +810,9 @@ flight is part of the flight, and a later Fly in the same tree is the player's o
 - **Each station is judged alone**: with A moved and B in place the ship leaves the recorded A
   and docks with the real B. A mission that only meets one station is judged by the one meeting
   the lock times it by (`JudgeBy`), a flight between stations by all of its meetings.
+- **Moved past where a path aimed once leads** (2026-12-31): between planets and on a tour nothing aims the last coast of a
+  launch again, so a loop whose station is more than 1 km from its place by the end of the run finishes that run and docks
+  with the recorded one (`LeftBehindByAStation`; the pushes since the launch are added up, `LoopRun.StationsAtLaunch`).
 - **Moved during a run**: the next build marks the station as recorded, on the same launches, so
   the run goes on where it is; only its dock is now drawn with ghosts. A station that was on its
   orbit but out of step with the recording (moved along it) timed the loop where it really was;

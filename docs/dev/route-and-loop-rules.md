@@ -285,7 +285,8 @@ As built, farther than a push (`StationReach`, read once when the launches are w
   is faster. The slide follows the planet round and never cuts through it. After an undock the ship goes back to its own path the same way, unless its first coast leads there.
 - **A ship on its way when its station is pushed** (built 2026-12-30, loops and routes). It keeps its launch and its docks. Where its path is another one by the station's new orbit, it goes over from where it is, bit by bit
   round the body it circles, in 5 minutes or longer at 30 m/s at most, and is on the new path before its next burn or dock; with less than 10 s left it is there at once (`PathCrossOver`). When the launches themselves change
-  (the station's lap is longer or shorter now) the ship finishes the run as it left, and the next ship leaves by the new orbit. A docked ship stays at the real station.
+  (the station's lap is longer or shorter now) the ship finishes the run as it left, and the next ship leaves by the new orbit. A docked ship stays at the real station and leaves
+  from there. Between planets and on a tour, where no coast is aimed again on the way, a looped ship docks with a ghost of a station that is more than 1 km from its place by the end of the run.
 - **A save keeps the ships on their way** (built 2026-12-30): the orbits of the stations by which each one was timed, the launches that were announced, and how far it has gone over to a new path. So a load
   or a trip to the main menu finds them where they were. After a load of an earlier save the clock is behind theirs, and none is taken up.
 - A pushed orbit is a little stretched and tilted. The rules for a round, level orbit (2% and 2 degrees, `LowOrbitWait`) allow for that much more, or a route to two stations round Duna would miss the second.

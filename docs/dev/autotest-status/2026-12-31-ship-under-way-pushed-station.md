@@ -1,0 +1,11 @@
+# FFL-182 and FFL-183: a ship is on its way when the player pushes its station, and the game is saved and loaded
+
+The ship of a loop or of a supply route stays where it is drawn, finishes its run, and the launches after it are timed by the station as it orbits
+now (todo SHIP-UNDER-WAY-STEPS-WHEN-ITS-STATION-IS-PUSHED, `docs/dev/route-and-loop-rules.md`, "The limit"). The steps of both lanes are flown with no
+game by `ReplayLaneSpecTests` and `RouteTimelineLaneTests`, which also hold their log patterns to the lines the code writes; both dry flights now
+save and load the runs under way. Every kind of flight is held by `PushedStationTests`.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| FFL-182-loop-ship-under-way-when-its-station-is-pushed | operator by the calibration discipline (stock-minimal) | Not flown yet. A looped flight from the pad to a Mun station that is pushed and tilted by 3.6 m/s while the ship is half way: no icon jumps, a save and a load keep the run, the ship docks and undocks at its own times under a far watch, the next launch is timed by the pushed station | D9 fast-forward; D11 zero-drift-schedule; D14 kerbin, sandbox, scene-flight, warp-rails |
+| FFL-183-supply-ship-under-way-when-its-station-is-pushed-route | operator by the calibration discipline (stock-minimal) | Not flown yet. The same flight as a supply route, pushed by about 4.6 m/s: after a save and a load the ship docks at its own time and delivers once, the route is not held and goes on by the pushed station | D10 delivery, resource-cargo, dispatch-cadence; D14 kerbin, sandbox, scene-flight, warp-rails |

@@ -60,7 +60,12 @@ namespace Parsek.Tests.LoopRules
             LaunchTable.Launch second = LaunchTable.First(f.Unit, 2)[1];
             takes = f.Unit.RelaunchSchedule != null && f.Unit.RelaunchSchedule.TryGetLaunchTiming(second.Cycle, out LaunchTimingEntry timing)
                 ? timing.EffectiveSpanSeconds : f.Unit.SpanEndUT - f.Unit.SpanStartUT;
-            double now = world.ClockUT = second.UT + part * takes;
+            return LookAt(f, second.UT + part * takes);
+        }
+
+        private double LookAt(LoopFlight f, double now)
+        {
+            world.ClockUT = now;
             if (f.Route != null && f.Unit.RelaunchSchedule is MissionRelaunchSchedule ladder && ladder.IsStationLadder
                 && ladder.TryGetLadderLaunchAtOrBefore(now, out LadderLaunch last))
             {
@@ -125,6 +130,33 @@ namespace Parsek.Tests.LoopRules
             PushAll(now, 5.0);
             Build(f, now);
             AssertSamePlace(was, ShipsDrawn(f, now), 5.0);
+        }
+
+        // catches: a ship that keeps its place at the push and jumps later in the same run: it leaves the pushed station beside it
+        // although it docked with a ghost where the station was, or on a path that begins where the station was.
+        [Theory]
+        [InlineData("kerbin-ground-mun-station", false, 0.6)]
+        [InlineData("kerbin-orbit-long-wait-station", false, 0.6)]
+        [InlineData("kerbin-station-mun-ground-same-station", false, 0.3)]
+        [InlineData("kerbin-three-stations", false, 0.3)]
+        [InlineData("kerbin-ground-two-stations", true, 0.3)]
+        [InlineData("duna-station-ike-station-kerbin-station", false, 0.6)]
+        [InlineData("kerbin-ground-sun-station", false, 0.3)]
+        [InlineData("kerbin-minmus-base-duna-station", false, 0.6)]
+        [InlineData("kerbin-ground-jool-station-eeloo-station", true, 0.6)]
+        public void AShipOnItsWay_DoesNotJumpUpToTheEndOfItsRun(string name, bool route, double part)
+        {
+            LoopFlight f = ForgedFlights.Play(world, name, route);
+            Assert.True(f.Refusal == null, f.Refusal);
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(f.Unit, LaunchTable.First(f.Unit, 2)[1].UT + 1.0, out double leftUT, out double endUT));
+            double now = LookAt(f, leftUT + part * (endUT - leftUT));
+            // A scene has drawn the ship up to here.
+            new ShipJumps(f, now - 30.0, now - 0.1);
+            PushAll(now, 5.0);
+            Build(f, now);
+            var jumps = new ShipJumps(f, now, endUT - 2.0);
+            output.WriteLine(jumps.Where);
+            Assert.True(jumps.Meters < 100.0, jumps.Where);
         }
 
         // catches: a load that has forgotten by which orbits of its stations the ship on its way was timed, so it is drawn somewhere

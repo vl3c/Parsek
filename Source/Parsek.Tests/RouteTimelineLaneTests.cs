@@ -347,6 +347,8 @@ namespace Parsek.Tests
         [InlineData("FFL-124-duna-tilted-station-base-route.toml", true)]
         [InlineData("FFL-34-kerbin-station-duna-station-route.toml", false)]
         [InlineData("FFL-34-kerbin-station-duna-station-route.toml", true)]
+        [InlineData("FFL-183-supply-ship-under-way-when-its-station-is-pushed-route.toml", false)]
+        [InlineData("FFL-183-supply-ship-under-way-when-its-station-is-pushed-route.toml", true)]
         [InlineData("FFL-159-start-station-moved-behind-the-ship-route.toml", false)]
         [InlineData("FFL-159-start-station-moved-behind-the-ship-route.toml", true)]
         [InlineData("FFL-38-ground-station-duna-station-route.toml", false)]
