@@ -3,6 +3,12 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-30, no cargo under the rows of the Route Trim window (owner, 3.7c): wording
+only. The summary line, create and trim form, no longer lists what the route picks up and delivers,
+which the Cargo column shows: `Route: KSC -> Depot A. One run takes 50m 1s. Runs about every 2h 5m.`
+The amber line of a mining start also names a delivery that start drops, which only the list told
+before. No new control, window or column.
+
 SURFACE CHANGE 2026-12-30, the small leftovers of the design review (todo DESIGN-REVIEW-2026-12-23): no
 new window, dialog, control or text. `Recording discarded - idle on pad` waits for the next settled
 scene on the way out of a flight (S12-G5; `SettledSceneNotices`, 6 s), and shows with auto-merge on too,
@@ -2049,9 +2055,8 @@ each run` above the first ticked leg of a stop start that can start a route) and
 docking at <stop>`). A create form starts with every leg ticked (a flight that
 qualifies only in part: with that part ticked); a trim form with the route's
 current trim. Under the rows: `Now: ...`
-(trim form), then `After trim: ...` / `Route: ...` (origin -> destination, what it picks up and
-delivers where, one run's time without the docked time it leaves out, the docked time it keeps inside its real span, and the time between two runs, `Runs about every 2y 57d.`) or the selection's refusal, then at most one amber warning (a
-delivery the trim drops, said by the cut that drops it; else `The route keeps the recorded wait at <stop> (<time>).`), then a muted hint, the hover strip
+(trim form), then `After trim: ...` / `Route: ...` (origin -> destination, one run's time without the docked time it leaves out, the docked time it keeps inside its real span, and the time between two runs, `Runs about every 2y 57d.`) or the selection's refusal, then at most one amber warning (a
+delivery the trim drops, said by the cut that drops it, after the ghost note of a mining start; else `The route keeps the recorded wait at <stop> (<time>).`), then a muted hint, the hover strip
 (the other windows' `TooltipEchoBox`, one line, always drawn, empty while nothing is hovered) and
 the buttons. An invalid selection, or (trim form) one equal to the current trim, greys the
 confirm buttons with the reason as their hover. The window closes itself when a trim form's
