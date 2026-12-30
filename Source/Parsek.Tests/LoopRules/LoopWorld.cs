@@ -523,6 +523,18 @@ namespace Parsek.Tests.LoopRules
             s.Orbit = BallisticExtrapolator.CreateSegmentStoredFrame(now, s.Orbit.bodyName, s.Orbit.startUT, s.Orbit.endUT);
         }
 
+        /// <summary>The station on an orbit so many metres higher at <paramref name="ut"/>, all else the same, as the seam's
+        /// op=shift dSma= leaves it.</summary>
+        internal void ShiftStation(uint pid, double ut, double meters)
+        {
+            Station s = Get(pid);
+            OrbitSegment o = s.Orbit;
+            o.meanAnomalyAtEpoch += Math.Sqrt(this[o.bodyName].gravParameter / Math.Pow(o.semiMajorAxis, 3)) * (ut - o.epoch);
+            o.epoch = ut;
+            o.semiMajorAxis += meters;
+            s.Orbit = o;
+        }
+
         internal string StationBody(uint pid) => Get(pid).Orbit.bodyName;
         internal OrbitSegment StationOrbit(uint pid) => Get(pid).Orbit;
         internal bool StationOnSurface(uint pid) => Get(pid).OnSurface;

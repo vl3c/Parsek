@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Supply routes and loops go on when their station is pushed a little,** up to 5 m/s, as by a dock
+  or RCS: the ship flies to where the station is now. (PUSHED-STATION-LONG-STAYS)
 - **A flight can no longer be re-flown once one of its kerbals has flown again,** so nobody is in
   two places. The crew list says it before you seat them. (DESIGN-REVIEW-2026-12-23)
 - **Ships come back exactly where they stood, base modules close together too,** and on the nearest

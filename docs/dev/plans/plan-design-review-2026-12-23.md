@@ -88,7 +88,7 @@ tests, M several files with a lane, L a design of its own.
 | 21 | | Stash | S5-G4 | | | DECIDED 2026-12-26, built |
 | 22 | fix | Switch To during a Re-Fly says nothing | S5-G7 | Grey it with the reason | S | FAULT, "sounds right" 2026-12-29, built |
 | 23 | 11 | Is a flight that only took cargo still offered as a route? | S8-G4 | No | S | **NOT OFFERED, 2026-12-29** (his yes to "no offer"), built |
-| 24 | 8, new 7 | How far may a station drift before its routes stop? | S8-G6 | One limit, 5 m/s (6 km in low orbit) | S to M | **CHANGED, 2026-12-29**: always 5 m/s, farther while the ship can reach; simulator first |
+| 24 | 8, new 7 | How far may a station drift before its routes stop? | S8-G6 | One limit, 5 m/s (6 km in low orbit) | S to M | **CHANGED, 2026-12-29**: always 5 m/s (built 2026-12-29), farther while the ship can reach (to be built) |
 | 25 | | The period field of a loop with a launch window | S9-G3 | | | SETTLED, a docs line |
 | 26 | | Unticking also removes from Log and Profile | S9-G5 | | | SETTLED 2026-10-01, a hover in item 33 |
 | 27 | fix | "Joined by" message on every loop | S10-G3 | None on a repeat | S | FAULT, "sounds right" 2026-12-29, built |
@@ -390,7 +390,7 @@ design allowed it in so many words). BUILT 2026-12-29.
 for this, because i docked with a station and docking pushes the station a bit - this is normal in gameplay; also while
 docking some players turn RCS on in the station which changes its orbit a bit.. so maybe we should accept up to 5 m/s
 changes and +/- 5km changes in orbital parameters AP/PE". At 20:00 he picked "A. Always 5 m/s, farther while the ship can
-reach". To be built, on the simulator first. The rule: route-and-loop-rules.md, "When a station counts as moved". The
+reach". On the simulator and the 5 m/s in the game since 2026-12-29; the reach is to be built. The rule: route-and-loop-rules.md, "When a station counts as moved". The
 "proposed rule" below is the older one.
 
 - His words at 18:40, "Let's talk": "is this the best way to solve the problem? analyze it in depth using an opus and a

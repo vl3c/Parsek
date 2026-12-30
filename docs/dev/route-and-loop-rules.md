@@ -228,14 +228,14 @@ parts, must be there, so a station without a tank can still supply parts. Only t
 
 **When a station counts as moved.** Its place is the orbit on which the recordings leave it, not the one it had at the dock. So what the recorded flight
 itself did to it, a push while docked or a station flown back onto the ship, is part of the flight and never holds a route. Only what happens after the recordings
-counts: more than about 500 m in low orbit (more in higher ones), 2 m/s (12-10, 12-12) or 2% of its speed. No number of its own is needed for a recorded push: the ship is
+counts, and of that up to 5 m/s are allowed (the limit below). No number of its own is needed for a recorded push: the ship is
 drawn relative to the real station, and the coast before the approach is made to reach the orbit the station has now. A large recorded push (a ship that raises
 the station by many km) is fitted the same way, by the coast, not by a faster approach. Follows from his answers of 11:11, 11:16 and 11:17. BUILT 2026-12-24, for loops and routes (`StationLeftOrbit.cs`,
 `StationApproachCoast.cs`), no lane flown with a large push yet. A coast is aimed when that changes the ship's speed by at most 100 m/s (the small rule of 11:15); beyond
 that the ship slides over to the station in the last two kilometres, as before. The same holds the other way round for the first coast after an undock (BUILT 2026-12-27,
 `StationLeaveCoast.cs`, not flown yet): it starts at the real station, joins the flown path by its end and moves no launch, dock or landing.
 
-**The new limit (owner, 2026-12-29; NOT BUILT; on the simulator since 2026-12-29, tab "Pushed station", for him to look at first).** His words at 17:36 his time: "docking pushes the station a bit - this is normal in gameplay;
+**The limit (owner, 2026-12-29; point 1's first sentence, 2 to 6 BUILT 2026-12-29 for the 5 m/s, lanes FFL-164 and FFL-165 owed; "farther while the ship can reach" and the slide of 5 minutes NOT BUILT; on the simulator, tab "Pushed station", seen by him).** It replaces the 500 m of 12-10 and the 2 m/s or 2% of 12-12. His words at 17:36 his time: "docking pushes the station a bit - this is normal in gameplay;
 also while docking some players turn RCS on in the station which changes its orbit a bit.. so maybe we should accept up to 5 m/s changes and +/- 5km changes in orbital
 parameters AP/PE". After an Opus and a Fable analysis on his word he picked at 19:55 "A. Always 5 m/s, farther while the ship can reach":
 
@@ -264,11 +264,18 @@ Not taken: 5 m/s and no more; the reach alone, with 2 m/s for ships without a co
 and high up one docking passes 5 km); a limit from the fuel the ship had left (a tug would lose its route over any bump, a tanker could go anywhere); a button that accepts the new orbit
 (a station could wander to Minmus in small steps with a flight recorded to low orbit behind it).
 
-For the build: a push of 5 m/s changes the speed on the far side of the orbit by up to 15 m/s, so the speed test needs 15. Do not raise `StationMoveToleranceDeltaV` as it is: `StationOverhead.cs` and
+As built (`StationOrbitMatch.ReachOfAPush`): the game cannot see a push, only the orbit the station is on. It takes a station as in place while it passes the recorded place within what the largest allowed
+push can do there: about 6 km and 15 m/s in a 100 km orbit round Kerbin (three times the push, on the far side of the orbit). Which way the push went and where on the orbit does not matter. The launch waits for the pushed
+station's own laps, a docked stay lasts as many of its laps as the flight needs, and the limits of a turned launch grow by what the push did (`DriftOf`), so a pushed station is met as often as before. A pushed station gains or
+loses time on every lap (about 25 s in low Kerbin orbit for 5 m/s), so after a long stay it is far along its orbit when the ship leaves. A flight between several stations and a tour of moons waits docked that much longer or shorter.
+Launches between planets and to a moon time one dock of each stay: there a LOOP with so long a stay that no coast joins the flown path flies to the station as recorded, whole (`StationsAsFlown.DriftsAway`), and a ROUTE goes on
+and its ship jumps along the orbit as it undocks (todo PUSHED-STATION-LONG-STAYS). Measured on 145 computed flights, pushed ahead, back, outward and sideways: none stops, and all but those of that todo entry dock and undock within 5 m.
+
+For the build of the rest: a push of 5 m/s changes the speed on the far side of the orbit by up to 15 m/s, so the speed test needs 15. Do not raise `StationMoveToleranceDeltaV` as it is: `StationOverhead.cs` and
 `StationTurn.cs` read it for other questions, and `SlantLimit` drops launches; a route must never read as running while no launch passes those filters. A ship that has no coast to aim, or one too
 short, starts its slide 5 minutes before the dock, at 30 m/s at most, instead of in the last 20 seconds. A coast flown without warp has no recorded orbit and is not aimed today, and only the first
-dock of a route is (todo TURNED-APPROACH-NOT-LED-AT-A-LATER-DOCK). Work the reach out once per build, not per launch, or the state flickers. Lanes LSD-3, LSD-5 and LSD-6 take 20 km as "moved": use 60. New lanes: nearly 5 m/s
-for a route, a loop and a second stop. The part with 5 m/s comes first and is useful alone.
+dock of a route is (todo TURNED-APPROACH-NOT-LED-AT-A-LATER-DOCK). Work the reach out once per build, not per launch, or the state flickers. Lanes LSD-3, LSD-5 and LSD-6 take 20 km as "moved": use 60
+when the reach is built (with the 5 m/s alone 20 km is still "moved").
 
 For the build (found in the code and the committed recordings, 12-24): the station's last recorded orbit equals its orbit in the save in every recording that
 could be matched. "The recordings" are those of the flight that the route or loop repeats: a later Fly adds pieces to the same tree, and those are the
@@ -374,12 +381,12 @@ is turned as a whole, or it is an arc round the Sun or a planet that is aimed an
   BUILT 2026-12-24 for loops and routes that start on the ground of a planet or in an orbit round it (section 8 names what does not have it yet).
 - **G8. No rule names a body.** It asks for its day, its lap, its size and what it goes round. Two limits in m/s are also a
   share, and the smaller one counts, because a small moon needs that: aiming (100 m/s, or 10% of the trip) and when a station counts as
-  moved (off by 2 m/s, or by 2% of its speed). The 2% for circling and for the sideways move to a tilted station has no limit in m/s.
+  moved (pushed by 5 m/s, or by 5% of its speed; until 12-29 2 m/s or 2%). The 2% for circling and for the sideways move to a tilted station has no limit in m/s.
 - **G9. Limits that are speeds grow with the home planet** (12-28 14:30, card, "Yes, one rule for all three"). Round a larger planet every speed is
   higher, so 100 m/s buys less there. Three limits are taken so many times as large as a low orbit round the home planet is faster than one round
   stock's Kerbin: the 100 m/s for aiming (G5, G8), the 700 m/s from which a burn between planets is kept (section 13) and the 1,000 m/s by which the speeds of
   a clean launch may differ ("Rare alignments", line 4). In JNSQ that is 1.63 times (163, 1,143 and 1,633 m/s), with stock's planets 2.5 times larger 1.58
-  times. In stock, with Outer Planets Mod and round a home that is smaller or within 5% of the same speed nothing changes. Shares (2%, 10%, 20%), angles, laps, the 2 m/s from
+  times. In stock, with Outer Planets Mod and round a home that is smaller or within 5% of the same speed nothing changes. Shares (2%, 10%, 20%), angles, laps, the 5 m/s from
   which a station counts as moved and the 100 m/s that tell flying beside a station round the Sun from passing it stay as they are, and years are those of the home planet. On the simulator since 2026-12-28 ("Stock 2.5 times
   larger", "JNSQ") and in the game (`SpeedLimits`). A loop that ran before the update flies the run under way with stock's numbers and has
   the grown ones from its next launch; no launch is skipped for it. One whose copies follow each other faster than one flight lasts shows them all on one

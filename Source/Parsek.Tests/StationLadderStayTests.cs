@@ -521,7 +521,8 @@ namespace Parsek.Tests
                 Assert.Equal(0, StationLadder.ReadWaits(Input(RoundTrip(), Stay()).Later, new[] { wait }, out string problem)[0]);
                 Assert.EndsWith(why, problem);
             }
-            Dropped(Wait(WaitKind.DockedLaps, StayStart, -4, TS + 1.0), StationLadder.WaitLapChanged);
+            Assert.Equal(-4, StationLadder.ReadWaits(Input(RoundTrip(), Stay()).Later, new[] { Wait(WaitKind.DockedLaps, StayStart, -4, TS + 1.0) }, out _)[0]); // its station was pushed
+            Dropped(Wait(WaitKind.DockedLaps, StayStart, -4, 1.4 * TS), StationLadder.WaitLapChanged);
             Dropped(Wait(WaitKind.DockedLaps, StayStart, -6, TS), StationLadder.WaitOutOfLimits);
             Dropped(Wait(WaitKind.CoastLaps, StayStart, -4, TS), StationLadder.WaitPlaceGone);
         }

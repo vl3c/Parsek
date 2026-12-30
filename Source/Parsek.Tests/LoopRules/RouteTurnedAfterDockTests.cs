@@ -542,13 +542,13 @@ namespace Parsek.Tests.LoopRules
             Tour t = Fly("abca");
             double at = t.At("way0");
             Ticks(t.Flight.NowUT, at);
-            // 4.5 km wider for one lap, and back.
+            // 8 km wider for one lap, and back.
             OrbitSegment orbit = world.StationOrbit(t.Pids[2]);
-            double back = at + 2.0 * Math.PI * Math.Sqrt(Math.Pow(orbit.semiMajorAxis + 4500.0, 3) / world["Kerbin"].gravParameter);
-            PushStation(t.Pids[2], 4500.0, at + 0.1);
+            double back = at + 2.0 * Math.PI * Math.Sqrt(Math.Pow(orbit.semiMajorAxis + 8000.0, 3) / world["Kerbin"].gravParameter);
+            PushStation(t.Pids[2], 8000.0, at + 0.1);
             Ticks(at + 0.2, back);
             Assert.True(RouteStationOrbitGate.TryGetHold(t.Flight.Route, out _, out _, out _));
-            PushStation(t.Pids[2], -4500.0, back);
+            PushStation(t.Pids[2], -8000.0, back);
             Ticks(back + 0.1, t.Docks[1] - 1.0);
             Vector3d At(double s) => ShipAt(t.Flight, t.Docks[1] + s) - (world.StationPos(t.Pids[2], t.Docks[1] + s) - world.BodyPos("Kerbin", t.Docks[1] + s));
             Vector3d earlier = At(-0.2), before = At(-0.1), after = At(0.1);
@@ -614,7 +614,7 @@ namespace Parsek.Tests.LoopRules
         // catches: a push large enough to hold the route, or a station that is gone, that no longer does. The run under way still
         // pays its stops, once.
         [Theory]
-        [InlineData("dock0", 1, 5000.0)]
+        [InlineData("dock0", 1, 20000.0)]
         [InlineData("way1", 2, double.NaN)]
         public void AStationMovedFarOrGone_HoldsTheRoute(string place, int pushed, double metres)
         {
