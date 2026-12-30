@@ -93,6 +93,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-duna-station-and-back", false)]
         [InlineData("kerbin-ike-tilted-station-and-back", false)]
         [InlineData("kerbin-station-minmus-station-ground-and-back", false)]
+        [InlineData("kerbin-station-mun-station-low-orbit-same-station", true)]
+        [InlineData("kerbin-station-duna-ground-kerbin-second-station", false)]
         public void APushOf5MetersPerSecond_StopsNothingAndIsFollowed(string name, bool route)
         {
             LoopFlight f = Pushed(name, route, 5.0, across: false);

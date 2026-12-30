@@ -235,7 +235,7 @@ the station by many km) is fitted the same way, by the coast, not by a faster ap
 that the ship slides over to the station in the last two kilometres, as before. The same holds the other way round for the first coast after an undock (BUILT 2026-12-27,
 `StationLeaveCoast.cs`, not flown yet): it starts at the real station, joins the flown path by its end and moves no launch, dock or landing.
 
-**The limit (owner, 2026-12-29; point 1's first sentence, 2 to 6 BUILT 2026-12-29 for the 5 m/s, lanes FFL-164 (route) and FFL-165 (loop), first flights owed; "farther while the ship can reach" and the slide of 5 minutes NOT BUILT; on the simulator, tab "Pushed station", seen by him).** It replaces the 500 m of 12-10 and the 2 m/s or 2% of 12-12. His words at 17:36 his time: "docking pushes the station a bit - this is normal in gameplay;
+**The limit (owner, 2026-12-29; point 1's first sentence, 2 to 6 BUILT 2026-12-29 for the 5 m/s, lanes FFL-164 (route, green) and FFL-165 (loop, to fly again); "farther while the ship can reach" and the slide of 5 minutes NOT BUILT; on the simulator, tab "Pushed station", seen by him).** It replaces the 500 m of 12-10 and the 2 m/s or 2% of 12-12. His words at 17:36 his time: "docking pushes the station a bit - this is normal in gameplay;
 also while docking some players turn RCS on in the station which changes its orbit a bit.. so maybe we should accept up to 5 m/s changes and +/- 5km changes in orbital
 parameters AP/PE". After an Opus and a Fable analysis on his word he picked at 19:55 "A. Always 5 m/s, farther while the ship can reach":
 
