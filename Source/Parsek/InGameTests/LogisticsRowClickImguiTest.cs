@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Globalization;
 using Parsek.Logistics;
@@ -41,22 +42,22 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(hand.Measured, "the route's row was never drawn");
                 Rect row = hand.Row;
                 Rect buttons = hand.Interact;
-                float middle = row.y + row.height * 0.5f;
                 bool advanced = hand.HasEveryCell;
                 Log("row=" + F(row) + " interact=" + F(buttons) + " every=" + F(hand.Every)
                     + " advanced=" + (advanced ? "true" : "false"));
 
-                yield return Click(hand, window, route.Id, "number", new Vector2(row.x + 8f, middle), true);
-                yield return Click(hand, window, route.Id, "status", new Vector2(buttons.x - 12f, middle), false);
+                yield return Click(hand, window, route.Id, "number", h => LeftEdge(h.Row), true);
+                yield return Click(hand, window, route.Id, "status",
+                    h => new Vector2(h.Interact.x - 12f, Middle(h.Row)), false);
                 // The name is a button of its own: one click, one toggle.
-                yield return Click(hand, window, route.Id, "name", new Vector2(row.x + 90f, row.y + 10f), true);
-                yield return Click(hand, window, route.Id, "from-to", new Vector2(row.x + 90f, row.y + 38f), false);
+                yield return Click(hand, window, route.Id, "name", h => new Vector2(h.Row.x + 90f, h.Row.y + 10f), true);
+                yield return Click(hand, window, route.Id, "from-to", h => new Vector2(h.Row.x + 90f, h.Row.y + 38f), false);
                 yield return Click(hand, window, route.Id, "beside-buttons",
-                    new Vector2(buttons.x + 2f, buttons.y + 6f), false);
+                    h => new Vector2(h.Interact.x + 2f, h.Interact.y + 6f), false);
                 if (advanced)
                     yield return Click(hand, window, route.Id, "every-cell",
-                        new Vector2(hand.Every.xMax - 4f, hand.Every.y + 10f), false);
-                yield return Click(hand, window, route.Id, "end-open", new Vector2(row.x + 8f, middle), true);
+                        h => new Vector2(h.Every.xMax - 4f, h.Every.y + 10f), false);
+                yield return Click(hand, window, route.Id, "end-open", h => LeftEdge(h.Row), true);
             }
             finally
             {
@@ -65,13 +66,22 @@ namespace Parsek.InGameTests
             }
         }
 
+        private static float Middle(Rect r) => r.y + r.height * 0.5f;
+
+        private static Vector2 LeftEdge(Rect row) => new Vector2(row.x + 8f, Middle(row));
+
+        // The point is taken from the row as it is drawn at that moment: an open row can bring a
+        // scrollbar, which moves the columns.
         private static IEnumerator Click(Hand hand, LogisticsWindowUI window, string key, string where,
-            Vector2 at, bool expandedAfter)
+            Func<Hand, Vector2> pointOf, bool expandedAfter)
         {
+            Vector2 at = pointOf(hand);
             bool before = window.IsRowExpandedForTesting(key);
             hand.Start(at);
             for (int i = 0; i < MaxWaitFrames && !hand.Done; i++)
                 yield return null;
+            InGameAssert.IsTrue(hand.Refused == null, "Unity did not take the test's own " + hand.Refused
+                + " at '" + where + "', so the row was not tested");
             InGameAssert.IsTrue(hand.Done, "the click at '" + where + "' was never delivered");
             yield return null;
             bool after = window.IsRowExpandedForTesting(key);
@@ -102,6 +112,9 @@ namespace Parsek.InGameTests
             internal bool HasEveryCell;
             internal bool Measured;
 
+            /// <summary>The event Unity showed the row as something else, null when none.</summary>
+            internal string Refused;
+
             internal Hand(RowClickArea rows, string key)
             {
                 this.rows = rows;
@@ -131,7 +144,10 @@ namespace Parsek.InGameTests
                 realPosition = e.mousePosition;
                 e.mousePosition = at;
                 e.button = 0;
-                e.type = next == 0 ? EventType.MouseDown : EventType.MouseUp;
+                EventType wanted = next == 0 ? EventType.MouseDown : EventType.MouseUp;
+                e.type = wanted;
+                if (e.type != wanted)
+                    Refused = wanted + " (read back as " + e.type + ")";
             }
 
             internal void RowEnd(string rowKey, Rect row)
