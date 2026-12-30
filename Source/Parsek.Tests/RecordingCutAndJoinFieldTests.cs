@@ -110,6 +110,9 @@ namespace Parsek.Tests
             .Add("parent-anchored rows and debris are never joined",
                 CutFate.BothHalves, JoinFate.NotJoined,
                 "IsDebris", "ParentAnchorRecordingId")
+            .Add("only debris carries it, and debris is never joined",
+                CutFate.BothHalves, JoinFate.Earlier,
+                "UndockedHalf")
             .Add("the chain is what ties the halves together, and rows of two chains are not joined",
                 CutFate.BothHalves, JoinFate.NotJoined,
                 "ChainId")
