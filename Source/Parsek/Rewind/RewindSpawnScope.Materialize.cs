@@ -20,6 +20,13 @@ namespace Parsek
             /// <summary>Every VESSEL of the save's FLIGHTSTATE: (persistentId, launch guid or null).</summary>
             internal readonly List<(uint pid, string guid)> Vessels = new List<(uint pid, string guid)>();
 
+            /// <summary>
+            /// The root part's flightID of each vessel of a rewind save, by pid: what matches a dock
+            /// recorded without its partner's launch id (<see cref="CollectWaitingShipClaims"/>). Empty
+            /// for a rewind point's world, which nothing asks.
+            /// </summary>
+            internal readonly Dictionary<uint, uint> RootPartUids = new Dictionary<uint, uint>();
+
             /// <summary>The recording ids the save's Parsek scenario holds.</summary>
             internal readonly HashSet<string> KnownRecordingIds = new HashSet<string>(StringComparer.Ordinal);
 
@@ -150,6 +157,9 @@ namespace Parsek
                                 CultureInfo.InvariantCulture, out pid))
                             continue;
                         inventory.Vessels.Add((pid, VesselLaunchIdentity.TryReadVesselGuid(vessels[i])));
+                        if (!inventory.RootPartUids.ContainsKey(pid)
+                            && VesselSnapshotOps.TryReadRootPartFlightId(vessels[i], out uint rootUid))
+                            inventory.RootPartUids[pid] = rootUid;
                     }
                 }
 
