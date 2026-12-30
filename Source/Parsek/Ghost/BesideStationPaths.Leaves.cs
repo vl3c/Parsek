@@ -77,7 +77,7 @@ namespace Parsek
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, double liveUT, long copyCycle)
         {
             // What is asked for while one is aimed is the path without it.
-            if (aiming || !LeavesAStation(index) || unit.DrawsEachLaunch || GhostPlaybackLogic.UnitMemberOverlaps(unit))
+            if (aiming || !LeavesAStation(index) || GhostPlaybackLogic.UnitMemberOverlaps(unit))
                 return null;
             long cycle = copyCycle;
             if (cycle == GhostPlaybackLogic.PrimaryCopyCycle

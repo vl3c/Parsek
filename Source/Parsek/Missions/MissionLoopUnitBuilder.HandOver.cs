@@ -430,12 +430,24 @@ namespace Parsek
             bool changed = last != null;
             double nowUT = changed ? ReadClock(MeetsAStationInItsWindows(unit) ? unit : last.Unit, source) : double.NaN;
             GhostPlaybackLogic.LoopUnit flying = default;
+            Dictionary<uint, StationLiveOrbit> leftBy = null;
             if (nowUT > 0.0)
             {
                 flying = last.Finishing != null && nowUT < last.Finishing.UntilUT ? last.Finishing.Unit : last.Unit.At(nowUT);
                 changed = !SameTiming(last.Unit, unit) || !SameRunAt(flying, unit.At(nowUT), nowUT) || !SameTurnAt(flying, unit.At(nowUT), nowUT)
                     || (betweenPlanets && !SameArrivalStation(flying, unit)) || LeavesItsDock(flying, unit, nowUT)
                     || MissesADock(flying, unit.At(nowUT), nowUT);
+                if (TryGetRunUnderWay(flying, nowUT, out double leftUT, out _))
+                {
+                    now.StationsAtLaunch = last.StationsAtLaunch != null && Math.Abs(last.InTheAirFromUT - leftUT) <= SameLaunchSeconds
+                        ? last.StationsAtLaunch : last.Stations;
+                    now.InTheAirFromUT = leftUT;
+                    if (!changed && LeftBehindByAStation(flying, now.StationsAtLaunch, now.Stations, nowUT))
+                    {
+                        changed = true;
+                        leftBy = now.StationsAtLaunch;
+                    }
+                }
             }
             else
                 changed = betweenPlanets ? changed && !SameArrivalStation(last.Unit, unit) : moved;
@@ -451,7 +463,7 @@ namespace Parsek
                     // A run that was being finished already keeps the stations it left by.
                     if (last.Finishing == null || !(nowUT < last.Finishing.UntilUT))
                     {
-                        now.FinishingStations = last.Stations;
+                        now.FinishingStations = leftBy ?? last.Stations;
                         now.FinishingBy = last.By;
                         now.FinishingKept = last.Kept;
                         now.FinishingFromUT = last.LaunchesFromUT;
@@ -757,6 +769,21 @@ namespace Parsek
             for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
                 if (IsSameDock(at, plan))
                     return plan.AsRecorded;
+            return false;
+        }
+
+        // A path aimed once, for the launch, leads to where the station was then: nothing aims the last coast at the real one, as
+        // between planets and on a tour. True when the ship is still to dock with one that has left its place since.
+        private static bool LeftBehindByAStation(
+            in GhostPlaybackLogic.LoopUnit flying, Dictionary<uint, StationLiveOrbit> was, Dictionary<uint, StationLiveOrbit> now, double nowUT)
+        {
+            if (was == null || now == null || !TryGetRunUnderWay(flying, nowUT, out _, out double untilUT, out double recordedUT))
+                return false;
+            for (LoopStationApproachPlan plan = flying.StationApproach; plan != null; plan = plan.Next)
+                if (!plan.AsRecorded && plan.Coast == null && plan.DockUT > recordedUT
+                    && was.TryGetValue(plan.StationPid, out StationLiveOrbit then) && now.TryGetValue(plan.StationPid, out StationLiveOrbit at)
+                    && HasLeftItsPlace(then, at, untilUT))
+                    return true;
             return false;
         }
 

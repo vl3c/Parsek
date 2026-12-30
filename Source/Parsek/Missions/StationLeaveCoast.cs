@@ -168,7 +168,7 @@ namespace Parsek
         {
             slide = null;
             why = "something leaves it, or it waits, too soon";
-            double until = Math.Min(ask.UntilUT, ask.EndUT + StationApproachCoast.SlideSecondsFor(gap));
+            double until = Math.Min(LastRoundTheBody(ask), ask.EndUT + StationApproachCoast.SlideSecondsFor(gap));
             if (!(until - ask.EndUT >= StationApproachCoast.ShortestCoastSeconds))
                 return false;
             LeaveAsk of = ask;
@@ -188,6 +188,16 @@ namespace Parsek
             }
             slide = new StationLeaveCoast(ask, legs, false, StationApproachCoast.SlideSpeed(gap, until - ask.EndUT), until);
             return true;
+        }
+
+        // The path is slid round the body the station goes round, so the ship is back on it before it leaves that body.
+        private static double LastRoundTheBody(in LeaveAsk ask)
+        {
+            double leaves = ask.UntilUT;
+            foreach (OrbitSegment s in ask.Orbits)
+                if (s.startUT > ask.EndUT && !string.Equals(s.bodyName, ask.Body.BodyName, StringComparison.Ordinal))
+                    leaves = Math.Min(leaves, s.startUT);
+            return leaves;
         }
 
         // A station on a stretched orbit that the launch meets at another place of it leaves the ship an orbit stretched another

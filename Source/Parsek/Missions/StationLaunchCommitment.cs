@@ -96,6 +96,11 @@ namespace Parsek
             /// finishes was timed by: one that has left its place since is no place for that run to dock at.</summary>
             public Dictionary<uint, StationLiveOrbit> Stations, FinishingStations;
 
+            /// <summary>The orbits of its stations as they were read when the run in the air, launched at
+            /// <see cref="InTheAirFromUT"/>, was first seen: pushes that are small one by one add up from there.</summary>
+            public Dictionary<uint, StationLiveOrbit> StationsAtLaunch;
+            public double InTheAirFromUT = double.NaN;
+
             /// <summary>What <see cref="Unit"/> was built by, and the unit of <see cref="Finishing"/>, whose launches were counted
             /// from <see cref="FinishingFromUT"/>: with these a loaded save has the ship on its way again
             /// (<c>MissionLoopUnitBuilder.SaveRuns</c>). Null where the source of the build cannot be asked again.</summary>
@@ -120,6 +125,7 @@ namespace Parsek
                     Flight = Flight, StationsAsRecorded = StationsAsRecorded, LaunchesFromUT = LaunchesFromUT,
                     Unit = Unit.WithRowsMoved(by), OwnClock = OwnClock.WithRowsMoved(by),
                     Finishing = Finishing?.WithRowsMoved(by), Stations = Stations, FinishingStations = FinishingStations,
+                    StationsAtLaunch = StationsAtLaunch, InTheAirFromUT = InTheAirFromUT,
                     By = By, FinishingBy = FinishingBy, Kept = Kept, FinishingKept = FinishingKept, FinishingFromUT = FinishingFromUT,
                 };
             }
