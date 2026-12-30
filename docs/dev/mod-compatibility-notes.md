@@ -1513,7 +1513,7 @@ Todo HAYSTACK-LIST-SKIPS-THE-RULES, Haystack Continued 0.5.7.7 (linuxgurugamer, 
 ## Tracking Station Evolved - its own list in the Tracking Station
 Tracking Station Evolved 1.0.9.2 (linuxgurugamer, after DMagic's Better Tracking, MIT), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code. No code in Parsek names it.
 
-**Why nothing had to be built.** The mod hides stock's list and builds its own from stock's rows, two frames after `SpaceTracking.buildVesselsList`, and its clicks go through stock's row and stock's buttons. So a replay's row, its absence between two runs of a loop, its popup, and the holds on Fly, Recover and Terminate arrive in the mod's list by themselves.
+**Why nothing had to be built.** The mod hides stock's list and builds its own from stock's rows, two frames after `SpaceTracking.buildVesselsList`, and its clicks go through stock's row and stock's buttons. So a replay's row, its absence between two runs of a loop, the click that focuses it, and the holds on Fly, Recover and Terminate arrive in the mod's list by themselves.
 
 **The two frames of a rebuild (the mod's own, with or without Parsek).** Stock destroys its old rows at once and the mod makes its new ones two frames later. In between the mod's rows are blank and a click on one does nothing, with no error. Parsek has the list rebuilt only when a replay enters or leaves it: measured, once in a loop run of 20 s, with one blank frame in 1239. Leaving the Tracking Station inside those two frames logs one `NullReferenceException` from the mod's `WidgetListReset`, whose list is gone; the scene is closing and the next visit makes a new list, so nothing follows from it.
 

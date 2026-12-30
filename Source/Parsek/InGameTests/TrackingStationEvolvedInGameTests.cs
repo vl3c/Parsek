@@ -113,7 +113,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = "TrackingStationEvolved", Scene = GameScenes.TRACKSTATION,
-            Description = "Tracking Station Evolved's own list: a looped replay has one row while it replays and none in the pause between runs, a click on it opens the replay's popup each time, and a click on a real ship selects it with Fly live")]
+            Description = "Tracking Station Evolved's own list: a looped replay has one row while it replays and none in the pause between runs, a click on it focuses the replay with no popup, and a click on a real ship selects it with Fly live")]
         public IEnumerator EvolvedList_HoldsTheReplaysAndTheShips()
         {
             MonoBehaviour list = RequireEvolvedList();
@@ -139,7 +139,7 @@ namespace Parsek.InGameTests
                 if (!MapViewFiltering.CheckAgainstFilter(replay)) InGameAssert.Skip("the map filter hides the replay's type");
                 AccessTools.Method(typeof(SpaceTracking), "buildVesselsList").Invoke(tracking, null);
 
-                // While it replays: one row, and each click opens the popup.
+                // While it replays: one row, and each click focuses the replay with no popup.
                 int rowsReplaying = 0;
                 yield return WaitForEvolved(() =>
                 {
@@ -148,10 +148,9 @@ namespace Parsek.InGameTests
                 }, "one row for the replay");
                 for (int click = 1; click <= 2; click++)
                 {
+                    PlanetariumCamera.fetch.SetTarget(replay.mainBody);
                     yield return ClickEvolvedRowOf(list, replay, "the replay's row for click " + click);
-                    yield return WaitForEvolved(() => host.IsGhostPopupOpenForGhost(pid), "the popup of click " + click);
-                    Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("evolved-row-test-click");
-                    yield return WaitForEvolved(() => !host.IsGhostPopupOpenForGhost(pid), "the popup's end");
+                    yield return ExpectGhostFocusedWithoutPopup(host, replay, "Row click " + click);
                 }
 
                 // The pause between runs: the row goes, the other rows stay. Every rebuild blanks the
@@ -200,7 +199,7 @@ namespace Parsek.InGameTests
                     "the ship's selection with Fly live");
                 AssertNoCapturedTrackingStationErrors(capture, "Tracking Station Evolved's list");
                 ParsekLog.Info("TestRunner", string.Format(CultureInfo.InvariantCulture,
-                    "TrackingStationEvolved list: replayPid={0} rowsReplaying={1} rowsPaused={2} popupClicks=2 selectedShip={3} fly=live rebuilds={4} blankFrames={5} frames={6}",
+                    "TrackingStationEvolved list: replayPid={0} rowsReplaying={1} rowsPaused={2} rowClicks=2 rowPopups=0 selectedShip={3} fly=live rebuilds={4} blankFrames={5} frames={6}",
                     pid, rowsReplaying, rowsPaused, ship.persistentId, rebuilds, blankFrames, frames));
             }
         }

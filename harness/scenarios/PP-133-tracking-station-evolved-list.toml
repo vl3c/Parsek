@@ -7,14 +7,14 @@ id = "PP-133-tracking-station-evolved-list"
 # frames of a loop run; the first flight, _2248, was red by the cell, which clicked during a rebuild).
 #
 # WHY. The mod hides stock's list and draws its own from stock's rows. Parsek has no code for it:
-# a replay's row, its absence outside a loop's run, its popup, and the holds on Fly and Terminate
+# a replay's row, its absence outside a loop's run, the click on it, and the holds on Fly and Terminate
 # are all made on stock's side and have to arrive in the mod's list. This lane is what says so.
 #
 # THE HOST. PP-132's: `eva2-lko-crewed` on `modded-parts`, which pins the mod.
 #
 # THE ACT.
 #   1. TrackingStationEvolved (1 cell): a looped replay has one row while it replays, a click on it
-#      opens the replay's popup, twice; in the pause between runs the row goes and the other rows
+#      focuses the replay with no popup, twice (owner ruling 2026-12-30); in the pause between runs the row goes and the other rows
 #      stay; a click on a real ship selects it with Fly live.
 #   2. Stock's Terminate on Kerbal X with the mod's list on screen (TSD-1's step).
 #   3. Stock's Fly on the probe, which opens a standalone segment (FLY-3's step).
@@ -26,7 +26,7 @@ id = "PP-133-tracking-station-evolved-list"
 # 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "LIVE-PROVEN 2026-12-28 (run 2026-12-28_2318 PASS). On eva2-lko-crewed with Tracking Station Evolved: a looped replay is in the mod's list only while it replays and its row opens the replay's popup, a ship is terminated and another flown from the Tracking Station, and the flight takes the ship over with a segment."
+description = "LIVE-PROVEN 2026-12-28 (run 2026-12-28_2318 PASS). On eva2-lko-crewed with Tracking Station Evolved: a looped replay is in the mod's list only while it replays and a click on its row focuses it with no popup, a ship is terminated and another flown from the Tracking Station, and the flight takes the ship over with a segment."
 instanceProfile = "modded-parts"
 tags = ["PP-133", "tracking-station-evolved", "modded-parts", "tracking-station", "terminate", "tracking-station-fly", "ingame-batch", "flown", "kerbin", "sandbox"]
 
@@ -70,7 +70,7 @@ count = { min = 1, max = 1 }
 [expectations.logContracts]
 required = [
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=TrackingStationEvolved scene=TRACKSTATION",
-  "TrackingStationEvolved list: replayPid=[1-9][0-9]* rowsReplaying=[1-9][0-9]* rowsPaused=[1-9][0-9]* popupClicks=2 selectedShip=[1-9][0-9]* fly=live rebuilds=[0-3] blankFrames=[0-9]+ frames=[1-9][0-9]*",
+  "TrackingStationEvolved list: replayPid=[1-9][0-9]* rowsReplaying=[1-9][0-9]* rowsPaused=[1-9][0-9]* rowClicks=2 rowPopups=0 selectedShip=[1-9][0-9]* fly=live rebuilds=[0-3] blankFrames=[0-9]+ frames=[1-9][0-9]*",
   "tsterminate complete pid=3620499050 vessel=Kerbal X ut=[0-9.]+ crew=\\[[^\\]\\r\\n]*:Missing@",
   "\\[SwitchIntentPatch\\] TS Fly intent armed: intentId=\\S+ action=TrackingStationFly targetPid=2614652043 sourceScene=TrackingStation",
   "\\[SwitchSegment\\] route=standalone intentId=\\S+ .*focusedPid=2614652043",

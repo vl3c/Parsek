@@ -8,7 +8,7 @@ tier = "daily"
 # scenes, so 9 batch-eligible TRACKSTATION tests were STRANDED: reachable only by a
 # human pressing the tracking-station button. This spec boots straight into
 # TRACKSTATION and runs them.
-description = "Boot straight into the tracking station through LoadGame scene=trackstation and run the in-game TrackingStation category unattended: the TS scene host, the span-clock TS seam, the synthetic-ghost ProtoVessel lifecycle, the ghost row and icon click popup, and the map/TS render tracer's live line truth."
+description = "Boot straight into the tracking station through LoadGame scene=trackstation and run the in-game TrackingStation category unattended: the TS scene host, the span-clock TS seam, the synthetic-ghost ProtoVessel lifecycle, the ghost row click (no popup) and icon click (popup), and the map/TS render tracer's live line truth."
 instanceProfile = "stock-minimal"
 tags = ["tracking-station", "scene-routing", "map-render", "H23", "R12"]
 
@@ -88,9 +88,10 @@ count = { min = 0, max = 0 }
 # in the same commit.
 #
 # Since 2026-12-05 (map icons step 4): an eleventh cell,
-# TrackingStationGhostRowAndIconClick_OpenPopup (an orbiting synthetic ghost's
-# "Ghost: <name>" list row click, a second click on the same row, and its icon click
-# each open the ghost popup). Its first flight, 2026-12-07 `_1834` (leased copy,
+# TrackingStationGhostRowClick_NoPopup_IconClickOpensIt (an orbiting synthetic ghost's
+# "Ghost: <name>" list row click, and a second click on the same row, focus the ghost with
+# no popup, and its icon click opens the ghost popup; until 2026-12-30 the row clicks opened
+# it too and the cell was named ..RowAndIconClick_OpenPopup). Its first flight, 2026-12-07 `_1834` (leased copy,
 # PASS), logged
 #   BATCH_COMPLETE v1 total=11 passed=10 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION
 # so the split is pinned whole again (the skip is still the attribute one). Since
@@ -98,12 +99,13 @@ count = { min = 0, max = 0 }
 # stays closed and the selection is cleared (`escClosed=true` on its summary line).
 #
 # Since 2026-12-08 (map icons step 9, todo MAP-ICON-GROUND-ENDINGS): a twelfth cell,
-# TrackingStationLandedGhostRowClick_OpensPopup (a landed synthetic ghost has a Placed
-# "Ghost: <name>" row, never a surface situation, whose click opens the ghost popup).
+# TrackingStationLandedGhostRowClick_FocusesIt (a landed synthetic ghost has a Placed
+# "Ghost: <name>" row, never a surface situation, whose click focuses it with no popup;
+# named ..OpensPopup until 2026-12-30).
 # Its first flight, 2026-12-08 `_1053` (leased copy, PASS attempt 1), logged
 #   BATCH_COMPLETE v1 total=12 passed=11 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION
 # so the split is pinned whole again. Its log line
-#   TrackingStationLandedGhostRowClick_OpensPopup: ghostPid=N name='Ghost: ...' situation=... rowFrames=N
+#   TrackingStationLandedGhostRowClick_FocusesIt: ghostPid=N name='Ghost: ...' situation=... rowPopups=0
 # is required.
 #
 # Since 2026-12-08 (map icons step 10, todo MAP-ICON-LOOP-GROUPS): a thirteenth cell,
@@ -128,7 +130,8 @@ required  = [
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
   "TrackingStationSceneEntry_HostIsActive: vessels=\\d+ ghostPids=\\d+",
   "BATCH_COMPLETE v1 total=14 passed=13 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION",
-  "TrackingStationLandedGhostRowClick_OpensPopup: ghostPid=[1-9][0-9]* name='Ghost: ",
+  "TrackingStationGhostRowClick_NoPopup_IconClickOpensIt: ghostPid=[1-9][0-9]* rowClicks=3 rowPopups=0 iconPopups=2 escClosed=true",
+  "TrackingStationLandedGhostRowClick_FocusesIt: ghostPid=[1-9][0-9]* name='Ghost: [^\\r\\n]* rowPopups=0",
   "TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow: ghostPid=[1-9][0-9]* rowsInWindow=1 rowsOutside=0 kept=True ",
   "TrackingStationLoopReplayPopup_WarpToSpawnIsGreyed: ghostPid=[1-9][0-9]* popupFrames=[0-9]+ greyed=true spawned=false",
 ]

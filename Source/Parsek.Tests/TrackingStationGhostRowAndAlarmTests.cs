@@ -12,8 +12,8 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// Map icons step 4 (Tracking Station rows, alarm, popup text): the ghost selection
-    /// message names an orbit only for an orbiting ghost, a list row click arms the same
-    /// popup intent as an icon click, and both stock alarm switches strip the ghosts before
+    /// message names an orbit only for an orbiting ghost, an icon click opens the
+    /// ghost popup and a list row click does not, and both stock alarm switches strip the ghosts before
     /// stock's <c>FlightGlobals.Vessels.IndexOf</c> outside FLIGHT.
     /// </summary>
     [Collection("Sequential")]
@@ -72,54 +72,48 @@ namespace Parsek.Tests
                 c => Assert.True(c < 128, "non-ASCII character in the message"));
         }
 
-        // ----- row click popup intent -----
+        // ----- list row click against icon click -----
 
         [Fact]
-        public void RowClick_NoIntent_Arms()
-        {
-            Assert.True(GhostTrackingStationSelection.ShouldArmRowClickPopupIntent(365u, 100));
-        }
-
-        [Fact]
-        public void RowClick_IconClickArmedThisFrame_LeavesTheIconIntent()
+        public void IconClickOnThisFrame_IsNoRowClick_AndOpensThePopup()
         {
             GhostTrackingStationSelection.RememberSetVesselPopupIntent(
                 365u, GhostTrackingVesselIconClickPatch.Source, 100);
 
-            Assert.False(GhostTrackingStationSelection.ShouldArmRowClickPopupIntent(365u, 100));
+            Assert.False(GhostTrackingStationSelection.TakeListRowClick(365u, 100));
 
             Assert.True(GhostTrackingStationSelection.ShouldShowPopupForSetVessel(365u, 101, out string source));
             Assert.Equal("vessel icon click", source);
         }
 
         [Theory]
-        [InlineData(365u, 101)] // an icon intent from an earlier frame: a fresh row click re-arms
+        [InlineData(365u, 101)] // an icon intent from an earlier frame, still alive
         [InlineData(366u, 100)] // another ghost's intent on this frame
-        public void RowClick_OtherIntent_Arms(uint pid, int frame)
+        public void RowClick_AfterAnIconClick_OpensNoPopup(uint pid, int frame)
         {
             GhostTrackingStationSelection.RememberSetVesselPopupIntent(
                 365u, GhostTrackingVesselIconClickPatch.Source, 100);
 
-            Assert.True(GhostTrackingStationSelection.ShouldArmRowClickPopupIntent(pid, frame));
-        }
+            Assert.True(GhostTrackingStationSelection.TakeListRowClick(pid, frame));
 
-        [Fact]
-        public void RowClick_ZeroPid_NeverArms()
-        {
-            Assert.False(GhostTrackingStationSelection.ShouldArmRowClickPopupIntent(0u, 100));
-        }
-
-        [Fact]
-        public void RowClickIntent_OpensThePopupOnTheFollowingSetVessel()
-        {
-            GhostTrackingStationSelection.RememberSetVesselPopupIntent(
-                365u, GhostTrackingRequestVesselPatch.Source, 100);
-
-            Assert.True(GhostTrackingStationSelection.ShouldShowPopupForSetVessel(365u, 101, out string source));
-            Assert.Equal("vessel list row click", source);
+            Assert.False(GhostTrackingStationSelection.ShouldShowPopupForSetVessel(pid, frame + 1, out string source));
+            Assert.Null(source);
             Assert.Contains(logLines, l => l.Contains("[GhostMap]")
-                && l.Contains("Applied Tracking Station ghost popup intent to SetVessel")
-                && l.Contains("source=vessel list row click"));
+                && l.Contains("Cleared Tracking Station ghost popup intent")
+                && l.Contains("reason=list-row-click"));
+        }
+
+        [Fact]
+        public void RowClick_WithNoIconClick_OpensNoPopup()
+        {
+            Assert.True(GhostTrackingStationSelection.TakeListRowClick(365u, 100));
+            Assert.False(GhostTrackingStationSelection.ShouldShowPopupForSetVessel(365u, 101, out _));
+        }
+
+        [Fact]
+        public void NoGhostPid_IsNoRowClick()
+        {
+            Assert.False(GhostTrackingStationSelection.TakeListRowClick(0u, 100));
         }
 
         [Theory]
