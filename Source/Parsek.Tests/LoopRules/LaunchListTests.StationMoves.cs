@@ -53,14 +53,19 @@ namespace Parsek.Tests.LoopRules
             });
 
         // catches: a friend told the way to a station as it was before a push, or the launches of before it where the route flies
-        // others now (the first row: pushed so far that the next ship leaves after the last one that was told).
+        // others now. The ship under way flies on, as its owner's does.
         [Theory]
-        [InlineData("kerbin-ground-two-stations", 0, 600.0, false)]
-        [InlineData("kerbin-three-stations", 1, 600.0, true)]
-        [InlineData("kerbin-three-stations", 2, -600.0, true)]
-        [InlineData("mun-two-stations", 1, 600.0, true)]
-        [InlineData("kerbin-two-stations-mun-station", 1, 200.0, true)]
-        public void WhenAStationIsPushed_AFriendIsToldWhatItsOwnerSees(string name, int which, double metres, bool theShipFliesOn)
+        [InlineData("kerbin-ground-two-stations", 0, 600.0)]
+        [InlineData("kerbin-three-stations", 1, 600.0)]
+        [InlineData("kerbin-three-stations", 2, -600.0)]
+        [InlineData("mun-two-stations", 1, 600.0)]
+        [InlineData("kerbin-two-stations-mun-station", 1, 200.0)]
+        // By about 5 m/s, the most that a route follows since 2026-12-30.
+        [InlineData("kerbin-ground-two-stations", 0, 3000.0)]
+        [InlineData("kerbin-three-stations", 1, 3000.0)]
+        [InlineData("kerbin-three-stations", 2, -3000.0)]
+        [InlineData("mun-two-stations", 1, 3000.0)]
+        public void WhenAStationIsPushed_AFriendIsToldWhatItsOwnerSees(string name, int which, double metres)
             => InASave(name, () =>
             {
                 FlyRoute(name);
@@ -78,7 +83,7 @@ namespace Parsek.Tests.LoopRules
                 Assert.All(rows.SelectMany(r => r.Launches).Where(l => l.UT > now + 5.0), l => Assert.Contains(System.Math.Round(l.UT, 2), planned));
                 StandingLoop loop = ThroughAFile(out _).Single(r => !r.UntilUT.HasValue);
                 loop.Launches.RemoveAll(l => l.UT < left - 1.0);
-                Assert.Equal(theShipFliesOn, System.Math.Abs(loop.Launches[0].UT - left) < 1.0);
+                Assert.InRange(System.Math.Abs(loop.Launches[0].UT - left), 0.0, 1.0);
                 var drawn = new Drawn();
                 FlyBeside(name, loop, new Dictionary<string, RivalFlight>(), drawn);
                 output.WriteLine(name + " places=" + drawn.Places + " worst=" + drawn.Worst + " onMap=" + drawn.WorstOnMap + " " + drawn.Where);
