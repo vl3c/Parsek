@@ -10,6 +10,8 @@ Not released yet.
 
 - **Real Spawn Control's Warp and the Tracking Station's Warp to Spawn name the ships you would lose
   on the way,** like "Probe 3 (hits Mun)", before you press. (DESIGN-REVIEW-2026-12-23)
+- **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
+  popup now opens from its icon on the map. (TS-LIST-CLICK-OPENS-GHOST-POPUP)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   dock it stays with the station for 3 seconds. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**

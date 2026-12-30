@@ -21,6 +21,11 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~TS-LIST-CLICK-OPENS-GHOST-POPUP: a click on a ghost in the Tracking Station list opens its Warp to Spawn popup~~ [ASKED by the owner 2026-12-30; Tracking Station, low; FIXED 2026-12-30, unit tests; lanes H23 `2026-12-30_2123` and PP-133 `2026-12-30_2125` green]
+
+- It was built that way on the owner's ruling of 2026-11-29 (todo TS-GHOST-ROW-CLICK-POPUP, volume 12); he replaced it: a click in the list should not show the popup.
+- Fix: the row click no longer arms the popup (`GhostTrackingRequestVesselPatch`), and it drops an icon click's intent that is still alive (30 frames), so a row clicked right after the icon opens nothing either. The row selects and focuses the ghost at every click, as before; a click on the ghost's map icon or Parsek marker opens the popup, so Warp to Spawn stays reachable.
+
 ## ~~ROUTE-WATCH-PASS-AND-DOCK-CAMERA: a watched supply run lost its camera over the Space Center and at the dock~~ [FOUND 2026-12-30 by the owner, watching a supply route to a station round Kerbin; watch, loops and supply routes, medium; FIXED 2026-12-30, unit tests, lanes FW-45 `2026-12-30_1919` and LSD-2 `2026-12-30_1903` green]
 
 - The log is on the PC, `logs\2026-12-30_1936_route-watch\`. The player's ship stood at the space center and the route's ship was in a low orbit, at up to 100x.
@@ -53,11 +58,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 - After you switch to a parked ship, or a watch hands back to it, Parsek waits for your first change to it and then records. It compared the ship with a picture taken at the switch, and the route's 10 units of fuel were a difference like any other: `trigger=ResourceChange`, then `Recording started`. A pickup by a route, and stored parts either way, would have done the same.
 - Fix: the route's writers say what they moved (`RouteCargoMoves`) and the picture moves by the same amount, so what you burn or pump in the same moment still counts (`ParsekFlightPostSwitchAutoRecord.TakeRouteResource` / `TakeRouteStoredParts`). Heavy cargo also moves the centre of mass, and with it the place and orbit KSP gives for the ship, which read as driving or a push: both are taken anew after the cargo (`StepRouteCargoMass`; found by the review, not seen in a flight). Tests: `PostSwitchRouteCargoTests`. Lane FFL-173 allows 13 recordings, which is what it has without the wrong one.
 
-## LANDED-ROVER-HOST-BREAKS-WHEELS-AT-LOAD: the test save `miner-rover-landed` sometimes drops its rover hard when it loads [FOUND 2026-12-29 by lane RLH-9, red on run `2026-12-29_2124`; test tooling, low; OPEN]
+## ~~LANDED-ROVER-HOST-BREAKS-WHEELS-AT-LOAD: a test warp that starts right after a load can break the wheels of a landed rover~~ [FOUND 2026-12-29 by lane RLH-9, red on run `2026-12-29_2124`; test tooling, low; FIXED 2026-12-30, unit tests and flights]
 
-- One second after the load the parked Mining Rover hits the ground at 41 to 56 m/s by stock's own count ("damaged wheel", four lines), then hops between LANDED and FLYING about 50 times a second. The lane's commit falls into a hop, so the flight ends as SubOrbital and no ship is due back; every missing line follows from that.
-- Not Parsek: the save holds no recording at that moment, and the log has no Parsek spawn before the first broken wheel. The same broken wheels stand in `2026-12-23_0009` (red) and `2026-12-26_1224` (green), and in none of six other runs. The unchanged lane passed on `2026-12-29_2208`.
-- Fix to make: the lanes that commit this rover (LF-1, LF-2, RLH-9) wait until it is landed and still, and end as an invalid flight, not as a Parsek fault, when a wheel broke. Not built. Size: S.
+- Not the save and not the load: the harness's own `WarpToUT`. A rover sways on its suspension for a moment after it unpacks. Stock keeps a landed ship that moves faster than about 0.3 m/s in physics warp, so a warp asked for in that moment ran as 4x physics instead of on rails. 0.6 s later the wheels hit the ground at 25 to 63 m/s and broke ("damaged wheel"), and the rover hopped from then on.
+- Why by chance: it hangs on a few tenths of a second. Four of RLH-9's five flights on this rover broke wheels (`2026-12-23_0009` and `2026-12-29_2124` red, `2026-12-26_1224` and `2026-12-29_2208` green by luck); in the fifth (`2026-12-23_0147`) the rover stood still 0.4 s after the unpack and the warp ran on rails. MINE-6 broke wheels in 10 of 19 flights after its reload; both of the logs read show the same start.
+- Fix: `WarpToUT` waits at 1x, 15 s at most, until a ship on the ground is slow enough for stock to warp on rails (`TestCommandWarpToUT.ShouldWaitForGroundRest`, contract in `design-autotest-command-seam.md`, WarpToUT). RLH-9 also asks for a rover at rest before it records, so a rover that never stands ends as an invalid flight, not as a Parsek fault. No check of the lane was loosened. LF-1 and LF-2 wait at 1x after their load and never broke a wheel in 47 flights: left as they are.
+- Flown green 2026-12-30: RLH-9 three times (`_2106`, `_2109`, `_2112`), MINE-6 `_2130`, MINE-13 `_2134`, no broken wheel in any. In `_2106` and `_2109` the rover still moved when the warp was asked for, as in the four flights that broke wheels; the warp waited 0.06 and 0.03 s and ran on rails. The 15 s limit has unit tests only.
+- Found on the way: in `2026-12-13_0430` MINE-13's second commit put a second rover inside the player's own and both blew up, and the lane passed. The rover's first recording counted as a second end of the ship, as in SWITCH-LINK-LOST-AT-COMMIT (fixed 2026-12-17), and later flights do not show it (read in `2026-12-22_1137` and `2026-12-27_1205`: the commit spawns nothing); the lane now fails when a commit spawns a ship or a part blows up.
 
 ## ~~ROUTE-STAGE-OUTLASTS-ITS-RUN: a dropped stage that falls for longer than the time between two launches is still in the air when the next supply ship leaves~~ [FOUND 2026-12-30 by reading the code after the owner's "more rare but not crowded"; supply routes near one planet, visual, low; CLOSED 2026-12-30, left as it is by the owner]
 - Should: the owner wants a short route to finish the current run before it sends another (2026-12-30 19:36, `route-and-loop-rules.md`, "How often a route sends a ship"). The ships do (`RouteRunsApartTests`).
@@ -456,13 +463,14 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 
 ---
 
-## PARTPARITY-FLAME-START-OF-SIX-PARTICLES: PP-7 is red by chance on where a very small flame starts [FOUND 2026-12-29 by PP-7 (run 2026-12-29_1451 on 96da45dd, PARSEK-FAIL part-parity), OPEN; test tooling]
+## ~~PARTPARITY-FLAME-START-OF-SIX-PARTICLES: PP-7 is red by chance on where a very small flame starts~~ [FOUND 2026-12-29 by PP-7 (run 2026-12-29_1451 on 96da45dd, PARSEK-FAIL part-parity); test tooling; FIXED 2026-12-29 in PR 4075, entry closed 2026-12-30]
 
 - The one new red: `liquidenginerv-1` burn-low, `start:fx-side-a:flame` origin -16 px, 1.36 fail lines. The game is right: real ship, ghost and start ghost hold the same effect on the same nozzle, with the same place, direction, size and speed (49.0), and 5.8 / 6.6 / 6.3 particles alive on average.
 - With about six particles, the flame's first lit pixel is wherever the last particle happens to be. The real plume disagrees with itself as much: its two halves of the samples start at -3 and 13 px in side-b of the same case, and up to 59 px apart on other engines (`liquidenginemini.v2`). Over all low throttle cases of the run the ghost's offset has median 0. At start the other side view of this case reads 0 px.
 - The same case in the 13 earlier runs that hold six particles a side (2026-11-23_1732 to 2026-12-28_1951): the four side readings lie between -15 and +10 px, both signs in most runs. Run 2026-11-23_1732 averages -10 px, this one -9.5; its -16 is the largest by 1 px. The green run of 2026-12-28 on 084874bc, before PR 4020, already read 0, -9, -10 and -7.
 - The sparse emitter rule (`fx_hold_sparse_emitter_phase`) does not cover it: `fx.emission` counted no stock emitter on this effect, and the rule stops at 1.25 fail lines.
-- Fix to weigh: an origin fail reads `warn` where the real side's own two sample halves differ as much and few particles are alive. The controls (`ctl-fx-plume-shift`) must stay red.
+- Fix (`fx_hold_few_particle_start`, `design-part-ghost-parity.md` "Few particle start"): an origin fail reads `warn` when it is the flame's only fail, no larger than the real flame's own scatter in a side view of that route, and no larger than the mean gap between two live particles. The archived sweep of the red flight has no fail there with it, and none of 3,645 effects cases moves.
+- A fault still reds: `FxFewParticleStartTests` fails a ghost beside a real flame that starts in one place, a dense or uncounted flame, and any flame that is also shifted, short, wide, turned or off in colour.
 
 ## ~~PARTPARITY-MOD-LANES-GREEN-ON-REAL-FAULTS: a part parity lane of a mod install passes with real faults among its fails~~ [FOUND 2026-12-28 by PP-81 (run 2026-12-28_2056); test tooling; DONE 2026-12-29, 65 lanes armed, tried on 253 archived sweeps]
 
