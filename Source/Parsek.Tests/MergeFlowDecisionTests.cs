@@ -767,9 +767,13 @@ namespace Parsek.Tests
             host.recorder = Recorder(isRecording: false, backgrounded: false);
             host.backgroundRecorder = new BackgroundRecorder(tree);
 
+            var shown = new List<string>();
+            ParsekLog.ScreenMessageSinkForTesting = (m, s) => shown.Add(m);
+
             flow.AutoDiscardIdleActiveTree("unit idle");
 
-            Assert.Equal(new List<string> { "Recording discarded - idle on pad" }, host.ScreenMessages);
+            Assert.Equal(new List<string> { "Recording discarded - idle on pad" }, shown);
+            Assert.Empty(host.ScreenMessages);
             Assert.True(host.Called("ClearSceneChangeTransientState"));
             Assert.Null(host.activeTree);
             Assert.Null(host.recorder);
@@ -777,6 +781,25 @@ namespace Parsek.Tests
             Assert.Null(Patches.PhysicsFramePatch.ActiveRecorder);
             Assert.True(Logged("Flight", "AutoDiscardActiveTreeCore: discarding live tree reason='unit idle' " +
                 "ledgerRecalcReason='suppressed-scene-exit-discard'"));
+        }
+
+        // catches: "idle on pad" posted one call before the scene load that removes it (S12-G5).
+        [Fact]
+        public void AutoDiscard_IdleOnTheWayOut_SaysItInTheNextScene()
+        {
+            StartupNotices.ResetForTesting();
+            var shown = new List<string>();
+            ParsekLog.ScreenMessageSinkForTesting = (m, s) => shown.Add(m);
+            var (_, flow) = Flow(Tree(Rec("a")));
+
+            using (SettledSceneNotices.SceneChangeFollows())
+                flow.AutoDiscardIdleActiveTree("unit idle");
+
+            Assert.Empty(shown);
+            Assert.Equal("Recording discarded - idle on pad", Assert.Single(SettledSceneNotices.TakePending()).Text);
+            Assert.Matches(@"using \(SettledSceneNotices\.SceneChangeFollows\(\)\)\s*flight\.AutoDiscardIdleActiveTree\(reason\);",
+                SourceScanText.ReadCode(System.IO.Path.GetFullPath(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                    "..", "..", "..", "..", "..", "Source", "Parsek", "Rewind", "SceneExitInterceptor.cs"))));
         }
 
         [Fact]

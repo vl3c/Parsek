@@ -195,7 +195,7 @@ namespace Parsek
         internal static ParsekFlight.PostSwitchAutoRecordArmDecision EvaluatePostSwitchAutoRecordArmDecision(
             bool shouldArm,
             bool trackedInActiveTree,
-            bool newVesselIsEva)
+            bool newVesselIsFreshEva)
         {
             if (!shouldArm)
                 return ParsekFlight.PostSwitchAutoRecordArmDecision.None;
@@ -208,10 +208,11 @@ namespace Parsek
             if (trackedInActiveTree)
                 return ParsekFlight.PostSwitchAutoRecordArmDecision.ArmTrackedBackgroundMember;
 
-            // Outsider (not in any tree): a fresh EVA kerbal is owned by the dedicated
+            // Outsider (not in any tree): a kerbal who just stepped out is owned by the dedicated
             // OnCrewOnEva / EVA-branch + "Auto-record on EVA" path, so do not also arm
-            // an outsider standalone recording for it. Non-EVA outsiders still arm.
-            return newVesselIsEva
+            // an outsider standalone recording for them. Every other outsider arms, a kerbal
+            // who was already outside included (S1-G1).
+            return newVesselIsFreshEva
                 ? ParsekFlight.PostSwitchAutoRecordArmDecision.None
                 : ParsekFlight.PostSwitchAutoRecordArmDecision.ArmOutsider;
         }
@@ -219,8 +220,8 @@ namespace Parsek
         /// <summary>
         /// Pure: why the flight-ready setup leaves the first-change watch off, or null to arm it.
         /// The scene's own vessel change arms it too, but the flight-ready reset clears that one,
-        /// so a ship no saved flight owns, flown from the Tracking Station or a Space Center
-        /// marker, would record nothing while it stays on the ground. Off where something else
+        /// so a ship or a kerbal no saved flight owns, flown from the Tracking Station or a Space
+        /// Center marker, would record nothing while it stays on the ground. Off where something else
         /// owns the next start: a tree or a restore in this scene, a Re-Fly, a ship on the pad
         /// (its launch or first stage starts it) and a ship a saved flight owns (the 1 Hz
         /// committed-tree retry takes it over).
@@ -283,7 +284,8 @@ namespace Parsek
                     hasNewVessel: true,
                     newVesselIsGhost: ghost),
                 trackedInActiveTree: false,
-                newVesselIsEva: vessel.isEVA);
+                // Nobody stepped out in a scene that just opened.
+                newVesselIsFreshEva: false);
             string skip = FlightReadyWatchSkipReason(
                 restoreScheduled: ParsekFlight.restoringActiveTree
                     || ParsekScenario.ScheduleActiveTreeRestoreOnFlightReady

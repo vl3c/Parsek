@@ -3,6 +3,14 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-30, the small leftovers of the design review (todo DESIGN-REVIEW-2026-12-23): no
+new window, dialog, control or text. `Recording discarded - idle on pad` waits for the next settled
+scene on the way out of a flight (S12-G5; `SettledSceneNotices`, 6 s). `"X" stays away until its missing
+parts are installed: ...` also shows for a rescued kerbal's pod (S14-G1). A supply route whose own ship is
+back takes it over without `"X" not found, now delivering to "X"` (X1-G1). The crew shown in the Missions
+window and the Mission Profile is the kerbal who flew (S4-G5), and a rover's jump of up to 10 s with
+nothing firing has no Flight row (S11-G2).
+
 SURFACE CHANGE 2026-12-29, a flight closes for Re-Fly once its crew flies again (owner ruling, rewind
 design 1.8 rule 10, todo DESIGN-REVIEW-2026-12-23 X2-G1 and S5-G5): wording only. In the VAB / SPH crew
 dialog a kerbal whose next flight closes a Re-Fly reads `Pilot, closes a Re-Fly` on his trait line, and

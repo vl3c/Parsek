@@ -390,6 +390,39 @@ namespace Parsek.Logistics
         /// <summary>Transition and marker reason of a stopped route a Re-scan found again.</summary>
         internal const string EndpointRescanReason = "endpoint-rescan";
 
+        /// <summary>Transition and marker reason of a stopped route whose own ship is there again.</summary>
+        internal const string OwnShipBackReason = "own-ship-back";
+
+        /// <summary>
+        /// A loop route that lost a stop in the middle of a run stopped
+        /// (<see cref="RouteStatus.EndpointLost"/>), and its tick looks for nothing any more. When
+        /// the ship of every stop is there again, or held back for a saved flight, the route was
+        /// stopped for a loss that is none, so it goes on by itself (the route waits for a held one
+        /// like any running route). In orbit there is no other way back: Re-scan is for a surface
+        /// stop. Another craft standing at the place of a lost base does not restart it; that
+        /// takes the player's Re-scan. Looked at every <see cref="WaitRetryIntervalSec"/>.
+        /// </summary>
+        internal static bool TryRestartWithOwnShipBack(Route route, double currentUT, IRouteRuntimeEnvironment env)
+        {
+            if (route == null || !route.IsLoopRoute || route.Status != RouteStatus.EndpointLost
+                || route.Stops == null || !(env is IRouteOwnShipProbe probe))
+                return false;
+            // A look dated further ahead is one of a future a load undid.
+            if (route.NextEligibilityCheckUT.HasValue && currentUT < route.NextEligibilityCheckUT.Value
+                && route.NextEligibilityCheckUT.Value <= currentUT + WaitRetryIntervalSec)
+                return false;
+            route.NextEligibilityCheckUT = currentUT + WaitRetryIntervalSec;
+            int stops = 0;
+            for (int i = 0; i < route.Stops.Count; i++)
+            {
+                if (route.Stops[i] == null) continue;
+                stops++;
+                if (!probe.OwnShipIsBack(route.Stops[i].Endpoint))
+                    return false;
+            }
+            return stops > 0 && TryRecoverEndpointLostAfterRescan(route, currentUT, OwnShipBackReason);
+        }
+
         /// <summary>
         /// The player's "Re-scan for endpoint" found every stop of an
         /// <see cref="RouteStatus.EndpointLost"/> route again (the caller resolved them).
@@ -405,7 +438,8 @@ namespace Parsek.Logistics
         /// closes the stopped episode. An armed Send Once or pause-after-run stays armed.
         /// Returns false (Info-logged) for a null route or one that is not EndpointLost.
         /// </summary>
-        internal static bool TryRecoverEndpointLostAfterRescan(Route route, double currentUT)
+        internal static bool TryRecoverEndpointLostAfterRescan(
+            Route route, double currentUT, string reason = EndpointRescanReason)
         {
             if (route == null)
             {
@@ -439,25 +473,26 @@ namespace Parsek.Logistics
             {
                 // The kept timeline has the route paused: the player's later Activate
                 // restarts the loop observation and writes the resume marker.
-                route.TransitionTo(RouteStatus.Paused, EndpointRescanReason);
+                route.TransitionTo(RouteStatus.Paused, reason);
             }
             else
             {
                 RestartLoopObservation(route, currentUT);
-                RouteStaySwitch.SwitchIdle(route, currentUT, "endpoint-rescan");
+                RouteStaySwitch.SwitchIdle(route, currentUT, reason);
                 SkipUndeliveredLostCycle(route);
                 if (route.NextDispatchUT < currentUT)
                     route.NextDispatchUT = currentUT;
-                route.ClearHold(EndpointRescanReason);
-                route.TransitionTo(RouteStatus.Active, EndpointRescanReason);
-                EmitRouteLifecycleMarker(route, currentUT, RouteEventType.RouteResumed, EndpointRescanReason);
+                route.ClearHold(reason);
+                route.TransitionTo(RouteStatus.Active, reason);
+                EmitRouteLifecycleMarker(route, currentUT, RouteEventType.RouteResumed, reason);
             }
             ParsekLog.Info(Tag,
                 $"EndpointRescan: route={ShortIdForLog(route)} loopRoute=1 EndpointLost->{baseline} " +
                 $"preMissingStatus={prevPreMissing} " +
                 $"lastObservedLoopCycleIndex {prevObserved.ToString(IC)}->{route.LastObservedLoopCycleIndex.ToString(IC)} " +
                 $"loopAnchorUT {prevAnchor.ToString("R", IC)}->{route.LoopAnchorUT.ToString("R", IC)} " +
-                $"sendOnceArmed={(route.SendOnceArmed ? "1" : "0")} pauseAfterRun={(route.PauseAfterCurrentCycle ? "1" : "0")}");
+                $"sendOnceArmed={(route.SendOnceArmed ? "1" : "0")} pauseAfterRun={(route.PauseAfterCurrentCycle ? "1" : "0")} " +
+                $"reason={reason}");
             return true;
         }
 
@@ -719,6 +754,7 @@ namespace Parsek.Logistics
                 {
                     if (route.IsLoopRoute)
                     {
+                        TryRestartWithOwnShipBack(route, currentUT, env);
                         LoopRouteRun run = RentLoopRouteRun(loopRuns);
                         if (PrepareLoopRoute(route, currentUT, i, run, ref skipped))
                             loopRuns++;

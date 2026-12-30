@@ -50,6 +50,9 @@ namespace Parsek
             public ReFlyHoldEntry Entry;
             public string VesselName;
             public ConfigNode Snapshot;
+            /// <summary>Due, but its ship has parts this install lacks. Not saved: a game start
+            /// is what can bring parts, and it asks again.</summary>
+            public bool WaitsForParts;
         }
 
         private static readonly List<Hold> holds = new List<Hold>();

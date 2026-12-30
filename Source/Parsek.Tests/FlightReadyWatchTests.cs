@@ -15,14 +15,14 @@ namespace Parsek.Tests
         private static string Skip(
             bool restoreScheduled = false, bool hasActiveTree = false, bool hasPendingTree = false,
             bool reFlyActive = false, bool onThePad = false, bool freshRollout = false,
-            bool savedFlightOwnsVessel = false, bool isRecording = false, bool ghost = false, bool eva = false,
+            bool savedFlightOwnsVessel = false, bool isRecording = false, bool ghost = false,
             bool enabled = true)
         {
             var arm = ParsekFlightPostSwitchAutoRecord.EvaluatePostSwitchAutoRecordArmDecision(
                 ParsekFlightPostSwitchAutoRecord.ShouldArmPostSwitchAutoRecord(
                     enabled, isRecording, hasNewVessel: true, newVesselIsGhost: ghost),
                 trackedInActiveTree: false,
-                newVesselIsEva: eva);
+                newVesselIsFreshEva: false);
             return ParsekFlightPostSwitchAutoRecord.FlightReadyWatchSkipReason(
                 restoreScheduled, hasActiveTree, hasPendingTree, reFlyActive, onThePad, freshRollout,
                 savedFlightOwnsVessel, arm);
@@ -46,8 +46,29 @@ namespace Parsek.Tests
             Assert.Equal("saved-flight-owns-vessel", Skip(savedFlightOwnsVessel: true));
             Assert.Equal("not-armable", Skip(isRecording: true));
             Assert.Equal("not-armable", Skip(ghost: true));
-            Assert.Equal("not-armable", Skip(eva: true));
             Assert.Equal("not-armable", Skip(enabled: false));
+        }
+
+        // A kerbal nobody recorded, flown again from the Tracking Station or switched to, is an
+        // outsider like a ship: only one who just stepped out is left to the EVA path.
+        [Fact]
+        public void OnlyAKerbalWhoJustSteppedOut_IsLeftToTheEvaPath()
+        {
+            string dir = Path.Combine(Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..")), "Source", "Parsek", "Controllers");
+            string Read(string file) => SourceScanText.ReadCode(Path.Combine(dir, file));
+
+            Assert.Contains("newVesselIsFreshEva: false", Read("ParsekFlightPostSwitchAutoRecord.cs"));
+            string change = Read("ParsekFlight.SwitchContinuation.cs");
+            Assert.Contains(
+                "bool newVesselIsFreshEva = newVessel != null && newVessel.isEVA && newVessel.persistentId == freshEvaPid;",
+                change);
+            Assert.Matches("trackedInActiveTree,\\s*newVesselIsFreshEva\\);", change);
+            string brancher = Read("ParsekFlightSplitBrancher.cs");
+            int eva = brancher.IndexOf("void OnCrewOnEva(", StringComparison.Ordinal);
+            int set = brancher.IndexOf("host.freshEvaPid = ", eva, StringComparison.Ordinal);
+            Assert.True(eva >= 0 && set > eva
+                && set < brancher.IndexOf("if (host.IsRecording)", eva, StringComparison.Ordinal));
         }
 
         [Fact]

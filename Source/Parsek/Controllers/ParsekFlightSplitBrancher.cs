@@ -2574,6 +2574,9 @@ namespace Parsek
         internal void OnCrewOnEva(GameEvents.FromToAction<Part, Part> data)
         {
             RecorderStateLog.RecState("OnCrewOnEva:entry", host.CaptureRecorderState());
+            // Stock fires this before it moves the focus to the kerbal (FlightEVA.spawnEVA starts
+            // SwitchToEVAVesselWhenReady after it).
+            host.freshEvaPid = data.to?.vessel?.persistentId ?? 0u;
             // Mid-recording EVA: tree branch (replaces legacy chain continuation)
             if (host.IsRecording)
             {

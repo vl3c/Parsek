@@ -36,19 +36,19 @@ namespace Parsek.Tests
         // a re-controlled EVA kerbal must promote instead of looping the recovery).
         [InlineData(true, true, false, (int)ParsekFlight.PostSwitchAutoRecordArmDecision.ArmTrackedBackgroundMember)]
         [InlineData(true, true, true, (int)ParsekFlight.PostSwitchAutoRecordArmDecision.ArmTrackedBackgroundMember)]
-        // Outsider arms only for non-EVA; a fresh EVA outsider is owned by the EVA path.
+        // Any outsider arms but a kerbal who just stepped out, who is owned by the EVA path.
         [InlineData(true, false, false, (int)ParsekFlight.PostSwitchAutoRecordArmDecision.ArmOutsider)]
         [InlineData(true, false, true, (int)ParsekFlight.PostSwitchAutoRecordArmDecision.None)]
         public void EvaluatePostSwitchAutoRecordArmDecision_ReturnsExpectedAction(
             bool shouldArm,
             bool trackedInActiveTree,
-            bool newVesselIsEva,
+            bool newVesselIsFreshEva,
             int expected)
         {
             var result = ParsekFlightPostSwitchAutoRecord.EvaluatePostSwitchAutoRecordArmDecision(
                 shouldArm,
                 trackedInActiveTree,
-                newVesselIsEva);
+                newVesselIsFreshEva);
 
             Assert.Equal((ParsekFlight.PostSwitchAutoRecordArmDecision)expected, result);
         }
