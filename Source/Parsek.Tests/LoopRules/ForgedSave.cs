@@ -15,18 +15,20 @@ namespace Parsek.Tests.LoopRules
     /// (<see cref="ForgedFlights"/>, the stock system), <c>forged-opm-NAME</c> (<see cref="OuterPlanetsFlights"/>, the
     /// <c>modded-planets</c> install) and <c>forged-mpe-NAME</c> (<see cref="MinorPlanetsFlights"/>, the
     /// <c>modded-minor-planets</c> install), <c>forged-x25-NAME</c> (a flight of <see cref="ForgedFlights"/> in stock's planets 2.5
-    /// times larger, <see cref="RescaledFlights"/>, the <c>modded-rescale</c> install), the flights of <see cref="ProbesToJool"/>
-    /// and those of <see cref="RetouchedFlights"/>.
+    /// times larger, <see cref="RescaledFlights"/>, the <c>modded-rescale</c> install), <c>forged-jnsq-NAME</c> (the same list in
+    /// JNSQ's planets, and its flights between bodies stock does not have, the <c>modded-jnsq</c> install), the flights of
+    /// <see cref="ProbesToJool"/> and those of <see cref="RetouchedFlights"/>.
     /// A new flight in any list is a preset by its name alone.
     ///
     /// <para>The host save gets the flight's tree, its sidecars and its mission entry (loop off), all written by the product;
     /// its clock is set past the flight's end; and every station the flight docks with stands in FLIGHTSTATE with the pid,
     /// the launch guid, the root part and the orbit the flight has it on. A base stands LANDED at the flight's own place, whose
-    /// height is not the ground's: do not load it (keep the focus elsewhere). The host's own vessels stay.</para>
+    /// height is not the ground's: do not load it (keep the focus elsewhere). The host's own vessels stay; it may have none.</para>
     /// </summary>
     internal static class ForgedSave
     {
-        internal const string Prefix = "forged-", OuterPlanetsPrefix = "forged-opm-", MinorPlanetsPrefix = "forged-mpe-", RescaledPrefix = "forged-x25-";
+        internal const string Prefix = "forged-", OuterPlanetsPrefix = "forged-opm-", MinorPlanetsPrefix = "forged-mpe-", RescaledPrefix = "forged-x25-",
+            JnsqPrefix = "forged-jnsq-";
         /// <summary><c>forged-old-route-NAME</c>: the save holds a supply route of that flight as 1.0.6 wrote it, its first ship
         /// <see cref="UnderWay"/> of the way along, or with all of its ships under way.</summary>
         internal const string OldRoute = "old-route-";
@@ -45,9 +47,16 @@ namespace Parsek.Tests.LoopRules
 
         internal static bool IsMinorPlanets(string preset) => preset.StartsWith(MinorPlanetsPrefix, StringComparison.Ordinal);
 
-        internal static bool IsRescaled(string preset) => preset.StartsWith(RescaledPrefix, StringComparison.Ordinal);
+        internal static bool IsJnsq(string preset) => preset.StartsWith(JnsqPrefix, StringComparison.Ordinal);
 
-        private static string RescaledName(string preset) => RescaledFlights.TwoAndAHalf + ":" + preset.Substring(RescaledPrefix.Length);
+        /// <summary>A flight of <see cref="RescaledFlights"/>.</summary>
+        internal static bool IsRescaled(string preset) => IsJnsq(preset) || preset.StartsWith(RescaledPrefix, StringComparison.Ordinal);
+
+        private static string RescaledName(string preset) => IsJnsq(preset) ? RescaledFlights.Jnsq + ":" + preset.Substring(JnsqPrefix.Length)
+            : RescaledFlights.TwoAndAHalf + ":" + preset.Substring(RescaledPrefix.Length);
+
+        private static int GameNumber(string preset, string body) => IsMinorPlanets(preset) ? MinorPlanetsTable.GameNumber(body)
+            : IsJnsq(preset) ? JnsqTable.GameNumber(body) : OuterPlanetsTable.GameNumber(body);
 
         /// <summary>The flights of <see cref="ProbesToJool"/>: several ships, so not made from a list of stops.</summary>
         internal static bool IsProbesToJool(string preset) => preset.StartsWith(Prefix, StringComparison.Ordinal)
@@ -59,7 +68,7 @@ namespace Parsek.Tests.LoopRules
 
         internal static bool IsOldRoute(string preset) => preset.StartsWith(Prefix + OldRoute, StringComparison.Ordinal);
 
-        internal static LoopWorld World(string preset) => IsRescaled(preset) ? RescaledFlights.World(RescaledFlights.TwoAndAHalf)
+        internal static LoopWorld World(string preset) => IsRescaled(preset) ? RescaledFlights.World(RescaledFlights.SystemOf(RescaledName(preset)))
             : IsMinorPlanets(preset) ? MinorPlanetsTable.World() : IsOuterPlanets(preset) ? OuterPlanetsTable.World() : LoopWorld.Stock();
 
         /// <summary>Forges the flight a preset names, in the world given.</summary>
@@ -228,10 +237,11 @@ namespace Parsek.Tests.LoopRules
             double was = double.Parse(ut.Value.Substring(ut.Value.IndexOf('=') + 1), IC);
             if (was > f.StartUT) throw new InvalidOperationException("the host save's clock is past the flight's start");
             save = save.Remove(ut.Index, ut.Length).Insert(ut.Index, "\t\tUT = " + clock.ToString("R", IC));
+            // After the last vessel of the save, or, in one that has none, before FLIGHTSTATE closes.
             int last = save.LastIndexOf("\n\t\tVESSEL\n", StringComparison.Ordinal);
-            if (last < state) throw new InvalidOperationException("the host save has no vessel to stand on");
-            const string close = "\n\t\t}\n";
-            int end = save.IndexOf(close, last, StringComparison.Ordinal) + close.Length;
+            bool none = last < state;
+            string close = none ? "\n\t}\n" : "\n\t\t}\n";
+            int end = save.IndexOf(close, none ? state : last, StringComparison.Ordinal) + (none ? 1 : close.Length);
             var nodes = new StringBuilder();
             foreach (ForgedStation s in f.Stations.Where(s => !s.Gone))
                 ScenarioWriter.WriteNode(nodes, StationVessel(preset, s, clock), "VESSEL", 2);
@@ -269,7 +279,7 @@ namespace Parsek.Tests.LoopRules
             orbit.SetValue("LAN", o.longitudeOfAscendingNode.ToString("R", IC));
             orbit.SetValue("MNA", o.meanAnomalyAtEpoch.ToString("R", IC));
             orbit.SetValue("EPH", o.epoch.ToString("R", IC));
-            orbit.SetValue("REF", (IsMinorPlanets(preset) ? MinorPlanetsTable.GameNumber(s.Body) : OuterPlanetsTable.GameNumber(s.Body)).ToString(IC));
+            orbit.SetValue("REF", GameNumber(preset, s.Body).ToString(IC));
             uint k = 0;
             foreach (ConfigNode part in v.GetNodes("PART"))
             {
