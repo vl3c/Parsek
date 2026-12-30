@@ -469,7 +469,7 @@ def classify_outcome(run_exit_code: int,
         tally += " [%d KILLED -- budget kill, investigate the run]" % killed
     reflights = shared_boot_reflights(new_summary_lines)
     if reflights:
-        tally += " [%d shared-boot flight(s) decided by a flight alone]" % reflights
+        tally += " [%d shared-boot flight(s) not counted: a flight alone decides]" % reflights
 
     if run_exit_code == 2 or (run_exit_code == 0 and total == 0):
         reason = ("run.py reported no scenario selection" if run_exit_code == 2

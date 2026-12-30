@@ -129,8 +129,8 @@ class ClassifyOutcomeTests(unittest.TestCase):
                  "2026-12-30T12:01:00Z PASS B attempt=1 wall=20s",
                  "2026-12-30T12:02:00Z PASS A attempt=1 wall=70s"]
         outcome = cr.classify_outcome(0, lines, [])
-        self.assertEqual((cr.OUTCOME_GREEN, "PASS=2 [1 shared-boot flight(s) decided by a "
-                                            "flight alone]"),
+        self.assertEqual((cr.OUTCOME_GREEN, "PASS=2 [1 shared-boot flight(s) not counted: a "
+                                            "flight alone decides]"),
                          (outcome.outcome, outcome.detail))
         self.assertEqual({"A": ("PASS", 1), "B": ("PASS", 1)},
                          cr.full_run_latest_verdicts(lines[1:] + lines[:1], "2026"))
@@ -609,6 +609,10 @@ class BuildRunArgvTests(unittest.TestCase):
     def setUp(self):
         self._saved = os.environ.get("PARSEK_TIER_RUNPY_ARGS")
         os.environ.pop("PARSEK_TIER_RUNPY_ARGS", None)
+        env = unittest.mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop(hlib.SERIAL_VERIFY_ENV, None)
 
     def tearDown(self):
         os.environ.pop("PARSEK_TIER_RUNPY_ARGS", None)

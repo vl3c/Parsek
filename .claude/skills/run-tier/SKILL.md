@@ -71,8 +71,8 @@ the >= 30 min interplanetary lanes, is about 5 h of p50 wall on its own). Do not
 timeout of your own: run.py owns per-spec budgets. Tail
 `harness/results/tier-runs/<tier>_<stamp>.log` for progress.
 
-The daily tier flies 23 of its lanes several to one KSP process. `N shared-boot flight(s) decided by
-a flight alone` in the tally is normal; a `LEAK SUSPECT` line in the log is not: report it.
+The daily tier flies 23 of its lanes several to one KSP process. `N shared-boot flight(s) not
+counted: a flight alone decides` in the tally is normal; a `LEAK SUSPECT` line in the log is not: report it.
 
 Any console you capture yourself (a provision run, a single `run.py --id`) goes to
 `<umbrella>/logs/console/<YYYY-MM-DD>/<label>.log` (`../../logs/console/...` from
