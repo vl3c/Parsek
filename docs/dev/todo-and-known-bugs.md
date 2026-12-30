@@ -3898,18 +3898,22 @@ So both are drawn a little off from where the owner sees them, whose station is 
 
 ---
 
-## ~~MP-RIVAL-ICON-AT-A-NEW-BODY: the map icon of a rival's looped ship can blink aside as it leaves for the Sun~~ [FIXED 2026-12-30, branch `mp/rival-icon-new-body`; found in RACE-53's log, 2026-12-29; the flight on the fix is owed]
+## MP-RIVAL-ICON-AT-A-NEW-BODY: the map icon of a rival's looped ship can blink aside as it leaves for the Sun [OPEN, minor; one cause closed 2026-12-30, branch `mp/rival-icon-new-body`; found in RACE-53's log, 2026-12-29]
 
 The last sample of the way out of a planet is already told round the Sun. The launch's own orbit there is aimed anew, but that one sample
 is written as recorded and turned with the planet's part, so in run `2026-12-29_0340` it was 2.5 million km (about 10 degrees round the Sun)
 from the orbit that begins at the same moment. While the clock runs fast the icon stood there for about 0.2 s, until the map had the new
 orbit; then it is right. The ship itself is drawn on the orbit. Not looked at: whether the player's own loop does the same.
 
-Fix: where a part ends on a sample round another body and the launch goes on to that body on orbits of its own, the sample is left out
+Closed: where a part ends on a sample round another body and the launch goes on to that body on orbits of its own, the sample is left out
 (`RivalFlight.SampleAtTheNextBody`), also where a moment more round the first body comes before (0.02 s in RACE-53's flight), and the orbit that led
 there has the ship until the launch's own begins (`LeadOn`). The way in needs nothing: the recorder tells the moment of the change round the new
 body, which is right where a recorded part begins. Gates: `RivalListedLaunchTests.TheSampleAtTheNextBody_GivesWayToTheLaunchsOwnOrbitThere` and, on the
 flight of the lane, `Race53LaneLogTests.AsItLeavesForTheSun_TheIconStaysOnItsOrbits`.
+
+Not proven: that sample had the icon for 1.25 ms of game time only, which a fast clock hardly ever meets, so it may not be what was seen for 0.2 s. Until
+the map's next look (a quarter of a second) the vessel is still on the orbit round Kerbin and the icon is placed by itself (`RivalMapPresence.PoseOf`,
+kind `Recorded`). The lines of run `2026-12-29_0340` and of the next RACE-53 decide it.
 
 ---
 
