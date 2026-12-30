@@ -46,6 +46,7 @@ namespace Parsek.Tests
             { "LoopTurnBackBodies.Unwrap", "not run: a rival's flight is never part of a loop" },
             { "OrbitAcrossShortHole.LeftOnOf", "accepted loss: where a launch waits right at a hole of up to 0.5 s in its recording, a rival crosses the hole on the orbit from before the wait" },
             { "ParsekPlaybackPolicy.MayCompletionSpawn", "not run: the own lane's policy; a rival never becomes a vessel" },
+            { "ParsekPlaybackPolicy.TryLoadCoastingGhost", "not run: the own lane's policy; a rival's coast is in its OrbitSegments" },
             { "RecordedRelativeAnchorPoseResolver.TryFindFocusRecording", "keeps out: falls to a lookup by id, which a rival's paired id never answers; no relative section reaches it" },
             { "ReaimPlaybackResolver.TailDigest", "not run: a rival's flight is never part of a loop" },
             { "Recording.CreateReadViewWithTrackSections", "not a trajectory: clones a Recording" },

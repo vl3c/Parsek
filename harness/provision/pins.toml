@@ -281,6 +281,22 @@ downloadUrl = "https://github.com/linuxgurugamer/Kronometer/releases/download/1.
 sha256 = "f9a18d3744cc52474029ad663a212ce038486e01ace66bb97842d49aaf8a96df"
 gamedataFolders = ["Kronometer"]
 
+[jnsq]
+# JNSQ 0.10.2 (tag 0.10.2, commit e9886e58), the planet pack of the profile modded-jnsq alone (owner go
+# 2026-12-29, todo RESCALED-SYSTEMS-SUPPORT). CC-BY-NC-ND-3.0: installed unchanged, for tests, never shipped.
+# Digest from CKAN's metadata, equal to the zip downloaded on 2026-12-29. 2046110130 bytes.
+# The folders are what the bodies are made of. Left out: the two helper DLLs, for parachutes and loading
+# screens, which no body needs (JNSQ_Plugins, LoadingScreens), the clouds, air and sun glare of mods not installed here
+# (JNSQ_Textures/EVE, /scatterer, /Flare, /KK) and the sky (JNSQ_Skybox).
+mode = "release"
+kind = "gamedata-mod"
+version = "0.10.2"
+downloadUrl = "https://github.com/Galileo88/JNSQ/releases/download/0.10.2/JNSQ.0.10.2.zip"
+sha256 = "7384d08fab73f4952e37085090039340a31e3481bbb9efc5e0ae5c737b5e5be2"
+gamedataFolders = ["JNSQ/Cache", "JNSQ/JNSQ_Bodies", "JNSQ/JNSQ_Configs", "JNSQ/JNSQ_Localization",
+                   "JNSQ/JNSQ_Textures/Icons", "JNSQ/JNSQ_Textures/PluginData", "JNSQ/Meshes",
+                   "JNSQ/Terrain", "JNSQ/Version"]
+
 # ---------------------------------------------------------------------------
 # The part mods of the modded-parts profile (owner request 2026-12-21, todo
 # PART-MOD-SUPPORT-PRIORITY). Every zip below was downloaded and hashed on the owner's PC on
@@ -523,6 +539,18 @@ version = "1.3.6"
 downloadUrl = "https://github.com/Nils277/FelineUtilityRovers/releases/download/1.3.6/Feline_Utility_Rovers-1.3.6.zip"
 sha256 = "e52852ac862f3c80104cb1951f40111ca65572c2f3acef3439b546654f267df3"
 gamedataFolders = ["KerbetrotterLtd"]
+
+[orbitalmaterialscience]
+# Orbital Material Science (NEOS) 0.10.0 (mwerle, GPL-3.0): station labs, the MEP-825 with its platform
+# and robot arm, and their experiments (todo NEOS-PLATFORM-NOT-ON-REPLAYS). The digest is CKAN's too, and
+# the DLL decompiles to the source of the tag, 2026-12-28. Left out of the zip: KEES (needs Kerbal
+# Inventory System), Kemini (patches the stock Mk1 pod) and its ModuleManager. 17715920 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.10.0"
+downloadUrl = "https://github.com/mwerle/OrbitalMaterialScience/releases/download/0.10.0/NehemiahEngineeringOrbitalScience_0.10.0.0_20260521094716.zip"
+sha256 = "0fac420d7ccf3f1cf28af136514516a9eeeed5a2c69571d04f077d71abb5035d"
+gamedataFolders = ["NehemiahInc/OMS", "NehemiahInc/MultiPurposeParts", "NehemiahInc/KerbalLifeScience", "NehemiahInc/NE_Science_Common"]
 
 # ---------------------------------------------------------------------------
 # Part packs of modded-planes, modded-rockets and modded-bluedog (2026-12-22, todo
@@ -820,6 +848,70 @@ version = "1.1.23.1"
 downloadUrl = "https://github.com/sarbian/CustomBarnKit/releases/download/1.1.23.1/CustomBarnKit-1.1.23.1.zip"
 sha256 = "50e8c1e785f6ad59976e1c632640e660ff03f1a679ffb764b31012da74662c0b"
 gamedataFolders = ["CustomBarnKit"]
+
+[statefundingcontinued]
+# State Funding Continued 0.6.19.1 (linuxgurugamer), MIT (todo CALENDAR-MODS-MONEY). Source read before
+# the pin; hash equal to CKAN's recorded digest. 268049 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.19.1"
+downloadUrl = "https://github.com/linuxgurugamer/StateFundingContinued/releases/download/0.6.19.1/StateFunding-1.12.5-0.6.19.1.zip"
+sha256 = "a0ed39fe6fb4e4b1fdfc8cbde922f8de7fe974e21012d32f2a279f772317901e"
+gamedataFolders = ["StateFunding"]
+
+[bureaucracy]
+# Bureaucracy 1.8.14 (R-T-B), MIT (todo CALENDAR-MODS-MONEY). Source read before the pin; hash equal to
+# CKAN's recorded digest. 52554 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.8.14"
+downloadUrl = "https://github.com/R-T-B/Bureaucracy/releases/download/1.8.14/Bureaucracy.zip"
+sha256 = "82ebcb602be455900e7acd8701ec0533927b3e451a8536964acd605fd8a9bcda"
+gamedataFolders = ["Bureaucracy"]
+
+[missioncontroller]
+# Mission Controller 3, version 3.4.1 (Malkuth74, 2026-12-10), GPL-3.0 (todo CALENDAR-MODS-MONEY). Source
+# read at the tag before the pin; hash equal to CKAN's recorded digest. 20309862 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.4.1"
+downloadUrl = "https://github.com/malkuth1974/MissionController2/releases/download/v3.4.1/Missioncontroller-3.4.1.zip"
+sha256 = "c6b57e3f93d1d2c472e481d9f6201c4bf34fc14a0952b7f6a30f7a0470345a5f"
+gamedataFolders = ["Missioncontroller"]
+
+[scrapyard]
+# ScrapYard 2.2.1.0-prerelease (zer0Kerbal, 2021-09-25), MIT at that tag (todo
+# SCRAPYARD-PARTS-LOST-AFTER-A-REWIND). The newest build on GitHub; CKAN's 2.2.2.1 comes from SpaceDock
+# only and holds the same plugin source. Needs ModuleManager only. Source read at the tag before the pin.
+# Installed as shipped: ScrapYard_ContractConfigurator.dll needs Contract Configurator, which is not in
+# this profile, so stock logs one loader error for it and goes on, as in a player's game. 116003 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.2.1.0-prerelease"
+downloadUrl = "https://github.com/zer0Kerbal/ScrapYard/releases/download/2.2.1.0-prerelease/ScrapYard-2.2.1.0-prerelease.zip"
+sha256 = "6db018f0aa0d984122ddabe5a2df7e3941c37c64bfdbd2ebb9bebf12a9c7f009"
+gamedataFolders = ["ScrapYard"]
+
+[flighttracker]
+# FlightTracker 3.0.0.3 (severedsolo), MIT: Bureaucracy needs it for the bonus of a returning crew.
+# Source read before the pin; hash equal to CKAN's recorded digest. 8166 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.0.0.3"
+downloadUrl = "https://github.com/severedsolo/FlightTracker/releases/download/3.0.0.3/FlightTracker.zip"
+sha256 = "0e1c9dc23eaee5b8fc11d142e7d1a18be76a65a6dc65bbfb332a8cd703dc09ae"
+gamedataFolders = ["FlightTracker"]
+
+[kerbalchangelog]
+# KerbalChangelog 1.4.2 (HebaruSan), MIT: Bureaucracy's CKAN-declared dependency, a window in the main
+# menu. Source read before the pin (it reads configs and writes its own settings file, no network);
+# hash equal to CKAN's recorded digest. 18078 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.4.2"
+downloadUrl = "https://github.com/HebaruSan/KerbalChangelog/releases/download/v1.4.2/KerbalChangelog.zip"
+sha256 = "1b657e1618fc732ab607db03a8ab2769ef9ce63b31f2d75a4234f732e5b48b26"
+gamedataFolders = ["KerbalChangelog"]
 
 [ksptextureloader]
 # KSPTextureLoader 1.0.47 (Phantomical), for SCANsat 22.3, whose KSPAssemblyDependency asks for
@@ -1381,6 +1473,42 @@ downloadUrl = "https://github.com/UmbraSpaceIndustries/USITools/releases/downloa
 sha256 = "5c2c44fe7a840677982d12a3207c1f63d61501fdb03d3efd73ee31a1a7c87c24"
 gamedataFolders = ["000_USITools"]
 
+[konstruction]
+# Konstruction 112.0.1 (todo USI-KONSTRUCTION-AND-MKS): docking ports that weld, cranes and
+# forklifts, orbital shipyards; with the Akita rover parts. Licence as above; the source of both
+# plugins was read at the tag. 61256117 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/Konstruction/releases/download/v112.0.1/Konstruction_112.0.1.zip"
+sha256 = "2b18042bb826fdb5412e73df78c6c7c9b2c7df2d0168c86de05b388326ee0133"
+gamedataFolders = ["UmbraSpaceIndustries/Konstruction", "UmbraSpaceIndustries/Akita"]
+
+[mks]
+# MKS 112.0.1 (CKAN: UKS), the colony parts, with the Karibou rover and WOLF. It needs
+# Konstruction. Licence as above. 98991935 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/MKS/releases/download/v112.0.1/MKS_112.0.1.zip"
+sha256 = "ae27a4e88873cc9e8c3b31eb1bed9a4317b669841acfdfd3f3db214bacbd00dd"
+gamedataFolders = ["UmbraSpaceIndustries/MKS", "UmbraSpaceIndustries/Karibou", "UmbraSpaceIndustries/WOLF"]
+
+[extraplanetarylaunchpads]
+# Extraplanetary Launchpads 6.99.3 (taniwha), GPL-3.0: ships built at docks, pads and survey sites
+# (todo USI-KONSTRUCTION-AND-MKS). Its finished zip is on SpaceDock alone, which the owner does not
+# want sessions to download from, so this one is our own build from the public source at the tag in
+# downloadUrl: the plugin compiled unchanged, the icons drawn from the repository's svg files, and
+# only the parts whose models are in it. seedOnly: the URL is the source, never the pinned zip; seed
+# the cache from the folder that holds ExtraplanetaryLaunchpads-6.99.3-from-source.zip. 7105253 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "6.99.3"
+seedOnly = true
+downloadUrl = "https://github.com/taniwha/ExtraplanetaryLaunchpads/archive/refs/tags/v6.99.3.zip"
+sha256 = "114cf452c03ca08f9c40d7a748e5fa7c1addffbdc18189fd42830238ad6208ea"
+gamedataFolders = ["ExtraplanetaryLaunchpads"]
+
 [starshipexpansion]
 # Starship Expansion Project 3.4.0 (Kari1407), the ship and its booster. Art and plugin All
 # Rights Reserved, source to view only: nothing of it is in this repository. The plugin comes
@@ -1435,6 +1563,18 @@ version = "1.6.4.30"
 downloadUrl = "https://github.com/KSPModStewards/TexturesUnlimited/releases/download/1.6.4.30/TexturesUnlimited-1.6.4.30.zip"
 sha256 = "51d5c2c8207ce9118ddeb712bfca46b956e226ed4e73260d520d5f2332e9a726"
 gamedataFolders = ["000_TexturesUnlimited"]
+
+[restockrecolour]
+# ReStock Recolour 1.00.005 (likeproblem), for ReStock and ReStock+ with Textures Unlimited: a plain
+# and a paintable texture set for most of their parts. Configs and pictures, no plugin; every config
+# read. CC-BY-NC-SA-4.0, never committed here; the digest is also CKAN's. 19752482 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.00.005"
+downloadUrl = "https://github.com/likeproblem/RestockRecolour/releases/download/1.00.005/RestockRecolour_v1.00.005.zip"
+sha256 = "ef28e90eb24fad20fe10d46c7befc1368e0d4298a09761a5fe75c089b05a673d"
+gamedataRoot = "Restock Recolour (TURD)/GameData"
+gamedataFolders = ["TURD/TU_Restock"]
 
 # ---------------------------------------------------------------------------
 # Minor planets of modded-minor-planets (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY).
@@ -1502,6 +1642,17 @@ downloadUrl = "https://github.com/KSPModdingLibs/KSPBurst/releases/download/v1.7
 sha256 = "7a478961733855c2e8bdca9a88e8abc2ed4e43a20c8fa911d76de2ae209e13a5"
 gamedataFolders = ["000_KSPBurst/com.unity.burst@1.7.4.zip"]
 
+[krash]
+# KRASH 0.5.34.2 (linuxgurugamer), MIT: practice flights from the editor, whose career is put back
+# when they end; the added mod of modded-krash (todo KRASH-PRACTICE-JOINS-THE-TIMELINE). Source read
+# in full 2026-12-28, the release DLL decompiled and compared with it; the zip is CKAN's. 97975 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.5.34.2"
+downloadUrl = "https://github.com/linuxgurugamer/KRASH/releases/download/0.5.34.2/KRASH-1.12.0-0.5.34.2.zip"
+sha256 = "5644d64f3ef55b9659bef250020c666feaf1321b2728fd8dfb020dee32b5c239"
+gamedataFolders = ["KRASH"]
+
 [backgroundresourceprocessing]
 # Background Resource Processing 0.3.4 (Phantomical): tanks of unloaded ships fill and empty while
 # the player is away; the added mod of modded-background (2026-12-28, todo
@@ -1526,6 +1677,72 @@ version = "1.5.1.4"
 downloadUrl = "https://github.com/net-lisias-ksp/BonVoyage/releases/download/RELEASE/1.5.1.4/BonVoyage-1.5.1.4-SpaceDock.zip"
 sha256 = "3ab72eabe281c2f181454534de1b58eaec6913c5786975a1772088945186c839"
 gamedataFolders = ["BonVoyage"]
+
+[mole]
+# Mark One Laboratory Extensions 1.31.2 (Angel-125) with the shared Wild Blue plugins, GPL-3.0; the
+# first added mod of modded-wildblue (2026-12-28, todo WILD-BLUE-LAB-SCIENCE-TWICE). Source read, its
+# DLLs compared with our own builds. The bundled ModuleManager 4.2.1 is left out. 52859509 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.31.2"
+downloadUrl = "https://github.com/Angel-125/MOLE/releases/download/v1.31.2/MOLE.zip"
+sha256 = "881326d17ab0af489c49f45a9dd72fc3d9edaa9d8fb0f47302f80d791b19d220"
+gamedataFolders = ["WildBlueIndustries/0WBIProps", "WildBlueIndustries/0WBIResources", "WildBlueIndustries/0WBIScience", "WildBlueIndustries/0WBIWidgets", "WildBlueIndustries/MOLE"]
+
+[pathfinder]
+# Pathfinder 1.45.1 (Angel-125), GPL-3.0: the second added mod of modded-wildblue. Read and compared
+# like [mole], whose shared 0WBI* folders it carries too, byte for byte. 53935448 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.45.1"
+downloadUrl = "https://github.com/Angel-125/Pathfinder/releases/download/v1.45.1/Pathfinder.zip"
+sha256 = "708862312214f97dbe27ea3d91fb245baf495803663b0172c3a2ae561335b456"
+gamedataFolders = ["WildBlueIndustries/001KerbalActuators", "WildBlueIndustries/Pathfinder"]
+
+[buffalo2]
+# Buffalo 2 1.12.1 (Angel-125) with its own copy of WildBlueCore 1.7.1 and KerbalActuators 1.9.0,
+# GPL-3.0; the first added mod of modded-buffalo (2026-12-28, todo WILD-BLUE-MOTIONS). Source read,
+# its DLLs compared with our own builds. ModuleManager 4.2.1 and NearFutureProps (cabin props) are
+# left out. 139016450 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.12.1"
+downloadUrl = "https://github.com/Angel-125/Buffalo2/releases/download/v1.12.1/Buffalo2_1_12_1.zip"
+sha256 = "ebbf9e6904bed7b175d388577b26be955a768e66f155224bfbdb9b42c07a8c18"
+gamedataFolders = ["WildBlueIndustries/001KerbalActuators", "WildBlueIndustries/00WildBlueCore", "WildBlueIndustries/Buffalo2"]
+
+[dsev]
+# Deep Space Exploration Vessels 3.35.2 (Angel-125) with the shared Wild Blue plugins, GPL-3.0: the
+# second added mod of modded-buffalo, read and compared like [buffalo2]. Its older KerbalActuators
+# 1.8.4, NearFutureProps, KerbalKISItems and WBIPlayMode.cfg are left out. 137713979 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.35.2"
+downloadUrl = "https://github.com/Angel-125/DSEV/releases/download/v3.35.2/DSEV.zip"
+sha256 = "995914162bddff80e762028ff5667c0015dc27cfd16b044ede6f68ed44f8933a"
+gamedataFolders = ["WildBlueIndustries/0WBIProps", "WildBlueIndustries/0WBIResources", "WildBlueIndustries/0WBIScience", "WildBlueIndustries/0WBIWidgets", "WildBlueIndustries/DSEV"]
+
+[airships]
+# Airships 2.22.0 (Angel-125; its folder is Heisenberg), GPL-3.0: the third added mod of
+# modded-buffalo, read and compared like [buffalo2]. Its shared 0WBI* folders are older than [dsev]'s
+# and left out with ModuleManager. 49064572 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.22.0"
+downloadUrl = "https://github.com/Angel-125/Airships/releases/download/v2.22.0/Heisenberg.zip"
+sha256 = "199509fa9b720508a36ab92e468f7787365bcd0d67f0456466372240ac36ad8c"
+gamedataFolders = ["WildBlueIndustries/Heisenberg"]
+
+[mk33]
+# Mk-33 1.3.2 (Angel-125), parts only, GPL-3.0: on modded-wildblue beside the Wild Blue plugins and on
+# modded-lights without them (2026-12-28, todo WILD-BLUE-LOOKS-ON-REPLAYS). It needs only
+# ModuleManager; the zip holds no DLL. 100328851 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.3.2"
+downloadUrl = "https://github.com/Angel-125/Mk-33/releases/download/v1.3.2/Mk33.zip"
+sha256 = "b4f4e72b291a41c3d51856f5755d1744df92b45859429bbcc89be8a28871eb30"
+gamedataFolders = ["WildBlueIndustries/Mk-33"]
 
 [kopernicus]
 # Kopernicus release 257; the dev install's 247 is too old for BurstPQS. LGPL-3.0. 1055059 bytes.
@@ -2114,8 +2331,8 @@ sha256 = "2070bd2ecade35f11e45104d16da9af18175d8c3bd2cd04c099a5d6dff54df2b"
 gamedataFolders = ["UmbraSpaceIndustries/LifeSupport", "000_USITools", "CommunityResourcePack", "CommunityCategoryKit"]
 
 [shabby]
-# Shabby 0.4.2 (KSPModdingLibs, GPL-3.0): the shader loader [conformaldecals], [starshipexpansion] and
-# [avalanche] need; it uses the Harmony that KSPCommunityFixes needs too. Zip layout read and the plugin
+# Shabby 0.4.2 (KSPModdingLibs, GPL-3.0): the shader loader [conformaldecals], [starshipexpansion],
+# [avalanche], [deferred] and [resurfaced] need; it uses the Harmony that KSPCommunityFixes needs too. Zip layout read and the plugin
 # compared with its source 2026-12-28. 28874 bytes.
 mode = "release"
 kind = "gamedata-mod"
@@ -2187,3 +2404,40 @@ version = "1.2.4"
 downloadUrl = "https://github.com/Wylgrif/Losket/releases/download/v1.2.4/Losket1.2.4.zip"
 sha256 = "6c160eb666640f17c9eb2b58ddc4dee0e9afe7e3786df436a08af2164a23dcdd"
 gamedataFolders = ["Losket"]
+
+[deferred]
+# Deferred 1.3.5.0 (LGhassen, GPL-3.0): the rendering path ReStockPBR's materials are made for. It needs
+# [shabby] and Harmony. Source read and its plugin's methods compared with the tag 2026-12-29: no network
+# and no file writes. The hash is CKAN's. 1383041 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.3.5.0"
+downloadUrl = "https://github.com/LGhassen/Deferred/releases/download/1.3.5.0/Deferred_1.3.5.0.zip"
+sha256 = "2edeff1db6beee70b72d8a616e54f036bd49399867f908d0a575205b4f07365b"
+gamedataFolders = ["zzz_Deferred"]
+
+[resurfaced]
+# Resurfaced 1.3 (Tantares, GPL-3.0) with Technicolor (post-kerbin-mining-corporation): the shaders of
+# [restockpbr] and the module that paints its parts (TechnicolorPaint). It needs [shabby] and Harmony.
+# Source read 2026-12-28. The Technicolor files are named one by one: the zip puts a second 0Harmony.dll
+# beside the plugin, which must not load. 1332793 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.3"
+downloadUrl = "https://github.com/Tantares/Resurfaced/releases/download/v1.3/resurfaced.zip"
+sha256 = "293badec52d4f8205fa8dab43f5b392c958e1eafb713af815e331a543be6d20b"
+gamedataFolders = ["Resurfaced", "Technicolor/Plugins/Technicolor.dll", "Technicolor/Swatches",
+                   "Technicolor/UI", "Technicolor/en-us.cfg", "Technicolor/TechnicolorGroups.cfg",
+                   "Technicolor/TechnicolorSettings.cfg", "Technicolor/TechnicolorZones.cfg"]
+
+[restockpbr]
+# ReStockPBR 0.0.6 (PorktoberRevolution), an alpha that is not on CKAN: new surfaces for ReStock's parts.
+# Configs MIT, art all rights reserved, so nothing of it is committed here. No code of its own. The zip
+# also carries test builds of Shabby and Technicolor and a 0Harmony.dll; only the part folders are taken.
+# Hashed from the download 2026-12-28. 340954689 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.0.6"
+downloadUrl = "https://github.com/PorktoberRevolution/ReStockPBR/releases/download/0.0.6/ReStockPBR_0_0_6.zip"
+sha256 = "e6166a3f70bbecff873fa3a6760f7f675b612e20c54d88eaa1ea048d0084f1be"
+gamedataFolders = ["ReStockPBR", "ReStockPlusPBR"]

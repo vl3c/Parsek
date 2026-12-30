@@ -33,9 +33,10 @@ tier = "operator"
 # the run reads INVALID(parity-incomplete): add run steps, never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute, the press gate)
-# gate. The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`):
-# there is no baseline, and a difference is a finding to file in
-# docs/dev/todo-and-known-bugs.md. The log pins, per label: the run-step line with
+# gate. The part verdicts gate against the read list
+# (`harness/partparity/read-modded-bluedog.json`): a fail that is not on it, or that grew,
+# reds the lane. The two louvers with a depth mask of the pack are not judged (todo
+# BLUEDOG-DEPTH-MASKS-NOT-JUDGED). The log pins, per label: the run-step line with
 # `crashed=0` and `controls=ok`, the applier's OK line; once, the `state cases:` line, and
 # no `[Parsek][ERROR]`.
 #
@@ -47,7 +48,7 @@ tier = "operator"
 # 526 s. (9) flight_efficiency.py check owed.
 #
 # LIVE-PROVEN 2026-12-23 (run `2026-12-23_0817`, PASS attempt 1, 526 s).
-description = "LIVE-PROVEN 2026-12-23 (todo PART-PACK-SUPPORT): part ghost parity of Bluedog Design Bureau 1.14.0 on modded-bluedog: every sixth orbit state case of the mod (deployed, open, lit or jettisoned) beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-23 (todo PART-PACK-SUPPORT): part ghost parity of Bluedog Design Bureau 1.14.0 on modded-bluedog: every sixth orbit state case of the mod (deployed, open, lit or jettisoned) beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-bluedog"
 tags = ["part-parity", "ghost-visual", "modded-bluedog", "flown", "PP-35"]
 
@@ -92,8 +93,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

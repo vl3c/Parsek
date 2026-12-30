@@ -56,6 +56,9 @@ namespace Parsek.Tests
             // subscribes to onFloatingOriginShift in Start, not Awake, and its handler only
             // sums the shift, so its place after ParsekFlight in FLIGHT cannot matter.
             "Flight Parsek.RenderProbeAddon",
+            // The part texture reader reads the loaded parts in Awake and subscribes to nothing, so
+            // its place cannot matter.
+            "MainMenu once Parsek.EmptiedPartTexturesAddon",
             "EveryScene Parsek.GuiTreeRecorderPump",
             "Instantly once Parsek.MapRenderProbe",
             "Instantly once Parsek.PostFlightDialogLogHost",

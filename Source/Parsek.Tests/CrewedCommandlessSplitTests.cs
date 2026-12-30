@@ -369,14 +369,14 @@ namespace Parsek.Tests
         {
             var a = new Recording { ChainId = "c", ChainIndex = 0, ChainBranch = 0 };
             var b = new Recording { ChainId = "c", ChainIndex = 1, ChainBranch = 0 };
-            Assert.True(KerbalsModule.IsEarlierChainSegment(a, b));
-            Assert.False(KerbalsModule.IsEarlierChainSegment(b, a));
-            Assert.False(KerbalsModule.IsEarlierChainSegment(a, a));
-            Assert.False(KerbalsModule.IsEarlierChainSegment(
+            Assert.True(Recording.IsEarlierChainSegment(a, b));
+            Assert.False(Recording.IsEarlierChainSegment(b, a));
+            Assert.False(Recording.IsEarlierChainSegment(a, a));
+            Assert.False(Recording.IsEarlierChainSegment(
                 a, new Recording { ChainId = "c", ChainIndex = 1, ChainBranch = 1 }));
-            Assert.False(KerbalsModule.IsEarlierChainSegment(
+            Assert.False(Recording.IsEarlierChainSegment(
                 a, new Recording { ChainId = "d", ChainIndex = 1 }));
-            Assert.False(KerbalsModule.IsEarlierChainSegment(
+            Assert.False(Recording.IsEarlierChainSegment(
                 new Recording { ChainIndex = 0 }, new Recording { ChainIndex = 1 }));
         }
 
@@ -391,6 +391,77 @@ namespace Parsek.Tests
             Assert.Equal(KerbalEndState.Unknown, preview.CrewSources[PodTail].CrewEndStates[Bob]);
             Assert.DoesNotContain(preview.Rows, a => a.Type == GameActionType.KerbalAssignment
                 && a.KerbalName == Bob && a.KerbalEndStateField == KerbalEndState.Dead);
+        }
+
+        private static void TerminatePodWhileBobIsInTheCabin(bool respawns)
+        {
+            CommitDecoupledCabin(TerminalState.Landed);
+            foreach (Recording r in RecordingStore.CommittedRecordings)
+            {
+                r.VesselPersistentId = r.RecordingId == Parent ? 4001u : 4002u;
+                r.RecordedVesselGuid = r.RecordingId == Parent
+                    ? "5d1f0b6a2c7e4e0f9a3b8c1d2e4f6a7b" : "0f0e0d0c0b0a09080706050403020100";
+            }
+            KerbalsModule.CrewRespawnPolicyProviderForTesting = (out bool r, out double s) =>
+            { r = respawns; s = 7200.0; return true; };
+            // The pod (Jeb aboard) is terminated; Bob sits alive in the cabin, a real ship.
+            Assert.Equal(1, LedgerOrchestrator.OnRealVesselTerminated(400.0, 4001u,
+                "5d1f0b6a2c7e4e0f9a3b8c1d2e4f6a7b", "pod", new[] { Jeb }));
+        }
+
+        [Fact]
+        public void TerminatedPod_DoesNotLoseTheKerbalInTheCabin_RespawnOff()
+        {
+            TerminatePodWhileBobIsInTheCabin(false);
+            LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineUT(450.0, "x");
+            bool lostWhileAlive = KerbalsModule.IsLossHold(LedgerOrchestrator.Kerbals.Reservations[Bob]);
+            int rows = LedgerOrchestrator.OnRealVesselCrewRecovered(500.0, 4002u,
+                "0f0e0d0c0b0a09080706050403020100", "cabin", new List<string> { Bob });
+            LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineUT(1e6, "x");
+            var h = LedgerOrchestrator.Kerbals.Reservations[Bob];
+            Assert.True(!lostWhileAlive && !h.IsPermanent && !LedgerOrchestrator.Kerbals.IsReservedNow(Bob),
+                $"lostWhileAlive={lostWhileAlive} recoveredRows={rows} permanent={h.IsPermanent} reservedNow={LedgerOrchestrator.Kerbals.IsReservedNow(Bob)}");
+        }
+
+        [Fact]
+        public void TerminatedPod_DoesNotLoseTheKerbalInTheCabin_RespawnOn()
+        {
+            TerminatePodWhileBobIsInTheCabin(true);
+            int rows = LedgerOrchestrator.OnRealVesselCrewRecovered(500.0, 4002u,
+                "0f0e0d0c0b0a09080706050403020100", "cabin", new List<string> { Bob });
+            LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineUT(600.0, "x");
+            var h = LedgerOrchestrator.Kerbals.Reservations[Bob];
+            Assert.False(LedgerOrchestrator.Kerbals.IsReservedNow(Bob),
+                $"rows={rows} until={h.ReservedUntilUT} respawnUT={h.DeathRespawnUT} loss={KerbalsModule.IsLossHold(h)}");
+        }
+
+        // Both ships of the mission are terminated: he is lost with the one he sat in.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TerminatedPod_ThenTerminatedCabin_LosesTheKerbalInTheCabin(bool respawns)
+        {
+            TerminatePodWhileBobIsInTheCabin(respawns);
+            LedgerOrchestrator.OnRealVesselTerminated(500.0, 4002u,
+                "0f0e0d0c0b0a09080706050403020100", "cabin", new[] { Bob });
+            LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineUT(600.0, "x");
+
+            var h = LedgerOrchestrator.Kerbals.Reservations[Bob];
+            Assert.True(KerbalsModule.IsLossHold(h));
+            Assert.Equal(!respawns, h.IsPermanent);
+            if (respawns) Assert.Equal(7700.0, h.ReservedUntilUT, 3);
+        }
+
+        // The cabin is recovered after the pod was terminated: he is held until then.
+        [Fact]
+        public void TerminatedPod_ThenRecoveredCabin_HoldsTheKerbalUntilTheRecovery()
+        {
+            TerminatePodWhileBobIsInTheCabin(true);
+            LedgerOrchestrator.OnRealVesselCrewRecovered(500.0, 4002u,
+                "0f0e0d0c0b0a09080706050403020100", "cabin", new List<string> { Bob });
+            LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineUT(450.0, "x");
+
+            Assert.Equal(500.0, LedgerOrchestrator.Kerbals.Reservations[Bob].ReservedUntilUT, 3);
         }
 
         private static void Walk()

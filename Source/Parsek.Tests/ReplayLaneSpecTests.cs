@@ -38,12 +38,16 @@ namespace Parsek.Tests
         // Lines only the running game writes and no flown lane pins yet: the game's own source must hold the words.
         private static readonly Dictionary<string, string> NewFlightLines = new Dictionary<string, string>
         {
+            { @"Anchor leg: rec=\S+ leg=\S+ body=Eve anchored=true basis=flown ", "Display/GhostTrajectoryPolylineRenderer.Anchoring.cs" },
+            { @"Anchor leg: rec=\S+ leg=\S+ body=Duna anchored=true basis=flown ", "Display/GhostTrajectoryPolylineRenderer.Anchoring.cs" },
             { "Map orbit reseed forced by a head at the start of its next conic: ", "Ghost/GhostMapPresence.FlightMapLifecycle.cs" },
             { @"Orbit of another launch kept for the leg: cache=\S+ body=Moho [^\r\n]*orbitsOfLeg=2", "Controllers/ParsekFlightGhostPositioner.Orbit.cs" },
             { @"Older launches drawn again: #\S+ [^\r\n]* added=1 oldest=0 newest=1 ", "Ghost/GhostPlaybackEngine.LoopFalls.cs" },
             { @"warptout rate requested=[5-7] applied=[4-7] [\s\S]*Older launches drawn again: #[\s\S]*exec id=[0-9]+ cmd=LoadGame start[\s\S]*Older launches drawn again: #", "TestCommands/ParsekTestCommandAddon.WarpToUT.cs" },
             { @"Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 [\s\S]*warptout rate requested=[5-7] ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
             { @"Older launches on the map: rec=#[\s\S]*ParsekTrackingStation initialized[\s\S]*Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
+            { @"circling starts: scene=[\s\S]*MISSIONMARK label=ffl158-out0 [\s\S]*Created ghost vessel 'Ghost: Forged ship' [\s\S]*MISSIONMARK label=ffl158-out0b ", "Ghost/LoopCircling.cs" },
+            { @"circling starts: scene=[\s\S]*MISSIONMARK label=ffl158-out1 [\s\S]*Created ghost vessel 'Ghost: Forged ship' [\s\S]*MISSIONMARK label=ffl158-out1b ", "Ghost/LoopCircling.cs" },
         };
         private static readonly string[] FlownLanes =
         {
@@ -494,7 +498,7 @@ namespace Parsek.Tests
                         o.Append("\n  ").Append(label).Append(" turns left out +").Append((m.LiveAt(cycle, cut.StartUT - 0.1) - at).ToString("F1", IC))
                             .Append(" of ").Append(cut.LengthSeconds.ToString("F1", IC));
                     // A window that lifts off early is a launch of its own on this clock until the ship leaves the planet.
-                    double from = m.Unit.FliesAimedOrbits ? m.Edges()[0].UT : double.NegativeInfinity;
+                    double from = m.Unit.FliesAimedOrbits && m.Edges().Any() ? m.Edges()[0].UT : double.NegativeInfinity;
                     foreach (int i in m.ShipRows().Where(r => m.Committed[r].EndUT > from))
                         o.Append("\n  ").Append(label).Append(" row #").Append(i).Append(' ').Append(m.Committed[i].RecordingId).Append(" ends +")
                             .Append((m.LiveAt(cycle, m.Committed[i].EndUT - 0.1) - at).ToString("F1", IC)).Append(" after ")
@@ -508,10 +512,10 @@ namespace Parsek.Tests
             }
         }
 
-        /// <summary>Every LP, FFL and OPM lane, V8, and every lane in a rescaled system, that switches a loop on. Read from the specs, so a new lane is flown here with
+        /// <summary>Every LP, FFL and OPM lane, V8, and every lane in a rescaled system or JNSQ, that switches a loop on. Read from the specs, so a new lane is flown here with
         /// no list to add it to; two branches that each add one would write the same line of such a list.</summary>
         public static IEnumerable<object[]> LoopLanes() => Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
-            .Where(f => Regex.IsMatch(Path.GetFileName(f), "^(LP|FFL|OPM|V8)-|^PP-.*rescaled") && Steps(SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Any(s => s.Cmd == "MissionConfig"))
+            .Where(f => Regex.IsMatch(Path.GetFileName(f), "^(LP|FFL|OPM|V8)-|^PP-.*(rescaled|jnsq)") && Steps(SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Any(s => s.Cmd == "MissionConfig"))
             .Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).Select(f => new object[] { f });
 
         [Theory]
@@ -595,8 +599,8 @@ namespace Parsek.Tests
             return double.Parse(seconds, IC);
         }
 
-        private static LoopWorldBody[] Table(string preset) => preset != null && ForgedSave.IsRescaled(preset)
-            ? RescaledTable.Stock(RescaledTable.TwoAndAHalf) : preset != null && ForgedSave.IsMinorPlanets(preset)
+        private static LoopWorldBody[] Table(string preset) => preset != null && ForgedSave.IsJnsq(preset) ? JnsqTable.InGameOrder()
+            : preset != null && ForgedSave.IsRescaled(preset) ? RescaledTable.Stock(RescaledTable.TwoAndAHalf) : preset != null && ForgedSave.IsMinorPlanets(preset)
             ? MinorPlanetsTable.StockOuterAndMinorPlanets() : OuterPlanetsTable.StockAndOuterPlanets();
 
         // The game's own format is read out of the cell that prints it.
@@ -616,10 +620,11 @@ namespace Parsek.Tests
         [InlineData(ForgedSave.OuterPlanetsPrefix)]
         [InlineData(ForgedSave.MinorPlanetsPrefix)]
         [InlineData(ForgedSave.RescaledPrefix)]
+        [InlineData(ForgedSave.JnsqPrefix)]
         public void TheNumbersOfEveryBodyTheLanesFlyTo_AreHeldToTheTable(string pack)
         {
             LoopWorldBody[] table = Table(pack);
-            string category = pack == ForgedSave.RescaledPrefix ? "SystemBodies" : "OuterPlanetsReplay";
+            string category = ForgedSave.IsRescaled(pack) ? "SystemBodies" : "OuterPlanetsReplay";
             var touched = new HashSet<string>(StringComparer.Ordinal);
             string[] lanes = Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
                 .Select(f => SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Where(s => Forged(s) != null && Forged(s).StartsWith(pack, StringComparison.Ordinal)).ToArray();
@@ -631,9 +636,9 @@ namespace Parsek.Tests
                         touched.UnionWith(r.Points.Select(p => p.bodyName).Concat(r.OrbitSegments.Select(o => o.bodyName)));
                     LoopFlight.ResetStores();
                 }
-            // A pack leaves stock's own bodies as they are; a rescale changes every one (the Sun has no orbit to be off, and the
+            // A pack leaves stock's own bodies as they are; a rescale and JNSQ change every one (the Sun has no orbit to be off, and the
             // lane that reads its line is held to it with all its patterns).
-            if (pack == ForgedSave.RescaledPrefix) touched.Remove("Sun");
+            if (ForgedSave.IsRescaled(pack)) touched.Remove("Sun");
             else touched.IntersectWith(OuterPlanetsTable.Names.Concat(MinorPlanetsTable.Names));
             string[] pins = lanes.SelectMany(s => DepartureTurnLaneSyncTests.Patterns(s, "required")).Where(p => p.Contains("body: name=")).ToArray();
             var wrong = new List<string>();
@@ -658,7 +663,7 @@ namespace Parsek.Tests
                     {
                         ("radius", b => b.Radius *= off), ("mu", b => b.Mu *= off), ("sphere", b => b.Soi *= off),
                         ("orbit", b => b.Sma *= off), ("spin", b => b.RotationPeriod *= off), ("air", b => b.AtmosphereDepth = b.AtmosphereDepth * off + (off - 1.0)),
-                        ("parent", b => b.Parent = "Jool"),
+                        ("parent", b => b.Parent = "Tylo"),
                     })
                         if (Fits(change)) wrong.Add("a wrong " + what + " passes for " + name + ": " + line);
             }

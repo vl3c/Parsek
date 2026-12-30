@@ -6,8 +6,8 @@ namespace Parsek.Reaim
     // step D, todo REAIM-LATER-PIECE-TURN; OrbitArrivalTurn.TurnPieceSurface) or a LAUNCH PIECE of a
     // turned departure (OrbitDepartureTurn.Pieces.cs), whose turned body is the launch planet. Unlike the transfer
     // member's ReaimedTrajectory, a piece keeps its own shape: Points and TrackSections are DELEGATED
-    // (the piece's recorded body-fixed data is still the path it flies) unless the window's body-fixed
-    // turn is non-zero, in which case the turned copies are handed out; only the inertial data is
+    // (the piece's recorded body-fixed data is still the path it flies) unless the surface carries its
+    // own (aimed at a moon, read over the ground); only the inertial data is
     // replaced (orbit segments, section checkpoints) and the terminal orbit LAN is turned by the
     // transfer's psi. Everything else (identity, visuals, events, loop config, endpoint) is the
     // wrapped recording's. Eager: the caller builds the turned lists once per (piece, window) and

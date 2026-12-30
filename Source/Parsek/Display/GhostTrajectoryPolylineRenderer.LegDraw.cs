@@ -276,7 +276,7 @@ namespace Parsek.Display
             LoopTurnBack turnBack = default(LoopTurnBack),
             double seamSpinSeconds = 0.0,
             List<OrbitSegment> anchorSegments = null,
-            double inSpaceHeadUT = double.NaN)
+            double inSpaceHeadUT = double.NaN, double flownHeadUT = double.NaN)
         {
             int m = leg.PointCount;
             if (m < 2) return false;
@@ -391,7 +391,8 @@ namespace Parsek.Display
             // ascent / descent-to-surface) and where body-fixed already matches the conic.
             // A target-body leg of an arrival-turned re-aim window anchors on the window's turned conics
             // (anchorSegments, SelectLegAnchorSegments); null = the recording's own segments.
-            bool anchored = TryAnchorLegToConicSeam(rec, leg, body, scaledXform, turnBack, anchorSegments);
+            bool anchored = TryAnchorLegToConicSeam(rec, leg, body, scaledXform, turnBack, anchorSegments,
+                turnBackSeconds, flownHeadUT);
             // Persist this draw's anchor outcome so the marker-ride fallback knows whether the drawn line
             // is conic-rotated off the body-fixed head (hold the last on-line point) or is the raw
             // body-fixed points (the caller's fresh body-fixed head is already on the line). Written back

@@ -793,6 +793,8 @@ namespace Parsek
             // their icon carrier.
             if (GhostMapPresence.IsOverlapInstanceVesselPid(pid))
                 return pose;
+            if (GhostMapPresence.TryGetHeldShipPlace(pid, out GhostMapPresence.HeldShipPlace held))
+                return ResolveHeldShipPose(held, ut);
             if (!GhostMapPresence.TryGetCommittedTrajectoryForPid(pid, out IPlaybackTrajectory trajectory, out int idx))
                 return pose;
             Recording rec = trajectory as Recording;
@@ -848,6 +850,22 @@ namespace Parsek
                 pose = ApplyFlightMeshPose(pose, resolver, idx, !polylinePhase, frame);
             }
             return pose;
+        }
+
+        /// <summary>
+        /// A ship held back for a later flight stands where the rewind save's copy of it stands
+        /// (<see cref="GhostMapPresence.HeldShipPlace"/>), turning with its body: no recording places it.
+        /// </summary>
+        private static PoseResolution ResolveHeldShipPose(GhostMapPresence.HeldShipPlace held, double ut)
+        {
+            return new PoseResolution
+            {
+                Kind = GhostIconPoseKind.Recorded,
+                Source = GhostMapPlacementResolver.PlacementSource.Samples,
+                Body = held.Body,
+                BodyRelative = held.Body.GetWorldSurfacePosition(held.Lat, held.Lon, held.Alt) - held.Body.position,
+                SampleUT = ut,
+            };
         }
 
         /// <summary>

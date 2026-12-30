@@ -134,7 +134,7 @@ namespace Parsek.Tests
             if (newAllHidden)
             {
                 foreach (int idx in descendants)
-                    if (EffectiveState.IsUnfinishedFlight(committed[idx]))
+                    if (EffectiveState.IsListedUnfinishedFlight(committed[idx]))
                         unfinishedCount++;
             }
 
@@ -166,7 +166,7 @@ namespace Parsek.Tests
         internal static void OracleRowArchive(RecordingsTableUI ui, Recording rec, bool hidden)
         {
             if (IsArchiveRefusedForUnfinishedFlight(
-                    hidden, EffectiveState.IsUnfinishedFlight(rec)))
+                    hidden, EffectiveState.IsListedUnfinishedFlight(rec)))
             {
                 ParsekLog.Warn("UnfinishedFlights",
                     $"Hide refused for Unfinished Flight rec={rec.RecordingId ?? "<no-id>"} " +
@@ -682,14 +682,15 @@ namespace Parsek.Tests
             { "GroupLoop_Plain_Off", "09D9176597ED29C6/1" },
             { "GroupArchive_HideAll", "0B58A84D5BB65036/4" },
             { "GroupArchive_UnhideAll", "7BE3A37ACBCB9693/2" },
-            { "GroupArchive_HideRefused_OneUnfinished", "A6FCFA3640D4BAC7/2" },
-            { "GroupArchive_HideRefused_TwoUnfinished", "3322772230F32E92/2" },
+            // The four rows with an unfinished flight carry its UnfinishedFlightListed line too.
+            { "GroupArchive_HideRefused_OneUnfinished", "6C8C2C33948814D1/3" },
+            { "GroupArchive_HideRefused_TwoUnfinished", "27404E1C94DE4B7D/4" },
             { "GroupArchive_UnhideWithUnfinished_Allowed", "8377E71F085B3E45/2" },
             { "GroupArchive_EmptyFolder_Hide", "57C783C74D555B52/2" },
             { "RowArchive_Hide", "31C5A87E825F401D/3" },
             { "RowArchive_Unhide", "06089304D3530723/3" },
-            { "RowArchive_HideRefused_Unfinished", "95083F68BFD53DBD/1" },
-            { "RowArchive_UnhideUnfinished_Allowed", "7FCBC5295955DE71/2" },
+            { "RowArchive_HideRefused_Unfinished", "CA42BF934CA2BD73/2" },
+            { "RowArchive_UnhideUnfinished_Allowed", "D11BDD4CBF756BD7/3" },
         };
 
         [Theory]

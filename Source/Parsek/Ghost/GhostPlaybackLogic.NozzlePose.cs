@@ -415,11 +415,7 @@ namespace Parsek
                 ConverterLoopTransformState ts = spin.transforms[t];
                 if (ts?.t == null || ts.phases == null || ts.phases.Length == 0) continue;
                 ResolveConverterLoopBlend(phase, ts.phases.Length, out int from, out int to, out float blend);
-                ConverterLoopPose a = ts.phases[from];
-                ConverterLoopPose b = ts.phases[to];
-                ts.t.localPosition = Vector3.Lerp(a.pos, b.pos, blend);
-                ts.t.localRotation = Quaternion.Slerp(a.rot, b.rot, blend);
-                ts.t.localScale = Vector3.Lerp(a.scale, b.scale, blend);
+                WriteLoopPose(ts, from, to, blend);
             }
         }
 

@@ -127,8 +127,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
 # Systems, SCANsat, KAS, Station Science, Infernal Robotics Next with its Canadarm and Kinematics packs,
 # HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Kerbal Alarm Clock, Impact!, Dock Rotate,
-# KerBalloons, Feline Utility Rovers, Haystack, Tracking Station Evolved, Crew Manifest, FreeIva, Ship Manifest and TRP-Hire, the host of the
-# mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105,
+# KerBalloons, Feline Utility Rovers, Orbital Material Science, Haystack, Tracking Station Evolved, Crew Manifest, FreeIva, Ship Manifest and TRP-Hire, the host of the
+# mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105, PP-116,
 # PP-124 and PP-125,
 # of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of KAC-1, of PP-120, of BLN-1,
 # of PP-132, of PP-133 and of CRM-1 to CRM-3
@@ -180,10 +180,14 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # with the orbit decay mod of lane PP-134.
 # modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
+# modded-funding is stock-minimal plus State Funding, Bureaucracy, Mission Controller 3 and what they
+# need, the host of the lane FMP-1 (todo CALENDAR-MODS-MONEY). modded-scrapyard is stock-tree
+# plus ScrapYard, the host of the lane PP-170 (todo SCRAPYARD-PARTS-LOST-AFTER-A-REWIND).
 # modded-starship is modded-restock plus Starship Expansion Project and its launch tower, the host
 # of the part parity lanes PP-121, PP-122 and PP-163 (todo STARSHIP-EXPANSION-REPLAY).
-# modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights and Engine Lighting
-# Relit, the host of the lane PP-123 (todo MOD-LIGHTS-ON-REPLAYS).
+# modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights, Engine Lighting Relit
+# and Mk-33, the host of the lanes PP-123 (todo MOD-LIGHTS-ON-REPLAYS) and PP-154 (todo
+# WILD-BLUE-LOOKS-ON-REPLAYS).
 # modded-range is stock-minimal plus Physics Range Extender, the host of the lanes PP-98 and PP-99
 # (todo PHYSICS-RANGE-EXTENDER-SUPPORT).
 # modded-ferram is modded-restock plus Ferram Aerospace Research and what it needs, the host of
@@ -195,8 +199,21 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # times larger, the host of the lanes PP-135 to PP-138 (todo RESCALED-SYSTEMS-SUPPORT).
 # modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
-# modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-3 (todo
-# SEAMLESS-HELD-SCENE-LOADS).
+# modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-5 (todos
+# SEAMLESS-HELD-SCENE-LOADS, SEAMLESS-NEVER-TRIED).
+# modded-wildblue is stock-minimal plus MOLE, Pathfinder and Mk-33, the host of the lanes WBI-1 (todo
+# WILD-BLUE-LAB-SCIENCE-TWICE), PP-152, PP-153 (todo WILD-BLUE-LOOKS-ON-REPLAYS) and PP-155 (todo
+# RENAMED-DRILL-STOPS-AFTER-A-REPLAY).
+# modded-krash is stock-minimal plus KRASH, the host of the lane KRASH-1 (todo
+# KRASH-PRACTICE-JOINS-THE-TIMELINE).
+# modded-paint is modded-restock plus Textures Unlimited and ReStock Recolour, the host of the part
+# parity lanes PP-142, PP-143 and PP-157 and of PP-158 (todo TEXTURES-UNLIMITED-SUPPORT).
+# modded-buffalo is stock-minimal plus Buffalo 2, DSEV and Airships, the host of the lanes PP-159 to
+# PP-161 (todo WILD-BLUE-MOTIONS).
+# modded-pbr is modded-restock plus ReStockPBR, Deferred, Shabby and Resurfaced with Technicolor, the
+# host of the lanes PP-113 and PP-114 (todo TECHNICOLOR-PAINT-ON-REPLAYS).
+# modded-jnsq is stock-minimal plus JNSQ, whose planets replace stock's, with Kopernicus and
+# Kronometer, the host of the lanes PP-165 to PP-168 (todo RESCALED-SYSTEMS-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
@@ -207,8 +224,10 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-minor-planets", "modded-sterling",
                                       "modded-raidernick", "modded-realplume", "modded-terrain",
                                       "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
-                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
-                                      "modded-avalanche", "modded-seamless")
+                                      "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
+                                      "modded-avalanche", "modded-seamless", "modded-krash",
+                                      "modded-funding", "modded-paint", "modded-buffalo", "modded-pbr",
+                                      "modded-scrapyard", "modded-jnsq")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -677,6 +696,16 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # RP. Consumer:
                                         # TSS-3-two-deliveries-same-spot-ts.
                                         "spawn-stack",
+                                        # base-modules: TWO committed
+                                        # single-recording trees, "Base Module
+                                        # A" and "Base Module B", copies of
+                                        # miner-rover-landed's rover beside it,
+                                        # 6 and 12 m away, Landed 3,000 s after
+                                        # the save's clock.
+                                        # `--filter InjectBaseModules`. No RP.
+                                        # Consumer:
+                                        # H86-base-modules-back-while-away.
+                                        "base-modules",
                                         # spawn-missing-part: ONE committed
                                         # single-recording tree, "Missing Part
                                         # Lander", Landed on spawn-stack's
@@ -726,6 +755,17 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # InjectHoldCopyReFly`. Consumer:
                                         # CI-15-refly-hold-from-own-world.
                                         "hold-copy-refly",
+                                        # depot-docked-elsewhere: TWO committed
+                                        # trees on eva2-lko-crewed, both after the
+                                        # save's clock: a depot recorded for 40 s
+                                        # and left in orbit, and a tug of another
+                                        # mission that docks with it 120 s later;
+                                        # no mark on the depot names that mission.
+                                        # `--filter InjectDepotDockedElsewhere`;
+                                        # the injector refuses a target save at
+                                        # another UT. No RP. Consumer:
+                                        # CI-16-depot-docked-by-another-mission.
+                                        "depot-docked-elsewhere",
                                         # ksc-missing-part-loop: TWO committed
                                         # single-recording trees by the Launch
                                         # Pad, 8 s long and looped every 10 s
@@ -788,6 +828,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # No RP. Consumer:
                                         # FRM-5-map-line-across-eva.
                                         "eva-coast-map",
+                                        # docked-pair-map: ONE committed,
+                                        # NON-looped tree of two recordings
+                                        # opening 60 s after the save's
+                                        # clock: profile-sections-map's Mun
+                                        # flight, docked with a tanker in its
+                                        # second parking orbit and never
+                                        # undocked (the ship before the dock,
+                                        # the joined ship after it).
+                                        # `--filter InjectDockedPairMap`.
+                                        # No RP. Consumer:
+                                        # FRM-7-map-docked-pair-leaves.
+                                        "docked-pair-map",
                                         # placed-part-hold: ONE committed
                                         # tree, an EVA kerbal and the
                                         # DeployedSeismicSensor he places
@@ -827,8 +879,9 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
 # The one preset FAMILY: `forged-<flight>` plays a flight of the test project's `ForgedFlights` list,
 # `forged-opm-<flight>` one of `OuterPlanetsFlights` (Outer Planets Mod, `modded-planets` only),
 # `forged-mpe-<flight>` one of `MinorPlanetsFlights` (Minor Planets Expansion on top of it,
-# `modded-minor-planets` only) and `forged-x25-<flight>` one of `ForgedFlights` with the stock planets
-# 2.5 times larger (`RescaledFlights`, `modded-rescale` only), all written into the host save by the xUnit fact `InjectForgedFlight`
+# `modded-minor-planets` only), `forged-x25-<flight>` one of `ForgedFlights` with the stock planets
+# 2.5 times larger (`RescaledFlights`, `modded-rescale` only) and `forged-jnsq-<flight>` one of the same
+# or of `RescaledFlights` itself in JNSQ's planets (`modded-jnsq` only), all written into the host save by the xUnit fact `InjectForgedFlight`
 # (Source/Parsek.Tests/LoopRules/ForgedSave.cs). A new flight in any list needs no preset here.
 # test_injection_preset_sync.py holds every committed spec's name to the lists.
 FORGED_PRESET_RE = re.compile(r"^forged-[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -1169,7 +1222,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|
     #     breakpanel|breakwheel (stock's breakPanels() / DamageWheel(), the physics path's break;
     #     refusals deployable-not-found / wheel-not-found)|jettison (a shroud's own "Jettison",
-    #     ModuleJettison's or ModuleDecouplerShroud's)|takedata|collectall|takeall (the EVA
+    #     ModuleJettison's or ModuleDecouplerShroud's)|repaint (Textures Unlimited's own
+    #     enableTextureSet / setSectionColors: magenta, then yellow)|takedata|collectall|takeall (the EVA
     #     kerbal's "Take Data" on another vessel's experiment, ModuleScienceExperiment.
     #     CollectDataExternalEvent with the kerbal active; a container's "Collect All",
     #     ModuleScienceContainer.CollectAllAction on the active vessel; takeall is the EVA
@@ -1177,7 +1231,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     CollectDataExternalEvent, everything the part holds in one press; OK adds
     #     `dataBefore= dataAfter=`, ERROR science-not-moved when the receiver did not grow;
     #     refusals takedata-not-eva / takedata-needs-confirm / container-not-found /
-    #     collect-not-active-vessel)|menu event=<event name> (a mod's own menu button)
+    #     collect-not-active-vessel)|wildbluetransmit (a Wild Blue laboratory's own
+    #     TransmitResults(), the Transmit button of its results window)|menu event=<event name> (a mod's own menu button)
     #     [part=<part name>]
     #     [converter=<ConverterName>] [all=true] [pid=<pid>] [partPid=<part persistentId>]
     #     [resource=<R>] (transfer only: moves R from every other part of the vessel into
@@ -1494,6 +1549,20 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     onTime= pid= vessel= selected=true fly=`; a greyed button is the late REJECTED
     #     tswarp-button-greyed. World-mutating.
     "TrackingStationWarpToSpawn",
+    # ADDITIVE (79 -> 80 implemented, reserved unchanged at 4), lane KRASH-1:
+    #   KrashPractice op=start|restart|end|over, TWO-PHASE, 240 s: a KRASH practice flight
+    #     through the calls KRASH's own buttons make (start in an editor with a ship, restart /
+    #     end in the practice's flight), or the wait until the loaded game has none (over, any
+    #     scene: KRASH ends one left by a killed game itself). OK `op= scene= running= parsekOff=
+    #     ut= funds=`. World-mutating.
+    "KrashPractice",
+    # ADDITIVE (80 -> 81 implemented, reserved unchanged at 4), lanes RF-34 to RF-36:
+    #   Alarms op=add title= dt=<seconds> [type=raw|maneuver] [ship=active|none] | op=delete
+    #     title= | op=list [title=], FLIGHT / Space Center / Tracking Station, SINGLE-PHASE,
+    #     default 60 s: alarms of the stock Alarm Clock added, deleted and read. OK `op= count=`
+    #     and, for a named alarm, `alarmId= type= ut= pid= ship= node= triggered=`.
+    #     World-mutating.
+    "Alarms",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1931,6 +2000,9 @@ DISPATCH_DEFERRAL_BUDGET_SECONDS: Dict[str, float] = {
     # DeferralBudget.CheatTeleportSeconds: the return save's write, the entry reload's flight
     # start, stock's PostInit and the unpack wait (confirm=1). Unmeasured (never flown).
     "CheatTeleport": 240.0,
+    # DeferralBudget.KrashPracticeSeconds: KRASH's save and one or two scene loads. Unmeasured
+    # (never flown).
+    "KrashPractice": 240.0,
     # DeferralBudget.TrackingStationRouteSeconds: stock's persistent save and one scene load
     # that re-reads no save, the ExitToSpaceCenter size. Unmeasured (never flown).
     "GoToTrackingStation": 120.0,
@@ -2193,6 +2265,10 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     # CheatTeleport writes the return save, reloads the flight off the timeline and moves the
     # active vessel into a new orbit.
     "CheatTeleport": TAIL_ROLE_WORLD_MUTATING,
+    # KrashPractice writes saves, changes the scene and moves money.
+    "KrashPractice": TAIL_ROLE_WORLD_MUTATING,
+    # Alarms changes the alarm list, and may add a maneuver node (stock state a save captures).
+    "Alarms": TAIL_ROLE_WORLD_MUTATING,
     # MenusKey stores a setting (op=bind) and posts a key stock also reads (op=press: P
     # deploys an EVA kerbal's parachute).
     "MenusKey": TAIL_ROLE_WORLD_MUTATING,
@@ -2475,6 +2551,11 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # CheatTeleport is `recording`: its OK is "the teleport test mode replayed the teleport
     # off the timeline", a Parsek claim, never a mission outcome.
     "CheatTeleport": POST_MISSION_ROLE_RECORDING,
+    # KrashPractice is `recording`: its OK is "the practice flies / is over and the scene
+    # settled", never a mission outcome.
+    "KrashPractice": POST_MISSION_ROLE_RECORDING,
+    # Alarms is `recording`: its OK is the alarm list's state, never a mission outcome.
+    "Alarms": POST_MISSION_ROLE_RECORDING,
     # MenusKey is `recording`: its OK is "Unity read the key, and the Parsek menus are open /
     # closed after it", a Parsek claim, never a mission outcome.
     "MenusKey": POST_MISSION_ROLE_RECORDING,
@@ -5179,7 +5260,7 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-    "collectall", "takeall", "jettison", "menu",
+    "collectall", "takeall", "jettison", "wildbluetransmit", "menu", "repaint",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")
@@ -7135,6 +7216,39 @@ CHEATTELEPORT_ERROR_REASONS: Tuple[str, ...] = (
 )
 
 
+# KrashPractice: mirrored from TestCommands/TestCommandKrashPractice.cs
+# (KrashPracticeSourceSyncTests). `op=start|restart|end|over`, REQUIRED, and nothing else.
+KRASHPRACTICE_VERB = "KrashPractice"
+KRASHPRACTICE_OP_KEY = "op"
+KRASHPRACTICE_OPS: Tuple[str, ...] = ("start", "restart", "end", "over")
+KRASHPRACTICE_REASONS: Tuple[str, ...] = (
+    "krashpractice-op-arg-missing", "krashpractice-op-arg-invalid",
+    "krashpractice-not-installed", "krashpractice-shape-unknown",
+    "krashpractice-wrong-scene", "krashpractice-no-ship",
+    "krashpractice-already-running", "krashpractice-not-running",
+)
+KRASHPRACTICE_ERROR_REASONS: Tuple[str, ...] = (
+    "krashpractice-threw", "krashpractice-returned-to-menu", "krashpractice-timeout",
+)
+
+# Alarms: mirrored from TestCommands/TestCommandAlarms.cs (AlarmsSourceSyncTests).
+ALARMS_VERB = "Alarms"
+ALARMS_OPS: Tuple[str, ...] = ("add", "delete", "list")
+# The keys each op reads.
+ALARMS_OP_KEYS: Dict[str, Tuple[str, ...]] = {
+    "add": ("op", "title", "dt", "type", "ship"), "delete": ("op", "title"), "list": ("op", "title"),
+}
+ALARMS_TYPES: Tuple[str, ...] = ("raw", "maneuver")
+ALARMS_SHIPS: Tuple[str, ...] = ("active", "none")
+ALARMS_REASONS: Tuple[str, ...] = (
+    "alarms-op-arg-missing", "alarms-op-arg-invalid", "alarms-title-arg-missing",
+    "alarms-dt-arg-invalid", "alarms-type-arg-invalid", "alarms-ship-arg-invalid",
+    "alarms-no-alarm-clock", "alarms-title-taken", "alarms-title-not-found",
+    "alarms-no-active-ship", "alarms-no-node-solver",
+)
+ALARMS_ERROR_REASONS: Tuple[str, ...] = ("alarms-add-failed",)
+
+
 # MenusKey: mirrored from TestCommands/TestCommandMenusKey.cs (MenusKeySourceSyncTests).
 # `op=press key=` | `op=bind primary= [secondary=]` | `op=status`; a key is a KeyCode member
 # NAME (case-sensitive), press takes only A-Z, Alpha0-Alpha9 and F1-F12.
@@ -7655,6 +7769,64 @@ def validate_menus_key_step(index: int, step_args: Dict) -> List[str]:
     return errors
 
 
+def validate_alarms_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``Alarms`` step, op by op as the C# parser reads it, and
+    no key its op does not read."""
+    def error(key: str, what: str, reason: str) -> str:
+        return ("driver.steps[%d].args.%s: %s; the seam answers REJECTED %s"
+                % (index, key, what, reason))
+
+    op = str(step_args.get("op") or "")
+    if op == "":
+        return [error("op", "%s REQUIRES it" % ALARMS_VERB, "alarms-op-arg-missing")]
+    if op not in ALARMS_OPS:
+        return [error("op", "%r is not one of %s" % (op, ", ".join(ALARMS_OPS)),
+                      "alarms-op-arg-invalid")]
+    errors: List[str] = []
+    if op != "list" and str(step_args.get("title") or "") == "":
+        errors.append(error("title", "op=%s REQUIRES it" % op, "alarms-title-arg-missing"))
+    if op == "add":
+        try:
+            dt = float(str(step_args.get("dt")))
+        except ValueError:
+            dt = 0.0
+        if not (0.0 < dt < float("inf")):
+            errors.append(error("dt", "%r is not a positive number of seconds"
+                                % (step_args.get("dt"),), "alarms-dt-arg-invalid"))
+        kind = str(step_args.get("type") or "raw")
+        if kind not in ALARMS_TYPES:
+            errors.append(error("type", "%r is not one of %s" % (kind, ", ".join(ALARMS_TYPES)),
+                                "alarms-type-arg-invalid"))
+        ship = str(step_args.get("ship") or "")
+        if ship != "" and (ship not in ALARMS_SHIPS or (kind == "maneuver" and ship == "none")):
+            errors.append(error("ship", "%r with type=%s" % (ship, kind), "alarms-ship-arg-invalid"))
+    extra = sorted(str(k) for k in step_args if k not in ALARMS_OP_KEYS[op])
+    if extra:
+        errors.append("driver.steps[%d].args: %s op=%s reads only %s, so %s would be silently "
+                      "ignored" % (index, ALARMS_VERB, op, ", ".join(ALARMS_OP_KEYS[op]),
+                                   ", ".join(extra)))
+    return errors
+
+
+def validate_krash_practice_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``KrashPractice`` step: ``op=start|restart|end|over``
+    REQUIRED, and no other key."""
+    errors: List[str] = []
+    op = step_args.get(KRASHPRACTICE_OP_KEY)
+    if op is None or str(op) == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "krashpractice-op-arg-missing" % (index, KRASHPRACTICE_OP_KEY, KRASHPRACTICE_VERB))
+    elif str(op) not in KRASHPRACTICE_OPS:
+        errors.append("driver.steps[%d].args.%s: %r is not one of %s; the seam answers REJECTED "
+                      "krashpractice-op-arg-invalid"
+                      % (index, KRASHPRACTICE_OP_KEY, op, ", ".join(KRASHPRACTICE_OPS)))
+    extra = sorted(str(k) for k in step_args if k != KRASHPRACTICE_OP_KEY)
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s, so %s would be silently ignored"
+                      % (index, KRASHPRACTICE_VERB, KRASHPRACTICE_OP_KEY, ", ".join(extra)))
+    return errors
+
+
 def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``CheatTeleport`` step: ``op=orbit|orbit-direct``, a
     non-blank ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present
@@ -8123,7 +8295,7 @@ PARTPARITY_ARG_KEYS: Tuple[str, ...] = (
     "views", "tile", "shard", "limit", "controls", "maxSeconds", "settleProbe",
 )
 PARTPARITY_OP_VALUES: Tuple[str, ...] = ("reset", "run")
-PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all", "scaled", "shaped")
+PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all", "scaled", "shaped", "painted")
 PARTPARITY_CONTROLS_VALUES: Tuple[str, ...] = ("true", "false")
 # settleProbe=: the report-only measurement of the settle cap (PartParitySettleProbe), off by default.
 PARTPARITY_SETTLE_PROBE_VALUES: Tuple[str, ...] = ("true", "false")
@@ -8449,7 +8621,7 @@ def validate_part_parity_sweep_step(index: int, step_args: Dict,
     delegates to); every other arg is optional and, when present, must parse exactly as
     ``TestCommandPartParitySweep.TryParseArgs`` parses it: ``op`` reset|run, ``filter`` a
     csv of ``[A-Za-z0-9._-*?]`` globs (1..2048 chars, no empty item), ``source`` a csv of ``[A-Za-z0-9._-]`` names,
-    ``skins`` default|all|scaled|shaped, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
+    ``skins`` default|all|scaled|shaped|painted, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
     of contexts (``air`` alone), ``fx`` none|all|a csv of FX words (no ``states`` and at most
     ``contexts=air`` beside it; a burst csv with exactly ``contexts=air`` and ``fx=dust`` with
     exactly ``contexts=ground``, the one context only a dust run names; a well-formed burst or
@@ -11566,6 +11738,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     errors.extend(_snap_errors)
     warnings.extend(_snap_warnings)
     errors.extend(savepatch.validate_part_pose(fixture))
+    # `windowRootParts = [pid]` - the root part id that dock windows older than 1.0 lack.
+    errors.extend(savepatch.validate_window_root_parts(fixture))
     # `trackingStationIntroDone = true` - sets stock's `tsComplete` so the Tracking
     # Station's first-visit intro lock (intro_TS, which holds TIMEWARP) is never set.
     errors.extend(savepatch.validate_ts_intro_done(fixture))
@@ -11833,6 +12007,12 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # CheatTeleport reads its own `op=` (orbit); validate_cheat_teleport_step checks it.
             if cmd == CHEATTELEPORT_VERB and arg_key in CHEATTELEPORT_ARG_KEYS:
                 continue
+            # Alarms reads its own `op=` / `type=` / `ship=`; validate_alarms_step checks them.
+            if cmd == ALARMS_VERB and arg_key in ALARMS_OP_KEYS["add"]:
+                continue
+            # KrashPractice reads its own `op=`; validate_krash_practice_step checks it.
+            if cmd == KRASHPRACTICE_VERB and arg_key == KRASHPRACTICE_OP_KEY:
+                continue
             # LaunchFromEditor reads its own `site=` (a launch site's name, open: a mod's site
             # is legal; SimulateStockSwitchClick owns the table row for map/ts/ksc);
             # validate_launch_from_editor_step checks it.
@@ -11933,6 +12113,10 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_clean_vessel_step(i, step_args))
         elif cmd == CHEATTELEPORT_VERB:
             errors.extend(validate_cheat_teleport_step(i, step_args))
+        elif cmd == ALARMS_VERB:
+            errors.extend(validate_alarms_step(i, step_args))
+        elif cmd == KRASHPRACTICE_VERB:
+            errors.extend(validate_krash_practice_step(i, step_args))
         elif cmd == MENUSKEY_VERB:
             errors.extend(validate_menus_key_step(i, step_args))
         elif cmd == SETVESSELORBIT_VERB:
@@ -14153,9 +14337,11 @@ LEDGER_WALK_ROW_LITERALS: Tuple[str, ...] = (
 
 def ledger_walk_row_literals_in(line: str) -> List[str]:
     """The walk row line heads a spec pattern names, read with its regex and TOML
-    backslashes taken out."""
+    backslashes taken out, and once more without its optional groups
+    (`Reservation(?: extended)?: '` names `Reservation: '`)."""
     plain = re.sub(r"\\+(.)", r"\1", line or "")
-    return [lit for lit in LEDGER_WALK_ROW_LITERALS if lit in plain]
+    bare = re.sub(r"\(\?:[^()]*\)\?", "", plain)
+    return [lit for lit in LEDGER_WALK_ROW_LITERALS if lit in plain or lit in bare]
 
 
 def spec_staged_tracers(spec: Dict) -> Tuple[str, ...]:
@@ -17339,7 +17525,8 @@ BOOT_MAINMENU_DEADLINE_SECONDS = 240.0
 # this is a bound and not a measurement (lower it after the first flights). stock-nofixes
 # loads through stock's own loader instead of KSPCommunityFixes', a boot nobody measured either.
 # modded-rescale works out the far-away look of every resized body on its first boot; its first lane, boot
-# included, took 223 s (2026-12-28), so this is a bound for a busy PC.
+# included, took 223 s (2026-12-28), so this is a bound for a busy PC. modded-jnsq is not here:
+# it brings that work done (its Cache folder) and was at the main menu after 35 s (2026-12-30).
 BOOT_MAINMENU_DEADLINE_BY_PROFILE: Dict[str, float] = {"modded-bluedog": 600.0,
                                                        "stock-nofixes": 600.0,
                                                        "modded-rescale": 600.0}
@@ -18017,6 +18204,29 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "cheatteleport-sma-below-surface": "driver-gate",
     "cheatteleport-refused": "driver-gate",
     "cheatteleport-not-intercepted": "driver-gate",
+    # KrashPractice: a malformed op is the SPEC's fault; no KRASH, a KRASH of another shape or
+    # the wrong moment is a live state (KrashPracticeSourceSyncTests).
+    "krashpractice-op-arg-missing": "driver-arg",
+    "krashpractice-op-arg-invalid": "driver-arg",
+    "krashpractice-not-installed": "driver-gate",
+    "krashpractice-shape-unknown": "driver-gate",
+    "krashpractice-wrong-scene": "driver-gate",
+    "krashpractice-no-ship": "driver-gate",
+    "krashpractice-already-running": "driver-gate",
+    "krashpractice-not-running": "driver-gate",
+    # Alarms: a malformed arg is the SPEC's fault, the rest a live state (AlarmsSourceSyncTests):
+    # a title that is not in the list is what a lane reads when a rewind lost an alarm.
+    "alarms-op-arg-missing": "driver-arg",
+    "alarms-op-arg-invalid": "driver-arg",
+    "alarms-title-arg-missing": "driver-arg",
+    "alarms-dt-arg-invalid": "driver-arg",
+    "alarms-type-arg-invalid": "driver-arg",
+    "alarms-ship-arg-invalid": "driver-arg",
+    "alarms-no-alarm-clock": "driver-gate",
+    "alarms-title-taken": "driver-gate",
+    "alarms-title-not-found": "driver-gate",
+    "alarms-no-active-ship": "driver-gate",
+    "alarms-no-node-solver": "driver-gate",
     # MenusKey: a malformed arg is the SPEC's fault; the wrong scene, a non-Windows host, no
     # game window or a refused post is a live state the press would not act in
     # (MenusKeySourceSyncTests).
@@ -19129,6 +19339,9 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
     "cheatteleport-axisut-arg-invalid", "cheatteleport-angle-arg-invalid",
     "cheatteleport-at-arg-missing", "cheatteleport-alt-arg-invalid",
+    "alarms-op-arg-missing", "alarms-op-arg-invalid", "alarms-title-arg-missing",
+    "alarms-dt-arg-invalid", "alarms-type-arg-invalid", "alarms-ship-arg-invalid",
+    "krashpractice-op-arg-missing", "krashpractice-op-arg-invalid",
     "menuskey-op-arg-missing", "menuskey-op-arg-invalid",
     "menuskey-key-arg-missing", "menuskey-key-arg-invalid",
     "menuskey-primary-arg-missing", "menuskey-primary-arg-invalid",

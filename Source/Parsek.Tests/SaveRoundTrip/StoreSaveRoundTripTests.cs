@@ -26,8 +26,10 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(LedgerHeldWindow))]
     [SaveRoundTripCovers(typeof(PlaybackScopeTracker))]
     [SaveRoundTripCovers(typeof(RemovedReplayFlags))]
+    [SaveRoundTripCovers(typeof(ShipyardBuilds))]
     [SaveRoundTripCovers(typeof(AwayDriveLog))]
     [SaveRoundTripCovers(typeof(RescueAcceptDeferrals))]
+    [SaveRoundTripCovers(typeof(AlarmShipLinks))]
     [SaveRoundTripCovers(typeof(UnrecordedDepartures))]
     [SaveRoundTripCovers(typeof(RestoredWorldCarry))]
     [SaveRoundTripCovers(typeof(StockShadowTakeBack))]
@@ -60,8 +62,10 @@ namespace Parsek.Tests.SaveRoundTrip
             LedgerHeldWindow.ResetForTesting();
             PlaybackScopeTracker.ResetForTesting();
             RemovedReplayFlags.ResetForTesting();
+            ShipyardBuilds.Forget();
             AwayDriveLog.ResetForTesting();
             RescueAcceptDeferrals.ResetForTesting();
+            AlarmShipLinks.ResetForTesting();
             UnrecordedDepartures.ResetForTesting();
             RestoredWorldCarry.ResetForTesting();
             StockShadowTakeBack.ResetForTesting();
@@ -234,6 +238,20 @@ namespace Parsek.Tests.SaveRoundTrip
             },
             new StoreCase
             {
+                Name = "ShipyardBuilds", Store = typeof(ShipyardBuilds),
+                Save = ShipyardBuilds.SaveInto, Reset = ShipyardBuilds.Forget,
+                Load = n => ShipyardBuilds.LoadFrom(n, "round-trip test"),
+                Spec = () => new FieldSpec(typeof(ShipyardBuilds))
+                    .NotPersisted("the craft on its way onto its dock, a few frames", "attachingGuid"),
+                NestedSpecs = () => new[]
+                {
+                    new FieldSpec(typeof(ShipyardBuild))
+                        // Not in the save: a loaded build always waits for its first change.
+                        .Fill("StartTried", () => true),
+                },
+            },
+            new StoreCase
+            {
                 Name = "AwayDriveLog", Store = typeof(AwayDriveLog),
                 Save = n => AwayDriveLog.SaveInto(n), Reset = AwayDriveLog.ResetForTesting,
                 Load = n => AwayDriveLog.Replace(AwayDriveLog.LoadFrom(n), AwayDriveLog.LoadOrdersFrom(n), "round-trip test"),
@@ -257,6 +275,19 @@ namespace Parsek.Tests.SaveRoundTrip
                     {
                         "e8ba5ea6-570c-4b7f-99b4-44c9dee51030", "0c1d2e3f-4a5b-4c6d-8e7f-901234567890",
                     }),
+            },
+            new StoreCase
+            {
+                Name = "AlarmShipLinks", Store = typeof(AlarmShipLinks),
+                Save = n => AlarmShipLinks.SaveInto(n), Reset = AlarmShipLinks.ResetForTesting,
+                Load = n => AlarmShipLinks.Replace(AlarmShipLinks.LoadFrom(n), "round-trip test"),
+                Spec = () => new FieldSpec(typeof(AlarmShipLinks))
+                    .NotPersisted("the tick's own counters, new with every load", "missingTicks", "lastTickRealtime"),
+                // The codec keeps only launch guids, in their normalized "N" form.
+                NestedSpecs = () => new[]
+                {
+                    new FieldSpec(typeof(AlarmShip)).Fill("Guid", () => "e8ba5ea6570c4b7f99b444c9dee51030"),
+                },
             },
             new StoreCase
             {

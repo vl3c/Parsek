@@ -63,7 +63,8 @@ namespace Parsek
         /// the class of the prefab's module, which a mod may derive and rename. The node of every
         /// module stays with its name, even with nothing else in it, because the n-th module of a
         /// name in the snapshot is the n-th of the prefab. The fields of the modules in
-        /// <see cref="ModPartModuleTable"/> are added from that table, and for those modules alone.
+        /// <see cref="ModPartModuleTable"/> and of the paint mods (<see cref="PartPaint"/>) are added from
+        /// those tables, and for those modules alone.
         /// </summary>
         private static readonly PublicKeys Module = new PublicKeys(
                 "name", "moduleID",
@@ -107,7 +108,12 @@ namespace Parsek
                 "blinkEnabled", "onMillis", "offMillis",
                 // KSPWheel (KspWheelSpec): which way a gear faces and how it was set up.
                 "springRating", "invertTrackTexture", "steeringLocked", "steeringLimit", "isFlipped",
-                "strutRotation", "wheelRotation", "strutExtension", "ControlValue",
+                "strutRotation", "wheelRotation", "strutExtension", "ControlValue", "isClone",
+                // Konstruction: how far a crane's, a claw's or a wheel's own parts have gone (KonstructionServo).
+                "transformDeltas",
+                // Wild Blue: the shown meshes, a decal's and a name tag's picture, a lamp's colour and strength.
+                "variantApplied", "variantIndex", "isVisible", "decalURL", "isReversed", "nameTagURL",
+                "currentOptionIndex", "showBracing", "showClosedMesh", "red", "green", "blue", "level",
                 // Asteroids and comets.
                 "seed", "currentState", "prefabBaseURL")
             .With("XSECTION", new PublicKeys("h", "r"))
@@ -116,6 +122,8 @@ namespace Parsek
                 "forcedOrientation", "maxRotation", "preDeployedDiameter", "deployedDiameter",
                 "referenceDiameter", "canopyCount", "depState", "time"))
             .With("CHUTE", new PublicKeys("chuteID", "modelID"))
+            // Technicolor: the two colours of each zone of a part (TechnicolorPaint.SavedZone).
+            .With("COLORZONE_DATA", new PublicKeys("Name", "PrimarySwatch", "SecondarySwatch"))
             .With(StoredParts, new PublicKeys().With("STOREDPART", new PublicKeys("partName")))
             .With("State", new PublicKeys().With("Keys", new PublicKeys("key"))
                 .With("Values", new PublicKeys().With("ValueType", EngineSet)));
@@ -363,32 +371,37 @@ namespace Parsek
             "shroudFlagURL"
         };
 
-        private static HashSet<string> FieldsOf(string moduleName)
+        /// <summary>What the ghost reads of the saved module of a mod, from the tables that say it.</summary>
+        internal static HashSet<string> FieldsOf(string moduleName)
         {
+            PartPaintRow paint = PartPaint.RowOf(moduleName);
+            if (paint != null)
+                return new HashSet<string>(paint.Keys, StringComparer.Ordinal);
             if (!ModPartModuleTable.Covers(moduleName))
                 return null;
             var fields = new HashSet<string>(StringComparer.Ordinal);
-            foreach (ModPartModuleRow row in ModPartModuleTable.RowsOf(moduleName))
+            void Add(params string[] names)
             {
-                foreach (string field in new[] { row.stateField, row.presentField, row.brokenField,
-                    row.savedSpinField ?? row.spinField, row.vetoField,
-                    row.transformField != null ? ModPartModuleRow.PanelKeptKey : null })
+                foreach (string field in names)
                 {
                     if (field != null)
                         fields.Add(field);
                 }
+            }
+            foreach (ModPartModuleRow row in ModPartModuleTable.RowsOf(moduleName))
+            {
+                Add(row.stateField, row.SavedStateKey, row.presentField, row.brokenField, row.limitField,
+                    row.savedSpinField ?? row.spinField, row.vetoField,
+                    row.transformField != null ? ModPartModuleRow.PanelKeptKey : null);
                 foreach (ModClipRow clip in row.clips ?? new ModClipRow[0])
-                {
-                    if (clip.levelField != null)
-                        fields.Add(clip.levelField);
-                }
+                    Add(clip.levelField);
                 foreach (ModPoseRow pose in row.poses ?? new ModPoseRow[0])
                 {
-                    foreach (string field in new[] { pose.targetField, pose.leftFlag, pose.leftKnownFlag })
-                    {
-                        if (field != null)
-                            fields.Add(field);
-                    }
+                    Add(pose.targetField, pose.savedKey, pose.standField, pose.onlyWhileFlag, pose.savedStateField,
+                        pose.leftFlag, pose.leftKnownFlag, pose.rateField, pose.reachField, pose.otherReachFlag,
+                        pose.steerField, pose.steerRangeField, pose.steerPitchField, pose.steerYawField, pose.steerRollField);
+                    if (pose.kind == ModPoseKind.Balloon)
+                        Add(KerBalloonModule.StateFields);
                 }
             }
             return fields;

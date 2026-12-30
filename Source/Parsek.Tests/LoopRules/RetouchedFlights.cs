@@ -19,6 +19,10 @@ namespace Parsek.Tests.LoopRules
         /// later.</summary>
         internal const string DepotAgain = "kerbin-depot-recorded-again";
         internal const double AgainAfterSeconds = 1800.0;
+        /// <summary>The same with a depot on the ground of the Mun that the player has driven away since: the save has it
+        /// <see cref="MovedByDegrees"/> east of where the flight docked with it.</summary>
+        internal const string DepotMoved = "mun-depot-moved-recorded-again";
+        internal const double MovedByDegrees = 0.5;
 
         /// <summary>Past Eve to an orbit of Moho, and committed on the way out of it: the ship's record goes on along predicted orbits.</summary>
         internal const string OutOfMoho = "kerbin-past-eve-out-of-moho";
@@ -30,13 +34,14 @@ namespace Parsek.Tests.LoopRules
         /// before is still on it when the next one gets there.</summary>
         internal const double GoesOnToTheNextSeconds = 3.2e7;
 
-        internal static readonly string[] Names = { LongWait, DepotAgain, OutOfMoho, OutOfEve };
+        internal static readonly string[] Names = { LongWait, DepotAgain, DepotMoved, OutOfMoho, OutOfEve };
 
         internal static ForgedFlights.Entry Get(string name) => new ForgedFlights.Entry
         {
             Name = name,
             Stops = name == LongWait ? (Func<Stop[]>)(() => new[] { Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Orbit("Kerbin", 100e3, 400), Stop.Orbit("Jool", 2000e3, 2) })
                 : name == DepotAgain ? (Func<Stop[]>)(() => new[] { Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Station("A", "Kerbin", 150e3), Stop.Orbit("Kerbin", 320e3, 3) })
+                : name == DepotMoved ? (Func<Stop[]>)(() => new[] { Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.AtBase("Depot", "Mun"), Stop.Orbit("Mun", 50e3, 3) })
                 : name == OutOfMoho ? ForgedFlights.Get("kerbin-past-eve-moho").Stops
                 : name == OutOfEve ? ForgedFlights.Get("kerbin-eve-orbit").Stops
                 : throw new ArgumentException("no such flight: " + name),
@@ -46,13 +51,15 @@ namespace Parsek.Tests.LoopRules
         {
             Stop[] stops = Get(name).Stops();
             ForgedFlight f;
-            ForgeWriter.StationAgainAfter = name == DepotAgain ? AgainAfterSeconds : 0.0;
+            ForgeWriter.StationAgainAfter = name == DepotAgain || name == DepotMoved ? AgainAfterSeconds : 0.0;
             try { f = FlightForge.Forge(world, ForgedFlights.FromUT, stops); }
             finally { ForgeWriter.StationAgainAfter = 0.0; }
             f.Name = name;
             if (name == LongWait) LeaveTheFirstOrbitAtOnce(f);
             else if (name == OutOfMoho || name == OutOfEve) f.OtherShipsEndUT = LeaveTheLastPlanet(f.Committed, (ITourBodies)world.Bodies, name == OutOfEve ? "Eve" : "Moho", out _, name == OutOfEve ? GoesOnSeconds : GoesOnToTheNextSeconds).ExplicitEndUT;
-            else foreach (ForgedStation s in f.Stations) s.Gone = true;
+            else foreach (ForgedStation s in f.Stations)
+                    if (name == DepotMoved) s.Lon += MovedByDegrees;
+                    else s.Gone = true;
             return f;
         }
 

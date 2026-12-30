@@ -298,7 +298,7 @@ class ModdedFerramProfileTests(unittest.TestCase):
 
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
-    PP-100, PP-101, PP-105, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, KAC-1, BLN-1, PP-117, PP-118,
+    PP-100, PP-101, PP-105, PP-116, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, KAC-1, BLN-1, PP-117, PP-118,
     PP-132, PP-133, CRM-1 to CRM-3) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
@@ -313,7 +313,7 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "easyvesselswitch",
              "impact", "crewmanifest", "freeiva", "shipmanifest", "trphire", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
              "kerballoons",
-             "ksptethers", "felineutilityrovers",
+             "ksptethers", "felineutilityrovers", "orbitalmaterialscience",
              "haystack", "trackingstationevolved", "kerbalalarmclock"]
 
     def _load(self, name):
@@ -352,10 +352,12 @@ class PartPackProfileTests(unittest.TestCase):
     """modded-planes, modded-rockets and modded-bluedog (todo PART-PACK-SUPPORT, lanes PP-30 to
     PP-35), modded-procedural (todos PROCEDURAL-PART-SUPPORT and DECOUPLER-SHROUD-SUPPORT, PP-49, PP-50,
     PP-93 and PP-94),
+    modded-pbr (todo TECHNICOLOR-PAINT-ON-REPLAYS, PP-113 and PP-114),
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
-    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69) and modded-raidernick (todo
-    STERLING-AND-SMALL-PACKS, PP-82 to PP-85) and modded-starship
-    (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122) are each modded-restock plus EXACTLY
+    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69, and USI-KONSTRUCTION-AND-MKS, PP-147), modded-raidernick (todo
+    STERLING-AND-SMALL-PACKS, PP-82 to PP-85), modded-starship
+    (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122) and modded-paint
+    (todo TEXTURES-UNLIMITED-SUPPORT, PP-142, PP-143, PP-157 and PP-158) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
 
@@ -376,12 +378,16 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
                        "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited",
                        "proceduraltiledheatshield", "asteroidrecycling", "malemuterover",
-                       "usinuclearrockets", "soundingrockets", "animateddecouplers"],
+                       "usinuclearrockets", "soundingrockets", "animateddecouplers", "konstruction", "mks",
+                       "extraplanetarylaunchpads"],
         "modded-raidernick": ["bdanimationmodules", "rnsovietrockets", "rnusrockets",
                               "rnsovietspacecraft", "rnsalyutstations", "rnskylab", "rnsovietprobes",
                               "rnusprobes", "texturesunlimited", "fasa"],
         "modded-starship": ["starshiplaunchexpansion", "starshipexpansion",
                             "kspcommunitypartmodules", "communityresourcepack", "shabby", None],
+        "modded-paint": ["texturesunlimited", "restockrecolour", "proceduralparts", "proceduralfairings",
+                         "b9proceduralwings", "routils", "serializationfix", "decouplershroud", None],
+        "modded-pbr": ["shabby", "deferred", "resurfaced", "restockpbr"],
     }
     # GameData entries the packs need beside their own part folders.
     NEEDED = {
@@ -401,6 +407,10 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-raidernick": {"BahaSP", "000_TexturesUnlimited", "FASA"},
         "modded-starship": {"StarshipLaunchExpansion", "StarshipExpansionProject",
                             "KSPCommunityPartModules", "CommunityResourcePack", "Shabby"},
+        "modded-paint": {"000_TexturesUnlimited", "TURD/TU_Restock", "ROUtils", "000_SerializationFix",
+                         "SpaceTuxLibrary"},
+        "modded-pbr": {"Shabby", "zzz_Deferred", "Resurfaced", "Technicolor/Plugins/Technicolor.dll",
+                       "Technicolor/TechnicolorZones.cfg", "ReStockPBR", "ReStockPlusPBR"},
     }
 
     def _load(self, name):
@@ -796,6 +806,45 @@ class ModdedRescaleProfileTests(unittest.TestCase):
                                                 "dayLengthMultiplier")), m.groups())
 
 
+class ModdedJnsqProfileTests(unittest.TestCase):
+    """modded-jnsq (todo RESCALED-SYSTEMS-SUPPORT, lanes PP-165 to PP-168) is stock-minimal plus EXACTLY
+    JNSQ and what it needs."""
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_adds_exactly_jnsq_and_its_dependencies_to_stock_minimal(self):
+        sm, mj = self._load("stock-minimal.toml"), self._load("modded-jnsq.toml")
+        self.assertEqual(["kopernicus", "ksptextureloader", "kronometer", "jnsq"],
+                         [o.get("pin") for o in mj["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mj["optionalMods"]))
+        self.assertEqual(sm["devSourcedMods"] + ["ModularFlightIntegrator"], mj["devSourcedMods"])
+        self.assertEqual("modded-jnsq", mj["name"])
+        self.assertEqual("automation/modded-jnsq", mj["instanceDir"])
+        for key in set(sm) | set(mj):
+            if key not in ("name", "instanceDir", "optionalMods", "devSourcedMods"):
+                self.assertEqual(sm.get(key), mj.get(key), key)
+
+    def test_the_pin_leaves_out_every_dll_the_clouds_and_the_sky(self):
+        with open(os.path.join(os.path.dirname(PROFILES_DIR), "pins.toml"), "rb") as fh:
+            pin = tomllib.load(fh)["jnsq"]
+        self.assertIsNone(provlib.validate_pinned_mod_pin("jnsq", pin))
+        # One file of each folder of the zip.
+        zip_names = ["GameData/JNSQ/" + n for n in (
+            "AntennaRange.png", "Cache/Dak.bin", "JNSQ_Bodies/Kerbin.cfg", "JNSQ_Configs/Kronometer.cfg",
+            "JNSQ_Localization/en-us.cfg", "JNSQ_Plugins/Sigma/TweakChutes/Plugins/SigmaTweakChutes.dll",
+            "JNSQ_Skybox/a.dds", "JNSQ_Textures/EVE/a.dds", "JNSQ_Textures/Flare/a.dds",
+            "JNSQ_Textures/Icons/a.png", "JNSQ_Textures/KK/a.dds", "JNSQ_Textures/PluginData/a.dds",
+            "JNSQ_Textures/scatterer/a.cfg", "LoadingScreens/Sigma88LoadingScreens.dll", "Meshes/a.obj",
+            "Terrain/a.dds", "Version/JNSQ.version")] + ["Optional Mods/JNSQ_Rescale/a.cfg"]
+        plan = provlib.plan_pinned_mod_install(zip_names, pin["gamedataFolders"], pin.get("gamedataRoot"))
+        self.assertEqual([], list(provlib.pinned_mod_missing_entries(plan, pin["gamedataFolders"])))
+        self.assertEqual(["Cache", "JNSQ_Bodies", "JNSQ_Configs", "JNSQ_Localization", "JNSQ_Textures/Icons",
+                          "JNSQ_Textures/PluginData", "Meshes", "Terrain", "Version"],
+                         sorted(dest[len("GameData/JNSQ/"):].rpartition("/")[0] for _, dest in plan))
+
+
 class ModdedRangeProfileTests(unittest.TestCase):
     """modded-range (todo PHYSICS-RANGE-EXTENDER-SUPPORT, lanes PP-98 and PP-99) is stock-minimal plus
     EXACTLY Physics Range Extender."""
@@ -864,10 +913,51 @@ class ModdedStrategiaProfileTests(unittest.TestCase):
                 self.assertEqual(sm.get(key), ms.get(key), key)
 
 
-class ModdedLightsProfileTests(unittest.TestCase):
-    """modded-lights (todo MOD-LIGHTS-ON-REPLAYS) is stock-minimal plus EXACTLY three light mods."""
+class ModdedFundingProfileTests(unittest.TestCase):
+    """modded-funding (todo CALENDAR-MODS-MONEY) is stock-minimal plus EXACTLY the three mods that
+    pay on their own calendar and what they need."""
 
-    def test_it_adds_exactly_the_three_light_mods_to_stock_minimal(self):
+    def test_it_adds_exactly_the_mods_and_their_dependencies_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-funding.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, mf = loaded
+        self.assertEqual([("SpaceTuxLibrary", "spacetuxlibrary"), ("KerbalChangelog", "kerbalchangelog"),
+                          ("FlightTracker", "flighttracker"), ("CustomBarnKit", "custombarnkit"),
+                          ("StateFunding", "statefundingcontinued"), ("Bureaucracy", "bureaucracy"),
+                          ("Missioncontroller", "missioncontroller")],
+                         [(o["name"], o.get("pin")) for o in mf["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mf["optionalMods"]))
+        self.assertEqual("modded-funding", mf["name"])
+        self.assertEqual("automation/modded-funding", mf["instanceDir"])
+        for key in set(sm) | set(mf):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mf.get(key), key)
+
+
+class ModdedScrapYardProfileTests(unittest.TestCase):
+    """modded-scrapyard (todo SCRAPYARD-PARTS-LOST-AFTER-A-REWIND) is stock-tree plus ScrapYard."""
+
+    def test_it_adds_exactly_scrapyard_to_stock_tree(self):
+        loaded = []
+        for name in ("stock-tree.toml", "modded-scrapyard.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        st, sy = loaded
+        self.assertEqual([("ScrapYard", "scrapyard", True)],
+                         [(o["name"], o.get("pin"), o["required"]) for o in sy["optionalMods"]])
+        self.assertEqual("modded-scrapyard", sy["name"])
+        self.assertEqual("automation/modded-scrapyard", sy["instanceDir"])
+        for key in set(st) | set(sy):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(st.get(key), sy.get(key), key)
+
+
+class ModdedLightsProfileTests(unittest.TestCase):
+    """modded-lights (todo MOD-LIGHTS-ON-REPLAYS) is stock-minimal plus EXACTLY three light mods and Mk-33."""
+
+    def test_it_adds_exactly_the_three_light_mods_and_mk33_to_stock_minimal(self):
         loaded = []
         for name in ("stock-minimal.toml", "modded-lights.toml"):
             with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -875,7 +965,7 @@ class ModdedLightsProfileTests(unittest.TestCase):
         sm, ml = loaded
         self.assertEqual([("AviationLights", "aviationlights"),
                           ("EngineLightRelit", "enginelightrelit"),
-                          ("SurfaceLights", "surfacelights")],
+                          ("SurfaceLights", "surfacelights"), ("Mk-33", "mk33")],
                          [(o["name"], o.get("pin")) for o in ml["optionalMods"]])
         self.assertTrue(all(o["required"] for o in ml["optionalMods"]))
         self.assertEqual("modded-lights", ml["name"])
@@ -904,6 +994,27 @@ class ModdedBackgroundProfileTests(unittest.TestCase):
         for key in set(sm) | set(mb):
             if key not in ("name", "instanceDir", "optionalMods"):
                 self.assertEqual(sm.get(key), mb.get(key), key)
+
+
+class ModdedKrashProfileTests(unittest.TestCase):
+    """modded-krash (todo KRASH-PRACTICE-JOINS-THE-TIMELINE, lane KRASH-1) is stock-minimal plus
+    EXACTLY KRASH; the two libraries it needs are already in stock-minimal."""
+
+    def test_it_adds_exactly_the_mod_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-krash.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, mk = loaded
+        self.assertEqual([("KRASH", "krash", True)],
+                         [(o["name"], o.get("pin"), o["required"]) for o in mk["optionalMods"]])
+        self.assertEqual("modded-krash", mk["name"])
+        self.assertEqual("automation/modded-krash", mk["instanceDir"])
+        for needed in ("000_ClickThroughBlocker", "001_ToolbarControl"):
+            self.assertIn(needed, mk["devSourcedMods"])
+        for key in set(sm) | set(mk):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mk.get(key), key)
 
 
 class ModdedSeamlessProfileTests(unittest.TestCase):
@@ -943,6 +1054,43 @@ class ModdedCryoProfileTests(unittest.TestCase):
         for key in set(sm) | set(mc):
             if key not in ("name", "instanceDir", "optionalMods"):
                 self.assertEqual(sm.get(key), mc.get(key), key)
+
+
+class ModdedWildBlueProfileTests(unittest.TestCase):
+    """modded-wildblue (todos WILD-BLUE-LAB-SCIENCE-TWICE and WILD-BLUE-LOOKS-ON-REPLAYS) is
+    stock-minimal plus EXACTLY MOLE, Pathfinder and Mk-33."""
+
+    def test_it_adds_exactly_the_three_mods_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-wildblue.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, mw = loaded
+        self.assertEqual(["mole", "pathfinder", "mk33"], [o.get("pin") for o in mw["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mw["optionalMods"]))
+        self.assertEqual("modded-wildblue", mw["name"])
+        self.assertEqual("automation/modded-wildblue", mw["instanceDir"])
+        for key in set(sm) | set(mw):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mw.get(key), key)
+
+
+class ModdedBuffaloProfileTests(unittest.TestCase):
+    """modded-buffalo (todo WILD-BLUE-MOTIONS) is stock-minimal plus EXACTLY Buffalo 2, DSEV and Airships."""
+
+    def test_it_adds_exactly_the_three_mods_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-buffalo.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, mb = loaded
+        self.assertEqual(["buffalo2", "dsev", "airships"], [o.get("pin") for o in mb["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mb["optionalMods"]))
+        self.assertEqual("modded-buffalo", mb["name"])
+        self.assertEqual("automation/modded-buffalo", mb["instanceDir"])
+        for key in set(sm) | set(mb):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mb.get(key), key)
 
 
 class C1CareerProfileTests(unittest.TestCase):

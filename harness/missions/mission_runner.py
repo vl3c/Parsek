@@ -703,6 +703,8 @@ class KrpcMissionControl(MissionControl):
         self._mj_config_refusal = ""
         # True once the mission itself chose MechJeb's "skip circularization".
         self._mj_skip_circularization_set = False
+        # True once the mission itself chose MechJeb's autostage limit.
+        self._mj_autostage_limit_set = False
         # The classic-path values the loft overwrote (property -> value read before the
         # write), written back at ACTION_MJ_RESTORE_CLASSIC_PATH or at close(): MechJeb
         # keeps its ascent settings per craft type and globally, so the loft must not
@@ -1787,6 +1789,7 @@ class KrpcMissionControl(MissionControl):
                 return
             self._force_node_executor_autowarp("ascent engage")
             self._clear_leftover_skip_circularization()
+            self._clear_leftover_autostage_limit()
             self._ascent.enabled = True
         elif kind == mlib.ACTION_MJ_REBIND_ASCENT:
             # Re-read the AscentAutopilot handle off the ACTIVE vessel: _ascent was
@@ -5364,6 +5367,34 @@ class KrpcMissionControl(MissionControl):
             "skip_circularization was on from an earlier flight of this KSP copy: %s"
             % ("could not be turned off" if left else "turned off")))
 
+    def _clear_leftover_autostage_limit(self) -> None:
+        """Put MechJeb's autostage limit back to 0 when this mission never chose one.
+
+        The same trap as _clear_leftover_skip_circularization: MechJeb keeps the limit
+        in its global settings file too (Persistent TYPE | GLOBAL), so after a mission
+        that set it (the career lanes 2, a stock fairing 1) every craft without a
+        settings file of its own flies with that limit on this KSP copy, and a craft
+        whose stage 0 lights the last engine never lights it. 0 is MechJeb's own
+        default. Never withholds the engage: a failed read or write is only logged."""
+        if self._mj_autostage_limit_set:
+            return
+        try:
+            staging = self._ascent.staging_controller
+            found = int(staging.autostage_limit)
+            if found == 0:
+                return
+            staging.autostage_limit = 0
+            left = int(staging.autostage_limit)
+        except Exception as exc:  # noqa: BLE001
+            _stdout_sink(mlib.format_mission_log_line(
+                "Warn", "MjConfig", "autostage_limit left as it is (%s: %s)"
+                % (type(exc).__name__, str(exc)[:160])))
+            return
+        _stdout_sink(mlib.format_mission_log_line(
+            "Warn" if left else "Info", "MjConfig",
+            "autostage_limit was %d from an earlier flight of this KSP copy: %s"
+            % (found, "still %d" % left if left else "set back to 0")))
+
     def _perform_mj_ascent_setting(self, action: "mlib.Action") -> None:
         """SET-then-READ-BACK one MechJeb AscentAutopilot setting (the CS-4 career
         setters). KRPC.MechJeb surfaces, from GameData/kRPC/KRPC.MechJeb.json:
@@ -5378,6 +5409,7 @@ class KrpcMissionControl(MissionControl):
         try:
             if kind == mlib.ACTION_MJ_SET_AUTOSTAGE_LIMIT:
                 label, want = "autostage_limit", int(action.value)
+                self._mj_autostage_limit_set = True
                 staging = self._ascent.staging_controller
                 staging.autostage_limit = want
                 got = int(staging.autostage_limit)

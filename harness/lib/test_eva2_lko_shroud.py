@@ -84,9 +84,9 @@ class DecouplerShroudLaneTests(unittest.TestCase):
                           "pid=1 kind=DecouplerShroud: MissingMethodException: x")
                 self.assertTrue(self._matches(spec["expectations"]["logContracts"]["forbidden"], failed))
 
-    def test_pp93_sweeps_its_two_labels_report_only(self):
+    def test_pp93_sweeps_its_two_labels_against_the_read_list(self):
         self.assertEqual(["pp93", "pp93s"], partparity.sweep_labels(self.pp93))
-        self.assertFalse(partparity.gating_armed(self.pp93["expectations"]))
+        self.assertTrue(partparity.gating_armed(self.pp93["expectations"]))
         runs = [s for s in self.pp93["driver"]["steps"]
                 if s["cmd"] == hlib.PARTPARITY_VERB and s["args"]["op"] == "run"]
         self.assertEqual(["default", "shaped", "shaped"], [s["args"]["skins"] for s in runs])

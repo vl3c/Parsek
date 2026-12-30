@@ -38,6 +38,10 @@ namespace Parsek.Tests.SaveRoundTrip
                 "SavedModule only finds a MODULE node in a snapshot PART, which the part's own mod wrote",
             ["Parsek.JointTurn"] =
                 "SavedRingDegrees only reads stock's ModuleDockingNode keys from a snapshot PART; it writes nothing",
+            ["Parsek.PartPaint"] =
+                "SavedVariant only reads a snapshot PART; the paint's own text is an event field, round-tripped in PartRepaintTests",
+            ["Parsek.TechnicolorPaint"] =
+                "SavedZone only finds a colour zone node in a snapshot PART, which the paint mod wrote; it writes nothing",
             ["Parsek.DeepFreezeBooks+LoadedBook"] =
                 "SaveOf and LoadOf call the mod's own Save and Load for one entry of its list; Parsek owns none of the fields",
         };

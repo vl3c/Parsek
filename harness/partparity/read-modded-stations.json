@@ -1,0 +1,73 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-stations",
+  "labels": {
+    "pp62": {
+      "runs": ["2026-12-25_0230_PP-62-part-parity-stations-stowed", "2026-12-26_1218_PP-62-part-parity-stations-stowed"],
+      "writtenUtc": "2026-12-29T15:12:50Z",
+      "cases": 768,
+      "notRun": [],
+      "judged": {},
+      "why": {
+        "usradialtanks*": "the mod's food and water tanks stand inside its oxygen tank; which label wins a pixel is chance"
+      },
+      "fails": {
+        "usradialtanks--default--82a3b262": {"color-blob": 3.4}
+      }
+    },
+    "pp63": {
+      "runs": ["2026-12-25_0204_PP-63-part-parity-stations-states", "2026-12-25_0304_PP-63-part-parity-stations-states"],
+      "writtenUtc": "2026-12-29T15:12:50Z",
+      "cases": 135,
+      "notRun": ["usdoubleprobecore--default--deployed--67124ef2", "ussingleprobecore--default--deployed--c934dc4f"],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp64": {
+      "runs": ["2026-12-25_0412_PP-64-part-parity-stations-motion", "2026-12-25_0516_PP-64-part-parity-stations-motion"],
+      "writtenUtc": "2026-12-29T15:12:50Z",
+      "cases": 98,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp65": {
+      "runs": ["2026-12-25_0541_PP-65-part-parity-stations-fx", "2026-12-29_1918_PP-65-part-parity-stations-fx"],
+      "writtenUtc": "2026-12-29T19:35:59Z",
+      "cases": 28,
+      "notRun": [],
+      "judged": {
+        "benjee10.aj10.v2--default--burn-full--56b7f76d": ["event:flame", "start:flame"],
+        "benjee10.aj10.v2--default--burn-low--9618e6fe": ["event:flame", "start:flame"],
+        "benjee10.shuttle.aftfuselage--default--rcs-fire-m0--492e9faf": ["event:flame", "start:flame"],
+        "benjee10.shuttle.aftfuselage--default--rcs-fire-m1--83558a48": ["event:flame", "start:flame"],
+        "benjee10.shuttle.aftfuselage--default--rcs-fire-m2--7840a489": ["event:flame", "start:flame"],
+        "benjee10.shuttle.forwardfuselage--default--rcs-fire-m5--c229c670": ["event:flame", "start:flame"],
+        "benjee10.shuttle.forwardfuselage--default--rcs-fire-m6--80781531": ["event:flame", "start:flame"],
+        "benjee10.shuttle.forwardfuselage--default--rcs-fire-m7--17c1bbe2": ["event:flame", "start:flame"],
+        "benjee10.shuttle.forwardfuselage--default--rcs-fire-m8--0600ff8b": ["event:flame", "start:flame"],
+        "ht2.propmodule--default--rcs-fire--7f40ef5c": ["event:flame", "start:flame"],
+        "ht2.rcs.1--default--rcs-fire--345ca9e6": ["event:flame", "start:flame"],
+        "ht2.rcs.1a--default--rcs-fire--1612a7e7": ["event:flame", "start:flame"],
+        "ht2.rcs.2--default--rcs-fire--8ff1ade5": ["event:flame", "start:flame"],
+        "ht2.rcs.2a--default--rcs-fire--73746d1e": ["event:flame", "start:flame"],
+        "ht2.rcs.3--default--rcs-fire--cc874270": ["event:flame", "start:flame"],
+        "ht2.rcs.3a--default--rcs-fire--78d4d0ed": ["event:flame", "start:flame"],
+        "ht2.rcs.3b--default--rcs-fire--4952ed8e": ["event:flame", "start:flame"],
+        "ht2.rcs.4--default--rcs-fire--407b82a7": ["event:flame", "start:flame"],
+        "ht2.rcs.4a--default--rcs-fire--e2eff364": ["event:flame", "start:flame"],
+        "ht2.rcs.4b--default--rcs-fire--50527aff": ["event:flame", "start:flame"],
+        "usadvancedmicrosatwedge--default--burn-full-m13--94490e5f": ["event:flame", "start:flame"],
+        "usadvancedmicrosatwedge--default--burn-full-m16--8eea5a24": ["event:flame", "start:flame"],
+        "usadvancedmicrosatwedge--default--burn-full-m17--a8ced39b": ["event:flame", "start:flame"],
+        "usadvancedmicrosatwedge--default--burn-low-m13--984257b0": ["event:flame", "start:flame"],
+        "usadvancedmicrosatwedge--default--burn-low-m16--69c7f473": ["event:flame", "start:flame"],
+        "usadvancedmicrosatwedge--default--burn-low-m17--4d165b5c": ["event:flame", "start:flame"]
+      },
+      "why": {},
+      "fails": {}
+    }
+  }
+}

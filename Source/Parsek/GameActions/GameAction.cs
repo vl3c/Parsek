@@ -1400,6 +1400,38 @@ namespace Parsek
         /// </summary>
         public VesselEndCause EndCause;
 
+        /// <summary>
+        /// On a <see cref="GameActionType.VesselTerminated"/> row: whether stock's crew respawn
+        /// was on when the player terminated the ship, the policy its crew went Missing under
+        /// (decompiled <c>SpaceTracking.OnVesselDeleteConfirm</c>), in
+        /// <see cref="CrewRespawnSeconds"/> the respawn time and in <see cref="LostCrew"/> who was
+        /// aboard. Null on a row written before the stamp, of a ship with nobody aboard and on
+        /// every other type; the crew's hold then ends at the termination. Additive keys, written
+        /// only when set; no schema bump.
+        /// </summary>
+        public bool? CrewRespawns;
+
+        /// <summary>
+        /// The kerbals aboard the terminated ship, pipe-separated, with <see cref="CrewRespawns"/>.
+        /// The owner recording's crew rows also name a kerbal who left in a cabin of his own, or
+        /// the owner of a seat a stand-in flew in: neither went Missing.
+        /// </summary>
+        public string LostCrew;
+
+        /// <summary>Seconds from the termination to the crew's return; NaN without <see cref="CrewRespawns"/>.</summary>
+        public double CrewRespawnSeconds = double.NaN;
+
+        internal const string CrewRespawnsKey = "crewRespawn";
+        internal const string CrewRespawnSecondsKey = "crewRespawnSec";
+        internal const string LostCrewKey = "lostCrew";
+
+        /// <summary>Whether <see cref="LostCrew"/> names the kerbal.</summary>
+        internal bool LosesKerbal(string kerbalName)
+        {
+            return !string.IsNullOrEmpty(kerbalName) && !string.IsNullOrEmpty(LostCrew)
+                && Array.IndexOf(LostCrew.Split('|'), kerbalName) >= 0;
+        }
+
         // ---- Lost ship fields (VesselDestroyed) ----
 
         /// <summary>
@@ -1667,6 +1699,20 @@ namespace Parsek
         /// </summary>
         public float LiveOnlyAbsorbed;
 
+        /// <summary>
+        /// The refund of debris no recording of the running flight covers (todo
+        /// REFLY-PAYS-CLEANED-UP-DEBRIS-TWICE), on a <see cref="FundsEarningSource.Recovery"/>
+        /// row: the <c>flightID</c> of the recovered vessel's root part, which stock draws at
+        /// launch and saves with the part. A load to before the clean-up brings the same debris
+        /// back and stock pays it again, so the walk counts the rows of one id once
+        /// (<see cref="LiveOnlyIncome.DecideAbsorb"/>). 0 on every other row. Additive key
+        /// <see cref="RecoveredPartIdKey"/>, written only when set; no schema bump.
+        /// </summary>
+        public uint RecoveredPartId;
+
+        /// <summary>ConfigNode key for <see cref="RecoveredPartId"/>; absent reads 0.</summary>
+        internal const string RecoveredPartIdKey = "recoveredPart";
+
         // ================================================================
         // Serialization
         // ================================================================
@@ -1801,8 +1847,18 @@ namespace Parsek
                     SerializeKerbalRecovered(node);
                     break;
                 case GameActionType.VesselRecovered:
+                    SerializeVesselRecovered(node);
+                    break;
                 case GameActionType.VesselTerminated:
                     SerializeVesselRecovered(node);
+                    if (CrewRespawns.HasValue)
+                    {
+                        node.AddValue(CrewRespawnsKey, CrewRespawns.Value.ToString());
+                        if (!double.IsNaN(CrewRespawnSeconds))
+                            node.AddValue(CrewRespawnSecondsKey, CrewRespawnSeconds.ToString("R", IC));
+                        if (!string.IsNullOrEmpty(LostCrew))
+                            node.AddValue(LostCrewKey, LostCrew);
+                    }
                     break;
                 case GameActionType.VesselEnded:
                     SerializeVesselEnded(node);
@@ -2014,8 +2070,17 @@ namespace Parsek
                     DeserializeKerbalRecovered(node, a);
                     break;
                 case GameActionType.VesselRecovered:
+                    DeserializeVesselRecovered(node, a);
+                    break;
                 case GameActionType.VesselTerminated:
                     DeserializeVesselRecovered(node, a);
+                    if (bool.TryParse(node.GetValue(CrewRespawnsKey), out bool crewRespawns))
+                    {
+                        a.CrewRespawns = crewRespawns;
+                        if (double.TryParse(node.GetValue(CrewRespawnSecondsKey), NumberStyles.Float, IC, out double respawnSeconds))
+                            a.CrewRespawnSeconds = respawnSeconds;
+                        a.LostCrew = node.GetValue(LostCrewKey);
+                    }
                     break;
                 case GameActionType.VesselEnded:
                     DeserializeVesselEnded(node, a);
@@ -2219,6 +2284,8 @@ namespace Parsek
             AddEnum(n, "fundsSource", (int)FundsSource);
             if (!string.IsNullOrEmpty(DedupKey))
                 n.AddValue("dedupKey", DedupKey);
+            if (RecoveredPartId != 0u)
+                n.AddValue(RecoveredPartIdKey, RecoveredPartId.ToString(IC));
         }
 
         private static void DeserializeFundsEarning(ConfigNode n, GameAction a)
@@ -2226,6 +2293,7 @@ namespace Parsek
             TryParseFloat(n, "fundsAwarded", out a.FundsAwarded);
             TryParseEnum(n, a, "fundsSource", out a.FundsSource);
             a.DedupKey = n.GetValue("dedupKey");
+            uint.TryParse(n.GetValue(RecoveredPartIdKey), NumberStyles.None, IC, out a.RecoveredPartId);
         }
 
         private void SerializeFundsSpending(ConfigNode n)

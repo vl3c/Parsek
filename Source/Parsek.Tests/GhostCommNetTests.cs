@@ -18,6 +18,15 @@ namespace Parsek.Tests
     [Collection("Sequential")]
     public class GhostCommNetTests : IDisposable
     {
+        /// <summary>When a hold ends, or NaN where nothing holds the ship.</summary>
+        private static double HoldUntilUT(
+            double endUT, IList<double> claimUTs, IList<KeyValuePair<double, double>> carrierWindows)
+        {
+            ContinuationTakeover takeover =
+                GhostCommNetMath.ResolveContinuationTakeover(endUT, claimUTs, carrierWindows);
+            return takeover.Kind == ContinuationTakeoverKind.HoldUntil ? takeover.TakeoverUT : double.NaN;
+        }
+
         private const double RA2 = 2e9;
         private readonly List<string> logLines = new List<string>();
 
@@ -893,32 +902,32 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ResolveContinuationHoldUntilUT_EarliestTakeover()
+        public void ResolveContinuationTakeover_EarliestTakeover()
         {
             var noCarriers = new List<KeyValuePair<double, double>>();
             // Claims before the end are history; the first claim at or after it wins.
-            Assert.Equal(900.0, GhostCommNetMath.ResolveContinuationHoldUntilUT(
+            Assert.Equal(900.0, HoldUntilUT(
                 200, new List<double> { 50, 900, 1200 }, noCarriers));
             // A claim exactly at the end (within tolerance) ends the hold at once.
-            Assert.Equal(200.0, GhostCommNetMath.ResolveContinuationHoldUntilUT(
+            Assert.Equal(200.0, HoldUntilUT(
                 200.0005, new List<double> { 200 }, noCarriers));
             // A later carrier recording of the vessel starts before the next claim.
-            Assert.Equal(700.0, GhostCommNetMath.ResolveContinuationHoldUntilUT(
+            Assert.Equal(700.0, HoldUntilUT(
                 200, new List<double> { 900 },
                 new List<KeyValuePair<double, double>> { new KeyValuePair<double, double>(700, 950) }));
             // Carriers that ended by our end are history.
-            Assert.Equal(900.0, GhostCommNetMath.ResolveContinuationHoldUntilUT(
+            Assert.Equal(900.0, HoldUntilUT(
                 200, new List<double> { 900 },
                 new List<KeyValuePair<double, double>> { new KeyValuePair<double, double>(10, 150) }));
             // A carrier already running at our end carries the vessel itself: no hold.
-            Assert.True(double.IsNaN(GhostCommNetMath.ResolveContinuationHoldUntilUT(
+            Assert.True(double.IsNaN(HoldUntilUT(
                 200, new List<double> { 900 },
                 new List<KeyValuePair<double, double>> { new KeyValuePair<double, double>(150, 400) })));
             // No known takeover: never held open-ended.
-            Assert.True(double.IsNaN(GhostCommNetMath.ResolveContinuationHoldUntilUT(
+            Assert.True(double.IsNaN(HoldUntilUT(
                 200, new List<double> { 100 }, noCarriers)));
-            Assert.True(double.IsNaN(GhostCommNetMath.ResolveContinuationHoldUntilUT(200, null, null)));
-            Assert.True(double.IsNaN(GhostCommNetMath.ResolveContinuationHoldUntilUT(
+            Assert.True(double.IsNaN(HoldUntilUT(200, null, null)));
+            Assert.True(double.IsNaN(HoldUntilUT(
                 double.NaN, new List<double> { 900 }, null)));
         }
 

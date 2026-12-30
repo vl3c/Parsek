@@ -272,14 +272,25 @@ namespace Parsek
             }
         }
 
-        /// <summary>Pure: the confirm dialog's body (design rule 1).</summary>
-        internal static string BuildConfirmMessage()
+        /// <summary>
+        /// Pure: the confirm dialog's body (design rule 1). With <paramref name="quickloadAllowed"/>
+        /// false (the Hard preset) stock refuses to load any save of a running game
+        /// (<c>QuickSaveLoad.LoadGame</c>), so it says to allow that first (owner, 2026-12-29).
+        /// </summary>
+        internal static string BuildConfirmMessage(bool quickloadAllowed)
         {
             return "Nothing after this moment is recorded by Parsek: no flight data, no milestones,"
                 + " no funds, science or reputation, no contracts and no kerbal changes."
                 + "\n\nParsek first saves the game as '" + OffTimelineMode.ReturnSaveName + "'."
-                + " Loading that save, or any save from before now, takes you back to your timeline.";
+                + " Loading that save, or any save from before now, takes you back to your timeline."
+                + (quickloadAllowed ? "" : "\n\nThis game does not allow quickloading: turn it on in the"
+                    + " difficulty options first, or the game will not load that save.");
         }
+
+        /// <summary>The game's quickload permission (true when it cannot be read).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadQuickloadAllowed()
+            => HighLogic.CurrentGame?.Parameters?.Flight?.CanQuickLoad ?? true;
 
         /// <summary>
         /// Pure: what the replay does this frame. It runs only once stock's flight start captured
@@ -545,13 +556,15 @@ namespace Parsek
         private static void ShowConfirmDialog(CapturedTeleport teleport)
         {
             dialogsShown++;
-            ParsekLog.Info(Tag, "Confirm dialog shown: " + teleport.Describe());
+            bool quickloadAllowed = ReadQuickloadAllowed();
+            ParsekLog.Info(Tag, "Confirm dialog shown: " + teleport.Describe()
+                + " quickloadAllowed=" + (quickloadAllowed ? "true" : "false"));
             var captured = teleport;
             PopupDialog.SpawnPopupDialog(
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new MultiOptionDialog(
                     ConfirmDialogName,
-                    BuildConfirmMessage(),
+                    BuildConfirmMessage(quickloadAllowed),
                     ConfirmDialogTitle,
                     HighLogic.UISkin,
                     new DialogGUIButton(ConfirmButton, () => ConfirmTeleport(captured)),

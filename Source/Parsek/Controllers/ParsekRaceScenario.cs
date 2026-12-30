@@ -17,7 +17,7 @@ namespace Parsek
     /// Cold load roots do not change.</para>
     ///
     /// <para>While Parsek is inert (<see cref="ParsekGameModeGate"/>: a mission or scenario game,
-    /// a failed first backup, a load fault, a pre-Parsek backup folder, the teleport test mode) the
+    /// a failed first backup, a load fault, a pre-Parsek backup folder, a KRASH practice) the
     /// whole node goes back as loaded. All but the first of those are decided inside
     /// <c>ParsekScenario.OnLoad</c>, and stock loads the modules in the save's node order
     /// (decompiled <c>ScenarioRunner.LoadModules</c>), so OnSave asks the gate again: a mark that

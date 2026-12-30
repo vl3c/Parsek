@@ -1516,6 +1516,61 @@ def pinned_mod_dest_in_entry(dest_rel: str, entry: str) -> bool:
     return dest_rel == path or dest_rel.startswith(path + "/")
 
 
+# ---------------------------------------------------------------------------
+# Leftover mods (EC-17). CLONE and INSTALL place what the profile names and touch nothing
+# else, so a mod taken out of a profile stays in every copy made before that, and KSP
+# loads it. Pure; the shell lists the instance.
+# ---------------------------------------------------------------------------
+
+# What makes an unnamed folder a mod: KSP loads these from anywhere below GameData except
+# PluginData. A folder a mod writes at runtime (ScattererAtmosphereCache) holds neither.
+LEFTOVER_LOADED_SUFFIXES: Tuple[str, ...] = (".dll", ".cfg")
+
+
+def profile_gamedata_entries(pins: Dict, profile: Dict) -> set:
+    """Every GameData path (lower case, forward slashes) this profile places: the stock
+    junctions, the stack folders, the dev-sourced and optional mods, and each folder its
+    pins declare (``SpaceY/SpaceYExpanded``)."""
+    out = {n.lower() for n in STOCK_JUNCTION_GAMEDATA} | {n.lower() for n in STACK_GAMEDATA_FOLDER_NAMES}
+    out.update(n.lower() for n in (profile or {}).get("devSourcedMods", []) or [])
+    out.update(opt["name"].lower() for opt in (profile or {}).get("optionalMods", []) or []
+               if (opt or {}).get("name") and not opt.get("pin"))
+    for _name, key in profile_pinned_mods(profile):
+        out.update(f.lower() for f in ((pins or {}).get(key) or {}).get("gamedataFolders") or [])
+    return out
+
+
+def pinned_subfolders(pins: Dict) -> set:
+    """Every path below a shared folder that some pin declares, as the pin spells it."""
+    return {f for pin in (pins or {}).values() if isinstance(pin, dict)
+            for f in pin.get("gamedataFolders") or [] if "/" in f}
+
+
+def leftover_gamedata_entries(pins: Dict, profile: Dict, top_entries: Sequence[str],
+                              exists_fn: Callable[[str], bool],
+                              loaded_fn: Callable[[str], bool]) -> List[str]:
+    """The entries of an instance's GameData that this profile does not name and KSP would
+    load, sorted. ``top_entries`` are the names directly in GameData; ``exists_fn(rel)`` and
+    ``loaded_fn(rel)`` answer for a path below it (``loaded_fn``: a ``.dll`` / ``.cfg`` file,
+    or a folder that holds one outside PluginData). In a folder the profile's pins share
+    (``SpaceY``), only a path another pin declares counts: a mod may write there itself."""
+    owned = profile_gamedata_entries(pins, profile)
+    out = [name for name in top_entries
+           if name.lower() not in owned
+           and not any(o.startswith(name.lower() + "/") for o in owned)
+           and loaded_fn(name)]
+    shared = {o.split("/")[0] for o in owned if "/" in o} - owned
+    for rel in pinned_subfolders(pins):
+        low = rel.lower()
+        if low.split("/")[0] not in shared:
+            continue
+        if any(low == o or low.startswith(o + "/") or o.startswith(low + "/") for o in owned):
+            continue
+        if exists_fn(rel) and loaded_fn(rel):
+            out.append(rel)
+    return sorted(out)
+
+
 def pinned_mod_artifacts(pins: Dict, profile: Dict) -> List[PinnedArtifact]:
     """The release zips DOWNLOAD fetches for THIS profile's pinned optional mods (a
     profile that names none fetches none, so stock-minimal never touches them)."""

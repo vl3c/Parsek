@@ -19,8 +19,9 @@ tier = "operator"
 # step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute, the press gate)
-# gate. The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there
-# is no baseline. Every warn and fail is looked at in the viewer
+# gate. The part verdicts gate against the read list (`harness/partparity/read-<profile>.json`):
+# a fail that is not on it, or that grew, reds the lane. Every warn and fail is looked at in the
+# viewer
 # (harness/tools/part_parity_view.py) and written down: fixed, a known gap, or not Parsek's.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-14's host and steps. (2) The
@@ -30,7 +31,7 @@ tier = "operator"
 # flight_efficiency.py check owed.
 #
 # Green 2026-12-25 (run 2026-12-25_0343).
-description = "(todo NERTEA-PARTS-2) every transforming part of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust on modded-nertea pressed for real in LKO and photographed LIVE through its motion beside its Parsek event-route ghost posed at each real frame's UT and progress, over two resumable source-filtered PartParitySweep motion=all steps, judged by the partParity verifier row (instrument gates gating, motion verdicts report-only)."
+description = "(todo NERTEA-PARTS-2) every transforming part of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust on modded-nertea pressed for real in LKO and photographed LIVE through its motion beside its Parsek event-route ghost posed at each real frame's UT and progress, over two resumable source-filtered PartParitySweep motion=all steps, judged by the partParity verifier row (instrument gates gating, motion verdicts gated by the read list)."
 instanceProfile = "modded-nertea"
 tags = ["part-parity", "ghost-visual", "modded-nertea", "PP-56"]
 
@@ -69,8 +70,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

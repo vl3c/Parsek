@@ -155,6 +155,19 @@ the part's `partConfig`; `skins=default` is the base case of each part only, exa
   0.5 high) and `shape=narrow-tall` (1.25 m, 2.5), also by `skins=shaped`. The ghost has no hidden copy:
   the builder scales the model node by axis (`GhostTestWeightSize`), so `ghost` is the label whose size it
   applied (`GhostAppliedSkin.testWeightSize`). Lane PP-95.
+- **A part Textures Unlimited paints** (`KSPTextureSwitch`, `TUPartVariant`): one case, `paint=loud`,
+  selected ONLY by `skins=painted`, with `states=` / `fx=` / `motion=` as for `skins=scaled`
+  (`PartParityPaintRules`). Every texture switch stands on the last set its config lists, in packs the
+  paintable one, and a variant-driven part on its last variant that names a set, all in magenta, yellow
+  and cyan, so a ghost without the set or without the colours cannot match. Sets the install does not
+  define are left out. `ghost` reads `loud` only when the look the builder put on at least one mesh
+  (`GhostAppliedSkin.paint`) holds every authored set and colour, else that look's key. A part built on
+  the spot wears the paint of its hidden copy. A painted tank is
+  authored with its "Legacy Textures" off. Its shapes come unpainted, but for `painted-cone` and `painted-shroud`.
+- **A part Technicolor paints** (`ModuleTechnicolor`, install `modded-pbr`): the same one case, `paint=loud`. Its
+  zones take three pairs of the palette's strong colours in turn (`PartParityPaintRules.ZoneColours`), no two
+  neighbours alike, so two swapped zones show. `ghost` reads `loud` when the look on at least one mesh
+  (`GhostAppliedSkin.technicolor`) holds every authored pair. Lane PP-113.
 - Other switchers: enumerated only through a known adapter; otherwise tagged and captured in the
   default skin.
 
@@ -304,6 +317,9 @@ broken host never turns into a refused step or a run of setup faults. The manife
    nothing, and `PartParityDepthMaskEventGateTests` reds on any capture-path file (the sweep, its
    rig, the ghost builder; comments stripped) that names either event, `SetVariant` or
    `ApplyVariant`.
+   Konstruction's orbital shipyards get the same help for the same reason (`RepairRootFrames`): their
+   modules look a frame up in `OnAwake`, before stock has copied the root part's fields across, so a root
+   shipyard shows every frame. The lookup and the shipyard's `SetMeshVisibility` run once more.
 1. Collect the REAL renderer records (4.6) BEFORE any ghost exists, each with its part-local
    bounds (a `MeshRenderer`'s mesh bounds corners into part space; a `SkinnedMeshRenderer` from its
    world `bounds`, since its local bounds are often stale). Only rendered `MeshRenderer` /
@@ -416,12 +432,12 @@ proof that the instrument sees what it claims to.
 | --- | --- | --- |
 | `ctl-empty` | both sides hidden | zero coverage in every view (nothing else is in frame) |
 | `ctl-ghost-absent` | ghost not built | ghost side zero coverage (the hide of the real side works) |
-| `ctl-real-vs-real` | `fuelTankSmallFlat`, real captured as both sides | identical masks, and at most 8 overlap pixels per view over the colour threshold (determinism; `RealVsRealColorNoisePx`, P5: two renders of one part read 1 px apart in 1 of 216 archived views, todo PARTPARITY-REAL-VS-REAL-ONE-PIXEL) |
+| `ctl-real-vs-real` | `fuelTankSmallFlat`, real captured as both sides | identical masks, and per view no patch over the colour threshold larger than 8 px and at most 64 such pixels in all (determinism; `RealVsRealColorOk`; P5: two renders of one part read 1 px apart in 1 of 216 archived views, todo PARTPARITY-REAL-VS-REAL-ONE-PIXEL; the label of a Ven part read 18 single pixels) |
 | `ctl-ghost-scale90` | same tank, ghost scaled 0.9 | fails every view on shape |
 | `ctl-ghost-rot90` | `mk1pod.v2` (hatch and ladder: no rotational symmetry), ghost rotated 90 deg about +Y | fails `side-a` / `side-b` on shape |
 | `ctl-ghost-flip` | `mk1pod.v2`, ghost rotated 180 deg about +X | fails every view |
 | `ctl-ghost-missing-mesh` | `fuelTankSmallFlat` with a small cube planted on the REAL part's +X face (the ghost lacks it) | fails on the local-defect measures (6) while whole-image IoU stays above 0.99, and the structure lists a rendered mesh missing on the ghost |
-| `ctl-wrong-skin` | a stock part with a colour-only variant (chosen at run time, FGV's `ChooseColourVariant`; the first of `WrongSkinCandidates` whose two skins show the same objects, as Ven's Stock Revamp ships skins with another model), ghost built from a snapshot naming another variant | fails on colour with IoU near 1 |
+| `ctl-wrong-skin` | a stock part with a colour-only variant (chosen at run time, FGV's `ChooseColourVariant`; the first of `WrongSkinCandidates` whose two skins show the same objects, as Ven's Stock Revamp ships skins with another model), ghost built from a snapshot naming another variant. Where every candidate has a Textures Unlimited switch, which paints one skin over all variants, or none has a colour variant left (ReStockPBR takes them away), the ghost wears the colours of the `skins=painted` case (`WrongPaint`) and the real part stays as built | fails on colour with IoU near 1 |
 
 The missing-mesh control plants a DETERMINISTIC defect. Four flights on 2026-11-21 tried to hide a
 small mesh of a stock part's ghost and showed that stock still parts carry no separable small
@@ -712,7 +728,7 @@ mismatches, every part case's verdict and reasons) beside each sweep.
 
 ## 7. The seam verb
 
-`PartParitySweep label=<label> [op=reset|run] [filter=<csv of globs>] [source=<csv>] [skins=default|all|scaled]
+`PartParitySweep label=<label> [op=reset|run] [filter=<csv of globs>] [source=<csv>] [skins=default|all|scaled|shaped|painted]
 [views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false]
 [maxSeconds=<60..480>] [settleProbe=true|false]`
 
@@ -1277,7 +1293,9 @@ reading (`ModPartModuleEntry.ReadState`) AND the deploy clip at its end, and the
 `ModPartModulePoll.Poll`, the recorders' own poll, which every state and motion case now runs. A row
 whose button sits on another module names both (`pressModules`), one that folds without a clip names
 the state text that ends its motion (`pressDoneValue`), and one that a lone part starts deployed names
-the saved values that stow it (`pressStowedValues`): the KSPWheel legs and landing gears. Neither
+the saved values that stow it (`pressStowedValues`): the KSPWheel legs and landing gears, and a
+`USIAnimation` whose price is saved as paid. An `animate-generic` module whose own deploy limit keeps its
+button from moving anything (`DeployLimitHoldsShut`: MKS's cradle legs) is saved at a limit of 50%. Neither
 committed part list has such a part, so the counts below stay.
 
 The counts were measured by S1 (2026-11-22) and are pinned by xUnit
@@ -1541,7 +1559,7 @@ Per family:
   `ModuleDeployableSolarPanel` counted, so a radiator was captured about 1.3 s after its done
   signal with the real pivot mid-slew). A tracker still moving at the cap is captured and tagged
   `still-tracking` (judged, like `still-animating`). Both sides see the same Sun. The ghost side is
-  D.5 (the stepped primes cover 180 deg at the ghost's 20 deg/s, so a radiator's event route ends
+  D.5 (the stepped primes cover two joints of 180 deg, one on the other, at the ghost's 20 deg/s, so a radiator's event route ends
   at the aim too).
 - Animation groups: the classifier reads `isDeployed`, which `DeployModule` sets before its clip
   plays, so the done signal also waits for the module's own deploy clip (`DeployAnimation`, not
@@ -1825,14 +1843,15 @@ so no shortcut sets a pose:
 
 | Row | Route | Snapshot | Part events | Primed | Plays like |
 | --- | --- | --- | --- | --- | --- |
-| `ghost` | event (judged) | stowed (step 2) | the stowed seeds at `t0` + the polled transition events at their UTs | at `tE` = the last event's UT + the clamped clip (`GhostPlaybackLogic.ClampDeployableClipSeconds`) + 1 s, so the animated deploy path (`UpdateActiveDeployables`) completes; then, for a part with a sun tracker, 10 more primes at `tE + 1 s, tE + 2 s, ... tE + 10 s` | a deploy recorded during a flight, at the end of its clip |
-| `ghost-start` | start (judged) | deployed (after step 4) | the deployed vessel's start seeds at `t1` | at `t1` (the first frame a player sees); for a sun tracker, then 10 primes 1 s apart | a recording that starts deployed (a station, a split TIP, a Re-Fly) |
+| `ghost` | event (judged) | stowed (step 2) | the stowed seeds at `t0` + the polled transition events at their UTs | at `tE` = the last event's UT + the clamped clip (`GhostPlaybackLogic.ClampDeployableClipSeconds`) + 1 s, so the animated deploy path (`UpdateActiveDeployables`) completes; then, for a part with a sun tracker, 20 more primes at `tE + 1 s, tE + 2 s, ... tE + 20 s` | a deploy recorded during a flight, at the end of its clip |
+| `ghost-start` | start (judged) | deployed (after step 4) | the deployed vessel's start seeds at `t1` | at `t1` (the first frame a player sees); for a sun tracker, then 20 primes 1 s apart | a recording that starts deployed (a station, a split TIP, a Re-Fly) |
 | `ghost-stowed` | reference (not judged) | stowed | stowed seeds only | at `t0` | the stowed ghost: whether the state is visible at all |
 
 - Sun tracking: `GhostPlaybackLogic.UpdateSynthesizedMotion` seeds `prevSynthUT` on its first call
   and re-seeds and skips any step longer than `MaxSynthSampleSeconds` (1.0 s), so one late prime
   never tracks and a first-frame prime never does either. The primes therefore step 1 s at a time
-  (10 steps cover 180 deg at the 20 deg/s slew); each repeat re-applies the already-applied events,
+  (9 steps turn one joint 180 deg at the 20 deg/s slew; 20, up from 10 on 2026-12-29, also finish a
+  joint that sits on another one, whose aim holds only once that one is there); each repeat re-applies the already-applied events,
   which answer `AlreadyInState`. The start route is judged on the picture after its steps, and its
   first frame is recorded separately: `stateProof.startFirstFrame` reads, before any step, whether
   every deploy family is already at its target (the snapshot baseline applied) and the tracker's
@@ -1975,7 +1994,8 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
     part in `SPIN_TRANSFORMS` (by the sidecar's `part`, lower case: `orbitalscanner` ->
     `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`; B9's two jet pods -> `fan_holder`; `sxtvtolturbofan` ->
     `spinJETVTOL3`; `sxtnk12m` -> `propHub`, `propHub1`; the USI and Karbonite fans and
-    propellers, 15 parts, and Kerbal Aircraft Expansion's eleven, in the table itself), on a route whose ghost outcome is
+    propellers, 15 parts, Karbonite's scanner, the MKS habitat ring and Kerbal Aircraft Expansion's
+    eleven, in the table itself), on a route whose ghost outcome is
     `applied` (the ghost runs the loop; `no-info` is the flag's finding) or that an engine without
     exhaust names (below), the rule applies when the route
     has at least one transform entry and every entry is a renderer under a spinning transform
@@ -2500,7 +2520,8 @@ Engines (orbit, the PP-1 host `eva2-lko-crewed`):
   Technologies): its two engine modules shut the engine down in the tick it ignites unless the
   capacitor is full (`ModuleChargeableEngine`) or the reactor runs (`ModuleFusionEngine`). The
   first is authored charged, the second running with its fuels aboard (the cheat covers only what
-  `ModuleEngines` asks for), and the heat limits of a part without radiators are lifted.
+  `ModuleEngines` asks for), and the heat limits of a part without radiators are lifted. A USITools
+  pulse engine (`USI_PulseDrive`) burns without charges but blasts none: it carries the first of its list and is staged (the mod throws them on a staged part alone).
 - Press: KSPEvent `Activate` (P6's `BaseEvent.Invoke`). Real done: the recorder's ignition
   predicate holds, `currentThrottle` is within 0.01 of the request (jets spool,
   `useEngineResponseTime`), and the event route has recorded `EngineIgnited`. After it, an engine
@@ -2670,6 +2691,17 @@ lastSampleS= inside=` tells whether the last sample fell inside the curve, and a
 `inside=true`.
 
 
+After a stop (2026-12-29, todo GHOST-FLAME-GONE-AT-ENGINE-STOP). When a recorded engine or thruster
+stops, or a thruster block goes on with other nozzles, the particles in the air live out their time, as
+stock's do (decompiled `ModelMultiParticleFX.OnEvent`, `PrefabParticleFX.OnEvent`, `FXGroup.setActive`:
+power 0 only stops emitting). They are cleared in the same frame when the replay is no longer where they
+hang or the part is no longer there: the clock jumps (back, or more than 1 s in one step), the stop is
+more than 1 s old when it is applied, a loop starts again, the effects are hidden or too far away, the part
+is decoupled or destroyed, or the next recording of the ship takes the ghost over. The puffs of a nozzle left
+out while its block fires on end by their own lifetime even over a jump, like those of the nozzles that
+still fire. A Waterfall plume dies down by its own rule. Not covered by a pair capture, which measures a burning part; lane PP-173 counts the
+particles of both sides after the stop.
+
 F2 as built (2026-11-23, no behaviour change, IL proofs in `<umbrella>/logs/refactor/p8-f2/`):
 
 - `GhostPlaybackEngine.ApplyUnsuppressedFxRestore(state, priorVisualFxSuppressed)`
@@ -2834,6 +2866,10 @@ pictures were taken on the ring, and the event ghost, posed at its last event pl
 either side. Such a case burns until 2 s past the swap (`DiscSwapSeconds`, in `MinBurnSeconds`; a
 swap over 30 s is not waited for), and its event ghost is posed no earlier than the real part's own
 time. A disc on one side and blades on the other stays a fail.
+
+Slow Waterfall plumes (2026-12-29, PP-141). Waterfall moves its throttle by a rate of its own, 17 s from
+dark to full on Pasiphae's upper stage engine, while the ghosts are built at the engine's full plume. Such
+a case burns until 1 s past that climb (`PlumeGrowthSeconds`, in `MinBurnSeconds`), 31 s at most.
 
 Acceptance (2026-11-23, stock-minimal, throwaway spec, one flight
 `2026-11-23_1014_PPS-10a-fx-f7-air-stock`, PASS attempt 1, DLL sha256 prefix 5059a943; evidence
@@ -3192,6 +3228,16 @@ same kind that is real:
   of short-lived particles holds few (the Swivel at full thrust about 43). Any other failing
   measure in the entry, a larger offset, a ghost that emits a different amount, a sidecar written
   before `fx.emission` existed and a flame whose emitters emit every frame keep every fail.
+- Few particle start (`fx_hold_few_particle_start`, flag `few-particle-start`; 2026-12-29, todo
+  PARTPARITY-FLAME-START-OF-SIX-PARTICLES). A flame of about six live particles starts at whichever
+  is newest. PP-7 `2026-12-29_1451` failed RV-1 at 30 % on `start:fx-side-a:flame:origin=-16.00px`,
+  1.36 fail lines: the real flame's two sample halves lie 3 px apart in that view and 16 px in the
+  other side view of the same flame, and over 15 flights the real start itself moved by 23 px. Its
+  emitters are KSP's old kind, which `fx.emission` does not count, so the sparse emitter rule never
+  saw them. An origin fail that is a flame entry's only fail reads warn when it is within both the
+  real side's largest half-to-half start difference in a side view of the route (plus 1 px, scaled
+  by the view) and the mean gap between two live particles (the real length over the fuller side's
+  count). Over 3,645 archived effects cases it changes this one reading.
 - Orbit smoke (`fx_orbit_smoke_unjudged`, owner decision 2026-12-11). In an orbit case (context
   not `air`) where both sides draw smoke (any envelope or core pixel) in some smoke view of a
   route, that route's smoke entries are measured and reported but not judged: each keeps its
@@ -3538,7 +3584,8 @@ SUPERSEDED 2026-12-23 for the engine and RCS cases (owner go 2026-12-22, todo GH
 a ghost now draws the part's own Waterfall plume, so the sweep writes `fx.reference = null` and those
 cases are judged like any other. The analyzer still reads `reference` in older sweeps. During the
 warm-up and the samples the driver runs the plume pass on the case's ghosts every frame
-(`PartParityFxDriver.AdvanceWaterfallPlumes`), as playback does. The profile and the rest of this
+(`PartParityFxDriver.AdvanceWaterfallPlumes`), as playback does; since 2026-12-29 also while the wave's
+other cases are pictured, or a pulse engine's ghost stands still and runs out of particles. The profile and the rest of this
 section stand. What follows is the rule as it was:
 
 Owner ruling 2026-11-21 (todo RESTOCK-GHOST-SKIRT-AND-CHUTE): no Waterfall on ghosts. On
@@ -7502,3 +7549,49 @@ their fixes:
   the mod-parts branch already holds PP-11. Fixed: H.4 says G's ids move up when P9 builds them.
 - The todo entry GHOST-DEPLOY-MOTION-TIMING-2026-11-26 pointed at Appendix G.6. Fixed (H.6).
 - Minor: M3 named the wrong file for the `DecideAdmission` call the hlib cell reads. Fixed (H.7).
+
+## Appendix I. The read list: the gate of a mod pack's lane (2026-12-29)
+
+Todo PARTPARITY-MOD-LANES-GREEN-ON-REAL-FAULTS. Until 2026-12-29 the lanes of the mod packs only
+reported, and PP-81 was green with 22 fails, 12 of them from three real faults. Bands (Appendix F)
+would need two flights for every pin of thousands of cases, and most of their numbers would say
+nothing. What a pack's lane has is one flight that somebody looked at.
+
+**The rule.** `harness/partparity/read-<profile>.json` keeps, for each label, the fails of that flight:
+the case, what fails, how far in fail lines, and why it stays. An armed lane then reads:
+
+- **red** `new-fail`: a fail that is not on the list. One with a size counts from 2 fail lines on;
+  under that it is a `just-over-line` note. A missing, hidden or extra mesh, a wrong skin, a missing or
+  one-sided effect, a failed ghost build and a crash have no size and red at once.
+- **red** `grew`: a listed fail past three times the size it was read at, or 3 fail lines more,
+  whichever is larger.
+- **red** `gone`: a listed case the sweep no longer plans, or fewer cases than when it was read.
+- **INVALID(parity-incomplete)** `unmeasured`: a case that was measured then and was not now; a flame or
+  smoke that was judged then and is dark on both sides now (the list keeps `<route>:<layer>` for each
+  effects case, in `judged`); an effect whose own two sample halves disagree and that reads 5 fail
+  lines or more. No effect of 1,650 cases read more than 3.2 that way, and over 1,578 pairs of flights
+  one judged flame went dark, in a flight where it was a fault. Smoke in orbit is left out since
+  2026-12-29: it is never judged when both sides draw it, and which view catches a puff is chance (PP-143
+  read INVALID over the smoke of two boosters that passed). In the air it still counts.
+- **notes**: each listed fail with its reason (`read-fail`), and a listed one that no longer fails
+  (`read-fail-gone`): pin the list again, or the fault can come back unseen.
+
+The view and the route are not part of a fail's name: a difference just over its line shows in one view
+today and in the next one tomorrow. A mesh is named by the last two names of its path. A label with a
+baseline section keeps the bands; a label with neither reds an armed lane.
+
+**Writing one.** `tools/part_parity_baseline.py read --label L --why 'CASES=TEXT' <sweep dir>` takes what
+the newest flight shows; an older one given with it only widens the sizes, and a case it
+measured is not excused (`notRun`) when the newest one lost it. It writes nothing while a failing case has
+no reason. The steps are in `harness/partparity/README.md`.
+
+**Measured** on 253 archived sweeps of 107 labels, 2026-12-21 to 2026-12-29. Two flights of one label
+with no change between them differ by next to nothing in these terms; 1.5 fail lines for a new fail gave
+chance reds (a sun-tracking panel one degree further, 1.6 lines), 2.0 did not. With the lists of
+2026-12-29 the newest flight of 102 labels passes. The other two red on purpose, on fails taken off
+their lists by hand: PP-20's foot pads, fixed after that flight, and PP-78's runway piece under KSP's
+green mouse-over highlight. Of the 77 older flights 49 pass and 28 do not, all but two or three on
+faults that were real then: the seven dark flames of Starship Expansion, the scoops of Moldavite
+Machines, the shrouds of Near Future Launch Vehicles, the 128 cases of the rocket packs.
+
+**Not yet:** 134 labels of 79 lanes are listed on 2026-12-29. The lanes left out and why: `harness/partparity/README.md`.

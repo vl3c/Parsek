@@ -82,7 +82,7 @@ namespace Parsek.Tests.LoopRules
                         for (int k = 0; k <= looks; k++)
                         {
                             double live = Math.Min(p.To - 0.3, p.From + 0.3 + (p.To - p.From) * k / looks), share = 1000.0 * (live - p.From) / (p.To - p.From);
-                            bool drawn = t.Film.Where(t.Launch.Cycle, live, out ProbeGhost g), page = Curve(w, share, out double r, out double rad);
+                            bool drawn = t.Where(live, out ProbeGhost g), page = Curve(w, share, out double r, out double rad);
                             double x = r * Math.Cos(rad), y = r * Math.Sin(rad);
                             if (!drawn && !page)
                                 continue;

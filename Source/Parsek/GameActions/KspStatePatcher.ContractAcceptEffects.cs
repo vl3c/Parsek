@@ -427,7 +427,7 @@ namespace Parsek
         {
             if (string.IsNullOrEmpty(name))
                 return false;
-            if (kerbals != null && kerbals.ShouldBlockDismissal(name))
+            if (kerbals != null && kerbals.HasPartInTimeline(name))
                 return true;
             IReadOnlyDictionary<string, string> swaps = CrewReservationManager.CrewReplacements;
             if (swaps == null)
@@ -755,8 +755,7 @@ namespace Parsek
         /// silently never runs stock's <c>PartTest.OnFinished</c>, so the part its accept lent
         /// would stay buildable. Takes one experimental count back when it is this contract's own
         /// (<see cref="ContractAcceptWorldEffects.ShouldReturnExperimentalPart"/>). Called once the
-        /// contract is off the active list. Tourists are left alone: a rewind keeps a tour's
-        /// passenger Assigned (owner answer 2026-10-25). Returns true when a count was taken back.
+        /// contract is off the active list. Returns true when a count was taken back.
         /// </summary>
         internal static bool ReturnExperimentalPartOfClosedContract(Contract contract, string logPrefix)
         {
@@ -774,6 +773,58 @@ namespace Parsek
                     $"{logPrefix}: taking back the experimental part of ended contract '{id}' threw: {ex.Message}");
                 return false;
             }
+        }
+
+        /// <summary>
+        /// The tourist half of a silently closed contract (stock's <c>TourismContract.OnFinished</c>
+        /// does not run): his tour is over, so he leaves the roster, unless a committed flight still
+        /// holds him (owner answer 2026-10-25: he stays a passenger until it ends) or he is aboard
+        /// a ship (<see cref="KerbalsModule.DecideTourDeparture"/>).
+        /// </summary>
+        internal static void SendTouristsOfClosedContractHome(Contract contract, string logPrefix)
+        {
+            var tour = contract as global::FinePrint.Contracts.TourismContract;
+            if (tour == null)
+                return;
+            try
+            {
+                SendTouristsHomeCore(tour, logPrefix);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag,
+                    $"{logPrefix}: sending the tourists of ended contract '{tour.ContractGuid}' home threw: {ex.Message}");
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void SendTouristsHomeCore(global::FinePrint.Contracts.TourismContract tour, string logPrefix)
+        {
+            KerbalsModule kerbals = LedgerOrchestrator.Kerbals;
+            KerbalsModule.DepartTourists(
+                HighLogic.CurrentGame != null ? HighLogic.CurrentGame.CrewRoster : null, tour.Tourists, name => true,
+                kerbals != null ? (Func<string, bool>)kerbals.IsReservedNow : null,
+                ReadCrewAboardAnyVessel, $"{logPrefix}: contract '{tour.ContractGuid}' ended");
+        }
+
+        /// <summary>
+        /// The tourists of stock's own tour contracts whose tour is over
+        /// (<see cref="KerbalsModule.TouristsWhoseTourIsOver"/>); null while stock's contracts are
+        /// not loaded, when nobody can say.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static HashSet<string> ReadTouristsWhoseTourIsOver()
+        {
+            List<Contract> current, finished;
+            if (!TryReadLoadedContractLists(out current, out finished))
+                return null;
+            var tours = new List<KeyValuePair<bool, IEnumerable<string>>>();
+            foreach (List<Contract> list in new[] { current, finished })
+                if (list != null)
+                    foreach (Contract c in list)
+                        if (c is global::FinePrint.Contracts.TourismContract tour)
+                            tours.Add(new KeyValuePair<bool, IEnumerable<string>>(tour.IsFinished(), tour.Tourists));
+            return KerbalsModule.TouristsWhoseTourIsOver(tours);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -826,15 +877,22 @@ namespace Parsek
         /// </summary>
         private static ContractAcceptWorldIndex BuildContractAcceptWorldIndex()
         {
+            ContractAcceptWorldIndex index = ReadContractAcceptWorldIndex(out string summary);
+            ParsekLog.Verbose(Tag, summary);
+            return index;
+        }
+
+        private static ContractAcceptWorldIndex ReadContractAcceptWorldIndex(out string summary)
+        {
             List<WorldVesselFact> saved = ReadSavedWorldVesselFacts();
             int deadSkipped;
             List<WorldVesselFact> live = ReadLiveWorldVesselFacts(out deadSkipped);
             ContractAcceptWorldIndex index = ContractAcceptWorldIndexer.Build(saved, live);
-            ParsekLog.Verbose(Tag,
+            summary =
                 $"PatchContracts: accept-side world index: vessels={index.VesselCount.ToString(IC)} " +
                 $"saved={saved.Count.ToString(IC)} live={live.Count.ToString(IC)} " +
                 $"liveOnly={index.LiveOnlyCount.ToString(IC)} deadSkipped={deadSkipped.ToString(IC)} " +
-                $"parts={index.PartFlightIds.Count.ToString(IC)} crewAboard={index.CrewAboard.Count.ToString(IC)}");
+                $"parts={index.PartFlightIds.Count.ToString(IC)} crewAboard={index.CrewAboard.Count.ToString(IC)}";
             return index;
         }
 
@@ -842,11 +900,26 @@ namespace Parsek
         /// The names aboard every saved (<c>flightState.protoVessels</c>) and live
         /// (<c>FlightGlobals.Vessels</c>) vessel now, read through the accept-side world index.
         /// The reached-rescue pass reads it to tell a kerbal stranded aboard a vessel from one
-        /// aboard none (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER).
+        /// aboard none (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER). The Astronaut Complex asks
+        /// for every kerbal who has flown, so the line is rate limited.
         /// </summary>
         internal static HashSet<string> ReadCrewAboardAnyVessel()
         {
-            return BuildContractAcceptWorldIndex().CrewAboard;
+            ContractAcceptWorldIndex index = ReadContractAcceptWorldIndex(out string summary);
+            ParsekLog.VerboseRateLimited(Tag, "crew-aboard-any-vessel", summary);
+            return index.CrewAboard;
+        }
+
+        /// <summary>
+        /// The names aboard every real ship that has left the launch pad, frozen ones included. A
+        /// kerbal seated in a craft on the pad has not flown: he is still at the Space Center.
+        /// </summary>
+        internal static HashSet<string> ReadCrewUnderWay()
+        {
+            HashSet<string> names = ContractAcceptWorldIndexer.SelectCrewUnderWay(
+                ReadSavedWorldVesselFacts(), ReadLiveWorldVesselFacts(out _));
+            names.UnionWith(FrozenCrewReader.EverybodyFrozen());
+            return names;
         }
 
         /// <summary>Every saved and live vessel object now, for the regeneration witness.</summary>
@@ -947,7 +1020,8 @@ namespace Parsek
                         Id = vessel.id,
                         PersistentId = vessel.persistentId,
                         Name = vessel.vesselName,
-                        Live = true
+                        Live = true,
+                        OnPad = vessel.situation == Vessel.Situations.PRELAUNCH
                     };
                     for (int p = 0; p < vessel.parts.Count; p++)
                     {
@@ -964,6 +1038,7 @@ namespace Parsek
                     WorldVesselFact f = ProtoVesselFact(vessel.protoVessel, vessel, live: true);
                     f.Id = vessel.id;
                     f.PersistentId = vessel.persistentId;
+                    f.OnPad = vessel.situation == Vessel.Situations.PRELAUNCH;
                     facts.Add(f);
                 }
             }
@@ -978,7 +1053,8 @@ namespace Parsek
                 Id = pv.vesselID,
                 PersistentId = pv.persistentId,
                 Name = pv.vesselName,
-                Live = live
+                Live = live,
+                OnPad = pv.situation == Vessel.Situations.PRELAUNCH
             };
             for (int p = 0; p < pv.protoPartSnapshots.Count; p++)
             {

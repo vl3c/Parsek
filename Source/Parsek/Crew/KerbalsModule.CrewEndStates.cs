@@ -605,7 +605,7 @@ namespace Parsek
                 foreach (Recording other in tree.Recordings.Values)
                 {
                     if (other != null && !string.IsNullOrEmpty(other.RecordingId)
-                        && IsEarlierChainSegment(other, rec))
+                        && Recording.IsEarlierChainSegment(other, rec))
                         parentIds.Add(other.RecordingId);
                 }
             }
@@ -614,7 +614,7 @@ namespace Parsek
             for (int b = 0; b < tree.BranchPoints.Count; b++)
             {
                 BranchPoint bp = tree.BranchPoints[b];
-                if (bp == null || !IsSplitBranchPointType(bp.Type)
+                if (bp == null || !BranchPoint.IsSplit(bp.Type)
                     || bp.ParentRecordingIds == null || bp.ChildRecordingIds == null)
                     continue;
                 bool isParent = false;
@@ -1368,36 +1368,6 @@ namespace Parsek
         // ────────────────────────────────────────────────────────
         // Chain and reservation helpers (instance — access module state)
         // ────────────────────────────────────────────────────────
-
-        /// <summary>
-        /// Ensure the chain has a stand-in at every depth where the occupant is reserved or left.
-        /// Stand-in names are reused from existing chain entries (deterministic).
-        /// New names are generated only when a new depth is needed.
-        /// </summary>
-        private void EnsureChainDepth(KerbalSlot slot)
-        {
-            // Start with the owner. If reserved, need a stand-in at depth 0.
-            // If that stand-in is also reserved, or left the chain, need depth 1, etc.
-            string currentOccupant = slot.OwnerName;
-            int depth = 0;
-
-            while (IsReservedNow(currentOccupant) || (depth > 0 && HasLeftChain(currentOccupant)))
-            {
-                if (depth >= slot.Chain.Count)
-                {
-                    // Need a new stand-in at this depth -- will be created by ApplyToRoster
-                    // For now, mark as needing generation (name = null)
-                    slot.Chain.Add(null); // placeholder -- ApplyToRoster fills with real name
-                    KerbalLoadRepairDiagnostics.RecordChainExtension(slot.OwnerName, depth);
-                    ParsekLog.Verbose(Tag,
-                        $"Chain depth {depth} needed for slot '{slot.OwnerName}' -- pending generation");
-                }
-
-                currentOccupant = slot.Chain[depth];
-                if (currentOccupant == null) break; // pending generation, stop walking
-                depth++;
-            }
-        }
 
         /// <summary>
         /// Whether <paramref name="rec"/> holds a predicted ending a link took over and dropped

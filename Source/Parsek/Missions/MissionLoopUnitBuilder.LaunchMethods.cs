@@ -4,7 +4,8 @@ namespace Parsek
     {
         /// <summary>
         /// The one table that decides when a looped mission or a supply route launches
-        /// (<see cref="LaunchPlanner"/>), the first method that applies wins. The rows that turn a
+        /// (<see cref="LaunchPlanner"/>), the first method that applies wins. A flight that waits for long comes first: every row after it plays that wait
+        /// in full. The rows that turn a
         /// flight or time it by two stations stand before the whole periods, which would take the same
         /// flights and wait for each place on its own; the tour does too, because the last two rows would time a
         /// flight past several planets by its first or its last part alone;
@@ -17,6 +18,8 @@ namespace Parsek
         /// </summary>
         internal static readonly LaunchMethod[] LaunchMethods =
         {
+            new LaunchMethod("long-wait", TimeByLongWait,
+                "long-wait"),
             new LaunchMethod("both-stations", TimeByBothStations,
                 "station-to-station", "next-station"),
             new LaunchMethod("ground-between-stations", TimeByGroundBetweenStations,

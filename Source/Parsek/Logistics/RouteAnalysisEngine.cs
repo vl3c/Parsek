@@ -75,7 +75,15 @@ namespace Parsek.Logistics
         /// (<see cref="RouteAnalysisResult.RejectDetail"/>). Pre-claw recordings
         /// are stamped DockingPort and can never produce this. Append-only value.
         /// </summary>
-        UnsupportedConnectionKind = 10
+        UnsupportedConnectionKind = 10,
+        /// <summary>
+        /// The whole flight analyses, but its last stop receives nothing: it only gives (owner
+        /// ruling 2026-12-29). A flight on which no stop receives cargo is not offered; one that
+        /// delivered earlier is offered up to its last delivery
+        /// (<see cref="RouteTrimService.TrimOfferSearch"/>). Never emitted for a stored route
+        /// (<see cref="RouteAnalysisEngine.AnalyzeTree"/>). Append-only value.
+        /// </summary>
+        LastStopOnlyLoads = 11
     }
 
     /// <summary>
@@ -316,7 +324,8 @@ namespace Parsek.Logistics
         /// <summary>
         /// Why a trimmed analysis refused, as a short machine token (for example
         /// <c>start-window-no-load</c> or <c>no-delivery-after-clamp</c>). Null on
-        /// every untrimmed analysis and on every eligible one. A trim refusal
+        /// every eligible analysis and on every untrimmed one but
+        /// <see cref="RouteAnalysisStatus.LastStopOnlyLoads"/>. A trim refusal
         /// reuses an existing <see cref="Status"/> (shape refusals
         /// <see cref="RouteAnalysisStatus.MidRecordingStartTrimUnsupported"/>,
         /// cargo refusals <see cref="RouteAnalysisStatus.NoDeliveryManifest"/>),
@@ -412,10 +421,17 @@ namespace Parsek.Logistics
     {
         private const double ResourceEpsilon = 1e-9;
 
+        /// <summary>
+        /// Whether the flight of <paramref name="tree"/>, or the part of it
+        /// <paramref name="trim"/> names, can be a supply route, and what it would carry.
+        /// <paramref name="storedWhole"/> is true when a route already repeats the whole flight:
+        /// such a route is read as it was made, also when its last stop only gives.
+        /// </summary>
         internal static RouteAnalysisResult AnalyzeTree(
             RecordingTree tree,
             RouteAnalysisLogMode logMode = RouteAnalysisLogMode.Diagnostic,
-            RouteTrimChoice trim = null)
+            RouteTrimChoice trim = null,
+            bool storedWhole = false)
         {
             RouteAnalysisResult reject = TryCollectOrderedWindows(tree, logMode,
                 out List<WindowOnRecording> ordered, out Recording originRec, out HashSet<string> sourcePathIds);
@@ -427,7 +443,35 @@ namespace Parsek.Logistics
             if (!RouteTrimChoice.IsDefaultChoice(trim))
                 return AnalyzeTrimmed(ordered, originRec, tree, sourcePathIds, trim, logMode);
 
-            return AnalyzeWindows(ordered, originRec, tree, sourcePathIds, logMode);
+            RouteAnalysisResult whole = AnalyzeWindows(ordered, originRec, tree, sourcePathIds, logMode);
+            return storedWhole ? whole : RefuseLoadingEnd(whole, tree, logMode);
+        }
+
+        /// <summary>
+        /// A new route must end at a stop that receives cargo (owner ruling 2026-12-29), the rule
+        /// every trimmed route keeps (<see cref="CheckLoopEnd"/>): the eligible whole-flight
+        /// analysis <paramref name="whole"/> is refused when its last stop only gives.
+        /// </summary>
+        private static RouteAnalysisResult RefuseLoadingEnd(
+            RouteAnalysisResult whole, RecordingTree tree, RouteAnalysisLogMode logMode)
+        {
+            if (!whole.IsEligible || whole.Stops == null || whole.Stops.Count == 0)
+                return whole;
+            RouteAnalysisStop last = whole.Stops[whole.Stops.Count - 1];
+            if (StopDelivers(last))
+                return whole;
+            Diag(logMode,
+                $"RouteAnalysis rejected: the last stop only loads tree={tree.Id ?? "<none>"} " +
+                $"source={last.SourceRecording?.RecordingId ?? "<none>"} " +
+                $"window={last.ConnectionWindow?.WindowId ?? "<none>"} " +
+                $"stops={whole.Stops.Count.ToString(CultureInfo.InvariantCulture)}");
+            return new RouteAnalysisResult
+            {
+                Status = RouteAnalysisStatus.LastStopOnlyLoads,
+                SourceRecording = last.SourceRecording,
+                ConnectionWindow = last.ConnectionWindow,
+                TrimRefusalReason = TrimRefusal.EndStopDeliversNothing
+            };
         }
 
         /// <summary>

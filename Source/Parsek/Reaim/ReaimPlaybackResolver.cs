@@ -61,9 +61,8 @@ namespace Parsek.Reaim
             // KeptFirstLeg.ThrustTurn of a flight aimed from its burn (the default on every other window).
             public UnityEngine.Quaternion ThrustTurn;
             // A later piece's entry (ReaimPlaybackResolver.Pieces.cs): its turned surface for the
-            // window and the body-fixed turn it took. Unset on a member's entry.
+            // window. Unset on a member's entry.
             public OrbitArrivalTurn.TurnedPieceSurface PieceSurface;
-            public double PieceBodyFixedTurnDeg;
             // The angle that surface's inertial data turned by, and about which body: the arrival's
             // psi at the target, or psiD at the launch planet.
             public double PieceTurnDeg;

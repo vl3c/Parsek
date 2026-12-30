@@ -632,7 +632,7 @@ namespace Parsek
         /// Per-pid: the epoch a loop-shifted ghost's orbit was given with the shift already in it
         /// (recorded epoch + shift). Such an orbit is read at the live clock; a drive that read it at
         /// loop time would take the shift off twice. An entry holds only while the orbit still carries
-        /// that very epoch (<see cref="IsOrbitOnLiveClock"/>), so a refresh that puts the recorded
+        /// that very epoch (<see cref="IsOrbitOnLiveClock"/>), so an orbit given the recorded
         /// epoch back needs no clear. Removed alongside <see cref="ghostOrbitEpochShift"/>.
         /// </summary>
         internal static readonly Dictionary<uint, double> ghostOrbitLiveClockEpoch =
@@ -691,6 +691,25 @@ namespace Parsek
             Parsek.MapRender.StockConicTreatment.SeedAndDriveLive(orbit, drawn, body, epochShift, liveUT);
             MarkOrbitOnLiveClock(vesselPid, orbit.epoch, epochShift);
             return true;
+        }
+
+        /// <summary>
+        /// The leg a refresh has just applied, <paramref name="segment"/> as recorded, for a loop-shifted ghost that has
+        /// no fresh seed of the Director: <see cref="SeedOrbitOnLiveClock"/>, with the turn the Director's next drive
+        /// gives it (a further launch's vessel is refreshed with no turn of its own). The drive
+        /// that follows would read the recorded epoch at loop time, off by the body's turn over the shift while the
+        /// body's frame rotates (<see cref="ReplaceSeedOfAnotherClock"/>), and nothing drives the icon again before
+        /// the frame is drawn: a vessel placed again and refreshed in one frame showed it. With a fresh seed the
+        /// drive writes the seed's orbit itself, and without a shift the two clocks are one: false, nothing changes.
+        /// </summary>
+        internal static bool PutUnseededOrbitOnLiveClock(
+            uint vesselPid, int frame, Orbit orbit, OrbitSegment segment, CelestialBody body,
+            double epochShift, Func<double> liveUT)
+        {
+            if (orbit == null || body == null || !LoopTurnBack.IsUsableOffset(epochShift)
+                || Parsek.MapRender.ShadowRenderDriver.TryGetFreshStockConicSeed(vesselPid, frame, out _, out _))
+                return false;
+            return SeedOrbitOnLiveClock(vesselPid, orbit, segment, body, epochShift, liveUT(), "refresh");
         }
 
         /// <summary>
@@ -1103,6 +1122,8 @@ namespace Parsek
                 byId.TryGetValue(recId, out rec);
             if (rec == null && indexKey >= 0 && indexKey < committed.Count)
                 rec = committed[indexKey];
+            if (rec == null)
+                rec = RecordingOfHeldShipGhost(vessel.persistentId);
             if (rec == null)
             {
                 unresolved++;
@@ -1790,6 +1811,7 @@ namespace Parsek
             ResetCoverageSetsForTesting();
             placedCarrierGhostPids.Clear();
             placedFinalPoseHoldPids.Clear();
+            ForgetHeldShips();
             flightPlacedMapVessels.Clear();
             flightLoopKeptMapVessels.Clear();
             trackingStationPlacedTrajectories.Clear();
@@ -2059,7 +2081,7 @@ namespace Parsek
             int reverseIdCount = vesselPidToRecordingId.Count;
             int tsStateVectorCount = trackingStationStateVectorOrbitTrajectories.Count;
             int placedCount = trackingStationPlacedTrajectories.Count + flightPlacedMapVessels.Count
-                + placedCarrierGhostPids.Count + placedFinalPoseHoldPids.Count;
+                + placedCarrierGhostPids.Count + placedFinalPoseHoldPids.Count + heldShipPids.Count;
             int tsStateVectorCacheCount = trackingStationStateVectorCachedIndices.Count;
             int noBoundsSuppressStampCount = ghostNoBoundsSuppressLastFrame.Count;
 
@@ -2103,6 +2125,7 @@ namespace Parsek
             ghostParkingConicLineHoldUntilUT.Clear();
             placedCarrierGhostPids.Clear();
             placedFinalPoseHoldPids.Clear();
+            ForgetHeldShips();
             flightPlacedMapVessels.Clear();
             flightLoopKeptMapVessels.Clear();
             trackingStationPlacedTrajectories.Clear();

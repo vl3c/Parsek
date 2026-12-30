@@ -71,7 +71,7 @@ namespace Parsek.Tests
                     shift = 0.0;
                     return OrbitDepartureTurn.DeclineWindowBeforeSolve(plan, w) != null
                         ? segs.ToList()
-                        : OrbitArrivalTurn.TurnPieceSurface(segs, null, null, plan.LaunchBody, Psi(w), 0.0).Segments;
+                        : OrbitArrivalTurn.TurnPieceSurface(segs, null, plan.LaunchBody, Psi(w)).Segments;
                 };
         }
 
@@ -309,14 +309,14 @@ namespace Parsek.Tests
             string tail = OrbitArrivalTurn.GroundTailBody(r.TerminalStateValue, r.OrbitSegments);
             Assert.Equal("Kerbin", tail);
             OrbitArrivalTurn.TurnedPieceSurface surface = OrbitArrivalTurn.TurnPieceSurface(
-                r.OrbitSegments, r.TrackSections, r.Points, "Kerbin", 40.0, 0.0, tail);
+                r.OrbitSegments, r.TrackSections, "Kerbin", 40.0, tail);
             Assert.Equal(new[] { 50.0, 10.0, 10.0 }, surface.Segments.Select(s => s.longitudeOfAscendingNode));
             var turned = new ReaimedPieceTrajectory(r, surface, 40.0, "Kerbin");
             Assert.Equal(30.0, turned.TerminalOrbitLAN, 9);
             // The body whose framed checkpoints the engine must not turn a second time.
             Assert.Equal("Kerbin", ReaimedPieceTrajectory.TurnedConicBodiesOf(turned));
             // A path that does not end on the ground is a plain orbit and turns.
-            surface = OrbitArrivalTurn.TurnPieceSurface(r.OrbitSegments, r.TrackSections, r.Points, "Kerbin", 40.0, 0.0,
+            surface = OrbitArrivalTurn.TurnPieceSurface(r.OrbitSegments, r.TrackSections, "Kerbin", 40.0,
                 OrbitArrivalTurn.GroundTailBody(TerminalState.Orbiting, r.OrbitSegments));
             Assert.Equal(50.0, surface.Segments[2].longitudeOfAscendingNode, 9);
         }

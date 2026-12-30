@@ -544,7 +544,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void BuildRow_TakesTheEndpointFromTheRouteStop_AndSkipsRowsThatMovedNoResource()
+        public void BuildRow_TakesTheEndpointFromTheRouteStop_AndSkipsRowsThatMovedNothing()
         {
             Route route = StationRoute("route-a");
             RouteEvent delivered = DeliveredAction("route-a", "cycle-1", 1300, "LiquidFuel", 100);
@@ -563,7 +563,17 @@ namespace Parsek.Tests
             Assert.Equal(StationGuid, row.EndpointGuid);
             Assert.Equal(CutoffUT, row.CutoffUT);
             Assert.Equal(100.0, row.Resources["LiquidFuel"], 6);
+            Assert.Null(row.Parts);
             Assert.Null(RetiredRouteCargoStore.BuildRow(emptyDebit, CutoffUT, route));
+
+            // A run that brought only stored parts is kept too, with its own copy of them.
+            delivered.RouteResourceManifest = null;
+            delivered.RouteInventoryManifest = new List<InventoryPayloadItem> { StoredParts.Item("evaChute", 2, withSnapshot: false) };
+            row = RetiredRouteCargoStore.BuildRow(delivered, CutoffUT, route);
+            Assert.NotNull(row);
+            Assert.Null(row.Resources);
+            Assert.Equal(2, Assert.Single(row.Parts).Quantity);
+            Assert.NotSame(delivered.RouteInventoryManifest[0], row.Parts[0]);
         }
 
         [Fact]
@@ -579,6 +589,7 @@ namespace Parsek.Tests
 
             RetiredRouteCargoRow row = Row(RouteEventType.RouteCargoPickedUp, 1300.25, "Ore", 12.5,
                 cycle: "cycle-7", actualPid: StationPid);
+            row.Parts = new List<InventoryPayloadItem> { StoredParts.Item("evaChute", 2, withSnapshot: true) };
             RetiredRouteCargoStore.Merge(new[] { row }, out _);
             RetiredRouteCargoStore.LowerWatermark(StationTag(chainId: "chain-9"), 1250.5, null);
             parsek = new ConfigNode("SCENARIO");
@@ -602,6 +613,10 @@ namespace Parsek.Tests
             Assert.Equal(StationGuid, back.EndpointGuid);
             Assert.Equal(StationPid, back.ActualVesselPid);
             Assert.Equal(12.5, back.Resources["Ore"]);
+            InventoryPayloadItem part = Assert.Single(back.Parts);
+            Assert.Equal(row.Parts[0].IdentityHash, part.IdentityHash);
+            Assert.Equal(2, part.Quantity);
+            Assert.Equal("evaChute", part.StoredPartSnapshot.GetNode("PART").GetValue("name"));
             RetiredRouteCargoTipTag tag = Assert.Single(back.Tips);
             Assert.Equal(TreeId, tag.TreeId);
             Assert.Equal("station-tip", tag.RecordingId);
@@ -868,6 +883,82 @@ namespace Parsek.Tests
                 && l.Contains("route-a")
                 && l.Contains("LiquidFuel")
                 && l.Contains("removed=100"));
+        }
+
+        private static RouteEvent PartsEvent(RouteEventType type, double ut, string part, int quantity, bool withSnapshot)
+        {
+            return new RouteEvent
+            {
+                Type = type,
+                UT = ut,
+                RouteId = "route-a",
+                RouteCycleId = "cycle-1",
+                RouteStopIndex = 0,
+                RouteOriginVesselPid = type == RouteEventType.RouteCargoDelivered ? 0u : StationPid,
+                RouteInventoryManifest = new List<InventoryPayloadItem> { StoredParts.Item(part, quantity, withSnapshot) }
+            };
+        }
+
+        [Fact]
+        public void SpawnMaterialization_DeliveredStoredParts_AreTakenOutOfTheCopyOnly()
+        {
+            // The station had one chute of its own; the route brought two more and a kit.
+            InstallKerbin();
+            Recording tip = CommitDockUndockTree();
+            ConfigNode container = tip.VesselSnapshot.GetNodes("PART")[0];
+            StoredParts.AddContainer(container, 3, ("evaChute", 1, 0), ("evaChute", 2, 1), ("evaScienceKit", 1, 2));
+            RouteStore.AddRoute(StationRoute("route-a"));
+            RouteEventLog.Add(PartsEvent(RouteEventType.RouteCargoDelivered, 1300, "evaChute", 2, withSnapshot: false));
+            RouteEventLog.Add(PartsEvent(RouteEventType.RouteCargoDelivered, 1400, "evaScienceKit", 1, withSnapshot: false));
+
+            RouteEventLog.RetireFutureRouteActionsAtRewind(CutoffUT, out _);
+            ConfigNode copy = VesselSpawner.BuildValidatedRespawnSnapshot(tip, 1750.0, "parts-test");
+
+            Assert.NotNull(copy);
+            Assert.Equal("0:evaChute x1", StoredParts.Describe(copy));
+            Assert.Equal("0:evaChute x1, 1:evaChute x2, 2:evaScienceKit x1", StoredParts.Describe(tip.VesselSnapshot));
+            Assert.Contains(logLines, l => l.Contains("[ChainTipCargo]") && l.Contains("parts-test")
+                && l.Contains("route=route-a part=evaChute removed=2 added=0 clamped=0"));
+        }
+
+        [Theory]
+        [InlineData(RouteEventType.RouteCargoPickedUp)]
+        [InlineData(RouteEventType.RouteCargoDebited)]
+        internal void SpawnMaterialization_StoredPartsTheRouteTook_ArePutBackInTheCopyOnly(RouteEventType type)
+        {
+            InstallKerbin();
+            Recording tip = CommitDockUndockTree();
+            StoredParts.AddContainer(tip.VesselSnapshot.GetNodes("PART")[0], 3, ("evaChute", 1, 0));
+            Route route = StationRoute("route-a");
+            route.IsKscOrigin = false;
+            route.Origin = route.Stops[0].Endpoint;
+            RouteStore.AddRoute(route);
+            RouteEventLog.Add(PartsEvent(type, 1300, "evaScienceKit", 2, withSnapshot: true));
+
+            RouteEventLog.RetireFutureRouteActionsAtRewind(CutoffUT, out _);
+            ConfigNode copy = VesselSpawner.BuildValidatedRespawnSnapshot(tip, 1750.0, "parts-test");
+
+            Assert.NotNull(copy);
+            Assert.Equal("0:evaChute x1, 1:evaScienceKit x2", StoredParts.Describe(copy));
+            Assert.Equal("0:evaChute x1", StoredParts.Describe(tip.VesselSnapshot));
+        }
+
+        [Fact]
+        public void SpawnMaterialization_StoredPartsDeliveredAgain_StayInTheCopy()
+        {
+            // The route has run again after the rewind: that crossing is paid for once more.
+            InstallKerbin();
+            Recording tip = CommitDockUndockTree();
+            StoredParts.AddContainer(tip.VesselSnapshot.GetNodes("PART")[0], 3, ("evaChute", 2, 0));
+            RouteStore.AddRoute(StationRoute("route-a"));
+            RouteEvent delivery = PartsEvent(RouteEventType.RouteCargoDelivered, 1300, "evaChute", 2, withSnapshot: false);
+            RouteEventLog.Add(delivery);
+            RouteEventLog.RetireFutureRouteActionsAtRewind(CutoffUT, out _);
+            RouteEventLog.Add(delivery);
+
+            ConfigNode copy = VesselSpawner.BuildValidatedRespawnSnapshot(tip, 1750.0, "parts-test");
+
+            Assert.Equal("0:evaChute x2", StoredParts.Describe(copy));
         }
 
         /// <summary>

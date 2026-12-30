@@ -56,7 +56,7 @@ namespace Parsek
     /// and there is no third:
     ///
     /// <para><see cref="HasRaceMark"/>: the save carries a race mark this build reads. It stays
-    /// true while Parsek is inert in the save (teleport test mode, a load fault, a backup hold),
+    /// true while Parsek is inert in the save (a KRASH practice, a load fault, a backup hold),
     /// because what the race fixed in the player's world must not move while Parsek is off: the
     /// sites, the content check, the launch rules, the held settings.</para>
     ///

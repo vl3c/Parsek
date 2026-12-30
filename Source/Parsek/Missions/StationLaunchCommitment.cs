@@ -97,7 +97,8 @@ namespace Parsek
             public Dictionary<uint, StationLiveOrbit> Stations, FinishingStations;
 
             /// <summary>Of a supply route: the build by which its ship under way left its last stop
-            /// (<c>MissionLoopUnitBuilder.KeepsShipOnItsWay</c>), and when it did. Null on a loop and while the ship is docked.</summary>
+            /// (<c>MissionLoopUnitBuilder.KeepsShipOnItsWay</c>), and when it did. Null on a loop and while the ship is docked.
+            /// Between planets the time is the ship's launch.</summary>
             public LoopRun LeftBy;
             public double WayFromUT;
 

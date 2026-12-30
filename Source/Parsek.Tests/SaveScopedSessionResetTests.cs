@@ -69,6 +69,8 @@ namespace Parsek.Tests
             typeof(LoopTails),
             // LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: the stations looped ships are on their way from.
             typeof(StationsLeft),
+            // USI-KONSTRUCTION-AND-MKS: the ships bases built, before the save's own are read.
+            typeof(ShipyardBuilds),
         };
 
         private readonly List<string> logLines = new List<string>();
@@ -565,6 +567,9 @@ namespace Parsek.Tests
             // The rescue accept deferrals' Save cell: Replace(LoadFrom(node)).
             [typeof(RescueAcceptDeferrals)] = () => RescueAcceptDeferrals.Replace(
                 RescueAcceptDeferrals.LoadFrom(EmptyScenarioNode()), "load Cold"),
+            // The alarm ships' Save cell: Replace(LoadFrom(node)).
+            [typeof(AlarmShipLinks)] = () => AlarmShipLinks.Replace(
+                AlarmShipLinks.LoadFrom(EmptyScenarioNode()), "load Cold"),
             // The unrecorded departures' Save cell, in the Cold flow: Replace(LoadFrom(node)).
             [typeof(UnrecordedDepartures)] = () => UnrecordedDepartures.Replace(
                 UnrecordedDepartures.LoadFrom(EmptyScenarioNode()),
@@ -636,6 +641,7 @@ namespace Parsek.Tests
             RemovedReplayFlags.ResetForTesting();
             AwayDriveLog.ResetForTesting();
             RescueAcceptDeferrals.ResetForTesting();
+            AlarmShipLinks.ResetForTesting();
             UnrecordedDepartures.ResetForTesting();
             RestoredWorldCarry.ResetForTesting();
             KerbalOccupancyAudit.ResetForLoad();
@@ -1034,7 +1040,7 @@ namespace Parsek.Tests
             ParsekScenario.ResetSaveScopedSessionState("main-menu");
 
             Assert.Contains(logLines, l => l.Contains("[Scenario]")
-                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=21"));
+                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=22"));
             Assert.Equal(1, ParsekScenario.ColdLoadsThisProcessForTesting);
         }
 

@@ -74,6 +74,7 @@ VERB_TIMELINE_OPS: Dict[str, Tuple[str, ...]] = {
     "GoToTrackingStation": ("scene-change",),
     "LeaveTrackingStation": ("scene-change",),
     "LaunchFromEditor": ("scene-change",),
+    "KrashPractice": ("scene-change",),
     "SimulateStockSwitchClick": ("vessel-switch",),
     "CycleVessel": ("vessel-switch",),
     "AlarmJump": ("vessel-switch",),

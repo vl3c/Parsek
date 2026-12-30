@@ -1,0 +1,142 @@
+schema = 1
+id = "RF-46-crash-closes-when-its-pilot-flies-again"
+# =============================================================================
+# RF-46: A CRASH IS CLOSED ONCE ITS PILOT HAS FLOWN AGAIN.
+#
+# THE RULE (owner, 2026-12-29, rewind design 1.8 rule 10). A kerbal who dies in a crash that can still be
+# re-flown comes back as the game's respawn setting says. Once a new flight with him is saved, the crash
+# is closed for good, or a Re-Fly that saves him would put him in two places. His row in the crew list
+# says so first, and he is not seated by himself while somebody else is free.
+#
+# THE STORY. Jebediah dies a few hundred metres up, after the ship let go of a second one on the pad (a
+# rewind point). Two hours later he is back. The ship editor seats Valentina, and his row reads
+# `Pilot, closes a Re-Fly`. The player takes him all the same, the flight is saved, and the Re-Fly of
+# the crash is refused with his name.
+#
+# WHAT IT REDS ON. The build before the rule seats Jebediah, says nothing, and starts the Re-Fly.
+#
+# HOST: `cs-career-mun4` (respawn after 7200 s; Jebediah and Valentina are its pilots) and RW-7's craft
+# with KD-2's hop: a flight that stayed on the pad is thrown away (`idle on pad`).
+#
+# FAST-LANE CHECKLIST: (1) RW-7 re-flies the crash, which this lane must not. (2) explicit-UT waits.
+# (3) 6 s on the pad for the rewind point's save, 6 s up, 10 s for the wreck. (4)(5) no burn to steer,
+# no coast. (6) seam steps, each budgeted; deterministic, so no retry. (7) the wreck leaves one piece of
+# debris. (8) operator, stock-tree. (9) owed.
+#
+# STATUS: FLOWN GREEN on its first flight, 2026-12-29_2206.
+# =============================================================================
+tier = "operator"
+description = "A crash is closed once its pilot has flown again: on cs-career-mun4 Jebediah dies after a separation and comes back two hours later, the ship editor seats Valentina instead of him and his row says that his next flight closes a Re-Fly, the player takes him, the flight is saved, and the Re-Fly of the crash is refused with his name."
+instanceProfile = "stock-tree"
+tags = ["RF-46", "career", "kerbals", "kerbal-death", "crew-loss", "refly", "stock-ui", "editor-route",
+        "timeline-ops", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+  # ---- the crash: the capsule and the stand let go on the pad, the capsule lost a few hundred metres up (KD-2's hop) ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" }, label = "dec", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${dec.ut+6}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2", pid = "${a.pid}" }, label = "lift", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${lift.ut+6}", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "explode", part = "mk1pod.v2", pid = "${a.pid}" }, label = "d", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${d.ut+10}", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "h1",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf46-crashed-${h1.count}-${h1.rp0slot0open}-end" }, expect = "OK" },
+  # ---- two hours later he is back ----
+  { cmd = "WarpToUT",       args = { ut = "${d.ut+7300}", maxRate = "1000" },              expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "rf46-respawned" },                           expect = "OK" },
+  # The Runway: the ship let go of still stands on the pad.
+  # ---- the crew list: somebody else is seated, his row carries the note, and the player takes him ----
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "StockScreen",    args = { screen = "crewdialog", act = "open" },                expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "rf46-crew" },                             expect = "OK" },
+  { cmd = "KscAction",      args = { action = "assign-crew", kerbal = "Jebediah Kerman" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "rf46-seated" },                              expect = "OK" },
+  # ---- his new flight, saved ----
+  { cmd = "LaunchFromEditor",                                     label = "b",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "rf46-up" },                  label = "bs",   expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${bs.ut+10}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf46-flown" },                               expect = "OK" },
+  # ---- THE SUBJECT ----
+  { cmd = "InvokeRewind",   args = { rp = "${h1.rp0}", slot = "0" },                       expect = "REJECTED", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "rf46-refused" },                             expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D8  = ["kerbals"]
+D9  = ["refly-gate"]
+D12 = ["crew-death-in-flight"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 34, the two ships, his new flight, and what the lost capsule leaves (one piece; RW-7
+# too): 38 on the first flight.
+count = { min = 37, max = 39 }
+
+[expectations.logContracts]
+required = [
+  # ---- the crash: Jebediah aboard, a rewind point with two ships, the capsule lost, saved with the slot open ----
+  "launchfromeditor start ship=CS Flea Probe parts=[0-9]+ site=LaunchPad crew=1 ",
+  "RewindPoint begin: rp=rp_[0-9a-f]{32} bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ",
+  "MISSIONMARK label=rf46-crashed-1-true-end ut=",
+  # ---- he comes back as the game's respawn setting says ----
+  "MISSIONMARK label=rf46-crashed-1-true-end ut=(?:(?!MISSIONMARK label=rf46-seated )[\\s\\S])*?Reservation released: 'Jebediah Kerman' [^\\r\\n]*respawn applied",
+  # ---- the ship editor seats somebody else, and his row says why ----
+  "MISSIONMARK label=rf46-respawned ut=(?:(?!MISSIONMARK label=rf46-seated )[\\s\\S])*?Seated 'Valentina Kerman' instead of 'Jebediah Kerman' in part '[^'\\r\\n]+' seat 0: a flight of 'Jebediah Kerman' would close a Re-Fly",
+  "MISSIONMARK label=rf46-respawned ut=(?:(?!MISSIONMARK label=rf46-seated )[\\s\\S])*?Re-Fly crew note: slots=[0-9]+ open=[1-9][0-9]* kerbals whose next flight closes a Re-Fly=\\[Jebediah Kerman\\] ",
+  "MISSIONMARK label=rf46-respawned ut=(?:(?!MISSIONMARK label=rf46-seated )[\\s\\S])*?crew dialog row for Jebediah Kerman shows 'Pilot, closes a Re-Fly': Jebediah Kerman was aboard CS Flea Probe, which can still be flown again from its separation on [^\\r\\n]+\\. Once a new flight with Jebediah Kerman is saved, that Re-Fly is closed\\.",
+  # The player may still choose him: the row is live.
+  "MISSIONMARK label=rf46-respawned ut=(?:(?!MISSIONMARK label=rf46-seated )[\\s\\S])*?kscaction action=assign-crew target=Jebediah Kerman applied=true ",
+  # ---- THE CLAIM: his saved flight closes the crash ----
+  "MISSIONMARK label=rf46-seated ut=[\\s\\S]*?committree committed=true[\\s\\S]*?MISSIONMARK label=rf46-flown ut=",
+  "MISSIONMARK label=rf46-flown ut=[\\s\\S]*?\\[Rewind\\] CanInvoke: refused rp=rp_[0-9a-f]{32} slot=0 [^\\r\\n]*kind=crew [^\\r\\n]*reason=crewFlewAgain",
+  "MISSIONMARK label=rf46-flown ut=[\\s\\S]*?invokerewind refused: refly-gate Jebediah Kerman has flown again since - this flight is sealed",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The Re-Fly never starts.
+  "Re-Fly \\(Rewind-to-Separation\\) StartInvoke: ",
+  # Nothing closes it before his flight is saved.
+  "\\A(?:(?!MISSIONMARK label=rf46-seated )[\\s\\S])*?sealed by crew=",
+  # Another refusal would hide this one.
+  "invokerewind refused: (?!refly-gate Jebediah Kerman has flown again since)",
+  # A note on a live row, never a mark or a block.
+  "record label=rf46-crew screen=CrewAssignment tab=[A-Za-z]+ item=Jebediah Kerman kind=\\S+ marked=(?:true|\\S+ blocked=true)",
+  "partaction (?:rejected|error)",
+  "warptout refused reason=",
+  "launchfromeditor refused",
+]
+
+[runtime]
+budgetSeconds = 3600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

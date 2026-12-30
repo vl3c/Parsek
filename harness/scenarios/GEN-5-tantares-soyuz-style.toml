@@ -7,18 +7,24 @@ id = "GEN-5-tantares-soyuz-style"
 # watched from the pad to the orbit. The six ships are GEN-1 to GEN-3 (stock and Making
 # History) and GEN-4 to GEN-6 (Bluedog, Tantares, SpaceY).
 #
-# THE SHIP: 48 parts, 27 of them from Tantares and TantaresLV, 48.2 t: the Andromeda capsule
-# with an Octans escape tower, an RD-108 core with four RD-108 boosters, an RD-58 upper stage.
-# Delta-v: boosters and core 2230 m/s, upper stage 2430 in vacuum; about 1000 to 1200 m/s
-# should be left in orbit. It lies in the host save as `Ships/VAB/GEN-5.craft` and is KEPT,
-# never made again: the tool's answer to a seed hangs on the number of CPU cores and on the
-# part models it finds (seed 13, crew 1, style Soyuz, margin 0.5, engines, tanks, capsule and
-# tower from Tantares and TantaresLV).
+# THE SHIP: 48 parts, 26 of them from Tantares and TantaresLV, 48.6 t: the Andromeda capsule
+# with the stock escape tower, an RD-108 core with four RD-108 boosters, an RD-58 upper stage.
+# Delta-v: boosters and core 2261 m/s, upper stage 2430 in vacuum; 2087 m/s were left in
+# orbit. It lies in the host save as `Ships/VAB/GEN-5.craft` and is KEPT, never made again:
+# the tool's answer to a seed hangs on the number of CPU cores and on the part models it finds
+# (seed 13, crew 1, style Soyuz, margin 0.5, engines, tanks and capsule from Tantares and
+# TantaresLV, `octans.les` left out).
 #
 # THE ESCAPE TOWER GOES right after the upper stage lights. MechJeb counts it as a separation
 # motor (fixed throttle, on the decoupler of its own stage, and `ActivatesEvenIfDisconnected`,
 # which every part has unless its config says no), so the fuel in it does not hold the
 # staging. GEN-1's first flight dropped it 1 s after the core.
+#
+# NOT TANTARES' OWN ESCAPE TOWER. `octans_les_s0_1` has a stock decoupler that looks for a
+# node `top` the part does not have. The game lives with that, MechJeb does not: its staging
+# reads that node of every unfired decoupler and throws, so it saw no engines and pressed
+# stage after stage. The first ship had that tower and fell apart over the pad (run
+# `2026-12-29_1452`, INVALID).
 #
 # WHAT IT PROVES: each of the 48 parts is drawn on the replay (`Ghost built: 48/48`, none
 # without a prefab), the stages the flight dropped are recorded and leave the replay too, and
@@ -37,14 +43,22 @@ id = "GEN-5-tantares-soyuz-style"
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse: no lane flies this ship, and the ship is
 # the point. (2) the waits are keyed on the replay's start and the flight's own mark. (3) park
 # dwell 30 game s, LABX-1's; 8 s at 1x for the picture. (4) burns at MechJeb's own pace, the
-# replay at up to 10x. (5) no b5 coast. (6) retry `none`. (7) the count window is wide until
-# the first flight. (8) tier operator until a p50 exists. (9) flight_efficiency.py owed. NEVER
-# FLOWN.
+# replay at up to 10x. (5) no b5 coast. (6) retry `none`. (7) the count is pinned to the
+# 2026-12-29 flight's 9: two recordings of the ship and seven dropped pieces (four boosters,
+# the core, the escape tower and the adapter under it). (8) tier operator until a p50 exists;
+# that flight took 503 s. (9) of its 380 game s of mission, 345 were the climb and 30 the park
+# dwell; nothing to save. LIVE-PROVEN 2026-12-29 (run `2026-12-29_1531`, PASS on its first
+# flight with the stock tower): orbit 104.2 x 95.0 km, 2087 m/s left, one kerbal aboard, 48/48
+# parts on the replay. The boosters and the core still had fuel at 100 km, began the last burn
+# and came off within 2 s of each other. The battery fell to 4.5 of 15 units in the coast. The
+# pictures show the whole ship in the climb and the same upper stage and capsule in orbit as
+# in the real flight; without Waterfall the upper engine has no flame in vacuum, only a smoke
+# trail in air.
 # =====================================================================================
 tier = "operator"
 description = "Generated ship 5 of 6: Tantares ship in the Soyuz style with four liquid boosters and an escape tower (48 parts) flies to a 100 km orbit under MechJeb, is recorded and committed, and its replay is watched from the pad to the orbit with every part drawn."
 instanceProfile = "modded-rockets"
-tags = ["GEN", "generated-ship", "rewatch", "ghost-visual", "mechjeb", "screenshots", "modded-rockets"]
+tags = ["GEN", "generated-ship", "rewatch", "ghost-visual", "mechjeb", "screenshots", "flown", "modded-rockets"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-forge-base"
@@ -117,13 +131,14 @@ minSafePeriapsisMeters      = 75000
 allowedAnomalies = []
 
 [expectations.recordings]
-# The ship plus its dropped stages; to be pinned from the first flight.
-count = { min = 2, max = 30 }
+# Measured on this ship's first flight: two recordings of the ship, four boosters, the core, the
+# escape tower and the adapter under it. All seven pieces come off at 100 km.
+count = { min = 9, max = 9 }
 
 [expectations.logContracts]
 required = [
   # The stages the flight dropped, on the recorder's side.
-  "(?s)(?:\\[Recorder\\] Part event: Decoupled '.*?){5}",
+  "(?s)(?:\\[Recorder\\] Part event: Decoupled '.*?){7}",
   "Silent full-fidelity auto-commit \\(scene-exit\\): tree='.+' recordings=[1-9][0-9]*",
   # The whole ship is drawn.
   "(?s)\\[Rewatch\\] Rewinding mission=.*?\\[GhostVisual\\] Ghost built: 48/48 parts with visuals",

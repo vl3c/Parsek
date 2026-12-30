@@ -1534,8 +1534,9 @@ every multiplayer code path runs behind one of them:
 - *Is the race active?* The mark, and Parsek switched on. Everything else follows this one:
   sharing, receiving, the board, rival ghosts and the race screens.
 
-The two differ because Parsek can be off inside a race save: after a load fault, and when its
-safety backup failed. **For the player: while Parsek is off, your space
+The two differ because Parsek can be off inside a race save: after a load fault, when its
+safety backup failed, and during a KRASH practice flight (design-teleport-test-mode.md 14), whose
+world KRASH throws away when it ends. **For the player: while Parsek is off, your space
 center, the launch rules and the locked settings stay exactly as they are; only the race itself
 pauses.** Nothing is shared or received, no rival is drawn and there is no Space Race window
 until Parsek is back. Were there one question only, switching Parsek off would put stock Kerbin

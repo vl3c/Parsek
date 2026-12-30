@@ -53,7 +53,7 @@ namespace Parsek
         /// <param name="running">The mark of the running game.</param>
         /// <param name="merged">The merged flights of the running game.</param>
         /// <param name="flightOnly">
-        /// False while Parsek is off in the running game (teleport test mode): the way out of it is to load a
+        /// False while Parsek is off in the running game (a KRASH practice, a failed load): the way out of it is to load a
         /// save, and the player may have none that was made in flight.
         /// </param>
         /// <param name="missing">The flight that is not in the save, for <see cref="LacksFlightPrefix"/>.</param>

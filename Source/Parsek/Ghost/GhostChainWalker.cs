@@ -272,6 +272,40 @@ namespace Parsek
             return null;
         }
 
+        // The chains of the live game, walked once for each state of what the walk reads: the committed list, the
+        // supersede rows and the Re-Fly session. Lifetime: scripts/arch/lifetimes.toml.
+        private static Dictionary<uint, GhostChain> liveChains;
+        private static (int store, int trees, int supersedes) liveChainsVersion;
+        private static object liveChainsScenario;
+        private static object liveChainsMarker;
+
+        /// <summary>
+        /// The ghost chain of the live game that holds <paramref name="rec"/>'s ship past its end for a later flight
+        /// (<see cref="FindIntermediateLinkChain"/>), or null. Asked for every map vessel on every refresh, so the walk
+        /// over all the trees is kept until something it reads changes. Read only.
+        /// </summary>
+        internal static GhostChain LiveChainHoldingTheEndOf(Recording rec)
+        {
+            List<RecordingTree> trees = RecordingStore.CommittedTrees;
+            if (rec == null || trees == null || trees.Count == 0)
+                return null;
+            ParsekScenario scenario = ParsekScenario.Instance;
+            ReFlySessionMarker marker = SessionSuppressionState.ActiveMarker;
+            var version = (RecordingStore.StateVersion, trees.Count,
+                object.ReferenceEquals(null, scenario) ? 0 : scenario.SupersedeStateVersion);
+            if (liveChains == null || liveChainsVersion != version
+                || !object.ReferenceEquals(liveChainsScenario, scenario) || !object.ReferenceEquals(liveChainsMarker, marker))
+            {
+                // The scenes' own walks log what they find.
+                using (ParsekLog.SuppressScope())
+                    liveChains = ComputeAllGhostChains(trees, 0.0);
+                liveChainsVersion = version;
+                liveChainsScenario = scenario;
+                liveChainsMarker = marker;
+            }
+            return FindIntermediateLinkChain(liveChains, rec);
+        }
+
         #region Private Helpers
 
         // The live scenario's supersede rows, or null outside a scene with a scenario.

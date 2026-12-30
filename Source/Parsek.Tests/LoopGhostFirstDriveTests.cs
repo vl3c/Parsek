@@ -85,6 +85,55 @@ namespace Parsek.Tests
             }
         }
 
+        // V24W, 2026-12-29: the probe left at Kerbin was placed again in the frame the map's refresh timer ran out. The
+        // placement had dropped the Director's seed, so the refresh drove the recorded epoch at loop time.
+        // catches: a refresh that leaves an unseeded orbit to loop time, or one that overrides a fresh seed.
+        [Fact]
+        public void RefreshedInTheFrameItIsPlaced_TheIconStaysWhereTheRecordingHadTheShip()
+        {
+            const double live = 5348316566.951, shift = 5284273089.4;
+            const int frame = 11006;
+            var probe = new OrbitSegment
+            {
+                startUT = 64004065.988, endUT = 64055212.0, epoch = 63966898.759, bodyName = "Kerbin",
+                semiMajorAxis = 2360277.0, eccentricity = 0.690084, inclination = 0.9805,
+                longitudeOfAscendingNode = 355.496, argumentOfPeriapsis = 172.8123, meanAnomalyAtEpoch = 0.00627,
+            };
+            using (var bodies = new StockReaimBodies())
+            {
+                CelestialBody kerbin = bodies["Kerbin"];
+                kerbin.inverseRotation = true;
+                kerbin.rotPeriodRecip = 1.0 / kerbin.rotationPeriod;
+                Planetarium.ZupAtT(live, kerbin, ref Planetarium.Zup);
+                Orbit AsRecorded() => new Orbit(probe.inclination, probe.eccentricity, probe.semiMajorAxis,
+                    probe.longitudeOfAscendingNode, probe.argumentOfPeriapsis, probe.meanAnomalyAtEpoch, probe.epoch, kerbin);
+                Vector3d expected = AsRecorded().getRelativePositionAtUT(live - shift);
+                Assert.InRange(expected.magnitude, 3603000.0, 3605500.0); // the log's iconR
+                Vector3d Icon(Orbit orbit)
+                {
+                    orbit.UpdateFromUT(GhostMapPresence.ResolveUnseededPropagateUT(Pid, orbit.epoch, live - shift, live));
+                    return orbit.pos;
+                }
+
+                Assert.True(Vector3d.Angle(Icon(AsRecorded()), expected) > 60.0);
+
+                Orbit refreshed = AsRecorded();
+                Assert.True(GhostMapPresence.PutUnseededOrbitOnLiveClock(
+                    Pid, frame, refreshed, probe, kerbin, shift, () => live));
+                Assert.InRange((Icon(refreshed) - expected).magnitude, 0.0, 1.0);
+
+                // The drive writes a fresh seed's orbit itself, and a ghost without a shift has one clock.
+                ShadowRenderDriver.SetStockConicSeedForTesting(Pid, frame, probe, "Kerbin");
+                Orbit seeded = AsRecorded();
+                Assert.False(GhostMapPresence.PutUnseededOrbitOnLiveClock(
+                    Pid, frame, seeded, probe, kerbin, shift, () => live));
+                Assert.Equal(probe.epoch, seeded.epoch);
+                Assert.False(GhostMapPresence.PutUnseededOrbitOnLiveClock(
+                    Pid + 1, frame, seeded, probe, kerbin, 0.0, () => live));
+                Assert.Equal(probe.epoch, seeded.epoch);
+            }
+        }
+
         // The Director's drive leaves its shifted orbit behind when its seed expires; the next drive reads it on
         // the same clock.
         [Fact]
@@ -93,7 +142,7 @@ namespace Parsek.Tests
             Assert.False(GhostMapPresence.IsOrbitOnLiveClock(Pid, 100.0 + Shift));
             GhostMapPresence.MarkOrbitOnLiveClock(Pid, 100.0 + Shift, Shift);
             Assert.Equal(Live, GhostMapPresence.ResolveUnseededPropagateUT(Pid, 100.0 + Shift, Loop, Live));
-            // A refresh stores the recorded epoch: loop time again, with no clear.
+            // An orbit given the recorded epoch back: loop time again, with no clear.
             Assert.Equal(Loop, GhostMapPresence.ResolveUnseededPropagateUT(Pid, 100.0, Loop, Live));
             Assert.False(GhostMapPresence.IsOrbitOnLiveClock(Pid + 1, 100.0 + Shift));
             GhostMapPresence.ResetForTesting();
@@ -136,6 +185,18 @@ namespace Parsek.Tests
                 "ForceImmediateIconDrive( ghost, toCreate[i].segment, pendingLoopEpochShift,"));
             Assert.Equal(2, Count(Source("Ghost", "GhostMapPresence.TrackingStationLifecycle.cs"),
                 "ForceImmediateIconDrive(v, segment, tsLoopEpochShift,"));
+        }
+
+        // catches: the refresh putting its orbit on the live clock before the shift it is read with is stored, or
+        // behind the drive.
+        [Fact]
+        public void ARefresh_PutsItsOrbitOnTheLiveClock_BeforeItsDrive()
+        {
+            string life = Source("Ghost", "GhostMapPresence.ProtoVesselLifecycle.cs");
+            string apply = life.Substring(life.IndexOf("private static void ApplyOrbitToVessel(", StringComparison.Ordinal));
+            int store = apply.IndexOf("ghostOrbitEpochShift[vessel.persistentId] = ", StringComparison.Ordinal);
+            int put = apply.IndexOf("PutUnseededOrbitOnLiveClock(vessel.persistentId, MapRenderTrace.CurrentFrameCount(), orb, segment, body, loopEpochShiftSeconds, CurrentUTNow); vessel.orbitDriver.updateFromParameters();", StringComparison.Ordinal);
+            Assert.True(0 < store && store < put);
         }
 
         // catches: the icon and its line on two clocks; a Director orbit left unmarked.

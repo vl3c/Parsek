@@ -214,7 +214,8 @@ namespace Parsek
         /// <summary>
         /// The Placed phase of <see cref="ResolveMapPresenceGhostSource"/>, after every conic
         /// source declined with <paramref name="conicSkipReason"/>: true with the carrier seed
-        /// point when <see cref="DecidePlacedPresence"/> keeps the ghost.
+        /// point when <see cref="DecidePlacedPresence"/> keeps the ghost. A ship that waits where it landed
+        /// (<paramref name="waitsPastItsEnd"/>, <see cref="WaitsWhereItLanded"/>) lives on past its end.
         /// </summary>
         internal static bool TryResolvePlacedPresenceSource(
             IPlaybackTrajectory traj,
@@ -222,11 +223,12 @@ namespace Parsek
             string conicSkipReason,
             ref int cachedIndex,
             out TrajectoryPoint point,
-            out string detail)
+            out string detail,
+            bool waitsPastItsEnd = false)
         {
             point = default(TrajectoryPoint);
             detail = null;
-            bool insideLife = IsInsideGhostLife(traj, currentUT);
+            bool insideLife = waitsPastItsEnd || IsInsideGhostLife(traj, currentUT);
             bool hasPoint = insideLife
                 && !IsPresenceRefusalReason(conicSkipReason)
                 && TrySelectPlacedCreatePoint(traj, currentUT, ref cachedIndex, out point);
@@ -237,9 +239,40 @@ namespace Parsek
                 return false;
             }
             detail = string.Format(ic,
-                "placed=True life=inside conicReason={0} carrierBody={1} carrierPointUT={2:F1}",
-                conicSkipReason ?? "(none)", point.bodyName ?? "(null)", point.ut);
+                "placed=True life={3} conicReason={0} carrierBody={1} carrierPointUT={2:F1}",
+                conicSkipReason ?? "(none)", point.bodyName ?? "(null)", point.ut, waitsPastItsEnd ? "waits" : "inside");
             return true;
+        }
+
+        /// <summary>
+        /// Does the ship of <paramref name="rec"/> stand where it landed, past the end of the recording, until a
+        /// later flight takes it over or the day it leaves the world (flight recorder design 14.1)? Its end spawn
+        /// is refused all that time, so the Tracking Station keeps its map vessel at the final pose. A ship left in
+        /// orbit needs no such answer (its terminal orbit is its path), and debris never waits.
+        /// </summary>
+        internal static bool WaitsWhereItLanded(Recording rec, double ut)
+        {
+            if (rec == null || rec.IsDebris || rec.LoopPlayback || !(ut > rec.EndUT)
+                || !ParsekFlight.IsSurfaceTerminalState(rec.TerminalStateValue))
+                return false;
+            // A chain whose ship is lost later leaves the real ship to come back at the end.
+            return (GhostPlaybackLogic.WaitsPastItsEnd(rec) || GhostChainWalker.LiveChainHoldingTheEndOf(rec)?.IsTerminated == false)
+                && !TryDecideVesselGonePastEnd(rec, ut, out _, out _);
+        }
+
+        /// <summary>
+        /// Tracking Station: a Placed vessel past its end is held at the final recorded pose
+        /// (<see cref="IsPlacedFinalPoseHoldPid"/>), which the placement pass draws its icon at.
+        /// </summary>
+        internal static void HoldPlacedWhereItLanded(int idx, Recording rec, double effUT)
+        {
+            if (rec == null || !(effUT > rec.EndUT)
+                || !vesselsByRecordingIndex.TryGetValue(idx, out Vessel vessel) || vessel == null
+                || !placedFinalPoseHoldPids.Add(vessel.persistentId))
+                return;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "Waiting ship kept in the Tracking Station where it landed: #{0} \"{1}\" pid={2} terminal={3} ut={4:F1} endUT={5:F1}",
+                idx, rec.VesselName ?? "(null)", vessel.persistentId, rec.TerminalStateValue, effUT, rec.EndUT));
         }
 
         // ---- live ----
@@ -287,8 +320,9 @@ namespace Parsek
                 return null;
             }
 
+            // A ship that waits is placed as it stood at its end: its recorded anchor has no pose past that.
             StateVectorWorldFrame resolution = ResolveStateVectorWorldPosition(
-                traj, point, body, ut, allowOrbitalCheckpointStateVector: true);
+                traj, point, body, Math.Min(ut, traj.EndUT), allowOrbitalCheckpointStateVector: true);
             if (!resolution.Resolved)
             {
                 retryLater = ShouldRetryStateVectorCreationAfterResolutionMiss(resolution);

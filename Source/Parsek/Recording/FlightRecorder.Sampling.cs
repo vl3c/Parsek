@@ -494,6 +494,7 @@ namespace Parsek
             if (isOnRails)
             {
                 TickDeltaVSnapshots(v);
+                RecaptureMovedOnRailsOrbit(v);
                 return;
             }
 
@@ -880,6 +881,7 @@ namespace Parsek
             CheckWheelDamageState(v);
             CheckEvaState(v);
             CheckCables(v);
+            CheckPaint(v);
         }
     }
 }

@@ -70,6 +70,13 @@ These replace rule 13 of the flight recorder design (Section 2.3) and Section 14
    other way round (ruling Q7b).
 5. **Surface: nothing moves.** A landed or splashed player vessel keeps today's behaviour: the
    body carries both vessels, and the ghost spawns at its recorded end.
+6. **An alarm stops the jump** (owner ruling 2026-12-29, built the same day). A jump over an alarm that
+   would stop a time warp ends at that alarm. In orbit the group is placed beside the reference's
+   recorded state at that moment, by the operation and the gates of Section 4 with T1 = the alarm;
+   the reference stays a ghost and nothing spawns. The next Warp does the rest. The row's gates are
+   those of the move the click will make, so a stop that cannot be placed greys the `Warp`
+   (`TimeJumpManager.TryBuildAlarmStopPlacementPlan`, `kind=AlarmStop` in the log). The rule for all
+   jumps is the flight recorder design, Section 14.6.1.
 
 ---
 
@@ -129,6 +136,7 @@ Evaluated on the window's 1.5 s scan for each row, and again at the click.
 | Same body | the reference's recording changes body between T0 and T1 | `Can't warp: {name} changes orbit body first.` |
 | Coasting (ruling Q6) | the reference's own burns between T0 and T1 add up to more than 2 m/s, measured as the change of its orbit (size, shape, plane), not as a position difference at T1, which along-track drift would inflate | `Can't warp: {name} burns before it spawns here.` |
 | Destination | a group vessel's new spot overlaps a real vessel outside the group at T1 (B itself is handled by 4.4) | `Can't warp: the spot beside {name} is taken then.` |
+| Orbit | the reference has no orbit to follow at T0 or T1 | `Can't warp: {name} is not on an orbit you can follow` |
 
 A `Leaves` reference always passes the coasting gate: T1 lies on the one orbit it coasts until
 its departure. `Warp to Next Spawn` skips refused rows. Wording goes through
@@ -141,7 +149,7 @@ bounding box from its end snapshot via `ComputeVesselBounds`, `BoundsOverlap` wi
 check's own padding) is run against each group vessel's bounding box at its placed T1 spot. No
 new collision test is written. If any overlap, the whole group is slid back along the reference's
 orbit, away from B (along-track; for an offset that is purely radial or sideways, behind B),
-by the smallest distance that clears the overlap plus a few metres. The group's internal
+by the smallest distance that clears the overlap plus a few metres, at most 250 m; beyond that the Destination gate refuses the Warp. The group's internal
 layout and its velocities in the local frame are unchanged. The slide is logged with the
 distance. The ordinary spawn collision check still runs at the spawn and stays the backstop;
 after a slide it should find nothing.

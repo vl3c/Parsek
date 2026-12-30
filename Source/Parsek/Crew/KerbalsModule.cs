@@ -183,8 +183,9 @@ namespace Parsek
         /// ledger row, or (<see cref="IsTermination"/>) the closure a
         /// <see cref="GameActionType.VesselTerminated"/> row adds for the crew aboard its owner
         /// recording. A termination ends the hold only: it is never a recovery (no
-        /// <see cref="TryFindRecordedRecoveryInScope"/> match, no reward), and stock's own
-        /// Missing -> respawn handling takes the kerbal from there. Or (<see cref="IsTakenOut"/>)
+        /// <see cref="TryFindRecordedRecoveryInScope"/> match, no reward). The kerbal went Missing
+        /// at it, so a row that names him as aboard (<see cref="GameAction.LosesKerbal"/>) loses him
+        /// until his respawn, or for good with respawn off, as a recorded death does. Or (<see cref="IsTakenOut"/>)
         /// the closure of a kerbal a crew mod took out of the ship alive: he is free once that
         /// recording is over.
         /// </summary>
@@ -195,6 +196,9 @@ namespace Parsek
             public bool IsKscRetirement;
             public bool IsTermination;
             public bool IsTakenOut;
+            /// <summary>The <see cref="GameActionType.VesselTerminated"/> row behind a termination, with
+            /// who was aboard and the respawn policy; null on every other closure.</summary>
+            public GameAction TerminatedRow;
             /// <summary>Ends the hold of <see cref="OwnerRecordingId"/> alone, never another recording's.</summary>
             public bool OwnHoldOnly;
         }
@@ -593,14 +597,51 @@ namespace Parsek
             public string OwnerTrait;       // "Pilot" / "Engineer" / "Scientist"
             // Derived each walk: the owner is dead on the committed timeline (a permanent
             // death, or a death whose stock respawn is still pending at the walk's clock).
-            // No stand-in covers him, matching stock (a dead or missing kerbal is not
-            // replaced); a respawn clears it on the walk that releases the hold.
+            // Nobody is given for him from the death on, matching stock (a dead or missing kerbal
+            // is not replaced); one given before it stays while a later saved flight is still
+            // ahead (design 9.4.1 rule 3). A respawn clears it on the walk that releases the hold.
             public bool OwnerPermanentlyGone;
             // Derived each walk: the owner is held and not on the crew yet (his hire, or the end
             // of the flight that rescued him, is still ahead). His seat does not exist, so nobody
             // stands in for him; the chain waits with its names.
             public bool OwnerNotOnCrewYet;
             public List<string> Chain = new List<string>(); // stand-in names, ordered by depth
+            /// <summary>Chain name -> when he was given and when his part ended (saved with the
+            /// name). A name without one was given by an older build.</summary>
+            public Dictionary<string, StandInMark> Marks =
+                new Dictionary<string, StandInMark>(StringComparer.Ordinal);
+            /// <summary>The mark of the chain's null entry, whom the roster pass has yet to name.</summary>
+            public StandInMark PendingMark;
+            /// <summary>Derived each walk (<see cref="ResolveCover"/>): who covers whom now, in
+            /// order from the owner; null before the first walk.</summary>
+            public List<string> CoverPath;
+            /// <summary>Derived with <see cref="CoverPath"/>: the chain index of the seat's active
+            /// occupant, or <see cref="ActiveOwnerIndex"/> / <see cref="NoActiveChainOccupant"/>.</summary>
+            public int CoverActiveIndex;
+
+            public StandInMark MarkOf(string name)
+            {
+                if (name == null) return PendingMark;
+                StandInMark mark;
+                Marks.TryGetValue(name, out mark);
+                return mark;
+            }
+
+            public void SetMark(string name, StandInMark mark)
+            {
+                if (name == null) PendingMark = mark;
+                else Marks[name] = mark;
+            }
+
+            /// <summary>Gives the null entry at <paramref name="chainIndex"/> its name.</summary>
+            public void NamePending(int chainIndex, string name)
+            {
+                Chain[chainIndex] = name;
+                if (PendingMark != null) SetMark(name, PendingMark);
+                PendingMark = null;
+                int at = CoverPath != null ? CoverPath.IndexOf(null) : -1;
+                if (at >= 0) CoverPath[at] = name;
+            }
         }
 
         /// <summary>
@@ -724,6 +765,7 @@ namespace Parsek
             rescueRecordingByKerbal.Clear();
             extendedRowCounts.Clear();
             ClearStandInExitState();
+            ClearCoverWalkState();
         }
 
         /// <summary>
@@ -807,11 +849,34 @@ namespace Parsek
                     {
                         ConfigNode entry = slotNode.AddNode("CHAIN_ENTRY");
                         entry.AddValue("name", slot.Chain[i]);
+                        StandInMark mark = slot.MarkOf(slot.Chain[i]);
+                        if (mark != null)
+                        {
+                            AddMarkUT(entry, GivenUTValueName, mark.GivenUT);
+                            AddMarkUT(entry, EndedUTValueName, mark.EndedUT);
+                        }
                         chainEntryCount++;
                     }
                 }
             }
             ParsekLog.Info(Tag, $"Saved {slots.Count} kerbal slot(s) with {chainEntryCount} chain entries");
+        }
+
+        // CHAIN_ENTRY: when the stand-in was given and when his part ended. Neither: an older
+        // build gave him.
+        private const string GivenUTValueName = "givenUT";
+        private const string EndedUTValueName = "endedUT";
+
+        private static void AddMarkUT(ConfigNode entry, string key, double ut)
+        {
+            if (!double.IsNaN(ut)) entry.AddValue(key, ut.ToString("R", CultureInfo.InvariantCulture));
+        }
+
+        private static double ReadMarkUT(ConfigNode entry, string key)
+        {
+            double ut;
+            return double.TryParse(entry.GetValue(key), NumberStyles.Float, CultureInfo.InvariantCulture, out ut)
+                ? ut : double.NaN;
         }
 
         internal KerbalSlotLoadSummary LoadSlots(ConfigNode parentNode)
@@ -851,6 +916,13 @@ namespace Parsek
                         {
                             slot.Chain.Add(name);
                             chainEntryCount++;
+                            var mark = new StandInMark
+                            {
+                                GivenUT = ReadMarkUT(entries[j], GivenUTValueName),
+                                EndedUT = ReadMarkUT(entries[j], EndedUTValueName)
+                            };
+                            if (!double.IsNaN(mark.GivenUT) || !double.IsNaN(mark.EndedUT))
+                                slot.Marks[name] = mark;
                         }
                         else
                         {
@@ -938,6 +1010,9 @@ namespace Parsek
             touristPassengers.Clear();
             rescueRecordingByKerbal.Clear();
             ClearStandInExitState();
+            ClearCoverWalkState();
+            coverRecheckDue = false;
+            CrewUnderWayProviderForTesting = null;
             ReFlySessionActiveOverrideForTesting = null;
             walkClockUT = double.NaN;
             nextReservationReleaseUT = double.PositiveInfinity;

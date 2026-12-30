@@ -40,7 +40,8 @@ namespace Parsek
             string title = "Confirm: Re-Fly";
             string message = ComposeReFlyQuestion(
                 ResolveSlotVesselName(selected, RecordingStore.CommittedRecordings),
-                KSPUtil.PrintDateCompact(rp.UT, true));
+                KSPUtil.PrintDateCompact(rp.UT, true),
+                KSPUtil.PrintDateCompact(Planetarium.GetUniversalTime(), true));
 
             // Pre-invoke advisory (audit C2). Wrapped: a broken RecordingStore /
             // slot map must not cost the player the whole Re-Fly dialog, so the
@@ -191,7 +192,7 @@ namespace Parsek
                     name = origin.VesselName;
                 }
 
-                names.Add(name ?? $"slot {slot.SlotIndex.ToString(CultureInfo.InvariantCulture)}");
+                names.Add(name ?? "an unnamed ship");
             }
 
             return names;
@@ -226,9 +227,9 @@ namespace Parsek
         /// The dialog's question: how far back the clock goes and which ship is flown (never a
         /// kerbal: Re-Fly is for vessel separations only, owner ruling 2026-09-27). Pure.
         /// </summary>
-        internal static string ComposeReFlyQuestion(string vesselName, string dateText)
+        internal static string ComposeReFlyQuestion(string vesselName, string dateText, string nowText)
         {
-            return "Fly this again? The clock goes back to "
+            return RewindLauncher.NowSentence(nowText) + "Fly this again? The clock goes back to "
                 + (string.IsNullOrEmpty(dateText) ? "" : dateText + ", ")
                 + "just after the separation, and you take control of "
                 + (string.IsNullOrEmpty(vesselName) ? "the ship" : "\"" + vesselName + "\"") + ".";
@@ -237,7 +238,8 @@ namespace Parsek
         /// <summary>
         /// The ending of the flight a merge would replace, when that ending is a safe one
         /// (<see cref="TerminalState.Landed"/>, <see cref="TerminalState.Splashed"/>,
-        /// <see cref="TerminalState.Orbiting"/>), else null. Read over the slot's current tip,
+        /// <see cref="TerminalState.Orbiting"/>, or <see cref="TerminalState.SubOrbital"/> on an
+        /// escape path, <see cref="EscapingEnding"/>), else null. Read over the slot's current tip,
         /// so a slot already re-flown once names its latest flight.
         /// </summary>
         internal static TerminalState? ResolveSlotSafeEnding(ChildSlot slot)
@@ -247,14 +249,17 @@ namespace Parsek
             Recording tip = string.IsNullOrEmpty(tipId)
                 ? null
                 : EffectiveState.FindCommittedRecordingByIdRaw(tipId);
-            TerminalState? ending = tip == null
+            Recording endingRec = tip == null
                 ? null
-                : EffectiveState.ResolveTerminalRecordingAcrossSwitchContinuations(tip, null)
-                    ?.TerminalStateValue;
+                : EffectiveState.ResolveTerminalRecordingAcrossSwitchContinuations(tip, null);
+            TerminalState? ending = endingRec?.TerminalStateValue;
+            if (ending == TerminalState.SubOrbital && !EscapingEnding.Is(endingRec))
+                return null;
             return SafeEndingWord(ending) != null ? ending : null;
         }
 
-        /// <summary>The dialog's word for a safe ending, or null for any other ending. Pure.</summary>
+        /// <summary>The dialog's word for a safe ending, or null for any other ending.
+        /// <see cref="ResolveSlotSafeEnding"/> hands SubOrbital in only for an escape path. Pure.</summary>
         internal static string SafeEndingWord(TerminalState? ending)
         {
             switch (ending)
@@ -262,6 +267,7 @@ namespace Parsek
                 case TerminalState.Landed: return "it landed";
                 case TerminalState.Splashed: return "it splashed down";
                 case TerminalState.Orbiting: return "it stayed in orbit";
+                case TerminalState.SubOrbital: return "it was on an escape path";
                 default: return null;
             }
         }

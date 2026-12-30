@@ -575,6 +575,8 @@ namespace Parsek
                 internal bool Unfinished;
                 internal RewindPoint Point;
                 internal int SlotListIndex;
+                /// <summary>Null until <see cref="IsListed"/> asks.</summary>
+                internal bool? Listed;
             }
 
             /// <summary>How many recordings with no rewind point a pass names one by one the
@@ -619,6 +621,20 @@ namespace Parsek
                 rp = verdict.Point;
                 slotListIndex = verdict.SlotListIndex;
                 return verdict.Unfinished;
+            }
+
+            /// <summary><see cref="IsListedUnfinishedFlight"/>, worked out once a pass.</summary>
+            internal bool IsListed(Recording rec)
+            {
+                if (!Resolve(rec, out RewindPoint rp, out int slotListIndex))
+                    return false;
+                Verdict verdict = verdicts[rec];
+                if (!verdict.Listed.HasValue)
+                {
+                    verdict.Listed = NeedsAttention(rec, rp, slotListIndex);
+                    verdicts[rec] = verdict;
+                }
+                return verdict.Listed.Value;
             }
 
             /// <summary>Whether any effective recording of this chain and branch is an
@@ -1202,13 +1218,47 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True iff <paramref name="rec"/> is an open Unfinished Flight that is also listed as
+        /// one (owner ruling 2026-12-29, rewind design 1.9): it crashed, is falling, or its
+        /// landing is only predicted (<see cref="UnfinishedFlightClassifier.NeedsAttention"/>).
+        /// Read by what names or protects the list: the group's members, both Archive refusals,
+        /// the Rewind button's suppression and the Timeline's wording. What may be flown or
+        /// sealed, and what keeps a rewind point, reads
+        /// <see cref="IsUnfinishedFlight(Recording)"/>.
+        /// </summary>
+        internal static bool IsListedUnfinishedFlight(Recording rec, RewindSlotClaims claims = null)
+        {
+            return TryResolveUnfinishedFlight(rec, out _, out _, out bool listed, claims) && listed;
+        }
+
+        /// <summary><see cref="TryResolveUnfinishedFlight(Recording, out RewindPoint, out int,
+        /// RewindSlotClaims)"/> that also says whether the open flight is listed
+        /// (<see cref="IsListedUnfinishedFlight"/>), for a caller that needs both.</summary>
+        internal static bool TryResolveUnfinishedFlight(
+            Recording rec, out RewindPoint rp, out int slotListIndex, out bool listed,
+            RewindSlotClaims claims = null)
+        {
+            listed = false;
+            if (!TryResolveUnfinishedFlight(rec, out rp, out slotListIndex, claims))
+                return false;
+            listed = claims != null ? claims.IsListed(rec) : NeedsAttention(rec, rp, slotListIndex);
+            return true;
+        }
+
+        private static bool NeedsAttention(Recording rec, RewindPoint rp, int slotListIndex)
+        {
+            ChildSlot slot = rp?.ChildSlots != null
+                && slotListIndex >= 0 && slotListIndex < rp.ChildSlots.Count
+                ? rp.ChildSlots[slotListIndex]
+                : null;
+            return UnfinishedFlightClassifier.NeedsAttention(rec, slot, rp);
+        }
+
+        /// <summary>
         /// Consumer-facing wrapper used by every site that asks "is this
-        /// recording the row that represents an unfinished flight in the
-        /// UI?" — the STASH group (<see cref="UnfinishedFlightsGroup.ComputeMembers"/>),
-        /// the legacy-rewind R-button suppression, the timeline separation
-        /// marker (<see cref="Parsek.Timeline.TimelineBuilder"/>), the
-        /// group-picker drop-target gate, the hide-checkbox refusal, and
-        /// the timeline-watch L-button gate.
+        /// recording the row that carries an open unfinished flight's Fly and
+        /// Seal?" (whether it is also listed as one is
+        /// <see cref="IsListedUnfinishedFlight"/>).
         /// <para>
         /// Slot-anchor dedupe: every recording that resolves to the same
         /// (RewindPoint, slot) tuple via the chain-and-supersede walker in

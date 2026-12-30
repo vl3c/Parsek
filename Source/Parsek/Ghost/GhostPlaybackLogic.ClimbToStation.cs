@@ -88,8 +88,12 @@ namespace Parsek
         private static double ClimbLeadSeconds(in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj)
         {
             Parsek.Reaim.ClimbToStation climb = unit.MoonLaunch?.Climb;
-            if (climb == null || !climb.IsFlownBefore(traj.StartUT))
-                return 0.0;
+            return climb != null && climb.IsFlownBefore(traj.StartUT) ? SinceTheLaunchLeadSeconds(unit, currentUT, loopUT) : 0.0;
+        }
+
+        // The live time since the launch under way, less what its clock has run.
+        private static double SinceTheLaunchLeadSeconds(in LoopUnit unit, double currentUT, double loopUT)
+        {
             SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
             if (!frame.Resolved || Math.Abs(frame.LoopUT - loopUT) > CoastLeadAgreeSeconds)
                 return 0.0;

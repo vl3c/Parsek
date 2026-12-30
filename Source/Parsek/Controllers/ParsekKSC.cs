@@ -506,6 +506,8 @@ namespace Parsek
             // Vessel name decisions re-applied when the committed set moved (vessel names
             // design 7.4). Inert with no decision.
             VesselNameStore.SelfHealTick(inFlight: false, realtime: Time.realtimeSinceStartup);
+            // Alarms kept across a rewind follow their ships (flight recorder design 14.1).
+            AlarmShipLinks.Tick(Time.realtimeSinceStartup, GhostMapPresence.IsGhostOrDroneVessel);
 
             // [ERS-exempt] reason: same as constructor — ParsekKSC keys ghost
             // state by committed recording index. See TODO(phase 6+) above.
@@ -3432,6 +3434,7 @@ namespace Parsek
             Vector3d spawnVelocity = Vector3d.zero;
             Orbit orbitalSpawnOrbit = null;
             bool haveResolvedSpawnState = false;
+            Quaternion? groundTurn = null;
 
             if (lastPt.HasValue)
             {
@@ -3506,20 +3509,14 @@ namespace Parsek
                     // of an earlier committed tree (the capsule it came from) that already
                     // stood there when it was recorded and has not moved since, and a ship
                     // stays on the ship it stood on unless another one is in the way.
-                    LandedFootprint footprint = VesselSpawner.ResolveSpawnFootprint(
-                        rec, spawnSnapshot, lastPt, spawnLat, spawnLon);
-                    var deOverlap = VesselSpawner.DeOverlapLandedSpawn(
-                        body, rec, spawnLat, spawnLon, spawnAlt, footprint,
-                        includeLoadedVessels: true, existingCount: out int existingLanded);
+                    SurfaceSpawnPlace place = VesselSpawner.ResolveSurfaceSpawnPlace(
+                        rec, recIdx, body, spawnSnapshot, spawnLat, spawnLon, spawnAlt,
+                        includeLoadedVessels: true, site: "ksc-de-overlap", existingCount: out int existingLanded);
+                    SpawnCollisionDetector.DeOverlapResult deOverlap = place.Spot;
                     if (deOverlap.Nudged)
                     {
                         // The ground at the new spot is higher or lower: a Landed ship moves
                         // with it, a Splashed one keeps its depth, never into the sea floor.
-                        double nudgedAlt = VesselSpawner.ReFloorNudgedSurfaceSpawnAltitude(
-                            rec, recIdx, body, spawnLat, spawnLon,
-                            deOverlap.Latitude, deOverlap.Longitude, spawnAlt,
-                            VesselSpawner.ResolveSpawnWorldRotation(rec, spawnSnapshot, lastPt, body),
-                            "ksc-de-overlap");
                         ParsekLog.Info("KSCSpawn",
                             $"De-overlap for #{recIdx} \"{rec.VesselName}\": " +
                             $"nudged {deOverlap.NudgeMeters.ToString("F1", CultureInfo.InvariantCulture)}m " +
@@ -3530,18 +3527,17 @@ namespace Parsek
                             (deOverlap.Exhausted ? ", spiral-exhausted" : "") + ") " +
                             $"lat {spawnLat.ToString("F6", CultureInfo.InvariantCulture)}->{deOverlap.Latitude.ToString("F6", CultureInfo.InvariantCulture)} " +
                             $"lon {spawnLon.ToString("F6", CultureInfo.InvariantCulture)}->{deOverlap.Longitude.ToString("F6", CultureInfo.InvariantCulture)} " +
-                            $"alt {spawnAlt.ToString("F1", CultureInfo.InvariantCulture)}->{nudgedAlt.ToString("F1", CultureInfo.InvariantCulture)}");
+                            $"alt {spawnAlt.ToString("F1", CultureInfo.InvariantCulture)}->{place.Altitude.ToString("F1", CultureInfo.InvariantCulture)}");
                         spawnLat = deOverlap.Latitude;
                         spawnLon = deOverlap.Longitude;
-                        spawnAlt = nudgedAlt;
+                        spawnAlt = place.Altitude;
+                        groundTurn = place.GroundTurn;
                     }
                     else
                     {
                         ParsekLog.Verbose("KSCSpawn",
                             $"De-overlap for #{recIdx} \"{rec.VesselName}\": clear " +
-                            $"(existing landed={existingLanded}, " +
-                            $"nearest={deOverlap.NearestBlockerMeters.ToString("F1", CultureInfo.InvariantCulture)}m >= " +
-                            $"min={SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters.ToString("F0", CultureInfo.InvariantCulture)}m)");
+                            $"(existing landed={existingLanded}, {VesselSpawner.FormatClearDistance(deOverlap)})");
                     }
                 }
 
@@ -3570,7 +3566,8 @@ namespace Parsek
                         recIdx,
                         rec.VesselName,
                         allowPreferredRotation: !useRecordedTerminalOrbit,
-                        stripEvaLadder: false);
+                        stripEvaLadder: false,
+                        groundTurn: groundTurn);
                 }
                 else if (VesselSpawner.IsSurfaceTerminal(rec.TerminalStateValue))
                 {
@@ -3583,7 +3580,8 @@ namespace Parsek
                         spawnAlt,
                         recIdx,
                         rec.VesselName,
-                        stripEvaLadder: false);
+                        stripEvaLadder: false,
+                        groundTurn: groundTurn);
                 }
             }
 
@@ -3620,7 +3618,8 @@ namespace Parsek
                             out Quaternion preferredSurfaceRelativeRotation,
                             out _))
                     {
-                        surfaceRelativeRotationArg = preferredSurfaceRelativeRotation;
+                        surfaceRelativeRotationArg = VesselSpawner.TurnWithGround(
+                            groundTurn, preferredSurfaceRelativeRotation);
                     }
 
                     spawnedPid = VesselSpawner.SpawnAtPosition(

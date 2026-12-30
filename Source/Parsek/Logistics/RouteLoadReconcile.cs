@@ -893,7 +893,8 @@ namespace Parsek.Logistics
                 cutoffUT,
                 keptEvents,
                 logTag: "Rewind",
-                logPrefix: "OnLoad go-back");
+                logPrefix: "OnLoad go-back",
+                runningRoutesRunWhenBack: true);
             HashSet<string> keepRebuiltCounters = SelectRoutesWithUnheldRowsAfterSaveClock(
                 keptEvents, rewindSaveOwnClockUT, cutoffUT, rewindSaveEvents);
             if (keepRebuiltCounters.Count > 0)
@@ -1077,8 +1078,8 @@ namespace Parsek.Logistics
                 logPrefix: "OnLoad in-session " + kind,
                 forceDormantRouteIds: createdAfterTheSave,
                 // A discard leaves the route as the Re-Fly's start would have: it may have come back
-                // and be running by now, its mark used up.
-                runningRoutesRunWhenBack: kind == LoadKind.DiscardReFly);
+                // and be running by now, its mark used up. A stock revert follows the same rule.
+                runningRoutesRunWhenBack: kind == LoadKind.DiscardReFly || kind == LoadKind.StockRevert);
 
             int restored = RestoreLoopPositionFromSave(
                 RouteStore.CommittedRoutes, savedRoutes, cutoffUT, loadedSaveUT,

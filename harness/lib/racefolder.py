@@ -339,7 +339,7 @@ _MODULE = _allowed(
     "currentState prefabBaseURL CurrentSelection IsActive greeblesActive animationState "
     "savedRotation currentModeIndex CurrentCharge status color slot blinkEnabled onMillis "
     "offMillis springRating invertTrackTexture steeringLocked steeringLimit isFlipped "
-    "strutRotation wheelRotation strutExtension ControlValue "
+    "strutRotation wheelRotation strutExtension ControlValue isClone "
     "Deployed EngineIgnited IsDeployed SavedState deployed deploymentState lightsOn "
     "nextIsReverse reverseAnimation scanning fairingEnabled broken Rotating fullyDeployed "
     "flameout experimentNumber experimentsNumber parsekPanelKept primaryDeployed turbineSpeed "
@@ -348,7 +348,21 @@ _MODULE = _allowed(
     "spotLight FlashOn FlashOff Interval activeEngineType baseDiameter height minAtmoPressure "
     "maxAtmoPressure minScale maxScale ignorePitch ignoreYaw ignoreRoll dockPosition "
     "ExtensionLimit navLightSwitch AoAdesiredFlap selectedSetupID jettisoned ExtensionSpeed "
-    "hasPlayed",
+    "hasPlayed "
+    # Konstruction and Wild Blue.
+    "transformDeltas variantApplied variantIndex isVisible decalURL isReversed nameTagURL "
+    "currentOptionIndex showBracing showClosedMesh red green blue level "
+    # The mod modules' own (ModPartModuleTable, KerBalloonModule).
+    "actuatorSpeed AnimationSpeed animSpeed controlAuthority currentPosition "
+    "currentRotationAngle decalsVisible experimentLimit experimentsLimit flapSpeed hasBurst "
+    "hasInflated isCooling isDeflating isInflated isInflating IsOn isSpoiler "
+    "leadingEdgeSpeed maxdeflect maxdeflectFlap maxElevatorSpeed Mep_State MEPlabState "
+    "meshesVisible PartialDeployPercentage pitchaxis primaryDeployLimit primaryPanelIndex "
+    "rollaxis rotationDegPerSec rotationState targetPosition travelDistance turbineMinRPS "
+    "turbineStateID velocityMetersPerSec yawaxis "
+    # The two values of a Textures Unlimited paint (PartPaint.Rows).
+    "currentTextureSet persistentData",
+    COLORZONE_DATA=_allowed("Name PrimarySwatch SecondarySwatch"),
     XSECTION=_allowed("h r"),
     PARACHUTE=_allowed(
         "parachuteName baseParachuteName capName preDeploymentAnimation deploymentAnimation "

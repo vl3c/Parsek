@@ -25,8 +25,8 @@ namespace Parsek.InGameTests
         private const double AlongTrackMeters = 90.0;
         // The far part stands beside the axis, so that a turn carries it through an arc.
         private const float FarPartAside = 0.8f;
-        private const float RestMeters = 0.05f;
-        private const float RestDegrees = 2f;
+        internal const float RestMeters = 0.05f;
+        internal const float RestDegrees = 2f;
         private const float MovingMeters = 0.12f;
         private const float MovingDegrees = 4f;
         // Stock ports turn 2.5 degrees a second unless their part says otherwise.
@@ -417,16 +417,17 @@ namespace Parsek.InGameTests
             return names.Select(n => n.Trim()).Where(n => n.Length > 0 && part.FindModelTransform(n) != null).ToList();
         }
 
-        /// <summary>Every part, and every mesh that turns inside one, seen from the root part.</summary>
-        internal static Dictionary<string, Pose> LivePoses(Vessel ship, List<Part> parts)
+        /// <summary>Every part, and every mesh that turns inside one, seen from the root part or from <paramref name="from"/>.</summary>
+        internal static Dictionary<string, Pose> LivePoses(Vessel ship, List<Part> parts, Part from = null)
         {
+            Transform seenFrom = (from ?? ship.rootPart).transform;
             var poses = new Dictionary<string, Pose>();
             foreach (Part part in parts)
             {
                 InGameAssert.IsTrue(part != null && part.vessel == ship, "the ships stay docked");
-                poses[Key(part, null)] = Seen(ship.rootPart.transform, part.transform);
+                poses[Key(part, null)] = Seen(seenFrom, part.transform);
                 foreach (string ring in TurningMeshes(part))
-                    poses[Key(part, ring)] = Seen(ship.rootPart.transform, part.FindModelTransform(ring));
+                    poses[Key(part, ring)] = Seen(seenFrom, part.FindModelTransform(ring));
             }
             return poses;
         }
@@ -437,15 +438,15 @@ namespace Parsek.InGameTests
             return new Pose { position = inverse * (t.position - root.position), rotation = inverse * t.rotation };
         }
 
-        private static void CompareAt(GhostCoOrbitalRig.LiveGhost ghost, double ut,
-            Dictionary<string, Pose> live, List<Part> parts, string what, float metres, float degrees)
+        internal static void CompareAt(GhostCoOrbitalRig.LiveGhost ghost, double ut,
+            Dictionary<string, Pose> live, List<Part> parts, string what, float metres, float degrees, Part from = null)
         {
             if (!double.IsNaN(ut))
             {
                 GhostPlaybackLogic.ApplyPartEvents(-1, ghost.Recording, ut, ghost.State);
                 GhostPlaybackLogic.UpdateActiveRobotics(ghost.State, ut, null);
             }
-            Transform root = GhostVisualBuilder.FindGhostPartTransform(ghost.State.ghost, parts[0].vessel.rootPart.persistentId);
+            Transform root = GhostVisualBuilder.FindGhostPartTransform(ghost.State.ghost, (from ?? parts[0].vessel.rootPart).persistentId);
             InGameAssert.IsNotNull(root, what + ": the ghost has a root part");
             var misses = new List<string>();
             float worstMetres = 0f, worstDegrees = 0f;

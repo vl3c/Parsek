@@ -16,7 +16,9 @@ rule 9 of `design-cheat-menu-compatibility.md` for the player's own teleports.
    "Teleport and leave the Parsek timeline?". It says that nothing after this moment is recorded
    by Parsek (no flight data, no milestones, no funds, science or reputation, no contracts, no
    kerbal changes), that Parsek first saves the game as the return save, and that loading the
-   return save, or any save from before now, takes you back. Buttons: Teleport / Cancel. Cancel
+   return save, or any save from before now, takes you back. In a game whose difficulty options do not
+   allow quickloading it adds that they must be switched on first, or the game will not load that save
+   (owner, 2026-12-29). Buttons: Teleport / Cancel. Cancel
    changes nothing.
 2. **Teleport saves, reloads once, then teleports.** Parsek writes the return save
    (`Parsek - before teleport.sfs` in the save folder, listed by stock's Load dialog), the flight
@@ -27,7 +29,8 @@ rule 9 of `design-cheat-menu-compatibility.md` for the player's own teleports.
    cheats included (Hack Gravity works there).
 4. **Every save made off the timeline stays off.** Loading one keeps Parsek off and says once:
    "Parsek is off in this save (it was made after a cheat teleport). Load 'Parsek - before
-   teleport' or an older save to return to your timeline." When that file is no longer in the
+   teleport' or an older save to return to your timeline." A Revert to Launch that stays off says it
+   once too (owner, 2026-12-29). When that file is no longer in the
    save folder, it says to load any save from before the teleport instead.
 5. **Loading the return save, or any save from before the teleport, puts you back on the
    timeline exactly as that save was.** Nothing from the test session comes along: not its
@@ -60,7 +63,8 @@ rule 9 of `design-cheat-menu-compatibility.md` for the player's own teleports.
   Parsek stays off.
 - **Revert.** On a resumed flight stock offers Revert to Launch only for a vessel on the pad.
   A revert lands on a marked state (stays off) or on the original launch's pre-launch state
-  (unmarked, so a Cold return). The dialog therefore never promises revert.
+  (unmarked, so a Cold return). The dialog therefore never promises revert, and a Revert to Launch
+  that stays off posts the rule 4 notice once; a revert to the editor posts none (owner, 2026-12-29).
 - **Teleport from a Re-Fly.** Refused: "Teleport is not available during a Re-Fly: finish or
   discard it first."
 
@@ -213,7 +217,8 @@ Owner calls left as built:
 - The difficulty settings `CanQuickSave` / `CanQuickLoad` are not consulted (closed 2026-12-22,
   owner rulings Q1 / S7). Parsek writes the return save itself, so a game that disables
   quicksaving can still teleport. The way back is stock's own Load menu, which refuses while
-  quickloading is off (the Hard preset): the player first allows it in the difficulty options.
+  quickloading is off (the Hard preset): the player first allows it in the difficulty options,
+  which the question says since 2026-12-29 (`CheatTeleportTestMode.ReadQuickloadAllowed`).
   Stock's F5 rule (`QuickSaveLoad.QuickSaveClearToSave`) is consulted.
 - `ExecuteEntry` runs from the scenario module's `Update` (the `RewindInvoker` / Mission Rewatch
   precedent: a confirm queues, the next frame loads). A next-frame coroutine on a non-scenario host
@@ -247,3 +252,58 @@ teleport, the Space Center while inert, load the return save, `equal=true`. Flow
 lane does not earn money or a milestone off the timeline: no seam verb runs a stock action while
 Parsek is inert that the return could be shown to drop, so "the off-timeline gains are gone" has
 xUnit proof only.
+
+## 14. Practice flights of KRASH
+
+KRASH (linuxgurugamer) flies a ship from the editor as a practice: it saves the game first and puts
+that save back when the practice ends. Owner decision 2026-12-28 18:27Z, on the card "Should Parsek
+support KRASH practice flights?": "Yes, after the current bug fixes", on the terms "Parsek switches
+off during a practice flight, and only KRASH's price stays in your career". A practice is the second
+cause of the off-timeline state above; sections 1 (rules 3 and 5) and 3 hold for it too.
+
+**Game rules for the player**
+
+1. **A practice flight is off the timeline from its launch to its end**, also after KRASH's Restart
+   Simulation. Parsek records, books, replays and blocks nothing in it. It asks nothing and says
+   nothing: the player pressed KRASH's own button.
+2. **When the practice ends the timeline is as it was before it**: recordings, funds, science,
+   reputation, contracts, kerbals, ships and the date. Only the price KRASH takes stays, dated by the
+   career's own clock.
+3. **The price is a cost the player chose**, "KRASH: practice flight" in the Career window. It is
+   charged in full and stays after a rewind; two practices are two costs. When it eats money the
+   timeline spends later, nothing is refused or taken back afterwards: the later spending stands, and
+   nothing is left to spend until new income covers the gap.
+4. **Quitting or losing KSP in the middle of a practice costs nothing.** KRASH puts its save back when
+   the game is opened again, and Parsek returns with it. KRASH has forgotten its price by then.
+5. **A save made during a practice stays a practice save.** Loading it later keeps Parsek off and says
+   so once, naming `KRASHRevert` while that file is there, else any save from before the practice.
+   Loading a save from before the practice brings Parsek back by itself. The same holds when KRASH was
+   removed or its own save is gone.
+6. **Nothing of the real timeline is cleaned up or rewritten while Parsek is off**: recording files,
+   rewind points and the timeline's own data in the save stay as they were.
+
+**How it works**
+
+- `KrashPractice.IsRunning` reads `shelterSimulationActive` from the loaded game's `KRASHPersistent`
+  scenario node, by name; Parsek has no reference to the mod. KRASH launches from a save that carries
+  the flag with Parsek's node still unmarked, so the first OnLoad marks it (`EnterPractice`,
+  `offTimelineCause = practice`, return save `KRASHRevert`); every later save carries the mark.
+- The end is KRASH's load of an unmarked save in the same folder: the Cold return of section 4. The
+  return check does not compare ledger rows for a practice (`equal=` judges recordings and trees):
+  KRASH writes its save before it pays the ship's price in, so memory holds rows the save rightly lacks.
+- The return goes to the editor, where stock never sets the clock from the loaded save (`Game.Load`
+  loads the flight state only in the flight, Space Center and Tracking Station scenes).
+  `KrashPractice.RestoreEditorClock` does, before anything of that load dates a row. It reads
+  `Planetarium.time` itself: with KSPCommunityFixes `GetUniversalTime` answers from the save in the
+  editor, while the clock under it still stands at the practice's end for the Space Center's OnLoad.
+- A game opened on a practice queues its notice, and the notice is dropped when KRASH has put its save
+  back before the scene settles (`OffTimelineMode.IsNoticeCurrent`).
+- `KrashPriceScopePatch` opens the money scope around the frame in which KRASH takes its price
+  (`KrashCompat.WillCharge` transcribes the mod's own condition), one id for each practice. A KRASH of
+  another shape is named in one warning, and its price then becomes a nameless adjustment.
+- Accepted: a practice started from inside a leftover practice save, with KRASH's own save replaced by
+  it, returns to that practice save.
+
+**Proof.** `KrashPracticeTests`, `ParsekScenarioOnLoadStepOrderTests.KrashPractice.cs`, lane
+`KRASH-1-practice-flight-stays-off-the-timeline` on the install `modded-krash` (two game starts),
+through the automation verb `KrashPractice`, which makes the calls of KRASH's own buttons.

@@ -28,6 +28,19 @@ namespace Parsek.Tests.Logistics
             Assert.False(LogisticsButtonState.AnyRouteHardBroken(new List<RouteStatus>()));
         }
 
+        // catches: a red button that does not say why, or the reason shown on a plain one
+        // (owner, 2026-12-29).
+        [Fact]
+        public void Tooltip_NamesTheReasonOnlyWhileRed()
+        {
+            Assert.Equal("A supply route cannot deliver. Open to see which one.", LogisticsButtonState.Tooltip(true));
+            Assert.Equal("Supply routes that repeat a delivery you already flew.", LogisticsButtonState.Tooltip(false));
+            // The main window's two-line strip (250 px).
+            int budget = TooltipEchoBudgetTests.BudgetChars(250f, TooltipEchoBox.DoubleLine);
+            Assert.True(LogisticsButtonState.BrokenTooltip.Length <= budget);
+            Assert.True(LogisticsButtonState.NormalTooltip.Length <= budget);
+        }
+
         // None of the healthy / blocked-active / paused states are hard-broken.
         [Fact]
         public void HealthyAndBlockedActiveAndPaused_AreNotBroken()

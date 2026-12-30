@@ -1,0 +1,308 @@
+using System;
+using System.Collections.Generic;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek.Reaim
+{
+    /// <summary>
+    /// The way from home to a stop at one of its moons, of a flight that goes on from there to another planet
+    /// (route-and-loop-rules.md, "Where a wait goes"): the ship stands on that moon, or stays docked at a station round it, for as
+    /// long as the way on needs. So what was flown before the stop is turned and timed for itself: it comes to the moon where
+    /// that is then, and leaves home at the last such time before the way on begins.
+    /// </summary>
+    internal sealed class TourWayThere
+    {
+        /// <summary>The way as a plan of one piece, which is counted from the stop.</summary>
+        internal TourPlan Plan => side.Plan;
+        internal TourPiece Piece => side.Piece;
+        internal TourSide Side => side;
+        internal bool AnyTimeWillDo => side.AnyTimeWillDo;
+        /// <summary>How long a ship may have to wait until it can be flown.</summary>
+        internal double WaitsForSeconds(ITourBodies bodies) => side.AnyTimeWillDo ? 0.0 : side.StepSeconds(bodies);
+        internal TourStay Stay { get; private set; }
+        /// <summary>The moon it stops at; null for a stop at the planet itself (<see cref="TourPlan.WayOn"/>).</summary>
+        internal string Moon { get; private set; }
+        /// <summary>The orbit of the station the ship is docked with in the stop, through its place at the middle of it.</summary>
+        internal OrbitSegment? Docked { get; private set; }
+
+        private TourSide side;
+
+        private const double LeastStaySeconds = TourStay.KeptOnTheGroundSeconds, ClearOfADockSeconds = 1.0;
+        // A moon this near to keeping its side to its planet has its ground in place whenever it is in place itself.
+        private const double LockedShare = 1e-3;
+
+        /// <summary>One way there of a launch.</summary>
+        internal sealed class FlownWay
+        {
+            /// <summary>The live time of the middle of the stop, how the way there is turned, and its wait in a low orbit.</summary>
+            internal TourAim Aim;
+            internal double StopUT;
+        }
+
+        /// <summary>
+        /// Splits the first piece of a flight, <paramref name="whole"/>, at the last stop at a moon that a launch may make
+        /// longer: null when it has none, or when the way there needs two things in place that each want their own time. Then
+        /// <paramref name="onward"/> is what is flown after it. Pure.
+        /// </summary>
+        /// <param name="placeAt">Where the ship was at a recorded time, from the centre of the body it was at; null when not known.</param>
+        internal static TourWayThere Split(TourPlan plan, TourPiece whole, List<OrbitSegment> run, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
+            IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers, IReadOnlyList<TourTie> stations,
+            IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands, Func<double, double, bool, bool> alone, ITourBodies bodies,
+            Func<string, double, Vector3d?> placeAt, out TourPiece onward)
+        {
+            onward = null;
+            int first = run.FindIndex(s => s.bodyName != whole.Planet);
+            if (first <= 0 || alone == null)
+                return null;
+            foreach (TourWayThere way in StopsIn(whole, run, run[first].startUT, whole.ExitUT, false, groundTouches, stations, stands, alone, bodies, placeAt))
+            {
+                List<OrbitSegment> flown = run.FindAll(s => s.startUT < way.Stay.AtUT);
+                // Past another moon first, or back at one: only one of them would be in place.
+                if (flown.Exists(s => s.bodyName != whole.Planet && s.bodyName != way.Moon) || flown[flown.Count - 1].bodyName != way.Moon
+                    || flown.FindLastIndex(s => s.bodyName == whole.Planet) > first)
+                    continue;
+                TourPlan there = TourPlan.OfAWayThere(plan, whole, flown, way.Stay.AtUT, way.Moon, KeepsItsSide(bodies.Find(way.Moon)), groundTouches,
+                    moonsMetByOthers, stations, alone, bodies);
+                way.side = there != null ? TourSide.Read(there, way.Stay.AtUT, bodies) : null;
+                if (way.side == null)
+                    continue;
+                // The stop is made shorter as a whole: laps left out of the first half of it would go twice.
+                way.Piece.Cuts.RemoveAll(cut => cut.StartUT + cut.LengthSeconds > way.Stay.FromUT);
+                onward = new TourPiece { Planet = whole.Planet, FromUT = way.Stay.AtUT, UntilUT = whole.UntilUT, ExitUT = whole.ExitUT,
+                    ExitPos = whole.ExitPos, ExitVel = whole.ExitVel, LeadOut = whole.LeadOut };
+                return way;
+            }
+            return null;
+        }
+
+        internal static bool KeepsItsSide(TourBody moon) => Math.Abs(moon.DaySeconds - moon.LapSeconds) < LockedShare * moon.LapSeconds;
+
+        /// <summary>A wait in laps round an orbit, of a flight that never leaves its planet.</summary>
+        internal static TourWayThere In(TourStay laps) => new TourWayThere { Stay = laps };
+
+        internal bool TryTakeSide(TourPlan before, ITourBodies bodies) => (side = TourSide.Read(before, Stay.AtUT, bodies)) != null;
+
+        /// <summary>The stops of a flight that never leaves the planet <paramref name="whole"/> is at: on its ground or a moon's, or docked
+        /// round either. Where it began, and where it stays at the end, it waits for nothing. Pure.</summary>
+        internal static List<TourWayThere> StopsAtHome(TourPiece whole, List<OrbitSegment> run, double spanStartUT, double spanEndUT,
+            IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<TourTie> stations, IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands,
+            Func<double, double, bool, bool> alone, ITourBodies bodies, Func<string, double, Vector3d?> placeAt)
+            => StopsIn(whole, run, spanStartUT + ClearOfADockSeconds, spanEndUT - ClearOfADockSeconds, true, groundTouches, stations, stands, alone, bodies, placeAt);
+
+        // The stops at a moon of the planet, or with atHome also at the planet, the last first: the times it stood on the ground, and those it was docked round the body.
+        private static List<TourWayThere> StopsIn(TourPiece whole, List<OrbitSegment> run, double fromUT, double untilUT, bool atHome, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
+            IReadOnlyList<TourTie> stations, IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands, Func<double, double, bool, bool> alone,
+            ITourBodies bodies, Func<string, double, Vector3d?> placeAt)
+        {
+            var stops = new List<TourWayThere>();
+            for (int i = 0; stands != null && i < stands.Count; i++)
+            {
+                double from = stands[i].StartUT, until = stands[i].EndUT;
+                if (!(from > fromUT && until < untilUT && until - from > LeastStaySeconds))
+                    continue;
+                string ground = null;
+                for (int k = 0; groundTouches != null && k < groundTouches.Count; k++)
+                    if (groundTouches[k].Value > fromUT && groundTouches[k].Value <= from + ClearOfADockSeconds)
+                        ground = groundTouches[k].Key;
+                if (MayStopAt(ground))
+                    stops.Add(new TourWayThere { Moon = MoonNamed(ground), Stay = TourStay.Standing(from, until) });
+            }
+            for (int i = 1; stations != null && i < stations.Count; i++)
+            {
+                TourTie dock = stations[i - 1], undock = stations[i];
+                double from = dock.RecordedUT + ClearOfADockSeconds, until = undock.RecordedUT - ClearOfADockSeconds;
+                if (dock.Undocks || !undock.Undocks || dock.Station.Pid != undock.Station.Pid || !MayStopAt(dock.Body)
+                    || !(from > fromUT && until < untilUT && until - from > LeastStaySeconds) || !alone(from, until, true))
+                    continue;
+                TourStay stay = TourStay.Standing(from, until);
+                stay.OnTheGround = false;
+                stay.IsBesideAStation = stay.IsDocked = true;
+                // The middle of a stay between two flights was not recorded, the start of it was.
+                double mu = bodies.Find(dock.Body).Mu;
+                if (TryDockedOrbit(run, dock, stay.AtUT, mu, placeAt, out OrbitSegment docked) || TryDockedOrbit(run, dock, stay.FromUT, mu, placeAt, out docked))
+                    stops.Add(new TourWayThere { Moon = MoonNamed(dock.Body), Stay = stay, Docked = docked });
+            }
+            stops.Sort((a, b) => b.Stay.AtUT.CompareTo(a.Stay.AtUT));
+            return stops;
+
+            string MoonNamed(string body) => body != whole.Planet ? body : null;
+            bool MayStopAt(string body) => body != null && (atHome && body == whole.Planet || body != whole.Planet && bodies.Find(body)?.Parent == whole.Planet);
+        }
+
+        // The orbit the docked pair is on, a lap as long as the station's is now: it goes round for days, and has to be where the
+        // station is at the end.
+        private static bool TryDockedOrbit(List<OrbitSegment> run, in TourTie dock, double ut, double mu, Func<string, double, Vector3d?> placeAt, out OrbitSegment docked)
+        {
+            docked = default;
+            string body = dock.Body;
+            Vector3d? place = null;
+            Vector3d velocity = Vector3d.zero;
+            int on = run.FindIndex(s => s.bodyName == body && ut >= s.startUT && ut < s.endUT);
+            if (on >= 0 && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(run[on], mu, out TwoBodyOrbit flown))
+            {
+                flown.GetStateAtUT(ut, out Vector3d position, out velocity);
+                place = position;
+            }
+            else if (dock.Station.TryVelocityAt(dock.RecordedUT, ut, mu, out velocity))
+                place = placeAt?.Invoke(body, ut);
+            double a = Math.Pow(mu * dock.Station.LapSeconds * dock.Station.LapSeconds / (4.0 * Math.PI * Math.PI), 1.0 / 3.0);
+            double square = place.HasValue ? mu * (2.0 / place.Value.magnitude - 1.0 / a) : 0.0;
+            if (!(square > 0.0) || !TwoBodyOrbit.TryCreate(place.Value, velocity.normalized * Math.Sqrt(square), mu, ut, out TwoBodyOrbit round))
+                return false;
+            docked = BallisticExtrapolator.CreateSegmentStoredFrame(round, body, ut, ut + round.Period);
+            return true;
+        }
+
+        // ------------------------------------------------------------------ one launch
+
+        /// <summary>How much sooner than the stop ends a ship has to be able to launch, at the most.</summary>
+        internal double MostLeadSeconds(TourAimer aimer) => -Piece.PlayedSinceAnchor(Plan.StartUT) + aimer.MostInLowOrbitSeconds + side.StepSeconds(aimer.Bodies);
+
+        /// <summary>The last way there that comes to the stop no later than <paramref name="latestUT"/> and launches no sooner than
+        /// <paramref name="notBeforeUT"/>; null when there is none (<see cref="TourSide.Last"/>). Pure.</summary>
+        internal FlownWay Find(TourAimer aimer, double latestUT, double notBeforeUT)
+            => side.Last(aimer, latestUT, notBeforeUT) is TourAim aim ? new FlownWay { Aim = aim, StopUT = side.StopUT(aim) } : null;
+
+        internal double LaunchUT(TourAim aim) => side.LaunchUT(aim);
+
+        // ------------------------------------------------------------------ one launch of a flight that never leaves its planet
+
+        private const int MostTries = 12, MostPasses = 60;
+        // By the hour through the days a moon is in reach, to the next such days.
+        private const int MostTriesPastAMoon = 60;
+
+        /// <summary>
+        /// The next launch, no sooner than <paramref name="notBeforeUT"/>, of a flight that never leaves its planet: the first way to the stop, the
+        /// first way on after it (<paramref name="wayOn"/>), and then the last way there that still goes with that, so the ship waits no
+        /// longer than it has to. One that misses a moon only when there is no other; null when there is none. Pure.
+        /// </summary>
+        internal TourAim Next(TourSide wayOn, TourAimer thereAimer, TourAimer onAimer, double notBeforeUT)
+        {
+            TourAim first = side.First(thereAimer, notBeforeUT, false);
+            if (first == null)
+                return null;
+            double leavesFromUT = side.StopUT(first) - Stay.MostCutSeconds;
+            TourAim pastItsMoon = null;
+            for (int tried = 0; tried < (pastItsMoon != null ? MostTriesPastAMoon : MostTries); tried++)
+            {
+                TourAim on = wayOn.First(onAimer, leavesFromUT, true);
+                if (on == null)
+                    return pastItsMoon;
+                TourAim there;
+                if (!Stay.IsLaps)
+                    there = side.Last(thereAimer, wayOn.StopUT(on) + Stay.MostCutSeconds, notBeforeUT);
+                else if (wayOn.AnyTimeWillDo)
+                {
+                    there = first;
+                    if (!TryEndTheLap(wayOn, true, onAimer, ref there, ref on))
+                        there = null;
+                }
+                else
+                {
+                    there = side.Last(thereAimer, wayOn.StopUT(on) + Stay.MostCutSeconds, notBeforeUT);
+                    if (there != null && !TryEndTheLap(wayOn, false, thereAimer, ref there, ref on))
+                        there = null;
+                }
+                // Sooner than it may launch, or not where the way on begins: the next way on leaves more room.
+                if (there == null || side.LaunchUT(there) < notBeforeUT - TourAimer.StayRoundsSeconds)
+                {
+                    leavesFromUT = wayOn.StopUT(on) + wayOn.StepSeconds(onAimer.Bodies);
+                    continue;
+                }
+                on.WayThere = new FlownWay { Aim = there, StopUT = side.StopUT(there) };
+                on.CornerDeg = Math.Max(on.CornerDeg, there.CornerDeg);
+                if (thereAimer.ReachesItsMoons(there) && onAimer.ReachesItsMoons(on))
+                    return on;
+                // Ending the lap took it past the time its moon is in reach.
+                on.CornerDeg = TourSearch.OutOfReachDeg;
+                pastItsMoon = pastItsMoon ?? on;
+                leavesFromUT = wayOn.StopUT(on) + wayOn.StepSeconds(onAimer.Bodies);
+            }
+            return pastItsMoon;
+        }
+
+        /// <summary>For a wait in laps: the part of a lap the ship goes on round that orbit from where the way there ends to where the way on begins, for
+        /// the two are turned by different angles. Null for none, or where no circle near the orbit leads there. Pure.</summary>
+        internal LadderCircling PartOfALap(TourAim there, TourAim on)
+        {
+            double turn = TurnBetween(there, on), seconds = Stay.Leaves.SecondsFor(turn, 0.0);
+            return Stay.Leaves.TryMake(seconds, turn, out LadderCircling wait) ? wait : null;
+        }
+
+        internal double PartOfALapSeconds(TourAim there, TourAim on) => Stay.Leaves.SecondsFor(TurnBetween(there, on), 0.0);
+
+        private static double TurnBetween(TourAim there, TourAim on) => (on.TurnDeg[0] - there.TurnDeg[0]) * Math.PI / 180.0;
+
+        // Moves one of the two sides, the way on to later or the way there to earlier, to where the wait is whole laps and that part of one.
+        // It may be flown at any time. Where the orbit is tilted a little no circle leads about half way round it, so a few laps more are tried.
+        private bool TryEndTheLap(TourSide wayOn, bool movesTheWayOn, TourAimer aimer, ref TourAim there, ref TourAim on)
+        {
+            TourAim nearThere = null, nearOn = null;
+            for (int more = 0; more <= MostTries; more++)
+            {
+                TourAim before = there, after = on;
+                if (!TryEndTheLap(wayOn, movesTheWayOn, aimer, more, ref before, ref after))
+                    continue;
+                nearThere = nearThere ?? before;
+                nearOn = nearOn ?? after;
+                if (PartOfALapSeconds(before, after) < SettledSeconds || PartOfALap(before, after) != null)
+                {
+                    nearThere = before;
+                    nearOn = after;
+                    break;
+                }
+            }
+            if (nearThere == null)
+                return false;
+            there = nearThere;
+            on = nearOn;
+            return true;
+        }
+
+        private bool TryEndTheLap(TourSide wayOn, bool movesTheWayOn, TourAimer aimer, int more, ref TourAim there, ref TourAim on)
+        {
+            double begins = LapsLonger(wayOn, there, on);
+            if (!TryMove(wayOn, movesTheWayOn, aimer, 1.0, ref there, ref on))
+                return false;
+            // What the way on is turned to may go round as well (a station), and then a second of waiting is not a second of a lap.
+            double gained = LapsLonger(wayOn, there, on) - begins;
+            gained -= Math.Round(gained);
+            for (int pass = 0; pass < MostPasses; pass++)
+            {
+                double laps = LapsLonger(wayOn, there, on);
+                double to = pass > 0 ? Math.Round(laps) : gained > 0.0 ? Math.Max(Math.Ceiling(laps), -MostLapsLess) + more : Math.Floor(laps) - more;
+                if (Math.Abs(to - laps) * Stay.LapSeconds <= SettledSeconds)
+                    return to >= -MostLapsLess;
+                if (!(Math.Abs(gained) * Stay.LapSeconds > LeastShareOfALap) || !TryMove(wayOn, movesTheWayOn, aimer, (to - laps) / gained, ref there, ref on))
+                    return false;
+            }
+            return false;
+        }
+
+        // Below this a station is so near the orbit of the wait that the ship would go round for days to meet it.
+        private const double LeastShareOfALap = 0.01;
+
+        private double MostLapsLess => Math.Round(Stay.MostCutSeconds / Stay.LapSeconds);
+
+        // How many laps more than recorded the ship goes round, the part of one left aside.
+        private double LapsLonger(TourSide wayOn, TourAim there, TourAim on) => (wayOn.StopUT(on) - side.StopUT(there) - PartOfALapSeconds(there, on)) / Stay.LapSeconds;
+
+        private bool TryMove(TourSide wayOn, bool movesTheWayOn, TourAimer aimer, double seconds, ref TourAim there, ref TourAim on)
+        {
+            TourAim moved = movesTheWayOn ? on : there;
+            if (!(movesTheWayOn ? wayOn : side).TryAim(aimer, moved.AnchorUT[0] + (movesTheWayOn ? seconds : -seconds), out moved) || !aimer.TryWaitInLowOrbit(moved))
+                return false;
+            if (movesTheWayOn)
+                on = moved;
+            else
+                there = moved;
+            return true;
+        }
+
+        // A ship in a low orbit goes a few centimetres in that time.
+        private const double SettledSeconds = 1e-5;
+
+        internal ulong Mix(ulong digest)
+            => side.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(digest, Moon), Stay.FromUT), Stay.UntilUT));
+    }
+}

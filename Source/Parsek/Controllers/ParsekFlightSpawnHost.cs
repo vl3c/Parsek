@@ -50,12 +50,6 @@ namespace Parsek
         private uint lastProximityActiveVesselPid;
         private bool proximitySkippedForWatch;
 
-        // ────────────────────────────────────────────────────────────
-        //  Phase 6d: Ghost labels, spawn warnings, chain status
-        // ────────────────────────────────────────────────────────────
-
-        private GUIStyle ghostLabelStyle;
-
         // Chains whose map stand-in waits, with the reason it waits: for the vessel to exist
         // (todo CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN), or while a recording of the vessel shows it
         // (todo CHAIN-STAND-IN-BESIDE-RECORDING-GHOST). Filled by FilterAndGhostChains and by
@@ -633,7 +627,7 @@ namespace Parsek
         {
             return ResolveChainOwnRecordingShown(chain, tip, recordings, currentUT, mapVesselRecordingIds, out byMapVessel)
                 ?? (chain != null && host.policy != null
-                    && host.policy.DrawsShipPastItsEnd(chain.OriginalVesselPid, chain.LaunchGuid, currentUT)
+                    && host.policy.DrawsShipPastItsEnd(chain.OriginalVesselPid, chain.LaunchGuid, currentUT, onMap: true)
                     ? "(kept-past-its-end)" : null);
         }
 
@@ -1480,54 +1474,6 @@ namespace Parsek
             return "unknown guard in FlightRecorder.StartRecording";
         }
 
-        /// <summary>
-        /// Draws floating labels on all ghost GOs from active ghost chains.
-        /// Called from OnGUI. If ghost GOs are null (deferred from 6b-4), this is a no-op.
-        /// </summary>
-        internal void DrawGhostLabels()
-        {
-            if (host.activeGhostChains == null || host.activeGhostChains.Count == 0)
-                return;
-
-            Camera cam = FlightCamera.fetch?.mainCamera;
-            if (cam == null)
-                return;
-
-            if (ghostLabelStyle == null)
-            {
-                ghostLabelStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 12,
-                    fontStyle = FontStyle.Bold,
-                    alignment = TextAnchor.UpperCenter,
-                    normal = { textColor = new Color(1f, 0.9f, 0.5f, 0.9f) }
-                };
-            }
-
-            foreach (var kvp in host.activeGhostChains)
-            {
-                GhostChain chain = kvp.Value;
-                if (host.vesselGhoster == null) continue;
-
-                GameObject ghostGO = host.vesselGhoster.GetGhostGO(chain.OriginalVesselPid);
-                if (ghostGO == null) continue;
-
-                if (!SpawnWarningUI.TryPlaceGhostLabel(cam.WorldToScreenPoint(ghostGO.transform.position),
-                        Screen.width, Screen.height, out Rect labelRect))
-                    continue;
-
-                // Get vessel name from ghosted info
-                var info = host.vesselGhoster.GetGhostedInfo(chain.OriginalVesselPid);
-                string vesselName = info != null ? info.vesselName : "(unknown)";
-
-                string labelText = SpawnWarningUI.ComputeGhostLabelText(
-                    vesselName, chain.SpawnUT, chain.IsTerminated, chain.SpawnBlocked,
-                    chain.WalkbackExhausted);
-
-                GUI.Label(labelRect, labelText, ghostLabelStyle);
-            }
-        }
-
         // ════════════════════════════════════════════════════════════════
         //  Real Spawn Control: proximity check and warp
         // ════════════════════════════════════════════════════════════════
@@ -1855,8 +1801,16 @@ namespace Parsek
                 return;
             }
 
+            JumpEnd end = JumpAlarmStop.ForJump("WarpToRecordingEnd", currentUT, targetUT);
+            if (end.AlarmDueNow)
+                return;
             Vessel active = BorrowedFocus.FlownVessel();
             bool moveGroup = active != null && TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation);
+            if (end.StopsAtAlarm)
+            {
+                WarpToAlarmStop("WarpToRecordingEnd", rec, currentUT, end, active, moveGroup);
+                return;
+            }
             ParsekLog.Info("Flight",
                 string.Format(CultureInfo.InvariantCulture,
                     "WarpToRecordingEnd: jumping to UT={0:F1} for '{1}' (delta={2:F1}s, mode={3})",
@@ -1880,6 +1834,37 @@ namespace Parsek
             TimeJumpManager.ExecuteJump(targetUT, host.recorder, host.backgroundRecorder);
             host.PlaybackHost.RefreshBlockedChainTipGhostOrbitsAfterJump();
             ArmSpawnWarpWatch(rec, targetUT);
+        }
+
+        /// <summary>
+        /// A Real Spawn Control Warp that an alarm ends early (flight recorder design 14.6.1).
+        /// In orbit the group is placed beside the ghost at that moment, on the ground nothing
+        /// moves; the ghost stays a ghost, so no spawn is watched for. The player's next Warp
+        /// does the rest.
+        /// </summary>
+        private void WarpToAlarmStop(
+            string entry, Recording rec, double currentUT, JumpEnd end, Vessel active, bool moveGroup)
+        {
+            ParsekLog.Info("Flight",
+                string.Format(CultureInfo.InvariantCulture,
+                    "{0}: jumping to UT={1:F1} for '{2}' (delta={3:F1}s, mode={4}), stopped at an alarm before UT={5:F1}",
+                    entry, end.UT, rec.VesselName, end.UT - currentUT,
+                    moveGroup ? "placement" : "epoch-shift", end.RequestedUT));
+            if (moveGroup)
+            {
+                string recId = rec.RecordingId;
+                if (!TimeJumpManager.TryStartAlarmStopPlacementJump(
+                        rec, end.UT, active, host.recorder,
+                        () => TryGetDrawnGhostWorldPosition(recId), out _))
+                    return;
+            }
+            else
+            {
+                TimeJumpManager.NotifyRecorder(host.recorder, currentUT, end.UT);
+                TimeJumpManager.ExecuteJump(end.UT, host.recorder, host.backgroundRecorder);
+            }
+            host.PlaybackHost.RefreshBlockedChainTipGhostOrbitsAfterJump();
+            JumpAlarmStop.AnnounceStop(end, currentUT);
         }
 
         /// <summary>
@@ -1998,8 +1983,16 @@ namespace Parsek
                 return;
             }
 
+            JumpEnd end = JumpAlarmStop.ForJump("WarpToDeparture", currentUT, targetUT);
+            if (end.AlarmDueNow)
+                return;
             Vessel active = BorrowedFocus.FlownVessel();
             bool moveGroup = active != null && TimeJumpPlacement.IsOrbitalPlayerVessel(active.situation);
+            if (end.StopsAtAlarm)
+            {
+                WarpToAlarmStop("WarpToDeparture", rec, currentUT, end, active, moveGroup);
+                return;
+            }
             ParsekLog.Info("Flight",
                 string.Format(CultureInfo.InvariantCulture,
                     "WarpToDeparture: jumping to UT={0:F1} for '{1}' (delta={2:F1}s, departUT={3:F1}, endUT={4:F1}, mode={5})",
@@ -2061,14 +2054,19 @@ namespace Parsek
                 return;
             }
 
+            JumpEnd end = JumpAlarmStop.ForJump("FastForwardToRecording", currentUT, targetUT);
+            if (end.AlarmDueNow)
+                return;
+
             ParsekLog.Info("Flight",
                 string.Format(CultureInfo.InvariantCulture,
                     "FastForwardToRecording: jumping to UT={0:F1} for '{1}' (delta={2:F1}s)",
-                    targetUT, rec.VesselName, targetUT - currentUT));
+                    end.UT, rec.VesselName, end.UT - currentUT));
 
             // If watching, transfer watch to the FF target recording.
             // The current watched ghost may be far away after the time jump.
-            if (host.watchMode.IsWatchingGhost)
+            // A jump that stops at an alarm has not reached the target: the watch stays as it is.
+            if (end.Arrives && host.watchMode.IsWatchingGhost)
             {
                 int ffTargetIdx = IndexOfCommittedRecordingId(
                     RecordingStore.CommittedRecordings, rec.RecordingId);
@@ -2084,9 +2082,14 @@ namespace Parsek
                 }
             }
 
-            TimeJumpManager.NotifyRecorder(host.recorder, currentUT, targetUT);
-            TimeJumpManager.ExecuteForwardJump(targetUT);
+            TimeJumpManager.NotifyRecorder(host.recorder, currentUT, end.UT);
+            TimeJumpManager.ExecuteForwardJump(end.UT);
 
+            if (end.StopsAtAlarm)
+            {
+                JumpAlarmStop.AnnounceStop(end, currentUT);
+                return;
+            }
             ParsekLog.ScreenMessage(
                 string.Format(CultureInfo.InvariantCulture,
                     "Fast-forwarded to \"{0}\" ({1})",
@@ -2145,14 +2148,23 @@ namespace Parsek
                 return;
             }
 
+            JumpEnd end = JumpAlarmStop.ForJump("FastForwardToEventUT", currentUT, targetUT);
+            if (end.AlarmDueNow)
+                return;
+
             ParsekLog.Info("Flight",
                 string.Format(CultureInfo.InvariantCulture,
                     "FastForwardToEventUT: jumping to UT={0:F1} for {1} (delta={2:F1}s, eventUT={3:F1})",
-                    targetUT, label, targetUT - currentUT, eventUT));
+                    end.UT, label, end.UT - currentUT, eventUT));
 
-            TimeJumpManager.NotifyRecorder(host.recorder, currentUT, targetUT);
-            TimeJumpManager.ExecuteForwardJump(targetUT);
+            TimeJumpManager.NotifyRecorder(host.recorder, currentUT, end.UT);
+            TimeJumpManager.ExecuteForwardJump(end.UT);
 
+            if (end.StopsAtAlarm)
+            {
+                JumpAlarmStop.AnnounceStop(end, currentUT);
+                return;
+            }
             ParsekLog.ScreenMessage(
                 string.Format(CultureInfo.InvariantCulture,
                     "Fast-forwarded to {0} ({1})", label,

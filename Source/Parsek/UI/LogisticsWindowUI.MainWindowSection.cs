@@ -47,11 +47,11 @@ namespace Parsek
                     }
                     if (RewatchEditLock.Button("logistics-banner-dismiss", new GUIContent(
                         "Dismiss",
-                        "Drops the suggestion; undo it in Logistics > Dismissed.")))
+                        "Hides it; undo in Logistics > Hidden missions.")))
                     {
                         // Dismiss here also dismisses the candidate (the tree
                         // leaves the Logistics Candidates section; reversible
-                        // from its "Dismissed (N)" subsection).
+                        // from its "Hidden missions (N)" subsection).
                         RouteStore.DismissCandidateTree(
                             RouteRunPrompt.PendingPromptTreeId, RouteRunPrompt.PendingPromptLabel);
                         RouteRunPrompt.ClearPendingPrompt("dismissed-from-banner");
@@ -94,7 +94,7 @@ namespace Parsek
                 if (UiSurfaceVisibility.IsVisible(UiSurface.MainButtonLogistics, complexity)
                     && GUILayout.Button(new GUIContent(
                         "Logistics",
-                        "Supply routes that repeat a delivery you already flew.")))
+                        LogisticsButtonState.Tooltip(anyLogisticsBroken))))
                 {
                     IsOpen = !IsOpen;
                     ParsekLog.Verbose("UI",

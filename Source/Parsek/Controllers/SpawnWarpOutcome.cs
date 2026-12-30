@@ -97,7 +97,7 @@ namespace Parsek
         internal const string ReasonKscRetired =
             "its flight ended parked at the launch site, which leaves no vessel";
         internal const string ReasonWalkbackExhausted =
-            "something is in the way of its spawn spot, and no clear spot was found along its path";
+            "something is in the way of its spawn spot, and no clear spot was found near it";
         internal const string ReasonCollisionBlocked =
             "something is in the way of its spawn spot";
         internal const string ReasonLoadFailed =

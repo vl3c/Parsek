@@ -89,6 +89,8 @@ namespace Parsek.Tests
             public void PlaceBeside(ParsedCommand cmd) => Calls.Add("PlaceBeside");
             public void CleanVessel(ParsedCommand cmd) => Calls.Add("CleanVessel");
             public void CheatTeleport(ParsedCommand cmd) => Calls.Add("CheatTeleport");
+            public void KrashPractice(ParsedCommand cmd) => Calls.Add("KrashPractice");
+            public void Alarms(ParsedCommand cmd) => Calls.Add("Alarms");
             public void MenusKey(ParsedCommand cmd) => Calls.Add("MenusKey");
             public void SetVesselOrbit(ParsedCommand cmd) => Calls.Add("SetVesselOrbit");
             public void RaceCommand(ParsedCommand cmd) => Calls.Add("RaceCommand");
@@ -244,6 +246,7 @@ namespace Parsek.Tests
         // AlarmJump: the stock alarm dialog's Jump exists in FLIGHT, at the Space Center and
         // in the Tracking Station (the non-FLIGHT branch saves and requests a FLIGHT load).
         [InlineData("AlarmJump", "RequiresVesselListScene")]
+        [InlineData("Alarms", "RequiresVesselListScene")]
         // LaunchSiteProbe: the editor-route row (EDITOR or SPACECENTER, checked by the executor).
         [InlineData("LaunchSiteProbe", "RequiresGameLoaded")]
         // PickUpFlag: a live kerbal and a live flag vessel (the EVA family row).
@@ -266,6 +269,8 @@ namespace Parsek.Tests
         [InlineData("CleanVessel", "RequiresFlight")]
         // CheatTeleport teleports the active vessel in FLIGHT.
         [InlineData("CheatTeleport", "RequiresFlight")]
+        // KrashPractice: the editor or the flight by op, the executor's typed REJECTED.
+        [InlineData("KrashPractice", "RequiresGameLoaded")]
         // MenusKey: any loaded game; press / status refuse outside FLIGHT and the Space
         // Center in the executor (menuskey-wrong-scene).
         [InlineData("MenusKey", "RequiresGameLoaded")]
@@ -371,6 +376,8 @@ namespace Parsek.Tests
             fake.PlaceBeside(cmd);
             fake.CleanVessel(cmd);
             fake.CheatTeleport(cmd);
+            fake.KrashPractice(cmd);
+            fake.Alarms(cmd);
             fake.MenusKey(cmd);
             fake.SetVesselOrbit(cmd);
             fake.RaceCommand(cmd);

@@ -893,8 +893,8 @@ namespace Parsek
             // Zone 2b: Time-Range Filter
             DrawTimeRangeFilterBar();
 
-            // Rebuild cache if dirty. Archived recordings never contribute rows here
-            // (TimelineBuilder skips Recording.Hidden), and an archive or un-archive in
+            // Rebuild cache if dirty. Archived recordings contribute no rows here
+            // (TimelineBuilder skips Recording.Hidden, a listed Unfinished Flight apart), and an archive or un-archive in
             // the Recordings tab invalidates this cache (NotifyTimelineOfArchiveChange).
             GameCalendar calendar = ParsekTimeFormat.Calendar;
             if (!calendar.Equals(cachedTimelineCalendar))
@@ -2906,15 +2906,16 @@ namespace Parsek
                      && !string.IsNullOrEmpty(entry.RecordingId))
             {
                 // Separation row: tree-child split point. UF flavour gets
-                // Fly/Seal actions; the plain post-merge / non-UF flavour
-                // just gets Go to. No Watch / R / FF - those are
+                // Fly/Seal actions, and so does a ship left safely in orbit whose
+                // flight is open; the plain post-merge / non-UF flavour just
+                // gets Go to. No Watch / R / FF - those are
                 // launch-playback affordances, not split affordances.
                 var rec = FindRecordingById(entry.RecordingId);
                 if (rec != null)
                 {
                     var tableUI = ParsekWindowSet.Of(parentUI).GetRecordingsTableUI();
 
-                    if (entry.Type == TimelineEntryType.UnfinishedFlightSeparation)
+                    if (IsReFlyRow(entry))
                     {
                         DrawTimelineFlySealButtons(rec);
                     }
@@ -3098,10 +3099,18 @@ namespace Parsek
             RewindPoint rp,
             int slotListIndex)
         {
-            return entry != null
-                && entry.Type == TimelineEntryType.UnfinishedFlightSeparation
+            return IsReFlyRow(entry)
                 && rec != null
                 && IsResolvedFlySealRoute(route, rp, slotListIndex);
+        }
+
+        /// <summary>Whether a Timeline row carries Fly and Seal: a listed unfinished flight, or
+        /// the Separation row of a safe ship whose flight is still open.</summary>
+        internal static bool IsReFlyRow(TimelineEntry entry)
+        {
+            return entry != null
+                && (entry.Type == TimelineEntryType.UnfinishedFlightSeparation
+                    || (entry.Type == TimelineEntryType.Separation && entry.OffersReFly));
         }
 
         internal static bool IsResolvedFlySealRoute(

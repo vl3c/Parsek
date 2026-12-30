@@ -30,6 +30,7 @@ CareerSlotSummary                       core
 CatchUpRuns                             core
 ChainAssembler                          core
 ChainSampler                            core
+ChainTipCargoAdjustment                 core
 ChainTipRouteCargo                      core
 ChainTipStaleVessel                     core
 ChangeClaim                             core
@@ -396,6 +397,7 @@ RaceWorldValues                         with RacePlanetPlace
 ReFlyAnchorSelection                    core
 ReFlyAutoSealPreviewer                  core
 ReFlyAwardTagging                       core
+ReFlyClosingCrew                        core
 ReFlyConclusionRoute                    core
 ReFlyInvokeHold                         core
 ReFlyMergeDominance                     core
@@ -460,6 +462,7 @@ ReservedFloorWalkState                  core
 ResourceTransferability                 core
 RetiredRouteCargoRow                    core
 RetiredRouteCargoStore                  core
+RetiredRouteParts                       core
 RevertInterceptor                       core
 RewatchSession                          cut 3
 RewindCarry                             core
@@ -606,6 +609,7 @@ SplitMutationLedger                     core
 SplitParentLinks                        core
 SplitRuleV4                             core
 SplitSnapshot                           core
+SpotBesideSearch                        core
 StandingShipCapture                     core
 StandingShipPose                        core
 StationApproachCoast                    cut 4
@@ -635,6 +639,7 @@ StationOriginLock                       core
 StationOverhead                         cut 1
 StationPhaseLock                        core
 StationStretch                          cut 1
+StationTailPlace                        cut 1
 StationTurn                             cut 1
 StationUndock                           cut 1
 StationsAsFlown                         core
@@ -668,6 +673,7 @@ StructureLocationFormatter              core
 StructureTimeFormatter                  core
 SupersedeCommit                         core
 SuppressionGuard                        core
+SurfaceSpawnPlace                       core
 SwitchSegmentAttempts                   core
 SwitchSegmentBuilder                    cut 3
 SwitchSegmentNoOpClassifier             core
@@ -685,6 +691,7 @@ TimelineRowHover                        core
 TimelineScrollTarget                    core
 TimelineWindowUI                        core
 ToldLeave                               cut 4
+TourAim                                 cut 1
 TourAimer                               cut 1
 TourArc                                 cut 1
 TourBurns                               cut 1
@@ -702,9 +709,11 @@ TourPlan                                cut 1
 TourSearch                              cut 1
 TourShip                                cut 1
 TourShipLaunches                        cut 1
+TourSide                                cut 1
 TourStation                             cut 1
 TourStationVisit                        cut 1
 TourTie                                 cut 1
+TourWayThere                            cut 1
 TracedPathTreatment                     core
 TrackingStationGhostActionPresentation  core
 TrackingStationScene                    core

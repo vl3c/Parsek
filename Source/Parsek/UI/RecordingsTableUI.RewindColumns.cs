@@ -280,10 +280,12 @@ namespace Parsek
         internal enum ReFlyColumnAction
         {
             None,
-            /// <summary>An unfinished flight: its slot is open.</summary>
+            /// <summary>A listed unfinished flight: its slot is open and it crashed, is falling, or
+            /// its landing is only predicted.</summary>
             FlySeal,
-            /// <summary>A safely ended ship (landed, splashed down, in orbit): its slot is closed,
-            /// and the same Fly and Seal are offered while its rewind point exists.</summary>
+            /// <summary>A safely ended ship (landed, splashed down, in orbit, on its way out): the
+            /// same Fly and Seal, while its rewind point exists. Its slot is closed, or open and
+            /// not listed (rewind design 1.9).</summary>
             FlySealSafeEnding
         }
 
@@ -296,7 +298,10 @@ namespace Parsek
             UnfinishedFlightRewindRoute route = ResolveUnfinishedFlightRewindRoute(
                 rec, out rp, out slotListIndex, out reason, claims);
             if (route != UnfinishedFlightRewindRoute.NotUnfinishedFlight)
-                return ReFlyColumnAction.FlySeal;
+                return route == UnfinishedFlightRewindRoute.Resolved
+                    && !EffectiveState.IsListedUnfinishedFlight(rec, claims)
+                    ? ReFlyColumnAction.FlySealSafeEnding
+                    : ReFlyColumnAction.FlySeal;
 
             return TryResolveSafeEndingRewindPoint(
                 rec, out rp, out slotListIndex, out reason, claims)
@@ -342,7 +347,7 @@ namespace Parsek
         {
             if (rec == null) return false;
             if (!ShouldSurfaceLaunchRewindButton(rec, now)) return false;
-            // Suppress only when THIS row is itself an unfinished flight: the
+            // Suppress only when THIS row is itself a listed unfinished flight: the
             // Rewind-to-Staging button (DrawUnfinishedFlightRewindButton) takes
             // over and offering rewind-to-launch alongside it would be a
             // footgun. We must NOT suppress when only some OTHER chain member
@@ -351,7 +356,7 @@ namespace Parsek
             // (TIP) carries the BP link, leaving the player no way to rewind
             // the mission to the pad. See bug: launch root recording with
             // chainIndex=0 + destroyed chain TIP at chainIndex=1.
-            if (EffectiveState.IsUnfinishedFlight(rec, claims)) return false;
+            if (EffectiveState.IsListedUnfinishedFlight(rec, claims)) return false;
             return true;
         }
 
@@ -654,11 +659,6 @@ namespace Parsek
             return UnfinishedFlightClassifier.ResolveSlotListIndexForRecording(rp, rec);
         }
 
-        internal static string FormatFutureReplaysSentence(int futureCount)
-            => futureCount.ToString(CultureInfo.InvariantCulture)
-                + (futureCount == 1 ? " recording" : " recordings")
-                + " after this launch will replay as ghosts.";
-
         internal void ShowRewindConfirmation(Recording rec)
         {
             // Resolve the rewind save owner — may be the tree root for branch recordings.
@@ -666,21 +666,16 @@ namespace Parsek
             if (owner == null) return;
             bool isTreeBranch = owner != rec;
 
-            int futureCount = RecordingStore.CountFutureRecordings(owner.StartUT);
-            string futureText = futureCount > 0
-                ? "\n\n" + FormatFutureReplaysSentence(futureCount)
-                : "";
-
-            string launchDate = KSPUtil.PrintDateCompact(owner.StartUT, true);
-            string branchNote = isTreeBranch
-                ? $"\n(from branch \"{rec.VesselName}\")"
-                : "";
-            string message = $"Rewind to \"{owner.VesselName}\" launch at {launchDate}?" +
-                branchNote +
-                futureText +
-                "\n\nThis flight replays as a ghost; its recorded vessel reappears at the end" +
-                " if you do not re-fly it. Watch the ghost to bring it back." +
-                "\n\nAny uncommitted progress will be lost.";
+            int futureCount = RecordingStore.CountRecordingsWithLaterFlights(owner);
+            string message = RewindLauncher.ComposeRewindQuestion(
+                KSPUtil.PrintDateCompact(Planetarium.GetUniversalTime(), true),
+                owner.VesselName,
+                KSPUtil.PrintDateCompact(owner.StartUT, true),
+                isTreeBranch ? rec.VesselName : null,
+                futureCount);
+            ParsekLog.Verbose("Rewind",
+                $"Rewind question shown: \"{owner.VesselName}\" branch={(isTreeBranch ? "true" : "false")} " +
+                $"futureRecordings={futureCount.ToString(CultureInfo.InvariantCulture)}");
 
             var capturedOwner = owner;
             PopupDialog.SpawnPopupDialog(
@@ -711,11 +706,11 @@ namespace Parsek
             double now = Planetarium.GetUniversalTime();
             // Land RewindToLaunchLeadTimeSeconds before launch, matching Rewind's pre-launch lead.
             double leadTarget = TimeJumpManager.ApplyJumpLead(rec.StartUT, now);
-            double delta = leadTarget - now;
+            JumpEnd preview = JumpAlarmStop.Preview(now, leadTarget);
             string launchDate = KSPUtil.PrintDateCompact(rec.StartUT, true);
-            string message = TimeJumpManager.LossWarningBeforeJump(leadTarget, runsAtSpaceCenter: false) + string.Format(ic,
-                "Fast-forward to just before \"{0}\" launch at {1}?\n\nTime will advance by {2}.",
-                rec.VesselName, launchDate, ParsekTimeFormat.FormatSpanWords(delta));
+            string message = TimeJumpManager.LossWarningBeforeJump(preview.UT, runsAtSpaceCenter: false) + string.Format(ic,
+                "Fast-forward to just before \"{0}\" launch at {1}?\n\n{2}",
+                rec.VesselName, launchDate, JumpAlarmStop.AdvanceSentence(preview, now));
 
             var flight = parentUI.Flight;
             var capturedRec = rec;
@@ -755,12 +750,20 @@ namespace Parsek
                             }
                             // Land RewindToLaunchLeadTimeSeconds before launch, matching Rewind's pre-launch lead.
                             double ffTarget = TimeJumpManager.ApplyJumpLead(capturedRec.StartUT, preJumpUT);
-                            double jumpDelta = ffTarget - preJumpUT;
+                            JumpEnd end = JumpAlarmStop.ForJump("Fast-Forward", preJumpUT, ffTarget);
+                            if (end.AlarmDueNow)
+                                return;
+                            double jumpDelta = end.UT - preJumpUT;
                             ParsekLog.Info("FastForward",
                                 string.Format(ic,
                                     "Non-flight FF to UT={0:F1} for '{1}' (delta={2:F1}s, launchUT={3:F1})",
-                                    ffTarget, capturedRec.VesselName, jumpDelta, capturedRec.StartUT));
-                            TimeJumpManager.ExecuteForwardJump(ffTarget);
+                                    end.UT, capturedRec.VesselName, jumpDelta, capturedRec.StartUT));
+                            TimeJumpManager.ExecuteForwardJump(end.UT);
+                            if (end.StopsAtAlarm)
+                            {
+                                JumpAlarmStop.AnnounceStop(end, preJumpUT);
+                                return;
+                            }
                             ParsekLog.ScreenMessage(
                                 string.Format(ic,
                                     "Fast-forwarded to \"{0}\" ({1})",

@@ -325,6 +325,8 @@ namespace Parsek.Tests
         [InlineData("FFL-124-duna-tilted-station-base-route.toml", true)]
         [InlineData("FFL-34-kerbin-station-duna-station-route.toml", false)]
         [InlineData("FFL-34-kerbin-station-duna-station-route.toml", true)]
+        [InlineData("FFL-159-start-station-moved-behind-the-ship-route.toml", false)]
+        [InlineData("FFL-159-start-station-moved-behind-the-ship-route.toml", true)]
         [InlineData("FFL-38-ground-station-duna-station-route.toml", false)]
         [InlineData("FFL-38-ground-station-duna-station-route.toml", true)]
         [InlineData("FFL-92-kerbin-past-eve-duna-station-route.toml", false)]
@@ -359,6 +361,8 @@ namespace Parsek.Tests
         [InlineData("OPM-4-jool-station-sarnus-station-supply-route.toml", true)]
         [InlineData("PP-138-rescaled-mun-station-minmus-station-route.toml", false)]
         [InlineData("PP-138-rescaled-mun-station-minmus-station-route.toml", true)]
+        [InlineData("PP-168-jnsq-kerbin-minmus-station-route.toml", false)]
+        [InlineData("PP-168-jnsq-kerbin-minmus-station-route.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);

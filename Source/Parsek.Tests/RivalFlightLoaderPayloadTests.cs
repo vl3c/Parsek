@@ -1279,6 +1279,8 @@ namespace Parsek.Tests
         [InlineData(GhostTestWeightSize.ModuleName, GhostTestWeightSize.DiameterKey, "10", true)]
         [InlineData(KerBalloonModule.ModuleName, KerBalloonModule.MaxScaleField, "5", true)]
         [InlineData(KerBalloonModule.ModuleName, KerBalloonModule.MaxPressureField, "7.3", true)]
+        [InlineData(KonstructionServo.ServoModuleName, KonstructionServo.DeltasField, "MastPivot,1e400,0,0", false)]
+        [InlineData(KonstructionServo.ServoModuleName, KonstructionServo.DeltasField, "MastPivot,12.5,0,0,Nose,0,1,0", true)]
         [InlineData("ProceduralFairingSide", "numSegs", "12", true)]
         [InlineData("ProceduralShapePolygon", "cornerCount", "24", true)]
         [InlineData("ProceduralSRB", "thrust", "25000", true)]

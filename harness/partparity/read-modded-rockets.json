@@ -1,0 +1,81 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-rockets",
+  "labels": {
+    "pp32": {
+      "runs": ["2026-12-23_0242_PP-32-part-parity-rockets-stowed", "2026-12-23_0333_PP-32-part-parity-rockets-stowed"],
+      "writtenUtc": "2026-12-29T15:12:47Z",
+      "cases": 1958,
+      "notRun": ["te.cd2.pod.drogues--default--a146b7ee", "te.cd2.pod.mains--default--3ce8a685", "te2.19.f9.merlin.1d--top-base-off--e7f2a9ca", "te2.19.f9.merlin.1d--top-base-on--779deb8e"],
+      "judged": {},
+      "why": {
+        "aquila.sphere*": "small decals: the install draws blurrier textures on some runs (PART-PACK-SUPPORT)",
+        "syl-*": "SpaceY's tank cones miss their pack's own colour patches (PART-PACK-SUPPORT)",
+        "te.*": "a renderer without a mesh (a collider): nothing to draw on either side",
+        "te2.*": "a renderer without a mesh (a collider): nothing to draw on either side",
+        "tt.19.iri.body*": "a renderer without a mesh (a collider): nothing to draw on either side",
+        "vela.landing.leg*": "the leg's strut pair rolls to another angle on every real run (PART-PACK-SUPPORT)",
+        "ye85.landing.leg*": "the leg's strut pair rolls to another angle on every real run (PART-PACK-SUPPORT)"
+      },
+      "fails": {
+        "aquila.sphere.fuel.tank.srf.1--default--92618db6": {"color-blob": 9.6},
+        "syl-srb-375-cone--default--d11700e4": {"color-blob": 376.7},
+        "syl-srb-375-cone-s--default--7f179e18": {"color-blob": 581.6},
+        "syl-tank-500-cone--default--69e9d92f": {"color-blob": 240.0},
+        "te.19.c.dragon.decoupler--decoupling-gigan-decoupler--fe369479": {"missing-rendered:Dragon_Ring_STRUT/Collider3": null, "missing-rendered:Dragon_Ring_STRUT/Collider4": null},
+        "te.19.c.dragon.decoupler--decoupling-rodan-decoupler--8eba6791": {"missing-rendered:Dragon_Ring_STRUT/Collider3": null, "missing-rendered:Dragon_Ring_STRUT/Collider4": null},
+        "te.19.c.dragon.decoupler--default--81669c16": {"missing-rendered:Dragon_Ring_STRUT/Collider3": null, "missing-rendered:Dragon_Ring_STRUT/Collider4": null},
+        "te.ghidorah.erector--default--1503ba57": {"missing-rendered:Erector/Collider3": null},
+        "te.ghidorah.erector--fairingswitch-off--b9d71a8e": {"missing-rendered:Erector/Collider3": null},
+        "te.ghidorah.erector--fairingswitch-on--a209d6e2": {"missing-rendered:Erector/Collider3": null},
+        "te.ghidorah.erector--topswitch-ghidorah-9--f359482b": {"missing-rendered:Erector/Collider3": null},
+        "te.ghidorah.erector--topswitch-ghidorah-heavy--0e4e4e0b": {"missing-rendered:Erector/Collider3": null},
+        "te2.19.f9.cgt--dark--dc0a9a15": {"missing-rendered:mesh/CGT_COLLIDER": null},
+        "te2.19.f9.cgt--white--47f26722": {"missing-rendered:mesh/CGT_COLLIDER": null},
+        "tt.19.iri.body--default--35c09626": {"missing-rendered:Body_rest/Cube": null, "missing-rendered:Body_rest/Cube (1)": null},
+        "vela.landing.leg.srf.2--default--eedfe4de": {"shape-blob": 13.1},
+        "ye85.landing.leg.srf.1--variant3--d0459a55": {"color-blob": 2.7, "shape-blob": 1.2},
+        "ye85.landing.leg.srf.1--variant4--184255ee": {"color-blob": 1.9, "shape-blob": 1.7}
+      }
+    },
+    "pp33": {
+      "runs": ["2026-12-23_0312_PP-33-part-parity-rockets-states", "2026-12-23_0401_PP-33-part-parity-rockets-states"],
+      "writtenUtc": "2026-12-29T15:12:47Z",
+      "cases": 330,
+      "notRun": ["te.18.dragonv2.pod.i4--default--deployed--da1a2e33"],
+      "judged": {},
+      "why": {
+        "alnair*": "a shroud stock hands to the part below keeps its rim light (PART-PACK-SUPPORT)",
+        "andromeda*": "a shroud stock hands to the part below keeps its rim light (PART-PACK-SUPPORT)",
+        "aquarius*": "a shroud stock hands to the part below keeps its rim light (PART-PACK-SUPPORT)",
+        "eridani.solar*": "a tracking panel whose clip moves nothing, so there is no pose to compare (PART-PACK-SUPPORT)",
+        "ps1.*": "a shroud stock hands to the part below keeps its rim light (PART-PACK-SUPPORT)",
+        "syl-adapt*": "the plate carries two shrouds at once in the test only (PART-PACK-SUPPORT)",
+        "syl-eng*": "a shroud stock hands to the part below keeps its rim light (PART-PACK-SUPPORT)",
+        "syl-tank-500-cone*": "SpaceY's tank cones miss their pack's own colour patches (PART-PACK-SUPPORT)",
+        "syx-plate*": "the plate carries two shrouds at once in the test only (PART-PACK-SUPPORT)",
+        "te.*": "a renderer without a mesh (a collider): nothing to draw on either side",
+        "tt.g1.aft*": "its lamp clip has no colour on the ghost and no visible difference (PART-PACK-SUPPORT)",
+        "ye2a*": "a shroud stock hands to the part below keeps its rim light (PART-PACK-SUPPORT)",
+        "ye85*": "a shroud stock hands to the part below keeps its rim light (PART-PACK-SUPPORT)"
+      },
+      "fails": {
+        "alnair.us.engine.s1.1--variant1--stowed--stacked--f769a39b": {"color-blob": 14.5},
+        "andromeda.engine.s1.1--default--stowed--stacked--60e5583c": {"color-blob": 21.6},
+        "aquarius.drogue.parachute.s0.1--basic--stowed--stacked--8f1b2e85": {"color-blob": 11.1},
+        "eridani.solar.srf.3.2b--default--deployed--c82ba603": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:pose-not-sampled": null, "flag:state-not-modelled:start:pose-not-sampled": null},
+        "ps1.avionics.s00.1--default--stowed--stacked--ea77ef0e": {"color-blob": 13.8},
+        "syl-adapt-3-2-1--default--stowed--stacked--166d60d8": {"color-blob": 70.4},
+        "syl-adapt-4-2-1--default--stowed--stacked--b3c5e9fb": {"color-blob": 38.0},
+        "syl-eng-250-m1--default--stowed--stacked--da4f5f9a": {"color-blob": 2.6},
+        "syl-tank-500-cone--default--jettisoned--stacked--4930c400": {"color-blob": 239.8},
+        "syl-tank-500-cone--default--stowed--stacked--74ace6e1": {"color-blob": 239.8},
+        "syx-plate-1000-x0--default--stowed--stacked--635b9830": {"color-blob": 29.1},
+        "te.ghidorah.erector--default--deployed--5f2ef081": {"missing-rendered:Erector/Collider3": null},
+        "tt.g1.aft--default--deployed--bfe29b7b": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
+        "ye2a.service.module.s0.1--default--stowed--stacked--8d17c676": {"color-blob": 127.7},
+        "ye85.science.container.s00.1--default--stowed--stacked--11472430": {"color-blob": 58.1}
+      }
+    }
+  }
+}

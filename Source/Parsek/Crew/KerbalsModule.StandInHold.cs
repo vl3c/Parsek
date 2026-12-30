@@ -22,10 +22,10 @@ namespace Parsek
         /// Holds every stand-in of <paramref name="ownerName"/> whom the recording of an older build
         /// names as himself, with no seat record, to the owner's own end: the row stays the
         /// owner's, and the stand-in is known to have been aboard. A recorded seat never gets here
-        /// under the owner's name.
+        /// under the owner's name. One aboard a ship the player terminated is lost with it.
         /// </summary>
         private void HoldStandInsNamedAboard(string ownerName, RecordingMeta meta, string recordingId,
-            KerbalEndState endState, double endUT, double openEndedStartUT)
+            KerbalEndState endState, double endUT, double openEndedStartUT, GameAction terminated)
         {
             KerbalSlot slot;
             HashSet<string> named;
@@ -37,7 +37,10 @@ namespace Parsek
                 if (string.IsNullOrEmpty(standIn) || !named.Contains(standIn)
                     || string.Equals(standIn, ownerName, StringComparison.Ordinal)
                     || IsFlightOfAGoneStandIn(standIn, meta, recordingId, endState)) continue;
-                MergeHold(standIn, meta, recordingId, endState, false, endUT, double.NaN,
+                bool permanent = false;
+                double standInEndUT = endUT, respawnUT = double.NaN;
+                ResolveTerminationLoss(terminated, standIn, recordingId, ref permanent, ref standInEndUT, ref respawnUT);
+                MergeHold(standIn, meta, recordingId, endState, permanent, standInEndUT, respawnUT,
                     openEndedStartUT, false);
             }
         }
@@ -60,8 +63,9 @@ namespace Parsek
         }
 
         /// <summary><paramref name="replacements"/> (owner to active stand-in) with every held
-        /// stand-in added, for the live-ship passes that ask who is reserved and who takes his
-        /// seat. A copy: the map itself keeps owners only.</summary>
+        /// stand-in added, and with a null for a kerbal on a saved flight whom nobody covers, for
+        /// the live-ship passes that ask who is reserved and who takes his seat. A copy: the map
+        /// itself keeps owners only.</summary>
         internal Dictionary<string, string> WithHeldStandIns(IReadOnlyDictionary<string, string> replacements)
         {
             var all = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -76,6 +80,8 @@ namespace Parsek
                     string standIn = ResolveHeldStandInReplacement(name);
                     if (standIn != null) all[name] = standIn;
                 }
+            foreach (string name in flightSpans.Keys)
+                if (!all.ContainsKey(name) && IsOnSavedFlight(name)) all[name] = null;
             return all;
         }
 

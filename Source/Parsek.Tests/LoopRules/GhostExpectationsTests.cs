@@ -25,6 +25,7 @@ namespace Parsek.Tests.LoopRules
     public class GhostExpectationsTests : IDisposable
     {
         private const string MunLanding = "mun-landing-recorded", Docks = "bdock-origin-redock-recorded", EvaFlight = "duna-park-recorded", Supply = "minmus-station-recorded";
+        private static readonly string[] Routes = { Supply, "rover-relay-c-recorded", "depot-route-ground-stop-derived" };
 
         public GhostExpectationsTests() => LoopFlight.ResetProduct();
 
@@ -97,7 +98,7 @@ namespace Parsek.Tests.LoopRules
             using (LoopWorld world = LoopWorld.Stock())
             {
                 LoopFlight f = LoopFlight.Fixture(world, fixture);
-                f = fixture == Supply ? f.AsRoute() : f.Loop(m => m.LoopRules107FromUT = m.LoopAnchorUT);
+                f = Routes.Contains(fixture) ? f.AsRoute() : f.Loop(m => m.LoopRules107FromUT = m.LoopAnchorUT);
                 Assert.Null(f.Refusal);
                 LoopCheck.WithUnitysTurns(world, () => new DryGhostSamples(world, f, samples).Replay().Loop(1));
                 List<Dictionary<string, object>> rows = Rows(samples);
@@ -131,11 +132,13 @@ namespace Parsek.Tests.LoopRules
         [InlineData(EvaFlight, 0.0)]
         [InlineData(Docks, 1.0)]
         [InlineData(Supply, 1.0)]
+        [InlineData("rover-relay-c-recorded", 1.0)]
+        [InlineData("depot-route-ground-stop-derived", 1.0)]
         public void TheExpectations_AreTheFlightTheSamplesCameFrom(string fixture, double stations)
         {
             (List<Dictionary<string, object>> samples, List<Dictionary<string, object>> said) = Both(fixture);
             List<Dictionary<string, object>> flights = said.Where(r => Text(r, "k") == "flight").ToList();
-            Assert.Equal(new[] { "replay", fixture == Supply ? "route" : "loop" }, flights.Select(f => Text(f, "mode")));
+            Assert.Equal(new[] { "replay", Routes.Contains(fixture) ? "route" : "loop" }, flights.Select(f => Text(f, "mode")));
             Assert.All(flights, f => Assert.Null(Text(f, "refusal")));
             Assert.Contains(said, r => Text(r, "kind") == "finding");
             Dictionary<string, double> radius = samples.Where(r => Text(r, "k") == "body").ToDictionary(r => Text(r, "name"), r => Number(r, "radius"));
@@ -213,6 +216,99 @@ namespace Parsek.Tests.LoopRules
             }
             Assert.True(read > 20, "read on an orbit: " + read);
             Assert.True(farthest > 0.5, "the join moved nothing: " + farthest);
+        }
+
+        // The longest coast of the fixture, made a recording that starts where the coast does and holds nothing for its first
+        // seconds; the orbit it was on, and what is expected of it at those times.
+        private static void LeadIn(double missing, Action<Recording, double> change, double[] after, Action<LoopWorld, OrbitSegment, List<Dictionary<string, object>>> then)
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight f = LoopFlight.Fixture(world, MunLanding);
+                world.SpinBodies();
+                (Recording rec, int at) = RecordingStore.CommittedRecordings.Where(r => r.TreeId == f.Tree.Id && !r.IsDebris && r.TrackSections != null)
+                    .SelectMany(r => Enumerable.Range(0, r.TrackSections.Count).Select(i => (r, i)))
+                    .Where(c => c.r.TrackSections[c.i] is TrackSection s && s.referenceFrame == ReferenceFrame.OrbitalCheckpoint && s.environment == SegmentEnvironment.ExoBallistic
+                        && s.checkpoints != null && s.checkpoints.Count > 0 && !s.checkpoints[0].isPredicted && Math.Abs(s.checkpoints[0].startUT - s.startUT) < 1e-3)
+                    .OrderByDescending(c => c.r.TrackSections[c.i].checkpoints[0].endUT - c.r.TrackSections[c.i].startUT).First();
+                TrackSection coast = rec.TrackSections[at];
+                OrbitSegment on = coast.checkpoints[0];
+                double from = coast.startUT, begins = from + missing;
+                Assert.True(on.endUT > begins + 30.0, "the longest coast is too short: " + (on.endUT - from));
+                OrbitSegment Later(OrbitSegment o)
+                {
+                    o.startUT = Math.Max(o.startUT, begins);
+                    return o;
+                }
+                coast.startUT = begins;
+                coast.checkpoints = coast.checkpoints.Select(Later).ToList();
+                rec.TrackSections = new[] { coast }.Concat(rec.TrackSections.Skip(at + 1)).ToList();
+                rec.OrbitSegments = rec.OrbitSegments.Where(o => o.endUT > begins).Select(Later).ToList();
+                rec.Points = rec.Points.Where(p => p.ut >= begins).ToList();
+                rec.ExplicitStartUT = from;
+                change?.Invoke(rec, from);
+                Assert.Equal(from, rec.StartUT);
+
+                var rows = new List<Dictionary<string, object>>
+                {
+                    new Dictionary<string, object> { ["k"] = "meta" }, new Dictionary<string, object> { ["k"] = "tree", ["id"] = f.Tree.Id },
+                };
+                rows.AddRange(after.Select((t, n) => new Dictionary<string, object> { ["k"] = "f", ["n"] = (double)n, ["ut"] = from + t, ["all"] = 1.0 }));
+                var said = new StringWriter();
+                GhostExpectations.WriteFromStore(world, rows, f.Tree.Id, said);
+                then(world, on, Rows(said).Where(r => Text(r, "k") == "x" && Text(r, "id") == rec.RecordingId).ToList());
+            }
+        }
+
+        // catches: the seconds after an undock in orbit that a recording holds nothing of, asked of the product itself: a ship that
+        // stands still there, or is drawn anywhere else, would only be noted.
+        [Fact]
+        public void BeforeItsFirstCoast_AShipIsExpected_OnTheOrbitItsRecordingBeginsWith()
+        {
+            LeadIn(16.1, null, new[] { 0.0, 0.5, 8.0, 16.0 }, (world, on, said) =>
+            {
+                Assert.Equal(4, said.Count);
+                double r0 = world[on.bodyName].Radius;
+                foreach (Dictionary<string, object> x in said)
+                {
+                    Assert.Equal("orbit", Text(x, "rsrc"));
+                    Assert.Equal(on.bodyName, Text(x, "rbody"));
+                    Assert.Equal(Number(x, "lat"), Number(x, "rlat"));
+                    Vector3d bare = GhostExpectations.Ground(world, on.bodyName, world.OrbitPos(on, Number(x, "rut")), Number(x, "rut"));
+                    var stored = new Dictionary<string, object> { ["lat"] = bare.x, ["lon"] = bare.y, ["alt"] = bare.z };
+                    Assert.InRange(Apart(stored, "", x, "r", r0), 0.0, OrbitPointJoin.ShipReachMeters + 1.01 * OrbitPointJoin.MaxAngleRad * (r0 + Number(x, "ralt")));
+                }
+                double flown = Apart(said[0], "r", said[3], "r", r0);
+                Assert.True(flown > 1000.0, "it hardly moved: " + flown);
+            });
+        }
+
+        // catches: a ship expected on an orbit its recording does not say it was on.
+        [Theory]
+        [InlineData("missing for over 30 s")]
+        [InlineData("debris")]
+        [InlineData("in the air")]
+        [InlineData("on the ground")]
+        [InlineData("a point before its first section")]
+        public void EveryOtherShip_BeforeItsFirstSection_IsNotReadOnAnOrbit(string what)
+        {
+            double missing = what == "missing for over 30 s" ? 30.5 : 16.1;
+            LeadIn(missing, (rec, from) =>
+            {
+                TrackSection first = rec.TrackSections[0];
+                if (what == "debris")
+                    rec.IsDebris = true;
+                else if (what == "in the air")
+                    first.environment = SegmentEnvironment.Atmospheric;
+                else if (what == "on the ground")
+                    first.environment = SegmentEnvironment.SurfaceStationary;
+                else if (what == "a point before its first section")
+                    rec.Points.Insert(0, new TrajectoryPoint { ut = from + 2.0, bodyName = first.checkpoints[0].bodyName, altitude = 100000.0 });
+                rec.TrackSections[0] = first;
+            }, new[] { 8.0 }, (world, on, said) =>
+            {
+                Assert.NotEqual("orbit", Text(Assert.Single(said), "rsrc"));
+            });
         }
 
         private static Recording Flight(string id, double from, double to, TerminalState ends, uint ship = 7) => new Recording
