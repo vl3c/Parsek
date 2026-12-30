@@ -553,7 +553,7 @@ namespace Parsek
         /// Check, about 555, and the presets' row where stock's difficulty panel did not open. A 1080p screen at UI Scale 2
         /// has 540, and there it scrolls.
         /// </summary>
-        private float CreateGameHeight => presetsOnly ? 594f : 560f;
+        internal float CreateGameHeight => presetsOnly ? 594f : 560f;
 
         /// <summary>
         /// The parts with the page's answer above the buttons, as they are when a window of <paramref name="height"/>
