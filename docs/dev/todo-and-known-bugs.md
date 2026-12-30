@@ -34,6 +34,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Left: the 3 real seconds do not hold while the mission's first recording still plays in the same launch (a booster's line that ends early): the hold is then 3 game seconds, as before.
 - Left: at a loop's end the line `Watch ending: back to <ship> in N` does not count, as it does at the end of a flight that is not looped.
 
+## ~~DEBRIS-GONE-UNTIL-ITS-DOCK: a debris piece a later flight docks with is gone from the end of its recording until that dock~~ [FOUND 2026-12-30 by reading, after the owner missed his science lab after a rewind; ghosts in flight, medium; FIXED 2026-12-30, 1.0.7, unit tests; a lane is owed]
+
+- A debris recording ends after 60 s at most. When a later flight docks with the piece or grabs it, its end spawn is held back for that flight (the dock's mark, or the ghost chain that claims it). A ship then waits as a ghost until the dock; debris was refused that wait, so nothing was there.
+- Fix: `TryResolveCoastTakeover` no longer refuses debris; it refuses debris that rides the clock of a looped flight. No map icon, no Tracking Station row and no CommNet node, as ruled for debris. Debris nobody takes over comes back as a real piece at its end, as before. Debris recovered or terminated on a later day now waits until that day too, as ships do. Tests: `ContinuationCoastTests` (section "debris a later flight takes over").
+- Lane owed: a flight that lets a piece go, a second flight that docks with it later, a rewind to before both. The log must show `Ghost coasts past its end for the later recording` (or `stands where it ended`) for the piece.
+
 ## ~~WARP-KEYS-OVER-PARSEK-WINDOWS: the time warp keys do nothing while the mouse is over a Parsek window~~ [ASKED by the owner 2026-12-30; windows, all scenes; FIXED 2026-12-30, unit tests; lanes KEY-4 and KEY-5 green, KEY-3 (real mouse) not flown yet]
 
 - Cause: a Parsek window under the pointer locks every control but the cameras, so that a click does not press what is behind it. Stock's `TimeWarp.Update` returns at once while TIMEWARP is locked. With ClickThroughBlocker's "focus follows click" (the stock test saves have it on) a click in a window sets the lock and it stays until a click elsewhere, so the keys were dead for as long as the player worked in a window.

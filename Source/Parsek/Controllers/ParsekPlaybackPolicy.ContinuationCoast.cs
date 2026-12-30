@@ -942,12 +942,19 @@ namespace Parsek
         {
             takeoverUT = double.NaN;
             takeoverIndex = -1;
+            if (rec.IsDebris && RidesALoop(rec, committed))
+            {
+                reason = "debris of a looped flight";
+                return false;
+            }
+            // Debris waits like any ship: its end spawn is withheld for the later flight all the same, and it
+            // is gone until then otherwise. The debris refusal of the rule is for CommNet, which debris never joins.
             bool owns = GhostCommNetMath.ContinuationOwnsTerminalSpawn(
                 endSpawnLeftToGhostChain,
                 GhostPlaybackLogic.WaitsPastItsEnd(rec),
                 GhostPlaybackLogic.HasSpawnableTerminal(rec),
                 GhostPlaybackLogic.IsContinuationOwnershipLeaf(rec),
-                rec.IsDebris,
+                isDebris: false,
                 rec.ChainBranch > 0,
                 rec.VesselSpawned || rec.SpawnedVesselPersistentId != 0 || rec.VesselDestroyed);
             if (!owns)
@@ -1010,6 +1017,17 @@ namespace Parsek
             takeoverUT = takeover.TakeoverUT;
             reason = null;
             return true;
+        }
+
+        /// <summary>
+        /// Is <paramref name="rec"/> drawn on the clock of a looped flight it came off? Debris is no loop-unit
+        /// member itself (<see cref="Recording.LoopSyncParentIdx"/> names what it follows).
+        /// </summary>
+        private bool RidesALoop(Recording rec, IReadOnlyList<Recording> committed)
+        {
+            int parent = rec.LoopSyncParentIdx;
+            return parent >= 0 && parent < committed.Count
+                && (engine.IsLoopUnitMember(parent) || (committed[parent] != null && committed[parent].LoopPlayback));
         }
 
         /// <summary>
@@ -1190,7 +1208,7 @@ namespace Parsek
         /// <summary>
         /// The ghost state a coast keeps: the slot's own, or, for a completion without a ghost, a new one with no
         /// model, which is built when the player comes near (<see cref="GhostPlaybackEngine.TryLoadGhostKeptPastEnd"/>).
-        /// A waiting ship in orbit also gets its map vessel then, which a ghost gets when it is created.
+        /// A waiting ship in orbit also gets its map vessel then, which a ghost gets when it is created; debris has none.
         /// </summary>
         private bool TryGetGhostForCoast(PlaybackCompletedEvent evt, Recording rec, bool stands, out GhostPlaybackState state)
         {
@@ -1199,7 +1217,7 @@ namespace Parsek
             if (evt.GhostWasActive)
                 return false;
             state = engine.KeepGhostWithoutModel(evt.Index, rec, evt.Flags);
-            if (!stands)
+            if (!stands && !rec.IsDebris)
                 GhostMapPresence.QueueFlightMapVessel(evt.Index, rec);
             return true;
         }

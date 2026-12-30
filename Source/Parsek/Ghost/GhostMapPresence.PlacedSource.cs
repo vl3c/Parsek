@@ -248,7 +248,7 @@ namespace Parsek
         /// Does the ship of <paramref name="rec"/> stand where it landed, past the end of the recording, until a
         /// later flight takes it over or the day it leaves the world (flight recorder design 14.1)? Its end spawn
         /// is refused all that time, so the Tracking Station keeps its map vessel at the final pose. A ship left in
-        /// orbit needs no such answer (its terminal orbit is its path), and debris never waits.
+        /// orbit needs no such answer (its terminal orbit is its path), and waiting debris is on no map and in no list.
         /// </summary>
         internal static bool WaitsWhereItLanded(Recording rec, double ut)
         {
