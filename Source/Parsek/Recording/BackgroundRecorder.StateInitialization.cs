@@ -140,7 +140,8 @@ namespace Parsek
             {
                 vesselPid = vesselPid,
                 recordingId = recordingId,
-                lastExplicitEndUpdate = ut
+                lastExplicitEndUpdate = ut,
+                groundPlace = v.LandedOrSplashed ? ReadGroundPlace(v) : (SurfacePosition?)null
             };
 
             bool isLanded = v.situation == Vessel.Situations.LANDED ||
@@ -162,18 +163,7 @@ namespace Parsek
                 // Capture SurfacePosition
                 if (hasTreeRecording)
                 {
-                    treeRec.SurfacePos = new SurfacePosition
-                    {
-                        body = v.mainBody?.name ?? "Kerbin",
-                        latitude = v.latitude,
-                        longitude = v.longitude,
-                        altitude = v.altitude,
-                        rotation = v.srfRelRotation,
-                        rotationRecorded = true,
-                        situation = v.situation == Vessel.Situations.SPLASHED
-                            ? SurfaceSituation.Splashed
-                            : SurfaceSituation.Landed
-                    };
+                    treeRec.SurfacePos = ReadGroundPlace(v);
                     treeRec.ExplicitEndUT = ut;
                 }
 
