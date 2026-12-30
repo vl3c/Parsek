@@ -178,8 +178,9 @@ The two small fixes (every registered site for the put-away and pad rules, the K
 the game) plus one test install with Kerbal Konstructs, a site pack with public source and Simple
 Construction, flying three lanes: a launch from a mod pad parked back on it, a route from a mod
 site, and a build at a base followed by a rewind. One small code PR and one PC turn. Each mod then
-lands as: the fixes, the mod pinned on a test install (`harness/provision/pins.toml`), and a row in
-the README's Supported Mods table.
+lands as: the fixes, the mod pinned on a test install (`harness/provision/pins.toml`), and its name in the
+README's Supported Mods table (owner, 2026-12-30: one row per general category and short notes, so a mod
+joins a row and gets none of its own; what it does with Parsek goes in the user guide, Supported Mods in Detail).
 
 ## 8. How popularity was measured
 
