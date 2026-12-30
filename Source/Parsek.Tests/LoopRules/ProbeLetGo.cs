@@ -20,8 +20,9 @@ namespace Parsek.Tests.LoopRules
         /// <param name="push">The speed after the burn, from the place, the speed before and the pull of the body there.</param>
         /// <param name="recordedAfterSeconds">How long after the parting its own record begins.</param>
         /// <param name="flies">How long it is on record from there on.</param>
+        /// <param name="inStore">The flight is in the <see cref="RecordingStore"/>, and so goes the probe's record.</param>
         internal static ProbeLetGo Add(LoopWorld world, ForgedFlight f, double partsUT, double burnsAfterSeconds,
-            Func<Vector3d, Vector3d, double, Vector3d> push, double flies, double recordedAfterSeconds = 0.0, string id = "probe")
+            Func<Vector3d, Vector3d, double, Vector3d> push, double flies, double recordedAfterSeconds = 0.0, string id = "probe", bool inStore = true)
         {
             var sky = (Reaim.ITourBodies)world.Bodies;
             Recording ship = f.Committed.Last(r => r.StartUT <= partsUT && r.EndUT >= partsUT && r.OrbitSegments.Any(s => s.startUT <= partsUT && s.endUT > partsUT));
@@ -82,8 +83,37 @@ namespace Parsek.Tests.LoopRules
             bp.ChildRecordingIds.Add(id);
             f.Tree.BranchPoints.Add(bp);
             f.Tree.Recordings[id] = made.Recording;
-            RecordingStore.AddRecordingWithTreeForTesting(made.Recording);
+            if (inStore)
+                RecordingStore.AddRecordingWithTreeForTesting(made.Recording);
             return made;
+        }
+
+        /// <summary>The same for a flight that is written into a save (<see cref="ForgedSave"/>): the probe's record as the recorder
+        /// leaves one it only followed on rails, with ids that are the same each time.</summary>
+        internal static void AddAsRecorded(LoopWorld world, ForgedFlight f, double partsUT, Func<Vector3d, Vector3d, double, Vector3d> push, double flies)
+        {
+            string id = ForgeIds.Id(f.Tree.Id, 4000);
+            Recording r = Add(world, f, partsUT, 0.0, push, flies, id: id, inStore: false).Recording;
+            r.VesselName = "Probe";
+            r.VesselPersistentId = ForgeWriter.ProbePid;
+            r.TreeOrder = f.Committed.Count;
+            foreach (OrbitSegment s in r.OrbitSegments)
+                r.TrackSections.Add(new TrackSection
+                {
+                    environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.OrbitalCheckpoint, source = TrackSectionSource.Checkpoint,
+                    startUT = s.startUT, endUT = s.endUT, checkpoints = new List<OrbitSegment> { s }, frames = new List<TrajectoryPoint>(),
+                    minAltitude = float.NaN, maxAltitude = float.NaN,
+                });
+            ForgeWriter.EndInOrbit(r, r.OrbitSegments[r.OrbitSegments.Count - 1]);
+            BranchPoint off = f.Tree.BranchPoints.Single(b => b.Id == r.ParentBranchPointId);
+            off.Id = r.ParentBranchPointId = "bp" + ForgeIds.Id(f.Tree.Id, 4001).Substring(2);
+            off.SplitCause = "DECOUPLE";
+            off.DecouplerPartId = f.Committed[0].VesselPersistentId + 200u;
+            off.CoalesceWindow = 0.5;
+            off.ParentContinues = true;
+            RecordingOptimizer.StampSplitRulesAtCommit(r, "forged flight");
+            f.Committed.Add(r);
+            f.OtherShipsEndUT = Math.Max(f.OtherShipsEndUT, r.ExplicitEndUT);
         }
 
         /// <summary>A burn along the way, so many m/s faster.</summary>

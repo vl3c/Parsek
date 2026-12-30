@@ -73,6 +73,9 @@ namespace Parsek
             }
 
             bool isLoop = !TripTiming.KnowsItsStations(mission);
+            // A wait of the build before is over when this one does not wait again; one whose launches are known stays in the signature.
+            if (mission.AwaitsRunOf106.Launches?.IsWorkingOutAfter(mission.AwaitsRunOf106.UntilUT) == true)
+                mission.AwaitsRunOf106 = default;
             if (!TryBuildWithShorterStays(mission, Build, out unit, out memberArray))
             {
                 if (isLoop)
