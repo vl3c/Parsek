@@ -31,7 +31,7 @@ namespace Parsek
         /// it was brought up with, one that stands on the ground all through turns with that, and one that stays up when
         /// the others land does not turn back to it.</summary>
         internal LoopPathTurn PathTurnOf(string recordingId)
-            => LadderMeeting == null ? PathTurn
+            => LadderMeeting == null ? (Landing?.PlaysOn(recordingId) == true ? PathTurn?.WithoutAfter : PathTurn)
                 : LadderMeeting.Companions.GoesOn(recordingId, out LowOrbitCompanions.Left left) ? PathTurnOf(left)
                 : LadderMeeting.Companions.StandsAllThrough(recordingId) ? LoopPathTurn.WithGround
                 : LadderMeeting.Landing?.PlaysOn(recordingId) == true ? PathTurn.WithoutAfter : PathTurn;

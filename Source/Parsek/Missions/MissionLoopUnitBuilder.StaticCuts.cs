@@ -125,7 +125,7 @@ namespace Parsek
 
         // The same for a loop from the ground to one station: that is the last thing timed, so docked time at a base it comes
         // down to afterwards moves nothing. A supply route's own switch decides about its cuts. After a second station the
-        // way down is not timed to the ground, so such a flight keeps its launches.
+        // last thing timed is the way down, where it waits for its landing place; a flight that cannot keeps its launches.
         private static MissionRelaunchSchedule.StayCuts StayCutsAfterTheStation(in LaunchPlanRequest request, out double undockUT)
         {
             undockUT = double.NaN;
@@ -133,9 +133,16 @@ namespace Parsek
             if (!request.LeavesDockedTimeOut || request.LeadCuts != 0 || !request.Settings.CountsFromItsAnchor || trip == null || trip.Problem != null)
                 return null;
             List<MissionTripStop> stations = trip.Stops.FindAll(s => !s.OnGround);
-            if (stations.Count != 1)
+            if (stations.Count == 0)
                 return null;
-            undockUT = stations[0].UndockUT;
+            undockUT = stations[stations.Count - 1].UndockUT;
+            if (stations.Count > 1)
+            {
+                LandingAfterLaps landing = ReadLandingAfterTheStations(request);
+                if (landing == null)
+                    return null;
+                undockUT = landing.TurnsFromUT;
+            }
             return MissionRelaunchSchedule.StayCuts.Refuse(
                     request.DockedCuts, 0, false, undockUT, request.SpanStartUT, request.SpanEndUT) == null
                 ? new MissionRelaunchSchedule.StayCuts(request.DockedCuts, 0, request.Span) : null;
