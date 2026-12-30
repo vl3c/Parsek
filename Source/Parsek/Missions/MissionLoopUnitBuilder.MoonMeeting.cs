@@ -172,8 +172,12 @@ namespace Parsek
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows =
                 MissionMemberWindows.ComputeTimingMemberWindows(request.MemberWindowByIndex, request.Committed);
             int at = next.HaveMeeting ? trip.Stops.IndexOf(trip.StopAt(FocusAfterTheFirst(request).DockUT)) : trip.DestinationIndex, read = 0;
-            for (int i = at + 1; at >= 0 && i < trip.Stops.Count; i++)
+            // A route is told the next other station: a dock back at the first one before that is read with the ones after.
+            int first = trip.DestinationIndex;
+            for (int i = first + 1; at >= 0 && i < trip.Stops.Count; i++)
             {
+                if (i == at || i < at && !ReferenceEquals(trip.Stops[i].Station, trip.Stops[first].Station))
+                    continue;
                 StationLockFocus focus = trip.Stops[i].OnGround ? StationLockFocus.None : trip.FocusAt(trip.Stops[i].DockUT);
                 if (!focus.IsSet)
                     continue;
