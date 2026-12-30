@@ -1078,10 +1078,11 @@ namespace Parsek.Tests
         [Theory]
         // 1280x720 at UI scale 1, 1.5 and 2; 1920x1080 at 2.
         [InlineData(720f, 220f)]
-        [InlineData(480f, 0f)]
+        [InlineData(480f, 108f)]
         [InlineData(360f, 0f)]
-        [InlineData(540f, 130f)]
-        [InlineData(510f, 100f)]
+        [InlineData(540f, 168f)]
+        [InlineData(472f, 100f)]
+        [InlineData(471f, 0f)]
         public void TheListOfModsLeavesRoomForTheRestOfItsPage(float room, float expected)
         {
             Assert.Equal(expected, RaceSetupDialog.ModListHeight(room));
