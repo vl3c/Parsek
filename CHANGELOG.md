@@ -18,6 +18,10 @@ Not released yet.
   that kerbal is real again. For one who is away you hire. (DESIGN-REVIEW-2026-12-23)
 - **A kerbal left outside whom no flight recorded starts recording at the first step** when you fly
   or switch to them again, like a parked ship. (DESIGN-REVIEW-2026-12-23)
+- **A ship that comes back while you are at the Space Center has its marker at once,** so you can
+  fly or recover it without leaving and coming back. (DESIGN-REVIEW-2026-12-23)
+- **"Recording discarded - idle on pad" now shows when you leave a flight that never left the pad**
+  with auto-merge on; before, it went away without a word. (DESIGN-REVIEW-2026-12-23)
 - **A rescue pod with parts of a mod you removed waits for those parts** instead of being lost,
   and a message names them. (DESIGN-REVIEW-2026-12-23)
 - **The Mission Profile keeps a rover's drive as one row** when it jumps over a crest on a small

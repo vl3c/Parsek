@@ -361,7 +361,8 @@ namespace Parsek
 
             if (armDecision != PostSwitchAutoRecordArmDecision.None
                 && ParsekFlightPostSwitchAutoRecord.IsRepeatedVesselChangeOnThePad(previousChangePid, newPid,
-                    onThePad: newVessel.situation == Vessel.Situations.PRELAUNCH, hasActiveTree: activeTree != null))
+                    onThePad: ParsekFlightPostSwitchAutoRecord.WaitsForItsLaunch(newVessel.situation, newVessel.isEVA),
+                    hasActiveTree: activeTree != null))
             {
                 ParsekLog.Info("Flight",
                     $"Post-switch watch not armed: vessel='{newVessel.vesselName ?? "<unnamed>"}' pid={newPid} " +

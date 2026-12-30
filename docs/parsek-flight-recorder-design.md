@@ -1321,7 +1321,7 @@ The decision is `FlightRecorder.DecideOnVesselSwitch` (`TransitionToBackground` 
 | 2 | A ship of another saved flight, while a flight is being recorded | The flight you leave is merged or dropped first, then row 1 | Same | Same. If the flight you leave could not be settled first (another merge dialog is open, a switch stock makes itself), nothing starts under it |
 | 3 | A ship the recorded flight already follows in the background | At once, as a new segment | At the first change | At the first change. An unloaded one: the recorded flight is merged or dropped first, then row 1 or row 4 |
 | 4 | A ship no saved flight owns | At once | At the first change | At the first change |
-| 5 | A ship no saved flight owns, on the pad when the scene opens; any fresh rollout | - | At launch or the first stage | At launch or the first stage |
+| 5 | A ship (not a kerbal) no saved flight owns, on the pad when the scene opens; any fresh rollout | - | At launch or the first stage | At launch or the first stage |
 | 6 | A kerbal on EVA that no flight follows | At once | At the first change | At the first change. A kerbal who just stepped out is recorded at once by the EVA itself |
 | 7 | A ship whose saved recording runs past the current time (a revert or a load put the ship back before its recorded end) | At once, as a new mission | Never continues the saved recording in this scene. After an in-flight switch the first change starts a new mission; when the scene opened on it, launch or the first stage does | Same as on the surface |
 | 8 | A ship a base just built (Konstruction, a survey site of Extraplanetary Launchpads; section 4.12) | At once | Normally the build itself started it | At once, wherever it stands |

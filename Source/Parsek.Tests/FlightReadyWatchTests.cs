@@ -71,6 +71,16 @@ namespace Parsek.Tests
                 && set < brancher.IndexOf("if (host.IsRecording)", eva, StringComparison.Ordinal));
         }
 
+        // catches: a kerbal left standing on the pad reads PRELAUNCH and was taken for a ship whose
+        // launch is still ahead (EVA-31, 2026-12-30_1244).
+        [Fact]
+        public void AKerbalOnThePad_HasNoLaunchToWaitFor()
+        {
+            Assert.True(ParsekFlightPostSwitchAutoRecord.WaitsForItsLaunch(Vessel.Situations.PRELAUNCH, isEva: false));
+            Assert.False(ParsekFlightPostSwitchAutoRecord.WaitsForItsLaunch(Vessel.Situations.PRELAUNCH, isEva: true));
+            Assert.False(ParsekFlightPostSwitchAutoRecord.WaitsForItsLaunch(Vessel.Situations.LANDED, isEva: false));
+        }
+
         [Fact]
         public void FlightReadySetup_ArmsAfterTheResetAndEveryRestore()
         {

@@ -57,7 +57,7 @@ namespace Parsek
                     vesselInstance: null, vesselId: pv.vesselID, kind: kind, source: source,
                     partUIds: CollectPartUIds(null, pv),
                     crewLost: string.Equals(kind, UnrecordedDepartures.KindTerminated, StringComparison.Ordinal)
-                        ? CrewNames(pv.GetVesselCrew()) : null);
+                        ? CrewAboard(null, pv) : null);
             }
             catch (Exception ex)
             {
@@ -90,7 +90,7 @@ namespace Parsek
                 string guid = v.id != Guid.Empty ? v.id.ToString("N", CultureInfo.InvariantCulture) : null;
                 NoteUnrecordedDeparture(v.persistentId, guid, v.vesselName, v.vesselType.ToString(),
                     vesselInstance: v, vesselId: v.id, kind: UnrecordedDepartures.KindDestroyed, source: source,
-                    partUIds: CollectPartUIds(v, v.protoVessel), crewLost: CrewNames(v.GetVesselCrew()));
+                    partUIds: CollectPartUIds(v, v.protoVessel), crewLost: CrewAboard(v, null));
             }
             catch (Exception ex)
             {
@@ -99,11 +99,22 @@ namespace Parsek
             }
         }
 
-        private static List<string> CrewNames(List<ProtoCrewMember> crew)
+        /// <summary>The kerbals aboard a departing vessel. A crew that can't be read costs its names,
+        /// never the departure.</summary>
+        private static List<string> CrewAboard(Vessel v, ProtoVessel pv)
         {
             var names = new List<string>();
-            for (int i = 0; crew != null && i < crew.Count; i++)
-                if (crew[i] != null) names.Add(crew[i].name);
+            try
+            {
+                List<ProtoCrewMember> crew = v != null ? v.GetVesselCrew() : pv.GetVesselCrew();
+                for (int i = 0; crew != null && i < crew.Count; i++)
+                    if (crew[i] != null) names.Add(crew[i].name);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(UnrecordedDepartures.Tag,
+                    $"Crew of a departing vessel not read: {ex.GetType().Name}: {ex.Message}");
+            }
             return names;
         }
 

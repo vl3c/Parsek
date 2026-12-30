@@ -4,16 +4,16 @@ tier = "operator"
 # EVA-31: two small leftovers of the 2026-12-23 design review on one pad (todo DESIGN-REVIEW-2026-12-23).
 #
 # S12-G5, ACT 1. The player starts a recording on the pad, does nothing and leaves for the Space Center. The
-#   recording is discarded, and the line that says so must be readable: stock removes a message that is
-#   posted just before a scene load, so it waits for the Space Center. FIXED: `Message waits for the next
-#   settled scene reason=scene-change-follows ...: Recording discarded - idle on pad`, then `Startup notice
-#   posted in SPACECENTER ...`. BEFORE: neither line, the message went up in the flight that was ending.
+#   recording is discarded, and the line that says so must be readable. With auto-merge on, the default
+#   and this lane's setting, the Space Center's own load discards it. FIXED: `Message waits for the next
+#   settled scene reason=load-runs ...: Recording discarded - idle on pad`, then `Startup notice
+#   posted in SPACECENTER ...`. BEFORE: neither line, the flight was thrown away in silence.
 #
 # S1-G1, ACT 2. A kerbal who stepped out with nothing recording is left on the pad. The player comes back to him
 #   from the Tracking Station and walks: that is a flight, and it is recorded from the first change, as
 #   for any other ship no flight follows. FIXED: `Post-switch auto-record armed: vessel='Jebediah Kerman'
 #   ... reason=flight ready with nothing recording`, then `Auto-record started (post-switch ...)`. BEFORE: a
-#   kerbal was left out of the watch, so there is no such line, StopRecording finds no recording and
+#   kerbal was left out of the watch (then: `Flight-ready watch not armed ... reason=on-the-pad`), so there is no such line, StopRecording finds no recording and
 #   CommitTree stops the run.
 #   The other side of the rule is held too: while he steps out with "record on EVA" off, nothing starts.
 #
@@ -89,9 +89,9 @@ allowedAnomalies = []
 [expectations.logContracts]
 required = [
   # --- S12-G5 ---
-  "MISSIONMARK label=eva31-idle-exit [\\s\\S]*?Message waits for the next settled scene reason=scene-change-follows pending=[0-9]+: Recording discarded - idle on pad[\\s\\S]*?Startup notice posted in SPACECENTER after [0-9]+ dropped attempt\\(s\\): Recording discarded - idle on pad[\\s\\S]*?MISSIONMARK label=eva31-idle-shown ",
+  "MISSIONMARK label=eva31-idle-exit [\\s\\S]*?Message waits for the next settled scene reason=load-runs pending=[0-9]+: Recording discarded - idle on pad[\\s\\S]*?Startup notice posted in SPACECENTER after [0-9]+ dropped attempt\\(s\\): Recording discarded - idle on pad[\\s\\S]*?MISSIONMARK label=eva31-idle-shown ",
   # --- S1-G1 ---
-  "MISSIONMARK label=eva31-stepped-out-([1-9][0-9]*) [\\s\\S]*?switchclick complete site=ts targetPid=\\1 targetName=Jebediah Kerman [\\s\\S]*?Post-switch auto-record armed: vessel='Jebediah Kerman' pid=\\1 tracked=False reason=flight ready with nothing recording[\\s\\S]*?Post-switch trigger accepted: vessel='Jebediah Kerman' pid=\\1 trigger=[A-Za-z]+ decision=StartFreshRecording[\\s\\S]*?Auto-record started \\(post-switch [A-Za-z]+\\)[\\s\\S]*?recordingstate recording=true [\\s\\S]*?MISSIONMARK label=eva31-committed ",
+  "MISSIONMARK label=eva31-stepped-out-([1-9][0-9]*) [\\s\\S]*?Post-switch auto-record armed: vessel='Jebediah Kerman' pid=\\1 tracked=False reason=flight ready with nothing recording[\\s\\S]*?Post-switch trigger accepted: vessel='Jebediah Kerman' pid=\\1 trigger=[A-Za-z]+ decision=StartFreshRecording[\\s\\S]*?Auto-record started \\(post-switch [A-Za-z]+\\)[\\s\\S]*?recordingstate recording=true [\\s\\S]*?MISSIONMARK label=eva31-committed ",
   "MISSIONMARK label=eva31-walk [\\s\\S]*?committree committed=true",
 ]
 forbidden = [

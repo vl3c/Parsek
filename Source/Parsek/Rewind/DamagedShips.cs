@@ -47,7 +47,7 @@ namespace Parsek
 
         internal static void Add(DamagedShip ship)
         {
-            if (!rows.Exists(d => d.Pid == ship.Pid))
+            if (!rows.Exists(d => d.Pid == ship.Pid && !VesselLaunchIdentity.GuidsConclusivelyDiffer(d.Guid, ship.Guid)))
                 rows.Add(ship);
         }
 
@@ -91,11 +91,14 @@ namespace Parsek
 
         /// <summary>
         /// Does a part with one of these flightIDs stand in the world? Not counting the vessel
-        /// <paramref name="leavingPid"/>, which is about to leave it.
+        /// <paramref name="leavingPid"/>, which is about to leave it. In the VAB and SPH, where stock
+        /// recovers a ship to clear the launch pad, the world is the flight state's saved vessels.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool AnyPartStandsInWorld(ICollection<uint> flightIds, uint leavingPid = 0u)
         {
+            if (HighLogic.LoadedSceneIsEditor)
+                return AnyPartStandsIn(HighLogic.CurrentGame?.flightState?.protoVessels, flightIds, leavingPid);
             List<Vessel> vessels = FlightGlobals.Vessels;
             for (int i = 0; i < vessels.Count; i++)
             {
@@ -116,6 +119,23 @@ namespace Parsek
                         if (flightIds.Contains(v.protoVessel.protoPartSnapshots[p].flightID))
                             return true;
                 }
+            }
+            return false;
+        }
+
+        /// <summary>The same of saved vessels. A list that is not there says nothing: the ship stands.</summary>
+        internal static bool AnyPartStandsIn(List<ProtoVessel> saved, ICollection<uint> flightIds, uint leavingPid)
+        {
+            if (saved == null)
+                return true;
+            foreach (ProtoVessel pv in saved)
+            {
+                if (pv?.protoPartSnapshots == null || (leavingPid != 0u && pv.persistentId == leavingPid)
+                    || GhostMapPresence.IsGhostOrDroneVessel(pv.persistentId))
+                    continue;
+                foreach (ProtoPartSnapshot part in pv.protoPartSnapshots)
+                    if (part != null && flightIds.Contains(part.flightID))
+                        return true;
             }
             return false;
         }

@@ -5,7 +5,9 @@ Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are r
 
 SURFACE CHANGE 2026-12-30, the small leftovers of the design review (todo DESIGN-REVIEW-2026-12-23): no
 new window, dialog, control or text. `Recording discarded - idle on pad` waits for the next settled
-scene on the way out of a flight (S12-G5; `SettledSceneNotices`, 6 s). `"X" stays away until its missing
+scene on the way out of a flight (S12-G5; `SettledSceneNotices`, 6 s), and shows with auto-merge on too,
+where the next scene's load throws the flight away. A ship put back while the player is at the Space Center
+gets its stock marker (`KscMarkerRefresh`). `"X" stays away until its missing
 parts are installed: ...` also shows for a rescued kerbal's pod (S14-G1). A supply route whose own ship is
 back takes it over without `"X" not found, now delivering to "X"` (X1-G1). The crew shown in the Missions
 window and the Mission Profile is the kerbal who flew (S4-G5), and a rover's jump of up to 10 s with

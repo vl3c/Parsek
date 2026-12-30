@@ -95,6 +95,50 @@ namespace Parsek.Tests
             => Assert.Equal(85.0, Credited(RewoundTo100, Lab(200, 5, 40f), Lab(250, 6, 15f, flight: "visit"),
                 Lab(300, 11, 30f)), 4);
 
+        // Nor did the saved flight have to be paid by the lab: it left the lab emptied all the same.
+        // MUTATION NOTE: without the flights 40, the 30 taken back though the player never had them.
+        [Theory]
+        [InlineData(6L, 300.0, 70.0)]  // flown before the rewind, after the visit
+        [InlineData(0L, 300.0, 70.0)]  // no ledger row dates it: never taken away on a guess
+        [InlineData(11L, 300.0, 40.0)] // flown only on the new timeline: the lab had its data again
+        [InlineData(4L, 150.0, 40.0)]  // over before the visit
+        public void ASavedFlightThatLeftTheLab_CountsWithoutAPayoutOfItsOwn(long filed, double endUT, double held)
+        {
+            var rows = new List<GameAction> { Lab(200, 5, 40f), Lab(500, 12, 30f) };
+            if (filed > 0)
+                rows.Add(new GameAction
+                {
+                    UT = endUT, CaptureSequence = filed, Type = GameActionType.KerbalAssignment, RecordingId = "visit",
+                });
+            List<GameAction> sorted = RecalculationEngine.SortActions(rows);
+            double absorbed = LiveOnlyIncome.DecideAbsorb(sorted,
+                new List<TimelineBreak> { new TimelineBreak { CaptureHighWater = 10, UT = 100, Kind = "PlainRewind" } }, 1,
+                lab => new List<LiveOnlyIncome.SavedLabFlight>
+                {
+                    new LiveOnlyIncome.SavedLabFlight { RecordingId = "visit", EndUT = endUT },
+                }).Sum(d => d.Absorbed);
+
+            Assert.Equal(held, 70.0 - absorbed, 4);
+        }
+
+        [Fact]
+        public void TheFlightsThatLeftALab_AreReadFromTheShipsTheyEndedWith()
+        {
+            SpawnIdentityMap.Add(Guid.NewGuid().ToString("N"), Guid.NewGuid().ToString("N"), 1u,
+                new Dictionary<uint, uint> { { LabA, 9900u } }, new Dictionary<uint, uint>());
+            Recording Left(string id, params uint[] parts)
+            {
+                var ship = new ConfigNode("VESSEL");
+                foreach (uint part in parts) ship.AddNode("PART").AddValue("uid", part.ToString());
+                return new Recording { RecordingId = id, ExplicitStartUT = 1, ExplicitEndUT = 300, VesselSnapshot = ship };
+            }
+
+            List<LiveOnlyIncome.SavedLabFlight> flights = LiveOnlyIncome.FlightsThatLeftLab(
+                new[] { Left("docked", 1u, LabA), Left("put-back", 9900u), Left("other", LabB), new Recording() }, LabA);
+
+            Assert.Equal(new[] { ("docked", 300.0), ("put-back", 300.0) }, flights.Select(f => (f.RecordingId, f.EndUT)));
+        }
+
         // A flight flown only after the rewind says nothing about the visit the rewind undid.
         [Fact]
         public void ASavedFlightOfTheNewTimeline_DoesNotVouchForTheUndoneVisit()

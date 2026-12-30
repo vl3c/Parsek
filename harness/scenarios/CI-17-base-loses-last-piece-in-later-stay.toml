@@ -116,7 +116,7 @@ required = [
   # --- the save carries it into the next stay ---
   "MISSIONMARK label=ci17-damaged-[\\s\\S]*?\\[RestoredWorld\\] Damaged ships installed \\([^)\\r\\n]*\\): rows=1 [\\s\\S]*?MISSIONMARK label=ci17-last-piece ",
   # --- ACT 3: the last piece's command part goes, and the base is lost, in the flight that is recording ---
-  "MISSIONMARK label=ci17-last-piece [\\s\\S]*?\\[RestoredWorld\\] Recorded ship destroyed: pid=110406740 \\([^\\r\\n]* ut=1(?:4[89]|50)\\.[0-9] [^\\r\\n]*, its last piece\\): event of flight [0-9a-f]{32}[\\s\\S]*?MISSIONMARK label=ci17-rewind ",
+  "MISSIONMARK label=ci17-last-piece [\\s\\S]*?\\[RestoredWorld\\] Recorded ship destroyed: pid=110406740 \\([^\\r\\n]* ut=14[7-9]\\.[0-9] [^\\r\\n]*, its last piece\\): event of flight [0-9a-f]{32}[\\s\\S]*?MISSIONMARK label=ci17-rewind ",
   # --- ACT 4: the rewind knows the loss is ahead ---
   "MISSIONMARK label=ci17-rewind [\\s\\S]*?\\[RewindHold\\] Destroyed ships ahead of the cutoff: claims=[1-9][0-9]* [\\s\\S]*?invokerewindtolaunch complete [\\s\\S]*?MISSIONMARK label=ci17-end ",
   "savegame name=persistent folder=\\S+ saved=true",

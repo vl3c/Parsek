@@ -262,13 +262,18 @@ namespace Parsek
             parts.UnionWith(vital);
         }
 
-        /// <summary>Does a piece of the ship <paramref name="pid"/> with crew or a command part stand?</summary>
-        internal bool PieceStands(uint pid)
+        /// <summary>
+        /// Does a piece of the ship <paramref name="pid"/> with crew or a command part stand? A pid is
+        /// baked into the craft file, so a ship damaged earlier counts only when
+        /// <paramref name="guid"/> does not say this is another launch of that craft.
+        /// </summary>
+        internal bool PieceStands(uint pid, string guid)
         {
             if (vitalParts.TryGetValue(pid, out HashSet<uint> parts) && AnyPartStands(parts))
                 return true;
             foreach (DamagedShip ship in DamagedShips.Rows)
-                if ((ship.Pid == pid || ship.PiecesOf == pid) && AnyPartStands(ship.Parts))
+                if ((ship.Pid == pid || ship.PiecesOf == pid)
+                    && !VesselLaunchIdentity.GuidsConclusivelyDiffer(ship.Guid, guid) && AnyPartStands(ship.Parts))
                     return true;
             return false;
         }
@@ -279,7 +284,7 @@ namespace Parsek
         /// </summary>
         internal bool HoldWhilePieceStands(uint leavingPid, DamagedShip ship, double ut)
         {
-            if (!PieceStands(leavingPid))
+            if (!PieceStands(leavingPid, ship.Guid))
                 return false;
             if (vitalParts.TryGetValue(leavingPid, out HashSet<uint> parts))
             {
@@ -295,7 +300,8 @@ namespace Parsek
         {
             foreach (DamagedShip ship in DamagedShips.Rows)
             {
-                if (ship.PiecesOf != ShipOf(pid))
+                // The ship itself is gone: a vessel with its pid is another launch of the craft.
+                if (pid == ship.PiecesOf || ship.PiecesOf != ShipOf(pid))
                     continue;
                 (string recordingId, double metres) cause = Nearest(pid, ut);
                 if (cause.metres < ship.Cause.metres)

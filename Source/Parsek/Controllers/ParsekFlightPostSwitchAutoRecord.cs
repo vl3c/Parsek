@@ -249,6 +249,15 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether a vessel stands on the pad with its launch still ahead. A kerbal who stepped out
+        /// of a ship on the pad reads PRELAUNCH too, but has no launch to wait for (EVA-31).
+        /// </summary>
+        internal static bool WaitsForItsLaunch(Vessel.Situations situation, bool isEva)
+        {
+            return situation == Vessel.Situations.PRELAUNCH && !isEva;
+        }
+
+        /// <summary>
         /// True for a vessel change that names the ship already flown while it waits on the pad with
         /// no flight begun. Nobody switched: Crew Manifest fires it after moving a kerbal in the
         /// launch ship. The first-change watch stays off then, as it does at flight-ready
@@ -294,7 +303,7 @@ namespace Parsek
                 hasPendingTree: PendingTreeSlot.HasPendingTree,
                 reFlyActive: RewindInvokeContext.Pending
                     || ParsekScenario.Instance?.ActiveReFlySessionMarker != null,
-                onThePad: vessel.situation == Vessel.Situations.PRELAUNCH,
+                onThePad: WaitsForItsLaunch(vessel.situation, vessel.isEVA),
                 freshRollout: pid != 0u && pid == SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid,
                 savedFlightOwnsVessel: ParsekFlight.TryFindCommittedTreeForSpawnedVessel(
                     RecordingStore.CommittedTrees, pid, out _, out _,

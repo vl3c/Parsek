@@ -291,7 +291,7 @@ namespace Parsek
                 reapSidecars: true);
             // The way out of the flight loads the next scene right after, so it waits for that one
             // (S12-G5).
-            SettledSceneNotices.Post("Recording discarded - idle on pad", 3f);
+            SettledSceneNotices.Post(ParsekFlight.IdleOnPadDiscardMessage, 3f);
         }
 
         /// <summary>

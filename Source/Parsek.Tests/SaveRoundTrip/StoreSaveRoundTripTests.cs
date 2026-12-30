@@ -212,7 +212,8 @@ namespace Parsek.Tests.SaveRoundTrip
                 Spec = () => new FieldSpec(typeof(RewindVesselHold)),
                 NestedSpecs = () => new[]
                 {
-                    new FieldSpec(typeof(RewindVesselHold.Hold)).Fill("Snapshot", () => VesselNode()),
+                    new FieldSpec(typeof(RewindVesselHold.Hold)).Fill("Snapshot", () => VesselNode())
+                        .NotPersisted("whether the hold misses parts of this install, asked again by every scan", "WaitsForParts"),
                 },
             },
             new StoreCase

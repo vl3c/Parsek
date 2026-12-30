@@ -605,6 +605,54 @@ namespace Parsek.Tests
             Assert.True(EffectiveState.IsTerminatedByLedgerRowLive(rec));
         }
 
+        // Every launch of one craft file carries the pid of the file. Red before the fix: the second
+        // base was "damaged only" while the first one's piece stood, and came back after a rewind.
+        [Fact]
+        public void AnotherLaunchOfTheSameCraft_IsLost_ThoughAPieceOfTheFirstStands()
+        {
+            const string secondGuid = "99999999999999999999999999999999";
+            DamagedShips.Add(new DamagedShip
+            {
+                Pid = CraftPid, Guid = LaunchGuid, Name = BaseName, PiecesOf = CraftPid, Parts = { HabitatPart },
+            });
+            RecordingStore.AddRecordingWithTreeForTesting(
+                Landed("rec-base-2", "Mun Base 2", CraftPid, secondGuid, 2100, 2200));
+            FlyLander();
+            RecordedShipLosses losses = Losses();
+            losses.AnyPartStands = parts => parts.Contains(HabitatPart);
+
+            ParsekScenario.NoteDepartureCore(CraftPid, secondGuid, "Mun Base 2", "Base",
+                UnrecordedDepartures.KindDestroyed, "test",
+                ghost: false, rewinding: false, parsekRemoving: false, ut: LossUT,
+                departingPartUIds: null, isOwnVesselInWorld: (p, g) => false, losses: losses);
+            CommitLander();
+
+            Assert.Equal("rec-base-2", Assert.Single(LossRows()).LostRecordingId);
+            Assert.True(losses.PieceStands(CraftPid, LaunchGuid));
+            DamagedShips.Add(new DamagedShip { Pid = CraftPid, Guid = secondGuid, Parts = { 1u } });
+            Assert.Equal(2, DamagedShips.Rows.Count);
+        }
+
+        // Clearing the launch pad from the VAB: no vessel is in the world there, only the saved ones.
+        [Fact]
+        public void InTheEditor_ThePieceIsLookedForInTheSavedShips()
+        {
+            ProtoVessel Saved(uint pid, uint part)
+            {
+                var pv = (ProtoVessel)FormatterServices.GetUninitializedObject(typeof(ProtoVessel));
+                var pps = (ProtoPartSnapshot)FormatterServices.GetUninitializedObject(typeof(ProtoPartSnapshot));
+                pps.flightID = part;
+                pv.persistentId = pid;
+                pv.protoPartSnapshots = new List<ProtoPartSnapshot> { pps };
+                return pv;
+            }
+            var world = new List<ProtoVessel> { Saved(1u, 5u), Saved(HabitatPid, HabitatPart) };
+
+            Assert.True(DamagedShips.AnyPartStandsIn(world, new[] { HabitatPart }, 1u));
+            Assert.False(DamagedShips.AnyPartStandsIn(world, new[] { HabitatPart }, HabitatPid));
+            Assert.True(DamagedShips.AnyPartStandsIn(null, new[] { HabitatPart }, 1u));
+        }
+
         private static void PieceLeavesOutsideFlight(
             uint pid, string kind, double ut, Func<ICollection<uint>, uint, bool> anyPartStands)
             => ParsekScenario.NoteDepartureCore(pid, "55555555555555555555555555555555", BaseName, "Ship", kind, "test",
@@ -761,7 +809,7 @@ namespace Parsek.Tests
             string scenario = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(
                 System.IO.Path.Combine(dir, "Controllers", "ParsekScenario.UnrecordedWorldVessels.cs")));
             Assert.Contains("ParsekFlight.Instance?.policy?.ShipLosses, crewLost: crewLost);", scenario);
-            Assert.Contains("crewLost: CrewNames(v.GetVesselCrew())", scenario);
+            Assert.Contains("crewLost: CrewAboard(v, null)", scenario);
         }
 
         // ---------- the crew of the lost base ----------
@@ -840,6 +888,23 @@ namespace Parsek.Tests
             Assert.True(HoldAt(1.0e7, Jeb).IsPermanent);
             Assert.False(HoldAt(1.0e7, Val).IsPermanent);
             Assert.False(LedgerOrchestrator.Kerbals.IsReservedNow(Val));
+        }
+
+        // Red before the fix: the row named nobody, and after a rewind the stand-in was free at once.
+        [Fact]
+        public void AStandInWhoDiedInAPartThatWentFirst_IsNamedInTheLoss()
+        {
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddNode("PART").AddValue("crew", Jeb);
+            snapshot.AddNode("PARSEK_SEATED_STANDINS").AddValue("seat", Jeb + "|" + Bill);
+            var rec = new Recording
+            {
+                RecordingId = BaseRec, GhostVisualSnapshot = snapshot, VesselSnapshot = snapshot,
+                CrewEndStates = new Dictionary<string, KerbalEndState> { { Jeb, KerbalEndState.Aboard } },
+            };
+            Assert.Equal(new[] { Bill }, KerbalsModule.WhoSatInSeatOf(rec, Jeb));
+
+            Assert.Equal(Bill, KerbalsModule.LostCrewNames(rec, null, name => name == Bill));
         }
 
         // A row from before the stamp does not say who died, so nobody comes back by it.

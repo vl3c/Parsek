@@ -29,6 +29,8 @@ tier = "operator"
 #   165      past the loss and the watcher's end
 #
 # HANDLES: ListHandles lists trees in the order they were added: rec0 is R, rec1 is W.
+# THE WATCHER'S MARKER: stock makes none for a ship added while the player is at the Space Center; Parsek has
+# them built again (`KscMarkerRefresh`). BEFORE: `switchclick refused reason=fly-control-missing site=ksc`.
 # GUESSES UNTIL THE FLIGHT: that the watcher too comes back through an end spawn, so that `rec1spawnedPid`
 # names it, and the number of recordings (the watcher's second flight may hang under W's tree).
 #
@@ -114,6 +116,8 @@ count = { min = 3, max = 4 }
 
 [expectations.logContracts]
 required = [
+  # The put-back ships get their Space Center markers while the player stands there.
+  "KSCSpawn\\] Vessel spawned for #[0-9]+ \"Miner Watcher\" [\\s\\S]*?\\[KSC\\] Vessel markers built again after a vessel was added: done=True[\\s\\S]*?MISSIONMARK label=ci18-back-",
   "MISSIONMARK label=ci18-two-flights-2-[0-9a-f]{32} [\\s\\S]*?invokerewindtolaunch complete [\\s\\S]*?MISSIONMARK label=ci18-back-true-[1-9][0-9]* ",
   # The copy is destroyed under its new number, by the running flight.
   "MISSIONMARK label=ci18-two-flights-2-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci18-back-true-(?!110406740 )([0-9]+) [\\s\\S]*\\[RestoredWorld\\] Recorded ship destroyed: pid=\\2 \\('Mining Rover RC'\\) guid=[0-9a-f]{32} ut=14[0-9]\\.[0-9] rec=\\1 putBack=True \\([^\\r\\n]*\\): event of flight [0-9a-f]{32}[\\s\\S]*MISSIONMARK label=ci18-rewind-2 ",

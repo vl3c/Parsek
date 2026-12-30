@@ -802,6 +802,26 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", "..", "Source", "Parsek", "Rewind", "SceneExitInterceptor.cs"))));
         }
 
+        // catches: with auto-merge on, the default, the next scene's load throws the idle flight away
+        // and said nothing (EVA-31, 2026-12-30_1244).
+        [Fact]
+        public void AutoDiscard_IdleFoundByTheNextScenesLoad_SaysItThere()
+        {
+            StartupNotices.ResetForTesting();
+            var shown = new List<string>();
+            ParsekLog.ScreenMessageSinkForTesting = (m, s) => shown.Add(m);
+
+            SettledSceneNotices.PostAfterLoad(ParsekFlight.IdleOnPadDiscardMessage);
+
+            Assert.Empty(shown);
+            Assert.Equal("Recording discarded - idle on pad", Assert.Single(SettledSceneNotices.TakePending()).Text);
+            Assert.True(Logged("Init", "Message waits for the next settled scene reason=load-runs"));
+            Assert.Matches("\"scene-exit idle-on-pad auto-discard\"\\);\\s*" +
+                @"SettledSceneNotices\.PostAfterLoad\(ParsekFlight\.IdleOnPadDiscardMessage\);",
+                SourceScanText.ReadCode(System.IO.Path.GetFullPath(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                    "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", "ParsekScenario.cs"))));
+        }
+
         [Fact]
         public void AutoDiscard_EmptyMessage_ShowsNothing()
         {

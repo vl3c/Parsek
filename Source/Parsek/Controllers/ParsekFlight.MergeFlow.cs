@@ -13,6 +13,10 @@ namespace Parsek
     // terminal inference.
     public partial class ParsekFlight : IMergeFlowHost
     {
+        /// <summary>The one line of a flight thrown away because it never left the pad, whichever
+        /// side of the scene change discards it.</summary>
+        internal const string IdleOnPadDiscardMessage = "Recording discarded - idle on pad";
+
         // IMergeFlowHost: explicit, so the interface adds nothing to ParsekFlight's own surface.
         // Each member forwards to the host member of the same name; the last three make the live
         // KSP reads ParsekFlightMergeFlow made itself before it took the interface.

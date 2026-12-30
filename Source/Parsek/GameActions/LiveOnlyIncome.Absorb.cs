@@ -59,8 +59,9 @@ namespace Parsek
     // A payout a saved flight holds is different in one way: that flight is part of every timeline
     // from its own on, whatever UT a rewind went back to, because the lab comes back as it left it.
     // So it counts there for all of them, as does a payout made before it on the same timeline,
-    // which the lab comes back without. Only a payout with no saved flight behind it (nothing
-    // recorded, or a flight the player threw away) is some timeline's abandoned future.
+    // which the lab comes back without. A saved flight that ended with the lab aboard counts also
+    // when the lab paid nothing in it (SavedLabFlight). Only a payout with no saved flight behind it
+    // (nothing recorded, or a flight the player threw away) is some timeline's abandoned future.
     //
     // Pure over the rows, their capture order and the breaks, all saved with the ledger,
     // so a re-walk and a reload decide the same.
@@ -95,10 +96,12 @@ namespace Parsek
         }
 
         /// <summary>Pure: whether a saved flight brings the lab back with this payout already
-        /// taken out: the flight it was made in, or a later one of the same lab on that timeline
-        /// (the ledger knows a flight of the lab by the payout it made).</summary>
+        /// taken out: the flight it was made in, or a later one of the same lab on that timeline,
+        /// known by a payout it made or, from <paramref name="flightsOfLab"/>, by the lab in the ship it
+        /// left. One no ledger row dates counts as later: earned science is never taken away on a guess.</summary>
         private static bool IsLabPayoutASavedFlightHolds(
-            GameAction row, IList<GameAction> sorted, IList<TimelineBreak> breaks)
+            GameAction row, IList<GameAction> sorted, IList<TimelineBreak> breaks,
+            Func<uint, List<SavedLabFlight>> flightsOfLab)
         {
             if (!IsLabPayout(row))
                 return false;
@@ -116,7 +119,53 @@ namespace Parsek
                 if (flown >= own && TimelineBreak.IsOnTimeline(moment, own, flown, breaks))
                     return true;
             }
+            List<SavedLabFlight> flights = flightsOfLab?.Invoke(row.LabPartId);
+            for (int i = 0; flights != null && i < flights.Count; i++)
+            {
+                if (flights[i].EndUT < row.UT)
+                    continue;
+                long filed = long.MaxValue;
+                for (int k = 0; k < sorted.Count; k++)
+                    if (sorted[k] != null && sorted[k].CaptureSequence > 0
+                        && string.Equals(sorted[k].RecordingId, flights[i].RecordingId, StringComparison.Ordinal))
+                        filed = Math.Min(filed, sorted[k].CaptureSequence);
+                if (filed == long.MaxValue)
+                    return true;
+                int flown = TimelineBreak.TimelineOf(filed, breaks);
+                if (flown >= own && TimelineBreak.IsOnTimeline(moment, own, flown, breaks))
+                    return true;
+            }
             return false;
+        }
+
+        /// <summary>A committed flight that ended with the lab aboard: its ship comes back with the
+        /// lab as the flight left it.</summary>
+        internal struct SavedLabFlight
+        {
+            internal string RecordingId;
+            internal double EndUT;
+        }
+
+        /// <summary>The flights of <paramref name="recordings"/> whose ship at their end has the lab
+        /// part. Parsek gives the parts of a ship it puts back new ids, so each is read as the part it
+        /// first was. Pure.</summary>
+        internal static List<SavedLabFlight> FlightsThatLeftLab(IReadOnlyList<Recording> recordings, uint labPartId)
+        {
+            var flights = new List<SavedLabFlight>();
+            for (int i = 0; recordings != null && i < recordings.Count; i++)
+            {
+                Recording rec = recordings[i];
+                ConfigNode[] parts = rec?.VesselSnapshot?.GetNodes("PART");
+                for (int p = 0; parts != null && p < parts.Length; p++)
+                {
+                    if (!uint.TryParse(parts[p].GetValue("uid"), NumberStyles.None, IC, out uint uid)
+                        || SpawnIdentityMap.OriginalPartUid(uid) != labPartId)
+                        continue;
+                    flights.Add(new SavedLabFlight { RecordingId = rec.RecordingId, EndUT = rec.EndUT });
+                    break;
+                }
+            }
+            return flights;
         }
 
         private static bool IsLabPayout(GameAction row)
@@ -174,14 +223,24 @@ namespace Parsek
         /// does not credit its whole amount. Empty with no break: one timeline, every row
         /// credited in full. <paramref name="eraStart"/> is the take-back era
         /// (<see cref="StockShadowTakeBack.EligibleFromCaptureSequence"/>).
+        /// <paramref name="flightsOfLab"/>: <see cref="FlightsThatLeftLab"/>, asked at most once per lab.
         /// </summary>
         internal static List<LiveOnlyAbsorbDecision> DecideAbsorb(
-            IList<GameAction> sorted, IList<TimelineBreak> breaks, long eraStart)
+            IList<GameAction> sorted, IList<TimelineBreak> breaks, long eraStart,
+            Func<uint, List<SavedLabFlight>> flightsOfLab = null)
         {
             var decisions = new List<LiveOnlyAbsorbDecision>();
             if (sorted == null || breaks == null || breaks.Count == 0)
                 return decisions;
             int current = breaks.Count;
+            Dictionary<uint, List<SavedLabFlight>> asked = null;
+            Func<uint, List<SavedLabFlight>> flightsOnce = flightsOfLab == null ? flightsOfLab : lab =>
+            {
+                asked = asked ?? new Dictionary<uint, List<SavedLabFlight>>();
+                if (!asked.TryGetValue(lab, out List<SavedLabFlight> flights))
+                    asked[lab] = flights = flightsOfLab(lab);
+                return flights;
+            };
             var totals = new Dictionary<string, double[]>(StringComparer.Ordinal);
             // Per plan, what each timeline paid since its own last refund.
             var running = new Dictionary<string, double[]>(StringComparer.Ordinal);
@@ -215,7 +274,7 @@ namespace Parsek
                     running[plan] = paid;
                 }
                 bool opensPlan = isCost && paid[own] <= 0.0;
-                bool savedLabFlight = IsLabPayoutASavedFlightHolds(row, sorted, breaks);
+                bool savedLabFlight = IsLabPayoutASavedFlightHolds(row, sorted, breaks, flightsOnce);
                 for (int t = own; t <= current; t++)
                 {
                     if (!savedLabFlight && !TimelineBreak.IsOnTimeline(moment, own, t, breaks))
@@ -276,7 +335,8 @@ namespace Parsek
         internal static List<LiveOnlyAbsorbDecision> ApplyAbsorb(
             IList<GameAction> sorted, IList<TimelineBreak> breaks, long eraStart)
         {
-            List<LiveOnlyAbsorbDecision> decisions = DecideAbsorb(sorted, breaks, eraStart);
+            List<LiveOnlyAbsorbDecision> decisions = DecideAbsorb(sorted, breaks, eraStart,
+                lab => FlightsThatLeftLab(EffectiveState.ComputeERS(), lab));
             for (int i = 0; i < decisions.Count; i++)
             {
                 LiveOnlyAbsorbDecision d = decisions[i];

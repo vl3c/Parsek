@@ -2394,6 +2394,9 @@ namespace Parsek
                         ParsekLog.Info("Scenario", "Idle on pad at scene exit — auto-discarding tree");
                         DiscardPendingTreeAndRecalculate(
                             "scene-exit idle-on-pad auto-discard");
+                        // With auto-merge on the way out of the flight asks nothing, so the
+                        // discard, and its one line, come here (S12-G5).
+                        SettledSceneNotices.PostAfterLoad(ParsekFlight.IdleOnPadDiscardMessage);
                     }
 
                     // Silent auto-commit: full-fidelity MergeCommit when the tree
