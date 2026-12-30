@@ -178,42 +178,54 @@ namespace Parsek
                 reason = ReasonTwoShips;
                 return null;
             }
-            List<TourShip> ships = Place(ways, committed, windows, known, fliesWithTheShipThatGoesOn);
-            Dictionary<int, int> shipOf = OwnersOf(ships, view, committed, windows);
-            if (AnyTwoDockAgain(shipOf, committed))
+            MissionTour OfShips(List<TourShip> ships, out string why)
             {
-                // Each is aimed for itself, so nothing would bring them together.
-                reason = ReasonShipsMeetAgain;
-                return null;
-            }
-            for (int i = 0; i < ships.Count; i++)
-            {
-                foreach (KeyValuePair<int, int> of in shipOf)
-                    if (of.Value == i)
-                        ships[i].Own.Add(of.Key);
-                foreach (int index in ships[i].Own)
-                    ships[i].Drawn[index] = windows[index];
-                foreach (Leg leg in ships[i].Way)
-                    ships[i].Drawn[leg.Index] = windows[leg.Index];
-            }
-            var tours = new List<MissionTour>();
-            for (int i = 0; i < ships.Count; i++)
-            {
-                TourShip ship = ships[i];
-                int at = i;
-                double endUT = Math.Min(spanEndUT, MissionMemberWindows.ComputeTimingSpanEndUT(ship.Drawn, committed, out _));
-                MissionTour from = i > 0 ? tours[ship.From] : null;
-                MissionTour tour = ReadShip(ship.Way, from, ship.PartsUT, committed, ship.Drawn, ship.Own, known, i > 0 ? ship.PartsUT : spanStartUT, endUT, out reason, null, PlacesFor,
-                    PartingsOf(i, ships, committed, known), (planet, since) => GoesThere(planet, since, at, ships, committed, known), keepsFarBurns, meetsMoonsBesideTheGround, lapsAsFlown, limits);
-                if (tour == null)
+                why = null;
+                Dictionary<int, int> shipOf = OwnersOf(ships, view, committed, windows);
+                if (AnyTwoDockAgain(shipOf, committed))
+                {
+                    // Each is aimed for itself, so nothing would bring them together.
+                    why = ReasonShipsMeetAgain;
                     return null;
-                tours.Add(tour);
+                }
+                for (int i = 0; i < ships.Count; i++)
+                {
+                    foreach (KeyValuePair<int, int> of in shipOf)
+                        if (of.Value == i)
+                            ships[i].Own.Add(of.Key);
+                    foreach (int index in ships[i].Own)
+                        ships[i].Drawn[index] = windows[index];
+                    foreach (Leg leg in ships[i].Way)
+                        ships[i].Drawn[leg.Index] = windows[leg.Index];
+                }
+                var tours = new List<MissionTour>();
+                for (int i = 0; i < ships.Count; i++)
+                {
+                    TourShip ship = ships[i];
+                    int at = i;
+                    double endUT = Math.Min(spanEndUT, MissionMemberWindows.ComputeTimingSpanEndUT(ship.Drawn, committed, out _));
+                    MissionTour from = i > 0 ? tours[ship.From] : null;
+                    MissionTour tour = ReadShip(ship.Way, from, ship.PartsUT, committed, ship.Drawn, ship.Own, known, i > 0 ? ship.PartsUT : spanStartUT, endUT, out why, null, PlacesFor,
+                        PartingsOf(i, ships, committed, known), (planet, since) => GoesThere(planet, since, at, ships, committed, known), keepsFarBurns, meetsMoonsBesideTheGround, lapsAsFlown, limits);
+                    if (tour == null)
+                        return null;
+                    tours.Add(tour);
+                }
+                MissionTour first = tours[0];
+                first.Parted = tours.GetRange(1, tours.Count - 1);
+                foreach (MissionTour ship in first.Parted)
+                    first.DigestWithoutStations = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(first.DigestWithoutStations, ship.DigestWithoutStations), ship.PartsUT), tours.IndexOf(ship.PartsFrom));
+                return first;
             }
-            MissionTour first = tours[0];
-            first.Parted = tours.GetRange(1, tours.Count - 1);
-            foreach (MissionTour ship in first.Parted)
-                first.DigestWithoutStations = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(first.DigestWithoutStations, ship.DigestWithoutStations), ship.PartsUT), tours.IndexOf(ship.PartsFrom));
-            return first;
+            MissionTour tourOfAll = OfShips(Place(ways, committed, windows, known, fliesWithTheShipThatGoesOn), out reason);
+            // What the ship that stays did later may not fit in a launch timed for the one that goes on. Timed for the one that
+            // stays, as before 1.0.7, all of it does.
+            if (tourOfAll == null && fliesWithTheShipThatGoesOn && OfShips(Place(ways, committed, windows, known, false), out _) is MissionTour asBefore)
+            {
+                reason = null;
+                return asBefore;
+            }
+            return tourOfAll;
         }
 
         /// <summary>

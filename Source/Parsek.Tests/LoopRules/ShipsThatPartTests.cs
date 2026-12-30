@@ -467,5 +467,138 @@ namespace Parsek.Tests.LoopRules
                 Assert.Empty(PlacesOf(alone, ut));
             Assert.True(double.IsNaN(GhostPlaybackLogic.NextLoopLaunchUT(ship, untilUT + 1.0)));
         }
+
+        // In the game the launches of a tour take a search of seconds, so after a load it is not known at once which ship of 1.0.6 is
+        // under way, and the loop is built again only when its signature changes.
+        // catches: a loop that finds nothing under way then and drops all its ships; and one built again in every frame meanwhile.
+        [Theory]
+        [InlineData(0.35)]
+        [InlineData(0.6)]
+        public void TheRunUnderWay_IsStillFinished_WhereItsLaunchesAreFoundAfterTheLoad(double share)
+        {
+            FlyToABaseAndBack(PastEveToABaseAndBack, onTheWayOut: true);
+            LoopFlight loop = LoopFlight.FromStore(world, "parts").Loop();
+            double onUT = loop.Mission.LoopAnchorUT, lasts = loop.EndUT - loop.Unit.SpanStartUT;
+            Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(loop.Mission, loop.Trees, loop.Committed, 30.0, world.Bodies, loop.Mode, loop.Faithful,
+                out GhostPlaybackLogic.LoopUnit before, of106: true));
+            double loadUT = GhostPlaybackLogic.NextLoopLaunchUT(before, onUT + lasts) + share * lasts;
+            loop.Mission.LoopTrueWindowsFromUT = onUT;
+            loop.Mission.LoopRules107FromUT = loadUT;
+            LoopFlight atOnce = loop.Reload(loadUT);
+            double untilUT = atOnce.Unit.EarlierRun.UntilUT, nextUT = GhostPlaybackLogic.NextLoopLaunchUT(atOnce.Unit, untilUT);
+            Dictionary<int, Vector3d> PlacesOf(LoopFlight l, double ut)
+                => new ReplayProbe(world, l.Units.LiveAt(ut), l.Committed).Flight(ut).Where(g => g.Placed).ToDictionary(g => g.Member, g => g.Pos);
+            var uts = Enumerable.Range(1, 12).Select(i => loadUT + (untilUT - loadUT) * i / 13.0).ToList();
+            List<Dictionary<int, Vector3d>> want = uts.ConvertAll(ut => PlacesOf(atOnce, ut));
+            Assert.Contains(want, places => places.Count > 0);
+
+            MissionRelaunchSchedule.SearchesAtOnceForTesting = false;
+            LoopFlight now = loop.Reload(loadUT);
+            string Signature() => MissionLoopUnitBuilder.BuildSignature(new List<Mission> { now.Mission }, now.Trees, now.Committed, 30.0, world.Bodies, now.Mode, now.Faithful);
+            string waits = Signature();
+            Assert.True(now.Mission.AwaitsRunOf106.Launches != null && now.Unit.EarlierRun == null, "found at once");
+            now.Build();
+            Assert.Equal(waits, Signature());
+            // The frames that follow do the work.
+            MissionRelaunchSchedule.SearchesAtOnceForTesting = true;
+            void AllAreDrawn(LoopFlight l)
+            {
+                for (int i = 0; i < uts.Count; i++)
+                {
+                    Dictionary<int, Vector3d> shown = PlacesOf(l, uts[i]);
+                    Assert.Equal(want[i].Keys.OrderBy(m => m), shown.Keys.OrderBy(m => m));
+                    foreach (int m in shown.Keys)
+                        Assert.InRange((want[i][m] - shown[m]).magnitude, 0.0, 1.0);
+                }
+            }
+            AllAreDrawn(now);
+            Assert.NotEqual(waits, Signature());
+            string known = Signature();
+            now.Build();
+            Assert.Equal(known, Signature());
+            Assert.Equal(untilUT, now.Unit.EarlierRun.UntilUT, 3);
+            Assert.Equal(nextUT, GhostPlaybackLogic.NextLoopLaunchUT(now.Unit, untilUT), 3);
+            AllAreDrawn(now);
+        }
+
+        // The lander goes down and docks with its mother ship again before both fly home, and a probe was let go on the way there.
+        // Neither of the two goes round the Sun without the other, and the way home is theirs.
+        // catches: the probe taken for the flight, which leaves the way home untimed.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AMotherShipAndItsLander_ThatLetAProbeGo_ComeHome(bool pastEve)
+        {
+            Stop[] Stops(double stay) => new[]
+            {
+                Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Orbit("Kerbin", 90e3, 3), Stop.FlyBy("Eve", 120e3), Stop.Orbit("Duna", 80e3, 3),
+                Stop.Ground("Duna", waitSeconds: stay), Stop.Orbit("Duna", 80e3, 3), Stop.Ground("Kerbin"),
+            }.Where((stop, i) => pastEve || i != 2).ToArray();
+            int lander = pastEve ? 4 : 3;
+            double meets = MotherShip.StayToMeet(Stops, lander, 3600.0, s => FlightForge.Forge(world, ForgedFlights.FromUT, s));
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, Stops(meets));
+            MotherShip.Part(f, Stops(meets), lander, 0.9);
+            LetAProbeGoOnTheWayOut(f);
+            ComesHome(1);
+        }
+
+        // The lander flies home by itself. The ship it came with stays in orbit and changes it later: timed for the lander, a launch would
+        // cut that short.
+        // catches: a flight left with no timing past other planets at all, where the ship that stays can be the one it is timed for.
+        [Theory]
+        [InlineData(false, 1)]
+        [InlineData(true, 2)]
+        public void AShipThatStaysInOrbit_AndBurnsLater_LeavesTheOneThatFliesHomeItsWay(bool burns, int parted)
+        {
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Orbit("Kerbin", 90e3, 3), Stop.FlyBy("Eve", 120e3),
+                Stop.Orbit("Duna", 80e3, 3), Stop.Ground("Duna", waitSeconds: 3600.0), Stop.Orbit("Duna", 80e3, 3), Stop.Ground("Kerbin"));
+            List<Recording> ship = LandingCompanionTests.ShipRows(f);
+            OrbitSegment park = First(f, s => s.bodyName == "Duna" && s.eccentricity < 0.1);
+            LandingCompanionTests.LetGo(f, 0.5 * (park.startUT + park.endUT));
+            LandingCompanionTests.StayInOrbit(f, ship, park.endUT - 60.0);
+            Recording stays = f.Tree.Recordings.Values.Where(r => r.VesselName != "Mate" && !r.IsDebris).OrderBy(r => r.StartUT).Last();
+            if (burns)
+            {
+                double leaves = f.Committed.SelectMany(r => r.OrbitSegments).Where(s => s.bodyName == "Sun").Max(s => s.startUT), burnUT = leaves + 0.1 * (stays.EndUT - leaves);
+                void Burn(List<OrbitSegment> orbits)
+                {
+                    OrbitSegment was = orbits[orbits.Count - 1], then = was;
+                    was.endUT = then.startUT = burnUT;
+                    then.semiMajorAxis *= 1.5;
+                    orbits[orbits.Count - 1] = was;
+                    orbits.Add(then);
+                }
+                Burn(stays.OrbitSegments);
+                List<OrbitSegment> held = stays.TrackSections[stays.TrackSections.Count - 1].checkpoints;
+                if (!ReferenceEquals(held, stays.OrbitSegments))
+                    Burn(held);
+            }
+            f.Tree.RebuildBackgroundMap();
+            LetAProbeGoOnTheWayOut(f);
+            ComesHome(parted);
+        }
+
+        private void LetAProbeGoOnTheWayOut(ForgedFlight f)
+        {
+            // A decoupler lets the ships go: an undock may leave a station.
+            foreach (BranchPoint b in f.Tree.BranchPoints.Where(b => b.Type == BranchPointType.Undock))
+            {
+                b.Type = BranchPointType.JointBreak;
+                b.SplitCause = "DECOUPLE";
+            }
+            f.PutInStore();
+            OrbitSegment coast = f.Committed.SelectMany(r => r.OrbitSegments).Where(s => s.bodyName == "Sun").OrderBy(s => s.startUT).First();
+            ProbeLetGo.Add(world, f, 0.5 * (coast.startUT + coast.endUT), 0.0, ProbeLetGo.Faster(100.0), 2e6);
+        }
+
+        private void ComesHome(int parted)
+        {
+            LoopFlight loop = LoopFlight.FromStore(world, "parts").Loop();
+            Assert.True(loop.Refusal == null, loop.Refusal);
+            AuditResult audit = RuleAudit.Run(loop, 2);
+            Assert.True(loop.Unit.DrawsEachLaunch, "not timed as a tour");
+            Assert.Equal(parted, loop.Unit.Parted.Count);
+            Assert.True(audit.WorstEdgeFraction < 0.001 && audit.WorstJump < 10.0, audit.Table());
+        }
     }
 }

@@ -79,7 +79,9 @@ namespace Parsek
                     StationLaunchCommitment.ForgetRun(mission.Id);
                 return false;
             }
-            if (isLoop && FinishesItsRun(mission, unit, committed, bodyInfo as IStationGeometrySource, out UnitTiming finishing))
+            // A loop that waits for its launches of 1.0.6 has not changed them.
+            bool waits = mission.AwaitsRunOf106.Launches?.IsWorkingOutAfter(mission.AwaitsRunOf106.UntilUT) == true;
+            if (isLoop && !waits && FinishesItsRun(mission, unit, committed, bodyInfo as IStationGeometrySource, out UnitTiming finishing))
             {
                 // The window before its own next one is another ship's of the same flight.
                 bool ok = WindowsPerLaunch(unit) > 1
@@ -131,6 +133,19 @@ namespace Parsek
             // that never flew, and the one that did is finished below.
             if (unit.RelaunchSchedule?.FinishesRunsOf(before.RelaunchSchedule) == true)
                 return true;
+            // Its launches may take a search, which after a load is far from done. Which ship is under way is then not known, and none would be
+            // finished: the loop goes on as 1.0.6 flew it, whose ships are seen as they are found, and is built again once they are.
+            if (!mission.IsRouteOwned && before.RelaunchSchedule != null && unit.RelaunchSchedule?.IsTheTourOf(before.RelaunchSchedule) != true
+                && !before.RelaunchSchedule.KnowsWhatFollows(fromUT))
+            {
+                mission.AwaitsRunOf106 = (before.RelaunchSchedule, fromUT);
+                if (!SuppressLogging)
+                    ParsekLog.Info("Mission",
+                        $"MissionLoopUnit: mission='{mission.Name}' launches hand-over from={fromUT.ToString("F1", CultureInfo.InvariantCulture)} waits: the launches of 1.0.6 are being worked out");
+                bool BuildOf106(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
+                    => Build(timing.AsOf106(), out built, out members);
+                return TryBuildOnItsClock(mission, BuildOf106, out unit, out memberArray);
+            }
             // The windows that open while that one ship is under way have their ships too, so the launches themselves finish it.
             // A loop that was no tour then has ships of another kind in the air, which are finished below.
             if (unit.RelaunchSchedule?.FlightOfSeveralShips != null && before.RelaunchSchedule?.IsATourOfOneShip == true
@@ -938,6 +953,8 @@ namespace Parsek
             var ic = CultureInfo.InvariantCulture;
             if (m.IsRouteOwned && double.IsNaN(m.LoopRules107FromUT))
                 sb.Append("R7:none|");
+            if (m.AwaitsRunOf106.Launches?.IsWorkingOutAfter(m.AwaitsRunOf106.UntilUT) == false)
+                sb.Append("R7:known|");
             if (m.LoopRules107FromUT > m.LoopAnchorUT)
                 sb.Append("R7:").Append(m.LoopRules107FromUT.ToString("R", ic)).Append('|');
             if (double.IsNaN(m.LoopTrueWindowsFromUT) || m.LoopTrueWindowsFromUT <= m.LoopAnchorUT)

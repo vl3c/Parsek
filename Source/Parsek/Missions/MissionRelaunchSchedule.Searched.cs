@@ -58,6 +58,15 @@ namespace Parsek
         /// known that there is none. Does none of the work.</summary>
         internal bool IsWorkingOutAfter(double ut) => searched != null && !searched.IsKnownAfter(ut);
 
+        /// <summary>True when it is known what leaves after <paramref name="ut"/>, with it what is under way then. Does as much of the
+        /// work as there is time for.</summary>
+        internal bool KnowsWhatFollows(double ut)
+        {
+            if (searched != null)
+                WorkOutUntil(ut);
+            return !IsWorkingOutAfter(ut);
+        }
+
         // The launches read so far: another schedule of the same search may have found more.
         private int searchedRead;
         private readonly bool logsWhatOthersFound;

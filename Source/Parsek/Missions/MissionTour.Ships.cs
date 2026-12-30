@@ -34,8 +34,9 @@ namespace Parsek
         /// The ships in the order their launches are worked out. The first is the one the launches are timed for: of those
         /// that arrive at a planet the one that came off the fewest others, and of these the last to leave, so that as much as
         /// can be of the ship they came with is flown as one. A ship that goes round the Sun only together with another one that
-        /// goes on to a planet is no candidate (<see cref="LaunchSettings.FliesWithTheShipThatGoesOn"/>): a base, beside the ship that docked with it and flew home. Each other one parts from
-        /// the one before it that it stays with longest.
+        /// also does so without it and goes on to a planet is no candidate (<see cref="LaunchSettings.FliesWithTheShipThatGoesOn"/>):
+        /// a base, beside the ship that docked with it and flew home. Of a mother ship and its lander, which dock again, neither
+        /// goes round without the other, and both stay candidates. Each other one parts from the one before it that it stays with longest.
         /// </summary>
         private static List<TourShip> Place(List<List<Leg>> ways, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, ITourBodies bodies, bool fliesWithTheShipThatGoesOn)
@@ -43,8 +44,10 @@ namespace Parsek
             var left = new List<TourShip>();
             foreach (List<Leg> way in ways)
                 left.Add(Read(way, committed, windows, bodies));
-            bool GoesRoundOnlyWithAnother(TourShip ship) => left.Exists(other => other != ship && other.ArrivesLast
-                && double.IsNegativeInfinity(LastRoundTheRootUT(OrbitsOf(RestOf(ship.Way, other.Way, windows), committed, windows), bodies)));
+            bool GoesRoundWithout(TourShip ship, TourShip other)
+                => !double.IsNegativeInfinity(LastRoundTheRootUT(OrbitsOf(RestOf(ship.Way, other.Way, windows), committed, windows), bodies));
+            bool GoesRoundOnlyWithAnother(TourShip ship)
+                => left.Exists(other => other != ship && other.ArrivesLast && !GoesRoundWithout(ship, other) && GoesRoundWithout(other, ship));
             List<TourShip> candidates = left.FindAll(ship => !fliesWithTheShipThatGoesOn || !GoesRoundOnlyWithAnother(ship));
             if (candidates.Count == 0)
                 candidates = left;
