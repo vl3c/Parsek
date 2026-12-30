@@ -12,6 +12,9 @@ namespace Parsek
     /// </summary>
     internal sealed class LaunchPlan
     {
+        /// <summary>The <see cref="LaunchMethod"/> that timed it; null for the flight as recorded, and for launches timed without the
+        /// table.</summary>
+        public string Method;
         /// <summary>The first launch.</summary>
         public double PhaseAnchorUT;
         /// <summary>Launch to launch, never shorter than the span.</summary>

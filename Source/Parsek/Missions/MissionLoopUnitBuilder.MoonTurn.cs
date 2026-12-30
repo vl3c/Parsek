@@ -166,7 +166,7 @@ namespace Parsek
         private static StationLockFocus FocusAfterTheFirst(in LaunchPlanRequest request)
         {
             StationLockFocus on = StationNextLock.FocusFor(request.Mission, request.Trip);
-            int later = request.Trip?.NextStationIndex ?? -1;
+            int later = Math.Max(request.Trip?.NextStationIndex ?? -1, request.Trip?.BackAtDestinationIndex ?? -1);
             return !on.IsSet && later >= 0 && !request.Trip.ReturnFocus.IsSet
                 ? request.Trip.FocusAt(request.Trip.Stops[later].DockUT) : on;
         }

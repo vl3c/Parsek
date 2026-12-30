@@ -25,6 +25,7 @@ namespace Parsek
             FollowsTimingOf106 = timing.IsOf106;
             TurnsPastMoons = MeetsMoonsBesideTheGround = WaitsAtAMoonOfHome = ShortensLongWaits = LandsWithItsProbes = RidesPastMoons = KeepsFarBurns = !timing.IsOf106
                 && !(mission.IsRouteOwned && double.IsNaN(mission.LoopRules107FromUT));
+            MeetsAStationAgain = TurnsPastMoons && !timing.DocksBackAreOneStop;
             LimitsOfHome = !timing.EarlierRules && !timing.StockLimits && TurnsPastMoons;
             KeepsEarlyBurns = KnowsLoneStands = CountsLapsAsFlown = LandsWithinALap = TurnsPastMoons && !timing.EarlierRules;
             UntouchedFliesOneShip = LeavesOutOwnShips = !route && !timing.EarlierRules && !timing.IsOf106;
@@ -110,6 +111,11 @@ namespace Parsek
         /// <summary>A long wait of a flight that never leaves its planet lasts as long as what comes after it needs, which is timed for
         /// itself (<see cref="Reaim.TourPlan.WayOn"/>). Off for the launches of 1.0.6.</summary>
         internal readonly bool ShortensLongWaits;
+
+        /// <summary>A dock back at the same station after a flight to another body is a stop of its own, timed for itself
+        /// (<see cref="MissionTrip.BackAtDestinationIndex"/>). Off for the launches of 1.0.6, which knew the first dock alone,
+        /// and for a flight no launch can be timed to all of them (<see cref="UnitTiming.WithDocksBackAsOneStop"/>).</summary>
+        internal readonly bool MeetsAStationAgain;
 
         /// <summary>A landing on another planet turns too when a probe recorded against an earlier recording of the ship, or a
         /// stage whose predicted path leaves the planet after the flight, comes down with it
