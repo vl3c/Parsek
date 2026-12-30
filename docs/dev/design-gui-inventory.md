@@ -16,6 +16,12 @@ which the Cargo column shows: `Route: KSC -> Depot A. One run takes 50m 1s. Runs
 The amber line of a mining start also names a delivery that start drops, which only the list told
 before. No new control, window or column.
 
+SURFACE CHANGE 2026-12-30, the windows of the Log's frame (Mission Log / Route History, Mission
+Profile, Route Trim) first open with their whole width on the screen: on a screen too narrow for
+their place beside the main window they open further left (`WideWindowLayout.CapFirstOpenX`). Seen on
+the 1280 x 720 picture of RVR-30, where Cancel and the Cargo column of the Trim window were cut off.
+A window the player moved is left alone.
+
 SURFACE CHANGE 2026-12-30, the small leftovers of the design review (todo DESIGN-REVIEW-2026-12-23): no
 new window, dialog, control or text. `Recording discarded - idle on pad` waits for the next settled
 scene on the way out of a flight (S12-G5; `SettledSceneNotices`, 6 s), and shows with auto-merge on too,

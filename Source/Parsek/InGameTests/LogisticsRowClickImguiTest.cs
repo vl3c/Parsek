@@ -20,6 +20,7 @@ namespace Parsek.InGameTests
     {
         private const string LogTag = "TestRunner";
         private const int MaxWaitFrames = 120;
+        private const int BasicSweepPoints = 9;
 
         [InGameTest(Category = "LogisticsRowClick", Scene = GameScenes.FLIGHT,
             Description = "A click anywhere on a supply route's row opens and closes it, once per click, and a click among its buttons does neither")]
@@ -39,6 +40,7 @@ namespace Parsek.InGameTests
             rows.RowBeginForTesting = hand.RowBegin;
             rows.RowEndForTesting = hand.RowEnd;
             rows.PointerForTesting = Vector2.zero;
+            UiComplexityMode playersMode = ParsekUI.AppliedUiComplexityMode;
             try
             {
                 window.SetRowExpandedForTesting(route.Id, false);
@@ -61,13 +63,30 @@ namespace Parsek.InGameTests
                 if (advanced)
                     yield return Click(hand, window, route.Id, "every-cell",
                         h => new Vector2(h.Every.xMax - 4f, h.Every.y + 10f), false);
-                yield return Click(hand, window, route.Id, "end-open", h => LeftEdge(h.Row), true);
+
+                // Basic holds no control outside the buttons: every column of the row toggles it.
+                ParsekUI.SetUiComplexityMode(UiComplexityMode.Basic);
+                for (int i = 0; i < MaxWaitFrames && (hand.HasEveryCell
+                    || ParsekUI.AppliedUiComplexityMode != UiComplexityMode.Basic); i++)
+                    yield return null;
+                InGameAssert.IsTrue(!hand.HasEveryCell, "the row still holds the Every controls in Basic");
+                yield return null;
+                bool open = false;
+                for (int i = 0; i < BasicSweepPoints; i++)
+                {
+                    float part = i / (float)(BasicSweepPoints - 1);
+                    open = !open;
+                    yield return Click(hand, window, route.Id, "basic-" + i.ToString(CultureInfo.InvariantCulture),
+                        h => new Vector2(Mathf.Lerp(h.Row.x + 8f, h.Interact.x - 12f, part), h.Row.y + 10f), open);
+                }
+                Log("basic sweep points=" + BasicSweepPoints.ToString(CultureInfo.InvariantCulture) + " all toggled");
             }
             finally
             {
                 rows.RowBeginForTesting = null;
                 rows.RowEndForTesting = null;
                 rows.PointerForTesting = null;
+                ParsekUI.SetUiComplexityMode(playersMode);
             }
         }
 
