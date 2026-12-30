@@ -88,13 +88,15 @@ namespace Parsek.Tests
                 + @"if \(rowClicks\.End\(rowKey\)\)\s*ToggleExpanded\(rowKey, name\);"), code);
         }
 
-        // catches: the next run's line back under a long cargo list.
+        // catches: the next run's line back under a long cargo list, or between the Delivers
+        // line and the cargo rows it heads.
         [Fact]
-        public void TheNextRunLine_ComesBeforeTheCargoRows()
+        public void TheNextRunLine_LeadsTheDetails_AndDeliversHeadsTheCargoRows()
         {
             string code = WindowCode();
             Assert.Matches(new Regex(
-                @"FormatDeliversEachRun\(null, null\)\);\s*if \(leg\.NextLine != null\)\s*DetailLine\(leg\.NextLine\);\s*"
+                @"if \(leg\.NextLine != null\)\s*DetailLine\(leg\.NextLine\);\s*"
+                + @"DetailLine\(leg\.DeliversLine \?\? LogisticsRoutePresentation\.FormatDeliversEachRun\(null, null\)\);\s*"
                 + @"DrawCargoRows\(route, leg\.CargoRows\);"), code);
         }
     }

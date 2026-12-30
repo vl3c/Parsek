@@ -12,8 +12,8 @@ namespace Parsek
     {
         /// <summary>
         /// The expanded detail block: only what the row cannot say, every line participle-
-        /// or noun-first with exact dates. Basic: what each run delivers and where, the next
-        /// run, a row per cargo item (leave it out, or set its inventory spaces), the dated hold / partial lines, the capacity context and Re-scan of a broken
+        /// or noun-first with exact dates. Basic: the next run, what each run delivers and
+        /// where, a row per cargo item (leave it out, or set its inventory spaces), the dated hold / partial lines, the capacity context and Re-scan of a broken
         /// route, the last delivery from the route event log, the run cost, the mission the route was
         /// built from, the round-trip partner, and Rename | Delete, Log and Update parts. Advanced
         /// adds the Every and Priority steppers, Flights used and Link round-trip. A route's runs live in
@@ -31,14 +31,14 @@ namespace Parsek
 
             // While this route is being renamed, the name field leads the block. It takes
             // no Interact slot (its cell is a same-width space), so Rename stays on the
-            // Delivers line below it.
+            // line below it.
             if (string.Equals(renamingRouteId, route.Id, System.StringComparison.Ordinal))
                 DrawRouteRenameField(route);
 
-            DetailLine(leg.DeliversLine ?? LogisticsRoutePresentation.FormatDeliversEachRun(null, null));
-            // Above the cargo rows, which can be many (owner, 2026-12-30).
+            // The next run leads, and the Delivers line heads its cargo rows (owner, 2026-12-30).
             if (leg.NextLine != null)
                 DetailLine(leg.NextLine);
+            DetailLine(leg.DeliversLine ?? LogisticsRoutePresentation.FormatDeliversEachRun(null, null));
             DrawCargoRows(route, leg.CargoRows);
 
             // The last recorded hold, dated (Route.LastHoldUT is the last check, so the

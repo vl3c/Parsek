@@ -334,7 +334,9 @@ Looped missions:
   no need to repeat it at the bottom text". Built for the create and the trim form (design 6.8, "The UI").
 - 2026-12-30 18:25 his time, on a picture of a route's row without its buttons: "i want to be able to clock anywhere in this area (excluding buttons from
   Advanced UI mode) to expand the route", "expand and contract, toggle". Built for candidate rows too. 18:26, on the "Next launch window on ..." line
-  under the cargo rows: "move that line closer to the top". Built: right under "Delivers each run".
+  under the cargo rows: "move that line closer to the top". 20:18, on that line right under "Delivers each
+  run": "i think "Delivers each run:" line should be exactly above the cargo list; maybe put the "Next launch window" line at the very top above
+  "Delivers.."". Built so: next run, what each run delivers, cargo rows.
 - 2026-12-29, the design review (`plans/plan-design-review-2026-12-23.md`, his marks and comments, 17:23 to 17:45 his time):
   - What a route brought to a ship is taken out again when a rewind goes back to before it: "when we rewind, we restore the state of the ship at that
     particular moment - so if it was half empty, it goes back to being half empty, and requires the routes to play out to fill it back up". Built since
