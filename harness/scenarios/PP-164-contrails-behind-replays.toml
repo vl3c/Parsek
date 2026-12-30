@@ -3,7 +3,7 @@ id = "PP-164-contrails-behind-replays"
 # =====================================================================================
 # PP-164: THE TRAILS OF THE MOD CONTRAILS BEHIND A REPLAYED JET, INSTALL modded-planes.
 # AUTHORED 2026-12-30 (todo CONTRAILS-ON-REPLAYS; docs/dev/design-part-ghost-parity.md "Contrails
-# behind replayed jets"). NEVER FLOWN: the first flight is a reading run.
+# behind replayed jets"). First flight 2026-12-30_1343, green in 145 s.
 #
 # THE HOST. WRC-1's: `air-circuit-recorded`, the stock Mallard's circuit at about 1 km, looped
 # every 400 s, longer than its 397 s, so one replay flies at a time. The real Mallard floats at the splash point with the
@@ -15,10 +15,10 @@ id = "PP-164-contrails-behind-replays"
 # and the third warp rate, which the first cell asks for 4 s, is 25x (100 s of the flight).
 #
 # THE ACT is the in-game category GhostContrails, three cells, in any order:
-#   1. the plane, which the cell watches itself (the start of a batch ends a watch): no trail below the mod's band; with the band's floor put at 300 m a trail
-#      from each engine, at the place and with the width of the real plane's; one unbroken trail for
+#   1. the plane, which the cell watches itself (the start of a batch ends a watch): no trail below the
+#      mod's band; with the band's floor put at 300 m a trail from each engine, at the place and with the width of the real plane's; one unbroken trail for
 #      6 s and through a warp; let go of when the band is put back;
-#   2. six stand-in jets at 10 km: which get a trail, a clock jump, a hidden jet, a stopped engine;
+#   2. six stand-in jets at 10 km: which get a trail, in both looks, a clock jump, a hidden jet, a stopped engine;
 #   3. the time of a frame, Parsek's own and the mod's redraw, for 1, 2, 4 and 8 nozzles.
 # Two pictures: contrails-watched and contrails-warp.
 #
@@ -27,14 +27,14 @@ id = "PP-164-contrails-behind-replays"
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: WRC-1 flies on stock and
 # its watch would end with the batch. 2 explicit-UT WarpToUT only. 3 no dwells outside the cells. 4/5 no
-# burns, no coasts. 6 retry "none". 7 exact total, recordings 3..3 as WRC-1. 8 tier operator, not yet
+# burns, no coasts. 6 retry "none". 7 exact total, recordings 3..3 as WRC-1. 8 tier operator, 145 s
 # measured. 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
 description = "With the mod Contrails installed, the watched replay of a jet leaves the mod's trail behind each engine, from the place and with the width the mod gives the real plane, through a warp too, and none outside the mod's height band; stand-in jets show who gets a trail and when one is let go; the cost of a frame is logged."
 instanceProfile = "modded-planes"
 tags = ["PP-164", "engine-fx", "ghost-visual", "ingame-batch", "watch-mode", "mission-loop", "kerbin", "sandbox",
-        "recorded-fixture", "reading-run"]
+        "recorded-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/air-circuit-recorded"
@@ -77,7 +77,7 @@ required = [
   "PASSED: GhostContrailsInGameTests\\.TheCostOfAFrame ",
   "\\[Contrails\\] real beside replay: part=[^\\r\\n]* width real=[0-9.]+ replay=[0-9.]+ place off=0\\.0[01][0-9]* m",
   "\\[Contrails\\] watched: rate=[1-9][0-9]* unbroken=True ",
-  "\\[Contrails\\] cost own: nozzles=8 frames=[1-9][0-9]+ ",
+  "\\[Contrails\\] cost own: nozzles=4 frames=[1-9][0-9]+ ",
   "\\[Contrails\\] cost mod: look=arcade nozzles=8 ",
   "\\[Contrails\\] cost mod: look=realistic nozzles=8 ",
 ]

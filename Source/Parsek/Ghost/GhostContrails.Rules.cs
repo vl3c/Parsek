@@ -11,7 +11,11 @@ namespace Parsek
         internal const int MaxShips = 4;
 
         /// <summary>The most nozzles over all of them; the first ship always keeps all of its own.</summary>
-        internal const int MaxNozzles = 8;
+        internal const int MaxNozzles = 4;
+
+        /// <summary>The most points in full-length trails over those nozzles. The mod rebuilds every point
+        /// in every frame, about 2 ms for 1000 of them.</summary>
+        internal const float MaxPoints = 2000f;
 
         /// <summary>A playback clock that moved this much more or less than the game's (s) made a cut.</summary>
         internal const double PlaybackSlackSeconds = 0.5;
@@ -48,6 +52,18 @@ namespace Parsek
             if (!(b > a)) return x > a ? 1f : 0f;
             x = Math.Max(0f, Math.Min(1f, (x - a) / (b - a)));
             return x * x * (3f - 2f * x);
+        }
+
+        /// <summary>
+        /// Pure: how many nozzles may leave a trail. The mod's look and settings say how many points a
+        /// full-length trail has: four fit in the look "arcade" (50 s), one in "realistic" (120 s).
+        /// </summary>
+        internal static int PlacesFor(ContrailSettings s)
+        {
+            float points = s.lifetime / s.emitInterval;
+            // No interval at all, or no number: the most the mod could ask for.
+            if (!(points >= 0f)) return 1;
+            return (int)Math.Max(1f, Math.Min(MaxNozzles, MaxPoints / points));
         }
 
         /// <summary>Pure: the place in the queue. The watched ship first, then the nearest, and one that

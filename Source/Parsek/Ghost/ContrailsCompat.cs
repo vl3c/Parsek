@@ -10,6 +10,8 @@ namespace Parsek
     internal struct ContrailSettings
     {
         internal float minAltitude, maxAltitude, fadeBand, emitInterval;
+        /// <summary>How long a point of a trail lives in the look chosen now (s).</summary>
+        internal float lifetime;
     }
 
     /// <summary>
@@ -22,6 +24,7 @@ namespace Parsek
         internal const string AssemblyName = "Contrails";
         internal const string ManagerTypeName = "Contrails.ContrailManager";
         internal const string SettingsTypeName = "Contrails.Settings";
+        internal const string LookTypeName = "Contrails.ModeSettings";
         internal const string TrailTypeName = "Contrails.Trail";
         /// <summary>The part module the mod's own patch puts on every engine part.</summary>
         internal const string ModuleName = "ModuleContrail";
@@ -31,7 +34,8 @@ namespace Parsek
         private const BindingFlags Members = BindingFlags.Public | BindingFlags.Instance;
 
         private readonly FieldInfo instanceField, settingsField, trailsField;
-        private readonly FieldInfo minAltitude, maxAltitude, fadeBand, emitInterval;
+        private readonly FieldInfo minAltitude, maxAltitude, fadeBand, emitInterval, lifetime;
+        private readonly PropertyInfo look;
         private readonly FieldInfo trailSource, trailPoints;
         private readonly ConstructorInfo newTrail;
         private readonly MethodInfo emit;
@@ -43,7 +47,7 @@ namespace Parsek
         internal ContrailsBinding(Assembly assembly)
         {
             Type manager = assembly.GetType(ManagerTypeName), settings = assembly.GetType(SettingsTypeName),
-                trail = assembly.GetType(TrailTypeName);
+                trail = assembly.GetType(TrailTypeName), lookType = assembly.GetType(LookTypeName);
             string missing = null;
             FieldInfo Field(Type type, string typeName, string name, BindingFlags flags, Type of)
             {
@@ -59,6 +63,10 @@ namespace Parsek
             maxAltitude = Field(settings, "Settings", "maxAltitude", Members, typeof(float));
             fadeBand = Field(settings, "Settings", "fadeBand", Members, typeof(float));
             emitInterval = Field(settings, "Settings", "emitInterval", Members, typeof(float));
+            look = settings?.GetProperty("Cur", Members);
+            if ((look == null || lookType == null || !lookType.IsAssignableFrom(look.PropertyType)) && missing == null)
+                missing = "Settings.Cur";
+            lifetime = Field(lookType, "ModeSettings", "lifetime", Members, typeof(float));
             trailSource = Field(trail, "Trail", "source", Members, typeof(Transform));
             trailPoints = Field(trail, "Trail", "pts", Members, typeof(ICollection));
             newTrail = trail?.GetConstructor(new[] { typeof(CelestialBody), typeof(Transform), typeof(float) });
@@ -76,12 +84,14 @@ namespace Parsek
             settings = default;
             var manager = instanceField.GetValue(null) as MonoBehaviour;
             object s = settingsField.GetValue(null);
-            if (manager == null || s == null) return false;
+            object now = s != null ? look.GetValue(s, null) : null;
+            if (manager == null || now == null) return false;
             trails = trailsField.GetValue(manager) as IList;
             settings.minAltitude = (float)minAltitude.GetValue(s);
             settings.maxAltitude = (float)maxAltitude.GetValue(s);
             settings.fadeBand = (float)fadeBand.GetValue(s);
             settings.emitInterval = (float)emitInterval.GetValue(s);
+            settings.lifetime = (float)lifetime.GetValue(now);
             return trails != null;
         }
 

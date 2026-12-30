@@ -474,7 +474,8 @@ namespace Parsek
             Mod("Contrails", ContrailsBinding.AssemblyName, Module(ContrailsBinding.ModuleName, ContrailsBinding.DiameterField),
                 Type(ContrailsBinding.ManagerTypeName, "Instance", "S", "trails"),
                 Type(ContrailsBinding.SettingsTypeName, "minAltitude:Single", "maxAltitude:Single", "fadeBand:Single",
-                    "emitInterval:Single"),
+                    "emitInterval:Single", "Cur"),
+                Type(ContrailsBinding.LookTypeName, "lifetime:Single"),
                 Type(ContrailsBinding.TrailTypeName, "source:Transform", "pts", "Emit")),
             // RealPlume has no plugin of its own: its plumes are SmokeScreen's.
             Mod("SmokeScreen", GhostSmokeScreenSettings.AssemblyName,

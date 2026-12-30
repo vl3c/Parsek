@@ -5569,8 +5569,9 @@ Contrails behind replayed jets (built 2026-12-30, todo CONTRAILS-ON-REPLAYS, lan
 2026-12-29). The rule, as a player meets it: with the mod Contrails installed a replayed jet leaves the
 trail its real plane would leave at that place now, by the player's settings of the mod: inside the mod's
 height band, from each running nozzle, with the mod's width, look and life, at every warp the replay is
-drawn at. The replay being watched comes first, then the nearest; at most 4 ships and 8 nozzles, and the
-first ship always keeps all of its nozzles. Engines that burn no air leave none, as in the mod.
+drawn at. The replay being watched comes first and has all of its trails, then the nearest while places
+are left: 4 nozzles in all in the mod's look `arcade`, 1 in `realistic`. A ship has all of its trails or
+none, never a part of them. Engines that burn no air leave none, as in the mod.
 
 As built:
 - Nothing is recorded and nothing of the mod is in Parsek. `ContrailsBinding` (`ContrailsCompat.cs`)
@@ -5590,8 +5591,11 @@ As built:
   is gone. A seam hand-over carries the trail on, so it does not break where one recording takes over
   from the next.
 - Only the first ship's first nozzle casts a shadow.
-- The cap is for the mod's cost, not for Parsek's: it rebuilds all trails for each camera on the main
-  thread. PP-164 logs both (`cost own`, `cost mod`).
+- The cap is for the mod's cost, not for Parsek's 0.024 ms: the mod rebuilds every point of every trail
+  once a frame on the main thread, about 2 ms for 1000 points on the owner's PC (PP-164 logs both, `cost
+  own` and `cost mod`). `PlacesFor` allows 2000 points, counted as full-length trails from the look's life
+  and the emit interval, and never more than 4 nozzles: about 4 ms of the 16.7 ms a frame has at 60 fps.
+  The first ship may go over it: in `realistic` a plane of four nozzles costs 12 ms, flown or replayed.
 - Tests: `GhostContrailsTests` (the rules, the refusal of a changed mod), the in-game category
   `GhostContrails` (3).
 

@@ -275,25 +275,44 @@ namespace Parsek.InGameTests
         private static string Places(List<StandIn> jets) => string.Join("", jets.Select(j => Growing(j).ToString(IC)).ToArray());
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "Six stand-in jets inside the mod's band: the four nearest leave trails, a watched one takes a place wherever it flies, a jump of the replay's clock ends its trail and starts another, a jet that is hidden or no longer drawn lets go of its trail, and one switched off too; skips without Contrails")]
+            Description = "Six stand-in jets inside the mod's band: the two nearest leave all of their trails and no other a part of them, a watched one takes a place wherever it flies and in the look realistic the only one, a jump of the replay's clock ends its trail and starts another, a jet that is hidden or no longer drawn lets go of its trail, and one switched off too; skips without Contrails")]
         public IEnumerator PlacesJumpsAndHiddenJets()
         {
             var mod = new Mod();
             InGameAssert.AreEqual(0, GhostContrails.LastFrameForTesting.wanting, "a real replay is inside the band and takes a place");
-            List<StandIn> jets = Jets(6);
+            try
+            {
+                mod.Set("mode", "arcade");
+                yield return PlacesOf(mod, Jets(6));
+            }
+            finally
+            {
+                mod.Restore();
+            }
+        }
+
+        private static IEnumerator PlacesOf(Mod mod, List<StandIn> jets)
+        {
             yield return Fly(jets, 2f);
             GhostContrailFrame frame = GhostContrails.LastFrameForTesting;
             ParsekLog.Info(Tag, string.Format(IC, "places: wanting={0} ships={1} nozzles={2} by distance={3} ms={4:F3}",
                 frame.wanting, frame.ships, frame.nozzles, Places(jets), frame.milliseconds));
             InGameAssert.AreEqual(6, frame.wanting, "jets that want a trail");
-            InGameAssert.AreEqual("222200", Places(jets), "the four nearest");
+            InGameAssert.AreEqual("220000", Places(jets), "the two nearest");
 
-            object lost = jets[3].set.nozzles[0].trail;
+            object lost = jets[1].set.nozzles[0].trail;
             jets[5].watched = true;
             yield return Fly(jets, 0.5f);
             ParsekLog.Info(Tag, "places: with the farthest watched, by distance=" + Places(jets));
-            InGameAssert.AreEqual("222002", Places(jets), "the watched one and the three nearest");
+            InGameAssert.AreEqual("200002", Places(jets), "the watched one and the nearest");
             InGameAssert.IsTrue(mod.trails.Contains(lost) && mod.binding.SourceOf(lost) == null, "the loser's trail stays and fades");
+
+            mod.Set("mode", "realistic");
+            yield return Fly(jets, 0.5f);
+            ParsekLog.Info(Tag, "places: in the look realistic, by distance=" + Places(jets));
+            InGameAssert.AreEqual("000002", Places(jets), "only the watched one, with all of its trails");
+            mod.Set("mode", "arcade");
+            yield return Fly(jets, 0.5f);
 
             object old = jets[5].set.nozzles[0].trail;
             jets[5].clock -= 300.0;
@@ -303,13 +322,13 @@ namespace Parsek.InGameTests
                 mod.binding.SourceOf(old) == null));
             InGameAssert.IsTrue(fresh != null && !ReferenceEquals(fresh, old) && mod.binding.SourceOf(old) == null,
                 "a loop restart ends the trail and starts another");
-            InGameAssert.AreEqual("222002", Places(jets), "the same jets have the places again");
+            InGameAssert.AreEqual("200002", Places(jets), "the same jets have the places again");
 
             jets[0].shown = false;
             jets[1].set.nozzles[0].engine.currentPower = 0f;
             yield return Fly(jets, 0.5f);
             ParsekLog.Info(Tag, "hidden and one engine off, by distance=" + Places(jets));
-            InGameAssert.AreEqual("012202", Places(jets), "the hidden jet and the stopped engine leave none");
+            InGameAssert.AreEqual("010002", Places(jets), "the hidden jet and the stopped engine leave none, and no jet a half");
 
             // The driver sees no offer in the next frame that moves the clock.
             yield return new WaitForSeconds(0.2f);
@@ -327,7 +346,19 @@ namespace Parsek.InGameTests
             var mod = new Mod();
             MethodInfo build = mod.manager.GetType().GetMethod("Build", Any, null, new[] { typeof(Camera) }, null);
             InGameAssert.IsNotNull(build, "the mod's redraw");
-            List<StandIn> jets = Jets(4);
+            try
+            {
+                mod.Set("mode", "arcade");
+                yield return CostOf(mod, build, Jets(4));
+            }
+            finally
+            {
+                mod.Restore();
+            }
+        }
+
+        private IEnumerator CostOf(Mod mod, MethodInfo build, List<StandIn> jets)
+        {
             yield return Fly(jets, 1f);
             float total = 0f, worst = 0f;
             int frames = 0;
@@ -339,7 +370,7 @@ namespace Parsek.InGameTests
                 last = now;
                 yield return new WaitForEndOfFrame();
                 GhostContrailFrame frame = GhostContrails.LastFrameForTesting;
-                if (frame.nozzles == 8)
+                if (frame.nozzles == GhostContrails.MaxNozzles)
                 {
                     total += frame.milliseconds;
                     worst = Mathf.Max(worst, frame.milliseconds);
@@ -347,8 +378,8 @@ namespace Parsek.InGameTests
                 }
                 yield return null;
             }
-            InGameAssert.IsTrue(frames > 20, "frames with 8 nozzles: " + frames.ToString(IC));
-            ParsekLog.Info(Tag, string.Format(IC, "cost own: nozzles=8 frames={0} mean={1:F3} ms worst={2:F3} ms", frames, total / frames, worst));
+            InGameAssert.IsTrue(frames > 20, "frames with every place taken: " + frames.ToString(IC));
+            ParsekLog.Info(Tag, string.Format(IC, "cost own: nozzles={0} frames={1} mean={2:F3} ms worst={3:F3} ms", GhostContrails.MaxNozzles, frames, total / frames, worst));
 
             // The jets' own trails out of the way, so each measure holds only what it made.
             yield return new WaitForSeconds(0.2f);
@@ -378,7 +409,6 @@ namespace Parsek.InGameTests
             {
                 mod.trails.Clear();
                 foreach (object trail in kept) mod.trails.Add(trail);
-                mod.Restore();
             }
         }
 

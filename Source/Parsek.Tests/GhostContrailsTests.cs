@@ -8,9 +8,15 @@ using Xunit;
 namespace Contrails
 {
 #pragma warning disable CS0649
+    public class ModeSettings
+    {
+        public float lifetime = 50f;
+    }
+
     public class Settings
     {
         public float minAltitude = 8000f, maxAltitude = 13000f, fadeBand = 300f, emitInterval = 0.1f;
+        public ModeSettings Cur { get; } = new ModeSettings();
     }
 
     public class Trail
@@ -125,6 +131,19 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 1, 0, 3 }, chosen);
         }
 
+        // catches: a look or a setting with longer or denser trails that takes a frame's whole time.
+        [Theory]
+        [InlineData(50f, 0.1f, 4)]                 // the look "arcade"
+        [InlineData(120f, 0.1f, 1)]                // "realistic"
+        [InlineData(100f, 0.1f, 2)]
+        [InlineData(10f, 0.1f, 4)]
+        [InlineData(1000f, 0.1f, 1)]
+        [InlineData(50f, 0f, 1)]
+        [InlineData(0f, 0f, 1)]
+        [InlineData(0f, 0.1f, 4)]
+        public void Places_ByThePointsOfAFullTrail(float lifetime, float interval, int expected)
+            => Assert.Equal(expected, GhostContrails.PlacesFor(new ContrailSettings { lifetime = lifetime, emitInterval = interval }));
+
         // ------------------------------------------------------------- which engines, how wide
 
         [Theory]
@@ -188,7 +207,7 @@ namespace Parsek.Tests
             foreach (SupportedModType type in mod.types)
                 foreach (string member in type.members) listed.Add(member.Split(':')[0]);
             foreach (string member in new[] { "Instance", "S", "trails", "minAltitude", "maxAltitude", "fadeBand",
-                "emitInterval", "source", "pts", "Emit", ContrailsBinding.DiameterField })
+                "emitInterval", "Cur", "lifetime", "source", "pts", "Emit", ContrailsBinding.DiameterField })
                 Assert.Contains(member, listed);
         }
     }

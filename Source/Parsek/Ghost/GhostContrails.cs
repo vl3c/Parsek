@@ -189,7 +189,7 @@ namespace Parsek
             {
                 int candidates = Rank(body, settings, liveSteady ? liveStep : double.NaN);
                 int ships = GhostAeroFx.SelectNearest(rank, candidates, MaxShips, chosen);
-                int places = MaxNozzles;
+                int places = PlacesFor(settings);
                 for (int k = 0; k < ships; k++)
                 {
                     int grown = Grow(ranked[chosen[k]], trails, body, settings, liveUT, first: k == 0, places);
@@ -225,7 +225,7 @@ namespace Parsek
                 set.lastStep = step;
                 set.lastPlaybackUT = set.playbackUT;
                 set.lastSpot = spot;
-                if (!flewOn || !Wants(set, body, settings)) continue;
+                if (!flewOn || Running(set, body, settings) == 0) continue;
                 if (candidates == rank.Length)
                 {
                     Array.Resize(ref rank, candidates * 2);
@@ -255,29 +255,29 @@ namespace Parsek
             return false;
         }
 
-        private static bool Wants(GhostContrailSet set, CelestialBody body, ContrailSettings settings)
+        private static int Running(GhostContrailSet set, CelestialBody body, ContrailSettings settings)
         {
+            int running = 0;
             for (int i = 0; i < set.nozzles.Count; i++)
-                if (StrengthOf(set.nozzles[i], body, settings) > 0f) return true;
-            return false;
+                if (StrengthOf(set.nozzles[i], body, settings) > 0f) running++;
+            return running;
         }
 
         private static float StrengthOf(GhostContrailNozzle nozzle, CelestialBody body, ContrailSettings settings)
             => nozzle.engine.currentPower > 0f && IsShown(nozzle)
                 ? Strength(settings, (float)body.GetAltitude(nozzle.source.position)) : 0f;
 
-        /// <summary>Lets one chosen ghost's trails grow, over at most <paramref name="places"/> nozzles;
-        /// returns how many did.</summary>
+        /// <summary>Lets one chosen ghost's trails grow; returns how many did. A ship leaves all of its
+        /// trails or none: one but the first gets none when it has more than <paramref name="places"/>.</summary>
         private int Grow(GhostContrailSet set, IList trails, CelestialBody body, ContrailSettings settings,
             double liveUT, bool first, int places)
         {
+            if (!first && Running(set, body, settings) > places) return 0;
             bool due = liveUT >= set.nextEmitUT;
             if (due) set.nextEmitUT = liveUT + settings.emitInterval;
             int grown = 0;
             for (int i = 0; i < set.nozzles.Count; i++)
             {
-                // The first ship is never cut in half: a four-engined one keeps all its trails.
-                if (grown >= places && !first) break;
                 GhostContrailNozzle nozzle = set.nozzles[i];
                 float strength = StrengthOf(nozzle, body, settings);
                 if (!(strength > 0f)) continue;
