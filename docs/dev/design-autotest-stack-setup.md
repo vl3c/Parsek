@@ -730,9 +730,9 @@ a profile of its own because USI Life Support makes every crew need supplies and
 50700. Lane FRZ-1.
 
 `modded-seamless.toml` (2026-12-29, todo SEAMLESS-HELD-SCENE-LOADS) is `stock-minimal` plus the pinned
-Seamless 1.4.0.0. It is a profile of its own because the mod holds back and repeats nearly every scene
+Seamless 1.4.0.0 and, since 2026-12-30, Loading Screen Manager 1.2.8.3. It is a profile of its own because the mod holds back and repeats nearly every scene
 load. `test_provlib.ModdedSeamlessProfileTests` asserts every other key equal to stock-minimal's. kRPC
-port base 50840. Lanes SML-1 to SML-3.
+port base 50840. Lanes SML-1 to SML-5 and LSM-1.
 
 `modded-kiu.toml` (2026-12-28, todo KIU-PACK-SUPPORT) is `modded-restock` plus the KIU Pack, RealChute
 1.4.10.1 (its parachutes are RealChute modules) and the dev install's own Waterfall. The pack has no

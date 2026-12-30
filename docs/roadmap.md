@@ -797,6 +797,7 @@ Done:
 - **Easy Vessel Switch** - its click on another ship follows them too (1.0.7).
 - **Kerbal Alarm Clock** - so does its "Jump to Ship" button (1.0.7).
 - **Seamless** - its camera moves stay, but for the loads that cannot wait (1.0.7).
+- **Loading Screen Manager** - works beside Parsek as it is (1.0.7).
 - **Haystack and Tracking Station Evolved** - both ship lists show replays as the Tracking Station does,
   and Haystack's Go and Terminate follow the rules of the stock controls (1.0.7).
 - **Career** - rewards a mod pays are kept once across a rewind. The science Kerbin Environmental

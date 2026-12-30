@@ -283,6 +283,9 @@ Terminate follow the Tracking Station's rules since that day (todo HAYSTACK-LIST
 PP-132); Tracking Station Evolved needed no code (lane PP-133). Both on `modded-parts`, green
 2026-12-28.
 
+Loading Screen Manager (owner's go 2026-12-30), on no list: its source was read that day, it needed no
+code (install `modded-seamless`, lane LSM-1).
+
 ### Far Future Technologies (Nertea)
 
 Added 2026-12-24 after the owner asked about Nertea's mods; built the same day with Kerbal Atomics, Cryo
