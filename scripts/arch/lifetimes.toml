@@ -89,6 +89,13 @@ reason = "the ids of the rows of further ships"
 recordedInPlay = "scene: the recorded ids of PlaybackRows.ships, set with it by PlaybackRows.Set"
 
 [[type]]
+name = "Parsek.Logistics.RouteCargoMoves"
+reason = "what a supply route moved into or out of a vessel, told at the write"
+[type.fields]
+ResourceMoved = "process: notification event; the flight scene's controller subscribes and unsubscribes"
+StoredPartsMoved = "process: notification event; the flight scene's controller subscribes and unsubscribes"
+
+[[type]]
 name = "Parsek.StationsLeft"
 default = "save"
 reason = "the orbits of the stations looped ships are on their way from, for a loop that is built anew meanwhile; StationsLeft.Forget in ResetSaveScopedSessionState"
@@ -1550,6 +1557,11 @@ reason = "Moves: which of the crew mod's methods move a kerbal, filled once when
 name = "Parsek.ModMoneyScope"
 default = "scoped"
 reason = "opened around one method of a supported mod that pays or charges, closed by the patch's Finalizer"
+
+[[type]]
+name = "Parsek.Patches.UsiColonies"
+default = "scoped"
+reason = "what the WOLF method now running is paid for, noted by its Harmony prefix and put back by the Finalizer"
 
 [[type]]
 name = "Parsek.Patches.KerbalKonstructsCompat"

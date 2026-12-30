@@ -104,6 +104,8 @@ Not released yet.
   did. (KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP)
 - **Konstruction's arms and shipyard frames move on replays,** and so do MKS's habitat ring and
   inflatable tank. (USI-KONSTRUCTION-AND-MKS)
+- **MKS colony rewards and WOLF payments count once after a rewind,** and a Wild Blue laboratory's
+  new science after a saved flight counts in full. (USI-KONSTRUCTION-AND-MKS)
 - **Ships built at a base are recorded from the build, with the base:** Konstruction's shipyards,
   Extraplanetary Launchpads. A rewind no longer lets you spend the parts twice.
 - **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
@@ -234,6 +236,10 @@ Not released yet.
   them all and lands on its place, not up to 1,900 km off. (LOOP-TWO-STATIONS-NOT-TIMED)
 - **A looped flight that leaves the ground, docks at two stations and lands at a base** no longer
   misses the second one by up to 1,700 km. (LOOP-TWO-STATIONS-NOT-TIMED)
+- **A supply route that docks at two or more stations and ends at a base** leaves far more often,
+  meets every stop and no longer jumps. (ROUTE-ENDS-AT-A-BASE-AFTER-TWO-STATIONS)
+- **A supply route that delivers to the ship you sit in, or picks up from it,** no longer starts a
+  recording of that ship. (ROUTE-CARGO-STARTS-A-RECORDING)
 - **A looped ship no longer jumps 50 to 145 km after it undocks from a second station** on a
   slightly stretched orbit. (LOOP-LEAVES-AN-OVAL-SECOND-STATION)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
