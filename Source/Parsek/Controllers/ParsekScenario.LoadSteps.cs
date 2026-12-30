@@ -201,6 +201,19 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Installs the damaged ships of the loaded world when the policy cell says the save owns
+        /// them (every load), else clears them (<see cref="LoadStateCategory.DamagedShips"/>).
+        /// </summary>
+        private static void LoadDamagedShips(ConfigNode node, EarlyLoadKind earlyLoadKind)
+        {
+            LoadReconcileDecision decision = LoadReconcilePolicy.DecideEarly(
+                earlyLoadKind, LoadStateCategory.DamagedShips);
+            DamagedShips.Replace(
+                decision.Action == LoadReconcileAction.Save ? DamagedShips.LoadFrom(node) : null,
+                "load " + earlyLoadKind);
+        }
+
+        /// <summary>
         /// Loads crew replacement mappings, kerbal slots, and group hierarchy from the save node.
         /// Skipped during rewind since in-memory state is the source of truth.
         /// </summary>

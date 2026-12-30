@@ -68,6 +68,7 @@ CrewReservationManager                  core
 CrewSeatingTracker                      cut 2
 CrewTakenOutTracker                     cut 2
 CrossMemberSeamStitcher                 core
+DamagedShips                            core
 DebrisParentStateGate                   core
 DeferredContractPatch                   core
 DepartureTurnSolution                   cut 1

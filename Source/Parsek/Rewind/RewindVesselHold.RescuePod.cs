@@ -20,12 +20,13 @@ namespace Parsek
         /// Pure: true when <paramref name="hold"/> is a rescue pickup hold the clock has
         /// reached: rescue evidence, a rewind-save copy to bring back, no committed recording
         /// flying the vessel (that recording's own end spawn brings it back) and the first
-        /// claim at or before <paramref name="nowUT"/>.
+        /// claim at or before <paramref name="nowUT"/>. Not a pod that waits for missing parts.
         /// </summary>
         internal static bool IsRescuePodDue(Hold hold, double nowUT)
         {
             ReFlyHoldEntry entry = hold?.Entry;
-            if (entry == null || entry.Pid == 0u || hold.Snapshot == null) return false;
+            if (entry == null || entry.Pid == 0u || hold.Snapshot == null || hold.WaitsForParts)
+                return false;
             if (!string.Equals(entry.Evidence, ReFlyInvokeHold.EvidenceRescue, StringComparison.Ordinal))
                 return false;
             if (entry.FlyingRecordingIds != null && entry.FlyingRecordingIds.Count > 0) return false;
@@ -67,15 +68,17 @@ namespace Parsek
         /// <paramref name="spawn"/> brings the rewind-save copy back without the rescued crew
         /// (returns the spawned pid, 0 on failure), and the hold is dropped either way, so a
         /// failed spawn is logged once and never retried every frame. A pod
-        /// <paramref name="alreadyInWorld"/> names is not spawned; its hold only goes. Returns
-        /// how many spawned.
+        /// <paramref name="alreadyInWorld"/> names is not spawned; its hold only goes. A pod
+        /// <paramref name="waitsForParts"/> names keeps its hold and is not asked again in this
+        /// session (S14-G1). Returns how many spawned.
         /// </summary>
         internal static int ReleaseDueRescuePods(
             double nowUT,
             Func<string, bool> isRescued,
             Action<uint> prepare,
             Func<Hold, HashSet<string>, uint> spawn,
-            Func<Hold, bool> alreadyInWorld = null)
+            Func<Hold, bool> alreadyInWorld = null,
+            Func<Hold, bool> waitsForParts = null)
         {
             IReadOnlyList<Hold> holds = Holds;
             if (spawn == null || !HasDueRescuePod(holds, nowUT)) return 0;
@@ -83,7 +86,7 @@ namespace Parsek
             for (int i = 0; i < holds.Count; i++)
                 if (IsRescuePodDue(holds[i], nowUT)) due.Add(holds[i]);
 
-            int released = 0, failed = 0, present = 0;
+            int released = 0, failed = 0, present = 0, waiting = 0;
             for (int i = 0; i < due.Count; i++)
             {
                 Hold hold = due[i];
@@ -101,6 +104,12 @@ namespace Parsek
                         hold.VesselName ?? "(unnamed)", pid, hold.Entry.LaunchGuid ?? "(none)",
                         hold.Entry.FirstClaimUT, nowUT));
                     Remove(pid, "rescue-pod-already-in-world");
+                    continue;
+                }
+                if (waitsForParts != null && waitsForParts(hold))
+                {
+                    waiting++;
+                    hold.WaitsForParts = true;
                     continue;
                 }
                 HashSet<string> leftOut = CollectRescuedCrew(hold.Snapshot, isRescued);
@@ -137,8 +146,8 @@ namespace Parsek
                 Remove(pid, spawnedPid != 0u ? "rescue-pod-released" : "rescue-pod-release-failed");
             }
             ParsekLog.Info(RewindVesselHold.Tag, string.Format(ic,
-                "Rescue pod release pass: due={0} released={1} alreadyInWorld={2} failed={3} nowUT={4:F1}",
-                due.Count, released, present, failed, nowUT));
+                "Rescue pod release pass: due={0} released={1} alreadyInWorld={2} failed={3} waitForParts={4} nowUT={5:F1}",
+                due.Count, released, present, failed, waiting, nowUT));
             return released;
         }
 
@@ -156,12 +165,13 @@ namespace Parsek
             IReadOnlyList<GameAction> ledgerActions,
             IReadOnlyList<(uint pid, string guid)> world,
             Action<uint> prepare,
-            Func<Hold, HashSet<string>, uint> spawn)
+            Func<Hold, HashSet<string>, uint> spawn,
+            Func<Hold, bool> waitsForParts = null)
         {
             if (rewindPending || !HasDueRescuePod(Holds, nowUT)) return 0;
             HashSet<string> rescued = CollectRescuedByUT(ledgerActions, nowUT);
             return ReleaseDueRescuePods(nowUT, rescued.Contains, prepare, spawn,
-                hold => IsHeldVesselInWorld(hold?.Entry, world));
+                hold => IsHeldVesselInWorld(hold?.Entry, world), waitsForParts);
         }
 
         /// <summary>

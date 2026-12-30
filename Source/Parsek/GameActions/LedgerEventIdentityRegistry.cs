@@ -407,8 +407,9 @@ namespace Parsek
                 Enforced(GameActionType.StrategyScienceCredit, null, "its cause row", LedgerIdentityRule.FollowsCause,
                     "ScienceModule via " + ConversionLegBy)
                     .WithStock(null, true),
-                Enforced(GameActionType.ScienceLabEarning, LabPayout, "none (the lab bounds itself)",
-                    LedgerIdentityRule.AsRecorded, "ScienceModule.ProcessLabEarning (uncapped, as captured)"),
+                Enforced(GameActionType.ScienceLabEarning, LabPayout, "the lab part's launch flightID",
+                    LedgerIdentityRule.AsRecorded, "ScienceModule.ProcessLabEarning (uncapped; the payouts of one "
+                    + "lab are counted once across a rewind by LiveOnlyIncome.DecideAbsorb)"),
                 Enforced(GameActionType.ScienceLabEarning, LiveOnlyScience, "reason + event UT",
                     LedgerIdentityRule.LiveOnly, "ScienceModule.ProcessLabEarning (uncapped) via " + LiveOnlyBy),
                 Enforced(GameActionType.ScienceLabEarning, OrbitalSurvey, "body", LedgerIdentityRule.OncePerBody,

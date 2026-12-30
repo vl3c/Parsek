@@ -356,7 +356,7 @@ class PartPackProfileTests(unittest.TestCase):
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
     (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69, and USI-KONSTRUCTION-AND-MKS, PP-147), modded-raidernick (todo
     STERLING-AND-SMALL-PACKS, PP-82 to PP-85), modded-starship
-    (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122) and modded-paint
+    (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122), modded-kiu (todo KIU-PACK-SUPPORT, PP-144 to PP-146) and modded-paint
     (todo TEXTURES-UNLIMITED-SUPPORT, PP-142, PP-143, PP-157 and PP-158) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
@@ -364,7 +364,7 @@ class PartPackProfileTests(unittest.TestCase):
     ADDED = {
         "modded-planes": ["mk2expansion", "mk3expansion", "markivsystem", "optreconfig",
                           "optcontinued", "optlegacy", "airplaneplus", "firespitter",
-                          "interstellarfuelswitch", "kerbalaircraftexpansion"],
+                          "interstellarfuelswitch", "kerbalaircraftexpansion", "contrails"],
         "modded-rockets": ["tantares", "tantareslv", "tantaressp", "tantaressaf",
                            "simpleadjustablefairings", "spaceylifters", "spaceyexpanded",
                            "firespitter", "tundraexploration", "kerbalreusabilityexpansion",
@@ -385,6 +385,7 @@ class PartPackProfileTests(unittest.TestCase):
                               "rnusprobes", "texturesunlimited", "fasa"],
         "modded-starship": ["starshiplaunchexpansion", "starshipexpansion",
                             "kspcommunitypartmodules", "communityresourcepack", "shabby", None],
+        "modded-kiu": ["realchute", "kiupack", None],
         "modded-paint": ["texturesunlimited", "restockrecolour", "proceduralparts", "proceduralfairings",
                          "b9proceduralwings", "routils", "serializationfix", "decouplershroud", None],
         "modded-pbr": ["shabby", "deferred", "resurfaced", "restockpbr"],
@@ -392,7 +393,7 @@ class PartPackProfileTests(unittest.TestCase):
     # GameData entries the packs need beside their own part folders.
     NEEDED = {
         "modded-planes": {"CommunityResourcePack", "NearFutureProps", "OPT_Reconfig",
-                          "Firespitter", "999_Scale_Redist.dll"},
+                          "Firespitter", "999_Scale_Redist.dll", "Contrails"},
         "modded-rockets": {"SimpleAdjustableFairings", "SpaceY/SpaceYLifters", "SpaceY/SpaceYCorp",
                            "Firespitter", "KerbalReusabilityExpansion", "KSPCommunityPartModules"},
         "modded-bluedog": {"DMagicScienceAnimate", "SimpleAdjustableFairings",
@@ -407,6 +408,7 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-raidernick": {"BahaSP", "000_TexturesUnlimited", "FASA"},
         "modded-starship": {"StarshipLaunchExpansion", "StarshipExpansionProject",
                             "KSPCommunityPartModules", "CommunityResourcePack", "Shabby"},
+        "modded-kiu": {"RealChute"},
         "modded-paint": {"000_TexturesUnlimited", "TURD/TU_Restock", "ROUtils", "000_SerializationFix",
                          "SpaceTuxLibrary"},
         "modded-pbr": {"Shabby", "zzz_Deferred", "Resurfaced", "Technicolor/Plugins/Technicolor.dll",

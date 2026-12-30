@@ -131,7 +131,7 @@ namespace Parsek.Tests.Logistics
             RouteOrchestrator.Tick(1150.0, env);
             Assert.Equal(RouteStatus.EndpointLost, route.Status);
 
-            // The endpoint comes back, but the stopped route does not run on its own.
+            // Something stands there again, but only its own ship restarts a stopped route by itself.
             env.DeliveryVesselFound = true;
             InstallFakeDelivery();
             RouteOrchestrator.Tick(1450.0, env);
@@ -221,6 +221,66 @@ namespace Parsek.Tests.Logistics
 
             Assert.Equal(RouteStatus.Active, route.Status);
             Assert.True(route.SendOnceArmed);
+        }
+
+        private sealed class OwnShipEnv : IRouteRuntimeEnvironment, IRouteOwnShipProbe
+        {
+            private readonly Env game = new Env { DeliveryVesselFound = false };
+            public bool OwnShipBack;
+            public int Looks;
+            public bool OwnShipIsBack(RouteEndpoint endpoint) { Looks++; return OwnShipBack; }
+            public bool TryResolveEndpoint(RouteEndpoint endpoint, out string reason) => game.TryResolveEndpoint(endpoint, out reason);
+            public bool TryResolveEndpointVessel(RouteEndpoint endpoint, out Vessel vessel, out string reason)
+                => game.TryResolveEndpointVessel(endpoint, out vessel, out reason);
+            public bool OriginHasCargo(Route route, out string lackingResource, out double shortfall)
+                => game.OriginHasCargo(route, out lackingResource, out shortfall);
+            public bool DestinationHasCapacity(Route route, out string fullResource) => game.DestinationHasCapacity(route, out fullResource);
+            public bool RouteHasValidSourcesInErs(Route route) => true;
+        }
+
+        // A route that stopped for a lost station goes on by itself once that very station is
+        // there again or held for a saved flight (X1-G1). In orbit nothing else restarts it.
+        [Theory]
+        [InlineData((int)RouteStatus.Active, true)]
+        [InlineData((int)RouteStatus.Paused, false)]
+        public void AStoppedRoute_GoesOnByItself_WhenItsOwnShipIsBack(int before, bool runs)
+        {
+            var route = BuildLoopRoute(RouteStatus.EndpointLost);
+            route.PreMissingStatus = (RouteStatus)before;
+            route.NextEligibilityCheckUT = 1180.0;
+            RouteStore.AddRoute(route);
+            // As in the game, the loop clock starts at the route's anchor, which the restart moves.
+            RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: 0, memberIndices: new[] { 0 },
+                spanStartUT: 1000.0, spanEndUT: 1300.0,
+                cadenceSeconds: 300.0, phaseAnchorUT: r.LoopAnchorUT);
+            var env = new OwnShipEnv();
+
+            RouteOrchestrator.Tick(1160.0, env);
+            Assert.Equal(0, env.Looks);
+            RouteOrchestrator.Tick(1181.0, env);
+            RouteOrchestrator.Tick(1182.0, env);
+            Assert.Equal(1, env.Looks);
+            Assert.Equal(RouteStatus.EndpointLost, route.Status);
+
+            env.OwnShipBack = true;
+            RouteOrchestrator.Tick(1212.0, env);
+
+            Assert.Equal((RouteStatus)before, route.Status);
+            Assert.Equal(runs ? 1 : 0, RouteEventLog.Events.Count(e => e.Type == RouteEventType.RouteResumed
+                && e.RouteEndpointReason == RouteOrchestrator.OwnShipBackReason));
+        }
+
+        // The next look of a future that a rewind undid does not hold the route up.
+        [Fact]
+        public void AStoppedRoute_AfterARewind_LooksAtOnce()
+        {
+            var route = BuildLoopRoute(RouteStatus.EndpointLost);
+            route.NextEligibilityCheckUT = 9000.0;
+
+            Assert.True(RouteOrchestrator.TryRestartWithOwnShipBack(route, 1160.0, new OwnShipEnv { OwnShipBack = true }));
+
+            Assert.Equal(RouteStatus.Active, route.Status);
         }
 
         // catches: the legacy (non-loop) route losing its own recovery path: its evaluator

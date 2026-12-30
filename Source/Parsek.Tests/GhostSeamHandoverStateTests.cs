@@ -130,6 +130,7 @@ namespace Parsek.Tests
             { "lightPlaybackStates", Decision.Derive },
             { "waterfallAirLightFxCount", Decision.Carry },
             { "waterfallPlumes", Decision.Carry },
+            { "contrails", Decision.Carry },
             { "colorChangerInfos", Decision.Carry },
             { "fairingInfos", Decision.Carry },
             { "snapshotBaselines", Decision.Carry },
@@ -231,7 +232,7 @@ namespace Parsek.Tests
             { typeof(WheelDamageGhostInfo), "damaged:InGame partPersistentId:Built damagedTransforms:Built undamagedTransforms:Built" },
             { typeof(GimbalGhostInfo), "currentDeflection:Reset lookAtDeflection:InGame partPersistentId:Built gimbalTransforms:Built neutralRotations:Built gimbalRangeDegrees:Built lookAtConstraints:Built" },
             { typeof(ControlSurfaceGhostInfo), "currentDeflection:Reset moduleIndex:Built partPersistentId:Built surfaceTransforms:Built neutralRotations:Built flap:Built rangeDegrees:Built ignorePitch:Built ignoreYaw:Built ignoreRoll:Built" },
-            { typeof(SunTrackingGhostInfo), "currentAngleDegrees:Reset hasAimed:Reset partPersistentId:Built moduleIndex:Built pivotTransform:Built neutralRotation:Built target:Built alignmentOffsetDegrees:Built mirrored:Built axisLocal:Built pitch:Built" },
+            { typeof(SunTrackingGhostInfo), "currentAngleDegrees:Reset hasAimed:Reset partPersistentId:Built moduleIndex:Built pivotTransform:Built neutralRotation:Built target:Built alignmentOffsetDegrees:Built mirrored:Built parentSigns:Built axisLocal:Built pitch:Built" },
             { typeof(SunPitchGhostInfo), "angleDegrees:Reset tilting:InGame holdsDeployedPose:InGame deployedRotation:InGame pivot:Built builtRotation:Built axisLocal:Built sign:Built minDegrees:Built maxDegrees:Built multiplier:Built offsetDegrees:Built degreesPerSecond:Built minBelowHorizon:Built startsWithinDegrees:Built" },
             { typeof(ConverterLoopGhostInfo), "active:InGame activeSinceUT:InGame partPersistentId:Built transforms:Built clipLengthSeconds:Built followsDeploy:Built colorClip:Built groupOrdinal:Built" },
             { typeof(ConverterClipGhostInfo), "active:InGame unfoldUT:InGame unfoldFrom:InGame foldUT:InGame foldFrom:InGame standsFolded:InGame writtenPosition:Written partPersistentId:Built unfold:Built run:Built fold:Built unfoldSeconds:Built foldSeconds:Built finishesFirstTurn:Built" },
@@ -244,7 +245,7 @@ namespace Parsek.Tests
             { typeof(KspWheelGearRig), "writtenTime:Written writtenHang:Written writtenSteering:Written spec:Built strut:Built targetArm:Built target:Built targetRotator:Built wheelContainer:Built leftDoor:Built rightDoor:Built rearDoor:Built rearDoorFlip:Built strutRest:Built targetArmRest:Built containerRest:Built leftDoorRest:Built rightDoorRest:Built rearDoorRest:Built rearDoorFlipRest:Built containerPosition:Built extension:Built travel:Built" },
             { typeof(KspWheelStrut), "writtenLength:Written t:Built rest:Built perMeter:Built travel:Built offset:Built retractedPosition:Built deployStart:Built deployEnd:Built" },
             { typeof(KspWheelSlider), "writtenFraction:Written t:Built restPosition:Built restRotation:Built restScale:Built position:Built eulerAngles:Built scale:Built" },
-            { typeof(ModClipGhostInfo), "spawnDeployed:InGame spawnLevel:InGame deployed:InGame level:InGame deployReadyUT:InGame segmentStartUT:InGame segmentStartPosition:InGame segmentTarget:InGame looping:InGame writtenPosition:Written partPersistentId:Built slot:Built kind:Built onlyWhileDeployed:Built followsFill:Built seconds:Built returnSeconds:Built deployDelay:Built limit:Built transforms:Built colors:Built" },
+            { typeof(ModClipGhostInfo), "spawnDeployed:InGame spawnLevel:InGame deployed:InGame level:InGame deployReadyUT:InGame segmentStartUT:InGame segmentStartPosition:InGame segmentTarget:InGame looping:InGame writtenPosition:Written partPersistentId:Built slot:Built kind:Built onlyWhileDeployed:Built runsToEnd:Built takesOver:Built write:Built followsFill:Built seconds:Built returnSeconds:Built deployDelay:Built limit:Built transforms:Built colors:Built" },
             { typeof(ModPoseGhostInfo), "spawnTarget:InGame target:InGame segmentStartUT:InGame segmentStartValue:InGame segmentRate:InGame writtenValue:Written partPersistentId:Built ordinal:Built transform:Built slides:Built before:Built baseAngles:Built anglesPerDegree:Built fromPosition:Built toPosition:Built fromRotation:Built toRotation:Built slideTurns:Built inMetres:Built round:Built unitsPerSecond:InGame backUnitsPerSecond:Built clip:Built partner:Built clipRest:Built clipPerUnit:Built balloon:Built spawnUnitsPerSecond:InGame steer:Reset clipFull:Built unitsPerSpeed:Built speedOrdinal:Built lookAtConstraints:Built after:Built minValue:Built maxValue:Built steerRange:Built ignorePitch:Built ignoreYaw:Built ignoreRoll:Built limitClip:Built groups:Built labels:Built emitters:Built heldClip:Built foldedValue:Built startsFolded:Built defaultTarget:Built spawnHeld:InGame held:InGame folded:InGame refolded:InGame shownFrom:Built armClips:Built armSeconds:Built" },
             { typeof(KerBalloonGhost), "balloon:Built rope:Built cap:Built ropeEnd:Built balloonRestPosition:Built balloonRestScale:Built balloonRestRotation:Built ropeRestScale:Built ropeRestRotation:Built minPressure:Built maxPressure:Built minScale:Built maxScale:Built" },
             { typeof(ModLampGhostInfo), "spawnOn:InGame spawnValue:InGame on:InGame value:InGame sinceUT:InGame fromLevel:InGame writtenLevel:Written writtenEnabled:Written partPersistentId:Built lamp:Built savedLamp:Built lights:Built onIntensities:Built glow:Built flashes:Built flashOn:Built flashOff:Built interval:Built brightenSpeed:Built dimSpeed:Built animationDim:Built clipSeconds:Built" },
@@ -275,6 +276,8 @@ namespace Parsek.Tests
             { typeof(FairingGhostInfo), "partPersistentId:Built fairingMeshObject:Built shellBuiltByStockPanels:Built structureNodes:Built" },
             { typeof(CompoundPartGhostInfo), "partPersistentId:Built targetPersistentId:Built partTransform:Built linkPieces:Built" },
             { typeof(LaunchDustInfo), "lastIntensity:Carry terrain:Built water:Built terrainUnavailable:Built waterUnavailable:Built" },
+            { typeof(GhostContrailSet), "listedFrame:Redriven drawn:Redriven watched:Redriven playbackUT:Redriven bodyName:Redriven recIdx:Redriven lastStep:Carry lastPlaybackUT:Carry lastSpot:Carry nextEmitUT:Carry nozzles:Built" },
+            { typeof(GhostContrailNozzle), "trail:Carry points:Carry engine:Built source:Built width:Built" },
             { typeof(EvaJetpackPlumeInfo), "plumeObject:Built particles:Built" },
             { typeof(ReentryFxInfo), "lastIntensity:Carry aeroState:Carry lastInputs:Carry fullFireFrame:Carry lastSeenAeroRegime:Carry lastLoggedAeroRegime:LogOnce aeroRegimeChangesUnlogged:LogOnce regimeLogKey:LogOnce regimeLogKeyIdx:LogOnce intensityLogKey:LogOnce intensityLogKeyIdx:LogOnce sheathMaterialsLogged:LogOnce sheathLogKey:LogOnce sheathLogKeyIdx:LogOnce lastSheathDecision:LogOnce fireflyStrength:Carry fireRestarts:Carry isolationArmed:Carry fireHiddenForIsolation:Carry fireShellMeshes:InGame glowMaterials:Built vesselLength:Built tiledShip:Carry" },
             { typeof(NozzleGlowInfo), "modulePowers:Restart initialLevel:Restored initialUT:Restored initialRamp:Restored basePower:Restored writtenBy:Restored builtValuesKept:Built builtLevel:Built builtRamp:Built builtUT:Built startLevel:Restart startRamp:Restart targetLevel:Restart startUT:Restart writtenLevel:Written partPersistentId:Built moduleName:Built animationName:Built isRcs:Built moduleKeys:Built powerScale:Built approachRate:Built colors:Built vesselThrottleUnrecorded:Built vesselThrottle:Built isColorChanger:Built samples:Built under:Built carriers:Built setterOrder:Built rampOrder:Built ramps:Built rampRate:Built settledShowsScalar:Built rampsToLevel:Built pose:Built spin:Built drive:Built" },
@@ -322,6 +325,7 @@ namespace Parsek.Tests
             if (type.IsEnum) return Enum.ToObject(type, 1);
             if (type.IsPrimitive) return Convert.ChangeType(7, type, System.Globalization.CultureInfo.InvariantCulture);
             if (type.IsArray) return Array.CreateInstance(type.GetElementType(), 1);
+            if (type == typeof(Action<double>)) return new Action<double>(_ => { });
             if (type.IsGenericType && typeof(IEnumerable).IsAssignableFrom(type)) return Activator.CreateInstance(type);
             object boxed = FormatterServices.GetUninitializedObject(type);
             if (type.IsValueType)
@@ -402,8 +406,9 @@ namespace Parsek.Tests
             var behindFlag = new HashSet<string>();
             foreach (var kvp in PartInfoFields)
             {
-                // Entry glow, launch dust and Waterfall plumes run on over a seam and are not compared.
+                // Entry glow, launch dust, Waterfall plumes and a jet's trail run on over a seam and are not compared.
                 if (kvp.Key == typeof(ReentryFxInfo) || kvp.Key == typeof(LaunchDustInfo)
+                    || kvp.Key == typeof(GhostContrailSet) || kvp.Key == typeof(GhostContrailNozzle)
                     || kvp.Key == typeof(GhostWaterfallPlumes) || kvp.Key.Name.StartsWith("WaterfallPlume", StringComparison.Ordinal)) continue;
                 foreach (FieldInfo field in FieldsOf(kvp.Key))
                 {

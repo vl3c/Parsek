@@ -198,12 +198,26 @@ class PinnedModArtifactTests(unittest.TestCase):
         self.assertEqual(["RealChute"], self.pins["realchute"]["gamedataFolders"])
         self.assertEqual("1.4.10.1", self.pins["realchute"]["version"])
 
-    def test_only_modded_realchute_pins_realchute(self):
+    def test_the_two_installs_with_realchute_parachutes_pin_realchute(self):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = [n for n in names
                    if any(o.get("pin") == "realchute"
                           for o in _load("profiles/" + n).get("optionalMods", []))]
-        self.assertEqual(["modded-realchute.toml"], holders)
+        self.assertEqual(["modded-kiu.toml", "modded-realchute.toml"], holders)
+
+    def test_the_kiu_pack_pin_is_one_commit_and_one_install_holds_it(self):
+        # GitHub's archive of the commit, downloaded twice on 2026-12-28 with the same digest.
+        pin = self.pins["kiupack"]
+        self.assertEqual("99eb4b4f4841ae6248bfa5cf605c11dbf712e63c91b53e4b02c8f29633af7132", pin["sha256"])
+        commit = pin["downloadUrl"].rsplit("/", 1)[1][:-len(".zip")]
+        self.assertEqual(40, len(commit))
+        self.assertTrue(commit.startswith(pin["version"]))
+        self.assertEqual("KIU-Pack-" + commit, pin["gamedataRoot"])
+        self.assertEqual(["KIU"], pin["gamedataFolders"])
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        self.assertEqual(["modded-kiu.toml"],
+                         [n for n in names if any(o.get("pin") == "kiupack"
+                                                  for o in _load("profiles/" + n).get("optionalMods", []))])
 
     def test_the_ferram_pins_leave_the_bundled_copies_out(self):
         pin = self.pins["ferram"]
@@ -776,6 +790,17 @@ class PinnedModArtifactTests(unittest.TestCase):
                          (pin["version"], pin["sha256"], pin["gamedataFolders"], pin["seedOnly"]))
         self.assertTrue(pin["downloadUrl"].startswith("https://github.com/taniwha/"))
 
+    def test_contrails_is_our_own_build_and_never_downloaded(self):
+        # Built 2026-12-30 from the public source at the commit the URL names; the URL is not that zip.
+        pin = self.pins["contrails"]
+        self.assertEqual(("1.5", "e23e2d8219e22fe595cd5489ec3280b3789be4fe8907dc20334249b45b786490",
+                          ["Contrails"], True),
+                         (pin["version"], pin["sha256"], pin["gamedataFolders"], pin["seedOnly"]))
+        self.assertIn("/AMAYORI-git/Contrails/archive/fe279f151f5dc65e497475cf378f7d3a04aa8196", pin["downloadUrl"])
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        self.assertEqual(["modded-planes.toml"], [n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                                                  if o.get("pin") == "contrails"])
+
     def test_the_launch_site_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.
         want = {
@@ -807,7 +832,7 @@ class PinnedModArtifactTests(unittest.TestCase):
     def test_the_ksc_enhanced_packs_are_seeded_never_downloaded(self):
         seeded = {k for k, pin in self.pins.items() if isinstance(pin, dict) and pin.get("seedOnly")}
         packs = {"kscenhanced", "stockalikestructures", "ordinarykonstruction", "tundraspacecenter"}
-        self.assertEqual(packs | {"extraplanetarylaunchpads"}, seeded)
+        self.assertEqual(packs | {"extraplanetarylaunchpads", "contrails"}, seeded)
         self.assertEqual(seeded, {a.comp for a in provlib.all_pinned_artifacts(self.pins) if a.seed_only})
         self.assertEqual(packs, {a.comp for a in provlib.pinned_mod_artifacts(
             self.pins, _load("profiles/modded-sites.toml")) if a.seed_only})

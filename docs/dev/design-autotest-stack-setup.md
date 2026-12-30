@@ -245,7 +245,7 @@ on drift or partial failure.
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
   `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes`,
-  `modded-minor-planets`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-ferram`, `modded-lights`, `modded-background`, `modded-wildblue`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless`, `modded-krash`, `modded-funding`, `modded-paint`, `modded-buffalo`, `modded-pbr`, `modded-scrapyard` and `modded-jnsq`.
+  `modded-minor-planets`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-ferram`, `modded-lights`, `modded-background`, `modded-wildblue`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless`, `modded-krash`, `modded-kiu`, `modded-funding`, `modded-paint`, `modded-buffalo`, `modded-pbr`, `modded-scrapyard` and `modded-jnsq`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -509,7 +509,10 @@ and not one, so that no install carries 6 GB of packs and a fix re-flies one gro
   `999_Scale_Redist.dll`, so that file comes with it; the bundled TweakScale does not). Zips 0.47 GB,
   1.4 GB unpacked. Lanes PP-30 and PP-31. Since 2026-12-28 (todo KERBAL-AIRCRAFT-EXPANSION) also
   Kerbal Aircraft Expansion 2.8.1.2, zip 31 MB, which needs Firespitter too: lane PP-127. The older
-  lanes name their packs, so they hold the same cases as before.
+  lanes name their packs, so they hold the same cases as before. Since 2026-12-30 (todo
+  CONTRAILS-ON-REPLAYS) also Contrails 1.5, lane PP-164: a `seedOnly` pin of our own build of its public
+  source, so seed the cache with `Contrails-1.5-fe279f1-from-source.zip` first. It has no parts; it adds
+  a module to every engine.
 - `modded-rockets` (50220): Tantares, TantaresLV, TantaresSP, TantaresSAF (needs
   SimpleAdjustableFairings), SpaceY Heavy Lifters and Expanded (one `GameData/SpaceY` folder, one
   subfolder entry per pin; needs Firespitter), Tundra Exploration with Tundra Technologies (needs
@@ -730,6 +733,14 @@ a profile of its own because USI Life Support makes every crew need supplies and
 Seamless 1.4.0.0. It is a profile of its own because the mod holds back and repeats nearly every scene
 load. `test_provlib.ModdedSeamlessProfileTests` asserts every other key equal to stock-minimal's. kRPC
 port base 50840. Lanes SML-1 to SML-3.
+
+`modded-kiu.toml` (2026-12-28, todo KIU-PACK-SUPPORT) is `modded-restock` plus the KIU Pack, RealChute
+1.4.10.1 (its parachutes are RealChute modules) and the dev install's own Waterfall. The pack has no
+release with the longer tanks, the CZ-10B and the booster net, so its pin is GitHub's archive of the
+commit 7466cc9; should GitHub ever pack that archive anew, the digest no longer matches and the
+provision stops, and the copy in the shared artifact cache still serves. Zip 1.18 GB, 2.0 GB unpacked.
+`test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base
+50780. Lanes PP-144 to PP-146 and PP-156.
 
 `modded-wildblue.toml` (2026-12-28, todos WILD-BLUE-LAB-SCIENCE-TWICE and WILD-BLUE-LOOKS-ON-REPLAYS) is
 `stock-minimal` plus MOLE 1.31.2, Pathfinder 1.45.1 and Mk-33 1.3.2 of Wild Blue Industries, each pinned:
@@ -1190,7 +1201,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-wildblue 50800, modded-realplume 50640, modded-funding 50660, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-krash 50760, modded-seamless 50840, modded-buffalo 50820, modded-paint 50740, modded-pbr 50900, modded-scrapyard 50880, modded-jnsq 50860) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-wildblue 50800, modded-realplume 50640, modded-funding 50660, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-krash 50760, modded-kiu 50780, modded-seamless 50840, modded-buffalo 50820, modded-paint 50740, modded-pbr 50900, modded-scrapyard 50880, modded-jnsq 50860) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

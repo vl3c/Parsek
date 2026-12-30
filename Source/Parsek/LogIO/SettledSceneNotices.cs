@@ -111,11 +111,23 @@ namespace Parsek
                 shown?.Invoke();
                 return;
             }
+            Wait(text, follows ? "scene-change-follows" : "stock-dropped-it", stillWanted, shown);
+        }
+
+        /// <summary>For work inside a load: the message always waits for the scene that load opens.</summary>
+        internal static void PostAfterLoad(string text)
+        {
+            if (!string.IsNullOrEmpty(text))
+                Wait(text, "load-runs", null, null);
+        }
+
+        private static void Wait(string text, string reason, Func<GameScenes, bool> stillWanted, Action shown)
+        {
             Enqueue(new SettledSceneNotice(text, AfterLoadSeconds, stillWanted, shown));
             startPoster?.Invoke();
             ParsekLog.Info("Init", string.Format(CultureInfo.InvariantCulture,
                 "Message waits for the next settled scene reason={0} pending={1}: {2}",
-                follows ? "scene-change-follows" : "stock-dropped-it", pending.Count, text));
+                reason, pending.Count, text));
         }
     }
 }

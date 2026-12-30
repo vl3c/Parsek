@@ -9,8 +9,8 @@
 # reds nothing. A count may fall without a re-pin; the slack is not enforced until
 # someone re-pins, so re-pin in the PR that lowers a count, and raise one only for a
 # deliberate change the PR explains.
-# 51 backward module pairs, 454 type pairs.
-# Pinned from Parsek.dll 2026-12-29
+# 51 backward module pairs, 455 type pairs.
+# Pinned from Parsek.dll 2026-12-30
 
 [[backward]]
 edge = "Recording -> Logistics"
@@ -308,6 +308,34 @@ pairs = [
 ]
 
 [[backward]]
+edge = "GameActions -> Rewind"
+layers = "model -> features"
+count = 21
+pairs = [
+    "ClickReservationGate -> EffectiveState",
+    "CommittedFutureIndexCache -> EffectiveState",
+    "CommittedMilestoneClockCursor -> EffectiveState",
+    "CommittedMilestoneReach -> EffectiveState",
+    "CommittedMilestoneReach -> ReFlySessionMarker",
+    "FacilityStatePatcher -> EffectiveState",
+    "GameStateRecorder -> ReFlyAwardTagging",
+    "GameStateRecorder -> RewindContext",
+    "KspStatePatcher -> EconomySnapshot",
+    "KspStatePatcher -> EffectiveState",
+    "KspStatePatcher -> RewindReadbackGuard",
+    "Ledger -> RecordingTreeSplitter",
+    "LedgerOrchestrator -> EffectiveState",
+    "LedgerOrchestrator -> ReFlyProvisionalRetirement",
+    "LedgerOrchestrator -> ReFlySessionMarker",
+    "LedgerOrchestrator -> RewindContext",
+    "LedgerOrchestrator -> RewindPoint",
+    "LiveOnlyIncome -> EffectiveState",
+    "ModProgressKeeper -> EffectiveState",
+    "RecoveryDispatchScope -> RewindContext",
+    "StrategyStatePatcher -> EffectiveState",
+]
+
+[[backward]]
 edge = "Recording -> Ghost"
 layers = "model -> features"
 count = 21
@@ -333,33 +361,6 @@ pairs = [
     "RecordingSidecarStore -> GhostPlaybackEngine",
     "RecordingStore -> LaunchSiteOnlyGhost",
     "RecordingVisualClassifier -> GhostPlaybackLogic",
-]
-
-[[backward]]
-edge = "GameActions -> Rewind"
-layers = "model -> features"
-count = 20
-pairs = [
-    "ClickReservationGate -> EffectiveState",
-    "CommittedFutureIndexCache -> EffectiveState",
-    "CommittedMilestoneClockCursor -> EffectiveState",
-    "CommittedMilestoneReach -> EffectiveState",
-    "CommittedMilestoneReach -> ReFlySessionMarker",
-    "FacilityStatePatcher -> EffectiveState",
-    "GameStateRecorder -> ReFlyAwardTagging",
-    "GameStateRecorder -> RewindContext",
-    "KspStatePatcher -> EconomySnapshot",
-    "KspStatePatcher -> EffectiveState",
-    "KspStatePatcher -> RewindReadbackGuard",
-    "Ledger -> RecordingTreeSplitter",
-    "LedgerOrchestrator -> EffectiveState",
-    "LedgerOrchestrator -> ReFlyProvisionalRetirement",
-    "LedgerOrchestrator -> ReFlySessionMarker",
-    "LedgerOrchestrator -> RewindContext",
-    "LedgerOrchestrator -> RewindPoint",
-    "ModProgressKeeper -> EffectiveState",
-    "RecoveryDispatchScope -> RewindContext",
-    "StrategyStatePatcher -> EffectiveState",
 ]
 
 [[backward]]

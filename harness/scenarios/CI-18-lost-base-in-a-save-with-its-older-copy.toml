@@ -1,0 +1,152 @@
+schema = 1
+id = "CI-18-lost-base-in-a-save-with-its-older-copy"
+tier = "operator"
+# CI-18: a base is destroyed, and the player goes back to a save that holds an older copy of it (todo
+# DESIGN-REVIEW-2026-12-23, S2-G1; CI-13 could not reach this). It is lost in that save too.
+#
+# THE PLAYER'S STORY. He records the rover, the later base (flight R), then a flight of the other rover (W).
+# He rewinds to R. Both flights play again and both ships are put back, as new vessels of the game with
+# new numbers. He takes the other rover, and in its next flight the base is destroyed. Then he rewinds to W.
+# W's save was made before the first rewind: the base in it is the very first one, with its first number,
+# and the loss names the number of the copy.
+#
+# WHAT WOULD RED: a loss looked up by number alone. No `Destroyed ship found by its recording` line, the
+# first base is not held, and it stands there past the date it was lost (`found=true`).
+#
+# HOST: `miner-rover-watched` (CI-13's): SANDBOX, UT 30, both LANDED: `Mining Rover RC` (pid 110406740, its only
+# command part is its root, part pid 2300437286) and `Miner Watcher` (pid 3179797026) 120 m north: inside
+# stock's 200 m, so the put-back base goes under physics beside the watcher.
+#
+# THE CLOCK:
+#   50..60   flight R, the rover standing
+#   90..100  flight W, the watcher, from its Space Center marker; its save holds the first rover. The
+#            rewind to W lands 15 s before it, 75, after R's end
+#   35       Rewind to Launch 1 (R's start less 15 s); at the Space Center until 116, both put back
+#   135      the watcher's next flight; a stock Fly on a put-back ship may have started it already
+#            (`StartRecording` then answers already=true)
+#   143      the base is destroyed (`Part.explode()` on its root, CI-13's way); 148 commit
+#   75       Rewind to Launch 2, to W: the save with the first rover
+#   165      past the loss and the watcher's end
+#
+# HANDLES: ListHandles lists trees in the order they were added: rec0 is R, rec1 is W.
+# THE WATCHER'S MARKER: stock makes none for a ship added while the player is at the Space Center; Parsek has
+# them built again (`KscMarkerRefresh`). BEFORE: `switchclick refused reason=fly-control-missing site=ksc`.
+# LEFT OPEN BY THE PATTERNS: that the watcher too comes back through an end spawn, so that `rec1spawnedPid`
+# names it, and the number of recordings (the watcher's second flight may hang under W's tree).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) CI-13's host; its second rewind lands in a save that holds
+# the copy itself; (2) explicit-UT waits; (3) 8 s before the loss; (4)(5) none; (6) retry once; (7) window;
+# (8) operator; (9) flown green 2026-12-30_1353.
+description = "A put-back base (a new vessel with a new number) is destroyed by another ship's flight; the player then rewinds to a save made before the first rewind, which holds the first base with its old number: the loss finds it by its recording, holds it, and it is not there past the date it was lost."
+instanceProfile = "stock-minimal"
+tags = ["CI-18", "sandbox", "seam-verbs", "rewind-to-launch", "spawn-policy", "vessel-destroyed", "rewind-hold"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/miner-rover-watched"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- flight R, the rover ----
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent", focusPid = "110406740" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "50", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",            args = { ut = "60", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                            expect = "OK", budget = 120 },
+  # ---- flight W, the watcher; its save holds the first rover ----
+  { cmd = "SimulateStockSwitchClick", args = { site = "ksc", pid = "3179797026" },        expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "90", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",            args = { ut = "100", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "ci18-two-flights-${c0.count}-${c0.rec0}" }, expect = "OK" },
+  # ---- Rewind to Launch 1: both come back as new vessels ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${c0.rec0tree}" },                     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "110", maxRate = "5" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "116", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c1",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "ci18-back-${c1.rec0spawned}-${c1.rec0spawnedPid}" }, expect = "OK" },
+  # ---- the watcher's next flight destroys the base ----
+  { cmd = "SimulateStockSwitchClick", args = { site = "ksc", pid = "${c1.rec1spawnedPid}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "135", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",            args = { ut = "143", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "PartAction",          args = { button = "explode", pid = "${c1.rec0spawnedPid}", part = "probeStackSmall" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "148", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  # ---- Rewind to Launch 2, to flight W: THE SUBJECT ----
+  { cmd = "MissionMark",         args = { label = "ci18-rewind-2" },                      expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${c0.rec1tree}" },                     expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "160", maxRate = "5" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "165", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "ci18-end" },                           expect = "OK" },
+  # By recording id: a rover that is not there is `missing=1` on an OK answer.
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED: R, W and the watcher's second flight.
+count = { min = 3, max = 4 }
+
+[expectations.logContracts]
+required = [
+  # The put-back ships get their Space Center markers while the player stands there.
+  "KSCSpawn\\] Vessel spawned for #[0-9]+ \"Miner Watcher\" [\\s\\S]*?\\[KSC\\] Vessel markers built again after a vessel was added: done=True[\\s\\S]*?MISSIONMARK label=ci18-back-",
+  "MISSIONMARK label=ci18-two-flights-2-[0-9a-f]{32} [\\s\\S]*?invokerewindtolaunch complete [\\s\\S]*?MISSIONMARK label=ci18-back-true-[1-9][0-9]* ",
+  # The copy is destroyed under its new number, by the running flight.
+  "MISSIONMARK label=ci18-two-flights-2-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci18-back-true-(?!110406740 )([0-9]+) [\\s\\S]*\\[RestoredWorld\\] Recorded ship destroyed: pid=\\2 \\('Mining Rover RC'\\) guid=[0-9a-f]{32} ut=14[0-9]\\.[0-9] rec=\\1 putBack=True \\([^\\r\\n]*\\): event of flight [0-9a-f-]{32,36}[\\s\\S]*MISSIONMARK label=ci18-rewind-2 ",
+  # THE SUBJECT: in the older save the loss finds the first rover by its recording, and holds it.
+  "MISSIONMARK label=ci18-two-flights-2-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci18-back-true-([0-9]+) [\\s\\S]*MISSIONMARK label=ci18-rewind-2 [\\s\\S]*?\\[RewindHold\\] Destroyed ship found by its recording: rec=\\1 lostPid=\\2 heldPid=110406740 lossUT=14[0-9]\\.[0-9]",
+  "MISSIONMARK label=ci18-two-flights-2-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci18-rewind-2 [\\s\\S]*?\\[RewindHold\\] Rewind held vessel for its committed future: pid=110406740 name='Mining Rover RC' guid=[0-9a-f]{32} rec=\\1 firstClaimUT=14[0-9]\\.[0-9] evidence=terminated ",
+  # Past the date it was lost it is not there.
+  "(?s)MISSIONMARK label=ci18-end (?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=false",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "switchclick (?:refused|failed)",
+  "partaction rejected",
+  "partaction error ",
+  "invokerewindtolaunch refused",
+  "Spawn-death detected: #[0-9]+ \"Mining Rover RC\"",
+  # The base put back after it was lost.
+  "(?s)MISSIONMARK label=ci18-rewind-2 .*?[Vv]essel spawn for #[0-9]+ \\(Mining Rover RC\\)",
+  "(?s)MISSIONMARK label=ci18-rewind-2 .*?Vessel spawned for #[0-9]+ \"Mining Rover RC\"",
+]
+
+[runtime]
+# One LoadGame, two stock Fly clicks and two rewinds (300 each budgeted), about 130 s at 1x, three
+# commits and a save. Expected about 4 min.
+budgetSeconds = 4800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

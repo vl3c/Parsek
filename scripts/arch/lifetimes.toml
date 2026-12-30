@@ -540,6 +540,11 @@ default = "save"
 reason = "Replace installs the save's alarm ships on every load kind (LoadAlarmShips) and resets the tick state with them"
 
 [[type]]
+name = "Parsek.DamagedShips"
+default = "save"
+reason = "Replace installs the save's damaged ships on every load kind (LoadDamagedShips)"
+
+[[type]]
 name = "Parsek.RemovedReplayFlags"
 default = "save"
 reason = "Replace installs the save's removed flags on a cold load"
@@ -1034,6 +1039,12 @@ constantsRead = "process: whether the PhysicsGlobals aero FX constants were read
 cachedConstants = "process: the PhysicsGlobals aero FX constants, read once; constants of the loaded game"
 
 [[type]]
+name = "Parsek.GhostContrails"
+reason = "the trails of the mod Contrails behind replayed jets"
+[type.fields]
+instance = "scene: the flight scene's driver object; the first jet offered with the mod installed creates it and OnDestroy (scene unload) clears it"
+
+[[type]]
 name = "Parsek.GhostMapPresence"
 reason = "ghost map presence"
 [type.fields]
@@ -1371,6 +1382,7 @@ colorChangerWritesOnlyWhileRamping = "process: resolve-once latch of whether KSP
 cachedExplosionPuffTexture = "process: the generated lumpy puff texture the hand-built explosion's smoke and fire share, built once"
 waterfallLightFxPlanCache = "process: the Waterfall light effect plan per part name, parsed once from prefab config, cleared with ClearAnimateHeatCache"
 waterfallPlumePlanCache = "process: the Waterfall plume plan per part name and subtype, parsed once from prefab config, cleared with ClearAnimateHeatCache"
+waterfallEmptyPlanCache = "process: the Waterfall modules the game draws nothing for, per part name and subtype, parsed with waterfallPlumePlanCache and cleared with it"
 waterfallTemplateCache = "process: Waterfall's shared template node per templateName, looked up once in the config database, cleared with ClearAnimateHeatCache"
 waterfallModelCache = "process: the Waterfall effect model prefab per path, looked up once in the model database, cleared with ClearAnimateHeatCache"
 modelNamesCache = "process: per part model its names and the transforms whose name an earlier one has, prefab-derived, cleared with ClearAnimateHeatCache"

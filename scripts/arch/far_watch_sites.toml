@@ -400,6 +400,7 @@ guards = [
 "Parsek.KerbalsWindowUI::OnCrewEvaEvent(GameEvents/FromToAction`2<Part,Part>)" = { events = ["onCrewOnEva"], status = "exempt", reason = "marks the crew view dirty only; the drone has no crew" }
 "Parsek.KerbalsWindowUI::OnCrewVesselChangeEvent(Vessel)" = { events = ["onVesselChange"], status = "exempt", reason = "marks the crew view dirty only; the drone has no crew (audit C section 2 row 12, CAMERA-OK)" }
 "Parsek.KerbalsWindowUI::OnCrewVesselEvent(Vessel)" = { events = ["onVesselCrewWasModified"], status = "exempt", reason = "marks the crew view dirty only; the drone has no crew" }
+"Parsek.KscMarkerRefresh::OnVesselCreate(Vessel)" = { events = ["onVesselCreate"], status = "exempt", reason = "subscribed at the Space Center only, where no far watch and no drone exists; it marks the stock markers to be built again" }
 "Parsek.ParsekFlight::OnCrewBoardVessel(GameEvents/FromToAction`2<Part,Part>)" = { events = ["onCrewBoardVessel"], status = "exempt", reason = "the drone has no crew and no seat, so nobody boards it (audit C, adjacent subscribers)" }
 "Parsek.ParsekFlight::OnCrewOnEva(GameEvents/FromToAction`2<Part,Part>)" = { events = ["onCrewOnEva"], status = "exempt", reason = "the drone has no crew, so no EVA leaves it (audit C, adjacent subscribers)" }
 "Parsek.ParsekFlight::OnNewVesselCreatedForGroundPart(Vessel)" = { events = ["onNewVesselCreated"], status = "guard" }

@@ -1666,6 +1666,21 @@ downloadUrl = "https://github.com/Phantomical/BackgroundResourceProcessing/relea
 sha256 = "6be891d106e9be3e75b935a29a63f106fc73416a4caa9200c1d1e245cdc8c9c0"
 gamedataFolders = ["BackgroundResourceProcessing"]
 
+[kiupack]
+# KIU Pack at its commit of 2026-12-28 (Armo00): Chinese launch vehicles, crewed ships, space
+# station and deep space probes; the added mod of modded-kiu (2026-12-28, todo KIU-PACK-SUPPORT).
+# CC BY-NC-SA 4.0: nothing of it is ever committed here. GitHub's archive of the commit, because
+# the longer tanks, the CZ-10B with its tower and the booster net are newer than the releases CKAN
+# carries. The four plugins were built from the sources beside them and compared (2026-12-28).
+# Downloaded twice for this digest. 1181756674 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "7466cc9"
+downloadUrl = "https://github.com/Armo00/KIU-Pack/archive/7466cc9c4f1d1dbee8b6178feda29acc67c7826f.zip"
+sha256 = "99eb4b4f4841ae6248bfa5cf605c11dbf712e63c91b53e4b02c8f29633af7132"
+gamedataRoot = "KIU-Pack-7466cc9c4f1d1dbee8b6178feda29acc67c7826f"
+gamedataFolders = ["KIU"]
+
 [bonvoyage]
 # BonVoyage 1.5.1.4 (LisiasT's edition): rovers and boats with an order drive while the player is
 # away; on modded-background (2026-12-28, todo BONVOYAGE-DRIVES-NOT-RECORDED). GPL-3.0, source read
@@ -2441,3 +2456,18 @@ version = "0.0.6"
 downloadUrl = "https://github.com/PorktoberRevolution/ReStockPBR/releases/download/0.0.6/ReStockPBR_0_0_6.zip"
 sha256 = "e6166a3f70bbecff873fa3a6760f7f675b612e20c54d88eaa1ea048d0084f1be"
 gamedataFolders = ["ReStockPBR", "ReStockPlusPBR"]
+
+[contrails]
+# Contrails 1.5 (AMAYORI-git, MIT): vapour trails behind jets (todo CONTRAILS-ON-REPLAYS). The repository was
+# not seen to offer a finished zip, and the owner wants none from SpaceDock, so this one is our own build of the
+# public source at the commit in downloadUrl, read first: src/Contrails.cs compiled unchanged against stock's DLLs, with the mod's part patch,
+# settings and licence, and without its toolbar window, which needs two more mods. seedOnly: the URL is the
+# source, never the pinned zip; seed the cache from the folder that holds
+# Contrails-1.5-fe279f1-from-source.zip. 18104 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.5"
+seedOnly = true
+downloadUrl = "https://github.com/AMAYORI-git/Contrails/archive/fe279f151f5dc65e497475cf378f7d3a04aa8196.zip"
+sha256 = "e23e2d8219e22fe595cd5489ec3280b3789be4fe8907dc20334249b45b786490"
+gamedataFolders = ["Contrails"]

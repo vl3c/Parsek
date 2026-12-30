@@ -592,6 +592,10 @@ namespace Parsek
         // names it again from a switch (IsRepeatedVesselChangeOnThePad).
         internal uint lastVesselChangePid;
 
+        // The kerbal who stepped out last, until the player flies something else: the EVA path starts
+        // their recording, so the first-change watch leaves them alone.
+        internal uint freshEvaPid;
+
         // Boarding confirmation via onCrewBoardVessel
         internal uint pendingBoardingTargetPid; // vessel PID from onCrewBoardVessel, 0 = none
         internal int boardingConfirmFrames;     // frames since boarding event (auto-clear after 10)

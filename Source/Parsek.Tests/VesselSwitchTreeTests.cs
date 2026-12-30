@@ -154,7 +154,7 @@ namespace Parsek.Tests
             var armDecision = ParsekFlightPostSwitchAutoRecord.EvaluatePostSwitchAutoRecordArmDecision(
                 shouldArm,
                 trackedInActiveTree: tree.BackgroundMap.ContainsKey(200),
-                newVesselIsEva: false);
+                newVesselIsFreshEva: false);
 
             Assert.Equal(
                 ParsekFlight.PostSwitchAutoRecordArmDecision.ArmTrackedBackgroundMember,

@@ -195,7 +195,7 @@ namespace Parsek
         internal static ParsekFlight.PostSwitchAutoRecordArmDecision EvaluatePostSwitchAutoRecordArmDecision(
             bool shouldArm,
             bool trackedInActiveTree,
-            bool newVesselIsEva)
+            bool newVesselIsFreshEva)
         {
             if (!shouldArm)
                 return ParsekFlight.PostSwitchAutoRecordArmDecision.None;
@@ -208,10 +208,11 @@ namespace Parsek
             if (trackedInActiveTree)
                 return ParsekFlight.PostSwitchAutoRecordArmDecision.ArmTrackedBackgroundMember;
 
-            // Outsider (not in any tree): a fresh EVA kerbal is owned by the dedicated
+            // Outsider (not in any tree): a kerbal who just stepped out is owned by the dedicated
             // OnCrewOnEva / EVA-branch + "Auto-record on EVA" path, so do not also arm
-            // an outsider standalone recording for it. Non-EVA outsiders still arm.
-            return newVesselIsEva
+            // an outsider standalone recording for them. Every other outsider arms, a kerbal
+            // who was already outside included (S1-G1).
+            return newVesselIsFreshEva
                 ? ParsekFlight.PostSwitchAutoRecordArmDecision.None
                 : ParsekFlight.PostSwitchAutoRecordArmDecision.ArmOutsider;
         }
@@ -219,8 +220,8 @@ namespace Parsek
         /// <summary>
         /// Pure: why the flight-ready setup leaves the first-change watch off, or null to arm it.
         /// The scene's own vessel change arms it too, but the flight-ready reset clears that one,
-        /// so a ship no saved flight owns, flown from the Tracking Station or a Space Center
-        /// marker, would record nothing while it stays on the ground. Off where something else
+        /// so a ship or a kerbal no saved flight owns, flown from the Tracking Station or a Space
+        /// Center marker, would record nothing while it stays on the ground. Off where something else
         /// owns the next start: a tree or a restore in this scene, a Re-Fly, a ship on the pad
         /// (its launch or first stage starts it) and a ship a saved flight owns (the 1 Hz
         /// committed-tree retry takes it over).
@@ -245,6 +246,28 @@ namespace Parsek
             return armDecision == ParsekFlight.PostSwitchAutoRecordArmDecision.ArmOutsider
                 ? null
                 : "not-armable";
+        }
+
+        /// <summary>
+        /// Whether a vessel stands on the pad with its launch still ahead. A kerbal who stepped out
+        /// of a ship on the pad reads PRELAUNCH too, but has no launch to wait for (EVA-31).
+        /// </summary>
+        internal static bool WaitsForItsLaunch(Vessel.Situations situation, bool isEva)
+        {
+            return situation == Vessel.Situations.PRELAUNCH && !isEva;
+        }
+
+        /// <summary>
+        /// Whether moving over the ground is this vessel's change. A kerbal on the pad stays
+        /// PRELAUNCH while walking: stock turns it into LANDED only above 2.5 m/s
+        /// (<c>Vessel.updateSituation</c>, decompiled KSP 1.12.5), and nobody walks that fast. A
+        /// ship on the pad waits for its launch or first stage instead.
+        /// </summary>
+        internal static bool MovesOverGround(Vessel.Situations situation, bool isEva)
+        {
+            return situation == Vessel.Situations.LANDED
+                || situation == Vessel.Situations.SPLASHED
+                || (situation == Vessel.Situations.PRELAUNCH && isEva);
         }
 
         /// <summary>
@@ -283,7 +306,8 @@ namespace Parsek
                     hasNewVessel: true,
                     newVesselIsGhost: ghost),
                 trackedInActiveTree: false,
-                newVesselIsEva: vessel.isEVA);
+                // Nobody stepped out in a scene that just opened.
+                newVesselIsFreshEva: false);
             string skip = FlightReadyWatchSkipReason(
                 restoreScheduled: ParsekFlight.restoringActiveTree
                     || ParsekScenario.ScheduleActiveTreeRestoreOnFlightReady
@@ -292,7 +316,7 @@ namespace Parsek
                 hasPendingTree: PendingTreeSlot.HasPendingTree,
                 reFlyActive: RewindInvokeContext.Pending
                     || ParsekScenario.Instance?.ActiveReFlySessionMarker != null,
-                onThePad: vessel.situation == Vessel.Situations.PRELAUNCH,
+                onThePad: WaitsForItsLaunch(vessel.situation, vessel.isEVA),
                 freshRollout: pid != 0u && pid == SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid,
                 savedFlightOwnsVessel: ParsekFlight.TryFindCommittedTreeForSpawnedVessel(
                     RecordingStore.CommittedTrees, pid, out _, out _,
@@ -629,7 +653,7 @@ namespace Parsek
             state.BaselineCaptured = true;
             state.BaselineCapturedUt = currentUT;
             state.ComparisonsReadyUt =
-                v.situation == Vessel.Situations.LANDED || v.situation == Vessel.Situations.SPLASHED
+                MovesOverGround(v.situation, v.isEVA)
                     ? currentUT + ParsekFlight.LandedSettleThreshold
                     : currentUT;
             state.NextManifestEvaluationUt = currentUT;
@@ -1143,7 +1167,7 @@ namespace Parsek
             ParsekFlight.PostSwitchAutoRecordState state)
         {
             double distanceDelta = Vector3d.Distance(state.BaselineWorldPosition, v.GetWorldPos3D());
-            return (v.situation == Vessel.Situations.LANDED || v.situation == Vessel.Situations.SPLASHED)
+            return MovesOverGround(v.situation, v.isEVA)
                 && HasMeaningfulLandedMotionChange(distanceDelta, v.srfSpeed);
         }
 
@@ -1169,8 +1193,7 @@ namespace Parsek
                 }
             }
 
-            if (v.situation == Vessel.Situations.LANDED
-                || v.situation == Vessel.Situations.SPLASHED
+            if (MovesOverGround(v.situation, v.isEVA)
                 || v.mainBody == null
                 || (v.mainBody.atmosphere && v.altitude <= v.mainBody.atmosphereDepth))
                 return false;

@@ -396,6 +396,14 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 
 ---
 
+## PARTPARITY-FLAME-START-OF-SIX-PARTICLES: PP-7 is red by chance on where a very small flame starts [FOUND 2026-12-29 by PP-7 (run 2026-12-29_1451 on 96da45dd, PARSEK-FAIL part-parity), OPEN; test tooling]
+
+- The one new red: `liquidenginerv-1` burn-low, `start:fx-side-a:flame` origin -16 px, 1.36 fail lines. The game is right: real ship, ghost and start ghost hold the same effect on the same nozzle, with the same place, direction, size and speed (49.0), and 5.8 / 6.6 / 6.3 particles alive on average.
+- With about six particles, the flame's first lit pixel is wherever the last particle happens to be. The real plume disagrees with itself as much: its two halves of the samples start at -3 and 13 px in side-b of the same case, and up to 59 px apart on other engines (`liquidenginemini.v2`). Over all low throttle cases of the run the ghost's offset has median 0. At start the other side view of this case reads 0 px.
+- The same case in the 13 earlier runs that hold six particles a side (2026-11-23_1732 to 2026-12-28_1951): the four side readings lie between -15 and +10 px, both signs in most runs. Run 2026-11-23_1732 averages -10 px, this one -9.5; its -16 is the largest by 1 px. The green run of 2026-12-28 on 084874bc, before PR 4020, already read 0, -9, -10 and -7.
+- The sparse emitter rule (`fx_hold_sparse_emitter_phase`) does not cover it: `fx.emission` counted no stock emitter on this effect, and the rule stops at 1.25 fail lines.
+- Fix to weigh: an origin fail reads `warn` where the real side's own two sample halves differ as much and few particles are alive. The controls (`ctl-fx-plume-shift`) must stay red.
+
 ## ~~PARTPARITY-MOD-LANES-GREEN-ON-REAL-FAULTS: a part parity lane of a mod install passes with real faults among its fails~~ [FOUND 2026-12-28 by PP-81 (run 2026-12-28_2056); test tooling; DONE 2026-12-29, 65 lanes armed, tried on 253 archived sweeps]
 
 - **Built:** the read list (`harness/lib/partparityread.py`, `harness/partparity/read-<profile>.json`, `docs/dev/design-part-ghost-parity.md` Appendix I). Bands as on the stock lanes would need two flights for each pin of thousands of cases; the list keeps only the fails of a flight that was read, each with its size and a reason. A new fail, one three times its size or a lost case reds. Every newest flight passes; of 78 older ones 28 red, nearly all on faults that were real then. Lanes left report-only and why: `harness/partparity/README.md`.
@@ -1062,16 +1070,36 @@ A mod's Add and transfer methods are refused at their entry instead (`ShouldAllo
 
 ---
 
-## KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything", after the current bug fixes; OPEN]
+## ~~KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again~~ [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything"; DONE 2026-12-30 (PR 4020), all four lanes green 2026-12-29 on 96da45dd]
 
-What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". What to build, smallest first:
+What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". Smallest first:
 
-- **Ids of a caught booster.** Carry the old to new part ids into `LHZHookProbe.receiverId`, `LHZNetController.hookRopePairs` and `animatedExtraHookIds`, and the flight id map into `sourceRootFlightId`, beside `RemapDockRecordUids` in `VesselSpawner.RegenerateVesselIdentity`.
-- **Longer tanks.** A builder like `GhostAdjustableFairing`: `segments` from the snapshot, segment length and the three transforms from the part's config, half of the length below and half above.
-- **Zhuque-3 cluster.** Name the pushed Waterfall controller of each engine mode, as `PulseEnginePlan` does. The "MangoTech Remade" plume of the cluster and the single TQ-12A also needs Waterfall's `VELOCITYCONTROLLER` in `WaterfallPlumePlan`.
-- **CZ-10B launch tower.** Record its arms, back and hold clamps, and draw `heightSegments`.
-- **The look of a catch.** The sunk booster, the folded hooks, the cables and the mast height.
-- Needs a test install with B9PartSwitch, Waterfall and RealChute, built from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).
+- ~~**Ids of a caught booster.**~~ Built: `VesselSnapshotOps.RemapNetRecoveryIds`, beside `RemapDockRecordUids`. Lane PP-156 lets go a booster on a ship Parsek spawned.
+- ~~**Longer tanks.**~~ Built: `GhostConfigurableTank`. Lane PP-144.
+- ~~**Zhuque-3 cluster, and plumes that follow the speed.**~~ Built: `EngineModeClusterPlan` and the `Speed` input of `WaterfallPlumePlan`. Lane PP-146, which flies in orbit, so how a plume changes with the speed on the way up has unit tests only.
+- ~~**CZ-10B launch tower.**~~ Built: five clip rows (`ModPartModuleTable`) for its arms, back and hold clamps, `GhostExtensibleMast` for its height. Lane PP-156.
+- ~~**The look of a catch.**~~ Built: `GhostRecoveryNet` and `RecoveryNetGhost` for the sunk booster, the folded hooks and the cables, `GhostExtensibleMast` for the mast. Lane PP-156, which also lets the booster go. Not recorded: how the cables follow a booster before the catch. Known limit: a recording cut in two inside the few seconds of such a motion plays it again from where it was first seen at the start of the second piece, until its recorded end.
+- **First flight of PP-156 (`2026-12-29_1134`, commit e3a546aa): PARSEK-FAIL, both cells.** The net was a fault of the replay: the booster hung 3.56 m too high. The mod adds to its 8 m of cable drop the height the mouths of the hooks gain as they fold, and the ghost sank by the 8 m alone. Fix: `GhostRecoveryNet.SinkFor`, measured on the ghost's own hooks (`BindCaughtHook`), 11.56 m for the pack's hook. The tower was a fault of the test: it built the ghost of a half-open tower without the recorder's start events, so the top arms (14 meshes) had already ended their run; the locked tower matched mesh for mesh. The test now passes those events, names each mesh that is off, and reports all states before it fails.
+- **Second flight of PP-156 (2026-12-29, commit af02ee25): PASS.**
+- **First flight of PP-146, the engines (`2026-12-29`, commit af02ee25): 40 of 165 cases off the ghost's match.** Faults of the replay, all fixed:
+  - Separation motors and two upper stages showed a flame the game does not draw. Their Waterfall config names a template the pack does not ship, so the game shows nothing, and the ghost put a stand-in there. A module whose Waterfall config draws nothing now gets no stand-in (`FindFlamelessWaterfallModules`). The engine keeps its entry, so its nozzle still steers. The CZ-10 separator is a `ModuleEnginesFX` with old-style `fx_` keys, which stock never plays for that module; only a plain `ModuleEngines` has them now (`LegacyFxModuleIndex`).
+  - The CZ-2F escape tower burned with its thrusters' effect group. A plain `ModuleEngines` plays no group of EFFECTS, so its ghost takes none.
+  - Waterfall plumes under an unevenly scaled nozzle (Shenzhou service module, CZ-6A second stage thrusters) had the wrong size. Unity leaves a size there that hangs on how the ship was turned when it loaded; the ghost takes the mean over all turns (`TryWaterfallUnevenBaseScale`), which is exact where the uneven scales cancel out.
+  - The Shenzhou floodlight showed its lit lamps while off: a piece that moves by under 1 cm was held where it stands when open. It now keeps its place at each end.
+  - Faults of the test: 17 fairings and adapters whose only effect is the hidden puff of their decoupler (the judge now knows it), six cases of nozzles the models lack (the pack's own slip), one of picture noise.
+  - Known limit: the Shenzhou service module has 36 nozzles on one thruster module and the recorder tells nozzles apart up to 24, so its replay fires all of them.
+- **First flight of PP-144, everything stowed (`2026-12-29_1358`, commit af02ee25): all five longer tanks match; 103 cases of the "Matte" paint choice red, one lamp.** The choice is a colour and a number on the material (`MATERIAL` of a B9 subtype); the branch did not read a `COLOR` yet, so the ghost kept the shiny paint. PR 3945 on main reads it and came in with the merge of main. The lamp is the Shenzhou floodlight above.
+- **First flight of PP-145, opened and moving (`2026-12-29_1405`, commit af02ee25): 140 cases, 8 not clean.** One fault of the replay, fixed: the left solar panels of Lanyue and Tianhe turned to the wrong side (58 degrees one way for 58 the other, 54 for 126). They are the right panels with one axis scaled by -1 above the pivot, and the ghost measured and applied its turn as if there were no such scale (`MirroredTurn`, `TurnSense`; any mod's mirrored model). The rest is no fault: the cabin's second panel stands 0.06 degrees off, which its fine pattern shows as red; the lit orbital module is the floodlight above; the cabin's large panel needs 54 s to open and the test waits 45; one ion engine clip is too short for the test's frames.
+- **Second flights (night of 2026-12-29, commit 96da45dd): all four lanes PASS.** PP-144: 620 of 624 cases pass, 4 warn. PP-145: 133 of 140, 3 warn. PP-146: 152 of 165, 4 warn. Each case that failed was read, picture and numbers; none is a fault of the replay that is not named here:
+  - `kchs.sz.solarpanel.long`, open: the real panel was still turning when the test's 25 s ended. It trails its aim by 6.9 degrees, which is stock's own lag (`ModuleDeployablePart.CalculateTracking` closes a share of the gap each frame, `trackingSpeed` 0.25) for a ship that turns 1.7 degrees a second; the ghost stands at the aim, 6.85 degrees ahead.
+  - `kchs.tianhe.solarpanel.r`, open: real and ghost stand at 3.10 and 3.11 degrees and no piece differs. The pixels counted differ by one step of 255 at a hairline edge.
+  - `kchs.tz2.mainengine`, low throttle: four nozzles that puff so rarely that single puffs show. Effect, place, size, speed and rate are the same on both sides; which nozzle puffs in the photographed frames is chance: in the next flight (`2026-12-30_1259`) one of the two replays matched in every view and the other leaned the opposite way.
+  - Shenzhou service module: all 36 thrusters fire (the known limit above), and at low throttle the main engine's plume is 25 to 35% shorter and about a quarter wider than the real one (at full thrust up to 20% shorter, a warning), because of the unevenly scaled nozzle above. Known limit.
+  - Six cases of nozzles the models lack and two clips the test cannot time, as in the first flights.
+- **PP-146 again after the merge with main (`2026-12-30_1259`, commit 04cf09cd): PASS.** 153 of 165 cases pass, 3 warn, the same three fails and six setup slips.
+- **PP-121, Starship, whose plumes also follow the speed (`2026-12-30_1326`, commit 04cf09cd): PASS.** 61 of 63 effects cases pass and the two others are on its read list.
+- **USI's pulse engines.** The review before the merge found that the rule for old-style flames (`LegacyFxModuleIndex`) had shut the Orion and the Medusa out of their blasts, which main had since gained. The first engine of a part is asked for its model's emitters again. Lane PP-67, cell `EveryPulseDriveBlasts`: passes (run 2026-12-30_1251, 04cf09cd). That flight's one red picture is the Otter's ballast tank (USI-FOUNDRIES-PARTS), whose two end caps share surfaces; `KER.Flatbed`'s bars differ the same way, just over the line. The replay has every piece in place in both.
+- Test install `modded-kiu`, from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).
 
 ---
 
@@ -1083,6 +1111,19 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". What t
 - Fix, cargo bays: Ferram's config also removes `ModuleCargoBay`, so a bay is recorded as a plain animation. A Mk2 or Mk3 bay is shut at its clip's far end, so a flight from before Ferram played with it (or the other way round) had its doors the wrong way about. The ghost now goes by the bay the recorded part had (`ResolveRecordedCargoBay`); a flight from before Ferram takes it from the part's own config file.
 - Test install `modded-ferram`; lanes FERR-1 (a recorded drop and its rewatch), FERR-2 (a dropped stage ends landed), PP-88 (the ghost canopies beside the real ones) and PP-90 (flaps and spoilers in motion beside the real ones). All four flown green 2026-12-28. FERR-1's first flight (`2026-12-28_1637`, PARSEK-FAIL) was the lane's own fault: its waits were worked out too short and it left the rewatch 100 s before the full opening. With the measured waits it passed (`2026-12-28_1652`).
 - Known limits: a stock surface that stood deployed in a flight from before Ferram stays in on a replay with Ferram; the same flight of a part with an animation beside its surface (SXT's folding wing) can fold it instead; a mod part with two or more bay doors in a flight from before Ferram keeps today's path; after "control from here" Ferram snaps a moving flap to its new side and the replay runs it there. Ferram's smaller steering at high speed is not drawn: a replay makes the steering up from the ship's turning.
+
+---
+
+## ~~CONTRAILS-ON-REPLAYS: with the mod Contrails, a replayed jet leaves no vapour trail where the real one did~~ [FOUND 2026-12-29 by reading the mod's source after the owner's question; mod support, visual; owner go 2026-12-29; DONE, LIVE-PROVEN 2026-12-30 by lane PP-164 (`2026-12-30_1401`)]
+
+What was built and its limits: `mod-compatibility-notes.md`, "Contrails"; the rules: `design-part-ghost-parity.md` G.7 "Contrails behind replayed jets". Nothing new is recorded and no save changes.
+
+- Code: `ContrailsBinding` (the mod by name), `GhostVisualBuilder.ContrailNozzles.cs` (the nozzles of a ghost), `GhostContrails` (which ghosts have a trail, its points, its end).
+- Test install: `modded-planes`, with our own build of the mod's public source (pin `contrails`, `seedOnly`).
+- Tests: `GhostContrailsTests`; in game the category `GhostContrails`: the watched plane beside the real one, who gets a trail and when one ends, the cost of a frame.
+- First flight 2026-12-30_1343, green: beside the real Mallard the trail has the same width (1.25 m) and place (0.1 mm off), and runs on at 25x. Parsek's own step takes 0.024 ms a frame. The mod's redraw, once a frame: 1.06 / 2.00 / 3.89 / 8.06 ms for 1 / 2 / 4 / 8 full trails in `arcade` (490 points each), 3.44 / 6.33 / 12.38 / 25.86 ms in `realistic` (1191 points each).
+- So the 8 places it had could take half of a frame at 60 fps in `arcade` and more than a whole one in `realistic`. Now `PlacesFor` gives 2000 points, at most 4 nozzles: 4 in `arcade`, 1 in `realistic`, and the first ship always all of its own, which costs what the real plane costs.
+- Second flight 2026-12-30_1401, green with that number: the two nearest twin jets have trails in `arcade`, the watched one alone in `realistic`; the redraw at 4 trails took 3.81 ms in `arcade`, 11.26 ms in `realistic`.
 
 ---
 
@@ -2443,7 +2484,7 @@ Written on 2026-12-25 and 2026-12-26 and still there: about 18 GB of flight resu
 
 - The head of Karbonite's detection array (`KA.DetectionArray.01`), which the model's own animation turns with no module behind it, stands still on the ghost. Left as a limit: a clip outside every module would have to be found and run on each ghost, for one small head.
 - One rod of the folded `KA.SolarCollector` leans in a little on the ghost; cause not looked for. Left as a limit: one thin rod, folded only.
-- The two end caps of the Otter's ballast tank (`MiniSub.RadialBallast`), shown together, differ in colour only (506 px from the side). Not a fault of the replay: the model draws both caps on the same surfaces (14 shared planes, read from `RadialBallast.mu`), so the graphics card picks one or the other. All five pieces stand in the same place with the same material.
+- The two end caps of the Otter's ballast tank (`MiniSub.RadialBallast`), shown together, differ in colour only (506 px from the side). Not a fault of the replay: the model draws both caps on the same surfaces (14 shared planes, read from `RadialBallast.mu`), so the graphics card picks one or the other. All five pieces stand in the same place with the same material. Which one wins changes from flight to flight (warned 2026-12-29_1142, 949 px and red in 2026-12-30_1251), so since 2026-12-30 it stands on PP-67's read list.
 - Karbonite's generator: its lamps match since GHOST-STOWED-LAMP-LENS-LIT (run 2026-12-28_1513); its vents stayed dim while it runs, because the running clip had a copy of their material of its own. Fixed with STERLING-AND-SMALL-PACKS, seen in PP-67 (run 2026-12-28_2113).
 - Left out by choice: spring bounce, dust, the repulsors' effects, the power unit's smoke, Textures Unlimited recolours (drawn since 2026-12-28, TEXTURES-UNLIMITED-SUPPORT), a slider moved in flight, and more than 24 separate thrusters on one part (`MiniSub.Pod`).
 
@@ -2806,7 +2847,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## HARNESS-LANE-BOOT-COST: every lane pays about 60 s outside its own work [FILED 2026-12-21; three parts built and flown 2026-12-22, no tier uses the shared boot yet; test harness, medium]
+## HARNESS-LANE-BOOT-COST: every lane pays about 60 s outside its own work [FILED 2026-12-21; three parts built and flown 2026-12-22, the daily tier uses the shared boot since 2026-12-30; test harness, low]
 
 - Measured (December 2026 runs): KSP boot 31 s, each verifier `dotnet test` 18 s, an injected or ledger-seeded lane 15 to 19 s more before launch.
 - Built: kRPC's documentation XML hidden for the boot (`harness/lib/krpcdocs.py`, expected 4 s a boot); the three `dotnet test` scripts discover only the class they run (`PARSEK_TEST_ONLY_CLASS`); several lanes in one KSP process behind `run.py --shared-boot`, default off (`harness/lib/sharedboot.py`).
@@ -2814,7 +2855,8 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - Flown 2026-12-22 on the PC, two other KSPs running: the analyzer and log verifiers took 8.5 s and 8.2 s (18.0 and 17.4 in December). Eight lanes in one KSP all PASS in both orders, with the same recording counts shared and alone and no leak suspect: 317 s and 258 s of wall, 16 to 26 s for a lane that joins the running KSP against 59 to 102 s alone. KSP's working set peaked at 3.96 GB with no steady growth.
 - The first try timed out on 9 of 14 menu returns. The menu was up in about 1 s, but its "main menu settled" line, where the harness cuts KSP.log, stayed in stock's write buffer; the seam now flushes the log at that line.
 - By design VN-7 flies again alone when an earlier lane of the boot printed a line it forbids.
-- Owed: a boot time on a quiet PC, then a wider shared-boot flight over the eligible lanes (`docs/dev/plans/plan-harness-shared-boot.md` section 8) before a tier uses the flag.
+- Done 2026-12-30: the 23 daily lanes that may share flew in both orders with nothing leaking, and `tier_runner.py --tier daily` shares their boots (`docs/dev/autotest-status/2026-12-30-daily-shared-start.md`).
+- Left: the same trial for the nightly lanes that may share (`python tools/shared_boot_plan.py --tier nightly`), and a boot time on a quiet PC.
 
 ---
 
@@ -2867,17 +2909,18 @@ Faults found or confirmed on 2026-12-29, no question open (the owner on the list
 
 Left by bugs that are fixed and archived (small)
 
-- S4-G5: the crew shown in the Missions window and the Mission Profile still names the owner, not the stand-in; the names must be handed to the mission model, which may not read the crew module.
-- S3-G1: a lab visit the player discards by hand, or flies with nothing recording, is still paid again after a rewind.
-- S2-G1: partial damage (recorder design 12.9.6) and the crew holds of the lost base; a base whose last piece is destroyed in a later stay in flight is not written as lost, and a put-back one can then come back beside its piece; the recovery and termination rows find a put-back copy only while its spawn pid is known.
-- S14-G1: a rescue pod with missing parts is dropped from its hold.
-- S1-G1: a lone kerbal on EVA flown again from the Tracking Station still starts no recording.
-- X1-G1: a route already stopped before the rewind stays stopped; the message when a surface end's own ship is back still says "X not found, now delivering to X".
-- S12-G5: "Recording discarded - idle on pad" can still be lost.
-- S11-G2: a hop of over 3 s, likely in low gravity, still takes the Drive rows on both sides of it.
+- ~~S4-G5: the crew shown in the Missions window and the Mission Profile still names the owner, not the stand-in.~~ FIXED 2026-12-30: the windows hand `KerbalsModule.WhoSatInSeatOf` to `MissionStructureBuilder` (game actions design 9.4); loops and routes still read whose seat it is. `NamesWhoReallyFlewTests`.
+- ~~S3-G1: a lab visit the player discards by hand, or flies with nothing recording, is still paid again after a rewind.~~ FIXED 2026-12-30: the payout names its lab (`GameAction.LabPartId`) and one lab's payouts are counted once, the larger amount standing (`LiveOnlyIncome.DecideAbsorb`, game actions design 3.15). A saved flight that left the lab emptied without a payout of its own counts too (`SavedLabFlight`), so what the lab pays after it is new. Payouts from before the fix carry no lab and stay as they are. `LabPayoutCountedOnceTests`.
+- S2-G1: partial damage (recorder design 12.9.6): a base that loses a solar panel to another ship is whole again after a rewind. It needs a record of its own for what broke and a base put back without those parts, so it is a piece of work, not a leftover. Also open: the recovery and termination rows find a put-back copy only while its spawn pid is known; and after a rewind to between the damage and the loss, the real piece stands and nothing removes it at the loss, since no recording is of the piece. ~~The crew holds of the lost base: its crew was reserved for good.~~ FIXED 2026-12-30: the loss row names who died and the respawn setting, and ends the holds (game actions design 9.3, `VesselDestroyedRowTests`). ~~A base whose last piece is destroyed in a later stay in flight is not written as lost, and a put-back one can then come back beside its piece.~~ FIXED 2026-12-30: the save keeps which parts are the pieces of which ship (`DamagedShips`, node `DAMAGED_SHIPS`), and a ship is not put back while a piece stands; the last piece leaving outside flight counts too. `VesselDestroyedRowTests`.
+- ~~S14-G1: a rescue pod with missing parts is dropped from its hold.~~ FIXED 2026-12-30: it waits for its parts like any other saved ship (flight recorder design 13.1). `RescuePodClaimTests`.
+- ~~S1-G1: a lone kerbal on EVA flown again from the Tracking Station still starts no recording.~~ FIXED 2026-12-30: the first-change watch leaves out only a kerbal who just stepped out (`ParsekFlight.freshEvaPid`), on `[` / `]` too (flight recorder design 5.4, row 6). A kerbal who stands on the pad reads PRELAUNCH like a ship and was still left out; found by EVA-31's first flight, `WaitsForItsLaunch`. Its second flight: his walk did not count either, because stock keeps him PRELAUNCH below 2.5 m/s (`Vessel.updateSituation`), `MovesOverGround`. `FlightReadyWatchTests`.
+- ~~X1-G1: a route already stopped before the rewind stays stopped; the message when a surface end's own ship is back still says "X not found, now delivering to X".~~ FIXED 2026-12-30: a stopped route looks for the ships of its stops every 30 s and goes on by itself when its own ship is there again or held for a saved flight (`RouteOrchestrator.TryRestartWithOwnShipBack`, supply routes design 6.6), also in orbit, where Re-scan is not offered; the ship that came back takes its route over without a message. `RouteEndpointRescanRecoveryTests`, `RouteEndpointTransferTests`.
+- ~~S12-G5: "Recording discarded - idle on pad" can still be lost.~~ FIXED 2026-12-30: on the way out of the flight it waits for the next scene like the other end-of-flight lines (`SettledSceneNotices`). With auto-merge on, the default, the next scene's load does the discard and never said it; found by EVA-31's first flight, now it does. `MergeFlowDecisionTests`.
+- ~~A ship put back while the player stands at the Space Center had no marker, so no Fly and no Recover, until the scene was left.~~ FIXED 2026-12-30: stock builds its markers when the scene opens and when a vessel goes, never when one is added (decompiled `KSP.UI.Screens.KSCVesselMarkers`); `KscMarkerRefresh` has it build them again. Found by CI-18's first flight. `KscMarkerRefreshTests`.
+- ~~S11-G2: a hop of over 3 s, likely in low gravity, still takes the Drive rows on both sides of it.~~ FIXED 2026-12-30: up to 10 s off the ground between two stretches on it, with no engine or RCS firing, is part of the drive (`MissionPhaseAnalyzer.IsUnpoweredHop`, design-mission-profile.md 4.3); a low hop on engines has read as ground since 2026-12-26. Display only.
 - S8-G2, second half: a linked route waits for a partner that is held by a full or empty station. Kept unless the owner objects (plan item 32).
-- S7-G1: no committed fixture has a stop that receives stored parts only. The pause between two stops has a lane since 2026-12-27, RVR-32-pause-between-two-stops, first flight owed.
-- No lane finds the lost ship of S2-G1 in a save that holds an older copy of it, nor a base that loses its last piece; X1-G1 has no lane in orbit; S4-G4 and S4-G5 have unit tests only.
+- ~~S7-G1: no committed fixture has a stop that receives stored parts only; the pause between two stops owes its first flight.~~ DONE 2026-12-27: `rover-relay-c-parts-only` with RVR-33-parts-only-route, and RVR-32-pause-between-two-stops, both live-proven.
+- ~~Lanes:~~ green 2026-12-30 (`autotest-status/2026-12-30-design-review-leftovers.md`): CI-17 (a base that loses its last piece in a later stay), CI-18 (the lost ship in a save that holds an older copy of it), EVA-31 (S1-G1 and S12-G5). X1-G1 has no lane in orbit: a route stops for a missing ship only when a stop after the first one is gone, and no short flight was found in which such a ship is gone and then comes back; `RouteEndpointRescanRecoveryTests` covers it. S4-G4, S4-G5, S11-G2, S14-G1 and the crew of S2-G1 have unit tests only.
 
 Rules: the game does what was decided; the owner chose, and nothing waits for his answer any more. The numbered questions, with today's behaviour, the proposed rule, what speaks against it and the code it touches, are in `docs/dev/plans/plan-design-review-2026-12-23.md` (38 items, X2-G1 and the second half of S2-G2 included, compared again on 2026-12-29); write his answers there and here.
 

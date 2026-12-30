@@ -774,7 +774,7 @@ namespace Parsek
             return KerbalEndState.Unknown;
         }
 
-        private static List<string> ExtractRawCrewFromRecording(Recording rec)
+        internal static List<string> ExtractRawCrewFromRecording(Recording rec)
         {
             var result = new List<string>();
             if (rec == null)
@@ -1063,6 +1063,54 @@ namespace Parsek
             respawns = difficulty.MissingCrewsRespawn;
             timerSeconds = difficulty.RespawnTimer;
             return true;
+        }
+
+        /// <summary>
+        /// Who was lost with the ship <paramref name="rec"/> left in the world, pipe-separated:
+        /// everybody in <paramref name="crewAboard"/> (stock reports the end of a vessel before it
+        /// kills the crew) and the kerbals the recording names whom <paramref name="isLost"/> already
+        /// counts as dead or missing (they died in a part that went first). One who left the ship
+        /// alive is neither. A stand-in goes by his own name, as his crew row does. Empty when nobody was. Pure.
+        /// </summary>
+        internal static string LostCrewNames(Recording rec, IEnumerable<string> crewAboard, Func<string, bool> isLost)
+        {
+            var names = new List<string>();
+            foreach (string name in crewAboard ?? new string[0])
+                if (!string.IsNullOrEmpty(name) && !names.Contains(name)) names.Add(name);
+            var recorded = new List<string>(ExtractRawCrewFromRecording(rec));
+            foreach (CrewSeat seat in ReadCrewSeats(rec)) recorded.Add(seat.Flier);
+            if (rec?.CrewEndStates != null) recorded.AddRange(rec.CrewEndStates.Keys);
+            foreach (string name in recorded)
+                if (!string.IsNullOrEmpty(name) && !names.Contains(name) && isLost(name)) names.Add(name);
+            return string.Join("|", names);
+        }
+
+        internal static Func<string, bool> RosterLossProbeForTesting;
+
+        /// <summary>Live <c>isLost</c> of <see cref="LostCrewNames"/>: Dead or Missing in the roster.</summary>
+        internal static bool IsLostInRoster(string kerbalName)
+        {
+            if (RosterLossProbeForTesting != null)
+                return RosterLossProbeForTesting(kerbalName);
+            try
+            {
+                return IsLostInRosterCore(kerbalName);
+            }
+            catch (Exception)
+            {
+                // Headless host (xUnit / mono) where HighLogic cannot initialise.
+                return false;
+            }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool IsLostInRosterCore(string kerbalName)
+        {
+            KerbalRoster roster = HighLogic.CurrentGame?.CrewRoster;
+            ProtoCrewMember pcm = roster != null && roster.Exists(kerbalName) ? roster[kerbalName] : null;
+            return pcm != null && (pcm.rosterStatus == ProtoCrewMember.RosterStatus.Dead
+                || pcm.rosterStatus == ProtoCrewMember.RosterStatus.Missing);
         }
 
         /// <summary>

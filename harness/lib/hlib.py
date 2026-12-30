@@ -212,6 +212,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # PP-161 (todo WILD-BLUE-MOTIONS).
 # modded-pbr is modded-restock plus ReStockPBR, Deferred, Shabby and Resurfaced with Technicolor, the
 # host of the lanes PP-113 and PP-114 (todo TECHNICOLOR-PAINT-ON-REPLAYS).
+# modded-kiu is modded-restock plus the KIU Pack, RealChute and the dev install's Waterfall, the
+# host of the part parity lanes PP-144 to PP-146 and of PP-156 (todo KIU-PACK-SUPPORT).
 # modded-jnsq is stock-minimal plus JNSQ, whose planets replace stock's, with Kopernicus and
 # Kronometer, the host of the lanes PP-165 to PP-168 (todo RESCALED-SYSTEMS-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
@@ -225,7 +227,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-raidernick", "modded-realplume", "modded-terrain",
                                       "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
                                       "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
-                                      "modded-avalanche", "modded-seamless", "modded-krash",
+                                      "modded-avalanche", "modded-seamless", "modded-krash", "modded-kiu",
                                       "modded-funding", "modded-paint", "modded-buffalo", "modded-pbr",
                                       "modded-scrapyard", "modded-jnsq")
 

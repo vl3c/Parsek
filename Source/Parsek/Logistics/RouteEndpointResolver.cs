@@ -195,11 +195,15 @@ namespace Parsek.Logistics
         /// <c>rootPart.flightID</c> IS the <c>rootPartUId</c> the proof recorded - while
         /// the same method assigns <c>vessel.id = Guid.NewGuid()</c>, which is why matching
         /// on a launch guid here would be actively wrong.</para>
+        ///
+        /// <para><paramref name="ownShipOnly"/> leaves the proximity step out: the answer is the
+        /// endpoint's own ship or none, and no route is rebound.</para>
         /// </summary>
         internal static bool TryResolveEndpoint(
             RouteEndpoint endpoint,
             out Vessel vessel,
-            out string reason)
+            out string reason,
+            bool ownShipOnly = false)
         {
             vessel = null;
             reason = string.Empty;
@@ -209,7 +213,7 @@ namespace Parsek.Logistics
             // below are dispatched BY step rather than arranged in an order of their own.
             bool rootIdKnown = endpoint.RootPartUId != 0u;
             bool pidKnown = endpoint.VesselPersistentId != 0u;
-            bool proximityEligible = endpoint.IsSurface
+            bool proximityEligible = endpoint.IsSurface && !ownShipOnly
                 && !string.IsNullOrEmpty(endpoint.BodyName)
                 && FlightGlobals.Vessels != null;
 
@@ -510,7 +514,8 @@ namespace Parsek.Logistics
                         EndpointResolutionStep.SurfaceProximity,
                         proximityDistance,
                         true,
-                        ReadUniversalTime());
+                        ReadUniversalTime(),
+                        ownShipBack: returnedBase != null);
                 }
                 else if (returnedBase != null)
                 {
@@ -522,7 +527,7 @@ namespace Parsek.Logistics
                 return resolved;
             }
 
-            // An end with no surface to search (an orbital station): the same two questions
+            // An end with no surface to search (an orbital station, or its own ship only): the same two questions
             // before it reads as lost.
             vessel = FindReturnedShip(endpoint);
             if (vessel != null)
