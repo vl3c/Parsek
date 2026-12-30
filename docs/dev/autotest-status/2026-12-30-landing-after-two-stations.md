@@ -3,8 +3,17 @@
 A made-up flight for todo LOOP-HOME-TO-A-DEPOT-NOT-AIMED: from the ground to two stations round Kerbin and down again. The lane loops it for two
 launches with the player on the second station: the ship docks there, leaves, circles beside it until its landing place is back and goes down, and
 the camera goes with it to the ground. Every place it was drawn at is compared with the calculated flight afterwards. Before the change it landed
-350 to 1,200 km beside its place. Flown dry by `ReplayLaneSpecTests`; not flown in the game yet.
+350 to 1,200 km beside its place. Flown dry by `ReplayLaneSpecTests`.
+
+First flight, 2026-12-30_1441 at eb8548ec89, 581 s: PARSEK-FAIL (expectation). Both landings were within 5 cm of their place. Red was the dock at
+station L on launch 1, 181 m away when the loop's clock got to it: the ship was 14.2 s late there, which is allowed (a late ship flies the end
+of its approach into its docked stay, `MissionPeriodicity.LateLimitSecondsFor`; launches and docks are the ones of main), and it was at the port 14 s
+later at 0.00 m. The lane asked for less than 100 m, and the dry run wrote the dock of a late ship as if it were at the port already. Both now
+hold the ship to its recorded approach at that moment. The comparison of the samples called two things a fault that are none: the last half minute
+before the dock, where the ship comes over from its own path to a station turned otherwise than the test project assumes (now `not measured` within
+what that can move it), and the map showing
+the station alone while the ship is docked there (by design, now accepted).
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FFL-171-two-stations-then-landing-loop | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-ground-two-stations-ground`) | **FLIGHT OWED.** Docks with the real second station, circles until the landing place is back, lands there; two launches | D9 fast-forward; D11 station-phase-lock |
+| FFL-171-two-stations-then-landing-loop | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-ground-two-stations-ground`) | **SECOND FLIGHT OWED.** Docks with the real second station, circles until the landing place is back, lands there; two launches | D9 fast-forward; D11 station-phase-lock |

@@ -124,6 +124,7 @@ def _ship_number(row_id):
     return int(m.group(1)) if m else 0
 
 
+COMES_OVER = "comes over to the live station, and which way that is turned is not known"
 FAR_POINTS = "beside the line between two recorded points too far apart to say how it bends"
 WIDE_BEND = "on a wide bend of the game's own rule that the recorded speeds do not bear out"
 
@@ -487,12 +488,22 @@ class _Comparison(object):
             rep.say(FAULT, "shows another recorded time", "", abs(g["rut"] - x["rut"]), max(TIME_SECONDS, 2.0 * tick), "s", ut, x["rut"])
             return False
         read = x.get("beside") and g.get("nearPid") == x["beside"] and g.get("nearM") is not None
+        # Outside the game only the distance to the station is known, not which way the station is turned. A ship that still comes
+        # over from its own path is drawn between the two, so there the distance depends on that too.
+        side = x.get("side", x.get("gap") or 0.0) if x.get("beside") else 0.0
+        coming = 0.0 < side < x.get("gap", 0.0) - 1.0
         if read:
-            if abs(g["nearM"] - x["gap"]) > DOCK_GAP_METERS:
-                rep.say(FAULT, "stands off the live station", "", abs(g["nearM"] - x["gap"]), DOCK_GAP_METERS, "m", ut, x["rut"])
+            wrong = abs(g["nearM"] - x["gap"])
+            if wrong > DOCK_GAP_METERS + (2.0 * side if coming else 0.0):
+                rep.say(FAULT, "stands off the live station", "", wrong, DOCK_GAP_METERS, "m", ut, x["rut"])
                 return False
-            # Outside the game only the distance to the station is known, not which way the station is turned.
-            limit += 2.0 * x["gap"]
+            if wrong > DOCK_GAP_METERS:
+                rep.say(NOT_MEASURED, COMES_OVER, "", wrong, DOCK_GAP_METERS, "m", ut, x["rut"])
+                return False
+            limit += 2.0 * side
+        elif coming and limit < off <= limit + 2.0 * side:
+            rep.say(NOT_MEASURED, COMES_OVER, "", off, limit, "m", ut, x["rut"])
+            return False
         if off > limit:
             # A ghost is first put onto the joint itself, up to a tick of its way from where the frame has it.
             if joint and (off <= limit + speed[0] * tick or self._on_a_piece(key, x, at, speed[0], limit)):

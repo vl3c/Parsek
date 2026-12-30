@@ -209,7 +209,7 @@ namespace Parsek.Tests
                 };
                 dry.Docked = (from, to) => docks.Where(d => d.LiveUT > from && d.LiveUT <= to
                     && RouteStore.CommittedRoutes[0].Stops.Any(x => x.Endpoint.VesselPersistentId == d.Event.StationPid && dry.Env.Pid(x.Endpoint) == dry.Loaded)
-                    && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => RouteLaneDryFlight.DockLine(d, drawn.Unit))
+                    && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => RouteLaneDryFlight.DockLine(d, drawn.Unit, d.Event.StationDistance))
                     .Concat(HoldEnds(drawn.Unit, seen, dry.Loaded, from, to));
                 GhostPlaybackLogic.LoopUnitSet live = null;
                 dry.Frame = ut =>

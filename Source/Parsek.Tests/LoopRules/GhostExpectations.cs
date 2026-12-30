@@ -301,7 +301,7 @@ namespace Parsek.Tests.LoopRules
                     if (over != g.Body)
                         line.Put("own", g.Body);
                     if (g.Beside != 0)
-                        line.Put("beside", g.Beside).Put("gap", (g.Pos - world.StationPos(g.Beside, m.UT)).magnitude, "F2");
+                        line.Put("beside", g.Beside).Put("gap", (g.Pos - world.StationPos(g.Beside, m.UT)).magnitude, "F2").Put("side", g.BySide, "F2");
                 }
                 else
                     line.Put("no", g.Reason ?? "not placed");

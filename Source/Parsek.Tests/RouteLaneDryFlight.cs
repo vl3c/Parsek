@@ -154,12 +154,13 @@ namespace Parsek.Tests
         }
 
         /// <summary>What <c>GhostPlaybackEngine.LogStationDockReached</c> writes of a dock the player sees from the station.</summary>
-        internal static string DockLine(LoopRules.AuditRow dock, in GhostPlaybackLogic.LoopUnit unit)
+        /// <param name="away">The recorded distance to the station the ship is at by then: a late one is still on its way.</param>
+        internal static string DockLine(LoopRules.AuditRow dock, in GhostPlaybackLogic.LoopUnit unit, double away)
             => TypedLine("Ghost/GhostPlaybackEngine.StationApproach.cs", "StationApproach", "dock reached: member=#" + dock.Event.Member.ToString(IC)
                 + " \"ship\" cycle=" + dock.Launch.ToString(IC) + " mode=" + unit.StationApproachOf(dock.Event.Member).Mode + " origin=window-end dockUT="
-                + dock.Event.UT.ToString("F2", IC) + " positionUT=0 ghostToStation=" + (dock.MissMeters + dock.Event.StationDistance).ToString("F2", IC)
-                + "m recorded=" + dock.Event.StationDistance.ToString("F2", IC) + "m ",
-                "dock reached: member=#", " cycle=", " mode=", " origin=", " dockUT=", " positionUT=", " ghostToStation=", " recorded=");
+                + dock.Event.UT.ToString("F2", IC) + " positionUT=0 ghostToStation=" + (dock.MissMeters + away).ToString("F2", IC)
+                + "m recorded=" + away.ToString("F2", IC) + "m delta=" + dock.MissMeters.ToString("F2", IC) + "m ",
+                "dock reached: member=#", " cycle=", " mode=", " origin=", " dockUT=", " positionUT=", " ghostToStation=", " recorded=", " delta=");
 
         /// <summary>What <c>GhostPlaybackEngine.LogDockedHold</c> writes when the ship leaves the station it was held on.</summary>
         internal static string HoldEndLine(LoopRules.AuditRow leave, LoopStationApproachPlan held)

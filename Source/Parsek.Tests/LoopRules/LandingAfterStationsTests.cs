@@ -43,9 +43,11 @@ namespace Parsek.Tests.LoopRules
 
         public static IEnumerable<object[]> FlightNames => Flights.Keys.Select(k => new object[] { k });
 
-        private LoopFlight Play(string flight)
+        private LoopFlight Play(string flight) => Play(Flights[flight]());
+
+        private LoopFlight Play(Stop[] stops)
         {
-            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, Flights[flight]());
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, stops);
             f.Name = "landing-after-stations";
             MissionLoopUnitBuilder.SuppressLogging = false;
             LoopFlight l = ForgedFlights.Play(world, f, false);
@@ -66,6 +68,27 @@ namespace Parsek.Tests.LoopRules
             Assert.All(audit.Of(LoopEventKind.Dock).Concat(audit.Of(LoopEventKind.Landing)), r => Assert.InRange(r.MissMeters, 0.0, 5.0));
             Assert.InRange(audit.WorstJump, 0.0, 20.0);
             Assert.Contains(log, x => x.Contains("[Mission]") && x.Contains("landing after its stations: [landingWait="));
+        }
+
+        // catches: the wait for the landing read as one before the first dock: the coast to that station was no longer aimed, and the
+        // ship slid over to it from up to 29 km away in the last minutes.
+        [Theory]
+        [InlineData(3.0)]
+        [InlineData(5.0)]
+        public void TheWayToATiltedFirstStation_IsStillAimed(double tilt)
+        {
+            LoopFlight l = Play(new[] { Pad, Stop.Station("K", "Kerbin", 200e3, tilt), Stop.Station("L", "Kerbin", 350e3, tilt), Pad });
+            Assert.True(l.Unit.RelaunchSchedule.LandsAfterItsStations);
+            AuditResult audit = RuleAudit.Run(l, 4);
+            AuditRow[] first = audit.Of(LoopEventKind.Dock).Where(d => d.Event.Member == audit.Of(LoopEventKind.Dock).First().Event.Member).ToArray();
+            Assert.Equal(4, first.Length);
+            var probe = new ReplayProbe(world, l.Units, l.Committed, l.Unit);
+            foreach (AuditRow dock in first)
+            {
+                double ut = dock.LiveUT - 200.0;
+                ProbeGhost ship = Assert.Single(probe.Flight(ut), g => g.Member == dock.Event.Member && g.Cycle == dock.Launch);
+                Assert.InRange((ship.Pos - world.StationPos(dock.Event.StationPid, ut)).magnitude, 0.0, 5000.0);
+            }
         }
 
         // catches: the ship of a loop that ran at the update made to wait, or put elsewhere, in the middle of its flight.
@@ -99,6 +122,26 @@ namespace Parsek.Tests.LoopRules
             }
             Assert.True(GhostPlaybackLogic.NextLoopLaunchUT(after.Unit, updatedUT) >= endUT - 30.0);
             Assert.True(after.Unit.RelaunchSchedule.LandsAfterItsStations);
+        }
+
+        // catches: the calculated check calling it a fault that the map shows only the station while the ship is docked at it, and
+        // passing a map that hides the ship at any other time.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TheMapShowsTheStationAlone_WhileTheShipIsDocked(bool docked)
+        {
+            LoopFlight l = Play("two stations");
+            if (!docked)
+                l.Planted = (g, live) =>
+                {
+                    g.Held = false;
+                    g.Approach = StationApproachStretch.None;
+                    return g;
+                };
+            List<CheckFinding> map = LoopCheck.Run(l, 2).Of("A9").ToList();
+            Assert.Contains(map, x => x.Verdict == (docked ? CheckVerdict.Accepted : CheckVerdict.Fault) && x.What.Contains("the map hides a ship"));
+            Assert.True(!docked == map.Any(x => x.Verdict == CheckVerdict.Fault), string.Join("\n", map.Select(x => x.Verdict + " " + x.What + " recorded " + x.RecordedUT + " live " + x.LiveUT)));
         }
 
         // catches: a route that ends at its last station made to wait for a landing it never flies.

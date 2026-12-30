@@ -412,9 +412,13 @@ namespace Parsek.Tests.LoopRules
                 // At a joint the map can turn a frame earlier or later than the flight view.
                 bool blink = !copy && new[] { -BlinkSeconds, BlinkSeconds }.Any(d => ships.Exists(s => s.Own.Contains(member)
                     && s.Own.Any(i => probe.Map(i, live + d, out ProbeGhost near) && near.Placed)));
-                said.Verdict = blink ? CheckVerdict.Accepted : shown ? CheckVerdict.NotMeasured : CheckVerdict.Fault;
+                // From its dock to its undock the map shows the station alone (design-map-ts-render-architecture.md, "A docked looped
+                // ship disappears on the map too"); the flight view keeps the ship at the port. An early ship keeps its lead on the map, so
+                // there it is docked while the flight view still brings it in over its last metres (ResolveStationApproachMapUT).
+                bool docked = !shown && (g.Held || g.Approach == StationApproachStretch.Final);
+                said.Verdict = blink || docked ? CheckVerdict.Accepted : shown ? CheckVerdict.NotMeasured : CheckVerdict.Fault;
                 said.What = shown ? "the map has no place for it" : "the map hides a ship the flight view draws";
-                said.Why = blink ? ShortMoments : shown ? m.Reason : "";
+                said.Why = docked ? "docked at the real station, which the map shows in its place" : blink ? ShortMoments : shown ? m.Reason : "";
                 worst.Add(ship, said);
                 return;
             }
