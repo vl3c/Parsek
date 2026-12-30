@@ -22,7 +22,7 @@ id = "PP-165-jnsq-pad-and-commit"
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: PP-136's steps, every cell in one boot.   2 waits: none.   3/4/5 not applicable.
 #   6 fail fast: retry "none".   7 windows: exact recording count.   8 tier: operator; 70 s flown.
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py read 2026-12-30: main menu after 33 to 39 s, nothing to cut.
 # =====================================================================================
 tier = "operator"
 description = "On the install with JNSQ: its 32 bodies fit together, no ground stands above the height ghosts are kept over, Parsek's launch pad and runway are where JNSQ put them, and a flight recorded on that pad (a kerbal gets out and back in) is committed with the split rules that read the real bodies. It also measures the memory JNSQ takes."

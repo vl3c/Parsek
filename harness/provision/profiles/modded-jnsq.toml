@@ -8,8 +8,8 @@ instanceDir = "automation/modded-jnsq"   # created by CLONE
 # RESCALED-SYSTEMS-SUPPORT, owner go 2026-12-29). A profile of its own because every save flown on it
 # has other planets. ModularFlightIntegrator (a Kopernicus dependency) is the dev install's.
 #
-# Its ground maps are large: the first lane, PP-165, flies alone so that its memory use is measured
-# before the others. No lane's save has a ship on the ground, because JNSQ puts the space center at
+# Its ground maps are large: up to 5.3 GB of working set and 6.6 GB of private memory (2026-12-30), so
+# its lanes fly with no other copy beside them. No lane's save has a ship on the ground, because JNSQ puts the space center at
 # another place: each launches one from the editor. EVERY other key is stock-minimal's:
 # test_provlib.ModdedJnsqProfileTests asserts it.
 devSourcedMods = [

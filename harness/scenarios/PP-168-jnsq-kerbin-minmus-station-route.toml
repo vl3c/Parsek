@@ -3,7 +3,7 @@ id = "PP-168-jnsq-kerbin-minmus-station-route"
 tier = "operator"
 # =====================================================================================
 # JNSQ: A SUPPLY ROUTE FROM THE LAUNCH PAD TO A STATION ROUND MINMUS DOCKS ON TWO LAUNCHES (TODO RESCALED-SYSTEMS-SUPPORT).
-# AUTHORED 2026-12-29, not flown yet. PP-166 reads the numbers of the bodies; read it first. Flown dry by `RouteTimelineLaneTests`.
+# AUTHORED 2026-12-29, green on its first flight `2026-12-30_1148` (610aeb0ae5, 511 s). PP-166 reads the numbers of the bodies; read it first. Flown dry by `RouteTimelineLaneTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6, from the ground to a station round a moon, and G9): the ship waits in
 # its low orbit round Kerbin until the burn to Minmus meets the station, and what that burn may cost is a speed that grows
@@ -27,12 +27,12 @@ tier = "operator"
 #   1 reuse: PP-167 is a loop and moves nothing.   2 explicit-UT waits only.
 #   3 dwells: 23 s at 1x at the launch, 12 s a stop at the edge (the census counts every 5 s); 96 s to each dock.
 #   4 473 thousand game s at 100000x. 5 no burn, no coast. 6 fail fast: retry "none".
-#   7 windows: recordings, counters and tank reads exact. 8 tier operator; expected wall about 650 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   7 windows: recordings, counters and tank reads exact. 8 tier operator; expected wall about 510 s.
+#   9 flight_efficiency.py read 2026-12-30: 408 s of 511 in the stops, the longest 96 s (to a dock); nothing to cut.
 # =====================================================================================
 description = "A made-up flight (preset forged-jnsq-kerbin-ground-minmus-station) in JNSQ's system, from JNSQ's launch pad to a station round Minmus, run as a supply route with the limits of that system (rule G9): no step at the edge of Minmus, and the ship docks at the live station on two launches running, 10 LiquidFuel each time (todo RESCALED-SYSTEMS-SUPPORT)."
 instanceProfile = "modded-jnsq"
-tags = ["PP-168", "forged-flight", "planet-pack", "rescaled-system", "jnsq", "modded-jnsq", "logistics", "route", "aimed-coast", "seam-census", "station", "docking", "kerbin", "minmus", "map-render", "editor-route", "pending-flight"]
+tags = ["PP-168", "forged-flight", "planet-pack", "rescaled-system", "jnsq", "modded-jnsq", "logistics", "route", "aimed-coast", "seam-census", "station", "docking", "kerbin", "minmus", "map-render", "editor-route", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-sandbox"

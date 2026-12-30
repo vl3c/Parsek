@@ -6,6 +6,7 @@ id = "PP-166-jnsq-kerbin-edna-landing"
 # FIRST FLIGHT `2026-12-30_1133` (610aeb0ae5, 228 s): every edge of the first ship clean (worst 0.0021 of 0.0050), red by the
 # lane's fault. It forbade an edge that is not measured for the second ship too, which came to Edna inside the jump to the
 # first ship's launch 1 arrival (`#ship1 cycle=u0 verdict=unmeasured why=not-drawn-after-seam`).
+# GREEN with that put right: `2026-12-30_1157` (b1f78efdb3, one attempt, 222 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md): planet to planet, one launch per true window, aimed at the planet, down at
 # the recorded place. Nothing in them is a stock size but the limits in m/s of rule G9.
@@ -35,13 +36,13 @@ id = "PP-166-jnsq-kerbin-edna-landing"
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no lane flies in JNSQ.              2 waits: explicit-UT.   3 dwells: 12 s at 1x a stop.
 #   4/5 not applicable.                          6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.            8 tier: operator; expected wall about 420 s (JNSQ boots slowly).
-#   9 flight_efficiency.py owed after the first green flight.
+#   7 windows: exact recording count.            8 tier: operator; expected wall about 220 s.
+#   9 flight_efficiency.py read 2026-12-30: 141 s of 222 in the stops, nothing to cut.
 # =====================================================================================
 tier = "operator"
 description = "A made-up flight (preset forged-jnsq-kerbin-edna-landing) from JNSQ's launch pad to a landing on Edna, a planet stock does not have, looped for three launches: no step at the edges of Kerbin and Edna. It also holds the numbers of the bodies this install's lanes fly to to the table the made-up flights are computed with."
 instanceProfile = "modded-jnsq"
-tags = ["PP-166", "forged-flight", "planet-pack", "rescaled-system", "jnsq", "modded-jnsq", "player-loop", "loop-playback", "re-aim", "seam-census", "kerbin", "edna", "map-render", "ingame-batch", "editor-route", "pending-flight"]
+tags = ["PP-166", "forged-flight", "planet-pack", "rescaled-system", "jnsq", "modded-jnsq", "player-loop", "loop-playback", "re-aim", "seam-census", "kerbin", "edna", "map-render", "ingame-batch", "editor-route", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-sandbox"

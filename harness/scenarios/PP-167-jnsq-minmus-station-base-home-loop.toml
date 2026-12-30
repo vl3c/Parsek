@@ -2,7 +2,7 @@ schema = 1
 id = "PP-167-jnsq-minmus-station-base-home-loop"
 # =====================================================================================
 # JNSQ: A LOOP ROUND A MINMUS STATION AND A BASE THAT NEEDS THE GROWN SPEED LIMITS (RULE G9, TODO RESCALED-SYSTEMS-SUPPORT).
-# AUTHORED 2026-12-29, not flown yet. PP-166 reads the numbers of the bodies; read it first. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-29, green on its first flight `2026-12-30_1137` (610aeb0ae5, 607 s). PP-166 reads the numbers of the bodies; read it first. Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6 and G9): the ground of Minmus turns under the station, so the ship goes
 # round Minmus until the base is where it was recorded, and its way down begins where it then is. What that may cost is a
@@ -28,12 +28,13 @@ id = "PP-167-jnsq-minmus-station-base-home-loop"
 #   1 reuse: PP-166 meets no station; launch 7 is the first that needs the grown limits, so launches 1 to 6 are jumped over.
 #   2 explicit-UT waits only. 3 dwells at 1x: 14 s at a launch, 35 s over an edge, 23 s into and 55 s out of a wait, 50 s to a dock.
 #   4 jumps for the rest. 5 no burn. 6 fail fast: retry "none", deterministic. 7 windows: exact recording count.
-#   8 tier operator; expected wall about 800 s (six loads). 9 flight_efficiency.py owed after the first green flight.
+#   8 tier operator; expected wall about 610 s (six loads). 9 flight_efficiency.py read 2026-12-30: 507 s of 607 in the
+#   stops, the longest 55 s; nothing to cut.
 # =====================================================================================
 tier = "operator"
 description = "A made-up flight (preset forged-jnsq-kerbin-ground-minmus-station-base-station-home) in JNSQ's system, looped: from JNSQ's pad to a station round Minmus, down to a base, back to the station and home. On its eighth launch the way down needs 105 m/s, more than the stock limit of 100 and less than the 163 of JNSQ (rule G9): the ship comes down with no step, the edges of Minmus are clean, and it docks with the live station again after the base."
 instanceProfile = "modded-jnsq"
-tags = ["PP-167", "forged-flight", "planet-pack", "rescaled-system", "jnsq", "modded-jnsq", "player-loop", "loop-playback", "surface-base", "station", "docking", "landing", "seam-census", "kerbin", "minmus", "map-render", "editor-route", "pending-flight"]
+tags = ["PP-167", "forged-flight", "planet-pack", "rescaled-system", "jnsq", "modded-jnsq", "player-loop", "loop-playback", "surface-base", "station", "docking", "landing", "seam-census", "kerbin", "minmus", "map-render", "editor-route", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-sandbox"
