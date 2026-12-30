@@ -451,6 +451,87 @@ namespace Parsek.Tests
             }
         }
 
+        // ── Ships the jump loses ──
+
+        [Fact]
+        public void WarpHover_NamesTheShipsTheJumpLoses_InPlaceOfTheCraft()
+        {
+            const string losses = "Lost on the way: Probe 3 (hits Mun)";
+            var ready = new NearbySpawnCandidate { vesselName = "Station", endUT = 500, distance = 10, relativeSpeed = 0.1 };
+            var leaves = ready;
+            leaves.endUT = 900;
+            leaves.willDepart = true;
+            leaves.departureUT = 400;
+
+            Assert.Equal("Warps to D500. Lost on the way: Probe 3 (hits Mun).",
+                SpawnControlPresentation.WarpHoverWithLosses(Row(ready), losses));
+            Assert.Equal("Warps to just before D400. Lost on the way: Probe 3 (hits Mun).",
+                SpawnControlPresentation.WarpHoverWithLosses(Row(leaves), losses));
+            Assert.Equal("Warps to Station's spawn, in 6m 40s. Lost on the way: Probe 3 (hits Mun).",
+                SelectiveSpawnUI.FormatNextSpawnTooltip(ready, 100, losses));
+            Assert.Equal("Warps to just before Station leaves, in 5m 0s. Lost on the way: Probe 3 (hits Mun).",
+                SelectiveSpawnUI.FormatNextSpawnTooltip(leaves, 100, losses));
+        }
+
+        [Fact]
+        public void WarpHover_IsAsBefore_WhenNothingIsLost_OrTheButtonIsGrey()
+        {
+            var ready = new NearbySpawnCandidate { vesselName = "Station", endUT = 500, distance = 10, relativeSpeed = 0.1 };
+            var fast = ready;
+            fast.relativeSpeed = 50;
+            Assert.Equal(Row(ready).WarpButtonHover, SpawnControlPresentation.WarpHoverWithLosses(Row(ready), ""));
+            Assert.Equal(string.Empty, SpawnControlPresentation.WarpHoverWithLosses(Row(fast), "Lost on the way: X (hits Mun)"));
+            Assert.Equal(SelectiveSpawnUI.FormatNextSpawnTooltip(ready, 100),
+                SpawnControlUI.ResolveWarpToNextTooltip(false, ready, 100, ""));
+            Assert.Equal(SelectiveSpawnUI.FormatNextSpawnTooltip(null, 100),
+                SpawnControlUI.ResolveWarpToNextTooltip(false, null, 100, "Lost on the way: X (hits Mun)"));
+            Assert.DoesNotContain("Lost", SpawnControlUI.ResolveWarpToNextTooltip(true, ready, 100, "Lost on the way: X (hits Mun)"));
+        }
+
+        /// <summary>One lost ship with a 20-character name fits the strip; a longer list scrolls in it.</summary>
+        [Fact]
+        public void WarpHoverWithOneLostShip_FitsTheSingleLineStrip()
+        {
+            int budget = TooltipEchoBox.BudgetChars(SpawnControlUI.DefaultWindowWidth, TooltipEchoBox.SingleLine);
+            string losses = TimeJumpManager.BuildLossHover(new[]
+            {
+                new JumpShipLoss { Name = "Minmus Relay Probe 3", Body = "Minmus", Type = VesselType.Relay }
+            });
+            var leaves = SpawnControlPresentation.BuildRowPresentation(new NearbySpawnCandidate
+            {
+                vesselName = "x", endUT = 900, willDepart = true, departureUT = 500, distance = 10, relativeSpeed = 0.1
+            }, 100, Radius, MaxRelSpeed, ut => "Y12, D426, 05:59");
+            string row = SpawnControlPresentation.WarpHoverWithLosses(leaves, losses);
+            Assert.Contains("Minmus Relay Probe 3", row);
+            Assert.True(row.Length <= budget, row.Length + " > " + budget + ": " + row);
+        }
+
+        [Fact]
+        public void LossHover_IsReadOncePerButton_AndAgainWhenItsJumpChangesOrTimePasses()
+        {
+            var hover = new JumpLossHover();
+            int reads = 0;
+            System.Func<double, string> read = ut => { reads++; return "loss " + ut.ToString("F0", CultureInfo.InvariantCulture); };
+
+            Assert.Equal("", hover.TextFor("a"));
+            hover.Read("a", 500, 10f, read);
+            hover.Read("a", 500, 10.1f, read);
+            Assert.Equal(1, reads);
+            Assert.Equal("loss 500", hover.TextFor("a"));
+            Assert.Equal("", hover.TextFor("b"));
+            Assert.Equal("", hover.TextFor(null));
+
+            hover.Read("a", 300, 10.2f, read);          // an alarm on the way
+            Assert.Equal("loss 300", hover.TextFor("a"));
+            hover.Read("a", 300, 10.2f + JumpLossHover.RefreshSeconds, read);
+            Assert.Equal(3, reads);
+            hover.Read("b", 300, 15.3f, read);
+            Assert.Equal(4, reads);
+            Assert.Equal("", hover.TextFor("a"));
+            hover.Read(null, 300, 15.3f, read);
+            Assert.Equal(4, reads);
+        }
+
         [Fact]
         public void PlayerText_IsAscii()
         {

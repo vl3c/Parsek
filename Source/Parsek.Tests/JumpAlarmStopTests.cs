@@ -30,7 +30,7 @@ namespace Parsek.Tests
         }
 
         private static JumpAlarm Alarm(double ut, bool stops = true, bool triggered = false,
-            string title = "A", uint id = 7)
+            string title = "A", string id = "7")
         {
             return new JumpAlarm { UT = ut, StopsWarp = stops, Triggered = triggered, Title = title, Id = id };
         }
@@ -57,7 +57,7 @@ namespace Parsek.Tests
         [Fact]
         public void AlarmOnTheWay_EndsTheJumpOneSecondBeforeIt()
         {
-            JumpEnd end = Resolve(100, 500, Alarm(300, title: "Burn", id: 42));
+            JumpEnd end = Resolve(100, 500, Alarm(300, title: "Burn", id: "42"));
 
             Assert.True(end.StopsAtAlarm);
             Assert.False(end.AlarmDueNow);
@@ -65,7 +65,7 @@ namespace Parsek.Tests
             Assert.Equal(299, end.UT);
             Assert.Equal(500, end.RequestedUT);
             Assert.Equal(300, end.AlarmUT);
-            Assert.Equal(42u, end.AlarmId);
+            Assert.Equal("42", end.AlarmId);
             Assert.Equal("Burn", end.AlarmTitle);
         }
 

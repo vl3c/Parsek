@@ -1,0 +1,128 @@
+schema = 1
+id = "SML-6-seamless-hides-replay-lines"
+# =====================================================================================
+# THE REPLAYS' LINES GO OFF WHILE SEAMLESS FLIES THE MAP CAMERA (todo SEAMLESS-REPLAY-LINES-STAY-ON).
+# On the way out of the Tracking Station Seamless switches the game's orbit lines off, flies the
+# camera to where the ship or the Space Center is and asks for that scene some seconds later. Until
+# this fix Parsek drew its flight paths all the same and switched the replays' orbit lines on again
+# every frame.
+#
+# TWO WAYS OUT, because each shows another line. Back to the Space Center the replays' map vessels
+# stay to the end, so their own orbit lines are on trial. On a Fly Parsek removes those vessels before
+# the save (`TS Fly pre-stock ghost strip`) and its next look at the list makes them again, during the
+# camera flight or not at all: 40 ms after the click in `2026-12-30_2149`, never in `2026-12-30_2129`,
+# which asked for the orbit line there and was red. So the Fly requires only the paths Parsek draws.
+# LIVE-PROVEN 2026-12-30, `2026-12-30_2149` PASS, 165 s (6ac30c7057).
+#
+# HOST: V6T's looped Kerbin -> Mun mission on `mun-orbit-recorded`, 142 s past the edge of the Mun's
+# space (V6T's and TP-2's instant). TP-2 (`2026-12-26_1130`) read there, in the Tracking Station, one
+# leg Parsek draws, one seam bridge and the replay's own orbit line (`director-stockconic-visible`,
+# lit until 4,391 s later), so both kinds of line are on the map at each way out. The ship flown is
+# the recorded Kerbal X (pid 2708531065) in its orbit round the Mun.
+#
+# WAITS: SML-1's (30 s at the Space Center, 10 s in the Tracking Station), for its reason: Seamless
+# holds no new load while it still shows an arrival.
+#
+# THE PROOF is read off the lines themselves: `legs=` counts Parsek's own lines that were on until the
+# mod took the camera, `stockStillShown=` the most replays that had an orbit line or an icon on in any
+# picture of the camera flight. The pictures sml6-before-* are the same map before the way out.
+#
+# FAST LANE: one boot; no burn, no warp; tier operator (own install).
+# =====================================================================================
+tier = "operator"
+description = "Seamless installed: a looped Mun mission's flight path and orbit line are on the Tracking Station's map; on the way back to the Space Center and after a click on Fly the mod's camera flies, and none of them is on in any picture of it."
+instanceProfile = "modded-seamless"
+tags = ["SML-6", "seamless", "scene-load", "tracking-station-fly", "map-render", "loop-playback", "mun", "sandbox", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/mun-orbit-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                              expect = "OK" },
+  { cmd = "DiscardTree",                                                                expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "sml6-loaded" }, label = "a",           expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${a.ut+10}", maxRate = "1" },             expect = "OK", budget = 120 },
+  { cmd = "MissionConfig",     args = { tree = "d18969d6121444c1a30e4a55ae87a442", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "TimeJump",          args = { ut = "${slp.relaunchUt+16513}" },               expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                              expect = "OK" },
+  { cmd = "DiscardTree",                                                                expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "sml6-ksc" }, label = "k",              expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${k.ut+30}", maxRate = "1" },             expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                        expect = "OK", budget = 120 },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "sml6-ts" }, label = "ts",              expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ts.ut+10}", maxRate = "1" },            expect = "OK", budget = 120 },
+  { cmd = "MapCamera",         args = { focus = "Mun", pitch = "90", heading = "0", distance = "5400000", hold = "4.5" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "sml6-before-mun" },                    expect = "OK" },
+  { cmd = "DumpMapGeometry",   args = { label = "sml6-before-mun" },                    expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "sml6-leave" },                         expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "sml6-left" }, label = "k2",            expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${k2.ut+30}", maxRate = "1" },            expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "sml6-ts-again" }, label = "ts2",       expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ts2.ut+10}", maxRate = "1" },           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "sml6-fly" },                           expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "2708531065" },       expect = "OK", budget = 300 },
+  { cmd = "MissionMark",       args = { label = "sml6-fly-out" },                       expect = "OK" },
+  { cmd = "StopRecording",                                                              expect = "OK" },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+D11 = ["phase-lock"]
+D14 = ["kerbin", "mun", "sandbox", "scene-flight", "scene-ksc", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 9, and the part flown after the Fly.
+count = { min = 9, max = 10 }
+
+[expectations.logContracts]
+required = [
+  "\\[Seamless\\] Seamless found: version=1\\.4\\.",
+  # ---- before each way out: Parsek's own leg is drawn, and the replay's orbit line is on ----
+  "MISSIONMARK label=sml6-ts ut=(?:(?!MISSIONMARK label=sml6-leave )[\\s\\S])*?onPreCull draw: scene=TRACKSTATION totalLegsDrawn=[1-9]",
+  "Orbit line decision: pid=\\d+ reason=director-stockconic-visible lineActive=True [^\\r\\n]*scene=TRACKSTATION(?:(?!Orbit line decision: |MISSIONMARK label=sml6-left )[\\s\\S])*?MISSIONMARK label=sml6-leave ut=",
+  "MISSIONMARK label=sml6-ts-again ut=(?:(?!MISSIONMARK label=sml6-fly )[\\s\\S])*?onPreCull draw: scene=TRACKSTATION totalLegsDrawn=[1-9]",
+  # ---- to the Space Center: the paths, the orbit line and the icon off in every picture ----
+  "MISSIONMARK label=sml6-leave ut=(?:(?!MISSIONMARK label=sml6-left )[\\s\\S])*?\\[Seamless\\] Tracking Station -> Space Center(?:(?!MISSIONMARK label=sml6-left )[\\s\\S])*?Map lines off while another mod flies the camera: by=Seamless scene=TRACKSTATION legs=[1-9](?:(?!MISSIONMARK label=sml6-left )[\\s\\S])*?Map lines no longer held off: frames=[1-9]\\d+ stockStillShown=0 ",
+  "MISSIONMARK label=sml6-leave ut=(?:(?!MISSIONMARK label=sml6-left )[\\s\\S])*?Orbit line decision: pid=\\d+ reason=another-mod-flies-the-map-camera lineActive=False drawIcons=NONE [^\\r\\n]*scene=TRACKSTATION",
+  # ---- a Fly: the replays' map vessels go before the save (and may come back), the paths go off ----
+  "MISSIONMARK label=sml6-fly ut=(?:(?!MISSIONMARK label=sml6-fly-out )[\\s\\S])*?TS Fly pre-stock ghost strip: targetPid=2708531065 ghostCount=[1-9](?:(?!MISSIONMARK label=sml6-fly-out )[\\s\\S])*?\\[Seamless\\] Tracking Station -> (?:(?!MISSIONMARK label=sml6-fly-out )[\\s\\S])*?Map lines off while another mod flies the camera: by=Seamless scene=TRACKSTATION legs=[1-9](?:(?!MISSIONMARK label=sml6-fly-out )[\\s\\S])*?Map lines no longer held off: frames=[1-9]\\d+ stockStillShown=0 ",
+  "switchclick complete site=ts targetPid=2708531065 [^\\r\\n]*switched=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "stockStillShown=[1-9]",
+  "reading whether Seamless hides the map lines threw",
+  "\\[Seamless\\] Seamless has another shape",
+  "timejump refused",
+  "switchclick refused",
+  "switchclick failed",
+]
+
+[runtime]
+# 300 LoadGame + 120 WarpToUT + 300 loop + 300 jump + 120 exit + 120 WarpToUT + 120
+# GoToTrackingStation + 120 WarpToUT + 120 leave + 120 WarpToUT + 120 GoToTrackingStation + 120 WarpToUT + 300 Fly + the fast verbs + boot and margin.
+budgetSeconds = 2880
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

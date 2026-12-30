@@ -36,10 +36,12 @@ namespace Parsek.Tests
             RecordingStore.ResetForTesting();
             savedPlanetarium = InstallPlanetarium(CoupleUT);
             ClawGrabScope.ResetForTesting();
+            ShipyardBuilds.Forget();
         }
 
         public void Dispose()
         {
+            ShipyardBuilds.Forget();
             Planetarium.fetch = savedPlanetarium;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
@@ -62,7 +64,10 @@ namespace Parsek.Tests
                     f.SetValue(host, Activator.CreateInstance(f.FieldType));
             }
             host.activeTree = tree;
-            host.backgroundRecorder = new BackgroundRecorder(tree);
+            host.backgroundRecorder = new BackgroundRecorder(tree)
+            {
+                MemberDockBranched = host.SurfaceCapture.LinkShipyardsOfMemberDock
+            };
             return host;
         }
 
@@ -289,6 +294,34 @@ namespace Parsek.Tests
             Assert.Equal(TerminalState.Docked, tree.Recordings["station"].TerminalStateValue);
             Assert.Null(tree.Recordings["tug"].TerminalStateValue);
             Assert.Equal(bp.ChildRecordingIds[0], tree.BackgroundMap[StationPid]);
+        }
+
+        // catches: a ship a base built that gets on record through such a dock, without its base (design
+        // 4.12): only one guid survives a dock, so both sides have to be asked. No vessel lives here, so
+        // the base answers "gone"; the link itself is flown (ShipyardLateLinkInGameTests).
+        [UnityEntryFact]
+        public void MemberAbsorbedByABuiltShip_AsksForItsBase() => DockWithABuiltShip(TugPid, OutsidePid);
+
+        [UnityEntryFact]
+        public void MemberAbsorbsABuiltShip_AsksForItsBase() => DockWithABuiltShip(OutsidePid, StationPid);
+
+        private void DockWithABuiltShip(uint absorbed, uint survivor)
+        {
+            RecordingTree tree = Tree();
+            ParsekFlight host = RecordingKerbalHost(tree);
+            ShipyardBuilds.Note(new ShipyardBuild
+            {
+                ShipPid = OutsidePid, ShipGuid = LaunchGuid(OutsidePid).ToString("N"),
+                YardPid = 7001u, YardGuid = LaunchGuid(7001u).ToString("N"), YardName = "Yard", Mod = "test", UT = 300.0,
+            });
+
+            Couple(host, absorbed, survivor);
+            host.backgroundRecorder.ProcessPendingSplitChecks();
+
+            string child = Assert.Single(tree.BranchPoints).ChildRecordingIds[0];
+            string asked = Assert.Single(logLines, l => l.Contains("Base not linked: "));
+            Assert.Contains("the base is gone shipPid=" + OutsidePid + " ", asked);
+            Assert.EndsWith("rec=" + child, asked);
         }
 
         [UnityEntryFact]
