@@ -138,11 +138,20 @@ namespace Parsek
             for (int i = 0; i < events.Count; i++)
             {
                 PartEvent evt = events[i];
-                if (!TryClassifyEndMarkableDeployEvent(evt.eventType, out bool deployed)) continue;
+                // A slider moved in flight has no motion of its own, and none before it runs on past it.
+                bool isLimit = evt.eventType == PartEventType.DeployLimitSet;
+                bool deployed = false;
+                if (!isLimit && !TryClassifyEndMarkableDeployEvent(evt.eventType, out deployed)) continue;
                 if (lastByPart == null)
                 {
                     lastByPart = new Dictionary<uint, double>();
                     lastByModule = new Dictionary<ulong, double>();
+                }
+                if (isLimit)
+                {
+                    lastByPart[evt.partPersistentId] = evt.ut;
+                    lastByModule[FlightRecorder.EncodeEngineKey(evt.partPersistentId, evt.moduleIndex)] = evt.ut;
+                    continue;
                 }
                 double floor = lastByPart.TryGetValue(evt.partPersistentId, out double prev) ? prev : double.NaN;
                 ulong moduleKey = FlightRecorder.EncodeEngineKey(evt.partPersistentId, DeployClipIndexOf(evt));
@@ -317,8 +326,11 @@ namespace Parsek
             return Math.Min(horizon, MaxEndMarkedMotionSeconds);
         }
 
+        // A slider moved in flight can open a clip further than it was built.
         private static double LongestEndMarkedMotionSeconds(DeployableGhostInfo info)
-            => IsEndMarkedDeployable(info) ? Math.Max(info.extendMotionSeconds, info.retractMotionSeconds) : 0.0;
+            => !IsEndMarkedDeployable(info) ? 0.0
+                : info.limit != null ? ResolveEndMarkedMotionSeconds(info.clipLengthSeconds, 1f, 1f)
+                : Math.Max(info.extendMotionSeconds, info.retractMotionSeconds);
 
         private static double ResolveEndMarkedHorizonSeconds(GhostPlaybackState state)
         {

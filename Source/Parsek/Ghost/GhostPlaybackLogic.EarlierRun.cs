@@ -73,6 +73,28 @@ namespace Parsek
         }
 
         /// <summary>
+        /// When a ship that left at recorded time <paramref name="recordedUT"/> left in the run that is drawn: launch
+        /// <paramref name="cycle"/> of the unit, or with none the one in the air at <paramref name="nowUT"/>, an
+        /// earlier run being finished included. The laps and docked time cut before it are left out, and the waits
+        /// before it count where the launches know them. NaN before the first launch. Pure.
+        /// </summary>
+        internal static double LiveUTOfARecordedLaunch(in LoopUnit unit, long? cycle, double nowUT, double recordedUT)
+        {
+            if (unit.EarlierRun != null && nowUT < unit.EarlierRun.UntilUT)
+                return LiveUTOfARecordedLaunch(unit.EarlierRun.Unit, cycle, nowUT, recordedUT);
+            long launch;
+            if (cycle.HasValue)
+                launch = cycle.Value;
+            else if (!unit.Launches.TryGetActive(nowUT, out launch))
+                return double.NaN;
+            bool overlaps = UnitMemberOverlaps(unit);
+            if (!overlaps && recordedUT > unit.SpanStartUT && unit.Launches.TryGetEventUT(launch, recordedUT, out double eventUT))
+                return eventUT;
+            double launchUT = overlaps ? unit.PhaseAnchorUT + launch * unit.OverlapCadenceSeconds : unit.Launches.LaunchUT(launch);
+            return launchUT + CompressSpanUT(recordedUT, unit.LoiterCuts) - unit.SpanStartUT;
+        }
+
+        /// <summary>
         /// The members whose clock went from an earlier run (<see cref="LoopUnit.EarlierRun"/>) straight to
         /// their unit's own between two pushed sets, with no frame in the pause between them: a clock jump
         /// from one run into the other. Both clocks count their runs from 0, so the cycle number alone does

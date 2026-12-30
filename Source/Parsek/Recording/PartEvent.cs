@@ -217,7 +217,15 @@ namespace Parsek
         /// </summary>
         PartRepainted = 56,
 
-        // 57 is DeployLimitSet, which another branch adds.
+        /// <summary>
+        /// The Deploy Limit slider of a cargo bay's or an animated part's clip was moved in flight, and stock
+        /// put the clip at the new stop at once (ModuleAnimateGeneric.FixedUpdate, state CLAMPED).
+        /// <c>value</c> = the clip time it rests at; moduleIndex = the clip's module, or
+        /// <see cref="DeployLimitEvents.BayClipIndex"/> for the clip of a cargo bay. One event per finished
+        /// move, dated at its last change (<see cref="DeployLimitPoll"/>); an opened or closed the move
+        /// caused stands right after it, at the same UT.
+        /// </summary>
+        DeployLimitSet = 57,
 
         /// <summary>
         /// A kerbal outside a ship took his helmet or neck ring off or put it on: <c>value</c> is what is

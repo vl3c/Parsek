@@ -199,6 +199,7 @@ namespace Parsek
         private Dictionary<ulong, float> modPoseTargets = new Dictionary<ulong, float>();
         private Dictionary<ulong, float> modLamps = new Dictionary<ulong, float>();
         private readonly PartPaintPoll paintPoll = new PartPaintPoll();
+        private readonly DeployLimitPoll deployLimitPoll = new DeployLimitPoll();
         private Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
 
         /// <summary>
@@ -2274,6 +2275,7 @@ namespace Parsek
             // The background recorder samples no held part: close an open hold here.
             CloseHeldPartAtStop("to-background");
             WritePendingModPoses();
+            FinishDeployLimits(double.NaN);
             FinishPaint(double.NaN);
 
             Vessel v = FindVesselByPid(RecordingVesselId);

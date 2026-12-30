@@ -1417,7 +1417,7 @@ namespace Parsek
             if (v == null || v.parts == null) return;
             PartStatePoller.PollCargoBays(v, openCargoBays, loggedCargoBayDeployIndexIssues,
                 loggedCargoBayAnimationIssues, loggedCargoBayClosedPositionIssues,
-                Planetarium.GetUniversalTime(), ActivePollSink);
+                Planetarium.GetUniversalTime(), ActivePollSink, deployLimitPoll);
         }
 
         private void CheckLadderState(Vessel v)
@@ -1549,7 +1549,7 @@ namespace Parsek
             if (v == null || v.parts == null) return;
             PartStatePoller.PollAnimateGeneric(v, deployedAnimateGenericModules,
                 loggedAnimateGenericClassificationMisses, Planetarium.GetUniversalTime(), ActivePollSink,
-                cachedModPartModules);
+                cachedModPartModules, deployLimitPoll);
         }
 
         /// <summary>The mod part modules Parsek supports by name; nothing on a vessel without one.</summary>
@@ -1568,6 +1568,23 @@ namespace Parsek
                 poseTargets = modPoseTargets,
                 lamps = modLamps,
             }, Planetarium.GetUniversalTime(), ActivePollSink);
+        }
+
+        /// <summary>The Deploy Limit sliders; before the polls whose opened and closed it may hold.</summary>
+        private void CheckDeployLimits(Vessel v)
+        {
+            if (deployLimitPoll.HasClips)
+                deployLimitPoll.Poll(v, Planetarium.GetUniversalTime(), ActiveTreeRecording(), PartEvents,
+                    openCargoBays, deployedAnimateGenericModules, "Recorder");
+        }
+
+        /// <summary>The recording ends or goes to the background, as <see cref="FinishPaint"/>.</summary>
+        private void FinishDeployLimits(double stopUT)
+        {
+            if (!deployLimitPoll.HasClips) return;
+            deployLimitPoll.Finish(FindVesselByPid(RecordingVesselId),
+                double.IsNaN(stopUT) ? ReadUniversalTimeForHeldPart() : stopUT, ActiveTreeRecording(), PartEvents,
+                openCargoBays, deployedAnimateGenericModules, "Recorder");
         }
 
         private void CheckPaint(Vessel v)

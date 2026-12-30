@@ -214,6 +214,7 @@ namespace Parsek
             var evaRagdollStates = new Dictionary<ulong, TransientPartState>();
             var evaMotionStates = new Dictionary<ulong, TransientPartState>();
             var paintStates = new Dictionary<ulong, TransientPartState>();
+            var deployLimitStates = new Dictionary<ulong, TransientPartState>();
             var helmetStates = new Dictionary<ulong, TransientPartState>();
 
             for (int i = 0; i < indexedEvents.Count; i++)
@@ -363,6 +364,9 @@ namespace Parsek
                         break;
                     case PartEventType.PartRepainted:
                         paintStates[key] = BuildTransientState(evt, active: true, value: 0f);
+                        break;
+                    case PartEventType.DeployLimitSet:
+                        deployLimitStates[key] = BuildTransientState(evt, active: true, value: evt.value);
                         break;
                     // Both directions: the tail's snapshot is the launch-time one.
                     case PartEventType.KerbalHelmetSet:
@@ -525,6 +529,9 @@ namespace Parsek
 
             int visualStateSeeds = 0;
             int visualStateOffSeeds = 0;
+            // Before the clips' opened / closed: a level poses its clip at the limit, and the state the head
+            // left the clip in, shut included, then stands on it.
+            visualStateSeeds += AppendActiveStateSeeds(deployLimitStates, seeds, splitUT);
             visualStateSeeds += AppendReversibleStateSeeds(
                 deployableStates, seeds, splitUT, ref visualStateOffSeeds, eventOrderPerPart: true);
             visualStateSeeds += AppendReversibleStateSeeds(
@@ -750,6 +757,7 @@ namespace Parsek
                 case PartEventType.EvaRagdollEnded:
                 case PartEventType.EvaMotionChanged:
                 case PartEventType.PartRepainted:
+                case PartEventType.DeployLimitSet:
                 case PartEventType.KerbalHelmetSet:
                     return true;
                 default:
@@ -838,8 +846,10 @@ namespace Parsek
                     return 18;
                 case PartEventType.PartRepainted:
                     return 19;
-                case PartEventType.KerbalHelmetSet:
+                case PartEventType.DeployLimitSet:
                     return 20;
+                case PartEventType.KerbalHelmetSet:
+                    return 21;
                 default:
                     return 0;
             }
@@ -878,6 +888,7 @@ namespace Parsek
                 // One part can hold several clips, each event naming its slot in moduleIndex.
                 || evt.eventType == PartEventType.ModuleClipPlayed
                 || evt.eventType == PartEventType.ModulePoseSet
+                || evt.eventType == PartEventType.DeployLimitSet
                 // A part can hold several lamps, the stock one under module 0.
                 || TransientVisualStateFamily(evt.eventType) == 6
                 || TransientVisualStateFamily(evt.eventType) == 3

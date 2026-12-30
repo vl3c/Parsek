@@ -674,6 +674,11 @@ namespace Parsek
                     if (owner == null || evt.ut > owner.StartUT + PartPaintPoll.PollSeconds) return true;
                     passive.StateSeeds++;
                     return false;
+                // As the paint: DeployLimitPoll writes what a slider changed before the segment at its start.
+                case PartEventType.DeployLimitSet:
+                    if (owner == null || evt.ut > owner.StartUT + DeployLimitPoll.StartSlackSeconds) return true;
+                    passive.StateSeeds++;
+                    return false;
                 // What the kerbal's body does. Walking shows as surface motion, a flag and an
                 // experiment as events of their own; standing and fidgeting change nothing.
                 case PartEventType.EvaMotionChanged:

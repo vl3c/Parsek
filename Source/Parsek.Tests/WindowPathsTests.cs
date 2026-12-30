@@ -148,6 +148,39 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: the quick solver the search runs on (a plan is made in one frame, todo LOOPED-FLIGHTS-LONG-FRAMES)
+        // choosing another path than the exact one.
+        [Fact]
+        public void TheQuickSolverChoosesWhatTheExactOneDoes()
+        {
+            var random = new Random(7);
+            int asked = 0;
+            foreach (string from in Planets)
+                foreach (string to in Planets)
+                    for (int limited = 0; from != to && limited < 2; limited++)
+                    {
+                        WindowPathTerms t = Terms(from, to);
+                        t.RecordedFlightSeconds *= 0.6 + 0.8 * random.NextDouble();
+                        t.RecordedDepartureUT = t.SynodicSeconds * 5.0 * random.NextDouble();
+                        t.FirstDepartureUT = t.RecordedDepartureUT + t.SynodicSeconds;
+                        t.FirstMaxEarlierSeconds = t.MaxShiftSeconds;
+                        t.MayBend = limited == 0;
+                        if (limited == 1)
+                            t.MaxLaterSeconds = 0.05 * t.SynodicSeconds;
+                        var quick = new WindowPaths(t);
+                        var exact = new WindowPaths(t, UvLambertTransferSolver.Default);
+                        for (int window = 0; window < 2; window++, asked++)
+                        {
+                            var q = quick.At(window);
+                            var e = exact.At(window);
+                            Assert.True(q.Kind == e.Kind && q.DepartureOffsetSeconds == e.DepartureOffsetSeconds
+                                    && q.FlightTimeChangeSeconds == e.FlightTimeChangeSeconds && Math.Abs(q.Cost - e.Cost) < 0.01,
+                                $"{from} to {to}, window {window}: {quick.Describe(window)} against {exact.Describe(window)}");
+                        }
+                    }
+            Assert.Equal(168, asked);
+        }
+
         [Fact]
         public void AFastFlightStaysFast_AsFarAsItWasFlown()
         {

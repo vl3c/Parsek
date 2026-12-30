@@ -171,6 +171,7 @@ namespace Parsek
 
             NoteMapLoopUnits(loopUnits);
             RefreshGhostProtoNamesIfDisplayNamesMoved("flight");
+            RefreshGhostLaunchTimes(currentUT, loopUnits);
             ServeWatchedEndOrbitHold(watchedEndOrbitHold, currentUT);       // before any pass can remove it
             RunFlightMapDeferredCreatePass(currentUT, loopUnits);            // Pass 1 (always runs)
             RunCirclingMapPass(currentUT, loopUnits, trackingStation: false); // before Placed, which takes its ghosts back
@@ -1475,8 +1476,13 @@ namespace Parsek
             GhostLifecycleEvent evt, GhostPlaybackLogic.LoopUnitSet loopUnits)
         {
             // Kept for as long as the vessel lives, over launches aimed differently: never one launch's path.
-            IPlaybackTrajectory traj = GhostPlaybackLogic.RecordedOfAimedLaunch(loopUnits, evt.Index, evt.Trajectory);
+            IPlaybackTrajectory drawn = GhostPlaybackLogic.RecordedOfAimedLaunch(loopUnits, evt.Index, evt.Trajectory);
+            IPlaybackTrajectory traj = TrajectoryWithAMapSource(drawn);
             NoteMapLoopUnits(loopUnits);
+            if (!ReferenceEquals(traj, drawn))
+                ParsekLog.VerboseRateLimited("Policy", $"map-from-recorded-samples-{evt.Index}",
+                    $"Ghost map for #{evt.Index} \"{traj.VesselName}\" reads the recorded samples: rec={traj.RecordingId ?? "(none)"} has no orbit on this launch",
+                    5.0);
             // KEEP debris-only: this is the policy decision to NOT give debris
             // recordings their own tracking-station map presence / orbit lines.
             // Controlled-decoupled children (extension of the parent-anchor
@@ -1678,6 +1684,22 @@ namespace Parsek
                         initialRenderHidden),
                     3.0);
             }
+        }
+
+        /// <summary>
+        /// What the flight map makes a ghost's vessel from. A launch of a tour is drawn by its orbits alone and
+        /// carries no samples (<see cref="Parsek.Reaim.ReaimedTrajectory.Points"/>), so a piece without an orbit, a
+        /// climb recorded on its own, shows nothing there: its recording does, as in the Tracking Station. Without a
+        /// vessel its icon was a drawn marker, and <see cref="RunCirclingMapPass"/> had nothing to put on the orbit
+        /// of a wait at its end (todo LOOP-WAIT-ON-A-ROW-WITHOUT-ORBIT-NO-LINE). Everything else as it is. Pure.
+        /// </summary>
+        internal static IPlaybackTrajectory TrajectoryWithAMapSource(IPlaybackTrajectory drawn)
+        {
+            if (drawn == null || drawn.HasOrbitSegments || HasTerminalOrbitData(drawn)
+                || (drawn.Points != null && drawn.Points.Count > 0) || drawn.EndUT < drawn.StartUT)
+                return drawn;
+            IPlaybackTrajectory recorded = Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(drawn);
+            return recorded?.Points != null && recorded.Points.Count > 0 ? recorded : drawn;
         }
 
         /// <summary>What the flight ghost-created handler does after its initial map vessel create.</summary>

@@ -44,6 +44,7 @@ namespace Parsek
                 case PartEventType.ModuleSpinStopped:
                 case PartEventType.ModuleClipPlayed:
                 case PartEventType.ModulePoseSet:
+                case PartEventType.DeployLimitSet:
                 // A clip on the kerbal's own bones.
                 case PartEventType.EvaMotionChanged:
                 // His helmet and neck ring, meshes the ghost already has.
