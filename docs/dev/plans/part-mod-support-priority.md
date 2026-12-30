@@ -222,8 +222,9 @@ SystemHeat, Station Parts Expansion and two or three part packs, then the existi
 sweeps (stowed, deployed, effects, motion; `harness/partparity/README.md`) photograph every part
 beside its replay. That turns ranks 5 and 6 from guesses into a list of real gaps per mod with
 no code written, at the cost of one PC turn. Each mod then lands as: the fix, the mod pinned on
-a test install with a parity baseline (`harness/provision/pins.toml`), and a row in the
-README's Supported Mods table.
+a test install with a parity baseline (`harness/provision/pins.toml`), and its name in the
+README's Supported Mods table (owner, 2026-12-30: one row per general category and short notes, so a mod
+joins a row and gets none of its own; what it does with Parsek goes in the user guide, Supported Mods in Detail).
 
 ## 7. How popularity was measured
 
