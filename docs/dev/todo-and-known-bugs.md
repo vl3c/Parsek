@@ -3472,6 +3472,10 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - RACE-44 (a loop to the Mun) is LIVE-PROVEN 2026-12-27 on 50e6feb9b3. RACE-45 on d9c884bf6d (thirty loops cost
   0.18 to 0.53 ms a frame on its first flight, which was red by counts the lane had wrong).
 - Open: a loop turned off keeps no date in the own save, so its row ends at the first sync that sees it, not at the click.
+- A loop to a station near the equator counted as another one after a visit that shifted the station by a dozen metres: the coast aimed at it was held to 0.01 degrees angle by angle (review of 2026-12-30). Rivals
+  saw no wrong ship, only its row was written anew. FIXED 2026-12-30 (`SamePlaceOnOrbit`), tests `AStationThatShookALittle_LeavesTheLoopTheSame`, `SamePlaceOnOrbitTests`.
+- OPEN (low): a loop turned off and on again between two syncs, whose next launches fall on the same dates, stays the same loop: rivals see its ship under way to the end, its owner no longer does. Syncs look about
+  once a second, so it takes two very fast clicks.
 
 ---
 
