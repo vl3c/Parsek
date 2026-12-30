@@ -25,6 +25,9 @@ namespace Parsek.Tests.LoopRules
             // Two stations of the planet and down again: after the waits at them the landing waits for its place.
             Add("kerbin-ground-two-stations-ground", "orbit-to-landing next-station ground-to-station",
                 () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("L", "Kerbin", 350e3), Down("Kerbin")));
+            // The same begun docked at the first of the two.
+            Add("kerbin-two-stations-ground", "orbit-to-landing next-station station-to-station",
+                () => S(Stop.Station("K", "Kerbin", 200e3), Stop.Station("L", "Kerbin", 350e3), Down("Kerbin")));
         }
     }
 }

@@ -1,0 +1,167 @@
+schema = 1
+id = "FFL-172-docked-start-second-station-landing-loop"
+# =====================================================================================
+# A LOOPED FLIGHT THAT STARTS DOCKED AT ONE STATION, GOES TO A SECOND ONE AND LANDS MEETS IT AND COMES DOWN ON ITS PLACE.
+# FLOWN GREEN 2026-12-30 (`2026-12-30_1730`, attempt 1, 582 s). Flown dry by `ReplayLaneSpecTests` (todo LOOP-TWO-STATIONS-NOT-TIMED).
+#
+# In gameplay terms: a ship leaves one station, docks with a higher one and lands. Until 1.0.7 the loop was timed to neither: a
+# ship left every few minutes and missed the second station by up to 1,900 km. Now it leaves when the two stations stand as they did,
+# with its path turned along with them, and then circles in its last orbit until its landing place is under it.
+#
+# RULE (docs/dev/route-and-loop-rules.md section 5, `station-to-station`, `orbit-to-landing`): the ship leaves when the two
+# stations stand as recorded, wherever over the ground that is; a landing after that waits in the last orbit for its place.
+#
+# THE FLIGHT IS MADE UP: `kerbin-two-stations-ground` of `ForgedFlights`: docked at Station K at 200 km (pid 2710512000), Station
+# L at 350 km (pid 2710513000), down. The preset writes it into `pad-runway-pair` and stands both stations in the save.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to; `ReplayLaneSpecTests` prints the new ones when they move.
+# Launches 111278.37 and 121806.74, 10,528 s apart: the time the two stations take to stand the same again.
+#
+# WHAT IT PROVES, on launch 0 and 1: 1. the dock at Station L is at the live one, seen from that station. 2. The ship goes
+# round its last orbit for 317 and 635 s, beside the station it left, until its landing place is there, with no step at either
+# end of that wait. 3. It lands on its place: the camera goes with it, and every place it was drawn at is compared with the
+# calculated flight afterwards (`ghostSamples`).
+# A RED MEANS: at the plan line, the flight is not read as one that lands from its stations
+# (`MissionLoopUnitBuilder.StationLoop.cs` `LandsFromItsStations`); at the wait, it has another length than the flight
+# (`TurnedStationsLaunch`); at the landing alone, the way down is not turned with the ground.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no lane starts docked and lands after a second station; one boot, two launches.   2 waits: explicit-UT.
+#   3 dwells: 54 s a dock, 20 and 24 s round each wait, 50 s a landing.
+#   4 no jump in time beside a station: the rest at 1000x.   5 no burn.
+#   6 fail fast: retry "none", deterministic.   7 windows: exact recording count.   8 tier: operator; first flight 582 s.
+#   9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-kerbin-two-stations-ground) that starts docked at one station round Kerbin, goes to a second one and lands, looped for two launches: it docks at the live second station, circles until its landing place is under it and lands there (todo LOOP-TWO-STATIONS-NOT-TIMED)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-172", "forged-flight", "player-loop", "loop-playback", "docked-start", "two-stations", "station", "docking", "low-orbit", "landing", "far-watch", "ghost-samples", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-two-stations-ground"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # The first launch hangs on the instant the loop is switched on: a set one.
+  { cmd = "WarpToUT", args = { ut = "110000", maxRate = "100" }, expect = "OK", budget = 180 },
+  { cmd = "MissionConfig", args = { tree = "6f88aa8061cab65d5909b82749a0c95c", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": launch 0.
+  { cmd = "StartLoopPlayback", args = { tree = "6f88aa8061cab65d5909b82749a0c95c" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: the player sits on Station L for the dock there (+1452.0). The ship is early or late by some seconds and stands at the
+  # port until the loop's clock gets to the dock, when the game says so.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1407}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1457}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1497}", maxRate = "10" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "ffl172-docked0" }, expect = "OK" },
+  # Launch 0: past the undock (+2052.0) into the wait for its landing place (+2102.0), which it goes round beside the station.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2042}", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2092}", maxRate = "5" }, expect = "OK", budget = 90 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2112}", maxRate = "1" }, expect = "OK", budget = 90 },
+  # Launch 0: out of the wait, 317.3 s later (+2419.3).
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2407}", maxRate = "100" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2431}", maxRate = "1" }, expect = "OK", budget = 90 },
+  # Launch 0: beside the ship from 300 s before its landing (+3694.8) until it stands.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3395}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "6f88aa8061cab65d5909b82749a0c95c", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3685}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3705}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "ffl172-landed0" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl172-landed0" }, expect = "OK" },
+  # "Warp to...": launch 1.
+  { cmd = "StartLoopPlayback", args = { tree = "6f88aa8061cab65d5909b82749a0c95c" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: the player sits on Station L for the dock there (+1452.0). The ship is early or late by some seconds and stands at the
+  # port until the loop's clock gets to the dock, when the game says so.
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1407}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1457}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1497}", maxRate = "10" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "ffl172-docked1" }, expect = "OK" },
+  # Launch 1: past the undock (+2052.0) into the wait for its landing place (+2102.0), which it goes round beside the station.
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2042}", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2092}", maxRate = "5" }, expect = "OK", budget = 90 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2112}", maxRate = "1" }, expect = "OK", budget = 90 },
+  # Launch 1: out of the wait, 634.6 s later (+2736.6).
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2725}", maxRate = "100" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2749}", maxRate = "1" }, expect = "OK", budget = 90 },
+  # Launch 1: beside the ship from 300 s before its landing (+4012.1) until it stands.
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+3712}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "6f88aa8061cab65d5909b82749a0c95c", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4002}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4022}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "ffl172-landed1" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl172-landed1" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["station-phase-lock"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required = [
+  "\\[GhostSamples\\] sampling follow=6f88aa8061cab65d5909b82749a0c95c file=parsek-ghost-samples\\.jsonl",
+  "missionconfig applied: mission='[^']*' tree=6f88aa8061cab65d5909b82749a0c95c loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "Station of a loop: mission='[^']*' station=2710512000 [^\\r\\n]*inPlace=true [^\\r\\n]*-> the loop flies to the real one",
+  "Station of a loop: mission='[^']*' station=2710513000 [^\\r\\n]*inPlace=true [^\\r\\n]*-> the loop flies to the real one",
+  "Launch plan: mission='[^']*' method=both-stations refused=\\[",
+  "tree=6f88aa8061cab65d5909b82749a0c95c landing after its stations: \\[landingWait=\\[at=102852\\.00 lap=3095\\.8",
+  # LAUNCH 0.
+  "\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=102202\\.00 [^\\r\\n]*ghostToStation=[0-9]\\.[0-9]{2}m recorded=[0-9]\\.[0-9]{2}m delta=-?0\\.0[0-9]m ",
+  "way down after the wait: rec=a4ce4a2b[0-9a-f]{24} body=Kerbin launched 10528\\.[0-9]s after the recorded flight, waited 317\\.[0-9]s, [0-9]m beside its recorded place: flown as recorded",
+  # LAUNCH 1.
+  "\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=102202\\.00 [^\\r\\n]*ghostToStation=[0-9]\\.[0-9]{2}m recorded=[0-9]\\.[0-9]{2}m delta=-?0\\.0[0-9]m ",
+  "way down after the wait: rec=a4ce4a2b[0-9a-f]{24} body=Kerbin launched 21056\\.[0-9]s after the recorded flight, waited 634\\.[0-9]s, [0-9]m beside its recorded place: flown as recorded",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "warptout refused",
+  "farwatch rejected reason=",
+  "\\[GhostSamples\\] stopped: ",
+  "ghost deviation over the watch samples=0 ",
+  "maxGhostDevM=[0-9]{5,}",
+  "no coast takes that up",
+  "no coast reaches it",
+  "StationApproach\\] station lost mid-cycle",
+  "dock reached: [^\\r\\n]* delta=-?(?:0\\.[1-9]|[1-9])",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+ghostSamples = "6f88aa8061cab65d5909b82749a0c95c"
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
