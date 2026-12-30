@@ -60,6 +60,29 @@ namespace Parsek
             };
         }
 
+        /// <summary>How launch <paramref name="cycle"/> comes to a dock after its first, recorded at <paramref name="dockUT"/> round
+        /// <paramref name="bodyName"/>: how much later than recorded (<paramref name="offsetSeconds"/>, what it changed on the way
+        /// included), and how far its path is turned there, as the seconds the body takes for that. False for a flight whose
+        /// launches are drawn one by one. Pure.</summary>
+        internal bool TryGetTurnAtLaterDock(
+            long cycle, double dockUT, string bodyName, double leavesAfterSeconds, out double offsetSeconds, out double turnedSeconds)
+        {
+            offsetSeconds = leavesAfterSeconds + ClockShiftAt(cycle, dockUT);
+            turnedSeconds = 0.0;
+            if (DrawsEachLaunch || double.IsNaN(offsetSeconds))
+                return false;
+            if (PathTurn == null || !TurnsItsPath(cycle))
+                return true;
+            // What is fixed to the ground is drawn back by this shift (LoopTurnBack.ResolveShiftSeconds): the ground turned on
+            // by the offset, so the path is turned by the rest.
+            double shift = PathTurn.At(dockUT).SampleShiftSeconds(bodyName, offsetSeconds);
+            if (LaunchRetimesCoast(cycle))
+                shift += TryGetPathShiftSeconds(-1, dockUT, cycle, offsetSeconds - leavesAfterSeconds, out double own) ? own
+                    : offsetSeconds - leavesAfterSeconds + StayCutSecondsBefore(dockUT);
+            turnedSeconds = offsetSeconds - shift;
+            return true;
+        }
+
         /// <summary>
         /// The body-fixed shift of member <paramref name="member"/> of a launch whose path is turned in parts, at
         /// recorded time <paramref name="ut"/>: how late it is on its own part (<see cref="LoopPathLaunch"/>).

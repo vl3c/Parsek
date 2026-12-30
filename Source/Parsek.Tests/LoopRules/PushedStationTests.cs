@@ -36,7 +36,7 @@ namespace Parsek.Tests.LoopRules
             {
                 if (world.StationOnSurface(pid))
                     continue;
-                double most = Most(pid, metersPerSecond);
+                double most = Math.Sign(metersPerSecond) * Most(pid, Math.Abs(metersPerSecond));
                 world.BurnStation(pid, f.NowUT, across ? 0.0 : most, 0.0, across ? most : 0.0);
             }
             LoopFlight.ForgetBuilds();
@@ -97,7 +97,11 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-station-duna-ground-kerbin-second-station", false)]
         public void APushOf5MetersPerSecond_StopsNothingAndIsFollowed(string name, bool route)
         {
-            LoopFlight f = Pushed(name, route, 5.0, across: false);
+            AssertFollowed(Pushed(name, route, 5.0, across: false), name, route);
+        }
+
+        private void AssertFollowed(LoopFlight f, string name, bool route)
+        {
             Assert.False(route && RouteStationOrbitGate.TryGetHold(f.Route, out _, out _, out _), name);
             AuditResult a = RuleAudit.Run(f, 2);
             output.WriteLine(a.Table());
@@ -119,11 +123,34 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange(a.WorstJump, 0.0, 5.0);
         }
 
-        [Fact]
-        public void APushOfTwiceThat_HoldsARoute()
+        // Farther than a push of 5 m/s, and still within what the ships' coasts reach. Each flight once ran with a jump of many km:
+        // aimed before a wait in orbit, a start station the ship leaves without a coast, no launch at all, a second dock that the pushed
+        // orbit of the first station was too stretched for, and a slide straight through the Mun.
+        [Theory]
+        [InlineData("kerbin-ground-two-stations", false, 10.0)]
+        [InlineData("mun-station-mun-base", true, -10.0)]
+        [InlineData("minmus-station-kerbin-station-and-back", true, -10.0)]
+        [InlineData("kerbin-two-stations-mun-station", true, 10.0)]
+        [InlineData("kerbin-two-duna-stations", true, 10.0)]
+        [InlineData("kerbin-duna-station-ike-station", true, 10.0)]
+        [InlineData("mun-station-base-station-home", true, -10.0)]
+        public void APushOf10MetersPerSecond_IsFollowedByACoastOrASlide(string name, bool route, double metersPerSecond)
         {
-            LoopFlight f = Pushed("mun-station-ground-station", true, 10.0, across: false);
-            Assert.True(RouteStationOrbitGate.TryGetHold(f.Route, out _, out _, out _));
+            LoopFlight f = Pushed(name, route, metersPerSecond, across: false);
+            AssertFollowed(f, name, route);
+        }
+
+        // The second and third: within reach where the ship leaves the station, beyond it where the ship comes back to it. Such a route
+        // went on with a launch in 140 years.
+        [Theory]
+        [InlineData("mun-station-ground-station", 40.0)]
+        [InlineData("kerbin-station-minmus-base-and-back", 20.0)]
+        [InlineData("mun-station-mun-base-and-back", 20.0)]
+        public void APushFartherThanTheShipReaches_HoldsARoute(string name, double metersPerSecond)
+        {
+            LoopFlight f = Pushed(name, true, metersPerSecond, across: false);
+            Assert.True(RouteStationOrbitGate.TryGetHold(f.Route, out _, out _, out StationLoopReading reading));
+            output.WriteLine(reading.HowFarOff);
         }
 
         // Launches between planets and to a moon time one dock of each stay. Over a long one the pushed station gains so much that no

@@ -124,15 +124,16 @@ namespace Parsek
         /// (<paramref name="waitAtTheEdge"/>), and a second time at the end of the stay, with the ship docked, until the
         /// moon is. A stay with no orbit of its own is flown on the station's, <paramref name="stationOrbit"/> at the
         /// recorded times. The ship goes round with the real station, a lap in <paramref name="lapSeconds"/>. Null with
-        /// <paramref name="reason"/> for a station that is not round and level, or when another part of the flight is
+        /// <paramref name="reason"/> for a station that is not round and level (<paramref name="pushedShare"/>: what a push since
+        /// the recorded flight may have made of that, taken up by the coasts to and from it), or when another part of the flight is
         /// drawn round that planet then. Pure.
         /// </summary>
         internal static OrbitWaitArrivalAim TryReadDocked(IWaitedFor moon, IReadOnlyList<MoonTrip.Piece> pieces,
             double dockUT, double undockUT, in OrbitSegment stationOrbit, double lapSeconds, in BodyRotation planet,
             Func<double, double, double> waitAtTheEdge, out string reason,
-            LandingTurnHold.PlaceAtMoon place = default(LandingTurnHold.PlaceAtMoon))
+            LandingTurnHold.PlaceAtMoon place = default(LandingTurnHold.PlaceAtMoon), double pushedShare = 0.0)
         {
-            if (!LowOrbitWait.IsRound(stationOrbit) || !LowOrbitWait.IsLevel(stationOrbit))
+            if (!LowOrbitWait.IsRound(stationOrbit, pushedShare) || !LowOrbitWait.IsLevel(stationOrbit, pushedShare))
             {
                 reason = "the station's orbit is stretched or tilted";
                 return null;

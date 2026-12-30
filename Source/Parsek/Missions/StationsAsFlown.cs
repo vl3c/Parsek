@@ -211,7 +211,7 @@ namespace Parsek
 
         private void AddUndock(MissionTrip trip)
         {
-            StationLockResult start = StationOriginLock.ReadMeeting(trip, tree, windows, live.BodyRotationOf);
+            StationLockResult start = StationOriginLock.ReadMeeting(trip, tree, windows, live);
             if (start.HaveMeeting)
                 Add(start.Candidate);
         }
@@ -221,7 +221,7 @@ namespace Parsek
         private Station Add(in StationMeetingCandidate candidate, uint pid, string guid)
         {
             if (pid == 0 || StationLoopCancel.IsGroundMeeting(candidate) || IsBase(pid, guid)
-                || !StationMeetingDiagnostic.TryReadMeetingPoint(candidate, tree, windows, live.BodyRotationOf, out StationMeetingPoint meeting))
+                || !StationMeetingDiagnostic.TryReadMeetingPoint(candidate, tree, windows, committed, live, out StationMeetingPoint meeting))
                 return null;
             Station station = Find(pid, guid);
             if (station == null)
@@ -339,7 +339,7 @@ namespace Parsek
         private double BiasAtDock(Station station, double dockUT, in StationLiveOrbit now)
             => StationMeetingDiagnostic.TryFindFocusedStation(
                     tree, windows, committed, read.FocusAt(dockUT), out StationMeetingCandidate candidate, out _, out _, out _)
-                && StationMeetingDiagnostic.TryReadMeetingPoint(candidate, tree, windows, live.BodyRotationOf, out StationMeetingPoint meeting)
+                && StationMeetingDiagnostic.TryReadMeetingPoint(candidate, tree, windows, committed, live, out StationMeetingPoint meeting)
                 ? StationOrbitMatch.Classify(meeting, station.Guid, now).BiasSeconds : double.NaN;
 
         // The share of the reach of a push that a coast after the undock still joins the flown path from (measured on the flights of
@@ -551,8 +551,13 @@ namespace Parsek
         {
             StationLiveOrbit reading = Reading(orbit);
             for (int m = 0; m < station.Meetings.Count; m++)
-                if (StationOrbitMatch.Classify(station.Meetings[m], null, reading).Class != StationOrbitClass.Match)
+            {
+                // Which orbit was recorded there, not how far the ship could follow another one.
+                StationMeetingPoint meeting = station.Meetings[m];
+                meeting.Reach = null;
+                if (StationOrbitMatch.Classify(meeting, null, reading).Class != StationOrbitClass.Match)
                     return false;
+            }
             return true;
         }
 

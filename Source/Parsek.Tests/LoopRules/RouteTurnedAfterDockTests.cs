@@ -504,15 +504,17 @@ namespace Parsek.Tests.LoopRules
         // catches: a ship that leaves the station it is docked at when that one, or the next, is nudged by less than holds the
         // route (it was drawn by the build it launched with, 900 km off for the rest of its wait), and one that misses a nudged
         // station it is on its way to; and the seconds a ship is late at the next one after a nudge of the one before, taken as the
-        // planet's turning on a path that turns with the station (it jumped 1 km onto the port). Pushed: 0 the station the flight starts at, then its stops.
+        // planet's turning on a path that turns with the station (it jumped 1 km onto the port). A ship already on its coast to the
+        // pushed station is drawn on the coast to where it is now, up to half the push beside the old one
+        // (todo SHIP-UNDER-WAY-STEPS-WHEN-ITS-STATION-IS-PUSHED). Pushed: 0 the station the flight starts at, then its stops.
         [Theory]
         [InlineData("abca", "way0", 1, -600.0, 1.0)]
         [InlineData("abca", "dock0", 1, 60.0, 61.0)]
         [InlineData("abca", "dock0", 2, 300.0, 1.0)]
         [InlineData("abca", "way1", 1, 60.0, 1.0)]
         [InlineData("abca", "way1", 1, 300.0, 1.0)]
-        [InlineData("abca", "way1", 2, 300.0, 1.0)]
-        [InlineData("abca", "way1", 2, -600.0, 1.0)]
+        [InlineData("abca", "way1", 2, 300.0, 151.0)]
+        [InlineData("abca", "way1", 2, -600.0, 301.0)]
         [InlineData("abca", "dock1", 2, 300.0, 301.0)]
         [InlineData("abca", "way2", 2, 60.0, 1.0)]
         [InlineData("abca", "way2", 0, 300.0, 1.0)]
@@ -535,25 +537,25 @@ namespace Parsek.Tests.LoopRules
             IsAtItsStations(t, at + 1.0);
         }
 
-        // catches: a ship too late to make its time up at a pushed station, which holds the route: it flies its last seconds into
-        // the stay, but it was still partly on its own path at the dock and jumped 165 m when the stay drew it beside the station alone.
+        // catches: a ship too late to make its time up at a station that was away and is back, which is still partly on its own
+        // path at the dock and jumps when the stay draws it beside the station alone.
         [Fact]
-        public void AStationPushedFar_IsReachedLate_WithoutAJumpAtTheDock()
+        public void AStationPushedFarAndBack_IsDockedWithWithoutAJump()
         {
             Tour t = Fly("abca");
             double at = t.At("way0");
             Ticks(t.Flight.NowUT, at);
-            // 4.5 km wider for one lap, and back, and out of its plane meanwhile, as no push within the limit leaves it.
+            // 4.5 km wider for one lap, and back, and farther out of its plane meanwhile than its ship can follow it.
             OrbitSegment orbit = world.StationOrbit(t.Pids[2]);
             double back = at + 2.0 * Math.PI * Math.Sqrt(Math.Pow(orbit.semiMajorAxis + 4500.0, 3) / world["Kerbin"].gravParameter);
-            PushStation(t.Pids[2], 4500.0, at + 0.1, 2.0);
+            PushStation(t.Pids[2], 4500.0, at + 0.1, 8.0);
             Ticks(at + 0.2, back);
             Assert.True(RouteStationOrbitGate.TryGetHold(t.Flight.Route, out _, out _, out _));
-            PushStation(t.Pids[2], -4500.0, back, -2.0);
+            PushStation(t.Pids[2], -4500.0, back, -8.0);
             Ticks(back + 0.1, t.Docks[1] - 1.0);
             Vector3d At(double s) => ShipAt(t.Flight, t.Docks[1] + s) - (world.StationPos(t.Pids[2], t.Docks[1] + s) - world.BodyPos("Kerbin", t.Docks[1] + s));
             Vector3d earlier = At(-0.2), before = At(-0.1), after = At(0.1);
-            Assert.InRange(before.magnitude, 500.0, 3000.0);
+            Assert.True(before.magnitude < 5.0, "it docks " + F(before.magnitude) + " m off");
             double jump = (after - before - 2.0 * (before - earlier)).magnitude;
             Assert.True(jump < 1.0, "it jumps by " + F(jump));
         }
@@ -615,7 +617,7 @@ namespace Parsek.Tests.LoopRules
         // catches: a push large enough to hold the route, or a station that is gone, that no longer does. The run under way still
         // pays its stops, once.
         [Theory]
-        [InlineData("dock0", 1, 20000.0)]
+        [InlineData("dock0", 1, 200000.0)]
         [InlineData("way1", 2, double.NaN)]
         public void AStationMovedFarOrGone_HoldsTheRoute(string place, int pushed, double metres)
         {

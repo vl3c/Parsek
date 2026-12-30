@@ -1,0 +1,155 @@
+schema = 1
+id = "FFL-167-loop-follows-stations-farther-than-a-push"
+# =====================================================================================
+# A LOOP DOCKS WITH TWO STATIONS THAT WERE PUSHED BY ABOUT 14 M/S EACH, MORE THAN ALWAYS COUNTS, AS ITS SHIP REACHES THEM.
+# AUTHORED 2026-12-30, never flown. Flown dry by `ReplayLaneSpecTests`.
+#
+# RULES (docs/dev/route-and-loop-rules.md, "The limit"; owner 2026-12-29: "A. Always 5 m/s, farther while the ship can
+# reach"): farther off than a push of 5 m/s brings it, a station is followed while the ship changes its last coast by at most
+# 100 m/s, at a later dock too. Beyond that a loop docks with a ghost of it (LSD-3).
+#
+# THE FLIGHT IS MADE UP, the one of FFL-105: `kerbin-three-stations` of `ForgedFlights`: Station A 150 km up, dock at Station B
+# 400 km up, docked 600 s, dock at Station C 900 km up, docked 600 s, undock. 10 rows. The preset (`LoopRules/ForgedSave.cs`)
+# writes it into `pad-runway-pair` and stands all three in the save, pids 2710512000 (A), 2710513000 (B) and 2710514000 (C).
+#
+# THE DRIVE: the player sits on Station A, turns the loop on and `SetVesselOrbit op=shift` raises Station B by 15,000 m and
+# Station C by 28,000 m, what about 14 m/s forward does there; both are on rails. Launch 0 leaves Station A beside the player, and
+# both docks are seen by a far watch.
+#
+# THE NUMBERS come from flying these steps with no game (`ReplayLaneSpecTests` prints them when they move):
+#   launch 0: 106869.3 (nobody pushed, FFL-105: 106946.15), dock at B +1448.3, off B +3247.3 (+3189.6), dock at C +5663.8
+#     (+5605.9). Missed by 0.1 m.
+#
+# WHAT IT PROVES:
+#   1. Neither station reads as moved, though a push of 5 m/s does not explain where they are (`the loop flies to the recorded
+#      one` forbidden).
+#   2. The launch and the stay at Station B are timed by the stations' laps of today.
+#   3. The ship docks at both real stations, under 100 m, at the second one by an aimed coast too.
+# A RED MEANS: at the first line: the ship's reach is not asked (`StationReach.Follows`). At Station C alone: a later dock has
+# no aimed coast (`StationApproachCoast.ForLaunchAtLaterDock`).
+#
+# FIRST-FLIGHT WATCH ITEMS:
+#   - The player's station is loaded, so the plan reads its orbit as it is then: a launch may move by about a second.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-105's flight, but its stations have to be pushed before the launch.
+#   2 explicit-UT waits only.                  3 dwells at 1x: 14 s round the undock from Station A, 62 s to each dock seen by
+#     the far watch (it takes up to 20 s of them). The burns at 10x.
+#   4 the rest at 100x and 1000x: 6,000 game s. 5 no burn.
+#   6 fail fast: retry "none", deterministic.  7 windows: exact recording count.
+#   8 tier operator; expected wall about 330 s. 9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "The looped flight of FFL-105 (preset forged-kerbin-three-stations) with its second and third stations pushed by about 14 m/s each, more than always counts: the ship's last coast before each dock is aimed at the station where it is now, and the launch docks at both live stations (docs/dev/route-and-loop-rules.md, \"farther while the ship can reach\")."
+instanceProfile = "stock-minimal"
+tags = ["FFL-167", "FFL-105", "forged-flight", "player-loop", "loop-playback", "three-stations", "low-orbit", "station", "docking", "kerbin", "far-watch", "pushed-station"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-three-stations"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "106400", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "MissionConfig", args = { tree = "db7a9add37be5311bb634d4375d132ef", loop = "true" }, label = "mc", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl167-on" }, expect = "OK" },
+  # The push, before a ship is under way: the two stations the player is not on.
+  { cmd = "SetVesselOrbit", args = { pid = "2710513000", op = "shift", dSma = "15000" }, label = "pb", expect = "OK" },
+  { cmd = "SetVesselOrbit", args = { pid = "2710514000", op = "shift", dSma = "28000" }, label = "pc", expect = "OK" },
+  # "Warp to...": launch 0. It leaves Station A beside the player, measured each frame. The burn (+50 to +70) at 10x.
+  { cmd = "StartLoopPlayback", args = { tree = "db7a9add37be5311bb634d4375d132ef" }, label = "s0", expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+14}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl167-off-a" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+80}", maxRate = "10" }, expect = "OK", budget = 120 },
+  # Beside the ship for the dock at Station B (+1448.3), where it is now.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1393}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "db7a9add37be5311bb634d4375d132ef", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1455}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl167-at-b" }, expect = "OK" },
+  # The undock from Station B (+3247.3) and the burn after it, at 10x.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3230}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3335}", maxRate = "10" }, expect = "OK", budget = 120 },
+  # Beside the ship for the dock at Station C (+5663.8), where it is now.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5609}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "db7a9add37be5311bb634d4375d132ef", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5671}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl167-at-c" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["zero-drift-schedule"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=db7a9add37be5311bb634d4375d132ef loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  # THE PLAN: off the real Station A, the path turned with it.
+  "Launch plan: mission='[^']*' method=both-stations refused=\\[",
+  "MissionLoopUnit: mission='[^']*' tree=db7a9add37be5311bb634d4375d132ef turns with Kerbin: [^\\r\\n]*firstLaunch=1068(?:6[6-9]|7[0-2])\\.[0-9]{2} [^\\r\\n]*turned with the stations it leaves",
+  "MissionLoopUnit: mission='[^']*' tree=db7a9add37be5311bb634d4375d132ef station approach plan: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=102198\\.30 ",
+  "MissionLoopUnit: mission='[^']*' tree=db7a9add37be5311bb634d4375d132ef station approach plan: mode=LiveApproach station=2710514000 [^\\r\\n]* dock=105214\\.61 ",
+  # THE PUSH: more than always counts, and both stations are still met.
+  "setvesselorbit applied: op=shift pid=2710513000 [^\\r\\n]*dSma=15000\\.0 ",
+  "setvesselorbit applied: op=shift pid=2710514000 [^\\r\\n]*dSma=28000\\.0 ",
+  # FOLLOWED: 15 km and 28 km off, more than a push of 5 m/s can do, and reached for less than 100 m/s.
+  "Station of a loop: mission='[^']*' station=2710513000 [^\\r\\n]* inPlace=true class=Match miss=1[45][0-9]{3}m limit=1[01][0-9]{3}m [^\\r\\n]* follows=[0-9]{1,2}\\.[0-9]+m/s ",
+  "Station of a loop: mission='[^']*' station=2710514000 [^\\r\\n]* inPlace=true class=Match miss=2[78][0-9]{3}m limit=(?:19|2[0-1])[0-9]{3}m [^\\r\\n]* follows=[0-9]{1,2}\\.[0-9]+m/s ",
+  # LAUNCH 0, timed by the stations as they orbit now: both docks at the real ones.
+  "(?s)MISSIONMARK label=ffl167-off-a (?:(?!MISSIONMARK label=ffl167-at-b ).)*?\\[StationApproach\\] dock reached: member=#3 \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=102198\\.30 [^\\r\\n]*ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl167-at-b (?:(?!MISSIONMARK label=ffl167-at-c ).)*?\\[StationApproach\\] dock reached: member=#6 \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=105214\\.61 [^\\r\\n]*ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "warptout refused",
+  "setvesselorbit rejected",
+  "drone follow target jumped kind=SameBody",
+  "farwatch rejected reason=",
+  "waits for its stations at their recorded places",
+  # Beyond the reach: the loop docks with a ghost.
+  "Station of a loop: [^\\r\\n]*-> the loop flies to the recorded one",
+  "StationApproach\\] station lost mid-cycle",
+  "StationApproach\\] docked hold refused:",
+  "the ship stays on its own path",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
