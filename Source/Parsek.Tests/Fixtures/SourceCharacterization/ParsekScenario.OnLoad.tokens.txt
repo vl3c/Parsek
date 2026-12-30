@@ -21,6 +21,8 @@ C:RescueAcceptDeferrals.Clear
 S:"inert-game-mode"
 C:AlarmShipLinks.Replace
 S:"inert-game-mode"
+C:DamagedShips.Replace
+S:"inert-game-mode"
 A:inertGameModePassthroughNode
 A:timelineAtLoad
 A:restoredWorldLoad
@@ -188,6 +190,9 @@ C:LoadRescueAcceptDeferrals
 A:ctx.Phase
 S:"alarm-ships-load"
 C:LoadAlarmShips
+A:ctx.Phase
+S:"damaged-ships-load"
+C:LoadDamagedShips
 A:ctx.Phase
 S:"rewind-point-carry-over"
 C:RewindCarry.ReinstallRewindCarriedRewindPointsAfterLoad
@@ -523,6 +528,7 @@ S:"Scenario"
 S:"Idle on pad at scene exit — auto-discarding tree"
 C:DiscardPendingTreeAndRecalculate
 S:"scene-exit idle-on-pad auto-discard"
+C:SettledSceneNotices.PostAfterLoad
 C:AutoCommitPendingTreeOutsideFlight
 S:"scene-exit"
 A:ctx.Phase

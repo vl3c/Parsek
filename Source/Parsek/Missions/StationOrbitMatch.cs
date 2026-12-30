@@ -31,7 +31,7 @@ namespace Parsek
         OtherBody,
         /// <summary>The live orbit no longer passes within the move limit of the meeting point, at
         /// any phase, or passes it at a velocity that differs from the recorded station's by more
-        /// than <see cref="StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond"/> (owner
+        /// than a push may change it (<see cref="StationOrbitMatch.ReachOfAPush"/>; owner
         /// ruling 2026-12-12: a station that changed speed there has moved too).</summary>
         Moved,
         /// <summary>The live orbit still passes the meeting point; a phase shift alone is a match
@@ -96,12 +96,14 @@ namespace Parsek
         /// <summary>Distance from the meeting point to that nearest orbit point (metres): radial
         /// plus out-of-plane, never along-track.</summary>
         public double MissDistanceMeters;
-        /// <summary>The orbit-scaled move limit (<see cref="StationOrbitMatch.ComputeMoveLimitMeters"/>).</summary>
+        /// <summary>The farthest a push may have brought it (<see cref="StationOrbitMatch.ReachOfAPush"/>).</summary>
         public double MoveLimitMeters;
         /// <summary>|live velocity at the nearest orbit point - recorded station velocity at the
         /// meeting point| (m/s, stored frame); NaN when the meeting point carries no velocity
         /// (<see cref="StationMeetingPoint.HasVelocity"/>), and then only the distance decides.</summary>
         public double SpeedDeltaMetersPerSecond;
+        /// <summary>The most it may be (<see cref="StationOrbitMatch.ReachOfAPush"/>).</summary>
+        public double SpeedLimitMetersPerSecond;
         /// <summary>True when the class is Moved by the speed check alone (the miss is inside the
         /// limit).</summary>
         public bool MovedBySpeed;
@@ -127,36 +129,90 @@ namespace Parsek
     internal static class StationOrbitMatch
     {
         /// <summary>
-        /// The impulse the move limit tolerates (owner decision Q5, 2026-12-10): "a few RCS puffs".
-        /// A station whose orbit moved by no more than a worst-direction impulse of this size could
-        /// produce still matches; the limit scales with the orbit, about 500 m in low Kerbin orbit
-        /// (like a supply route's 500 m docking tolerance). The speed check has its own limit,
-        /// <see cref="StationMoveToleranceSpeedMetersPerSecond"/>.
+        /// The impulse (m/s) behind the limits of a turned launch and of a station that is left
+        /// (<see cref="StationOverhead"/>, <see cref="StationTurn"/>): how far off its turned place a station may stand
+        /// there. It is not how far a station may be pushed, which is <see cref="MostPushMetersPerSecond"/>.
         /// </summary>
         internal const double StationMoveToleranceDeltaV = 0.4;
 
+        /// <summary>How much (m/s) a station may be pushed since the recorded flight, all pushes together, and still be in
+        /// place (owner, 2026-12-29: "docking pushes the station a bit - this is normal in gameplay"). Opposite pushes cancel: only the
+        /// orbit it is on now is read.</summary>
+        internal const double MostPushMetersPerSecond = 5.0;
+
+        /// <summary>The same as a share of the station's speed, for slow orbits round small moons: the smaller of the
+        /// two counts.</summary>
+        internal const double MostPushShare = 0.05;
+
         /// <summary>
-        /// The largest difference (m/s) between the live station's velocity where it passes
-        /// nearest the meeting point and the recorded station's velocity there that still
-        /// matches (owner ruling 2026-12-12: a station that changed speed at the meeting point
-        /// has moved, though its path still passes the point). 2 m/s (owner ruling 2026-12-12,
-        /// picked over the move-limit impulse 0.4): an undock push or a docking contact is
-        /// ordinary play and moves a station about 1 m/s (LSD-1's station took 1.26 m/s from
-        /// the undock after its recorded dock), while a real burn is tens of m/s. One constant,
-        /// so the pick is a one-line change.
+        /// As far beside the recorded place (metres) and as much faster or slower there (m/s) as the largest push allowed can bring a station
+        /// whose recorded orbit is <paramref name="then"/>, wherever on it and in whatever direction the push was.
+        /// Upper bounds. The distance is <see cref="ComputeMoveLimitMeters"/> of the push, which leaves out what grows with its
+        /// square (12% round Gilly); for a round orbit the factor makes it exact, 4 a x (1 + x/2) / (1 - 2x - x^2) with x = dv / v. The speed there
+        /// changes by dv (1 + 2 rApo / rPeri): three times the push on a round orbit. Pure.
         /// </summary>
-        internal const double StationMoveToleranceSpeedMetersPerSecond = 2.0;
+        internal static void ReachOfAPush(in TwoBodyOrbit then, double gravParameter, double pointRadius, out double meters, out double metersPerSecond)
+        {
+            double speed = Math.Sqrt(gravParameter / then.SemiMajorAxis);
+            double push = Math.Min(MostPushMetersPerSecond, MostPushShare * speed);
+            double x = push / speed;
+            meters = ComputeMoveLimitMeters(then.SemiMajorAxis, then.Eccentricity, gravParameter, pointRadius, push)
+                * (1.0 + 0.5 * x) / (1.0 - 2.0 * x - x * x) * PushRounding;
+            metersPerSecond = push * (1.0 + 2.0 * (1.0 + then.Eccentricity) / (1.0 - then.Eccentricity)) * (1.0 + x) * PushRounding;
+        }
 
-        /// <summary>The same limit as a share of the station's speed, for slow orbits round small moons: the
-        /// smaller of the two counts (route-and-loop-rules.md G8). Only against a reading that has the push of
-        /// the undock in it (<see cref="StationMeetingPoint.LeftAlone"/>), which alone can be over 2%.</summary>
-        internal const double StationMoveToleranceSpeedShare = 0.02;
+        // Room for rounding in ReachOfAPush, which the farthest push reaches exactly.
+        private const double PushRounding = 1.001;
 
-        /// <summary>The most (m/s) a station's velocity may differ from the recorded one and still match.</summary>
-        internal static double SpeedLimit(in StationMeetingPoint meeting)
-            => meeting.HasLeft && meeting.LeftAlone
-                ? Math.Min(StationMoveToleranceSpeedMetersPerSecond, StationMoveToleranceSpeedShare * meeting.LeftVelocity.magnitude)
-                : StationMoveToleranceSpeedMetersPerSecond;
+        // The recorded orbit a push is measured from: the one through the place with that velocity, else the live one.
+        private static TwoBodyOrbit OrbitThen(Vector3d position, Vector3d velocity, bool hasVelocity, double ut, double gravParameter, in TwoBodyOrbit live)
+            => hasVelocity && TwoBodyOrbit.TryCreate(position, velocity, gravParameter, ut, out TwoBodyOrbit then) && then.Eccentricity < 1.0
+                && then.SemiMajorAxis > 0.0 ? then : live;
+
+        // Places of a lap DriftOf looks at, and the steps that bring it to the live orbit's nearest one.
+        private const int DriftPlaces = 36;
+        private const int DriftSteps = 4;
+
+        /// <summary>
+        /// How far a station that was pushed since the recorded flight stands off the orbit it was met on, at the worst place of the
+        /// lap: metres beside it, and m/s. A launch that is turned meets it at any place of the lap, so the limits of such a launch
+        /// (<see cref="StationOverhead"/>, <see cref="StationTurn"/>) grow by this, and a pushed station is met as often as before.
+        /// Both 0 for a station farther off than a push may bring it, and where the recording does not tell its orbit. Pure.
+        /// </summary>
+        internal static void DriftOf(
+            in StationMeetingPoint meeting, in StationLiveOrbit live, in TwoBodyOrbit orbit, out double meters, out double metersPerSecond)
+        {
+            meters = metersPerSecond = 0.0;
+            double mu = live.BodyGravParameter;
+            if (!meeting.HasVelocity || !TwoBodyOrbit.TryCreate(
+                    meeting.Inertial, meeting.HasSettledVelocity ? meeting.SettledVelocity : meeting.InertialVelocity, mu, meeting.UT,
+                    out TwoBodyOrbit then)
+                || !(then.Eccentricity < 1.0) || !TryNearestPoint(orbit, meeting.Inertial, out double at, out _, out _))
+                return;
+            double pass = PassUTNearest(orbit, at, meeting.UT), step = then.Period / DriftPlaces;
+            double most = 0.0, mostSpeed = 0.0, limit = 0.0, speedLimit = 0.0;
+            for (int i = 0; i < DriftPlaces; i++)
+            {
+                then.GetStateAtUT(meeting.UT + i * step, out Vector3d p, out Vector3d v);
+                Vector3d q = p, w = v;
+                for (int k = 0; k <= DriftSteps; k++)
+                {
+                    orbit.GetStateAtUT(pass, out q, out w);
+                    if (k < DriftSteps)
+                        pass += Vector3d.Dot(p - q, w) / w.sqrMagnitude;
+                }
+                pass += step * v.magnitude / w.magnitude;
+                ReachOfAPush(then, mu, p.magnitude, out double meters1, out double speed1);
+                limit = Math.Max(limit, meters1);
+                speedLimit = Math.Max(speedLimit, speed1);
+                most = Math.Max(most, (p - q).magnitude);
+                mostSpeed = Math.Max(mostSpeed, (v - w).magnitude);
+            }
+            if (!(most <= limit) || !(mostSpeed <= speedLimit))
+                return;
+            meters = most;
+            metersPerSecond = mostSpeed;
+        }
 
         // Coarse samples of the eccentric anomaly for the nearest-point search, then a golden
         // section refine around the best sample. 720 samples put the coarse step at 0.5 deg, far
@@ -173,7 +229,7 @@ namespace Parsek
         /// surface, the <see cref="MissionPeriodicity.IsPhaseAnchorEligible"/> contract), OtherBody,
         /// then Moved when the miss distance exceeds the orbit-scaled limit, then Moved when the
         /// live velocity at the nearest orbit point differs from the recorded station velocity by
-        /// more than <see cref="StationMoveToleranceSpeedMetersPerSecond"/> (skipped when the meeting point
+        /// more than a push may change it (<see cref="ReachOfAPush"/>; skipped when the meeting point
         /// carries no velocity), else Match. A phase shift alone keeps both near zero: the
         /// nearest point of the same orbit is the meeting point, at the same velocity. Pass time,
         /// miss distance, speed difference and bias are filled whenever the orbit propagates,
@@ -193,6 +249,7 @@ namespace Parsek
                 MissDistanceMeters = double.NaN,
                 MoveLimitMeters = double.NaN,
                 SpeedDeltaMetersPerSecond = double.NaN,
+                SpeedLimitMetersPerSecond = double.NaN,
                 BiasSeconds = double.NaN,
                 LeftMissMeters = double.NaN,
                 LeftSpeedDeltaMetersPerSecond = double.NaN,
@@ -240,9 +297,12 @@ namespace Parsek
             result.MissDistanceMeters = missDistance;
             result.PassUT = PassUTNearest(orbit, eccentricAnomaly, meeting.UT);
             result.BiasSeconds = meeting.UT - result.PassUT;
-            result.MoveLimitMeters = ComputeMoveLimitMeters(
-                e.semiMajorAxis, e.eccentricity, live.BodyGravParameter, nearestRadius,
-                StationMoveToleranceDeltaV);
+            ReachOfAPush(
+                OrbitThen(meeting.Inertial, meeting.HasSettledVelocity ? meeting.SettledVelocity : meeting.InertialVelocity,
+                    meeting.HasVelocity, meeting.UT, live.BodyGravParameter, orbit),
+                live.BodyGravParameter, nearestRadius, out double moveLimit, out double speedLimit);
+            result.MoveLimitMeters = moveLimit;
+            result.SpeedLimitMetersPerSecond = speedLimit;
             if (meeting.HasVelocity)
             {
                 // The live velocity where the live orbit passes nearest the meeting point (the
@@ -252,14 +312,13 @@ namespace Parsek
                 // A first section of a few hundredths of a second misreads the speed: where it says
                 // the station changed speed, the coast after it decides.
                 if (meeting.HasSettledVelocity
-                    && !(result.SpeedDeltaMetersPerSecond <= StationMoveToleranceSpeedMetersPerSecond))
+                    && !(result.SpeedDeltaMetersPerSecond <= speedLimit))
                     result.SpeedDeltaMetersPerSecond = (liveVelocity - meeting.SettledVelocity).magnitude;
             }
 
-            double speedLimit = SpeedLimit(meeting);
             if ((!(missDistance <= result.MoveLimitMeters)
                     || (meeting.HasVelocity && !(result.SpeedDeltaMetersPerSecond <= speedLimit)))
-                && IsAsLeft(meeting, live, orbit, speedLimit, ref result))
+                && IsAsLeft(meeting, live, orbit, ref result))
             {
                 result.AsLeft = true;
                 result.Class = StationOrbitClass.Match;
@@ -321,17 +380,17 @@ namespace Parsek
 
         // Whether the live orbit is the one on which the recordings leave the station.
         private static bool IsAsLeft(
-            in StationMeetingPoint meeting, in StationLiveOrbit live, in TwoBodyOrbit orbit, double speedLimit,
-            ref StationOrbitMatchResult result)
+            in StationMeetingPoint meeting, in StationLiveOrbit live, in TwoBodyOrbit orbit, ref StationOrbitMatchResult result)
         {
             if (!meeting.HasLeft || !TryNearestPoint(orbit, meeting.LeftInertial, out double at, out double miss, out double radius))
                 return false;
             orbit.GetStateAtUT(PassUTNearest(orbit, at, meeting.LeftUT), out _, out Vector3d velocity);
             result.LeftMissMeters = miss;
             result.LeftSpeedDeltaMetersPerSecond = (velocity - meeting.LeftVelocity).magnitude;
-            return miss <= ComputeMoveLimitMeters(live.Elements.semiMajorAxis, live.Elements.eccentricity,
-                    live.BodyGravParameter, radius, StationMoveToleranceDeltaV)
-                && result.LeftSpeedDeltaMetersPerSecond <= speedLimit;
+            ReachOfAPush(
+                OrbitThen(meeting.LeftInertial, meeting.LeftVelocity, true, meeting.LeftUT, live.BodyGravParameter, orbit),
+                live.BodyGravParameter, radius, out double most, out double mostSpeed);
+            return miss <= most && result.LeftSpeedDeltaMetersPerSecond <= mostSpeed;
         }
 
         /// <summary>

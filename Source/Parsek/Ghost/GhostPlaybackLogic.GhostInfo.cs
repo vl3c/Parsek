@@ -104,6 +104,7 @@ namespace Parsek
 
             PopulateRcsInfos(state, result);
             state.waterfallPlumes = result.waterfallPlumes;
+            state.contrails = result.contrails;
             BindWaterfallPlumes(state);
             BindEngineEdges(state, traj);
             PopulateRoboticInfos(state, result);

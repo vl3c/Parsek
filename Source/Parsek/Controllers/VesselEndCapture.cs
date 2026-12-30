@@ -53,7 +53,7 @@ namespace Parsek
             // Another mod's prefix may have kept the vessel alive by skipping the body.
             if (vessel.state != Vessel.State.DEAD)
                 return;
-            facts.PieceStands = ParsekFlight.Instance?.policy?.ShipLosses?.PieceStands(facts.Pid) == true;
+            facts.PieceStands = ParsekFlight.Instance?.policy?.ShipLosses?.PieceStands(facts.Pid, facts.LaunchGuid) == true;
             OnVesselEnded(facts, VesselEndCause.Destroyed,
                 owner => IsPutBackAfterLoss(owner, facts.Pid, PlaybackScopeTracker.IsHistoricalNeverReplayed(
                     owner.RecordingId, facts.UT, PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(owner))));

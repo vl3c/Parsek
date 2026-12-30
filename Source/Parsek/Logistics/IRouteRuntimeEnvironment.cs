@@ -54,4 +54,17 @@ namespace Parsek.Logistics
         /// </summary>
         bool RouteHasValidSourcesInErs(Route route);
     }
+
+    /// <summary>
+    /// The question a stopped route asks (<see cref="RouteOrchestrator.TryRestartWithOwnShipBack"/>).
+    /// Apart from <see cref="IRouteRuntimeEnvironment"/> because only the live game answers it.
+    /// </summary>
+    internal interface IRouteOwnShipProbe
+    {
+        /// <summary>
+        /// Whether the ship the endpoint names stands in the world again, or is held back for a
+        /// saved flight. A craft that only stands at its place is not it, and no route is rebound.
+        /// </summary>
+        bool OwnShipIsBack(RouteEndpoint endpoint);
+    }
 }

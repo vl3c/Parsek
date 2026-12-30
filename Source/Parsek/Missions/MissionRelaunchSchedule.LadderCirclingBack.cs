@@ -30,7 +30,7 @@ namespace Parsek
                 return;
             double firstLeg = LadderFirstLegSeconds(launch.Laps, launch.Circling);
             double seconds = LadderStrictWithin(launch.Grid, launch.GridK, firstLeg, launch.LaterSteps, laterOnly: true)
-                ? LadderLaterSeconds(launch.LaterSteps, null, ladder.Later.Length) : double.PositiveInfinity;
+                ? LadderLaterSeconds(launch.LaterSteps, null, ladder.Later.Length, launch.LaterLaps) : double.PositiveInfinity;
             if (LadderTryCircleBack(launch.Grid, launch.GridK, firstLeg, seconds, out long[] docked, out LadderCircling back))
                 launch = LadderOnGrid(launch.Cycle, launch.Grid, launch.GridK, launch.Laps, docked, launch.DueUT,
                     launch.Rung, launch.Source, launch.Circling, back);

@@ -23719,7 +23719,7 @@ class PartParityPartPackLanesShapeTests(unittest.TestCase):
         no_parts = {"CommunityResourcePack", "NearFutureProps", "999_Scale_Redist.dll",
                     "SimpleAdjustableFairings", "KSPCommunityPartModules",
                     "DMagicScienceAnimate", "DeployableEngines", "SystemHeat", "Waterfall",
-                    "HabTechProps", "Firefly", "FireflyAPI"}
+                    "HabTechProps", "Firefly", "FireflyAPI", "Contrails"}
         # Swept by a lane of its own, PP-127 (PartParityKaxLaneShapeTests).
         no_parts.add("KAX")
         base = self._pinned_folders("modded-restock", pins)

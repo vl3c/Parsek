@@ -470,6 +470,10 @@ namespace Parsek
         private static string KerbalOutcome(MissionProfileLine line, string kerbal)
         {
             Recording last = line.Pieces.Count > 0 ? line.Pieces[line.Pieces.Count - 1] : null;
+            if (last != null && line.SeatOwners != null
+                && line.SeatOwners.TryGetValue(last.RecordingId, out Dictionary<string, string> owners)
+                && owners.TryGetValue(kerbal, out string owner))
+                kerbal = owner;
             if (last?.CrewEndStates != null && last.CrewEndStates.TryGetValue(kerbal, out KerbalEndState s))
             {
                 switch (s)

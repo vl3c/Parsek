@@ -141,6 +141,19 @@ namespace Parsek.Tests
                 && l.Contains("reason='ScienceTransmission'"));
         }
 
+        // catches: the lab's number put inside the line the LAB lanes read (LAB-15, 2026-12-30_1329).
+        [Fact]
+        public void OnScienceLabCredited_NamesTheLabAfterTheRestOfItsLine()
+        {
+            LedgerOrchestrator.Initialize();
+            GameStateRecorder.TagResolverForTesting = () => "";
+            GameStateRecorder.HasLiveRecorderProviderForTesting = () => false;
+
+            GameStateRecorder.OnScienceLabCredited(700, 10f, 25f, "ScienceTransmission", "Lab One", labPartId: 77u);
+
+            Assert.Contains(logLines, l => l.EndsWith("vessel='Lab One' ut=700 recordingId='' lab=77"));
+        }
+
         [Fact]
         public void OnScienceLabCredited_LiveRecording_TagsTheEventAndWritesNoKscRow()
         {

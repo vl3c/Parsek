@@ -1494,6 +1494,11 @@ namespace Parsek
                                 arrivalAmber = severalMoons.AmberReason;
                             if (arrivalAmber != null)
                                 launch.ArrivalHold.AmberReason = arrivalAmber;
+                            if (landingDecline == null && turnClock.StationThere.HasValue)
+                            {
+                                launch.DockAtTheMoon = new List<StationLockResult> { turnClock.StationThere.Value };
+                                plan.MoonStations = new[] { MetAtTheMoon(request, turnClock.StationThere.Value) };
+                            }
                             plan.LandingTurnEligible = landingDecline == null;
                             plan.LandingTurnDecline = landingDecline;
                             plan.LandsWithItsProbes = landingDecline == null && riderOutcome.NeedsRulesOf107;

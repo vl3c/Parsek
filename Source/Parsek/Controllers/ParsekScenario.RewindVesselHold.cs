@@ -708,7 +708,8 @@ namespace Parsek
                     CollectSurvivingVesselIdentities(protoVessels),
                     pid => ParsekFlight.Instance?.ReleaseRescuePodHold(pid, currentUT),
                     (hold, leftOut) => VesselSpawner.RespawnVessel(
-                        hold.Snapshot, leftOut, preserveIdentity: true));
+                        hold.Snapshot, leftOut, preserveIdentity: true),
+                    VesselSpawner.HoldsRescuePodForMissingParts);
             }
             catch (Exception ex)
             {

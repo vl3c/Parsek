@@ -337,7 +337,10 @@ namespace Parsek.Tests
                         Moments[Arg("name")](this);
                         break;
                     case "SetVesselOrbit":
-                        MoveStation(uint.Parse(Arg("pid"), IC), Arg("op"), Arg("dDeg"));
+                        if (Arg("op") == "shift")
+                            Pushed(uint.Parse(Arg("pid"), IC), double.Parse(Arg("dSma"), IC));
+                        else
+                            MoveStation(uint.Parse(Arg("pid"), IC), Arg("op"), Arg("dDeg"));
                         break;
                     case "LaunchFromEditor":
                     case "ExitToSpaceCenter":
@@ -379,6 +382,25 @@ namespace Parsek.Tests
                 RouteCreationDialog.ComputeRootToUndockSpan(whole, tree), Game.Modes.SANDBOX, ut, null).Route;
             Assert.NotNull(route);
             return route;
+        }
+
+        // A push from before the route is made (RouteTimelineLaneTests.FlyFromCreate): the world has the station there already.
+        private void Pushed(uint pid, double metres)
+        {
+            Assert.True(World != null && RouteStore.CommittedRoutes.Count == 0);
+            OrbitSegment was = World.StationOrbit(pid);
+            was.semiMajorAxis -= metres;
+            Info(PushLine(World, pid, Names[pid], Now, was, metres));
+        }
+
+        /// <summary>What the seam's op=shift writes of a station it raised by so many metres from <paramref name="was"/>.</summary>
+        internal static string PushLine(LoopWorld world, uint pid, string name, double ut, OrbitSegment was, double metres)
+        {
+            var before = new TestCommandSetVesselOrbit.OrbitElements { SemiMajorAxis = was.semiMajorAxis, Eccentricity = was.eccentricity, Inclination = was.inclination };
+            TestCommandSetVesselOrbit.OrbitElements after = before;
+            after.SemiMajorAxis += metres;
+            return TestCommandSetVesselOrbit.FormatAppliedLine("shift", pid, name, was.bodyName, ut, false, true, metres, 0.0, before, after,
+                world[was.bodyName].Radius, Math.Abs(metres), "new");
         }
 
         private void MoveStation(uint pid, string op, string dDeg)

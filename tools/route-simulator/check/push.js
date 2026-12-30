@@ -3,7 +3,7 @@ require("./rules.js")("push.js", "push-pictures.js");
 let bad = 0,
   n = 0;
 const say = (ok, what) => (n++, ok || (bad++, console.log("wrong:", what)));
-require("vm").runInThisContext("globalThis.P = { flown, station, aim, follow, reachKm, pushedKm, gapOf, pushMost, reachMost, fly, len, add2, O, NAMES, hmin, hmax, useSystem, sights, smooth, TAU, NOW_PUSH }");
+require("vm").runInThisContext("globalThis.P = { flown, station, aim, follow, reachKm, pushedKm, gapOf, pushMost, reachMost, fly, len, add2, O, NAMES, hmin, hmax, useSystem, sights, smooth, TAU }");
 const { flown, station, aim, follow, reachKm, pushedKm, gapOf, pushMost, reachMost, fly, len, add2, O, NAMES, hmin, hmax, useSystem, sights, TAU } = globalThis.P;
 // The game's own numbers: the rows of Source/Parsek.Tests/LoopRules/SimulatorPushTests.cs. coast s, raised km, pushed m/s, change of speed m/s
 for (const [coast, raise, push, cost] of [

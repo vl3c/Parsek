@@ -112,6 +112,16 @@ namespace Parsek.Reaim
         internal double LagDeg(double liveUT, double turnDeg)
             => OrbitArrivalTurn.Wrap180(lap.ClockDegrees(OrbitArrivalTurn.Wrap180(turnDeg)) - (liveUT - passUT) % LapSeconds / LapSeconds * 360.0);
 
+        /// <summary>How much later it passes the ship's place at <paramref name="undockUT"/> than at <paramref name="dockUT"/> of
+        /// <paramref name="docked"/>, the same station, both against the recording: what the lap of a pushed station makes over
+        /// the time docked, within half a lap. 0 for one that was not pushed. Pure.</summary>
+        internal double PushedSeconds(double undockUT, TourStation docked, double dockUT)
+            => Math.IEEERemainder(passUT - undockUT - (docked.passUT - dockUT), LapSeconds);
+
+        /// <summary>The share of a lap, in seconds, that it takes to the place a part turned by <paramref name="turnDeg"/> meets it at.
+        /// It does not go round evenly on an orbit that a push made less round. Pure.</summary>
+        internal double SecondsTo(double turnDeg) => lap.ClockDegrees(OrbitArrivalTurn.Wrap180(turnDeg)) / 360.0 * LapSeconds;
+
         /// <summary>How fast a station round a planet or a moon went at the recorded time <paramref name="ut"/>, for one that passed at
         /// <paramref name="recordedUT"/> where it passes at the time it was made with. False without its orbit. Pure.</summary>
         internal bool TryVelocityAt(double recordedUT, double ut, double mu, out Vector3d velocity)
@@ -187,6 +197,11 @@ namespace Parsek.Reaim
         internal double MostCutSeconds;
         /// <summary>Docked with a station: the laps are that one's, as long as it takes now and not as recorded.</summary>
         internal bool IsDocked;
+        /// <summary>What a docked stay is longer by, besides whole laps, for the ship to leave a pushed station where it left it
+        /// (<see cref="TourStation.PushedSeconds"/>).</summary>
+        internal double PushedSeconds;
+        /// <summary>That station as the ship docks with it and as it leaves it; null for one round the common parent.</summary>
+        internal TourStation DockedAt, Left;
 
         /// <summary>The recorded instant the two pieces meet at.</summary>
         internal double AtUT => IsLaps ? FromUT : 0.5 * (FromUT + UntilUT);
@@ -547,8 +562,17 @@ namespace Parsek.Reaim
             => Pieces[i].PlayedSinceAnchor(Arcs[i].Stay.AtUT) - Pieces[i + 1].PlayedSinceAnchor(Arcs[i].Stay.AtUT);
 
         /// <summary>How long the ship goes on round the round orbit of stay <paramref name="i"/> for a part of a lap.</summary>
-        internal double PartOfALapSeconds(int i, double furtherRoundDeg)
-            => Arcs[i].Stay.Round is OrbitSegment circle ? furtherRoundDeg / 360.0 * (circle.endUT - circle.startUT) : 0.0;
+        internal double PartOfALapSeconds(int i, TourAim aim)
+        {
+            TourStay stay = Arcs[i].Stay;
+            // Docked, it goes round as fast as the station does now.
+            double lap = stay.PushedSeconds != 0.0 ? stay.LapSeconds : stay.Round is OrbitSegment circle ? circle.endUT - circle.startUT : 0.0;
+            if (!stay.Round.HasValue)
+                return stay.Left == null ? 0.0 : Math.IEEERemainder(
+                    stay.PushedSeconds + stay.Left.SecondsTo(aim.TurnDeg[i + 1]) - stay.DockedAt.SecondsTo(aim.TurnDeg[i]), stay.LapSeconds);
+            double part = stay.PushedSeconds + aim.FurtherRoundDeg[i] / 360.0 * lap;
+            return stay.PushedSeconds != 0.0 ? part - Math.Floor(part / lap) * lap : part;
+        }
 
         internal double LeastGap(int i) => RecordedGap(i) - Arcs[i].Stay.MostCutSeconds;
 
@@ -1106,7 +1130,7 @@ namespace Parsek.Reaim
                     continue;
                 foreach (KeyValuePair<double, double> part in BetweenDocks(laps, stations, partings))
                 {
-                    TourStation with = DockedWith(stations, part.Key, part.Value);
+                    TourStation with = DockedWith(stations, part.Key, part.Value, out TourTie docks, out TourTie leaves);
                     if (with == null && laps.BodyName != piece.Planet)
                         continue;
                     double lap = with?.LapSeconds ?? laps.PeriodSeconds;
@@ -1123,6 +1147,12 @@ namespace Parsek.Reaim
                         continue;
                     longest = end - part.Key;
                     stay = new TourStay { FromUT = part.Key, UntilUT = end, LapSeconds = lap, MostCutSeconds = (whole - 1) * lap, IsDocked = with != null };
+                    if (with != null && with.Body == null)
+                    {
+                        stay.DockedAt = docks.Station;
+                        stay.Left = with;
+                        stay.PushedSeconds = with.PushedSeconds(leaves.RecordedUT, docks.Station, docks.RecordedUT);
+                    }
                     if (TryCircleAt(run, part.Key, bodies.Find(laps.BodyName).Mu, out OrbitSegment circle))
                         stay.Round = circle;
                 }
@@ -1162,12 +1192,17 @@ namespace Parsek.Reaim
         private const double ClearOfADockSeconds = 1.0;
 
         // The station the ship is docked with from one time to the other; null for none.
-        private static TourStation DockedWith(IReadOnlyList<TourTie> stations, double fromUT, double untilUT)
+        private static TourStation DockedWith(IReadOnlyList<TourTie> stations, double fromUT, double untilUT, out TourTie docks, out TourTie leaves)
         {
+            docks = leaves = default;
             for (int i = 1; stations != null && i < stations.Count; i++)
                 if (stations[i].Undocks && !stations[i - 1].Undocks && stations[i].Station.Pid == stations[i - 1].Station.Pid
                     && stations[i - 1].RecordedUT <= fromUT && stations[i].RecordedUT >= untilUT)
+                {
+                    docks = stations[i - 1];
+                    leaves = stations[i];
                     return stations[i].Station;
+                }
             return null;
         }
 

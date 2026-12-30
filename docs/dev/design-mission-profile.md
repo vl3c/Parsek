@@ -446,14 +446,16 @@ de-duplicated by UT, the later piece winning. Facts:
   of it touches the ground, so an `Air` or `Low` stretch of at most 3 s between two `Surface` ones,
   or at the line's start before one, is read as `Surface` (a wheel over a bump, the jolt of an
   undock). The recorder's landing debounce is taken off a stretch that opens a recording. A stretch
-  with no sample at all counts up to 10 s, because nothing in it shows a flight. A LOW HOP is
+  with no sample at all counts up to 10 s, because nothing in it shows a flight, and so does one
+  between two `Surface` stretches in which no engine or RCS fired (`IsUnpoweredHop`, S11-G2): a
+  rover thrown over a crest in low gravity is still on its drive, however far it flew. A LOW HOP is
   ground too (owner ruling 2026-12-26, "Leave low hops out"; `IsLowHop`): between two `Surface`
   stretches, under 60 s, its recorded body-fixed heights within 5 m, never 50 m or more from where
   it left the ground (`DriveMinMeters`: a drive that long has a row of its own). A lander hopping on
   its engines stays `On the surface`, with no Liftoff and Touchdown for each hop. A firing lit in
   such a stay has no `Landing burn` row and its delta-v is the stay's Spent (`AddHopSpent`); a
-  launch whose engines only lifted it that far is a stay, since a Prelaunch has no row. A longer,
-  higher or farther hop is a Flight, a vessel lost in the air keeps its liftoff, and a kerbal's
+  launch whose engines only lifted it that far is a stay, since a Prelaunch has no row. Any other
+  hop, longer, higher or farther, is a Flight, a vessel lost in the air keeps its liftoff, and a kerbal's
   jump keeps the EVA rules. Only the Profile's reading changes, never the recorded section or where
   a row is cut.
 - Body: from the section's first checkpoint (`checkpoints[0].bodyName`) or first frame point

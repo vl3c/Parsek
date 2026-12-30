@@ -142,7 +142,7 @@ namespace Parsek
                     planet).Contains(planet))
                 return false;
             StationLap lap = LapToTurnTo(request, read, true);
-            if (!(lap?.MissShare <= StationLap.MaxMissShare))
+            if (!(lap?.StretchedShare <= StationLap.MaxMissShare))
                 why = OrbitArrivalTurn.ReasonStationOffTheTurn;
             else if (StationAndGround.LapsToTheFirst(read.Match.PeriodSeconds, request.Bodies.RotationPeriod(planet), lap.Direction) == 0)
                 why = OrbitArrivalTurn.ReasonTouchesTarget;
@@ -231,8 +231,19 @@ namespace Parsek
             var geometry = (IStationGeometrySource)request.Bodies;
             StationLiveOrbit live = geometry.ReadStationOrbit(read.Candidate.StationPid, read.Candidate.StationGuid);
             TrajectoryMath.BoundaryFrame.BodyRotation? planet = geometry.BodyRotationOf(read.Meeting.BodyName);
-            return live.Found && planet.HasValue
-                ? StationLap.TryRead(live.Elements, planet.Value, read.Match.PassUT, comesDown) : null;
+            return LapAt(read.Meeting, live, planet, read.Match.PassUT, comesDown);
+        }
+
+        private static StationLap LapAt(
+            in StationMeetingPoint meeting, in StationLiveOrbit live, TrajectoryMath.BoundaryFrame.BodyRotation? planet, double passUT, bool comesDown = false)
+        {
+            if (!live.Found || !planet.HasValue)
+                return null;
+            double pushed = 0.0;
+            if (BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(live.Elements, planet.Value.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit))
+                StationOrbitMatch.DriftOf(meeting, live, orbit, out pushed, out _);
+            // It may stand off its recorded orbit both where the flight meets it and where a turn puts it.
+            return StationLap.TryRead(live.Elements, planet.Value, passUT, comesDown, 2.0 * pushed / meeting.Inertial.magnitude);
         }
 
         // The reading of the first dock round another planet: the destination a supply route names, else the first dock
@@ -548,7 +559,7 @@ namespace Parsek
                 return null;
             }
             StationLap lap = LapToTurnTo(by, read, true);
-            if (!(lap?.MissShare <= StationLap.MaxMissShare))
+            if (!(lap?.StretchedShare <= StationLap.MaxMissShare))
             {
                 reason = "no turn about the pole follows the second station";
                 return null;
@@ -599,7 +610,7 @@ namespace Parsek
             StationMetNext next = ReadNextStationThere(request, out StationLockResult read, out MissionTripStop stay, out double undockUT, out string why);
             if (next != null && comesDown)
                 why = "the flight comes down to the planet's ground too";
-            else if (next != null && !(lap?.MissShare <= StationLap.MaxMissShare))
+            else if (next != null && !(lap?.StretchedShare <= StationLap.MaxMissShare))
                 why = "no turn about the pole follows the first station";
             else if (next != null)
                 wait = AimFromTheStation(
@@ -715,7 +726,7 @@ namespace Parsek
                 Unit = unit,
                 HoldIsForTheStation = true,
                 LapSeconds = both?.PeriodSeconds ?? read.Match.PeriodSeconds,
-                MissShare = toTheGround?.OnlyWaits == true ? 0.0 : lap?.MissShare ?? double.NaN,
+                MissShare = toTheGround?.OnlyWaits == true ? 0.0 : lap?.StretchedShare ?? double.NaN,
                 Touched = touched,
                 MeetsTheGroundToo = both != null || toTheGround != null,
                 FlownUntilUT = request.SpanEndUT,
@@ -782,7 +793,8 @@ namespace Parsek
             else if (launch.Reaim?.MoonStations != null)
             {
                 LaunchPlanRequest by = request;
-                by.Bodies = request.StationsAtMoons.Bodies;
+                if (launch.DockAtTheMoon == null)
+                    by.Bodies = request.StationsAtMoons.Bodies;
                 approaches = ApproachesAt(DocksMetAtTheMoons(request, launch), by);
             }
             MoonLaunchTiming timing = launch.ReaimSchedule?.MoonLaunch;

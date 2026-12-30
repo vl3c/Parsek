@@ -1408,6 +1408,9 @@ namespace Parsek
         /// aboard. Null on a row written before the stamp, of a ship with nobody aboard and on
         /// every other type; the crew's hold then ends at the termination. Additive keys, written
         /// only when set; no schema bump.
+        /// <para>A <see cref="GameActionType.VesselDestroyed"/> row carries the same three for the crew
+        /// that died with the ship (decompiled <c>Part.Die</c>), also with nobody lost: a row without
+        /// them, from before the stamp, ends no hold.</para>
         /// </summary>
         public bool? CrewRespawns;
 
@@ -1430,6 +1433,27 @@ namespace Parsek
         {
             return !string.IsNullOrEmpty(kerbalName) && !string.IsNullOrEmpty(LostCrew)
                 && Array.IndexOf(LostCrew.Split('|'), kerbalName) >= 0;
+        }
+
+        private void SerializeLostCrew(ConfigNode node)
+        {
+            if (!CrewRespawns.HasValue)
+                return;
+            node.AddValue(CrewRespawnsKey, CrewRespawns.Value.ToString());
+            if (!double.IsNaN(CrewRespawnSeconds))
+                node.AddValue(CrewRespawnSecondsKey, CrewRespawnSeconds.ToString("R", IC));
+            if (!string.IsNullOrEmpty(LostCrew))
+                node.AddValue(LostCrewKey, LostCrew);
+        }
+
+        private static void DeserializeLostCrew(ConfigNode node, GameAction a)
+        {
+            if (!bool.TryParse(node.GetValue(CrewRespawnsKey), out bool crewRespawns))
+                return;
+            a.CrewRespawns = crewRespawns;
+            if (double.TryParse(node.GetValue(CrewRespawnSecondsKey), NumberStyles.Float, IC, out double respawnSeconds))
+                a.CrewRespawnSeconds = respawnSeconds;
+            a.LostCrew = node.GetValue(LostCrewKey);
         }
 
         // ---- Lost ship fields (VesselDestroyed) ----
@@ -1713,6 +1737,20 @@ namespace Parsek
         /// <summary>ConfigNode key for <see cref="RecoveredPartId"/>; absent reads 0.</summary>
         internal const string RecoveredPartIdKey = "recoveredPart";
 
+        /// <summary>
+        /// The science lab that paid a <see cref="GameActionType.ScienceLabEarning"/> row: the
+        /// <c>flightID</c> its part was launched with
+        /// (<see cref="SpawnIdentityMap.OriginalPartUid"/>, so a ship Parsek put back names the same
+        /// lab). A load to before the payout gives the lab its data back and stock pays it again,
+        /// so the walk counts the payouts of one lab once
+        /// (<see cref="LiveOnlyIncome.DecideAbsorb"/>). 0 on a survey bonus, on live-only science
+        /// and on a row from before this key. Additive key <see cref="LabPartIdKey"/>.
+        /// </summary>
+        public uint LabPartId;
+
+        /// <summary>ConfigNode key for <see cref="LabPartId"/>; absent reads 0.</summary>
+        internal const string LabPartIdKey = "labPart";
+
         // ================================================================
         // Serialization
         // ================================================================
@@ -1851,14 +1889,7 @@ namespace Parsek
                     break;
                 case GameActionType.VesselTerminated:
                     SerializeVesselRecovered(node);
-                    if (CrewRespawns.HasValue)
-                    {
-                        node.AddValue(CrewRespawnsKey, CrewRespawns.Value.ToString());
-                        if (!double.IsNaN(CrewRespawnSeconds))
-                            node.AddValue(CrewRespawnSecondsKey, CrewRespawnSeconds.ToString("R", IC));
-                        if (!string.IsNullOrEmpty(LostCrew))
-                            node.AddValue(LostCrewKey, LostCrew);
-                    }
+                    SerializeLostCrew(node);
                     break;
                 case GameActionType.VesselEnded:
                     SerializeVesselEnded(node);
@@ -1867,6 +1898,7 @@ namespace Parsek
                     SerializeVesselRecovered(node);
                     if (LostRecordingId != null) node.AddValue(LostRecordingIdKey, LostRecordingId);
                     if (LostVesselGuid != null) node.AddValue(LostVesselGuidKey, LostVesselGuid);
+                    SerializeLostCrew(node);
                     break;
                 case GameActionType.ResourceScanUnlocked:
                     SerializeResourceScanUnlocked(node);
@@ -2074,13 +2106,7 @@ namespace Parsek
                     break;
                 case GameActionType.VesselTerminated:
                     DeserializeVesselRecovered(node, a);
-                    if (bool.TryParse(node.GetValue(CrewRespawnsKey), out bool crewRespawns))
-                    {
-                        a.CrewRespawns = crewRespawns;
-                        if (double.TryParse(node.GetValue(CrewRespawnSecondsKey), NumberStyles.Float, IC, out double respawnSeconds))
-                            a.CrewRespawnSeconds = respawnSeconds;
-                        a.LostCrew = node.GetValue(LostCrewKey);
-                    }
+                    DeserializeLostCrew(node, a);
                     break;
                 case GameActionType.VesselEnded:
                     DeserializeVesselEnded(node, a);
@@ -2089,6 +2115,7 @@ namespace Parsek
                     DeserializeVesselRecovered(node, a);
                     a.LostRecordingId = node.GetValue(LostRecordingIdKey);
                     a.LostVesselGuid = node.GetValue(LostVesselGuidKey);
+                    DeserializeLostCrew(node, a);
                     break;
                 case GameActionType.ResourceScanUnlocked:
                     DeserializeResourceScanUnlocked(node, a);
@@ -2732,10 +2759,12 @@ namespace Parsek
             n.AddValue("scienceAwarded", ScienceAwarded.ToString("R", IC));
             AddEnum(n, "method", (int)Method);
             if (!string.IsNullOrEmpty(ScanBodyName)) n.AddValue("scanBody", ScanBodyName);
+            if (LabPartId != 0u) n.AddValue(LabPartIdKey, LabPartId.ToString(IC));
         }
 
         private static void DeserializeScienceLabEarning(ConfigNode n, GameAction a)
         {
+            uint.TryParse(n.GetValue(LabPartIdKey), NumberStyles.None, IC, out a.LabPartId);
             TryParseFloat(n, "scienceAwarded", out a.ScienceAwarded);
             TryParseEnum(n, a, "method", out a.Method);
             string body = n.GetValue("scanBody");

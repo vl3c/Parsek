@@ -267,6 +267,8 @@ namespace Parsek
         internal int waterfallAirLightFxCount;
         // The Waterfall engine and thruster plumes; null on a ghost with none (every stock install).
         internal GhostWaterfallPlumes waterfallPlumes;
+        // The jet nozzles that leave a trail of the mod Contrails; null on a ghost with none.
+        internal GhostContrailSet contrails;
         public Dictionary<uint, List<ColorChangerGhostInfo>> colorChangerInfos;
         public Dictionary<uint, FairingGhostInfo> fairingInfos;
         // M1 build-time module baselines read from the ghost snapshot, keyed by
@@ -498,6 +500,7 @@ namespace Parsek
             lightPlaybackStates = null;
             waterfallAirLightFxCount = 0;
             waterfallPlumes = null;
+            contrails = null;
             colorChangerInfos = null;
             fairingInfos = null;
             snapshotBaselines = null;

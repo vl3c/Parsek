@@ -111,6 +111,7 @@ deny type StationsLeft save lifetime (lifetimes.toml)
 deny type SnapshotHeadMemo save lifetime (lifetimes.toml)
 deny type TrajectoryPointTextCache save lifetime (lifetimes.toml)
 deny type AwayDriveLog save lifetime (lifetimes.toml)
+deny type DamagedShips save lifetime (lifetimes.toml)
 
 # --- allowed ---
 allow Source/Parsek/Controllers/ParsekRaceBoot.cs .scenarios reads the race mark's node of the game being entered, before its scenario modules exist; writes nothing

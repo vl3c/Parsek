@@ -220,9 +220,10 @@ namespace Parsek
         {
             double legStart = double.NegativeInfinity;
             LoopStationApproachPlan plan = unit.StationApproach;
-            while (plan != null && loopUT >= plan.DockUT)
+            // A loop's list may begin with the station the flight left, which has no dock.
+            while (plan != null && (double.IsNaN(plan.DockUT) || loopUT >= plan.DockUT))
             {
-                legStart = plan.DockUT;
+                legStart = double.IsNaN(plan.DockUT) ? legStart : plan.DockUT;
                 plan = plan.Next;
             }
             double until = plan == null ? double.NaN

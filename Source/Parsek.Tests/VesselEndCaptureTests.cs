@@ -617,7 +617,7 @@ namespace Parsek.Tests
                 "scenario.ActiveReFlySessionMarker != null",
                 "RecordedNow = IsRecordedNow(ParsekFlight.Instance, pid)",
                 "return ParsekFlight.restoringActiveTree",
-                "facts.PieceStands = ParsekFlight.Instance?.policy?.ShipLosses?.PieceStands(facts.Pid) == true",
+                "facts.PieceStands = ParsekFlight.Instance?.policy?.ShipLosses?.PieceStands(facts.Pid, facts.LaunchGuid) == true",
             })
                 Assert.Contains(read, body);
         }

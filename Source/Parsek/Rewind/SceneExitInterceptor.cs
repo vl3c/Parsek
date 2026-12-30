@@ -565,7 +565,8 @@ namespace Parsek
             }
             else
             {
-                flight.AutoDiscardIdleActiveTree(reason);
+                using (SettledSceneNotices.SceneChangeFollows())
+                    flight.AutoDiscardIdleActiveTree(reason);
             }
             return true;
         }

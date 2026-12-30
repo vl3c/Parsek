@@ -49,7 +49,7 @@ namespace Parsek
 
         private double LadderFurtherError(in LadderLaunch launch, in StationLadderStrict station)
             => ErrorAtUT(launch.LaunchUT, LadderFirstLegSeconds(launch.Laps, launch.Circling), launch.LaterSteps,
-                station, launch.CirclingBack, launch.UndockWaits);
+                station, launch.CirclingBack, launch.UndockWaits, launch.LaterLaps);
 
         private bool LadderMeetsFurtherDock(in LadderLaunch launch, int leg, out double leftoverSeconds)
         {

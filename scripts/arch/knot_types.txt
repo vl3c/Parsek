@@ -70,6 +70,7 @@ CrewReservationManager                  core
 CrewSeatingTracker                      cut 2
 CrewTakenOutTracker                     cut 2
 CrossMemberSeamStitcher                 core
+DamagedShips                            core
 DebrisParentStateGate                   cut 4
 DebugActions                            core
 DeferredContractPatch                   core
@@ -712,6 +713,7 @@ TourShipLaunches                        cut 1
 TourSide                                cut 1
 TourStation                             cut 1
 TourStationVisit                        cut 1
+TourStay                                cut 1
 TourTie                                 cut 1
 TourWayThere                            cut 1
 TracedPathTreatment                     core

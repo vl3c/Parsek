@@ -891,6 +891,8 @@ namespace Parsek.Logistics
         /// Apply the ruling: rebind every owning endpoint that <see cref="Evaluate"/> says
         /// must transfer, log one grep-stable Info line per rebind, and post ONE screen
         /// message per rebind. Returns the number of endpoints rebound.
+        /// <paramref name="ownShipBack"/>: the vessel is the endpoint's own ship, put back by Parsek
+        /// under a new identity. For the player nothing changed, so there is no message.
         /// </summary>
         internal static int ApplyTransfers(
             IReadOnlyList<EndpointOwner> owners,
@@ -902,7 +904,8 @@ namespace Parsek.Logistics
             RouteEndpointResolver.EndpointResolutionStep step,
             double distanceMeters,
             bool distanceKnown,
-            double ut)
+            double ut,
+            bool ownShipBack = false)
         {
             if (owners == null || owners.Count == 0) return 0;
 
@@ -993,7 +996,9 @@ namespace Parsek.Logistics
                     resolvedPid, resolvedName,
                     step, distanceMeters, distanceKnown,
                     recorded.BodyName, ut,
-                    recorded.LaunchGuid, resolvedLaunchGuid));
+                    recorded.LaunchGuid, resolvedLaunchGuid)
+                    + (ownShipBack ? " ownShipBack=1" : ""));
+                if (ownShipBack) continue;
                 ParsekLog.ScreenMessage(
                     FormatTransferScreenMessage(owner.Route.Name, owner.Role, oldName, resolvedName),
                     6f);

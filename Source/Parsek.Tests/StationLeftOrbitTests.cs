@@ -109,9 +109,9 @@ namespace Parsek.Tests
             });
 
         [Theory]
-        [InlineData(5.0, true)]
+        [InlineData(20.0, true)]
         [InlineData(60.0, true)]
-        [InlineData(5.0, false)] // no piece of its own after the recorded undock: the last orbit of the docked pair
+        [InlineData(20.0, false)] // no piece of its own after the recorded undock: the last orbit of the docked pair
         [InlineData(60.0, false)]
         public void AStationTheFlightItselfPushed_IsInPlace(double push, bool stationPiece)
         {
@@ -191,7 +191,7 @@ namespace Parsek.Tests
         public void AStationPushedAfterTheRecordings_HasMoved()
         {
             StationMeetingPoint meeting = Meeting(Tree(60.0, true, out TwoBodyOrbit before, out TwoBodyOrbit after), before, End);
-            StationOrbitMatchResult r = Judge(meeting, Pushed(after, 8000.0, 5.0), 9000.0);
+            StationOrbitMatchResult r = Judge(meeting, Pushed(after, 8000.0, 16.0), 9000.0);
             Assert.Equal(StationOrbitClass.Moved, r.Class);
             Assert.False(r.AsLeft);
         }
@@ -218,14 +218,6 @@ namespace Parsek.Tests
             Assert.Equal(Undock + StationLeftOrbit.UndockSettleSeconds, meeting.LeftUT);
             Assert.Equal(StationOrbitClass.Match, Judge(meeting, after, 9000.0).Class);
         }
-
-        [Theory]
-        [InlineData(2200.0, true, 2.0)]
-        [InlineData(20.0, true, 0.4)] // a station that flies 20 m/s round a small moon
-        [InlineData(20.0, false, 2.0)] // the push of the undock is not in the reading
-        public void TheSpeedLimitIsTheSmallerOfTheTwo(double speed, bool alone, double limit)
-            => Assert.Equal(limit, StationOrbitMatch.SpeedLimit(new StationMeetingPoint
-                { HasLeft = true, LeftAlone = alone, LeftVelocity = new Vector3d(speed, 0, 0) }), 6);
 
         // ------------------------------------------------------------------ the recorded flights
 

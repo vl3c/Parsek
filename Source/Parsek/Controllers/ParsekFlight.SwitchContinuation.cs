@@ -133,6 +133,9 @@ namespace Parsek
             bool newVesselIsDrone = newVessel != null && CameraDrone.Is(newVessel);
             uint previousChangePid = lastVesselChangePid;
             lastVesselChangePid = newVessel != null ? newVessel.persistentId : 0u;
+            bool newVesselIsFreshEva = newVessel != null && newVessel.isEVA && newVessel.persistentId == freshEvaPid;
+            if (!newVesselIsFreshEva && !newVesselIsDrone)
+                freshEvaPid = 0u;
 
             // A switch made in map view: stock's MakeActive can hide the new vessel's map icon
             // until a map toggle (todo SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH).
@@ -335,7 +338,7 @@ namespace Parsek
                     hasNewVessel: true,
                     newVesselIsGhost || newVesselIsDrone),
                 trackedInActiveTree,
-                newVessel.isEVA);
+                newVesselIsFreshEva);
 
             // Bug #585: in-place continuation Re-Fly suppression. When the live
             // marker pins the new active vessel as the in-place continuation
@@ -361,7 +364,8 @@ namespace Parsek
 
             if (armDecision != PostSwitchAutoRecordArmDecision.None
                 && ParsekFlightPostSwitchAutoRecord.IsRepeatedVesselChangeOnThePad(previousChangePid, newPid,
-                    onThePad: newVessel.situation == Vessel.Situations.PRELAUNCH, hasActiveTree: activeTree != null))
+                    onThePad: ParsekFlightPostSwitchAutoRecord.WaitsForItsLaunch(newVessel.situation, newVessel.isEVA),
+                    hasActiveTree: activeTree != null))
             {
                 ParsekLog.Info("Flight",
                     $"Post-switch watch not armed: vessel='{newVessel.vesselName ?? "<unnamed>"}' pid={newPid} " +

@@ -146,6 +146,12 @@ required = true
 pin = "kerbalaircraftexpansion"
 reason = "Owner request 2026-12-28: Kerbal Aircraft Expansion 2.8.1.2, which needs Firespitter; lane PP-127."
 
+[[optionalMods]]
+name = "Contrails"
+required = true
+pin = "contrails"
+reason = "Owner's go 2026-12-29: Contrails 1.5, our own build of its public source (seedOnly); lane PP-164."
+
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]
 PHYSICS_FRAME_DT_LIMIT = "0.03"

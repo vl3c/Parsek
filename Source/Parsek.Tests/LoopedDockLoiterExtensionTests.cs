@@ -226,7 +226,7 @@ namespace Parsek.Tests
             Assert.Contains("source=relative", line);
             double speed = DockBranchStationConstraintTests.ParseSpeedDelta(line, out StationVelocitySource from);
             Assert.Equal(StationVelocitySource.SectionSamples, from);
-            Assert.InRange(speed, 0.0, StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond);
+            Assert.InRange(speed, 0.0, 2.0);
         }
 
         // catches: a loop clock that drops the knob's loiter extension (the ghost a parking orbit

@@ -257,7 +257,7 @@ namespace Parsek
             MissionStructureBuilder.SuppressLogging = true;
             try
             {
-                Structure = MissionStructureBuilder.Build(legTree);
+                Structure = MissionStructureBuilder.Build(legTree, raw.WhoSatIn);
             }
             finally
             {

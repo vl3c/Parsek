@@ -215,7 +215,8 @@ namespace Parsek
                             build.raiseLightVisualOnly, build.raiseRcsVisualOnly,
                             waterfallPlumeSets: build.waterfallPlumeSets, pulseEngines: build.pulseEngines,
                             tiledShip: build.tiledShip, partIndex: build.nextPartIndex - 1,
-                            netHookClips: build.netHookClips);
+                            netHookClips: build.netHookClips,
+                            contrailNozzles: build.contrailNozzles);
                         if (partVisualAdded)
                             build.visualCount++;
                         else
@@ -431,6 +432,7 @@ namespace Parsek
                 compoundPartInfos = build.compoundPartInfos.Count > 0 ? build.compoundPartInfos : null,
                 audioInfos = build.audioInfos.Count > 0 ? build.audioInfos : null,
                 waterfallPlumes = GhostWaterfallPlumes.From(build.waterfallPlumeSets, build.pulseEngines),
+                contrails = GhostContrailSet.From(build.contrailNozzles),
                 snapshotBaselines =
                     build.snapshotBaselines.Count > 0 ? build.snapshotBaselines : null,
                 servoFollowerPlan = ResolveServoFollowerPlan(build, rec),
@@ -1152,7 +1154,8 @@ namespace Parsek
             bool raiseLightVisualOnly, bool raiseRcsVisualOnly,
             bool meshesAndJettisonOnly = false, List<WaterfallPlumeSet> waterfallPlumeSets = null,
             List<GhostPulseEngine> pulseEngines = null, GhostTiledShip tiledShip = null, int partIndex = -1,
-            Dictionary<uint, ModClipGhostInfo> netHookClips = null, bool withFairingPanels = false)
+            Dictionary<uint, ModClipGhostInfo> netHookClips = null, bool withFairingPanels = false,
+            List<GhostContrailNozzle> contrailNozzles = null)
         {
             meshCount = 0;
             appliedSkin = null;
@@ -1615,6 +1618,8 @@ namespace Parsek
                 modelNode.transform, cloneMap, selectedVariantGameObjects, partSize, plumeEngineModules,
                 b9Selections, flamelessEngineModules);
             GhostFxFingerprint.LogEngineInfos(partName, engineInfos);
+            AddContrailNozzles(prefab, persistentId, partName, modelRoot, modelNode.transform, cloneMap,
+                ref engineInfos, contrailNozzles);
 
             // Detect RCS parts and clone FX particle systems
             rcsInfos = TryBuildRcsFX(prefab, persistentId, partName, modelRoot,

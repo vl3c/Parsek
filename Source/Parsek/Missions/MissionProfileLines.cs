@@ -23,6 +23,8 @@ namespace Parsek
         public readonly List<ProfileAnchorInput> Anchors = new List<ProfileAnchorInput>();
         public readonly List<ProfileSpan> ExcludedSpans = new List<ProfileSpan>();
         public readonly List<string> CrewNames = new List<string>();
+        // MissionStructure.SeatOwners of the tree: whose name finds a stand-in's end state.
+        public Dictionary<string, Dictionary<string, string>> SeatOwners;
         public readonly List<MissionProfileLine> Children = new List<MissionProfileLine>();
         // Docks (and their undocks) another mission recorded onto this line's vessel, in UT
         // order (section 3.2): named, never expanded.
@@ -149,6 +151,7 @@ namespace Parsek
         private static void CollectPieces(MissionProfileRequest req, MissionStructure structure,
             MissionVesselRow row, MissionProfileLine line, ref MissionProfileLineTally tally)
         {
+            line.SeatOwners = structure.SeatOwners;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var owners = new List<string>();
             foreach (MissionCompositionNode iv in row.Intervals)

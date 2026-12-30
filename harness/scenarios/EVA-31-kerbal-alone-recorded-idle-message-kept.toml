@@ -1,0 +1,113 @@
+schema = 1
+id = "EVA-31-kerbal-alone-recorded-idle-message-kept"
+tier = "operator"
+# EVA-31: two small leftovers of the 2026-12-23 design review on one pad (todo DESIGN-REVIEW-2026-12-23).
+#
+# S12-G5, ACT 1. The player starts a recording on the pad, does nothing and leaves for the Space Center. The
+#   recording is discarded, and the line that says so must be readable. With auto-merge on, the default
+#   and this lane's setting, the Space Center's own load discards it. FIXED: `Message waits for the next
+#   settled scene reason=load-runs ...: Recording discarded - idle on pad`, then `Startup notice
+#   posted in SPACECENTER ...`. BEFORE: neither line, the flight was thrown away in silence.
+#
+# S1-G1, ACT 2. A kerbal who stepped out with nothing recording is left on the pad. The player comes back to him
+#   from the Tracking Station and walks: that is a flight, and it is recorded from the first change, as
+#   for any other ship no flight follows. FIXED: `Post-switch auto-record armed: vessel='Jebediah Kerman'
+#   ... reason=flight ready with nothing recording`, then `Auto-record started (post-switch ...)`. BEFORE: a
+#   kerbal was left out of the watch (then: `Flight-ready watch not armed ... reason=on-the-pad`, then: armed,
+#   but his walk did not count, since stock keeps him PRELAUNCH below 2.5 m/s), so StopRecording finds no
+#   recording and CommitTree stops the run.
+#   The other side of the rule is held too: while he steps out with "record on EVA" off, nothing starts.
+#
+# HOST: `gloops-airshow` (EVA-1's): SANDBOX, UT 21.2, one pod on the launch pad with Jebediah aboard.
+#
+# THE WAITS. Act 1 records 10 s (to UT 35) and then stands 10 s at the Space Center (45): the message is posted
+# 3 real seconds after the scene has settled. Act 2 starts again from the save made at the beginning. The
+# walk comes 60 s after the exit: three scene loads, during which the clock hardly runs, and the seconds
+# the watch waits after a load.
+# The walk itself should start the recording (LandedMotion); the pattern leaves the change open.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) both on one small host; (2) explicit-UT waits; (3) the
+# dwells above; (4)(5) none; (6) no retry; (7) exact; (8) operator; (9) flown green 2026-12-30_1350.
+description = "An idle recording on the pad is discarded on the way to the Space Center and the message is shown there; then a kerbal who stepped out unrecorded is taken over from the Tracking Station, walks, and his walk is recorded from the first change."
+instanceProfile = "stock-minimal"
+tags = ["EVA-31", "eva", "auto-record", "tracking-station", "screen-message", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnEva", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SaveGame",            args = { name = "eva31-start" },                         expect = "OK", budget = 120 },
+  # ---- ACT 1: an idle recording on the pad ----
+  { cmd = "WarpToUT",            args = { ut = "25", maxRate = "1" },                     expect = "OK", budget = 60 },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",            args = { ut = "35", maxRate = "1" },                     expect = "OK", budget = 60 },
+  { cmd = "MissionMark",         args = { label = "eva31-idle-exit" },                    expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                            expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "45", maxRate = "1" },                     expect = "OK", budget = 60 },
+  { cmd = "MissionMark",         args = { label = "eva31-idle-shown" },                   expect = "OK" },
+  # ---- ACT 2: the kerbal alone ----
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "eva31-start" },    expect = "OK", budget = 300 },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnEva", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "EvaExit",             args = { release = "true" }, label = "ex",               expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "${ex.ut+6}", maxRate = "1" },             expect = "OK", budget = 60 },
+  { cmd = "MissionMark",         args = { label = "eva31-stepped-out-${ex.evaPid}" },     expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                            expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "${ex.evaPid}" },       expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "${ex.ut+60}", maxRate = "1" },            expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "eva31-walk" },                         expect = "OK" },
+  { cmd = "EvaMove",             args = { mode = "walk", dir = "right", seconds = "4" }, label = "mv", expect = "OK", budget = 90 },
+  { cmd = "WarpToUT",            args = { ut = "${mv.endUT+5}", maxRate = "1" },          expect = "OK", budget = 60 },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "eva31-committed" },                    expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["auto-record-first-mod-switch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ts", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  # --- S12-G5 ---
+  "MISSIONMARK label=eva31-idle-exit [\\s\\S]*?Message waits for the next settled scene reason=load-runs pending=[0-9]+: Recording discarded - idle on pad[\\s\\S]*?Startup notice posted in SPACECENTER after [0-9]+ dropped attempt\\(s\\): Recording discarded - idle on pad[\\s\\S]*?MISSIONMARK label=eva31-idle-shown ",
+  # --- S1-G1 ---
+  "MISSIONMARK label=eva31-stepped-out-([1-9][0-9]*) [\\s\\S]*?Post-switch auto-record armed: vessel='Jebediah Kerman' pid=\\1 tracked=False reason=flight ready with nothing recording[\\s\\S]*?Post-switch trigger accepted: vessel='Jebediah Kerman' pid=\\1 trigger=[A-Za-z]+ decision=StartFreshRecording[\\s\\S]*?Auto-record started \\(post-switch [A-Za-z]+\\)[\\s\\S]*?recordingstate recording=true [\\s\\S]*?MISSIONMARK label=eva31-committed ",
+  "MISSIONMARK label=eva31-walk [\\s\\S]*?committree committed=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "switchclick (?:refused|failed)",
+  "evaexit (?:refused|timeout)",
+  "evamove rejected",
+  # He has just stepped out: with "record on EVA" off nothing watches him and nothing records.
+  "(?s)MISSIONMARK label=eva31-idle-shown (?:(?!MISSIONMARK label=eva31-stepped-out-).)*(?:Post-switch auto-record armed: vessel='Jebediah Kerman'|Auto-record started)",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

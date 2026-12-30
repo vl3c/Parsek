@@ -33,6 +33,22 @@ namespace Parsek
         /// as recorded). Not read when a whole lap was recorded.</summary>
         public double HoldUT;
 
+        /// <summary>
+        /// This wait in laps of the station as it goes round now. The leg after it starts from the recorded place, so
+        /// the extra laps have to bring the live station back there, and a push changes how long one takes. A push too
+        /// small to move the station by a few metres a lap leaves the recorded lap, which the stay was measured in. Pure.
+        /// </summary>
+        internal StationLadderStay WithLapOf(in StationLockResult station)
+        {
+            StationLadderStay stay = this;
+            if (IsSet && station.State == StationLockState.Locked && !station.AsRecorded
+                && Math.Abs(station.Match.PeriodSeconds - LapSeconds) > LeastLapChangeSeconds)
+                stay.LapSeconds = station.Match.PeriodSeconds;
+            return stay;
+        }
+
+        private const double LeastLapChangeSeconds = 0.05;
+
         public bool HoldsClock => RecordedLaps == 0 && HoldUT > StartUT && HoldUT < EndUT;
 
         public bool IsSet => LapSeconds > 0.0;

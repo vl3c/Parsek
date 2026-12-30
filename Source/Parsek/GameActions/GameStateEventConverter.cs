@@ -1458,9 +1458,12 @@ namespace Parsek
         /// Pure: the <see cref="GameStateEventType.VesselDestroyed"/> event for the ship
         /// <paramref name="lostRecordingId"/> left in the world, untagged (the emitter tags it to
         /// the flight that did it). <see cref="ConvertVesselDestroyed"/> reads it back.
+        /// <paramref name="crewRespawns"/>, <paramref name="crewRespawnSeconds"/> and
+        /// <paramref name="lostCrew"/> are the row's crew stamp (<see cref="GameAction.CrewRespawns"/>).
         /// </summary>
         internal static GameStateEvent BuildVesselDestroyedEvent(
-            double ut, string lostRecordingId, uint pid, string guid, string vesselName)
+            double ut, string lostRecordingId, uint pid, string guid, string vesselName,
+            bool? crewRespawns = null, double crewRespawnSeconds = double.NaN, string lostCrew = null)
         {
             return new GameStateEvent
             {
@@ -1468,7 +1471,11 @@ namespace Parsek
                 eventType = GameStateEventType.VesselDestroyed,
                 key = lostRecordingId,
                 detail = "pid=" + pid.ToString(IC) + ";guid=" + (guid ?? "")
-                    + ";vessel=" + (vesselName ?? "").Replace(';', ','),
+                    + ";vessel=" + (vesselName ?? "").Replace(';', ',')
+                    + (crewRespawns.HasValue
+                        ? ";crewRespawn=" + crewRespawns.Value + ";crewRespawnSec="
+                            + crewRespawnSeconds.ToString("R", IC) + ";lostCrew=" + (lostCrew ?? "").Replace(';', ',')
+                        : ""),
             };
         }
 
@@ -1485,8 +1492,14 @@ namespace Parsek
                 return null;
             }
             uint.TryParse(ExtractDetail(evt.detail, "pid"), NumberStyles.Integer, IC, out uint pid);
+            bool stamped = bool.TryParse(ExtractDetail(evt.detail, "crewRespawn"), out bool crewRespawns);
+            string lostCrew = stamped ? ExtractDetail(evt.detail, "lostCrew") : null;
             return new GameAction
             {
+                CrewRespawns = stamped ? crewRespawns : (bool?)null,
+                CrewRespawnSeconds = stamped && double.TryParse(ExtractDetail(evt.detail, "crewRespawnSec"),
+                    NumberStyles.Float, IC, out double respawnSeconds) ? respawnSeconds : double.NaN,
+                LostCrew = string.IsNullOrEmpty(lostCrew) ? null : lostCrew,
                 UT = evt.ut,
                 Type = GameActionType.VesselDestroyed,
                 RecordingId = recordingId,
@@ -1553,7 +1566,9 @@ namespace Parsek
                 Method = string.Equals(evt.key, "VesselRecovery", StringComparison.Ordinal)
                     ? ScienceMethod.Recovered
                     : ScienceMethod.Transmitted,
-                ScanBodyName = NullIfEmpty(ExtractDetail(evt.detail, "survey"))
+                ScanBodyName = NullIfEmpty(ExtractDetail(evt.detail, "survey")),
+                LabPartId = uint.TryParse(ExtractDetail(evt.detail, "lab"), NumberStyles.None, IC, out uint lab)
+                    ? lab : 0u,
             };
         }
 
