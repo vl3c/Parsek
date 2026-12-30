@@ -25,6 +25,9 @@ namespace Parsek
         /// where there are none or they are the same.</summary>
         internal MissionTour AsOf106 { get; set; }
 
+        /// <summary><see cref="AsOf106"/>, or this one where 1.0.6 worked it out the same.</summary>
+        internal MissionTour AsItWas => AsOf106 ?? this;
+
         /// <summary>The coasts to or from a moon are aimed at one planet where the flight touches the ground too
         /// (<see cref="TourPlan.MoonBesideTheGround"/>).</summary>
         internal bool MeetsAMoonBesideTheGround { get; private set; }
@@ -112,7 +115,7 @@ namespace Parsek
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
             ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations = null,
             Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations = null, bool keepsFarBurns = true, bool meetsMoonsBesideTheGround = true, bool lapsAsFlown = false,
-            SpeedLimits limits = default, bool waitsAtAMoonOfHome = true)
+            SpeedLimits limits = default, bool waitsAtAMoonOfHome = true, bool fliesWithTheShipThatGoesOn = true)
         {
             reason = ReasonNoShip;
             if (view == null || committed == null || windows == null || bodies == null)
@@ -175,7 +178,7 @@ namespace Parsek
                 reason = ReasonTwoShips;
                 return null;
             }
-            List<TourShip> ships = Place(ways, committed, windows, known);
+            List<TourShip> ships = Place(ways, committed, windows, known, fliesWithTheShipThatGoesOn);
             Dictionary<int, int> shipOf = OwnersOf(ships, view, committed, windows);
             if (AnyTwoDockAgain(shipOf, committed))
             {

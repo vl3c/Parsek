@@ -26,22 +26,30 @@ namespace Parsek
             internal double LastRoundUT;
             /// <summary>True when it came to a planet from round the Sun.</summary>
             internal bool Arrives;
+            /// <summary>True when it came to a planet, home among them, after the last time it was round the Sun.</summary>
+            internal bool ArrivesLast;
         }
 
         /// <summary>
         /// The ships in the order their launches are worked out. The first is the one the launches are timed for: of those
         /// that arrive at a planet the one that came off the fewest others, and of these the last to leave, so that as much as
-        /// can be of the ship they came with is flown as one. Each other one parts from the one before it that it stays with
-        /// longest.
+        /// can be of the ship they came with is flown as one. A ship that goes round the Sun only together with another one that
+        /// goes on to a planet is no candidate (<see cref="LaunchSettings.FliesWithTheShipThatGoesOn"/>): a base, beside the ship that docked with it and flew home. Each other one parts from
+        /// the one before it that it stays with longest.
         /// </summary>
         private static List<TourShip> Place(List<List<Leg>> ways, IReadOnlyList<Recording> committed,
-            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, ITourBodies bodies)
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, ITourBodies bodies, bool fliesWithTheShipThatGoesOn)
         {
             var left = new List<TourShip>();
             foreach (List<Leg> way in ways)
                 left.Add(Read(way, committed, windows, bodies));
-            TourShip first = left[0];
-            foreach (TourShip ship in left)
+            bool GoesRoundOnlyWithAnother(TourShip ship) => left.Exists(other => other != ship && other.ArrivesLast
+                && double.IsNegativeInfinity(LastRoundTheRootUT(OrbitsOf(RestOf(ship.Way, other.Way, windows), committed, windows), bodies)));
+            List<TourShip> candidates = left.FindAll(ship => !fliesWithTheShipThatGoesOn || !GoesRoundOnlyWithAnother(ship));
+            if (candidates.Count == 0)
+                candidates = left;
+            TourShip first = candidates[0];
+            foreach (TourShip ship in candidates)
                 if (ship.Arrives != first.Arrives ? ship.Arrives
                     : ship.CameOff != first.CameOff ? ship.CameOff < first.CameOff
                     : ship.LeftUT != first.LeftUT ? ship.LeftUT > first.LeftUT : ship.LastRoundUT > first.LastRoundUT)
@@ -56,8 +64,7 @@ namespace Parsek
                 bool goesItsOwnWay = true;
                 for (int i = 0; i < placed.Count && goesItsOwnWay; i++)
                 {
-                    List<Leg> rest = Without(ship.Way, placed[i].Way);
-                    rest.RemoveAll(leg => !(Math.Min(leg.UntilUT, windows[leg.Index].EndUT) > leg.FromUT));
+                    List<Leg> rest = RestOf(ship.Way, placed[i].Way, windows);
                     goesItsOwnWay = !double.IsNegativeInfinity(LastRoundTheRootUT(OrbitsOf(rest, committed, windows), bodies))
                         // The rest of a recording that is another ship's up to there cannot be drawn by itself.
                         && rest.Exists(leg => !taken.Contains(leg.Index));
@@ -76,6 +83,14 @@ namespace Parsek
             return placed;
         }
 
+        // What of a way is flown without the other ship.
+        private static List<Leg> RestOf(List<Leg> way, List<Leg> other, IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows)
+        {
+            List<Leg> rest = Without(way, other);
+            rest.RemoveAll(leg => !(Math.Min(leg.UntilUT, windows[leg.Index].EndUT) > leg.FromUT));
+            return rest;
+        }
+
         private static TourShip Read(List<Leg> way, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, ITourBodies bodies)
         {
@@ -92,6 +107,7 @@ namespace Parsek
                 bool isRound = body != null && body.Parent == null;
                 ship.Arrives |= wentRound && body != null && !isRound;
                 wentRound |= isRound;
+                ship.ArrivesLast = !isRound && (ship.ArrivesLast || wentRound && body != null);
                 if (isRound)
                     ship.LastRoundUT = s.endUT;
             }

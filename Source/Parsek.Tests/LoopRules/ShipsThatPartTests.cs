@@ -295,5 +295,177 @@ namespace Parsek.Tests.LoopRules
             Assert.True(loop.Refusal == null && loop.Ships == 1 && loop.Unit.Parted.Count == 1, "ships " + loop.Ships + ", parted "
                 + loop.Unit.Parted.Count + "\n" + string.Join("\n", said.Where(l => l.Contains("tour") || l.Contains("refused"))));
         }
+
+        // The base stays on its planet and goes round the Sun only aboard the ship that docked with it, which then flies home.
+        // catches: the launches timed for the base, so that the ship comes home hundreds of spheres beside Kerbin.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ALoopToABaseAndBackThatLetsAProbeGo_FliesTheWayHomeToo(bool onTheWayOut)
+        {
+            ForgedFlight f = Forged("kerbin-duna-base-and-back");
+            OrbitSegment[] coasts = f.Committed.SelectMany(r => r.OrbitSegments).Where(s => s.bodyName == "Sun").OrderBy(s => s.startUT).ToArray();
+            OrbitSegment coast = onTheWayOut ? coasts.First() : coasts.Last();
+            string probe = ProbeLetGo.Add(world, f, 0.5 * (coast.startUT + coast.endUT), 0.0, ProbeLetGo.Faster(100.0), 2e6).Recording.RecordingId;
+
+            LoopFlight loop = LoopFlight.FromStore(world, "parts").Loop();
+
+            Assert.Null(loop.Refusal);
+            Assert.True(loop.Unit.DrawsEachLaunch);
+            Assert.Equal(1, loop.Ships);
+            GhostPlaybackLogic.LoopUnit parted = Assert.Single(loop.Unit.Parted);
+            // Everything but the probe, the base too, is the ship's.
+            Assert.Equal(new[] { probe }, parted.MemberIndices.Select(i => loop.Committed[i].RecordingId));
+            Assert.Equal(loop.Committed.Count - 1, loop.Unit.MemberIndices.Length);
+            AuditResult audit = RuleAudit.Run(loop, 4);
+            Assert.Equal(4, audit.Of(LoopEventKind.Edge).Count(r => r.Event.Name == "into Kerbin"));
+            Assert.True(audit.WorstEdgeFraction < 0.001 && audit.WorstJump < 10.0 && audit.Worst(LoopEventKind.Edge) < 1000.0, audit.Table());
+        }
+
+        private const string BaseAndBack = "kerbin-duna-base-and-back", PastEveToABaseAndBack = "past Eve to a base and back";
+
+        // 1.0.6 took the base for the flight: on the straight way there it then aimed at the planet alone, with all ships on one clock,
+        // and past another planet the ship on its way home was one that parts, if the probe went on the way out, so that other recordings are on each clock today.
+        // catches: the probe, the base or the ship on its way home gone or drawn elsewhere at the update; and a loop that goes on without
+        // the way home, or never.
+        [Theory]
+        [InlineData(BaseAndBack, true, 0.05)]
+        [InlineData(BaseAndBack, true, 0.35)]
+        [InlineData(BaseAndBack, true, 0.6)]
+        [InlineData(BaseAndBack, true, 0.9)]
+        [InlineData(BaseAndBack, false, 0.35)]
+        [InlineData(BaseAndBack, false, 0.9)]
+        [InlineData(PastEveToABaseAndBack, true, 0.05)]
+        [InlineData(PastEveToABaseAndBack, true, 0.35)]
+        [InlineData(PastEveToABaseAndBack, true, 0.6)]
+        [InlineData(PastEveToABaseAndBack, true, 0.85)]
+        [InlineData(PastEveToABaseAndBack, false, 0.35)]
+        [InlineData(PastEveToABaseAndBack, false, 0.85)]
+        public void ALoopToABaseAndBackThatLetsAProbeGo_FliesItsRunToTheEndAtTheUpdate(string trip, bool onTheWayOut, double share)
+        {
+            FlyToABaseAndBack(trip, onTheWayOut);
+            LoopFlight loop = LoopFlight.FromStore(world, "parts").Loop();
+            double onUT = loop.Mission.LoopAnchorUT, lasts = loop.EndUT - loop.Unit.SpanStartUT;
+
+            LoopFlight old = LoopFlight.FromStore(world, "parts");
+            Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(loop.Mission, loop.Trees, loop.Committed, 30.0, world.Bodies, loop.Mode, loop.Faithful,
+                out GhostPlaybackLogic.LoopUnit before, of106: true));
+            old.SetUnit(before);
+            Assert.Equal(trip == PastEveToABaseAndBack && onTheWayOut ? 2 : 0, before.Parted.Count);
+            Assert.Equal(loop.Members.OrderBy(i => i), old.Members.OrderBy(i => i));
+            double leftUT = GhostPlaybackLogic.NextLoopLaunchUT(before, onUT + lasts), loadUT = leftUT + share * lasts;
+
+            loop.Mission.LoopTrueWindowsFromUT = onUT;
+            loop.Mission.LoopRules107FromUT = loadUT;
+            LoopFlight now = loop.Reload(loadUT);
+            Assert.True(now.Refusal == null, now.Refusal);
+            double untilUT = now.Unit.EarlierRun.UntilUT;
+            Assert.InRange(untilUT, leftUT + 0.9 * lasts, leftUT + 1.5 * lasts);
+            Dictionary<int, Vector3d> PlacesOf(LoopFlight l, double ut)
+                => new ReplayProbe(world, l.Units.LiveAt(ut), l.Committed).Flight(ut).Where(g => g.Placed).ToDictionary(g => g.Member, g => g.Pos);
+            var seen = new HashSet<int>();
+            for (double ut = loadUT + 1.0; ut < untilUT; ut += lasts / 61.0)
+            {
+                Dictionary<int, Vector3d> was = PlacesOf(old, ut), shown = PlacesOf(now, ut);
+                Assert.Equal(was.Keys.OrderBy(i => i), shown.Keys.OrderBy(i => i));
+                foreach (int i in was.Keys)
+                    Assert.InRange((was[i] - shown[i]).magnitude, 0.0, 1.0);
+                seen.UnionWith(was.Keys);
+            }
+            // Early in its flight every ship of it is still to be seen.
+            foreach (GhostPlaybackLogic.LoopUnit ship in before.Parted.Append(before))
+                Assert.True(share > 0.1 || ship.MemberIndices.Any(seen.Contains), "not drawn: the ship of recording " + ship.OwnerIndex);
+            Assert.NotEmpty(seen);
+
+            // Every ghost is another launch's from then on.
+            Assert.Equal(now.Members.OrderBy(i => i),
+                GhostPlaybackLogic.MembersHandedOver(now.Units.LiveAt(untilUT - 1.0), now.Units.TimedAt(untilUT + 1.0)).OrderBy(i => i));
+            Assert.True(GhostPlaybackLogic.NextLoopLaunchUT(now.Unit, untilUT) >= untilUT);
+            Assert.Single(now.Unit.Parted);
+            AuditResult audit = RuleAudit.Run(now, 2);
+            Assert.Equal(2, audit.Of(LoopEventKind.Edge).Count(r => r.Event.Name == "into Kerbin"));
+            Assert.True(audit.WorstEdgeFraction < 0.001 && audit.WorstJump < 10.0, audit.Table());
+        }
+
+        private void FlyToABaseAndBack(string trip, bool onTheWayOut)
+        {
+            ForgedFlight f = trip == BaseAndBack ? Forged(trip)
+                : FlightForge.Forge(world, ForgedFlights.FromUT, Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.FlyBy("Eve", 120e3), Stop.AtBase("Duna Base", "Duna"), Stop.Ground("Kerbin"));
+            f.Name = trip;
+            f.PutInStore();
+            OrbitSegment[] coasts = f.Committed.SelectMany(r => r.OrbitSegments).Where(s => s.bodyName == "Sun").OrderBy(s => s.startUT).ToArray();
+            OrbitSegment coast = onTheWayOut ? coasts.First() : coasts.Last();
+            ProbeLetGo.Add(world, f, 0.5 * (coast.startUT + coast.endUT), 0.0, ProbeLetGo.Faster(100.0), 2e6);
+        }
+
+        // 1.0.6 aimed the flight at the planet alone, and so sent a ship in every window, two of them under way for a part of each
+        // flight; today it has one ship at a time, as each finds its own launches with those of the probe.
+        // catches: the second ship gone at the update; and one that leaves again after the run it was to finish.
+        [Theory]
+        [InlineData(BaseAndBack, true, 0.05, true)]
+        [InlineData(BaseAndBack, true, 0.5, false)]
+        [InlineData(BaseAndBack, true, 0.9, true)]
+        [InlineData(BaseAndBack, true, 1.2, true)]
+        [InlineData(BaseAndBack, false, 0.05, true)]
+        [InlineData(PastEveToABaseAndBack, false, 0.05, true)]
+        [InlineData(PastEveToABaseAndBack, false, 0.9, true)]
+        public void TheSecondShipOfALoopThatHasOneAtATimeSinceTheUpdate_FliesItsRunToTheEnd(string trip, bool onTheWayOut, double share, bool underWay)
+        {
+            FlyToABaseAndBack(trip, onTheWayOut);
+            LoopFlight loop = LoopFlight.FromStore(world, "parts").Loop();
+            double onUT = loop.Mission.LoopAnchorUT, lasts = loop.EndUT - loop.Unit.SpanStartUT;
+            Assert.Empty(loop.OnlyFinishing);
+            Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(loop.Mission, loop.Trees, loop.Committed, 30.0, world.Bodies, loop.Mode, loop.Faithful,
+                out GhostPlaybackLogic.LoopUnit before, of106: true));
+            Assert.Equal(2, MissionLoopUnitBuilder.PlannedShips(before, out _, out _));
+            double window = before.CadenceSeconds / 2.0;
+            LoopFlight Updated(double ut)
+            {
+                loop.Mission.LoopTrueWindowsFromUT = onUT;
+                loop.Mission.LoopRules107FromUT = ut;
+                LoopFlight l = loop.Reload(ut);
+                Assert.True(l.Refusal == null, l.Refusal);
+                Assert.Equal(1, l.Ships);
+                return l;
+            }
+
+            // Whose second ship is under way at a much later update has it on all its launches before.
+            double lateUT = GhostPlaybackLogic.NextLoopLaunchUT(before, onUT + 9.0 * lasts) + 0.05 * lasts;
+            GhostPlaybackLogic.LoopUnit second = Assert.Single(Updated(lateUT).OnlyFinishing).At(lateUT);
+            double loadUT = GhostPlaybackLogic.NextLoopLaunchUT(before, onUT + 3.0 * lasts) + share * lasts;
+            Assert.True(second.Launches.TryGetActive(loadUT, out long launch));
+            double leftUT = second.Launches.LaunchUT(launch);
+            // One window from the launches of the first one.
+            Assert.InRange(Math.Abs(GhostPlaybackLogic.NextLoopLaunchUT(before, leftUT) - leftUT), 0.9 * window, 1.1 * window);
+
+            LoopFlight now = Updated(loadUT);
+            List<Recording> rows = PlaybackRows.All.ToList();
+            Assert.Equal(underWay ? 1 : 0, now.OnlyFinishing.Count);
+            Assert.True(now.Unit.EarlierRun != null, "the recorded flight's ship has no run to finish");
+            if (!underWay)
+                return;
+            GhostPlaybackLogic.LoopUnit ship = now.OnlyFinishing[0];
+            Assert.All(ship.MemberIndices, i => Assert.NotNull(rows[i].ShipRowOf));
+            Assert.Equal(now.Members.Count(), ship.MemberIndices.Length);
+            double untilUT = ship.EarlierRun.UntilUT;
+            Assert.InRange(untilUT, leftUT + 0.9 * lasts, leftUT + 1.5 * lasts);
+            var alone = new GhostPlaybackLogic.LoopUnitSet(new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [ship.OwnerIndex] = ship }, ship.MemberIndices.ToDictionary(i => i, i => ship.OwnerIndex));
+            var asItWas = new GhostPlaybackLogic.LoopUnitSet(new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [second.OwnerIndex] = second }, second.MemberIndices.ToDictionary(i => i, i => second.OwnerIndex));
+            Dictionary<int, Vector3d> PlacesOf(GhostPlaybackLogic.LoopUnitSet units, double ut)
+                => units.LiveAt(ut).Count == 0 ? new Dictionary<int, Vector3d>() : new ReplayProbe(world, units.LiveAt(ut), rows).Flight(ut).Where(g => g.Placed).ToDictionary(g => g.Member, g => g.Pos);
+            int seen = 0;
+            for (double ut = loadUT + 1.0; ut < untilUT; ut += lasts / 61.0)
+            {
+                Dictionary<int, Vector3d> was = PlacesOf(asItWas, ut), shown = PlacesOf(alone, ut);
+                Assert.Equal(was.Keys.OrderBy(i => i), shown.Keys.OrderBy(i => i));
+                foreach (int i in was.Keys)
+                    Assert.InRange((was[i] - shown[i]).magnitude, 0.0, 1.0);
+                seen += was.Count;
+            }
+            Assert.True(seen > 0, "nothing was drawn");
+            for (double ut = untilUT + 1.0; ut < untilUT + 3.0 * before.CadenceSeconds; ut += lasts / 23.0)
+                Assert.Empty(PlacesOf(alone, ut));
+            Assert.True(double.IsNaN(GhostPlaybackLogic.NextLoopLaunchUT(ship, untilUT + 1.0)));
+        }
     }
 }

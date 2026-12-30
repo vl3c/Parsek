@@ -26,9 +26,22 @@ namespace Parsek
         /// <summary>True when each launch draws the mission its own way (<see cref="LaunchTimingEntry.Path"/>).</summary>
         internal bool DrawsEachLaunch => searched != null;
 
-        /// <summary>The launches of all ships of a tour that has several under way at once, of which these are one ship's; null
-        /// on every other schedule.</summary>
-        internal bool HandsOverItself => ((searched as Reaim.TourLaunches) ?? FlightOfSeveralShips)?.HandsOver == true;
+        /// <summary>True when these launches finish the run of the loop as 1.0.6 flew it themselves (<see cref="Reaim.TourLaunches.HandsOver"/>).</summary>
+        internal bool HandsOverItself => TourFlown?.HandsOver == true;
+
+        // The launches of the whole tour, on whichever of its ships this is; null on every other schedule.
+        private Reaim.TourLaunches TourFlown => (searched as Reaim.TourLaunches) ?? FlightOfSeveralShips;
+
+        /// <summary>True when the run these launches finish (<see cref="HandsOverItself"/>) is one of <paramref name="before"/>,
+        /// the loop as 1.0.6 flew it: that one was this tour too, by its own rules. False where 1.0.6 timed the flight in another
+        /// way or as another tour, so that the run they would finish never flew.</summary>
+        internal bool FinishesRunsOf(MissionRelaunchSchedule before)
+            => HandsOverItself && IsTheTourOf(before);
+
+        /// <summary>True when <paramref name="before"/>, the loop as 1.0.6 flew it, was this tour too: the same ships on the same way, by
+        /// the rules of that time.</summary>
+        internal bool IsTheTourOf(MissionRelaunchSchedule before)
+            => TourFlown != null && before?.TourFlown != null && TourFlown.Tour.AsItWas.Digest == before.TourFlown.Tour.Digest;
 
         /// <summary>True for a tour that has one ship under way at a time.</summary>
         internal bool IsATourOfOneShip => (searched as Reaim.TourLaunches)?.Ships == 1;

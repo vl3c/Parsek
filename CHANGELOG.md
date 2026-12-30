@@ -92,8 +92,10 @@ Not released yet.
   (LOOP-LANDING-PAST-MINMUS-JUMPS-AT-ITS-CAPTURE)
 - **A depot you moved is drawn at its recorded place between two visits** of a looped mission, no
   longer missing there. (LOOP-MOVED-DEPOT-HIDES-ITS-GHOST)
-- **At the update from 1.0.6 a looped trip to a planet and back** keeps the second ship it has on
-  its way. (LOOP-TOUR-HAND-OVER-DROPS-COPIES)
+- **At the update from 1.0.6 a looped trip to a planet and back** keeps every ship it has on its
+  way until it is home. (LOOP-TOUR-HAND-OVER-DROPS-COPIES)
+- **A looped trip to a base on another planet and back that lets a probe go** comes home to Kerbin,
+  no longer far beside it. (LOOP-BASE-AND-BACK-WITH-A-PROBE-NOT-A-TOUR)
 - **In looped missions a part a kerbal places stands there at once,** not a minute or two later.
   (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with

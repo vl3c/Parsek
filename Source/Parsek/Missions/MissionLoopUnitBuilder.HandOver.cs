@@ -115,10 +115,8 @@ namespace Parsek
             double fromUT = mission.LoopRules107FromUT;
             bool byStations = IsTimedByItsStations(unit);
             // With one date for both, the run at it was on the clock before 1.0.6, and is finished already. So is that of a
-            // loop which leaves laps out before it lands or turns a landing that did not turn, and a tour's launches
-            // hand over by themselves.
-            if (fromUT <= mission.LoopTrueWindowsFromUT || !RanBefore(mission, unit, fromUT) || unit.LapsLeftOutSeconds > 0.0 || TurnsItsLandingSince107(unit)
-                || unit.RelaunchSchedule?.HandsOverItself == true)
+            // loop which leaves laps out before it lands or turns a landing that did not turn.
+            if (fromUT <= mission.LoopTrueWindowsFromUT || !RanBefore(mission, unit, fromUT) || unit.LapsLeftOutSeconds > 0.0 || TurnsItsLandingSince107(unit))
                 return true;
             bool BuildAsBefore(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
                 => Build(timing.AsOf106().AsTrial(), out built, out members);
@@ -129,9 +127,14 @@ namespace Parsek
             if (!ran)
                 // The station readings a rebuild is asked by (StationLockMemo) are then those of the refused build.
                 return TryBuildOnItsClock(mission, Build, out unit, out memberArray);
+            // A tour's launches hand over by themselves, where 1.0.6 flew them as a tour too. Where it did not, the run they finish is one
+            // that never flew, and the one that did is finished below.
+            if (unit.RelaunchSchedule?.FinishesRunsOf(before.RelaunchSchedule) == true)
+                return true;
             // The windows that open while that one ship is under way have their ships too, so the launches themselves finish it.
             // A loop that was no tour then has ships of another kind in the air, which are finished below.
-            if (unit.RelaunchSchedule?.FlightOfSeveralShips != null && before.RelaunchSchedule?.IsATourOfOneShip == true)
+            if (unit.RelaunchSchedule?.FlightOfSeveralShips != null && before.RelaunchSchedule?.IsATourOfOneShip == true
+                && unit.RelaunchSchedule.IsTheTourOf(before.RelaunchSchedule))
             {
                 bool BuildFinishing(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
                     => Build(timing.FinishingOneShip(), out built, out members);
@@ -143,7 +146,7 @@ namespace Parsek
             // Other limits may move the launches of a loop its stations time too.
             bool sameLaunches = (byStations && unit.Limits.AreStock) || SameLaunchesFrom(before.At(fromUT), unit.At(fromUT), fromUT);
             // The same launches may meet a station again on the way home, which they did not before.
-            if (sameLaunches && MeetsTheSameDocks(before, unit) && (!byStations || (SameTiming(before, unit) && TurnedWithStations(unit)?.LetsDockedStaysOut != true)))
+            if (sameLaunches && FliesTheSameShips(before, unit) && MeetsTheSameDocks(before, unit) && (!byStations || (SameTiming(before, unit) && TurnedWithStations(unit)?.LetsDockedStaysOut != true)))
             {
                 // Asked again as it was above: a loop updated twice also counts its launches from its first update.
                 bool BuildOnItsClock(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
@@ -813,14 +816,14 @@ namespace Parsek
         internal static bool KeepsWholeDaysForTesting;
 
         /// <summary>Test-only: <see cref="TryBuildLoopUnitForSelection"/> on the earlier rules alone, the
-        /// clock a run under way at the hand-over is finished on.</summary>
+        /// clock a run under way at the hand-over is finished on: those of 1.0.5, or of 1.0.6.</summary>
         internal static bool TryBuildEarlierLoopUnitForTesting(
             Mission mission, IReadOnlyList<RecordingTree> trees, IReadOnlyList<Recording> committed,
             double autoLoopIntervalSeconds, IBodyInfo bodyInfo, TransitedBodyRotationMode transitedBodyRotationMode,
-            bool forceFaithful, out GhostPlaybackLogic.LoopUnit unit)
+            bool forceFaithful, out GhostPlaybackLogic.LoopUnit unit, bool of106 = false)
             => TryBuildMissionUnit(
                 mission, trees, committed, MissionMemberWindows.BuildIndexById(committed), autoLoopIntervalSeconds,
-                bodyInfo, transitedBodyRotationMode, forceFaithful, null, null, null, UnitTiming.Earlier().AsTrial(), out unit, out _);
+                bodyInfo, transitedBodyRotationMode, forceFaithful, null, null, null, (of106 ? default(UnitTiming).AsOf106() : UnitTiming.Earlier()).AsTrial(), out unit, out _);
 
         // The loop was on, and its flight over, before today's timing began: it can have launched on another
         // clock. A loop switched on since carries the switch-on itself.
@@ -858,6 +861,17 @@ namespace Parsek
 
         // 1.0.6 let no landing after two stations wait for its place.
         private static bool WaitsAfterItsStations(in GhostPlaybackLogic.LoopUnit unit) => unit.RelaunchSchedule?.LandsAfterItsStations == true;
+
+        // The recordings of a flight whose ships part (LoopUnit.Parted) go to the same ship by both.
+        private static bool FliesTheSameShips(in GhostPlaybackLogic.LoopUnit a, in GhostPlaybackLogic.LoopUnit b)
+        {
+            if (a.Parted.Count != b.Parted.Count)
+                return false;
+            for (int i = 0; i < a.Parted.Count; i++)
+                if (!new HashSet<int>(a.Parted[i].MemberIndices).SetEquals(b.Parted[i].MemberIndices))
+                    return false;
+            return true;
+        }
 
         // On a flight to a moon: the laps there and on the way home are those that the docks it is timed to need.
         private static bool MeetsTheSameDocks(in GhostPlaybackLogic.LoopUnit a, in GhostPlaybackLogic.LoopUnit b)
