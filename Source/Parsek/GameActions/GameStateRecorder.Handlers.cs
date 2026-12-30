@@ -2726,9 +2726,9 @@ namespace Parsek
                 $"Game state: ScienceLabCredited +{credit.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)} " +
                 $"reason='{reasonKey}' vessel='{vesselName}' " +
                 (string.IsNullOrEmpty(surveyBodyName) ? "" : $"survey='{surveyBodyName}' ") +
-                (labPartId == 0u ? "" : $"lab={labPartId.ToString(System.Globalization.CultureInfo.InvariantCulture)} ") +
                 $"ut={ut.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
-                $"recordingId='{evt.recordingId ?? ""}'");
+                $"recordingId='{evt.recordingId ?? ""}'" +
+                (labPartId == 0u ? "" : $" lab={labPartId.ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
 
             if (ShouldForwardDirectLedgerEvent(evt.recordingId, HasClaimingLiveRecorder()))
                 LedgerOrchestrator.OnKscSpending(evt);
