@@ -1485,6 +1485,12 @@ default = "process"
 reason = "the unpaid world-record reach capture's reflection fields and validated seed index (REPLAY-RECORD-UNPAID-REACH-LOST); every read re-checks a slot against GameStateStore and rescans on a miss, so it carries nothing across a load"
 
 [[type]]
+name = "Parsek.FarWatchReturnWarpPatch"
+reason = "the warp hold while the ship comes back; only the static below is tagged"
+[type.fields]
+autoWarpEngagedRef = "process: field-ref cache of stock's private TimeWarp.autoWarpEngaged"
+
+[[type]]
 name = "Parsek.FarWatchWarpLimitPatch"
 reason = "the warp-limit patch; only the static below is tagged"
 [type.fields]
