@@ -66,6 +66,10 @@ namespace Parsek.Tests
             int spot = resolve.IndexOf("host.Positioner.TryResolveStationSpot(host.WatchedGhostStateForFarWatch(index), out world)", StringComparison.Ordinal);
             Assert.True(spot >= 0 && spot < resolve.IndexOf("host.Positioner.TryResolvePlaybackWorldPosition(", StringComparison.Ordinal));
 
+            // Stamps of a wait the ship has left since the last frame are brought up to the tick before either read.
+            int leaves = resolve.IndexOf("host.LeaveWaitForFarWatch(index, rec, playbackUT);", StringComparison.Ordinal);
+            Assert.True(leaves >= 0 && leaves < spot);
+
             // The state is the one whose clock the follow's playbackUT came from.
             string flight = Read("Source", "Parsek", "Controllers", "ParsekFlight.cs");
             string pick = Body(flight, "internal GhostPlaybackState WatchedGhostStateForFarWatch(");

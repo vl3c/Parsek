@@ -116,14 +116,14 @@ required = [
   "enterwatchmode initiated: ",
   # Run 0: near to far on the way up, and it stays far over both passes.
   "(?s)MISSIONMARK label=fw45-watch0 (?:(?!MISSIONMARK label=fw45-far0 ).)*?\\[FarWatch\\] takeover requested rec=#[0-9]+ (?:(?!MISSIONMARK label=fw45-far0 ).)*?farwatch status state=Following ",
-  "(?s)MISSIONMARK label=fw45-far0 (?:(?!MISSIONMARK label=fw45-pass1 ).)*?\\[FarWatch\\] ghost only passes the ship distToShipKm=1[34][0-9]\\.[0-9] closestKm=(?:9[5-9]|10[0-9])\\.[0-9] awayInS=[0-9]+ rec=#[0-9]+; the far watch goes on(?:(?!MISSIONMARK label=fw45-pass1 ).)*?farwatch status state=Following ",
-  "(?s)MISSIONMARK label=fw45-pass1 (?:(?!MISSIONMARK label=fw45-pass2 ).)*?\\[FarWatch\\] ghost only passes the ship distToShipKm=1[34][0-9]\\.[0-9] closestKm=1[34][0-9]\\.[0-9] awayInS=[0-9]+ rec=#[0-9]+; the far watch goes on(?:(?!MISSIONMARK label=fw45-pass2 ).)*?farwatch status state=Following ",
+  "(?s)MISSIONMARK label=fw45-far0 (?:(?!MISSIONMARK label=fw45-pass1 ).)*?\\[FarWatch\\] ghost only passes the ship distToShipKm=1(?:[34][0-9]\\.[0-9]|50\\.0) closestKm=(?:9[5-9]|10[0-9])\\.[0-9] awayInS=[0-9]+ rec=#[0-9]+; the far watch goes on(?:(?!MISSIONMARK label=fw45-pass1 ).)*?farwatch status state=Following ",
+  "(?s)MISSIONMARK label=fw45-pass1 (?:(?!MISSIONMARK label=fw45-pass2 ).)*?\\[FarWatch\\] ghost only passes the ship distToShipKm=1(?:[34][0-9]\\.[0-9]|50\\.0) closestKm=1[34][0-9]\\.[0-9] awayInS=[0-9]+ rec=#[0-9]+; the far watch goes on(?:(?!MISSIONMARK label=fw45-pass2 ).)*?farwatch status state=Following ",
   # Run 0: the dock at 10x. The camera stays with the station, for 3 real seconds, then the view goes back to the ship.
   "(?s)MISSIONMARK label=fw45-pass2 (?:(?!MISSIONMARK label=fw45-docked0 ).)*?unit watch: the watched line ended, holding at its end owner=[0-9]+ member #[0-9]+ id=048a1963199a972b5241b6a11487f610 [^\\r\\n]* end=station-dock(?:(?!MISSIONMARK label=fw45-docked0 ).)*?line end hold over: #[0-9]+ shownS=[3-9]\\.[0-9] pastDueS=[0-9.]+ station=2710512000(?:(?!MISSIONMARK label=fw45-docked0 ).)*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit (?:(?!MISSIONMARK label=fw45-docked0 ).)*?farwatch status state=Idle ",
   "(?s)MISSIONMARK label=fw45-pass2 (?:(?!MISSIONMARK label=fw45-docked0 ).)*?station hold: the camera stays with the live station pid=2710512000 after the dock of #[0-9]+ offsetM=[0-9]{1,3}\\.[0-9] from=(?:last-drawn|dock-place)",
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle ",
   # Run 1: the pass and the dock at 50x.
-  "(?s)MISSIONMARK label=fw45-far1 (?:(?!MISSIONMARK label=fw45-pass3 ).)*?\\[FarWatch\\] ghost only passes the ship distToShipKm=1[34][0-9]\\.[0-9] closestKm=(?:9[5-9]|10[0-9])\\.[0-9] awayInS=[0-9]+ rec=#[0-9]+; the far watch goes on(?:(?!MISSIONMARK label=fw45-pass3 ).)*?farwatch status state=Following ",
+  "(?s)MISSIONMARK label=fw45-far1 (?:(?!MISSIONMARK label=fw45-pass3 ).)*?\\[FarWatch\\] ghost only passes the ship distToShipKm=1(?:[34][0-9]\\.[0-9]|50\\.0) closestKm=(?:9[5-9]|10[0-9])\\.[0-9] awayInS=[0-9]+ rec=#[0-9]+; the far watch goes on(?:(?!MISSIONMARK label=fw45-pass3 ).)*?farwatch status state=Following ",
   "(?s)MISSIONMARK label=fw45-pass3 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?station hold: the camera stays with the live station pid=2710512000 after the dock of #[0-9]+ offsetM=[0-9]{1,3}\\.[0-9] from=(?:last-drawn|dock-place)(?:(?!MISSIONMARK label=fw45-docked1 ).)*?line end hold over: #[0-9]+ shownS=[3-9]\\.[0-9] pastDueS=[0-9.]+ station=2710512000(?:(?!MISSIONMARK label=fw45-docked1 ).)*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle ",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
@@ -138,7 +138,8 @@ forbidden = [
   "takeover refused reason=",
   # The fault of the owner's log: the view went back to the ship for its distance alone.
   "\\[FarWatch\\] FarWatch transition [^\\r\\n]*reason=GhostNearShip",
-  # And at the dock: the drone held over the ground, or thrown to another place by the end of the hold.
+  # And at the dock: the drone held over the ground, or thrown to another place by the end of the hold. The jump line also
+  # holds the end of the wait in the low orbit, where the first flight had the drone 310 and 187 km beside the ship.
   "loop copy hold: drone hold=BodyFixed",
   "drone follow target jumped kind=SameBody",
   "station hold: no place beside the live station",

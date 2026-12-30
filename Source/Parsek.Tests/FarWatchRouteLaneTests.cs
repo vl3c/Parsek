@@ -97,6 +97,30 @@ namespace Parsek.Tests
                     Assert.Equal(1, passes);
                 }
 
+                // Each end of the wait in the low orbit, by the far watch's tick between the frame before it and the one
+                // after (50x, a second a tick): the drone looked 310 and 187 km beside the ship.
+                int waits = 0;
+                GhostPlaybackState stamped = null;
+                for (double ut = marks["fw45-watch0"]; ut < marks["fw45-docked1"]; ut += 1.0)
+                {
+                    ProbeGhost before = probe.Flight(ut).FirstOrDefault(x => x.Placed && !route.Committed[x.Member].IsDebris);
+                    bool waited = before.Body != null && probe.Circling(before.Member, ut, before.ReplayUT);
+                    if (waited) stamped = probe.LastState;
+                    ProbeGhost after = probe.Flight(ut + 1.0).FirstOrDefault(x => x.Placed && !route.Committed[x.Member].IsDebris);
+                    if (!waited || after.Body == null || probe.Circling(after.Member, ut + 1.0, after.ReplayUT)) continue;
+                    waits++;
+                    double wait = stamped.bodyFixedShiftSeconds;
+                    Assert.NotNull(stamped.circling);
+                    Assert.True(probe.ReadBetweenFrames(after.Member, ut + 1.0, after.ReplayUT, stamped, out Vector3d read));
+                    Assert.True((read - after.Pos).magnitude < 1.0, "off by " + (read - after.Pos).magnitude.ToString("F0", IC) + " m");
+                    Assert.Null(stamped.circling);
+                    // With the stamps of the wait it is far off.
+                    stamped.bodyFixedShiftSeconds = wait;
+                    Assert.True(probe.ReadBetweenFrames(after.Member, ut + 1.0, after.ReplayUT, stamped, out Vector3d stale));
+                    Assert.True((stale - after.Pos).magnitude > 100e3);
+                }
+                Assert.Equal(2, waits);
+
                 // The docks: under way at the mark before, 20 s of the station alone at the mark after, no next launch yet.
                 foreach ((string from, string till) in new[] { ("fw45-pass2", "fw45-docked0"), ("fw45-pass3", "fw45-docked1") })
                 {

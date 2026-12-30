@@ -2390,6 +2390,18 @@ namespace Parsek
             return state;
         }
 
+        /// <summary>The follow reads the ghost between two frames: one that has left its wait since is no longer stamped
+        /// with it.</summary>
+        internal void LeaveWaitForFarWatch(int index, Recording rec, double playbackUT)
+        {
+            GhostPlaybackState state = WatchedGhostStateForFarWatch(index);
+            if (GhostPlaybackLogic.LeaveWaitBetweenFrames(state, index, PlaybackTrajectoryForFarWatch(index, rec),
+                    Planetarium.GetUniversalTime(), playbackUT, cachedLoopUnits))
+                ParsekLog.Verbose("FarWatch", string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "follow leaves the wait before the frame does rec=#{0} replayUT={1:F2} shiftS={2:F1}",
+                    index, playbackUT, state.bodyFixedShiftSeconds));
+        }
+
         private GhostPlaybackState FindWatchedOverlapCopyForFarWatch(int index)
         {
             if (engine == null || engine.overlapGhosts == null || watchMode == null || !watchMode.IsWatchingGhost

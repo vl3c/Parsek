@@ -4,8 +4,14 @@ From the owner's log of 2026-12-30 (todo ROUTE-WATCH-PASS-AND-DOCK-CAMERA): the 
 the launch site and came back seconds later, and at the dock the camera stayed in the empty sky while the station flew on. The lane makes a supply
 route of a made-up flight (pad, a 100 km orbit, a station on a stretched orbit), watches it with the player's ship on the runway, and lets it pass
 the launch site three times and dock twice, at 10x and at 50x. `FarWatchRouteLaneTests` flies the same route with no game and holds the stops of the
-spec to its passes and docks. Flight owed.
+spec to its passes and docks.
+
+First flight `2026-12-30_1830`: red, both camera fixes shown (three passes with the far watch kept, both docks held for 3.0 s beside the
+station). Two lines failed: a pattern that did not take 150.0 km, corrected, and a real older fault, the drone 310 and 187 km beside the ship as it
+ended its wait in the low orbit, fixed in the same PR. Second flight owed.
+
+LSD-2 has a line more: the coast of its ship's probe takes the attitude of the last recorded frame (`source=last-recorded`). Its flight is owed.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FW-45-far-watch-supply-route-to-its-dock | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-ground-orbit-stretched-station`; tag `pending-flight`) | Never flown. The far watch keeps a ship that only passes the player's; at a dock with the live station the camera and the drone stay with the station for 3 real seconds at any warp | D9 fast-forward; D10 delivery |
+| FW-45-far-watch-supply-route-to-its-dock | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-ground-orbit-stretched-station`; tag `pending-flight`) | Red once, see above; green flight owed. The far watch keeps a ship that only passes the player's; at a dock with the live station the camera and the drone stay with the station for 3 real seconds at any warp | D9 fast-forward; D10 delivery |
