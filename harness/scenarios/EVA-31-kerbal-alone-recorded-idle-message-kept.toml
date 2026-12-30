@@ -13,8 +13,9 @@ tier = "operator"
 #   from the Tracking Station and walks: that is a flight, and it is recorded from the first change, as
 #   for any other ship no flight follows. FIXED: `Post-switch auto-record armed: vessel='Jebediah Kerman'
 #   ... reason=flight ready with nothing recording`, then `Auto-record started (post-switch ...)`. BEFORE: a
-#   kerbal was left out of the watch (then: `Flight-ready watch not armed ... reason=on-the-pad`), so there is no such line, StopRecording finds no recording and
-#   CommitTree stops the run.
+#   kerbal was left out of the watch (then: `Flight-ready watch not armed ... reason=on-the-pad`, then: armed,
+#   but his walk did not count, since stock keeps him PRELAUNCH below 2.5 m/s), so StopRecording finds no
+#   recording and CommitTree stops the run.
 #   The other side of the rule is held too: while he steps out with "record on EVA" off, nothing starts.
 #
 # HOST: `gloops-airshow` (EVA-1's): SANDBOX, UT 21.2, one pod on the launch pad with Jebediah aboard.
@@ -23,8 +24,7 @@ tier = "operator"
 # 3 real seconds after the scene has settled. Act 2 starts again from the save made at the beginning. The
 # walk comes 60 s after the exit: three scene loads, during which the clock hardly runs, and the seconds
 # the watch waits after a load.
-# GUESS UNTIL THE FLIGHT: which change starts the recording (the pattern leaves it open), and that he stands
-# on the pad when he is taken over.
+# The walk itself should start the recording (LandedMotion); the pattern leaves the change open.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) both on one small host; (2) explicit-UT waits; (3) the
 # dwells above; (4)(5) none; (6) no retry; (7) exact; (8) operator until flown; (9) owed.

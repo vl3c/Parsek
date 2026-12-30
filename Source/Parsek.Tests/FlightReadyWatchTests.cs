@@ -81,6 +81,23 @@ namespace Parsek.Tests
             Assert.False(ParsekFlightPostSwitchAutoRecord.WaitsForItsLaunch(Vessel.Situations.LANDED, isEva: false));
         }
 
+        // catches: the watch armed for a kerbal on the pad whose walk never counted, because he stays
+        // PRELAUNCH below 2.5 m/s (EVA-31, 2026-12-30_1339).
+        [Fact]
+        public void AKerbalWalkingOnThePad_IsAChange_AShipThereIsNot()
+        {
+            Assert.True(ParsekFlightPostSwitchAutoRecord.MovesOverGround(Vessel.Situations.PRELAUNCH, isEva: true));
+            Assert.False(ParsekFlightPostSwitchAutoRecord.MovesOverGround(Vessel.Situations.PRELAUNCH, isEva: false));
+            Assert.True(ParsekFlightPostSwitchAutoRecord.MovesOverGround(Vessel.Situations.LANDED, isEva: false));
+            Assert.True(ParsekFlightPostSwitchAutoRecord.MovesOverGround(Vessel.Situations.SPLASHED, isEva: true));
+            Assert.False(ParsekFlightPostSwitchAutoRecord.MovesOverGround(Vessel.Situations.FLYING, isEva: true));
+
+            string source = SourceScanText.ReadCode(Path.Combine(Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..")),
+                "Source", "Parsek", "Controllers", "ParsekFlightPostSwitchAutoRecord.cs"));
+            Assert.Matches(@"return MovesOverGround\(v\.situation, v\.isEVA\)\s*&& HasMeaningfulLandedMotionChange", source);
+        }
+
         [Fact]
         public void FlightReadySetup_ArmsAfterTheResetAndEveryRestore()
         {

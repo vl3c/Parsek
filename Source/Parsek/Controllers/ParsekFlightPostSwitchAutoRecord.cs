@@ -258,6 +258,19 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether moving over the ground is this vessel's change. A kerbal on the pad stays
+        /// PRELAUNCH while walking: stock turns it into LANDED only above 2.5 m/s
+        /// (<c>Vessel.updateSituation</c>, decompiled KSP 1.12.5), and nobody walks that fast. A
+        /// ship on the pad waits for its launch or first stage instead.
+        /// </summary>
+        internal static bool MovesOverGround(Vessel.Situations situation, bool isEva)
+        {
+            return situation == Vessel.Situations.LANDED
+                || situation == Vessel.Situations.SPLASHED
+                || (situation == Vessel.Situations.PRELAUNCH && isEva);
+        }
+
+        /// <summary>
         /// True for a vessel change that names the ship already flown while it waits on the pad with
         /// no flight begun. Nobody switched: Crew Manifest fires it after moving a kerbal in the
         /// launch ship. The first-change watch stays off then, as it does at flight-ready
@@ -640,7 +653,7 @@ namespace Parsek
             state.BaselineCaptured = true;
             state.BaselineCapturedUt = currentUT;
             state.ComparisonsReadyUt =
-                v.situation == Vessel.Situations.LANDED || v.situation == Vessel.Situations.SPLASHED
+                MovesOverGround(v.situation, v.isEVA)
                     ? currentUT + ParsekFlight.LandedSettleThreshold
                     : currentUT;
             state.NextManifestEvaluationUt = currentUT;
@@ -1154,7 +1167,7 @@ namespace Parsek
             ParsekFlight.PostSwitchAutoRecordState state)
         {
             double distanceDelta = Vector3d.Distance(state.BaselineWorldPosition, v.GetWorldPos3D());
-            return (v.situation == Vessel.Situations.LANDED || v.situation == Vessel.Situations.SPLASHED)
+            return MovesOverGround(v.situation, v.isEVA)
                 && HasMeaningfulLandedMotionChange(distanceDelta, v.srfSpeed);
         }
 
@@ -1180,8 +1193,7 @@ namespace Parsek
                 }
             }
 
-            if (v.situation == Vessel.Situations.LANDED
-                || v.situation == Vessel.Situations.SPLASHED
+            if (MovesOverGround(v.situation, v.isEVA)
                 || v.mainBody == null
                 || (v.mainBody.atmosphere && v.altitude <= v.mainBody.atmosphereDepth))
                 return false;
