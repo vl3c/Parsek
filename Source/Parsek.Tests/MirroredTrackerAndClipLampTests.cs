@@ -50,6 +50,37 @@ namespace Parsek.Tests
             Assert.True(Math.Abs(apart) < 0.5, $"{apart} degrees apart");
         }
 
+        // The pivot of KIU's left solar panels as the flight of PP-145 measured it: how far the real one
+        // and the ghost stood off the neutral pose, and the same Sun seen by the fixed ghost.
+        // catches: a tracker under a mirrored parent turning the other way (Lanyue, z mirrored: 58 degrees
+        // to the wrong side) or measured from the wrong neutral pose (Tianhe, y mirrored: 54 for 126).
+        [Theory]
+        [InlineData(0f, 0f, 0.7071068f, -0.7071068f, 1f, 1f, -1f)]
+        [InlineData(-0.5f, -0.5f, -0.5f, 0.5f, 1f, -1f, 1f)]
+        [InlineData(-0.5f, -0.5f, -0.5f, 0.5f, 1f, 1f, 1f)]
+        [InlineData(0.1f, 0.7f, -0.1f, 0.7f, 1f, -1f, -1f)]
+        public void ATrackerUnderAMirroredParent_FacesTheSun(
+            float x, float y, float z, float w, float sx, float sy, float sz)
+        {
+            var signs = new Vector3(sx, sy, sz);
+            var neutral = new Quaternion(x, y, z, w);
+            float norm = Mathf.Sqrt(x * x + y * y + z * z + w * w);
+            neutral = new Quaternion(x / norm, y / norm, z / norm, w / norm);
+            var s = new SunTrackingGhostInfo { neutralRotation = neutral, parentSigns = signs };
+            Quaternion world = GhostPlaybackLogic.MirroredTurn(neutral, signs);
+            var sun = new Vector3(0.3f, 0.8f, -0.52f);
+            Assert.True(GhostPlaybackLogic.TryComputeAimAngleDegrees(
+                sun, world * Vector3.up, world * Vector3.forward, out float aim, out _, out _));
+
+            float half = GhostPlaybackLogic.SunTrackingTurn(s, aim) * Mathf.Deg2Rad / 2f;
+            Quaternion pivot = neutral * new Quaternion(0f, (float)Math.Sin(half), 0f, (float)Math.Cos(half));
+            // The scene's own geometry: the parent's scale on the turned pivot.
+            Vector3 forward = Vector3.Scale(signs, pivot * new Vector3(0f, 0f, sz));
+            Vector3 side = Vector3.Scale(signs, pivot * new Vector3(sx, 0f, 0f));
+            Assert.True(Vector3.Dot(forward, sun) > 0f, "the panel turns its back to the Sun");
+            Assert.Equal(0f, Vector3.Dot(side, sun), 1e-3f);
+        }
+
         [Theory]
         [InlineData(0f, 0.5f)]
         [InlineData(0.5f, 1.25f)]

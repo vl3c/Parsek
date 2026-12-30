@@ -399,6 +399,14 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 
 ---
 
+## PARTPARITY-FLAME-START-OF-SIX-PARTICLES: PP-7 is red by chance on where a very small flame starts [FOUND 2026-12-29 by PP-7 (run 2026-12-29_1451 on 96da45dd, PARSEK-FAIL part-parity), OPEN; test tooling]
+
+- The one new red: `liquidenginerv-1` burn-low, `start:fx-side-a:flame` origin -16 px, 1.36 fail lines. The game is right: real ship, ghost and start ghost hold the same effect on the same nozzle, with the same place, direction, size and speed (49.0), and 5.8 / 6.6 / 6.3 particles alive on average.
+- With about six particles, the flame's first lit pixel is wherever the last particle happens to be. The real plume disagrees with itself as much: its two halves of the samples start at -3 and 13 px in side-b of the same case, and up to 59 px apart on other engines (`liquidenginemini.v2`). Over all low throttle cases of the run the ghost's offset has median 0. At start the other side view of this case reads 0 px.
+- The same case in the 13 earlier runs that hold six particles a side (2026-11-23_1732 to 2026-12-28_1951): the four side readings lie between -15 and +10 px, both signs in most runs. Run 2026-11-23_1732 averages -10 px, this one -9.5; its -16 is the largest by 1 px. The green run of 2026-12-28 on 084874bc, before PR 4020, already read 0, -9, -10 and -7.
+- The sparse emitter rule (`fx_hold_sparse_emitter_phase`) does not cover it: `fx.emission` counted no stock emitter on this effect, and the rule stops at 1.25 fail lines.
+- Fix to weigh: an origin fail reads `warn` where the real side's own two sample halves differ as much and few particles are alive. The controls (`ctl-fx-plume-shift`) must stay red.
+
 ## ~~PARTPARITY-MOD-LANES-GREEN-ON-REAL-FAULTS: a part parity lane of a mod install passes with real faults among its fails~~ [FOUND 2026-12-28 by PP-81 (run 2026-12-28_2056); test tooling; DONE 2026-12-29, 65 lanes armed, tried on 253 archived sweeps]
 
 - **Built:** the read list (`harness/lib/partparityread.py`, `harness/partparity/read-<profile>.json`, `docs/dev/design-part-ghost-parity.md` Appendix I). Bands as on the stock lanes would need two flights for each pin of thousands of cases; the list keeps only the fails of a flight that was read, each with its size and a reason. A new fail, one three times its size or a lost case reds. Every newest flight passes; of 78 older ones 28 red, nearly all on faults that were real then. Lanes left report-only and why: `harness/partparity/README.md`.
@@ -1066,16 +1074,37 @@ A mod's Add and transfer methods are refused at their entry instead (`ShouldAllo
 
 ---
 
-## KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything", after the current bug fixes; OPEN]
+## ~~KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again~~ [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything"; DONE 2026-12-30 (PR 4020), all four lanes green 2026-12-29 on 96da45dd]
 
-What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". What to build, smallest first:
+What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". Smallest first:
 
-- **Ids of a caught booster.** Carry the old to new part ids into `LHZHookProbe.receiverId`, `LHZNetController.hookRopePairs` and `animatedExtraHookIds`, and the flight id map into `sourceRootFlightId`, beside `RemapDockRecordUids` in `VesselSpawner.RegenerateVesselIdentity`.
-- **Longer tanks.** A builder like `GhostAdjustableFairing`: `segments` from the snapshot, segment length and the three transforms from the part's config, half of the length below and half above.
-- **Zhuque-3 cluster.** Name the pushed Waterfall controller of each engine mode, as `PulseEnginePlan` does. The "MangoTech Remade" plume of the cluster and the single TQ-12A also needs Waterfall's `VELOCITYCONTROLLER` in `WaterfallPlumePlan`.
-- **CZ-10B launch tower.** Record its arms, back and hold clamps, and draw `heightSegments`.
-- **The look of a catch.** The sunk booster, the folded hooks, the cables and the mast height.
-- Needs a test install with B9PartSwitch, Waterfall and RealChute, built from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).
+- ~~**Ids of a caught booster.**~~ Built: `VesselSnapshotOps.RemapNetRecoveryIds`, beside `RemapDockRecordUids`. Lane PP-156 lets go a booster on a ship Parsek spawned.
+- ~~**Longer tanks.**~~ Built: `GhostConfigurableTank`. Lane PP-144.
+- ~~**Zhuque-3 cluster, and plumes that follow the speed.**~~ Built: `EngineModeClusterPlan` and the `Speed` input of `WaterfallPlumePlan`. Lane PP-146, which flies in orbit, so how a plume changes with the speed on the way up has unit tests only.
+- ~~**CZ-10B launch tower.**~~ Built: five clip rows (`ModPartModuleTable`) for its arms, back and hold clamps, `GhostExtensibleMast` for its height. Lane PP-156.
+- ~~**The look of a catch.**~~ Built: `GhostRecoveryNet` and `RecoveryNetGhost` for the sunk booster, the folded hooks and the cables, `GhostExtensibleMast` for the mast. Lane PP-156, which also lets the booster go. Not recorded: how the cables follow a booster before the catch. Known limit: a recording cut in two inside the few seconds of such a motion plays it again from where it was first seen at the start of the second piece, until its recorded end.
+- **First flight of PP-156 (`2026-12-29_1134`, commit e3a546aa): PARSEK-FAIL, both cells.** The net was a fault of the replay: the booster hung 3.56 m too high. The mod adds to its 8 m of cable drop the height the mouths of the hooks gain as they fold, and the ghost sank by the 8 m alone. Fix: `GhostRecoveryNet.SinkFor`, measured on the ghost's own hooks (`BindCaughtHook`), 11.56 m for the pack's hook. The tower was a fault of the test: it built the ghost of a half-open tower without the recorder's start events, so the top arms (14 meshes) had already ended their run; the locked tower matched mesh for mesh. The test now passes those events, names each mesh that is off, and reports all states before it fails.
+- **Second flight of PP-156 (2026-12-29, commit af02ee25): PASS.**
+- **First flight of PP-146, the engines (`2026-12-29`, commit af02ee25): 40 of 165 cases off the ghost's match.** Faults of the replay, all fixed:
+  - Separation motors and two upper stages showed a flame the game does not draw. Their Waterfall config names a template the pack does not ship, so the game shows nothing, and the ghost put a stand-in there. A module whose Waterfall config draws nothing now gets no stand-in (`FindFlamelessWaterfallModules`). The engine keeps its entry, so its nozzle still steers. The CZ-10 separator is a `ModuleEnginesFX` with old-style `fx_` keys, which stock never plays for that module; only a plain `ModuleEngines` has them now (`LegacyFxModuleIndex`).
+  - The CZ-2F escape tower burned with its thrusters' effect group. A plain `ModuleEngines` plays no group of EFFECTS, so its ghost takes none.
+  - Waterfall plumes under an unevenly scaled nozzle (Shenzhou service module, CZ-6A second stage thrusters) had the wrong size. Unity leaves a size there that hangs on how the ship was turned when it loaded; the ghost takes the mean over all turns (`TryWaterfallUnevenBaseScale`), which is exact where the uneven scales cancel out.
+  - The Shenzhou floodlight showed its lit lamps while off: a piece that moves by under 1 cm was held where it stands when open. It now keeps its place at each end.
+  - Faults of the test: 17 fairings and adapters whose only effect is the hidden puff of their decoupler (the judge now knows it), six cases of nozzles the models lack (the pack's own slip), one of picture noise.
+  - Known limit: the Shenzhou service module has 36 nozzles on one thruster module and the recorder tells nozzles apart up to 24, so its replay fires all of them.
+- **First flight of PP-144, everything stowed (`2026-12-29_1358`, commit af02ee25): all five longer tanks match; 103 cases of the "Matte" paint choice red, one lamp.** The choice is a colour and a number on the material (`MATERIAL` of a B9 subtype); the branch did not read a `COLOR` yet, so the ghost kept the shiny paint. PR 3945 on main reads it and came in with the merge of main. The lamp is the Shenzhou floodlight above.
+- **First flight of PP-145, opened and moving (`2026-12-29_1405`, commit af02ee25): 140 cases, 8 not clean.** One fault of the replay, fixed: the left solar panels of Lanyue and Tianhe turned to the wrong side (58 degrees one way for 58 the other, 54 for 126). They are the right panels with one axis scaled by -1 above the pivot, and the ghost measured and applied its turn as if there were no such scale (`MirroredTurn`, `TurnSense`; any mod's mirrored model). The rest is no fault: the cabin's second panel stands 0.06 degrees off, which its fine pattern shows as red; the lit orbital module is the floodlight above; the cabin's large panel needs 54 s to open and the test waits 45; one ion engine clip is too short for the test's frames.
+- **Second flights (night of 2026-12-29, commit 96da45dd): all four lanes PASS.** PP-144: 620 of 624 cases pass, 4 warn. PP-145: 133 of 140, 3 warn. PP-146: 152 of 165, 4 warn. Each case that failed was read, picture and numbers; none is a fault of the replay that is not named here:
+  - `kchs.sz.solarpanel.long`, open: the real panel was still turning when the test's 25 s ended. It trails its aim by 6.9 degrees, which is stock's own lag (`ModuleDeployablePart.CalculateTracking` closes a share of the gap each frame, `trackingSpeed` 0.25) for a ship that turns 1.7 degrees a second; the ghost stands at the aim, 6.85 degrees ahead.
+  - `kchs.tianhe.solarpanel.r`, open: real and ghost stand at 3.10 and 3.11 degrees and no piece differs. The pixels counted differ by one step of 255 at a hairline edge.
+  - `kchs.tz2.mainengine`, low throttle: four nozzles that puff so rarely that single puffs show. Effect, place, size, speed and rate are the same on both sides; which nozzle puffs in the photographed frames is chance: in the next flight (`2026-12-30_1259`) one of the two replays matched in every view and the other leaned the opposite way.
+  - Shenzhou service module: all 36 thrusters fire (the known limit above), and at low throttle the main engine's plume is 25 to 35% shorter and about a quarter wider than the real one (at full thrust up to 20% shorter, a warning), because of the unevenly scaled nozzle above. Known limit.
+  - Six cases of nozzles the models lack and two clips the test cannot time, as in the first flights.
+- **PP-146 again after the merge with main (`2026-12-30_1259`, commit 04cf09cd): PASS.** 153 of 165 cases pass, 3 warn, the same three fails and six setup slips.
+- **PP-121, Starship, whose plumes also follow the speed (`2026-12-30_1326`, commit 04cf09cd): PASS.** 61 of 63 effects cases pass and the two others are on its read list.
+- **USI's pulse engines.** The review before the merge found that the rule for old-style flames (`LegacyFxModuleIndex`) had shut the Orion and the Medusa out of their blasts, which main had since gained. The first engine of a part is asked for its model's emitters again. Lane PP-67, cell `EveryPulseDriveBlasts`: passes (run 2026-12-30_1251, 04cf09cd). That flight's one red picture is the Otter's ballast tank (USI-FOUNDRIES-PARTS), whose two end caps share surfaces; `KER.Flatbed`'s bars differ the same way, just over the line. The replay has every piece in place in both.
+- Test install `modded-kiu`, from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).
+- Multiplayer: a rival's shared ship carries the made length of a tank or tower and the net's cables and hooks (`PublicGhostProjection`), so it is drawn the same there. Which parts hang in a net is read once (`GhostRecoveryNet.ChildrenOf`): a hand-made file with very many parts would have held the game for minutes.
 
 ---
 
@@ -2448,7 +2477,7 @@ Written on 2026-12-25 and 2026-12-26 and still there: about 18 GB of flight resu
 
 - The head of Karbonite's detection array (`KA.DetectionArray.01`), which the model's own animation turns with no module behind it, stands still on the ghost. Left as a limit: a clip outside every module would have to be found and run on each ghost, for one small head.
 - One rod of the folded `KA.SolarCollector` leans in a little on the ghost; cause not looked for. Left as a limit: one thin rod, folded only.
-- The two end caps of the Otter's ballast tank (`MiniSub.RadialBallast`), shown together, differ in colour only (506 px from the side). Not a fault of the replay: the model draws both caps on the same surfaces (14 shared planes, read from `RadialBallast.mu`), so the graphics card picks one or the other. All five pieces stand in the same place with the same material.
+- The two end caps of the Otter's ballast tank (`MiniSub.RadialBallast`), shown together, differ in colour only (506 px from the side). Not a fault of the replay: the model draws both caps on the same surfaces (14 shared planes, read from `RadialBallast.mu`), so the graphics card picks one or the other. All five pieces stand in the same place with the same material. Which one wins changes from flight to flight (warned 2026-12-29_1142, 949 px and red in 2026-12-30_1251), so since 2026-12-30 it stands on PP-67's read list.
 - Karbonite's generator: its lamps match since GHOST-STOWED-LAMP-LENS-LIT (run 2026-12-28_1513); its vents stayed dim while it runs, because the running clip had a copy of their material of its own. Fixed with STERLING-AND-SMALL-PACKS, seen in PP-67 (run 2026-12-28_2113).
 - Left out by choice: spring bounce, dust, the repulsors' effects, the power unit's smoke, Textures Unlimited recolours (drawn since 2026-12-28, TEXTURES-UNLIMITED-SUPPORT), a slider moved in flight, and more than 24 separate thrusters on one part (`MiniSub.Pod`).
 
@@ -2529,18 +2558,19 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOP-START-STILL-WAITS-AT-THE-EDGE: a few looped launches from the ground still wait beside their planet, or step at a moon on the way [FILED 2026-12-24 with step 5.1 of `plan-one-launch-planner.md`; flights with a stop at a moon first FIXED 2026-12-29 (1.0.7, PR #4083), lanes FFL-155 and FFL-156 green; mission loops and supply routes, low; OPEN: the rest]
+## LOOP-START-STILL-WAITS-AT-THE-EDGE: a few looped launches from the ground still wait beside their planet, or step at a moon on the way [FILED 2026-12-24 with step 5.1 of `plan-one-launch-planner.md`; flights with a stop at a moon first FIXED 2026-12-29 (1.0.7, PR #4083), lanes FFL-155 and FFL-156 green, a station of the launch planet first FIXED 2026-12-30 (1.0.7), unit tests; mission loops and supply routes, low; OPEN: the rest]
 
 - What the player sees: the ship lifts off up to a day early and stands beside its planet, just inside its edge, until the window. The owner wants no such wait (2026-12-24 11:12 and 11:15). A start straight from the ground no longer does it: it lifts off at the hour that points it the right way (`Reaim/GroundLaunch.cs`, `plan-reaim-moon-launch.md` 19).
 - Left, each named in the log (`ground launch ... keeps whole days: reason=`): a flight that meets a station in orbit (`launch-station`; a base on the ground is none since 2026-12-25, nor a probe of its own since 2026-12-26) or passes a moon (`launch-moon`) of the launch planet on its way out, one with something recorded there after the ship left (`launch-data-after-exit`), one with a dropped stage that still falls when the mission ends (`fall-past-span`), and one that would skip a window for want of the day of room it needs (`no-room`). A flight from Moho's ground with its big burn round the Sun is not aimed at all (`loop=refused reason=launch-launch-day`). The run an older loop still finishes keeps its old times by rule.
 - FIXED 2026-12-29, a flight that lands or docks at the Mun or Minmus and then goes on to another planet (in the log `tour=Kerbin+stands@Minmus-...` or `+docked@`). It was timed for the other planet alone, so the ship stepped to the moon and back at its edge: by 10 times the size of the Mun's space, 41 of Minmus', and by up to 4 of Minmus' with a station there; some were not timed at all and stepped by 850. Now the way to the moon is a small flight of its own (`Reaim/TourWayThere.cs`), timed backwards from the way on: the ship waits at the moon, on the ground or docked. So is a plain orbit round Minmus on the way (`TourPlan.MoonPastTheLaunchSite`). Measured on 27 made-up flights to Duna, Moho, Eve, Jool and Eeloo: no step left on any edge, every dock and landing exact, a launch at every window. The ship under way at the update finishes as it left.
-- Still open there, seen on made-up flights, each as before: a station round Kerbin first and then the ground of Minmus (a step of 41 at Minmus and 1,600 km off at the station) or a Minmus station (not timed); two moons one after the other; a stretched station orbit round the moon (e 0.2); a station and then the ground of one moon; the ground of Minmus out of a low orbit tilted by 20 degrees; and the ground of Duna by way of Ike, which turn together, to Kerbin (one step the size of Duna's space at Duna's edge).
+- FIXED 2026-12-30, a flight that docks with a station round Kerbin first and then goes to another planet, there and back too (in the log `tour=Kerbin+docked@Kerbin-...`). It was timed for the planet alone: the ship docked 1,590 km beside its station, stayed docked for up to 5 million seconds, and stepped by 864 times the size of Duna's space at the edge. Now the flight is split at its last dock at home, as at a stop at a moon: the way up is timed backwards from the way on, and the ship waits docked at the real station (`TourPlan.HomeStop`, `TourWayThere.Split`). Measured on Duna and Eve, with a landing there, back to an orbit, the ground or a second station round Kerbin: every dock and landing exact and no step on any edge.
+- Still open there, seen on made-up flights, each as before: two stations round Kerbin and then another planet (docked 1,600 km off and a step of 864); a station round Kerbin and a visit to an orbit round the Mun and then another planet (one step of half the Mun's space at its edge); a station round Kerbin first and then the ground of Minmus (a step of 41 at Minmus and 1,600 km off at the station) or a Minmus station (not timed); two moons one after the other; a stretched station orbit round the moon (e 0.2); a station and then the ground of one moon; the ground of Minmus out of a low orbit tilted by 20 degrees; and the ground of Duna by way of Ike, which turn together, to Kerbin (one step the size of Duna's space at Duna's edge).
 - Fix: the first needs the station or the moon in the choice of the hour (as the starts at two moons have it), the last a stage that falls on past the end of the mission.
 - Tests: `GroundLaunchTests.AStartThatCannotTurnWithItsHour_KeepsWholeDays_AndSaysWhy`, `TourWayThereTests`, the rows of `ForgedMatrixTests.ByWayOfAMoon.cs`.
 
 ---
 
-## LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED: a looped flight with a long wait in it launches only once in that time [FILED and mostly FIXED 2026-12-29 (1.0.7), lane FFL-157 green, FFL-158 owed; mission loops and supply routes, medium; OPEN: the shapes below]
+## LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED: a looped flight with a long wait in it launches only once in that time [FILED and mostly FIXED 2026-12-29 (1.0.7), lanes FFL-157 and FFL-158 green; mission loops and supply routes, medium; OPEN: the shapes below]
 
 - What the player saw: fly to the Mun, leave the ship at the base for 200 days, fly it home. Looped, a ship stood at the base for the whole 200 days, and since one ship flies at a time a launch came every 200 days. The same for a ship left in a parking orbit or docked at a station.
 - The rule (`route-and-loop-rules.md` section 15, owner 2026-12-23 19:16): landed and idle about 10 seconds, one lap in a parking orbit or docked, more only where a landing, a dock or a launch window needs it.
@@ -2705,9 +2735,23 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## MOON-TURN: a flight between a planet and its own moon launches whenever the two stand as recorded [BUILT 2026-12-24 to 26 (1.0.6), stations and bases at both ends and on the way included, every lane green; OPEN: the shapes below; mission loops and supply routes, low]
+## MOON-TURN: a flight between a planet and its own moon launches whenever the two stand as recorded [BUILT 2026-12-24 to 26 (1.0.6), stations and bases at both ends and on the way included, every lane green; back to the same station FIXED 2026-12-30 (1.0.7), lane FFL-170 green; OPEN: the shapes below; mission loops and supply routes, low]
+
+Fixed 2026-12-30, from the ground to a station round Kerbin, to the Mun (orbit, ground or both) and back to the same station: the ship docked with the real station the first time and 1,600 km beside it the second.
+
+- Cause: two docks with one station were read as one stop, also with a flight to another body between them, so nothing timed the second (`MissionTripReader`).
+- Fix: such a dock with a station round a planet is a stop of its own (`TripTiming.PartsDocksBackAt`, `MissionTrip.BackAtDestinationIndex`), and the launch and the laps in low orbit are chosen for it like for a second station (`MoonMeeting`, `AddFurtherStations`). A route that goes on to another station after it, too. Measured on seven made-up flights: every dock and landing within 5 m, a launch every 3 to 5 days as before. With the station tilted by 5 degrees a launch comes about every 129 days, each exact.
+- A loop or route that runs at the update keeps its launches of 1.0.6 and finishes the flight under way as it left (`LaunchSettings.MeetsAStationAgain`, `MeetsTheSameDocks`).
+- A station round a moon stays one stop, however often the ship goes to the planet and back: what is flown at the moon turns with the moon, so every dock there is in place already. A loop that begins in an orbit, docks with a station round Kerbin, comes back to it from a moon and goes on to a second station meets all three (`MissionTrip.FromFirstStation`); before, it came up to 1,570 km beside the first.
+- A flight that nothing can time to every such dock reads both docks as one stop again and launches as in 1.0.6 (`TimesNoDockBack`, `UnitTiming.WithDocksBackAsOneStop`): as a stop of its own it had flown as recorded and jumped at the edge of the Mun, or a route had waited 430 days for each launch. The shapes are listed below.
+- Tests: `StationFirstTests`, the rows of `ForgedMatrixTests.StationFirst.cs`.
 
 Not timed, or not exact:
+
+- From the ground to a station round Kerbin, to an orbit round the Mun, on to one round Minmus and back to the station: 1,590 km beside it. From a Kerbin station to a Mun station, on to an orbit round Minmus and back to the Mun station: 498 km beside it.
+- Between a Kerbin station tilted by 5 degrees and one round the Mun and back: a launch only about every 169 days.
+- Docked at a station round Kerbin at the start, to the Mun, back to that station and on to a second one, as a loop: 270 to 1,730 km beside the stations (`the flight stops at another station on its way`: the dock back at the start is read only after the destination, `MissionTrip.ReturnDockUT`). A route on the same flight delivers to the first and is exact.
+- Timed by the first dock or by the last ones alone, as before (measured 2026-12-30, no step at an edge): from the ground to a station round Kerbin, the Mun, back to that station, down to a base on Kerbin and up to the station once more (a loop 1,570 km beside it at the docks back; a route 13 to 370 km beside the base); to a second station and back to the first or down home (the first dock back 300 to 1,600 km off, a route that ends on the ground exact); to the Mun and back twice and on to a second station (both docks back 560 to 1,600 km off); and, begun in an orbit round the Mun, to a Kerbin station, the Mun, that station and a second one (the first dock 510 to 1,490 km off).
 
 - From Kerbin's ground to a station, down to a base on Kerbin and up to a second station (made up, 150 and 300 km): the loop jumps 1,589 km and the route comes 1,718 km beside the second station.
 - From one station round a moon to its ground and on to another round the same moon (made up, Mun 50 and 200 km; planned with the one-launch planner).
@@ -2796,7 +2840,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## HARNESS-LANE-BOOT-COST: every lane pays about 60 s outside its own work [FILED 2026-12-21; three parts built and flown 2026-12-22, no tier uses the shared boot yet; test harness, medium]
+## HARNESS-LANE-BOOT-COST: every lane pays about 60 s outside its own work [FILED 2026-12-21; three parts built and flown 2026-12-22, the daily tier uses the shared boot since 2026-12-30; test harness, low]
 
 - Measured (December 2026 runs): KSP boot 31 s, each verifier `dotnet test` 18 s, an injected or ledger-seeded lane 15 to 19 s more before launch.
 - Built: kRPC's documentation XML hidden for the boot (`harness/lib/krpcdocs.py`, expected 4 s a boot); the three `dotnet test` scripts discover only the class they run (`PARSEK_TEST_ONLY_CLASS`); several lanes in one KSP process behind `run.py --shared-boot`, default off (`harness/lib/sharedboot.py`).
@@ -2804,7 +2848,8 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - Flown 2026-12-22 on the PC, two other KSPs running: the analyzer and log verifiers took 8.5 s and 8.2 s (18.0 and 17.4 in December). Eight lanes in one KSP all PASS in both orders, with the same recording counts shared and alone and no leak suspect: 317 s and 258 s of wall, 16 to 26 s for a lane that joins the running KSP against 59 to 102 s alone. KSP's working set peaked at 3.96 GB with no steady growth.
 - The first try timed out on 9 of 14 menu returns. The menu was up in about 1 s, but its "main menu settled" line, where the harness cuts KSP.log, stayed in stock's write buffer; the seam now flushes the log at that line.
 - By design VN-7 flies again alone when an earlier lane of the boot printed a line it forbids.
-- Owed: a boot time on a quiet PC, then a wider shared-boot flight over the eligible lanes (`docs/dev/plans/plan-harness-shared-boot.md` section 8) before a tier uses the flag.
+- Done 2026-12-30: the 23 daily lanes that may share flew in both orders with nothing leaking, and `tier_runner.py --tier daily` shares their boots (`docs/dev/autotest-status/2026-12-30-daily-shared-start.md`).
+- Left: the same trial for the nightly lanes that may share (`python tools/shared_boot_plan.py --tier nightly`), and a boot time on a quiet PC.
 
 ---
 
@@ -3898,14 +3943,15 @@ So both are drawn a little off from where the owner sees them, whose station is 
 
 ---
 
-## MP-RIVAL-ICON-AT-A-NEW-BODY: the map icon of a rival's looped ship can blink aside as it leaves for the Sun [OPEN, minor; found in RACE-53's log, 2026-12-29]
+## ~~MP-RIVAL-ICON-AT-A-NEW-BODY: the map icon of a rival's looped ship can blink aside as it leaves for the Sun~~ [CLOSED 2026-12-30, the log was misread; found in RACE-53's log, 2026-12-29]
 
-The last sample of the way out of a planet is already told round the Sun. The launch's own orbit there is aimed anew, but that one sample
-is written as recorded and turned with the planet's part, so in run `2026-12-29_0340` it was 2.5 million km (about 10 degrees round the Sun)
-from the orbit that begins at the same moment. While the clock runs fast the icon stood there for about 0.2 s, until the map had the new
-orbit; then it is right. The ship itself is drawn on the orbit. Not looked at: whether the player's own loop does the same.
+Run `2026-12-29_0340` read again: at UT 216546741.4, the first look after the change from Kerbin to the Sun, the icon was on the launch's own orbit
+round the Sun (`alt=13391979393`; the recorded sample there is 12,000 km lower). `source=Samples` only says that the icon was placed by itself while the
+map's vessel was still on the orbit round Kerbin: up to a quarter of a second, with the line off, as designed (`RivalMapPresence.PoseOf`). The 2.5
+million km are the distance of the recorded sample from that orbit, from the line `Orbit drawn as stored beside its recorded points`.
 
-Fix idea: where a part ends on a sample of another body and an orbit of the launch's own follows, leave that sample out (`RivalFlight.AddRecorded`).
+What is true of it: that sample, already told round the Sun, is the launch's place for 1.25 ms of game time, so for one frame at most and most often for
+none. Left as it is. Branch `mp/rival-icon-new-body` leaves the sample out, with tests, should it ever be seen.
 
 ---
 

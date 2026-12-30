@@ -114,6 +114,9 @@ namespace Parsek
                 // Wild Blue: the shown meshes, a decal's and a name tag's picture, a lamp's colour and strength.
                 "variantApplied", "variantIndex", "isVisible", "decalURL", "isReversed", "nameTagURL",
                 "currentOptionIndex", "showBracing", "showClosedMesh", "red", "green", "blue", "level",
+                // KIU Pack: how long a tank and how high a tower was made, and where a recovery net's cables
+                // stand and which booster's hooks they hold (GhostConfigurableTank, GhostRecoveryNet).
+                "segments", "heightSegments", "railPositions", "hookRopePairs", "animatedExtraHookIds",
                 // Asteroids and comets.
                 "seed", "currentState", "prefabBaseURL")
             .With("XSECTION", new PublicKeys("h", "r"))

@@ -47,7 +47,8 @@ namespace Parsek
         }
     }
 
-    /// <summary>One station stop of a trip: every dock in a row with one station.</summary>
+    /// <summary>One station stop of a trip: every dock in a row with one station, but for one after a flight to another
+    /// body.</summary>
     internal sealed class MissionTripStop
     {
         public MissionTripStation Station;
@@ -66,6 +67,11 @@ namespace Parsek
         /// <summary>Each undock of the stop with the next dock, for a ship that flew off and came back.</summary>
         public readonly List<KeyValuePair<double, double>> Away = new List<KeyValuePair<double, double>>();
         public bool OnGround;
+        /// <summary>The ship comes back here from a flight to another body, and docked here last before it
+        /// (<see cref="TripTiming.PartsDocksBackAt"/>).</summary>
+        public bool ComesBack;
+        /// <summary>That body is a moon of the planet the station goes round.</summary>
+        public bool ComesBackFromAMoon;
     }
 
     /// <summary>
@@ -134,6 +140,17 @@ namespace Parsek
             }
         }
 
+        /// <summary>The stop the ship makes when it comes back to the destination from another body with no other station
+        /// between; -1 without one.</summary>
+        public int BackAtDestinationIndex
+        {
+            get
+            {
+                int d = DestinationIndex;
+                return d < 0 || NextStationIndex >= 0 ? -1 : Stops.FindIndex(d + 1, s => !s.OnGround && ReferenceEquals(s.Station, Stops[d].Station));
+            }
+        }
+
         /// <summary>The first stop after the destination that is not just the way back a run ends with: a
         /// third station, or the start station when the run docks elsewhere after it. -1 without one, and
         /// when the ship lands or calls at a base there.</summary>
@@ -168,9 +185,14 @@ namespace Parsek
         /// This trip as one that starts at its first station: a flight that begins in space and docks with a
         /// station in orbit before anything else is on its way there from the first moment, so what stands for
         /// a flight that begins docked stands for it too (<see cref="StartDockUT"/> tells them apart). Itself
-        /// for every other start, for a first station on the ground and for one it never leaves. Pure.
+        /// for every other start, for a first station on the ground and for one it never leaves, and for a flight that comes back
+        /// to that station from a moon and goes on to a further one: all three docks are timed as those of a flight from the
+        /// ground are, which a trip that starts there has no place for. Pure.
         /// </summary>
-        internal MissionTrip FromFirstStation() => Start == MissionTripStart.Space ? LeavingTheFirstStation() : this;
+        internal MissionTrip FromFirstStation() => Start == MissionTripStart.Space && !ComesBackAndGoesOn ? LeavingTheFirstStation() : this;
+
+        private bool ComesBackAndGoesOn
+            => NextStationIndex > 1 && !Stops[0].OnGround && !Stops[1].OnGround && Stops[1].ComesBackFromAMoon;
 
         /// <summary>The same for a flight that goes up from the ground, or from a base it is docked at there, to its first
         /// station: the flight on from there begins at that station. Itself for every other start. Pure.</summary>

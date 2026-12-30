@@ -1037,14 +1037,25 @@ class WriterSourceSyncTests(unittest.TestCase):
         found |= {constants[k] for k in re.findall(r"InfernalRoboticsServo\.(\w+)", lists)}
         table = self._source("Recording", "ModPartModuleTable.cs")
         named = self._constants(table, "")
-        for name in ("stateField", "presentField", "brokenField", "savedSpinField", "spinField",
-                     "vetoField", "levelField", "targetField", "leftFlag", "leftKnownFlag",
-                     "savedStateKey", "limitField", "savedKey", "standField", "onlyWhileFlag",
-                     "savedStateField", "rateField", "reachField", "otherReachFlag", "steerField",
-                     "steerRangeField", "steerPitchField", "steerYawField", "steerRollField"):
+        fields = ("stateField", "presentField", "brokenField", "savedSpinField", "spinField",
+                  "vetoField", "levelField", "targetField", "leftFlag", "leftKnownFlag",
+                  "savedStateKey", "limitField", "savedKey", "standField", "onlyWhileFlag",
+                  "savedStateField", "rateField", "reachField", "otherReachFlag", "steerField",
+                  "steerRangeField", "steerPitchField", "steerYawField", "steerRollField")
+        for name in fields:
             found |= set(re.findall(r"\b" + name + r'\s*=\s*"([^"]+)"', table))
             found |= {named[k] for k in re.findall(r"\b" + name + r"\s*=\s*(\w+)[,;\s]", table)
                       if k in named}
+        # A row made by a helper names its field in the call.
+        for helper, takes, body in re.findall(
+                r"private static Mod(?:Clip|Pose|PartModule)Row (\w+)\(([^)]*)\)(.*?);\n", table, re.S):
+            order = [p.split("=")[0].split()[-1] for p in takes.split(",") if p.strip()]
+            for name, given in re.findall(r"\b(%s)\s*=\s*(\w+)\b" % "|".join(fields), body):
+                if given not in order:
+                    continue
+                for call in re.findall(r"(?<!Row )\b" + helper + r"\(([^()]*)\)", table):
+                    value = call.split(",")[order.index(given)].strip() if call.count(",") >= order.index(given) else ""
+                    found |= {value.strip('"')} if value.startswith('"') else {named[value]} if value in named else set()
         # The speed of a part that turns for good is its config's (ModPartSpinRow), read of no craft.
         found.discard("rotationsPerMinute")
         balloon = self._source("Recording", "KerBalloonModule.cs")

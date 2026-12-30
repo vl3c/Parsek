@@ -88,6 +88,9 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-142 | modded-paint | `pp142` (every part Textures Unlimited can paint, in loud colours, `skins=painted`), `pp142v` (Making History panels, every variant), `pp142d` (pods as they come) | read list |
 | PP-143 | modded-paint | `pp143st` (painted parts, deployed states), `pp143fx` (painted parts, plumes and glow) | read list |
 | PP-157 | modded-paint | `pp157` (Procedural Parts, B9 Procedural Wings, Decoupler Shroud, in loud colours), `pp157s` (the same and Procedural Fairings, reshaped), `pp157f` (stock fairings with a test set, closed and open) | read list |
+| PP-144 | modded-kiu | `pp144` (KIU Pack, stowed, every skin), `pp144s` (its five adjustable tanks five segments longer, `skins=shaped`) | no |
+| PP-145 | modded-kiu | `pp145` (KIU Pack, deployed states), `pp145m` (motion) | no |
+| PP-146 | modded-kiu | `pp146` (KIU Pack, effects) | no |
 | PP-159 | modded-buffalo | `pp159` (Buffalo 2, DSEV, Airships, stowed, every skin) | no |
 | PP-160 | modded-buffalo | `pp160` (the same packs, deployed states) | no |
 | PP-113 | modded-pbr | `pp113` (every part Technicolor paints, in loud colours, `skins=painted`), `pp113v` (ReStockPBR's parts, every variant), `pp113f` (stock fairings in their config's paint, closed and open), `pp113fx` (painted engines at work) | no |

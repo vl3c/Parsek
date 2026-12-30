@@ -268,6 +268,7 @@ namespace Parsek.Tests.LoopRules
             AddTours();
             AddByWayOfAMoon();
             AddLongWaits();
+            AddStationFirst();
         }
     }
 }

@@ -4,7 +4,8 @@ using System.Globalization;
 
 namespace Parsek.TestCommands
 {
-    /// <summary>One shape of a procedural part: what a player's own edits would have saved on it.</summary>
+    /// <summary>One shape of a procedural part, or one length of a tank the player lengthens
+    /// (<see cref="GhostConfigurableTank"/>, kind None): what the player's own edits would have saved on it.</summary>
     internal sealed class PartParityShapeCase
     {
         /// <summary>The skin label after <c>shape=</c>.</summary>
@@ -48,6 +49,7 @@ namespace Parsek.TestCommands
         private const string Shroud = ProceduralPartShape.ShroudModuleName;
         private const string Ring = ProceduralPartShape.DecouplerSizeModuleName;
         private const string Prefix = ProceduralPartShape.ShapeModulePrefix;
+        private const string LongTank = GhostConfigurableTank.ModuleName;
 
         private const string MirrorKey = "mirrorTexturing";
 
@@ -112,6 +114,12 @@ namespace Parsek.TestCommands
             Case("pill-shroud", ProceduralPartKind.ProceduralPart, Shroud, 3.0, With(Prefix + "Pill.diameter=2.5",
                 With(Prefix + "Pill.length=1", ShroudFields(
                     "topWidth=1.5", "botWidth=2.5", "height=1.5", "segmentIndex=1", "segments=2", "textureName=Saturn")))),
+            // KIU Pack's adjustable tanks. An odd number: three segments below the body, two above.
+            new PartParityShapeCase
+            {
+                Label = "longer-tank", ResizeModule = LongTank, SizeMeters = 32.0,
+                Fields = new[] { LongTank + "." + GhostConfigurableTank.SegmentsKey + "=5" },
+            },
         };
 
         // Without autoDetectSize the mod keeps the sizes as authored.
@@ -225,7 +233,7 @@ namespace Parsek.TestCommands
 
         /// <summary>Whether a proof's module is one a shape or size case is written into.</summary>
         internal static bool IsShapeModule(string module)
-            => module == GhostTestWeightSize.ModuleName || ProceduralPartShape.KindOfModule(module) != ProceduralPartKind.None;
+            => module == GhostTestWeightSize.ModuleName || module == LongTank || ProceduralPartShape.KindOfModule(module) != ProceduralPartKind.None;
 
         internal static string ModuleOf(ProceduralPartKind kind)
             => kind == ProceduralPartKind.ProceduralPart ? Tank
