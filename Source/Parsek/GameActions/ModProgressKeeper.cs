@@ -51,7 +51,11 @@ namespace Parsek
             internal double NextRowUT = double.PositiveInfinity;
         }
 
-        private static readonly IModProgressAdapter[] adapters = { ScanSatProgressAdapter.Instance, ResearchBodiesProgressAdapter.Instance };
+        private static readonly IModProgressAdapter[] adapters =
+        {
+            ScanSatProgressAdapter.Instance, ResearchBodiesProgressAdapter.Instance,
+            ScrapYardPartsAdapter.Instance, ScrapYardBuildsAdapter.Instance
+        };
         internal static IModProgressAdapter[] AdaptersForTesting;
 
         private static readonly Dictionary<string, Track> tracks = new Dictionary<string, Track>(StringComparer.Ordinal);
@@ -125,7 +129,21 @@ namespace Parsek
             Run(CommittedFutureIndexCache.CurrentUT, everything: true, why: why);
         }
 
-        private static void Run(Func<double> liveClock, bool everything, string why)
+        /// <summary>
+        /// Looks at the mods named in <paramref name="modIds"/> right now, around something a
+        /// patch saw one of them do: once before it, so that what the mod held already is not
+        /// taken for new, and once after it. With <paramref name="recovery"/> what is new is the
+        /// recovered flight's (<see cref="RecoveryDispatchScope"/>), else no flight's.
+        /// </summary>
+        internal static void Look(string why, bool recovery, params string[] modIds)
+        {
+            if (pollsHeld > 0)
+                return;
+            Run(CommittedFutureIndexCache.CurrentClockUT, everything: true, why: why, only: modIds, recovery: recovery);
+        }
+
+        private static void Run(Func<double> liveClock, bool everything, string why,
+            string[] only = null, bool recovery = false)
         {
             // An unreadable ledger is held as it is: nothing to apply, nowhere to write.
             if (Ledger.IsHeldUnreadable)
@@ -133,14 +151,17 @@ namespace Parsek
             double clockUT = CommittedMilestoneReach.ResolveTrustedLiveClockUT(liveClock);
             if (!CommittedMilestoneReach.IsRealClock(clockUT))
                 return;
+            double rawClockUT = clockUT;
             clockUT = LedgerHeldWindow.ResolveLedgerNowUT(clockUT);
 
             IModProgressAdapter[] all = Adapters;
             for (int i = 0; i < all.Length; i++)
             {
+                if (only != null && Array.IndexOf(only, all[i].ModId) < 0)
+                    continue;
                 try
                 {
-                    Step(all[i], clockUT, everything, why);
+                    Step(all[i], clockUT, everything, why, only != null ? rawClockUT : double.NaN, recovery);
                 }
                 catch (Exception ex)
                 {
@@ -150,7 +171,11 @@ namespace Parsek
             }
         }
 
-        private static void Step(IModProgressAdapter adapter, double clockUT, bool everything, string why)
+        /// <param name="seenUT">The clock of an act a patch saw (<see cref="Look"/>), which dates
+        /// its rows even behind the ledger's held-through UT: a revert to the launch keeps the
+        /// rows up to the launch's own clock. NaN at a poll.</param>
+        private static void Step(IModProgressAdapter adapter, double clockUT, bool everything, string why,
+            double seenUT, bool recovery)
         {
             Dictionary<string, object> live;
             if (!adapter.TryReadLive(out live) || live == null)
@@ -168,36 +193,46 @@ namespace Parsek
             }
 
             bool first = !track.Seeded;
-            if (ApplyDueRows(adapter, track, clockUT, why) && !adapter.TryReadLive(out live))
+            var timeline = adapter as IModTimelineAdapter;
+            timeline?.Begin(clockUT, first);
+            if (ApplyDueRows(adapter, timeline, track, clockUT, why) && !adapter.TryReadLive(out live))
                 return;
-            Capture(adapter, track, live, clockUT, everything, first, why);
+            Capture(adapter, track, live, clockUT, everything, first, why, seenUT, recovery);
         }
 
         /// <summary>Merges the rows the clock passed since the last step into the mod. True when
         /// the mod's data changed.</summary>
-        private static bool ApplyDueRows(IModProgressAdapter adapter, Track track, double clockUT, string why)
+        private static bool ApplyDueRows(IModProgressAdapter adapter, IModTimelineAdapter timeline, Track track,
+            double clockUT, string why)
         {
             IEnumerable<GameAction> effective = RowsForTesting != null ? RowsForTesting() : EffectiveState.ComputeELS();
+            int unreadable;
+            int heldBack = 0;
             if (!ReferenceEquals(track.RowsRead, effective))
             {
                 track.RowsRead = effective;
+                if (timeline != null)
+                    heldBack = timeline.SetAhead(ModProgressRows.Fold(adapter,
+                        ModProgressRows.CollectRows(effective, adapter.ModId, clockUT, double.PositiveInfinity,
+                            CommittedMilestoneReach.ResolveSuppressedRecordingIds()), out unreadable));
                 track.NextRowUT = ModProgressRows.NextRowUTAfter(effective, adapter.ModId, track.AppliedUT);
             }
             bool first = !track.Seeded;
             if (!first && track.NextRowUT > clockUT)
             {
                 track.AppliedUT = clockUT;
-                return false;
+                return heldBack > 0;
             }
 
             List<GameAction> rows = ModProgressRows.CollectRows(effective, adapter.ModId, track.AppliedUT, clockUT,
                 CommittedMilestoneReach.ResolveSuppressedRecordingIds());
-            int unreadable;
             Dictionary<string, object> states = ModProgressRows.Fold(adapter, rows, out unreadable);
             int changed = states.Count > 0 ? adapter.MergeIntoLive(states) : 0;
             foreach (KeyValuePair<string, object> kv in states)
                 Absorb(adapter, track, kv.Key, kv.Value);
 
+            if (first)
+                AbsorbUncommitted(adapter, track, clockUT);
             track.Seeded = true;
             track.AppliedUT = clockUT;
             track.RowsRead = null;
@@ -211,14 +246,40 @@ namespace Parsek
                 ParsekLog.Info(ModProgressRows.Tag, line);
             else
                 ParsekLog.VerboseRateLimited(ModProgressRows.Tag, "applied|" + adapter.ModId, line);
-            return changed > 0;
+            return changed > 0 || heldBack > 0;
+        }
+
+        /// <summary>
+        /// Progress of a flight whose tree waits for its commit across a load is an event with no
+        /// row yet. It is known, or the first look would file it again with no flight, and a
+        /// Re-Fly that replaces the flight would leave that copy behind.
+        /// </summary>
+        private static void AbsorbUncommitted(IModProgressAdapter adapter, Track track, double clockUT)
+        {
+            string prefix = adapter.ModId + "/";
+            RecordingTree pending = PendingTreeSlot.PendingTree;
+            if (pending == null)
+                return;
+            IReadOnlyList<GameStateEvent> events = GameStateStore.Events;
+            for (int i = 0; i < events.Count; i++)
+            {
+                GameStateEvent evt = events[i];
+                if (evt.eventType != GameStateEventType.ModProgressMade || !(evt.ut <= clockUT)
+                    || string.IsNullOrEmpty(evt.recordingId) || evt.key == null
+                    || !evt.key.StartsWith(prefix, StringComparison.Ordinal)
+                    || !pending.Recordings.ContainsKey(evt.recordingId))
+                    continue;
+                object part;
+                if (adapter.TryDecode(GameStateEventDisplay.ExtractDetailField(evt.detail, "payload"), out part) && part != null)
+                    Absorb(adapter, track, evt.key.Substring(prefix.Length), part);
+            }
         }
 
         /// <summary><paramref name="first"/>: the first look after a load. What it finds was not
         /// made now, only not on the timeline yet, so its rows get no Timeline text and no
         /// flight; it looks at every subject, so a later look finds new progress alone.</summary>
         private static void Capture(IModProgressAdapter adapter, Track track, Dictionary<string, object> live,
-            double clockUT, bool everything, bool first, string why)
+            double clockUT, bool everything, bool first, string why, double seenUT, bool recovery)
         {
             if (live.Count == 0)
                 return;
@@ -233,7 +294,7 @@ namespace Parsek
                 if (looked > 0 && budget != null && budget.Elapsed.TotalMilliseconds >= PollBudgetMs)
                     break;
                 string subject = subjects[(start + looked) % subjects.Count];
-                if (live[subject] != null && CaptureSubject(adapter, track, subject, live[subject], clockUT, everything, first, why))
+                if (live[subject] != null && CaptureSubject(adapter, track, subject, live[subject], clockUT, everything, first, why, seenUT, recovery))
                     written++;
             }
             track.NextSubject = (start + looked) % subjects.Count;
@@ -243,7 +304,7 @@ namespace Parsek
         }
 
         private static bool CaptureSubject(IModProgressAdapter adapter, Track track, string subject, object live,
-            double clockUT, bool everything, bool first, string why)
+            double clockUT, bool everything, bool first, string why, double seenUT, bool recovery)
         {
             object known;
             track.Known.TryGetValue(subject, out known);
@@ -270,16 +331,20 @@ namespace Parsek
                 return false;
             }
 
-            ModProgressOwner owner = cleared || first ? ModProgressOwner.NoFlight : adapter.Owner(subject, part);
+            // A look dates its rows by the clock itself (see Step).
+            bool atSeenUT = !double.IsNaN(seenUT);
+            double rowUT = atSeenUT ? seenUT : clockUT;
+            ModProgressOwner owner = cleared || first ? ModProgressOwner.NoFlight
+                : recovery ? ModProgressOwner.LiveFlight : adapter.Owner(subject, part);
             ParsekLog.Info(ModProgressRows.Tag,
                 $"{adapter.ModId}: {(cleared ? "reset" : "progress")} subject='{subject}' owner={owner} " +
-                $"ut={clockUT.ToString("F1", IC)} chars={payload.Length.ToString(IC)} label='{label ?? ""}' ({why})");
+                $"ut={rowUT.ToString("F1", IC)} chars={payload.Length.ToString(IC)} label='{label ?? ""}' ({why})");
             if (owner == ModProgressOwner.LiveFlight)
-                GameStateRecorder.OnModProgressMade(clockUT, adapter.ModId, subject, payload, label);
+                GameStateRecorder.OnModProgressMade(rowUT, adapter.ModId, subject, payload, label);
             else
                 LedgerOrchestrator.AddUnownedModProgressRow(new GameAction
                 {
-                    UT = clockUT,
+                    UT = rowUT,
                     Type = GameActionType.ModProgress,
                     ModId = adapter.ModId,
                     ModSubject = subject,
@@ -287,7 +352,7 @@ namespace Parsek
                     ModProgressClear = cleared,
                     ModLabel = label,
                     ModReFlySessionId = CommittedMilestoneReach.ActiveReFlySessionId()
-                });
+                }, atItsOwnUT: atSeenUT);
             return true;
         }
 

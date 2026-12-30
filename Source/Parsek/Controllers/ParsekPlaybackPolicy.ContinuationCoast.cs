@@ -23,6 +23,9 @@ namespace Parsek
         public Recording Takeover;
         public double EndUT;
         public double TakeoverUT;
+        /// <summary>No recording takes the ship over: it leaves the world at <see cref="TakeoverUT"/>
+        /// (<see cref="GhostPlaybackLogic.RemovedLaterAtUT"/>), and the ghost goes with it.</summary>
+        public bool ShipRemoved;
         public double TakeoverEndUT;
         public OrbitSegment Segment;
         public string SegmentSource;
@@ -72,6 +75,7 @@ namespace Parsek
         ReleaseGhostLost,
         ReleaseTakeoverMissed,
         ReleaseTakeoverLost,
+        ReleaseShipRemoved,
     }
 
     internal partial class ParsekPlaybackPolicy
@@ -785,12 +789,14 @@ namespace Parsek
         /// (todo FAR-WATCH-COAST-TAKEOVER-SKIPPED-BY-WARP). The later recording is no longer a
         /// takeover candidate (toggled off, superseded, retired, suppressed by a Re-Fly session,
         /// or gone from the committed list): the takeover is lost, release to today's end
-        /// behaviour.
+        /// behaviour. With <paramref name="shipRemoved"/> nothing takes the ship over: it is held until
+        /// <paramref name="takeoverUT"/>, when it leaves the world.
         /// </summary>
         internal static ContinuationCoastStep DecideContinuationCoastStep(
             double currentUT, double endUT, double takeoverUT, double takeoverEndUT,
             bool ghostIntact, bool takeoverStillCandidate, bool takeoverGhostDrawn,
-            float waitedAtTakeoverRealSeconds, float maxWaitRealSeconds, bool takeoverCompletionFired)
+            float waitedAtTakeoverRealSeconds, float maxWaitRealSeconds, bool takeoverCompletionFired,
+            bool shipRemoved = false)
         {
             if (!ghostIntact)
                 return ContinuationCoastStep.ReleaseGhostLost;
@@ -800,6 +806,8 @@ namespace Parsek
                 return ContinuationCoastStep.ReleaseInsideRecording;
             if (!takeoverStillCandidate)
                 return ContinuationCoastStep.ReleaseTakeoverLost;
+            if (shipRemoved)
+                return currentUT < takeoverUT ? ContinuationCoastStep.Hold : ContinuationCoastStep.ReleaseShipRemoved;
             if (takeoverGhostDrawn)
                 return ContinuationCoastStep.HandOver;
             if (currentUT < takeoverUT)
@@ -886,6 +894,16 @@ namespace Parsek
         /// <summary>The engine's held test for a coasting slot.</summary>
         private bool IsContinuationCoastIndex(int index) => ContinuationCoastAt(index) != null;
 
+        /// <summary>
+        /// Is the ghost of this slot kept until its ship is recovered, terminated or destroyed? A watch that ends
+        /// on it leaves the ghost standing.
+        /// </summary>
+        internal bool WaitsForItsRemoval(int index)
+        {
+            ContinuationCoast coast = ContinuationCoastAt(index);
+            return coast != null && coast.ShipRemoved;
+        }
+
         private bool IsStandingCoastIndex(int index)
         {
             ContinuationCoast coast = ContinuationCoastAt(index);
@@ -916,6 +934,8 @@ namespace Parsek
         /// the watch also hands it only recordings playback draws and that are in the Effective
         /// Recording Set (<see cref="IsCoastTakeoverCandidate"/>), so a watch never waits on a
         /// hidden, superseded, rewind-retired, uncommitted or Re-Fly-suppressed recording.
+        /// A ship that leaves the world before any such recording waits until that day:
+        /// <paramref name="takeoverIndex"/> is then -1.
         /// </summary>
         private bool TryResolveCoastTakeover(Recording rec, bool endSpawnLeftToGhostChain,
             IReadOnlyList<Recording> committed, out double takeoverUT, out int takeoverIndex, out string reason)
@@ -924,7 +944,7 @@ namespace Parsek
             takeoverIndex = -1;
             bool owns = GhostCommNetMath.ContinuationOwnsTerminalSpawn(
                 endSpawnLeftToGhostChain,
-                GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec),
+                GhostPlaybackLogic.WaitsPastItsEnd(rec),
                 GhostPlaybackLogic.HasSpawnableTerminal(rec),
                 GhostPlaybackLogic.IsContinuationOwnershipLeaf(rec),
                 rec.IsDebris,
@@ -960,8 +980,16 @@ namespace Parsek
                     && !IsCoastTakeoverCandidate(other, effectiveIds, inactive))
                     excluded++;
             }
-            ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
-                rec, coastCandidateScratch, chain, inactive, out Recording carrier);
+            ContinuationTakeover takeover = GhostCommNetMath.EndedByRemoval(
+                GhostCommNetMath.ResolveContinuationTakeover(
+                    rec, coastCandidateScratch, chain, inactive, out Recording carrier),
+                GhostPlaybackLogic.RemovedLaterAtUT(rec));
+            if (takeover.ShipRemoved)
+            {
+                takeoverUT = takeover.TakeoverUT;
+                reason = null;
+                return true;
+            }
             if (takeover.Kind != ContinuationTakeoverKind.HoldUntil || carrier == null)
             {
                 reason = excluded > 0
@@ -1047,7 +1075,8 @@ namespace Parsek
         /// <summary>
         /// At a recording's completion: keep its ghost coasting on its end orbit, or standing where it landed
         /// (todo LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT), when a later
-        /// recording of the same vessel owns the continuation. False (and the caller keeps
+        /// recording of the same vessel owns the continuation, or until the ship is recovered, terminated or
+        /// destroyed. False (and the caller keeps
         /// today's end behaviour) for a loop, a ghost already gone, or no owning later recording.
         /// </summary>
         internal bool TryStartContinuationCoast(PlaybackCompletedEvent evt, bool watched)
@@ -1069,7 +1098,8 @@ namespace Parsek
                     LogNoContinuationCoast(evt.Index, rec, watched, why);
                 return false;
             }
-            if (!MayWaitFrom(evt, rec, takeoverUT))
+            // A clock already past the day the ship left the world keeps nothing.
+            if ((takeoverIndex < 0 && !(evt.CurrentUT < takeoverUT)) || !MayWaitFrom(evt, rec, takeoverUT))
                 return false;
             GhostPlaybackState state;
             if (rec.TerminalStateValue == TerminalState.Landed || rec.TerminalStateValue == TerminalState.Splashed)
@@ -1228,17 +1258,19 @@ namespace Parsek
             int takeoverIndex, double takeoverUT, OrbitSegment segment, bool encode, string segmentSource,
             bool stands = false)
         {
-            Recording takeover = RecordingStore.CommittedRecordings[takeoverIndex];
+            // -1: nothing takes the ship over, it leaves the world at takeoverUT.
+            Recording takeover = takeoverIndex >= 0 ? RecordingStore.CommittedRecordings[takeoverIndex] : null;
             continuationCoastSerial++;
             var coast = new ContinuationCoast
             {
                 RecordingId = rec.RecordingId,
                 VesselName = rec.VesselName,
-                TakeoverRecordingId = takeover.RecordingId,
+                TakeoverRecordingId = takeover?.RecordingId,
                 Takeover = takeover,
                 EndUT = rec.EndUT,
                 TakeoverUT = takeoverUT,
-                TakeoverEndUT = takeover.EndUT,
+                ShipRemoved = takeover == null,
+                TakeoverEndUT = takeover != null ? takeover.EndUT : double.NaN,
                 Segment = segment,
                 SegmentSource = segmentSource,
                 EncodeEndAttitude = encode,
@@ -1247,6 +1279,16 @@ namespace Parsek
                 State = state,
             };
             continuationCoasts[rec.RecordingId] = coast;
+            if (takeover == null)
+            {
+                ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                    "Ghost {0} until the ship is recovered or gone: #{1} \"{2}\" id={3} endUT={4:F1} until={5:F1} " +
+                    "orbit={6} body={7} watched={8}",
+                    stands ? "stands where it ended" : "coasts past its end",
+                    index, rec.VesselName, rec.RecordingId, rec.EndUT, takeoverUT, segmentSource,
+                    segment.bodyName ?? "(none)", watched));
+                return;
+            }
             ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
                 "{0} for the later recording: #{1} \"{2}\" id={3} endUT={4:F1} until={5:F1} " +
                 "takeover=#{6} id={7} orbit={8} body={9}",
@@ -1290,8 +1332,20 @@ namespace Parsek
                 int takeoverIndex = FindCommittedIndexById(committed, coast.TakeoverRecordingId);
                 bool intact = index >= 0 && engine.TryGetGhostState(index, out GhostPlaybackState s)
                     && ReferenceEquals(s, coast.State);
-                bool takeoverCandidate = takeoverIndex >= 0
-                    && IsCoastTakeoverCandidate(committed[takeoverIndex], effectiveIds, timelineInactiveIds);
+                bool takeoverCandidate;
+                if (coast.ShipRemoved)
+                {
+                    // Read each frame: a merge can take the removal back, or bring a later flight before it.
+                    double removalUT = index >= 0 ? GhostPlaybackLogic.RemovedLaterAtUT(committed[index]) : double.NaN;
+                    takeoverCandidate = !double.IsNaN(removalUT);
+                    if (takeoverCandidate)
+                        coast.TakeoverUT = removalUT;
+                }
+                else
+                {
+                    takeoverCandidate = takeoverIndex >= 0
+                        && IsCoastTakeoverCandidate(committed[takeoverIndex], effectiveIds, timelineInactiveIds);
+                }
                 bool takeoverDrawn = takeoverIndex >= 0 && (IsGhostDrawnOverrideForTesting != null
                     ? IsGhostDrawnOverrideForTesting(takeoverIndex)
                     : IsTakeoverGhostReady(takeoverIndex, index >= 0 && index == watchedIndex));
@@ -1309,7 +1363,7 @@ namespace Parsek
                     : engine.HasPastEndCompletionFired(takeoverIndex));
                 ContinuationCoastStep step = DecideContinuationCoastStep(currentUT, coast.EndUT, coast.TakeoverUT,
                     coast.TakeoverEndUT, intact, takeoverCandidate, takeoverDrawn, waited,
-                    ContinuationCoastTakeoverWaitSeconds, takeoverCompleted);
+                    ContinuationCoastTakeoverWaitSeconds, takeoverCompleted, coast.ShipRemoved);
                 LogCoastPastTakeoverEnd(coast, index, takeoverIndex, currentUT, takeoverCompleted, takeoverDrawn);
                 if (step == ContinuationCoastStep.Hold)
                 {
@@ -1580,6 +1634,12 @@ namespace Parsek
                             reason: step == ContinuationCoastStep.ReleaseTakeoverLost
                             ? "continuation coast takeover lost"
                             : "continuation coast takeover missed");
+                    return;
+                case ContinuationCoastStep.ReleaseShipRemoved:
+                    ParsekLog.Info("Policy", line);
+                    if (index >= 0)
+                        engine.DestroyGhost(index, RecordingAt(index), default(TrajectoryPlaybackFlags),
+                            reason: "the ship was recovered or is gone");
                     return;
                 default:
                     // Inside the recording again (playback draws it) or the ghost is gone.

@@ -315,6 +315,10 @@ Not released yet.
   between two of its recordings. (SHIP-GONE-IN-A-CHAIN-PAUSE)
 - **A replayed ship left on the ground or in orbit stays there until its next flight starts,** also
   when you come back to it from elsewhere. (LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT)
+- **After a rewind the Tracking Station lists ships that wait for a later flight,** in orbit and
+  landed, and waiting relays carry signal. (STANDING-SHIP-NOT-IN-THE-TRACKING-STATION)
+- **After a rewind a ship you recovered or terminated later stays there until that day,** and keeps
+  relaying, instead of vanishing when its replay ends. (S2-G4)
 - **The windows of a replayed mod pod no longer shine white** while it burns through the air.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
@@ -371,6 +375,8 @@ Not released yet.
   unfolds there too. (IMPACT-GUN-SHOTS)
 - **What Strategia pays or takes for one thing, a crew's return included, counts once after a
   rewind,** and a strategy's upgrade is booked at its lower price.
+- **ScrapYard is supported:** after a rewind used parts and build counts return on their dates.
+  A part a later flight needs waits for that flight.
 - **What State Funding, Bureaucracy and Mission Controller 3 pay or charge for a period or event
   counts once after a rewind.** (CALENDAR-MODS-MONEY)
 - **Strategia's strategy levels, exclusions and slot numbers count in the timeline's blocks,** so a

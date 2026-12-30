@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 
 // [ERS-exempt] The held ghost is the watched slot's, an index in the raw committed list
@@ -176,8 +177,19 @@ namespace Parsek
             var committed = PlaybackRows.All;
             if (object.ReferenceEquals(host, null) || host.Engine == null || idx < 0 || idx >= committed.Count)
                 return;
-            if (host.Engine.ghostStates.TryGetValue(idx, out GhostPlaybackState held) && held != null)
+            if (host.Engine.ghostStates.TryGetValue(idx, out GhostPlaybackState held) && held != null
+                && !StaysAfterTheWatch(idx))
                 host.Engine.DestroyGhost(idx, committed[idx], default(TrajectoryPlaybackFlags), reason: reason);
+        }
+
+        /// <summary>The ship is still there after the watch: its ghost waits for the day it is recovered or gone.</summary>
+        private bool StaysAfterTheWatch(int idx)
+        {
+            bool stays = host.policy != null && host.policy.WaitsForItsRemoval(idx);
+            if (stays)
+                ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                    "The watched ghost stays after the watch: #{0} waits until its ship is recovered or gone", idx));
+            return stays;
         }
 
         private bool IsSpawnedVesselLoaded(uint pid)

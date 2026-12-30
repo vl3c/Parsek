@@ -1064,6 +1064,10 @@ keptHiddenRateKeys = "process: map icons step 10, the composed rate key of each 
 mapLoopUnits = "scene: the loop units of the latest map lifecycle pass, read by the conic seeds for a member's phasing knob; every lifecycle pass overwrites it before it seeds a conic, cleared by RemoveAllGhostVessels and by ResetForTesting"
 circlingMap = "scene: the map vessels on a route ship's circling orbit by committed index and the segment lists they are drawn from; an entry goes with its map vessel, all of it cleared by ClearFlightMapPresenceState, RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting, the vessels shifted with the committed list"
 placedModePassKeys = "scoped: the key list RunFlightMapPlacedModePass reuses each frame; taken out of the field for the pass and handed back empty in its finally"
+heldShipPids = "scene: the ships a rewind holds back that the Tracking Station lists, or refused to; a listed one leaves it with its map vessel, all of it cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
+heldShipPlaces = "scene: where each of those on the ground stands, by map vessel; dropped with the map vessel, cleared beside heldShipPids"
+heldShipPidByGhostPid = "scene: the ship each listed map vessel stands for; dropped with the map vessel, cleared beside heldShipPids"
+heldShipScratch = "scoped: the pids UpdateTrackingStationHeldShips has yet to find a hold for; filled and emptied within one pass"
 
 [[type]]
 name = "Parsek.LogKeyCacheSlots"

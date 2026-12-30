@@ -1,0 +1,160 @@
+schema = 1
+id = "WSH-3-ship-recovered-later-stands-until-then"
+# =====================================================================================
+# WSH-3: A SHIP RECOVERED LATER STANDS WHERE IT LANDED UNTIL THAT DAY.
+#
+# THE STORY. The player records a rover, leaves it standing and recovers it two minutes later.
+# He rewinds to its launch. The replay ends; the rover must stand there until the moment it was
+# recovered and then be gone (owner ruling Q2 of 2026-12-11; todo S2-G4; owner 2026-12-29).
+# BEFORE: gone at the end of the replay, in flight and in the Tracking Station: no real ship
+# comes (it was recovered), and only a ship with a later FLIGHT waited.
+#
+# HOST `miner-rover-watched` (FW-43): `Mining Rover RC` (pid 110406740) and `Miner Watcher`
+# (pid 3179797026) 120 m from it, clock UT 30.   31-55 the flight, 200 to 220 the recovery.
+# ACT 1 from the second rover: over the end at 1x, the wait in warp, over the recovery at 1x.
+# ACT 2 a flight that begins during the wait, so no replay ends in it.
+# ACT 3 the Tracking Station from the same clock.
+#
+# READ ON 2026-12-29_2237: the recovery at UT 200.2 (the Tracking Station's own load runs the clock; the
+# patterns take 200 to 239, the last 1x leg ends at 235).
+#
+# FAST-LANE CHECKLIST: (1) RLH-2 and RW-4 recover a ship whose recording is over before the
+# rewind; none replays it. (2) explicit-UT waits. (3) 1x: 25 s of recording, 26 + 50 s in act 1,
+# 65 s in each of the others. (4)(5) none. (6) retry none. (7) exact counts. (8) operator until
+# measured. (9) owed. Takes no mouse and no focus.
+# =====================================================================================
+# STATUS: LIVE-PROVEN 2026-12-29 (`2026-12-29_2254`).
+tier = "operator"
+description = "A ship recovered later stands where it landed until that day: a rover is recorded, left standing and recovered minutes later; after a Rewind to Launch its ghost stands past the end of its replay until the recovery, seen from a second rover, in a flight that begins during the wait, and in the Tracking Station."
+instanceProfile = "stock-minimal"
+tags = ["WSH-3", "waiting-ship", "recover", "tracking-station", "rewind-to-launch", "landed", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/miner-rover-watched"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- the rover is flown, left standing, and recovered minutes later ----
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "PartAction", args = { button = "deploy", part = "MiniDrill", all = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "55", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh3-a-${ca.rec0}-end" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "200", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "TrackingStationRecover", args = { pid = "110406740" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh3-recovered" }, expect = "OK" },
+  # ---- back to its launch ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ca.rec0tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "wsh3-rewound" }, expect = "OK", budget = 120 },
+  # ---- ACT 1: seen from the second rover ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh3-rewound", focusPid = "3179797026" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # LOAD-BEARING: the census writes nothing without it.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "42", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh3-start" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "70", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "wsh3-waits" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "185", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh3-pause" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "235", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh3-done" }, expect = "OK" },
+  # ---- ACT 2: a scene that begins while it waits ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh3-waits", focusPid = "3179797026" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # LOAD-BEARING: the census writes nothing without it.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "85", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh3-scene-pause" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "235", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh3-scene-done" }, expect = "OK" },
+  # ---- ACT 3: the Tracking Station, from the same clock ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh3-waits", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "85", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh3-ts" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh3-ts-pause" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "235", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh3-ts-done" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D6  = ["basic-playback"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-ksc", "scene-ts", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # ---- recovered after its flight, on its recording ----
+  "MISSIONMARK label=wsh3-a-([0-9a-f]{32})-end [\\s\\S]*?Vessel recovered recorded: vessel='Mining Rover RC' pid=110406740 recoveryUT=2[0-3][0-9](?:\\.[0-9]+)? recordingId=\\1 terminal=Landed [\\s\\S]*?MISSIONMARK label=wsh3-recovered ",
+  # ---- act 1: it stands there past its end, seen by the census, until it was recovered ----
+  "MISSIONMARK label=wsh3-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh3-start (?:(?!MISSIONMARK label=wsh3-pause )[\\s\\S])*?Ghost stands where it ended until the ship is recovered or gone: #[0-9]+ \"Mining Rover RC\" id=\\1 endUT=5[0-9]\\.[0-9] until=2[0-3][0-9]\\.[0-9] orbit=none:Landed [^\\r\\n]*watched=False",
+  "MISSIONMARK label=wsh3-a-([0-9a-f]{8})[0-9a-f]{24}-end [\\s\\S]*?MISSIONMARK label=wsh3-pause (?:(?!MISSIONMARK label=wsh3-done )[\\s\\S])*?\\[GhostCensus\\] ut=(?:18|19|20)[0-9]\\.[0-9] warp=1 [^\\r\\n]*(?:rows=|;)[0-9]+:\\1:extra:[1-9]",
+  "MISSIONMARK label=wsh3-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh3-pause (?:(?!MISSIONMARK label=wsh3-done )[\\s\\S])*?Continuation coast ReleaseShipRemoved: #[0-9]+ \"Mining Rover RC\" id=\\1 [^\\r\\n]*ut=2[0-3][0-9]\\.[0-9] ",
+  # ---- act 2: the same with no ghost that ended in this scene ----
+  "MISSIONMARK label=wsh3-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh3-done (?:(?!MISSIONMARK label=wsh3-scene-pause )[\\s\\S])*?Ghost stands where it ended until the ship is recovered or gone: #[0-9]+ \"Mining Rover RC\" id=\\1 endUT=5[0-9]\\.[0-9] until=2[0-3][0-9]\\.[0-9] orbit=none:Landed [^\\r\\n]*watched=False",
+  "MISSIONMARK label=wsh3-a-([0-9a-f]{8})[0-9a-f]{24}-end [\\s\\S]*?MISSIONMARK label=wsh3-done (?:(?!MISSIONMARK label=wsh3-scene-pause )[\\s\\S])*?\\[GhostCensus\\] ut=[78][0-9]\\.[0-9] warp=1 [^\\r\\n]*(?:rows=|;)[0-9]+:\\1:extra:[1-9]",
+  "MISSIONMARK label=wsh3-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh3-scene-pause (?:(?!MISSIONMARK label=wsh3-scene-done )[\\s\\S])*?Continuation coast ReleaseShipRemoved: #[0-9]+ \"Mining Rover RC\" id=\\1 [^\\r\\n]*ut=2[0-3][0-9]\\.[0-9] ",
+  # ---- act 3: listed on the ground until then ----
+  "MISSIONMARK label=wsh3-scene-done (?:(?!MISSIONMARK label=wsh3-ts )[\\s\\S])*?Waiting ship kept in the Tracking Station where it landed: #[0-9]+ \"Mining Rover RC\" pid=[0-9]+ terminal=Landed ut=[78][0-9]\\.[0-9] endUT=5[0-9]\\.[0-9]",
+  # No reason= literal: past its end only the wait keeps a landed ghost listed, and the wait stops at the
+  # recovery row, so the line names what is left then (`no-state-vector-point`), not `vessel-removed`.
+  "MISSIONMARK label=wsh3-a-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh3-ts (?:(?!destroy: rec=\\1 )[\\s\\S])*?MISSIONMARK label=wsh3-ts-pause (?:(?!MISSIONMARK label=wsh3-ts-done )[\\s\\S])*?destroy: rec=\\1 [^\\r\\n]*scene=TRACKSTATION [^\\r\\n]*\\s+[^\\r\\n]*Removed tracking-station ghost #[0-9]+ [^\\r\\n]{1,8}UT 2[0-3][0-9]\\.[0-9] ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "tsrecover (?:rejected|error|leave forced)",
+  "invokerewindtolaunch (?:refused|failed)",
+  "No continuation coast for #[0-9]+ \"Mining Rover RC\"",
+  "Standing ghost hidden by ",
+  "Ship not kept waiting where no ghost ended",
+  # It was recovered: no real ship comes, at its end or later.
+  "essel spawn for #[0-9]+ \\(Mining Rover RC\\)",
+  "MISSIONMARK label=wsh3-recovered [\\s\\S]*Vessel recovered recorded: vessel='Mining Rover RC'",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
