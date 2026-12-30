@@ -91,7 +91,7 @@ as before, and never ease.
 ## 4. Residue
 
 - Closed in 1.0.5 (5.1 rule 2b): a capsule recorded heat-shield-first now coasts and re-enters
-  that way. One whose recording does not say which end leads still flies nose-first (rule 2c).
+  that way. One whose recording does not say which end leads still flies nose-first (rule 2d).
 - A spinning segment keeps its recorded spin, so a slowly spinning controllable vessel does not
   line up with its path on that segment (lane `MC-5-persistent-rotation` keeps pinning the
   spin-forward replay).
@@ -148,7 +148,12 @@ single frame.
       rotation, while the orbital frame turns with the orbit). Predicted tails and
       continuation coasts, which have no following frame, land here: a capsule recorded
       heat-shield-first now coasts and re-enters heat-shield-first (closes residue 4.1).
-   c. **default**: `+1`, today's engines-behind.
+   c. **last-recorded** (2026-12-30, todo ROUTE-WATCH-PASS-AND-DOCK-CAMERA): the recorded attitude the ship went into the
+      run with: the last frame before it, read as 2a reads F0 with the chord from the frame before, of an Absolute section
+      or of a Relative one's body-fixed frames, on the run's own body and ending where the run starts. Asked only when the
+      run's first segment has no orbital-frame rotation at all: a tail that Parsek itself worked out after the last
+      recorded frame. One that has it and does not say which end leads stays with the default.
+   d. **default**: `+1`, today's engines-behind.
    One lead per run, so placements inside a run never disagree.
    **The roll comes from the same source.** The aligned attitude keeps the recorded roll
    about the velocity line, per run: the vessel-local top reference
@@ -161,7 +166,8 @@ single frame.
       `bodyTransform.rotation` times body-local for both, so the angle is the one the decode
       reproduces.
    b. warp-in: the top is `ofr * top` of the run's first placement (already orbital-frame).
-   c. default: `rollDeg = 0`, today's top-to-radial-out, bit for bit.
+   c. last-recorded: as next-recorded, at that last frame.
+   d. default: `rollDeg = 0`, today's top-to-radial-out, bit for bit.
    The aligned ofr is `RollAboutVelocity(rollDeg) * Inverse(LookRotation(lead * nose, top))`
    (`GhostAttitudeAxes.ComposeRolledAlignedFrameRotation`, with `RollAboutVelocity(r) =
    LookRotation(+z, (sin r, cos r, 0))`): the nose on the line at the leading end, the top at
@@ -173,7 +179,7 @@ single frame.
    two capture-run ends read 87 and 92 deg with roll 0 and 31 and 12 deg (the nose's own
    distance from the line) with the recorded roll. The roll is one per run, so it holds
    across an SOI change inside the run; a run end on another body or in a Relative stretch
-   falls back with the lead (warp-in roll, else 0).
+   falls back with the lead (warp-in or last-recorded roll, else 0).
 3. **Turn before the burn, not in it.** When rule 2a found the run's end frame, the last part
    of the run turns from the aligned attitude to that frame's recorded attitude, held fixed to
    the body (`body.bodyTransform.rotation * F0.rotation`, what the Recorded placement shows at
@@ -210,7 +216,7 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
   (`ComputeAlignedFrameRotation(-nose)`; the top reference is the same for both ends).
 - Pure `GhostCoastAttitudePlan` (no Unity call; xUnit) answers, for one trajectory, a
   placement UT and the placement's segment: the run (start UT, end UT), the lead and its
-  source (`next-recorded | warp-in | default`, with `cos`), and the pre-turn target (F0's
+  source (`next-recorded | warp-in | last-recorded | default`, with `cos`), and the pre-turn target (F0's
   rotation, body name, F0's UT) or none. Cached per recording id and trajectory type (a
   re-aimed trajectory shares its recording's id, and one ghost reads both), rebuilt when an
   O(1) change key moves (a live recording grows): the point / section / segment counts, the
@@ -235,7 +241,7 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
 
 ### 5.3 Log lines (tag `GhostAttitude`)
 
-- `Coast attitude: rec=<id> run=[<startUT>,<endUT|open>] lead=<engines-behind|engines-ahead> source=<next-recorded|warp-in|default|as-recorded> cos=<F2> rollDeg=<F1>` (Verbose, once per run per ghost; Info when watched; again when the run's lead, source or roll changes).
+- `Coast attitude: rec=<id> run=[<startUT>,<endUT|open>] lead=<engines-behind|engines-ahead> source=<next-recorded|warp-in|last-recorded|default|as-recorded> cos=<F2> rollDeg=<F1>` (Verbose, once per run per ghost; Info when watched; again when the run's lead, source or roll changes).
 - `Attitude pre-turn: rec=<id> runEnd=<F1> remainingGame=<F1> rate=<F0> jumpDeg=<F1> ut=<F1>` (Info watched, Verbose otherwise) and `Attitude pre-turn done: rec=<id> maxStepDeg=<F2> frames=<n> leftGame=<F1>`.
 - `Attitude pre-turn skipped: rec=<id> runEnd=<F1> jumpDeg=<F2> reason=already-there` (Verbose) when the run's end attitude is already on screen.
 - `Coast attitude plan <built|rebuilt>: rec=<id> runs=<n> sections=<n> segments=<n> endUT=<F1>` (Verbose, rate-limited) and `Coast attitude plans pruned: removed=<n> kept=<n>` (Verbose).

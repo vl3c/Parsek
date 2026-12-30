@@ -56,6 +56,47 @@ namespace Parsek.Tests
             Assert.Equal(FarWatchWarpModeStep.Locked, FarWatchWarpLimits.DecideWarpMode(true, true, 0, true, true, false));
         }
 
+        // catches: a warp key in the second after a far watch raising physics warp while the parked ship
+        // unpacks, which threw it into the air and started a recording (FW-45, 2026-12-30_1855).
+        [Fact]
+        public void AWarpRaise_WaitsUntilTheShipStandsAgain()
+        {
+            Assert.True(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.HandoverBack, true, false, false, false, 0, 2));
+            Assert.True(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.Teardown, true, false, false, false, 0, 1));
+            Assert.True(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.Idle, true, false, true, true, 0, 2));
+            // Slower or the same is never refused, nor a raise once the ship stands or another ship is flown.
+            Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.HandoverBack, true, false, false, false, 2, 0));
+            Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.Teardown, true, false, true, true, 2, 2));
+            Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.Idle, true, false, false, false, 0, 5));
+            Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(FarWatchState.Idle, true, false, true, false, 0, 5));
+            foreach (FarWatchState s in new[] { FarWatchState.Spawning, FarWatchState.HandoverOut, FarWatchState.Following, FarWatchState.Aborted })
+                Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(s, true, false, false, false, 0, 5));
+        }
+
+        // catches: a stock warp-to under way, cut off at the hand-back, after which the carried rate had no stop.
+        [Fact]
+        public void AStockWarpTo_AndAShipInOrbit_KeepTheirWarp()
+        {
+            foreach (FarWatchState s in new[] { FarWatchState.HandoverBack, FarWatchState.Teardown, FarWatchState.Idle })
+            {
+                Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(s, true, true, true, true, 0, 5));
+                Assert.False(FarWatchWarpLimits.RefusesRaiseWhileShipReturns(s, false, false, true, true, 0, 5));
+            }
+            Assert.Equal(typeof(bool), HarmonyLib.AccessTools.Field(typeof(TimeWarp), "autoWarpEngaged").FieldType);
+        }
+
+        [Fact]
+        public void TheReturnPatch_FindsStocksRateFunnel_AndTheSettleStepRunsAfterTheCheckEnds()
+        {
+            var target = typeof(FarWatchReturnWarpPatch).GetMethod("TargetMethod",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(target.Invoke(null, null));
+            // The carry and the watch-end 1x go only with the settle check disarmed, so the refusal never meets them.
+            string refusal;
+            Assert.Equal(FarWatchHandbackWarpStep.WaitSettle, FarWatchWarpCarry.DecideHandbackStep(true,
+                FarWatchWarpCarryMoment.HandBack, 0.0, null, true, false, 0, out refusal));
+        }
+
         [Fact]
         public void TheAutomaticLowSwitch_IsRefusedForTheWholeOwnership()
         {

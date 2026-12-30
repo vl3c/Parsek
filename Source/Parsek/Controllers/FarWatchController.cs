@@ -1673,11 +1673,16 @@ namespace Parsek
 
             // Hand back for distance (8.4): the ghost came within 150 km of the ship on its body.
             // A ghost at another body never hands back for distance (its near watch needs the body).
-            if (ship != null && pendingWatchEntryIndex < 0)
+            // One that only passes the ship stays with the far watch, and a hold at a loop's end has nothing to hand over.
+            if (ship != null && pendingWatchEntryIndex < 0 && lastFollowSource != FarWatchFollowSource.HoldLast)
             {
                 double distToShip = (world - ship.GetWorldPos3D()).magnitude;
                 bool onShipBody = ship.mainBody == body;
-                if (FarWatchDecisions.ShouldHandBackForDistance(state, onShipBody, distToShip))
+                if (!FarWatchDecisions.ShouldHandBackForDistance(state, onShipBody, distToShip))
+                {
+                    passGoesOn = false;
+                }
+                else if (!GhostOnlyPassesShip(body, r, vObt, canDifference, ut, distToShip, index))
                 {
                     ParsekLog.Info(Tag, string.Format(ic,
                         "ghost came near the ship distToShipKm={0} rec=#{1}; handing back to the near watch",
@@ -1745,6 +1750,39 @@ namespace Parsek
                 if (pendingWatchEntryIndex >= 0)
                     pendingWatchEntryReady = true;
             }
+        }
+
+        // The watched ghost is within the hand-back distance and only passes the ship (one line per pass).
+        private bool passGoesOn;
+
+        /// <summary>
+        /// <see cref="FarWatchPass.Passes"/> for this tick's ghost. A tick with no measured velocity (the first
+        /// after a change of recording) keeps the last answer.
+        /// </summary>
+        private bool GhostOnlyPassesShip(CelestialBody body, Vector3d r, Vector3d vObt, bool velocityMeasured, double ut,
+            double distToShip, int index)
+        {
+            if (!velocityMeasured)
+                return passGoesOn;
+            bool onGround = ship.LandedOrSplashed || ship.situation == Vessel.Situations.PRELAUNCH;
+            Vector3d shipVel = Vector3d.zero;
+            if (!onGround)
+            {
+                if (ship.orbit == null)
+                    return false;
+                shipVel = ship.orbit.getOrbitalVelocityAtUT(ut).xzy;
+            }
+            double closest, awaySeconds;
+            bool passes = FarWatchPass.Passes(r, vObt, ship.GetWorldPos3D() - body.position, shipVel, onGround,
+                body.angularVelocity, body.gravParameter, body.Radius + (body.atmosphere ? body.atmosphereDepth : 0.0),
+                out closest, out awaySeconds);
+            if (passes && !passGoesOn)
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "ghost only passes the ship distToShipKm={0} closestKm={1} awayInS={2} rec=#{3}; the far watch goes on",
+                    (distToShip / 1000.0).ToString("F1", ic), (closest / 1000.0).ToString("F1", ic),
+                    awaySeconds.ToString("F0", ic), index));
+            passGoesOn = passes;
+            return passes;
         }
 
         /// <summary>

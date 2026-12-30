@@ -257,6 +257,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when a warp request is refused because the player's ship is being put back (8.4):
+        /// from the hand-back's 1x drop until the landed ship has unpacked and stands. Warp raised in
+        /// that time is physics warp over the unpack, and it throws a parked ship into the air. Only a
+        /// raise is refused; the watch-end step sets 1x or carries the rate once the ship stands.
+        /// Never for a ship that was not on the ground, nor for stock's own warp-to: that one ends
+        /// silently when its raise fails at 1x, and the carry then flew past its target.
+        /// </summary>
+        internal static bool RefusesRaiseWhileShipReturns(FarWatchState state, bool shipOnGround, bool stockWarpTo,
+            bool settleArmed, bool settleShipActive, int currentIndex, int requestedIndex)
+        {
+            if (requestedIndex <= currentIndex || !shipOnGround || stockWarpTo)
+                return false;
+            return state == FarWatchState.HandoverBack || state == FarWatchState.Teardown
+                || (settleArmed && settleShipActive);
+        }
+
+        /// <summary>
         /// The far watch's warp-mode step for one physics tick (8.4, owner ruling 2026-11-29):
         /// stock's <c>TimeWarp.Update</c> leaves LOW (physics) warp only when the ACTIVE vessel
         /// reads zero static pressure, or is landed and still; the drone is never landed and in

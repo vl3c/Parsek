@@ -418,6 +418,8 @@ namespace Parsek.Tests.LoopRules
                     CarryRound(ref g, live, circling, state);
                 return g;
             }
+            LastState = state;
+            state.circling = circling;
             if (Placed(i, drawn, state, ut, out Vector3d at))
                 g.Pos = at.xzy + world.BodyPos(g.Body, live);
             else
@@ -455,6 +457,25 @@ namespace Parsek.Tests.LoopRules
             if (!Placed(i, drawn, state, ut, out Vector3d at))
                 return false;
             pos = at.xzy + world.BodyPos(world.Root, live);
+            return true;
+        }
+
+        /// <summary>The stamps of the ghost <see cref="Place"/> put somewhere last.</summary>
+        internal GhostPlaybackState LastState { get; private set; }
+
+        /// <summary>Where the far watch reads a ghost on a physics tick at <paramref name="live"/>, with the stamps
+        /// <paramref name="state"/> of the frame before it.</summary>
+        internal bool ReadBetweenFrames(int i, double live, double ut, GhostPlaybackState state, out Vector3d pos)
+        {
+            Turn(i);
+            pos = Vector3d.zero;
+            string body = BodyAt(committed[i], ut);
+            world.StandAt(live, body);
+            IPlaybackTrajectory drawn = Trajectory(i, live);
+            GhostPlaybackLogic.LeaveWaitBetweenFrames(state, i, drawn, live, ut, units);
+            if (!Placed(i, drawn, state, ut, out Vector3d at))
+                return false;
+            pos = at.xzy + world.BodyPos(body, live);
             return true;
         }
 

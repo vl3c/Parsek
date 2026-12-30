@@ -1,0 +1,172 @@
+schema = 1
+id = "FW-45-far-watch-supply-route-to-its-dock"
+tier = "operator"
+# =====================================================================================
+# A SUPPLY ROUTE WATCHED FROM ITS LAUNCH TO ITS DOCK, OVER THE LAUNCH SITE AGAIN ON THE WAY.
+#
+# From the owner's log of 2026-12-30 (todo ROUTE-WATCH-PASS-AND-DOCK-CAMERA): with the player's ship at the space center the
+# view left the watched ship on each orbit that brought it over the launch site and came back seconds later, and at the dock
+# the camera and the drone stayed in the empty sky while the station flew on, for 0.03 to 0.35 s of real time under warp.
+#
+# AUTHORED 2026-12-30; flown green 2026-12-30_1919 (435 s) after two reds that each found a fault of the mod.
+#
+# THE FLIGHT IS MADE UP: `kerbin-ground-orbit-stretched-station` of `ForgedFlights` (pad, a 100 km orbit, a station on a
+# stretched orbit, docked, undocked). As a route it ends at its dock, as the owner's did. The player sits on the runway.
+#
+# THE NUMBERS come from the same flight computed with no game (`FarWatchRouteLaneTests`, which reads the stops below):
+#   run 0: launch 104649.90; 190 km away at 104881; within 150 km of the ship again from 106892 to 107010 (closest 101 km)
+#          and from 109098 to 109157 (closest 141 km); dock 109425.94.
+#   run 1: launch 111453.65; the pass 113695 to 113814; dock 115611.6.
+#   The launches do not hang on the instant the route is made (60 or 180 s after the save's clock: the same).
+#
+# WHAT IT PROVES:
+#   1. Near watch from the launch, the far watch takes over at 190 km and keeps the ship over all three passes: one `ghost only
+#      passes the ship` line each, and never a hand-back for distance.
+#   2. At both docks the camera and the drone stay with the live station: `station hold: ...` with the ship's place beside it, no
+#      hold of the drone over the ground, no jump of the drone before the view goes back.
+#   3. The player sees that hold for 3 real seconds, at 10x and at 50x (`line end hold over: ... shownS=`).
+# A RED MEANS: at 1, `FarWatchPass`; at 2, `WatchModeController.StationHold.cs` or the HoldLast case of
+# `FarWatchController.Gaps.cs`; at 3, `KeepsLineEndHold`.
+#
+# FIRST-FLIGHT WATCH ITEMS: whether `EnterWatchMode tree=` picks the route's ship 6 s after its launch; whether 50x is given
+# at 100 km (the drone's height does not cap a far watch's warp, so it should be); the screenshots at the docks.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-1 docks a route with nobody watching, CLG-4 follows one between Kerbin and Minmus in short pieces.
+#   2 explicit-UT waits only.                  3 dwells at 1x: 16 s to the launch, 35 s round the takeover, 15 s after each dock.
+#   4 the coasts at 50x, the passes at 10x.    5 no burn.
+#   6 fail fast: retry "none", deterministic.  7 windows: exact recording count.
+#   8 tier operator; expected wall about 480 s. 9 flight_efficiency.py owed.
+# =====================================================================================
+description = "A made-up supply route (preset forged-kerbin-ground-orbit-stretched-station) from the pad to a station, watched from its launch with the player's ship on the runway: the far watch keeps the ship over its passes of the launch site, and at both docks the camera stays with the live station for 3 real seconds, at 10x and at 50x."
+instanceProfile = "stock-minimal"
+tags = ["FW-45", "forged-flight", "far-watch", "logistics", "route", "ground-launch", "station", "docking", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-ground-orbit-stretched-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "ca64cb06b1f48f2564731a50abacc239", name = "FW45 Supply Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FW45 Supply Run" }, expect = "OK", budget = 120 },
+  # Run 0: a near watch from the launch, which becomes a far watch by itself.
+  { cmd = "WarpToUT", args = { ut = "104640", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "104656", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "EnterWatchMode", args = { tree = "ca64cb06b1f48f2564731a50abacc239" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw45-watch0" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "104865", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "104900", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw45-far0" }, expect = "OK" },
+  # Run 0: its two passes over the launch site.
+  { cmd = "WarpToUT", args = { ut = "106850", maxRate = "50" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "107050", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw45-pass1" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "109050", maxRate = "50" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "109210", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw45-pass2" }, expect = "OK" },
+  # Run 0: its dock at 10x, and the hold after it.
+  { cmd = "WarpToUT", args = { ut = "109400", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "109430", maxRate = "10" }, expect = "OK", budget = 90 },
+  { cmd = "CaptureScreenshot", args = { label = "fw45-dock0" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "109450", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw45-docked0" }, expect = "OK" },
+  # Run 1: from past its burns over the launch site to its dock at 50x, the warp the owner had.
+  { cmd = "WarpToUT", args = { ut = "113400", maxRate = "100" }, expect = "OK", budget = 240 },
+  { cmd = "FarWatch", args = { op = "start", tree = "ca64cb06b1f48f2564731a50abacc239", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw45-far1" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "113900", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw45-pass3" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "115700", maxRate = "50" }, expect = "OK", budget = 240 },
+  { cmd = "CaptureScreenshot", args = { label = "fw45-dock1" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "115800", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw45-docked1" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D10 = ["delivery"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a route records nothing.
+count = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='FW45 Supply Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "station approach plan: mode=LiveApproach station=2710512000 [^\\r\\n]* dock=103240\\.32 ",
+  "enterwatchmode initiated: ",
+  # Run 0: near to far on the way up, and it stays far over both passes.
+  "(?s)MISSIONMARK label=fw45-watch0 (?:(?!MISSIONMARK label=fw45-far0 ).)*?\\[FarWatch\\] takeover requested rec=#[0-9]+ (?:(?!MISSIONMARK label=fw45-far0 ).)*?farwatch status state=Following ",
+  "(?s)MISSIONMARK label=fw45-far0 (?:(?!MISSIONMARK label=fw45-pass1 ).)*?\\[FarWatch\\] ghost only passes the ship distToShipKm=1(?:[34][0-9]\\.[0-9]|50\\.0) closestKm=(?:9[5-9]|10[0-9])\\.[0-9] awayInS=[0-9]+ rec=#[0-9]+; the far watch goes on(?:(?!MISSIONMARK label=fw45-pass1 ).)*?farwatch status state=Following ",
+  "(?s)MISSIONMARK label=fw45-pass1 (?:(?!MISSIONMARK label=fw45-pass2 ).)*?\\[FarWatch\\] ghost only passes the ship distToShipKm=1(?:[34][0-9]\\.[0-9]|50\\.0) closestKm=1[34][0-9]\\.[0-9] awayInS=[0-9]+ rec=#[0-9]+; the far watch goes on(?:(?!MISSIONMARK label=fw45-pass2 ).)*?farwatch status state=Following ",
+  # Run 0: the dock at 10x. The camera stays with the station, for 3 real seconds, then the view goes back to the ship.
+  "(?s)MISSIONMARK label=fw45-pass2 (?:(?!MISSIONMARK label=fw45-docked0 ).)*?unit watch: the watched line ended, holding at its end owner=[0-9]+ member #[0-9]+ id=048a1963199a972b5241b6a11487f610 [^\\r\\n]* end=station-dock(?:(?!MISSIONMARK label=fw45-docked0 ).)*?line end hold over: #[0-9]+ shownS=[3-9]\\.[0-9] pastDueS=[0-9.]+ station=2710512000(?:(?!MISSIONMARK label=fw45-docked0 ).)*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit (?:(?!MISSIONMARK label=fw45-docked0 ).)*?farwatch status state=Idle ",
+  "(?s)MISSIONMARK label=fw45-pass2 (?:(?!MISSIONMARK label=fw45-docked0 ).)*?station hold: the camera stays with the live station pid=2710512000 after the dock of #[0-9]+ offsetM=[0-9]{1,3}\\.[0-9] from=(?:last-drawn|dock-place)",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle ",
+  # Run 1: the pass and the dock at 50x.
+  "(?s)MISSIONMARK label=fw45-far1 (?:(?!MISSIONMARK label=fw45-pass3 ).)*?\\[FarWatch\\] ghost only passes the ship distToShipKm=1(?:[34][0-9]\\.[0-9]|50\\.0) closestKm=(?:9[5-9]|10[0-9])\\.[0-9] awayInS=[0-9]+ rec=#[0-9]+; the far watch goes on(?:(?!MISSIONMARK label=fw45-pass3 ).)*?farwatch status state=Following ",
+  "(?s)MISSIONMARK label=fw45-pass3 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?station hold: the camera stays with the live station pid=2710512000 after the dock of #[0-9]+ offsetM=[0-9]{1,3}\\.[0-9] from=(?:last-drawn|dock-place)(?:(?!MISSIONMARK label=fw45-docked1 ).)*?line end hold over: #[0-9]+ shownS=[3-9]\\.[0-9] pastDueS=[0-9.]+ station=2710512000(?:(?!MISSIONMARK label=fw45-docked1 ).)*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
+  # The stop at 115700 asks for warp while the ship is put back: it waits, and the parked ship stands where it stood.
+  "(?s)MISSIONMARK label=fw45-pass3 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?\\[FarWatchWarp\\] warp stays as it is while the ship comes back: requested=[1-9] current=0 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?ship after the far watch verdict=Settled shipPid=95298807 ",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle ",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "enterwatchmode rejected",
+  "farwatch rejected reason=",
+  "takeover refused reason=",
+  # The fault of the owner's log: the view went back to the ship for its distance alone.
+  "\\[FarWatch\\] FarWatch transition [^\\r\\n]*reason=GhostNearShip",
+  # And at the dock: the drone held over the ground, or thrown to another place by the end of the hold. The jump line also
+  # holds the end of the wait in the low orbit, where the first flight had the drone 310 and 187 km beside the ship.
+  "loop copy hold: drone hold=BodyFixed",
+  "drone follow target jumped kind=SameBody",
+  "station hold: no place beside the live station",
+  "line end hold over: #[0-9]+ shownS=[0-2]\\.",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "StationApproach\\] station lost mid-cycle",
+  "maxGhostDevM=[0-9]{5,}",
+  "a camera drone is left in the flight",
+  "ship after the far watch verdict=Moved",
+  "player ship lost during far watch",
+  "reason=InvalidState",
+  "stillUnder=True",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

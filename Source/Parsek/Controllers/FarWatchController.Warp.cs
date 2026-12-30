@@ -102,6 +102,20 @@ namespace Parsek
         /// <summary>True while the drone holds focus for a running watch (the warp patches' gate).</summary>
         internal bool OwnsWarp => state == FarWatchState.Following || state == FarWatchState.HandoverOut;
 
+        /// <summary>Whether a warp raise waits for the ship that comes back (<see cref="FarWatchWarpLimits.RefusesRaiseWhileShipReturns"/>).</summary>
+        internal bool RefusesWarpRaise(int currentIndex, int requestedIndex, bool stockWarpTo)
+        {
+            if (state == FarWatchState.Idle && !settleWatch.Armed)
+                return false;
+            if (!FarWatchWarpLimits.RefusesRaiseWhileShipReturns(state, shipSpotCaptured, stockWarpTo, settleWatch.Armed,
+                    settleWatch.Armed && IsActiveVesselCore(settleShip), currentIndex, requestedIndex))
+                return false;
+            ParsekLog.InfoRateLimited(WarpTag, "warp-raise-ship-returns", string.Format(ic,
+                "warp stays as it is while the ship comes back: requested={0} current={1} state={2} settling={3}",
+                requestedIndex, currentIndex, state, settleWatch.Armed), 5.0);
+            return true;
+        }
+
         private void NoteShipPlace(CelestialBody body, Vector3d world, string recordingId)
         {
             double terrain = SafeTerrain(body, body.GetLatitude(world), body.GetLongitude(world));

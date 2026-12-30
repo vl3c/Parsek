@@ -926,6 +926,38 @@ namespace Parsek.Tests
             }
         }
 
+        // A mission's end hold whose 3 game seconds are over at once under warp: the player still sees 3 real seconds.
+        [Fact]
+        public void Watch_LineEndHold_WaitsForThePlayersSeconds()
+        {
+            CommitTwoRows();
+            Func<double> ut = WatchModeController.CurrentUTNow;
+            Func<float> frame = WatchModeController.UnpausedFrameSecondsNow;
+            try
+            {
+                WatchModeController.CurrentUTNow = () => 400;
+                WatchModeController.UnpausedFrameSecondsNow = () => 1.1f;
+                WatchModeController controller = Controller(Engine(TwoRows(), new ZoneProbe()), 0, GhostPlaybackEngine.WatchHoldCycleIndex);
+                SetField(controller, "overlapRetargetAfterUT", 253.0);
+                SetField(controller, "lineEndHold", true);
+                MethodInfo tick = typeof(WatchModeController).GetMethod(
+                    "TryResolveOverlapRetarget", BindingFlags.Instance | BindingFlags.NonPublic);
+                for (int i = 0; i < 2; i++)
+                {
+                    tick.Invoke(controller, null);
+                    Assert.Equal(0f, GetField<float>(controller, "missionHoldWaited"));   // still the hold itself
+                }
+                tick.Invoke(controller, null);
+                Assert.True(GetField<float>(controller, "missionHoldWaited") > 0f);        // over: it asks for the next copy
+            }
+            finally
+            {
+                WatchModeController.CurrentUTNow = ut;
+                WatchModeController.UnpausedFrameSecondsNow = frame;
+                RecordingStore.ResetForTesting();
+            }
+        }
+
         // catches: the 45 s run out four times as fast under 4x physics warp, or run on in the pause menu,
         // or used up at once by a game that stood still in the background.
         [Theory]

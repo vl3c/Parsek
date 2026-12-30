@@ -818,6 +818,7 @@ namespace Parsek
                     PlaceOverlapCameraAnchor("ParsekLoopCameraAnchor", evt.AnchorPosition);
                     overlapRetargetAfterUT = evt.HoldUntilUT;
                     watchedOverlapCycleIndex = -2;
+                    lineEndHold = false;
                     ParsekLog.Info("CameraFollow",
                         $"Loop: camera holding at explosion for #{evt.Index}");
                     break;
@@ -851,6 +852,7 @@ namespace Parsek
                             + (evt.AnchorUnresolved ? " (its place is unknown, holding where the camera is)" : ""));
                     PlaceOverlapCameraAnchor(
                         "ParsekLoopCameraAnchor", evt.AnchorPosition, keepCameraPlace: evt.AnchorUnresolved);
+                    StartLineEndHold(evt.Index, evt.Trajectory);
                     break;
 
                 case CameraActionType.RetargetToNewGhost:
@@ -906,6 +908,7 @@ namespace Parsek
                     }
                     overlapRetargetAfterUT = evt.HoldUntilUT;
                     watchedOverlapCycleIndex = -2;
+                    lineEndHold = false;
                     watchNoTargetFrames = 0;
                     overlapBridgeLastRetryFrame = -1;
                     PlaceOverlapCameraAnchor("ParsekOverlapCameraAnchor", evt.AnchorPosition);
@@ -947,6 +950,7 @@ namespace Parsek
                             + (evt.AnchorUnresolved ? " (its place is unknown, holding where the camera is)" : ""));
                     PlaceOverlapCameraAnchor(
                         "ParsekOverlapCameraAnchor", evt.AnchorPosition, keepCameraPlace: evt.AnchorUnresolved);
+                    StartLineEndHold(evt.Index, evt.Trajectory);
                     break;
             }
         }
@@ -2466,6 +2470,8 @@ namespace Parsek
             watchedIdentityGuid = null;
             watchedOverlapCycleIndex = -1;
             overlapRetargetAfterUT = -1;
+            lineEndHold = false;
+            stationHoldRecordingId = null;
             // Tidiness, not correctness: the memo is already keyed on Time.frameCount, so a
             // stale entry can never be read on a later frame. Dropping it here keeps the
             // dictionary from carrying indices of recordings a supersede or delete has since
@@ -4728,13 +4734,16 @@ namespace Parsek
             if (watchedOverlapCycleIndex != -2 || overlapRetargetAfterUT <= 0)
             {
                 missionHoldWaited = 0f;
+                lineEndHold = false;
                 return false;
             }
 
             var ghostStates = host.Engine.ghostStates;
 
-            if (CurrentUTNow() >= overlapRetargetAfterUT)
+            bool shownLongEnough = !KeepsLineEndHoldNow();
+            if (CurrentUTNow() >= overlapRetargetAfterUT && shownLongEnough)
             {
+                NoteLineEndHoldOver();
                 // An overlapping mission's copies end at their own ends, so the row the camera held on
                 // (or the mission's first row) may have no copy for the rest of the period.
                 if (host.Engine.IsSelfOverlapUnitMember(watchedRecordingIndex))
@@ -4826,6 +4835,8 @@ namespace Parsek
                 missionHoldWaited = 0f;
                 if (host.Engine.TryGetCoastingLineEndGhost(watchedRecordingIndex, out GhostPlaybackState coasting))
                     MoveHoldAnchorToGhost(coasting);
+                else
+                    MoveHoldAnchorWithStation();
                 if (FlightCamera.fetch != null)
                     FlightCamera.fetch.pivotTranslateSharpness = 0f;
                 watchNoTargetFrames = 0;
@@ -5045,6 +5056,7 @@ namespace Parsek
                 // An edit of the loop ended the watched copy and the new schedule has no copy of this
                 // row now: the bridge becomes a hold, which picks up any copy of the mission.
                 watchedOverlapCycleIndex = GhostPlaybackEngine.WatchHoldCycleIndex;
+                lineEndHold = false;
                 overlapRetargetAfterUT = HoldAlreadyDueUT;
                 watchNoTargetFrames = 0;
                 overlapBridgeLastRetryFrame = -1;
