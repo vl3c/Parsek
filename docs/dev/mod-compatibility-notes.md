@@ -1543,12 +1543,12 @@ Todo DESIGN-REVIEW-2026-12-23 (X1-G3, X1-G4), Kerbal Alarm Clock 3.14.2.7, read 
 - A time jump reads the list beside stock's. An alarm set by the real clock (`EarthTime`) has no game time and is left out.
 - The three time-travel loads have the live module save itself, and merge that into the loaded game's node: the save's alarms first, one in both as it is now, the live ones after. One whose time is ahead of the landing is armed again.
 - The mod deletes a contract alarm whose contract is not in the game (`MonitorContracts`, on by default), also when the timeline brings the contract back later. The merge writes such an alarm as `Raw` with its contract id kept; once a second the hosts look, and it is a `Contract` alarm again when the contract is in the mod's own list.
-- When a repeating alarm rings, the mod adds a copy at the next time (`CreateAlarmRepeats`). A copy whose original rings again after the rewind is left out, else the two would go on side by side and double at each rewind. For Ap and Pe only when the ship is in the landed world: without it the mod makes no copy.
+- When a repeating alarm rings, the mod adds a copy at the next time (`CreateAlarmRepeats`). A copy whose original rings again after the rewind is left out, else the two would go on side by side and double at each rewind. So is the next window of a repeating transfer alarm: the mod looks for one at the window's own time, but stores it a margin earlier, so with a margin it never finds it. The Ap and Pe alarms of a ship all stay, and only the last keeps `RepeatAlarm`: the mod makes the next one only while the ship is in the world, which after a rewind may be later than the first ones ring.
 - A ship Parsek put back has a new `Vessel.id`. Its alarm is pointed at it by the same once-a-second look, through `SpawnIdentityMap`.
 
 **When the mod changes.** One warning; its alarms stop no jump, and after a rewind they are those of the save, as before.
 
-**Log** (tag `Alarms`): `live Kerbal Alarm Clock alarms captured:`, `Kerbal Alarm Clock alarms merged: total= saveOnly= both= nowOnly= armedAgain= shipChanged= onContract= repeatsLeftOut=`, `Kerbal Alarm Clock alarm points at its ship again:`, `... is on its contract again:`. In `[JumpAlarm]` lines its alarms have the id `kac-<id>`.
+**Log** (tag `Alarms`): `live Kerbal Alarm Clock alarms captured:`, `Kerbal Alarm Clock alarms merged: total= saveOnly= both= nowOnly= armedAgain= shipChanged= onContract= repeatsLeftOut= repeatsHandedOn=`, `Kerbal Alarm Clock alarm points at its ship again:`, `... is on its contract again:`. In `[JumpAlarm]` lines its alarms have the id `kac-<id>`.
 
 **Status:** xUnit-proven (`KerbalAlarmClockAlarmsTests`), in-game cell `KerbalAlarmClockJump` (1, SPACECENTER, skips without the mod); lane KAC-2 on `modded-parts`, not flown yet.
 

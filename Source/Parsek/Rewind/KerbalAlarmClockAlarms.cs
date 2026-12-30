@@ -23,7 +23,7 @@ namespace Parsek
     /// (<see cref="SpawnIdentityMap"/>). The mod deletes the alarm of a contract that is not in
     /// the game, also of one that returns later in the timeline, so such an alarm is a plain one
     /// until its contract is there. And a repeating alarm makes its next copy when it rings, so a
-    /// copy whose original will ring again is left out.
+    /// copy whose original will ring again is left out or rings without making another.
     /// </para>
     ///
     /// <para>All of the mod is reached by name (<c>SupportedMods</c> lists the names). A mod of
@@ -47,12 +47,14 @@ namespace Parsek
         internal const string TypeEarthTime = "EarthTime";
         private const string TypeApoapsis = "Apoapsis";
         private const string TypePeriapsis = "Periapsis";
+        private const string TypeTransferModelled = "TransferModelled";
 
         internal const string IdKey = "ID";
         internal const string ShipKey = "VesselID";
         internal const string TypeKey = "TypeOfAlarm";
         internal const string TimeKey = "AlarmTimeStorage";
         internal const string ContractKey = "ContractGUIDStorage";
+        private const string RepeatKey = "RepeatAlarm";
 
         internal const float TickSeconds = 1f;
 
@@ -263,6 +265,8 @@ namespace Parsek
             internal int OnContract;
             /// <summary>Copies of a repeating alarm that rings again and makes them again.</summary>
             internal int RepeatsLeftOut;
+            /// <summary>Ap and Pe alarms that ring again but leave the next one to a later alarm.</summary>
+            internal int RepeatsHandedOn;
             internal int Total;
         }
 
@@ -278,9 +282,9 @@ namespace Parsek
             MergeResult r = Merge(module, liveStorage, landed, landingUT);
             ParsekLog.Info(Tag, string.Format(IC,
                 "{0}: {1} alarms merged: total={2} saveOnly={3} both={4} nowOnly={5} armedAgain={6} shipChanged={7} " +
-                "onContract={8} repeatsLeftOut={9} landingUT={10:F1}",
+                "onContract={8} repeatsLeftOut={9} repeatsHandedOn={10} landingUT={11:F1}",
                 label, ModName, r.Total, r.FromSave, r.Both, r.FromNow, r.ArmedAgain, r.ShipChanged, r.OnContract,
-                r.RepeatsLeftOut, landingUT));
+                r.RepeatsLeftOut, r.RepeatsHandedOn, landingUT));
         }
 
         /// <summary>
@@ -317,7 +321,8 @@ namespace Parsek
                 merged.Add(alarm.CreateCopy());
             }
 
-            result.RepeatsLeftOut = LeaveOutRepeats(merged, landed, landingUT);
+            result.RepeatsLeftOut = LeaveOutRepeats(merged, landingUT);
+            result.RepeatsHandedOn = HandOnOrbitRepeats(merged, landingUT);
             foreach (ConfigNode alarm in merged)
                 Place(alarm, landed, landingUT, ref result);
             result.Total = merged.Count;
@@ -365,46 +370,82 @@ namespace Parsek
         /// <summary>
         /// Pure: of the alarms ahead of the landing that repeat one another, only the first stays.
         /// The mod copies a repeating alarm to its next time when it rings, so after a rewind the
-        /// first one and its later copy would both go on, and double with each rewind.
+        /// first one and its later copy would both go on, and double with each rewind. The mod's
+        /// own look for a transfer alarm of the same window finds none that has a margin.
         /// </summary>
-        private static int LeaveOutRepeats(List<ConfigNode> alarms, AlarmWorld landed, double landingUT)
+        private static int LeaveOutRepeats(List<ConfigNode> alarms, double landingUT)
         {
             var first = new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
             foreach (ConfigNode alarm in alarms)
             {
-                string series = SeriesOf(alarm, landed, landingUT);
-                if (series != null && (!first.TryGetValue(series, out ConfigNode earliest) || TimeOf(alarm) < TimeOf(earliest)))
+                string series = SeriesOf(alarm, landingUT);
+                if (series != null && !IsOrbitRepeat(alarm)
+                    && (!first.TryGetValue(series, out ConfigNode earliest) || TimeOf(alarm) < TimeOf(earliest)))
                     first[series] = alarm;
             }
             return alarms.RemoveAll(alarm =>
             {
-                string series = SeriesOf(alarm, landed, landingUT);
-                return series != null && !ReferenceEquals(first[series], alarm) && IsCopyOf(alarm, first[series]);
+                string series = SeriesOf(alarm, landingUT);
+                return series != null && first.TryGetValue(series, out ConfigNode earliest)
+                    && !ReferenceEquals(earliest, alarm) && IsCopyOf(alarm, earliest);
             });
         }
 
-        /// <summary>What a copy shares with its original (<c>KACAlarm.Duplicate</c>); null for an
-        /// alarm that does not repeat, is switched off or is behind the landing. An Ap or Pe alarm
-        /// counts only with its ship in the landed world: the mod makes no copy without it. A
-        /// transfer alarm is left alone: the mod makes no second one for the same window.</summary>
-        private static string SeriesOf(ConfigNode alarm, AlarmWorld landed, double landingUT)
+        /// <summary>
+        /// Pure: of the Ap or Pe alarms of one ship ahead of the landing only the last goes on
+        /// repeating; the others stay and ring once. The mod makes the next one only while the
+        /// ship is in the world when it rings, and after a rewind that ship may be away until its
+        /// flight has replayed: with the copies left out the row would end there, with all of them
+        /// repeating it would multiply once the ship is back.
+        /// </summary>
+        private static int HandOnOrbitRepeats(List<ConfigNode> alarms, double landingUT)
+        {
+            var last = new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
+            int handedOn = 0;
+            foreach (ConfigNode alarm in alarms)
+            {
+                string series = IsOrbitRepeat(alarm) ? SeriesOf(alarm, landingUT) : null;
+                if (series == null)
+                    continue;
+                if (last.TryGetValue(series, out ConfigNode latest))
+                {
+                    bool later = TimeOf(alarm) > TimeOf(latest);
+                    (later ? latest : alarm).SetValue(RepeatKey, "False", true);
+                    handedOn++;
+                    if (!later)
+                        continue;
+                }
+                last[series] = alarm;
+            }
+            return handedOn;
+        }
+
+        private static bool IsOrbitRepeat(ConfigNode alarm)
         {
             string type = alarm.GetValue(TypeKey);
-            if (!IsTrue(alarm, "RepeatAlarm") || !IsTrue(alarm, "Enabled") || !(TimeOf(alarm) > landingUT)
-                || !(type == TypeApoapsis || type == TypePeriapsis ? IsShipIn(landed, ShipGuid(alarm)) : PeriodOf(alarm) > 0.0))
+            return type == TypeApoapsis || type == TypePeriapsis;
+        }
+
+        /// <summary>What a copy shares with its original (<c>KACAlarm.Duplicate</c>); null for an
+        /// alarm that makes no copy (<c>CreateAlarmRepeats</c>), is switched off or is behind the
+        /// landing.</summary>
+        private static string SeriesOf(ConfigNode alarm, double landingUT)
+        {
+            if (!IsTrue(alarm, RepeatKey) || !IsTrue(alarm, "Enabled") || !(TimeOf(alarm) > landingUT)
+                || !(IsOrbitRepeat(alarm) || alarm.GetValue(TypeKey) == TypeTransferModelled || PeriodOf(alarm) > 0.0))
                 return null;
             return string.Join("\n", new[]
             {
-                type, alarm.GetValue(ShipKey), alarm.GetValue("Name"), alarm.GetValue("NotesStorage"),
+                alarm.GetValue(TypeKey), alarm.GetValue(ShipKey), alarm.GetValue("Name"), alarm.GetValue("NotesStorage"),
                 alarm.GetValue("AlarmMarginSecs"), alarm.GetValue("RepeatAlarmPeriodStorage"),
+                alarm.GetValue("XferOriginBodyName"), alarm.GetValue("XferTargetBodyName"),
             });
         }
 
         private static bool IsCopyOf(ConfigNode alarm, ConfigNode first)
         {
-            string type = first.GetValue(TypeKey);
-            if (type == TypeApoapsis || type == TypePeriapsis)
-                return true; // the next one, whenever the orbit has it
+            if (first.GetValue(TypeKey) == TypeTransferModelled)
+                return true; // the next window of the same two bodies, whenever that is
             double period = PeriodOf(first);
             double periods = (TimeOf(alarm) - TimeOf(first)) / period;
             return periods > 0.5 && Math.Abs(periods - Math.Round(periods)) * period < 1.0;
@@ -424,12 +465,6 @@ namespace Parsek
                 if (world().PidByGuid.ContainsKey(same[i]))
                     return same[i];
             return null;
-        }
-
-        private static bool IsShipIn(AlarmWorld world, string ship)
-        {
-            string known = VesselLaunchIdentity.KnownGuidOrNull(ship);
-            return known != null && (world.PidByGuid.ContainsKey(known) || FindShip(ship, () => world) != null);
         }
 
         // ------------------------------------------------------------------ live

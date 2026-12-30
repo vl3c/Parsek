@@ -117,7 +117,7 @@ required = [
   "(?s)MISSIONMARK label=kac2-committed (?:(?!MISSIONMARK label=kac2-rewind ).)*?alarms entry title='kac2-ship' alarmId=[0-9a-f]{32} type=Raw ut=[0-9.]+ pid=2200110055 ship=here node=false triggered=false clock=kac",
   # --- the rewind save holds one of them, the rest are the player's of now ---
   "(?s)MISSIONMARK label=kac2-rewind (?:(?!MISSIONMARK label=kac2-rewound ).)*?\\[Alarms\\] Rewind: live Kerbal Alarm Clock alarms captured: alarms=4 fromReplayShips=0",
-  "(?s)MISSIONMARK label=kac2-rewind (?:(?!MISSIONMARK label=kac2-rewound ).)*?\\[Alarms\\] Rewind: Kerbal Alarm Clock alarms merged: total=4 saveOnly=0 both=1 nowOnly=3 armedAgain=1 shipChanged=0 onContract=0 repeatsLeftOut=0 landingUT=3[56][0-9]\\.",
+  "(?s)MISSIONMARK label=kac2-rewind (?:(?!MISSIONMARK label=kac2-rewound ).)*?\\[Alarms\\] Rewind: Kerbal Alarm Clock alarms merged: total=4 saveOnly=0 both=1 nowOnly=3 armedAgain=1 shipChanged=0 onContract=0 repeatsLeftOut=0 repeatsHandedOn=0 landingUT=3[56][0-9]\\.",
   "(?s)MISSIONMARK label=kac2-rewound (?:(?!MISSIONMARK label=kac2-replay ).)*?alarms entry title='kac2-before' alarmId=[0-9a-f]{32} type=Raw ut=[0-9.]+ pid=0 ship=none node=false triggered=false clock=kac",
   "(?s)MISSIONMARK label=kac2-rewound (?:(?!MISSIONMARK label=kac2-replay ).)*?alarms entry title='kac2-rings' alarmId=[0-9a-f]{32} type=Raw ut=[0-9.]+ pid=0 ship=none node=false triggered=false clock=kac",
   "(?s)MISSIONMARK label=kac2-rewound (?:(?!MISSIONMARK label=kac2-replay ).)*?alarms entry title='kac2-later' alarmId=[0-9a-f]{32} type=Raw ut=[0-9.]+ pid=0 ship=none node=false triggered=false clock=kac",

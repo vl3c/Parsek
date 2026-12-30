@@ -290,19 +290,53 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "first", "copy" }, Ids(module));
         }
 
-        [Theory]
-        [InlineData(true, 1)]
-        [InlineData(false, 2)]
-        public void ACopyOfAnApoapsisAlarm_IsLeftOut_OnlyWhenItsShipIsThere(bool shipThere, int stay)
+        [Fact]
+        public void TheApoapsisAlarmsOfAShip_AllRingAgain_AndOnlyTheLastRepeats()
         {
-            // Without the ship the mod makes no next copy, and the later alarm would be lost.
+            // The ship is back only when its flight has replayed: an alarm that rings before that
+            // makes no copy, and each that rings after it would start a row of its own.
             ConfigNode module = Module();
-            Merge(module, Storage(
-                Alarm("ap", 200, type: "Apoapsis", ship: ShipA, rang: true, name: "Ap", repeat: -1),
-                Alarm("ap2", 5133.25, type: "Apoapsis", ship: ShipA, name: "Ap", repeat: -1)),
-                150, shipThere ? ShipA : ShipB);
-            Assert.Equal(stay, AlarmsIn(module).Length);
+            var live = Storage(
+                Alarm("ap2", 7000, type: "Apoapsis", ship: ShipA, name: "Ap", repeat: -1, rang: true),
+                Alarm("ap3", 9000, type: "Apoapsis", ship: ShipA, name: "Ap", repeat: -1),
+                Alarm("ap1", 5000, type: "Apoapsis", ship: ShipA, name: "Ap", repeat: -1, rang: true),
+                Alarm("pe", 6000, type: "Periapsis", ship: ShipA, name: "Ap", repeat: -1),
+                Alarm("ship B", 6000, type: "Apoapsis", ship: ShipB, name: "Ap", repeat: -1));
+            var r = Merge(module, live, 150, ShipB);
+
+            Assert.Equal(new[] { "ap2", "ap3", "ap1", "pe", "ship B" }, Ids(module));
+            Assert.Equal(new[] { "ap3", "pe", "ship B" }, Repeating(module));
+            Assert.Equal(2, r.RepeatsHandedOn);
+            Assert.Equal(0, r.RepeatsLeftOut);
+
+            // The next rewind: the last one has rung and made its copy, which goes on alone.
+            ConfigNode again = Module();
+            live = module.GetNode("KACAlarmListStorage").CreateCopy();
+            live.GetNode("list").AddNode(Alarm("ap4", 11000, type: "Apoapsis", ship: ShipA, name: "Ap", repeat: -1));
+            Merge(again, live, 150, ShipB);
+            Assert.Equal(new[] { "pe", "ship B", "ap4" }, Repeating(again));
         }
+
+        [Fact]
+        public void TheNextWindowOfARepeatingTransferAlarm_IsLeftOut()
+        {
+            ConfigNode Window(string id, double ut, string target, bool rang = false)
+            {
+                ConfigNode n = Alarm(id, ut, type: "TransferModelled", rang: rang, name: "Transfer", repeat: -1);
+                n.SetValue("AlarmMarginSecs", "60");
+                n.AddValue("XferOriginBodyName", "Kerbin");
+                n.AddValue("XferTargetBodyName", target);
+                return n;
+            }
+            ConfigNode module = Module();
+            var r = Merge(module, Storage(Window("w1", 940, "Duna", rang: true), Window("w2", 20000940, "Duna"),
+                Window("eve", 5000, "Eve")), 150);
+            Assert.Equal(new[] { "w1", "eve" }, Ids(module));
+            Assert.Equal(1, r.RepeatsLeftOut);
+        }
+
+        private static string[] Repeating(ConfigNode module) => AlarmsIn(module)
+            .Where(a => a.GetValue("RepeatAlarm") == "True").Select(a => a.GetValue("ID")).ToArray();
 
         [Fact]
         public void AnAlarmOnAReplayShip_IsKeptForTheShipItReplays()
