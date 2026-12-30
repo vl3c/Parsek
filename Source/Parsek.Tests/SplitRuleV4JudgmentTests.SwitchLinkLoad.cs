@@ -141,8 +141,8 @@ namespace Parsek.Tests
             on.MarkFilesDirty();
         }
 
-        private static bool SwOfferListed(string id)
-            => UnfinishedFlightsGroup.ComputeMembers().Any(m => m.RecordingId == id);
+        private static bool SwOffered(string id)
+            => EffectiveState.ComputeERS().Any(m => m.RecordingId == id && EffectiveState.IsUnfinishedFlight(m));
 
         // The ship (Kerbal X, crewed) kept its link to its own decouple in 1.0.5; the dropped probe
         // (no crew) lost its link and landed, so its Re-Fly offer is the stale one.
@@ -167,7 +167,7 @@ namespace Parsek.Tests
                 Assert.Single(logLines, l => l.Contains("lost switch links: restored=1 left=1 (crew-aboard=1)"));
                 Assert.Equal(RsShipStaging, RsLink(RsShipTree, RsShip));
                 Assert.Equal("bp-probe-on", RsLink(RsProbeTree, RsProbe));
-                Assert.False(SwOfferListed(RsProbe));
+                Assert.False(SwOffered(RsProbe));
                 Assert.DoesNotContain(rsScenario.RewindPoints, p => p.RewindPointId == RsProbeRp);
                 RsSave();
                 Assert.Equal(files, RsFiles());
@@ -292,14 +292,14 @@ namespace Parsek.Tests
                 EffectiveState.ResetCachesForTesting();
                 List<string> before = SwPointState();
                 Assert.Contains("open " + RsProbeRp + " slot 1", before);
-                Assert.True(SwOfferListed(RsProbe));
+                Assert.True(SwOffered(RsProbe));
                 logLines.Clear();
                 SwLoadAndCollect(save);
                 Assert.Null(RsLink(RsProbeTree, RsProbe));
                 Assert.Single(logLines, l => l.Contains("[INFO]") && l.Contains("lost switch link left rec=" + RsProbe)
                     && l.Contains("reason=re-fly-offer-stays-open"));
                 Assert.Equal(before, SwPointState());
-                Assert.True(SwOfferListed(RsProbe));
+                Assert.True(SwOffered(RsProbe));
             }, Path.Combine(MissionProfileFixtureTests.FixtureRoot(), RsFixture));
         }
 

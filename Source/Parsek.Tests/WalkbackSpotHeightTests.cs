@@ -228,6 +228,29 @@ namespace Parsek.Tests
             Assert.Equal(expected, alt, 6);
         }
 
+        // A Landed ship on a floating one, its root 28 m over the sea, moved aside. Red before the
+        // fix: it followed the sea floor, 28 -> -2 over ground 30 m deeper.
+        [Theory]
+        [InlineData(true, true, -230.0, false, 19.0 + 1.0)]  // its lowest part 1 m over the sea
+        [InlineData(true, true, -230.0, true, 19.0 + 1.0)]   // the same with the sea floor loaded
+        [InlineData(true, true, 5.0, false, 5.0 + 20.0)]     // onto a shore
+        [InlineData(true, false, -230.0, false, -2.0)]       // it stood beside a ship, not on it
+        [InlineData(false, true, -230.0, false, -2.0)]       // no sea there
+        public void ShipMovedOffAFloatingShip_GoesToTheSeaLevel(
+            bool ocean, bool touching, double toGround, bool loaded, double expected)
+        {
+            Recording rec = Rocket(-200.0);
+            SurfacePosition end = rec.TerminalPosition.Value;
+            end.altitude = 28.0;
+            end.standingShips = new List<StandingShipNote> { new StandingShipNote { body = "Kerbin", touching = touching } };
+            rec.TerminalPosition = end;
+            double alt = InWorld(x => x < 50.0 ? -200.0 : toGround,
+                x => loaded ? new[] { toGround } : new double[0], ocean, body =>
+                    VesselSpawner.ReFloorNudgedSurfaceSpawnAltitude(
+                        rec, 3, body, 0.0, 0.0, 100.0 / MetresPerDegree, 0.0, 28.0, Upright, "test"));
+            Assert.Equal(expected, alt, 6);
+        }
+
         [Theory]
         [InlineData(5.0, 2.0, -8.0, true, 3.0)]     // off the beach: to the sea level, not the sea floor
         [InlineData(5.0, 2.0, -8.0, false, -5.0)]   // no sea there

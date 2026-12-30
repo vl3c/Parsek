@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using Parsek.InGameTests;
 using UnityEngine;
@@ -44,6 +45,7 @@ namespace Parsek.TestCommands
                 // The real part's depth masks are repaired before the state branch reads its
                 // renderers, the same repair, line, flags and setup fault as a stowed case.
                 RepairDepthMasks(wc, wc.Real.rootPart);
+                RepairRootFrames(wc, wc.Real.rootPart);
                 RepairColorChangerLeaks(wc, wc.Real.rootPart, wc.State.JettisonTransforms);
                 PartParityStateDriver.Prepare(ctx, wc);
                 return;
@@ -58,6 +60,7 @@ namespace Parsek.TestCommands
             if (!wc.ProbeOnly)
             {
                 RepairDepthMasks(wc, part);
+                RepairRootFrames(wc, part);
                 RepairColorChangerLeaks(wc, part, null);
             }
 
@@ -105,6 +108,48 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>
+        /// Lets Konstruction's orbital shipyards hide the frames nobody has paid for, as they do on every
+        /// part but a vessel's root. <c>USI_DeployableMeshModule.OnAwake</c> looks its frame up by
+        /// <c>MeshName</c>, which a copy of the prefab carries; stock rebuilds a ROOT part's modules on the
+        /// vessel's object (<c>ProtoPartSnapshot.Load(loadAsRootPart: true)</c>, decompiled), so they awake
+        /// before their fields are filled, find nothing and leave every frame in sight. The lookup and the
+        /// shipyard's own <c>SetMeshVisibility</c> run once more; nothing on any other part.
+        /// </summary>
+        private static void RepairRootFrames(WaveCase wc, Part part)
+        {
+            int frames = 0;
+            foreach (PartModule m in part.Modules)
+            {
+                if (m == null || m.moduleName != RootFrameModule) continue;
+                m.OnAwake();
+                frames++;
+            }
+            if (frames == 0) return;
+            string error = null;
+            foreach (PartModule m in part.Modules)
+            {
+                if (m == null || m.moduleName != RootFrameOwnerModule) continue;
+                try
+                {
+                    m.GetType().GetMethod(RootFrameUpdate, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                        .Invoke(m, null);
+                }
+                catch (Exception e)
+                {
+                    error = (e.InnerException ?? e).GetType().Name;
+                }
+            }
+            string line = $"case {wc.CaseId}: shipyard frames of a root part looked up again, " +
+                $"modules={frames.ToString(CultureInfo.InvariantCulture)} error={error ?? "<none>"}";
+            if (error != null) ParsekLog.Warn(PartParitySweepRunner.Tag, line);
+            else ParsekLog.Verbose(PartParitySweepRunner.Tag, line);
+        }
+
+        internal const string RootFrameModule = "USI_DeployableMeshModule";
+        internal const string RootFrameOwnerModule = "USI_BasicDeployableModule";
+        internal const string RootFrameUpdate = "SetMeshVisibility";
+
+        /// <summary>
         /// Resets the real part's colour-changer leaks (<see cref="PartParityColorChangerLeakRepair"/>)
         /// on its own renderers and on its jettison transforms wherever they live (stock reparents
         /// a stacked shroud under the part below), before anything reads the real renderers. One
@@ -142,7 +187,7 @@ namespace Parsek.TestCommands
             Vessel real = wc.Real;
             var sets = new PartTrackingSets();
             PartStateSeeder.SeedPartStates(real, sets, FlightRecorder.CacheEngineModules(real),
-                FlightRecorder.CacheRcsModules(real), seedColorChangerLights: true, logTag: PartParitySweepRunner.Tag);
+                FlightRecorder.CacheRcsModules(real), logTag: PartParitySweepRunner.Tag);
             var names = new Dictionary<uint, string>();
             foreach (Part p in real.parts)
                 if (p != null && !names.ContainsKey(p.persistentId)) names[p.persistentId] = p.partInfo?.name ?? "unknown";
@@ -150,9 +195,16 @@ namespace Parsek.TestCommands
             List<PartEvent> seeds = PartStateSeeder.EmitSeedEvents(sets, names, seedUT, PartParitySweepRunner.Tag, real);
             wc.SeedEvents = seeds.Count;
 
-            Action<ConfigNode> mutate = wc.ControlId == TestCommandPartParitySweep.ControlWrongSkin && wc.GhostVariant != null
-                ? (Action<ConfigNode>)(snap => SetSnapshotVariant(snap, wc.GhostVariant))
-                : null;
+            Action<ConfigNode> mutate = null;
+            if (wc.ControlId == TestCommandPartParitySweep.ControlWrongSkin && wc.GhostPaint != null)
+                mutate = snap =>
+                {
+                    bool painted = PartParityPaintRules.Author(snap.GetNode("PART"), wc.GhostPaint);
+                    ParsekLog.Verbose(PartParitySweepRunner.Tag,
+                        $"case {wc.CaseId}: ghost snapshot painted={(painted ? "true" : "false")} paint={wc.GhostPaint.Value} the real part stays as built");
+                };
+            else if (wc.ControlId == TestCommandPartParitySweep.ControlWrongSkin && wc.GhostVariant != null)
+                mutate = snap => SetSnapshotVariant(snap, wc.GhostVariant);
             string recId = "pp-" + Guid.NewGuid().ToString("N").Substring(0, 8);
             if (!GhostCoOrbitalRig.TryBuildGhostFromLiveVessel(real, recId, "ParsekPartParity_" + wc.CaseId,
                     seeds, mutate, out GhostCoOrbitalRig.LiveGhost live, out string fail))
@@ -731,6 +783,8 @@ namespace Parsek.TestCommands
                         Array.ConvertAll(PartParitySkinRules.ScaleFactors, PartParitySkinRules.FormatScale)) + " times its prefab size"
                 : a.Skins == PartParitySkinSelection.Shaped
                     ? "each procedural part in each shape of PartParityShapeRules"
+                : a.Skins == PartParitySkinSelection.Painted
+                    ? "each part a paint mod handles in the paint of PartParityPaintRules"
                     : "the base skin of each part only"));
         }
 

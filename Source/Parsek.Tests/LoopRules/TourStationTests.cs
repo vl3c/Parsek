@@ -168,6 +168,76 @@ namespace Parsek.Tests.LoopRules
             Assert.True(broken.Count == 0, string.Join("; ", broken) + "\n" + audit.Table());
         }
 
+        // catches: a ship on its way to another planet that jumps by up to 9,000 km when the station it left weeks before is moved.
+        // The next ones leave from where the station is; no launch that has left changes its number.
+        [Theory]
+        [InlineData("kerbin-station-duna-station", 0.05)]
+        [InlineData("kerbin-station-duna-station", 0.4)]
+        [InlineData("kerbin-ground-station-duna-station", 0.4)]
+        [InlineData("minmus-station-duna-station", 0.05)]
+        [InlineData("mun-station-ike-station", 0.4)]
+        [InlineData("kerbin-station-duna-base", 0.4)]
+        [InlineData("kerbin-station-jool-station", 0.4)]
+        public void AStationLeftForAnotherPlanet_TakesNoShipAlong(string name, double share)
+        {
+            LoopFlight f = Play(name, true);
+            LaunchTable.Launch[] launches = LaunchTable.First(f.Unit, 3).ToArray();
+            double now = Under(f, launches[1], share, out double endUT);
+            BuildAt(f, now);
+            double[] at = Enumerable.Range(0, 30).Select(i => now + i * (endUT - 1.0 - now) / 29.0).ToArray();
+            List<ProbeGhost>[] was = at.Select(t => Shown(f, t)).ToArray();
+
+            world.DriftStation(world.StationPids.First(p => !world.StationOnSurface(p)), 60.0);
+            foreach (int built in new[] { 0, 10, 20 })
+            {
+                BuildAt(f, at[built]);
+                Assert.NotNull(f.Unit.ShipOnItsWay);
+                for (int i = built; i < at.Length; i++)
+                    AssertStands(was[i], Shown(f, at[i]), 1.0, at[i] - launches[1].UT, endUT - launches[1].UT);
+                Assert.Equal(launches[1].Cycle, LaunchTable.First(f.Unit, 3)[1].Cycle);
+            }
+            BuildAt(f, endUT + 1.0);
+            Assert.Null(f.Unit.EarlierRunAt(endUT + 1.0));
+            AuditResult audit = RuleAudit.Run(f, 1, endUT);
+            List<RuleBreak> broken = Situations.Judge(f, audit).Where(b => b.Rule != LoopRule.Wait).ToList();
+            Assert.True(broken.Count == 0, string.Join("; ", broken) + "\n" + audit.Table());
+        }
+
+        // catches: the next ship drawn from where the station was before a move that the ship before it was kept through.
+        [Theory]
+        [InlineData("kerbin-station-duna-station")]
+        [InlineData("mun-station-ike-station")]
+        [InlineData("kerbin-station-jool-station")]
+        public void TheShipAfterTheOneKept_LeavesTheStationWhereItIs(string name)
+        {
+            LoopFlight f = Play(name, true);
+            double now = Under(f, LaunchTable.First(f.Unit, 2)[1], 0.4, out double endUT);
+            BuildAt(f, now);
+            world.DriftStation(world.StationPids.First(p => !world.StationOnSurface(p)), 60.0);
+            BuildAt(f, now);
+            Assert.NotNull(f.Unit.ShipOnItsWay);
+
+            LaunchTable.Launch next = LaunchTable.First(f.Unit, 4).First(l => l.UT > endUT);
+            double then = Under(f, next, 0.4, out _);
+            List<ProbeGhost> was = Shown(f, then);
+            BuildAt(f, then);
+            Assert.Null(f.Unit.ShipOnItsWay);
+            AssertStands(was, Shown(f, then), 1.0, 0.0, 0.0);
+        }
+
+        // catches: a ship that misses the station it flies to, because it is kept on its way when that one is moved.
+        [Fact]
+        public void TheStationAheadAtAnotherPlanet_IsStillDockedWithWhenItIsMoved()
+        {
+            LoopFlight f = Play("kerbin-station-duna-station", true);
+            double now = Under(f, LaunchTable.First(f.Unit, 2)[1], 0.4, out _);
+            BuildAt(f, now);
+            foreach (uint pid in world.StationPids.ToList())
+                world.DriftStation(pid, 30.0);
+            BuildAt(f, now);
+            Assert.Null(f.Unit.ShipOnItsWay);
+        }
+
         // catches: a station whose orbit reads a few metres otherwise from build to build taken for a moved one, a ship that stays on
         // its old path for a station that is back in its place, or one that is forgotten while the route is held and its ship hidden.
         [Fact]

@@ -219,6 +219,23 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// A mod recovered and paid for a dropped stage without firing stock's recovery event
+        /// (Mission Controller 3): handled as that event, which StageRecovery fires itself.
+        /// </summary>
+        internal static void OnStageRecoveredByMod(ProtoVessel stage, string modName)
+        {
+            ParsekScenario scenario = Instance;
+            if (stage == null || object.ReferenceEquals(null, scenario))
+            {
+                ParsekLog.Warn("Scenario", $"{modName} paid for a stage, but " +
+                    (stage == null ? "it has no vessel data" : "no scenario is loaded") + " - not recorded as recovered");
+                return;
+            }
+            ParsekLog.Info("Scenario", $"{modName} recovered stage '{stage.vesselName}' pid={stage.persistentId}");
+            scenario.OnVesselRecovered(stage, false);
+        }
+
         /// <param name="quick">Stock's quick flag (<c>VesselRecovery.OnVesselRecovered</c>): false on
         /// every player route (Tracking Station, VesselRetrieval, KSC marker), true only from
         /// <c>ProtoVessel.Clean</c>. It does not name the recovery route.</param>
@@ -663,8 +680,11 @@ namespace Parsek
             // VesselTerminated row, so the next flight scene does not read the vanished
             // vessel as a spawn death and spawn it again. The pending-tree stamp below cannot
             // reach a committed recording.
+            var crewAboard = new List<string>();
+            foreach (ProtoCrewMember pcm in pv.GetVesselCrew())
+                if (pcm != null) crewAboard.Add(pcm.name);
             LedgerOrchestrator.OnRealVesselTerminated(
-                now, pv.persistentId, launchGuid, identity.DisplayName);
+                now, pv.persistentId, launchGuid, identity.DisplayName, crewAboard);
 
             // A mod's ship list (Haystack) can terminate during a flight: a ship the running
             // flight records gets the same ending there.
@@ -971,6 +991,16 @@ namespace Parsek
                     "Recovery of a vessel no recording owns stays with the Re-Fly attempt: {0} pid={1}",
                     identity.FormatForLog(), vesselPid));
             return outside;
+        }
+
+        /// <summary><see cref="RecoveryDispatchScope.UncoveredDebrisPartId"/> over the live and
+        /// pending trees.</summary>
+        internal static uint UncoveredDebrisPartId(
+            RecoveredVesselIdentity identity, uint vesselPid, VesselType vesselType, uint rootFlightId)
+        {
+            return RecoveryDispatchScope.UncoveredDebrisPartId(vesselType, rootFlightId,
+                ParsekFlight.LiveTreeRecordsVessel(identity, vesselPid),
+                HasPendingLedgerRecordingForVessel(identity, vesselPid));
         }
 
         /// <summary>

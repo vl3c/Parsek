@@ -767,8 +767,8 @@ namespace Parsek.Logistics
         /// when the former partner is present, add, clear any manual loop the
         /// tree acquired during the re-fly, and revalidate sources so a
         /// superseded tree surfaces as MissingSourceRecording instead of
-        /// silently pretending health. A route a Re-Fly put to sleep while it was
-        /// running (<see cref="Route.RunsWhenBack"/>) is switched on as of its
+        /// silently pretending health. A route a Re-Fly or a rewind put to sleep while
+        /// it was running (<see cref="Route.RunsWhenBack"/>) is switched on as of its
         /// creation UT, not the tick's: at high warp a tick comes long after it,
         /// and the runs between are owed.</para>
         /// </summary>
@@ -859,7 +859,7 @@ namespace Parsek.Logistics
                 // Before the revalidation below, so a route whose recordings are gone recovers to
                 // running and not to paused.
                 bool isOn = runsAgain && RouteOrchestrator.TryActivate(
-                    route, route.CreatedUT, RouteOrchestrator.RunningBeforeReFlyReason);
+                    route, route.CreatedUT, RouteOrchestrator.RunningBeforeGoingBackReason);
                 if (isOn)
                     switchedOn++;
                 back.Add(new KeyValuePair<Route, bool>(route, isOn));

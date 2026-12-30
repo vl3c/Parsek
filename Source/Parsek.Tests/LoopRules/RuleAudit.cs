@@ -263,6 +263,11 @@ namespace Parsek.Tests.LoopRules
                     {
                         List<(int Member, double From, double To)> stay = stays.Where(m => !ship.Contains(m) && !docked.Contains(m)
                             && m.To > m.From && Math.Abs(after ? m.From - end.To : m.To - end.From) < Seam).Take(1).ToList();
+                        // Left docked and flown on later: nothing is recorded in between.
+                        if (stay.Count == 0 && docked.Count > 0)
+                            stay = stays.Where(m => !ship.Contains(m) && !docked.Contains(m) && m.To > m.From && (after ? m.From > end.To : m.To < end.From)
+                                    && f.Committed[m.Member].VesselPersistentId == f.Committed[end.Member].VesselPersistentId)
+                                .OrderBy(m => Math.Abs(m.From - end.From)).Take(1).ToList();
                         if (stay.Count == 0)
                             break;
                         docked.Insert(after ? docked.Count : 0, end = stay[0]);
@@ -808,7 +813,7 @@ namespace Parsek.Tests.LoopRules
                     .OrderBy(e => Math.Abs(e.UT - last.ReplayUT)).FirstOrDefault();
                 WaitWhere where = probe.Circling(last.Member, last.Live - 0.5 * seconds, last.ReplayUT) ? WaitWhere.Circling
                     : edge != null ? (FliesOn(launch.Cycle, edge.Body, from, last.Live) ? WaitWhere.FlyingOn : WaitWhere.Edge)
-                    : OnGround(rec, last.ReplayUT) == true ? WaitWhere.Ground
+                    : OnGround(rec, Recorded(last)) == true ? WaitWhere.Ground
                     : events.Any(e => (e.Kind == LoopEventKind.Dock && last.ReplayUT >= e.UT - 1.0) && last.ReplayUT <= e.UT + 30.0) ? WaitWhere.Docked
                     : OnOrbit(last) ? WaitWhere.Orbit : WaitWhere.Elsewhere;
                 launch.Waits.Add(new AuditWait
@@ -831,7 +836,10 @@ namespace Parsek.Tests.LoopRules
 
             private bool OnOrbit(Shown s)
                 => f.Committed[s.Member].OrbitSegments != null && f.Committed[s.Member].OrbitSegments
-                    .Any(o => s.ReplayUT >= o.startUT - 1.0 && s.ReplayUT <= o.endUT + 1.0);
+                    .Any(o => Recorded(s) >= o.startUT - 1.0 && Recorded(s) <= o.endUT + 1.0);
+
+            // Left there and flown on later, a ship goes on as its recording ended.
+            private double Recorded(Shown s) => Math.Min(s.ReplayUT, f.Committed[s.Member].EndUT);
 
             // Whole laps the launch leaves out (the unit's own cuts, or the launch's), and the time docked, when the live
             // station stands there.
@@ -848,9 +856,15 @@ namespace Parsek.Tests.LoopRules
                     foreach (GhostPlaybackLogic.LoopCut c in LaunchTable.Cuts(unit, cycle))
                         left -= Math.Max(0.0, Math.Min(b, c.EndUT) - Math.Max(a, c.StartUT));
                 }
-                foreach ((int m, double start, double end) in line)
-                    if (stations.Contains(f.Committed[m].VesselPersistentId))
-                        left -= Math.Max(0.0, Math.Min(to, end) - Math.Max(from, start));
+                for (int i = 0; i < line.Count; i++)
+                {
+                    uint pid = f.Committed[line[i].Member].VesselPersistentId;
+                    if (!stations.Contains(pid))
+                        continue;
+                    // Left docked and flown on later, it is docked in between as well.
+                    double end = i + 1 < line.Count && f.Committed[line[i + 1].Member].VesselPersistentId == pid ? line[i + 1].From : line[i].To;
+                    left -= Math.Max(0.0, Math.Min(to, end) - Math.Max(from, line[i].From));
+                }
                 return left < 1.0;
             }
 

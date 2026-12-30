@@ -275,6 +275,8 @@ namespace Parsek
         Supplement,
         /// <summary>The module's Waterfall plume, with no particle system beside it.</summary>
         Waterfall,
+        /// <summary>The emitters in the part's own model, which its pulse module switches (<see cref="PulseChargePlan"/>).</summary>
+        ModelEmitters,
     }
 
     internal class EngineGhostInfo
@@ -301,6 +303,9 @@ namespace Parsek
         public FloatCurve emissionCurve;
         public FloatCurve speedCurve;
         public float currentPower;
+        /// <summary>The emitters are the pulse engine's to switch (<see cref="PulseChargePlan"/>): the power
+        /// neither starts nor sizes them, and what they left fades out by itself after a cutoff.</summary>
+        public bool pulsed;
         /// <summary>The engine's last recorded start or stop, and what was known of it when the
         /// recording starts (kept only for a Waterfall ignition or flameout curve).</summary>
         public GhostEngineEdge edge = GhostEngineEdge.Unknown;
@@ -904,6 +909,16 @@ namespace Parsek
         public Vector3 scale;
     }
 
+    /// <summary>What of a transform's pose a looping clip writes.</summary>
+    [System.Flags]
+    internal enum LoopChannels
+    {
+        None = 0,
+        Position = 1,
+        Rotation = 2,
+        Scale = 4,
+    }
+
     /// <summary>
     /// One ghost transform animated by a running loop, with its pose sampled at each phase.
     /// <c>phases</c> has the same length for every transform in a
@@ -913,6 +928,9 @@ namespace Parsek
     {
         public Transform t;
         public ConverterLoopPose[] phases;
+        /// <summary>What the clip writes. The rest stays where the deploy clip left it: a radar's dish is
+        /// raised by one clip and turned by another that has rotation curves alone (DSEV's AE-35).</summary>
+        public LoopChannels written;
     }
 
     /// <summary>
@@ -1071,6 +1089,9 @@ namespace Parsek
         // The throttle-driven colour changers that write the same property of these materials
         // before throttleGlow in a frame, in frame order; null when it is the only one.
         public List<ThrottleGlowCurve> throttleGlowUnder;
+        // The throttle-driven colour changers that bring throttleGlow's colour to these materials
+        // when it does not list them itself; null when it does.
+        public List<ThrottleGlowCurve> throttleGlowCarriers;
     }
 
     /// <summary>What BuildNozzleGlows needs of a throttle-driven ModuleColorChanger.</summary>
@@ -1323,6 +1344,9 @@ namespace Parsek
         /// part itself is one of <see cref="followers"/>.
         /// </summary>
         public InfernalJointGhostInfo infernalJoint;
+        /// <summary>Konstruction servos only (null for every other): the transforms the servo moves,
+        /// of which <see cref="servoTransform"/> is the first.</summary>
+        public KonstructionServoGhostInfo konstructionServo;
         /// <summary>Docked parts that turn (JointTurn): the still frame at the node, whose child
         /// <see cref="servoTransform"/> is; null for every other servo and for a port's ring.</summary>
         public Transform turnPivot;
@@ -1694,6 +1718,14 @@ namespace Parsek
         /// <summary>The model was drawn at the width and height a player gave a test weight
         /// (<see cref="GhostTestWeightSize"/>).</summary>
         public bool testWeightSize;
+
+        /// <summary>The paint the ghost carries (<see cref="IGhostPaintReader.LookKey"/>); null for a part no
+        /// paint mod handles, or when the paint could not be made.</summary>
+        public string paint;
+
+        /// <summary>The colours of Technicolor the ghost carries (<see cref="TechnicolorPaint.LookKey"/>); null
+        /// for a part that mod does not paint, or when they reached no mesh.</summary>
+        public string technicolor;
     }
 
     /// <summary>One <c>ModuleB9PartSwitch</c> module's subtype as the ghost builder resolved it

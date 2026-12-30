@@ -203,8 +203,14 @@ namespace Parsek.Tests.LoopRules
         private sealed class Flown
         {
             internal RuleAudit.Film Film;
+            /// <summary>Of a flight whose mother ship waits in orbit: the lander, which is the ship while it is let go.</summary>
+            internal RuleAudit.Film Lander;
             internal AuditLaunch Launch;
             internal double Leaves, Delivers;
+
+            /// <summary>Where the ship is that the parts of the flight are about.</summary>
+            internal bool Where(double live, out ProbeGhost ghost)
+                => Lander != null && Lander.Where(Launch.Cycle, live, out ghost) || Film.Where(Launch.Cycle, live, out ghost);
 
             internal (double First, double Last)? When(double recorded)
             {
@@ -232,9 +238,17 @@ namespace Parsek.Tests.LoopRules
         private static List<Flown> Launches(LoopFlight l, int count, bool everyShip)
         {
             var all = new List<Flown>();
+            string lander = l.Committed.Where(r => r.VesselPersistentId == MotherShip.LanderPid).OrderBy(r => r.StartUT).FirstOrDefault()?.RecordingId;
             foreach (int ship in Asked(l, count, everyShip))
             {
-                RuleAudit.Film film = RuleAudit.Play(ship == 0 ? l : l.FurtherShip(ship), count / l.Ships + 1);
+                LoopFlight of = ship == 0 ? l : l.FurtherShip(ship);
+                RuleAudit.Film film = RuleAudit.Play(of, count / l.Ships + 1), alone = null;
+                if (lander != null)
+                {
+                    of.AuditedShip = lander;
+                    alone = RuleAudit.Play(of, count / l.Ships + 1);
+                    of.AuditedShip = null;
+                }
                 foreach (AuditLaunch launch in film.Result.Launches.Where(x => x.Reason == null))
                 {
                     List<AuditRow> rows = film.Result.Rows.Where(r => r.Launch == launch.Cycle && !double.IsNaN(r.LiveUT)).ToList();
@@ -243,7 +257,7 @@ namespace Parsek.Tests.LoopRules
                         && rows.TrueForAll(x => x.Event.UT <= r.Event.UT || x.Event.Kind == LoopEventKind.End));
                     all.Add(new Flown
                     {
-                        Film = film, Launch = launch, Leaves = leaves?.LiveUT ?? launch.LaunchUT, Delivers = there?.LiveUT ?? launch.EndUT,
+                        Film = film, Lander = alone, Launch = launch, Leaves = leaves?.LiveUT ?? launch.LaunchUT, Delivers = there?.LiveUT ?? launch.EndUT,
                     });
                 }
             }
@@ -275,7 +289,7 @@ namespace Parsek.Tests.LoopRules
         private static double Flash(LoopWorld world, Flown t, AuditRow edge)
         {
             const double Beside = 0.2;
-            Vector3d? Place(double live) => t.Film.Where(t.Launch.Cycle, live, out ProbeGhost g) ? g.Pos - world.BodyPos(edge.Event.Body, live) : (Vector3d?)null;
+            Vector3d? Place(double live) => t.Where(live, out ProbeGhost g) ? g.Pos - world.BodyPos(edge.Event.Body, live) : (Vector3d?)null;
             Vector3d? before = Place(edge.LiveUT - Beside), after = Place(edge.LiveUT + Beside);
             return before == null || after == null ? 0.0 : new[] { 0.005, 0.01, 0.015 }.Select(d => Place(edge.LiveUT + d)).Where(p => p != null)
                 .Select(p => Math.Min((p.Value - before.Value).magnitude, (p.Value - after.Value).magnitude)).DefaultIfEmpty(0.0).Max();
@@ -285,7 +299,7 @@ namespace Parsek.Tests.LoopRules
         private static IEnumerable<(Phase Of, double From, double To)> Hidden(Flown t, List<Phase> phases)
         {
             const int Looks = 24;
-            bool Drawn(double live) => t.Film.Where(t.Launch.Cycle, live, out _);
+            bool Drawn(double live) => t.Where(live, out _);
             foreach (Phase p in phases)
             {
                 double lasts = p.To - p.From, near = 0.3, from = double.NaN, was = p.From;
@@ -456,7 +470,7 @@ namespace Parsek.Tests.LoopRules
             {
                 r = rad = 0.0;
                 double live = p.From + share * lasts;
-                if (!t.Film.Where(t.Launch.Cycle, live, out ProbeGhost g))
+                if (!t.Where(live, out ProbeGhost g))
                     return false;
                 Vector3d at = g.Pos - world.BodyPos(p.Body, live);
                 r = Math.Sqrt(at.x * at.x + at.y * at.y);

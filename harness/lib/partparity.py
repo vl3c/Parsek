@@ -1133,8 +1133,10 @@ MOTION_CONTROLS_WITH_NORMAL: Tuple[str, ...] = (CONTROL_MOTION_GHOST_SLOW, CONTR
 MOTION_CONTROL_NORMAL_SUFFIX = "--normal"
 # The two families P6 has no end state for: their last frame is judged by the P6 rules (H.3).
 MOTION_LAST_FRAME_JUDGED_FAMILIES: Tuple[str, ...] = ("robotics", "control-surface")
-# PartParitySweepPlan.RealVsRealColorNoisePx: the real-vs-real allowance of 4.5.
+# PartParitySweepPlan.RealVsRealColorNoisePx / RealVsRealColorTotalPx: the real-vs-real
+# allowance of 4.5, the largest patch and all pixels of a view.
 REAL_VS_REAL_COLOR_NOISE_PX = 8
+REAL_VS_REAL_COLOR_TOTAL_PX = 64
 # The id suffix the instrument check lists a motion atlas recompute under.
 MOTION_RECOMPUTE_ID_SUFFIX = ".motion"
 
@@ -2341,7 +2343,8 @@ class FxFinding:
     ``side`` the line it crossed without the number (``origin-``, ``length+``,
     ``colour:hueL1``), which two sample halves are compared by. ``capped``: a fail the
     split-half rule holds at ``warn`` (``fx_cap_findings``). ``held_by``: the named rule that
-    holds a settled fail at ``warn`` (``FLAG_FX_SPARSE_EMITTER_PHASE``). ``key``: the compare value it read
+    holds a settled fail at ``warn`` (``FLAG_FX_SPARSE_EMITTER_PHASE``,
+    ``FLAG_FX_FEW_PARTICLE_START``). ``key``: the compare value it read
     (empty: presence, or a warn-only measure); ``severity``: that value in fail lines
     (``fx_severity``)."""
     measure: str
@@ -2483,6 +2486,17 @@ FX_SPARSE_EMITTER_MAX_PER_FRAME = 1.0
 FX_SPARSE_EMITTER_RATE_TOLERANCE = 0.10
 FX_SPARSE_EMITTER_MAX_SEVERITY = 1.25
 FX_SPARSE_EMITTER_MEASURES: Tuple[str, ...] = ("origin", "colour")
+# The few particle start rule (PARTPARITY-FLAME-START-OF-SIX-PARTICLES). A flame of six live
+# particles starts at whichever is newest, and one entry's two sample halves can agree by chance
+# while the same flame's halves in the other side view lie 16 px apart. Its origin fail reads
+# ``warn`` when it is no further than the real part's own halves in some side view of that route
+# (FX_FEW_PARTICLE_SLACK_PX for the pixel grid), no further than the mean gap between two live
+# particles (length over count, the fuller side's), and the entry's only fail. A dense flame has
+# no such gap: 50 particles over 120 px leave 2 px.
+FLAG_FX_FEW_PARTICLE_START = "few-particle-start"
+FX_FEW_PARTICLE_SLACK_PX = 1.0
+FX_ENTRY_START_SCATTER = "_realStartScatter"
+FX_ENTRY_PARTICLES = "_liveParticles"
 FX_ROUTE_PARTICLE_SIDE: Dict[str, str] = {ROUTE_EVENT: "ghost", ROUTE_START: "ghostStart"}
 # What one line cannot measure on a fan of puffs (an rcs block firing more than one nozzle):
 # one direction and one centroid fitted to 2 to 4 puffs turn with their brightness, seen from
@@ -2775,9 +2789,9 @@ def fx_cap_findings(entry: Dict, findings: Sequence[FxFinding], rcs_case: bool,
         return not held and all(f.side in h for h in halves) \
             and (f.key or f.measure) not in noisy
 
-    return fx_hold_sparse_emitter_phase(entry, tuple(
-        replace(f, level=VERDICT_WARN, capped=True)
-        if f.level == VERDICT_FAIL and not stands(f) else f for f in findings))
+    standing = tuple(replace(f, level=VERDICT_WARN, capped=True)
+                     if f.level == VERDICT_FAIL and not stands(f) else f for f in findings)
+    return fx_hold_few_particle_start(entry, fx_hold_sparse_emitter_phase(entry, standing))
 
 
 def fx_orbit_smoke_unjudged(entry: Dict) -> bool:
@@ -3065,6 +3079,66 @@ def fx_hold_sparse_emitter_phase(entry: Dict, findings: Sequence[FxFinding]) -> 
                  if f.level == VERDICT_FAIL else f for f in findings)
 
 
+def fx_real_start_scatter(entry: Dict) -> Optional[float]:
+    """How far apart the real side's two sample halves start in a side view's flame, over the
+    length of a metre of thrust axis on the tile (``axis.dirPx``), so views of another scale
+    compare; None when it is not such an entry or a half has no origin."""
+    if entry.get("layer") != FX_LAYER_FLAME or entry.get("view") not in FX_SIDE_VIEW_NAMES:
+        return None
+    scale = _fx_axis_scale(entry)
+    split = entry.get("splitHalf") if isinstance(entry.get("splitHalf"), dict) else {}
+    starts = []
+    for h in FX_SPLIT_HALF_KEYS:
+        half = split.get(h) if isinstance(split.get(h), dict) else {}
+        real = half.get("real") if isinstance(half.get("real"), dict) else {}
+        starts.append(_num(real.get("originPx")))
+    if scale is None or None in starts:
+        return None
+    return abs(starts[0] - starts[1]) / scale
+
+
+def _fx_axis_scale(entry: Dict) -> Optional[float]:
+    axis = entry.get("axis") if isinstance(entry.get("axis"), dict) else {}
+    d = axis.get("dirPx")
+    if not (isinstance(d, list) and len(d) >= 2 and None not in (_num(d[0]), _num(d[1]))):
+        return None
+    return math.hypot(d[0], d[1]) or None
+
+
+def fx_route_live_particles(sidecar: Dict, route: str) -> Optional[float]:
+    """The live particles of a plume case's route, the fuller side's mean (``fx.particles``);
+    None unless both sides hold some."""
+    fx = fx_block(sidecar) or {}
+    if fx.get("family") != FX_FAMILY_PLUME:
+        return None
+    particles = fx.get("particles") if isinstance(fx.get("particles"), dict) else {}
+    counts = []
+    for side in ("real", FX_ROUTE_PARTICLE_SIDE.get(route, "")):
+        block = particles.get(side) if isinstance(particles.get(side), dict) else {}
+        counts.append(_num(block.get("count")))
+    return max(counts) if all(c is not None and c > 0.0 for c in counts) else None
+
+
+def fx_hold_few_particle_start(entry: Dict, findings: Sequence[FxFinding]) -> Tuple[FxFinding, ...]:
+    """The few particle start rule over an entry's standing findings: a flame's origin fail, when
+    it is the entry's only one, reads ``warn`` within both the real side's own start scatter on
+    the route (``FX_ENTRY_START_SCATTER``) and the mean gap between two live particles."""
+    fails = [f for f in findings if f.level == VERDICT_FAIL]
+    scatter, count = _num(entry.get(FX_ENTRY_START_SCATTER)), _num(entry.get(FX_ENTRY_PARTICLES))
+    scale = _fx_axis_scale(entry)
+    if len(fails) != 1 or fails[0].key != "originDeltaPx" or None in (scatter, count, scale) \
+            or entry.get("layer") != FX_LAYER_FLAME:
+        return tuple(findings)
+    compare = entry.get("compare") if isinstance(entry.get("compare"), dict) else {}
+    real = entry.get("real") if isinstance(entry.get("real"), dict) else {}
+    delta, length = _num(compare.get("originDeltaPx")), _num(real.get("lengthPx"))
+    if delta is None or length is None or abs(delta) > scatter * scale + FX_FEW_PARTICLE_SLACK_PX \
+            or abs(delta) * count > length:
+        return tuple(findings)
+    return tuple(replace(f, level=VERDICT_WARN, held_by=FLAG_FX_FEW_PARTICLE_START)
+                 if f is fails[0] else f for f in findings)
+
+
 def fx_annotate_entries(sidecar: Dict, entries: Sequence[Dict]) -> List[Dict]:
     """Copies of a case's entries with what the judge reads from the case around them
     (``FX_ENTRY_*``): the orbit context, an rcs fan, the route's plume length in nozzle
@@ -3086,11 +3160,18 @@ def fx_annotate_entries(sidecar: Dict, entries: Sequence[Dict]) -> List[Dict]:
             seen = smoke.setdefault(route, [False, False])
             seen[0] = seen[0] or _fx_count(real, "envelopePx") > 0 or _fx_count(real, "corePx") > 0
             seen[1] = seen[1] or _fx_count(ghost, "envelopePx") > 0 or _fx_count(ghost, "corePx") > 0
+    scatter: Dict[str, float] = {}
+    for e in entries:
+        own = fx_real_start_scatter(e)
+        if own is not None:
+            scatter[str(e.get("route"))] = max(own, scatter.get(str(e.get("route")), 0.0))
     out: List[Dict] = []
     for e in entries:
         route, layer = str(e.get("route")), str(e.get("layer"))
         a = dict(e)
         a[FX_ENTRY_ORBIT] = orbit
+        a[FX_ENTRY_START_SCATTER] = scatter.get(route)
+        a[FX_ENTRY_PARTICLES] = fx_route_live_particles(sidecar, route)
         a[FX_ENTRY_MULTI_PUFF] = multi
         a[FX_ENTRY_SMOKE_BOTH_SIDES] = all(smoke.get(route, [False, False]))
         a[FX_ENTRY_SPARSE_EMITTER] = fx_sparse_emitter_route(sidecar, route)
@@ -3183,9 +3264,10 @@ def judge_fx(sidecar: Dict) -> Optional[FxJudgement]:
     if stochastic and reference is None:
         seen = {f.reason for j in entries if not j.unjudged for f in j.findings}
         flags += tuple(FLAG_OWNER_FLAGGED_PREFIX + r for r in OWNER_FLAGGED_REASONS if r in seen)
-    if any(f.held_by == FLAG_FX_SPARSE_EMITTER_PHASE for j in entries for f in j.findings):
-        flags += (FLAG_FX_SPARSE_EMITTER_PHASE,)
-        reasons.append("flag:%s" % FLAG_FX_SPARSE_EMITTER_PHASE)
+    for held in (FLAG_FX_SPARSE_EMITTER_PHASE, FLAG_FX_FEW_PARTICLE_START):
+        if any(f.held_by == held for j in entries for f in j.findings):
+            flags += (held,)
+            reasons.append("flag:%s" % held)
     for f in flags:
         if f.split(":", 1)[0] in FX_FLAGS_RAISE_TO_WARN:
             reasons.append("flag:%s" % f)
@@ -3810,6 +3892,10 @@ SPIN_TRANSFORMS: Dict[str, Tuple[str, ...]] = {
     "lfka.jet.radial.01": ("intakeBlades", "intakeBlades2", "exhaustBlades", "exhaustBlades2"),
     "minisub.engine": ("Blades",),
     "minisub.engine125": ("Propeller",),
+    # Two USI parts that turn while they are out (PP-67): Karbonite's scanner, and the MKS habitat
+    # ring, whole. Which way and how fast the ring turns is PP-148's to prove.
+    "ka.scanner.01": ("scannerBoom06",),
+    "tundra.habring": ("HabRing/HabRing",),
     # Kerbal Aircraft Expansion's propellers and rotors, blades and blur discs (PP-127), from its
     # configs' propellerName and rotorDiscName and the models.
     "kaxelectricprop": ("Prop", "Spinner", "geo_propBlur"),
@@ -5002,8 +5088,8 @@ def motion_end_frames_within_allowance(block: Optional[Dict]) -> bool:
     of 4.5 (``PartParitySweepPlan`` ``ctl-real-vs-real``): every view's same-time block has no
     real-only or ghost-only pixel outside the edge tolerance (``realOnlyTolPx`` /
     ``ghostOnlyTolPx``; the two copies sit at different places, so an edge can differ by a
-    pixel) and at most REAL_VS_REAL_COLOR_NOISE_PX colour pixels over the threshold, and some
-    view has coverage."""
+    pixel), no patch of colour pixels over the threshold larger than REAL_VS_REAL_COLOR_NOISE_PX
+    and at most REAL_VS_REAL_COLOR_TOTAL_PX of them, and some view has coverage."""
     frames = motion_frames(block)
     if not frames:
         return False
@@ -5014,7 +5100,8 @@ def motion_end_frames_within_allowance(block: Optional[Dict]) -> bool:
         for v in views:
             m = v.get("same")
             if not isinstance(m, dict) or m.get("realOnlyTolPx") != 0 or m.get("ghostOnlyTolPx") != 0 \
-                    or (_num(m.get("colorOverPx")) or 0) > REAL_VS_REAL_COLOR_NOISE_PX:
+                    or (_num(m.get("colorBlobPx")) or 0) > REAL_VS_REAL_COLOR_NOISE_PX \
+                    or (_num(m.get("colorOverPx")) or 0) > REAL_VS_REAL_COLOR_TOTAL_PX:
                 return False
         if not any((_num((v.get("same") or {}).get("realPx")) or 0) > 0 for v in views):
             return False
@@ -7043,7 +7130,7 @@ def gate_sweep(label: str, profile: Optional[str], manifest: Dict,
     entries = [e for e in accepted if e.profile is None or profile is None or e.profile == profile]
     if section is None:
         reds.append(GateFinding(GATE_NO_BASELINE, None,
-                                "no baseline section for label %s in %s"
+                                "no baseline section for label %s in %s and no read list"
                                 % (label, baseline_file_name(profile or "?"))))
         base_cases: Dict[str, Dict] = {}
         runs: Tuple[str, ...] = ()
@@ -7311,6 +7398,9 @@ class GateInput:
     section: Optional[Dict]
     accepted: Tuple[AcceptedEntry, ...] = ()
     errors: Tuple[str, ...] = ()
+    # The label's section of ``read-<profile>.json`` (``partparityread``): gates a label that
+    # has no baseline section.
+    read: Optional[Dict] = None
 
 
 # ---------------------------------------------------------------------------
@@ -7483,8 +7573,13 @@ def evaluate_sweep(sweep: SweepInput, run_id: str, gating: bool,
     counts = _count(cases)
     gate = None
     if gate_input is not None:
-        gate = gate_sweep(sweep.label, gate_input.profile, manifest, sweep.sidecars, cases,
-                          gate_input.section, gate_input.accepted)
+        if gate_input.section is None and gate_input.read is not None:
+            import partparityread  # it imports this module
+            gate = partparityread.gate_read(sweep.label, gate_input.profile, manifest,
+                                            sweep.sidecars, cases, gate_input.read)
+        else:
+            gate = gate_sweep(sweep.label, gate_input.profile, manifest, sweep.sidecars, cases,
+                              gate_input.section, gate_input.accepted)
         for err in gate_input.errors:
             gate.reds.insert(0, GateFinding(GATE_NO_BASELINE, None, err))
     page_states = sweep_page_states(
@@ -7591,7 +7686,7 @@ def format_summary(row: RowResult) -> str:
                         len(s.recompute_ids), len(s.recompute_mismatches), worst or "-")
                      + ("" if s.press is None else " press=%s" % ("ok" if s.press.ok else "bad"))
                      + ("" if s.gate is None else " gate=%s reds=%d unmeasured=%d drift=%d unaccepted=%d gone=%d "
-                        "accepted=%d nearLine=%d improved=%d new=%d"
+                        "accepted=%d nearLine=%d improved=%d new=%d readList=%d newFail=%d grew=%d"
                         % ("ok" if s.gate.ok else ("red" if s.gate.reds else "unmeasured"),
                            len(s.gate.reds), len(s.gate.unmeasured),
                            s.gate.counts().get(GATE_DRIFT, 0),
@@ -7600,7 +7695,8 @@ def format_summary(row: RowResult) -> str:
                            s.gate.counts().get(NOTE_ACCEPTED_FAIL, 0),
                            s.gate.counts().get(NOTE_NEAR_LINE_FAIL, 0),
                            s.gate.counts().get(NOTE_IMPROVED, 0),
-                           s.gate.counts().get(NOTE_NEW_CASE, 0))))
+                           s.gate.counts().get(NOTE_NEW_CASE, 0),
+                           *(s.gate.counts().get(k, 0) for k in ("read-fail", "new-fail", "grew")))))
         parts[-1] += fx_summary(s.cases) + motion_summary(s.cases) + p9_summary(s.cases) + page_summary(s)
     return "status=%s gating=%s subkind=%s %s" % (
         row.status, row.gating, row.invalid_subkind or "-", " | ".join(parts) or "no sweeps")

@@ -67,6 +67,11 @@ namespace Parsek.TestCommands
                 "bottomInnerDiameter=1.6", "bottomOuterDiameter=2.4", "length=2"),
             TankCase("hollow-pill", "HollowPill", 2.5, null, "innerDiameter=1.2", "outerDiameter=2.4", "length=2", "fillet=0.3"),
             TankCase("truss", "HollowTruss", 3.0, null, "topDiameter=1.2", "bottomDiameter=2.2", "length=3", "rodDiameter=0.1", "nbRods=8"),
+            // Procedural Parts' own textures give way to the paint; offered only with Textures Unlimited.
+            Case("painted-cone", ProceduralPartKind.ProceduralPart, Prefix + "Cone", 3.0,
+                Tank + "." + ProceduralPartShape.LegacyTexturesKey + "=False",
+                TexturesUnlimitedPaint.SwitchModule + "." + TexturesUnlimitedPaint.ColoursKey + "=" + PartParityPaintRules.Colours,
+                Prefix + "Cone.topDiameter=0.8", Prefix + "Cone.bottomDiameter=2.2", Prefix + "Cone.length=3"),
             Case("vacuum-bell", ProceduralPartKind.ProceduralPart, Booster, 6.0,
                 Prefix + "Cylinder.diameter=1.5", Prefix + "Cylinder.length=5",
                 Booster + ".selectedBellName=Vacuum", Booster + ".attachedEndSize=1.5", Booster + ".thrust=980", Booster + ".bellScale=1.4", Booster + ".thrustDeflection=8"),
@@ -97,6 +102,12 @@ namespace Parsek.TestCommands
                 "segments=1", "textureName=LogoHawk7", "shroudFlagURL=Squad/Flags/default")),
             Case("wide-ring", ProceduralPartKind.DecouplerShroud, Ring, 4.0, With(Ring + ".diameter=3.75", ShroudFields(
                 "topWidth=3.75", "botWidth=3.75", "height=1", "segmentIndex=1", "segments=2", "textureName=Orange"))),
+            // The recolour of a shroud texture, offered only with Textures Unlimited: its colours sit in the
+            // first texture switch of the part.
+            Case("painted-shroud", ProceduralPartKind.DecouplerShroud, Ring, 3.0, With(Ring + ".diameter=2.5", With(
+                TexturesUnlimitedPaint.SwitchModule + "." + TexturesUnlimitedPaint.ColoursKey + "=" + PartParityPaintRules.Colours,
+                ShroudFields("topWidth=2.5", "botWidth=2.5", "height=2", "segmentIndex=1", "segments=2",
+                    "textureName=Striped", "turdRecolor=True")))),
             // Procedural Parts' decoupler has the two pill shapes and no other. A length of 1 m keeps its top
             // node where the part config has it: on a part loaded from a save the mod hangs the shroud on that
             // node before Procedural Parts moves it, so a shorter one floats on the live part.
@@ -277,6 +288,7 @@ namespace Parsek.TestCommands
         private static bool Same(string a, string b)
         {
             if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) return true;
+            if (a == PartParityPaintRules.Colours) return PartParityPaintRules.Same(a, b);
             return double.TryParse(a, NumberStyles.Float, CultureInfo.InvariantCulture, out double x)
                 && double.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out double y) && Math.Abs(x - y) < 1e-3;
         }

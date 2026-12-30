@@ -64,8 +64,10 @@ namespace Parsek
             }
         }
 
+        /// <summary><paramref name="stayedInWorld"/>: the ship was in the world until this moment and
+        /// comes back as it was, so a time jump before it was working time for it too.</summary>
         public static uint RespawnVessel(ConfigNode vesselNode, HashSet<string> excludeCrew = null, bool preserveIdentity = false,
-            Recording nameSource = null)
+            Recording nameSource = null, bool stayedInWorld = false)
         {
             ProtoVessel pv = null;
             CrewInventoryRestoreResult crewInventoryRestore = default(CrewInventoryRestoreResult);
@@ -86,7 +88,8 @@ namespace Parsek
 
                 // Use a copy to avoid modifying the saved snapshot
                 ConfigNode spawnNode = vesselNode.CreateCopy();
-                ConverterJumpPolicy.ApplyToSpawnSnapshot(spawnNode, "RespawnVessel");
+                if (!stayedInWorld)
+                    ConverterJumpPolicy.ApplyToSpawnSnapshot(spawnNode, "RespawnVessel", nameSource);
 
                 // (#608/#609/#687) Rescue Missing crew BEFORE the keep/remove
                 // pass so RemoveDeadCrewFromSnapshot sees them as Available
@@ -191,6 +194,8 @@ namespace Parsek
                 GameEvents.onNewVesselCreated.Fire(pv.vesselRef);
                 ContractVesselIdentity.OnVesselSpawned(spawnNode.GetValue("pid"), pv.vesselRef.persistentId,
                     "RespawnVessel");
+                AlarmShipLinks.OnVesselSpawned(spawnNode.GetValue("pid"), pv.vesselRef.persistentId,
+                    "RespawnVessel", GhostMapPresence.IsGhostOrDroneVessel);
                 ScanSatProgressAdapter.Instance.OnVesselSpawned(pv.vesselRef, "RespawnVessel");
                 BonVoyageBridge.StartController(pv.vesselRef, "RespawnVessel");
 
@@ -374,6 +379,8 @@ namespace Parsek
             int backgroundRemapped = BackgroundResourceBridge.RemapFlightIds(spawnNode, uidMap);
             // A booster hanging in the KIU Pack's net: without them it can never be let go.
             int netRecoveryRemapped = VesselSnapshotOps.RemapNetRecoveryIds(spawnNode, pidMap, uidMap);
+            // A kerbal's KSP Tethers line names the part it is clipped to by both ids.
+            int linesKept = KspTethersSpawn.RemapLines(spawnNode, uidMap, pidMap, ReadLivePartPids);
             int dockRowsCopied = VesselNameStore.CopyDockAbsorbsForUidMap(uidMap,
                 "spawn rec=" + (source?.RecordingId ?? "<none>"));
 
@@ -385,6 +392,7 @@ namespace Parsek
                 $" scienceDataRemapped={scienceDataRemapped} frozenCrewRemapped={frozenCrewRemapped}" +
                 (backgroundRemapped > 0 ? $" backgroundRemapped={backgroundRemapped}" : "") +
                 (netRecoveryRemapped > 0 ? $" netRecoveryRemapped={netRecoveryRemapped}" : "") +
+                (linesKept > 0 ? $" linesKept={linesKept}" : "") +
                 $" dockAbsorbRowsCopied={dockRowsCopied}" +
                 $" launchNumbersKept={VesselSnapshotOps.DescribeLaunchNumbers(spawnNode)} launchCounter={game.launchID}" +
                 $" missionNumbersKept={VesselSnapshotOps.DescribeMissionNumbers(spawnNode)}" +
@@ -403,6 +411,29 @@ namespace Parsek
             if (released > 0)
                 ParsekLog.Info("Spawner",
                     $"{context}: {released} latched docking port(s) released, their partner part is not aboard");
+        }
+
+        /// <summary>flightID -> persistentId of every part of every real vessel, loaded or not.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static Dictionary<uint, uint> ReadLivePartPids()
+        {
+            var pids = new Dictionary<uint, uint>();
+            if (FlightGlobals.fetch == null || FlightGlobals.Vessels == null) return pids;
+            foreach (Vessel v in FlightGlobals.Vessels)
+            {
+                if (v == null || v.state == Vessel.State.DEAD || GhostMapPresence.IsGhostMapVessel(v.persistentId)) continue;
+                if (v.loaded && v.parts != null)
+                {
+                    foreach (Part p in v.parts)
+                        if (p != null && p.flightID != 0u) pids[p.flightID] = p.persistentId;
+                }
+                else if (v.protoVessel?.protoPartSnapshots != null)
+                {
+                    foreach (ProtoPartSnapshot p in v.protoVessel.protoPartSnapshots)
+                        if (p != null && p.flightID != 0u) pids[p.flightID] = p.persistentId;
+                }
+            }
+            return pids;
         }
 
         // Kept out of RegenerateVesselIdentity so the Release JIT cannot inline the Unity

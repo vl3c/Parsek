@@ -661,11 +661,17 @@ function hyp({ e, a }, mu, r) {
   const F = Math.acosh((r / a + 1) / e);
   return (e * Math.sinh(F) - F) * Math.sqrt(a ** 3 / mu);
 }
+// Solves e sinh F - F = n. The start lies beyond the answer, so that a way that only just escapes (e near 1) does not run off.
+function alongHyp(e, n) {
+  const m = Math.abs(n);
+  let F = Math.min(Math.cbrt((6 * m) / e), Math.asinh(m / (e - 1)));
+  for (let i = 0; i < 40; i++) F -= (e * Math.sinh(F) - F - m) / (e * Math.cosh(F) - 1);
+  return Math.sign(n) * F;
+}
 function onPass({ s, w, mu, x, y, ...one }, t) {
   const { e, a } = x ? (t < 0 ? x : y) : one;
   const n = Math.sqrt(mu / a ** 3) * t;
-  let F = Math.asinh(n / e);
-  for (let i = 0; i < 30; i++) F -= (e * Math.sinh(F) - F - n) / (e * Math.cosh(F) - 1);
+  const F = alongHyp(e, n);
   const r = a * (e * Math.cosh(F) - 1),
     q = w + s * 2 * Math.atan(Math.sqrt((e + 1) / (e - 1)) * Math.tanh(F / 2));
   return [r * Math.cos(q), r * Math.sin(q)];
@@ -673,8 +679,7 @@ function onPass({ s, w, mu, x, y, ...one }, t) {
 // where the ship is on that way in, s seconds before it passes the moon, seen from the planet; g: the moon's place then
 function comesIn({ e, a, t }, s, g, M) {
   const n = Math.sqrt(M / a ** 3) * s;
-  let F = Math.asinh(n / e + 1e-9);
-  for (let i = 0; i < 30; i++) F -= (e * Math.sinh(F) - F - n) / (e * Math.cosh(F) - 1);
+  const F = alongHyp(e, n);
   const r = a * (e * Math.cosh(F) - 1),
     w = g - 2 * Math.atan(Math.sqrt((e + 1) / (e - 1)) * Math.tanh(F / 2));
   return [r * Math.cos(w), r * Math.sin(w)];

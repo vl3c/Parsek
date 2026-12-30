@@ -1,0 +1,33 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-nertea",
+  "labels": {
+    "pp53": {
+      "runs": ["2026-12-25_0313_PP-53-part-parity-nertea-stowed", "2026-12-29_1715_PP-53-part-parity-nertea-stowed"],
+      "writtenUtc": "2026-12-29T17:39:16Z",
+      "cases": 432,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp54": {
+      "runs": ["2026-12-25_0310_PP-54-part-parity-nertea-states", "2026-12-29_1722_PP-54-part-parity-nertea-states"],
+      "writtenUtc": "2026-12-29T17:39:16Z",
+      "cases": 56,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp56": {
+      "runs": ["2026-12-25_0343_PP-56-part-parity-nertea-motion"],
+      "writtenUtc": "2026-12-29T15:12:48Z",
+      "cases": 6,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    }
+  }
+}

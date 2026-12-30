@@ -42,7 +42,7 @@ namespace Parsek.Tests
 
         private static int IndexOf(Recording rec) => RecordingStore.CommittedRecordings.ToList().IndexOf(rec);
 
-        private static Recording Flight(string id, double start, double end, TerminalState ending)
+        internal static Recording Flight(string id, double start, double end, TerminalState ending)
         {
             Recording rec = ContinuationCoastSwitchChildTests.Ended(id, start, end, Guid);
             rec.TerminalStateValue = ending;
@@ -54,7 +54,7 @@ namespace Parsek.Tests
         }
 
         // The later flight as a recording linked under the first one (a Tracking Station Fly), or in a tree of its own.
-        private static void TwoFlights(bool linked, TerminalState ending, out Recording first, out Recording later,
+        internal static void TwoFlights(bool linked, TerminalState ending, out Recording first, out Recording later,
             bool marked = true)
         {
             first = Flight("first", 100, 200, ending);

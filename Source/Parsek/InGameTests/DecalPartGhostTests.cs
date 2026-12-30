@@ -182,10 +182,10 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(decal.Overlays.Count > 0, what + ": it lies on something");
 
             var live = new List<(string mesh, MaterialPropertyBlock block)>();
-            foreach (object target in (IEnumerable)ProceduralPartCopy.Get(module, "_targets"))
-                if (ProceduralPartCopy.Get(target, "_projectionEnabled") is bool on && on)
-                    live.Add((((Transform)ProceduralPartCopy.Get(target, "target")).name,
-                        (MaterialPropertyBlock)ProceduralPartCopy.Get(target, "_decalMPB")));
+            foreach (object target in (IEnumerable)ModMembers.Get(module, "_targets"))
+                if (ModMembers.Get(target, "_projectionEnabled") is bool on && on)
+                    live.Add((((Transform)ModMembers.Get(target, "target")).name,
+                        (MaterialPropertyBlock)ModMembers.Get(target, "_decalMPB")));
             var own = new MaterialPropertyBlock();
             float worst = 0f;
             foreach (MeshRenderer overlay in decal.Overlays)
@@ -197,7 +197,7 @@ namespace Parsek.InGameTests
                 worst = Mathf.Max(worst, off.Min());
             }
             InGameAssert.IsTrue(worst < 0.02f, $"{what}: laid {worst.ToString("F4", IC)} of its size away from the real one");
-            string looks = MaterialDifference((Material)ProceduralPartCopy.Get(module, "_decalMaterial"), decal.Overlays[0].sharedMaterial);
+            string looks = MaterialDifference((Material)ModMembers.Get(module, "_decalMaterial"), decal.Overlays[0].sharedMaterial);
             InGameAssert.AreEqual("", looks, what + ": material");
             ParsekLog.Info(Tag, string.Format(IC, "real and ghost decal alike: {0} meshes={1} realMeshes={2} worst={3:F5}",
                 what, decal.Overlays.Count, live.Count, worst));
@@ -262,14 +262,14 @@ namespace Parsek.InGameTests
             {
                 PartParityViewShot shown = camera.CaptureSides(tank, box, 1.1, view, all, new IList<Renderer>[] { realShip }, layers);
                 PartParityViewShot off;
-                foreach (PartModule m in modules) ProceduralPartCopy.Set(m, "_isAttached", false);
+                foreach (PartModule m in modules) ModMembers.Set(m, "_isAttached", false);
                 try
                 {
                     off = camera.CaptureSides(tank, box, 1.1, view, all, new IList<Renderer>[] { realShip, withDecals, bare }, layers);
                 }
                 finally
                 {
-                    foreach (PartModule m in modules) ProceduralPartCopy.Set(m, "_isAttached", true);
+                    foreach (PartModule m in modules) ModMembers.Set(m, "_isAttached", true);
                 }
                 InGameAssert.IsTrue(shown.Error == null && off.Error == null, view + ": " + shown.Error + off.Error);
                 byte[] realPicture = shown.Sides[0], ghostPicture = off.Sides[1];

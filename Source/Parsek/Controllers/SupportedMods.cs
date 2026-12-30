@@ -122,6 +122,9 @@ namespace Parsek
             Mod("Tundra Exploration", "TundraExploration", Module("ModuleTundraDecoupler"),
                 Module("ModuleTundraAnchoredDecoupler"),
                 Module(GhostMeshSwitches.TundraSoot, "selectedIndex", "toggleSoot", "ObjectNames")),
+            Mod("Orbital Material Science", "NE_Science", Module(MepLabArm.ModuleName),
+                Type("NE_Science.Lab", ConverterJumpPolicy.LabClockKey + ":String",
+                    ConverterJumpPolicy.LabOwedField + ":Double")),
             Mod("Flexible Docking", "FlexibleDocking", Module(ModPartModuleTable.FlexoTubeModuleName)),
             Mod("Firespitter", "Firespitter", Module("FSwheel"), Module("FSanimateGeneric"),
                 Module(ModPartModuleTable.FirespitterEngineModuleName, "maxRPM", "powerProduction", "engineBrake"),
@@ -147,12 +150,23 @@ namespace Parsek
                 Module(PartStateSeeder.AnimateGenericExtraName, "animTime")),
             Mod("Impact!", "Impact", Module("Spectrometer"), Module(ParsekFlightSplitBrancher.ShotModuleName)),
             Mod("USITools", "USITools", Module("ModuleAirbag"), Module("FloaterModule"), Module("LifeBoat"),
-                Module("USIAnimation")),
+                Module(PulseChargePlan.SailModuleName), Module("USIAnimatedFuelTank"), Module("USI_BasicDeployableModule"),
+                Module("USI_DeployableMeshModule", "MeshName", "ShowAtPercentage"),
+                Module(PulseChargePlan.ModuleName, "shockAnimationName", "maxPulseTime", "minPulseTime", "particleLife",
+                    "animationSpeed")),
             Mod("Dock Rotate", DockRotateWelder.AssemblyName,
                 Module(JointTurnPoll.DockRotateModuleName, JointTurnPoll.MovingField),
                 Module(JointTurnPoll.NodeRotateModuleName, JointTurnPoll.MovingField, JointTurnPoll.NodeRotateNodeField,
                     JointTurnPoll.NodeRotatePartnerField),
                 Type(DockRotateWelder.TypeName, DockRotateWelder.JointsMethod, DockRotateWelder.PortMethod)),
+            Mod("Konstruction", Patches.KonstructionWeldPatch.AssemblyName,
+                Type(Patches.KonstructionWeldPatch.TypeName, Patches.KonstructionWeldPatch.MethodName),
+                Type(Patches.ShipyardMods.OrbitalYardType, Patches.ShipyardMods.LaunchMethod),
+                Module(KonstructionServo.ServoModuleName, KonstructionServo.ConfigField,
+                    KonstructionServo.DeltasField, KonstructionServo.ModeField)),
+            Mod("Extraplanetary Launchpads", Patches.ShipyardMods.PadsAssembly,
+                Type(Patches.ShipyardMods.PadControlType, Patches.ShipyardMods.PadBuildMethod,
+                    Patches.ShipyardMods.PadReleaseMethod)),
             Mod("KSPWheel", "KSPWheel", Module(KspWheelModule.BaseModuleName, KspWheelModule.ScaleField, "springRating"),
                 Module(KspWheelModule.DeploymentModuleName, "animationName", "animationSpeed", "invertAnimation"),
                 Module(KspWheelModule.GearModuleName, "animationSpeed", "maxSteeringAngle", "strutRotation",
@@ -174,7 +188,18 @@ namespace Parsek
                 Module(GhostMeshSwitches.UsGreeble, "GreebleTransform", "IsActive", "CheckBottomNode", "BottomNodeName")),
             Mod("Near Future Aeronautics", "KerbalActuators", Module(ModPartModuleTable.PropSpinnerModuleName,
                 "mirrorRotation", "reverseThrust", "standardBladesName", "blurredRotorName", "rotorRotationAxis",
-                "rotorTransformName", "rotorRPM", "blurredRotorRPM")),
+                "rotorTransformName", "rotorRPM", "blurredRotorRPM", "mirrorBladesName", "minThrustRotorBlur"),
+                Module("WBIRotationController"), Module("WBITranslationController")),
+            Mod("Buffalo 2", "WildBlueCore",
+                Module("WBIModuleResourceConverterExtended", WildBlueCompat.ClockField + ":Double"),
+                Module(GhostMeshSwitches.WildBlueSubvariants, "variantIndex", "variantApplied", "baseVariant"),
+                Module(GhostMeshSwitches.WildBlueDecal, "isVisible", "decalURL", "decalTransforms", "isReversed",
+                    "normalDecalTransformName", "reversedDecalTransformName")),
+            Mod("DSEV", "DSEVUtils", Module("WBICentrifuge"),
+                Module(GhostMeshSwitches.WildBlueHexTruss, "currentOptionIndex", "defaultOption", "objects"),
+                Module(GhostMeshSwitches.WildBlueHexPort, "showBracing", "showClosedMesh", "objects")),
+            Mod("Airships", "AirshipUtils", Module("WBIGasTurbine"),
+                Module(ModPartModuleTable.ElevatorModuleName, "railingsTransformName")),
             Mod("Interstellar Fuel Switch", "InterstellarFuelSwitch",
                 Module(ModPartModuleTable.FillClipModuleNames[0], "animationName", "animationExponent", "maximumRatio",
                     "resourceName"),
@@ -205,6 +230,20 @@ namespace Parsek
                     "shutdownState", "idleState", "idleThreshold"),
                 Module(GhostB9ClipDrive.IntakeModuleName, "animationName", "responseSpeed", "layer", "machCurve",
                     "intakeClosedState")),
+            Mod("Textures Unlimited", "TexturesUnlimited",
+                Module(TexturesUnlimitedPaint.SwitchModule, TexturesUnlimitedPaint.SwitchSetKey,
+                    TexturesUnlimitedPaint.ColoursKey, TexturesUnlimitedPaint.SetListField, "rootNames",
+                    "transformName", "transformIndex"),
+                Module(TexturesUnlimitedPaint.VariantModule, TexturesUnlimitedPaint.VariantNameKey,
+                    TexturesUnlimitedPaint.ColoursKey, "moduleIndex"),
+                Type(TexturesUnlimitedPaint.LoaderType, TexturesUnlimitedPaint.FindSetMethod,
+                    TexturesUnlimitedPaint.FindModelShaderSetMethod),
+                Type(TexturesUnlimitedPaint.TextureSetType, "name", TexturesUnlimitedPaint.EnableMethod,
+                    TexturesUnlimitedPaint.DefaultColoursField, TexturesUnlimitedPaint.MaterialsField),
+                Type(TexturesUnlimitedPaint.MaterialType, "mode")),
+            Mod("Technicolor", "Technicolor", Module(TechnicolorPaint.ModuleName),
+                Type(TechnicolorPaint.SavedZoneType, TechnicolorPaint.SavedNameKey, TechnicolorPaint.PrimaryKey,
+                    TechnicolorPaint.SecondaryKey)),
             Mod("TweakScale", "Scale", Module(GhostPartScaleFields.ModuleName,
                 // Rescaled saves the factor, the original mod the size and the default size.
                 GhostPartScaleFields.FactorKey + "|" + GhostPartScaleFields.SizeKey,
@@ -345,6 +384,17 @@ namespace Parsek
                     ContractGoalKeyReader.StationExperimentBodyMethod)),
             Mod("ReStrategia", "ReStrategia", StrategiaEffects("ReStrategia")),
             Mod("Strategia", "Strategia", StrategiaEffects("Strategia")),
+            Mod(PayingMods.StateFundingMod, PayingMods.StateFundingAssemblies, PayingTypes(PayingMods.StateFundingMod,
+                Type(StateFundingReviewPeriodPatch.TypeName, StateFundingReviewPeriodPatch.TouchMethod,
+                    StateFundingReviewPeriodPatch.PeriodField + ":Int32"))),
+            Mod(PayingMods.BureaucracyMod, PayingMods.BureaucracyAssemblies, PayingTypes(PayingMods.BureaucracyMod,
+                Type(BureaucracyProbePatch.StatsTypeName, BureaucracyProbePatch.RecalcMethod),
+                Type(BureaucracyProbePatch.UtilitiesTypeName, "Instance", BureaucracyProbePatch.FirstBudgetField + ":Boolean"),
+                Type("Bureaucracy.CrewMember", "Name", BureaucracyRetirementPatch.DateField + ":Double"))),
+            Mod(PayingMods.MissionControllerMod, PayingMods.MissionControllerAssemblies, PayingTypes(PayingMods.MissionControllerMod,
+                MissionControllerReplayFilterPatch.ListMethods.Select(m => Type(m.Key, m.Value))
+                    .Concat(new[] { Type(MissionControllerStagePatch.TypeName, MissionControllerStagePatch.StageMethods
+                        .Concat(new[] { MissionControllerStagePatch.SceneExitMethod }).ToArray()) }).ToArray())),
             Mod("HullcamVDS", new[] { HullcamBridge.AssemblyName, "HullcamVDS" },
                 Type(HullcamBridge.CameraTypeName, "sCurrentCamera", "RestoreMainCamera", "CycleCamera", "Activate",
                     "UpdateCamera", "cameraName", "cameraTransformName", "cameraPosition", "cameraForward", "cameraUp",
@@ -434,7 +484,9 @@ namespace Parsek
             Mod(BackgroundResourceBridge.ModName, BackgroundResourceBridge.AssemblyName,
                 Type(BackgroundResourceBridge.ModuleTypeName, BackgroundResourceBridge.ProcessorField,
                     BackgroundResourceBridge.MarkDirtyMethod, BackgroundResourceBridge.DirtyUpdateMethod,
-                    BackgroundResourceBridge.CompleteWorkMethod, BackgroundResourceBridge.RecordStateMethod),
+                    BackgroundResourceBridge.CompleteWorkMethod, BackgroundResourceBridge.RecordStateMethod,
+                    BackgroundResourceBridge.ChangepointMethod),
+                Type(BackgroundResourceBridge.DispatcherTypeName, BackgroundResourceBridge.UnregisterMethod),
                 Type(BackgroundResourceBridge.ProcessorTypeName, BackgroundResourceBridge.LastUpdateField + ":Double",
                     BackgroundResourceBridge.NextChangepointField + ":Double",
                     BackgroundResourceBridge.UpdateStateMethod, BackgroundResourceBridge.LinkSnapshotsMethod,
@@ -443,6 +495,12 @@ namespace Parsek
                     BackgroundResourceBridge.ModuleIdField, BackgroundResourceBridge.ResourceNameProperty,
                     BackgroundResourceBridge.AmountField + ":Double", BackgroundResourceBridge.OriginalAmountField + ":Double",
                     BackgroundResourceBridge.SnapshotProperty)),
+            Mod(KrashPractice.ModName, KrashPractice.AssemblyName,
+                Type(KrashCompat.MainTypeName, KrashCompat.UpdateMethod),
+                Type(KrashCompat.StateTypeName, KrashCompat.FlightPriceProperty + ":Double",
+                    KrashCompat.SetupPriceProperty + ":Single", KrashCompat.FundsAtStartProperty + ":Double",
+                    KrashCompat.PersistentField),
+                Type(KrashPractice.ScenarioTypeName, KrashPractice.ActiveKey + ":Boolean")),
             Mod(BonVoyageBridge.ModName, BonVoyageBridge.AssemblyName, Module(BonVoyageBridge.PartModuleName),
                 Type(BonVoyageBridge.ModTypeName, BonVoyageBridge.InstanceProperty, BonVoyageBridge.ControllersField),
                 Type(BonVoyageBridge.ControllerTypeName, BonVoyageBridge.VesselField + ":Vessel",
@@ -455,6 +513,24 @@ namespace Parsek
                 Type(BonVoyageBridge.RoverTypeName, BonVoyageBridge.CreateMethod),
                 Type(BonVoyageBridge.ShipTypeName, BonVoyageBridge.CreateMethod),
                 Type(BonVoyageBridge.KerbalTypeName, BonVoyageBridge.CreateMethod)),
+            // Wild Blue Industries' plugins: two of MOLE and Pathfinder, the older one of Psi Wedge.
+            Mod("Wild Blue Resources", "WBIResources",
+                Type("WBIResources.WBIOmniConverter", WildBlueCompat.YieldMethod, WildBlueCompat.ClockField + ":Double"),
+                Type("WBIResources.WBIGeoLab", WildBlueCompat.BiomeMethod),
+                Type(ConverterJumpPolicy.ModScenarioType, ConverterJumpPolicy.ModScenarioWorkMethod),
+                Module(ModPartModuleTable.WildBlueMeshHelper), Module(ModPartModuleTable.WildBlueMeshToggle),
+                Module("WBIConvertibleStorage"), Module("WBIResourceSwitcher"), Module("WBILight"),
+                Module(GhostMeshSwitches.WildBlueTextureSwitch, "transformName", "selectedIndex")),
+            Mod("Wild Blue Widgets", "WBIWidgets", Module(ModPartModuleTable.WildBlueNameTag, "nameTagURL")),
+            Mod("Mark One Laboratory Extensions", "MoleUtils", Module(ModPartModuleTable.WetWorkshop),
+                Module(ModPartModuleTable.MirroredSolarPanel), Module("MOLEModuleLight")),
+            Mod("Pathfinder", "Pathfinder", Module(ModPartModuleTable.CoolingTower), Module("WBIGaslight")),
+            Mod("Wild Blue Science", "WBIScience",
+                Type("WBIScience.TransmitHelper", WildBlueCompat.TransmitMethod, WildBlueCompat.TransmitPartField)),
+            Mod("Wild Blue Tools", "WildBlueTools",
+                Type("WildBlueIndustries.WBIOmniConverter", WildBlueCompat.YieldMethod, WildBlueCompat.ClockField + ":Double"),
+                Type("WildBlueIndustries.TransmitHelper", WildBlueCompat.TransmitMethod, WildBlueCompat.TransmitPartField),
+                Type("WildBlueIndustries.WBIGeoLab", WildBlueCompat.BiomeMethod)),
             // Only their presence is read.
             Mod("Persistent Rotation", FlightRecorder.PersistentRotationAssemblyNames),
             Mod("Parallax", FarWatchTerrainReset.ParallaxAssemblies),
@@ -470,6 +546,29 @@ namespace Parsek
                 .Select(g => Type(space + "." + g.Key,
                     (g.Key == StrategiaCompat.ExplorationType ? g.Concat(new[] { "explorationType" }) : g).ToArray()))
                 .ToArray();
+        }
+
+        /// <summary>The types with a paying method of one mod (<see cref="PayingMods.Methods"/>),
+        /// with the members their subjects read, and its <paramref name="others"/>.</summary>
+        private static SupportedModType[] PayingTypes(string mod, params SupportedModType[] others)
+        {
+            return PayingMods.Methods.Where(m => m.Mod == mod)
+                .GroupBy(m => m.TypeName, m => m.MethodName)
+                .Select(g => Type(g.Key, g.Concat(PayingMembers(g.Key)).ToArray()))
+                .Concat(others).ToArray();
+        }
+
+        private static string[] PayingMembers(string typeName)
+        {
+            switch (typeName)
+            {
+                case PayingMods.BudgetEventType: return new[] { "CompletionTime:Double" };
+                case "Bureaucracy.CurrencyEvent": return new[] { "Name:String" };
+                case "Bureaucracy.ScienceEvent": return new[] { "ScienceSubject:String" };
+                case BureaucracyRetirementPatch.TypeName:
+                    return new[] { BureaucracyRetirementPatch.RetireMethod, BureaucracyRetirementPatch.CrewField };
+                default: return new string[0];
+            }
         }
 
         private static SupportedMod Mod(string name, string assembly, params SupportedModType[] types)

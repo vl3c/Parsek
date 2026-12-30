@@ -289,7 +289,7 @@ namespace Parsek
         /// KSP runtime: execute the full time jump sequence.
         /// 1. Set Planetarium UT
         /// 2. Epoch-shift all vessel orbits (keep position/velocity, update epoch)
-        /// 3. Shift converter timestamps (<see cref="ConverterJumpPolicy"/>)
+        /// 3. Note the jumped span for converters (<see cref="ConverterJumpPolicy"/>)
         /// 4. Trigger game actions recalculation at the post-jump UT
         /// The jump spawns nothing itself: every end-of-recording vessel the jump crosses
         /// spawns from the playback loop on the following frames, through the same
@@ -371,9 +371,9 @@ namespace Parsek
                 ParsekLog.Verbose(Tag,
                     string.Format(ic, "UT set to {0:F1}", targetUT));
 
-                // Step 2b: the same converter policy as the forward jump (TA-6), before the
-                // epoch shift: the live pass never sees an end vessel spawned after the jump,
-                // whose own snapshot clock is shifted by the spawn
+                // Step 2b: the same converter policy as the forward jump: drills, refineries and
+                // labs of the ships that are here work through the jump, and an end vessel spawned
+                // after it keeps the clocks of its recording's end
                 // (ConverterJumpPolicy.ApplyToSpawnSnapshot).
                 ConverterJumpPolicy.Apply(t0, targetUT, "epoch-shift");
 
@@ -475,7 +475,7 @@ namespace Parsek
         /// Used for the FF button to skip ahead to a future recording's start.
         ///
         /// After advancing UT, applies <see cref="ConverterJumpPolicy"/> (the same policy as
-        /// <see cref="ExecuteJump"/>) so no converter catches up the jumped span.
+        /// <see cref="ExecuteJump"/>): the jump is working time for the ships that are there.
         /// </summary>
         internal static void ExecuteForwardJump(double targetUT)
         {
@@ -541,8 +541,7 @@ namespace Parsek
                 ParsekLog.Verbose(Tag,
                     string.Format(ic, "Forward jump: UT set to {0:F1}", targetUT));
 
-                // A jump is not production time: shift every converter's lastUpdateTime
-                // (loaded and unloaded) by the delta so nothing catches up the jumped span.
+                // Drills, refineries and labs of the ships that are here work through the jump.
                 ConverterJumpPolicy.Apply(t0, targetUT, "forward");
 
                 // Place each vessel whose orbit provably holds to the new UT where that orbit

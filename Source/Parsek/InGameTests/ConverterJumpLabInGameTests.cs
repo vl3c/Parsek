@@ -7,21 +7,17 @@ using HarmonyLib;
 namespace Parsek.InGameTests
 {
     /// <summary>
-    /// Live checks for the converter time-jump policy (TA-6, todo
-    /// TIMEJUMP-CONVERTER-POLICY-DIFFERS-BY-JUMP-KIND) and the Mobile Processing Lab's ledger
-    /// capture (LAB-SCIENCE-NEVER-LEDGERED), run at the Space Center on a career host (lane
-    /// LAB-1).
+    /// Live checks for drills, refineries and labs over a Parsek time jump (owner ruling 2026-12-29,
+    /// "Like stock time warp") and the Mobile Processing Lab's ledger capture
+    /// (LAB-SCIENCE-NEVER-LEDGERED), run at the Space Center on a career host (lane LAB-1).
     ///
-    /// <para><b>Jumps.</b> The xUnit layer (<c>ConverterJumpPolicyTests</c>) proves the shift
-    /// rule against ConfigNodes and a name predicate. Only live KSP proves the seams it stands
-    /// in for: that <c>AssemblyLoader</c> resolves the stock drill, ISRU and lab module names
-    /// to <c>BaseConverter</c> subclasses, that both real jump entry points reach the policy
-    /// and rewrite an unloaded vessel's proto module snapshots, and that the reflected clock
-    /// field is the one stock converters run on. Each jump cell adds a drill, an ISRU and a
-    /// lab as three single-part vessels in a high Kerbin orbit (unloaded at the Space Center),
-    /// with converter clocks 600 s behind the live clock, a never-ran converter and a
-    /// non-converter that persists a field of the same name, then runs the real jump and
-    /// requires every running converter to still owe exactly 600 s.</para>
+    /// <para><b>Jumps.</b> The jump is working time for a ship that is there, so its clocks must not
+    /// move and it owes the jump when it loads. The xUnit layer cannot run the two real entry points;
+    /// each jump cell adds a drill, an ISRU and a lab as three single-part vessels in a high Kerbin
+    /// orbit (unloaded at the Space Center) with converter clocks 600 s behind the live clock, and a
+    /// never-ran converter, then runs the real jump and requires every converter to owe the 600 s and
+    /// the jump, and the never-ran one to stay at 0. The shift of a ship put back after a jump reads
+    /// modules by name and by the key of stock's clock, which one cell checks on the live parts.</para>
     ///
     /// <para><b>Lab science.</b> The xUnit layer (<c>ScienceLabLedgerTests</c>) proves the
     /// event, the conversion and the walk. Only live KSP proves the Harmony pair really wraps
@@ -46,26 +42,23 @@ namespace Parsek.InGameTests
         private const string DrillPart = "MiniDrill";
 
         [InGameTest(Category = Category, Scene = GameScenes.SPACECENTER,
-            Description = "The forward jump shifts every unloaded converter clock by the jump, keeping the catch-up owed before it")]
-        public void ForwardJumpShiftsUnloadedConverterClocks()
+            Description = "After a forward jump every unloaded converter owes the jumped time on top of what it owed before")]
+        public void ForwardJumpIsWorkingTimeForUnloadedConverters()
         {
             RunUnloadedJumpCell("forward");
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.SPACECENTER,
-            Description = "The epoch-shift jump shifts every unloaded converter clock by the jump, keeping the catch-up owed before it")]
-        public void EpochShiftJumpShiftsUnloadedConverterClocks()
+            Description = "After an epoch-shift jump every unloaded converter owes the jumped time on top of what it owed before")]
+        public void EpochShiftJumpIsWorkingTimeForUnloadedConverters()
         {
             RunUnloadedJumpCell("epoch-shift");
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.SPACECENTER,
-            Description = "The reflected converter clock field is the one the stock drill, ISRU and lab modules run on")]
-        public void LoadedConverterClockFieldIsTheStockOne()
+            Description = "The stock drill, ISRU and lab converters are known by name and save their clock under the key the shift of a ship put back reads")]
+        public void StockConvertersSaveTheClockTheShiftReads()
         {
-            InGameAssert.IsTrue(ConverterJumpPolicy.LoadedTimestampFieldResolved,
-                "BaseConverter.lastUpdateTime did not resolve by reflection");
-
             var checkedModules = new List<string>();
             foreach (string partName in new[] { DrillPart, IsruPart, LabPart })
             {
@@ -80,46 +73,20 @@ namespace Parsek.InGameTests
                     partName + " carries no BaseConverter module");
                 foreach (BaseConverter c in converters)
                 {
-                    double original = ConverterJumpPolicy.ReadLoadedTimestamp(c);
-                    try
-                    {
-                        double now = Planetarium.GetUniversalTime() + 1000.0;
-                        InGameAssert.IsTrue(ConverterJumpPolicy.WriteLoadedTimestamp(c, now - OwedSeconds),
-                            partName + ": the clock field could not be written");
-                        var outcome = ConverterJumpPolicy.ShiftLoadedConverter(
-                            c, now, now + JumpSeconds, out double oldTime, out double newTime);
-                        InGameAssert.AreEqual(ConverterJumpPolicy.ShiftOutcome.Shifted, outcome,
-                            partName + ": " + c.GetType().Name + " was not shifted");
-                        double read = ConverterJumpPolicy.ReadLoadedTimestamp(c);
-                        InGameAssert.IsTrue(Math.Abs(read - (now + JumpSeconds - OwedSeconds)) < 1e-6,
-                            partName + ": " + c.GetType().Name + " reads " + read.ToString("R", IC)
-                            + " after the shift, expected " + (now + JumpSeconds - OwedSeconds).ToString("R", IC));
-                        // The module's own persisted field must carry the same value the
-                        // reflection wrote, or the field is not the one stock saves and runs on.
-                        var saved = new ConfigNode("MODULE");
-                        c.Save(saved);
-                        double persisted;
-                        InGameAssert.IsTrue(double.TryParse(saved.GetValue(ConverterJumpPolicy.TimestampKey),
-                                NumberStyles.Float, IC, out persisted)
-                            && Math.Abs(persisted - read) < 1e-3,
-                            partName + ": " + c.GetType().Name + " persists "
-                            + (saved.GetValue(ConverterJumpPolicy.TimestampKey) ?? "<none>")
-                            + " where the reflected field reads " + read.ToString("R", IC));
-                        InGameAssert.IsTrue(ConverterJumpPolicy.IsConverterModuleName(c.GetType().Name),
-                            partName + ": " + c.GetType().Name + " is not recognised as a converter by name");
-                        checkedModules.Add(partName + ":" + c.GetType().Name);
-                    }
-                    finally
-                    {
-                        if (!double.IsNaN(original))
-                            ConverterJumpPolicy.WriteLoadedTimestamp(c, original);
-                    }
+                    var saved = new ConfigNode("MODULE");
+                    c.Save(saved);
+                    InGameAssert.IsTrue(double.TryParse(saved.GetValue(ConverterJumpPolicy.TimestampKey),
+                            NumberStyles.Float, IC, out _),
+                        partName + ": " + c.GetType().Name + " saves no " + ConverterJumpPolicy.TimestampKey);
+                    InGameAssert.IsTrue(ConverterJumpPolicy.IsConverterModuleName(c.GetType().Name),
+                        partName + ": " + c.GetType().Name + " is not recognised as a converter by name");
+                    checkedModules.Add(partName + ":" + c.GetType().Name);
                 }
             }
 
             InGameAssert.IsFalse(ConverterJumpPolicy.IsConverterModuleName("ModuleScienceLab"),
                 "ModuleScienceLab is not a converter and must not be shifted");
-            ParsekLog.Info(Tag, "loaded converter clock live check passed: modules=["
+            ParsekLog.Info(Tag, "converter clock key live check passed: modules=["
                 + string.Join(",", checkedModules.ToArray()) + "]");
         }
 
@@ -304,16 +271,17 @@ namespace Parsek.InGameTests
                     "the " + jumpKind + " jump did not move the clock to " + target.ToString("R", IC)
                     + " (now " + t1.ToString("R", IC) + ")");
 
-                int shifted = 0;
+                int working = 0;
                 foreach (ProbeVessel p in probes)
                 {
                     ProtoPartModuleSnapshot converter = FindModule(p.Proto, p.ConverterModule, 0);
                     InGameAssert.IsNotNull(converter, p.PartName + ": the converter module snapshot is gone");
                     double now = ReadTimestamp(converter);
-                    InGameAssert.IsTrue(Math.Abs((t1 - now) - OwedSeconds) < 1.0,
+                    double owed = OwedSeconds + JumpSeconds;
+                    InGameAssert.IsTrue(Math.Abs((t1 - now) - owed) < 1.0,
                         p.PartName + " " + p.ConverterModule + ": owes " + (t1 - now).ToString("R", IC)
-                        + " s after the " + jumpKind + " jump, expected " + OwedSeconds.ToString("R", IC));
-                    shifted++;
+                        + " s after the " + jumpKind + " jump, expected " + owed.ToString("R", IC));
+                    working++;
 
                     if (p.PartName == DrillPart)
                     {
@@ -332,7 +300,7 @@ namespace Parsek.InGameTests
                 }
 
                 ParsekLog.Info(Tag, "converter jump live check passed: kind=" + jumpKind
-                    + " shifted=" + shifted.ToString(IC) + " owed=" + OwedSeconds.ToString("F0", IC)
+                    + " working=" + working.ToString(IC) + " owed=" + (OwedSeconds + JumpSeconds).ToString("F0", IC)
                     + " jump=" + JumpSeconds.ToString("F0", IC) + " neverRanKept=1 nonConverterKept=1");
             }
             finally

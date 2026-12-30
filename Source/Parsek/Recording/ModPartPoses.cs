@@ -16,6 +16,8 @@ namespace Parsek
         Turn,
         /// <summary>From one named transform's place to another's.</summary>
         Slide,
+        /// <summary>Objects in sight from a level of their own on (<see cref="ModPoseRow.showModule"/>).</summary>
+        ShowFrom,
         /// <summary>The angle about the axis of the transform's parent, before the transform's own rest.</summary>
         TurnInParent,
         /// <summary>A clip the module stops where the target says; the clip is
@@ -23,18 +25,25 @@ namespace Parsek
         LimitClip,
         /// <summary>No pose: how fast the <see cref="LimitClip"/> before it runs. Its target is that speed.</summary>
         ClipSpeed,
+        /// <summary>The target in metres along the axis, in the transform's own frame, from where it rests.</summary>
+        Shift,
         /// <summary>A held clip, blended half and half with the clip of another pose of the row
         /// (<see cref="ModPoseRow.partner"/>) over the same transforms.</summary>
         ClipPair,
         /// <summary>A KerBalloons balloon with its rope and cap. The target is <see cref="KerBalloonModule"/>'s
         /// state, read from several flags; <see cref="ModPoseRow.targetField"/> names the main one.</summary>
         Balloon,
+        /// <summary>The robot arm of a lab, which three clips move between four places. The target is
+        /// <see cref="MepLabArm"/>'s place, read from the clip that runs or from the module's state.</summary>
+        LabArm,
         /// <summary>Of several groups of objects only the one the target counts is shown.</summary>
         Show,
         /// <summary>The place on its texture that a label shows, by the text of the target.</summary>
         Label,
         /// <summary>A clip held at the target, 0 to 1, while the part's own deploy clip is out.</summary>
         Clip,
+        /// <summary>The model's particle emitters run while the target is not 0.</summary>
+        Emit,
     }
 
     /// <summary>
@@ -48,7 +57,8 @@ namespace Parsek
         /// <summary>The target: the same name live and saved. Signed degrees, or for a Slide a bool. One the
         /// module does not save is read live only: a recording then starts with it as an event.</summary>
         internal string targetField;
-        /// <summary>The config field naming the moved transform. A module that leaves it empty has no such pose.</summary>
+        /// <summary>The config field naming the moved transform. A module that leaves it empty has no such
+        /// pose. Null for a ShowFrom.</summary>
         internal string transformField;
 
         /// <summary>Euler: the config field naming the transform whose rest angles the angle is added to.</summary>
@@ -77,6 +87,10 @@ namespace Parsek
         internal string fromField, toField;
         /// <summary>Slide: the config bool with which the rotation goes along.</summary>
         internal string turnsFlag;
+
+        /// <summary>ShowFrom: the part's other module, one for each object, and two of ITS config fields: the
+        /// object's name and the level from which on it is in sight.</summary>
+        internal string showModule, showObject, showFrom;
 
         /// <summary>The saved bool of a part standing on the left: the angle turns round, and a Slide
         /// moves the other three transforms when the model has the first of them. Null for none.</summary>
@@ -113,6 +127,18 @@ namespace Parsek
         internal double spacingSeconds;
         /// <summary>The config bool of a module that sets this target by itself, from the speed.</summary>
         internal string automaticFlag;
+        /// <summary>The field with where the transform stands now; saved, and what a loaded module starts
+        /// from. The live target does not count while <see cref="movingField"/> reads <see cref="standingText"/>: a
+        /// stopped motion leaves its target behind. A recording starts at this place, and the target follows
+        /// as its first event. Null for a module that keeps none.</summary>
+        internal string standField;
+        internal string movingField, standingText;
+        /// <summary>The angle counts from 0 to 360 and the module goes round either way. The event then
+        /// says which: the target itself for up, the target less 360 for down
+        /// (<see cref="ModPartPoses.TurnsUp"/>).</summary>
+        internal bool round;
+        /// <summary>Round: the config fields with the ends the module may not pass, -1 for none.</summary>
+        internal string roundMinField, roundMaxField;
         /// <summary>The module always moves this pose by itself, never at the player's word.</summary>
         internal bool automatic;
         /// <summary>The live bool of a module that moves nothing in this install.</summary>
@@ -123,6 +149,9 @@ namespace Parsek
         /// arguments, nothing moves), or it would start with 0 and take the first tick for a press.</summary>
         internal string unsetFlag, unsetGate;
         internal string[] unsetMethods;
+
+        /// <summary>LabArm: the key the module saves <see cref="targetField"/> under.</summary>
+        internal string savedKey;
 
         /// <summary>ClipPair: the clip, and the place in the row of the pose it is blended with.</summary>
         internal string clipName;
@@ -150,12 +179,20 @@ namespace Parsek
         /// <summary>Show: <see cref="transformField"/> lists one group, which a set target shows. Else each name
         /// of the list is a group and the target counts them from 0; a target past the last shows none.</summary>
         internal bool oneGroup;
+        /// <summary>Show: ';' stands between two groups, ',' between two names of one.</summary>
+        internal bool semicolonGroups;
+        /// <summary>Show: the module takes the first object of each name, and a group it finds no object of
+        /// does not count.</summary>
+        internal bool firstMatch;
+        /// <summary>Show of one group: the config fields naming what shows while the target is 0, and more
+        /// that shows with a set one.</summary>
+        internal string restObjectsField, moreObjectsField;
         /// <summary>Label: the config field whose value the part's label modules repeat.</summary>
         internal string groupField;
         /// <summary>Clip: the config field with the place the clip stands at until the part first deploys.</summary>
         internal string foldedField;
 
-        /// <summary>A Show, Label or Clip: its target is a choice of the player's that is not a turn or a
+        /// <summary>A Show, Label, Clip or Emit: its target is a choice of the player's that is not a turn or a
         /// slide of one transform.</summary>
         internal bool IsChoice => kind >= ModPoseKind.Show;
 
@@ -205,11 +242,16 @@ namespace Parsek
         internal int ordinal;
         internal ModPoseRow row;
         internal ModPartMember target;
-        /// <summary>A balloon's state, read from several members (<see cref="KerBalloonModule.BindState"/>);
-        /// null for every other pose.</summary>
+        /// <summary>A balloon's state, read from several members (<see cref="KerBalloonModule.BindState"/>), or
+        /// an arm's place (<see cref="MepLabArm.BindPlace"/>); null for every other pose.</summary>
         internal Func<float?> readState;
         /// <summary><see cref="ModPoseRow.onlyWhileFlag"/> and <see cref="ModPoseRow.busyFlag"/>; null for none.</summary>
         internal ModPartMember onlyWhile, busy;
+        /// <summary><see cref="ModPoseRow.standField"/> and <see cref="ModPoseRow.movingField"/>; null for none.</summary>
+        internal ModPartMember stand, moving;
+        /// <summary>Where it stood at the last reading; NaN when that is not read.</summary>
+        internal float standing = float.NaN;
+        internal float roundMin = -1f, roundMax = -1f;
         /// <summary>A target not yet held for <see cref="ModPoseRow.settleSeconds"/>, or held back by
         /// <see cref="ModPoseRow.spacingSeconds"/>, and since when; NaN for none.</summary>
         internal float pendingTarget;
@@ -234,9 +276,9 @@ namespace Parsek
         }
 
         /// <summary>Whether the module has the row's pose at all: its config names the transform. A clip
-        /// pair is the module's own and named in the row.</summary>
+        /// pair and a lab's arm are the module's own.</summary>
         internal static bool HasPose(ModPoseRow pose, object module)
-            => pose.kind == ModPoseKind.ClipPair
+            => pose.kind == ModPoseKind.ClipPair || pose.kind == ModPoseKind.LabArm || pose.kind == ModPoseKind.ShowFrom
                 || !string.IsNullOrEmpty(ModPartMember.ReadText(module, pose.transformField));
 
         internal static bool ReadFlag(object module, string field)
@@ -248,12 +290,58 @@ namespace Parsek
             if (pose.readState != null) return pose.readState();
             if (pose.onlyWhile != null && !IsTrue(pose.onlyWhile.ReadText(module))
                 || pose.busy != null && IsTrue(pose.busy.ReadText(module))) return 0f;
+            if (pose.stand != null)
+            {
+                float? standing = ReadTarget(pose.stand, module);
+                pose.standing = standing ?? float.NaN;
+                if (standing.HasValue && pose.moving?.ReadText(module) == pose.row.standingText) return standing;
+            }
             return pose.row.kind == ModPoseKind.Label ? pose.row.ReadTarget(pose.target.ReadText(module))
                 : ReadTarget(pose.target, module) - pose.row.restValue;
         }
 
         /// <summary><see cref="ModPoseRow.ParseTarget"/>, which stands on the row so the row needs no recorder.</summary>
         internal static float? ParseTarget(string raw) => ModPoseRow.ParseTarget(raw);
+
+        /// <summary>Pure: an angle in [0, 360).</summary>
+        internal static double Round(double angle)
+        {
+            double turned = angle % 360.0;
+            if (turned < 0.0) turned += 360.0;
+            return turned < 360.0 ? turned : 0.0;
+        }
+
+        /// <summary>Pure: how far apart two values of the pose are.</summary>
+        internal static double Apart(ModPoseRow row, double a, double b)
+        {
+            if (!row.round) return Math.Abs(a - b);
+            double turned = Round(a - b);
+            return Math.Min(turned, 360.0 - turned);
+        }
+
+        /// <summary>Pure: which way a module with two ends goes round (<c>WBIRotationController.SetRotation</c>,
+        /// KerbalActuators 1.9.0): up to a target below its upper end, down to one above it and up to its
+        /// lower end, and else the short way.</summary>
+        internal static bool TurnsUp(float from, float to, float min, float max)
+        {
+            if ((min != -1f || max != -1f) && to > from)
+            {
+                if (to <= max) return true;
+                if (to <= min) return false;
+            }
+            return Round(to - from) <= 180.0;
+        }
+
+        /// <summary>Pure over the entry: the event's value for a new target. A module already there by the time
+        /// it is read went there from the last target.</summary>
+        internal static float EventValue(ModPartPoseEntry entry, float last, float target)
+        {
+            if (!entry.row.round) return target;
+            float to = (float)Round(target);
+            float from = float.IsNaN(entry.standing) || Apart(entry.row, entry.standing, to) < 0.1
+                ? last : entry.standing;
+            return TurnsUp((float)Round(from), to, entry.roundMin, entry.roundMax) ? to : to - 360f;
+        }
 
         internal static bool IsTrue(string raw) => string.Equals(raw, "True", StringComparison.OrdinalIgnoreCase);
 
@@ -262,7 +350,8 @@ namespace Parsek
         internal static float? ReadSaved(ModPoseRow pose, ConfigNode module)
         {
             if (pose.kind == ModPoseKind.Balloon) return KerBalloonModule.StateInNode(module);
-            float? target = pose.ReadTarget(module.GetValue(pose.targetField));
+            if (pose.kind == ModPoseKind.LabArm) return MepLabArm.Place(module.GetValue(pose.savedKey), null);
+            float? target = pose.ReadTarget(module.GetValue(pose.standField ?? pose.targetField));
             if (!target.HasValue) return null;
             if (pose.onlyWhileFlag != null && !IsTrue(module.GetValue(pose.onlyWhileFlag)?.Trim())) return 0f;
             string state = pose.savedStateField == null ? null : module.GetValue(pose.savedStateField) ?? string.Empty;
@@ -291,23 +380,46 @@ namespace Parsek
                 Func<float?> readState = null;
                 if (pose.kind == ModPoseKind.Balloon
                     && (readState = KerBalloonModule.BindState(module, out failure)) == null) continue;
+                if (pose.kind == ModPoseKind.LabArm) readState = MepLabArm.BindPlace(module, target);
                 if (entries == null) entries = new List<ModPartPoseEntry>();
                 entries.Add(new ModPartPoseEntry
                 {
                     ordinal = i, row = pose, target = target, readState = readState,
                     onlyWhile = onlyWhile,
                     busy = ModPartMember.Resolve(module, pose.busyFlag),
+                    stand = ModPartMember.Resolve(module, pose.standField),
+                    moving = ModPartMember.Resolve(module, pose.movingField),
+                    roundMin = ReadEnd(module, pose.roundMinField), roundMax = ReadEnd(module, pose.roundMaxField),
                 });
             }
             return entries;
         }
 
-        /// <summary>Pure: a Show's groups by the target that shows them.</summary>
+        private static float ReadEnd(object module, string field)
+            => field != null && ModPartMember.TryReadFloat(module, field, out float end) ? end : -1f;
+
+        /// <summary>Pure over the module: a Show's groups by the target that shows them.</summary>
+        internal static List<List<string>> ModuleGroups(ModPoseRow pose, object module)
+        {
+            List<List<string>> groups = GroupNames(pose, ModPartMember.ReadText(module, pose.transformField));
+            if (pose.restObjectsField != null)
+                groups[0].AddRange(SplitNames(ModPartMember.ReadText(module, pose.restObjectsField)));
+            if (pose.moreObjectsField != null)
+                groups[1].AddRange(SplitNames(ModPartMember.ReadText(module, pose.moreObjectsField)));
+            return groups;
+        }
+
+        /// <summary>Pure: the groups of one list.</summary>
         internal static List<List<string>> GroupNames(ModPoseRow pose, string list)
         {
-            List<string> names = SplitNames(list);
-            return pose.oneGroup ? new List<List<string>> { new List<string>(), names }
-                : names.ConvertAll(name => new List<string> { name });
+            if (pose.oneGroup)
+                return new List<List<string>>
+                {
+                    new List<string>(), SplitNames(pose.semicolonGroups ? list?.Replace(';', ',') : list),
+                };
+            if (pose.semicolonGroups)
+                return new List<string>((list ?? string.Empty).Split(';')).ConvertAll(SplitNames);
+            return SplitNames(list).ConvertAll(name => new List<string> { name });
         }
 
         // The mod trims each name and keeps an empty one's place.
@@ -386,13 +498,13 @@ namespace Parsek
             if (targets == null || !read.HasValue) return null;
             ulong key = FlightRecorder.EncodeEngineKey(pid, entry.ordinal);
             targets.TryGetValue(key, out float last);
-            if (Math.Abs(read.Value - last) < TargetEpsilon)
+            if (Apart(entry.row, read.Value, last) < TargetEpsilon)
             {
                 entry.pendingSinceUT = double.NaN;
                 return null;
             }
             if (entry.row.settleSeconds <= 0.0
-                || entry.row.step > 0f && Math.Abs(read.Value - last) >= entry.row.step)
+                || entry.row.step > 0f && Apart(entry.row, read.Value, last) >= entry.row.step)
             {
                 // A clock that went back (a load) holds nothing back.
                 double since = ut - entry.lastWrittenUT;
@@ -427,12 +539,14 @@ namespace Parsek
         private static PartEvent Write(ModPartPoseEntry entry, float target, uint pid, string partName,
             Dictionary<ulong, float> targets, double ut)
         {
-            SetTarget(targets, FlightRecorder.EncodeEngineKey(pid, entry.ordinal), target);
+            ulong key = FlightRecorder.EncodeEngineKey(pid, entry.ordinal);
+            targets.TryGetValue(key, out float last);
+            SetTarget(targets, key, target);
             entry.lastWrittenUT = ut;
             return new PartEvent
             {
                 ut = ut, partPersistentId = pid, eventType = PartEventType.ModulePoseSet, partName = partName,
-                value = target, moduleIndex = entry.ordinal,
+                value = EventValue(entry, last, target), moduleIndex = entry.ordinal,
             };
         }
 
@@ -446,7 +560,12 @@ namespace Parsek
                 ModPoseRow row = e.poses[i].row;
                 if (ReadFlag(e.module, row.unsetFlag) && ReadFlag(e.module, row.unsetGate))
                     foreach (string method in row.unsetMethods) ModPartMember.Call(e.module, method);
-                float? target = Read(e.poses[i], e.module);
+                // The arm's saved state lags the clip that runs, so the seed is the state, as in the start
+                // snapshot, and the first poll writes where the clip goes.
+                float? target = row.kind == ModPoseKind.LabArm
+                    ? MepLabArm.Place(e.poses[i].target.ReadText(e.module), null) : Read(e.poses[i], e.module);
+                // Where the start snapshot has the ghost stand (ReadSaved): the first poll writes the way on.
+                if (!float.IsNaN(e.poses[i].standing)) target = e.poses[i].standing;
                 if (!target.HasValue) continue;
                 SetTarget(targets, FlightRecorder.EncodeEngineKey(pid, e.poses[i].ordinal), target.Value);
                 if (Math.Abs(target.Value) >= TargetEpsilon) away++;
@@ -459,15 +578,17 @@ namespace Parsek
 
         /// <summary>
         /// Whether the event is a pose its module moves by itself, from the ship's speed and attitude or from
-        /// where the other docking port is, so it says nothing of the player. Read from the part prefab; a part that is not installed answers false.
+        /// where the other docking port is, or a clip that follows how full the tank is, so it says nothing of
+        /// the player. Read from the part prefab; a part that is not installed answers false.
         /// </summary>
         internal static bool IsAutomaticEvent(PartEvent evt)
         {
-            if (evt.eventType != PartEventType.ModulePoseSet || string.IsNullOrEmpty(evt.partName)) return false;
+            bool clip = evt.eventType == PartEventType.ModuleClipPlayed;
+            if ((!clip && evt.eventType != PartEventType.ModulePoseSet) || string.IsNullOrEmpty(evt.partName)) return false;
             if (AutomaticPoseForTesting != null) return AutomaticPoseForTesting(evt.partName, evt.moduleIndex);
             try
             {
-                return ReadPrefabAutomatic(evt.partName, evt.moduleIndex);
+                return ReadPrefabAutomatic(evt.partName, evt.moduleIndex, clip);
             }
             catch (Exception ex)
             {
@@ -478,11 +599,13 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool ReadPrefabAutomatic(string partName, int ordinal)
+        private static bool ReadPrefabAutomatic(string partName, int ordinal, bool clip)
         {
             Part prefab = PartLoader.getPartInfoByName(partName)?.partPrefab;
-            return prefab != null && prefab.Modules != null
-                && IsAutomatic(ModPartModulePoll.ModuleNames(prefab), m => prefab.Modules[m], ordinal);
+            if (prefab == null || prefab.Modules == null) return false;
+            List<string> names = ModPartModulePoll.ModuleNames(prefab);
+            return clip ? ModPartModulePoll.IsFillClip(names, FlightRecorder.StockPosesDeploy(prefab), ordinal)
+                : IsAutomatic(names, m => prefab.Modules[m], ordinal);
         }
 
         /// <summary>Pure over the modules: whether the pose of that ordinal is one its module moves by itself.</summary>

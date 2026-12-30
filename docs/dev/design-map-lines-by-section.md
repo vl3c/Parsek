@@ -236,7 +236,7 @@ cuts.
 | G4b Falling coast | A section that ends falling with no maneuver to open a fall (Unclassified with `UnclassifiedReason` "falling with no ascent or deorbit recorded", `Grouping.cs:299-300`; or a SuborbitalHop, whose coast is falling by definition, `Grouping.cs:144-145`) followed on the same body by the fall's own Reentry or Descent | Merges with that Reentry / Descent (and any G4 run after it) into one falling group to the ground or the line's end. This follows the owner ruling that descents are read back from the landing (4.8.3 (iii)); once Profile step 2 names such a stretch a Descent itself, G4b is a no-op. |
 | G5 Air passes | Aerobraking, Aerocapture, AtmospherePass | One group each, from its first pass to the section's end (an Aerocapture or Aerobraking ends at the PeriapsisRaise maneuver's last burn's end, `Grouping.cs:346-351`, or at the Reentry). As written, an Aerobraking group draws every pass and coast ahead of the ghost up to that end; Q2 is taken as (b), up to the next dip's exit (8.1). |
 | G6 Surface and air | SurfaceStay (its Drive sub-phases inside), Flight | One group each. |
-| G7 Docked | Docked | One group; the dock and undock edges are the Profile's (not moved). |
+| G7 Docked | Docked | Never merged with the orbit beside it; the section's edges are the Profile's (not moved): the dock, and the undock or the maneuver that takes the joined ships away (`design-mission-profile.md` 4.5). In between it is a stay like G2 (since 2026-12-29, S11-G1): its full ellipse is drawn, and it is cut at every orbit change, as in G2 and G2b. A dock on the ground has no orbit and draws as before. |
 | G8 Other Unclassified | Unclassified for any other reason ("orbit unknown", "no rule claimed it") | One open group. |
 | G9 No groups | An EVA line, a plan with `TilingProblem`, a "none" slice | The recording keeps today's window (2.8). |
 
@@ -264,7 +264,8 @@ As built (step 2, 2026-12-04, `Source/Parsek/Display/MapLineGroups.cs`, not wire
   StartOrbit, HasOpeningConic / OpeningConic (G2b), IsLast, HasStayElements, AirPasses (the
   sections' passes whose entry lies in it, Q2), LapSeconds (Q1) }`.
 - Two stages: sections merge into drafts (G1, G1b, G2's run, G4, G4b), then each draft is cut at
-  every SOI change inside it (all rules, not only G3) and an Orbit draft also at each orbit change
+  every SOI change inside it (all rules, not only G3) and an Orbit or Docked draft
+  (`IsOrbitStayRule`; the per-group question is `IsOrbitStay`) also at each orbit change
   AND each arrival (Circularization, Capture, CaptureAerobraking, PeriapsisRaise) at its last burn's
   end, at each departure at its first burn's start, then G2b. Cuts are ordered by UT, then
   maneuver, SOI, implicit (an insertion sort: `List.Sort` is not stable); cuts within 1e-6 s are
@@ -1182,6 +1183,13 @@ whose own recording has a conic on both sides; a ship cut into short recordings 
   ship's line passes through him, so there are never two different lines at one spot.
 - An EVA straight after a capture burn (cs-career-mun4 at UT 151275.8: an orbit after it, the burn
   before it) is covered by the second rule. Not covered: a stretch with an orbit before it only.
+- A burn between two orbits in a loop or route (2026-12-29, todo MAP-BURN-LINE-BESIDE-THE-SHIP-ON-A-TOUR).
+  Rule in player words: the burn the ship is on is drawn where the ship makes it, and a burn this
+  launch does not make is not drawn. The conic anchor fits a leg between the orbits on both sides, which
+  a launch turns by different angles or meets at another place; so the head's own leg takes the ship's
+  samples with the launch's turn, in space round the head (`IsDrawnAsFlown`, `Anchor leg: ... basis=flown`),
+  and its published head with it. A leg ahead keeps the fit: its place in space is not known across a
+  wait. `ReaimedLegFilter` drops a leg the launch flies an arc in place of. Cell: `MapBurnLineTests`.
 - Logs (tag `GhostMap`, InvariantCulture, composed, every 2 s per recording, only while true):
   `Line runs past its branch points: rec= headPiece= (<i>/<n>) headUT= ownMembers= added= groupEnd=`;
   `Forward pass skipped (line piece not reached): rec= headPiece= (<i>/<n>) headUT=`; and
@@ -1280,7 +1288,9 @@ Groups by G2 (the Orbit -> Rendezvous edge at T+2:02:33 is not a cut; each orbit
 group at its last burn's end): the parking orbit to the phasing burn's end (about T+2:02:41); then
 each approach maneuver's end closes a group (the row at T+2:17:16 stands for three burns; how many
 maneuvers they form, and their ends, come from `ManeuverSpans`, not from the row); the last piece
-runs to the dock (G7's edge); the docked second; the orbit after the undock.
+runs to the dock (G7's edge); the docked second, a stay of its own; the orbit after the undock. Ships
+that fly on together leave the docked group at their transfer maneuver's first burn, as from an orbit
+(R3).
 
 | Moment | Today | After |
 |--------|-------|-------|
@@ -1449,7 +1459,7 @@ New classes and cells:
   `Build_TransferFlybySubPhase_CutsOnlyAtTheSoiChanges`, `Build_DeorbitDescentReentry_IsOneGroup`,
   `Build_UnclassifiedFallingThenReentry_IsOneFallingGroup`,
   `Build_SuborbitalHopThenReentry_IsOneFallingGroup`, `Build_Aerobraking_IsOneOpenGroup`,
-  `Build_Docked_KeepsTheDockEdges`, `Build_Eva_FallsBack`, `Build_TilingProblem_FallsBack`,
+  `Build_Docked_KeepsTheDockEdges`, `Build_DockedInOrbit_IsAStayWithItsFullEllipse`, `Build_Eva_FallsBack`, `Build_TilingProblem_FallsBack`,
   `Build_NoneSlice_FallsBack`, `Find_HeadOnEdge_IsTheNextGroup`, `Find_BeforeLineStart_IsNone`,
   `Find_AtOrPastLineEnd_IsNoneAndLogged`.
 - `MapGroupFallbackTests`: `LoopToggledAfterBuild_FallsBackTheSameFrame`,
@@ -1767,6 +1777,12 @@ Mun flight with a kerbal out and back in during the Kerbin transfer, so the ship
 At a mark before, during and after the EVA the ship's run stops at the transfer group's end
 (`drawStop=16778.3`) with the transfer ahead as an arc, and the ship's and the kerbal's own short legs
 log `inSpace=1` (2.6, 3.8). Pre-registered by `MissionProfileSectionsMapTests.Line_Frm5Preset_MarkReadings`.
+
+FRM-7-map-docked-pair-leaves (2026-12-29, flown PASS `2026-12-29_2131`; G7, todo S11-G1): FRM-3's host with the preset
+`docked-pair-map`, its Mun flight docked with a tanker in the second Kerbin parking orbit and never undocked.
+At a mark on the docked stay the group is `Docked [2731.2,3811.2)`, ending at the transfer burn, and its 1,074 s
+of a 1,958 s orbit are drawn whole (`Arc full stay:`); at a mark on the burn the group is the Transfer.
+Pre-registered by `MissionProfileSectionsMapTests.Frm7Preset_MarkReadings`.
 
 ### 7.4 Build order (small, shippable, each with its proof)
 

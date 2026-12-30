@@ -22,9 +22,9 @@ tier = "operator"
 # steps, never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute, the press gate)
-# gate. The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`):
-# there is no baseline, and a difference is a finding to file in docs/dev/todo-and-known-
-# bugs.md. The log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's
+# gate. The part verdicts gate against the read
+# list (`harness/partparity/read-modded-usi.json`): a fail that is not on it, or that grew, reds
+# the lane. The log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's
 # OK line, the `fx cases:` line, and no `[Parsek][ERROR]`.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: one lane per kind of sweep
@@ -41,10 +41,11 @@ tier = "operator"
 # SINCE 2026-12-28 the install also has Asteroid Recycling Technologies, Malemute Rover, USI Nuclear
 # Rockets and USI Sounding Rockets (todo STERLING-AND-SMALL-PACKS), about 57 parts more under the same
 # `source=`, and a fourth run step for them. PASS 2026-12-28 (2026-12-28_1529): 121 of 132 cases
-# match. EXPECTED DIFFERENCES once the BNTR-50's flame is right: four fail (the pulse blasts of
-# `usi.medusa` and `usi.orion`, todo USI-PULSE-ENGINES-NO-BLASTS) and the RCS of
-# `ftt.engine.375.02`, whose model has no nozzles, cannot be set up.
-description = "LIVE-PROVEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every working part's visual effects beside its Parsek ghosts on a held test stand in LKO, over four resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# match, four of the fails being the pulse blasts of `usi.medusa` and `usi.orion`, drawn since (todo
+# USI-PULSE-ENGINES-NO-BLASTS). PASS 2026-12-29 (2026-12-29_1354): 135 of 142 match. EXPECTED
+# DIFFERENCES: the RCS of `ftt.engine.375.02`, whose model has no nozzles, cannot be set up; the plate of
+# `usi.orion` swings at its own moment on each side, so both its cases fail on the body pictures.
+description = "LIVE-PROVEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every working part's visual effects beside its Parsek ghosts on a held test stand in LKO, over four resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-usi"
 tags = ["part-parity", "ghost-visual", "modded-usi", "PP-69"]
 
@@ -85,8 +86,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

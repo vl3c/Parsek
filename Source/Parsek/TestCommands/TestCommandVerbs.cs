@@ -27,7 +27,7 @@ namespace Parsek.TestCommands
     /// </summary>
     internal static class TestCommandVerbs
     {
-        // Implemented (v1 + M-C1 batch 1 + M-C1.1 follow-up + M-C2 EVA batch + EVA-4 + R12 + the arrival-validation lane + the player-workflow lane + M-A7 + the map-view pair + InvokeRewindToLaunch + the logistics pair + ListHandles + WarpToUT + the GUI-census pair + DumpGuiTree + StockScreen + the editor scene route + EvaGroundScience + SafeWriteCrash + SpinVessel + StashSlot + the D18 RealSpawn / Recover pair + TrackingStationRecover + KscMarkerRecover + ReFlyRevert + RenameVessel + PartAction / RevertToLaunch + DriveVessel + ReadVesselResources + CrewTransfer + CycleVessel + the EvaSeatBoard / EvaSeatLeave pair + AlarmJump + LaunchSiteProbe + NewGame + PickUpFlag + the map-geometry pair DumpMapGeometry / MapCamera + PartParitySweep + ExitToMainMenu + EvaMove + FarWatch + the Tracking Station route GoToTrackingStation / LeaveTrackingStation + MemoryProbe + PlaceBeside + Rewatch + CleanVessel + FrameProbe + CheatTeleport + MenusKey + SetVesselOrbit + TrackingStationTerminate + DifficultySettings + TrackingStationWarpToSpawn): 79 verbs (DeleteRecording removed 2026-09-26; the Gloops pair 2026-10-05). The NUMBER is prose and
+        // Implemented (v1 + M-C1 batch 1 + M-C1.1 follow-up + M-C2 EVA batch + EVA-4 + R12 + the arrival-validation lane + the player-workflow lane + M-A7 + the map-view pair + InvokeRewindToLaunch + the logistics pair + ListHandles + WarpToUT + the GUI-census pair + DumpGuiTree + StockScreen + the editor scene route + EvaGroundScience + SafeWriteCrash + SpinVessel + StashSlot + the D18 RealSpawn / Recover pair + TrackingStationRecover + KscMarkerRecover + ReFlyRevert + RenameVessel + PartAction / RevertToLaunch + DriveVessel + ReadVesselResources + CrewTransfer + CycleVessel + the EvaSeatBoard / EvaSeatLeave pair + AlarmJump + LaunchSiteProbe + NewGame + PickUpFlag + the map-geometry pair DumpMapGeometry / MapCamera + PartParitySweep + ExitToMainMenu + EvaMove + FarWatch + the Tracking Station route GoToTrackingStation / LeaveTrackingStation + MemoryProbe + PlaceBeside + Rewatch + CleanVessel + FrameProbe + CheatTeleport + MenusKey + SetVesselOrbit + TrackingStationTerminate + DifficultySettings + TrackingStationWarpToSpawn + KrashPractice): 80 verbs (DeleteRecording removed 2026-09-26; the Gloops pair 2026-10-05). The NUMBER is prose and
         // the SET below is the authority - test_hlib's
         // test_the_implemented_verb_tuple_mirrors_the_c_sharp_initializer reads that
         // initializer out of this file and pins it against hlib.IMPLEMENTED_SEAM_VERBS as
@@ -329,7 +329,7 @@ namespace Parsek.TestCommands
             //   PartAction button=undock|decouple|controlfrom|deploy|retract|startconverter|
             //     stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff
             //     (later also activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|
-            //     breakpanel|breakwheel|takedata|collectall|takeall|menu event=<event name>)
+            //     breakpanel|breakwheel|takedata|collectall|takeall|wildbluetransmit|menu event=<event name>)
             //     [part=] [converter=] [all=true] [pid=] presses one button of one part's stock
             //     right-click menu (all=true: every candidate)
             //     (ModuleDockingNode.Undock, ModuleDecouplerBase.Decouple,
@@ -543,6 +543,16 @@ namespace Parsek.TestCommands
             // TestCommandTrackingStationWarpToSpawn; TWO-PHASE, RequiresGameLoaded, 60 s,
             // world-mutating.
             "TrackingStationWarpToSpawn",
+            // KrashPractice. ADDITIVE (79 -> 80 implemented, reserved unchanged at 4): a KRASH
+            // practice flight started, restarted and ended through KRASH's own calls, or the wait
+            // for one KRASH ends by itself (docs/dev/design-teleport-test-mode.md section 14,
+            // lane KRASH-1). Contract on TestCommandKrashPractice; TWO-PHASE, RequiresGameLoaded
+            // (the executor refuses the wrong scene), 240 s, world-mutating.
+            "KrashPractice",
+            // Alarms. ADDITIVE (80 -> 81 implemented, reserved unchanged at 4): alarms of the
+            // stock Alarm Clock added, deleted and read (lanes RF-34 to RF-36). Contract on
+            // TestCommandAlarms; SINGLE-PHASE, RequiresVesselListScene, world-mutating.
+            "Alarms",
         };
 
         // Reserved (recognized, not implemented in v1): 4 verbs.

@@ -8,15 +8,17 @@ instanceDir = "automation/modded-usi"   # created by CLONE
 # Technologies, Karbonite (with Karbonite Plus) and Kerbal Foundries. The part ghost parity
 # lanes PP-66 to PP-69 and PP-77 photograph their parts beside their ghosts. Since 2026-12-28 also
 # Asteroid Recycling Technologies, Malemute Rover, USI Nuclear Rockets and USI Sounding Rockets with
-# Animated Decouplers (todo STERLING-AND-SMALL-PACKS): they need the same shared folders.
+# Animated Decouplers (todo STERLING-AND-SMALL-PACKS), and Konstruction and MKS (todo
+# USI-KONSTRUCTION-AND-MKS): they need the same shared folders. Extraplanetary Launchpads builds ships
+# like Konstruction's shipyard does; its zip is our own build (see its pin).
 #
 # WHAT THEY NEED. USITools, Firespitter, CommunityResourcePack and CommunityCategoryKit (the
 # USI packs), the USI core parts (Freight Transport, Karbonite; the freighttransport pin owns
 # them), KSPWheel and Textures Unlimited (Kerbal Foundries): all pinned. ModuleManager: the dev
 # install's.
 #
-# TEXTURES UNLIMITED is here because Kerbal Foundries needs it. Its recolours are not drawn on
-# ghosts, so the lanes photograph the look a new part has. Procedural Tiled Heatshield (2026-12-28,
+# TEXTURES UNLIMITED is here because Kerbal Foundries needs it. Its lanes photograph the
+# look a new part has; painted parts are modded-paint's (PP-142, PP-143). Procedural Tiled Heatshield (2026-12-28,
 # todo TILED-HEAT-SHIELDS, lane PP-140) is here because it draws with it when it is there.
 #
 # EVERY other key is modded-restock's, byte for byte in meaning, as on modded-planes.
@@ -158,6 +160,24 @@ name = "AnimatedDecouplers"
 required = true
 pin = "animateddecouplers"
 reason = "Sounding Rockets uses it for its payload fairings when it is there."
+
+[[optionalMods]]
+name = "Konstruction"
+required = true
+pin = "konstruction"
+reason = "Vlad 2026-12-28: Konstruction 112.0.1 with the Akita rover; lanes PP-147, PP-148 and PP-66 to PP-69."
+
+[[optionalMods]]
+name = "MKS"
+required = true
+pin = "mks"
+reason = "Vlad 2026-12-28: MKS 112.0.1 with the Karibou rover and WOLF; lanes PP-148 and PP-66 to PP-69."
+
+[[optionalMods]]
+name = "ExtraplanetaryLaunchpads"
+required = true
+pin = "extraplanetarylaunchpads"
+reason = "Vlad 2026-12-28 (shipyard-built ships): Extraplanetary Launchpads 6.99.3, built from its public source; lane PP-150."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

@@ -24,8 +24,10 @@ namespace Parsek
             waterfallEmptyPlanCache.Clear();
             waterfallTemplateCache.Clear();
             waterfallModelCache.Clear();
-            laterNamesakesCache.Clear();
+            modelNamesCache.Clear();
+            namesakeMaterialsCache.Clear();
             modClipSampleCache.Clear();
+            selfPlayedPoseCache.Clear();
         }
 
         private static bool TryGetAnimateHeatAnimation(

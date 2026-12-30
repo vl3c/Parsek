@@ -19,7 +19,7 @@ tier = "operator"
 # flight_efficiency.py check owed.
 #
 # LIVE-PROVEN 2026-12-23: `2026-12-23_1131` PASS attempt 1, 303 s (docs/dev/autotest-status.md).
-description = "LIVE-PROVEN 2026-12-23 (todo PROCEDURAL-PART-SUPPORT): part ghost parity of reshaped procedural parts at work on modded-procedural: booster plumes, opened fairing shells, a jettisoned heat shield skirt, turning control surfaces and opening petals beside their Parsek ghosts in LKO over three skins=shaped PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-23 (todo PROCEDURAL-PART-SUPPORT): part ghost parity of reshaped procedural parts at work on modded-procedural: booster plumes, opened fairing shells, a jettisoned heat shield skirt, turning control surfaces and opening petals beside their Parsek ghosts in LKO over three skins=shaped PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-procedural"
 tags = ["part-parity", "ghost-visual", "modded-procedural", "PP-50", "flown"]
 
@@ -63,8 +63,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

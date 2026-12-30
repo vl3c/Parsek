@@ -381,17 +381,41 @@ namespace Parsek
         internal const string BusyHoverText = "Your ship is busy for a moment";
         internal const string ReFlyHoverText = "Not available during a Re-Fly";
 
+        internal const string ManeuverTooCloseHoverText =
+            "Your ship's next maneuver is too close, so you cannot follow this far";
+        internal const string AlarmTooCloseHoverText =
+            "An alarm of your ship is too close, so you cannot follow this far";
+        internal const string DockingHoverText =
+            "Your ship, or one beside it, is docking, so you cannot follow this far";
+        internal const string OtherShipInAirHoverText =
+            "Another ship of yours near by is not in a safe orbit, so you cannot follow this far";
+        internal const string PathUnknownHoverText =
+            "Your ship's path is not known, so you cannot follow this far";
+
         /// <summary>
-        /// The hover text of a greyed far-watch control (12.2). Stock's own ClearToSave sentence
-        /// when <paramref name="stockText"/> is given for a stock refusal; the ruled safety
-        /// sentence otherwise.
+        /// The hover text of a greyed far-watch control (12.2), one sentence per cause (owner,
+        /// 2026-12-29). It reads the same verdict (<paramref name="r"/> and
+        /// <paramref name="cause"/>) that greys the control. Stock's own ClearToSave sentence when
+        /// <paramref name="stockText"/> is given for a stock refusal; the ruled safety sentence
+        /// when the ship's own path or place is the cause.
         /// </summary>
-        internal static string HoverText(FarWatchRefusal r, string stockText)
+        internal static string HoverText(FarWatchRefusal r, string stockText,
+            FarWatchReturnCause cause = FarWatchReturnCause.None)
         {
-            if (r == FarWatchRefusal.Busy) return BusyHoverText;
-            if (r == FarWatchRefusal.ReFly) return ReFlyHoverText;
             if (StockReasonKey(r) != null && !string.IsNullOrEmpty(stockText)) return stockText;
-            return SafetyHoverText;
+            switch (r)
+            {
+                case FarWatchRefusal.Busy: return BusyHoverText;
+                case FarWatchRefusal.ReFly: return ReFlyHoverText;
+                case FarWatchRefusal.DockingCapture: return DockingHoverText;
+                case FarWatchRefusal.CrewedShipNearbyInAir: return OtherShipInAirHoverText;
+                case FarWatchRefusal.PathUnknown: return PathUnknownHoverText;
+                case FarWatchRefusal.ReturnTooClose:
+                    if (cause == FarWatchReturnCause.ManeuverNode) return ManeuverTooCloseHoverText;
+                    if (cause == FarWatchReturnCause.Alarm) return AlarmTooCloseHoverText;
+                    return SafetyHoverText;
+                default: return SafetyHoverText;
+            }
         }
 
         /// <summary>The section 16.2 admission line (invariant culture; tests read it).</summary>

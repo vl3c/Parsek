@@ -26,7 +26,7 @@ namespace Parsek
     /// <see cref="ShortCheckpointBridgeMaxSeconds"/> across), which the samples bridge;</item>
     /// <item>a docking-frame (Relative) stretch only through its recorded body-fixed frames, and
     /// only where they cover the UT, never clamped to an end;</item>
-    /// <item>otherwise the recorded points, interpolated between the two samples around the UT,
+    /// <item>otherwise the recorded points, on the path the flight ghost is drawn on between the two samples around the UT,
     /// never past the first or last sample, with a Relative endpoint read through its
     /// body-fixed shadow (<see cref="FlatPointFrameDispatch"/>) or refused;</item>
     /// <item>one exception to the last-sample rule: a recording that ended on the surface
@@ -113,6 +113,15 @@ namespace Parsek
             /// <summary>The anchor recording id of the Relative section whose shadow answered
             /// ("" for a live loop anchor); null unless <see cref="FromRelativeShadow"/>.</summary>
             public string ShadowAnchorRecordingId;
+            /// <summary>The two samples <see cref="Sampled"/> lies between, and how far along: the icon stands on the
+            /// path the ghost is drawn on between them (<see cref="ResolveSampledPosition"/>). Only while
+            /// <see cref="HasPair"/>; a hold, the sample itself and two bodies have none.</summary>
+            public bool HasPair;
+            public TrajectoryPoint Before;
+            public TrajectoryPoint After;
+            public float Fraction;
+            public int PairIndex;
+            public CoastArcScope Curve;
         }
 
         /// <summary>A resolved placement: world position, body and, for samples, the
@@ -350,11 +359,13 @@ namespace Parsek
                 if (sampled.FromRelativeShadow)
                     sampled.ShadowAnchorRecordingId =
                         GhostPlaybackLogic.TurnBackAnchorKey(section);
+                sampled.Curve = CoastArcScope.ForSection(section);
             }
             else
             {
                 sampled = PlanFromSamples(
                     rec.Points, rec.TrackSections, sampleUT, ref cachedIndex, SampleFrames.FlatPoints);
+                sampled.Curve = CoastArcScope.ForFlatPoints(rec.TrackSections, sampleUT);
                 // A moment of its own path between two stretches beside a station turns with that station, as they do.
                 int drawnIdx = sectionIdx < 0 ? -1 : GhostPlaybackEngine.DrawnSectionIndex(rec, sampleUT, false);
                 if (drawnIdx != sectionIdx && sampled.Refusal == PlacementRefusal.None)
@@ -456,12 +467,14 @@ namespace Parsek
         /// The time gate for a marker that draws from the recording: inside the recorded
         /// points, on an orbit tail past them (<see cref="GhostPlaybackLogic.IsInsidePointsOrTail"/>),
         /// or held at the last sample of a surface ending (<see cref="TryGetSurfaceHoldUT"/>),
+        /// or in the missing seconds before its first orbit (<see cref="PlaybackTrajectoryBoundsResolver.ResolveOrbitLeadInStartUT"/>),
         /// so the Tracking Station's gate admits every time this resolver places. Pure.
         /// </summary>
         internal static bool IsInsidePlacementSpan(Recording rec, double ut)
         {
             return GhostPlaybackLogic.IsInsidePointsOrTail(rec, ut)
-                || TryGetSurfaceHoldUT(rec, ut, out _);
+                || TryGetSurfaceHoldUT(rec, ut, out _)
+                || ut >= PlaybackTrajectoryBoundsResolver.ResolveOrbitLeadInStartUT(rec) && ut < rec.TrackSections[0].startUT;
         }
 
         /// <summary>
@@ -577,6 +590,11 @@ namespace Parsek
                 ShadowAnchorRecordingId = shadowSection >= 0
                     ? GhostPlaybackLogic.TurnBackAnchorKey(dispatchSections[shadowSection])
                     : null,
+                HasPair = t > 0f && t < 1f,
+                Before = before,
+                After = after,
+                Fraction = t,
+                PairIndex = cachedIndex,
             };
         }
 
@@ -725,8 +743,7 @@ namespace Parsek
                     LogSlide(rec, ut, plan.LastPointUT, plan.Segment);
                     break;
                 default:
-                    world = shift.WorldPosition(
-                        body, plan.Sampled.latitude, plan.Sampled.longitude, plan.Sampled.altitude);
+                    world = ResolveSampledPosition(plan, shift, body);
                     if (plan.SurfaceHold)
                         LogSurfaceHold(rec, recordingIndex, ut, plan);
                     else
@@ -735,6 +752,39 @@ namespace Parsek
             }
             placement.WorldPos = CarryRoundCirclingOrbit(rec, turnBack, body, world);
             return true;
+        }
+
+        // The body the pair test reads its samples on, and the one delegate that does: every icon asks every frame.
+        private CelestialBody pairBody;
+        private Func<TrajectoryPoint, Vector3d> pairWorldPosition;
+
+        /// <summary>
+        /// Live: a sample placement on the path the flight ghost is drawn on between the two samples: the coast arc
+        /// (<see cref="CoastArc"/>) or the straight line, as <c>ParsekFlightGhostPositioner</c> joins them. Latitude,
+        /// longitude and height each taken evenly go another way between two samples far apart, half a km beside the
+        /// ghost on a fast pass over a pole (todo MAP-ICON-CURVES-BETWEEN-SPARSE-SAMPLES).
+        /// </summary>
+        private Vector3d ResolveSampledPosition(in PlacementPlan plan, BodyFixedTurn shift, CelestialBody body)
+        {
+            if (!plan.HasPair)
+                return shift.WorldPosition(body, plan.Sampled.latitude, plan.Sampled.longitude, plan.Sampled.altitude);
+            Vector3d before = shift.WorldPosition(body, plan.Before.latitude, plan.Before.longitude, plan.Before.altitude);
+            Vector3d after = shift.WorldPosition(body, plan.After.latitude, plan.After.longitude, plan.After.altitude);
+            if (plan.Curve.HasCurve)
+            {
+                if (pairWorldPosition == null)
+                    pairWorldPosition = p => pairBody.GetWorldSurfacePosition(p.latitude, p.longitude, p.altitude);
+                pairBody = body;
+                CoastArcBody arcBody = ParsekFlight.ReadCoastArcBody(body);
+                // Judged on the recorded places, as the flight scene does: a loop turns the whole pair.
+                if (CoastArc.IsCurvedPair(plan.Curve, plan.PairIndex, plan.Before, plan.After,
+                        pairWorldPosition(plan.Before), pairWorldPosition(plan.After), arcBody, pairWorldPosition,
+                        out CoastArcKick kick, out _)
+                    && CoastArc.TryEvaluate(before, after, plan.After.ut - plan.Before.ut, plan.Fraction, arcBody, kick,
+                        out Vector3d onArc))
+                    return onArc;
+            }
+            return Vector3d.Lerp(before, after, plan.Fraction);
         }
 
         /// <summary>

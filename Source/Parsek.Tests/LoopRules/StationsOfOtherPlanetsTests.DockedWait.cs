@@ -134,6 +134,25 @@ namespace Parsek.Tests.LoopRules
             finally { RouteOrchestrator.LoopUnitResolverForTesting = null; }
         }
 
+        // catches: the wait for the second moon of the target left out: the shown arrival was up to 25 days early.
+        [Fact]
+        public void TheLengthOfTheNextRun_CountsTheWaitForASecondMoon()
+        {
+            LoopFlight f = ForgedFlights.Play(world, "kerbin-ground-laythe-tylo-stations", true);
+            AuditResult audit = Audit(f, 4);
+            RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => f.Unit;
+            try
+            {
+                foreach (long launch in audit.Rows.Select(r => r.Launch).Distinct().Skip(1))
+                {
+                    double launchUT = f.Unit.LaunchUTForCycle(launch);
+                    double dockUT = audit.Rows.Where(r => r.Launch == launch && r.Event.Kind == LoopEventKind.Dock).Max(r => r.LiveUT);
+                    Assert.InRange(launchUT + RouteOrchestrator.NextRunTransitSeconds(f.Route, launchUT - 100.0) - dockUT, -30.0, 30.0);
+                }
+            }
+            finally { RouteOrchestrator.LoopUnitResolverForTesting = null; }
+        }
+
         private static void Met(AuditResult audit, string way)
         {
             if (audit.Of(LoopEventKind.Liftoff).Any())

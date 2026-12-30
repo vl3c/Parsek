@@ -91,6 +91,9 @@ A:savePhase
 S:"removed-replay-flags"
 C:RemovedReplayFlags.SaveInto
 A:savePhase
+S:"shipyard-builds"
+C:ShipyardBuilds.SaveInto
+A:savePhase
 S:"away-drives"
 C:SaveAwayDrives
 A:savePhase
@@ -102,6 +105,9 @@ C:RestoredWorldCarry.SaveInto
 A:savePhase
 S:"rescue-accept-deferrals"
 C:RescueAcceptDeferrals.SaveInto
+A:savePhase
+S:"alarm-ships"
+C:AlarmShipLinks.SaveInto
 A:savePhase
 S:"save-stamp"
 C:WriteSaveStamp

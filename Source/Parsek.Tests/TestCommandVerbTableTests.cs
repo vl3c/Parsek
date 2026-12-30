@@ -66,6 +66,8 @@ namespace Parsek.Tests
         [InlineData("PlaceBeside")]
         [InlineData("CleanVessel")]
         [InlineData("CheatTeleport")]
+        [InlineData("KrashPractice")]
+        [InlineData("Alarms")]
         [InlineData("MenusKey")]
         [InlineData("SetVesselOrbit")]
         [InlineData("TrackingStationTerminate")]
@@ -274,7 +276,11 @@ namespace Parsek.Tests
             // difficulty sliders through stock's own dialog (lanes DIF-1 to DIF-3).
             // TrackingStationWarpToSpawn is ADDITIVE (78 -> 79; reserved unchanged at 4): a
             // ghost's popup in the Tracking Station and its Warp to Spawn button (lane TSW-1).
-            Assert.Equal(79, TestCommandVerbs.ImplementedVerbNames.Count);
+            // KrashPractice is ADDITIVE (79 -> 80; reserved unchanged at 4): a KRASH practice
+            // flight started, restarted and ended (lane KRASH-1).
+            // Alarms is ADDITIVE (80 -> 81; reserved unchanged at 4): stock alarms added, deleted
+            // and read (lanes RF-34 to RF-36).
+            Assert.Equal(81, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 

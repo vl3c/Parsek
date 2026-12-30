@@ -109,6 +109,14 @@ window, both tabs, no Basic-specific variant.
     <date>` with the stock respawn pending, owner ruling S8), `Retired`, `Stand-in for <owner>`
     - with no mod name in the stock text, and an owner is never labelled as reserved for his
     own slot.
+20. **A kerbal the timeline dismisses says so** (owner, 2026-12-29; review S4-G6). He reads
+    `Dismissed on <date>` with the Astronaut Complex's own sentence as the hover
+    (`ReservationExplanation.KerbalDismissal`), so he is listed above the closed fold also when
+    he never flew. He read `Available` (a retired stand-in `Retired`) although he could join no
+    crew. The precedence is the Astronaut Complex's: the active stand-in reads as one until the
+    date. A flight that holds him PAST the date answers instead of it, because he leaves when he
+    is home. Once he has left the crew he is no row, except as the head of the stand-ins listed
+    under him.
 
 ### Two readings the rulings did not spell out, decided here
 
@@ -132,14 +140,15 @@ list no longer carries.
 |---|---|
 | `HighLogic.CurrentGame.CrewRoster.Crew` | every one, always |
 | `.Applicants`, `.Tourist` | only when `KerbalsModule.IsManaged(name)` - a hiring pool of forty applicants is not what this window is for |
-| `KerbalsModule.Slots` (owners AND chain members) | added when the stock list does not carry the name - EXCEPT a deleted stand-in (ruling 11: displaced or retired, not in the stock roster, not reserved), which is omitted and counted in the VM summary's `omittedStandIns=` |
+| a kerbal DeepFreeze has frozen aboard a live ship (off stock's crew list) | always (`FrozenCrewReader.LooksFrozen`) |
+| `KerbalsModule.Slots` (owners AND chain members) | added when the stock list does not carry the name - EXCEPT a deleted stand-in (ruling 11: displaced or retired, not in the stock roster, not reserved), which is omitted and counted in the VM summary's `omittedStandIns=`; and EXCEPT an owner the timeline has dismissed, who heads no listed stand-in (ruling 20), counted in `omittedDismissedOwners=` |
 | `KerbalsModule.GetRetiredKerbals()` | adds no row: it only gives the `Retired` status |
 
 Sort: GROUPED BY SLOT (ruling 14). Top-level rows by kerbal name, `StringComparer.Ordinal`
 ascending, within each partition; each slot owner's row is followed directly by his chain
 members in CHAIN order (`RosterRow.Depth` 1). A member is attached to the first slot
-(ordinal owner order) that lists him; a member who owns a slot of his own (a reserved
-stand-in gets one) carries his own members one level deeper. Not user-selectable.
+(ordinal owner order) that lists him; a member who owns a slot of his own (only from an older
+save: a reserved stand-in opens none) carries his own members one level deeper. Not user-selectable.
 
 ### Columns and their sources
 
@@ -154,9 +163,10 @@ stand-in gets one) carries his own members one level deeper. Not user-selectable
 | Status | Text | Predicate |
 |---|---|---|
 | Lost | `Lost` / `Lost until <date>` | `KerbalSlot.OwnerPermanentlyGone`, or a loss hold (`KerbalsModule.IsLossHold`: a permanent death, or a death whose stock respawn is still pending). `Lost until <date>` names the respawn (`FormatLostUntilDate`) when one is pending and the text fits the cell |
+| Dismissed | `Dismissed on <date>` | `KerbalsModule.FindDismissal` has a dismissal for him, he is not the active stand-in of a slot, no hold in force ends after its date (`KerbalsPresentation.ReadsAsDismissed`), and stock does not list him as lost |
 | Retired | `Retired` | in the retired set |
 | Reserved | `Reserved until <date>` / `Reserved: aboard <vessel>` / `Reserved: <mission>` / `Reserved` / `Reserved for <owner>` | a reservation in force NOW (`KerbalsModule.ActiveReservations`). A finite hold (a Recovered flight's end) reads `Reserved until <date>` (ruling 13). Otherwise the flight is `ResolveHoldFlight`: for an open-ended (`+inf`) hold the latest mission that ends Still aboard, else the latest-ending mission; `aboard <vessel>` when that mission ends with the kerbal aboard (vessel = its last segment's recorded vessel), the mission name otherwise, bare `Reserved` when the kerbal has no flight of his own; a composed text past `StatusCellMaxChars` falls back to `Reserved: still aboard` / `Reserved`. The `for <owner>` form only when the kerbal is a stand-in in someone else's chain |
-| Lost, by stock's list | `Lost` | the kerbal is Dead or Missing in the stock roster and nothing above says so (`RosterKerbal.LostInStock`): a crash that was never recorded, or one from before Parsek |
+| Lost, by stock's list | `Lost` | the kerbal is Dead or Missing in the stock roster, aboard no ship (one a mod froze is aboard), and nothing above says so (`RosterKerbal.LostInStock`): a crash that was never recorded, or one from before Parsek |
 | Stand-in | `Stand-in for <owner>` / `Stand-in for <owner> (aboard <vessel>)` / `(on EVA)` | the kerbal is the **ACTIVE** occupant of some OTHER kerbal's slot chain |
 | Assigned | `Assigned (<vessel>)` / `On EVA` | the kerbal is aboard a live vessel (ghost-map ProtoVessels excluded first); `On EVA` when that vessel is his own EVA vessel (`Vessel.isEVA`, gathered into `RosterKerbal.AssignedVesselIsEva`) |
 | Available | `Available` | none of the above |
@@ -168,6 +178,7 @@ The status cell's hover text (`FormatStatusTooltip`):
 | Lost | `Lost on <mission> (launched <date>).` - the death mission is the latest mission that ends Dead; with none, `Lost on a flight on timeline.` With a stock respawn pending, `Stock respawn returns this kerbal on <date>.` follows (`FormatLostRespawnRule`). Then `If that mission has a rewind point, re-flying it can undo the loss.` (`LostReFlyRemedy`), shown ONLY when an open Unfinished Flight exists whose Re-Fly would reach this loss (the death recording lies in the stretch an open slot's re-fly rewrites: he died aboard that slot's vessel or on an EVA from it; `KerbalsPresentation.ShouldOfferLostReFlyRemedy` over `EffectiveState.ComputeOpenSlotReFlyReachRecordingIds`, owner ruling 2026-09-27); otherwise it is omitted. The stock-screen Lost explanation (`ReservationExplanation.KerbalLost`) follows the same rule. |
 | Lost, by stock's list | `Listed as lost in the Astronaut Complex; no flight on timeline caused it.` (`KerbalsPresentation.LostOutsideTimelineText`) |
 | Reserved | `Held on timeline by the flight <mission>, which ends with this kerbal aboard <vessel>` / `recovered` / `, which has no recorded ending`, then the release rule: `. Free again from <date>, when that flight ends.` for a finite hold (`FormatReservationReleaseRule`), `. Passing time does not release it; it lasts while that flight stays on timeline.` for an open-ended one (`ReservationHoldRule`); a reserved stand-in reads `Held by a flight on timeline flown in <owner>'s seat. ...` |
+| Dismissed | `Dismissed on <date>, blocked by timeline until then.` while the date is ahead, none after it |
 | Stand-in aboard a craft | `Standing in for <owner>; aboard <vessel>.` (or `; on EVA.`) - only when the inline form does not fit |
 | others | none |
 

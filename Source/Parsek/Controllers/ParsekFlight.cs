@@ -1561,6 +1561,8 @@ namespace Parsek
             // Vessel name decisions re-applied when the committed set moved or (1 Hz) the
             // live tree gained a leg (vessel names design 7.4). Inert with no decision.
             VesselNameStore.SelfHealTick(inFlight: true, realtime: Time.realtimeSinceStartup);
+            // Alarms kept across a rewind follow their ships (flight recorder design 14.1).
+            AlarmShipLinks.Tick(Time.realtimeSinceStartup, GhostMapPresence.IsGhostOrDroneVessel);
             // The post-load live write pass (design 7.6 step 2), once the flight is ready and
             // no Re-Fly strip is still pending (RewindInvoker runs it itself after its strip).
             VesselNameLiveSync.FlightHostTick(Time.realtimeSinceStartup);
@@ -1809,9 +1811,6 @@ namespace Parsek
             {
                 watchMode.ReleaseWatchOverlayInput("not-drawn");
             }
-
-            // Phase 6d: Ghost labels on chain ghost GOs (no-op when ghost GOs are null)
-            SpawnHost.DrawGhostLabels();
 
             if (showUI && !parsekDialogOpen)
             {
@@ -4242,7 +4241,9 @@ namespace Parsek
             OrbitChange,
             // An undock or decouple of the watched vessel (owner ruling 2026-11-18): the
             // recording starts and the separated vessel gets its own child recording.
-            StructuralSplit
+            StructuralSplit,
+            // The watched ship was just built by a base: its flight starts at the build.
+            ShipyardBuild
         }
 
         internal enum PostSwitchAutoRecordSuppressionReason
@@ -4558,7 +4559,7 @@ namespace Parsek
                 chains.TryGetValue(rec.VesselPersistentId, out vesselChain))
             {
                 var info = vesselChain;
-                return SpawnWarningUI.FormatChainStatus(info, rec.VesselName);
+                return SpawnWarningUI.FormatChainStatus(info, rec.VesselName, ParsekTimeFormat.PrintGameDate);
             }
 
             // Check if this recording is the tip recording for any chain
@@ -4566,9 +4567,7 @@ namespace Parsek
             {
                 if (kvp.Value.TipRecordingId == rec.RecordingId)
                 {
-                    return string.Format(CultureInfo.InvariantCulture,
-                        "Chain tip -- will spawn vessel at UT={0}",
-                        kvp.Value.SpawnUT.ToString("F0", CultureInfo.InvariantCulture));
+                    return SpawnWarningUI.FormatChainStatus(kvp.Value, rec.VesselName, ParsekTimeFormat.PrintGameDate);
                 }
             }
 

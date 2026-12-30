@@ -172,7 +172,7 @@ namespace Parsek.Patches
 
         /// <summary>
         /// Does the timeline know this kerbal by his name: a committed flight or a stand-in's place
-        /// (<see cref="KerbalsModule.ShouldBlockDismissal"/>), a hire row, or the flight being
+        /// (<see cref="KerbalsModule.HasPartInTimeline"/>), a hire row, or the flight being
         /// recorded now? Under another name he
         /// would be free although he is held, and a rewind would bring him back a second time.
         /// </summary>
@@ -181,7 +181,7 @@ namespace Parsek.Patches
             if (string.IsNullOrEmpty(kerbalName)) return false;
             if (OnTimelineProviderForTesting != null) return OnTimelineProviderForTesting(kerbalName);
             KerbalsModule kerbals = LedgerOrchestrator.Kerbals;
-            return (kerbals != null && kerbals.ShouldBlockDismissal(kerbalName))
+            return (kerbals != null && kerbals.HasPartInTimeline(kerbalName))
                 || HasHireRow(EffectiveState.ComputeELS(), kerbalName)
                 || IsNamedByRecordings(RecordedNow(), kerbalName);
         }
@@ -438,20 +438,48 @@ namespace Parsek.Patches
         {
             if (!ModCrewScope.IsOpen || __result == null) return;
             if (ParsekGameModeGate.CheckInert("KerbalModPickPatch.Postfix")) return; // S9 game-mode gate
-            if (!CrewModCompat.IsSeatRefused(__result.name)) return;
             string held = __result.name;
-            __result = NextFree(__instance.Kerbals(__0, ProtoCrewMember.RosterStatus.Available), CrewModCompat.IsSeatRefused);
+            if (!CrewModCompat.IsSeatRefused(held))
+            {
+                GiveSomebodyWhoClosesNoReFly(__instance, __0, ref __result);
+                return;
+            }
+            ReFlyClosingCrew.Refresh(CommittedFutureIndexCache.CurrentUT(), "mod-pick");
+            __result = NextFree(__instance.Kerbals(__0, ProtoCrewMember.RosterStatus.Available),
+                CrewModCompat.IsSeatRefused, ReFlyClosingCrew.Closes);
             ParsekLog.VerboseRateLimited(CrewModCompat.Tag, "pick-" + held, ModCrewScope.CurrentMod + " was given "
                 + (__result != null ? "'" + __result.name + "'" : "nobody") + " instead of held '" + held + "'", 5.0);
         }
 
-        /// <summary>Pure: the first of <paramref name="available"/> who may be seated, or null.</summary>
-        internal static ProtoCrewMember NextFree(IEnumerable<ProtoCrewMember> available, Func<string, bool> refused)
+        /// <summary>A free kerbal whose next flight closes a Re-Fly (rewind design 1.8, rule 10) is
+        /// given only when nobody else is free.</summary>
+        private static void GiveSomebodyWhoClosesNoReFly(
+            KerbalRoster roster, ProtoCrewMember.KerbalType type, ref ProtoCrewMember result)
         {
+            ReFlyClosingCrew.Refresh(CommittedFutureIndexCache.CurrentUT(), "mod-pick");
+            if (!ReFlyClosingCrew.Closes(result.name)) return;
+            ProtoCrewMember other = NextFree(roster.Kerbals(type, ProtoCrewMember.RosterStatus.Available),
+                CrewModCompat.IsSeatRefused, ReFlyClosingCrew.Closes);
+            if (other == null || other == result) return;
+            ParsekLog.VerboseRateLimited(CrewModCompat.Tag, "pick-" + result.name, ModCrewScope.CurrentMod
+                + " was given '" + other.name + "' instead of '" + result.name
+                + "', whose next flight closes a Re-Fly", 5.0);
+            result = other;
+        }
+
+        /// <summary>Pure: the first of <paramref name="available"/> who may be seated and whose flight
+        /// closes no Re-Fly, else the first who may be seated, or null.</summary>
+        internal static ProtoCrewMember NextFree(
+            IEnumerable<ProtoCrewMember> available, Func<string, bool> refused, Func<string, bool> closes = null)
+        {
+            ProtoCrewMember closing = null;
             foreach (ProtoCrewMember kerbal in available)
-                if (kerbal != null && !refused(kerbal.name))
-                    return kerbal;
-            return null;
+            {
+                if (kerbal == null || refused(kerbal.name)) continue;
+                if (closes == null || !closes(kerbal.name)) return kerbal;
+                closing = closing ?? kerbal;
+            }
+            return closing;
         }
     }
 

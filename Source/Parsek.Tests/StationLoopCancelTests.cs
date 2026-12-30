@@ -317,6 +317,65 @@ namespace Parsek.Tests
 
         // --- Player text ---
 
+        private static StationOrbitMatchResult Off(double miss, double speed, double leftMiss = double.NaN, double leftSpeed = double.NaN)
+        {
+            return new StationOrbitMatchResult
+            {
+                Class = StationOrbitClass.Moved, MoveLimitMeters = 500.0,
+                MissDistanceMeters = miss, SpeedDeltaMetersPerSecond = speed,
+                LeftMissMeters = leftMiss, LeftSpeedDeltaMetersPerSecond = leftSpeed,
+            };
+        }
+
+        // catches: "put it back" that never says how far off the station is (S7-G4).
+        [Fact]
+        public void HowFarOff_IsTheDistanceElseTheSpeed_ThenTheRecordedOrbit()
+        {
+            Assert.Equal("3.2 km off", StationLoopCancel.FormatHowFarOff(Off(3210.0, 40.0)));
+            Assert.Equal("640 m off", StationLoopCancel.FormatHowFarOff(Off(640.0, double.NaN)));
+            Assert.Equal("2.6 m/s off", StationLoopCancel.FormatHowFarOff(Off(120.0, 2.6)));
+            // Against the orbit the recordings leave it on, when there is one.
+            Assert.Equal("1.5 km off", StationLoopCancel.FormatHowFarOff(Off(9000.0, 9.0, 1500.0, 0.4)));
+            StationOrbitMatchResult withOrbit = Off(3210.0, 40.0);
+            withOrbit.RecordedApoapsisMeters = 101940.0;
+            withOrbit.RecordedPeriapsisMeters = 97600.0;
+            Assert.Equal("3.2 km off; recorded orbit 101.9 x 97.6 km", StationLoopCancel.FormatHowFarOff(withOrbit));
+
+            Assert.Null(StationLoopCancel.FormatHowFarOff(Off(double.NaN, double.NaN)));
+            withOrbit.Class = StationOrbitClass.Gone;
+            Assert.Null(StationLoopCancel.FormatHowFarOff(withOrbit));
+            Assert.Null(StationLoopCancel.FormatHowFarAway(double.NaN));
+            Assert.Equal("1.2 km away", StationLoopCancel.FormatHowFarAway(1234.0));
+        }
+
+        // catches: a recorded orbit read from the wrong pair, or printed when it is not an orbit.
+        [Fact]
+        public void RecordedAltitudes_ComeFromThePlaceAndTheVelocity()
+        {
+            const double mu = 3.5316e12, radius = 600000.0;
+            double rp = radius + 100000.0, ra = radius + 200000.0, a = (rp + ra) / 2.0;
+            double vp = Math.Sqrt(mu * (2.0 / rp - 1.0 / a));
+            var meeting = new StationMeetingPoint
+            {
+                Inertial = new Vector3d(rp, 0.0, 0.0), HasVelocity = true, InertialVelocity = new Vector3d(0.0, vp, 0.0),
+            };
+            Assert.True(StationOrbitMatch.TryRecordedAltitudes(meeting, mu, radius, out double ap, out double pe));
+            Assert.Equal(200000.0, ap, 2);
+            Assert.Equal(100000.0, pe, 2);
+
+            meeting.HasLeft = true;
+            meeting.LeftInertial = new Vector3d(0.0, ra, 0.0);
+            meeting.LeftVelocity = new Vector3d(-Math.Sqrt(mu / ra), 0.0, 0.0);
+            Assert.True(StationOrbitMatch.TryRecordedAltitudes(meeting, mu, radius, out ap, out pe));
+            Assert.Equal(200000.0, ap, 2);
+            Assert.Equal(200000.0, pe, 2);
+
+            meeting.LeftVelocity = new Vector3d(-500.0, 0.0, 0.0);
+            Assert.False(StationOrbitMatch.TryRecordedAltitudes(meeting, mu, radius, out ap, out pe));
+            Assert.Equal(0.0, pe);
+            Assert.False(StationOrbitMatch.TryRecordedAltitudes(new StationMeetingPoint(), mu, radius, out _, out _));
+        }
+
         // catches: a supply route's station hold message that names no route, no cause or no
         // fix, or a resume message that is not one line.
         [Fact]
@@ -337,6 +396,14 @@ namespace Parsek.Tests
                 StationLoopCancel.FormatRoutePausedMessage(R, S, StationOrbitClass.NotAnOrbit, false));
             Assert.Equal("Supply route Fuel Run paused: Station Alpha is gone. The route cannot deliver without it.",
                 StationLoopCancel.FormatRoutePausedMessage(R, S, StationOrbitClass.Gone, false));
+            // How far off it is, before the fix (owner, 2026-12-29).
+            Assert.Equal("Supply route Fuel Run paused: Station Alpha was moved off the orbit the route was"
+                + " recorded to (3.2 km off). Put it back to resume deliveries.",
+                StationLoopCancel.FormatRoutePausedMessage(R, S, StationOrbitClass.Moved, false, "3.2 km off"));
+            Assert.Equal("Supply route Fuel Run paused: Mun Base was moved away from its place on this route"
+                + " (340 m away). Put it back within 100 m of it to resume deliveries.",
+                StationLoopCancel.FormatRoutePausedMessage(R, "Mun Base", StationOrbitClass.LeftItsPlace, false,
+                    StationLoopCancel.FormatHowFarAway(340.2)));
             Assert.Equal("Supply route Fuel Run resumed: Station Alpha is back on its recorded orbit.",
                 StationLoopCancel.FormatRouteResumedMessage(R, S));
             Assert.Equal("Supply route resumed: the station is back on its recorded orbit.",

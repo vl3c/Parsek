@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -310,9 +311,7 @@ namespace Parsek
                     {
                         ConverterLoopTransformState ts = loop.transforms[t];
                         if (ts?.t == null || ts.phases == null || ts.phases.Length == 0) continue;
-                        ts.t.localPosition = ts.phases[0].pos;
-                        ts.t.localRotation = ts.phases[0].rot;
-                        ts.t.localScale = ts.phases[0].scale;
+                        WriteLoopPose(ts, 0, 0, 0f);
                         restored++;
                     }
                 }
@@ -481,11 +480,7 @@ namespace Parsek
                     ResolveConverterLoopBlend(
                         phase, ts.phases.Length, out int from, out int to, out float blend);
 
-                    ConverterLoopPose a = ts.phases[from];
-                    ConverterLoopPose b = ts.phases[to];
-                    ts.t.localPosition = Vector3.Lerp(a.pos, b.pos, blend);
-                    ts.t.localRotation = Quaternion.Slerp(a.rot, b.rot, blend);
-                    ts.t.localScale = Vector3.Lerp(a.scale, b.scale, blend);
+                    WriteLoopPose(ts, from, to, blend);
                 }
                 driven++;
             }
@@ -493,6 +488,17 @@ namespace Parsek
             if (driven > 0)
                 ParsekLog.VerboseRateLimited("GhostVisual", ConverterLoopDriveRateKey(state.vesselName),
                     $"Converter loops driven: {driven} (vessel='{state.vesselName ?? "unknown"}')", 5.0);
+        }
+
+        /// <summary>Writes what the loop's clip writes, between two of its phases; the rest of the pose is the
+        /// deploy clip's.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void WriteLoopPose(ConverterLoopTransformState ts, int from, int to, float blend)
+        {
+            ConverterLoopPose a = ts.phases[from], b = ts.phases[to];
+            if ((ts.written & LoopChannels.Position) != 0) ts.t.localPosition = Vector3.Lerp(a.pos, b.pos, blend);
+            if ((ts.written & LoopChannels.Rotation) != 0) ts.t.localRotation = Quaternion.Slerp(a.rot, b.rot, blend);
+            if ((ts.written & LoopChannels.Scale) != 0) ts.t.localScale = Vector3.Lerp(a.scale, b.scale, blend);
         }
 
         /// <summary>

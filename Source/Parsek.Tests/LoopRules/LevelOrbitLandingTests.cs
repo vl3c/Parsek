@@ -113,6 +113,19 @@ namespace Parsek.Tests.LoopRules
             Assert.NotEmpty(LapsKept(RuleAudit.Run(f, 2), "Duna"));
         }
 
+        // catches: the capture burn into such an orbit off its path by what the ground turned in the laps left out (1,148 km),
+        // where the way in passes a moon that does not go round with the ground.
+        [Fact]
+        public void IntoATiltedOrbitPastMinmus_TheCaptureStaysOnItsPath()
+        {
+            LoopFlight f = Forged(Stop.Ground("Duna"), Stop.FlyBy("Minmus", 20e3), Stop.Orbit("Kerbin", 150e3, 30, 6.0), Stop.Ground("Kerbin"));
+            Assert.True(f.Unit.ReaimPlan.Value.LandingTurnEligible, f.Unit.ReaimPlan.Value.LandingTurnDecline);
+            Assert.Contains(f.Unit.LoiterCuts, c => c.StartUT > f.Unit.ReaimPlan.Value.RecordedArrivalUT);
+            AuditResult audit = RuleAudit.Run(f, 3);
+            Assert.True(audit.WorstJump < Situations.JumpMeters, audit.Table());
+            Assert.All(audit.Of(LoopEventKind.Landing), r => Assert.True(r.MissMeters < 10.0, audit.Table()));
+        }
+
         // The run a loop or route of 1.0.6 left on is finished as it was started.
         [Fact]
         public void OnTheRulesBefore_TheLapsStay()

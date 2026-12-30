@@ -246,6 +246,15 @@ namespace Parsek
                     continue;
                 }
 
+                if (IsAnimateGenericName(moduleName))
+                {
+                    if (firstAnimateGeneric == null)
+                        firstAnimateGeneric = module;
+                    if (i == cargoDeployModuleIndex)
+                        cargoPairedAnimateGeneric = module;
+                    continue;
+                }
+
                 switch (moduleName)
                 {
                     case "ModuleWheelDeployment":
@@ -317,13 +326,6 @@ namespace Parsek
                             && TryParseSnapshotBool(module.GetValue("isDeployed"), out bool agDeployed))
                             baseline.animationGroupDeployed = agDeployed;
                         continue;
-                    case AnimateGenericName:
-                    case AnimateGenericExtraName:
-                        if (firstAnimateGeneric == null)
-                            firstAnimateGeneric = module;
-                        if (i == cargoDeployModuleIndex)
-                            cargoPairedAnimateGeneric = module;
-                        continue;
                     // The dedicated-handler families whose own baselines are deferred
                     // (see the audit's dead-probe / unverified-key lists) still have to
                     // suppress the standalone ModuleAnimateGeneric read, exactly as
@@ -364,8 +366,8 @@ namespace Parsek
                 // concrete subclasses (ModuleDeployableSolarPanel / Antenna / Radiator,
                 // plus any mod subclass). Match on the KEY rather than the class name so
                 // a differently-named subclass still resolves. A covered mod module that saves the
-                // same key is read by its own row.
-                if (ModPartModuleTable.Covers(moduleName)) continue;
+                // same key is read by its own row, but a row for poses alone reads another field.
+                if (ModPartModuleTable.CoversMoreThanPoses(moduleName)) continue;
                 if (firstDeployable < 0)
                 {
                     string deployState = module.GetValue("deployState");
@@ -456,8 +458,8 @@ namespace Parsek
                 baseline.cargoBayOpen = null;
             }
             ReadSnapshotModPartModules(
-                modules, partNode.GetValue("name"), hasDedicatedAnimateHandler && !modPosesInStockPlace,
-                !hasDedicatedAnimateHandler, baseline);
+                partNode, modules, hasDedicatedAnimateHandler && !modPosesInStockPlace, !hasDedicatedAnimateHandler,
+                baseline);
             ReadSnapshotEngineModeClip(modules, baseline);
             // Several surfaces on one part: each starts where its own module was saved.
             if (!hasEarlierDeployableFamily && baseline.deployModuleStates == null && surfaceStates?.Count > 1)
@@ -510,9 +512,17 @@ namespace Parsek
         /// its button can be hidden.</summary>
         internal const string AnimateGenericExtraName = "ModuleAnimateGenericExtra";
 
+        /// <summary>The classes that only add sounds, buttons or mass to stock's module. The last three are
+        /// Wild Blue's (DSEV 3.35.2, Airships 2.22.0, Buffalo 2 1.12.1).</summary>
+        private static readonly HashSet<string> AnimateGenericNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            AnimateGenericName, AnimateGenericExtraName,
+            "WBIModuleDSEVAnimated", "ModuleAnimateGenericSFX", "WBIModuleAnimateGenericExtended",
+        };
+
         /// <summary>Pure: whether a module of this cfg name works and saves as stock's ModuleAnimateGeneric.</summary>
         internal static bool IsAnimateGenericName(string moduleName)
-            => moduleName == AnimateGenericName || moduleName == AnimateGenericExtraName;
+            => moduleName != null && AnimateGenericNames.Contains(moduleName);
 
         private static bool IsSavedAnimateGeneric(ConfigNode module)
             => module != null && (IsAnimateGenericName(module.GetValue("name"))
@@ -524,9 +534,11 @@ namespace Parsek
         /// before a standalone ModuleAnimateGeneric, a light module stands where the colour changer does.
         /// </summary>
         private static void ReadSnapshotModPartModules(
-            ConfigNode[] modules, string partName, bool stockDeployFamily, bool readsGenerics, SnapshotPartBaseline baseline)
+            ConfigNode partNode, ConfigNode[] modules, bool stockDeployFamily, bool readsGenerics,
+            SnapshotPartBaseline baseline)
         {
-            if (!HasTableModule(modules)) return;
+            string partName = partNode.GetValue("name");
+            if (!HasTableModule(modules, partName)) return;
             List<string> names = SnapshotModuleNames(modules);
             bool deploys = false;
             for (int i = 0; i < modules.Length; i++)
@@ -537,6 +549,7 @@ namespace Parsek
                         names, i, rows[r].family, stockDeployFamily, out ModPartModuleRow row))
                     {
                         ReadSnapshotModPartModule(modules[i], row, baseline, ref deploys);
+                        if (row.family == ModPartStateFamily.Level) ReadSnapshotFillLevels(partNode, row, baseline);
                         ReadSnapshotModPoses(modules[i], row, ModPartPoses.FirstOrdinal(names, i), baseline);
                         if (row.family == ModPartStateFamily.Lamp && row.IsLampOf(partName)
                             && row.ReadSaved(modules[i]) == ModPartStateRead.On)
@@ -624,6 +637,26 @@ namespace Parsek
             }
         }
 
+        /// <summary>A clip that follows the tank stands where the saved RESOURCE nodes say.</summary>
+        private static void ReadSnapshotFillLevels(ConfigNode partNode, ModPartModuleRow row, SnapshotPartBaseline baseline)
+        {
+            double amount = 0.0, most = 0.0;
+            foreach (ConfigNode resource in partNode.GetNodes("RESOURCE"))
+            {
+                if (!TryParseSnapshotFloat(resource.GetValue("amount"), out float held)
+                    || !TryParseSnapshotFloat(resource.GetValue("maxAmount"), out float max)) continue;
+                amount += held;
+                most += max;
+            }
+            float? level = ModPartModulePoll.FillLevel(amount, most);
+            for (int c = 0; level.HasValue && c < row.clips.Length; c++)
+            {
+                if (!row.clips[c].fillLevel) continue;
+                if (baseline.modClipNumbers == null) baseline.modClipNumbers = new List<KeyValuePair<int, float>>();
+                baseline.modClipNumbers.Add(new KeyValuePair<int, float>(c, level.Value));
+            }
+        }
+
         private static void ReadSnapshotModPoses(
             ConfigNode module, ModPartModuleRow row, int firstOrdinal, SnapshotPartBaseline baseline)
         {
@@ -654,10 +687,10 @@ namespace Parsek
             if (modeClip && second) baseline.animateGenericDeployed = true;
         }
 
-        private static bool HasTableModule(ConfigNode[] modules)
+        private static bool HasTableModule(ConfigNode[] modules, string partName = null)
         {
             for (int i = 0; i < modules.Length; i++)
-                if (ModPartModuleTable.Covers(modules[i]?.GetValue("name"))) return true;
+                if (ModPartModuleTable.Covers(modules[i]?.GetValue("name"), partName)) return true;
             return false;
         }
 
@@ -843,10 +876,12 @@ namespace Parsek
             // Wheel robotics (suspension / steering / motor) are continuous-motion
             // families with no meaningful persisted pose: deliberately no baseline.
             // An Infernal Robotics servo's pose is a sum of saved fields, read by
-            // InfernalRoboticsServo.TryReadSaved, so it has no one key either.
+            // InfernalRoboticsServo.TryReadSaved, so it has no one key either; a Konstruction servo's
+            // is the first number in a list.
             if (!FlightRecorder.IsRoboticModuleName(moduleName)
                 || FlightRecorder.IsWheelRoboticModuleName(moduleName)
-                || InfernalRoboticsServo.IsServoModuleName(moduleName))
+                || InfernalRoboticsServo.IsServoModuleName(moduleName)
+                || KonstructionServo.IsServoModuleName(moduleName))
                 return false;
 
             if (string.Equals(moduleName, "ModuleRoboticServoRotor", System.StringComparison.Ordinal))
@@ -875,7 +910,7 @@ namespace Parsek
         /// baseline exactly where it is most likely right. Any recorded robotic event
         /// overrides it anyway.
         /// </summary>
-        private static bool TryParseSnapshotRoboticPose(
+        internal static bool TryParseSnapshotRoboticPose(
             ConfigNode moduleNode, string moduleName, string partName, string partPid, int ordinal,
             out float pose)
         {
@@ -890,6 +925,9 @@ namespace Parsek
                 pose = ir.JointValue;
                 return true;
             }
+
+            if (KonstructionServo.IsServoModuleName(moduleName))
+                return KonstructionServo.TryReadDeltas(moduleNode.GetValue(KonstructionServo.DeltasField), out pose);
 
             if (!TryResolveSnapshotRoboticPoseKey(moduleName, out string persistedKey))
                 return false;

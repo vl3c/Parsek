@@ -822,6 +822,7 @@ namespace Parsek.Tests
             var engine = MakeEngine();
             var policy = MakePolicy(engine, () => ut, () => 10f, () => -1, calls, () => false);
             policy.PositionContinuationCoastOverrideForTesting = null;
+            policy.CoastDistanceOverrideForTesting = (coast, at) => double.NaN;
             engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
             engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
 
@@ -1026,7 +1027,7 @@ namespace Parsek.Tests
             var evt = new PlaybackCompletedEvent
             {
                 Index = fi, Trajectory = first, State = state, Flags = Flags(first),
-                CurrentUT = 201.0, LoopFirstRun = true,
+                CurrentUT = 201.0, LoopFirstRun = true, GhostWasActive = true,
             };
             Assert.False(policy.TryStartContinuationCoast(evt, watched: false));
             Assert.Empty(policy.continuationCoasts);

@@ -767,7 +767,7 @@ namespace Parsek
         /// thresholds <see cref="CollectTransformDeltas"/> uses, so a clip that animates nothing
         /// (or that could not be found) yields null and the part simply has no running loop.
         /// </summary>
-        private static List<(string path, ConverterLoopPose[] phases)> SampleAnimationLoopStates(
+        private static List<(string path, ConverterLoopPose[] phases, LoopChannels written)> SampleAnimationLoopStates(
             Part prefab, string animName, string label, out float clipSeconds)
         {
             clipSeconds = GhostPlaybackLogic.ClampDeployableClipSeconds(0f);
@@ -789,7 +789,7 @@ namespace Parsek
             }
 
             GameObject tempClone = Object.Instantiate(modelRoot.gameObject);
-            List<(string path, ConverterLoopPose[] phases)> result = null;
+            List<(string path, ConverterLoopPose[] phases, LoopChannels written)> result = null;
             try
             {
                 Animation anim = FindAnimation(tempClone, animName, null,
@@ -823,7 +823,18 @@ namespace Parsek
                     perPhase[phase] = SnapshotTransformStates(allTransforms, tempClone.transform);
                 }
 
-                result = new List<(string, ConverterLoopPose[])>();
+                // The clip also writes a value it holds all the way round: moved aside, only that comes back.
+                for (int i = 0; i < allTransforms.Length; i++)
+                {
+                    allTransforms[i].localPosition += Vector3.one;
+                    allTransforms[i].localRotation *= Quaternion.Euler(40f, 50f, 60f);
+                    allTransforms[i].localScale += Vector3.one;
+                }
+                state.normalizedTime = (float)(ConverterLoopPhaseCount - 1) / ConverterLoopPhaseCount;
+                anim.Sample();
+                var again = SnapshotTransformStates(allTransforms, tempClone.transform);
+
+                result = new List<(string, ConverterLoopPose[], LoopChannels)>();
                 foreach (var kv in perPhase[0])
                 {
                     string path = kv.Key;
@@ -845,7 +856,8 @@ namespace Parsek
                     }
 
                     if (complete && moves)
-                        result.Add((path, poses));
+                        result.Add((path, poses, WrittenChannels(poses,
+                            new ConverterLoopPose { pos = again[path].pos, rot = again[path].rot, scale = again[path].scale })));
                 }
 
                 if (result.Count == 0)
@@ -868,6 +880,27 @@ namespace Parsek
 
             converterLoopSampleCache[cacheKey] = (result, clipSeconds);
             return result;
+        }
+
+        /// <summary>Pure: the channels that change over the phases, and those that came back to the last
+        /// phase after the transform was moved aside and the clip sampled <paramref name="again"/>.</summary>
+        internal static LoopChannels WrittenChannels(ConverterLoopPose[] phases, ConverterLoopPose again)
+        {
+            LoopChannels written = ~MovedChannels(phases[phases.Length - 1], again) & AllChannels;
+            foreach (ConverterLoopPose phase in phases) written |= MovedChannels(phases[0], phase);
+            return written;
+        }
+
+        private const LoopChannels AllChannels = LoopChannels.Position | LoopChannels.Rotation | LoopChannels.Scale;
+
+        /// <summary>Pure: where two poses differ, by more than 0.01 mm, 0.01 degrees or 0.00001 of scale.</summary>
+        internal static LoopChannels MovedChannels(ConverterLoopPose a, ConverterLoopPose b)
+        {
+            var moved = LoopChannels.None;
+            if ((a.pos - b.pos).magnitude > 1e-5f) moved |= LoopChannels.Position;
+            if (Quaternion.Angle(a.rot, b.rot) > 0.01f) moved |= LoopChannels.Rotation;
+            if ((a.scale - b.scale).magnitude > 1e-5f) moved |= LoopChannels.Scale;
+            return moved;
         }
 
         /// <summary>
@@ -904,7 +937,8 @@ namespace Parsek
                 resolved.Add(new ConverterLoopTransformState
                 {
                     t = ghostT,
-                    phases = samples[i].phases
+                    phases = samples[i].phases,
+                    written = samples[i].written,
                 });
             }
 

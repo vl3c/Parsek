@@ -25,6 +25,10 @@ namespace Parsek.Reaim
         private readonly MissionTour[] ships;
         private readonly TourPlan plan;
         private readonly TourSearch search;
+        // Solves the way to the stop near home that the flight begins with; null on every other one.
+        private readonly TourAimer thereAimer;
+        // Of a flight that never leaves its planet: it has nothing to search for, and `search` is null.
+        private readonly TourAimer onAimer;
         private readonly double waitSeconds, spacingSeconds, windowSeconds;
         private readonly List<Run> found = new List<Run>();
         private double notBeforeUT;
@@ -97,8 +101,14 @@ namespace Parsek.Reaim
             for (int i = 1; i < ships.Length; i++)
                 ships[i] = tour.Parted[i - 1];
             plan = tour.Plan;
-            search = new TourSearch(plan, tour.Bodies);
-            waitSeconds = search.WaitSeconds(tour.Bodies.HomeYearSeconds());
+            thereAimer = plan.WayThere != null ? new TourAimer(plan.WayThere.Plan, tour.Bodies) : null;
+            if (plan.WayOn != null)
+                onAimer = new TourAimer(plan, tour.Bodies);
+            else
+            {
+                search = new TourSearch(plan, tour.Bodies);
+                waitSeconds = search.WaitSeconds(tour.Bodies.HomeYearSeconds());
+            }
             this.spacingSeconds = spacingSeconds;
             Ships = oneShip || spacingSeconds > 0.0 || ships.Length > 1 ? 1 : ShipsFor(plan, tour.Bodies, out windowSeconds);
             notBeforeUT = firstNotBeforeUT;
@@ -133,6 +143,8 @@ namespace Parsek.Reaim
             double window = TourGrid.Synodic(bodies.Find(from).LapSeconds, bodies.Find(to).LapSeconds), run = plan.EndUT - plan.StartUT;
             foreach (TourPiece piece in plan.Pieces)
                 run -= GhostPlaybackLogic.TotalCutLength(piece.Cuts);
+            if (plan.WayThere != null)
+                run -= GhostPlaybackLogic.TotalCutLength(plan.WayThere.Piece.Cuts);
             if (!(window > 0.0) || double.IsInfinity(window) || !(run > window))
                 return 1;
             windowSeconds = window;
@@ -276,12 +288,17 @@ namespace Parsek.Reaim
                 earlier = null;
                 return found.Count > 0;
             }
+            if (onAimer != null)
+                return Take(plan.WayThere.Next(plan.WayOn, thereAimer, onAimer, notBeforeUT) is TourAim aim
+                    ? new Run(1) { Ships = { [0] = TourLaunch.Build(plan, aim, ships[0].Bodies) } } : null);
             if (making != null)
                 return StepTheOthers();
             if (!searching)
             {
                 // The search counts from the moment the ship leaves the first planet.
-                double fromUT = notBeforeUT - plan.Pieces[0].PlayedSinceAnchor(plan.StartUT) + search.Aimer.MostInLowOrbitSeconds;
+                double fromUT = plan.WayThere is TourWayThere there
+                    ? notBeforeUT + there.MostLeadSeconds(thereAimer) - there.Stay.MostCutSeconds - plan.Pieces[0].PlayedSinceAnchor(there.Stay.AtUT)
+                    : notBeforeUT - plan.Pieces[0].PlayedSinceAnchor(plan.StartUT) + search.Aimer.MostInLowOrbitSeconds;
                 searchUntilUT = fromUT + waitSeconds;
                 search.Start(fromUT, waitSeconds);
                 searching = true;
@@ -292,6 +309,14 @@ namespace Parsek.Reaim
                 return false;
             if (search.Found == null)
                 return Take(best);
+            if (plan.WayThere != null && !TryComeToTheStop(search.Found))
+            {
+                double onwardUT = search.Found.AnchorUT[0] + search.OneLaunchSeconds;
+                if (onwardUT >= searchUntilUT)
+                    return Take(null);
+                search.Start(onwardUT, searchUntilUT - onwardUT);
+                return false;
+            }
             var run = new Run(ships.Length);
             run.Ships[0] = TourLaunch.Build(plan, search.Found, ships[0].Bodies);
             if (ships.Length == 1)
@@ -299,6 +324,17 @@ namespace Parsek.Reaim
             making = run;
             made = 1;
             return false;
+        }
+
+        // The last way to the stop near home from which the launch found still goes on in time.
+        private bool TryComeToTheStop(TourAim aim)
+        {
+            TourWayThere there = plan.WayThere;
+            aim.WayThere = there.Find(thereAimer, aim.AnchorUT[0] + plan.Pieces[0].PlayedSinceAnchor(there.Stay.AtUT) + there.Stay.MostCutSeconds, notBeforeUT);
+            if (aim.WayThere == null)
+                return false;
+            aim.CornerDeg = Math.Max(aim.CornerDeg, aim.WayThere.Aim.CornerDeg);
+            return true;
         }
 
         private bool StepTheOthers()

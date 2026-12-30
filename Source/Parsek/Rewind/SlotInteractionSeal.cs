@@ -26,8 +26,13 @@ namespace Parsek
     /// slot vessel (its launch, or a Parsek spawn of it) after the rewind point's UT, so a
     /// Re-Fly never hands the player a vessel the chain feed holds for a later mission.
     /// </para>
+    ///
+    /// <para>
+    /// A kerbal of the slot's vessel who has flown again seals it too (rule 10):
+    /// <c>SlotInteractionSeal.Crew.cs</c>. That claim is never written either.
+    /// </para>
     /// </summary>
-    internal static class SlotInteractionSeal
+    internal static partial class SlotInteractionSeal
     {
         private const string Tag = "UnfinishedFlights";
 
@@ -56,6 +61,8 @@ namespace Parsek
             public string ReasonCode;
             public string PlayerReason;
             public string RouteId;
+            /// <summary>The kerbal who has flown again, on a crew claim; else null.</summary>
+            public string CrewName;
             public string TreeId;
             public string BranchPointId;
             public string Kind;
@@ -461,7 +468,7 @@ namespace Parsek
         /// committed store. The slot's own tree is that tree; inside it only the slot's own
         /// re-fly closure is exempt (see <see cref="TryFindSealingClaim"/>).
         /// A later mission's use is read first (deleting a route would not re-open that slot),
-        /// then the committed and dormant routes. Logs the verdict once per change, building
+        /// then a later flight of one of its kerbals, then the committed and dormant routes. Logs the verdict once per change, building
         /// the line only then (the Unfinished Flights group reads this every frame). With no
         /// <paramref name="treeContext"/> the committed-tree verdict is cached
         /// (<see cref="TryGetCachedTreeClaim"/>); the route arm is always read live.
@@ -471,7 +478,7 @@ namespace Parsek
             out SealingClaim claim)
         {
             return EvaluateSlotSeal(rp, slot, subject, treeContext, null,
-                includeRoutes: true, logVerdict: true, out claim);
+                writableOnly: false, logVerdict: true, out claim);
         }
 
         /// <summary>
@@ -488,25 +495,25 @@ namespace Parsek
         {
             return EvaluateSlotSeal(rp, slot, null, null,
                 attemptRecordingIds ?? (ICollection<string>)Array.Empty<string>(),
-                includeRoutes: true, logVerdict: false, out claim);
+                writableOnly: false, logVerdict: false, out claim);
         }
 
         /// <summary>
-        /// The committed-tree half of the seal only (no route): what the persist pass writes
-        /// into the slot tip's MergeState, because a tree claim is permanent while a route seal
-        /// lifts when the route is deleted. Cached like <see cref="IsSlotSealed"/>; not logged
+        /// The use of the slot's vessel only (no route, no crew claim): what the persist pass
+        /// writes into the slot tip's MergeState, because a tree claim is permanent while a route
+        /// seal lifts when the route is deleted, and a crew claim is computed only. Cached like <see cref="IsSlotSealed"/>; not logged
         /// here (the persist pass logs each flip).
         /// </summary>
         internal static bool TryFindCommittedTreeClaim(
             RewindPoint rp, ChildSlot slot, out SealingClaim claim)
         {
             return EvaluateSlotSeal(rp, slot, null, null, null,
-                includeRoutes: false, logVerdict: false, out claim);
+                writableOnly: true, logVerdict: false, out claim);
         }
 
         private static bool EvaluateSlotSeal(
             RewindPoint rp, ChildSlot slot, Recording subject, RecordingTree treeContext,
-            ICollection<string> excludedRecordingIds, bool includeRoutes, bool logVerdict,
+            ICollection<string> excludedRecordingIds, bool writableOnly, bool logVerdict,
             out SealingClaim claim)
         {
             claim = null;
@@ -522,35 +529,42 @@ namespace Parsek
             var key = new ClaimCacheKey(rp.RewindPointId, slot.SlotIndex,
                 subject?.RecordingId, slot.OriginChildRecordingId);
             List<Recording> slotRecordings = null;
-            SealingClaim treeClaim;
+            SealingClaim treeClaim, crewClaim;
             bool noSlotVessel;
-            if (!(cacheable && TryGetCachedTreeClaim(key, out treeClaim, out noSlotVessel)))
+            if (!(cacheable && TryGetCachedTreeClaim(key, out treeClaim, out crewClaim, out noSlotVessel)))
             {
                 slotRecordings = BuildSlotRecordings(slot, subject, treeContext, supersedes);
                 noSlotVessel = slotRecordings.Count == 0;
                 treeClaim = null;
+                crewClaim = null;
                 if (!noSlotVessel)
                 {
                     string slotTreeId = ResolveSlotTreeId(subject, treeContext, slotRecordings);
+                    IReadOnlyList<RecordingTree> trees =
+                        TreesWithContext(RecordingStore.CommittedTrees, treeContext);
                     SealingClaim found;
                     if (TryFindSealingClaim(
                             rp.UT, slotRecordings, slotTreeId,
-                            TreesWithContext(RecordingStore.CommittedTrees, treeContext),
+                            trees,
                             EffectiveState.ComputeELS(),
                             supersedes,
                             rp.BranchPointId,
                             excludedRecordingIds,
                             out found))
                         treeClaim = found;
+                    else if (TryFindCrewClaim(
+                            rp.UT, slotRecordings, slot.OriginChildRecordingId, slotTreeId, trees,
+                            supersedes, rp.BranchPointId, excludedRecordingIds, CurrentFliers, out found))
+                        crewClaim = found;
                 }
                 if (cacheable)
-                    StoreCachedTreeClaim(key, treeClaim, noSlotVessel);
+                    StoreCachedTreeClaim(key, treeClaim, crewClaim, noSlotVessel);
             }
             if (noSlotVessel)
                 return false;
 
-            claim = treeClaim;
-            if (claim == null && includeRoutes
+            claim = treeClaim ?? (writableOnly ? null : crewClaim);
+            if (claim == null && !writableOnly
                 && (HasRoutes(Logistics.RouteStore.CommittedRoutes) || HasRoutes(Logistics.RouteStore.DormantRoutes)))
             {
                 if (slotRecordings == null)
@@ -651,6 +665,7 @@ namespace Parsek
         private struct ClaimCacheEntry
         {
             public SealingClaim Claim;
+            public SealingClaim CrewClaim;
             public bool NoSlotVessel;
         }
 
@@ -674,6 +689,7 @@ namespace Parsek
         internal static void ResetCacheForTesting()
         {
             treeClaimCache.Clear();
+            fliersCache.Clear();
             cacheScenarioIdentity = null;
             cacheStoreVersion = int.MinValue;
             cacheTreeCount = int.MinValue;
@@ -703,6 +719,7 @@ namespace Parsek
                 && cacheLinkVersion == linkVersion)
                 return;
             treeClaimCache.Clear();
+            fliersCache.Clear();
             cacheScenarioIdentity = scenario;
             cacheStoreVersion = storeVersion;
             cacheTreeCount = treeCount;
@@ -713,7 +730,7 @@ namespace Parsek
         }
 
         private static bool TryGetCachedTreeClaim(
-            ClaimCacheKey key, out SealingClaim claim, out bool noSlotVessel)
+            ClaimCacheKey key, out SealingClaim claim, out SealingClaim crewClaim, out bool noSlotVessel)
         {
             EnsureCacheCurrent();
             ClaimCacheEntry entry;
@@ -721,18 +738,24 @@ namespace Parsek
             {
                 CacheHitsForTesting++;
                 claim = entry.Claim;
+                crewClaim = entry.CrewClaim;
                 noSlotVessel = entry.NoSlotVessel;
                 return true;
             }
             claim = null;
+            crewClaim = null;
             noSlotVessel = false;
             return false;
         }
 
-        private static void StoreCachedTreeClaim(ClaimCacheKey key, SealingClaim claim, bool noSlotVessel)
+        private static void StoreCachedTreeClaim(
+            ClaimCacheKey key, SealingClaim claim, SealingClaim crewClaim, bool noSlotVessel)
         {
             CacheMissesForTesting++;
-            treeClaimCache[key] = new ClaimCacheEntry { Claim = claim, NoSlotVessel = noSlotVessel };
+            treeClaimCache[key] = new ClaimCacheEntry
+            {
+                Claim = claim, CrewClaim = crewClaim, NoSlotVessel = noSlotVessel
+            };
         }
 
         // Plain data, like SealingClaim, so it stays off the dependency knot.
@@ -752,6 +775,12 @@ namespace Parsek
                 return string.Format(ic,
                     "Interaction seal: rp={0} slot={1} sealed by route={2} delivering to pid={3} slotRec={4}",
                     rpId, st.SlotIndex, claim.RouteId ?? "<no-id>", claim.Pid, claim.SlotRecordingId);
+            if (claim != null && claim.CrewName != null)
+                return string.Format(ic,
+                    "Interaction seal: rp={0} slot={1} sealed by crew='{2}' tree={3} ut={4} " +
+                    "claimant={5} slotRec={6} (that kerbal has flown again since)",
+                    rpId, st.SlotIndex, claim.CrewName, claim.TreeId, claim.UT.ToString("F1", ic),
+                    claim.ClaimantRecordingId, claim.SlotRecordingId);
             if (claim != null)
                 return string.Format(ic,
                     "Interaction seal: rp={0} slot={1} sealed by tree={2} kind={3} bp={4} ut={5} " +
@@ -760,7 +789,7 @@ namespace Parsek
                     claim.BranchPointId ?? "<none>", claim.UT.ToString("F1", ic),
                     claim.ClaimantRecordingId ?? "<none>", claim.Pid, claim.SlotRecordingId);
             return string.Format(ic,
-                "Interaction seal: rp={0} slot={1} open (no later mission uses its vessel)",
+                "Interaction seal: rp={0} slot={1} open (no later mission uses its vessel or its crew)",
                 rpId, st.SlotIndex);
         }
 

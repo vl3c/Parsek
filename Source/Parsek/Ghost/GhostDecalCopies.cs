@@ -94,16 +94,16 @@ namespace Parsek
                 if (shipFlag != null)
                 {
                     // Outside flight the mod answers with its default flag for "the ship's flag".
-                    ProceduralPartCopy.Set(decal, GhostDecalPlan.FlagUrlField, shipFlag);
-                    ProceduralPartCopy.Set(decal, GhostDecalPlan.CustomFlagField, true);
-                    ProceduralPartCopy.Call(decal, GhostDecalPlan.UpdateFlagMethod, false);
+                    ModMembers.Set(decal, GhostDecalPlan.FlagUrlField, shipFlag);
+                    ModMembers.Set(decal, GhostDecalPlan.CustomFlagField, true);
+                    ModMembers.Call(decal, GhostDecalPlan.UpdateFlagMethod, false);
                 }
                 // The mod's own load draws the text a frame later, when this copy is off again.
                 if (moduleName == GhostDecalPlan.TextModuleName)
-                    ProceduralPartCopy.Call(decal, GhostDecalPlan.UpdateTextMethod, false);
+                    ModMembers.Call(decal, GhostDecalPlan.UpdateTextMethod, false);
                 // The mod's load works out the size after it has filled the material; a live decal fills it
                 // again when it is attached.
-                ProceduralPartCopy.Call(decal, GhostDecalPlan.UpdateMaterialsMethod);
+                ModMembers.Call(decal, GhostDecalPlan.UpdateMaterialsMethod);
 
                 GhostDecalLook look = Read(copy, decal);
                 copy.gameObject.SetActive(false);
@@ -132,14 +132,14 @@ namespace Parsek
         // attached, so the copy's projector takes the paper's width and height here.
         private static GhostDecalLook Read(Part copy, PartModule decal)
         {
-            var model = ProceduralPartCopy.Get(decal, GhostDecalPlan.ModelField) as Transform;
-            var projector = ProceduralPartCopy.Get(decal, GhostDecalPlan.ProjectorField) as Transform;
-            object materials = ProceduralPartCopy.Get(decal, GhostDecalPlan.MaterialsField);
+            var model = ModMembers.Get(decal, GhostDecalPlan.ModelField) as Transform;
+            var projector = ModMembers.Get(decal, GhostDecalPlan.ProjectorField) as Transform;
+            object materials = ModMembers.Get(decal, GhostDecalPlan.MaterialsField);
             var material = materials?.GetType().GetProperty(GhostDecalPlan.DecalMaterialProperty)
                 ?.GetValue(materials, null) as Material;
             MeshFilter box = projector != null ? projector.GetComponent<MeshFilter>() : null;
             if (model == null || box == null || box.sharedMesh == null || material == null
-                || !(ProceduralPartCopy.Get(decal, GhostDecalPlan.DepthField) is float depth))
+                || !(ModMembers.Get(decal, GhostDecalPlan.DepthField) is float depth))
                 throw new MissingMemberException("decal model, projector or material");
 
             Vector3 size = model.localScale;
@@ -154,7 +154,7 @@ namespace Parsek
                 projectorToPart = projectorToPart,
                 partToProjector = projectorToPart.inverse,
                 projectorBox = box.sharedMesh.bounds,
-                useBaseNormal = !(ProceduralPartCopy.Get(decal, GhostDecalPlan.BaseNormalField) is bool use) || use,
+                useBaseNormal = !(ModMembers.Get(decal, GhostDecalPlan.BaseNormalField) is bool use) || use,
                 isBlacklisted = blacklist == null ? null
                     : (Func<Shader, bool>)Delegate.CreateDelegate(typeof(Func<Shader, bool>), blacklist),
             };

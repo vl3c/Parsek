@@ -573,6 +573,38 @@ namespace Parsek
             };
         }
 
+        // ---------------- a kerbal whose next flight closes a Re-Fly (owner ruling 2026-12-29) ----------------
+
+        /// <summary>The bold title over <see cref="ReFlyCrewNote"/> in the crew row's hover.</summary>
+        internal const string ReFlyCrewNoteTitle = "Closes a Re-Fly";
+
+        /// <summary>
+        /// The crew row's trait line for a kerbal whose next flight closes a Re-Fly: his trade, then
+        /// the short note. The row stays live, so the trade stays readable.
+        /// </summary>
+        internal static string ReFlyCrewTraitLine(string trait)
+        {
+            return string.IsNullOrEmpty(trait) ? ReFlyCrewNoteTitle : trait + ", closes a Re-Fly";
+        }
+
+        /// <summary>
+        /// The hover sentences of that row: <c>Jebediah Kerman was aboard Kerbal X, which can still be
+        /// flown again from its separation on D. Once a new flight with Jebediah Kerman is saved,
+        /// that Re-Fly is closed.</c> With several such flights the latest separation is named and the others are
+        /// counted.
+        /// </summary>
+        internal static string ReFlyCrewNote(
+            string kerbalName, ReFlyClosingCrew.Closing closing, Func<double, string> formatDate)
+        {
+            string ship = string.IsNullOrEmpty(closing.VesselName) ? "a ship" : closing.VesselName;
+            string others = closing.Flights <= 1 ? "" : closing.Flights == 2 ? " (and 1 more flight)"
+                : " (and " + (closing.Flights - 1).ToString(CultureInfo.InvariantCulture) + " more flights)";
+            return kerbalName + " was aboard " + ship + ", which can still be flown again from its separation on "
+                + FormatDate(closing.SeparationUT, formatDate) + others + ". Once a new flight with "
+                + kerbalName + " is saved, "
+                + (closing.Flights <= 1 ? "that Re-Fly is closed." : "those Re-Flies are closed.");
+        }
+
         private static string FacilityParticiple(CommittedFutureEntry row)
         {
             if (row == null) return "Changed";
@@ -691,7 +723,13 @@ namespace Parsek
         /// </summary>
         internal static ReservationText KerbalDismissal(CommittedFutureEntry entry, Func<double, string> formatDate)
         {
-            return Dated("Dismissed", entry != null ? entry.UT : 0.0, formatDate);
+            return KerbalDismissal(entry != null ? entry.UT : 0.0, formatDate);
+        }
+
+        /// <summary>The same words for a dismissal known by its date (the Kerbals window).</summary>
+        internal static ReservationText KerbalDismissal(double dismissalUT, Func<double, string> formatDate)
+        {
+            return Dated("Dismissed", dismissalUT, formatDate);
         }
 
         /// <summary>
@@ -780,19 +818,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A kerbal no flight holds now but a flight on timeline names (an owner back from
-        /// his flight): dismissing him would leave that flight naming a kerbal the roster no
-        /// longer has. <c>Flown in 'X' until DATE, blocked by timeline.</c>: the flight that
-        /// ends last and its end, each dropped when unknown.
+        /// The dismissal refusal of a kerbal no flight holds now who is aboard a ship: his seat
+        /// would lose its kerbal. <c>Aboard a ship, blocked by timeline.</c>
         /// </summary>
-        internal static string FlownDismissal(string flightName, double flightEndUT, Func<double, string> formatDate)
-        {
-            var sb = new StringBuilder("Flown in ");
-            sb.Append(string.IsNullOrEmpty(flightName) ? "an earlier flight" : "'" + flightName + "'");
-            if (IsFinite(flightEndUT)) sb.Append(" until ").Append(FormatDate(flightEndUT, formatDate));
-            sb.Append(BlockedEnd);
-            return sb.ToString();
-        }
+        internal const string AboardShipDismissal = "Aboard a ship" + BlockedEnd;
 
         /// <summary>
         /// The dismissal refusal of a retired stand-in: <c>Retired after standing in for

@@ -284,7 +284,7 @@ namespace Parsek.InGameTests
             => new Stop { What = what, UT = Planetarium.GetUniversalTime(), Poses = Seen(tube.transform) };
 
         /// <summary>Every transform below the part by name, seen from the part.</summary>
-        private static Dictionary<string, (Vector3 pos, Quaternion rot)> Seen(Transform part)
+        internal static Dictionary<string, (Vector3 pos, Quaternion rot)> Seen(Transform part)
         {
             var seen = new Dictionary<string, (Vector3 pos, Quaternion rot)>();
             Quaternion inverse = Quaternion.Inverse(part.rotation);
@@ -357,7 +357,7 @@ namespace Parsek.InGameTests
             ships.Add(ship);
         }
 
-        private static ConfigNode Snapshot(Vessel ship, string what)
+        internal static ConfigNode Snapshot(Vessel ship, string what)
         {
             ConfigNode node = FlightRecorder.TryBackupSnapshot(ship);
             InGameAssert.IsNotNull(node, what + ": no snapshot");

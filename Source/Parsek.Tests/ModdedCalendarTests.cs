@@ -32,7 +32,7 @@ namespace Parsek.Tests
         /// A mod's formatter. It counts in (possibly fractional) seconds and hands out the
         /// whole-second lengths the interface has room for.
         /// </summary>
-        private sealed class FakeFormatter : IDateTimeFormatter
+        internal sealed class FakeFormatter : IDateTimeFormatter
         {
             internal double MinuteLength = 60, HourLength = 3600, DayLength = 21600, YearLength = 9201600;
             internal int FirstYear = 1;

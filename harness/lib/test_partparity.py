@@ -19,6 +19,7 @@ pixel-by-pixel transcription of ``PartParityMetrics.Measure``.
 Run: ``cd harness && python -m unittest discover -s lib -q``.
 """
 
+import copy
 import contextlib
 import gzip
 import json
@@ -2673,6 +2674,27 @@ class NoiseCapTests(unittest.TestCase):
                                                  renderedDiffers=[{"key": key}]))
                 self.assertEqual(pp.VERDICT_FAIL, cv.verdict)
 
+    def test_the_usi_scanner_and_habitat_ring_turn_while_they_are_out(self):
+        # PP-67 2026-12-29: every renderer of the ring turned by one angle about its hub, 68.4 deg
+        # at the event and 119.1 at the start; the scanner's head turned on its boom.
+        ring = "model/UmbraSpaceIndustries/MKS/Assets/HabRing/HabRing"
+        boom = "model/UmbraSpaceIndustries/KarbonitePlus/Assets/KA_Scanner_01/portScan/scannerBoom05"
+        for part, keys, still in (
+                ("Tundra.HabRing", (ring, ring + "/Empty/Tube1_003", ring + "/Ring"),
+                 "model/UmbraSpaceIndustries/MKS/Assets/HabRing/base"),
+                ("KA.Scanner.01", (boom + "/scannerBoom06", boom + "/scannerBoom06/scannerSensor01"), boom)):
+            with self.subTest(part):
+                turned = [{"key": k, "positionDeltaM": 0.0, "rotationDeltaDeg": 68.4,
+                           "scaleDeltaPct": 0.0} for k in keys]
+                cv = pp.judge_case(self._scanner(part=part, entries=turned))
+                self.assertEqual(pp.VERDICT_PASS, cv.verdict)
+                self.assertIn("event:" + pp.REASON_SPIN_PHASE, cv.reasons)
+                self.assertIn("start:" + pp.REASON_SPIN_PHASE, cv.reasons)
+                # Another size (a ring half folded) or a still piece that turned stays a fail.
+                for bad in (dict(turned[-1], scaleDeltaPct=20.0), dict(turned[0], key=still)):
+                    cv = pp.judge_case(self._scanner(part=part, entries=turned + [bad]))
+                    self.assertEqual(pp.VERDICT_FAIL, cv.verdict)
+
     def test_the_aircraft_expansion_propellers_spin_too(self):
         # PP-127 2026-12-28. Every propeller and rotor of the mod, by a renderer that spins.
         parts = sorted(p for p in pp.SPIN_TRANSFORMS if p.startswith("kax"))
@@ -4655,6 +4677,49 @@ def _fx_cases(n=3, **kw):
     return [_fx_case("engine%d--default--burn-full--0000aaa%d" % (i, i), **kw) for i in range(n)]
 
 
+class FxFewParticleStartTests(unittest.TestCase):
+    """The few particle start rule (PARTPARITY-FLAME-START-OF-SIX-PARTICLES): a flame of about six
+    live particles does not fail on a start offset the real part's own sample halves show in
+    another side view; a steadier or denser flame, or any other difference, still fails."""
+
+    SIX = {"real": 5.8, "ghost": 6.0, "ghostStart": 6.0}
+
+    def _judge(self, scatter, particles, flame=None, view="fx-side-b"):
+        doc, _masks, _tiles = _fx_case(event={"flame": flame or (_plume(x0=9), _disc())})
+        doc["fx"]["particles"] = {side: {"count": n} for side, n in particles.items()}
+        for e in doc["fx"]["views"]:
+            if e["view"] == view and e["layer"] == "flame":
+                odd = e["splitHalf"]["odd"]
+                odd["real"] = dict(odd["real"], originPx=odd["real"]["originPx"] + scatter)
+        return pp.judge_fx(doc)
+
+    def test_an_offset_within_the_real_parts_own_scatter_warns_and_names_the_rule(self):
+        j = self._judge(5.0, self.SIX)
+        side_a = [f for e in j.entries if (e.route, e.view, e.layer) == ("event", "fx-side-a", "flame")
+                  for f in e.findings]
+        self.assertEqual([("origin", pp.VERDICT_WARN, pp.FLAG_FX_FEW_PARTICLE_START)],
+                         [(f.measure, f.level, f.held_by) for f in side_a])
+        self.assertIn("flag:few-particle-start", j.reasons)
+        self.assertEqual(pp.VERDICT_WARN, j.verdict)
+
+    def test_a_real_flame_that_starts_in_one_place_still_fails_the_ghost(self):
+        for scatter, view in ((0.0, "fx-side-b"), (3.0, "fx-side-b"), (5.0, "fx-far")):
+            with self.subTest(scatter=scatter, view=view):
+                self.assertEqual(pp.VERDICT_FAIL, self._judge(scatter, self.SIX, view=view).verdict)
+
+    def test_a_dense_flame_and_an_uncounted_one_still_fail(self):
+        for counts in ({"real": 43.0, "ghost": 43.0}, {"real": 5.8, "ghost": 9.0},
+                       {"real": 5.8}, {"real": 0.0, "ghost": 0.0}):
+            with self.subTest(counts=counts):
+                self.assertEqual(pp.VERDICT_FAIL, self._judge(5.0, counts).verdict)
+
+    def test_any_other_failing_measure_keeps_every_fail_standing(self):
+        for name in ("shifted", "shifted-across", "short", "wide", "turned", "hue"):
+            with self.subTest(name=name):
+                j = self._judge(6.0, self.SIX, _broken(name)["flame"])
+                self.assertEqual(pp.VERDICT_FAIL, j.verdict)
+
+
 class FxNoiseRuleTests(unittest.TestCase):
     """The judge's noise rules (design E.4, "What the judge leaves to the picture's own noise"):
     each leaves a recorded difference unjudged only where the picture's own noise explains it,
@@ -5835,6 +5900,11 @@ class MotionControlJudgeTests(unittest.TestCase):
             matched=False)[0]}
         self.assertTrue(pp.motion_end_frames_within_allowance(pp.motion_block(shifted[cid])))
         self.assertEqual(pp.CONTROLS_OK, pp.judge_motion_control(cid, shifted)[0])
+        # Colour noise: single pixels pass, a patch or too many of them do not.
+        for over, blob, ok in ((18, 8, True), (18, 9, False), (65, 1, False)):
+            block = copy.deepcopy(pp.motion_block(shifted[cid]))
+            block["frames"][-1]["views"][0]["same"].update(colorOverPx=over, colorBlobPx=blob)
+            self.assertEqual(ok, pp.motion_end_frames_within_allowance(block), (over, blob))
         rate = {cid: _motion_case(cid, ghost=_ramp(0.5, 2.2), matched=False)[0]}
         self.assertIn("durationRatio=1.1", pp.judge_motion_control(cid, rate)[1])
 
@@ -6317,7 +6387,9 @@ class MotionSourceSyncTests(unittest.TestCase):
     def test_the_real_vs_real_colour_allowance(self):
         text = self._source("PartParitySweepPlan.cs")
         self.assertIn("internal const int RealVsRealColorNoisePx = %d;" % pp.REAL_VS_REAL_COLOR_NOISE_PX, text)
-        self.assertIn("m.RealOnlyPx == 0 && m.GhostOnlyPx == 0 && m.ColorOverPx <= RealVsRealColorNoisePx", text)
+        self.assertIn("internal const int RealVsRealColorTotalPx = %d;" % pp.REAL_VS_REAL_COLOR_TOTAL_PX, text)
+        self.assertIn("m.ColorBlobPx <= RealVsRealColorNoisePx && m.ColorOverPx <= RealVsRealColorTotalPx", text)
+        self.assertIn("m.RealOnlyPx == 0 && m.GhostOnlyPx == 0 && RealVsRealColorOk(m)", text)
 
     def test_the_control_judges_are_the_csharp_ones(self):
         text = self._source("PartParityMotionRules.cs")
