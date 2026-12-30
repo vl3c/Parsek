@@ -628,7 +628,7 @@ namespace Parsek
             StationLadderBase ladderBase, string tag, StationLadderCoast coast = null,
             double buildUT = double.NaN, StationLadderStay stay = default, StationLadderCoast coastBack = null,
             CirclingDeparture circling = null, CirclingDeparture circlingBack = null, IReadOnlyList<StationLegOn> further = null,
-            TurnedAfterDock afterDock = null, IReadOnlyList<StationUndock> undocks = null)
+            TurnedAfterDock afterDock = null, IReadOnlyList<StationUndock> undocks = null, LandingAfterLaps landing = null)
         {
             schedule = null;
             if (double.IsNaN(floorUT) || double.IsInfinity(floorUT))
@@ -636,6 +636,7 @@ namespace Parsek
             if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, coast, stay, coastBack, circling, circlingBack, further))
                 return false;
             input.AfterDock = afterDock;
+            LandFromSpace(input, landing);
             ApplyUndocks(input, undocks);
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT);
@@ -669,6 +670,16 @@ namespace Parsek
                     $"buildUT={buildUT.ToString("F2", ic)}");
             }
             return true;
+        }
+
+        // The run leaves a station in its recorded place and comes down after its last one.
+        private static void LandFromSpace(StationLadderInput input, LandingAfterLaps landing)
+        {
+            input.Landing = landing;
+            input.LongestLandingSeconds = landing?.Wait?.LongestNeeded() ?? 0.0;
+            if (landing?.Wait != null)
+                input.LandsFromSpace = TurnedStationsLaunch.PathTurnWith(null, landing.Wait.BodyName, double.NaN)
+                    .Between(double.NaN, null, landing.TurnsFromUT, LoopPathTurn.WithGround);
         }
 
         private const bool GroundLaunchesTurnByDefault = true;
