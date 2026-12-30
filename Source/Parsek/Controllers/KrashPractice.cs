@@ -67,8 +67,9 @@ namespace Parsek
         /// Pure: the clock to put back in a scene that keeps the last flight's (the editor), or
         /// NaN when it stands. Stock dates the loaded game by its flight state, but the editor
         /// never sets the clock from it (<c>Game.Load</c> loads the flight state only where
-        /// <c>HighLogic.LoadedSceneHasPlanetarium</c>), so after a practice the clock would still
-        /// read the practice's end, in the editor and in the OnLoad of the Space Center after it.
+        /// <c>HighLogic.LoadedSceneHasPlanetarium</c>), so after a practice or stock's Revert to VAB / SPH
+        /// the clock would still read the end of that flight, in the editor and in the OnLoad of the Space
+        /// Center after it (todo EDITOR-CLOCK-LATE-AFTER-REVERT).
         /// </summary>
         internal static double ResolveEditorClock(GameScenes scene, double loadedSaveUT, double clockUT)
         {
@@ -78,7 +79,11 @@ namespace Parsek
             return loadedSaveUT;
         }
 
-        /// <summary>Puts the loaded save's clock back (<see cref="ResolveEditorClock"/>).</summary>
+        // The clock runs on between the save made on the way into the editor and its load: not worth a line.
+        private const double QuietClockStepSeconds = 1.0;
+
+        /// <summary>Puts the loaded save's clock back (<see cref="ResolveEditorClock"/>), on every load into the
+        /// editor.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static void RestoreEditorClock(GameScenes scene, double loadedSaveUT)
         {
@@ -93,8 +98,12 @@ namespace Parsek
                 return;
             Planetarium.SetUniversalTime(target);
             var ic = CultureInfo.InvariantCulture;
-            ParsekLog.Info(OffTimelineMode.Tag, "Editor clock put back to the loaded save's: "
-                + before.ToString("F2", ic) + " -> " + target.ToString("F2", ic));
+            string line = "Editor clock put back to the loaded save's: "
+                + before.ToString("F2", ic) + " -> " + target.ToString("F2", ic);
+            if (Math.Abs(before - target) < QuietClockStepSeconds)
+                ParsekLog.Verbose(OffTimelineMode.Tag, line);
+            else
+                ParsekLog.Info(OffTimelineMode.Tag, line);
         }
     }
 }

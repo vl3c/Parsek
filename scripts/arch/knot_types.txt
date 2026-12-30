@@ -74,6 +74,7 @@ DamagedShips                            core
 DebrisParentStateGate                   cut 4
 DeferredContractPatch                   core
 DepartureTurnSolution                   cut 1
+DeployLimitPoll                         core
 DescentMemberEngineRender               cut 1
 DescentRenderTrace                      cut 1
 DescentTrigger                          cut 1

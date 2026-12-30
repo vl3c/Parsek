@@ -134,6 +134,7 @@ namespace Parsek
             if (state.deployableInfos != null)
                 foreach (DeployableGhostInfo info in state.deployableInfos.Values)
                     RestoreBuiltSurfaceDeflection(info);
+            RestoreBuiltDeployLimits(state);
 
             RestartSmokeTrailFades(state);
 

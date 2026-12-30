@@ -452,6 +452,18 @@ namespace Parsek.Tests
             if (respawns) Assert.Equal(7700.0, h.ReservedUntilUT, 3);
         }
 
+        // Red before the fix: free from the pod's terminate on (TERMINATED-PARENT-FREES-THE-KERBAL-IN-ITS-CABIN).
+        [Fact]
+        public void TerminatedPod_WithTheCabinStillFlying_KeepsTheKerbalHeld()
+        {
+            TerminatePodWhileBobIsInTheCabin(true);
+            Walk();
+
+            Assert.True(LedgerOrchestrator.Kerbals.IsReservedNow(Bob));
+            Assert.True(double.IsPositiveInfinity(LedgerOrchestrator.Kerbals.Reservations[Bob].ReservedUntilUT));
+            Assert.False(LedgerOrchestrator.Kerbals.IsReservedNow(Jeb));
+        }
+
         // The cabin is recovered after the pod was terminated: he is held until then.
         [Fact]
         public void TerminatedPod_ThenRecoveredCabin_HoldsTheKerbalUntilTheRecovery()
