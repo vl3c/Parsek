@@ -199,8 +199,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # times larger, the host of the lanes PP-135 to PP-138 (todo RESCALED-SYSTEMS-SUPPORT).
 # modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
 # of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
-# modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-6 (todos
-# SEAMLESS-HELD-SCENE-LOADS, SEAMLESS-NEVER-TRIED, SEAMLESS-REPLAY-LINES-STAY-ON).
+# modded-seamless is stock-minimal plus Seamless and Loading Screen Manager, the host of the lanes
+# SML-1 to SML-6 (todos SEAMLESS-HELD-SCENE-LOADS, SEAMLESS-NEVER-TRIED,
+# SEAMLESS-REPLAY-LINES-STAY-ON) and LSM-1.
 # modded-wildblue is stock-minimal plus MOLE, Pathfinder and Mk-33, the host of the lanes WBI-1 (todo
 # WILD-BLUE-LAB-SCIENCE-TWICE), PP-152, PP-153 (todo WILD-BLUE-LOOKS-ON-REPLAYS) and PP-155 (todo
 # RENAMED-DRILL-STOPS-AFTER-A-REPLAY).

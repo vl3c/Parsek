@@ -1020,15 +1020,17 @@ class ModdedKrashProfileTests(unittest.TestCase):
 
 
 class ModdedSeamlessProfileTests(unittest.TestCase):
-    """modded-seamless (todo SEAMLESS-HELD-SCENE-LOADS) is stock-minimal plus EXACTLY Seamless."""
+    """modded-seamless (todo SEAMLESS-HELD-SCENE-LOADS) is stock-minimal plus EXACTLY Seamless and
+    Loading Screen Manager."""
 
-    def test_it_adds_exactly_the_mod_to_stock_minimal(self):
+    def test_it_adds_exactly_the_two_mods_to_stock_minimal(self):
         loaded = []
         for name in ("stock-minimal.toml", "modded-seamless.toml"):
             with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
                 loaded.append(tomllib.load(fh))
         sm, ms = loaded
-        self.assertEqual([("Seamless", "seamless", True)],
+        self.assertEqual([("Seamless", "seamless", True),
+                          ("LoadingScreenManager", "loadingscreenmanager", True)],
                          [(o["name"], o.get("pin"), o["required"]) for o in ms["optionalMods"]])
         self.assertEqual("modded-seamless", ms["name"])
         self.assertEqual("automation/modded-seamless", ms["instanceDir"])
