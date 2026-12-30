@@ -19,7 +19,8 @@ tier = "operator"
 # and are pressed on the module that folds them. No sweep drives over ground, so the closing
 # UsiParts batch checks that wheels and tracks roll, one ghost of every loaded part that
 # carries one, and logs what a dozen of each cost per frame beside KSP's own wheels
-# (`UsiParts wheel cost`).
+# (`UsiParts wheel cost`). A fifth cell (2026-12-28, not yet flown) burns the Orion and the Medusa
+# (todo USI-PULSE-ENGINES-NO-BLASTS).
 #
 # CONTROLS. Their stock parts (fuelTank, spotLight1, longAntenna) are changed by none of the
 # four mods: read in the configs and patches of the pinned versions.
@@ -31,9 +32,9 @@ tier = "operator"
 # steps, never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute, the press gate)
-# gate. The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`):
-# there is no baseline, and a difference is a finding to file in docs/dev/todo-and-known-
-# bugs.md. The log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's
+# gate. The part verdicts gate against the read
+# list (`harness/partparity/read-modded-usi.json`): a fail that is not on it, or that grew, reds
+# the lane. The log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's
 # OK line, the `state cases:` line, and no `[Parsek][ERROR]`.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: one lane per kind of sweep
@@ -49,7 +50,7 @@ tier = "operator"
 # SINCE 2026-12-28 the install also has Asteroid Recycling Technologies, Malemute Rover, USI Nuclear
 # Rockets and USI Sounding Rockets (todo STERLING-AND-SMALL-PACKS), about 57 parts more under the same
 # `source=`. The flight with them is owed.
-description = "LIVE-PROVEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every transforming part deployed, open or lit beside its Parsek ghosts in LKO, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every transforming part deployed, open or lit beside its Parsek ghosts in LKO, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-usi"
 tags = ["part-parity", "ghost-visual", "modded-usi", "PP-67"]
 
@@ -89,8 +90,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [
@@ -100,7 +101,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp67 elapsed=[0-9.]+s label=pp67 done=(true|false) ",
   # Proof that the step planned a run of this kind.
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
-  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=UsiParts scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=UsiParts scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

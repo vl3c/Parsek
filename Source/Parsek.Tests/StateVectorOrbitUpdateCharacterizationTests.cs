@@ -544,7 +544,8 @@ namespace Parsek.Tests
         private static string TopFrame(Exception e)
         {
             StackFrame[] frames = new StackTrace(e, false).GetFrames() ?? new StackFrame[0];
-            MethodBase m = frames.Length > 0 ? frames[0].GetMethod() : null;
+            // A method another test patched keeps Harmony's nameless body after the unpatch.
+            MethodBase m = frames.Length > 0 ? HarmonyLib.Harmony.GetOriginalMethodFromStackframe(frames[0]) : null;
             return m?.DeclaringType == null ? "(none)" : m.DeclaringType.FullName + "." + m.Name;
         }
 

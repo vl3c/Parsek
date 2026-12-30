@@ -168,6 +168,9 @@ Source/Parsek/Ghost/GhostMapPresence.OverlapSampleClock.cs
 # A route ship on its circling orbit: a map store keyed by committed index, and the vessel pid of a
 # loop unit's member, whose index is a place in the raw committed list; same exemption.
 Source/Parsek/Ghost/GhostMapPresence.Circling.cs
+# HeldShips: finds the recording that names a ship a rewind holds, by pid and launch guid (physical-identity
+# correlation; any recording of the launch carries the shown name).
+Source/Parsek/Ghost/GhostMapPresence.HeldShips.cs
 Source/Parsek/Ghost/GhostPlaybackLogic.Circling.cs
 Source/Parsek/Controllers/WatchModeController.cs
 Source/Parsek/Controllers/ParsekFlight.cs
@@ -268,10 +271,9 @@ Source/Parsek/UI/TimelineWindowUI.cs
 # [ERS-exempt] comment.
 Source/Parsek/UI/MissionsWindowUI.cs
 # MissionsWindowUI's partial-class split (scripts/refactor/split_missionswindowui.py):
-# the raw reads MissionsWindowUI.cs held now sit in these four partials, same
+# the raw reads MissionsWindowUI.cs held now sit in these partials, same
 # rationale.
 Source/Parsek/UI/MissionsWindowUI.Interact.cs
-Source/Parsek/UI/MissionsWindowUI.Loop.cs
 Source/Parsek/UI/MissionsWindowUI.Periodicity.cs
 Source/Parsek/UI/MissionsWindowUI.ViewData.cs
 

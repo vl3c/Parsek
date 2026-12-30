@@ -151,6 +151,12 @@ namespace Parsek.Tests
             InOrder(FarWatchSource.Body(watch, "internal void EnterWatchMode(int index)"),
                 "LostWatchView lostView = lostWatchView;", "!switching && enteringForLostWatch && lostView.Valid",
                 "TryStartWatchSession(", "ApplyLostWatchView(gs, lostView)", "BuildCanonicalFreshWatchCameraState(gs)");
+            // A switch that does not start ends the old watch: its view is taken before the exit and
+            // kept only after the failure, or the retry would come back in the fresh entry's framing.
+            InOrder(FarWatchSource.Body(watch, "internal void EnterWatchMode(int index)"),
+                "LostWatchView leftView = switching ? TakeViewForLostWatch() : default(LostWatchView);",
+                "ExitWatchMode(skipCameraRestore: true);", "if (!TryStartWatchSession(", "lostWatchView = leftView;",
+                "ResetWarpAfterFailedSwitch(index);");
             Assert.Contains("lostWatchView = default(LostWatchView);",
                 FarWatchSource.Body(watch, "internal bool TryCommitWatchSessionStart("));
             string far = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));

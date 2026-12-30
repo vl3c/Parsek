@@ -274,9 +274,9 @@ namespace Parsek.Logistics
         public double CreatedUT = -1.0;
 
         /// <summary>
-        /// Dormant routes only: true when a Re-Fly put this route to sleep while it was running,
-        /// so it switches itself on when the clock reaches <see cref="CreatedUT"/> again (owner
-        /// ruling 2026-12-27). False comes back Paused. Set by
+        /// Dormant routes only: true when a Re-Fly or a plain rewind put this route to sleep while it
+        /// was running, so it switches itself on when the clock reaches <see cref="CreatedUT"/> again
+        /// (owner rulings 2026-12-27 and 2026-12-29). False comes back Paused. Set by
         /// <c>RouteRewindClassifier.ReconcileStoreAtRewind</c>, cleared when the route comes
         /// back; sparse in the codec.
         /// </summary>

@@ -30,6 +30,18 @@ namespace Parsek.Tests
             Assert.False(PartParitySweepPlan.SkinsShowTheSameObjects(Skin(("a", true)), Skin()));
         }
 
+        [Fact]
+        public void TheWrongSkinControl_TakesThePaintOfASwitchAndNotOneThatNeedsAVariant()
+        {
+            var plain = new PartParitySkinOption { Value = "Dark" };
+            var switched = new PartParitySkinOption { Value = "loud", Paint = new List<PartParityPaintField>() };
+            var byVariant = new PartParitySkinOption
+                { Value = "loud", Paint = new List<PartParityPaintField>(), PaintedVariant = "Gold" };
+            Assert.Same(switched, PartParitySweepPlan.WrongPaint(new[] { plain, switched }));
+            Assert.Null(PartParitySweepPlan.WrongPaint(new[] { plain, byVariant }));
+            Assert.Null(PartParitySweepPlan.WrongPaint(new PartParitySkinOption[0]));
+        }
+
         [Theory]
         [InlineData("Squad", "Squad", "longAntenna")]
         [InlineData("VenStockRevamp", "Squad", "commDish")]
@@ -189,9 +201,11 @@ namespace Parsek.Tests
             onePixel[3] = View("bottom", colorOver: 1);
             Assert.Equal("ok", Judge(TestCommandPartParitySweep.ControlRealVsReal, onePixel));
             Assert.Equal("ok", Judge(TestCommandPartParitySweep.ControlRealVsReal,
-                Four(v => View(v, colorOver: PartParitySweepPlan.RealVsRealColorNoisePx))));
+                Four(v => View(v, colorOver: 18, colorBlob: PartParitySweepPlan.RealVsRealColorNoisePx))));
             Assert.Equal("bad", Judge(TestCommandPartParitySweep.ControlRealVsReal,
-                Four(v => View(v, colorOver: PartParitySweepPlan.RealVsRealColorNoisePx + 1))));
+                Four(v => View(v, colorOver: 18, colorBlob: PartParitySweepPlan.RealVsRealColorNoisePx + 1))));
+            Assert.Equal("bad", Judge(TestCommandPartParitySweep.ControlRealVsReal,
+                Four(v => View(v, colorOver: PartParitySweepPlan.RealVsRealColorTotalPx + 1, colorBlob: 1))));
             var ghostOnly = Four(v => View(v));
             ghostOnly[2] = View("top", ghostOnly: 1);
             Assert.Equal("bad", Judge(TestCommandPartParitySweep.ControlRealVsReal, ghostOnly));

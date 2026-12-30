@@ -210,6 +210,7 @@ namespace Parsek
             if (!hasCommittedRecordings)
             {
                 ApplyTrackingStationGhostRemovals(deferredChainRemovals, currentUT);
+                UpdateTrackingStationHeldShips(currentUT);
                 RefreshTrackingStationVesselListAfterLifecycleMutation(
                     createdBefore,
                     destroyedBefore,
@@ -362,7 +363,10 @@ namespace Parsek
                         else
                             trackingStationStateVectorOrbitTrajectories.Remove(i);
                         if (source == TrackingStationGhostSource.Placed)
+                        {
                             trackingStationPlacedTrajectories[i] = rec;
+                            HoldPlacedWhereItLanded(i, rec, effUT);
+                        }
                         else
                             trackingStationPlacedTrajectories.Remove(i);
                         // Ensure orbit renderer exists (MapView.fetch should be available by now)
@@ -389,6 +393,7 @@ namespace Parsek
 
             // The deferred chain removals no later member took over go now.
             ApplyTrackingStationGhostRemovals(deferredChainRemovals, currentUT);
+            UpdateTrackingStationHeldShips(currentUT);
             if (chainRepointed > 0)
             {
                 ParsekLog.Verbose(Tag, string.Format(ic,

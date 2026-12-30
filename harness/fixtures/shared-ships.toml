@@ -32,7 +32,8 @@
 # into `fixtures/ships/`, delete the others, and list every consumer here.
 
 [ships]
-"b17-duna-pad" = ["DD1 Duna Direct Probe", "GS1 Auto-Chute Booster", "Kerbal X"]
+# WSH-2 and WSH-4 launch the one-part probe beside the relay in orbit.
+"b17-duna-pad" = ["DD1 Duna Direct Probe", "GS1 Auto-Chute Booster", "Kerbal X", "Settings Probe"]
 "b18-dres-pad" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X"]
 "bdock-forge-base" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X", "LABX Orbital Lab", "Logi Cargo Rig"]
 "bdock-recorded" = ["Kerbal X"]
@@ -60,7 +61,8 @@
 "jool-pol-recorded" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X"]
 "jool-tour-recorded" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X"]
 "jool-laythe-bop-recorded" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X"]
-"eva2-lko-crewed" = ["Kerbal X"]
+# PP-149 and PP-150 build the one-part probe at a base in orbit.
+"eva2-lko-crewed" = ["Kerbal X", "Settings Probe"]
 "eva3-pad-3crew" = ["Kerbal X"]
 "gs1-two-stage-pad" = ["GS1 Auto-Chute Booster", "Jumping Flea", "Kerbal X"]
 # The game-settings axis's two career hosts launch a probe from the VAB (HC-2, ZF-1): under
@@ -73,6 +75,8 @@
 # RW-23 / RW-24's host (harness/tools/build_career_pad_craft_purchase.py): career-pad-craft's
 # two ships, since it is that save with entry purchases on and a reputation seed.
 "career-pad-craft-purchase" = ["Jumping Flea", "Settings Probe"]
+# FMP-1's host (harness/tools/build_career_pad_craft_funding_mods.py): the lane launches the probe.
+"career-pad-craft-funding-mods" = ["Settings Probe"]
 # `fresh-science` gains the probe for SH-1, the one lane on it that launches (a pad flight to
 # rewind to; stock-minimal's ProbesBeforeCrew tree locks the Flea there). L1-research-node-
 # science, GUI-8 and CS-0 never open the editor; CS-0 keeps the staged Ships/ folder, and its
@@ -85,6 +89,9 @@
 # L13 launches the probe from the VAB for its ground-truth window after the Re-Fly merge
 # (the host carries its GS-1 craft on the pad, nothing in the VAB).
 "career-gs1-two-stage-pad" = ["Settings Probe"]
+# KRASH-1 flies the probe in two practice flights and then for real; the save has no pad vessel
+# and no Ships folder of its own. The other lanes on it never open the editor.
+"career-earned-ksc" = ["Settings Probe"]
 # RF-9's produced save, harvested. The row is INHERITED rather than chosen: the
 # fixture is a copy of what a `gs1-two-stage-pad` run left behind, so its
 # `Ships/VAB` held the same two craft and the harvester dropped them as already
@@ -141,6 +148,8 @@
 "frozen-crew-lko" = ["Settings Probe"]
 # LAB-15 launches the orbiting lab's own craft a second time from the pad.
 "lab-lko-seeded-transmit" = ["LABX Orbital Lab"]
+# WBI-1 holds the pad with the probe after its rewind, as LAB-7 does.
+"lab-lko-wildblue" = ["LABX Orbital Lab", "Settings Probe"]
 # `lab-lko-tender-rcs` (build_lab_lko_tender_rcs.py, the LAB-13b host) launches
 # nothing: its d5_redock mission names the lab VESSEL in `craftName` to tell the two
 # halves apart after the split. The row keeps the craft file a launching reader of

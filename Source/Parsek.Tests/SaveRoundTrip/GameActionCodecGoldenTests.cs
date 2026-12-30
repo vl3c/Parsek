@@ -33,7 +33,7 @@ namespace Parsek.Tests.SaveRoundTrip
             ParsekLog.ResetTestOverrides();
         }
 
-        private const string PinnedSha256 = "f9eac4de24ea1dbc5e2502c993fcdd47b45e55b747f16a72c426449f1b983a3f";
+        private const string PinnedSha256 = "a2ff520f000a275ba09b434e8824754d0e745c2f0db14c43b2a7692d61b9f709";
         private const int PinnedRowCount = 81;
 
         private static IEnumerable<GameActionType> RowTypes() =>

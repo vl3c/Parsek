@@ -377,7 +377,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheAllStatusRosterStateReachesEverySixStatuses()
+        public void TheAllStatusRosterStateReachesEveryStatus()
         {
             GuiMockPayload payload =
                 GuiMockCatalogue.ById("kerbals.roster.all-statuses").Build();

@@ -3,8 +3,7 @@ id = "ASR-3-graze-above-1kpa-stays-orbiting"
 tier = "daily"
 # =====================================================================================
 # ASR-3: A STAGE LEFT IN A GRAZING ORBIT WHOSE PERIAPSIS STAYS ABOVE THE 1 kPa LINE ENDS
-# ORBITING. AUTHORED 2026-11-21, NEVER FLOWN. Report-only until the predicted-tail C#
-# change merges and a reading run confirms the facets. Sibling: ASR-4 (periapsis below).
+# ORBITING. AUTHORED 2026-11-21. Sibling: ASR-4 (periapsis below).
 # =====================================================================================
 #
 # WHAT IT PROVES (owner ruling). Stock deletes an unloaded vessel once the static
@@ -111,6 +110,8 @@ supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
+# ARMED 2026-12-29 (todo LANE-REVIEW-LEFTOVERS) off `2026-12-25_1750` and `2026-12-27_1453`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 terminalStates = { Orbiting = { min = 2, max = 2 } }

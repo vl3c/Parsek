@@ -53,6 +53,9 @@ namespace Parsek
         double CurrentUniversalTime();
         bool IsVesselSwitchPendingFresh();
         uint ActiveVesselPersistentIdOrZero();
+        // Whether stock's pause menu offers a revert of this flight now (FlightDriver and the
+        // game's difficulty parameters).
+        bool IsRevertOnOffer();
     }
 
     // The flight-scene merge flow: the scene-exit finalize (commit, stash or discard of the active
@@ -962,10 +965,12 @@ namespace Parsek
                 "flight-tree-commit");
 
             host.Log($"CommitTreeFlight: committed tree \"{treeName}\" — {spawnCount} vessel(s) spawned, {shownSpawnCount} shown (debris left out)");
-            if (shownSpawnCount > 0)
-                ParsekLog.ScreenMessage($"Tree merged to timeline! {shownSpawnCount} vessel(s) spawned.", 3f);
-            else
-                ParsekLog.ScreenMessage("Tree merged to timeline!", 3f);
+            // Read after the commit, for the scene the player stays in: a switch that reloads
+            // FLIGHT takes the revert with it.
+            bool revertOnOffer = !leavesFlightScene && host.IsRevertOnOffer();
+            ParsekLog.Verbose("Flight", "CommitTreeFlight: saved message shown revertOnOffer="
+                + (revertOnOffer ? "true" : "false") + " leavesFlightScene=" + (leavesFlightScene ? "true" : "false"));
+            ParsekLog.ScreenMessage(FormatFlightSavedMessage(revertOnOffer), revertOnOffer ? 6f : 3f);
 
             // M6 Record-Supply-Run helper: one-time non-blocking prompt when
             // this commit produced an eligible route candidate. Covers the
@@ -976,6 +981,15 @@ namespace Parsek
             using (SettledSceneNotices.SceneChangeFollows(leavesFlightScene))
                 Logistics.RouteRunPrompt.NotifyTreeCommitted(committedTree);
         }
+
+        /// <summary>
+        /// The message of a tree committed in flight (a switch to another mission's ship, or the
+        /// Commit seam): the flight is on the timeline for good, so a revert offered in the same
+        /// scene goes back to the launch but leaves the flight there (owner, 2026-12-29). Pure.
+        /// </summary>
+        internal static string FormatFlightSavedMessage(bool revertOnOffer)
+            => TreeCommitService.FlightSavedMessage
+                + (revertOnOffer ? " Revert will no longer remove it." : string.Empty);
 
         /// <summary>
         /// Runs <see cref="CommittedListOptimizer.RunOptimizationPass"/> for an in-flight tree commit

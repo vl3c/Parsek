@@ -307,6 +307,29 @@ namespace Parsek.Tests
                 Assert.Contains("\t" + kept + "\n", shared);
         }
 
+        /// <summary>A part painted in the editor or in flight has its paint for a rival too, and nothing else of the
+        /// paint module: Textures Unlimited and Technicolor.</summary>
+        [Fact]
+        public void APaintedPart_KeepsItsPaint()
+        {
+            string reason;
+            string own = Snapshot("PART\n{\nname = tank\n"
+                + "MODULE\n{\nname = KSPTextureSwitch\ncurrentTextureSet = Metal\npersistentData = 1,0,0,0.5,0,1;0,1,0,0.5,0,1\nnote = secret\n}\n"
+                + "MODULE\n{\nname = TUPartVariant\nvariantName = Dark\npersistentData = 0,0,1,0.5,0,1\nnote = secret\n}\n"
+                + "MODULE\n{\nname = " + TechnicolorPaint.ModuleName + "\nnote = secret\n" + TechnicolorPaint.SavedZoneNode
+                + "\n{\nName = main\nPrimarySwatch = red\nSecondarySwatch = blue\nnote = secret\n}\n}\n}");
+            string shared = Project(own, out reason);
+            Assert.Null(reason);
+            Assert.DoesNotContain("secret", shared);
+            ConfigNode part = Craft(shared).GetNodes("PART")[0];
+            Assert.Equal(PartPaint.TextOf(Craft(own).GetNodes("PART")[0]), PartPaint.TextOf(part));
+            Assert.Contains("Metal", PartPaint.TextOf(part));
+            ConfigNode zone = TechnicolorPaint.SavedZone(part.GetNodes("MODULE")[2], "main");
+            Assert.Equal("red blue", zone.GetValue(TechnicolorPaint.PrimaryKey) + " " + zone.GetValue(TechnicolorPaint.SecondaryKey));
+            Assert.DoesNotContain("persistentData", Project(own.Replace("name = KSPTextureSwitch", "name = ModuleOther")
+                .Replace("name = TUPartVariant", "name = ModuleOther"), out reason));
+        }
+
         /// <summary>
         /// What the list lets through of the modules in the committed saves. A line that changes is a
         /// decision: the value is needed for the look and tells a rival nothing the player keeps.
@@ -443,36 +466,38 @@ namespace Parsek.Tests
         /// a decal's yes/no value (<see cref="ATiledShieldAndADecal_KeepTheirLook"/>).
         /// </summary>
         private static readonly string[] NotOfASavedCraft = (
-            "BaseTransformName CANOPY_MODEL CANOPY_TEXTURE CAP CASE_TEXTURE CModuleLinkedMesh COLOR "
-            + "COLORANIMATORFX CONE CONSTRAINFX CONSTRAINLOOKFX CONSTRAINT DATA DangerousFuel EngineIgnited "
-            + "ExtenderMax ExtenderMin ExtenderTransformName FLOAT FeetPointOutwards FootTransformName ID "
-            + "IDENTIFIER InnerNode LensTransform LightOffset LightRotation MovePulseVFX PARAMETERS PLUMEFX PULSEFX "
-            + "PulseAnimation PulseDuration PulseInterval PulseSpeed PulseVFXDistance PulseVFXTransformName "
-            + "ResourceName SUBTYPE SafeFuel ScalarModuleID ScienceData SpotAngle TEXTURE TRANSFORM WALL WALL_BASE "
-            + "WHEEL activeColor allowFlip allowInvert alphaCurve alphaOnly animRate animationExponent "
-            + "animationName animationSpeed animatorIDs axis baseModuleIndex baseTransform blueColor blueCurve "
-            + "blurredRotorName blurredRotorRPM brakeDeployInvert colorScale controllerName count crew "
-            + "criticalColor criticalThreshold crossfeedOffSource crossfeedOnSource ctrlSurfaceRange dataColor "
-            + "deployAltitude deployEnd deployStart deploymentAlt diameter disabledColor displaceVelocity "
-            + "displayName dockUId duplicatedBlades emission emissiveColorAnimatorID emissiveName emptyColor "
-            + "enableEmissiveLight enabled enabledColor energy engineID engineerColor evenDiameterGrowth "
-            + "excludedRenderer experimentID fixedMesh fuelModuleID greenColor greenCurve highColor highThreshold "
-            + "idleState idleThreshold inactiveColor includedRenderer includedTransformList indexInDuplicates "
-            + "intakeClosedState invertAnimation isEnabled isLocal layer lightBlue lightDuration lightGreen "
-            + "lightIntensityCurve lightMultiplier lightRange lightRed lightTransforms localScale lowColor "
+            "BaseTransformName CANOPY_MODEL CANOPY_TEXTURE CAP CASE_TEXTURE CModuleLinkedMesh COLOR COLORANIMATORFX "
+            + "CONE CONSTRAINFX CONSTRAINLOOKFX CONSTRAINT DATA DangerousFuel DefaultPrimarySwatchName "
+            + "DefaultSecondarySwatchName EngineIgnited ExtenderMax ExtenderMin ExtenderTransformName FLOAT "
+            + "FeetPointOutwards FootTransformName ID IDENTIFIER InnerNode LensTransform LightOffset LightRotation "
+            + "MetalBlend Metalness MovePulseVFX PARAMETERS PLUMEFX PULSEFX PulseAnimation PulseDuration PulseInterval "
+            + "PulseSpeed PulseVFXDistance PulseVFXTransformName ResourceName SUBTYPE SafeFuel ScalarModuleID "
+            + "ScienceData SmoothBlend Smoothness SpotAngle TEXTURE TRANSFORM WALL WALL_BASE WHEEL activeColor "
+            + "allowFlip allowInvert alphaCurve alphaOnly animRate animationExponent animationName animationSpeed "
+            + "animatorIDs axis baseModuleIndex baseTransform blueColor blueCurve blurredRotorName blurredRotorRPM "
+            + "brakeDeployInvert colorOff colorOn colorPanelName colorScale controllerName count crew criticalColor "
+            + "criticalThreshold crossfeedOffSource crossfeedOnSource ctrlSurfaceRange dataColor deployAltitude "
+            + "deployEnd deployStart deploymentAlt diameter disabledColor displaceVelocity displayName dockUId "
+            + "duplicatedBlades emission emissiveColorAnimatorID emissiveName emptyColor enableEmissiveLight enabled "
+            + "enabledColor energy engineID engineerColor evenDiameterGrowth excludedRenderer experimentID fixedMesh "
+            + "fuelModuleID greenColor greenCurve highColor highThreshold idleState idleThreshold inactiveColor "
+            + "includedRenderer includedTransformList indexInDuplicates intakeClosedState intensity invertAnimation "
+            + "isEnabled isLocal layer lightBlue lightDuration lightGreen lightIntensityCurve lightMatPropertyName "
+            + "lightMeshRendererName lightMultiplier lightRange lightRed lightTransforms localScale lowColor "
             + "lowThreshold lowValueColor machCurve machCurvePrimary machCurveSecondary mainAxis "
             + "mainStrutRetractedAngle maskTransform matchPosition matchRotation materialsNames maxExtension "
-            + "maxRotationSpeed maxSteeringAngle maximumRatio mediumColor minRotationSpeed moduleActive mover "
-            + "moversName movingMesh normalColor numSlices offColor onColor otherColor pilotColor pilotOnlyColor "
-            + "positionOffset problemColor propellerName redColor redCurve renderType resourceName responseSpeed "
-            + "retractedPosition rootOffset rotationOffset rotatorsName rotorDiscFadeInStart rotorDiscName "
-            + "rotorDiscSpeed rotorRPM rotorRotationAxis rotorTransformName runningEffectName sasOnlyColor scale "
-            + "scaleOffset scientistColor secAxis secStrutRetractedAngle secondaryWheels segmentLength sequenceID "
-            + "sequential shaderProperty shutdownState sideMode sit smrIndex snapshot speed speedChangeRate "
-            + "standardBladesName steeringName stretchAxis stretchTextures suspensionName suspensionOffset "
-            + "suspensionTravel target targetName targetObject templateName textureURL throttleCurvePrimary "
+            + "maxPulseTime maxRotationSpeed maxSteeringAngle maximumRatio mediumColor minPulseTime minRotationSpeed "
+            + "minThrustRotorBlur mirrorBladesName moduleActive moduleIndex mover moversName movingMesh normalColor "
+            + "numSlices offColor onColor otherColor particleLife pilotColor pilotOnlyColor positionOffset problemColor "
+            + "propellerName redColor redCurve renderType resourceName responseSpeed retractedPosition rootNames "
+            + "rootOffset rotationOffset rotatorsName rotorDiscFadeInStart rotorDiscName rotorDiscSpeed rotorRPM "
+            + "rotorRotationAxis rotorTransformName runningEffectName sasOnlyColor scale scaleOffset scientistColor "
+            + "secAxis secStrutRetractedAngle secondaryWheels segmentLength sequenceID sequential shaderProperty "
+            + "shockAnimationName shutdownState sideMode sit smrIndex snapshot speed speedChangeRate standardBladesName "
+            + "steeringName stretchAxis stretchTextures suspensionName suspensionOffset suspensionTravel swatchPrimary "
+            + "swatchSecondary target targetName targetObject templateName textureSets textureURL throttleCurvePrimary "
             + "throttleCurveSecondary timeIntensityCurve toggleInFlight toggleName top touristColor trackDir "
-            + "trackLength transform transformName transformNames types useCustomFlag useDeployModule "
+            + "trackLength transform transformIndex transformName transformNames types useCustomFlag useDeployModule "
             + "useMaterialsList useRate useRotorDiscSwap wasteModuleID waterfallControllerName waterfallModuleID "
             + "wheelBogeyRetractedAngle wheelColliderName wheelIndex wheelMeshName wheelRadius").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 
@@ -522,6 +547,7 @@ namespace Parsek.Tests
                 }
             }
             Collect(PublicGhostProjection.Vessel);
+            shared.UnionWith(PartPaint.Rows.SelectMany(row => PublicGhostProjection.FieldsOf(row.Module)));
             asked.ExceptWith(shared);
             string undecided = string.Join(" ", asked.Except(NotOfASavedCraft));
             Assert.True(undecided == "", "Read by the ghost, neither shared nor listed: " + undecided);
@@ -656,7 +682,20 @@ namespace Parsek.Tests
             foreach (string kept in new[] { "flapTarget = 15", "leadingEdgeExtended = True", "wingIsPointingLeft = True",
                 "positionOnVesselSet = True" })
                 Assert.Contains(kept, wing);
-            Assert.DoesNotContain("flapSpeed", wing);
+            Assert.Contains("flapSpeed = 1", wing);
+            // A lab's arm and a docking ring stand by what they save beside their target.
+            foreach (ModPartModuleRow row in ModPartModuleTable.RowsOf(ModPartModuleTable.MepLabModuleName))
+                Assert.True(row.SavedStateKey == null
+                    || PublicGhostProjection.FieldsOf(ModPartModuleTable.MepLabModuleName).Contains(row.SavedStateKey), row.SavedStateKey);
+            // Every name the ghost's readers of a saved pose take from the table is in the list.
+            string poses = SourceTextCache.ReadAllText(Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek", "Recording", "ModPartPoses.cs"))
+                + SourceTextCache.ReadAllText(Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek", "Ghost", "GhostVisualBuilder.ModPartPoses.cs"));
+            string list = SourceTextCache.ReadAllText(Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek", "RaceExport", "PublicGhostProjection.cs"));
+            string[] read = Regex.Matches(poses, "(?:GetValue\\(|TryReadSaved\\(saved, module, )pose\\.(\\w+)").Cast<Match>()
+                .Select(m => m.Groups[1].Value).Distinct().ToArray();
+            Assert.Contains("standField", read);
+            foreach (string field in read)
+                Assert.True(list.Contains("pose." + field), field);
         }
 
         /// <summary>
@@ -796,7 +835,9 @@ namespace Parsek.Tests
         public void TheModulesThatShapeAPart_AreTheGhostBuildersOwn()
         {
             foreach (string module in typeof(ProceduralPartShape).GetFields(System.Reflection.BindingFlags.Static
-                    | System.Reflection.BindingFlags.NonPublic).Where(f => f.IsLiteral && f.Name.Contains("Module"))
+                    | System.Reflection.BindingFlags.NonPublic).Where(f => f.IsLiteral && f.Name.Contains("Module")
+                    // It paints the part and does not shape it: PublicGhostProjection.FieldsOf shares its paint.
+                    && f.Name != nameof(ProceduralPartShape.PaintModuleName))
                 .Select(f => (string)f.GetRawConstantValue()))
                 Assert.True(RacePayloadLimits.IsProceduralShapeModule(module), module);
             foreach (string module in new[] { GhostTilePlan.ShieldModuleName, GhostTilePlan.FinishModuleName,

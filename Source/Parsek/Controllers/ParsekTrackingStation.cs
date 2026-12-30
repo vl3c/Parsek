@@ -358,6 +358,8 @@ namespace Parsek
             // Vessel name decisions re-applied when the committed set moved (vessel names
             // design 7.4). Inert with no decision.
             VesselNameStore.SelfHealTick(inFlight: false, realtime: Time.realtimeSinceStartup);
+            // Alarms kept across a rewind follow their ships (flight recorder design 14.1).
+            AlarmShipLinks.Tick(Time.realtimeSinceStartup, GhostMapPresence.IsGhostOrDroneVessel);
 
             // Detect live recording commits (merge dialog, approval dialog) and force
             // an immediate lifecycle tick so proto-vessel ghosts appear without waiting
@@ -468,12 +470,16 @@ namespace Parsek
                     latched, currentUT));
         }
 
+        private static readonly System.Func<uint, string, bool> RealVesselOfLaunchExistsDelegate =
+            GhostPlaybackLogic.RealVesselOfLaunchExists;
+
         /// <summary>
         /// Feeds every committed recording's relay-window verdict to the ghost CommNet
         /// manager. Same gates as flight: timeline-inactive, re-fly session, real vessel
         /// present, historical scope (spawn variant), window, spawn hold, continuation hold.
-        /// There are no chain-ghosted vessels in the Tracking Station: a chain-claimed vessel
-        /// that is real here carries its own stock node.
+        /// Then the ships a rewind holds back for a saved flight, which are not in the world here
+        /// (<see cref="GhostCommNetDerivation.AddRewindHolds"/>); a claimed vessel that is real
+        /// carries its own stock node.
         /// </summary>
         private void DriveGhostCommNet()
         {
@@ -581,6 +587,9 @@ namespace Parsek
                         EndUT = input.EndUT,
                     });
                 }
+
+                GhostCommNetDerivation.AddRewindHolds(
+                    ghostCommNetCandidates, RewindVesselHold.Holds, RealVesselOfLaunchExistsDelegate, currentUT);
 
                 ghostCommNet.Tick(ghostCommNetCandidates, currentUT);
             }
@@ -1735,7 +1744,8 @@ namespace Parsek
 
         internal static bool ShouldOpenSelectedGhostPopup(TrackingStationGhostSelectionInfo selection)
         {
-            return selection.ShowPopup;
+            // A ship held back for a later flight has no recording: the popup would name none and offer nothing.
+            return selection.ShowPopup && selection.HasRecording;
         }
 
         /// <summary>True while the ghost popup is open for the ghost vessel <paramref name="ghostPid"/>.</summary>
@@ -2352,7 +2362,11 @@ namespace Parsek
                     return;
                 }
 
-                double jumpDelta = recording.EndUT - currentUT;
+                JumpEnd end = JumpAlarmStop.ForJump("Warp to Spawn", currentUT, recording.EndUT);
+                // The ghost stays selected: the ship is not real yet, and the next press goes on.
+                if (end.AlarmDueNow)
+                    return;
+                double jumpDelta = end.UT - currentUT;
                 ParsekLog.Info(Tag,
                     string.Format(
                         CultureInfo.InvariantCulture,
@@ -2361,7 +2375,12 @@ namespace Parsek
                         currentUT,
                         recording.EndUT,
                         jumpDelta));
-                TimeJumpManager.ExecuteForwardJump(recording.EndUT);
+                TimeJumpManager.ExecuteForwardJump(end.UT);
+                if (end.StopsAtAlarm)
+                {
+                    JumpAlarmStop.AnnounceStop(end, currentUT);
+                    return;
+                }
                 ParsekLog.ScreenMessage(
                     string.Format(
                         CultureInfo.InvariantCulture,

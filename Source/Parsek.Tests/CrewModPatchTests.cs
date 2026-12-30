@@ -380,6 +380,15 @@ namespace Parsek.Tests
             Assert.Null(KerbalModPickPatch.NextFree(available, n => true));
         }
 
+        [Fact]
+        public void ThePick_TakesOneWhoClosesAReFly_OnlyWhenNobodyElseIsFree()
+        {
+            var available = new[] { Kerbal(Jeb), Kerbal(Bill) };
+            Assert.Equal(Bill, KerbalModPickPatch.NextFree(available, n => false, n => n == Jeb).name);
+            Assert.Equal(Jeb, KerbalModPickPatch.NextFree(available, n => n == Bill, n => n == Jeb).name);
+            Assert.Equal(Jeb, KerbalModPickPatch.NextFree(available, n => false, n => true).name);
+        }
+
         [Theory]
         [InlineData(true, false, 0, 3, false)]
         [InlineData(false, false, 0, 3, true)]

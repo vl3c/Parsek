@@ -85,7 +85,7 @@ references must still exist when it is loaded.
 | F5 during flight A, merge a Re-Fly of A's booster, F9 | the save's flight resumes, the Re-Fly rows follow the save (6.16) | same result, by construction |
 | F5, rename a vessel or regroup recordings, F9 | the rename and the groups stay | the names and groups of the save |
 | F5 during flight A, discard A, F9 | A records again from the F5 moment, its recording does not come back (QL-R1) | A resumes with its recording as of the F5 |
-| F5, Seal or Stash an Unfinished Flight, F9 | the seal stays | the slot as it was at the F5 |
+| F5, Seal an Unfinished Flight, F9 | the seal stays | the slot as it was at the F5 |
 | Save "before", commit B, save "after", main-menu Load "before", then Load "after" | B's files are quarantined by the first load; "after" loses B | both loads are exact; B is intact in "after" |
 | Main-menu Load of an older flight quicksave | the abandoned future's ledger rows and events survive | exact |
 | Scene change, stock revert, Rewind, Re-Fly | unchanged | unchanged |
@@ -538,7 +538,9 @@ node in which the `isActive` / `isPending` marker is replaced by `heldFlight = a
 (additive: an older build reads such a node as a committed tree, sets it aside while the file is
 unreadable and loads it once it is not). While held it is treated as every inert tree is: ids
 known to the ledger reconcile, sweeps, reaper and collector, nothing played, no crew held, no
-notice. The career rows are filed with
+notice (a committed mission set aside for an unreadable file is counted in the one-shot load notice since
+2026-12-29, owner: "1 recorded mission could not be read. ...", `InertRecordingTrees.BuildLoadNotice`).
+The career rows are filed with
 `LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard`, the path of a flight discarded
 without a rewind, before the load's ledger walk; the commit at the return finds those rows by
 their capture number, also where a row's key names the recording (`IsUntaggedRowOfSameCapture`), and
@@ -925,6 +927,7 @@ Every row reads the save; the right column names the reader.
 | Groups, hidden groups, archive state | save (`LoadGroupHierarchy`) |
 | Missions | save (`MissionStore.Load`) |
 | Vessel-name decisions | save (`VesselNameStore.Load`) |
+| Ships bases built | save (`ShipyardBuilds.LoadFrom`, `SHIPYARD_BUILDS`) |
 | Routes | save (`RouteStore.LoadRoutesFrom`) with the save's own ledger rows |
 | Switch segment session, stock-action intent, test batch marker | save (unchanged) |
 | Settings | `settings.cfg` (install-wide, unchanged) |

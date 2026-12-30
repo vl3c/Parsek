@@ -301,7 +301,7 @@ namespace Parsek
             IReadOnlyList<RecordingSupersedeRelation> supersedes)
         {
             GhostPlaybackLogic.LoopUnit? loop = plan.Clock.EarlierRun?.LoopOf106;
-            if (plan.Tour != null || loop == null)
+            if (loop == null || (plan.Tour != null && WindowsPerLaunch(loop.Value) <= 1))
                 return null;
             ShipPlan before = PlanOf106(plan, loop.Value);
             double fromUT = plan.Mission.LoopRules107FromUT;
@@ -321,6 +321,8 @@ namespace Parsek
                 if (flies)
                     underWay.Add((ship, row, untilUT, flying));
             }
+            if (plan.Tour != null)
+                return FinishedByATour(plan, underWay.ConvertAll(run => (run.Ship, run.UntilUT)), Fly);
             double window = plan.Clock.ReaimSchedule.Value.SynodicPeriodSeconds;
             plan.LeaveFromUT = LaunchesFrom(fromUT, lastUT, 0.5 * window);
 
@@ -368,6 +370,35 @@ namespace Parsek
                     $"MissionLoopUnit: mission='{plan.Mission.Name}' further ships finish their runs: shipsBefore={before.Ships} " +
                     $"finishing={finishing} withoutAShip={dropped} from={fromUT.ToString("F1", CultureInfo.InvariantCulture)} " +
                     $"newLaunchesFrom={plan.LeaveFromUT.ToString("F1", CultureInfo.InvariantCulture)}", 60.0);
+            return runs;
+        }
+
+        // Two windows are not evenly apart, so a run may be over a little after the even step.
+        private const double TourLeavesLaterShare = 0.1;
+
+        private delegate string FlyShipOnRow(int ship, int row, out GhostPlaybackLogic.LoopUnit flying);
+
+        // A flight there and back that 1.0.6 aimed at the other planet alone, its own lander there being read as a station. The
+        // ships of the tour leave one after the other, a window apart, once the recorded flight's run is over. So the run that
+        // is over last goes to the ship that leaves last, and none to a ship that has to leave before it is over.
+        private static GhostPlaybackLogic.EarlierLoopRun[] FinishedByATour(
+            ShipPlan plan, List<(int Ship, double UntilUT)> underWay, FlyShipOnRow Fly)
+        {
+            underWay.Sort((a, b) => b.UntilUT.CompareTo(a.UntilUT));
+            var runs = new GhostPlaybackLogic.EarlierLoopRun[plan.Ships];
+            int finishing = 0, to = plan.Ships - 1;
+            foreach ((int ship, double untilUT) in underWay)
+            {
+                double leavesUT = plan.Recorded.PhaseAnchorUT + (to + TourLeavesLaterShare) * plan.Tour.WindowSeconds;
+                if (to < 1 || untilUT > leavesUT || Fly(ship, to, out GhostPlaybackLogic.LoopUnit flying) != null)
+                    continue;
+                runs[to--] = new GhostPlaybackLogic.EarlierLoopRun(flying, untilUT, untilUT);
+                finishing++;
+            }
+            if (!SuppressLogging)
+                ParsekLog.InfoRateLimited("Reaim", "ships-of-106|" + plan.Mission.Id + "|" + finishing,
+                    $"MissionLoopUnit: mission='{plan.Mission.Name}' further ships finish their runs before a tour: " +
+                    $"finishing={finishing} withoutAShip={underWay.Count - finishing}", 60.0);
             return runs;
         }
 
@@ -434,7 +465,7 @@ namespace Parsek
             if (plan.Tour != null)
             {
                 firstLaunch = ship;
-                return TryBuildTourShip(plan, ship, trees, rows, indexById, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode,
+                return TryBuildTourShip(plan, ship, finishes, trees, rows, indexById, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode,
                     forceFaithful, supersedes, out unit);
             }
             GhostPlaybackLogic.LoopUnit recorded = plan.Clock;
@@ -569,7 +600,7 @@ namespace Parsek
         // One further ship of a tour: the launches are found for all of them together, so none is before the recorded flight's
         // first, which is after a run that one finishes on an earlier clock.
         private static string TryBuildTourShip(
-            ShipPlan plan, int ship, IReadOnlyList<RecordingTree> trees, IReadOnlyList<Recording> rows,
+            ShipPlan plan, int ship, GhostPlaybackLogic.EarlierLoopRun finishes, IReadOnlyList<RecordingTree> trees, IReadOnlyList<Recording> rows,
             Dictionary<string, int> indexById, double autoLoopIntervalSeconds, IBodyInfo bodyInfo,
             TransitedBodyRotationMode transitedBodyRotationMode, bool forceFaithful,
             IReadOnlyList<RecordingSupersedeRelation> supersedes, out GhostPlaybackLogic.LoopUnit unit)
@@ -583,7 +614,7 @@ namespace Parsek
                 ok = TryBuildMissionUnit(
                     mission, TreesOfShip(plan, ship, trees, rows, indexById), rows, CountingRows(indexById, rows, shipSupersedes),
                     autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode, forceFaithful, null, null, shipSupersedes,
-                    UnitTiming.From(plan.Recorded.PhaseAnchorUT).AsTrial(), out unit, out members);
+                    UnitTiming.From(plan.Recorded.PhaseAnchorUT, finishes).AsTrial(), out unit, out members);
             return !ok ? "no unit"
                 : unit.RelaunchSchedule?.FlightOfSeveralShips != plan.Tour ? "timed another way"
                 : members.Length != plan.Recorded.MemberIndices.Length ? "other members " + members.Length.ToString(CultureInfo.InvariantCulture)

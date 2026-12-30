@@ -18,8 +18,8 @@ tier = "operator"
 # answers `done=false` reads INVALID(parity-incomplete): add run steps, never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute, the press gate) gate. The
-# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The log
+# part verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a fail
+# that is not on it, or that grew, reds the lane. The log
 # pins, per label: the run-step line with `crashed=0` and `controls=ok`, the applier's OK
 # line, and once per kind the `fx cases:`, `state cases:` and `motion cases:` lines; once, no `[Parsek][ERROR]`.
 #
@@ -31,7 +31,7 @@ tier = "operator"
 # in waves of four, 60 to 87 s each.
 #
 # AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (2026-12-25_1520; 2026-12-25_0526, 1226 s).
-description = "LIVE-PROVEN 2026-12-25 (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero, in air: jet and propeller plumes and opening parachutes beside their Parsek ghosts, held over the KSC showcase band from a pad host, over three resumable source-filtered contexts=air PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-25 (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero, in air: jet and propeller plumes and opening parachutes beside their Parsek ghosts, held over the KSC showcase band from a pad host, over three resumable source-filtered contexts=air PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-b9aero"
 tags = ["part-parity", "ghost-visual", "modded-b9aero", "flown", "PP-61"]
 
@@ -76,8 +76,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

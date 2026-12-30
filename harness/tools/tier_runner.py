@@ -221,15 +221,23 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # Starship Expansion Project and its launch tower, operator lanes PP-121, PP-122, PP-163 only),
 # modded-range (stock-minimal plus Physics Range Extender, operator lanes PP-98 and PP-99 only),
 # modded-ferram (modded-restock plus Ferram Aerospace Research, operator lanes FERR-1, FERR-2,
-# PP-88 and PP-90 only), modded-lights (stock-minimal plus three light mods, operator lane PP-123
-# only), modded-background (stock-minimal plus Background Resource Processing
+# PP-88 and PP-90 only), modded-lights (stock-minimal plus three light mods and Mk-33, operator lanes PP-123
+# and PP-154 only), modded-background (stock-minimal plus Background Resource Processing
 # and BonVoyage, operator lanes PP-130 / PP-131 only),
+# modded-wildblue (stock-minimal plus MOLE, Pathfinder and Mk-33, operator lanes WBI-1,
+# PP-152, PP-153 and PP-155 only),
 # modded-rescale (stock-minimal with planets 2.5 times larger, operator lanes PP-135 to PP-138 only),
 # modded-cryo (stock-minimal plus DeepFreeze and USI Life Support, operator lane FRZ-1 only),
 # modded-avalanche (stock-minimal plus Avalanche and Pasiphae Launch Systems, operator lane PP-141
 # only), modded-realplume (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only)
-# and modded-seamless (stock-minimal plus Seamless, operator lanes SML-1 to SML-3 only)
-# are last.
+# modded-seamless (stock-minimal plus Seamless, operator lanes SML-1 to SML-3 only),
+# modded-krash (stock-minimal plus KRASH, operator lane KRASH-1 only),
+# modded-funding (stock-minimal plus the budget mods, operator lane FMP-1 only),
+# modded-paint (modded-restock plus Textures Unlimited and ReStock Recolour, operator lanes PP-142 / PP-143 /
+# PP-157 / PP-158 only),
+# modded-buffalo (stock-minimal plus Buffalo 2, DSEV and Airships, operator lanes PP-159 to PP-161
+# only), modded-pbr (modded-restock plus ReStockPBR, operator lanes PP-113 / PP-114
+# only) and modded-scrapyard (stock-tree plus ScrapYard, operator lane PP-170 only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",
@@ -242,7 +250,10 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-raidernick", "modded-realplume", "modded-terrain",
                                            "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
                                            "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
-                                           "modded-avalanche", "modded-seamless")
+                                           "modded-avalanche", "modded-seamless", "modded-krash",
+                                           "modded-funding", "modded-paint", "modded-wildblue",
+                                           "modded-buffalo", "modded-pbr",
+                                           "modded-scrapyard")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

@@ -1036,9 +1036,24 @@ class WriterSourceSyncTests(unittest.TestCase):
         constants = self._constants(servo, r"\w*")
         found |= {constants[k] for k in re.findall(r"InfernalRoboticsServo\.(\w+)", lists)}
         table = self._source("Recording", "ModPartModuleTable.cs")
+        named = self._constants(table, "")
         for name in ("stateField", "presentField", "brokenField", "savedSpinField", "spinField",
-                     "vetoField", "levelField", "targetField", "leftFlag", "leftKnownFlag"):
-            found |= set(re.findall(name + r'\s*=\s*"([^"]+)"', table))
+                     "vetoField", "levelField", "targetField", "leftFlag", "leftKnownFlag",
+                     "savedStateKey", "limitField", "savedKey", "standField", "onlyWhileFlag",
+                     "savedStateField", "rateField", "reachField", "otherReachFlag", "steerField",
+                     "steerRangeField", "steerPitchField", "steerYawField", "steerRollField"):
+            found |= set(re.findall(r"\b" + name + r'\s*=\s*"([^"]+)"', table))
+            found |= {named[k] for k in re.findall(r"\b" + name + r"\s*=\s*(\w+)[,;\s]", table)
+                      if k in named}
+        # The speed of a part that turns for good is its config's (ModPartSpinRow), read of no craft.
+        found.discard("rotationsPerMinute")
+        balloon = self._source("Recording", "KerBalloonModule.cs")
+        found |= {named.get(v, v) for v in re.findall(
+            r'const string (?:Inflat|HasInflat|Deflat|Burst)\w*Field = (?:ModPartModuleTable\.)?"?(\w+)"?;',
+            balloon)}
+        paint = self._source("Recording", "PartPaint.cs")
+        for keys in re.findall(r"Keys = new\[\] \{([^}]*)\}", paint):
+            found |= set(re.findall(r'"(\w+)"', keys))
         found.add(self._constants(table, "PanelKept")["PanelKeptKey"])
         self.assertEqual(self._names(rf.GHOST) - {"SNAPSHOT_SIDECAR", "VESSEL"}, found)
 

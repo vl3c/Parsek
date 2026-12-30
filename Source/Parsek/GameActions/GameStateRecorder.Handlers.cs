@@ -2648,8 +2648,11 @@ namespace Parsek
                 key = modId + "/" + subject,
                 detail = "payload=" + payload + (string.IsNullOrEmpty(label) ? "" : ";label=" + label)
             };
-            Emit(ref evt, "ModProgressMade");
-            if (ShouldForwardDirectLedgerEvent(evt.recordingId, HasClaimingLiveRecorder()))
+            Emit(ref evt, "ModProgressMade", out RecoveryEventOwner recoveryOwner);
+            // Made by the recovery of a ship whose flight is committed: no commit books it.
+            if (ShouldWriteRecoveryOwnedMilestone(evt.recordingId, recoveryOwner))
+                LedgerOrchestrator.OnKscSpending(evt, recoveryOwner.RecordingId);
+            else if (ShouldForwardDirectLedgerEvent(evt.recordingId, HasClaimingLiveRecorder()))
                 LedgerOrchestrator.OnKscSpending(evt);
         }
 

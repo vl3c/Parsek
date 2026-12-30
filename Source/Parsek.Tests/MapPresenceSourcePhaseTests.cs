@@ -14,6 +14,15 @@ namespace Parsek.Tests
     [Collection("Sequential")]
     public class MapPresenceSourcePhaseTests : IDisposable
     {
+        /// <summary>When a hold ends, or NaN where nothing holds the ship.</summary>
+        private static double HoldUntilUT(
+            double endUT, IList<double> claimUTs, IList<KeyValuePair<double, double>> carrierWindows)
+        {
+            ContinuationTakeover takeover =
+                GhostCommNetMath.ResolveContinuationTakeover(endUT, claimUTs, carrierWindows);
+            return takeover.Kind == ContinuationTakeoverKind.HoldUntil ? takeover.TakeoverUT : double.NaN;
+        }
+
         private readonly List<string> logLines = new List<string>();
         private readonly CelestialBody kerbin;
         private readonly CelestialBody mun;
@@ -929,13 +938,13 @@ namespace Parsek.Tests
             ContinuationTakeover atEnd = GhostCommNetMath.ResolveContinuationTakeover(300, null, carried);
             Assert.Equal(ContinuationTakeoverKind.CarriedAtEnd, atEnd.Kind);
             Assert.Equal(0, atEnd.CarrierIndex);
-            Assert.True(double.IsNaN(GhostCommNetMath.ResolveContinuationHoldUntilUT(300, null, carried)));
+            Assert.True(double.IsNaN(HoldUntilUT(300, null, carried)));
 
             ContinuationTakeover hold = GhostCommNetMath.ResolveContinuationTakeover(300, null, later);
             Assert.Equal(ContinuationTakeoverKind.HoldUntil, hold.Kind);
             Assert.Equal(600.0, hold.TakeoverUT);
             Assert.Equal(1, hold.CarrierIndex);
-            Assert.Equal(600.0, GhostCommNetMath.ResolveContinuationHoldUntilUT(300, null, later));
+            Assert.Equal(600.0, HoldUntilUT(300, null, later));
 
             ContinuationTakeover claim = GhostCommNetMath.ResolveContinuationTakeover(
                 300, new List<double> { 500 }, later);
@@ -952,7 +961,7 @@ namespace Parsek.Tests
             ContinuationTakeover none = GhostCommNetMath.ResolveContinuationTakeover(300, null, history);
             Assert.Equal(ContinuationTakeoverKind.None, none.Kind);
             Assert.True(double.IsNaN(none.TakeoverUT));
-            Assert.True(double.IsNaN(GhostCommNetMath.ResolveContinuationHoldUntilUT(300, null, history)));
+            Assert.True(double.IsNaN(HoldUntilUT(300, null, history)));
         }
 
         [Fact]

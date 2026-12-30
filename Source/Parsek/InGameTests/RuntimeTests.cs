@@ -13038,15 +13038,18 @@ namespace Parsek.InGameTests
 
                 // Walk TOWARD the parent along a meridian and terminate on the terrain point
                 // directly beneath its centre of mass — the point VesselSpawner will actually
-                // resolve as the spawn position for this Landed EVA recording. Park the
-                // endpoint exactly on the spawner's own PQS safety floor so its
+                // resolve as the spawn position for this Landed EVA recording. The endpoint
+                // lies at that centre's own height, inside the parent: the recorded place is
+                // asked for with the ship's own shape plus 0.25 m, so one under the parent
+                // would be free. It is never under the spawner's PQS safety floor, so
                 // ClampAltitudeForLanded is a no-op and the overlap we probe below is the
                 // overlap the spawner will see.
                 Vector3d targetWorldPos = activeVessel.CoMD;
                 double targetLat = body.GetLatitude(targetWorldPos);
                 double targetLon = body.GetLongitude(targetWorldPos);
-                double endpointAlt = body.TerrainAltitude(targetLat, targetLon)
-                    + Parsek.VesselSpawner.UndergroundSafetyFloorMeters;
+                double endpointAlt = System.Math.Max(
+                    body.TerrainAltitude(targetLat, targetLon) + Parsek.VesselSpawner.UndergroundSafetyFloorMeters,
+                    body.GetAltitude(targetWorldPos));
 
                 int referenceBodyIndex = FlightGlobals.Bodies.IndexOf(body);
                 if (referenceBodyIndex < 0) referenceBodyIndex = 1;
@@ -13128,8 +13131,9 @@ namespace Parsek.InGameTests
                 for (int i = 0; i < pointCount; i++)
                 {
                     double lat = startLat + (dirSign * i * latStepDeg);
-                    double pointAlt = body.TerrainAltitude(lat, targetLon)
-                        + Parsek.VesselSpawner.UndergroundSafetyFloorMeters;
+                    double pointAlt = i == pointCount - 1
+                        ? endpointAlt
+                        : body.TerrainAltitude(lat, targetLon) + Parsek.VesselSpawner.UndergroundSafetyFloorMeters;
                     rec.Points.Add(new Parsek.TrajectoryPoint
                     {
                         ut = ut0 + i,
@@ -13155,19 +13159,19 @@ namespace Parsek.InGameTests
 
                 Vector3d endpointWorldPos = body.GetWorldSurfacePosition(targetLat, targetLon, endpointAlt);
                 var (endpointOverlap, _, endpointBlockerName, _) =
-                    Parsek.SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
+                    Parsek.SpawnCollisionDetector.CheckRecordedPlace(
                         endpointWorldPos,
                         Parsek.VesselSpawner.ResolveSpawnBox(
                             rec, snapshot, rec.Points[pointCount - 1], body, placedByOrbit: false),
-                        EvaSpawnOverlapPaddingMeters);
+                        standing: true, exemptVesselPid: 0, spawningRecording: rec, site: "in-game-test");
                 if (!endpointOverlap)
                 {
                     // No blocker at the endpoint means the spawner will place the kerbal at the
                     // recorded endpoint and never call the walkback. That is correct behavior;
                     // it just leaves nothing for this test to measure.
                     InGameAssert.Skip(
-                        $"requires the recorded EVA endpoint to overlap a loaded vessel: the terrain point " +
-                        $"under '{activeVessel.vesselName}' (lat={targetLat.ToString("F5", CultureInfo.InvariantCulture)}, " +
+                        $"requires the recorded EVA endpoint to overlap a loaded vessel: the point " +
+                        $"inside '{activeVessel.vesselName}' (lat={targetLat.ToString("F5", CultureInfo.InvariantCulture)}, " +
                         $"lon={targetLon.ToString("F5", CultureInfo.InvariantCulture)}, " +
                         $"alt={endpointAlt.ToString("F1", CultureInfo.InvariantCulture)}) is clear, so no walkback runs " +
                         $"(blocker='{endpointBlockerName ?? "none"}')");
@@ -13322,8 +13326,9 @@ namespace Parsek.InGameTests
                 Vector3d targetWorldPos = activeVessel.CoMD;
                 double targetLat = body.GetLatitude(targetWorldPos);
                 double targetLon = body.GetLongitude(targetWorldPos);
-                double endpointAlt = body.TerrainAltitude(targetLat, targetLon)
-                    + Parsek.VesselSpawner.UndergroundSafetyFloorMeters;
+                double endpointAlt = System.Math.Max(
+                    body.TerrainAltitude(targetLat, targetLon) + Parsek.VesselSpawner.UndergroundSafetyFloorMeters,
+                    body.GetAltitude(targetWorldPos));
 
                 // A non-EVA spawn takes its position from the snapshot, so the snapshot names
                 // the endpoint under the active vessel.
@@ -13388,8 +13393,9 @@ namespace Parsek.InGameTests
                         ut = ut0 + i,
                         latitude = lat,
                         longitude = targetLon,
-                        altitude = body.TerrainAltitude(lat, targetLon)
-                            + Parsek.VesselSpawner.UndergroundSafetyFloorMeters,
+                        altitude = i == pointCount - 1
+                            ? endpointAlt
+                            : body.TerrainAltitude(lat, targetLon) + Parsek.VesselSpawner.UndergroundSafetyFloorMeters,
                         bodyName = body.name,
                         rotation = uprightSrfRel,
                         velocity = Vector3.zero,
@@ -13409,15 +13415,15 @@ namespace Parsek.InGameTests
 
                 Vector3d endpointWorldPos = body.GetWorldSurfacePosition(targetLat, targetLon, endpointAlt);
                 var (endpointOverlap, _, endpointBlockerName, endpointBlocker) =
-                    Parsek.SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
+                    Parsek.SpawnCollisionDetector.CheckRecordedPlace(
                         endpointWorldPos,
                         Parsek.VesselSpawner.ResolveSpawnBox(
                             rec, donor, rec.Points[pointCount - 1], body, placedByOrbit: false),
-                        EvaSpawnOverlapPaddingMeters);
+                        standing: true, exemptVesselPid: 0, spawningRecording: rec, site: "in-game-test");
                 if (!endpointOverlap)
                 {
                     InGameAssert.Skip(
-                        $"requires the recorded endpoint to overlap the active vessel: the terrain point under " +
+                        $"requires the recorded endpoint to overlap the active vessel: the point inside " +
                         $"'{activeVessel.vesselName}' is clear (blocker='{endpointBlockerName ?? "none"}')");
                     yield break;
                 }
@@ -16488,7 +16494,7 @@ namespace Parsek.InGameTests
 
             // First seed pass — populates tracking sets
             var sets = new PartTrackingSets();
-            PartStateSeeder.SeedPartStates(v, sets, engines, rcs, false, "Test");
+            PartStateSeeder.SeedPartStates(v, sets, engines, rcs, "Test");
 
             var partNames = new Dictionary<uint, string>();
             foreach (var p in v.parts)
@@ -16500,7 +16506,7 @@ namespace Parsek.InGameTests
 
             // Second seed pass on same vessel — should produce identical event types+PIDs
             var sets2 = new PartTrackingSets();
-            PartStateSeeder.SeedPartStates(v, sets2, engines, rcs, false, "Test");
+            PartStateSeeder.SeedPartStates(v, sets2, engines, rcs, "Test");
             var events2 = PartStateSeeder.EmitSeedEvents(sets2, partNames, ut + 1, "Test");
 
             InGameAssert.AreEqual(events1.Count, events2.Count,
@@ -16534,7 +16540,7 @@ namespace Parsek.InGameTests
             var engines = FlightRecorder.CacheEngineModules(v);
             var rcs = FlightRecorder.CacheRcsModules(v);
             var sets = new PartTrackingSets();
-            PartStateSeeder.SeedPartStates(v, sets, engines, rcs, false, "Test");
+            PartStateSeeder.SeedPartStates(v, sets, engines, rcs, "Test");
 
             var partNames = new Dictionary<uint, string>();
             foreach (var p in v.parts)
@@ -16560,7 +16566,7 @@ namespace Parsek.InGameTests
 
             // Second seed pass
             var sets2 = new PartTrackingSets();
-            PartStateSeeder.SeedPartStates(v, sets2, engines, rcs, false, "Test");
+            PartStateSeeder.SeedPartStates(v, sets2, engines, rcs, "Test");
             var seedEvents2 = PartStateSeeder.EmitSeedEvents(sets2, partNames, ut + 1, "Test");
             rec.PartEvents.AddRange(seedEvents2);
 

@@ -78,7 +78,7 @@ namespace Parsek.TestCommands
         {
             "FStextureSwitch", "FStextureSwitch2", "FSmeshSwitch", "InterstellarMeshSwitch",
             "InterstellarTextureSwitch", "InterstellarTextureSwitch2", "ModuleBdbSymmetricalPart",
-            "KSPTextureSwitch", "TextureSwitcher", "BDFSmeshSwitch", "BDFStextureSwitch2",
+            "KSPTextureSwitch", "TUPartVariant", "TextureSwitcher", "BDFSmeshSwitch", "BDFStextureSwitch2",
         };
 
         /// <summary>FX-only modules (relevant from phase 7).</summary>
@@ -334,6 +334,9 @@ namespace Parsek.TestCommands
             e.SkinOptions.AddRange(PartParitySkinRules.EnumerateScaleOptions(
                 info.partConfig, e.SkinOptions.Count + 1));
             e.SkinOptions.AddRange(PartParityShapeRules.EnumerateOptions(info.partConfig, e.SkinOptions.Count + 1));
+            e.SkinOptions.AddRange(PartParityPaintRules.EnumerateOptions(info.partConfig, e.SkinOptions.Count + 1,
+                set => TexturesUnlimitedPaint.InstallHasSet(prefab, set),
+                e.Modules.Contains(TechnicolorPaint.ModuleName) ? TechnicolorPaint.Library() : null));
             e.SizeMeters = PrefabSizeMeters(prefab);
             return e;
         }
@@ -384,7 +387,7 @@ namespace Parsek.TestCommands
         /// <summary>The one-part vessel node of a case: every prefab module in prefab order,
         /// the variant written in both keys KSP reads and a B9 option's subtype into its
         /// module's MODULE node (design 3.2), on a placeholder orbit (the co-orbital spawn
-        /// replaces it). <paramref name="optionAuthored"/> is false when a B9, scale or shape option found no
+        /// replaces it). <paramref name="optionAuthored"/> is false when a B9, scale, shape or paint option found no
         /// MODULE node to write into (the skin proof then reads it as not applied).</summary>
         internal static ConfigNode AuthorVesselNode(AvailablePart info, string variantName, PartParitySkinOption skin,
             string caseId, Vessel anchor, out bool optionAuthored)
@@ -403,11 +406,12 @@ namespace Parsek.TestCommands
                 PartParityCaseRules.VesselName(caseId), VesselType.Probe, placeholder, 0, new[] { part });
         }
 
-        /// <summary>Writes a scale or a shape option into the subject's PART node, in every kind of case.
+        /// <summary>Writes a scale, a shape or a paint option into the subject's PART node, in every kind of case.
         /// False, and nothing written, for any other option.</summary>
         internal static bool AuthorSize(ConfigNode partNode, AvailablePart info, PartParitySkinOption option, string caseId)
             => AuthorScale(partNode, info.partPrefab, option, caseId)
-                || PartParityShapeRules.Author(partNode, info.partConfig, option);
+                || PartParityShapeRules.Author(partNode, info.partConfig, option)
+                || PartParityPaintRules.Author(partNode, option);
 
         /// <summary>
         /// <see cref="PartParitySkinRules.AuthorScale"/> with what the prefab's own resize module says:
@@ -475,6 +479,33 @@ namespace Parsek.TestCommands
             return written;
         }
 
+        /// <summary>The deploy limit an <c>animate-generic</c> case is saved with when the part's own
+        /// keeps its button from moving anything.</summary>
+        internal const float HalfDeployPercent = 50f;
+
+        /// <summary>
+        /// Pure: whether a module's button moves nothing at its own deploy limit. Stock's FixedUpdate stops
+        /// an opening clip at the limit, mirrored under <c>revClampPercent</c> (decompiled KSP 1.12.5), so
+        /// the 100% a part starts with stops MKS's cradle legs at 0: the player lowers them by the slider.
+        /// </summary>
+        internal static bool DeployLimitHoldsShut(
+            bool allowDeployLimit, float deployPercent, bool revClampPercent, bool revClampSpeed)
+            => allowDeployLimit && !revClampSpeed && (revClampPercent ? deployPercent > 99.5f : deployPercent <= 0f);
+
+        /// <summary>Saves the pressed module of a case at half its limit when
+        /// <see cref="DeployLimitHoldsShut"/>. Returns what it wrote, or null.</summary>
+        internal static string AuthorDeployLimit(ConfigNode partNode, Part prefab, int moduleIndex)
+        {
+            ConfigNode[] modules = partNode?.GetNodes("MODULE");
+            if (prefab == null || modules == null || modules.Length != prefab.Modules.Count
+                || moduleIndex < 0 || moduleIndex >= modules.Length
+                || !(prefab.Modules[moduleIndex] is ModuleAnimateGeneric m)
+                || !DeployLimitHoldsShut(m.allowDeployLimit, m.deployPercent, m.revClampPercent, m.revClampSpeed)) return null;
+            string percent = HalfDeployPercent.ToString("R", Ic);
+            modules[moduleIndex].SetValue("deployPercent", percent, true);
+            return $"{m.moduleName}[{moduleIndex.ToString(Ic)}] deployPercent={percent}";
+        }
+
         /// <summary>Writes the values that stand a mod's part stowed
         /// (<see cref="ModPartModuleRow.pressStowedValues"/> of the module's row) into the MODULE nodes of
         /// the modules they name. Returns one description per value written.</summary>
@@ -534,7 +565,15 @@ namespace Parsek.TestCommands
             {
                 member = "the shape's saved fields on the live modules";
                 return PartParityShapeRules.ReadBack(proof.Module, proof.Requested,
-                    (module, key) => LiveField(part, module, key));
+                    (module, key) => LiveField(part, module, 0, PartParityShapeRules.LiveMember(key)));
+            }
+            if (PartParityPaintRules.Paints(proof.Module))
+            {
+                member = "the paint fields on the live modules";
+                return PartParityPaintRules.ReadBack(proof.Paint,
+                    (module, occurrence, key) => module == TechnicolorPaint.ModuleName
+                        ? PartParityPaintRules.LiveZone(part.Modules[TechnicolorPaint.ModuleName], key)
+                        : LiveField(part, module, occurrence, key));
             }
             member = "no-module";
             if (proof.Module != PartParityCaseRules.B9ModuleName) return null;
@@ -546,11 +585,11 @@ namespace Parsek.TestCommands
             return at >= 0 ? PartParitySkinRules.ReadB9Subtype(modules[at], out member) : null;
         }
 
-        private static string LiveField(Part part, string module, string key)
+        private static string LiveField(Part part, string module, int occurrence, string field)
         {
             foreach (PartModule m in part.Modules)
-                if (m != null && m.moduleName == module)
-                    return Convert.ToString(ProceduralPartCopy.FieldOf(m.GetType(), PartParityShapeRules.LiveMember(key))?.GetValue(m), Ic);
+                if (m != null && m.moduleName == module && occurrence-- == 0)
+                    return Convert.ToString(ModMembers.FieldOf(m.GetType(), field)?.GetValue(m), Ic);
             return null;
         }
 

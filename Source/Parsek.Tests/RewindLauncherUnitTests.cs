@@ -264,7 +264,7 @@ namespace Parsek.Tests
             PendingTreeSlot.StashPendingTree(new RecordingTree());
 
             Assert.False(RewindLauncher.CanRewindPreFileCheck("s", out string reason, true));
-            Assert.Equal("Stop recording before rewinding", reason);
+            Assert.Equal("Leave the flight first, then rewind", reason);
         }
 
         [Fact]
@@ -321,7 +321,7 @@ namespace Parsek.Tests
 
             Assert.False(RewindLauncher.CanFastForwardPreRuntime(
                 MakeRecordingWithPoints(), out string reason, true));
-            Assert.Equal("Stop recording before fast-forwarding", reason);
+            Assert.Equal("Leave the flight first, then fast-forward", reason);
         }
 
         [Fact]

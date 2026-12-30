@@ -179,7 +179,8 @@ namespace Parsek
         /// all poses of the part (<see cref="ModPartPoses.FirstOrdinal"/>), <c>value</c> the target: signed
         /// degrees, or 0 / 1 for one with two ends. One event per change, never sampled angles.
         /// A KerBalloons balloon writes its state: 0 packed, 1 filling or full, 2 gone, plus the share of
-        /// its size it was let out from (<see cref="KerBalloonModule"/>).
+        /// its size it was let out from (<see cref="KerBalloonModule"/>). A lab's robot arm writes the place it
+        /// goes to, -1 to 2 (<see cref="MepLabArm"/>).
         /// </summary>
         ModulePoseSet = 52,
         /// <summary>
@@ -207,7 +208,14 @@ namespace Parsek
         /// An arm docked at both ends let go of one inside the same vessel and hangs by the other
         /// (DockedEndSwitch): partPersistentId = the part that holds, partName = the details.
         /// </summary>
-        DockedEndSwitched = 55
+        DockedEndSwitched = 55,
+
+        /// <summary>
+        /// A part was painted in flight. <c>partName</c> holds the paint (<see cref="PartPaint"/>: which mod's,
+        /// and the values it saves on the part), not the part's name. One event per finished repaint, dated at
+        /// its last change (<see cref="PartPaintPoll"/>).
+        /// </summary>
+        PartRepainted = 56
     }
 
     /// <summary>

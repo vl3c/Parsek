@@ -11,6 +11,10 @@ namespace Parsek.Reaim
     /// target has to turn by the same angle as the ship's. The per-window substitution of the later pieces does
     /// that for any recording of the unit (<see cref="LaterPieceSet"/>), as the launch pieces already do at the
     /// other end, on the map and in flight. This file says which recordings it can carry. Stored data only, pure.
+    ///
+    /// <para>A ship that stays in orbit at the target may have company there too, or fly on in a later recording. No
+    /// clock waits for it, so what those recorded over the ground takes the window's turn as the ship's own samples
+    /// do (<c>LoopTurnBack.LaunchTurn</c>), and their orbits turn like the ship's.</para>
     /// </summary>
     internal static partial class OrbitArrivalTurn
     {
@@ -25,6 +29,43 @@ namespace Parsek.Reaim
         /// <summary>Recorded over the ground before a cut of the parking orbit ends, on a clock that does not
         /// take the cut back for it (<see cref="LandingEligibilityInputs.CutIsTakenBackFor"/>).</summary>
         internal const string CompanionBeforeLoiterCut = "before-loiter-cut";
+        internal const string CompanionOnTheGround = "on-the-ground";
+        internal const string CompanionUnlinked = "unlinked";
+
+        /// <summary>
+        /// Why an arrival that stays in orbit cannot carry <paramref name="r"/>, another recording of the unit with data
+        /// at the target; null when it turns with the ship. <paramref name="ridesTheClock"/>: it is no member, so it has to
+        /// ride the clock of one. Pure.
+        /// </summary>
+        private static string ClassifyOrbitCompanion(Recording r, in EligibilityInputs i, bool ridesTheClock)
+        {
+            string target = i.TargetBody;
+            double arr = i.RecordedArrivalUT;
+            Func<string, string> refOf = i.ReferenceBodyOf;
+            if (r.LoopAnchorVesselId != 0)
+                return CompanionLoopAnchor;
+            if (ridesTheClock && !RidesUnitClock(r, i.MemberIndices))
+                return CompanionUnlinked;
+            if (AnyBodyAfter(r, arr, b => IsMoonOf(b, target, refOf)))
+                return CompanionMoon;
+            double first = FirstDataUT(r);
+            if (double.IsNaN(first) || first <= arr + RiderReleaseAfterArrivalSlackSeconds)
+                return CompanionReleasedBeforeArrival;
+            if (AnyBodyAfter(r, arr, b => !string.IsNullOrEmpty(b) && !InDestinationSystem(b, target, refOf),
+                    untilUT: LeavesUnseenFrom(r, i.StagesMayLeaveFromUT)))
+                return CompanionLeavesTarget;
+            if (i.IsTiedToTheGround == null || i.IsTiedToTheGround(r))
+                return CompanionOnTheGround;
+            // Without its own samples over the ground it is drawn against another ship's recorded path.
+            if (!RelativeSectionsAreBodyFixed(r, arr, null, null, false))
+                return CompanionRelativeAnchor;
+            return HasUnrecordedCoastAfter(r, target, arr, refOf) ? CompanionCoastHole : null;
+        }
+
+        // The playback retires a stage beyond its last orbit only when it is recorded against a parent.
+        private static double LeavesUnseenFrom(Recording r, double? stagesMayLeaveFromUT)
+            => r.IsDebris && r.ParentAnchorRecordingId != null && stagesMayLeaveFromUT.HasValue
+                ? stagesMayLeaveFromUT.Value : double.PositiveInfinity;
 
         /// <summary>
         /// Whether a turned landing can carry <paramref name="r"/>, a member of the unit other than the transfer
@@ -55,10 +96,8 @@ namespace Parsek.Reaim
             double first = FirstDataUT(r);
             if (double.IsNaN(first) || first <= arr + RiderReleaseAfterArrivalSlackSeconds)
                 return CompanionReleasedBeforeArrival;
-            // The playback retires a stage beyond its last orbit only when it is recorded against a parent.
-            double until = r.IsDebris && r.ParentAnchorRecordingId != null && i.StagesMayLeaveFromUT.HasValue
-                ? i.StagesMayLeaveFromUT.Value : double.PositiveInfinity;
-            if (AnyBodyAfter(r, arr, b => !string.IsNullOrEmpty(b) && !InDestinationSystem(b, target, refOf), untilUT: until))
+            if (AnyBodyAfter(r, arr, b => !string.IsNullOrEmpty(b) && !InDestinationSystem(b, target, refOf),
+                    untilUT: LeavesUnseenFrom(r, i.StagesMayLeaveFromUT)))
                 return CompanionLeavesTarget;
             if (!RelativeSectionsAreBodyFixed(r, arr, i.Members, i.LoopRiders, i.FollowsAnchorsThroughSplits, i.IsBesideItsStation))
                 return CompanionRelativeAnchor;

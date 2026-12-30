@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using UnityEngine;
 
 namespace Parsek
@@ -510,9 +511,12 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>Puts a variant's TEXTURE rules on the cloned renderers. <paramref name="outOfReach"/>
+        /// holds those whose material a paint mod replaced after stock took hold of it
+        /// (<see cref="GhostPaintCopy.MarkReplaced"/>): the rules do not show there.</summary>
         internal static int ApplyVariantTextureRules(
             Transform modelRoot, List<VariantTextureRule> rules,
-            string partName, uint persistentId)
+            string partName, uint persistentId, HashSet<Renderer> outOfReach = null)
         {
             if (modelRoot == null || rules == null || rules.Count == 0)
                 return 0;
@@ -528,6 +532,7 @@ namespace Parsek
             {
                 Renderer renderer = renderers[ri];
                 if (renderer == null) continue;
+                if (outOfReach != null && outOfReach.Contains(renderer)) continue;
 
                 Material[] mats = renderer.sharedMaterials;
                 if (mats == null || mats.Length == 0) continue;
@@ -696,7 +701,9 @@ namespace Parsek
         /// Returns true if no rule matches (default include). Used by mesh renderer filtering
         /// and FX transform filtering (#242c). Stock <c>PartVariant.FindChild</c> (KSP 1.12.5, decompiled)
         /// switches only the FIRST transform of a rule's name, so a later one of the same name (the end cap
-        /// Tantares adds as a second MODEL, its mesh called mesh1 too) follows no rule.
+        /// Tantares adds as a second MODEL, its mesh called mesh1 too) follows no rule, and neither does a
+        /// model root whose path ends in a rule's name while an object of the model bears that exact name
+        /// (DSEV's landing frame: the model K2LandingFrame holds the objects K2LandingFrame and K2EngineFrame).
         /// </summary>
         internal static bool IsRendererEnabledByVariantRule(
             Transform targetTransform,
@@ -713,12 +720,14 @@ namespace Parsek
 
             // Build ancestor name list from transform up to modelRoot
             var ancestorNames = new List<string>();
-            HashSet<Transform> later = LaterNamesakes(modelRoot);
+            NamesInModel model = ModelNames(modelRoot);
             Transform current = targetTransform;
             while (current != null)
             {
                 string name = current.name;
-                ancestorNames.Add(later.Contains(current) && gameObjectStates.ContainsKey(name) ? null : name);
+                bool unruled = gameObjectStates.ContainsKey(name) ? model.Later.Contains(current)
+                    : IsShortNameTaken(name, gameObjectStates, model.Names);
+                ancestorNames.Add(unruled ? null : name);
                 if (current == modelRoot)
                     break;
                 current = current.parent;
@@ -729,21 +738,37 @@ namespace Parsek
                 out matchedRuleName, out matchedRuleEnabled);
         }
 
-        // The transforms of each part model whose name an earlier one already has, by the model's instance
-        // id (a prefab's hierarchy never changes). Cleared with ClearAnimateHeatCache.
-        private static readonly Dictionary<int, HashSet<Transform>> laterNamesakesCache =
-            new Dictionary<int, HashSet<Transform>>();
-
-        private static HashSet<Transform> LaterNamesakes(Transform modelRoot)
+        /// <summary>The names a part model holds, and its transforms whose name an earlier one already has.</summary>
+        private sealed class NamesInModel
         {
-            if (modelRoot == null) return new HashSet<Transform>();
+            public readonly HashSet<string> Names = new HashSet<string>(System.StringComparer.Ordinal);
+            public readonly HashSet<Transform> Later = new HashSet<Transform>();
+        }
+
+        // By the model's instance id (a prefab's hierarchy never changes). Cleared with ClearAnimateHeatCache.
+        private static readonly Dictionary<int, NamesInModel> modelNamesCache = new Dictionary<int, NamesInModel>();
+
+        private static NamesInModel ModelNames(Transform modelRoot)
+        {
+            if (modelRoot == null) return new NamesInModel();
             int id = modelRoot.GetInstanceID();
-            if (laterNamesakesCache.TryGetValue(id, out HashSet<Transform> later)) return later;
-            later = new HashSet<Transform>();
+            if (modelNamesCache.TryGetValue(id, out NamesInModel model)) return model;
+            model = new NamesInModel();
             Transform[] all = modelRoot.GetComponentsInChildren<Transform>(true);
-            foreach (int i in IndexesOfLaterNamesakes(System.Array.ConvertAll(all, t => t.name))) later.Add(all[i]);
-            laterNamesakesCache[id] = later;
-            return later;
+            string[] names = System.Array.ConvertAll(all, t => t.name);
+            model.Names.UnionWith(names);
+            foreach (int i in IndexesOfLaterNamesakes(names)) model.Later.Add(all[i]);
+            modelNamesCache[id] = model;
+            return model;
+        }
+
+        /// <summary>Pure: whether the last part of a model root's path is a rule's name that an object of the
+        /// model bears exactly. Stock then switches that object, never the root.</summary>
+        internal static bool IsShortNameTaken(
+            string name, Dictionary<string, bool> gameObjectStates, ICollection<string> namesInModel)
+        {
+            string shortName = ExtractShortTransformName(name);
+            return shortName != null && gameObjectStates.ContainsKey(shortName) && namesInModel.Contains(shortName);
         }
 
         /// <summary>Pure: the positions whose name stands earlier in the list too (exact, as stock compares).</summary>
@@ -754,6 +779,75 @@ namespace Parsek
             for (int i = 0; i < names.Count; i++)
                 if (!seen.Add(names[i])) later.Add(i);
             return later;
+        }
+
+        // Per part model, the renderers whose material a variant replaces by its earlier namesake's; null
+        // for the usual model without one. Cleared with modelNamesCache.
+        private static readonly Dictionary<int, List<KeyValuePair<Transform, Material>>> namesakeMaterialsCache =
+            new Dictionary<int, List<KeyValuePair<Transform, Material>>>();
+
+        /// <summary>
+        /// Stock <c>PartVariant.TryCopyMaterial</c> keeps one material of each name, the first in the
+        /// model's order, and <c>ModulePartVariants.ApplyVariant</c> writes that one's shader and values to
+        /// every first material of the name (KSP 1.12.5, decompiled), whichever variant is chosen. A model
+        /// with two unlike materials of one name (MOLE's MOBL, both called MOLEWhite) so loses the second
+        /// on every live part, and here on its ghost.
+        /// </summary>
+        private static void ApplyVariantNamesakeMaterials(
+            Transform modelRoot, Dictionary<Transform, Transform> cloneMap, string partName, uint persistentId)
+        {
+            List<KeyValuePair<Transform, Material>> replaced = NamesakeMaterials(modelRoot);
+            for (int i = 0; replaced != null && i < replaced.Count; i++)
+            {
+                Transform source = replaced[i].Key;
+                if (!cloneMap.TryGetValue(source, out Transform cloned) || cloned == null) continue;
+                Renderer renderer = cloned.GetComponent<Renderer>();
+                Material[] mats = renderer != null ? renderer.sharedMaterials : null;
+                // A mod's switch has already given it another one.
+                if (mats == null || mats.Length == 0
+                    || !ReferenceEquals(mats[0], source.GetComponent<Renderer>().sharedMaterial)) continue;
+                mats[0] = replaced[i].Value;
+                renderer.sharedMaterials = mats;
+                ParsekLog.VerboseRateLimited("GhostVisual", $"variant-namesake-{partName}-{source.name}",
+                    $"Part '{partName}' pid={persistentId}: '{source.name}' wears the first material named " +
+                    $"'{replaced[i].Value.name}' of the model, as stock's variants write it", 60.0);
+            }
+        }
+
+        private static List<KeyValuePair<Transform, Material>> NamesakeMaterials(Transform modelRoot)
+        {
+            if (modelRoot == null) return null;
+            int id = modelRoot.GetInstanceID();
+            if (namesakeMaterialsCache.TryGetValue(id, out List<KeyValuePair<Transform, Material>> replaced)) return replaced;
+            // Stock's order: depth first, one renderer an object.
+            List<Renderer> all = modelRoot.GetComponentsInChildren<Renderer>(true)
+                .Where(r => r.sharedMaterial != null).GroupBy(r => r.transform).Select(g => g.First()).ToList();
+            int[] first = FirstOfEachName(all.ConvertAll(r => r.sharedMaterial.name));
+            for (int i = 0; i < first.Length; i++)
+            {
+                Material own = all[i].sharedMaterial, kept = all[first[i]].sharedMaterial;
+                if (first[i] == i || ReferenceEquals(own, kept)
+                    || (own.shader == kept.shader && own.ComputeCRC() == kept.ComputeCRC())) continue;
+                if (replaced == null) replaced = new List<KeyValuePair<Transform, Material>>();
+                replaced.Add(new KeyValuePair<Transform, Material>(all[i].transform, kept));
+            }
+            namesakeMaterialsCache[id] = replaced;
+            return replaced;
+        }
+
+        /// <summary>Pure: for each material name the position of the first of that name, which a variant
+        /// writes to it; its own position where stock leaves it alone
+        /// (<see cref="IsVariantExemptMaterial"/>).</summary>
+        internal static int[] FirstOfEachName(IList<string> names)
+        {
+            var seen = new Dictionary<string, int>(System.StringComparer.Ordinal);
+            var first = new int[names.Count];
+            for (int i = 0; i < names.Count; i++)
+            {
+                if (!seen.TryGetValue(names[i], out first[i])) seen[names[i]] = first[i] = i;
+                if (IsVariantExemptMaterial(names[i])) first[i] = i;
+            }
+            return first;
         }
 
         /// <summary>

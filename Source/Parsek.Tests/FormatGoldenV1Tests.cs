@@ -113,7 +113,7 @@ namespace Parsek.Tests
                 MethodInfo crew = typeof(ParsekScenario).GetMethod(
                     "LoadCrewAndGroupState", BindingFlags.Static | BindingFlags.NonPublic);
                 Assert.NotNull(crew);
-                crew.Invoke(null, new object[] { node });
+                crew.Invoke(null, new object[] { node, EarlyLoadKind.InSession });
             }
             finally
             {

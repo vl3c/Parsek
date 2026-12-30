@@ -8,7 +8,7 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// Background Resource Processing: the tanks of an unloaded ship are settled before a route
-    /// touches them, a time jump produces nothing, and a ship put back keeps a state that is its own
+    /// touches them, a time jump is working time, and a ship put back keeps a state that is its own
     /// (docs/dev/mod-compatibility-notes.md, "Background Resource Processing").
     /// </summary>
     [Collection("Sequential")]
@@ -93,6 +93,10 @@ namespace Parsek.Tests
             public readonly List<string> Calls = new List<string>();
             public double RateOfPendingSolve = double.NaN;
             public double Now = 100.0;
+            /// <summary>When the drill's input runs out.</summary>
+            public double InputLastsTo = double.PositiveInfinity;
+            /// <summary>Seconds between changes of rates that change nothing (day and night).</summary>
+            public double IdleChangeEvery = double.PositiveInfinity;
             private bool isDirty;
 
             public FakeProcessor P => processor;
@@ -106,22 +110,32 @@ namespace Parsek.Tests
                 RateOfPendingSolve = double.NaN;
             }
 
-            /// <summary>The mod's own next step (OnChangepoint): a drill of 0.5 a second that rests
-            /// on a full tank.</summary>
-            public void RunDueChange()
+            /// <summary>The mod's own next step: a drill of 0.5 a second that rests on a full tank or
+            /// without input.</summary>
+            internal void OnChangepoint(double at)
             {
-                double at = processor.nextChangepoint;
+                Calls.Add("change@" + at.ToString("R", ic));
                 processor.RecordProtoInventories(null);
-                if (!processor.UpdateState(at, true) && !isDirty) return;
+                bool idle = !processor.UpdateState(at, true) && !isDirty && at < InputLastsTo;
+                if (idle && double.IsPositiveInfinity(IdleChangeEvery)) return;
                 isDirty = false;
-                processor.Tank.Rate = processor.Tank.Full ? 0.0 : 0.5;
-                processor.nextChangepoint = processor.Tank.Full
-                    ? double.PositiveInfinity : at + (TankSize - processor.Tank.Amount) / 0.5;
+                bool rests = processor.Tank.Full || at >= InputLastsTo;
+                processor.Tank.Rate = rests ? 0.0 : 0.5;
+                processor.nextChangepoint = rests ? double.PositiveInfinity
+                    : Math.Min(Math.Min(at + (TankSize - processor.Tank.Amount) / 0.5, InputLastsTo), at + IdleChangeEvery);
             }
+
+            public void RunDueChange() => OnChangepoint(processor.nextChangepoint);
+        }
+
+        private static class FakeDispatcher
+        {
+            public static void UnregisterChangepointCallbacks(FakeModule module) => module.Calls.Add("unregister");
         }
 
         private static BackgroundResourceBridge.Members Fake()
-            => BackgroundResourceBridge.Members.Read(typeof(FakeModule), typeof(FakeProcessor), typeof(FakeInventory));
+            => BackgroundResourceBridge.Members.Read(typeof(FakeModule), typeof(FakeProcessor), typeof(FakeInventory),
+                typeof(FakeDispatcher));
 
         private static List<ProtoPartSnapshot> Ship(double ore)
         {
@@ -150,20 +164,24 @@ namespace Parsek.Tests
         }
 
         private static BackgroundResourceBridge.SettleOutcome Settle(FakeModule module,
-            double ut, bool throughDueChange = false)
+            double ut)
         {
             module.Now = ut;
-            return BackgroundResourceBridge.SettleModule(Fake(), module, null, ut, throughDueChange);
+            return BackgroundResourceBridge.SettleModule(Fake(), module, null, ut);
         }
 
         [Fact]
         public void Members_AreAllFound_AndAMissingOneTurnsTheBridgeOff()
         {
             Assert.True(Fake().Complete);
-            Assert.False(BackgroundResourceBridge.Members.Read(typeof(FakeModule), null, typeof(FakeInventory)).Complete);
-            Assert.False(BackgroundResourceBridge.Members.Read(typeof(FakeModule), typeof(FakeProcessor), null).Complete);
+            Assert.False(BackgroundResourceBridge.Members.Read(typeof(FakeModule), null, typeof(FakeInventory),
+                typeof(FakeDispatcher)).Complete);
+            Assert.False(BackgroundResourceBridge.Members.Read(typeof(FakeModule), typeof(FakeProcessor), null,
+                typeof(FakeDispatcher)).Complete);
+            Assert.False(BackgroundResourceBridge.Members.Read(typeof(FakeModule), typeof(FakeProcessor),
+                typeof(FakeInventory), null).Complete);
             Assert.False(BackgroundResourceBridge.Members.Read(
-                typeof(FakeProcessor), typeof(FakeProcessor), typeof(FakeInventory)).Complete);
+                typeof(FakeProcessor), typeof(FakeProcessor), typeof(FakeInventory), typeof(FakeDispatcher)).Complete);
         }
 
         [Fact]
@@ -208,13 +226,58 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Settle_WaitsForAChangeOfRatesThatIsDue()
+        public void Settle_AfterAJump_RunsTheDueChangesEachAtItsTime()
+        {
+            // The input lasts to 120: 10 more, however long the jump was.
+            FakeModule module = Module(out List<ProtoPartSnapshot> ship);
+            module.InputLastsTo = module.P.nextChangepoint = 120.0;
+            Assert.Equal(BackgroundResourceBridge.SettleOutcome.Settled, Settle(module, 100000.0));
+            Assert.Equal(20.0, Ore(ship), 9);
+            // The mod's own entry for the change goes before it runs, or it would run twice.
+            Assert.Equal(new[] { "unregister", "change@120" }, module.Calls);
+            Assert.Equal(100000.0, module.P.lastUpdate);
+        }
+
+        [Fact]
+        public void ARouteThatLoadsRightAfterAJump_MakesNothingFromNothing()
         {
             FakeModule module = Module(out List<ProtoPartSnapshot> ship);
+            module.InputLastsTo = module.P.nextChangepoint = 120.0;
+            Settle(module, 100000.0);
+            ship[0].resources[0].amount -= 5.0;
+            Assert.True(BackgroundResourceBridge.TakeOverAmounts(Fake(), module, null, ship, 100000.0));
+            module.RunDueChange();
+            Assert.Equal(15.0, Ore(ship), 9);
+        }
+
+        [Fact]
+        public void ADueChangeThatNeverGoes_IsTriedTwice()
+        {
+            // The fake leaves its next change where it is when nothing changed.
+            FakeModule module = Module(out List<ProtoPartSnapshot> ship);
             module.P.nextChangepoint = 120.0;
-            Assert.Equal(BackgroundResourceBridge.SettleOutcome.ChangeDue, Settle(module, 140.0));
-            Assert.Equal(10.0, Ore(ship), 9);
-            Assert.Equal(BackgroundResourceBridge.SettleOutcome.Settled, Settle(module, 119.0));
+            Assert.Equal(BackgroundResourceBridge.SettleOutcome.ChangeDue, Settle(module, 100000.0));
+            Assert.Equal(new[] { "unregister", "change@120", "unregister", "change@120" }, module.Calls);
+        }
+
+        [Fact]
+        public void MoreDueChangesThanOneSettleRuns_AWriteLeavesThemToTheMod()
+        {
+            FakeModule module = Module(out List<ProtoPartSnapshot> ship, rate: 0.5);
+            module.IdleChangeEvery = 0.1;
+            module.P.nextChangepoint = 100.1;
+            module.InputLastsTo = 130.0;
+            Assert.Equal(BackgroundResourceBridge.SettleOutcome.ChangeDue, Settle(module, 100000.0));
+            Assert.Equal(20.0, Ore(ship), 3);
+            Assert.True(module.P.nextChangepoint < 121.0);
+
+            ship[0].resources[0].amount -= 5.0;
+            module.Calls.Clear();
+            Assert.False(BackgroundResourceBridge.TakeOverAmounts(Fake(), module, null, ship, 100000.0));
+            Assert.Empty(module.Calls);
+            // The rest of the changes, by the mod: 5 more to 130, from the tank the route left.
+            while (module.P.nextChangepoint <= 100000.0) module.RunDueChange();
+            Assert.Equal(20.0, Ore(ship), 3);
         }
 
         [Fact]
@@ -265,39 +328,12 @@ namespace Parsek.Tests
             FakeModule module = Module(out List<ProtoPartSnapshot> ship, ore: TankSize, rate: 0.0);
             Settle(module, 140.0);
             ship[0].resources[0].amount = 40.0;
-            BackgroundResourceBridge.TakeOverAmounts(Fake(), module, null, ship);
+            BackgroundResourceBridge.TakeOverAmounts(Fake(), module, null, ship, 140.0);
             Assert.Equal(new[] { "dirty", "queue" }, module.Calls);
             module.RunDueChange();
             Assert.Equal(0.5, module.P.Tank.Rate);
             Settle(module, 150.0);
             Assert.Equal(45.0, Ore(ship), 9);
-        }
-
-        [Fact]
-        public void SkipSpan_ProducesUpToTheJump_AndNothingOverIt()
-        {
-            FakeModule module = Module(out List<ProtoPartSnapshot> ship);
-            module.P.nextChangepoint = 280.0;
-            module.Now = 100000.0;
-            Assert.True(BackgroundResourceBridge.SkipSpan(Fake(), module, null, 120.0, 100000.0));
-            Assert.Equal(20.0, Ore(ship), 9);
-            Assert.Equal(100000.0, module.P.lastUpdate, 9);
-            // The old change at 280 must leave the mod's queue, or its next step goes back in time.
-            Assert.Equal(new[] { "dirty", "queue" }, module.Calls);
-
-            module.RunDueChange();
-            Settle(module, 100010.0);
-            Assert.Equal(25.0, Ore(ship), 9);
-        }
-
-        [Fact]
-        public void SkipSpan_BackwardsOrNotStarted_DoesNothing()
-        {
-            FakeModule module = Module(out List<ProtoPartSnapshot> ship);
-            Assert.False(BackgroundResourceBridge.SkipSpan(Fake(), module, null, 200.0, 150.0));
-            module.P.lastUpdate = 0.0;
-            Assert.False(BackgroundResourceBridge.SkipSpan(Fake(), module, null, 200.0, 300.0));
-            Assert.Empty(module.Calls);
         }
 
         // ------------------------------------------------------------ vessel nodes

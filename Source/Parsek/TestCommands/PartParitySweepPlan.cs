@@ -199,12 +199,25 @@ namespace Parsek.TestCommands
         /// <summary>Candidates for <c>ctl-wrong-skin</c>, the first loaded part with a non-base
         /// colour variant wins (<c>FairingGhostVisualMath.ChooseColourVariant</c>), when both skins
         /// show the same objects: Ven's Stock Revamp gives the tanks and pods a skin with a model of
-        /// its own, and leaves the last two alone.</summary>
+        /// its own, and leaves the adapter and the nose cone alone. A part with a texture switch is passed
+        /// over: Textures Unlimited paints one skin over all its variants. When every candidate has one, the
+        /// control takes two paints instead (<see cref="WrongPaint"/>), as it does where a pack like ReStockPBR
+        /// took their colour variants away.</summary>
         internal static readonly string[] WrongSkinCandidates =
         {
             "fuelTank", "fuelTankSmallFlat", "fuelTankSmall", "mk1pod.v2", "probeCoreOcto.v2",
             "Size3To2Adapter.v2", "rocketNoseCone.v3",
         };
+
+        /// <summary>Pure: the paint the wrong-skin control's ghost wears beside a real part left as built:
+        /// the painted case's option (<see cref="PartParityPaintRules"/>), null when the part has none or
+        /// when the paint needs a stock variant of its own.</summary>
+        internal static PartParitySkinOption WrongPaint(IEnumerable<PartParitySkinOption> options)
+        {
+            foreach (PartParitySkinOption o in options)
+                if (o.Paint != null && o.PaintedVariant == null) return o;
+            return null;
+        }
 
         /// <summary>Pure: whether two skins switch the same objects on and off.</summary>
         internal static bool SkinsShowTheSameObjects(
@@ -253,10 +266,16 @@ namespace Parsek.TestCommands
         internal const double WrongSkinMinIou = 0.98;
 
         /// <summary><c>ctl-real-vs-real</c> renders the real part twice; the masks must match
-        /// exactly, but up to this many overlap pixels per view may differ in colour by more than
-        /// the colour threshold (render noise: 1 of the 216 archived views read 1 px, todo
-        /// PARTPARITY-REAL-VS-REAL-ONE-PIXEL), an eighth of the 64 px colour warn line.</summary>
+        /// exactly, but overlap pixels may differ in colour by more than the colour threshold as
+        /// render noise. Noise is single pixels here and there (18 on the label of a Ven part), a
+        /// wrong colour is a patch, so the largest patch is bounded, as the parts' colour rule
+        /// bounds it, and all of them together by the 64 px of <see cref="RealVsRealColorTotalPx"/>.</summary>
         internal const int RealVsRealColorNoisePx = 8;
+        internal const int RealVsRealColorTotalPx = 64;
+
+        /// <summary>The colour half of the real-vs-real allowance, for one view.</summary>
+        internal static bool RealVsRealColorOk(PartParityViewMeasures m)
+            => m.ColorBlobPx <= RealVsRealColorNoisePx && m.ColorOverPx <= RealVsRealColorTotalPx;
 
         /// <summary>The control's subject (part) and its required outcome, in words.</summary>
         internal static string ControlSubject(string controlId) => ControlSubject(controlId, false);
@@ -286,7 +305,7 @@ namespace Parsek.TestCommands
                 case TestCommandPartParitySweep.ControlGhostRot90: return ControlPodPart + ", ghost rotated 90 deg about +Y";
                 case TestCommandPartParitySweep.ControlGhostFlip: return ControlPodPart + ", ghost rotated 180 deg about +X";
                 case TestCommandPartParitySweep.ControlGhostMissingMesh: return ControlTankPart + ", a small cube planted on the real part's +X face that the ghost lacks";
-                case TestCommandPartParitySweep.ControlWrongSkin: return "colour-variant part, ghost built from a snapshot naming another variant";
+                case TestCommandPartParitySweep.ControlWrongSkin: return "colour-variant part, ghost built from a snapshot naming another variant (or, where every candidate has a texture switch, in the painted case's colours)";
                 default: return null;
             }
         }
@@ -421,7 +440,7 @@ namespace Parsek.TestCommands
                     return All(views, m => m.GhostPx == 0, "ghost coverage", out detail)
                         && Any(views, m => m.RealPx > 0, "no real coverage in any view", out detail);
                 case TestCommandPartParitySweep.ControlRealVsReal:
-                    return All(views, m => m.RealOnlyPx == 0 && m.GhostOnlyPx == 0 && m.ColorOverPx <= RealVsRealColorNoisePx, "difference", out detail)
+                    return All(views, m => m.RealOnlyPx == 0 && m.GhostOnlyPx == 0 && RealVsRealColorOk(m), "difference", out detail)
                         && Any(views, m => m.RealPx > 0, "no coverage in any view", out detail);
                 case TestCommandPartParitySweep.ControlGhostScale90:
                     return All(views, ShapeFails, "shape passes", out detail);

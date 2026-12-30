@@ -94,6 +94,7 @@ namespace Parsek
         ModuleSpin,
         ModuleClip,
         ModulePose,
+        Paint,
     }
 
     internal static class GhostPartEventApplyLog
@@ -193,6 +194,7 @@ namespace Parsek
                 case GhostPartEventSurface.ModuleSpin: return "module-spin";
                 case GhostPartEventSurface.ModuleClip: return "module-clip";
                 case GhostPartEventSurface.ModulePose: return "module-pose";
+                case GhostPartEventSurface.Paint: return "paint";
                 default: return "unknown";
             }
         }
@@ -405,6 +407,7 @@ namespace Parsek
                 case EngineFxSource.EffectsNode: return "effects-node";
                 case EngineFxSource.Supplement: return "supplement";
                 case EngineFxSource.Waterfall: return "waterfall";
+                case EngineFxSource.ModelEmitters: return "model-emitters";
                 default: return "none";
             }
         }

@@ -268,7 +268,7 @@ namespace Parsek
         internal string PieceOf(MapLineGroup group, bool headOnConic, OrbitSegment headConic)
         {
             if (group == null) return PieceNone;
-            if (group.Rule != MapGroupRule.Orbit) return PieceOpen;
+            if (!group.IsOrbitStay) return PieceOpen;
             if (!headOnConic) return group.HasStayElements ? PieceStay : PieceOpen;
             if (cachedBodyFacts == null) return PieceOpen;
             RecordingOptimizer.BodyFacts f = cachedBodyFacts(headConic.bodyName);

@@ -717,9 +717,61 @@ namespace Parsek
             AdoptForeignCargoPartner(activeRec, changed, change);
         }
 
-        void AdoptForeignCargoPartner(Recording kerbalRec, Vessel v, SegmentEvent transfer)
+        /// <summary>
+        /// A ship a base built (<see cref="ShipyardBuilds"/>) is on record in the active tree from now on,
+        /// flown or as another vessel's partner: the base joins the tree as its member. A base the tree
+        /// already records needs no link, nor does a build another flight settled.
+        /// </summary>
+        internal void LinkShipyardOfStartedShip(Vessel ship) => LinkShipyard(ShipyardBuilds.Of(ship));
+
+        /// <summary>
+        /// Does a flight hold both the ship and the base that paid for it? Then the base is held by that
+        /// flight, and a later one must not claim it again. The ship alone settles nothing. Pure.
+        /// </summary>
+        internal static bool IsShipyardSettled(ShipyardBuild build, IEnumerable<RecordingTree> trees)
+        {
+            foreach (RecordingTree tree in trees)
+            {
+                bool ship = false, yard = false;
+                foreach (Recording rec in tree.Recordings.Values)
+                {
+                    ship |= ShipyardBuilds.SameGuid(build.ShipGuid, rec?.RecordedVesselGuid);
+                    yard |= ShipyardBuilds.SameGuid(build.YardGuid, rec?.RecordedVesselGuid);
+                }
+                if (ship && yard) return true;
+            }
+            return false;
+        }
+
+        internal void LinkShipyard(ShipyardBuild build)
+        {
+            if (build == null) return;
+            build.StartTried = true;
+            Vessel yard = FlightRecorder.FindVesselByPid(build.YardPid);
+            string yardGuid = AnchorDetector.TryReadLiveVesselGuid(yard);
+            Recording shipRec = TryGetActiveTreeRecording(host.activeTree);
+            string skip = shipRec == null ? "no recording of the ship"
+                : yard == null || GhostMapPresence.IsGhostOrDroneVessel(yard.persistentId)
+                    || VesselLaunchIdentity.GuidsConclusivelyDiffer(yardGuid, build.YardGuid) ? "the base is gone"
+                : ForeignInventoryTransfer.ResolveMembership(host.activeTree, build.YardPid)
+                    != ForeignInventoryMembership.None ? "this flight already records the base"
+                : IsShipyardSettled(build, VesselNameStore.GatherTrees())
+                    ? "another flight holds the ship and the base" : null;
+            if (skip != null)
+            {
+                ParsekLog.Info(ShipyardBuilds.Tag, "Base not linked: " + skip + " " + ShipyardBuilds.Describe(build));
+                return;
+            }
+            AdoptForeignCargoPartner(shipRec, yard,
+                ShipyardBuilds.BuildEvent(build, Planetarium.GetUniversalTime()), BranchPoint.ShipyardSplitCause);
+            ParsekLog.Info(ShipyardBuilds.Tag, "Base linked to its ship: rec=" + shipRec.RecordingId + " "
+                + ShipyardBuilds.Describe(build));
+        }
+
+        void AdoptForeignCargoPartner(Recording kerbalRec, Vessel v, SegmentEvent transfer, string splitCause = null)
         {
             var (bp, member) = BuildAdoptedForeignMember(kerbalRec, v, transfer.ut);
+            bp.SplitCause = splitCause;
 
             ForeignInventoryTransfer.AttachMember(host.activeTree, kerbalRec, bp, member, transfer);
 
@@ -737,6 +789,8 @@ namespace Parsek
                     "vesselPid={1} keeps its adoption snapshot only",
                     member.RecordingId, v.persistentId));
             }
+            // The member can be a built ship itself: its base comes along.
+            LinkShipyardOfStartedShip(v);
         }
 
         /// <summary>

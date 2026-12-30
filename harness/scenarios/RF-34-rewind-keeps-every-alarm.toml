@@ -1,0 +1,161 @@
+schema = 1
+id = "RF-34-rewind-keeps-every-alarm"
+tier = "operator"
+# =====================================================================================
+# RF-34: A REWIND KEEPS EVERY ALARM (owner, 2026-12-29: "Keep all my alarms"; flight recorder
+# design 14.1). The player sets one alarm, starts recording, and sets three more: one that rings
+# during the flight, one for much later and one on a maneuver of the ship. He commits and presses
+# Rewind to Launch. All four stand in the list at once; the one that rang rings again at its time;
+# the maneuver's waits for its ship and, when the ship is back at the end of its replay, points at
+# it and at its node again.
+#
+# WHAT COULD BREAK. The rewind loads a save that holds one alarm, so without the merge three are
+# gone. Stock names an alarm's ship by a number and the ship that comes back has a fresh one, so
+# without the ship rows the maneuver alarm is left on a ship that is not there; its node is found
+# only if the alarm names the ship before the ship's flight plan loads. An alarm that rang never
+# rings twice in stock.
+# WHY NOT THE OTHERS. No lane sets an alarm and rewinds; FW-12 and AJ-1 use scaffold alarms.
+#
+# HOST: `lab-lko-tender-rcs` (ESP-1's, ESP-2's), UT 355.83, science mode: the crewed lab LABX
+# Orbital Lab (pid 2200110055) with a tender on a docking port, about 95 km up.
+# NUMBERS. The start is ESP-1's (359.0 to 359.3), the rewind lands 15 s before it. The alarms are
+# 30, 3000, 4000 and 5000 s after they are set: UT 390 is inside the flight, the rest far past the
+# last wait at 465. The ship comes back in the Tracking Station, as in ESP-1.
+# FAST-LANE CHECKLIST (harness/README.md): (1) no committed host has these alarms; (2)
+# explicit-UT waits; (3) no other dwell; (4)(5) no burn, no coast; (6) no retry; (7) the
+# recordings of the lane it copies; (8) operator; (9) 122 s wall on the first flight.
+# STATUS: LIVE-PROVEN 2026-12-29 (2026-12-29_2004, first flight, PASS).
+# =====================================================================================
+description = "On the orbiting lab: one alarm before the recording and three during it (one rings in the flight, one is on a maneuver of the ship); after Rewind to Launch all four stand in the list at once, the one that rang rings again, and the maneuver's points at its ship and node again once the ship is back."
+instanceProfile = "stock-minimal"
+tags = ["RF-34", "alarms", "rewind", "rewind-to-launch", "maneuver-node", "end-spawn",
+        "tracking-station", "career-compare", "kerbin", "science-mode", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/lab-lko-tender-rcs"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # ---- one alarm before the recording, so the rewind save holds it ----
+  { cmd = "Alarms", args = { op = "add", title = "rf34-before", dt = "4000" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "359.2", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  # ---- three set during the flight: one that rings in it, one for later, one on a maneuver ----
+  { cmd = "Alarms", args = { op = "add", title = "rf34-rings", dt = "30" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "add", title = "rf34-later", dt = "5000" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "add", title = "rf34-burn", dt = "3000", type = "maneuver" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "420", maxRate = "50" }, expect = "OK", budget = 240 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rf34-committed" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "list" }, expect = "OK" },
+  # The reference of the career comparison: every alarm as it stands now.
+  { cmd = "SaveGame", args = { name = "rf34-ref" }, expect = "OK", budget = 120 },
+  # ---- the rewind: all four at once, the maneuver's without its ship ----
+  { cmd = "MissionMark", args = { label = "rf34-rewind" }, expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rf34-rewound" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "list" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rf34-replay" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "440", maxRate = "50" }, expect = "OK", budget = 240 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "455", maxRate = "1" }, expect = "OK", budget = 120 },
+  # ---- the ship is back: its alarm points at it again, and the one of UT 390 rang again ----
+  { cmd = "MissionMark", args = { label = "rf34-back" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "list", title = "rf34-burn" }, label = "b", expect = "OK" },
+  { cmd = "SaveGame", args = { name = "rf34-after" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "rf34-after", focusPid = "${b.pid}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  # Stock loads the ship's flight plan and finds the alarm's node in it.
+  { cmd = "WarpToUT", args = { ut = "465", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rf34-aboard" }, expect = "OK" },
+  { cmd = "Alarms", args = { op = "list" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rf34-end" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+# BASICS ONLY until the first green flight.
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc", "scene-ts", "warp-1x", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# DERIVED: the docked pair is one ship, recorded once.
+count = { min = 1, max = 1 }
+
+# The save before the rewind against the save after the replay: nothing differs, the alarms, the
+# crew and the science among it (first flight, 2026-12-29_2004).
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "rf34-ref", candidate = "rf34-after" } ]
+minCompared = { alarms = 4 }
+
+[expectations.logContracts]
+required = [
+  # --- before: all four, one rang, the maneuver alarm on its ship and node ---
+  "(?s)MISSIONMARK label=rf34-committed (?:(?!MISSIONMARK label=rf34-rewind ).)*?alarms entry title='rf34-before' alarmId=[0-9]+ type=AlarmTypeRaw ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  "(?s)MISSIONMARK label=rf34-committed (?:(?!MISSIONMARK label=rf34-rewind ).)*?alarms entry title='rf34-rings' alarmId=[0-9]+ type=AlarmTypeRaw ut=[0-9.]+ pid=0 ship=none node=false triggered=true",
+  "(?s)MISSIONMARK label=rf34-committed (?:(?!MISSIONMARK label=rf34-rewind ).)*?alarms entry title='rf34-later' alarmId=[0-9]+ type=AlarmTypeRaw ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  "(?s)MISSIONMARK label=rf34-committed (?:(?!MISSIONMARK label=rf34-rewind ).)*?alarms entry title='rf34-burn' alarmId=[0-9]+ type=AlarmTypeManeuver ut=[0-9.]+ pid=2200110055 ship=here node=true triggered=false",
+  # --- the rewind save holds one of them, the rest are the player's of now ---
+  "(?s)MISSIONMARK label=rf34-rewind (?:(?!MISSIONMARK label=rf34-rewound ).)*?\\[Alarms\\] Rewind: live alarms captured: alarms=4 withShip=1",
+  "(?s)MISSIONMARK label=rf34-rewind (?:(?!MISSIONMARK label=rf34-rewound ).)*?\\[Alarms\\] Rewind: alarms merged: total=4 saveOnly=0 both=1 nowOnly=3 onShip=0 waiting=1 armedAgain=1 landingUT=3[45][0-9]\\.",
+  "(?s)MISSIONMARK label=rf34-rewound ut=34[3-9]\\.",
+  "(?s)MISSIONMARK label=rf34-rewound (?:(?!MISSIONMARK label=rf34-replay ).)*?alarms entry title='rf34-before' alarmId=[0-9]+ type=AlarmTypeRaw ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  "(?s)MISSIONMARK label=rf34-rewound (?:(?!MISSIONMARK label=rf34-replay ).)*?alarms entry title='rf34-rings' alarmId=[0-9]+ type=AlarmTypeRaw ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  "(?s)MISSIONMARK label=rf34-rewound (?:(?!MISSIONMARK label=rf34-replay ).)*?alarms entry title='rf34-later' alarmId=[0-9]+ type=AlarmTypeRaw ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  "(?s)MISSIONMARK label=rf34-rewound (?:(?!MISSIONMARK label=rf34-replay ).)*?alarms entry title='rf34-burn' alarmId=[0-9]+ type=AlarmTypeManeuver ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  # --- THE SUBJECT: the ship comes back and its alarm finds it ---
+  "(?s)MISSIONMARK label=rf34-replay (?:(?!MISSIONMARK label=rf34-back ).)*?\\[Alarms\\] Alarm points at its ship again: alarmId=[0-9]+ ship pid 0 -> [1-9][0-9]* guid=[0-9a-f-]+ at=spawn ",
+  "(?s)MISSIONMARK label=rf34-back (?:(?!MISSIONMARK label=rf34-aboard ).)*?alarms entry title='rf34-rings' alarmId=[0-9]+ type=AlarmTypeRaw ut=[0-9.]+ pid=0 ship=none node=false triggered=true",
+  "(?s)MISSIONMARK label=rf34-back (?:(?!MISSIONMARK label=rf34-aboard ).)*?alarms entry title='rf34-burn' alarmId=[0-9]+ type=AlarmTypeManeuver ut=[0-9.]+ pid=[1-9][0-9]* ship=here node=false triggered=false",
+  "(?s)MISSIONMARK label=rf34-aboard (?:(?!MISSIONMARK label=rf34-end ).)*?alarms entry title='rf34-before' alarmId=[0-9]+ type=AlarmTypeRaw ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  "(?s)MISSIONMARK label=rf34-aboard (?:(?!MISSIONMARK label=rf34-end ).)*?alarms entry title='rf34-later' alarmId=[0-9]+ type=AlarmTypeRaw ut=[0-9.]+ pid=0 ship=none node=false triggered=false",
+  "(?s)MISSIONMARK label=rf34-aboard (?:(?!MISSIONMARK label=rf34-end ).)*?alarms entry title='rf34-burn' alarmId=[0-9]+ type=AlarmTypeManeuver ut=[0-9.]+ pid=[1-9][0-9]* ship=here node=true triggered=false",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "keeping the live alarms failed",
+  "capturing the live alarms failed",
+  "Alarm ships not checked",
+  "alarms (?:rejected|error)",
+  "warptout refused",
+  "invokerewindtolaunch (?:refused|failed)",
+  # An alarm let go of its ship after the ship was back.
+  "(?s)MISSIONMARK label=rf34-back .*?Alarm waits for its ship",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+]
+
+[runtime]
+# Two loads and the rewind 300 each, two rails waits 240, the start 180, the other waits, the
+# commit, the scene change and the saves 120 each.
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

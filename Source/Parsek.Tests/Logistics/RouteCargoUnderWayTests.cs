@@ -568,18 +568,157 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(500.0, world[B], 6);
         }
 
-        // Launches every 400 from 1000 on, found when the test says so.
+        // Launches at an even step from 1000 on, found when the test says so.
         private sealed class SlowSearch : ISearchedLaunches
         {
             internal int Found = 1;
+            internal double Step = 400.0;
             public string RootBody => "Kerbin";
             public int Count => Found;
-            public double LaunchUTOf(int index) => 1000.0 + 400.0 * index;
+            public double LaunchUTOf(int index) => 1000.0 + Step * index;
             public LaunchTimingEntry TimingOf(int index) =>
                 new LaunchTimingEntry { WithinTolerance = true, EffectiveSpanSeconds = 300.0 };
-            public int IndexAt(double liveUT) => Math.Min(Found - 1, (int)Math.Floor((liveUT - 1000.0) / 400.0));
+            public int IndexAt(double liveUT) => Math.Min(Found - 1, (int)Math.Floor((liveUT - 1000.0) / Step));
             public bool IsKnownAfter(double liveUT) => LaunchUTOf(Found - 1) > liveUT;
-            public bool WorkOut(double liveUT, Func<bool> mayGoOn) => false;
+            // Launches found by being asked: none unless the test says how many there are to find.
+            internal int Findable;
+            public bool WorkOut(double liveUT, Func<bool> mayGoOn)
+            {
+                if (Found >= Findable || IsKnownAfter(liveUT))
+                    return false;
+                Found++;
+                return true;
+            }
+        }
+
+        private static GhostPlaybackLogic.LoopUnit Searched(SlowSearch search, int owner = 0) => new GhostPlaybackLogic.LoopUnit(
+            ownerIndex: owner, memberIndices: new[] { owner }, spanStartUT: 1000.0, spanEndUT: 1300.0,
+            cadenceSeconds: search.Step, phaseAnchorUT: 1000.0, overlapCadenceSeconds: search.Step, memberWindows: null,
+            relaunchSchedule: new MissionRelaunchSchedule(search, 1000.0, "slow"));
+
+        // A route that flew launches 0 to 5 of its list, docking 200 s after each, up to 3450.
+        private Route FlownSixTimes()
+        {
+            world.Place(B, 0.0, 10000.0);
+            Route route = Add("searched", Searched(new SlowSearch { Found = 20 }), null, Stop(B, 1200.0, drop: 10.0));
+            for (double ut = 1000.0; ut <= 3450.0; ut += 50.0)
+                Tick(ut);
+            Assert.Equal(60.0, world[B], 6);
+            Assert.Equal(5, route.LastObservedLoopCycleIndex);
+            return route;
+        }
+
+        // From here on nothing is paid until the search is done, then no run of before, and the next dock is.
+        private void PaysNothingUntilFound(Route route, SlowSearch search, double nextDockUT)
+        {
+            units[route.Id] = Searched(search);
+            Tick(3451.0, 3452.0, 3460.0);
+            Assert.Equal(60.0, world[B], 6);
+            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("its launches are still being worked out"));
+            search.Found = 30;
+            for (double ut = 3461.0; ut < nextDockUT; ut += 10.0)
+                Tick(ut);
+            Assert.Equal(60.0, world[B], 6);
+            Tick(nextDockUT + 1.0);
+            Assert.Equal(70.0, world[B], 6);
+        }
+
+        // catches: runs of a changed launch list paid by the part of it found so far, though none of them flew.
+        [Fact]
+        public void AChangedList_IsPaidOnlyOnceItIsWorkedOut()
+            => PaysNothingUntilFound(FlownSixTimes(), new SlowSearch { Step = 310.0, Found = 8 }, 3680.0);
+
+        // catches: cursors set to the last dock found so far, and every launch found after it paid as one still owed.
+        [Fact]
+        public void CursorsToBeSetAnew_WaitForTheLaunchesUpToNow()
+        {
+            Route route = FlownSixTimes();
+            route.LastObservedLoopCycleIndex = route.Stops[0].LastFiredCycleIndex = -1;
+            RouteOrchestrator.MarkCursorSeedPending(route, "test");
+            var search = new SlowSearch { Found = 2 };
+            units[route.Id] = Searched(search);
+            Tick(3451.0, 3452.0);
+            Assert.Equal(60.0, world[B], 6);
+            Assert.True(route.CursorSeedPending);
+            search.Found = 30;
+            // The newest dock that passed is the one such cursors owe.
+            Tick(3453.0, 3454.0, 3500.0);
+            Assert.Equal(70.0, world[B], 6);
+        }
+
+        // catches: the same for cursors that counted the plain clock.
+        [Fact]
+        public void CursorsOfThePlainClock_WaitForTheLaunchesUpToNow()
+        {
+            Route route = FlownSixTimes();
+            route.ClearBackingClock();
+            RouteOrchestrator.StampCursorClock(route, Unit(1000.0, 300.0, 400.0));
+            Assert.True(route.HasBackingClock);
+            PaysNothingUntilFound(route, new SlowSearch { Found = 2 }, 3600.0);
+        }
+
+        // catches: a route whose ship is held at home, so that no scene asks for its launches, waiting for them for ever.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TheWaitItself_WorksTheLaunchesOut(bool seed)
+        {
+            Route route = FlownSixTimes();
+            if (seed)
+                RouteOrchestrator.MarkCursorSeedPending(route, "test");
+            else
+            {
+                route.ClearBackingClock();
+                RouteOrchestrator.StampCursorClock(route, Unit(1000.0, 300.0, 400.0));
+            }
+            var search = new SlowSearch { Found = 1, Findable = 500 };
+            units[route.Id] = Searched(search);
+            for (double ut = 3451.0; ut < 3600.0; ut += 10.0)
+                Tick(ut);
+            Assert.Equal(60.0, world[B], 6);
+            Assert.False(search.Found < 8, "found " + search.Found);
+            Tick(3601.0);
+            Assert.Equal(70.0, world[B], 6);
+        }
+
+        // catches: a changed "every N runs" that sets the cursors by the launches found so far, and every later one paid as owed.
+        [Fact]
+        public void AChangedInterval_WaitsForTheLaunchesToo()
+        {
+            Route route = FlownSixTimes();
+            RouteOrchestrator.MarkCursorSeedPending(route, "test");
+            var search = new SlowSearch { Found = 2 };
+            units[route.Id] = Searched(search);
+            double interval = route.DispatchInterval;
+            Assert.False(RouteIntervalSwitch.TryMove(route, 3451.0));
+            Assert.True(route.CursorSeedPending);
+            Assert.Equal(interval, route.DispatchInterval);
+        }
+
+        // catches: a route held back whenever its next launch is still being worked out.
+        [Fact]
+        public void TheListTheRouteCounts_IsPaidWhileTheNextLaunchIsWorkedOut()
+        {
+            Route route = FlownSixTimes();
+            var search = new SlowSearch { Found = 7 };
+            units[route.Id] = Searched(search);
+            Tick(3500.0, 3601.0);
+            Assert.True(units[route.Id].Launches.IsBeingWorkedOut(3601.0));
+            Assert.Equal(70.0, world[B], 6);
+        }
+
+        // catches: a flight with several ships taken as worked out while the launches of all of them are searched.
+        [Fact]
+        public void SeveralShips_AreBeingWorkedOutUntilOneOfThemHasALaunchAhead()
+        {
+            SlowSearch one = new SlowSearch { Found = 1 }, two = new SlowSearch { Found = 1 };
+            GhostPlaybackLogic.LoopUnit first = Searched(one);
+            LaunchTimings launches = first.OfFlight(new GhostPlaybackLogic.FlightShips(
+                new[] { first, Searched(two, 1) }, new[] { 0L, 1L })).Launches;
+            Assert.True(launches.IsBeingWorkedOut(1100.0));
+            two.Found = 2;
+            Assert.False(launches.IsBeingWorkedOut(1100.0));
+            Assert.True(launches.IsBeingWorkedOut(1500.0));
         }
 
         // catches: a launch that the search finds after its time (a big time warp) counting as sent unchecked.

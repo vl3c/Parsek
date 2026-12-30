@@ -623,6 +623,19 @@ namespace Parsek.Tests
                 InertRecordingTrees.BuildLoadNotice(3));
         }
 
+        // catches: a mission with a damaged file disappearing without a word (owner, 2026-12-29).
+        [Fact]
+        public void LoadNotice_CountsTheUnreadableMissionsInItsOwnSentence()
+        {
+            Assert.Equal(
+                "2 recorded missions could not be read. They are kept and read again when you load the save; "
+                + "until then a rewind does not bring back their ships.",
+                InertRecordingTrees.BuildLoadNotice(0, 2));
+            Assert.Equal(
+                InertRecordingTrees.BuildLoadNotice(1) + " " + InertRecordingTrees.BuildLoadNotice(0, 1),
+                InertRecordingTrees.BuildLoadNotice(1, 1));
+        }
+
         // catches: no notice for a load that set trees aside, or one per call (per frame).
         [Fact]
         public void TakeLoadNotice_OncePerLoad_WithAnInfoLineNamingTreesAndGenerations()

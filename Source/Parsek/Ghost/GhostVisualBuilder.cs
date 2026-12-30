@@ -746,9 +746,9 @@ namespace Parsek
         // Keyed by BOTH because the running clip is a different clip from the deploy clip on the
         // same part, and animationClipLengthCache is per-part last-write-wins — writing the running
         // length into that cache would corrupt the DEPLOY duration the S2 interpolation reads.
-        private static readonly Dictionary<string, (List<(string path, ConverterLoopPose[] phases)> samples,
+        private static readonly Dictionary<string, (List<(string path, ConverterLoopPose[] phases, LoopChannels written)> samples,
             float clipSeconds)> converterLoopSampleCache =
-            new Dictionary<string, (List<(string, ConverterLoopPose[])>, float)>();
+            new Dictionary<string, (List<(string, ConverterLoopPose[], LoopChannels)>, float)>();
 
         // Cache: partName(+anim) -> sampled 3-state ModuleAnimateHeat transform states
         private static readonly Dictionary<string, List<(string path,
@@ -1149,7 +1149,8 @@ namespace Parsek
             out GhostAppliedSkin appliedSkin,
             bool raiseLightVisualOnly, bool raiseRcsVisualOnly,
             bool meshesAndJettisonOnly = false, List<WaterfallPlumeSet> waterfallPlumeSets = null,
-            List<GhostPulseEngine> pulseEngines = null, GhostTiledShip tiledShip = null, int partIndex = -1)
+            List<GhostPulseEngine> pulseEngines = null, GhostTiledShip tiledShip = null, int partIndex = -1,
+            bool withFairingPanels = false)
         {
             meshCount = 0;
             appliedSkin = null;
@@ -1166,6 +1167,7 @@ namespace Parsek
             roboticInfos = null;
             colorChangerInfos = null;
             compoundPartInfo = null;
+            EmptiedPartTextures.AskFor(prefab, partName);
             // A procedural part: everything below reads a hidden copy in the player's shape instead.
             Part stockPrefab = prefab;
             prefab = ProceduralPartCopy.ResolveForGhost(prefab, partNode, partName, persistentId);
@@ -1311,6 +1313,7 @@ namespace Parsek
                 if (appliedSkin == null)
                     appliedSkin = new GhostAppliedSkin();
                 appliedSkin.proceduralShape = true;
+                appliedSkin.paint = ProceduralPartCopy.PaintOf(prefab);
             }
             // (The per-part "[DIAG] part ... localRot/localPos/localScale" line that used to sit here is folded
             //  into the single part_summary_ line above - same facts, one line per part instead of two.)
@@ -1455,6 +1458,20 @@ namespace Parsek
             if (skinnedCloned > 0)
                 added = true;
 
+            // Paint before every rule below: the mod puts it on as the part loads. A hidden copy wears its
+            // own skins already, and lacks the one of its stock variant.
+            var paintedOver = new HashSet<Renderer>();
+            IGhostPaintReader paint = proceduralShape
+                ? TexturesUnlimitedPaint.ForShapedCopy(prefab, partNode, selectedVariantName)
+                : TexturesUnlimitedPaint.For(prefab, partNode, selectedVariantName);
+            if (paint != null && GhostPaintStore.Apply(prefab, paint, cloneMap, partRoot.transform, partName,
+                persistentId, paintedOver))
+            {
+                if (appliedSkin == null)
+                    appliedSkin = new GhostAppliedSkin();
+                appliedSkin.paint = TexturesUnlimitedPaint.JoinLooks(appliedSkin.paint, paint.LookKey);
+            }
+
             ApplyB9TransformModifiers(b9Selections, modelRoot, cloneMap, partName, persistentId);
             ApplyB9MaterialRules(b9Selections, modelRoot, cloneMap, partName, persistentId);
             ApplyMeshSwitches(partConfig, partNode, modelRoot, cloneMap, partName, persistentId);
@@ -1472,13 +1489,14 @@ namespace Parsek
 
             if (hasPartVariants)
             {
+                ApplyVariantNamesakeMaterials(modelRoot, cloneMap, partName, persistentId);
                 if (TryGetSelectedVariantTextureRules(prefab, partNode,
                     out string texVariantName, out List<VariantTextureRule> texRules))
                 {
                     ParsekLog.VerboseRateLimited("GhostVisual", $"variant_tex_{partName}",
                         $"Part '{partName}' pid={persistentId}: variant '{texVariantName}' has {texRules.Count} TEXTURE rules");
                     int applied = ApplyVariantTextureRules(
-                        modelNode.transform, texRules, partName, persistentId);
+                        modelNode.transform, texRules, partName, persistentId, paintedOver);
                 }
             }
 
@@ -1550,6 +1568,15 @@ namespace Parsek
                     5.0);
             }
 
+            // Technicolor's colours go on the materials all of the above has left on the part.
+            TechnicolorPaint colours = TechnicolorPaint.For(prefab, partNode);
+            if (colours != null && colours.Apply(partRoot.transform, partName, persistentId))
+            {
+                if (appliedSkin == null)
+                    appliedSkin = new GhostAppliedSkin();
+                appliedSkin.technicolor = colours.LookKey;
+            }
+
             // The part's look is complete here, and nothing has moved yet.
             tiledShip?.Keep(partIndex, prefab, partNode, persistentId, partSize.Factor, partRoot.transform, cloneMap);
 
@@ -1557,6 +1584,8 @@ namespace Parsek
             // meshes and the jettison transforms; no FX, animation or module infos.
             if (meshesAndJettisonOnly)
             {
+                if (withFairingPanels)
+                    fairingInfo = BuildFairingVisual(partNode, prefab, modelNode.transform, persistentId, partName, dressing);
                 SwitchOffPartRim(partRoot, prefab, partName, jettisonInfo?.carriedTransforms);
                 return added;
             }
@@ -1685,6 +1714,8 @@ namespace Parsek
                 AddGearSwivels(prefab, partNode, deployableInfo, modelRoot, cloneMap, persistentId, partName);
                 heatInfo = TryBuildModPartGlow(prefab, modelNode.transform, partName, persistentId);
             }
+            if (deployableInfo == null)
+                PoseSelfPlayedClips(prefab, modelRoot, cloneMap, partName, persistentId);
 
             // Detect ModuleAnimateHeat / FXModuleAnimateThrottle / FXModuleAnimateRCS visual states
             if (hasAnyHeatAnim)

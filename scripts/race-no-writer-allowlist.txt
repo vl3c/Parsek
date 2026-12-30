@@ -63,6 +63,8 @@ deny type SpaceCenter the stock space center and its cached position (RaceSites'
 
 # --- the save-lifetime types of scripts/arch/lifetimes.toml (the stores of the save) ---
 deny type RecordingStore save lifetime (lifetimes.toml)
+deny type AlarmShipLinks save lifetime (lifetimes.toml)
+deny type ShipyardBuilds save lifetime (lifetimes.toml)
 deny type GameStateStore save lifetime (lifetimes.toml)
 deny type MilestoneStore save lifetime (lifetimes.toml)
 deny type GameStateRecorder save lifetime (lifetimes.toml)

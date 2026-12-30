@@ -5,9 +5,8 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// Tests for <see cref="SpawnWarningUI.ComputeGhostLabelText"/> and
-    /// <see cref="ParsekFlight.ComputeGhostLabelText"/> — ghost label text
-    /// computation for floating labels on ghost vessels.
+    /// Tests for <see cref="ParsekFlight.GetChainStatusForRecording"/>: which recordings' Status
+    /// hover carries the ghost ship's sentence.
     /// </summary>
     [Collection("Sequential")]
     public class GhostLabelTests : IDisposable
@@ -20,90 +19,14 @@ namespace Parsek.Tests
             ParsekLog.SuppressLogging = false;
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekTimeFormat.FormatterOverrideForTesting = new ModdedCalendarTests.FakeFormatter();
         }
 
         public void Dispose()
         {
+            ParsekTimeFormat.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
-        }
-
-        // ────────────────────────────────────────────────────────────
-        //  ComputeGhostLabelText (SpawnWarningUI static method)
-        // ────────────────────────────────────────────────────────────
-
-        [Fact]
-        public void ComputeGhostLabelText_NormalChain_ContainsVesselNameAndUT()
-        {
-            string label = SpawnWarningUI.ComputeGhostLabelText("Station Alpha", 18500.0, false, false);
-
-            Assert.Contains("Station Alpha", label);
-            Assert.Contains("spawns at UT=18500", label);
-            Assert.Contains("\n", label);
-            Assert.DoesNotContain("terminated", label);
-            Assert.DoesNotContain("blocked", label);
-            Assert.Contains(logLines, l => l.Contains("[SpawnWarning]") && l.Contains("ComputeGhostLabelText"));
-        }
-
-        [Fact]
-        public void ComputeGhostLabelText_Terminated_ContainsTerminated()
-        {
-            string label = SpawnWarningUI.ComputeGhostLabelText("Station Alpha", 18500.0, true, false);
-
-            Assert.Contains("Station Alpha", label);
-            Assert.Contains("terminated", label);
-            Assert.DoesNotContain("spawns at UT", label);
-            Assert.DoesNotContain("blocked", label);
-            Assert.Contains(logLines, l => l.Contains("[SpawnWarning]") && l.Contains("ComputeGhostLabelText"));
-        }
-
-        [Fact]
-        public void ComputeGhostLabelText_Blocked_ContainsBlocked()
-        {
-            string label = SpawnWarningUI.ComputeGhostLabelText("Station Alpha", 18500.0, false, true);
-
-            Assert.Contains("Station Alpha", label);
-            Assert.Contains("blocked", label);
-            Assert.DoesNotContain("spawns at UT", label);
-            Assert.DoesNotContain("terminated", label);
-            Assert.Contains(logLines, l => l.Contains("[SpawnWarning]") && l.Contains("ComputeGhostLabelText"));
-        }
-
-        [Fact]
-        public void ComputeGhostLabelText_NullName_Handles()
-        {
-            string label = SpawnWarningUI.ComputeGhostLabelText(null, 18500.0, false, false);
-
-            Assert.Contains("(unknown)", label);
-            Assert.Contains("spawns at UT=18500", label);
-        }
-
-        [Fact]
-        public void ComputeGhostLabelText_EmptyName_Handles()
-        {
-            string label = SpawnWarningUI.ComputeGhostLabelText("", 18500.0, false, false);
-
-            Assert.Contains("(unknown)", label);
-            Assert.Contains("spawns at UT=18500", label);
-        }
-
-        [Fact]
-        public void ComputeGhostLabelText_BlockedTakesPriorityOverTerminated()
-        {
-            // If both blocked and terminated, blocked wins (active user action needed)
-            string label = SpawnWarningUI.ComputeGhostLabelText("Station", 18500.0, true, true);
-
-            Assert.Contains("blocked", label);
-            Assert.DoesNotContain("terminated", label);
-        }
-
-        [Fact]
-        public void ComputeGhostLabelText_LargeUT_FormatsCorrectly()
-        {
-            // Verify large UT values don't produce scientific notation
-            string label = SpawnWarningUI.ComputeGhostLabelText("Ship", 1234567.0, false, false);
-
-            Assert.Contains("UT=1234567", label);
         }
 
         // ────────────────────────────────────────────────────────────
@@ -143,9 +66,7 @@ namespace Parsek.Tests
 
             string status = ParsekFlight.GetChainStatusForRecording(chains, rec);
 
-            Assert.NotNull(status);
-            Assert.Contains("Ghosted", status);
-            Assert.Contains("spawns at UT=18500", status);
+            Assert.Equal("Ghost until Y1, D01, 5:08, then the real ship appears.", status);
         }
 
         [Fact]
@@ -167,7 +88,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void GetChainStatusForRecording_TipRecording_ReturnsChainTipStatus()
+        public void GetChainStatusForRecording_TipRecording_ReadsAsTheShipItCarries()
         {
             var chain = new GhostChain
             {
@@ -186,8 +107,13 @@ namespace Parsek.Tests
 
             string status = ParsekFlight.GetChainStatusForRecording(chains, rec);
 
-            Assert.NotNull(status);
-            Assert.Contains("Chain tip", status);
+            // The same sentence as the ship's own rows: "Chain tip" is a word of the code.
+            Assert.Equal("Ghost until Y1, D01, 5:08, then the real ship appears.", status);
+
+            // A tip that ended the ship for good never promises that it appears.
+            chain.IsTerminated = true;
+            Assert.Equal("Ghost: this ship was lost, recovered or dismantled later, so it does not come back.",
+                ParsekFlight.GetChainStatusForRecording(chains, rec));
         }
     }
 }

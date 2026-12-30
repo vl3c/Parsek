@@ -962,6 +962,9 @@ namespace Parsek
                 // Parsek's time travel keeps the current difficulty settings (owner ruling Q1);
                 // the rewind-point game is written to persistent.sfs from CurrentGame next.
                 ConfigNode liveParameters = DifficultySettingsCarry.CaptureLive("DiscardReFly");
+                // A rewind keeps every alarm (owner ruling 2026-12-29).
+                AlarmCapture liveAlarms = AlarmCarry.CaptureLive("DiscardReFly", GhostMapPresence.IsGhostOrDroneVessel,
+                    GhostMapPresence.FindRecordingIdByVesselPid, EffectiveState.ComputeERS);
                 // The session world's vessels, for the unrecorded ones the rewind point's world
                 // lacks (todo REWIND-RESTORED-WORLD-PHASE-3 part B); vessels only.
                 PreRewindWorldCapture.CaptureLiveVessels("DiscardReFly", GhostMapPresence.IsGhostOrDroneVessel,
@@ -980,6 +983,7 @@ namespace Parsek
                 DifficultySettingsCarry.ApplyTo(game, liveParameters, "DiscardReFly");
                 LaunchCounterCarry.KeepHigher(game, HighLogic.CurrentGame, "DiscardReFly");
                 RewindMissingScenarios.AddTo(game, "DiscardReFly");
+                AlarmCarry.ApplyTo(game, liveAlarms, "DiscardReFly");
                 HighLogic.CurrentGame = game;
                 return true;
             }
@@ -1124,6 +1128,8 @@ namespace Parsek
         /// <c>RewindLauncher.WriteRewindGameAsPersistent</c> splices through here too. The
         /// <see cref="SavedAtUTStamp.Key"/> stamp stays the landed file's own when it has one: it
         /// names the clock of that file's world, and the session's later stamp would hide a gap.
+        /// So do the ships of the alarms (<see cref="AlarmShipLinks.NodeName"/>): they belong to the
+        /// alarm list of the written file, and <see cref="AlarmCarry"/> has just put both there.
         /// Returns null on success, else why it refused (and leaves the target untouched).
         /// </summary>
         internal static string SpliceLiveParsekScenarioNode(ConfigNode target, ConfigNode live)
@@ -1142,6 +1148,7 @@ namespace Parsek
             int sessionRescueDeferralCount = CountRescueDeferralValues(live.GetNode(RescueAcceptDeferrals.NodeName));
             List<RewindVesselHold.Hold> landedRescueHolds = RewindVesselHold.ReadRescueHolds(target);
             string landedSavedAtUT = target.GetValue(SavedAtUTStamp.Key);
+            ConfigNode landedAlarmShips = target.GetNode(AlarmShipLinks.NodeName)?.CreateCopy();
             target.ClearData();
             live.CopyTo(target);
             // An earlier discard's route copy describes that discard's landing, not this one's.
@@ -1155,6 +1162,9 @@ namespace Parsek
             target.RemoveNodes(RescueAcceptDeferrals.NodeName);
             if (landedRescueDeferrals != null)
                 target.AddNode(landedRescueDeferrals);
+            target.RemoveNodes(AlarmShipLinks.NodeName);
+            if (landedAlarmShips != null)
+                target.AddNode(landedAlarmShips);
             string rescueLine =
                 "persistent.sfs splice kept the landed save's own " + RescueAcceptDeferrals.NodeName + ": landed=" +
                 landedRescueDeferralCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + " session=" +

@@ -147,13 +147,16 @@ namespace Parsek
         /// Appends a <see cref="GameActionType.ModProgress"/> row no flight made. No game-state
         /// event, no reconcile and no recalculation, here or when the clock reaches the row
         /// (<see cref="TryGetNextActionUTAfter"/> passes it over): the row moves no pool, and
-        /// a mapping satellite writes one every few minutes.
+        /// a mapping satellite writes one every few minutes. <paramref name="atItsOwnUT"/>: the
+        /// row keeps its UT behind the held-through UT; its state is absolute or carries its own
+        /// date, so the held rows after it do not matter.
         /// </summary>
-        internal static void AddUnownedModProgressRow(GameAction row)
+        internal static void AddUnownedModProgressRow(GameAction row, bool atItsOwnUT = false)
         {
             kscSequenceCounter++;
             row.Sequence = kscSequenceCounter;
-            LedgerHeldWindow.StampKscOriginRow(row, "AddUnownedModProgressRow");
+            if (!atItsOwnUT)
+                LedgerHeldWindow.StampKscOriginRow(row, "AddUnownedModProgressRow");
             Ledger.AddAction(row, LedgerRowWriter.StockApplied);
         }
 

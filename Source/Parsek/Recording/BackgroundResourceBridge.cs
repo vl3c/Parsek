@@ -23,7 +23,10 @@ namespace Parsek
     /// converter that stopped on a full tank never starts again;</item>
     /// <item>the mod must hold the snapshots a ship has after it unloads (<see cref="NoteUnloaded"/>):
     /// stock makes a new <c>ProtoVessel</c> once the mod has looked at it;</item>
-    /// <item>a Parsek time jump is not production time (<see cref="SkipJumpedSpan"/>);</item>
+    /// <item>a Parsek time jump is working time (<see cref="ConverterJumpPolicy"/>). It leaves changes
+    /// of the rates overdue, more than the mod works off in one fixed update, and its own next step
+    /// from any other cause (a solve asked for, a load, a change of sphere) would run the old rates
+    /// over the whole jump. So a settle first runs them one by one (<see cref="WorkOffDueChanges"/>);</item>
     /// <item>a recorded ship's snapshot carries the state of the moment it was taken or none
     /// (<see cref="RecordLoadedState"/>, <see cref="StripStaleState"/>), and the ship put back
     /// from it keeps that state under its new part ids (<see cref="RemapFlightIds"/>,
@@ -41,11 +44,14 @@ namespace Parsek
         internal const string ProcessorTypeName = "BackgroundResourceProcessing.Core.ResourceProcessor";
 
         internal const string InventoryTypeName = "BackgroundResourceProcessing.Core.ResourceInventory";
+        internal const string DispatcherTypeName = "BackgroundResourceProcessing.Addons.EventDispatcher";
 
         internal const string ProcessorField = "processor";
         internal const string MarkDirtyMethod = "MarkDirty";
         internal const string DirtyUpdateMethod = "OnDirtyLateUpdate";
         internal const string CompleteWorkMethod = "CompletePendingWork";
+        internal const string ChangepointMethod = "OnChangepoint";
+        internal const string UnregisterMethod = "UnregisterChangepointCallbacks";
         internal const string RecordStateMethod = "DebugRecordVesselState";
         internal const string LastUpdateField = "lastUpdate";
         internal const string NextChangepointField = "nextChangepoint";
@@ -83,6 +89,8 @@ namespace Parsek
             internal MethodInfo DirtyUpdate;
             internal MethodInfo CompleteWork;
             internal MethodInfo RecordState;
+            internal MethodInfo Changepoint;
+            internal MethodInfo Unregister;
             internal FieldInfo LastUpdate;
             internal FieldInfo NextChangepoint;
             internal MethodInfo UpdateState;
@@ -98,12 +106,14 @@ namespace Parsek
 
             internal bool Complete => ModuleType != null && Processor != null && MarkDirty != null
                 && DirtyUpdate != null && CompleteWork != null && RecordState != null
+                && Changepoint != null && Unregister != null
                 && LastUpdate != null && NextChangepoint != null && UpdateState != null
                 && LinkSnapshots != null && Inventories != null && LinkNeeded != null
                 && FlightId != null && ModuleId != null && ResourceName != null
                 && Amount != null && OriginalAmount != null && Snapshot != null;
 
-            internal static Members Read(Type moduleType, Type processorType, Type inventoryType)
+            internal static Members Read(Type moduleType, Type processorType, Type inventoryType,
+                Type dispatcherType)
             {
                 return new Members
                 {
@@ -113,6 +123,9 @@ namespace Parsek
                     DirtyUpdate = AccessTools.DeclaredMethod(moduleType, DirtyUpdateMethod, Type.EmptyTypes),
                     CompleteWork = AccessTools.DeclaredMethod(moduleType, CompleteWorkMethod, Type.EmptyTypes),
                     RecordState = AccessTools.DeclaredMethod(moduleType, RecordStateMethod, Type.EmptyTypes),
+                    Changepoint = AccessTools.DeclaredMethod(moduleType, ChangepointMethod, new[] { typeof(double) }),
+                    Unregister = dispatcherType != null
+                        ? AccessTools.DeclaredMethod(dispatcherType, UnregisterMethod, new[] { moduleType }) : null,
                     LastUpdate = Field(processorType, LastUpdateField),
                     NextChangepoint = Field(processorType, NextChangepointField),
                     UpdateState = processorType != null
@@ -170,7 +183,7 @@ namespace Parsek
                 return;
             }
             Members found = Members.Read(moduleType, mod.assembly.GetType(ProcessorTypeName, false),
-                mod.assembly.GetType(InventoryTypeName, false));
+                mod.assembly.GetType(InventoryTypeName, false), mod.assembly.GetType(DispatcherTypeName, false));
             if (!found.Complete)
             {
                 ParsekLog.Warn(Tag, ModName + " " + mod.assembly.GetName().Version +
@@ -198,18 +211,44 @@ namespace Parsek
             Settled,
             /// <summary>The amounts are true now, or the mod has not started on this ship.</summary>
             UpToDate,
-            /// <summary>A change of the rates is due and not worked through yet: the old rates do not hold
-            /// up to now. The mod does it on its next fixed updates.</summary>
+            /// <summary>More changes of the rates are due than one settle works off: the amounts are those
+            /// of an earlier moment. The mod does the rest on its next fixed updates.</summary>
             ChangeDue,
             /// <summary>The ship was copied back from a later time: its production starts now.</summary>
             ClockWasAhead
+        }
+
+        /// <summary>The most changes of rates one settle works off. The mod itself does 4 a fixed update.</summary>
+        internal const int MaxDueChanges = 200;
+
+        /// <summary>
+        /// Runs the changes of the rates that are due by <paramref name="ut"/>, each at its own time, the
+        /// way the mod's dispatcher does, but at once. The dispatcher's entry goes first: left there, it
+        /// would run the first change again after the later ones. Stops when a change stays due twice
+        /// running (the mod's step failed; once is its own way to ask for a second look). Returns how
+        /// many ran.
+        /// </summary>
+        internal static int WorkOffDueChanges(Members m, object module, double ut)
+        {
+            object processor = m.Processor.GetValue(module);
+            int changes = 0;
+            for (int stuck = 0; changes < MaxDueChanges && stuck < 2; changes++)
+            {
+                double next = (double)m.NextChangepoint.GetValue(processor);
+                if (!(next <= ut)) break;
+                m.Unregister.Invoke(null, new[] { module });
+                m.Changepoint.Invoke(module, new object[] { next });
+                m.CompleteWork.Invoke(module, null);
+                stuck = (double)m.NextChangepoint.GetValue(processor) > next ? 0 : stuck + 1;
+            }
+            return changes;
         }
 
         /// <summary>
         /// Writes the amounts an unloaded ship's tanks hold at <paramref name="ut"/> into its tank
         /// snapshots, at the rates that hold now. The amounts are never stepped back.
         /// </summary>
-        internal static SettleOutcome SettleModule(Members m, object module, Vessel vessel, double ut, bool throughDueChange)
+        internal static SettleOutcome SettleModule(Members m, object module, Vessel vessel, double ut)
         {
             // A solve in flight belongs to a change before now: its rates are the ones to use.
             m.CompleteWork.Invoke(module, null);
@@ -223,8 +262,18 @@ namespace Parsek
             }
             if (!(last > 0.0) || !(ut > last))
                 return SettleOutcome.UpToDate;
-            if (!throughDueChange && (double)m.NextChangepoint.GetValue(processor) <= ut)
+            int changes = WorkOffDueChanges(m, module, ut);
+            if (changes > 0)
+            {
+                uint pid = vessel != null ? vessel.persistentId : 0u;
+                ParsekLog.VerboseRateLimited(Tag, "due-" + pid.ToString(ic), string.Format(ic,
+                    "Due changes of rates worked off: pid={0} changes={1} from={2:F1} to={3:F1}", pid, changes, last, ut));
+            }
+            if ((double)m.NextChangepoint.GetValue(processor) <= ut)
                 return SettleOutcome.ChangeDue;
+            // The last change was due right now.
+            if (!(ut > (double)m.LastUpdate.GetValue(processor)))
+                return SettleOutcome.Settled;
             m.LinkSnapshots.Invoke(processor, new object[] { vessel });
             // True: a tank became full or empty in this step. The mod only compares the tanks before
             // and after a step of its own, so it would miss this change and keep the old rates.
@@ -292,25 +341,27 @@ namespace Parsek
 
         /// <summary>
         /// Brings the tank snapshots of an unloaded ship up to now, before they are read or
-        /// written. A second call at the same UT does nothing.
+        /// written. A second call at the same UT does nothing. True when there was something to do.
         /// </summary>
-        internal static void Settle(Vessel vessel, string reader)
+        internal static bool Settle(Vessel vessel, string reader)
         {
-            if (!Available || vessel == null || vessel.loaded) return;
+            if (!Available || vessel == null || vessel.loaded) return false;
             try
             {
                 object module = FindModule(vessel);
-                if (module == null) return;
+                if (module == null) return false;
                 SettleOutcome outcome = SettleModule(members, module, vessel,
-                    Planetarium.GetUniversalTime(), false);
-                if (outcome == SettleOutcome.UpToDate) return;
+                    Planetarium.GetUniversalTime());
+                if (outcome == SettleOutcome.UpToDate) return false;
                 ParsekLog.VerboseRateLimited(Tag, "settle-" + vessel.persistentId.ToString(ic) + "-" + outcome,
                     string.Format(ic, "Tanks settled: pid={0} for={1} outcome={2} ut={3:F1}",
                         vessel.persistentId, reader ?? "?", outcome, Planetarium.GetUniversalTime()));
+                return true;
             }
             catch (Exception ex)
             {
                 WarnFailed("settle", vessel, ex);
+                return false;
             }
         }
 
@@ -325,9 +376,11 @@ namespace Parsek
             {
                 object module = FindModule(vessel);
                 if (module == null) return;
-                TakeOverAmounts(members, module, vessel, vessel.protoVessel?.protoPartSnapshots);
-                ParsekLog.Verbose(Tag, string.Format(ic, "Tanks changed by {0}: pid={1}, rates solved again",
-                    writer ?? "?", vessel.persistentId));
+                bool solved = TakeOverAmounts(members, module, vessel, vessel.protoVessel?.protoPartSnapshots,
+                    Planetarium.GetUniversalTime());
+                ParsekLog.Verbose(Tag, string.Format(ic, "Tanks changed by {0}: pid={1}, {2}",
+                    writer ?? "?", vessel.persistentId,
+                    solved ? "rates solved again" : "left to the change of rates that is due"));
             }
             catch (Exception ex)
             {
@@ -340,12 +393,18 @@ namespace Parsek
         /// <c>AddResource</c> does, and has the rates solved again. The solve reads the mod's own
         /// amounts, and no time passes before it, so without this it would still see the full or
         /// empty tank from before the write.
+        /// <para>False, and nothing done, while a change of the rates from before
+        /// <paramref name="ut"/> is still due (<see cref="SettleOutcome.ChangeDue"/>): a solve asked for
+        /// now would drop it and run the old rates up to now. The mod's step for that change starts from
+        /// the tank snapshots, so it sees the write by itself.</para>
         /// </summary>
-        internal static void TakeOverAmounts(Members m, object module, Vessel vessel,
-            List<ProtoPartSnapshot> parts)
+        internal static bool TakeOverAmounts(Members m, object module, Vessel vessel,
+            List<ProtoPartSnapshot> parts, double ut)
         {
             m.CompleteWork.Invoke(module, null);
             object processor = m.Processor.GetValue(module);
+            if ((double)m.NextChangepoint.GetValue(processor) <= ut && (double)m.LastUpdate.GetValue(processor) < ut)
+                return false;
             m.LinkSnapshots.Invoke(processor, new object[] { vessel });
             foreach (KeyValuePair<object, ProtoPartResourceSnapshot> tank in Tanks(m, processor, parts))
             {
@@ -353,6 +412,7 @@ namespace Parsek
                 m.OriginalAmount.SetValue(tank.Key, tank.Value.amount);
             }
             RequestSolve(m, module);
+            return true;
         }
 
         /// <summary>
@@ -364,51 +424,6 @@ namespace Parsek
         {
             m.MarkDirty.Invoke(module, null);
             m.DirtyUpdate.Invoke(module, null);
-        }
-
-        /// <summary>
-        /// Takes a jumped span out of one ship's production: settled at the old time, its clock set
-        /// to the new one, its rates solved again there. The queued change of the old clock is
-        /// dropped with the solve request, so the mod never steps back over the jump.
-        /// </summary>
-        internal static bool SkipSpan(Members m, object module, Vessel vessel,
-            double preJumpUT, double postJumpUT)
-        {
-            if (!(postJumpUT > preJumpUT)) return false;
-            SettleModule(m, module, vessel, preJumpUT, true);
-            object processor = m.Processor.GetValue(module);
-            double last = (double)m.LastUpdate.GetValue(processor);
-            if (!(last > 0.0) || last >= postJumpUT) return false;
-            m.LastUpdate.SetValue(processor, postJumpUT);
-            RequestSolve(m, module);
-            return true;
-        }
-
-        /// <summary>A Parsek time jump is not production time: takes it out of every unloaded ship.</summary>
-        internal static void SkipJumpedSpan(IList<Vessel> vessels, Func<uint, bool> isGhost, double preJumpUT,
-            double postJumpUT, string jumpKind)
-        {
-            if (!Available || vessels == null) return;
-            int skipped = 0, untouched = 0;
-            for (int i = 0; i < vessels.Count; i++)
-            {
-                Vessel v = vessels[i];
-                if (v == null || v.loaded || (isGhost != null && isGhost(v.persistentId))) continue;
-                try
-                {
-                    object module = FindModule(v);
-                    if (module != null && SkipSpan(members, module, v, preJumpUT, postJumpUT)) skipped++;
-                    else untouched++;
-                }
-                catch (Exception ex)
-                {
-                    untouched++;
-                    WarnFailed("jump", v, ex);
-                }
-            }
-            ParsekLog.Info(Tag, string.Format(ic,
-                "Jump taken out of background production ({0}): pre={1:F1} post={2:F1} ships={3} untouched={4}",
-                jumpKind ?? "?", preJumpUT, postJumpUT, skipped, untouched));
         }
 
         /// <summary>

@@ -272,6 +272,7 @@ namespace Parsek
             state.cachedRcsModules = FlightRecorder.CacheRcsModules(v);
             state.cachedRoboticModules = FlightRecorder.CacheRoboticModules(v);
             state.cachedModPartModules = ModPartModulePoll.Cache(v, "BgRecorder");
+            state.paintPoll.Collect(v);
 
             // Seed all tracking sets with current part state (mirrors FlightRecorder.SeedExistingPartStates)
             SeedBackgroundPartStates(v, state);
@@ -926,7 +927,7 @@ namespace Parsek
             PartStateSeeder.SeedPartStates(v,
                 BuildPartTrackingSetsFromState(state),
                 state.cachedEngines, state.cachedRcsModules,
-                seedColorChangerLights: false, logTag: "BgRecorder");
+                logTag: "BgRecorder");
         }
 
         /// <summary>

@@ -575,6 +575,11 @@ namespace Parsek.Tests.Logistics
                     + " routes (Weld). Docked and claw-grappled transfers are supported.",
                 Reject(RouteAnalysisStatus.UnsupportedConnectionKind, "Weld")));
 
+            c.Add(C("RejectLastStopOnlyLoads",
+                "At its last stop this flight only took cargo aboard. A route must end at a"
+                    + " stop that receives cargo.",
+                Reject(RouteAnalysisStatus.LastStopOnlyLoads)));
+
             c.Add(C("RejectUnknownStatusFallback",
                 "Route source is not eligible (9999).",
                 Reject((RouteAnalysisStatus)9999)));

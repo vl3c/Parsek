@@ -56,6 +56,9 @@ namespace Parsek
                 return false;
 
             double requestedSeconds = ParsekUI.ConvertToSeconds(parsed, unit);
+            // The setting is a float, so a finite double can still be infinite there.
+            if (float.IsInfinity((float)requestedSeconds))
+                return false;
             bool wasClamped = requestedSeconds < LoopTiming.MinCycleDuration;
 
             resolution = new AutoLoopEditResolution

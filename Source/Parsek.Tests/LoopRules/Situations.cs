@@ -186,10 +186,18 @@ namespace Parsek.Tests.LoopRules
                 if (a.Kind == LoopEventKind.Landing && b.Kind == LoopEventKind.Liftoff)
                     longest = Math.Max(longest, b.UT - a.UT);
                 // The orbit the flight ends in is no wait.
-                if (b.Kind != LoopEventKind.End)
-                    foreach (OrbitSegment o in Orbits(f, line).Where(o => o.startUT >= a.UT && o.endUT <= b.UT && o.eccentricity < 1.0))
-                        if (o.endUT - o.startUT > DockLaps * Period(f.World, o.semiMajorAxis, o.bodyName))
-                            longest = Math.Max(longest, o.endUT - o.startUT);
+                if (b.Kind == LoopEventKind.End)
+                    continue;
+                OrbitSegment? before = null;
+                foreach (OrbitSegment o in Orbits(f, line).Where(o => o.startUT >= a.UT && o.endUT <= b.UT && o.eccentricity < 1.0).OrderBy(o => o.startUT))
+                {
+                    // Left there and flown on later, the ship went round the same orbit in between.
+                    bool wentOn = before?.bodyName == o.bodyName && Math.Abs(before.Value.semiMajorAxis - o.semiMajorAxis) < 1.0;
+                    double from = wentOn ? before.Value.endUT : o.startUT;
+                    if (o.endUT - from > DockLaps * Period(f.World, o.semiMajorAxis, o.bodyName))
+                        longest = Math.Max(longest, o.endUT - from);
+                    before = o;
+                }
             }
             return longest > 0.5 * (line[line.Count - 1].To - line[0].From);
         }
@@ -474,9 +482,13 @@ namespace Parsek.Tests.LoopRules
         // One lap of the orbit the ship waits in.
         private static double Lap(LoopFlight f, AuditWait w)
         {
+            // Between two flights of the ship nobody recorded it: it goes round as the earlier one ended.
+            double ut = w.ReplayUT;
+            if (!f.Unit.MemberIndices.Any(i => ut >= f.Committed[i].StartUT && ut <= f.Committed[i].EndUT))
+                ut = f.Unit.MemberIndices.Select(i => f.Committed[i].EndUT).Where(end => end < ut).DefaultIfEmpty(ut).Max();
             foreach (Recording r in f.Unit.MemberIndices.Select(i => f.Committed[i]))
                 foreach (OrbitSegment s in r.OrbitSegments ?? new List<OrbitSegment>())
-                    if (s.bodyName == w.Body && w.ReplayUT >= s.startUT - 60.0 && w.ReplayUT <= s.endUT + 60.0)
+                    if (s.bodyName == w.Body && ut >= s.startUT - 60.0 && ut <= s.endUT + 60.0)
                         // An open path has no lap: "the flight time stays within 20% of the flown one".
                         return s.eccentricity < 1.0 ? Period(f.World, s.semiMajorAxis, s.bodyName)
                             : OwnerAnswers.FlightTimeShare * r.OrbitSegments.Where(x => x.bodyName == w.Body).Sum(x => x.endUT - x.startUT);

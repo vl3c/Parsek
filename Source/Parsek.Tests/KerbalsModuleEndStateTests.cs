@@ -92,6 +92,10 @@ namespace Parsek.Tests
             };
         }
 
+        /// <summary>A clock before the flights that start at 100: their crew is at home and
+        /// booked, the only time a stand-in is given (design 9.4.1).</summary>
+        private const double BeforeTheLaunch = 50.0;
+
         private static Recording AddFlight(
             string id,
             string[] startCrew,
@@ -166,9 +170,9 @@ namespace Parsek.Tests
             return module;
         }
 
-        private static KerbalsModule WalkStore(KerbalsModule module = null)
+        private static KerbalsModule WalkStore(KerbalsModule module = null, double? nowUT = null)
         {
-            return Walk(module ?? new KerbalsModule(), BuildAssignmentActionsForStore());
+            return Walk(module ?? new KerbalsModule(), BuildAssignmentActionsForStore(), nowUT);
         }
 
         // ========================================================
@@ -205,19 +209,24 @@ namespace Parsek.Tests
             var rec = AddFlight("dead-eva-loss", new[] { "Jeb", "Bill" },
                 new[] { "Bill" }, TerminalState.Landed, 100, 2000);
 
-            var kerbals = WalkStore();
+            // Once the flight is over: nobody stands in for the dead (design 9.5).
+            var kerbals = WalkStore(nowUT: 2000);
 
             Assert.Equal(KerbalEndState.Dead, rec.CrewEndStates["Jeb"]);
             Assert.Equal(KerbalEndState.Aboard, rec.CrewEndStates["Bill"]);
 
             Assert.True(kerbals.Reservations["Jeb"].IsPermanent);
 
-            // Aboard is open-ended but recoverable: not permanent, so the slot
-            // system still owes Bill a stand-in.
+            // Aboard is open-ended but recoverable: not permanent. He is away, so he gets no
+            // stand-in either (design 9.4.1).
             Assert.False(kerbals.Reservations["Bill"].IsPermanent);
             Assert.Equal(double.PositiveInfinity, kerbals.Reservations["Bill"].ReservedUntilUT);
-            Assert.True(kerbals.Slots.ContainsKey("Bill"));
+            Assert.False(kerbals.Slots.ContainsKey("Bill"));
             Assert.False(kerbals.Slots.ContainsKey("Jeb"));
+
+            // Before the launch both are at home and booked.
+            var before = WalkStore(nowUT: BeforeTheLaunch);
+            Assert.Equal(new[] { "Bill", "Jeb" }, before.Slots.Keys.OrderBy(k => k, StringComparer.Ordinal));
         }
 
         [Fact]
@@ -270,7 +279,7 @@ namespace Parsek.Tests
             var rec = AddFlight("recovered", new[] { "Val" },
                 new[] { "Val" }, TerminalState.Recovered, 100, 5000);
 
-            var kerbals = WalkStore();
+            var kerbals = WalkStore(nowUT: BeforeTheLaunch);
 
             Assert.Equal(KerbalEndState.Recovered, rec.CrewEndStates["Val"]);
             Assert.False(kerbals.Reservations["Val"].IsPermanent);
@@ -517,7 +526,7 @@ namespace Parsek.Tests
             AddFlight("standin-source", new[] { "Jeb" }, new[] { "Jeb" },
                 TerminalState.Recovered, 100, 2000);
 
-            var kerbals = WalkStore();
+            var kerbals = WalkStore(nowUT: BeforeTheLaunch);
             var roster = new FakeRoster();
             kerbals.ApplyToRoster(roster);
 
@@ -940,14 +949,14 @@ namespace Parsek.Tests
             var module = new KerbalsModule();
             var roster = new FakeRoster();
 
-            WalkStore(module);
+            WalkStore(module, BeforeTheLaunch);
             module.ApplyToRoster(roster);
             string standIn = module.Slots["Jeb"].Chain[0];
             int createdAfterFirst = roster.CreatedCount;
 
             for (int i = 0; i < 4; i++)
             {
-                WalkStore(module);
+                WalkStore(module, BeforeTheLaunch);
                 module.ApplyToRoster(roster);
             }
 

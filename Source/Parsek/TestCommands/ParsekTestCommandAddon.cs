@@ -1194,6 +1194,13 @@ namespace Parsek.TestCommands
                 TryCompleteCheatTeleport(now);
                 return;
             }
+            // KrashPractice, in the .KrashPractice.cs partial: answers once the scene the op ends
+            // in stood still, with the practice running or over.
+            if (completionVerb == TestCommandKrashPractice.Verb)
+            {
+                TryCompleteKrashPractice(now);
+                return;
+            }
             // MenusKey, in the .MenusKey.cs partial: op=press answers once Unity read the
             // posted key down and up again.
             if (completionVerb == TestCommandMenusKey.Verb)
@@ -1946,6 +1953,8 @@ namespace Parsek.TestCommands
         // AlarmJump: body in ParsekTestCommandAddon.AlarmJump.cs. Single-phase (the alarm is
         // added, fired, its Jump pressed and its dialog closed inside the call).
         void ITestCommandExecutor.AlarmJump(ParsedCommand cmd) => AlarmJumpImpl(cmd);
+        // Alarms: body in ParsekTestCommandAddon.Alarms.cs. Single-phase.
+        void ITestCommandExecutor.Alarms(ParsedCommand cmd) => AlarmsImpl(cmd);
         // LaunchSiteProbe: body + two-phase completion in ParsekTestCommandAddon.LaunchSiteProbe.cs.
         void ITestCommandExecutor.LaunchSiteProbe(ParsedCommand cmd) => LaunchSiteProbeImpl(cmd);
         // PickUpFlag: body + two-phase completion in ParsekTestCommandAddon.PickUpFlag.cs.
@@ -1970,6 +1979,8 @@ namespace Parsek.TestCommands
         void ITestCommandExecutor.CleanVessel(ParsedCommand cmd) => CleanVesselImpl(cmd);
         // CheatTeleport: body + two-phase completion in ParsekTestCommandAddon.CheatTeleport.cs.
         void ITestCommandExecutor.CheatTeleport(ParsedCommand cmd) => CheatTeleportImpl(cmd);
+        // KrashPractice: body + two-phase completion in ParsekTestCommandAddon.KrashPractice.cs.
+        void ITestCommandExecutor.KrashPractice(ParsedCommand cmd) => KrashPracticeImpl(cmd);
         // MenusKey: body + two-phase press completion in ParsekTestCommandAddon.MenusKey.cs.
         void ITestCommandExecutor.MenusKey(ParsedCommand cmd) => MenusKeyImpl(cmd);
         // SetVesselOrbit: body in ParsekTestCommandAddon.SetVesselOrbit.cs.
@@ -2066,6 +2077,7 @@ namespace Parsek.TestCommands
                 case "EvaSeatLeave": exec.EvaSeatLeave(cmd); break;
                 case "NewGame": exec.NewGame(cmd); break;
                 case "AlarmJump": exec.AlarmJump(cmd); break;
+                case "Alarms": exec.Alarms(cmd); break;
                 case "LaunchSiteProbe": exec.LaunchSiteProbe(cmd); break;
                 case "PickUpFlag": exec.PickUpFlag(cmd); break;
                 case "EvaMove": exec.EvaMove(cmd); break;
@@ -2078,6 +2090,7 @@ namespace Parsek.TestCommands
                 case "PlaceBeside": exec.PlaceBeside(cmd); break;
                 case "CleanVessel": exec.CleanVessel(cmd); break;
                 case "CheatTeleport": exec.CheatTeleport(cmd); break;
+                case "KrashPractice": exec.KrashPractice(cmd); break;
                 case "MenusKey": exec.MenusKey(cmd); break;
                 case "SetVesselOrbit": exec.SetVesselOrbit(cmd); break;
                 case "RaceCommand": exec.RaceCommand(cmd); break;
