@@ -1724,6 +1724,12 @@ namespace Parsek
                             result.Add(info);
                             continue;
                         }
+                        // A pulse engine has no part effects: its emitters stand in its own model.
+                        if (moduleIndex == 0 && AddPulsedModelEmitters(prefab, info, modelRoot, ghostModelNode, cloneMap))
+                        {
+                            result.Add(info);
+                            continue;
+                        }
                         ParsekLog.VerboseRateLimited("GhostVisual",
                             $"engine-legacy-handled-{partName}-{moduleIndex}",
                             $"    Engine '{partName}' midx={moduleIndex}: legacy FX are of midx={legacyModule} (-1: only ModuleEnginesFX, which plays none)",

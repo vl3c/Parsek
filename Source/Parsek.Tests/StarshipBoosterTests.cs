@@ -89,11 +89,10 @@ namespace Parsek.Tests
             WaterfallCustomInputs custom = WaterfallCustomInputs.Read(With(new ConfigNode("PART"), Switch, Timer));
             WaterfallPlumeModulePlan plan = WaterfallPlumePlan.ParseModule(Waterfall(), null, null, null, custom);
             Assert.Equal(new[] { WaterfallPlumeInput.EngineMode, WaterfallPlumeInput.Rest, WaterfallPlumeInput.RunTime,
-                WaterfallPlumeInput.Unmodelled }, plan.controllers.Select(c => c.input));
+                WaterfallPlumeInput.Speed }, plan.controllers.Select(c => c.input));
             Assert.Equal(new[] { "Outer", "Middle", "Center" }, plan.controllers[0].engineIds);
-            // What reads the ship's speed is still left out.
-            Assert.Equal(new[] { "EngineMode", "downVelocity", "engineStartup" }, plan.effects.Select(e => e.look.name));
-            Assert.Single(plan.skipped);
+            Assert.Equal(new[] { "EngineMode", "downVelocity", "engineStartup", "fall" }, plan.effects.Select(e => e.look.name));
+            Assert.Empty(plan.skipped);
         }
 
         // The switch looks for its controller on the part's first Waterfall module only, and a part has only
@@ -102,11 +101,11 @@ namespace Parsek.Tests
         public void AControllerNothingSets_StaysAtZero()
         {
             WaterfallPlumeInput rest = WaterfallPlumeInput.Rest, run = WaterfallPlumeInput.RunTime,
-                mode = WaterfallPlumeInput.EngineMode, unknown = WaterfallPlumeInput.Unmodelled;
+                mode = WaterfallPlumeInput.EngineMode, speed = WaterfallPlumeInput.Speed;
             WaterfallCustomInputs both = WaterfallCustomInputs.Read(With(new ConfigNode("PART"), Switch, Timer));
-            Assert.Equal(new[] { rest, rest, run, unknown }, Inputs(both, first: false));
-            Assert.Equal(new[] { mode, rest, rest, unknown }, Inputs(WaterfallCustomInputs.Read(With(new ConfigNode("PART"), Switch))));
-            Assert.Equal(new[] { rest, rest, run, unknown }, Inputs(WaterfallCustomInputs.Read(With(new ConfigNode("PART"), Timer))));
+            Assert.Equal(new[] { rest, rest, run, speed }, Inputs(both, first: false));
+            Assert.Equal(new[] { mode, rest, rest, speed }, Inputs(WaterfallCustomInputs.Read(With(new ConfigNode("PART"), Switch))));
+            Assert.Equal(new[] { rest, rest, run, speed }, Inputs(WaterfallCustomInputs.Read(With(new ConfigNode("PART"), Timer))));
         }
 
         [Fact]
@@ -116,8 +115,9 @@ namespace Parsek.Tests
             WaterfallCustomInputs none = WaterfallCustomInputs.Read(With(new ConfigNode("PART"), Node("MODULE", "name", "ModuleEnginesFX")));
             Assert.Null(none);
             WaterfallPlumeModulePlan plan = WaterfallPlumePlan.ParseModule(Waterfall(), null, null, null, none);
-            Assert.Empty(plan.effects);
-            Assert.All(plan.controllers, c => Assert.Equal(WaterfallPlumeInput.Unmodelled, c.input));
+            Assert.Equal("fall", Assert.Single(plan.effects).look.name);
+            Assert.Equal(new[] { WaterfallPlumeInput.Unmodelled, WaterfallPlumeInput.Unmodelled, WaterfallPlumeInput.Unmodelled,
+                WaterfallPlumeInput.Speed }, plan.controllers.Select(c => c.input));
         }
 
         // ------------------------------------------------------------- what they read in flight
