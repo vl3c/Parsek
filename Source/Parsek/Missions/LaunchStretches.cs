@@ -200,7 +200,8 @@ namespace Parsek
             return why == null;
         }
 
-        /// <summary>What holds for every launch of the loop.</summary>
+        /// <summary>What holds for every launch of the loop that leaves by <paramref name="unit"/>. The run it finishes first at
+        /// <paramref name="nowUT"/> has a unit of its own (<see cref="LaunchList"/>).</summary>
         internal static string WhyNoLaunchIsSaid(
             Mission mission, in GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> rows, double nowUT)
         {

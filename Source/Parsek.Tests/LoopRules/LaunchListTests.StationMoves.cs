@@ -91,6 +91,57 @@ namespace Parsek.Tests.LoopRules
                 Assert.True(drawn.Worst <= Within(name) && drawn.WorstOnMap <= WithinOnMap(name), drawn.Worst + " m, on the map " + drawn.WorstOnMap + " m: " + drawn.Where);
             });
 
+        // catches: a loop that is told no more while it finishes the run it was flying when its station was pushed: that ship was gone
+        // from a rival's game until its trip was over, and so were the launches after it.
+        [Theory]
+        [InlineData("kerbin-ground-mun-station", 0.5)]
+        [InlineData("kerbin-ground-station-mun-station", 0.5)]
+        [InlineData("kerbin-ground-synchronous-station", 0.5)]
+        [InlineData("kerbin-two-stations", 0.5)]
+        public void WhenTheStationsOfALoopArePushed_ItsShipOnItsWayAndTheNextOnesAreTold(string name, double part)
+            => InASave(name, () =>
+            {
+                asRoute = false;
+                Fly(name);
+                Share(flight.NowUT);
+                double left = rows.Single().Launches[1].UT;
+                Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(UnitOf(0), left + 1.0, out _, out double endUT));
+                double now = world.ClockUT = left + part * (endUT - left);
+                At(Set(), now);
+                Share(now);
+                Assert.True(rows.Single().Launches.Count > 1);
+
+                foreach (uint pid in world.StationPids.Where(p => !world.StationOnSurface(p)).ToList())
+                {
+                    OrbitSegment o = world.StationOrbit(pid);
+                    world.BurnStation(pid, now, System.Math.Min(4.5, 0.045 * System.Math.Sqrt(world[o.bodyName].gravParameter / o.semiMajorAxis)), 0.0, 0.0);
+                }
+                world.ClockUT = now + 5.0;
+                At(Set(), now + 5.0);
+                GhostPlaybackLogic.LoopUnit unit = UnitOf(0);
+                output.WriteLine(name + " finishes until " + (unit.EarlierRun?.UntilUT - left) + " of " + (endUT - left));
+                Share(now + 5.0);
+                Assert.DoesNotContain(log, l => l.Contains("loop not shared"));
+                StandingLoop loop = ThroughAFile(out _).Single(r => !r.UntilUT.HasValue);
+                loop.Launches.RemoveAll(l => l.UT < left - 1.0);
+                Assert.InRange(System.Math.Abs(loop.Launches[0].UT - left), 0.0, 0.1);
+                var planned = new HashSet<double>(LaunchTable.First(unit, 40).Select(l => System.Math.Round(l.UT, 2)));
+                Assert.All(loop.Launches.Skip(1), l => Assert.Contains(System.Math.Round(l.UT, 2), planned));
+                Assert.True(loop.Launches.Count >= DrawnLaunches, "only " + loop.Launches.Count + " launches told");
+                var drawn = new Drawn();
+                FlyBeside(name, loop, new Dictionary<string, RivalFlight>(), drawn);
+                output.WriteLine(name + " places=" + drawn.Places + " worst=" + drawn.Worst + " onMap=" + drawn.WorstOnMap + " " + drawn.Where);
+                Assert.True(drawn.Places >= DrawnLaunches * DrawnDates / 2, "only " + drawn.Places + " places compared");
+                // What the ship left on an orbit goes by the loop's new launches once the run is over: 1.9 m beside in one flight.
+                Assert.True(drawn.Worst <= 2.5 && drawn.WorstOnMap <= WithinOnMap(name), drawn.Worst + " m, on the map " + drawn.WorstOnMap + " m: " + drawn.Where);
+
+                // Looked at again on the way, and once the run is over, it stays the same.
+                List<double> was = rows.Single(r => !r.UntilUT.HasValue).Launches.Select(l => l.UT).ToList();
+                Share(now + 10.0);
+                Share(endUT + 5.0);
+                Assert.Equal(was, rows.Single(r => !r.UntilUT.HasValue).Launches.Select(l => l.UT).Take(was.Count));
+            });
+
         // Its orbit is as much wider from ut on, and it is where it was then.
         private void PushStation(uint pid, double metres, double ut)
         {

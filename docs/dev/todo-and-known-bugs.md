@@ -3510,6 +3510,9 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - RACE-44 (a loop to the Mun) is LIVE-PROVEN 2026-12-27 on 50e6feb9b3. RACE-45 on d9c884bf6d (thirty loops cost
   0.18 to 0.53 ms a frame on its first flight, which was red by counts the lane had wrong).
 - Open: a loop turned off keeps no date in the own save, so its row ends at the first sync that sees it, not at the click.
+- A loop that finishes the run it was flying because its launches changed (since main's #4124 after any push of its station) was not told until that run was over (`finishes-an-earlier-run`): its ship was gone from the
+  rivals' games on its way. Found 2026-12-30 by the review of the merge of main 86dc6f597, before any player had it. FIXED there: `LaunchList` reads the run under way by its own unit, then the launches of the loop as it
+  is now. Test `WhenTheStationsOfALoopArePushed_ItsShipOnItsWayAndTheNextOnesAreTold`. A supply route never gets such a run from a push; one it finishes for another reason is still told only once that is over.
 
 ---
 
