@@ -28,6 +28,7 @@ namespace Parsek
 
             internal override string Tag => "Recorder";
             internal override List<PartEvent> Events => owner.PartEvents;
+            internal override Dictionary<uint, int> KerbalHelmets => owner.kerbalHelmets;
             internal override string EventSuffix() => "";
             internal override string DeployableBrokenSuffix(ModuleDeployablePart.DeployState ds) =>
                 $" (deployable-broken edge, deployState={ds})";

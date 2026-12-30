@@ -39,7 +39,12 @@ namespace Parsek
         /// <summary>The watched ghost's vessel spawned at its end (the end spawn's hand-off).</summary>
         internal const string ReasonGhostSpawned = "ghost-spawned";
 
+        /// <summary>The watched line of a loop ended and no launch of the mission is there to go on with.</summary>
+        internal const string ReasonLoopEnded = "loop-ended";
+
         // How a countdown that did not run out ended.
+        internal const string InterruptedNextLaunch = "next-launch";
+        internal const string InterruptedHoldOver = "hold-over";
         internal const string InterruptedAutoFollow = "auto-follow";
         internal const string InterruptedKey = "key";
 
@@ -68,6 +73,16 @@ namespace Parsek
         internal static bool ShouldCountDownEndHold(bool waitsForPendingContinuation)
         {
             return !waitsForPendingContinuation;
+        }
+
+        /// <summary>
+        /// Does the hold at the end of a watched loop count down? Only when the watch ends with it: the mission's
+        /// first ship, where the watch goes on after a hold, flies neither now nor when the hold is over
+        /// (<paramref name="cycleThen"/>: no later launch than the ended one by then).
+        /// </summary>
+        internal static bool CountsAtLoopEnd(bool known, bool fliesNow, bool fliesThen, long cycleThen, long endedCycle)
+        {
+            return known && !fliesNow && !fliesThen && cycleThen <= endedCycle;
         }
 
         /// <summary>

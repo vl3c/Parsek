@@ -214,6 +214,7 @@ namespace Parsek
             var evaRagdollStates = new Dictionary<ulong, TransientPartState>();
             var evaMotionStates = new Dictionary<ulong, TransientPartState>();
             var paintStates = new Dictionary<ulong, TransientPartState>();
+            var helmetStates = new Dictionary<ulong, TransientPartState>();
 
             for (int i = 0; i < indexedEvents.Count; i++)
             {
@@ -362,6 +363,10 @@ namespace Parsek
                         break;
                     case PartEventType.PartRepainted:
                         paintStates[key] = BuildTransientState(evt, active: true, value: 0f);
+                        break;
+                    // Both directions: the tail's snapshot is the launch-time one.
+                    case PartEventType.KerbalHelmetSet:
+                        helmetStates[key] = BuildTransientState(evt, active: true, value: evt.value);
                         break;
                     // The THRUST pair follows the RCS RULE and is absent from this reducer on
                     // purpose: "not thrusting" is the prefab default, so only the ACTIVE direction
@@ -548,6 +553,7 @@ namespace Parsek
                 evaRagdollStates, seeds, splitUT, ref visualStateOffSeeds);
             visualStateSeeds += AppendActiveStateSeeds(evaMotionStates, seeds, splitUT);
             visualStateSeeds += AppendActiveStateSeeds(paintStates, seeds, splitUT);
+            visualStateSeeds += AppendActiveStateSeeds(helmetStates, seeds, splitUT);
             // Heat stays ACTIVE-ONLY on purpose. The inactive direction here is
             // ThermalAnimationCold, and cold is what the spawn pass already lays down
             // unconditionally (PopulateHeatInfos / step 3a of the loop-cycle re-apply) —
@@ -744,6 +750,7 @@ namespace Parsek
                 case PartEventType.EvaRagdollEnded:
                 case PartEventType.EvaMotionChanged:
                 case PartEventType.PartRepainted:
+                case PartEventType.KerbalHelmetSet:
                     return true;
                 default:
                     return false;
@@ -831,6 +838,8 @@ namespace Parsek
                     return 18;
                 case PartEventType.PartRepainted:
                     return 19;
+                case PartEventType.KerbalHelmetSet:
+                    return 20;
                 default:
                     return 0;
             }

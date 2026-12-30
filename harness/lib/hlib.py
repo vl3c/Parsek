@@ -5672,7 +5672,8 @@ EVAMOVE_DIR_KEY = "dir"
 EVAMOVE_SECONDS_KEY = "seconds"
 EVAMOVE_STOW_KEY = "stow"
 EVAMOVE_LAMP_KEY = "lamp"
-EVAMOVE_ARG_KEYS: Tuple[str, ...] = ("mode", "dir", "seconds", "stow", "lamp")
+EVAMOVE_HELMET_KEY = "helmet"
+EVAMOVE_ARG_KEYS: Tuple[str, ...] = ("mode", "dir", "seconds", "stow", "lamp", "helmet")
 EVAMOVE_LAMPS: Tuple[str, ...] = ("on", "off")
 EVAMOVE_MODES: Tuple[str, ...] = ("jetpack", "walk")
 EVAMOVE_DIRS: Tuple[str, ...] = ("forward", "back", "left", "right", "up", "down")
@@ -5681,11 +5682,11 @@ EVAMOVE_MIN_SECONDS = 0.1
 EVAMOVE_MAX_SECONDS = 30.0
 EVAMOVE_ARG_REASONS: Tuple[str, ...] = (
     "evamove-mode-invalid", "evamove-dir-invalid", "evamove-seconds-invalid",
-    "evamove-stow-invalid", "evamove-lamp-invalid",
+    "evamove-stow-invalid", "evamove-lamp-invalid", "evamove-helmet-invalid",
 )
 EVAMOVE_REASONS: Tuple[str, ...] = (
     "evamove-not-eva", "evamove-no-jetpack", "evamove-no-fuel", "evamove-ragdoll",
-    "evamove-not-on-ground", "evamove-pack-refused",
+    "evamove-not-on-ground", "evamove-pack-refused", "evamove-helmet-refused",
 )
 EVAMOVE_ERROR_REASONS: Tuple[str, ...] = (
     "evamove-threw", "evamove-kerbal-lost", "evamove-ragdolled", "evamove-no-effect",
@@ -5928,7 +5929,7 @@ def validate_pick_up_flag_step(index: int, step_args: Dict) -> List[str]:
 def validate_eva_move_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``EvaMove`` step, the C# TryParseArgs rules: mode and
     dir from their closed sets (up / down jetpack only), seconds a number in [0.1, 30],
-    stow true / false and jetpack only, lamp on / off, no other key."""
+    stow true / false and jetpack only, lamp and helmet on / off, no other key."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     mode = step_args.get(EVAMOVE_MODE_KEY)
@@ -5965,6 +5966,10 @@ def validate_eva_move_step(index: int, step_args: Dict) -> List[str]:
     if lamp not in EVAMOVE_LAMPS:
         errors.append("%s.%s: %r is not on/off (the seam would refuse "
                       "evamove-lamp-invalid)" % (where, EVAMOVE_LAMP_KEY, lamp))
+    helmet = step_args.get(EVAMOVE_HELMET_KEY, "on")
+    if helmet not in EVAMOVE_LAMPS:
+        errors.append("%s.%s: %r is not on/off (the seam would refuse "
+                      "evamove-helmet-invalid)" % (where, EVAMOVE_HELMET_KEY, helmet))
     extra = sorted(str(k) for k in step_args if k not in EVAMOVE_ARG_KEYS)
     if extra:
         errors.append("%s: %s reads only %s, so %s would be silently ignored"
@@ -16714,12 +16719,14 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "evamove-seconds-invalid": "driver-arg",
     "evamove-stow-invalid": "driver-arg",
     "evamove-lamp-invalid": "driver-arg",
+    "evamove-helmet-invalid": "driver-arg",
     "evamove-not-eva": "driver-gate",
     "evamove-no-jetpack": "driver-gate",
     "evamove-no-fuel": "driver-gate",
     "evamove-ragdoll": "driver-gate",
     "evamove-not-on-ground": "driver-gate",
     "evamove-pack-refused": "driver-gate",
+    "evamove-helmet-refused": "driver-gate",
     # The map-geometry pair (MapGeometrySeamVerbSourceSyncTests). MapCamera's arg
     # spellings, ranges and a body the game does not have are the SPEC's fault; a map that
     # is not open (FLIGHT) or a scene with no map is a live state the verb does not drive

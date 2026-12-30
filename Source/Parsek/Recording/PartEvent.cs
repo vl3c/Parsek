@@ -215,7 +215,16 @@ namespace Parsek
         /// and the values it saves on the part), not the part's name. One event per finished repaint, dated at
         /// its last change (<see cref="PartPaintPoll"/>).
         /// </summary>
-        PartRepainted = 56
+        PartRepainted = 56,
+
+        // 57 is DeployLimitSet, which another branch adds.
+
+        /// <summary>
+        /// A kerbal outside a ship took his helmet or neck ring off or put it on: <c>value</c> is what is
+        /// drawn of the two from here on (<see cref="KerbalHelmet"/>). A build without the number leaves the
+        /// kerbal as he was.
+        /// </summary>
+        KerbalHelmetSet = 58
     }
 
     /// <summary>

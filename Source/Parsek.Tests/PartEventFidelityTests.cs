@@ -52,8 +52,8 @@ namespace Parsek.Tests
             // The wheel damage pair appended at 45-46 (WheelDamageRecordingTests pins them), the
             // experiment run at 47, the RCS nozzle mask at 48 and the mod part spin pair at 49-50,
             // the mod part clip at 51, the mod part pose at 52, a kerbal's motion at 53, the rotor spin
-            // rate at 54, the arm's docked end switch at 55 and a repaint at 56, so 56 is now the highest
-            // member and the next wave appends at 57.
+            // rate at 54, the arm's docked end switch at 55, a repaint at 56 and a kerbal's helmet at 58, now the
+            // highest member; 57 is held for DeployLimitSet, which another branch adds.
             Assert.Equal(47, (int)PartEventType.ScienceExperimentRun);
             Assert.Equal(48, (int)PartEventType.RCSNozzles);
             int[] all = Enum.GetValues(typeof(PartEventType)).Cast<int>().ToArray();
@@ -63,13 +63,14 @@ namespace Parsek.Tests
             Assert.Equal(54, (int)PartEventType.RoboticSpinRate);
             Assert.Equal(55, (int)PartEventType.DockedEndSwitched);
             Assert.Equal(56, (int)PartEventType.PartRepainted);
-            Assert.Equal(56, all.Max());
+            Assert.Equal(58, (int)PartEventType.KerbalHelmetSet);
+            Assert.Equal(58, all.Max());
 
-            // Contiguous 0..56 with no gaps and no duplicates - the property that makes
+            // Contiguous 0..58 but for the held 57, and no duplicates - the property that makes
             // "append at max+1" a safe rule for the next wave.
-            Assert.Equal(57, all.Distinct().Count());
-            for (int i = 0; i <= 56; i++)
-                Assert.True(Enum.IsDefined(typeof(PartEventType), i), $"PartEventType {i} must be defined");
+            Assert.Equal(all.Length, all.Distinct().Count());
+            for (int i = 0; i <= 58; i++)
+                if (i != 57) Assert.True(Enum.IsDefined(typeof(PartEventType), i), $"PartEventType {i} must be defined");
         }
 
         #endregion

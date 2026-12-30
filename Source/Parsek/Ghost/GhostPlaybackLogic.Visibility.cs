@@ -426,6 +426,7 @@ namespace Parsek
             if (state == null || state.ghost == null) return;
 
             RestoreBuiltPaint(state);
+            RestoreKerbalHelmets(state);
 
             // 1. Heat: reset every part to cold.
             if (state.heatInfos != null)

@@ -40,9 +40,9 @@ id = "FW-37-watch-hold-end-orbit-and-limit"
 #
 # ACT 1 (interval 900, longer than the span: one copy at a time; anchor a1 about 21973.8):
 #   a1+766  B's ghost appears; the watch starts at a1+770 (past B's first on-rails second).
-#   a1+800  B ends in orbit, the mission's last line: the camera holds 3 s and the ghost is drawn
+#   a1+800  B ends in orbit, the mission's last line: the camera holds 5 s, "Watch ending" counts, and the ghost is drawn
 #           on its end orbit, over 1 km from its end spot after half a second.
-#   a1+803  the next launch is 97 s away: the hold ends, no copy is drawn, the watch returns.
+#   a1+805  the next launch is 97 s away: the hold ends, no copy is drawn, the watch returns.
 # ACT 2 (interval 490, shorter than the span: overlapping copies; anchor a2 about 23928.8):
 #   a2+770  the watch starts on B of copy 0 (A of copy 1 flew a2+490 to a2+536).
 #   a2+800  B ends, the camera holds 3 s; the next copy of any row is A of copy 2 at a2+980.
@@ -178,6 +178,8 @@ required = [
   # ---- act 1: the ended ghost is drawn on along its end orbit while the camera holds ----
   "(?s)MISSIONMARK label=fw37-coast-start .*?\\[Policy\\] Watched line-end ghost coasts on its end orbit: #([0-9]+) \\\"Kerbal X\\\" id=([0-9a-f-]+) orbit=(?!\\(none\\))[^ \\r\\n]+ body=Kerbin endUT=12[12][0-9]\\.[0-9] startGapM=[0-9]{1,3}\\.[0-9]\\b.*?unit watch: the watched line ended, holding at its end owner=[0-9]+ member #\\1 id=\\2 cycle=[0-9]+ terminal=Orbiting [^\\r\\n]*wait=inter-cycle(?! anchor=unresolved).*?Watched line-end ghost coasting: #\\1 id=\\2 coastS=[1-3]\\.[0-9] fromEndM=[1-9][0-9]{3,4}\\b.*?\\[CameraFollow\\] Overlap: hold ended, mission through-line root #[0-9]+ not spawned yet .*?Exiting watch mode for recording #\\1 \\\"Kerbal X\\\" [^\\r\\n]*returning to Kerbal X.*?MISSIONMARK label=fw37-coast-done ",
   "(?s)MISSIONMARK label=fw37-coast-start .*?\\[CameraFollow\\] Loop: camera holding at the end of #[0-9]+ cycle=[0-9]+ \\(the watched line of the mission ended\\)(?! \\(its place is unknown).*?MISSIONMARK label=fw37-coast-done ",
+  # "Watch ending" counts at a loop's end (todo ROUTE-WATCH-PASS-AND-DOCK-CAMERA, 2026-12-31, not flown yet), and not in act 2.
+  "(?s)MISSIONMARK label=fw37-coast-start (?:(?!MISSIONMARK label=fw37-coast-done ).)*?\\[WatchEnd\\] watch end countdown: start reason=loop-ended rec=#([0-9]+) id=[0-9a-f-]+ ship='[^'\\r\\n]+' seconds=5 spawnedPid=0(?:(?!MISSIONMARK label=fw37-coast-done ).)*?watch end countdown: tick 1 reason=loop-ended rec=#\\1(?:(?!MISSIONMARK label=fw37-coast-done ).)*?watch end countdown: end reason=loop-ended rec=#\\1 elapsed=[4-6]\\.[0-9]s",
   # ---- act 2: the hold waits with no copy drawn, then ends by itself after the player's 45 s ----
   "(?s)MISSIONMARK label=fw37-limit-start .*?\\[CameraFollow\\] Overlap: camera holding at the end of #([0-9]+) cycle=0\\b(?:.*?\\[CameraFollow\\] Overlap: hold of #\\1 goes on, no copy of the mission to follow yet){4}.*?\\[CameraFollow\\] Overlap: hold of #\\1 ended after 4[56] s with no copy of the mission to follow, exiting watch.*?Exiting watch mode for recording #\\1 \\\"Kerbal X\\\" [^\\r\\n]*returning to Kerbal X.*?MISSIONMARK label=fw37-limit-done ",
 ]

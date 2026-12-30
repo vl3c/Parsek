@@ -21348,7 +21348,7 @@ class EvaMoveSourceSyncTests(unittest.TestCase):
         v = hlib.validate_eva_move_step
         self.assertEqual([], v(0, {"mode": "jetpack", "dir": "up", "seconds": 1.5, "stow": True}))
         self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3"}))
-        self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3", "lamp": "off"}))
+        self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3", "lamp": "off", "helmet": "on"}))
         self.assertEqual([], v(0, {"mode": "jetpack", "dir": "down", "seconds": "${hop.seconds}"}))
         bad = [
             ({"mode": "fly", "dir": "up", "seconds": 1}, "evamove-mode-invalid"),
@@ -21361,6 +21361,7 @@ class EvaMoveSourceSyncTests(unittest.TestCase):
             ({"mode": "jetpack", "dir": "up", "seconds": 1, "stow": "yes"}, "evamove-stow-invalid"),
             ({"mode": "walk", "dir": "left", "seconds": 1, "stow": True}, "evamove-stow-invalid"),
             ({"mode": "walk", "dir": "left", "seconds": 1, "lamp": "true"}, "evamove-lamp-invalid"),
+            ({"mode": "walk", "dir": "left", "seconds": 1, "helmet": True}, "evamove-helmet-invalid"),
         ]
         for args, reason in bad:
             errs = v(3, args)

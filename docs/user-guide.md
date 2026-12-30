@@ -326,7 +326,7 @@ When your vessel is not safe on rails, watch mode exits as before when the ghost
 
 Whenever a watch ends and the camera comes back to your vessel, time warp drops to 1x, whatever rate you used while watching. Handing the watch between the near and the far watch, or moving it to the next ghost, keeps your rate.
 
-While you watch a ghost, near, far or in a Mission Rewatch, time warp goes no faster than 100x while it takes off, lands, flies low, moves on the ground, docks, undocks, or a kerbal leaves or boards; a message says why. Orbits, transfers and a ghost at rest warp at any rate. When the watched recording ends, "Watch ending: back to <your vessel> in 5" counts down at 1x; `[` or `]` skips the count.
+While you watch a ghost, near, far or in a Mission Rewatch, time warp goes no faster than 100x while it takes off, lands, flies low, moves on the ground, docks, undocks, or a kerbal leaves or boards; a message says why. Orbits, transfers and a ghost at rest warp at any rate. When the watched recording ends, "Watch ending: back to <your vessel> in 5" counts down at 1x; `[` or `]` skips the count. It counts at the end of a loop or supply run too, unless its next ship leaves right then: the camera goes to that one.
 
 ### Mission Rewatch
 

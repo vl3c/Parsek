@@ -1972,6 +1972,7 @@ namespace Parsek
             thrustingJetpackParts.Clear();
             ragdollParts.Clear();
             evaMotionTracks.Clear();
+            kerbalHelmets.Clear();
             evaThrustFrameCounts.Clear();
             evaThrustRunStartUTs.Clear();
             lightsOn.Clear();
