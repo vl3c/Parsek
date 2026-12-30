@@ -12,6 +12,8 @@ Not released yet.
   with icon and orbit line, in flight and in the Tracking Station. (WAITING-SHIP-DARK-ON-THE-MAP)
 - **A rewind no longer removes a ship for good** when its flights are all over and one of them was
   very short. (REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT)
+- **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
+  popup now opens from its icon on the map. (TS-LIST-CLICK-OPENS-GHOST-POPUP)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   dock it stays with the station for 3 seconds. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**
@@ -449,6 +451,8 @@ Not released yet.
   transition mods do. (REWATCH-HELD-SCENE-LOAD)
 - **Seamless is supported:** its camera moves stay, except where Parsek asks or reloads at once:
   Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
+- **With Seamless, the lines and icons of replays go off with the game's own** while its camera
+  flies out of the Tracking Station. (SEAMLESS-REPLAY-LINES-STAY-ON)
 - **Orbital Material Science is supported:** the platform and robot arm of its MEP-825 lab move on
   replays, jams and repairs too. (NEOS-PLATFORM-NOT-ON-REPLAYS)
 - **In the Mission Profile, "Docked" ends where the joined ships fly on together:** transfer,
