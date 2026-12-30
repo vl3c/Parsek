@@ -41,32 +41,4 @@ namespace Parsek
             ParsekWindowWarpKeys.CloseAfterUpdate(__state, __instance.current_rate_index);
         }
     }
-
-    /// <summary>
-    /// Keeps the Space Center clock running while only a Parsek window under the pointer holds the
-    /// three locks stock pauses it for (<see cref="ParsekWindowWarpKeys.KeepSpaceCenterClockRunning"/>).
-    /// </summary>
-    [HarmonyPatch]
-    internal static class SpaceCenterWindowPausePatch
-    {
-        static MethodBase TargetMethod()
-        {
-            return AccessTools.Method(typeof(SpaceCenterMain), "onInputLockModified",
-                new[] { typeof(GameEvents.FromToAction<ControlTypes, ControlTypes>) });
-        }
-
-        static void Postfix()
-        {
-            if (ParsekGameModeGate.CheckInert("SpaceCenterWindowPausePatch.Postfix")) return; // S9 game-mode gate
-            try
-            {
-                ParsekWindowWarpKeys.KeepSpaceCenterClockRunning();
-            }
-            catch (Exception ex)
-            {
-                ParsekLog.WarnRateLimited(ParsekWindowWarpKeys.Tag, "ksc-clock-threw",
-                    "Space Center clock check threw " + ex.GetType().Name + "; stock's pause applies", 5.0);
-            }
-        }
-    }
 }

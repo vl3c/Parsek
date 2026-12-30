@@ -8,7 +8,7 @@ namespace Parsek.Tests
     /// <summary>
     /// Stock's warp keys while the pointer is over a Parsek window (todo
     /// WARP-KEYS-OVER-PARSEK-WINDOWS): which locks count as a Parsek window's, when a key goes
-    /// through, and when the Space Center clock runs. The live keys and pointer are lane KEY-3's.
+    /// through. The live keys are lanes KEY-4 and KEY-5, the pointer KEY-3's.
     /// </summary>
     [Collection("Sequential")]
     public class ParsekWindowWarpKeysTests : IDisposable
@@ -35,16 +35,10 @@ namespace Parsek.Tests
             => ParsekWindowWarpKeys.Decide(ParsekWindowWarpKeys.MaskOfAllLocks(locks),
                 ParsekWindowWarpKeys.MaskOfOtherLocks(locks, ParsekWindowWarpKeys.IsParsekWindowLock), typing);
 
-        private static bool SpaceCenterPaused(Dictionary<string, ulong> locks)
-            => ParsekWindowWarpKeys.SpaceCenterPausedByOthers(
-                ParsekWindowWarpKeys.MaskOfOtherLocks(locks, ParsekWindowWarpKeys.IsParsekWindowLock));
-
         [Fact]
-        public void TheWindowLockIsWhatStopsTheKeysAndTheSpaceCenterClock()
+        public void TheWindowLockIsWhatStopsTheKeys()
         {
-            // The premise: the mask holds the warp control and the three locks stock pauses for.
             Assert.NotEqual(0uL, Window & (ulong)ControlTypes.TIMEWARP);
-            Assert.True(ParsekWindowWarpKeys.SpaceCenterPausedByOthers(Window));
         }
 
         [Fact]
@@ -92,19 +86,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheSpaceCenterClockRunsUnlessSomethingElsePausesIt()
-        {
-            Assert.False(SpaceCenterPaused(Locks((Main, Window))));
-            Assert.True(SpaceCenterPaused(Locks((Main, Window), ("dialog", (ulong)ControlTypes.All))));
-            // Two of the three locks pause nothing in stock.
-            Assert.False(SpaceCenterPaused(Locks((Main, Window),
-                ("a", (ulong)(ControlTypes.KSC_UI | ControlTypes.KSC_FACILITIES)))));
-            // The three may come from different holders.
-            Assert.True(SpaceCenterPaused(Locks(("a", (ulong)(ControlTypes.KSC_UI | ControlTypes.KSC_FACILITIES)),
-                ("b", (ulong)ControlTypes.TIMEWARP))));
-        }
-
-        [Fact]
         public void AWindowWhoseTitleChangesKeepsTheNameOfItsFirstDraw()
         {
             // ClickThroughBlocker names the lock after the title of the first draw.
@@ -117,13 +98,11 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ThePatchesFindTheirStockMethods()
+        public void ThePatchFindsItsStockMethod()
         {
             MethodBase update = Target(typeof(WindowWarpKeysPatch));
             Assert.Equal(typeof(TimeWarp), update.DeclaringType);
             Assert.Equal("Update", update.Name);
-            MethodBase lockChange = Target(typeof(SpaceCenterWindowPausePatch));
-            Assert.Equal(typeof(SpaceCenterMain), lockChange.DeclaringType);
         }
 
         private static MethodBase Target(Type patch)

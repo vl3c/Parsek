@@ -444,10 +444,8 @@ namespace Parsek
             if (scale == 1f)
             {
                 ReleaseScaledLock(id, "scale-1");
-                // Noted first: ClickThroughBlocker sets its lock inside the call, and the
-                // Space Center clock check runs on that very lock change.
-                NoteClickThroughDraw(id, title);
                 drawn = ClickThruBlocker.GUILayoutWindow(id, rect, func, title, style, options);
+                NoteClickThroughDraw(id, title);
             }
             else
             {

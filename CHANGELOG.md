@@ -8,8 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
-- **The time warp keys (, . /) work with the mouse over a Parsek window,** and the clock at the
-  Space Center no longer stops there. (WARP-KEYS-OVER-PARSEK-WINDOWS)
+- **The time warp keys (, . /) work with the mouse over a Parsek window;** while you type in a
+  text field they still type. (WARP-KEYS-OVER-PARSEK-WINDOWS)
 - **KIU Pack on replays:** longer tanks, all engine flames, the moving launch tower and a booster in
   the net; one on a ship Parsek put back can be let go. (KIU-PACK-SUPPORT)
 - **A flight can no longer be re-flown once one of its kerbals has flown again,** so nobody is in

@@ -6,15 +6,19 @@ tier = "operator"
 #
 # A Parsek window under the pointer locks every control but the cameras, so a click does not
 # also press what is behind it. Stock's `TimeWarp.Update` returns at once while TIMEWARP is
-# locked, so `,` `.` `/` were dead there; at the Space Center the same lock also stopped the
-# clock (`SpaceCenterMain.onInputLockModified`). The real pointer and real keys are the whole
+# locked, so `,` `.` `/` were dead there. The real pointer and real keys are the whole
 # subject, so the lane moves the OS cursor (`op=pointer`) and posts the keys (`MenusKey
 # op=press`). It moves the operator's cursor, so it flies alone.
 #
+# UI_SCALE = 0.8: Parsek's own lock then follows the pointer. At scale 1 the lock is
+# ClickThroughBlocker's, which with this save's "focus follows click" waits for a mouse
+# button, and no seam op presses one; KEY-4 and KEY-5 cover that lock by its real name.
+# `op=rect` takes window units, `op=pointer` screen pixels, and every point below lies well
+# inside its window at 0.8.
+#
 # WHAT THE LANE PROVES:
-#   - Space Center: with the pointer on the main window the clock runs (a 1x wait of the game
-#     clock ends; with the clock stopped it would run out of budget), `.` steps the warp up
-#     and `/` stops it.
+#   - Space Center: with the pointer on the main window `.` steps the warp up and `/` stops
+#     it.
 #   - A text field with the keyboard keeps the key: `.` over the Missions window with a mission
 #     name being edited changes no warp.
 #   - FLIGHT, a ship in orbit: `.` up, `,` down, `.` up, `/` stop, pointer on the main window.
@@ -26,7 +30,7 @@ tier = "operator"
 # HOST: `interbody-route-recorded` (MF-1's host: a mission row to edit at the Space Center,
 # mission id 8ca9bcf0354a49caa0d956d7f8f9efc5 = "Kerbal X #4"; VESSEL 0 orbits). Its clock
 # stands at UT 87625311.3.
-description = "Stock's time warp keys pressed as real keys with the pointer over a Parsek window: at the Space Center the clock keeps running and `.` and `/` change the warp, a key typed into a mission name box stays with the box, and in flight `.`, `,` and `/` step and stop the warp."
+description = "Stock's time warp keys pressed as real keys with the pointer over a Parsek window: at the Space Center `.` and `/` change the warp, a key typed into a mission name box stays with the box, and in flight `.`, `,` and `/` step and stop the warp."
 instanceProfile = "stock-minimal"
 tags = ["ui", "warp-keys", "KEY-3", "pending-flight"]
 
@@ -45,8 +49,6 @@ steps = [
   { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "rect", window = "main", x = "8", y = "8", w = "250", h = "700" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "pointer", x = "130", y = "60", focus = "true", nudge = "true" }, expect = "OK" },
-  # The game clock at 1x, under the pointer.
-  { cmd = "WarpToUT",   args = { ut = "87625356", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MenusKey",   args = { op = "press", key = "Period" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "key3-ksc-warp" }, expect = "OK" },
   { cmd = "MenusKey",   args = { op = "press", key = "Slash" }, expect = "OK" },
@@ -90,7 +92,6 @@ count = { min = 45, max = 45 }
 
 [expectations.logContracts]
 required = [
-  "\\[Parsek\\]\\[VERBOSE\\]\\[WarpKeys\\] Space Center clock kept running under the pointer over a Parsek window",
   "(?s)\\[WarpKeys\\] Warp key let through over a Parsek window: rateIndex=0->1 scene=SPACECENTER.*?\\[WarpKeys\\] Warp key let through over a Parsek window: rateIndex=1->0 scene=SPACECENTER",
   "(?s)MISSIONMARK label=key3-typing .*?\\[Parsek\\]\\[VERBOSE\\]\\[WarpKeys\\] Warp key left alone: reason=Typing locks=.*?MISSIONMARK label=key3-flight ",
   # `.` up, `,` down, `.` up, `/` stop.
@@ -98,15 +99,15 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "Failed to apply patch (WindowWarpKeysPatch|SpaceCenterWindowPausePatch)",
+  "Failed to apply patch WindowWarpKeysPatch",
   "warp key check threw",
-  "Space Center clock check threw",
   # The typed key changed no warp.
   "(?s)MISSIONMARK label=key3-typing (?:(?!MISSIONMARK).)*?Warp key let through",
 ]
 
 [runtime]
 budgetSeconds = 1500
+kspSettings = { UI_SCALE = 0.8 }
 
 [retry]
 policy = "once"

@@ -7107,8 +7107,8 @@ Two more automation-only behaviours ride on the same arm (both inert unless
   `SpaceCenterMain`, `KSP.UI.Screens.UISpaceCenter` and `MainMenu` skips the stock body when
   `focus == false`, so an unfocused automation KSP never takes the `ControlTypes.All` locks
   `flightDriver_ApplicationFocus`, `EditorDriver_AppFocus`, `ksc_ApplicationFocus` and
-  `applicationFocus` (which made the seam refuse `WarpToUT` with `warp-locked`, stalled the
-  editor launch and paused the KSC Planetarium). `focus == true` runs stock, which removes
+  `applicationFocus` (which made the seam refuse `WarpToUT` with `warp-locked` and stalled the
+  editor launch). `focus == true` runs stock, which removes
   the lock as before. Its `Prepare()` reads the env itself (the two Instantly addons wake in
   no fixed order), so a player build applies zero targets. No lock can predate the patch:
   it is applied in the LOADING scene, before any of the five owners exists. Log: one

@@ -32,11 +32,6 @@ namespace Parsek
     /// it a click on a Parsek window over the gauge would change the warp. Instead
     /// <c>WindowWarpKeysPatch</c> opens the bit for the one <c>TimeWarp.Update</c> call of a frame
     /// in which a warp key went down.</para>
-    ///
-    /// <para>At the Space Center the same mask also stopped the clock: stock pauses
-    /// <c>Planetarium</c> while KSC_UI, KSC_FACILITIES and TIMEWARP are all locked
-    /// (<c>SpaceCenterMain.onInputLockModified</c>), which is meant for its own full-screen
-    /// screens. A Parsek window alone does not pause it (<see cref="SpaceCenterPausedByOthers"/>).</para>
     /// </summary>
     internal static class ParsekWindowWarpKeys
     {
@@ -45,10 +40,6 @@ namespace Parsek
         /// <summary>ClickThroughBlocker's lock over ANY IMGUI window, set only with its
         /// "universal click blocking" option on.</summary>
         internal const string ClickThroughUniversalLockId = "CTB_universal_IMGUI";
-
-        /// <summary>The three locks whose union pauses the clock at the Space Center.</summary>
-        internal static readonly ControlTypes[] SpaceCenterPauseLocks =
-            { ControlTypes.KSC_UI, ControlTypes.KSC_FACILITIES, ControlTypes.TIMEWARP };
 
         // ----- pure -----
 
@@ -81,15 +72,6 @@ namespace Parsek
             if ((lockMask & TimeWarpBit) == 0uL) return WindowWarpKeyDecision.NotLocked;
             if ((maskOfOtherLocks & TimeWarpBit) != 0uL) return WindowWarpKeyDecision.OtherLock;
             return typing ? WindowWarpKeyDecision.Typing : WindowWarpKeyDecision.LetThrough;
-        }
-
-        /// <summary>Stock's own Space Center pause rule over the locks that are not a Parsek
-        /// window's.</summary>
-        internal static bool SpaceCenterPausedByOthers(ulong maskOfOtherLocks)
-        {
-            for (int i = 0; i < SpaceCenterPauseLocks.Length; i++)
-                if ((maskOfOtherLocks & (ulong)SpaceCenterPauseLocks[i]) == 0uL) return false;
-            return true;
         }
 
         /// <summary>The union of every held lock, as stock computes it
@@ -142,19 +124,6 @@ namespace Parsek
             ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Warp key let through over a Parsek window: rateIndex={0}->{1} scene={2}",
                 rateIndexBefore, rateIndexAfter, HighLogic.LoadedScene));
-        }
-
-        /// <summary>Called after stock decided the Space Center pause on a lock change.</summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void KeepSpaceCenterClockRunning()
-        {
-            Planetarium clock = Planetarium.fetch;
-            if (clock == null || !clock.pause) return;
-            if (SpaceCenterPausedByOthers(MaskOfOtherLocks(InputLockManager.lockStack, IsParsekWindowLock)))
-                return;
-            clock.pause = false;
-            ParsekLog.VerboseRateLimited(Tag, "ksc-clock",
-                "Space Center clock kept running under the pointer over a Parsek window", 5.0);
         }
 
         // The locks are ignored: the key binding itself carries none, and the mask is what is

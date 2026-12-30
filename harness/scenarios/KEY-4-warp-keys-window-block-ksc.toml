@@ -7,16 +7,16 @@ tier = "operator"
 # flies on an ordinary lease.
 #
 # The in-game `WarpKeys` category (WindowWarpKeysInGameTests, one cell). The test sets the
-# lock a window under the pointer sets (same id form, same mask) and posts real keys to KSP's
-# own window, which needs no focus:
+# lock a window under the pointer sets (the name ClickThroughBlocker keeps for the open main
+# window, then Parsek's own for a scaled one) and posts real keys to KSP's own window, which
+# needs no focus:
 #   - `.` steps the warp up, `,` down, `/` stops it, and the block is whole in every frame;
 #   - a click on the stock warp gauge does nothing under the block, and does without it;
 #   - a key typed into a focused text field, and a key under another holder's warp lock,
-#     change no warp;
-#   - the clock runs under the block and still stops for another holder.
+#     change no warp.
 #
 # HOST: `interbody-route-recorded` (KEY-3's): VESSEL 0 orbits, so rails warp is free.
-description = "The in-game WarpKeys category at the Space Center: with a Parsek window's click block on, real presses of the stock warp keys step and stop the warp, the warp gauge stays blocked, a text field and another lock keep the keys, and the Space Center clock keeps running."
+description = "The in-game WarpKeys category at the Space Center: with a Parsek window's click block on, real presses of the stock warp keys step and stop the warp, the warp gauge stays blocked, and a text field and another lock keep the keys."
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "ui", "warp-keys", "KEY-4", "pending-flight"]
 
@@ -30,6 +30,7 @@ kind = "seam"
 steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "RunTests",   args = { category = "WarpKeys" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
@@ -46,18 +47,17 @@ count = { min = 45, max = 45 }
 
 [expectations.logContracts]
 required = [
+  "WarpKeys_InGame: lock=Parsek[^=]* gauge=(scene|own) scene=",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=WarpKeys scene=SPACECENTER",
   "WarpKeys_InGame: PASS keys, gauge, text field, other lock scene=SPACECENTER",
-  "\\[Parsek\\]\\[VERBOSE\\]\\[WarpKeys\\] Space Center clock kept running under the pointer over a Parsek window",
   "(?s)rateIndex=0->1 scene=SPACECENTER.*?rateIndex=1->0 scene=SPACECENTER.*?rateIndex=0->1 scene=SPACECENTER.*?rateIndex=1->0 scene=SPACECENTER",
   "\\[Parsek\\]\\[VERBOSE\\]\\[WarpKeys\\] Warp key left alone: reason=Typing locks=",
   "\\[Parsek\\]\\[VERBOSE\\]\\[WarpKeys\\] Warp key left alone: reason=OtherLock locks=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "Failed to apply patch (WindowWarpKeysPatch|SpaceCenterWindowPausePatch)",
+  "Failed to apply patch WindowWarpKeysPatch",
   "warp key check threw",
-  "Space Center clock check threw",
 ]
 
 [runtime]

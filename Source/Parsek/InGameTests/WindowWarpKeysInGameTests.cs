@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Reflection;
 using Parsek.TestCommands;
 using UnityEngine;
 
@@ -7,7 +8,8 @@ namespace Parsek.InGameTests
 {
     /// <summary>
     /// Stock's time warp keys while a Parsek window's click block holds the controls (lanes
-    /// KEY-4 and KEY-5). The block is the one a window under the pointer sets (its lock id and its mask);
+    /// KEY-4 and KEY-5). The block is the one a window under the pointer sets: the lock name
+    /// ClickThroughBlocker keeps for the open Parsek main window, or Parsek's own under a UI scale;
     /// the test sets it itself, so the lane needs neither the mouse nor the focus. The keys are
     /// real: posted to KSP's own window, read by Unity's input and by stock's
     /// <c>TimeWarp.Update</c>. The pointer itself is lane KEY-3's.
@@ -20,7 +22,7 @@ namespace Parsek.InGameTests
         private const string OtherLockId = "WarpKeysProbeOtherLock";
 
         [InGameTest(Category = "WarpKeys",
-            Description = "With a Parsek window's click block on, the warp keys step and stop the warp while the warp gauge's buttons stay blocked; a text field or another lock keeps the keys; at the Space Center the clock keeps running")]
+            Description = "With a Parsek window's click block on, the warp keys step and stop the warp while the warp gauge's buttons stay blocked; a text field or another lock keeps the keys")]
         public IEnumerator WarpKeysWorkUnderAWindowsClickBlock_AndTheGaugeStaysBlocked()
         {
             TimeWarp warp = TimeWarp.fetch;
@@ -38,9 +40,23 @@ namespace Parsek.InGameTests
             IntPtr hwnd = OwnProcessWindowFinder.FindOwnWindow(out bool visible);
             InGameAssert.IsTrue(hwnd != IntPtr.Zero, "the game's own window was not found");
 
+            ParsekUI ui = ParsekUI.ActiveInstance;
+            int mainId = ui != null && ui.MainWindowId != null ? ui.MainWindowId() : 0;
+            for (int i = 0; i < 120 && !ParsekWindowFocus.WasDrawnRecently(mainId, Time.frameCount); i++)
+                yield return null;
+            if (!ParsekWindowFocus.WasDrawnRecently(mainId, Time.frameCount))
+            {
+                InGameAssert.Skip("Open the Parsek main window first");
+                yield break;
+            }
+
             string scene = HighLogic.LoadedScene.ToString();
-            string windowLock = ParsekUiScale.ScaledLockId(ProbeWindowId);
+            string scaledLock = ParsekUiScale.ScaledLockId(ProbeWindowId);
+            string windowLock = ParsekUiScale.CurrentSettingScale() == 1f
+                ? ClickThroughLockNameOf(mainId) : scaledLock;
+            InGameAssert.IsFalse(string.IsNullOrEmpty(windowLock), "ClickThroughBlocker keeps no lock name for the main window");
             GameObject fieldGo = null;
+            GameObject gaugeGo = null;
             try
             {
                 // Stock's own holds after a load (physics, a scene start) end first.
@@ -50,30 +66,26 @@ namespace Parsek.InGameTests
                 InGameAssert.AreEqual(0, warp.current_rate_index, "the scene must start at 1x");
 
                 var gauge = UnityEngine.Object.FindObjectOfType<KSP.UI.UITimeWarpController>();
-                InGameAssert.IsNotNull(gauge, "no stock warp gauge in this scene");
+                string gaugeFrom = "scene";
+                if (gauge == null)
+                {
+                    // A component of our own on an inactive object: its Start never runs, and
+                    // its click is stock's code over the same lock and the same time warp.
+                    gaugeGo = new GameObject("ParsekWarpKeysGaugeProbe");
+                    gaugeGo.SetActive(false);
+                    gauge = gaugeGo.AddComponent<KSP.UI.UITimeWarpController>();
+                    gaugeFrom = "own";
+                }
+                ParsekLog.Info(LogTag, "WarpKeys_InGame: lock=" + windowLock + " gauge=" + gaugeFrom + " scene=" + scene);
 
                 InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, windowLock);
                 AssertBlocked("after the block is set");
 
-                // 1. The Space Center clock.
-                if (HighLogic.LoadedScene == GameScenes.SPACECENTER)
-                {
-                    InGameAssert.IsFalse(Planetarium.fetch.pause, "a Parsek window stopped the Space Center clock");
-                    double before = Planetarium.GetUniversalTime();
-                    yield return new WaitForSecondsRealtime(1f);
-                    InGameAssert.IsTrue(Planetarium.GetUniversalTime() > before, "the Space Center clock did not move");
-
-                    InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, OtherLockId);
-                    InGameAssert.IsTrue(Planetarium.fetch.pause, "another holder's full lock must still stop the clock");
-                    InputLockManager.RemoveControlLock(OtherLockId);
-                    InGameAssert.IsFalse(Planetarium.fetch.pause, "the clock stayed stopped after the other lock left");
-                }
-
-                // 2. A click on the gauge behind the window presses nothing.
+                // 1. A click on the gauge behind the window presses nothing.
                 gauge.ClickTimewarp1();
                 InGameAssert.AreEqual(0, warp.current_rate_index, "the warp gauge answered under a window's click block");
 
-                // 3. The keys.
+                // 2. The keys.
                 yield return Press(hwnd, KeyCode.Period);
                 InGameAssert.AreEqual(1, warp.current_rate_index, "'.' must step the warp up");
                 AssertBlocked("after '.'");
@@ -84,7 +96,16 @@ namespace Parsek.InGameTests
                 yield return Press(hwnd, KeyCode.Slash);
                 InGameAssert.AreEqual(0, warp.current_rate_index, "'/' must stop the warp");
                 AssertBlocked("after '/'");
-                ParsekLog.Info(LogTag, "WarpKeys_InGame: keys done scene=" + scene);
+
+                // 3. The same under the lock Parsek sets itself when the UI scale is not 1.
+                InputLockManager.RemoveControlLock(windowLock);
+                InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, scaledLock);
+                yield return Press(hwnd, KeyCode.Period);
+                InGameAssert.AreEqual(1, warp.current_rate_index, "'.' must step the warp up under a scaled window's block");
+                yield return Press(hwnd, KeyCode.Slash);
+                InGameAssert.AreEqual(0, warp.current_rate_index, "'/' must stop the warp under a scaled window's block");
+                InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, windowLock);
+                if (scaledLock != windowLock) InputLockManager.RemoveControlLock(scaledLock);
 
                 // 4. A text field with the keyboard keeps the key.
                 fieldGo = new GameObject("ParsekWarpKeysTextFieldProbe");
@@ -121,8 +142,24 @@ namespace Parsek.InGameTests
                 }
                 InputLockManager.RemoveControlLock(OtherLockId);
                 InputLockManager.RemoveControlLock(windowLock);
+                InputLockManager.RemoveControlLock(scaledLock);
+                if (gaugeGo != null) UnityEngine.Object.Destroy(gaugeGo);
                 TimeWarp.SetRate(0, instant: true, postScreenMessage: false);
             }
+        }
+
+        /// <summary>The name ClickThroughBlocker locks the controls under for a window it drew
+        /// (its private window list), or null.</summary>
+        private static string ClickThroughLockNameOf(int windowId)
+        {
+            const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance
+                | BindingFlags.Public | BindingFlags.NonPublic;
+            FieldInfo listField = typeof(ClickThroughFix.ClickThruBlocker).GetField("winList", Any);
+            var list = listField != null ? listField.GetValue(null) as IDictionary : null;
+            InGameAssert.IsNotNull(list, "ClickThroughBlocker's window list was not found");
+            object window = list[windowId];
+            FieldInfo name = window != null ? window.GetType().GetField("lockName", Any) : null;
+            return name != null ? name.GetValue(window) as string : null;
         }
 
         private static void AssertBlocked(string when)
