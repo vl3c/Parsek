@@ -714,9 +714,15 @@ paid already. A route's delivery in between is taken off its end form, as for an
 
 Limits: a built ship with no recording at all has no link. Then neither ship nor payment is on the
 timeline, and a rewind to before the build undoes both. A ship built before this version, or while
-Parsek was off, has no note. Two rare ways on record do not ask for the base, both only for a ship
-whose own recording was thrown away: another ship of a flight, not the flown one, docks with it by
-itself, and a kerbal pockets it whole after the player retyped it as debris.
+Parsek was off, has no note.
+
+A ship whose own recording was thrown away gets on record later, and every way there asks for its
+base. Two are rare: another ship of a flight, which nobody is flying, docks with it by itself, and a
+kerbal pockets it whole after the player retyped it as debris. The base hangs on the recording of the
+joined ship in the first, on the kerbal's in the second, as when he takes a part off it.
+`BackgroundRecorder.MemberDockBranched` tells the flight of each such dock
+(`ParsekFlightSurfaceCapture.LinkShipyardsOfMemberDock`); only one launch guid survives a dock, so both
+sides are asked. Tests: `BackgroundMemberDockTests`, `ShipyardLateLinkInGameTests` (lane DKN-13).
 
 **A part dropped on the ground in construction mode (2026-10-31).** A held part the kerbal sets
 down, whether he took it from an inventory or detached it from any vessel (a foreign one included),
