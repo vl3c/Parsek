@@ -67,6 +67,8 @@ namespace Parsek
             shipLastPlaceKnown = false;
             shipLastPlacePending = false;
             shipLastBody = null;
+            loopEndHeldRecordingId = null;
+            passGoesOn = false;
         }
 
         // ------------------------------------------------------------------ item 17
@@ -408,7 +410,12 @@ namespace Parsek
                 followedCycle = cycle;
             bool olderDrawn = drawn && watchedCycle >= 0 && watchedCycle != slotCycle;
             bool ownClock = !host.IsLoopUnitMemberForFarWatch(index);
-            FarWatchFollowSource src = FarWatchGapDecisions.ChooseFollowSource(watchedCycle, slotCycle, olderDrawn, ownClock);
+            // The hold is over and no copy of the mission is watched yet: the drone stays where the hold had it.
+            if (watchedCycle != WatchedCycleNone || rec.RecordingId != loopEndHeldRecordingId)
+                loopEndHeldRecordingId = null;
+            bool holds = watchedCycle == FarWatchGapDecisions.HoldCycle || loopEndHeldRecordingId != null;
+            FarWatchFollowSource src = holds ? FarWatchFollowSource.HoldLast
+                : FarWatchGapDecisions.ChooseFollowSource(watchedCycle, slotCycle, olderDrawn, ownClock);
             if (src != lastFollowSource)
             {
                 loopCopyCoast = null;
@@ -440,7 +447,11 @@ namespace Parsek
             switch (src)
             {
                 case FarWatchFollowSource.HoldLast:
-                    HoldForLoopCopy(index, rec, watchedCycle == FarWatchGapDecisions.HoldCycle);
+                    // A ship that docked with the live station: the drone flies on beside the station, as the camera does.
+                    if (holds && !surfaceHeld && loopCopyCoast == null && IsDroneOnClearOrbit()
+                        && host.TryResolveStationHoldForFarWatch(index, out world))
+                        return true;
+                    HoldForLoopCopy(index, rec, holds);
                     return false;
                 case FarWatchFollowSource.DrawnCopy:
                     // The drawn transform moves once per rendered frame, and a floating-origin
@@ -1049,6 +1060,11 @@ namespace Parsek
 
         // ------------------------------------------------------------------ item 31, copy not drawn
 
+        // Watch mode's cycle when it watches no copy of a loop.
+        private const long WatchedCycleNone = -1;
+        // The recording whose loop end the drone still holds at while no next copy is watched (null: none).
+        private string loopEndHeldRecordingId;
+
         private int pendingMissionCopyRoot = -1;
         private string pendingMissionCopyId;
         private bool keepThroughNextWatchExit;
@@ -1063,6 +1079,7 @@ namespace Parsek
             if (!IsRunning || state != FarWatchState.Following || !followGhost)
                 return;
             pendingMissionCopyRoot = rootIndex;
+            loopEndHeldRecordingId = ghostRecordingId;
             var rows = PlaybackRows.All;
             pendingMissionCopyId = rootIndex >= 0 && rootIndex < rows.Count ? rows[rootIndex]?.RecordingId : null;
             ParsekLog.Verbose(Tag, string.Format(ic, "mission copy not drawn after the hold root=#{0}; deciding next update", rootIndex));
@@ -1130,6 +1147,7 @@ namespace Parsek
                     prevBody = null;
                     prevUT = double.NaN;
                     followedCycle = long.MinValue;
+                    loopEndHeldRecordingId = null;
                     invalidStreak = 0;
                     break;
                 // NoCopyFlying: watch mode's no-target exit hands back (WatchExit), as it ends a

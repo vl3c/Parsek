@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Watching a looped ship or a supply run stays with it when it passes over your own ship,** and at
+  its dock the camera stays with the station for 3 seconds. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **KIU Pack on replays:** longer tanks, all engine flames, the moving launch tower and a booster in
   the net; one on a ship Parsek put back can be let go. (KIU-PACK-SUPPORT)
 - **A flight can no longer be re-flown once one of its kerbals has flown again,** so nobody is in

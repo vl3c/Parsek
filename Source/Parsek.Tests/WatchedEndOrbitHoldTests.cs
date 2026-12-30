@@ -216,7 +216,7 @@ namespace Parsek.Tests
         {
             string gaps = Read("Controllers/FarWatchController.Gaps.cs");
             int holdLast = gaps.IndexOf("case FarWatchFollowSource.HoldLast:", StringComparison.Ordinal);
-            int call = gaps.IndexOf("HoldForLoopCopy(index, rec, watchedCycle == FarWatchGapDecisions.HoldCycle);", StringComparison.Ordinal);
+            int call = gaps.IndexOf("HoldForLoopCopy(index, rec, holds);", StringComparison.Ordinal);
             Assert.True(holdLast > 0 && call > holdLast);
             string hold = Body(gaps, "private void HoldForLoopCopy(");
             Assert.Contains("FarWatchGapDecisions.ChooseLoopCopyHold(", hold);

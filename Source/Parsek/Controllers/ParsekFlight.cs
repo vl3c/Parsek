@@ -2405,8 +2405,16 @@ namespace Parsek
             return null;
         }
 
-        /// <summary>The engine keeps the ended watched ghost drawn at its end spot (a mission line's end).</summary>
-        internal bool IsWatchedLineEndHeldForFarWatch(int index) => engine != null && engine.IsUnitLineEndHeld(index);
+        /// <summary>The engine keeps the ended watched ghost drawn at its end spot (a mission line's end; at a
+        /// dock with the live station it draws none).</summary>
+        internal bool IsWatchedLineEndHeldForFarWatch(int index) =>
+            engine != null && engine.IsUnitLineEndHeld(index) && !engine.TryGetStationDockLineEnd(index, out _, out _);
+        internal bool TryResolveStationHoldForFarWatch(int index, out Vector3d position)
+        {
+            position = Vector3d.zero;
+            return watchMode != null && watchMode.WatchedRecordingIndex == index
+                && watchMode.TryResolveStationHoldPosition(out position);
+        }
         internal bool IsWatchedLineEndCoastingForFarWatch(int index) => engine != null && engine.IsUnitLineEndCoasting(index);
 
         internal bool IsLoopUnitMemberForFarWatch(int index) => engine != null && engine.IsLoopUnitMember(index);

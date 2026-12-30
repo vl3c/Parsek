@@ -15,6 +15,8 @@ namespace Parsek
             public bool HoldSeen;
             public double AskUT;
             public bool Coasts;
+            /// <summary>The dock with the live station the line ended at, or null: the ghost is not drawn then.</summary>
+            public LoopStationApproachPlan StationDock;
         }
 
         /// <summary>
@@ -44,6 +46,17 @@ namespace Parsek
         /// keeps the ghost at its end spot.</summary>
         internal bool IsUnitLineEndCoasting(int memberIndex) =>
             unitLineEndHolds.TryGetValue(memberIndex, out UnitLineEndHold hold) && hold.Coasts;
+
+        /// <summary>The station dock the held line of this member ended at, and its ghost, which is not drawn any
+        /// more. False for any other end.</summary>
+        internal bool TryGetStationDockLineEnd(int memberIndex, out LoopStationApproachPlan plan, out GhostPlaybackState ended)
+        {
+            plan = unitLineEndHolds.TryGetValue(memberIndex, out UnitLineEndHold hold) ? hold.StationDock : null;
+            ended = null;
+            if (plan != null)
+                ghostStates.TryGetValue(memberIndex, out ended);
+            return plan != null;
+        }
 
         /// <summary>The ghost that hold coasts: the ended copy itself, not the member's next copy, which
         /// takes the slot when the mission relaunches before the hold is over.</summary>
@@ -185,7 +198,8 @@ namespace Parsek
                 return;
             unitLineEndHolds[i] = new UnitLineEndHold
             {
-                Cycle = unitCycle, HoldSeen = false, AskUT = ctx.currentUT, Coasts = coasts
+                Cycle = unitCycle, HoldSeen = false, AskUT = ctx.currentUT, Coasts = coasts,
+                StationDock = atStationDock ? unit.StationApproachOf(i) : null
             };
             ParsekLog.Info("CameraFollow", GhostPlaybackLogic.FormatWatchedLineEndLine(
                 unit.OwnerIndex, i, traj?.RecordingId, unitCycle, traj?.TerminalStateValue, spanLoopUT,

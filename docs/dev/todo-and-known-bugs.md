@@ -21,6 +21,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~ROUTE-WATCH-PASS-AND-DOCK-CAMERA: a watched supply run lost its camera over the Space Center and at the dock~~ [FOUND 2026-12-30 by the owner, watching a supply route to a station round Kerbin; watch, loops and supply routes, medium; FIXED 2026-12-30, unit tests, lane FW-45 owed]
+
+- The log is on the PC, `logs\2026-12-30_1936_route-watch\`. The player's ship stood at the space center and the route's ship was in a low orbit, at up to 100x.
+- Seen 1: on each orbit over the launch site the ship came within 150 km of the player's, so the far watch handed the view back and took it again seconds later, through the pad. Fix: a ghost that only passes (on its coast 190 km away again within 1,200 s, above the air, never nearer than 30 km) stays with the far watch (`FarWatchPass`). The 150 km and its 50 km of slack stand for every other ghost.
+- Seen 2: at the dock with the live station the camera and the drone held a place over the ground while the station flew on, then jumped; and the 3 s of the hold were game seconds, 0.03 to 0.35 s for the player. Fix: at such an end the hold keeps the ship's place beside the live station, and an end hold lasts 3 real seconds unless the next launch flies already.
+- Seen 3: between two recordings the ship turned by about 160 degrees and back. The stretch between them is a tail Parsek works out itself, with no attitude in it, and was drawn engines behind. Fix: it takes the end the last recorded frame had leading (rule 2c of `design-ghost-attitude-seams.md`). What is left is the turn the ship really made, 53 and 10 degrees on that flight.
+- Not a fault: the booster that flew ahead of the ship. It was let go at an apoapsis of 153 km and is replayed as recorded: it falls behind for 76 s, then the ship brakes and it overtakes. And only that one ship and its booster were drawn, one run at a time.
+- Left: at a loop's end the line `Watch ending: back to <ship> in N` does not count, as it does at the end of a flight that is not looped.
+
 ## ~~PROVISION-KEEPS-REMOVED-MODS: a test copy keeps the mods that were taken out of its profile~~ [FOUND 2026-12-29 by lane PP-170, INVALID twice; test tooling; FIXED 2026-12-30, unit tests]
 
 - `provision.py` added what the profile names and never looked at the rest of GameData, so KSP loaded ProbesBeforeCrew and CommunityTechTree in `modded-scrapyard`, whose profile had dropped both.
