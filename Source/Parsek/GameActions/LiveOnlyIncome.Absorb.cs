@@ -54,16 +54,24 @@ namespace Parsek
     // for each piece of debris: a Re-Fly or a rewind to before the clean-up brings the debris
     // back and stock pays it again.
     //
+    // Labs. The payouts of one science lab (GameAction.LabPartId) follow the same rule, one group
+    // for each lab: a load to before a payout gives the lab its data back and stock pays it again.
+    // A payout a saved flight holds is different in one way: that flight is part of every timeline
+    // from its own on, whatever UT a rewind went back to, because the lab comes back as it left it.
+    // So it counts there for all of them, as does a payout made before it on the same timeline,
+    // which the lab comes back without. Only a payout with no saved flight behind it (nothing
+    // recorded, or a flight the player threw away) is some timeline's abandoned future.
+    //
     // Pure over the rows, their capture order and the breaks, all saved with the ledger,
     // so a re-walk and a reload decide the same.
     internal static partial class LiveOnlyIncome
     {
         /// <summary>Pure: a mission or mod income gain the rule groups (a funds, science or
         /// reputation earning under a non-cheat unconverted reason), a mod's cost or
-        /// reputation loss, or the refund of debris no recording covers.</summary>
+        /// reputation loss, the refund of debris no recording covers, or a lab's payout.</summary>
         internal static bool IsAbsorbRow(GameAction row)
         {
-            if (IsUncoveredDebrisRefund(row))
+            if (IsUncoveredDebrisRefund(row) || IsLabPayout(row))
                 return true;
             if (!IsModIncomeRow(row))
                 return false;
@@ -86,10 +94,40 @@ namespace Parsek
                 && row.Type == GameActionType.FundsEarning && row.FundsSource == FundsEarningSource.Recovery;
         }
 
-        /// <summary>Pure: what an absorb row is counted once under: its reason, or the piece of
-        /// debris it refunds.</summary>
+        /// <summary>Pure: whether a saved flight brings the lab back with this payout already
+        /// taken out: the flight it was made in, or a later one of the same lab on that timeline
+        /// (the ledger knows a flight of the lab by the payout it made).</summary>
+        private static bool IsLabPayoutASavedFlightHolds(
+            GameAction row, IList<GameAction> sorted, IList<TimelineBreak> breaks)
+        {
+            if (!IsLabPayout(row))
+                return false;
+            if (!string.IsNullOrEmpty(row.RecordingId))
+                return true;
+            int own = TimelineBreak.TimelineOf(row.CaptureSequence, breaks);
+            double moment = LedgerHeldWindow.CaptureMomentUT(row);
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                GameAction flight = sorted[i];
+                if (!IsLabPayout(flight) || flight.LabPartId != row.LabPartId
+                    || string.IsNullOrEmpty(flight.RecordingId) || flight.UT < row.UT)
+                    continue;
+                int flown = TimelineBreak.TimelineOf(flight.CaptureSequence, breaks);
+                if (flown >= own && TimelineBreak.IsOnTimeline(moment, own, flown, breaks))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool IsLabPayout(GameAction row)
+            => row != null && row.LabPartId != 0u && row.Type == GameActionType.ScienceLabEarning;
+
+        /// <summary>Pure: what an absorb row is counted once under: its reason, the piece of
+        /// debris it refunds, or the lab that paid it.</summary>
         internal static string CountOnceName(GameAction row)
         {
+            if (IsLabPayout(row))
+                return "payout of lab " + row.LabPartId.ToString(IC);
             return IsUncoveredDebrisRefund(row)
                 ? "refund of debris " + row.RecoveredPartId.ToString(IC)
                 : row?.IncomeReason;
@@ -177,9 +215,10 @@ namespace Parsek
                     running[plan] = paid;
                 }
                 bool opensPlan = isCost && paid[own] <= 0.0;
+                bool savedLabFlight = IsLabPayoutASavedFlightHolds(row, sorted, breaks);
                 for (int t = own; t <= current; t++)
                 {
-                    if (!TimelineBreak.IsOnTimeline(moment, own, t, breaks))
+                    if (!savedLabFlight && !TimelineBreak.IsOnTimeline(moment, own, t, breaks))
                         continue;
                     sums[t] += amount;
                     if (paid != null)

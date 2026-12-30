@@ -16,6 +16,8 @@ Not released yet.
   big to store,** and keep the period you had. (TYPED-PERIOD-NOT-FINITE)
 - **A free stand-in comes only for a kerbal who is at home but booked for a later flight,** until
   that kerbal is real again. For one who is away you hire. (DESIGN-REVIEW-2026-12-23)
+- **What a science lab pays counts once after a rewind,** also when you discarded the visit or
+  flew it with nothing recording. (DESIGN-REVIEW-2026-12-23)
 - **A base whose last piece is destroyed in a later flight counts as lost,** and no longer comes
   back beside that piece. (DESIGN-REVIEW-2026-12-23)
 - **The Missions window and the Mission Profile name the stand-in who flew,** with how the flight

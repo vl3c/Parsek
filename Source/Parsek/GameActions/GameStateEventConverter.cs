@@ -1553,7 +1553,9 @@ namespace Parsek
                 Method = string.Equals(evt.key, "VesselRecovery", StringComparison.Ordinal)
                     ? ScienceMethod.Recovered
                     : ScienceMethod.Transmitted,
-                ScanBodyName = NullIfEmpty(ExtractDetail(evt.detail, "survey"))
+                ScanBodyName = NullIfEmpty(ExtractDetail(evt.detail, "survey")),
+                LabPartId = uint.TryParse(ExtractDetail(evt.detail, "lab"), NumberStyles.None, IC, out uint lab)
+                    ? lab : 0u,
             };
         }
 

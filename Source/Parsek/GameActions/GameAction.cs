@@ -1643,6 +1643,20 @@ namespace Parsek
         /// <summary>ConfigNode key for <see cref="RecoveredPartId"/>; absent reads 0.</summary>
         internal const string RecoveredPartIdKey = "recoveredPart";
 
+        /// <summary>
+        /// The science lab that paid a <see cref="GameActionType.ScienceLabEarning"/> row: the
+        /// <c>flightID</c> its part was launched with
+        /// (<see cref="SpawnIdentityMap.OriginalPartUid"/>, so a ship Parsek put back names the same
+        /// lab). A load to before the payout gives the lab its data back and stock pays it again,
+        /// so the walk counts the payouts of one lab once
+        /// (<see cref="LiveOnlyIncome.DecideAbsorb"/>). 0 on a survey bonus, on live-only science
+        /// and on a row from before this key. Additive key <see cref="LabPartIdKey"/>.
+        /// </summary>
+        public uint LabPartId;
+
+        /// <summary>ConfigNode key for <see cref="LabPartId"/>; absent reads 0.</summary>
+        internal const string LabPartIdKey = "labPart";
+
         // ================================================================
         // Serialization
         // ================================================================
@@ -2639,10 +2653,12 @@ namespace Parsek
             n.AddValue("scienceAwarded", ScienceAwarded.ToString("R", IC));
             AddEnum(n, "method", (int)Method);
             if (!string.IsNullOrEmpty(ScanBodyName)) n.AddValue("scanBody", ScanBodyName);
+            if (LabPartId != 0u) n.AddValue(LabPartIdKey, LabPartId.ToString(IC));
         }
 
         private static void DeserializeScienceLabEarning(ConfigNode n, GameAction a)
         {
+            uint.TryParse(n.GetValue(LabPartIdKey), NumberStyles.None, IC, out a.LabPartId);
             TryParseFloat(n, "scienceAwarded", out a.ScienceAwarded);
             TryParseEnum(n, a, "method", out a.Method);
             string body = n.GetValue("scanBody");
