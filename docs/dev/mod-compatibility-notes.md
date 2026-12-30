@@ -1378,12 +1378,15 @@ Todo CAMERA-TOOLS-IN-WATCH, Camera Tools Continued 1.37.1 (BrettRyland), read 20
 ## Cockpit mods in the cabin (IVA) view of a Watch
 Todo IVA-VIEW-IN-WATCH, `design-far-watch.md` 7.9. A cabin whose interior a mod replaces or adds is shown like a stock one, by the interior's name in the part config. Parsek removes every script of its copy, because those of RasterPropMonitor, MOARdV's Avionics Systems and Free IVA read the active vessel, so their screens stay blank and their switches do nothing. Props, offset or scale written in a part's own `INTERNAL` node (not in the interior's config) are ignored; no pack looked at uses them.
 
-## Rescaled systems (Sigma Dimensions, Rescale!; JNSQ not flown yet)
+## Rescaled systems (Sigma Dimensions, Rescale!, JNSQ)
 
 Read, computed and flown at 2.5 times on 2026-12-28 and 2026-12-29 (todo RESCALED-SYSTEMS-SUPPORT; findings and steps in
 `docs/dev/plans/planet-mod-support-priority.md` section 6). Test install `modded-rescale` with Sigma Dimensions 0.11.7
 at 2.5 times, lanes PP-135 to PP-138, all green: a looped landing on Duna, a flight on the pad, a loop to
-a Minmus station and base, and a supply route from a Mun station to a Minmus station. JNSQ itself is computed only.
+a Minmus station and base, and a supply route from a Mun station to a Minmus station. JNSQ itself has its own
+test install since 2026-12-29, `modded-jnsq` (0.10.2 with its terrain and textures, without its clouds, sky, loading screens and
+two DLLs), lanes PP-165 to PP-168, all green 2026-12-30: the pad and a flight committed there, a looped landing on Edna, a loop
+to a Minmus station and base, and a supply route from JNSQ's pad to a Minmus station. The game takes about 6.6 GB of memory with it.
 
 - Sigma Dimensions multiplies radii by `Resize`, orbits and SOIs by `Rescale`, gravity parameters by `Resize` squared, days by
   `dayLengthMultiplier` (a locked moon keeps turning once per orbit) and the air by `Atmosphere` and `atmoTopLayer`. All of it is in the
@@ -1392,6 +1395,8 @@ a Minmus station and base, and a supply route from a Mun station to a Minmus sta
   asks that part for its factor.
 - Its TweakChutes part writes `deployAltitude` only inside the physics step of an armed chute and puts it back, and widens
   sliders. Recorded chutes are not touched by it.
+- JNSQ moves the space center: to the equator at 91.8 degrees west, 293 m up. Parsek reads the pad and the runway from the game
+  (`LiveHomeSpaceCenter`), as with KSC Switcher.
 - JNSQ keeps the stock names for bodies of other sizes and on other orbits, so a name alone never says which system a
   recording was flown in.
 
