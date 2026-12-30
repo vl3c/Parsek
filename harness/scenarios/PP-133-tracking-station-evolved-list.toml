@@ -5,6 +5,7 @@ id = "PP-133-tracking-station-evolved-list"
 # AUTHORED 2026-12-28 (docs/dev/mod-compatibility-notes.md "Tracking Station Evolved").
 # LIVE-PROVEN 2026-12-28 (2026-12-28_2318 PASS at 32237356: one list rebuild and one blank frame in the 1239
 # frames of a loop run; the first flight, _2248, was red by the cell, which clicked during a rebuild).
+# Green again 2026-12-30_2125 at db1195952b, where a row click opens no popup.
 #
 # WHY. The mod hides stock's list and draws its own from stock's rows. Parsek has no code for it:
 # a replay's row, its absence outside a loop's run, the click on it, and the holds on Fly and Terminate

@@ -91,7 +91,7 @@ count = { min = 0, max = 0 }
 # TrackingStationGhostRowClick_NoPopup_IconClickOpensIt (an orbiting synthetic ghost's
 # "Ghost: <name>" list row click, and a second click on the same row, focus the ghost with
 # no popup, and its icon click opens the ghost popup; until 2026-12-30 the row clicks opened
-# it too and the cell was named ..RowAndIconClick_OpenPopup). Its first flight, 2026-12-07 `_1834` (leased copy,
+# it too and the cell was named ..RowAndIconClick_OpenPopup; green in the new form 2026-12-30_2123). Its first flight, 2026-12-07 `_1834` (leased copy,
 # PASS), logged
 #   BATCH_COMPLETE v1 total=11 passed=10 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION
 # so the split is pinned whole again (the skip is still the attribute one). Since

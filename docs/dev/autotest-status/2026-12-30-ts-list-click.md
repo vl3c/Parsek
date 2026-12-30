@@ -5,5 +5,6 @@ cells and the PP-133 cell required of a list row click: the map focuses the ghos
 closed for 40 frames, longer than an icon click's popup intent lives. H23's cell also clicks the row over
 the popup an icon click just opened, which closes it. The icon click must still open the popup.
 
-- H23-tracking-station (stock-minimal): totals unchanged (14, 13 passed, 1 skipped). Flight owed.
-- PP-133-tracking-station-evolved-list (modded-parts): Tracking Station Evolved's own rows. Flight owed.
+- H23-tracking-station (stock-minimal): totals unchanged (14, 13 passed, 1 skipped). Green 2026-12-30, `2026-12-30_2123` (68 s) at db1195952b.
+- PP-133-tracking-station-evolved-list (modded-parts): Tracking Station Evolved's own rows. Green
+  2026-12-30, `2026-12-30_2125` (139 s) at db1195952b.

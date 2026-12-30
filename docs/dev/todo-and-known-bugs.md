@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~TS-LIST-CLICK-OPENS-GHOST-POPUP: a click on a ghost in the Tracking Station list opens its Warp to Spawn popup~~ [ASKED by the owner 2026-12-30; Tracking Station, low; FIXED 2026-12-30, unit tests; flights of H23 and PP-133 owed]
+## ~~TS-LIST-CLICK-OPENS-GHOST-POPUP: a click on a ghost in the Tracking Station list opens its Warp to Spawn popup~~ [ASKED by the owner 2026-12-30; Tracking Station, low; FIXED 2026-12-30, unit tests; lanes H23 `2026-12-30_2123` and PP-133 `2026-12-30_2125` green]
 
 - It was built that way on the owner's ruling of 2026-11-29 (todo TS-GHOST-ROW-CLICK-POPUP, volume 12); he replaced it: a click in the list should not show the popup.
 - Fix: the row click no longer arms the popup (`GhostTrackingRequestVesselPatch`), and it drops an icon click's intent that is still alive (30 frames), so a row clicked right after the icon opens nothing either. The row selects and focuses the ghost at every click, as before; a click on the ghost's map icon or Parsek marker opens the popup, so Warp to Spawn stays reachable.
