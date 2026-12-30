@@ -68,7 +68,7 @@ namespace Parsek.Tests.Race
             string reason;
             Assert.True(RaceCreatePlan.TryBuild(new RaceCreateRequest
             {
-                RaceName = "Coast", DisplayName = "Ana", SharedFolderPath = SharedPath, SaveName = Ana, PartSets = new string[0], TestGame = true,
+                RaceName = "Coast", DisplayName = "Ana", SharedFolderPath = SharedPath, SaveName = Ana, TestGame = true,
             }, Install(), out create, out reason), reason);
             Setup(create);
             FactCapture.ArmForLoadedSave(true, "race");

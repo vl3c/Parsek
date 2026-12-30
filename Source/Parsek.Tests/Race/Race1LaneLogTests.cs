@@ -110,8 +110,8 @@ namespace Parsek.Tests.Race
             Assert.True(RaceCreatePlan.TryBuild(new RaceCreateRequest
             {
                 RaceName = "Mun or Bust", DisplayName = "Ana", SharedFolderPath = SharedPath, SaveName = "fresh-career-a",
-                // The seam's answer to a parts= the lane leaves out, and what it always asks for.
-                PartSets = new string[0], TestGame = true,
+                // What the seam always asks for.
+                TestGame = true,
             }, Install(), out plan, out reason), reason);
             var player = new Player { Plan = plan };
             Setup(player);

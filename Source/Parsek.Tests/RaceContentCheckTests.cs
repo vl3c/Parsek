@@ -142,6 +142,52 @@ namespace Parsek.Tests
             Assert.Empty(Compare(change, "SANDBOX", sets: new string[0]).Differences);
         }
 
+        /// <summary>Owner, 2026-12-30: every part counts, and one with edited values stays guarded, of whatever set it is.</summary>
+        [Fact]
+        public void WhereAllPartsCount_EveryPartOfTheTableIsCompared()
+        {
+            Action<RaceContentSeen> change = seen =>
+            {
+                ChangeConfig(seen, "rotor", c => c.SetValue("mass", "0.1"));
+                ChangeConfig(seen, "miniFuelTank", c => c.SetValue("mass", "0.001"));
+            };
+            RaceContentDiff diff = Compare(change, sets: RacePartSets.OfNewRace);
+            Assert.Equal("PartValues:miniFuelTank PartValues:rotor", string.Join(" ", diff.Differences.Select(d => d.ToString()).OrderBy(d => d)));
+            Assert.Equal("", Kinds(Compare(sets: RacePartSets.OfNewRace, source: "restock-plus")));
+        }
+
+        /// <summary>
+        /// A part no table knows has no values to be held to: it counts where the mod it comes from is anybody's to have, and
+        /// else its flights get no points. The game is not another one for it, so nobody is refused.
+        /// </summary>
+        [Theory]
+        [InlineData("KerbalEngineer", true)]
+        [InlineData("ReStockPlus", true)]
+        [InlineData("B9PartSwitch", true)]
+        // A patch's copy of a stock part, with whatever values it gave it.
+        [InlineData("Squad", false)]
+        [InlineData("SquadExpansion", false)]
+        // A mod's part that is not in the game: a gameplay mod it does not have, or another version of one it has.
+        [InlineData("SomePartPack", false)]
+        [InlineData("MechJeb2", false)]
+        [InlineData(null, false)]
+        public void WhereAllPartsCount_APartTheTableDoesNotHave(string folder, bool counts)
+        {
+            Action<RaceContentSeen> add = seen =>
+            {
+                seen.Parts.RemoveAll(p => p.Name == "mumech.box");
+                seen.Parts.Add(new RaceSeenPart
+                {
+                    Name = "new.part", Title = "New", Node = "general", FolderName = folder, Values = Part(seen, "rtg").Values,
+                });
+            };
+            RaceContentDiff diff = Compare(add, sets: RacePartSets.OfNewRace);
+            Assert.False(diff.Any);
+            Assert.Equal(counts ? new string[0] : new[] { "new.part" }, diff.Changed);
+            // Where sets are ticked it is outside them, and needs no word here.
+            Assert.Empty(Compare(add).Changed);
+        }
+
         [Fact]
         public void APartChangedInManyWays_IsOneDifference()
         {

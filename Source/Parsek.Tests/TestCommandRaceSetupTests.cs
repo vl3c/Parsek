@@ -60,26 +60,19 @@ namespace Parsek.Tests
             Assert.False(request.AlternateSites || request.NoRetakes || request.TestGame);
             Assert.Null(request.EndRealTime);
             Assert.Null(request.SaveName);
-            // None, not the installed ones: a lane never depends on its install by accident.
-            Assert.Empty(request.PartSets);
         }
 
         [Fact]
         public void EveryArgument()
         {
             RaceCreateRequest request;
-            Assert.Null(Parse(Args("look", "3", "sites", "on", "noRetakes", "on", "parts", "rsp,mh",
+            Assert.Null(Parse(Args("look", "3", "sites", "on", "noRetakes", "on",
                 "endDate", "2026-12-24T00:00:00Z", "as", "camp-b", "unscored", "off"), out request));
             Assert.False(request.AllowUnscoredPlay);
             Assert.Equal(3, request.Look);
             Assert.True(request.AlternateSites && request.NoRetakes);
-            Assert.Equal(new[] { "restock-plus", "making-history" }, request.PartSets);
             Assert.Equal(new DateTime(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc), request.EndRealTime);
             Assert.Equal("camp-b", request.SaveName);
-            Assert.Null(Parse(Args("parts", "installed"), out request));
-            Assert.Null(request.PartSets);
-            Assert.Null(Parse(Args("parts", "bg"), out request));
-            Assert.Equal(new[] { "breaking-ground" }, request.PartSets);
 
             // Left out it is all there are, as the page offers it, and so is `all`.
             Assert.Null(request.Mods);
@@ -104,8 +97,6 @@ namespace Parsek.Tests
         [InlineData("sites", "true", "racesetup-arg-invalid sites=true")]
         [InlineData("noRetakes", "On", "racesetup-arg-invalid noRetakes=On")]
         [InlineData("unscored", "yes", "racesetup-arg-invalid unscored=yes")]
-        [InlineData("parts", "", "racesetup-arg-invalid parts=")]
-        [InlineData("parts", "mh,installed", "racesetup-arg-invalid parts=mh,installed")]
         [InlineData("mods", "", "racesetup-arg-invalid mods=")]
         [InlineData("mods", "MechJeb2,,kOS", "racesetup-arg-invalid mods=MechJeb2,,kOS")]
         [InlineData("endDate", "tomorrow", "racesetup-arg-invalid endDate=tomorrow")]
@@ -201,7 +192,6 @@ namespace Parsek.Tests
         [Fact]
         public void TheTables()
         {
-            Assert.Equal(RacePartSets.All.Length, TestCommandRaceSetup.PartTokens.Length);
             Assert.Equal(300.0, DeferralBudget.BudgetSeconds("RaceSetup"));
             Assert.True(TestCommandVerbs.IsStateMutatingVerb("RaceSetup"));
         }
@@ -215,7 +205,7 @@ namespace Parsek.Tests
             string line = string.Join(" ", TestCommandRaceSetup.BuildCompletePayload(plan, save)
                 .Select(f => f.Key + "=" + f.Value));
             Assert.Equal("action=create raceId=" + link.RaceId + " playerId=" + link.PlayerId
-                + " slot=0 sites=off partSets=making-history,restock-plus contentTable=" + (RaceContentTables.CurrentId ?? "none")
+                + " slot=0 sites=off partSets=all-parts contentTable=" + (RaceContentTables.CurrentId ?? "none")
                 + " mods=0 unscored=on mode=CAREER", line);
         }
 
@@ -227,8 +217,8 @@ namespace Parsek.Tests
             string line = string.Join(" ", TestCommandRaceSetup.BuildCompletePayload(plan, new List<KeyValuePair<string, string>>())
                 .Select(f => f.Key + "=" + f.Value));
             Assert.Equal("action=join raceId=" + plan.Link.RaceId + " playerId=" + plan.Link.PlayerId
-                + " slot=1 sites=off partSets=making-history,restock-plus contentTable=" + (plan.Link.ContentTableId ?? "none") + " mods=0 unscored=on look=0 startedOver=false late=true"
-                + " onlyUntouchedFirsts=true setsMissing=making-history modsMissing=Mech modsExtra=Kopernicus"
+                + " slot=1 sites=off partSets=all-parts contentTable=" + (plan.Link.ContentTableId ?? "none") + " mods=0 unscored=on look=0 startedOver=false late=true"
+                + " onlyUntouchedFirsts=true setsMissing=none modsMissing=Mech modsExtra=Kopernicus"
                 + " modsChanged=Parsek 1.0.3.0 (here 1.0.4.0) gameModsChanged=none", line);
         }
 

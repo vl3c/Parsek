@@ -6,6 +6,9 @@
 # IT NEEDS THE REAL PARTS TABLE, which is in the build. The race names `race-content-1`: a build without that table
 # refuses the load with `content-table-unknown`.
 #
+# THE OLD RULE. Every part counts in a game made since 2026-12-30 (owner); this one is as a game made before, with no
+# part set ticked, which keeps its rule.
+#
 # WHAT IT PROVES. A multiplayer game in which the base game's parts count loads without a question
 # on an install that does not differ. Its player launches the stock Jumping Flea with a MechJeb case
 # on the booster. On the pad nothing is said; as the rocket leaves it the player is told once that

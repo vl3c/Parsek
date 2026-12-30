@@ -439,8 +439,7 @@ The owner's rulings of 2026-11-15 changed these plan points (each plan cites the
 - A race save whose space center cannot be built refuses to load (Q-10, R2-02); stock's
   "allow other launch sites" is greyed in a race created without them (Q-11, R2-08).
 - The creator's choices: game name, mode, the full stock difficulty panel (presets as the fallback,
-  Q-17), an optional end date, "no retakes" and shared launch sites both off by default, the part
-  sets (the ones the creator has installed are ticked at first, owner, 2026-12-22) and "allow play
+  Q-17), an optional end date, "no retakes" and shared launch sites both off by default, and "allow play
   without scoring" (off at first since 2026-12-29, owner), always four seats, no password, settings fixed after
   creation (R1-15, R1-17, R1-18). A player may change their own difficulty mid-game and a mark
   names the changed settings (R3E-15, R6-05), apart from the progression settings, which are locked
@@ -451,9 +450,9 @@ The owner's rulings of 2026-11-15 changed these plan points (each plan cites the
   tree is always the stock tree in the first build (other trees come later). The creator setting
   "allow play without scoring", fixed after creation and off at first since 2026-12-29 (owner; ticked before), decides what a game
   whose tree or counted-part values differ does: off, it does not create, join or load; on, one
-  warning, and its flights and the nodes it buys do not score. Nothing else is blocked. One checkbox
-  per part set (base always counted; the creator's installed ones ticked at first, owner,
-  2026-12-22); a flight with a part outside the counted sets on its path scores 0, shown at 0 points
+  warning, and its flights and the nodes it buys do not score. Nothing else is blocked. Every part counts for who
+  has the game's gameplay mods (owner, 2026-12-30; one checkbox per part set before, which older games keep); a flight with a part
+  that has other values on its path scores 0, shown at 0 points
   with the parts in the hover; a later clean flight does not score it; the nine progression settings
   are locked (R1-19 to R1-22, R2-02 and R2-08 by edit, R3E-09, R3E-25, R6-02, R6-12).
 - Messages only when a rival is involved (Q-14, R4-07); after the end only final results
@@ -470,7 +469,8 @@ The review of 2026-12-22 and the owner's rulings of that day changed these:
   entry. The multiplayer screens look like stock KSP (rule 8). R1-14, R1-15, R1-17, R4-09, S6.
 - **A saved multiplayer game is reopened from two places** (owner's card): stock's Resume Saved, and a
   Continue page under Start New, Multiplayer. Both run stock's own load code (R1-26).
-- **At Create, the part sets the creator has installed are ticked** (owner's card; R1-15).
+- **At Create, the part sets the creator has installed are ticked** (owner's card; R1-15). Replaced on 2026-12-30: every part
+  counts and nothing is ticked (owner's card "All parts, same mods"; todo MP-ALL-PARTS-SCORE).
 - **No teleports in a race** (owner, 2026-12-29; until then teleport test mode worked there and left no mark).
   Practice is for a single-player sandbox game (R7-03).
 - **A Mission Rewatch pauses sharing.** Rivals are drawn as they were known when it started;

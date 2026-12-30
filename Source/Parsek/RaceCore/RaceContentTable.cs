@@ -35,6 +35,10 @@ namespace Parsek
         internal string Name;
         /// <summary><see cref="RaceContentTable.BaseSet"/>, <see cref="RaceContentTable.GameSet"/> or a token of <see cref="RacePartSets"/>.</summary>
         internal string Set;
+        /// <summary>
+        /// None in the table of a game whose creator does not have the part: what the game's mods make of it is not known,
+        /// so whoever has it is not held to anything.
+        /// </summary>
         internal readonly List<RacePartVersion> Versions = new List<RacePartVersion>();
 
         /// <summary>
@@ -179,14 +183,15 @@ namespace Parsek
 
         /// <summary>
         /// The part of this name when it counts in a race with these part sets, else null. The base game's always
-        /// count, and those of the game's own mods.
+        /// count, and those of the game's own mods. Where all parts count one that the table does not have is null too: it
+        /// has no values to be held to (<see cref="UncountedParts"/>).
         /// </summary>
         internal RaceContentPart CountedPart(string name, ICollection<string> partSets)
         {
             RaceContentPart part;
             // A mod can name a part as no line can hold it.
             return (Parts.TryGetValue(name, out part) || (Mods.Count > 0 && Parts.TryGetValue(GameplayFingerprint.Clean(name), out part)))
-                && (part.Set == BaseSet || part.Set == GameSet || partSets.Contains(part.Set)) ? part : null;
+                && (part.Set == BaseSet || part.Set == GameSet || RacePartSets.CountsAll(partSets) || partSets.Contains(part.Set)) ? part : null;
         }
 
         /// <summary>
@@ -257,7 +262,7 @@ namespace Parsek
                 }
             }
             reason = string.IsNullOrEmpty(read.Id) || read.Nodes.Count == 0 || read.Parts.Count == 0 || read.Resources.Count == 0
-                || (ofGame && read.Mods.Count == 0) || read.Parts.Values.Any(p => p.Versions.Count == 0) || read.World.Physics.Count != RaceWorldValues.PhysicsNames.Count
+                || (ofGame && read.Mods.Count == 0) || (!ofGame && read.Parts.Values.Any(p => p.Versions.Count == 0)) || read.World.Physics.Count != RaceWorldValues.PhysicsNames.Count
                 || !new HashSet<string>(read.Bodies.Keys, StringComparer.Ordinal).SetEquals(read.World.Planets.Keys) || !read.PlacePlanets() ? "incomplete" : null;
             if (reason == null)
                 table = read;

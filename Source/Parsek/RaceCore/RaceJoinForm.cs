@@ -37,8 +37,10 @@ namespace Parsek
             otherModVersions = RaceModCheck.OtherVersions(read.Mods, install.Mods);
             missingMods = RaceModCheck.Missing(read.Mods, install.Mods);
             extraMods = RaceModCheck.Extra(read.Mods, install.Mods);
-            missingPartSets = Array.FindAll(read.Race.PartSets, set => Array.IndexOf(install.PartSets, set) < 0);
-            uncountedPartSets = Array.FindAll(install.PartSets, set => Array.IndexOf(read.Race.PartSets, set) < 0);
+            missingPartSets = RacePartSets.Missing(read.Race.PartSets, install.PartSets);
+            // Of a game made before all parts counted.
+            uncountedPartSets = RacePartSets.CountsAll(read.Race.PartSets) ? new string[0]
+                : Array.FindAll(install.PartSets, set => Array.IndexOf(read.Race.PartSets, set) < 0);
             // As the join sees them, so the page never offers what the join refuses.
             settled = RaceSlots.Settle(read.Folders.Players);
             if (WhoHasLook(Look) != null)
@@ -81,12 +83,14 @@ namespace Parsek
                 rules += " No retakes.";
             if (race.AlternateSites)
                 rules += " With the other launch sites.";
-            var sets = new List<string> { "the base game" };
-            foreach (string set in race.PartSets)
+            bool all = RacePartSets.CountsAll(race.PartSets);
+            var sets = new List<string> { all ? "all of them" : "the base game" };
+            foreach (string set in all ? new string[0] : race.PartSets)
                 sets.Add(RaceSetupText.PartSet(set));
             if (view.Mods.Count > 0)
             {
-                sets.Add("the mods of this game");
+                if (!all)
+                    sets.Add("the mods of this game");
                 rules += "\nMods of this game: " + RaceSetupText.Few(view.Mods.Select(RaceModCheck.WithVersion).ToArray(), ModsNamed) + ".";
             }
             return rules + "\nParts that score: " + string.Join(", ", sets.ToArray()) + ".\n" + (race.AllowUnscoredPlay

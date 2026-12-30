@@ -21742,10 +21742,8 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
         sync = StockScreenSourceSyncTests._cs_string_array
         self.assertEqual(list(hlib.RACESETUP_ACTIONS), sync(text, "KnownActions"))
         self.assertEqual(list(hlib.RACESETUP_SWITCH_VALUES), sync(text, "SwitchTokens"))
-        self.assertEqual(list(hlib.RACESETUP_PART_TOKENS), sync(text, "PartTokens"))
         self.assertEqual(list(hlib.UNSCORED_CONFIRM_VALUES), sync(text, "ConfirmTokens"))
         self.assertEqual(consts["UnscoredConfirmKey"], hlib.UNSCORED_CONFIRM_KEY)
-        self.assertEqual(consts["PartsInstalled"], hlib.RACESETUP_PARTS_INSTALLED)
         self.assertEqual(consts["ArgInvalidReason"], hlib.RACESETUP_ARG_INVALID_REASON)
         self.assertEqual(consts["NotActiveReason"], hlib.RACESETUP_NOT_ACTIVE_REASON)
         required = re.search(r"foreach \(string key in new\[\] \{([^}]*)\}\)", text).group(1)
@@ -21804,9 +21802,8 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
             return hlib.validate_race_setup_step(3, args, "camp", ("camp-r",))
         self.assertEqual([], check(self.OK))
         self.assertEqual([], check(dict(self.OK, look="3", sites="on", noRetakes="off",
-                                        parts="mh,rsp", unscored="off",
+                                        unscored="off",
                                         endDate="2026-12-24T00:00:00Z")))
-        self.assertEqual([], check(dict(self.OK, parts="installed")))
         for mods in ("all", "none", "CommunityTechTree,ThunderAerospace/TacLifeSupport"):
             self.assertEqual([], check(dict(self.OK, mods=mods)))
         # What the race refuses is a lane's to drive.
@@ -21824,7 +21821,7 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
                                ({"teleport": "off"}, "does not read it"),
                                ({"unscoredConfirm": "yes"}, "racesetup-arg-invalid"),
                                ({"look": "-1"}, "racesetup-arg-invalid"),
-                               ({"parts": "mh,"}, "racesetup-arg-invalid"),
+                               ({"parts": "mh"}, "does not read it"),
                                ({"mods": "MechJeb2,"}, "racesetup-arg-invalid"),
                                ({"mods": "all,MechJeb2"}, "racesetup-arg-invalid"),
                                ({"endDate": "2026-12-24"}, "racesetup-arg-invalid"),

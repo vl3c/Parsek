@@ -235,7 +235,8 @@ These are binding. Quotes are the owner's words.
   toggle when the game is created to allow extra supported parts or not". The base game's
   parts always count; the creator ticks Making History, Breaking Ground and ReStock+
   separately, one checkbox per set, and a player without a ticked set simply has fewer parts
-  (decision card: "One checkbox per set", replacing the single toggle) (7.2).
+  (decision card: "One checkbox per set", replacing the single toggle) (7.2). Replaced on
+  2026-12-30: every part counts (below).
 - The part rule is enforced by what flew, never by what is installed: "we can just control
   scoring and in practice allow other supported parts to be used and shown in game, it just
   does not score; this way we preserve correctness but we're also flexible". A flight that
@@ -429,6 +430,13 @@ which end-game stage"). Built 2026-12-29 (7.10 "Stages", R7-16):
   refusal of every planet mod. Filled in from it (R7-17): an added planet gives points by stock's own formula, a planet mod that
   changes Kerbin is still refused, and the points of stock's planets do not move (7.3, 7.9).
 
+**2026-12-30**
+
+- Which parts give points: all of them. "The ticks go. Whoever has the game's mods scores with every part they own" (decision card,
+  answer "All parts, same mods"): Making History, Breaking Ground, ReStock+ and Kerbal Engineer parts too. Parts of the game whose
+  values were edited stay guarded, and a game made before keeps its rule (7.2, 7.12). This replaces the ticks of 2026-11-15 and
+  2026-12-22.
+
 **UI exception.** The standing rule "no new player-facing UI surfaces" gets five owner exceptions
 from the rulings above: the Singleplayer / Multiplayer window that Start New opens, the race setup
 dialog, the Space Race window, the dialog at the end of a stage (2026-12-28, 7.10), and, only if spike S7 shows the stock plaque
@@ -482,7 +490,7 @@ most points wins.
 | Rival joins | They point at the shared folder, see the race and who is in it, pick a name and a free look, and get a fresh save at their own space center, on the far side of Kerbin |
 | A rival joins weeks later | The same Join. A race always has four seats; any free one can be taken at any time. The newcomer starts at day 1, sees everything the others already did as ghosts and board dates, and can still take any first by reaching it at an earlier game date |
 | Player launches | From their own KSC (only they can), or, when the race uses them, from any stock alternate launch site (anyone can; they need the Making History expansion, 7.3) |
-| Player launches with a part outside the game's counted part sets | It flies as usual; one message says that the ship earns no points and names the part; its milestones show on the board at 0 points (7.12) |
+| Player launches with a part that does not count: its values are not the game's, or, in a game made before 2026-12-30, it is outside the ticked part sets | It flies as usual; one message says that the ship earns no points and names the part; its milestones show on the board at 0 points (7.12) |
 | Player commits a flight | Their public state is written to their own subfolder of the shared folder |
 | A rival's state arrives | Their flights appear as ghosts at the game dates they were flown, in their color; their milestones appear on the board |
 | Player looks at a rival's site | An exact copy of the KSC stands there as scenery. Rival rockets lift off from it as ghosts when the player's clock reaches each launch |
@@ -837,7 +845,9 @@ RaceManifest (race.cfg, written once by the creator)
                               shipped with the mod, frozen per game; or "game-" and 16
                               hex digits, the table in content.cfg (below). Absent in a
                               race made by a build that ships no table: compared with none
-  PART_SETS { SET ... }     - the part sets the creator ticked: any of
+  PART_SETS { SET ... }     - all-parts alone in every race made since 2026-12-30: each
+                              part counts; a build from before it refuses the race.
+                              In an older one the part sets the creator ticked: any of
                               making-history, breaking-ground, restock-plus; the
                               dialog starts with the ones the creator has
                               installed (owner, 2026-12-22). The base set always
@@ -878,6 +888,8 @@ in a game with gameplay mods, content.cfg in the folder)
   with three things a shipped table may not have:
     mod = <folder>|<title>|<version>, one line per gameplay mod of the game
     the part set "game", which always counts: the parts of those mods
+    a part of an expansion without a "values" line: the creator lacks it, so what the
+    mods make of it is not known, and whoever has it is held to nothing
     the planets those mods add
   Its id is "game-" and the first 16 hex digits of the SHA-256 of everything but the id line,
   so a changed file is not the game's. At most 16 MB and 200000 lines; race.cfg keeps its 256 KB
@@ -1601,7 +1613,7 @@ shared, so it says this and refuses nothing.
   Launchsites" in the difficulty panel (owner, 2026-12-29; until then a switch of ours stood on the last page too). It is off as the panel
   opens for the first time, and it holds what the panel showed as it closed. A click on one of stock's presets sets it as well: on in Sandbox and
   Science, off in Career. Where the panel cannot be opened, or without Making History, it stays off;
-- on a page of its own, first which part sets count (below; there since 2026-12-29, owner), then the gameplay mods of the game, which are all the ones installed here ("Gameplay mods" below): a plain
+- on a page of its own, first a text on the parts that count (below; there since 2026-12-29, owner), then the gameplay mods of the game, which are all the ones installed here ("Gameplay mods" below): a plain
   list with the title, version and number of parts of each, and nothing to tick (owner, 2026-12-29). The page says that their
   parts count, that a mod has to leave GameData before the create to play without it, and that helpers like Kerbal Engineer
   and visual mods are never listed because anyone may use them;
@@ -1609,14 +1621,12 @@ shared, so it says this and refuses nothing.
   these mods can play", first and chosen at first (owner, 2026-12-29), or "Others can play too, but do not score". It covers the tech
   tree, the counted parts and the physics settings as well ("Play without scoring" below); the planets have to be the
   same in every game. The creator always has the mods of the game;
-- which part sets count, one checkbox per set: Making History, Breaking Ground and ReStock+
-  (owner, 2026-11-15). The base game's parts always count, and so do those of the game's mods. A player whose game lacks a
-  ticked set simply has fewer parts to build with. The sets the creator has installed are
-  ticked at first (owner, 2026-12-22); one that is not installed says so and is not ticked, and
-  an installed one the creator unticks says "installed, earns no points", because the choice is
-  final. One text above the ticks says what they do: "KSP's own parts always count. Tick which of these count too: a ship
-  with an unticked part on board earns no points. Players without them can still join." With the shared launch sites on, the last sentence says
-  instead that only players who have Making History can join;
+- which parts count is no choice: every part does (owner, 2026-12-30), for whoever has the gameplay mods of the game. The page says:
+  "All of them: KSP's own, and those of its expansions and of your mods. Players who lack an expansion can still join, with
+  fewer parts." With the shared launch sites on, the last sentence says instead that only players who have Making History can
+  join. A part does not count in two cases ("Parts that do not count" below): it has other values than in the game, or no
+  table knows it and it comes from no mod that everybody is free to have. A game made before 2026-12-30 keeps the sets
+  its creator ticked, Making History, Breaking Ground and ReStock+ beside the base game's and the game's mods' parts;
 - an optional end date: a real-world date and time; without one the race never ends (7.10). It
   is typed in the creator's local time, stored in UTC, and shown to each player in their own
   local time. Check repeats an end that was typed, as it was read, and says nothing of the end when the field is
@@ -1636,7 +1646,7 @@ shared, so it says this and refuses nothing.
 
 There is no player count to set: a race always has four seats. Everything above except the creator's
 own name, color and suit is fixed for good once the race is created: the mode, the difficulty the saves
-start from, the end date, "no retakes", the shared launch sites, the gameplay mods, the counted part sets
+start from, the end date, "no retakes", the shared launch sites, the gameplay mods, which parts count
 and whether others may play without scoring never change, and nothing can change them later. After creating, the creator
 is a player like the others. The one setting that can change later is each player's own difficulty,
 in their own game, which is disclosed (7.12), apart from the progression settings, which are locked
@@ -1670,8 +1680,8 @@ home site, all or nothing as for Create. A joiner whose gameplay mods are not th
 page that they will not score, and which mods are the reason, or that they cannot join
 ("Gameplay mods" below); one who has them all reads that too. One who finds
 other differences between their mods and the creator's list sees them named, as information. The
-summary also names the game's mods, those that are here in another version, the ticked part sets and whether play without scoring is allowed, shows
-the race name, followed by the words "Test game" when the race is one (7.12), and a set this
+summary also names the game's mods, those that are here in another version, that all parts score and whether play without scoring is allowed, shows
+the race name, followed by the words "Test game" when the race is one (7.12). In a game made before 2026-12-30 it names the ticked part sets, and a set this
 install lacks is named as
 information ("Breaking Ground counts in this game; you do not have it: you can still join,
 with fewer parts"), and so is a set it has that does not count ("Breaking Ground does not count in this game and you have it: a
@@ -1706,8 +1716,11 @@ gameplay mod is.
 - **Why all of them:** the game's table comes from what the creator has loaded, so what a mod left out adds or changes would be in
   it, and nobody with exactly the other mods would score. A game made before 2026-12-29 with no mod ticked while some were installed has the
   shipped table; it is judged as every other: its creator does not score, or cannot load it, while they are installed.
-- **Making History, Breaking Ground and ReStock+** are not on the page: they stay counted sets that a player
-  may lack.
+- **Making History, Breaking Ground and ReStock+** are not on the page: their parts count, and a player may lack them.
+- **An expansion the creator does not have.** A mod of the game can change its parts as well, and the creator's KSP cannot tell
+  how. The game's table names such a part without values, and it counts for a rival who has it, as it is there: the owner's
+  rule is that who has the game's mods scores with every part (2026-12-30). An edit of such a part is therefore not caught (7.15).
+  A mod's own part that loads only with that expansion is in no table, so it stays without points in that game.
 - **Known limits.** ReStock moves nodes and modules of a few stock parts, so where a mod of the game patches
   one of those, players with and without ReStock have other values and one of them does not score with
   that part. A library a mod of the game needs is not asked for by name. Nothing checks the creator's own
@@ -1793,7 +1806,7 @@ trees". A game with gameplay mods has the creator's tree, taken when it is made 
 Sandbox has no tree, so none is compared there; everything else is (13.B). At Create, at every
 join and at every load of a race save, before its first scene (the same check point as a
 modified Kerbin, 7.3), Parsek compares the game's loaded tree, the gameplay values of its
-counted parts (the base set and the ticked sets), the resources, the physics settings and the planets
+counted parts (all of the table's; in a game made before 2026-12-30 the base set and the ticked sets), the resources, the physics settings and the planets
 with the table, and its gameplay mods with the game's (above). The physics settings and the planets are read as they are at that moment, because
 stock's debug menu can move them while the game runs. Not a difference: an extra
 node that holds no counted part and no upgrade of one and that no node of the table needs (a
@@ -1843,8 +1856,11 @@ should have an option 'allow play without scoring'"; put this way on 2026-12-24)
   bought (the dated save mark of 7.12; dates before it keep their scores). The Space Race window
   shows the player as "not scoring", with the reason in the hover (7.13).
 
-In both states a part of an expansion or of ReStock+ whose set is not ticked may be installed and flown, and its
-flights score 0 by what flew (7.12). The choice governs only the gameplay mods, the tree, the changed values
+**Parts that do not count** (owner, 2026-12-30: all the others do). A counted part whose values are not the table's. And a part
+no table has, unless its mod is one everybody is free to have (a library, a visual mod or a helper, Kerbal Engineer among them): nothing says what
+it should be. That is a copy a loose patch made of a stock part, with any values it likes, or a part of another version of one of the
+game's mods. Such a part can be installed and refuses nobody; its flights score 0 by what flew (7.12), as those with a part
+outside the ticked sets do in a game made before. The choice governs only the gameplay mods, the tree, the changed values
 of counted parts and the physics settings. In the first build no launch, research or
 other stock button is blocked in either state: Off refuses only the create, the join and the load.
 In a game with gameplay mods the warning's texts say "this game" where they say "stock" in others.
@@ -2798,7 +2814,7 @@ window's hover (7.13) read:
 - no save-wide mark of that game is at or before it: a debug action that adds science,
   funds or reputation or unlocks technology used outside a flight, or a tech node bought
   while the tree differed (7.2, 7.12);
-- no part outside the game's counted part sets, and no counted part with changed values,
+- no part that does not count (7.2: one with changed values, or, in a game made before 2026-12-30, one outside its part sets)
   was on the path to the vessel that reached it at or before it (7.12);
 - a docking was in orbit (7.9).
 
@@ -3401,13 +3417,12 @@ when they differ from the race's:
   detects a changed gravity and a cheat teleport with log lines only. The per-flight fact is new
   capture in base Parsek, kept on the recording so it follows optimizer splits and merges (addition
   A3 of 15.11).
-- **Parts outside the counted sets, per flight** (owner, 2026-11-15). A milestone date does
-  not score when a part outside the game's counted part sets (7.2) was on the path to the
-  vessel that reached it, at or before its second, or, in a race that allows play without
-  scoring, a counted part whose gameplay values differ from the race content table (7.2;
-  the hover says "changed values"). The parts of the game's gameplay mods count like the base game's
-  (owner, 2026-12-24). A flight recorded with other gameplay mods installed does not score as a whole (7.2), so in
-  a flight that would score otherwise an uncounted part is one of an expansion or of ReStock+ that the creator did not tick. It can fly, and the flight is shown, marked, at 0 points. The path
+- **Parts that do not count, per flight** (owner, 2026-11-15 and 2026-12-30). A milestone date does
+  not score when a part that does not count (7.2) was on the path to the
+  vessel that reached it, at or before its second: one whose gameplay values differ from the race content table (7.2;
+  the hover says "changed values"), or, in a game made before 2026-12-30, one outside its part sets. Every other part counts,
+  those of the expansions, of ReStock+ and of the game's gameplay mods like the base game's. A flight recorded with other
+  gameplay mods installed does not score as a whole (7.2). A flight with such a part is shown, marked, at 0 points. The path
   is the vessel's own history (the designer's reading of "carries", 13.B):
   - the recording the milestone entry names, the recordings before it in its chain, and its
     ancestors through every split up to the launch;
@@ -3424,8 +3439,8 @@ when they differ from the race's:
   Parts left standing on the ground at liftoff, those carrying stock's launch clamp module, never
   count against a flight (`LaunchClamp`). Part names are compared in the game's runtime form (dots,
   not underscores), with the snapshot's numeric suffix removed, the way the ghost builder reads
-  them. A part whose mod is neither the game's nor a ticked set does not count whatever it does
-  (13.B): one from a mod that Parsek takes for visual or for a helper, say.
+  them. In a game made before 2026-12-30 a part whose mod is neither the game's nor a ticked set does not count whatever it does
+  (13.B): one from a mod that Parsek takes for visual or for a helper, say. Since then such a part counts.
   The exporter writes the result into the standing: per recording, one `UNCOUNTED` child per such
   part on its path, with the earliest game date it was there and why (outside the sets, or changed
   values), but never more than the four earliest: the first date alone decides what scores, and each
@@ -3767,7 +3782,8 @@ and progression rules have their own known limits, each a candidate for later ha
 - a player with ReStock builds with slightly other attach points and a few more side-mounted engines
   than one without; the owner accepted it (2026-12-22, 7.2);
 - a counted part's changed values are found by the writer's own game, against the shipped
-  table; the payload does not carry them, so other games cannot check that finding;
+  table; the payload does not carry them, so other games cannot check that finding. The same holds for a part no table has (7.2);
+- an edited part of an expansion that the creator of a game with gameplay mods does not have (7.2);
 - facility costs and limits, contract packs and strategy mods are not in the race content
   table;
 - science earned by a flight that does not score still buys research in that player's game.
@@ -4049,8 +4065,8 @@ not taken; the reasons above are the ones to answer first.
     load until I remove the mod and restart KSP. What I flew before keeps its points, and from the next load without
     the mod on I score again. Nobody can add a mod to
     a race that exists, the creator neither (7.2). The same happens when I remove a mod of the game.
-33. **I fly a part that does not count.** One of a mod of the game does. One of an expansion or of ReStock+ whose set the
-    creator did not tick does not: the flight flies, records and
+33. **I fly a part that does not count.** Those of the expansions, of ReStock+ and of the game's mods all do. One whose values
+    a patch of mine changed does not: the flight flies, records and
     shows as a ghost like any other. At launch one message says that the ship earns no points and names
     the part. Its milestones are on the board at 0 points with the part named in the hover;
     a later clean flight does not win them back, only a rewind and an earlier clean arrival
@@ -4078,7 +4094,7 @@ not taken; the reasons above are the ones to answer first.
     setup dialog's Join, and its summary says "Test game" before I commit. My flights score
     by the same rules as every player's in it: a flight I fly in a game started without the
     automation switch carries no test-tools mark, one I fly with a cheat option or a part
-    outside the counted sets scores 0, and if I run the in-game test runner during a flight,
+    that does not count scores 0, and if I run the in-game test runner during a flight,
     that mark alone does not cost the flight its points, as for the harness's players. The
     race stays a test game for everyone, me included (7.12).
 39. **I want to try a landing by teleport.** Refused: there are no teleports in a multiplayer game. I try it in a
@@ -4529,7 +4545,7 @@ S8 is about to run (listed again at the end of 13.C).
 | Content table | What is the tree and part list compared with? | DECIDED 2026-11-15: one versioned reference table shipped with Parsek: the stock tree, and for every part of the base game, both expansions and ReStock+, its name, node, entry cost and a fingerprint of its gameplay values ("a reference list ... that locks part names and their stock values, same as for the tech tree nodes, so there's no cheating"); generated by a dev tool from a clean install; frozen per game (7.2). Since 2026-12-24 a game with gameplay mods brings a table of its own, made from the shipped one and the creator's KSP |
 | Play without scoring | What does a game that differs from the table do? | DECIDED 2026-11-15: a creator setting, "allow play without scoring", ticked by default (decision card; since 2026-12-29 the strict choice is made at first, owner), fixed after creation. On: nothing is blocked; one warning, Continue or Cancel, before the create, join or load; flights recorded while the tree differs, and flights carrying a counted part with changed values, score 0; a node bought while the tree differs stops the save scoring from that date for good; the player shows as not scoring. Off: no race is created from the game, it does not join and the save does not load, with one message naming what differs. Parts of a set that is not ticked score 0 by what flew in both states, and no launch or research button is blocked in either. EXTENDED 2026-12-24: it is a choice on the page of the mods, "Others can play too, but do not score" or "Only players with exactly these mods can play", and other gameplay mods than the game's are one more difference it governs (7.2) |
 | Gameplay mods | Which mods may a game be played with? | DECIDED 2026-12-24: the ones the creator ticks on a page of their own ("a new page with the list of all gameplay-altering mods with a checkbox for each"), all installed ones ticked at first (the designer's choice, as for the part sets), fixed afterwards. Their parts and tree score (decision card "Yes, parts and tech tree"), for each player who has exactly these gameplay mods. Everybody else may play without scoring or cannot play, as the creator chooses ("if players want to enforce playing with the same mods, they can do that. If they want to be relaxed and just allow other supported mods with scoring disabled, they can do that also"), which replaces the card "Cannot play until removed" of minutes before as the only answer. Kerbal Engineer and visual mods are never listed; Trajectories is (7.2). CHANGED 2026-12-29 (owner, on a plain list in place of the checkboxes: "yes, that's more reliable"): the game's mods are always all the gameplay mods the creator has installed, and who wants to play without one removes it from GameData first |
-| Part sets | Which parts count? | DECIDED 2026-11-15: the base game's parts always; the creator ticks Making History, Breaking Ground and ReStock+ separately at creation, fixed afterwards; a player without a ticked set has fewer parts (decision card "One checkbox per set", replacing the single "allow extra supported parts" toggle). The expansions are no longer always counted. The default: DECIDED 2026-12-22 (decision card "The ones the creator has installed"): the sets the creator has installed are ticked at first (7.2) |
+| Part sets | Which parts count? | DECIDED 2026-11-15: the base game's parts always; the creator ticks Making History, Breaking Ground and ReStock+ separately at creation, fixed afterwards; a player without a ticked set has fewer parts (decision card "One checkbox per set", replacing the single "allow extra supported parts" toggle). The expansions are no longer always counted. The default: DECIDED 2026-12-22 (decision card "The ones the creator has installed"): the sets the creator has installed are ticked at first (7.2). REPLACED 2026-12-30 (decision card "All parts, same mods"): there is nothing to tick; who has the game's gameplay mods scores with every part they own. Edited parts of the game stay guarded, and a game made before keeps its sets |
 | Q-27 | May players in one race mix ReStock and stock? | DECIDED 2026-12-22 (decision card "Both versions count"): yes. Anyone joins, with or without ReStock; ReStock's and ReStock+'s versions of stock parts score like stock's own, and small differences such as side-mounted engines or moved attach points are accepted (7.2, 7.15) |
 | Parts by what flew | How is the part rule enforced? | DECIDED 2026-11-15: by what flew; a flight that carries a part outside the counted sets is marked and does not score, like a tool-marked flight (decision card "By what flew"). "No mod part is refused for being installed" holds unless the creator chose that only players with exactly the game's mods can play (2026-12-24, row Gameplay mods); the window lists such a milestone at its date with 0 points and names the parts in its hover (7.12, 7.13) |
 | Later clean flight | Does a later clean flight score a milestone a marked flight reached? | DECIDED 2026-11-15: no, as for cheat tools; only a rewind and an earlier clean arrival does; the warning at launch is the protection (decision card "No, the launch warning is enough") (7.12) |
@@ -4581,7 +4597,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | The first board of a session is compared with what the player was last told, so a first lost while the game was closed is announced once, at the next Space Center or Tracking Station; the load itself posts nothing (which changes are announced is the owner's, Q-14 and Q-16, 13.A) | 7.8 |
 | What the race content table compares: the tree nodes (id, cost, parents, any-or-all, hidden when empty), each counted part's node and, in Career with the entry purchase bypass off, its entry cost, the part upgrades a part names, the experiment values and the body science multipliers, and each counted part's gameplay values; an extra branch with no counted part and a counted part this install lacks are not differences | 7.2 |
 | The gameplay values are a fixed list (mass, cost, crew, resource capacities, engine, wing, parachute and heat shield values, torque, antenna power, generator and converter rates, heat limits, crash tolerance, drag fields, the same values in upgrades, module types); cosmetic fields never count; a variant that changes values has its own fingerprint; one more module of a kind the part has is a change, a module of a new kind is only named | 7.2 |
-| Sandbox has no tree check, but the counted part sets and their values still apply | 7.2 |
+| Sandbox has no tree check, but the counted parts and their values still apply | 7.2 |
 | An unknown content table id refuses the join like an unknown ladder | 7.2 |
 | With play without scoring on, a flight recorded while the tree differs carries a mark like a tool's from its start, and a node bought meanwhile writes a dated save mark | 7.2, 7.12 |
 | "Carries a part" is the vessel's path: the named recording, its chain and split ancestors, a merged vessel from the merge on (not the absorbed partner's history), attached parts from the attach, cargo from the first snapshot showing it; not a sibling vessel; launch clamps never count; names in dot form | 7.12 |
@@ -4589,7 +4605,9 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | One test says whether a date scores, and the board, "no retakes", the final board and the hover all read it | 7.8 |
 | A debug action that adds science, funds or reputation or unlocks technology, used outside a flight, marks the whole save from its date | 7.12 |
 | A flight that starts carrying an uncounted part, or gains one later, gets one screen message naming the parts; the window counts the installed parts that do not count; nothing is marked in the editor | 7.12, 7.13 |
-| A part whose mod is neither the game's nor a ticked set does not count whatever it does | 7.12 |
+| A part whose mod is neither the game's nor a ticked set does not count whatever it does; since 2026-12-30 only in a game made before (owner: every part counts) | 7.12 |
+| A part no table has counts when its mod is one everybody is free to have, else not; it is no difference that refuses or warns | 7.2 |
+| A part the creator of a game with gameplay mods does not have stands in the game's table without values and counts as it is | 7.2 |
 | What a gameplay mod is: a folder of `GameData` that Parsek's list names as one, or one it does not know whose configs or patches touch parts, the tree, resources, experiments, upgrades or planets; a folder it cannot judge is named and never held against a player | 7.2 |
 | Strict is the choice made at first (owner, 2026-12-29; relaxed before); it also covers the tree, the parts and the physics settings; other planets are refused in every game (owner, 2026-12-29); the game's mods are all the gameplay mods its creator has installed (owner, 2026-12-29); the shared launch sites have one switch, stock's, in the difficulty panel (owner, 2026-12-29) | 7.2 |
 | A game with gameplay mods brings its table as a file of its own, named by its hash; the physics settings and Kerbin stay the shipped table's, every other planet is the creator's, and an added planet has rows on the ladder by stock's formula (R7-17) | 6.1, 7.2, 7.9 |

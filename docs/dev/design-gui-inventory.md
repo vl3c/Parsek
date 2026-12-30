@@ -182,6 +182,10 @@ MP-CREATE-JOIN-PAGES): wording only. `New Multiplayer Game (1/3)` and `Join a Mu
 every player needs the same folder and how to share it, and, with the first landing on the Mun as the example, that the earliest game date wins. A pasted
 shared folder path is corrected in its field on Create, Join and the `Shared Folder` page of Settings.
 
+SURFACE CHANGE 2026-12-30, the parts that score (owner ruling of that day, todo MP-ALL-PARTS-SCORE): the three ticks under `Parts that
+score:` on `New Multiplayer Game (2/3)` are gone (38 lower); its text says that all parts do. The rules on Join read `Parts that score: all of
+them.` A game made before keeps its line of sets and its two notes. No window or dialog joins.
+
 SURFACE CHANGE 2026-12-30, quick buttons for an end date (owner ruling of that day, todo MP-END-DATE-BUTTONS): under `Ends on (your
 time):` on `New Multiplayer Game (1/3)` stand `Never`, `1 week`, `1 month` and `3 months`, which fill in the field (34 higher), and the
 same without `Never` on the page of a new stage. No window or dialog joins.
@@ -2244,7 +2248,7 @@ Top to bottom:
 | Ranking, the strip | from 330 px of height on, not after the end: `Fly on and get these` and `Rewind and be 1st in these`, three lines each and `4 more in Milestones` |
 | Timeline | the same heads, then one row per game day with anything in it, in two shades by turns: `Flea 2 launch`, `Hopper 13 +2 3 launches`, milestones with place and points; `flown to day 64` where a column ends; the line `You are on day 61. The others have already flown what is below.`, and below it another tint. Over 60 lines: headings `101-200` with launches and points, only the own one open |
 | `Launches` (Timeline) | a switch that hides the launches and the ships' names |
-| Milestones, first column of the header | how many milestones nobody has points for (`41 milestones still open`). Above it, where there are any, `12 parts do not count`: the installed parts of the editor's tabs outside the part sets of the game, or with other values. Its hover gives the titles of the first ten: `Installed here, and a flight with one gets 0 points: LV-X2 Engine, Mk5 Pod and 10 more.` |
+| Milestones, first column of the header | how many milestones nobody has points for (`41 milestones still open`). Above it, where there are any, `12 parts do not count`: the installed parts of the editor's tabs with other values than in the game (in a game made before 2026-12-30 also those outside its part sets). Its hover gives the titles of the first ten: `Installed here, and a flight with one gets 0 points: LV-X2 Engine, Mk5 Pod and 10 more.` |
 | Milestones, one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held); `12.50 points, 5 first places`; `at day 61`, or `day 61, other settings` when their difficulty settings are not the game's, `day 61, files changed` when files in their folder were changed, or `day 61, not scoring` while the player's tech tree, physics settings or planets are not the ones the game was made for, or once their game has come to a mark on the whole save, and the hover then says which: `Flights recorded in it now get 0 points: it has another tech tree.`, `Nothing scores from day 32 on: research under another tech tree.`; `site 2, 520 m` (the stock site reads `KSC`) |
 | Milestones, the table | every first of the ladder under its body's name, one cell per player, and what the first is worth |
 | hover strip | two lines (`TooltipEchoBox`), then `Close` |

@@ -176,6 +176,13 @@ namespace Parsek
                 ? kind : RaceModKind.Unknown;
         }
 
+        /// <summary>A mod that no game asks for or refuses: each player may have it or not, and its parts are nobody's advantage.</summary>
+        internal static bool IsFreeToHave(string folder)
+        {
+            RaceModKind kind = KindOf(folder);
+            return kind == RaceModKind.Library || kind == RaceModKind.Visual || kind == RaceModKind.Helper;
+        }
+
         /// <summary>The name a player knows; the folder's where the catalogue has none.</summary>
         internal static string TitleOf(string folder)
         {

@@ -12,6 +12,8 @@ Not released yet.
   Google Drive or Syncthing; everyone types where it is on their own PC. (MP-CREATE-JOIN-PAGES)
 - **A multiplayer game uses the gameplay mods its creator has installed.** The creator chooses if
   players with others can play without scoring. (MP-GAMEPLAY-MODS)
+- **Every part scores in a multiplayer game,** those of the expansions and mods too, for every
+  player with the same gameplay mods. A part with edited values does not. (MP-ALL-PARTS-SCORE)
 - **A multiplayer game can be played with a planet mod,** as long as all have the same planets.
   Added planets give points; one that changes Kerbin does not work. (MP-PLANET-MODS)
 - **In a multiplayer game, Settings has a Multiplayer section** for the shared folder, how

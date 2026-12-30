@@ -587,7 +587,7 @@ namespace Parsek.Tests.Race
             string reason;
             Assert.True(RaceCreatePlan.TryBuild(new RaceCreateRequest
             {
-                RaceName = "Mun or Bust", DisplayName = "Ana", SharedFolderPath = SharedPath, PartSets = new string[0], TestGame = true,
+                RaceName = "Mun or Bust", DisplayName = "Ana", SharedFolderPath = SharedPath, TestGame = true,
             }, RaceCreatePlanTests.Install(), out plan, out reason), reason);
             Assert.False(ParsekRaceSetup.Run(plan, new RaceSetupRunTests.FakeSave { FailAt = "mark" }, shared, out _));
             var game = new Game19();

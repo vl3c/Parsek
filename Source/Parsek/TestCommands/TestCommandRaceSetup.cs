@@ -20,9 +20,7 @@ namespace Parsek.TestCommands
     /// <para><c>cmd=RaceSetup action=create race=&lt;name&gt; name=&lt;display name&gt;
     /// folder=&lt;absolute path&gt; mode= preset=</c> (<c>NewGame</c>'s values), and optional
     /// <c>look=0..3</c> (0), <c>sites=on|off</c> (off), <c>noRetakes=on|off</c> (off),
-    /// <c>parts=</c> (a comma list of <c>mh</c>, <c>bg</c>, <c>rsp</c>, or <c>installed</c>, which is
-    /// what the dialog offers first; left out means none, so a lane never depends on the install by
-    /// accident), <c>mods=</c> (a comma list of folders of <c>GameData</c>, <c>none</c>, or <c>all</c>, the
+    /// <c>mods=</c> (a comma list of folders of <c>GameData</c>, <c>none</c>, or <c>all</c>, the
     /// gameplay mods this install has, which is what a player's game always takes and what left out means),
     /// <c>unscored=on|off</c> (on: a game that differs from the race content table may play
     /// without scoring),
@@ -49,7 +47,6 @@ namespace Parsek.TestCommands
         internal const string LookKey = "look";
         internal const string SitesKey = "sites";
         internal const string NoRetakesKey = "noRetakes";
-        internal const string PartsKey = "parts";
         internal const string ModsKey = "mods";
         internal const string UnscoredKey = "unscored";
         internal const string EndDateKey = "endDate";
@@ -69,11 +66,6 @@ namespace Parsek.TestCommands
 
         /// <summary><see cref="UnscoredConfirmKey"/>'s tokens.</summary>
         internal static readonly string[] ConfirmTokens = { "cancel", "continue" };
-
-        /// <summary><see cref="PartsKey"/>'s tokens, in <see cref="RacePartSets.All"/>'s order.</summary>
-        internal static readonly string[] PartTokens = { "mh", "bg", "rsp" };
-
-        internal const string PartsInstalled = "installed";
 
         internal const string ModsAll = "all";
         internal const string ModsNone = "none";
@@ -131,9 +123,6 @@ namespace Parsek.TestCommands
                 return Invalid(SitesKey, arg, out reject);
             if (!TryReadSwitch(arg(NoRetakesKey), out noRetakes))
                 return Invalid(NoRetakesKey, arg, out reject);
-            string[] parts;
-            if (!TryReadParts(arg(PartsKey), out parts))
-                return Invalid(PartsKey, arg, out reject);
             string[] mods;
             if (!TryReadMods(arg(ModsKey), out mods))
                 return Invalid(ModsKey, arg, out reject);
@@ -155,7 +144,6 @@ namespace Parsek.TestCommands
                 Look = look ?? 0,
                 SharedFolderPath = arg(FolderKey),
                 AlternateSites = sites,
-                PartSets = parts,
                 Mods = mods,
                 EndRealTime = arg(EndDateKey) != null ? end : (DateTime?)null,
                 NoRetakes = noRetakes,
@@ -224,19 +212,6 @@ namespace Parsek.TestCommands
             int i = raw == null ? 0 : Array.IndexOf(SwitchTokens, raw);
             on = i == 1;
             return i >= 0;
-        }
-
-        /// <summary>Null <paramref name="sets"/>: the installed ones.</summary>
-        private static bool TryReadParts(string raw, out string[] sets)
-        {
-            sets = raw == PartsInstalled ? null : new string[0];
-            if (raw == null || raw == PartsInstalled)
-                return true;
-            string[] tokens = raw.Split(',');
-            if (Array.Exists(tokens, t => Array.IndexOf(PartTokens, t) < 0))
-                return false;
-            sets = Array.ConvertAll(tokens, t => RacePartSets.All[Array.IndexOf(PartTokens, t)]);
-            return true;
         }
 
         /// <summary>

@@ -6850,9 +6850,8 @@ dialog can show. The verb and the dialog share one core (`ParsekRaceSetup`) and 
 **Grammar, create.** `cmd=RaceSetup action=create race=<name> name=<display name> folder=<absolute path>
 mode=<M> preset=<P>`, all required (`missing-arg <key>`; another action is `unknown-action`), with
 `NewGame`'s mode and preset tokens. Optional: `look=0..3` (0), `sites=on|off` (alternate launch
-sites, off), `noRetakes=on|off` (off), `parts=` (a comma list of `mh`, `bg`, `rsp`, or `installed`
-for the sets this install has, the dialog's first offer; left out means none, so a lane never
-depends on the install by accident), `unscored=on|off` (on: a game that differs from the race content
+sites, off), `noRetakes=on|off` (off; there is no `parts=` since 2026-12-30, every part scores),
+`unscored=on|off` (on: a game that differs from the race content
 table may play without scoring), `mods=` (a comma list of `GameData` folders, two levels for a vendor's, `none`,
 or `all`, also when left out: every gameplay mod of this install, the dialog's first offer; MechJeb2 only when it is
 named), `endDate=yyyy-MM-ddTHH:mm:ssZ` (never ends), `as=<save folder>` (`<race> - <name>`). Both actions
