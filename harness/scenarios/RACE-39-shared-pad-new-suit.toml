@@ -24,7 +24,7 @@ tier = "operator"
 #   - `uiaction setup` refused at `#3`: the third suit is not the third control of the page. The lane's own.
 #   - Bob's board still says Ana: the changed look did not go out with her next visit. A product defect. That it does
 #     not go out in the visit it was changed in, not even with "Sync now", is known: the exchange takes the look when a
-#     scene begins, and the page says "once your game has been shared again".
+#     scene begins, and the page says "once your game has synced again".
 #   - `Ghost kerbal: look=0`: an old flight keeps the old suit. By design a rival wears what they wear now; a product
 #     defect.
 #   - one ghost instead of two: the pilot outside is not shown. Read `recs` first: under 2 the flight was shared

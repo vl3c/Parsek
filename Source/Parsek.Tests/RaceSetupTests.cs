@@ -104,7 +104,7 @@ namespace Parsek.Tests
             Assert.Equal(RaceContentTables.CurrentId, race.ContentTableId);
             Assert.Equal(RaceContentTables.CurrentId != null, Parse(plan.RaceFile).HasValue("contentTableId"));
             Assert.Equal(race.ContentTableId, plan.Link.ContentTableId);
-            Assert.True(race.AllowUnscoredPlay && plan.Link.AllowUnscoredPlay && race.AllowTeleportTest && plan.Link.AllowTeleportTest);
+            Assert.True(race.AllowUnscoredPlay && plan.Link.AllowUnscoredPlay);
             Assert.Null(race.EndRealTime);
             // Only the automation seam asks for one.
             Assert.False(race.TestGame);
@@ -129,8 +129,6 @@ namespace Parsek.Tests
             request.AlternateSites = true;
             request.NoRetakes = true;
             request.AllowUnscoredPlay = false;
-            request.AllowTeleportTest = false;
-
             request.TestGame = true;
             request.EndRealTime = Now.AddDays(3);
             request.PartSets = new[] { "restock-plus", "breaking-ground" };
@@ -141,7 +139,7 @@ namespace Parsek.Tests
             RaceManifest race;
             Assert.True(RaceManifestCodec.TryReadRace(Parse(plan.RaceFile), out race, out reason), reason);
             Assert.True(race.AlternateSites && race.NoRetakes && plan.Link.AlternateSites);
-            Assert.False(race.AllowUnscoredPlay || plan.Link.AllowUnscoredPlay || race.AllowTeleportTest || plan.Link.AllowTeleportTest);
+            Assert.False(race.AllowUnscoredPlay || plan.Link.AllowUnscoredPlay);
 
             Assert.True(race.AlternateSites && race.NoRetakes && race.TestGame && plan.Link.AlternateSites);
             Assert.Equal(" testGame=true mods=none", plan.LogTail);

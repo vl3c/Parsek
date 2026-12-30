@@ -19,7 +19,7 @@ namespace Parsek
 
         internal const string MessagePutBack = "Files you shared were missing or changed in the shared folder. This game has put them back.";
         internal const string MessageReplaced = "Another computer shared results in your name. The results of this game count from now on.";
-        internal const string MessageTwoComputers = "Two computers are writing your files in the shared folder, so this game has stopped sharing. "
+        internal const string MessageTwoComputers = "Two computers are writing your files in the shared folder, so this game has stopped syncing. "
             + "Close the game on the other computer, then press Sync now in Settings.";
 
         /// <summary>In <see cref="OwnHeal"/>, for the fresh standings after unknown ones: no file has this name.</summary>

@@ -3065,10 +3065,11 @@ changes only the bodies at the clear sites. Lanes are owed once for the whole se
 
 ---
 
-## MP-CHEATS-OFF: KSP's cheats are off in a multiplayer game, and its creator chooses whether teleport test mode is allowed [BUILT 2026-12-26, branch `mp/r7-03-no-cheats`; multiplayer R7-03, design 7.2, 7.12; its cells green on RACE-10 `2026-12-27_0623`]
+## MP-CHEATS-OFF: KSP's cheats are off in a multiplayer game [BUILT 2026-12-26, branch `mp/r7-03-no-cheats`; multiplayer R7-03, design 7.2, 7.12; its cells green on RACE-10 `2026-12-27_0623`]
 
 Owner: "we need to block these in multiplayer games, they're game breaking" and "this should be a toggle when creating the
-multiplayer game". Every scene of the save switches off what is on (`ParsekRaceCheatHold.Sweep`), and the debug menu's controls
+multiplayer game". Changed by the owner 2026-12-29 (branch `mp/no-teleport`): no teleports at all, so the switch is gone, and the cheats
+that change funds or science are allowed and end that player's scoring; one message says so. Every scene of the save switches off what is on (`ParsekRaceCheatHold.Sweep`), and the debug menu's controls
 are refused there (`Patches/RaceCheatBlockPatches.cs`). As built: `docs/dev/plans/multiplayer/r7-owner-review.md`, R7-03.
 - Open: a physics value changed in the debug menu before the load is not put back; the content check compares it.
 - Open: another mod that writes a cheat switch during a flight is not stopped until the next scene; the flight carries the mark.

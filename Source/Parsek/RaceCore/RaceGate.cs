@@ -167,8 +167,7 @@ namespace Parsek
                 && a.DifficultyDigest == b.DifficultyDigest
                 && a.PartSets.SequenceEqual(b.PartSets)
                 && a.ContentTableId == b.ContentTableId
-                && a.AllowUnscoredPlay == b.AllowUnscoredPlay
-                && a.AllowTeleportTest == b.AllowTeleportTest;
+                && a.AllowUnscoredPlay == b.AllowUnscoredPlay;
         }
     }
 }

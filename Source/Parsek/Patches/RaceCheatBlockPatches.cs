@@ -19,8 +19,8 @@ namespace Parsek.Patches
     /// here. A handler in none of the lists of this class turns <c>RaceCheatBlockTests</c> red.
     ///
     /// <para>Free is what only shows something, the editor's two placement switches, and the difficulty settings,
-    /// which stock's own window has too. The teleports are the creator's choice
-    /// (<see cref="RaceLink.AllowTeleportTest"/>); hack gravity is refused in every Parsek game
+    /// which stock's own window has too. The teleports are refused where they
+    /// would act (<see cref="TeleportEntryRefusal.OffInARace"/>); hack gravity is refused in every Parsek game
     /// (<see cref="HackGravityTogglePatch"/>).</para>
     /// </summary>
     internal static class RaceCheats
@@ -36,11 +36,14 @@ namespace Parsek.Patches
         internal static readonly KeyValuePair<Type, string[]>[] MoreHandlers =
         {
             DebugActionPressPatch.On(typeof(CheatsCareer),
-                "OnFundsNegBigClick", "funds", "OnFundsNegClick", "funds", "OnFundsPosClick", "funds", "OnFundsPosBigClick", "funds",
-                "OnScienceNegBigClick", "science", "OnScienceNegClick", "science", "OnSciencePosClick", "science", "OnSciencePosBigClick", "science",
+                "OnFundsNegBigClick", ParsekRaceCheatHold.FundsControl, "OnFundsNegClick", ParsekRaceCheatHold.FundsControl,
+                "OnFundsPosClick", ParsekRaceCheatHold.FundsControl, "OnFundsPosBigClick", ParsekRaceCheatHold.FundsControl,
+                "OnScienceNegBigClick", ParsekRaceCheatHold.ScienceControl, "OnScienceNegClick", ParsekRaceCheatHold.ScienceControl,
+                "OnSciencePosClick", ParsekRaceCheatHold.ScienceControl, "OnSciencePosBigClick", ParsekRaceCheatHold.ScienceControl,
                 "OnRepNegBigClick", "reputation", "OnRepNegClick", "reputation", "OnRepPosClick", "reputation", "OnRepPosBigClick", "reputation"),
             DebugActionPressPatch.On(typeof(ConsoleCommands),
-                "OnFundsCommand", "console-funds", "OnScienceCommand", "console-science", "OnReputationCommand", "console-reputation"),
+                "OnFundsCommand", ParsekRaceCheatHold.ConsoleFundsControl, "OnScienceCommand", ParsekRaceCheatHold.ConsoleScienceControl,
+                "OnReputationCommand", "console-reputation"),
             DebugActionPressPatch.On(typeof(ScreenKerbalEVAMaterial), "ApplyChanges", "kerbal-material"),
         };
 
@@ -135,17 +138,41 @@ namespace Parsek.Patches
         }
 
         [HarmonyPriority(RaceCheats.BeforeAll)]
-        internal static bool Prefix(MethodBase __originalMethod)
+        internal static bool Prefix(MethodBase __originalMethod, object[] __args, out double __state)
         {
-            if (!RaceGate.HasRaceMark || !ParsekRaceCheatHold.Applies)
+            if (!RaceGate.HasRaceMark)
+            {
+                __state = double.NaN;
                 return true;
-            string control;
-            if (controls == null || !controls.TryGetValue(__originalMethod, out control))
-                control = __originalMethod.Name;
+            }
+            __state = double.NaN;
+            string control = ControlOf(__originalMethod);
+            if (ParsekRaceCheatHold.IsAllowed(control) && ParsekRaceCheatHold.IsAnAmount(__args))
+            {
+                __state = ParsekRaceCheatHold.ScoringEndsUT();
+                return true;
+            }
+            if (!ParsekRaceCheatHold.Applies)
+                return true;
             if (__originalMethod.DeclaringType == typeof(ConsoleCommands))
                 DebugCheatMenu.WriteConsoleLine(ParsekRaceCheatHold.RefusedMessage);
             ParsekRaceCheatHold.Refuse(control);
             return false;
+        }
+
+        /// <summary>By now the change has been filed: stock tells of it before it returns (decompiled <c>Funding.AddFunds</c>,
+        /// <c>SetFunds</c> and <c>ResearchAndDevelopment.CheatAddScience</c>, <c>SetScience</c>, all with the reason Cheating).</summary>
+        internal static void Postfix(MethodBase __originalMethod, double __state)
+        {
+            if (!RaceGate.HasRaceMark || double.IsNaN(__state))
+                return;
+            ParsekRaceCheatHold.NoteAllowed(ControlOf(__originalMethod), __state);
+        }
+
+        private static string ControlOf(MethodBase handler)
+        {
+            string control;
+            return controls != null && controls.TryGetValue(handler, out control) ? control : handler.Name;
         }
     }
 

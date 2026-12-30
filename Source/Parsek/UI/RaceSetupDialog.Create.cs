@@ -163,8 +163,6 @@ namespace Parsek
                 SuitRow(create.Look, look => create.Look = look, look => null),
                 new DialogGUIToggle(create.NoRetakes, "No retakes", on => create.NoRetakes = on, RowWidth, ControlHeight),
                 NoRetakesLine(),
-                new DialogGUIToggle(create.AllowTeleportTest, RaceSetupText.TeleportSwitch, on => create.AllowTeleportTest = on, RowWidth, ControlHeight),
-                WhiteLabel(RaceSetupText.TeleportMeans),
                 WhiteLabel(RaceSetupText.DaysOf(calendar) + ", as your KSP is set.\nOnly your own name, color and suit can change after you press Create."),
                 BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Create", () => CreateNow(null))),
             };

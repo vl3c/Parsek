@@ -280,7 +280,7 @@ namespace Parsek
                     break;
                 case RaceSetupPage.CreateRules:
                     title = "New Multiplayer Game (3/3)";
-                    parts = ToFit(CreateRulesPage(), 505f, () => createAnswer);
+                    parts = ToFit(CreateRulesPage(), 433f, () => createAnswer);
                     break;
                 case RaceSetupPage.JoinFolder:
                     title = "Join a Multiplayer Game (1/2)";
@@ -656,7 +656,7 @@ namespace Parsek
         {
             string line = "Last played " + row.LastPlayed.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
             return row.HasTwin ? line + ". Save: " + row.Save
-                : row.LastShared != null ? line + ". Shared " + row.LastShared.Value.ToString("d MMM, HH:mm", CultureInfo.InvariantCulture) : line;
+                : row.LastShared != null ? line + ". Synced " + row.LastShared.Value.ToString("d MMM, HH:mm", CultureInfo.InvariantCulture) : line;
         }
 
         private static string ModeText(string gameMode)
