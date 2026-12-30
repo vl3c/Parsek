@@ -53,6 +53,14 @@ namespace Parsek
             /// <summary>Due, but its ship has parts this install lacks. Not saved: a game start
             /// is what can bring parts, and it asks again.</summary>
             public bool WaitsForParts;
+            /// <summary>The clock when the ship was taken out of the world (NaN in a hold of an
+            /// older build): it existed then.</summary>
+            public double HeldAtUT = double.NaN;
+            /// <summary>Read from a node only: the landed save's own hold (<see cref="LandedSaveHoldKey"/>).</summary>
+            public bool InLandedSave;
+            /// <summary>Not saved: brought over a load (<see cref="CarryHolds"/>) and not yet checked
+            /// against the saved flights.</summary>
+            public bool Carried;
         }
 
         private static readonly List<Hold> holds = new List<Hold>();
@@ -619,17 +627,20 @@ namespace Parsek
         }
 
         /// <summary>Writes one <see cref="HoldNodeName"/> child of <paramref name="root"/> (a <see cref="NodeName"/> node).</summary>
-        private static void WriteHoldNode(ConfigNode root, Hold h)
+        private static ConfigNode WriteHoldNode(ConfigNode root, Hold h)
         {
             ConfigNode holdNode = root.AddNode(HoldNodeName);
             ReFlyInvokeHold.SaveEntry(holdNode, h.Entry);
             if (!string.IsNullOrEmpty(h.VesselName))
                 holdNode.AddValue("vesselName", h.VesselName);
+            if (!double.IsNaN(h.HeldAtUT))
+                holdNode.AddValue(HeldAtUTKey, h.HeldAtUT.ToString("R", ic));
             if (h.Snapshot != null)
             {
                 ConfigNode snap = holdNode.AddNode(SnapshotNodeName);
                 h.Snapshot.CopyTo(snap);
             }
+            return holdNode;
         }
 
         /// <summary>Reads the holds a <see cref="SaveInto"/> wrote; empty when the node has none.</summary>
@@ -647,11 +658,16 @@ namespace Parsek
                 if (entry == null)
                     continue;
                 ConfigNode snap = nodes[i].GetNode(SnapshotNodeName);
+                double heldAtUT;
+                if (!double.TryParse(nodes[i].GetValue(HeldAtUTKey), NumberStyles.Float, ic, out heldAtUT))
+                    heldAtUT = double.NaN;
                 result.Add(new Hold
                 {
                     Entry = entry,
                     VesselName = nodes[i].GetValue("vesselName"),
                     Snapshot = snap != null ? snap.CreateCopy() : null,
+                    HeldAtUT = heldAtUT,
+                    InLandedSave = nodes[i].GetValue(LandedSaveHoldKey) == "True",
                 });
             }
             return result;

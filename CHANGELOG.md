@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A ship that waits for its saved flight stays in sight through further rewinds and reverts,**
+  and after you merge a Re-Fly: a ghost until that flight takes it. (SECOND-REWIND-LOSES-HELD-SHIPS)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
   part unlocked in the tech tree, with the price on the button. (LAUNCH-BUY-MISSING-PARTS)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn

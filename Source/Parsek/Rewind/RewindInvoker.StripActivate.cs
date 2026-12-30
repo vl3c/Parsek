@@ -444,10 +444,12 @@ namespace Parsek
                 changeClaims, rewindUT, out matchedWithoutFuture);
 
             int notLive, alreadyHeld;
-            List<ReFlyHoldEntry> held = flight.HoldReFlyInvokeVessels(entries, out notLive, out alreadyHeld);
+            List<ReFlyHoldEntry> held = flight.HoldReFlyInvokeVessels(entries, out notLive, out alreadyHeld, rewindUT);
             ReFlySessionMarker marker = ParsekScenario.Instance?.ActiveReFlySessionMarker;
             if (marker != null)
                 marker.InvokeHolds = new List<ReFlyHoldEntry>(held);
+            // The ships an earlier hold kept out of the rewind point's world: not among its survivors.
+            ParsekScenario.RescanCarriedHoldsAtReFlyStart(flightState.protoVessels, rewindUT);
 
             var ic = CultureInfo.InvariantCulture;
             for (int i = 0; i < held.Count; i++)

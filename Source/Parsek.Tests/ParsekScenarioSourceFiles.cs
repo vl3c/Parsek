@@ -71,6 +71,7 @@ namespace Parsek.Tests
             "ParsekScenario.RestoredWorldCarry.cs",
             "ParsekScenario.RevertLedgerSnapshot.cs",
             "ParsekScenario.RewindVesselHold.cs",
+            "ParsekScenario.CarriedHolds.cs",
             "ParsekScenario.SessionReset.cs",
             "ParsekScenario.Trim.cs",
             "ParsekScenario.UnrecordedWorldVessels.cs",
