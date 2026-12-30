@@ -42,6 +42,9 @@ namespace Parsek
         private const float PostSwitchRotationCommandEpsilon = 0.01f;
 
         private const double PostSwitchResourceDeltaEpsilon = 0.01;
+        // Stock works a changed resource into the part masses (FlightIntegrator.UpdateMassStats) and
+        // from those the centre of mass (VesselPrecalculate) within two physics steps; the rest is margin.
+        internal const int RouteCargoMassSettleFrames = 5;
 
         private const double PostSwitchManifestEvaluationIntervalSeconds = 0.25;
 
@@ -669,6 +672,7 @@ namespace Parsek
             state.BaselineSasMode = ReadSasMode(v);
             state.RotationCommandSeen = false;
             state.PassiveAttitudeDriftDegrees = 0f;
+            state.RouteCargoMassFrames = 0;
             state.BaselineResources = VesselSnapshotOps.ExtractResourceManifest(vesselSnapshot);
             state.BaselineInventory = VesselSnapshotOps.ExtractInventoryManifest(vesselSnapshot, out _);
             state.BaselineCrew = VesselSpawner.ExtractCrewManifest(vesselSnapshot);
@@ -691,8 +695,10 @@ namespace Parsek
         internal static void TakeRouteResource(
             ParsekFlight.PostSwitchAutoRecordState state, uint vesselPid, string resourceName, double amount)
         {
-            if (state == null || !state.BaselineCaptured || state.VesselPid != vesselPid
-                || state.BaselineResources == null
+            if (state == null || !state.BaselineCaptured || state.VesselPid != vesselPid)
+                return;
+            state.RouteCargoMassFrames = RouteCargoMassSettleFrames;
+            if (state.BaselineResources == null
                 || !state.BaselineResources.TryGetValue(resourceName, out ResourceAmount held))
                 return;
             held.amount += amount;
@@ -709,6 +715,7 @@ namespace Parsek
         {
             if (state == null || !state.BaselineCaptured || state.VesselPid != vesselPid)
                 return;
+            state.RouteCargoMassFrames = RouteCargoMassSettleFrames;
             // A vessel with nothing stored has no manifest at all.
             if (state.BaselineInventory == null)
                 state.BaselineInventory = new Dictionary<string, InventoryItem>();
@@ -893,8 +900,21 @@ namespace Parsek
                 out resourceChanged,
                 out partStateChanged);
 
-            bool landedMotionChanged = EvaluatePostSwitchLandedMotion(v, state);
-            bool orbitChanged = EvaluatePostSwitchOrbitChange(v, state);
+            bool landedMotionChanged = false;
+            bool orbitChanged = false;
+            switch (StepRouteCargoMass(state))
+            {
+                case RouteCargoMassStep.Compare:
+                    landedMotionChanged = EvaluatePostSwitchLandedMotion(v, state);
+                    orbitChanged = EvaluatePostSwitchOrbitChange(v, state);
+                    break;
+                case RouteCargoMassStep.TakeAgain:
+                    state.BaselineWorldPosition = v.GetWorldPos3D();
+                    state.BaselineOrbit = CapturePostSwitchOrbitSnapshot(v);
+                    ParsekLog.Verbose("Flight",
+                        $"Post-switch position and orbit taken again: pid={state.VesselPid} - a supply route's cargo moved the centre of mass");
+                    break;
+            }
 
             return EvaluatePostSwitchAutoRecordTrigger(
                 engineTriggered,
@@ -1200,6 +1220,23 @@ namespace Parsek
                         partStateChanged,
                         state.NextManifestEvaluationUt));
             }
+        }
+
+        internal enum RouteCargoMassStep { Compare, Wait, TakeAgain }
+
+        /// <summary>
+        /// A vessel's position and orbit are those of its centre of mass (stock
+        /// <c>Vessel.GetWorldPos3D</c> returns <c>CoMD</c>), so cargo put in off its centre moves
+        /// both with nobody moving the vessel. After a supply route's cargo they are not compared
+        /// for a few physics frames and are then taken anew; a vessel the player drives or pushes
+        /// goes on past the new values and still counts.
+        /// </summary>
+        internal static RouteCargoMassStep StepRouteCargoMass(ParsekFlight.PostSwitchAutoRecordState state)
+        {
+            if (state.RouteCargoMassFrames <= 0)
+                return RouteCargoMassStep.Compare;
+            state.RouteCargoMassFrames--;
+            return state.RouteCargoMassFrames == 0 ? RouteCargoMassStep.TakeAgain : RouteCargoMassStep.Wait;
         }
 
         private static bool EvaluatePostSwitchLandedMotion(

@@ -168,6 +168,33 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: heavy cargo off the centre of a landed base or a station, which moves the centre of
+        // mass and with it the position and orbit KSP gives, read as the ship driving or being pushed.
+        [Fact]
+        public void AfterCargo_PositionAndOrbitAreTakenAgain_ThenComparedAsBefore()
+        {
+            var compare = ParsekFlightPostSwitchAutoRecord.RouteCargoMassStep.Compare;
+            Assert.Equal(compare, ParsekFlightPostSwitchAutoRecord.StepRouteCargoMass(watch));
+
+            foreach (Action cargo in new Action[]
+            {
+                () => Deliverer().WriteResource("LiquidFuel", 10.0),
+                () => new LiveInventoryPickupWriter(station, isLoaded: false).RemoveOne(Payload(Kit)),
+            })
+            {
+                cargo();
+                for (int i = 1; i < ParsekFlightPostSwitchAutoRecord.RouteCargoMassSettleFrames; i++)
+                    Assert.Equal(ParsekFlightPostSwitchAutoRecord.RouteCargoMassStep.Wait,
+                        ParsekFlightPostSwitchAutoRecord.StepRouteCargoMass(watch));
+                Assert.Equal(ParsekFlightPostSwitchAutoRecord.RouteCargoMassStep.TakeAgain,
+                    ParsekFlightPostSwitchAutoRecord.StepRouteCargoMass(watch));
+                Assert.Equal(compare, ParsekFlightPostSwitchAutoRecord.StepRouteCargoMass(watch));
+            }
+
+            ParsekFlightPostSwitchAutoRecord.TakeRouteResource(watch, 1u, "LiquidFuel", 10.0);
+            Assert.Equal(compare, ParsekFlightPostSwitchAutoRecord.StepRouteCargoMass(watch));
+        }
+
         // catches: the watch no longer told, or told by a flight scene that is gone.
         [Fact]
         public void TheFlightSceneListensOnce_AndStops()

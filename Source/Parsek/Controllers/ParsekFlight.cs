@@ -4303,6 +4303,8 @@ namespace Parsek
             public double ComparisonsReadyUt;
             public double NextManifestEvaluationUt;
             public Vector3d BaselineWorldPosition;
+            // Physics frames until KSP has a supply route's cargo in the vessel's centre of mass.
+            public int RouteCargoMassFrames;
             public Quaternion BaselineWorldRotation;
             public TrajectoryPoint? BaselineSeedPoint;
             public PostSwitchOrbitSnapshot BaselineOrbit;

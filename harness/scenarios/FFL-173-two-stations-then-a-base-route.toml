@@ -166,7 +166,7 @@ forbidden = [
   "maxGhostDevM=[0-9]{5,}",
   "LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-[0-9]+ cMin=[0-9]+ BLOCKED",
   "RouteHeld: route ",
-  "trigger=ResourceChange",
+  "trigger=(?:ResourceChange|PartStateChange|LandedMotion|OrbitChange) ",
   "no station ladder: constraints=",
   "no coast takes that up",
   "no coast reaches it",
