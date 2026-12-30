@@ -129,7 +129,8 @@ namespace Parsek.Tests
                 "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
                 "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
                 "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-                "collectall", "takeall", "jettison", "wildbluetransmit", "menu", "repaint" },
+                "collectall", "takeall", "jettison", "wildbluetransmit", "menu", "repaint",
+                "deploylimit" },
                 TestCommandPartAction.ButtonValues);
             foreach (string v in TestCommandPartAction.ButtonValues)
                 Assert.Null(TestCommandPartAction.ParseButton(v, out _));

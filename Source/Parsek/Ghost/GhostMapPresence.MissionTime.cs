@@ -75,7 +75,7 @@ namespace Parsek
         {
             if (vesselsByRecordingIndex.Count == 0 && overlapInstanceVessels.Count == 0 && vesselsByChainPid.Count == 0)
                 return;
-            float now = UnityEngine.Time.realtimeSinceStartup;
+            float now = (float)ReadFailurePauseRealtime();
             if (nextLaunchTimeRefresh > now && nextLaunchTimeRefresh - now <= LaunchTimeRefreshIntervalSeconds)
                 return;
             nextLaunchTimeRefresh = now + LaunchTimeRefreshIntervalSeconds;

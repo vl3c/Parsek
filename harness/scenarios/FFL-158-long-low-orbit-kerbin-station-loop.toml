@@ -25,6 +25,7 @@ tier = "operator"
 # launch 1 are wide.
 # THE ORBIT LINE OF THE LAPS (2026-12-30, todo LOOP-WAIT-ON-A-ROW-WITHOUT-ORBIT-NO-LINE): the ship waits where its first row ends, which
 # holds no orbit. `circling starts: scene=map` is written only when the map put a vessel, and so a line, on the waiting orbit.
+# That vessel goes on to the next row when the wait ends (`Chain map vessel re-pointed`), so none is created there; its line and icon stay on.
 #
 # STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`). `ReplayLaneSpecTests` injects the
 # same flight, flies these steps dry over the unit the real builder makes of it, runs every log pattern below over the
@@ -144,11 +145,11 @@ required = [
   "station approach plan: mode=LiveApproach station=2710512000 [^\\r\\n]* dock=4409226\\.74 ",
   "(?s)MISSIONMARK label=ffl158-in0 (?:(?!MISSIONMARK label=ffl158-in0b ).)*?circling starts: scene=flight rec=",
   "(?s)MISSIONMARK label=ffl158-in0 (?:(?!MISSIONMARK label=ffl158-in0b ).)*?circling starts: scene=map rec=",
-  "circling starts: scene=[\\s\\S]*MISSIONMARK label=ffl158-out0 [\\s\\S]*Created ghost vessel 'Ghost: Forged ship' [\\s\\S]*MISSIONMARK label=ffl158-out0b ",
+  "circling starts: scene=[\\s\\S]*?MISSIONMARK label=ffl158-out0 (?:(?!MISSIONMARK label=ffl158-out0b )[\\s\\S])*?Chain map vessel re-pointed: pid=([0-9]+) #4 [^\\r\\n]* -> #5 [^\\r\\n]* mode=conic (?:(?!MISSIONMARK label=ffl158-out0b )[\\s\\S])*?Orbit line decision: pid=\\1 reason=director-stockconic-visible lineActive=True drawIcons=OBJ iconSuppressed=False ",
   "(?s)MISSIONMARK label=ffl158-near0 (?:(?!MISSIONMARK label=ffl158-docked0 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=4409226\\.74 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
   "(?s)MISSIONMARK label=ffl158-in1 (?:(?!MISSIONMARK label=ffl158-in1b ).)*?circling starts: scene=flight rec=",
   "(?s)MISSIONMARK label=ffl158-in1 (?:(?!MISSIONMARK label=ffl158-in1b ).)*?circling starts: scene=map rec=",
-  "circling starts: scene=[\\s\\S]*MISSIONMARK label=ffl158-out1 [\\s\\S]*Created ghost vessel 'Ghost: Forged ship' [\\s\\S]*MISSIONMARK label=ffl158-out1b ",
+  "circling starts: scene=[\\s\\S]*?MISSIONMARK label=ffl158-out1 (?:(?!MISSIONMARK label=ffl158-out1b )[\\s\\S])*?Chain map vessel re-pointed: pid=([0-9]+) #4 [^\\r\\n]* -> #5 [^\\r\\n]* mode=conic (?:(?!MISSIONMARK label=ffl158-out1b )[\\s\\S])*?Orbit line decision: pid=\\1 reason=director-stockconic-visible lineActive=True drawIcons=OBJ iconSuppressed=False ",
   "(?s)MISSIONMARK label=ffl158-near1 (?:(?!MISSIONMARK label=ffl158-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=2 mode=LiveApproach origin=[a-z-]+ dockUT=4409226\\.74 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
 ]
 forbidden = [
