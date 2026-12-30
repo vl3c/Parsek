@@ -31,12 +31,12 @@ tier = "operator"
 # HANDLES: ListHandles lists trees in the order they were added: rec0 is R, rec1 is W.
 # THE WATCHER'S MARKER: stock makes none for a ship added while the player is at the Space Center; Parsek has
 # them built again (`KscMarkerRefresh`). BEFORE: `switchclick refused reason=fly-control-missing site=ksc`.
-# GUESSES UNTIL THE FLIGHT: that the watcher too comes back through an end spawn, so that `rec1spawnedPid`
+# LEFT OPEN BY THE PATTERNS: that the watcher too comes back through an end spawn, so that `rec1spawnedPid`
 # names it, and the number of recordings (the watcher's second flight may hang under W's tree).
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) CI-13's host; its second rewind lands in a save that holds
 # the copy itself; (2) explicit-UT waits; (3) 8 s before the loss; (4)(5) none; (6) retry once; (7) window
-# until flown; (8) operator until flown; (9) owed.
+# until flown; (8) operator; (9) flown green 2026-12-30_1353.
 description = "A put-back base (a new vessel with a new number) is destroyed by another ship's flight; the player then rewinds to a save made before the first rewind, which holds the first base with its old number: the loss finds it by its recording, holds it, and it is not there past the date it was lost."
 instanceProfile = "stock-minimal"
 tags = ["CI-18", "sandbox", "seam-verbs", "rewind-to-launch", "spawn-policy", "vessel-destroyed", "rewind-hold"]

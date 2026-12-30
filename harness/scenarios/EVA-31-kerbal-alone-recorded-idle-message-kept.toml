@@ -27,7 +27,7 @@ tier = "operator"
 # The walk itself should start the recording (LandedMotion); the pattern leaves the change open.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) both on one small host; (2) explicit-UT waits; (3) the
-# dwells above; (4)(5) none; (6) no retry; (7) exact; (8) operator until flown; (9) owed.
+# dwells above; (4)(5) none; (6) no retry; (7) exact; (8) operator; (9) flown green 2026-12-30_1350.
 description = "An idle recording on the pad is discarded on the way to the Space Center and the message is shown there; then a kerbal who stepped out unrecorded is taken over from the Tracking Station, walks, and his walk is recorded from the first change."
 instanceProfile = "stock-minimal"
 tags = ["EVA-31", "eva", "auto-record", "tracking-station", "screen-message", "sandbox"]

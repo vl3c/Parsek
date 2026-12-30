@@ -28,13 +28,13 @@ tier = "operator"
 # out; watcher again, record from 140, 148 the depot's core (120 m away, inside stock's 200 m and the
 # 300 m of the loss), 153 commit; Rewind to Launch lands at about 16; 175 is past everything.
 #
-# GUESSES UNTIL THE FLIGHT: the base's name after the dock (the patterns leave it open) and the number of
+# LEFT OPEN BY THE PATTERNS: the base's name after the dock (the patterns leave it open) and the number of
 # recordings (the rover before and after the dock, and the watcher's).
 # NOT HERE: a real impact (CI-13's note); a rewind to between the damage and the loss.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) RVC-1's host and dock; no lane damages a base first; (2)
-# explicit-UT waits; (3) 6 s after each explosion; (4)(5) none; (6) retry once; (7) window until flown;
-# (8) operator until flown; (9) owed.
+# explicit-UT waits; (3) 6 s after each explosion; (4)(5) none; (6) retry once; (7) window;
+# (8) operator; (9) flown green 2026-12-30_1332.
 description = "A base made by a recorded dock loses one half in a later stay in flight and stands on as its other half (damaged, not lost); in the stay after that the other half loses its last command part, in a recorded flight, and the base is lost: after a rewind to the docking flight it is not put back."
 instanceProfile = "stock-minimal"
 tags = ["CI-17", "sandbox", "seam-verbs", "dock", "rewind-to-launch", "spawn-policy", "vessel-destroyed", "damaged-ship"]
