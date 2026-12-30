@@ -45,6 +45,21 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Open: a looped flight whose map vessel is kept over the end of a run removes the waiting ship's by the same bare number (`TryKeepLoopMemberMapVesselOnGhostDestroyed`). PR 4164 changes that very line. Once it is merged, ask `ChainStandInPidOf(rec)` there in place of `rec.VesselPersistentId`, beside the PR's `IsHeldShipListed` check.
 - Two launches of one craft that both wait still share one map vessel (see SECOND-REWIND-LOSES-HELD-SHIPS).
 
+## ESCAPE-END-SHIP-NOT-SHOWN-WHILE-IT-WAITS: a ship last seen leaving the Sun's reach is not shown until its next flight [FOUND 2026-12-30 by reading; flight, map and relays, very rare, low]
+
+- The owner's rule of 2026-12-30 asks for a ghost from the end of one flight to the start of the next. A ship whose recording ends on an open escape from the Sun has none. Its end is written as SubOrbital, because an open orbit is no closed one.
+- All three places leave it out on purpose, and they agree: the flight scene finds no end orbit for that ending (`ParsekPlaybackPolicy.TryResolveContinuationEndOrbit`), the map has no orbit for it, and the relays do not hold it (`GhostCommNetMath.IsContinuationHoldableEnd`, recorder design 15.6 rule 15). An escape from a moon or a planet goes on around the next body and is not this case.
+- Not done with the small fixes of that day: the three have to change together, and each must tell this end from a fall to the ground, which SubOrbital also means. A way to do it: one shared test, "the last orbit has e >= 1 around the Sun and never meets the ground", read by all three.
+
+## SHIPS-LOST-UNPROVEN-SHAPES: event shapes that may leave a ship without a recording [LISTED 2026-12-30; recorder, low to medium]
+
+Suspects left over from the search for ships that vanish. None was flown. What reading the code settled is said.
+
+- **Two real ships nobody recorded dock by their magnets after a Tracking Station Fly.** Not checked. With no recorder running `OnPartCouple` arms nothing (`no dock merge armed`), and the watch on the ship taken over starts a recording only on a change it knows. Open: what the later recording says of the ship that was absorbed, when an earlier saved flight ends with it.
+- **A dock, an EVA or a boarding in the very frame of another split.** Real by reading, result not known. A split is finished one frame later, and until then `OnPartCouple`, `OnCrewOnEva` and `OnCrewBoardVessel` return at once (`pendingSplitInProgress`). The other two write a skip line; the dock logs its couple but not that it was skipped. Nothing was found that takes the event up again. Only a second undock in that frame is handled (`TryFeedConcurrentUndockToCoalescer`). To check: a dock fired from the undock's own frame, and whether the absorbed ship's recording ends as Docked or as Destroyed.
+- **A claw on a background ship lets go of an asteroid.** Real by reading, not flown. The scan after a background split leaves out every space object (`ShouldIncludeVesselInDeferredBreakupScan`, "ignoring unrelated new vessel"), so the released rock gets no recording. In the foreground a released rock records as its own branch. The filter keeps out asteroids that stock spawns in that frame. A fix would let one through whose decouple origin is the parent ship.
+- ~~A crew transfer that empties one half before an undock.~~ Settled by reading, no loss: `ShouldRecordAsOwnBranch` is asked at the undock. A half with a command part is recorded with or without crew; a half without one and without crew gets its own recording since UNDOCKED-DEPOT-NOT-RECORDED.
+
 ## ~~SECOND-REWIND-LOSES-HELD-SHIPS: a ship that waits for its saved flight is gone after another rewind~~ [FOUND 2026-12-30 by reading, after the owner's rule of that day; rewinds, high; FIXED 2026-12-30, unit tests; lane WSH-7 not flown yet]
 
 - Owner's rule: "both should be visible when they existed as ghosts before the merge". A ship that exists at a time and is used later by a saved flight is there as a ghost until that flight takes it over.
