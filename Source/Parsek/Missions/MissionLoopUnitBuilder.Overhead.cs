@@ -141,7 +141,8 @@ namespace Parsek
                 {
                     StationLegOn legOn = ReadGroundLegOn(
                         request, out StationLockResult nextLock, out FurtherStations further, out string legWords);
-                    if (TimeByTurnedGrid(request, launch, station, overhead, legOn, nextLock, further, legWords, true, stayCuts, undockUT))
+                    if (TimeByTurnedGrid(request, launch, station, overhead, legOn, nextLock, further, legWords, true, stayCuts, undockUT,
+                            stayCuts == null && legOn != null ? ReadLandingAfterTheStations(request) : null))
                         return null;
                     refusal = LaunchRefusals.NoSchedule;
                     reason = "the schedule did not build";
@@ -157,11 +158,11 @@ namespace Parsek
         // The launches of a flight from the ground on the steps of `grid`, counted from the route's base like
         // a station ladder's or from a loop's own switch-on. `keepsChain` false: a route that takes over from
         // an earlier clock starts its chain at the first launch. `stayCuts`: docked time every launch leaves out, all of it
-        // after `lastTimedEventUT`. False when the schedule does not build.
+        // after `lastTimedEventUT`. `landing`: what waits for its place after the stations. False when the schedule does not build.
         private static bool TimeByTurnedGrid(
             in LaunchPlanRequest request, LaunchPlan launch, in PhaseConstraint station, ITurnedLaunchGrid grid,
             StationLegOn legOn, in StationLockResult nextLock, FurtherStations further, string words, bool keepsChain,
-            MissionRelaunchSchedule.StayCuts stayCuts = null, double lastTimedEventUT = double.NaN)
+            MissionRelaunchSchedule.StayCuts stayCuts = null, double lastTimedEventUT = double.NaN, LandingAfterLaps landing = null)
         {
             Mission mission = request.Mission;
             double cadence = ScheduleSpacing(mission, stayCuts, request.CadenceSeconds), span = request.Span;
@@ -173,8 +174,8 @@ namespace Parsek
             if (!StationLadder.TryBuildOverheadSchedule(
                     station, grid, request.Extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, cadence,
                     pins, fromAnchor || !keepsChain ? default : mission.RouteLadderBase, mission.Id, buildUT, next: legOn,
-                    loopChain: fromAnchor, spanSeconds: span, further: further.Legs, undocks: ReadUndocks(request),
-                    stayCuts: stayCuts, lastTimedEventUT: lastTimedEventUT))
+                    loopChain: fromAnchor, spanSeconds: span, further: further.Legs, undocks: ReadUndocks(request, landingWaits: landing != null),
+                    stayCuts: stayCuts, lastTimedEventUT: lastTimedEventUT, landing: landing))
                 return false;
             if (request.Settings.AnnouncesLaunches && !fromAnchor && !double.IsNaN(buildUT))
                 StationLaunchCommitment.Publish(mission.Id, cadence, sched.ResolvedStationLaunches);

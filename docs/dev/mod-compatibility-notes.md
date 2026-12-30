@@ -1769,7 +1769,7 @@ Flame shapes. Firefly's patches and some part mods (Space Shuttle System, the Sh
 
 ## Waterfall (incl. Stock Waterfall Effects) and ReStock / ReStock+ - ghost FX recovery
 
-Fully compatible; player-facing behavior is described in the README. The implementation contract
+Fully compatible; player-facing behavior is described in the user guide. The implementation contract
 below was moved here from `.claude/CLAUDE.md` on 2026-09-01; it is the authority for anyone touching
 `WaterfallCompat.cs`, `PristinePartFxResolver.cs`, `ReStockPatchFxIndex.cs`, `EngineFxBuilder`, or
 `GhostVisualBuilder`'s RCS FX path.
