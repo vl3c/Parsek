@@ -246,11 +246,12 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - With it S2-G4 (a ship recovered or terminated later waits for that date) and the silent held relay, both of DESIGN-REVIEW-2026-12-23.
 - Not built: the Space Center. Its markers are stock's own, made from real vessels, and Parsek draws none for ghosts there; `ParsekKSC` ends a landed replay at its end. Low; ask before building it.
 
-## WAITING-GHOST-REMOVED-UNDER-A-WRONG-REASON: the log names the wrong reason when a landed ghost leaves the Tracking Station at its ship's recovery [FOUND 2026-12-29 by lane WSH-3 (`2026-12-29_2237`); log only, low; OPEN]
+## ~~WAITING-GHOST-REMOVED-UNDER-A-WRONG-REASON: the log names the wrong reason when a landed ghost leaves the Tracking Station at its ship's recovery~~ [FOUND 2026-12-29 by lane WSH-3 (`2026-12-29_2237`); log only, low; FIXED 2026-12-30, unit tests, WSH-3 owes a re-flight]
 
-- The ghost goes at the right time (UT 200.3 for a recovery at 200.2), but its `destroy:` and `Removed tracking-station ghost` lines say `reason=no-state-vector-point`. A ghost in orbit says `vessel-removed`.
+- Seen: the ghost goes at the right time (UT 200.3 for a recovery at 200.2), but its `destroy:` and `Removed tracking-station ghost` lines say `reason=no-state-vector-point`. A ghost in orbit says `vessel-removed`.
 - Why: past its end only `GhostMapPresence.WaitsWhereItLanded` keeps a landed ghost, and that rule already asks `TryDecideVesselGonePastEnd`. With no source left, `ResolveTrackingStationGhostSourceCore` keeps the reason of the last source it tried; it takes the reason of `TryDecideVesselGonePastEnd` only when a source is left. A later flight that takes the ship over reads the same way.
-- Fix: with `oneOwnerPerChain`, let that rule name the reason when no source is left too, and put `reason=vessel-removed` back into WSH-3's last pattern.
+- Fix: `WaitsWhereItLanded` hands out what ended the wait, and the resolver names it when no source is left (`vessel-removed`, or the takeover reason of a later flight). A ship the list leaves out for a reason of its own (hidden, already real, suppressed) keeps that reason. With an orbit on the way the old line read `terminal-Landed`; fixed with it.
+- Tests: `WaitingShipsInTheTrackingStationTests`, `MapShipHeldByAGhostChainTests`. WSH-3's last pattern asks for `reason=vessel-removed` again.
 
 ## ~~SEAM-FIRST-FRAME-HELD-BACK: a ghost steps back for one frame where one recording ends and the next begins~~ [FOUND 2026-12-29 by the multiplayer lane RACE-60; ghosts, low; FIXED 2026-12-29, unit tests, lane SGH-1 green (`2026-12-29_0653`)]
 
