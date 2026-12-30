@@ -1068,11 +1068,11 @@ A mod's Add and transfer methods are refused at their entry instead (`ShouldAllo
 
 ---
 
-## KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything"; BUILT 2026-12-28 in two parts; PP-156 green on 2026-12-29; PP-144, PP-145 and PP-146 with faults found the same day, fixed, to be flown again]
+## ~~KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again~~ [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything"; DONE 2026-12-30 (PR 4020), all four lanes green 2026-12-29 on 96da45dd]
 
 What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". Smallest first:
 
-- ~~**Ids of a caught booster.**~~ Built: `VesselSnapshotOps.RemapNetRecoveryIds`, beside `RemapDockRecordUids`. To be flown with the catch below.
+- ~~**Ids of a caught booster.**~~ Built: `VesselSnapshotOps.RemapNetRecoveryIds`, beside `RemapDockRecordUids`. Lane PP-156 lets go a booster on a ship Parsek spawned.
 - ~~**Longer tanks.**~~ Built: `GhostConfigurableTank`. Lane PP-144.
 - ~~**Zhuque-3 cluster, and plumes that follow the speed.**~~ Built: `EngineModeClusterPlan` and the `Speed` input of `WaterfallPlumePlan`. Lane PP-146, which flies in orbit, so how a plume changes with the speed on the way up has unit tests only.
 - ~~**CZ-10B launch tower.**~~ Built: five clip rows (`ModPartModuleTable`) for its arms, back and hold clamps, `GhostExtensibleMast` for its height. Lane PP-156.
@@ -1088,6 +1088,13 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". Smalle
   - Known limit: the Shenzhou service module has 36 nozzles on one thruster module and the recorder tells nozzles apart up to 24, so its replay fires all of them.
 - **First flight of PP-144, everything stowed (`2026-12-29_1358`, commit af02ee25): all five longer tanks match; 103 cases of the "Matte" paint choice red, one lamp.** The choice is a colour and a number on the material (`MATERIAL` of a B9 subtype); the branch did not read a `COLOR` yet, so the ghost kept the shiny paint. PR 3945 on main reads it and came in with the merge of main. The lamp is the Shenzhou floodlight above.
 - **First flight of PP-145, opened and moving (`2026-12-29_1405`, commit af02ee25): 140 cases, 8 not clean.** One fault of the replay, fixed: the left solar panels of Lanyue and Tianhe turned to the wrong side (58 degrees one way for 58 the other, 54 for 126). They are the right panels with one axis scaled by -1 above the pivot, and the ghost measured and applied its turn as if there were no such scale (`MirroredTurn`, `TurnSense`; any mod's mirrored model). The rest is no fault: the cabin's second panel stands 0.06 degrees off, which its fine pattern shows as red; the lit orbital module is the floodlight above; the cabin's large panel needs 54 s to open and the test waits 45; one ion engine clip is too short for the test's frames.
+- **Second flights (night of 2026-12-29, commit 96da45dd): all four lanes PASS.** PP-144: 620 of 624 cases pass, 4 warn. PP-145: 133 of 140, 3 warn. PP-146: 152 of 165, 4 warn. Each case that failed was read, picture and numbers; none is a fault of the replay that is not named here:
+  - `kchs.sz.solarpanel.long`, open: the real panel was still turning when the test's 25 s ended. It trails its aim by 6.9 degrees, which is stock's own lag (`ModuleDeployablePart.CalculateTracking` closes a share of the gap each frame, `trackingSpeed` 0.25) for a ship that turns 1.7 degrees a second; the ghost stands at the aim, 6.85 degrees ahead.
+  - `kchs.tianhe.solarpanel.r`, open: real and ghost stand at 3.10 and 3.11 degrees and no piece differs. The pixels counted differ by one step of 255 at a hairline edge.
+  - `kchs.tz2.mainengine`, low throttle: four nozzles that puff so rarely that single puffs show. Effect, place, size, speed and rate are the same on both sides; which nozzle puffs in the photographed frames is chance.
+  - Shenzhou service module: all 36 thrusters fire (the known limit above), and at low throttle the main engine's plume is a little shorter and wider than the real one, because of the unevenly scaled nozzle above. Known limit.
+  - Six cases of nozzles the models lack and two clips the test cannot time, as in the first flights.
+- **USI's pulse engines.** The review before the merge found that the rule for old-style flames (`LegacyFxModuleIndex`) had shut the Orion and the Medusa out of their blasts, which main had since gained. The first engine of a part is asked for its model's emitters again. Lane PP-67, cell `EveryPulseDriveBlasts`.
 - Test install `modded-kiu`, from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).
 
 ---

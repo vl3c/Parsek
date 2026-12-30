@@ -772,7 +772,7 @@ Done:
   Nuclear and Sounding Rockets, HabTech Robotics, Kerbal Aircraft Expansion, Mk2 Lobes, Moldavite
   Machines, Tea Kettle RCS, Impulse Party (without Blueshift), Heat Control, KARE, Kerbonov, Lithobrake
   Exploration Technologies, NRAP's test weights, Starship Expansion Project and Starship Launch
-  Expansion, ReStock's ore converters and RealPlume's engine plumes. The parts were compared with
+  Expansion, the KIU Pack with its launch tower and booster net, ReStock's ore converters and RealPlume's engine plumes. The parts were compared with
   their ghosts; no whole flight with these
   packs is recorded yet.
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod and Minor Planets Expansion, with looped

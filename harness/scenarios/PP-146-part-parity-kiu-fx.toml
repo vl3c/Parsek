@@ -24,7 +24,7 @@ tier = "operator"
 # reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of
 # a mod install. (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-28, NOT FLOWN YET.
+# AUTHORED 2026-12-28. First flight 2026-12-29, green again 2026-12-29_2303.
 description = "part ghost parity of the KIU Pack on modded-kiu (todo KIU-PACK-SUPPORT): every engine plume, thruster puff, heat glow and lamp light held on a test stand in LKO beside its Parsek ghosts, with the Zhuque-3 cluster lit in each of its four modes, over four resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-kiu"
 tags = ["part-parity", "ghost-visual", "modded-kiu", "PP-146"]
