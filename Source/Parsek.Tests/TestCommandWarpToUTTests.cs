@@ -42,6 +42,49 @@ namespace Parsek.Tests
             Assert.Equal(yields, TestCommandWarpToUT.YieldsToRewatchCountdown(blocks, index));
         }
 
+        // ----- ShouldWaitForGroundRest: a ship still settling on the ground -----
+
+        private const WarpLadderMode Auto = WarpLadderMode.Auto;
+
+        [Fact]
+        public void GroundRest_ARoverStillSettlingAfterItsLoadWaitsAt1x()
+        {
+            // RLH-9 `2026-12-29_2124`: 0.3 s after the unpack, stockMode=LOW, rung 3 wanted.
+            Assert.True(TestCommandWarpToUT.ShouldWaitForGroundRest(Auto, true, 0, 3, false, 0.0, 0.0));
+            // One hop off the ground does not open the gate.
+            Assert.True(TestCommandWarpToUT.ShouldWaitForGroundRest(Auto, true, 0, 3, false, 0.5, 3.0));
+        }
+
+        [Fact]
+        public void GroundRest_EveryOtherWarpGoesOnAsBefore()
+        {
+            // At rest: stock is back on rails.
+            Assert.False(TestCommandWarpToUT.ShouldWaitForGroundRest(Auto, false, 0, 4, false, 0.0, 2.0));
+            // ladder=phys asked for physics warp.
+            Assert.False(TestCommandWarpToUT.ShouldWaitForGroundRest(
+                WarpLadderMode.Physics, true, 0, 3, false, 0.0, 0.0));
+            // Already above 1x (a landing under physics warp): the ladder keeps its way down.
+            Assert.False(TestCommandWarpToUT.ShouldWaitForGroundRest(Auto, true, 3, 3, false, 0.0, 0.0));
+            // A 1x wait asks for no rung.
+            Assert.False(TestCommandWarpToUT.ShouldWaitForGroundRest(Auto, true, 0, 0, false, 0.0, 0.0));
+            // A kerbal on foot.
+            Assert.False(TestCommandWarpToUT.ShouldWaitForGroundRest(Auto, true, 0, 3, true, 0.0, 0.0));
+            // In the air: never on the ground in this warp, and a launch that left it.
+            Assert.False(TestCommandWarpToUT.ShouldWaitForGroundRest(
+                Auto, true, 0, 3, false, double.PositiveInfinity, 0.0));
+            Assert.False(TestCommandWarpToUT.ShouldWaitForGroundRest(
+                Auto, true, 0, 3, false, TestCommandWarpToUT.GroundContactGraceSeconds + 0.01, 0.0));
+        }
+
+        [Fact]
+        public void GroundRest_TheWaitIsBounded()
+        {
+            double max = TestCommandWarpToUT.GroundRestMaxWaitSeconds;
+            Assert.True(TestCommandWarpToUT.ShouldWaitForGroundRest(Auto, true, 0, 3, false, 0.0, max - 0.01));
+            Assert.False(TestCommandWarpToUT.ShouldWaitForGroundRest(Auto, true, 0, 3, false, 0.0, max));
+            Assert.True(max < DeferralBudget.BudgetSeconds("WarpToUT") / 10.0);
+        }
+
         // ----- ResolveTargetUt: parse -----
 
         [Fact]
