@@ -714,14 +714,11 @@ namespace Parsek
         {
             if (!TryGetRunUnderWay(flying, nowUT, out _, out _, out double recordedUT))
                 return false;
-            LoopStationApproachPlan at = null;
-            for (LoopStationApproachPlan plan = flying.StationApproach; plan != null; plan = plan.Next)
-                if (plan.DockUT <= recordedUT && (at == null || plan.DockUT > at.DockUT))
-                    at = plan;
+            LoopStationApproachPlan at = LastDockBefore(flying, recordedUT);
             if (at == null || at.AsRecorded)
                 return false;
             for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
-                if (plan.StationPid == at.StationPid && Math.Abs(plan.DockUT - at.DockUT) <= SameClockSeconds)
+                if (IsSameDock(at, plan))
                     return plan.AsRecorded;
             return false;
         }

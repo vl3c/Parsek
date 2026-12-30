@@ -53,8 +53,8 @@ namespace Parsek
             return true;
         }
 
-        // One ship at most is on its way, and the other clock has none that left when it did. Between planets a launch may move by days
-        // within its window.
+        // One ship at most is on its way, and the other clock has none that left when it did, or has it past the station it is
+        // docked at. Between planets a launch may move by days within its window.
         private static bool LosesItsShip(
             in GhostPlaybackLogic.LoopUnit was, in GhostPlaybackLogic.LoopUnit unit, double nowUT, out double launchUT, out double untilUT)
         {
@@ -63,7 +63,30 @@ namespace Parsek
                 || !TryGetRunUnderWay(was, nowUT, out launchUT, out untilUT))
                 return false;
             double near = was.IsReaim && unit.IsReaim ? SameWindowSeconds(unit, was) : SameShipSeconds;
-            return !TryGetRunUnderWay(unit, nowUT, out double readUT, out _) || Math.Abs(readUT - launchUT) > near;
+            return !TryGetRunUnderWay(unit, nowUT, out double readUT, out _) || Math.Abs(readUT - launchUT) > near
+                || (DockedAt(was, nowUT) is LoopStationApproachPlan at && !at.AsRecorded && !IsSameDock(at, DockedAt(unit, nowUT)));
+        }
+
+        private static bool IsSameDock(LoopStationApproachPlan a, LoopStationApproachPlan b)
+            => b != null && a.StationPid == b.StationPid && Math.Abs(a.DockUT - b.DockUT) <= SameClockSeconds;
+
+        // The station the ship in the air is docked at, by a launch that comes to it.
+        private static LoopStationApproachPlan DockedAt(in GhostPlaybackLogic.LoopUnit unit, double nowUT)
+        {
+            if (!TryGetRunUnderWay(unit, nowUT, out _, out _, out double recordedUT))
+                return null;
+            LoopStationApproachPlan at = LastDockBefore(unit, recordedUT);
+            return at != null && !(recordedUT >= at.DockedHoldEndUT)
+                && unit.Launches.TryGetActiveStationLeftover(nowUT, at.LaterDock, out _, out _) ? at : null;
+        }
+
+        private static LoopStationApproachPlan LastDockBefore(in GhostPlaybackLogic.LoopUnit unit, double recordedUT)
+        {
+            LoopStationApproachPlan at = null;
+            for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
+                if (plan.DockUT <= recordedUT && (at == null || plan.DockUT > at.DockUT))
+                    at = plan;
+            return at;
         }
     }
 }

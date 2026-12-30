@@ -48,6 +48,13 @@ namespace Parsek
         internal bool GoesOver(int index)
             => crossOvers.Count > 0 && rows != null && index >= 0 && index < rows.Count && crossOvers.ContainsKey(rows[index]?.RecordingId ?? "");
 
+        /// <summary>Whether the ship of recording <paramref name="recordingId"/> is on its way over at the recorded time
+        /// <paramref name="atUT"/>.</summary>
+        internal bool GoesOverAt(string recordingId, in GhostPlaybackLogic.LoopUnit unit, double liveUT, double atUT)
+            => crossOvers.Count > 0 && recordingId != null && crossOvers.TryGetValue(recordingId, out CrossOver over)
+                && atUT >= over.Path.StartUT && atUT <= over.Path.UntilUT
+                && IsOnLaunch(unit, liveUT, GhostPlaybackLogic.PrimaryCopyCycle, over.LaunchUT);
+
         private static bool IsOnLaunch(in GhostPlaybackLogic.LoopUnit unit, double liveUT, long copyCycle, double launchUT)
             => !GhostPlaybackLogic.UnitMemberOverlaps(unit)
                 && (copyCycle != GhostPlaybackLogic.PrimaryCopyCycle || !double.IsNaN(liveUT))

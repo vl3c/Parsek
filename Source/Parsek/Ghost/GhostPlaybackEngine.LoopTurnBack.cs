@@ -147,7 +147,7 @@ namespace Parsek
         {
             GhostPlaybackLogic.TryGetCirclingOrbit(
                 unit, traj, liveUT, loopUT, out circlingScope, approachLeadSeconds);
-            shadowSectionsScope = GhostPlaybackLogic.DrawsFromOwnSamples(unit, traj, liveUT, loopUT);
+            shadowSectionsScope = GhostPlaybackLogic.DrawsFromOwnSamples(unit, traj, liveUT, loopUT, currentLoopUnits);
             if (primary != null)
             {
                 primary.circling = circlingScope;

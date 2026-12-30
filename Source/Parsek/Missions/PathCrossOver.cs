@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
@@ -20,6 +21,9 @@ namespace Parsek
         internal const double SmallestMeters = 5.0;
         /// <summary>With less time than this left on the same orbit the ship is on its new path at once.</summary>
         internal const double ShortestSeconds = 10.0;
+        // The flight scene, the map and a read between two frames have the ship a moment apart: up to here before the moment it
+        // begins at it is as far over as then.
+        private const double ReadApartSeconds = 5.0;
 
         internal struct Ask
         {
@@ -37,17 +41,19 @@ namespace Parsek
         private readonly Vector3d axis;
         private readonly double degrees, stretch;
         // An orbit of the list around FromUT, by which other lists are told, and its state at ToldUT.
-        private readonly double toldUT;
+        private readonly double startUT, toldUT;
         private readonly Vector3d toldPlace, toldSpeed;
         private List<OrbitSegment> arcs;
 
-        internal double FromUT => ask.FromUT;
+        /// <summary>The recorded times its path is another one between.</summary>
+        internal double StartUT => startUT;
         internal double UntilUT => ask.UntilUT;
         internal double GapMeters => (ask.Drawn - ask.Now).magnitude;
 
-        private PathCrossOver(in Ask ask, double toldUT, Vector3d toldPlace, Vector3d toldSpeed)
+        private PathCrossOver(in Ask ask, double startUT, double toldUT, Vector3d toldPlace, Vector3d toldSpeed)
         {
             this.ask = ask;
+            this.startUT = startUT;
             this.toldUT = toldUT;
             this.toldPlace = toldPlace;
             this.toldSpeed = toldSpeed;
@@ -68,11 +74,20 @@ namespace Parsek
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(segment, ask.Body.GravParameter, out TwoBodyOrbit orbit))
                 return null;
             orbit.GetStateAtUT(at, out Vector3d place, out Vector3d speed);
-            var over = new PathCrossOver(ask, at, place, speed);
+            // Never into what it flew before this orbit.
+            double startUT = Math.Max(ask.FromUT - ReadApartSeconds, Math.Min(ask.FromUT, segment.startUT));
+            var over = new PathCrossOver(ask, startUT, at, place, speed);
             var sorted = new List<OrbitSegment>(ask.Orbits);
             sorted.SortCounted((x, y) => x.startUT.CompareTo(y.startUT));
             over.arcs = StationApproachCoast.SlideArcs(
                 sorted, ask.FromUT, ask.UntilUT, ask.Body.BodyName, ask.Body.GravParameter, over.Moved);
+            // An arc is on the path at its ends alone, so the moment the ship begins is one.
+            if (over.arcs != null && startUT < ask.FromUT)
+            {
+                List<OrbitSegment> before = StationApproachCoast.SlideArcs(
+                    sorted, startUT, ask.FromUT, ask.Body.BodyName, ask.Body.GravParameter, over.Moved, count: 1);
+                over.arcs = before == null ? null : before.Concat(over.arcs).ToList();
+            }
             reason = over.arcs == null ? "no arcs between its places" : null;
             return over.arcs == null ? null : over;
         }
@@ -123,7 +138,7 @@ namespace Parsek
 
         protected override List<OrbitSegment> Changed(List<OrbitSegment> drawn)
             => arcs.Count > 0 && TryTurnOf(drawn, out TrajectoryMath.AxisTurn turn)
-                ? AimedCoast.Replace(drawn, Turned(turn), ask.FromUT, ask.UntilUT) : null;
+                ? AimedCoast.Replace(drawn, Turned(turn), startUT, ask.UntilUT) : null;
 
         protected override List<OrbitSegment> OwnCoasts(List<OrbitSegment> drawn) => arcs;
 
@@ -151,7 +166,7 @@ namespace Parsek
             for (int i = 0; flown != null && i < flown.Count; i++)
             {
                 TrackSection s = flown[i];
-                if (s.endUT < ask.FromUT || s.startUT > ask.UntilUT)
+                if (s.endUT < startUT || s.startUT > ask.UntilUT)
                     continue;
                 if (s.referenceFrame == ReferenceFrame.Relative)
                     s.bodyFixedFrames = Place(s.bodyFixedFrames, null, turn) ?? s.bodyFixedFrames;
@@ -176,9 +191,9 @@ namespace Parsek
             {
                 TrajectoryPoint p = flown[i];
                 // The ship is drawn between two samples: the last one before it begins to go over is moved with it.
-                bool isLastBefore = p.ut < ask.FromUT && i + 1 < flown.Count && flown[i + 1].ut > ask.FromUT;
+                bool isLastBefore = p.ut < startUT && i + 1 < flown.Count && flown[i + 1].ut > startUT;
                 // A flat sample can hold metres beside the anchor, not a place.
-                if (!(p.ut >= ask.FromUT || isLastBefore) || !(p.ut <= ask.UntilUT)
+                if (!(p.ut >= startUT || isLastBefore) || !(p.ut <= ask.UntilUT)
                     || !string.Equals(p.bodyName, ask.Body.BodyName, StringComparison.Ordinal)
                     || FlatPointFrameDispatch.Classify(flatSections, p, out _) != FlatPointFrame.BodyFixed
                     || !TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(

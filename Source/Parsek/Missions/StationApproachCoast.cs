@@ -244,13 +244,13 @@ namespace Parsek
         }
 
         /// <summary>What <paramref name="orbits"/>, sorted by time, are between the two times on a path that
-        /// <paramref name="moved"/> makes of each place and its time: arcs between places of that path. Empty where
+        /// <paramref name="moved"/> makes of each place and its time: <paramref name="count"/> arcs or a few more between places of that path. Empty where
         /// it has no orbits, null when one cannot be drawn. Pure.</summary>
         internal static List<OrbitSegment> SlideArcs(
             List<OrbitSegment> orbits, double fromUT, double toUT, string bodyName, double mu,
-            Func<Vector3d, double, Vector3d> moved)
+            Func<Vector3d, double, Vector3d> moved, int count = SlideArcCount)
         {
-            double longest = (toUT - fromUT) / SlideArcCount;
+            double longest = (toUT - fromUT) / count;
             var arcs = new List<OrbitSegment>();
             for (int i = 0; i < orbits.Count; i++)
             {

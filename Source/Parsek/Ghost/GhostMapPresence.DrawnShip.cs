@@ -35,6 +35,12 @@ namespace Parsek
             double head = GhostPlaybackLogic.ResolveTrackingStationSampleUT(index, rec.StartUT, rec.EndUT, liveUT, units, out bool hidden);
             if (hidden || rec.OrbitSegments == null)
                 return false;
+            // The flight scene slides a ship along to its station by the moment, the map in steps.
+            if (units.TryGetUnitForMember(index, out GhostPlaybackLogic.LoopUnit unit) && unit.StationApproachOf(index) != null
+                && !(unit.HasDescentTrigger && unit.IsDescentMember(index))
+                && GhostPlaybackLogic.TryComputeUnitLoopUT(unit, liveUT, out double loopUT, out _))
+                head = GhostPlaybackLogic.ResolveStationApproachMapUT(
+                    unit, index, liveUT, loopUT, GhostPlaybackLogic.SceneStationApproachLiveQuery, out _, out _, inSteps: false);
             ship.HeadUT = head;
             ship.Orbits = ResolveEffectiveMapOrbitSegments(index, rec.RecordingId, rec.OrbitSegments, liveUT, units);
             ship.Circles = GhostPlaybackLogic.TryGetCirclingOrbit(index, rec, liveUT, head, units, out LoopCircling circling);
