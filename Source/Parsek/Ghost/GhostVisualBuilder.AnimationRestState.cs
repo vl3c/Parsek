@@ -313,6 +313,7 @@ namespace Parsek
                             property = s.property,
                             stowed = s.cold,
                             deployed = atStop != null && i < atStop.colors.Count ? atStop.colors[i].rest : s.hot,
+                            clipEnd = s.hot,
                         });
                         deployColors++;
                     }

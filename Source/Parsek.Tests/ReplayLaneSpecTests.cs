@@ -46,8 +46,8 @@ namespace Parsek.Tests
             { @"warptout rate requested=[5-7] applied=[4-7] [\s\S]*Older launches drawn again: #[\s\S]*exec id=[0-9]+ cmd=LoadGame start[\s\S]*Older launches drawn again: #", "TestCommands/ParsekTestCommandAddon.WarpToUT.cs" },
             { @"Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 [\s\S]*warptout rate requested=[5-7] ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
             { @"Older launches on the map: rec=#[\s\S]*ParsekTrackingStation initialized[\s\S]*Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
-            { @"circling starts: scene=[\s\S]*MISSIONMARK label=ffl158-out0 [\s\S]*Created ghost vessel 'Ghost: Forged ship' [\s\S]*MISSIONMARK label=ffl158-out0b ", "Ghost/LoopCircling.cs" },
-            { @"circling starts: scene=[\s\S]*MISSIONMARK label=ffl158-out1 [\s\S]*Created ghost vessel 'Ghost: Forged ship' [\s\S]*MISSIONMARK label=ffl158-out1b ", "Ghost/LoopCircling.cs" },
+            { @"circling starts: scene=[\s\S]*?MISSIONMARK label=ffl158-out0 (?:(?!MISSIONMARK label=ffl158-out0b )[\s\S])*?Chain map vessel re-pointed: pid=([0-9]+) #4 [^\r\n]* -> #5 [^\r\n]* mode=conic (?:(?!MISSIONMARK label=ffl158-out0b )[\s\S])*?Orbit line decision: pid=\1 reason=director-stockconic-visible lineActive=True drawIcons=OBJ iconSuppressed=False ", "Ghost/LoopCircling.cs" },
+            { @"circling starts: scene=[\s\S]*?MISSIONMARK label=ffl158-out1 (?:(?!MISSIONMARK label=ffl158-out1b )[\s\S])*?Chain map vessel re-pointed: pid=([0-9]+) #4 [^\r\n]* -> #5 [^\r\n]* mode=conic (?:(?!MISSIONMARK label=ffl158-out1b )[\s\S])*?Orbit line decision: pid=\1 reason=director-stockconic-visible lineActive=True drawIcons=OBJ iconSuppressed=False ", "Ghost/LoopCircling.cs" },
         };
         private static readonly string[] FlownLanes =
         {
