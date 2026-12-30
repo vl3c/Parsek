@@ -1253,7 +1253,7 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 - Fix: a change that is not a gain pairs with no request and leaves it waiting (`LedgerRecoveryFundsPairing.IsGain`). A commit that finds only a charge writes no row (`HasRecoveryChargeNear`), as before. Stock's own payout is never negative, and a zero change is not recorded.
 - Tests: the four `SmallRecoveryFundsTests.ModCharge*` cells, `AddVesselRecoveryCostActionsCharacterizationTests` (V03, V04), `GameStateRecorderLedgerTests.OnVesselRecoveryFunds_NonPositiveDelta_WritesNoRowAndLeavesTheRequestWaiting`.
 
-## ~~SCRAPYARD-PARTS-LOST-AFTER-A-REWIND: with ScrapYard, used parts recovered after the rewind date do not return, and parts a later flight used can be used again~~ [FOUND 2026-12-28 by reading the mod's source; owner's go 2026-12-29 "take care of it once and for all"; mod support, low; BUILT 2026-12-29, lane PP-170 not flown yet]
+## ~~SCRAPYARD-PARTS-LOST-AFTER-A-REWIND: with ScrapYard, used parts recovered after the rewind date do not return, and parts a later flight used can be used again~~ [FOUND 2026-12-28 by reading the mod's source; owner's go 2026-12-29 "take care of it once and for all"; mod support, low; DONE 2026-12-29, lane PP-170 green]
 
 - **What should happen:** a mod's own progress goes back with a rewind and each piece returns on its date (owner, 2026-12-23; game actions design 3.16). A part a later flight takes is reserved for it, as money is.
 - **What happened:** ScrapYard keeps its inventory (`PartInventory`) and its build counts (`PartTracker`) in its scenario node, which a rewind takes from the older save. Nothing put them back or held a part back.

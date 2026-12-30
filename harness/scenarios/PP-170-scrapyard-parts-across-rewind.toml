@@ -30,7 +30,7 @@ id = "PP-170-scrapyard-parts-across-rewind"
 #     (the mod's `_autoApplyInventory`, or stock gave the craft new part ids). Test problem, not Parsek.
 #   - Fewer than 8 held back: the mod compares ids AND dry costs, so a part can fall out by its cost.
 #
-# STATUS: NOT FLOWN GREEN YET; two INVALID tries on a stock-minimal base, whose tech tree locks the Flea (docs/dev/autotest-status/2026-12-29-scrapyard.md).
+# STATUS: LIVE-PROVEN 2026-12-29, `2026-12-29_2358` PASS, 236 s (docs/dev/autotest-status/2026-12-29-scrapyard.md).
 # FAST-LANE CHECKLIST: seam only, explicit-UT waits, recordings 30 s, warps at up to 10x; no mission.
 # =====================================================================================
 tier = "operator"

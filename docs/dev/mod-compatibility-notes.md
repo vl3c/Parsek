@@ -383,7 +383,7 @@ Oh Scrap! 2.2.0.0 needs ScrapYard and ModuleManager (both zer0Kerbal; released u
 - **Known limits.** Builds from before Parsek kept them are filed as "at least so many" at the first look, so a build made right after a rewind to before that look can be swallowed by it. ScrapYard compares a used part by id and dry cost, so a part whose cost a mod changed later may not match a craft.
 - **Without Contract Configurator** leave out `ScrapYard_ContractConfigurator.dll`, which needs it.
 - **Dang It! or Oh Scrap!, not both:** two mods would fail the same parts. Dang It! keeps everything with the ships, so a rewind loses nothing of it.
-- **Tested:** unit tests `ScrapYardTests`, in-game category `ScrapYard`, lane PP-170 on `modded-scrapyard` (not flown yet). Oh Scrap! itself has not been flown with Parsek.
+- **Tested:** unit tests `ScrapYardTests`, in-game category `ScrapYard`, lane PP-170 on `modded-scrapyard` (green, `2026-12-29_2358`). Oh Scrap! itself has not been flown with Parsek.
 
 ## Better Time Warp (BetterTimeWarpContinued)
 Better Time Warp raises KSP's warp ceiling by swapping the `TimeWarp.fetch.warpRates` / `physicsWarpRates` rate tables and overriding every body's `timeWarpAltitudeLimits`. It uses no Harmony patches and never programmatically drives warp or time; Parsek never patches `TimeWarp` either, so there is no patch collision.
