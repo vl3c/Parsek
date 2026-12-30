@@ -100,6 +100,7 @@ namespace Parsek
             double shift = WindowPaths.MaxShiftWindows * synodic, longer = WindowPaths.NearTime * schedule.TofSeconds;
             double spare = cadence - PlayedSeconds(request, launch) - LongestArrivalWait(plan, launch)
                 - (plan.WaitsDockedAtItsStation ? (plan.MoonAim as IDockedWait)?.LongestWaitSeconds ?? 0.0 : 0.0)
+                - (plan.MoonAim is MoonsArrivalAim moons && moons.DockedStays != null ? moons.DockedRoomSeconds - LongestArrivalWait(plan, launch) : 0.0)
                 - (ground != null ? ground.SpreadSeconds : spins && !TurnsInPlace(plan) ? day : 0.0);
             double part = Math.Min(1.0, spare / (2.0 * shift + longer));
             if (!(part > 0.0) || !(shift * part >= step))

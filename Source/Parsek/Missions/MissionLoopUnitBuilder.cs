@@ -759,6 +759,8 @@ namespace Parsek
                 LaunchPlanRequest read = request;
                 LaunchPlan asRecorded = launch;
                 ChooseLaunches(ref request, mission, asRecorded, out launch);
+                if (request.StationsAtMoons?.AskAgain == true)
+                    ChooseLaunchesWithDockedWaits(ref request, read, mission, asRecorded, out launch);
                 if (request.StationsAtMoons?.AreNeverTogether == true)
                 {
                     // One that comes back may change that.
@@ -1337,12 +1339,29 @@ namespace Parsek
                 arrivesLaterSecondsForWindow: landing
                     ? window => Decision(window).ArrivesLaterSeconds : (Func<long, double>)null,
                 heldShipId: docked == null ? (plan.MoonAim as OrbitWaitArrivalAim)?.ShipRecordingId : null,
-                secondWait: docked == null ? null : new GhostPlaybackLogic.SecondWaitAtTarget(
+                secondWait: docked == null ? DockedWaitsAtTheMoons(landing ? plan.MoonAim as MoonsArrivalAim : null, plan, Decision)
+                    : new GhostPlaybackLogic.SecondWaitAtTarget(
                     docked.LeaveUT, docked.ShipRecordingId, docked.StayOrbit, docked.ReadShare,
                     window => docked.WaitSeconds(
                         plan.LandingHold.ArrivalShiftSeconds(window), Decision(window).OrbitArrivalTurnDeg),
                     window => docked.MissesThePlace(
                         plan.LandingHold.ArrivalShiftSeconds(window), Decision(window).OrbitArrivalTurnDeg)));
+        }
+
+        // The waits of a flight that stays docked at each of its stations round several moons until the next one is in place.
+        private static GhostPlaybackLogic.SecondWaitAtTarget DockedWaitsAtTheMoons(
+            MoonsArrivalAim aim, ReaimMissionPlan plan, Func<long, Parsek.Reaim.ReaimPlaybackResolver.WindowDecision> decision)
+        {
+            GhostPlaybackLogic.SecondWaitAtTarget next = null;
+            for (int i = (aim?.DockedStays?.Count ?? 0) - 1; i >= 0; i--)
+            {
+                int stop = i;
+                MoonsArrivalAim.Stay stay = aim.DockedStays[i];
+                next = new GhostPlaybackLogic.SecondWaitAtTarget(
+                    stay.Docked.LeaveUT, stay.Docked.RecordingId, stay.Docked.StayOrbit, stay.ReadShare,
+                    window => aim.DockedSeconds(stop, plan.LandingHold.ArrivalShiftSeconds(window), decision(window).OrbitArrivalTurnDeg), next: next);
+            }
+            return next;
         }
 
         /// <summary>The transfer member's window decisions, a default one for a window that is not re-aimed;
@@ -1414,7 +1433,8 @@ namespace Parsek
                     return LaunchSideTurn.AtStation(
                         decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Axis).WithWayOn(fromUT, further);
                 return LaunchSideTurn.AtArrival(
-                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned, bodyInfo.RotationPeriod).WithWayOn(fromUT, further);
+                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned, bodyInfo.RotationPeriod).WithWayOn(fromUT, further)
+                    .WithWaysOn(plan.WaysOnAt(window, decision.OrbitArrivalTurnDeg));
             };
         }
 

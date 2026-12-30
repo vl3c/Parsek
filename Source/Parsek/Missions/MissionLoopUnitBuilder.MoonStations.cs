@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Parsek.Reaim;
 
@@ -20,6 +21,137 @@ namespace Parsek
             internal bool AreNeverTogether;
             /// <summary>What they were read from: a supply route whose station was moved goes on by the recorded one.</summary>
             internal IBodyInfo Bodies;
+            /// <summary>When each of <see cref="Docks"/> was flown.</summary>
+            internal readonly List<double> DockUTs = new List<double>();
+            /// <summary>The room for the waits of launches that wait docked at these stations, where the time between two launches of
+            /// a ship has to grow for it: they are worked out again with that room. 0 for none.</summary>
+            internal double RoomToWaitDocked;
+            /// <summary>Set until the launches are worked out again because of that.</summary>
+            internal bool AskAgain;
+            /// <summary>Set when that room could not be had, or no docked wait leads to all of them: they are not asked for.</summary>
+            internal bool NeverWaitDocked;
+        }
+
+        // For the launch day, which the longer time between two launches may cost.
+        private const double ShortOfRoomShare = 0.02;
+
+        /// <summary>
+        /// Has the launches of a flight whose stations round several moons are not all in place at every window wait docked at
+        /// each of them until the next one is (<see cref="MoonsArrivalAim.TryWaitDocked"/>). Null when they do, or when that is
+        /// not for this flight: <paramref name="waits"/> tells which. A reason when they have to be worked out again.
+        /// </summary>
+        private static string DecideDockedWaits(
+            in LaunchPlanRequest request, in OrbitArrivalTurn.LandingEligibilityInputs unit, MoonsArrivalAim aimed, in MoonTrip trip,
+            IReadOnlyList<MoonTrip.Piece> pieces, IBodyInfo bodies, double windowSeconds, out bool waits)
+        {
+            waits = false;
+            StationsAtMoons stations = request.StationsAtMoons;
+            if (stations?.AskAgain == true)
+                return "docked-waits-need-another-reading";
+            if (stations == null || stations.NeverWaitDocked || !request.Settings.WaitsDockedAtItsMoons || stations.Stops.Count < 2
+                || aimed.FindsAllStationsAlways(LongestSearchSeconds, windowSeconds))
+                return null;
+            List<MoonsArrivalAim.Stay> stays = StaysAtMoons(stations, trip, pieces, bodies, out string reason);
+            double room = RoomToWaitDocked(request, unit) - LandingTurnHold.HoldSnapSeconds;
+            if (stays?.Count == 0)
+                reason = "the flight goes on to no other moon from its stations";
+            if (reason != null || !aimed.TryWaitDocked(stays, out reason))
+                return NotDocked(request, reason);
+            if (stations.RoomToWaitDocked > 0.0)
+            {
+                // Not in a trial without room to wait, nor for a flight that starts at a moon and keeps its own launches.
+                if (!(room >= stations.RoomToWaitDocked))
+                    return "no-room-to-wait-docked";
+                aimed.DockedRoomSeconds = room;
+            }
+            else
+            {
+                int most = Math.Max(0, GhostPlayback.MaxOverlapMissionInstances - (int)Math.Round(unit.CadenceSeconds / windowSeconds));
+                int more = aimed.WindowsToWaitDocked(room, LongestSearchSeconds, windowSeconds, most);
+                if (more < 0)
+                {
+                    aimed.WaitAtTheEdgeAlone();
+                    stations.NeverWaitDocked = true;
+                    return NotDocked(request, "no wait leads to all stations at most windows");
+                }
+                if (more > 0)
+                {
+                    stations.RoomToWaitDocked = room + (more - ShortOfRoomShare) * windowSeconds;
+                    stations.AskAgain = true;
+                    return "needs-room-to-wait-docked";
+                }
+            }
+            waits = true;
+            if (!SuppressLogging)
+                ParsekLog.InfoRateLimited("Reaim", "docked-waits|" + request.Mission.Id,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' waits docked at the stations round {string.Join(",", stays.ConvertAll(s => s.Moon))} " +
+                    $"until the next one is in place: up to {aimed.DockedRoomSeconds.ToString("F0", CultureInfo.InvariantCulture)}s in all", 60.0);
+            return null;
+        }
+
+        // Once with the room its docked waits need, and once without those where that room could not be had.
+        private static void ChooseLaunchesWithDockedWaits(
+            ref LaunchPlanRequest request, in LaunchPlanRequest read, Mission mission, LaunchPlan asRecorded, out LaunchPlan launch)
+        {
+            StationsAtMoons stations = read.StationsAtMoons;
+            stations.AskAgain = false;
+            request = read;
+            ChooseLaunches(ref request, mission, asRecorded, out launch);
+            if ((launch.Reaim?.MoonAim as MoonsArrivalAim)?.DockedStays != null)
+                return;
+            NotDocked(request, "the time between two launches does not grow");
+            stations.NeverWaitDocked = true;
+            stations.RoomToWaitDocked = 0.0;
+            request = read;
+            ChooseLaunches(ref request, mission, asRecorded, out launch);
+        }
+
+        private static string NotDocked(in LaunchPlanRequest request, string reason)
+        {
+            if (!SuppressLogging)
+                ParsekLog.InfoRateLimited("Reaim", "docked-waits|" + request.Mission.Id + "|" + reason,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' does not wait docked at its stations round several moons: {reason}", 60.0);
+            return null;
+        }
+
+        // The stays at whose end the ship waits docked for the next moon and its station: at every station but the last, and
+        // there too when the flight goes on to another moon. Null with a reason when something else of the flight is drawn
+        // round that planet then: it would have to go on with a wait of its own behind it. Pure but for the reads of the stations.
+        private static List<MoonsArrivalAim.Stay> StaysAtMoons(
+            StationsAtMoons stations, in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, IBodyInfo bodies, out string reason)
+        {
+            reason = null;
+            var stays = new List<MoonsArrivalAim.Stay>();
+            var geometry = (IStationGeometrySource)stations.Bodies;
+            string planet = trip.PlanetName;
+            for (int i = 0; i < stations.Stops.Count; i++)
+            {
+                MoonTour.StationStop stop = stations.Stops[i];
+                double dockUT = stations.DockUTs[i], leaveUT = stop.LeaveUT;
+                if (!(leaveUT > dockUT) || !Array.Exists(trip.ShipCrossings, c => c.UT > leaveUT && c.To != planet))
+                    continue;
+                TrajectoryMath.BoundaryFrame.BodyRotation? body = geometry.BodyRotationOf(stop.Moon);
+                if (!body.HasValue || !stop.Live.Found)
+                {
+                    reason = "the orbit of the station round " + stop.Moon + " is not known";
+                    return null;
+                }
+                double lap = stations.Docks[i].Match.PeriodSeconds;
+                DockedStay docked = DockedStay.TryRead(
+                    pieces, dockUT, leaveUT, ClimbStayOrbit.Of(stop.Live.Elements, -stop.BiasSeconds, dockUT, leaveUT), stop.Moon, null, out reason,
+                    at => at == planet || bodies.ReferenceBodyName(at) == planet);
+                LowOrbitWait orbit = docked == null ? null : LowOrbitWait.AtTheEndOf(docked.Last, docked.Ship, body.Value.GravParameter, lap);
+                if (orbit == null)
+                {
+                    reason = "the stay at the station round " + stop.Moon + ": " + (reason ?? "its orbit does not propagate");
+                    return null;
+                }
+                stays.Add(new MoonsArrivalAim.Stay
+                {
+                    Moon = stop.Moon, Docked = docked, LapSeconds = lap, ReadShare = orbit.ReadShare, Body = body.Value,
+                });
+            }
+            return stays;
         }
 
         // A route is not timed to stations that no window within so long finds together, about 20 Kerbin years.
@@ -54,7 +186,6 @@ namespace Parsek
             var geometry = (IStationGeometrySource)request.Bodies;
             var found = new StationsAtMoons { Bodies = request.Bodies };
             var stations = new List<StationLockFocus>();
-            var dockUTs = new List<double>();
             foreach (StationLockFocus focus in flown)
             {
                 StationLockResult dock = StationOriginLock.ReadDock(
@@ -70,7 +201,7 @@ namespace Parsek
                         approach?.Mode == StationApproachMode.LiveApproach ? dock.LeadSeconds : 0.0, geometry))
                 {
                     found.Docks.Add(dock);
-                    dockUTs.Add(focus.DockUT);
+                    found.DockUTs.Add(focus.DockUT);
                 }
             }
             // The ship leaves from the station and has to get back onto its own path: farther off it would jump there.
@@ -78,7 +209,7 @@ namespace Parsek
             for (int i = 0; trip != null && i < found.Stops.Count; i++)
             {
                 MoonTour.StationStop stop = found.Stops[i];
-                double dockUT = dockUTs[i];
+                double dockUT = found.DockUTs[i];
                 int at = trip.Stops.FindIndex(s => !s.OnGround && Math.Abs(s.DockUT - dockUT) < 1.0);
                 if (at < 0 || !(trip.Stops[at].UndockUT > dockUT))
                     continue;

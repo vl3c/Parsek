@@ -5,12 +5,15 @@ namespace Parsek
     // The clock of a flight that docks with a real station round another planet and then flies on to a moon there
     // (docs/dev/route-and-loop-rules.md section 9). The arrival is timed to the station, which leaves the moon anywhere on
     // its way round, so the ship stays docked and the clock stands a second time until the moon is where the way on leads.
-    // The second wait lies wholly on top of the unit's own clock: up to it nothing changes, and from it on the clock
+    // A flight that docks with stations round several moons waits so at each of them until the next one is in place
+    // (section 11, MoonsArrivalAim.DockedWaits.cs).
+    // Such a wait lies wholly on top of the unit's own clock: up to it nothing changes, and from it on the clock
     // answers as it did that much earlier. The build only gives a unit one whose every launch has the room for it
     // (OrbitArrivalTurn.RoomToWaitSeconds), so no next launch, launch advance or tail ever meets it. Pure.
     internal static partial class GhostPlaybackLogic
     {
-        /// <summary>The second wait of a unit's launches (<see cref="ArrivalTurnSource.SecondWait"/>).</summary>
+        /// <summary>A wait docked at a station of a unit's launches, after the one of their arrival
+        /// (<see cref="ArrivalTurnSource.SecondWait"/>).</summary>
         internal sealed class SecondWaitAtTarget
         {
             /// <summary>The number of the dock at that next station (<see cref="LoopStationApproachPlan.LaterDock"/>): the one
@@ -24,14 +27,36 @@ namespace Parsek
             // readShare: how fast the pair's orbit is read while the clock stands (LowOrbitWait.ReadShare).
             internal SecondWaitAtTarget(
                 double leaveUT, string shipId, OrbitSegment? stayOrbit, double readShare, Func<long, double> secondsForWindow,
-                Func<long, bool> missesTheNextStation = null)
+                Func<long, bool> missesTheNextStation = null, SecondWaitAtTarget next = null)
             {
+                Next = next;
                 this.missesTheNextStation = missesTheNextStation;
                 this.readShare = readShare;
                 StandUT = leaveUT - AimedArrivalStandSeconds;
                 ShipId = shipId;
                 StayOrbit = stayOrbit;
                 this.secondsForWindow = secondsForWindow;
+            }
+
+            /// <summary>The wait at a later station of the flight; null for none.</summary>
+            internal SecondWaitAtTarget Next { get; }
+
+            /// <summary>How long launch <paramref name="window"/> waits docked over all its stations.</summary>
+            internal double AllSeconds(long window)
+            {
+                double seconds = 0.0;
+                for (SecondWaitAtTarget wait = this; wait != null; wait = wait.Next)
+                    seconds += wait.Seconds(window);
+                return seconds;
+            }
+
+            /// <summary>The one of these waits the clock stands for at <paramref name="loopUT"/>; null for none. Pure.</summary>
+            internal SecondWaitAtTarget StandingAt(double loopUT)
+            {
+                SecondWaitAtTarget wait = this;
+                while (wait != null && !(Math.Abs(loopUT - wait.StandUT) <= CoastLeadAgreeSeconds))
+                    wait = wait.Next;
+                return wait;
             }
 
             /// <summary>The recorded instant the clock stands at.</summary>
@@ -65,10 +90,10 @@ namespace Parsek
             /// that orbit. Pure.</summary>
             internal double OrbitSeconds(double seconds) => seconds * readShare;
 
-            /// <summary>True for the docked pair on the orbit put in the place of its samples. Pure.</summary>
+            /// <summary>True for the docked pair on the orbit put in the place of its samples, at any of the stations. Pure.</summary>
             internal bool PutsOnTheStayOrbit(IPlaybackTrajectory traj, double ut)
-                => StayOrbit is OrbitSegment stay && traj != null && traj.RecordingId == ShipId
-                    && ut >= stay.startUT && ut <= stay.endUT;
+                => (StayOrbit is OrbitSegment stay && traj != null && traj.RecordingId == ShipId
+                    && ut >= stay.startUT && ut <= stay.endUT) || Next?.PutsOnTheStayOrbit(traj, ut) == true;
         }
 
         /// <summary>When launch <paramref name="launch"/> of a unit that lists none has played
@@ -87,36 +112,44 @@ namespace Parsek
             return unit.PhaseAnchorForCycle(launch) + launch * cadence + Math.Min(playedSeconds, playedSpan) + hold;
         }
 
-        // The unit's own frame at `ut`, moved by the second wait of its launch.
+        // The unit's own frame at `ut`, moved by the docked waits of its launch.
         private static SpanLoopFrame WithSecondWait(in LoopUnit unit, double ut, in SpanLoopFrame frame)
         {
-            SecondWaitAtTarget wait = unit.ArrivalTurnSource?.SecondWait;
-            double seconds = wait == null || !frame.Resolved ? 0.0 : wait.Seconds(frame.CycleIndex);
-            if (!(seconds > 0.0))
+            double behind = 0.0;
+            for (SecondWaitAtTarget wait = frame.Resolved ? unit.ArrivalTurnSource?.SecondWait : null; wait != null; wait = wait.Next)
+            {
+                double seconds = wait.Seconds(frame.CycleIndex);
+                if (!(seconds > 0.0))
+                    continue;
+                double stood = ut - behind - LiveUTAfterArrivalHold(
+                    unit, frame.CycleIndex, CompressSpanUT(wait.StandUT, unit.LoiterCuts) - unit.SpanStartUT);
+                if (!(stood > 0.0))
+                    break;
+                if (stood <= seconds + AimedArrivalStandSeconds)
+                    return new SpanLoopFrame(true, wait.StandUT, frame.CycleIndex, false,
+                        frame.HasSecondary, frame.SecondaryLoopUT, frame.SecondaryCycleIndex, wait.LeadAfter(stood, seconds));
+                behind += seconds;
+            }
+            if (behind == 0.0)
                 return frame;
-            double stood = ut - LiveUTAfterArrivalHold(
-                unit, frame.CycleIndex, CompressSpanUT(wait.StandUT, unit.LoiterCuts) - unit.SpanStartUT);
-            if (!(stood > 0.0))
-                return frame;
-            if (stood <= seconds + AimedArrivalStandSeconds)
-                return new SpanLoopFrame(true, wait.StandUT, frame.CycleIndex, false,
-                    frame.HasSecondary, frame.SecondaryLoopUT, frame.SecondaryCycleIndex, wait.LeadAfter(stood, seconds));
-            SpanLoopFrame earlier = ComputeUnitLoopFrameWithoutSecondWait(unit, ut - seconds);
+            SpanLoopFrame earlier = ComputeUnitLoopFrameWithoutSecondWait(unit, ut - behind);
             return new SpanLoopFrame(earlier.Resolved, earlier.LoopUT, frame.CycleIndex, earlier.IsInInterCycleTail,
                 frame.HasSecondary, frame.SecondaryLoopUT, frame.SecondaryCycleIndex, earlier.CoastLeadSeconds);
         }
 
-        /// <summary>True when <paramref name="loopUT"/> is the instant the unit's clock stands at a second time.</summary>
+        /// <summary>True when <paramref name="loopUT"/> is the instant the unit's clock stands at for a docked wait.</summary>
         internal static bool StandsForSecondWait(in LoopUnit unit, double loopUT)
-            => unit.ArrivalTurnSource?.SecondWait is SecondWaitAtTarget wait
-                && Math.Abs(loopUT - wait.StandUT) <= CoastLeadAgreeSeconds;
+            => unit.ArrivalTurnSource?.SecondWait?.StandingAt(loopUT) != null;
 
-        /// <summary>The second wait of the launch active at <paramref name="currentUT"/> as a hold of the clock, for the
-        /// map's bounds; false for a launch without one.</summary>
-        internal static bool TryGetSecondWait(in LoopUnit unit, double currentUT, out LoopInsert hold)
+        /// <summary>The wait docked in <paramref name="orbit"/>, of the ship recorded in <paramref name="recordingId"/>, of the
+        /// launch active at <paramref name="currentUT"/> as a hold of the clock, for the map's bounds; false for a launch
+        /// without one.</summary>
+        internal static bool TryGetSecondWait(in LoopUnit unit, double currentUT, in OrbitSegment orbit, string recordingId, out LoopInsert hold)
         {
             hold = default(LoopInsert);
-            SecondWaitAtTarget wait = unit.ArrivalTurnSource?.SecondWait;
+            SecondWaitAtTarget wait = recordingId == null ? null : unit.ArrivalTurnSource?.SecondWait;
+            while (wait != null && !(recordingId == wait.ShipId && wait.StandUT >= orbit.startUT && wait.StandUT <= orbit.endUT))
+                wait = wait.Next;
             if (wait == null)
                 return false;
             SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
@@ -126,5 +159,10 @@ namespace Parsek
             hold.Holds = true;
             return hold.Seconds > 0.0;
         }
+
+        /// <summary>True when the launch active at <paramref name="currentUT"/> waits docked anywhere at the target.</summary>
+        internal static bool HasSecondWait(in LoopUnit unit, double currentUT)
+            => unit.ArrivalTurnSource?.SecondWait is SecondWaitAtTarget wait
+                && ComputeUnitLoopFrame(unit, currentUT) is SpanLoopFrame frame && frame.Resolved && wait.AllSeconds(frame.CycleIndex) > 0.0;
     }
 }
