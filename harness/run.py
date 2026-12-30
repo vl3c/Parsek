@@ -8214,6 +8214,9 @@ def write_result(result: Dict, logger: HarnessLogger,
     summary = "%s %s %s attempt=%d wall=%ds%s" % (
         result["endedUtc"], result["verdict"], result["scenarioId"], result["attempt"],
         result["wallSeconds"], (" note=%s" % result["note"]) if result.get("note") else "")
+    if result.get(hlib.RESULT_MODE_KEY) == hlib.RESULT_MODE_SHARED_PROVISIONAL:
+        # Not a verdict: the lane flies again alone. tier_runner leaves the line out.
+        summary += sharedboot.SUMMARY_REFLY_MARK
     try:
         with open(os.path.join(RESULTS_DIR, "summary.txt"), "a", encoding="utf-8") as fh:
             fh.write(summary + "\n")
