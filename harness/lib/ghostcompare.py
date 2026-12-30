@@ -489,12 +489,14 @@ class _Comparison(object):
             return False
         read = x.get("beside") and g.get("nearPid") == x["beside"] and g.get("nearM") is not None
         # Outside the game only the distance to the station is known, not which way the station is turned. A ship that still comes
-        # over from its own path is drawn between the two, so there the distance depends on that too.
+        # over is drawn at ``over`` metres from the station by its own path plus ``side`` metres the way the station is turned: with
+        # that not known it is anywhere from the one less the other to both together.
         side = x.get("side", x.get("gap") or 0.0) if x.get("beside") else 0.0
-        coming = 0.0 < side < x.get("gap", 0.0) - 1.0
+        over = x.get("over") or 0.0 if side else 0.0
+        coming = over > 0.0
         if read:
             wrong = abs(g["nearM"] - x["gap"])
-            if wrong > DOCK_GAP_METERS + (2.0 * side if coming else 0.0):
+            if wrong > DOCK_GAP_METERS and not (coming and abs(over - side) - DOCK_GAP_METERS <= g["nearM"] <= over + side + DOCK_GAP_METERS):
                 rep.say(FAULT, "stands off the live station", "", wrong, DOCK_GAP_METERS, "m", ut, x["rut"])
                 return False
             if wrong > DOCK_GAP_METERS:

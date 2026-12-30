@@ -32,8 +32,8 @@ id = "FFL-171-two-stations-then-landing-loop"
 #   1 reuse: no lane lands after two stations; one boot, two launches.   2 waits: explicit-UT.
 #   3 dwells: 54 s a dock, 20 and 24 s round each wait, 50 s a landing.
 #   4 no jump in time beside a station: the rest at 1000x.   5 no burn.
-#   6 fail fast: retry "none", deterministic.   7 windows: exact recording count.   8 tier: operator; expected wall about 480 s.
-#   9 flight_efficiency.py owed.
+#   6 fail fast: retry "none", deterministic.   7 windows: exact recording count.   8 tier: operator; expected wall about 590 s.
+#   9 flight_efficiency.py: 586 s on 2026-12-30, warps 509 s (longest 51 s), boot 33 s, nothing unaccounted.
 # =====================================================================================
 tier = "operator"
 description = "A made-up flight (preset forged-kerbin-ground-two-stations-ground) from the pad to two stations round Kerbin and down again, looped for two launches: it docks at the live second station, circles until its landing place is back under it and lands there (todo LOOP-HOME-TO-A-DEPOT-NOT-AIMED)."

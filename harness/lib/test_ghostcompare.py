@@ -915,16 +915,27 @@ class GhostCompareTests(unittest.TestCase):
             self.assertEqual(verdict, self.beside(near)["verdict"], (near, off))
 
     def test_a_ship_that_comes_over_to_the_live_station(self):
-        # Half way over: 200 m of its place come from a station whose side is not known, so it can be up to 400 m elsewhere.
+        # On its way over: 200 m of its place come from a station whose side is not known, so it can be up to 400 m elsewhere, and
+        # 900 to 1,300 m from the station.
         for near, off, verdict in ((1000.0, 0.0, gc.PLANNED), (1300.0, 380.0, gc.NOT_MEASURED), (None, 380.0, gc.NOT_MEASURED),
-                                   (1500.0, 380.0, gc.FAULT), (1000.0, 480.0, gc.FAULT), (None, 480.0, gc.FAULT)):
+                                   (1330.0, 380.0, gc.FAULT), (870.0, 0.0, gc.FAULT), (1000.0, 480.0, gc.FAULT), (None, 480.0, gc.FAULT)):
             self.run_ = Run()
             east(self.run_.ghosts(2, SHIP, 30, 40), off)
             for x, g in zip(self.run_.expected(2, SHIP, 30, 40), self.run_.ghosts(2, SHIP, 30, 40)):
-                x.update(beside=7, gap=1000.0, side=200.0)
+                x.update(beside=7, gap=1000.0, side=200.0, over=1100.0)
                 if near is not None:
                     g.update(nearPid=7, nearM=near)
             self.assertEqual(verdict, self.ship(self.run_.compare())["verdict"], (near, off))
+
+    def test_the_last_steps_onto_the_live_station(self):
+        # The second flight of FFL-171: 17 m of its own path left, the same way or against the 245 m beside the station.
+        for near, gap, over, verdict in ((262.26, 246.0, 17.3, gc.NOT_MEASURED), (292.85, 260.41, 33.4, gc.NOT_MEASURED), (280.0, 246.0, 17.3, gc.FAULT),
+                                         (262.26, 246.0, 0.0, gc.FAULT), (200.0, 246.0, 17.3, gc.FAULT)):
+            self.run_ = Run()
+            for x, g in zip(self.run_.expected(2, SHIP, 30, 40), self.run_.ghosts(2, SHIP, 30, 40)):
+                x.update(beside=7, gap=gap, side=259.78 if gap > 250.0 else 245.05, over=over)
+                g.update(nearPid=7, nearM=near)
+            self.assertEqual(verdict, self.ship(self.run_.compare())["verdict"], (near, gap, over))
 
     def test_a_gap_is_as_long_as_the_time_it_was_not_seen(self):
         for step, a, b, verdict in ((0.5, 10.0, 11.0, gc.FAULT), (0.5, 10.0, 10.5, gc.PLANNED), (0.25, 10.0, 11.0, gc.FAULT), (0.25, 10.0, 11.5, gc.FAULT)):
