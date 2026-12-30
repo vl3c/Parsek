@@ -428,14 +428,22 @@ namespace Parsek
             }
         }
 
+        private void AttachNewBackgroundRecorder()
+        {
+            backgroundRecorder = new BackgroundRecorder(activeTree)
+            {
+                MemberDockBranched = SurfaceCapture.LinkShipyardsOfMemberDock
+            };
+            backgroundRecorder.SubscribePartEvents();
+            Patches.PhysicsFramePatch.BackgroundRecorderInstance = backgroundRecorder;
+        }
+
         internal void EnsureBackgroundRecorderAttached(string reason)
         {
             if (activeTree == null || backgroundRecorder != null)
                 return;
 
-            backgroundRecorder = new BackgroundRecorder(activeTree);
-            backgroundRecorder.SubscribePartEvents();
-            Patches.PhysicsFramePatch.BackgroundRecorderInstance = backgroundRecorder;
+            AttachNewBackgroundRecorder();
             ParsekLog.Verbose("Flight",
                 $"{reason}: attached BackgroundRecorder for tree '{activeTree.TreeName}' " +
                 $"({activeTree.BackgroundMap.Count} background entry(ies))");
@@ -1455,9 +1463,7 @@ namespace Parsek
 
                 activeTree.AddOrReplaceRecording(rootRec);
 
-                backgroundRecorder = new BackgroundRecorder(activeTree);
-                backgroundRecorder.SubscribePartEvents();
-                Patches.PhysicsFramePatch.BackgroundRecorderInstance = backgroundRecorder;
+                AttachNewBackgroundRecorder();
 
                 ParsekLog.Info("Flight",
                     $"Always-tree: created single-node tree id={treeId}, root={rootRecId}, " +

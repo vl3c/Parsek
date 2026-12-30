@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
+using System.Globalization;
 using System.Reflection;
 using Parsek.Patches;
+using Parsek.TestCommands;
 using UnityEngine;
 
 namespace Parsek.InGameTests
@@ -10,7 +12,8 @@ namespace Parsek.InGameTests
     /// The mod Kerbal Alarm Clock and its "Jump to Ship" button in flight (todo
     /// KAC-JUMP-TO-SHIP-SKIPS-GATES), pressed as its alarm window presses it: the mod's own
     /// <c>JumpToVessel(ship)</c>, which the mod's worker carries out a moment later. The button
-    /// outside flight is the <c>AlarmJump clock=kac</c> seam step of lane KAC-1.
+    /// outside flight is the <c>AlarmJump clock=kac</c> seam step of lane KAC-1. And a time jump
+    /// that stops at an alarm of the mod's own list (flight recorder design 14.6.1, lane KAC-2).
     /// </summary>
     public class KerbalAlarmClockInGameTests
     {
@@ -96,6 +99,50 @@ namespace Parsek.InGameTests
                 if (ParsekFlight.HasLiveRecorderForTagging()) flight.StopRecording();
                 if (flight.HasActiveTree)
                     flight.AutoDiscardActiveTreeWithMessage("kac-ingame-test", null, "kac-ingame-test", false);
+            }
+        }
+
+        /// <summary>The alarm by which the jump cell knows its lane: in a player's game it skips
+        /// and moves no clock.</summary>
+        private const string LaneAlarm = "kac2-later";
+
+        [InGameTest(Category = "KerbalAlarmClockJump", Scene = GameScenes.SPACECENTER,
+            Description = "A Warp to Time at the Space Center runs past a Kerbal Alarm Clock alarm that does nothing, ends just before one that stops warp, and goes on when asked again")]
+        public IEnumerator WarpToTime_StopsAtTheModsAlarm_ThenGoesOn()
+        {
+            if (KerbalAlarmClockTestList.Alarms == null || KerbalAlarmClockTestList.Find(LaneAlarm) == null)
+                InGameAssert.Skip("needs Kerbal Alarm Clock with the alarm " + LaneAlarm + " of lane KAC-2");
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            double t0 = Planetarium.GetUniversalTime();
+            double target = t0 + 200.0;
+            object passed = null, stop = null;
+            try
+            {
+                passed = KerbalAlarmClockTestList.Add("kac nothing", t0 + 50.0, null, KerbalAlarmClockTestList.DoNothing);
+                stop = KerbalAlarmClockTestList.Add("kac stop", t0 + 100.0, null, KerbalAlarmClockTestList.StopWarp);
+                WarpToTimeController.JumpForward("Warp to Time", target);
+                double landed = Planetarium.GetUniversalTime();
+                InGameAssert.IsTrue(Math.Abs(landed - (t0 + 100.0 - JumpAlarmStop.LeadSeconds)) < 0.5,
+                    string.Format(ic, "the jump must end just before the alarm: from={0:F1} ut={1:F1}", t0, landed));
+                InGameAssert.IsFalse(KerbalAlarmClockTestList.HasRung(stop), "the alarm must ring after the jump, not in it");
+
+                float start = Time.realtimeSinceStartup;
+                while (!KerbalAlarmClockTestList.HasRung(stop) && Time.realtimeSinceStartup - start < WaitSeconds)
+                    yield return null;
+                InGameAssert.IsTrue(KerbalAlarmClockTestList.HasRung(stop), "the mod did not ring the alarm after the jump");
+
+                WarpToTimeController.JumpForward("Warp to Time", target);
+                double landedAgain = Planetarium.GetUniversalTime();
+                ParsekLog.Info("TestRunner", string.Format(ic,
+                    "Kerbal Alarm Clock jump: from={0:F1} alarm={1:F1} stoppedAt={2:F1} secondWarpTo={3:F1} target={4:F1}",
+                    t0, KerbalAlarmClockTestList.TimeOf(stop), landed, landedAgain, target));
+                InGameAssert.IsTrue(Math.Abs(landedAgain - target) < 0.5,
+                    string.Format(ic, "the second warp must reach its target: ut={0:F1} target={1:F1}", landedAgain, target));
+            }
+            finally
+            {
+                KerbalAlarmClockTestList.Alarms.Remove(passed);
+                KerbalAlarmClockTestList.Alarms.Remove(stop);
             }
         }
     }

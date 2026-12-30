@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn
+  popup now opens from its icon on the map. (TS-LIST-CLICK-OPENS-GHOST-POPUP)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   dock it stays with the station for 3 seconds. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **Your parked ship no longer hops when you speed up time right after watching a far ship.**
@@ -56,8 +58,8 @@ Not released yet.
   the save. (TOURIST-LEFT-AFTER-REWOUND-TOUR)
 - **After a rewind the crew of a ship you terminated stays away as long as the first time,** or for
   good with crew respawn off. (TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND)
-- **A rewind, a warp back or a Re-Fly keeps all your alarms,** and an alarm for a ship that is not
-  back yet points at it again when it returns. (DESIGN-REVIEW-2026-12-23)
+- **A rewind, a warp back or a Re-Fly keeps all your alarms,** Kerbal Alarm Clock's too; one for a
+  ship that is not back yet finds it when it returns. (DESIGN-REVIEW-2026-12-23)
 - **KRASH is supported:** a practice flight stays off your timeline, and only what KRASH charges
   for it stays in your career. (KRASH-PRACTICE-JOINS-THE-TIMELINE)
 - **Losket is supported:** replayed ships get scorched, sooty and dusty along the flight as the real
@@ -445,14 +447,16 @@ Not released yet.
   transition mods do. (REWATCH-HELD-SCENE-LOAD)
 - **Seamless is supported:** its camera moves stay, except where Parsek asks or reloads at once:
   Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
+- **With Seamless, the lines and icons of replays go off with the game's own** while its camera
+  flies out of the Tracking Station. (SEAMLESS-REPLAY-LINES-STAY-ON)
 - **Orbital Material Science is supported:** the platform and robot arm of its MEP-825 lab move on
   replays, jams and repairs too. (NEOS-PLATFORM-NOT-ON-REPLAYS)
 - **In the Mission Profile, "Docked" ends where the joined ships fly on together:** transfer,
   landing and new orbit are sections of their own, on the map too. (DESIGN-REVIEW-2026-12-23)
 - **Drills, refineries and labs work through a Parsek time jump,** as they do in time warp, on every
   ship that was there before it. (DESIGN-REVIEW-2026-12-23)
-- **Time jumps stop at alarms, as time warp does:** Fast-Forward, every Warp to and Real Spawn
-  Control end just before one; press again to go on. (DESIGN-REVIEW-2026-12-23)
+- **Time jumps stop at alarms, as time warp does,** those of Kerbal Alarm Clock too: they end just
+  before one; press the button again to go on. (DESIGN-REVIEW-2026-12-23)
 - **The Parsek toolbar icon is redrawn** in a painted look, with a brighter blue planet.
 - **Replays follow a cargo bay's Deploy Limit slider** when you move it during the flight.
   (DEPLOY-SLIDER-MOVED-IN-FLIGHT)
