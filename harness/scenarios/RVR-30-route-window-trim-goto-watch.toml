@@ -31,7 +31,7 @@ tier = "operator"
 # toggles it, one among its buttons does not). `2026-12-30_1706` and `_1708_a2` were INVALID: the
 # test ran before the pictures and its scene reload closed the window, and Unity hid the test's
 # press because the pointer was outside the list. `2026-12-30_1728` PASS, 92 s, before the picture
-# `rvr30-next` and the Basic part of the test were added.
+# `rvr30-next` and the Basic part of the test were added; `2026-12-30_1740` PASS with both, 99 s.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 RVR-24's host, a second
 # trim there would need its route untrimmed; 2 explicit-UT waits; 3 75 s at 1x to 10x; 4/5 no
