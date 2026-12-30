@@ -612,3 +612,57 @@ Parsek rewinds and replays what stock KSP keeps: vessels, crew, funds, science, 
 - **Frozen kerbals stay with their ship.** A kerbal frozen with DeepFreeze, or in the CryoTank of USI Life Support, counts as aboard. After a rewind the ship comes back with them still frozen. In a flight you saved with an older Parsek, a kerbal left frozen with DeepFreeze still counts as lost.
 
 None of this happens with stock KSP alone. If a mod's state matters to your game, a regular save before a rewind lets you go back with F9.
+
+## Supported Mods in Detail
+
+The README lists the supported mods. This is what they do together with Parsek, where there is something to know. What a rewind does to a mod's own data is under Other Mods and Rewinds above.
+
+**Parts on replays**
+
+- **Parts that stand still.** Bluedog's Mariner scan platforms do not move, HabTech2's roll-out solar array stays rolled up and Pathfinder's dishes do not turn. The arms of Starship's launch tower move only when the tower belongs to that flight. The cables of the KIU Pack's recovery ship stand still until the stage is caught.
+- **Looks that differ.** Impulse Party's engines burn only in the colour you picked (in the game that mod lights its other colours too). The shiny looks of Textures Unlimited are not shown. Heat shield tiles appear a moment after the ship, and tiles lost in flight stay on until the next recording. ReStockPBR is an alpha and was tested with 0.0.6.
+- **Links between ships.** Supply routes need a docking port (Flexible Docking's tubes count) or a claw, not a KAS link.
+
+**Flying, warp and cameras**
+
+- **MechJeb, PersistentRotation and Better Time Warp.** Flights flown by MechJeb are recorded like any other. Replayed ships keep spinning through time warp, as your vessel did, and Better Time Warp's higher rates work too.
+- **Trajectories** is off while you watch a replay.
+- **Kerbal Engineer Redux** shows the ship on screen in a Mission Rewatch and when you watch a ship from far away.
+- **Physics Range Extender.** Your recording stays on the ship you fly. The mod's long range is off while the camera is away from it.
+- **HullcamVDS Continued and Camera Tools Continued.** The **V** key also steps through the hull cameras on the ship you watch. Camera Tools' chase, fly-by and path cameras film it in a Mission Rewatch and when it is far from your own ship.
+- **Seamless.** Its camera moves stay in place of the loading screens, with four exceptions: a switch to a far ship, a Mission Rewatch, the start of a Re-Fly, and an exit where Parsek asks Merge or Discard.
+- **Haystack Continued and Tracking Station Evolved** show your replays as the Tracking Station does. Haystack's Go keeps your recording like any other switch, and a ship you terminate with it ends as one terminated in the Tracking Station. Tracking Station Evolved's eye button does not hide a replay's orbit line.
+- **Space Weather and Atmospheric Orbital Decay** lowers your real ships and leaves replays on the map alone.
+
+**Looks and sound**
+
+- **Waterfall, RealPlume, Avalanche and Firefly.** Replayed engines and thrusters show their Waterfall plume. With RealPlume the plumes are short and bright at the pad, wide and thin in space. Replayed solid rockets burn with Avalanche's flames and smoke, and replayed ships burn with Firefly's flames.
+- **Losket.** Replayed ships get scorched, sooty and dusty along the flight as the real ones did, also in flights recorded before Parsek supported the mod, if it was installed.
+- **Contrails.** Replayed jets leave the mod's trails where the real plane would, by your own settings of the mod, also on flights you recorded earlier. To keep the game smooth, replays share four trails at once, or one in the mod's realistic look: the ship you watch comes first and keeps all of its own, then the nearest ships.
+
+**Planets and launch sites**
+
+- **Planet packs.** Replays, looped missions and supply routes work at the outer planets, the minor planets and their moons too, in JNSQ (tested without its clouds and sky), and in a stock system made larger with Sigma Dimensions (tested at 2.5 times). Parsek's dates follow Kronometer's calendar. Other planet packs are not tested. Around another star, replayed solar panels would still turn toward the stock Sun.
+- **Kerbal Konstructs, KSC Enhanced and KSC Switcher.** Added launch sites work like the stock ones, on other worlds too: a ship left on the pad is put away and a supply route can load there for free. A moved space center is followed. Storing ships in a Kerbal Konstructs hangar is not supported.
+- **BurstPQS** was tested on the Mun: a landed ship keeps its place while you watch a distant one, and replayed kerbals and placed science stand on the ground. It is not tested together with Parallax yet.
+
+**Career**
+
+- **Contract Configurator.** After a rewind, a contract you accept later on your timeline is not offered a second time, and is paid once.
+- **Strategia and ReStrategia.** After a rewind, a strategy you start later on your timeline keeps its slot and comes back at its date. Tested with ReStrategia.
+- **Kerbin Environmental Institute.** The science it pays is counted once, also after a rewind. Built in, not tested in a flight yet.
+
+**Crew**
+
+- **Crew Manifest.** Its windows can't seat, move or rename a kerbal a later flight on your timeline needs. A kerbal it makes stays yours after a rewind.
+- **Ship Manifest.** The same rules hold for its transfers, its roster and its hires. What it pumps between docked ships counts for supply routes.
+- **TRP-Hire.** Its hires and their price are on your timeline, and it can't spend money a later flight needs.
+- **Crew R&R.** Rest times go back with a rewind.
+- **FreeIva.** A kerbal a later flight needs can't leave by a hatch or take a seat in another part.
+
+**Scanning, resources and building**
+
+- **SCANsat.** Its instruments unfold on replays, and its maps follow your timeline.
+- **Background Resource Processing.** Supply routes see what a far-away depot holds now, and a mining ship put back after a rewind goes on producing. Drills on those ships also work through a Parsek time jump.
+- **BonVoyage.** Replays show the drive once you have visited the rover again, and a rover put back after a rewind drives on. A supply route waits while its depot stands more than 100 m from its place.
+- **Konstruction and Extraplanetary Launchpads.** A ship built by a station or another ship is recorded from the build, together with its builder. After a rewind the builder is held until then, so its parts cannot be spent twice. Launchpads on the ground are not tested.
