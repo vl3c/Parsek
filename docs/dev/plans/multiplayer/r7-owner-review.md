@@ -786,7 +786,9 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *How exact:* three launches, 50 dates: within 1.5 m. `duna-two-stations-recorded` as a route waits in space for 30 days round Kerbin; there the ship is up to 5.5 km off, between two of its 7,200 samples (1.4 km with twice
   as many). Nobody is near it there, so the limit stays.
 - *The same loop:* the way in is read off the orbit the station is on at the time, and that is never quite the same again once the station was loaded. So a share compares it by place, within 0.1 degrees as seen from the
-  ship, and a launch to any station may arrive up to a second and a ten-thousandth of its orbit elsewhere (`LoopLaunches.StationSeconds`, `StationNoiseOfOrbit`). Before, each visit to the station wrote the row anew.
+  ship, and a launch to any station may arrive up to a second and a thousandth of its orbit elsewhere (`LoopLaunches.StationSeconds`). Before, each visit to the station wrote the row anew.
+  Since 2026-12-30 the orbits of the station and of the ship's coast to it are compared by where they lie too (`SamePlaceOnOrbit`), not angle by angle: near the equator, or on nearly a circle, a shake of a
+  metre turns single angles by far more than 0.01 degrees. The coast ends at the station, so it is held to as much as the station (size and shape to a thousandth, place to 0.1 degrees). The orbits are found by the part that flies them, not by their number: one station's orbit can stand twice in a launch. The end of a late ship's hand-over may differ by 2.7 s, which is what one second of lateness makes of it.
 - *Proof:* `StandingLoopLaunchesTests` (`AShipLedInAlongTheOrbitOfItsStation_...`, `AWrongWayAlongTheOrbit_...`), `LoopLaunchesTests` (`AShipLedInAnotherWay_...`), `LoopRules/LaunchListTests` (`AStationThatShookALittle_...`), `LoopRules/LaunchStretchesTests`.
   `RACE-59` shows it in the game (green 2026-12-29).
 
