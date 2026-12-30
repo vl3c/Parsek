@@ -318,6 +318,23 @@ namespace Parsek.Tests
             Assert.Null(Build(station, out _).ForLaunchAtLaterDock(20.0 * station.Period, 0.0, double.NegativeInfinity, null));
         }
 
+        // catches: the station's orbit searched again on every read of every frame (720 places of it), also for a launch that is
+        // flown as it was recorded.
+        [Theory]
+        [InlineData(6.0)]
+        [InlineData(0.0)]
+        public void AtALaterDock_TheSameLaunchIsWorkedOutOnce(double lateSeconds)
+        {
+            StationApproachCoast coasts = Build(station, out _);
+            double offset = 20.0 * station.Period + lateSeconds;
+            IStationCoastLaunch launch = coasts.ForLaunchAtLaterDock(offset, 0.0, double.NegativeInfinity, null);
+            for (int i = 0; i < 100; i++)
+                Assert.Same(launch, coasts.ForLaunchAtLaterDock(offset, 0.0, double.NegativeInfinity, null));
+            Assert.Equal(1, coasts.PassesLookedUp);
+            coasts.ForLaunchAtLaterDock(offset, 0.0, 1500.0, null);
+            Assert.Equal(2, coasts.PassesLookedUp);
+        }
+
         // catches: the orbit the ship circles on while it waits aimed as well. It takes another time round, so the ship is
         // somewhere else when it flies on.
         [Fact]

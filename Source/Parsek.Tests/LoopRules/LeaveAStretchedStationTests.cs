@@ -312,7 +312,7 @@ namespace Parsek.Tests.LoopRules
                 Assert.InRange(was - left, -most, most); // the station goes on along its own orbit meanwhile
                 was = left;
             }
-            Assert.True((PlaceOn(drawn, leave.JoinUT + 1.0) - PlaceOn(own, leave.JoinUT + 1.0)).magnitude < 0.01);
+            Assert.True((PlaceOn(drawn, leave.JoinUT - 0.01) - PlaceOn(own, leave.JoinUT - 0.01)).magnitude < 1.0);
             // Too little time before something else happens: it stays as it was.
             Assert.Null(Solve(0.08, 20.0, false, out reason, maySlide: true));
             Assert.Contains("does not slide over to it", reason);

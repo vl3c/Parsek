@@ -49,8 +49,11 @@ namespace Parsek
         // An orbit the ship slides off is drawn as so many arcs: its speed changes at every joint, most on a slide of seconds.
         private const int SlideArcCount = 40;
         private const double SlideArcMetersPerSecond = 5000.0;
-        // So near it a ship that slides keeps the side of the station it was recorded on.
-        private const double BesideMeters = 20000.0;
+        // The longest of them, as a share of a lap: near a whole one no arc joins its ends.
+        private const double SlideArcLap = 0.125;
+        // So near it a ship that slides keeps the side of the station it was recorded on, as a share of how far that is from the
+        // middle of its body. It costs the ship at most a hundredth of its height above that middle.
+        private const double BesideShare = 0.01;
         // A ship that circles on while the clock waits is drawn on the orbit it is on at that very instant.
         private const double JustAfterSeconds = 0.05;
         private const int LaunchesKept = 16;
@@ -236,7 +239,7 @@ namespace Parsek
             TrajectoryMath.AxisTurn whole = TrajectoryMath.AxisTurn.About(axis, degrees);
             // Turned with the station, a ship beside it would stand on another side of it: made good there, and only there.
             Vector3d beside = then - place;
-            double near = beside.sqrMagnitude / (BesideMeters * BesideMeters);
+            double near = beside.sqrMagnitude / (BesideShare * BesideShare * then.sqrMagnitude);
             return TrajectoryMath.AxisTurn.About(axis, share * degrees).Rotate(place) + (now - whole.Rotate(then)) * share + (whole.Rotate(beside) - beside) * (share / (1.0 + near * near));
         }
 
@@ -260,7 +263,8 @@ namespace Parsek
                 if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(s, mu, out TwoBodyOrbit orbit))
                     return null;
                 Vector3d At(double ut) => moved(orbit.GetPositionAtUT(ut), ut);
-                int parts = Math.Max(1, (int)Math.Ceiling((to - from) / longest));
+                double most = orbit.Period > 0.0 ? Math.Min(longest, orbit.Period * SlideArcLap) : longest;
+                int parts = Math.Max(1, (int)Math.Ceiling((to - from) / most));
                 for (int k = 0; k < parts; k++)
                 {
                     double a = from + (to - from) * k / parts, b = k + 1 < parts ? from + (to - from) * (k + 1) / parts : to;
@@ -327,12 +331,19 @@ namespace Parsek
         public IStationCoastLaunch ForLaunchAtLaterDock(
             double offsetSeconds, double turnedSeconds, double changedUntilUT, IAimedLaunch onTheWay)
         {
-            double turn = TurnOf(turnedSeconds), ut = meeting.UT + offsetSeconds;
+            double turn = TurnOf(turnedSeconds), ut = meeting.UT + offsetSeconds, notBeforeUT = changedUntilUT + JustAfterSeconds;
+            // Asked for on every read of every frame, so a launch that is known is not looked up on the station's orbit again.
+            if (launches.TryGetValue(BitConverter.DoubleToInt64Bits(offsetSeconds), out AimedApproach known) && known.IsFor(turn, notBeforeUT))
+                return known.Aimed == null ? null : known;
+            PassesLookedUp++;
             Vector3d met = AimedApproach.Turned(onTheWay?.TiltAt(body.BodyName)?.Rotate(meeting.Inertial) ?? meeting.Inertial, turn);
             return StationOrbitMatch.TryNearestPoint(station, met, out double at, out _, out _)
                 ? ForLaunch(offsetSeconds, turnedSeconds, ut - StationOrbitMatch.PassUTNearest(station, at, ut), onTheWay,
-                    changedUntilUT + JustAfterSeconds) : null;
+                    notBeforeUT) : null;
         }
+
+        /// <summary>How often a launch was looked up on the station's orbit (tests).</summary>
+        internal int PassesLookedUp { get; private set; }
 
         private double TurnOf(double turnedSeconds)
             => body.Rotates ? 2.0 * Math.PI * (turnedSeconds / body.RotationPeriod % 1.0) : 0.0;
@@ -385,6 +396,8 @@ namespace Parsek
                 this.turn = turn;
                 Leftover = leftover;
             }
+
+            internal bool IsFor(double turnNow, double notBeforeUT) => turn == turnNow && NotBeforeUT == notBeforeUT;
 
             internal static Vector3d Turned(Vector3d v, double angle)
             {

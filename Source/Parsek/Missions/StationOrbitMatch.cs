@@ -199,6 +199,7 @@ namespace Parsek
                 return;
             double pass = PassUTNearest(orbit, at, meeting.UT), step = then.Period / DriftPlaces, met = pass;
             double most = 0.0, mostSpeed = 0.0, limit = 0.0, speedLimit = 0.0;
+            bool inPlaceWhereMet = false;
             for (int i = 0; i < DriftPlaces; i++)
             {
                 then.GetStateAtUT(meeting.UT + i * step, out Vector3d p, out Vector3d v);
@@ -215,16 +216,22 @@ namespace Parsek
                 speedLimit = Math.Max(speedLimit, speed1);
                 most = Math.Max(most, (p - q).magnitude);
                 mostSpeed = Math.Max(mostSpeed, (v - w).magnitude);
+                if (i == 0)
+                    inPlaceWhereMet = most <= meters1 && mostSpeed <= speed1;
             }
             if (!(most <= limit) || !(mostSpeed <= speedLimit))
             {
-                // Where it was met it may still be in place. At another place of the lap it is farther off than its ship can follow:
-                // no launch meets it there.
-                if (meeting.Reach?.Follows(meeting, live, orbit, met, out _) == true)
-                    limit = Math.Max(limit, meeting.Reach.FarthestShare(meeting, live, orbit, met) * (orbit.GetPositionAtUT(met) - meeting.Inertial).magnitude);
+                bool follows = meeting.Reach?.Follows(meeting, live, orbit, met, out _) == true;
                 // The recorded flight pushed it too, before it left it where it is still in place.
                 var left = default(StationOrbitMatchResult);
-                if (IsAsLeft(meeting, live, orbit, ref left))
+                bool asLeft = IsAsLeft(meeting, live, orbit, ref left);
+                if (!inPlaceWhereMet && !follows && !asLeft)
+                    return; // it is somewhere else: nothing to allow for
+                // Where it was met it may still be in place. At another place of the lap it is farther off than its ship can follow:
+                // no launch meets it there.
+                if (follows)
+                    limit = Math.Max(limit, meeting.Reach.FarthestShare(meeting, live, orbit, met) * (orbit.GetPositionAtUT(met) - meeting.Inertial).magnitude);
+                if (asLeft)
                     limit *= 2.0;
                 most = Math.Min(most, limit);
             }

@@ -92,6 +92,13 @@ namespace Parsek
             return new StationReach(ship, tree, from, leaves, limits);
         }
 
+        /// <summary>Two builds of one mission read the same ship over the same stretch: the same answer to every question.</summary>
+        public override bool Equals(object obj)
+            => obj is StationReach other && ReferenceEquals(ship, other.ship) && ReferenceEquals(tree, other.tree)
+                && fromUT.Equals(other.fromUT) && leaves == other.leaves && limits.Aiming == other.limits.Aiming;
+
+        public override int GetHashCode() => (ship?.GetHashCode() ?? 0) ^ fromUT.GetHashCode();
+
         // The child of the undock that is not the station.
         private static Recording ShipThatLeaves(in StationMeetingCandidate candidate, RecordingTree tree)
         {

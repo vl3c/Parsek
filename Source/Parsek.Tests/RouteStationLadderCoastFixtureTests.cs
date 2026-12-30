@@ -336,7 +336,7 @@ namespace Parsek.Tests
         [InlineData(0.05, true)]
         [InlineData(-3.0, true)]
         [InlineData(200.0, true)]
-        [InlineData(20000.0, false)] // really moved: the station no longer passes the meeting point
+        [InlineData(200000.0, false)] // really moved: the station no longer passes the meeting point
         public void RebuildBeforeTheDock_WithTheLiveStationsOrbitJittered_IsTheSameApproach(double higherMeters, bool same)
         {
             StationLadder.CirclingEnabledForTesting = null;

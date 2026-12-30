@@ -101,5 +101,48 @@ namespace Parsek.Tests
             Vector3d beside = then + new Vector3d(30.0, -40.0, 5.0);
             Assert.True((StationApproachCoast.SlidOver(beside, then, now, 1.0) - now - (beside - then)).magnitude < 0.01);
         }
+
+        // catches: a ship close behind its station that is led down by kilometres to keep its side of it, round a small moon into
+        // the ground.
+        [Theory]
+        [InlineData(675000.0, 600000.0)]
+        [InlineData(70000.0, 100000.0)]
+        [InlineData(20000.0, 20000.0)]
+        public void AShipCloseBehindItsStation_KeepsItsHeightWhileItSlides(double r, double alongMeters)
+        {
+            Vector3d Round(double rad) => new Vector3d(Math.Cos(rad), Math.Sin(rad), 0) * r;
+            double lowest = double.PositiveInfinity;
+            for (double behind = -0.2; behind <= 0.2; behind += 0.0005)
+                for (int k = 0; k <= 10; k++)
+                    lowest = Math.Min(lowest, StationApproachCoast.SlidOver(Round(behind), Round(0.0), Round(alongMeters / r), k / 10.0).magnitude);
+            Assert.True(lowest > r * 0.989, "down to " + lowest);
+        }
+
+        // catches: arcs of nearly a whole lap on a slide of a day, which no two places tell apart: the ship was not drawn at all.
+        [Fact]
+        public void ASlideOverManyLaps_IsDrawn()
+        {
+            Assert.True(TwoBodyOrbit.TryCreate(new Vector3d(675000.0, 0, 0), new Vector3d(0, Math.Sqrt(Kerbin.GravParameter / 675000.0), 0), Kerbin.GravParameter, 0.0, out TwoBodyOrbit orbit));
+            double end = orbit.Period * 41.0;
+            OrbitSegment own = BallisticExtrapolator.CreateSegmentStoredFrame(orbit, "Kerbin", 0.0, end);
+            List<OrbitSegment> arcs = StationApproachCoast.SlideArcs(new List<OrbitSegment> { own }, 0.0, end, "Kerbin", Kerbin.GravParameter, (p, ut) => p);
+            Assert.NotNull(arcs);
+            foreach (OrbitSegment arc in arcs)
+            {
+                Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(arc, Kerbin.GravParameter, out TwoBodyOrbit now));
+                double mid = 0.5 * (arc.startUT + arc.endUT);
+                Assert.True((now.GetPositionAtUT(mid) - orbit.GetPositionAtUT(mid)).magnitude < 10.0);
+            }
+        }
+
+        // catches: a loop cut shorter that goes on reading how far its ship could follow before.
+        [Fact]
+        public void AMeetingWithAnotherLastCoast_IsAnotherMeeting()
+        {
+            Recording ship = Ship();
+            Assert.True(StationLockMemo.SameMeeting(Met(ReachOf(ship, 0.0)), Met(ReachOf(ship, 0.0))));
+            Assert.False(StationLockMemo.SameMeeting(Met(ReachOf(ship, 0.0)), Met(ReachOf(ship, 1200.0))));
+            Assert.False(StationLockMemo.SameMeeting(Met(ReachOf(ship, 0.0)), Met(null)));
+        }
     }
 }

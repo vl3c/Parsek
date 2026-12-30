@@ -866,7 +866,8 @@ namespace Parsek
                 && (!a.HasSettledVelocity || Same(a.SettledVelocity, b.SettledVelocity))
                 && a.HasLeft == b.HasLeft
                 && (!a.HasLeft || (a.LeftUT == b.LeftUT && a.LeftAlone == b.LeftAlone
-                    && Same(a.LeftInertial, b.LeftInertial) && Same(a.LeftVelocity, b.LeftVelocity)));
+                    && Same(a.LeftInertial, b.LeftInertial) && Same(a.LeftVelocity, b.LeftVelocity)))
+                && Equals(a.Reach, b.Reach);
         }
 
         // To the bit: Vector3d's own equality lets small differences pass.
