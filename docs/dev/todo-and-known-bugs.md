@@ -3514,6 +3514,10 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
   rivals' games on its way. Found 2026-12-30 by the review of the merge of main 86dc6f597, before any player had it. FIXED there: `LaunchList` reads the run under way by its own unit, then the launches of the loop as it
   is now. Test `WhenTheStationsOfALoopArePushed_ItsShipOnItsWayAndTheNextOnesAreTold`. A supply route never gets such a run from a push; one it finishes for another reason is still told only once that is over.
   So is a loop of 1.0.6 whose ships fly on by the new launches halfway: they would be told twice. Test `ALoopWhoseShipsAreOfBothClocks_IsToldToARivalOnceTheEarlierOneIsOver`.
+- A loop to a station near the equator counted as another one after a visit that shifted the station by a dozen metres: the coast aimed at it was held to 0.01 degrees angle by angle (review of 2026-12-30). Rivals
+  saw no wrong ship, only its row was written anew. FIXED 2026-12-30 (`SamePlaceOnOrbit`), tests `AStationThatShookALittle_LeavesTheLoopTheSame`, `SamePlaceOnOrbitTests`.
+- OPEN (low): a loop turned off and on again between two syncs, whose next launches fall on the same dates, stays the same loop: rivals see its ship under way to the end, its owner no longer does. Syncs look about
+  once a second, so it takes two very fast clicks.
 
 ---
 
