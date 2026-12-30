@@ -1,3 +1,4 @@
+using System.Linq;
 using Xunit;
 
 namespace Parsek.Tests.Race
@@ -49,6 +50,23 @@ namespace Parsek.Tests.Race
         public void EveryPattern_ReadsWhatTheGameWrites()
         {
             Assert.True(Reds(Played).Count == 0, string.Join("\n", Reds(Played)) + "\n----\n" + Played);
+        }
+
+        /// <summary>The recording tells the ship round the Sun from the moment it leaves Kerbin, the launch is aimed anew and has a
+        /// moment more round Kerbin first: the icon goes from the one orbit to the other, by no sample of the recording.</summary>
+        [Fact]
+        public void AsItLeavesForTheSun_TheIconStaysOnItsOrbits()
+        {
+            Far.Add(Station);
+            Far.Add("67acde3d2fd7b7b2697baa21d7cd9d4c");
+            Join("Dan", "fresh-career-d");
+            Sync();
+            Scene(flight: true);
+            RivalFlight launch = DrawnAt(216546000.0).Single(f => f.Header.RecordingId == Ship && f.CopyOf != null);
+            int sample = -1;
+            var places = Enumerable.Range(0, 1000).Select(k => RivalMapPresence.Decide(launch, 216546730.34 + k * 0.00005, true, ref sample)).ToList();
+            Assert.All(places, p => Assert.Equal(RivalMapKind.Orbit, p.PlaceKind));
+            Assert.Equal(new[] { "Kerbin", "Sun" }, places.Select(p => p.BodyName).Distinct());
         }
 
         /// <summary>What each kind of defect would write instead; every one turns the lane red.</summary>

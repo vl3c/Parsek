@@ -706,7 +706,7 @@ namespace Parsek.Tests.Race
         private double warped;
 
         /// <summary>What the scene has in its places once a clock has stood at that date for some frames.</summary>
-        private IReadOnlyList<RivalFlight> DrawnAt(double ut)
+        private protected IReadOnlyList<RivalFlight> DrawnAt(double ut)
         {
             warped += 5.0;
             for (int frame = 0; frame < 2 * session.Runtime.Rivals.LoopShips.Count; frame++)

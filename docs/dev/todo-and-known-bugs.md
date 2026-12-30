@@ -3905,9 +3905,11 @@ is written as recorded and turned with the planet's part, so in run `2026-12-29_
 from the orbit that begins at the same moment. While the clock runs fast the icon stood there for about 0.2 s, until the map had the new
 orbit; then it is right. The ship itself is drawn on the orbit. Not looked at: whether the player's own loop does the same.
 
-Fix: where a part ends on a sample round another body and an orbit of the launch's own round that body follows, the sample is left out; the orbit that
-led there has the ship until then (`RivalFlight.IsAtTheNextBody`). The way in needs nothing: the recorder tells the moment of the change round the new
-body, which is right where a recorded part begins. Gate: `RivalListedLaunchTests.TheSampleAtTheNextBody_GivesWayToTheLaunchsOwnOrbitThere`.
+Fix: where a part ends on a sample round another body and the launch goes on to that body on orbits of its own, the sample is left out
+(`RivalFlight.SampleAtTheNextBody`), also where a moment more round the first body comes before (0.02 s in RACE-53's flight), and the orbit that led
+there has the ship until the launch's own begins (`LeadOn`). The way in needs nothing: the recorder tells the moment of the change round the new
+body, which is right where a recorded part begins. Gates: `RivalListedLaunchTests.TheSampleAtTheNextBody_GivesWayToTheLaunchsOwnOrbitThere` and, on the
+flight of the lane, `Race53LaneLogTests.AsItLeavesForTheSun_TheIconStaysOnItsOrbits`.
 
 ---
 

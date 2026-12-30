@@ -348,10 +348,11 @@ namespace Parsek.Tests
         /// <summary>The recorder tells the moment a ship leaves a planet already round the next body. Where a launch goes on there on an
         /// orbit of its own, that sample is far off it; where it goes on as recorded, the sample is right.</summary>
         [Theory]
-        [InlineData("Mun", 0, false)]
-        [InlineData("Mun", -1, true)]
-        [InlineData("Kerbin", 0, true)]
-        public void TheSampleAtTheNextBody_GivesWayToTheLaunchsOwnOrbitThere(string ownBody, int orbit, bool kept)
+        [InlineData("Mun", 0, false, false)]
+        [InlineData("Mun", 0, true, false)]
+        [InlineData("Mun", -1, false, true)]
+        [InlineData("Kerbin", 0, false, true)]
+        public void TheSampleAtTheNextBody_GivesWayToTheLaunchsOwnOrbitThere(string ownBody, int orbit, bool aMomentMoreFirst, bool kept)
         {
             OrbitSegment there = Orbit(500, 700);
             there.bodyName = "Mun";
@@ -366,10 +367,13 @@ namespace Parsek.Tests
                 OrbitSegments = new List<OrbitSegment> { Orbit(300, 500), there },
                 TrackSections = new List<TrackSection>(), PartEvents = new List<PartEvent>(), NotDrawnWindows = new List<RivalUtWindow>(),
             }, RivalFlightFlattenTests.Body, out reason), reason);
-            StandingLoop loop = Loop(new[] { 5000.0 }, Part(0, 100, 400), Part(400, 500, 200, 5, orbit: orbit));
+            StandingLoop loop = aMomentMoreFirst
+                ? Loop(new[] { 5000.0 }, Part(0, 100, 400), Part(400, 500, 1, 5, orbit: 1), Part(401, 501, 199, 5, orbit: orbit))
+                : Loop(new[] { 5000.0 }, Part(0, 100, 400), Part(400, 500, 200, 5, orbit: orbit));
             OrbitSegment own = Orbit(0, 0);
             own.bodyName = ownBody;
             loop.Launches[0].Orbits.Add(own);
+            loop.Launches[0].Orbits.Add(Orbit(0, 0));
             RivalFlight copy = Launch(flight, loop);
             Assert.Equal(kept, copy.Points.Any(p => p.ut == 5400 && p.bodyName == "Mun"));
             // Up to that moment the orbit that led there has the ship.

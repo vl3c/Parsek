@@ -246,7 +246,7 @@ namespace Parsek
                     AddStanding(flown, part, PoseAt(flown, part.RecordedFrom), bodies);
                 else
                 {
-                    string ownOrbitOf = i + 1 < parts.Count && parts[i + 1].Orbit >= 0 ? move.Told.Orbits[parts[i + 1].Orbit].bodyName : null;
+                    int without = SampleAtTheNextBody(flown, move, i, part.RecordedUntil);
                     foreach (Turned each in Pieces(part))
                     {
                         if (left < 0 || each.Hurries != null && hurriedLeft <= 0)
@@ -255,8 +255,10 @@ namespace Parsek
                             break;
                         }
                         Turned piece = each;
-                        AddRecorded(flown, ref piece, bodies, old, ownOrbitOf, ref left);
+                        AddRecorded(flown, ref piece, bodies, old, without, ref left);
                     }
+                    if (without >= 0)
+                        LeadOn(PartOf(move.Told, move.Flies, i + 1, drawnUntil).FromUT);
                 }
             }
             AddEvents(flown, move);
@@ -273,7 +275,7 @@ namespace Parsek
             return into;
         }
 
-        private void AddRecorded(RivalFlight flown, ref Turned part, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, List<TrackSection> old, string ownOrbitOf, ref long left)
+        private void AddRecorded(RivalFlight flown, ref Turned part, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, List<TrackSection> old, int without, ref long left)
         {
             double from = part.RecordedFrom, until = part.RecordedUntil;
             for (int i = 0; i < flown.trackSections.Count; i++)
@@ -318,7 +320,7 @@ namespace Parsek
             int first = FirstAt(flown.points, from);
             AddEdge(flown, from, first, ref part, bodies);
             int k = first;
-            for (; k < flown.points.Count && flown.points[k].ut <= until && !IsAtTheNextBody(flown, k, until, ownOrbitOf); k++, left--)
+            for (; k < flown.points.Count && flown.points[k].ut <= until && k != without; k++, left--)
                 AddPoint(part.Moved(flown.points[k], bodies));
             AddEdge(flown, until, k, ref part, bodies);
             if (until > flown.flightEndUT + SameDate)
@@ -326,16 +328,36 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The sample with which a part ends where the ship is already told round another body, and the launch goes on there
-        /// on an orbit of its own. That orbit is aimed anew, so the recorded place is far from it. The orbit that led there
-        /// has the ship until then.
+        /// The sample with which a part ends where the ship is already told round another body, and the launch goes on to that
+        /// body on orbits of its own: those are aimed anew, so the recorded place is far from them. -1 for none.
         /// </summary>
-        private static bool IsAtTheNextBody(RivalFlight flown, int k, double until, string ownOrbitOf)
+        private static int SampleAtTheNextBody(RivalFlight flown, RivalMove move, int i, double until)
         {
-            if (ownOrbitOf == null || k == 0 || flown.points[k].bodyName != ownOrbitOf || flown.points[k].ut < until - SameDate)
-                return false;
             int led = TrajectoryMath.FindOrbitSegmentIndex(flown.flownOrbits, until - 2.0 * SameDate);
-            return led >= 0 && flown.flownOrbits[led].bodyName != ownOrbitOf;
+            if (led < 0)
+                return -1;
+            int k = FirstAt(flown.points, until - SameDate);
+            while (k < flown.points.Count && flown.points[k].ut <= until && flown.points[k].bodyName == flown.flownOrbits[led].bodyName)
+                k++;
+            if (k == 0 || k >= flown.points.Count || flown.points[k].ut > until)
+                return -1;
+            // A moment more round the first body may come before the orbit round the next.
+            List<StandingLoopPart> parts = move.Flies.Parts;
+            for (int next = i + 1; next < parts.Count && parts[next].Orbit >= 0; next++)
+                if (move.Told.Orbits[parts[next].Orbit].bodyName == flown.points[k].bodyName)
+                    return k;
+            return -1;
+        }
+
+        // With that sample left out, the orbit that led there has the ship until the launch's own begins.
+        private void LeadOn(double untilUT)
+        {
+            int last = orbitSegments.Count - 1;
+            if (last < 0 || !(untilUT > orbitSegments[last].endUT) || untilUT - orbitSegments[last].endUT > 2.0 * SameDate)
+                return;
+            OrbitSegment led = orbitSegments[last];
+            led.endUT = untilUT;
+            orbitSegments[last] = led;
         }
 
         private static void AddOrbits(List<OrbitSegment> orbits, List<OrbitSegment> into, Turned part, ref long left)
