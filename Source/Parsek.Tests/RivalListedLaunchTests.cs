@@ -434,6 +434,38 @@ namespace Parsek.Tests
                 Assert.True((placeOf(copy, ut) - placeOf(copy, ut - 0.5)).magnitude < 3000, "it jumps at " + ut);
         }
 
+        /// <summary>A ship that no coast brings to its station slides over to where it is moved with the station, half a degree further
+        /// round here, or back from there: at each sample of its recording it has gone as far as the owner's game has it.</summary>
+        [Theory]
+        [InlineData(false, 0.0, 0.5 * 20.0 / 27.0, 0.5)]
+        [InlineData(true, 0.5, 0.5 * 7.0 / 27.0, 0.0)]
+        public void AShipThatSlides_GoesOverAsFarAsItHasSlid(bool back, double at700, double at800, double at900)
+        {
+            RivalFlight plain = Launch(Flown(), Loop(new[] { 5000.0 }, Part(0, 700, 200)));
+            StandingLoopPart part = Part(0, 700, 200);
+            part.Beside = 1;
+            StandingLoop loop = Loop(new[] { 5000.0 }, part);
+            var then = new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = 700000, epoch = 700, meanAnomalyAtEpoch = 2.0 };
+            OrbitSegment now = then;
+            now.epoch = 5000;
+            now.meanAnomalyAtEpoch += (66.0 + 0.5) * Math.PI / 180.0;
+            loop.Launches[0].Orbits.Add(now);
+            loop.LoopWays[0].Ships[0].Besides.Add(new StandingLoopBeside
+            {
+                Then = then, ComesFromUT = 1000, ComesUntilUT = 1001, SlidesFromUT = 720, SlidesUntilUT = 840, SlidesBack = back,
+            });
+            RivalFlight copy = Launch(Flown(), loop);
+            double further(double ut)
+            {
+                TrajectoryPoint on(RivalFlight f) => f.TrackSections.SelectMany(s => s.frames).First(p => Math.Abs(p.ut - ut) < 0.001);
+                Assert.Equal(on(plain).altitude, on(copy).altitude, 0);
+                return on(copy).longitude - on(plain).longitude;
+            }
+            Assert.Equal(at700, further(5000), 4);
+            Assert.Equal(at800, further(5100), 4);
+            Assert.Equal(at900, further(5200), 4);
+        }
+
         // ------------------------------------------------------------------ faster and slower
 
         // In space, from the samples of the scenes where there are some, else from the orbit.

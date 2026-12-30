@@ -93,7 +93,7 @@ namespace Parsek
             if (plan?.Coast == null || look.On.HasValue || refusal != null || (comes && !(at < HandOverEndUT(index, plan) && look.AtStation == SideOf(index, plan, at)))
                 || !GhostPlaybackLogic.TryGetAimedLaunch(unit, ut, GhostPlaybackLogic.PrimaryCopyCycle, out IAimedLaunch aim, out _, out _))
                 return;
-            StationApproachCoast.AimedApproach aimed = StationApproachCoast.AimedApproach.Of(aim);
+            StationApproachCoast.AimedApproach aimed = StationApproachCoast.AimedApproach.Of(aim, ShipRowId.Recorded(rows[index].RecordingId));
             if (aimed == null || !aimed.TryTellMove(at, out OrbitSegment? coast, out OrbitSegment then, out Vector3d offset))
                 return;
             // The way there is as far from the station as it was from the recorded one with both turned alike.
@@ -107,6 +107,8 @@ namespace Parsek
                 return;
             side.StationThen = then;
             side.StationThenOffset = offset;
+            side.SlidesFromUT = aimed.SlidesFromUT;
+            side.SlidesUntilUT = aimed.SlidesUntilUT;
             look.AtStation = side;
             look.On = coast;
         }
@@ -291,7 +293,7 @@ namespace Parsek
                 double ahead = leave.AheadSeconds + leave.Coast.OffsetSeconds - (ClockUT(ut) - at);
                 if (Math.Abs(ahead) > SameSeconds)
                     SetAhead(side, ahead);
-                side.StationThen = then;
+                SetLeave(side, leave.Coast, then);
                 // It never comes over to the station again.
                 side.ComesFromUT = leave.Coast.JoinUT + 1.0;
                 side.ComesUntilUT = leave.Coast.JoinUT + 2.0;
@@ -299,6 +301,14 @@ namespace Parsek
             }
             look.AtStation = read.AtStation;
             look.On = coast.HasValue && look.Tilt.HasValue ? look.Tilt.Value.Turn(coast.Value) : coast;
+        }
+
+        private static void SetLeave(LaunchSide side, StationLeaveCoast coast, in OrbitSegment then)
+        {
+            side.StationThen = then;
+            side.SlidesFromUT = coast.SlidesFromUT;
+            side.SlidesUntilUT = coast.SlidesUntilUT;
+            side.SlidesBack = !double.IsNaN(coast.SlidesUntilUT);
         }
 
         // The flight's own ships are told by their recordings. Beside a vessel that a section names by its number alone a ship is
@@ -379,8 +389,9 @@ namespace Parsek
                     side.LeavesUntilUT = endUT;
                 }
                 // Its own path there moves along with the station.
-                if (LeaveOf(index).Coast?.TryTellMove(at, out _, out OrbitSegment then) == true)
-                    side.StationThen = then;
+                StationLeaveCoast coast = LeaveOf(index).Coast;
+                if (coast?.TryTellMove(at, out _, out OrbitSegment then) == true)
+                    SetLeave(side, coast, then);
                 List<TrackSection> of = sections;
                 read = new ReadSide { AtStation = side, Frames = new List<List<TrajectoryPoint>>() };
                 for (int k = 0; k < of.Count; k++)

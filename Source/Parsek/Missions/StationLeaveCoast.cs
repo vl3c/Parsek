@@ -80,6 +80,10 @@ namespace Parsek
         // Until when the ship slides over to its own path; not a number when a coast brings it there.
         private readonly double slidesUntilUT;
 
+        /// <summary>The recorded dates between which it slides back; not a number when a coast brings it there.</summary>
+        internal double SlidesFromUT => double.IsNaN(slidesUntilUT) ? double.NaN : ask.EndUT;
+        internal double SlidesUntilUT => slidesUntilUT;
+
         private StationLeaveCoast(in LeaveAsk ask, List<LeaveLeg> legs, bool fliesFree, double cost, double slidesUntilUT = double.NaN)
         {
             this.ask = ask;
@@ -582,6 +586,7 @@ namespace Parsek
         {
             yield return ask.StartUT;
             yield return ask.EndUT;
+            yield return JoinUT;
             foreach (LeaveLeg leg in legs)
             {
                 yield return leg.StartUT;

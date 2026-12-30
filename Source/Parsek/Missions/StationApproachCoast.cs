@@ -568,11 +568,34 @@ namespace Parsek
                 return true;
             }
 
-            /// <summary>The approach among what aims a launch; null for none.</summary>
-            internal static AimedApproach Of(IAimedLaunch aim)
+            /// <summary>Among what aims a launch, the approach that <paramref name="recordingId"/> flies; null for none. A flight
+            /// with several docks has one for each. Pure.</summary>
+            internal static AimedApproach Of(IAimedLaunch aim, string recordingId)
             {
-                aim = WayDownCoast.OnTheWay(aim);
-                return aim as AimedApproach ?? (aim as AfterAMoon)?.Then;
+                for (aim = WayDownCoast.OnTheWay(aim); aim is AfterAMoon after; aim = after.First)
+                    if (after.Then.IsFlownBy(recordingId))
+                        return after.Then;
+                return aim is AimedApproach own && own.IsFlownBy(recordingId) ? own : null;
+            }
+
+            private bool IsFlownBy(string recordingId) => string.Equals(recordingId, owner.plan.CarrierRecordingId, StringComparison.Ordinal);
+
+            /// <summary>The recorded dates between which the ship slides over to the station (<see cref="SlidOver"/>); not a number
+            /// when a coast brings it there.</summary>
+            internal double SlidesFromUT => double.IsNaN(slidesUntilUT) ? double.NaN : fromUT;
+            internal double SlidesUntilUT => slidesUntilUT;
+
+            /// <summary>The recorded dates at which the way it is moved changes.</summary>
+            internal IEnumerable<double> Changes()
+            {
+                if (Aimed == null)
+                    yield break;
+                yield return fromUT;
+                foreach (OrbitSegment aimed in Aimed)
+                {
+                    yield return aimed.startUT;
+                    yield return aimed.endUT;
+                }
             }
 
             /// <summary>How what was recorded on the way is turned into the station's orbit first; null for nothing.</summary>

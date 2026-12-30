@@ -140,10 +140,25 @@ namespace Parsek.Tests
             Assert.NotNull(launch);
             IAimedLaunch down = LoopRules.WayDownCoastTests.WayDownAfter(launch);
             Assert.NotSame(launch, down);
-            Assert.Same(launch, StationApproachCoast.AimedApproach.Of(down));
-            Assert.Same(launch, StationApproachCoast.AimedApproach.Of(launch));
-            Assert.Null(StationApproachCoast.AimedApproach.Of(LoopRules.WayDownCoastTests.WayDownAfter(null)));
-            Assert.Null(StationApproachCoast.AimedApproach.Of(null));
+            Assert.Same(launch, StationApproachCoast.AimedApproach.Of(down, "ship"));
+            Assert.Same(launch, StationApproachCoast.AimedApproach.Of(launch, "ship"));
+            Assert.Null(StationApproachCoast.AimedApproach.Of(launch, "another"));
+            Assert.Null(StationApproachCoast.AimedApproach.Of(LoopRules.WayDownCoastTests.WayDownAfter(null), "ship"));
+            Assert.Null(StationApproachCoast.AimedApproach.Of(null, "ship"));
+        }
+
+        // catches: on a flight with several docks, a rival shown the ship to each of them on the way to the last one.
+        [Fact]
+        public void EachDockOfAFlight_HasItsOwnApproach()
+        {
+            LoopStationApproachPlan later = Plan();
+            later.CarrierRecordingId = "later";
+            StationApproachCoast.AimedApproach first = Build(station, out _).ForLaunch(50000.0, 0.0, leftoverSeconds: 6.0);
+            StationApproachCoast.AimedApproach second = Build(station, out _, plan: later).ForLaunch(50000.0, 0.0, leftoverSeconds: 9.0);
+            IAimedLaunch both = second.After(first.After(null));
+            Assert.Same(first, StationApproachCoast.AimedApproach.Of(both, "ship"));
+            Assert.Same(second, StationApproachCoast.AimedApproach.Of(both, "later"));
+            Assert.Null(StationApproachCoast.AimedApproach.Of(both, "another"));
         }
 
         [Theory]

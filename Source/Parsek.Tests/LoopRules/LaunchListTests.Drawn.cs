@@ -21,6 +21,7 @@ namespace Parsek.Tests.LoopRules
         private sealed class Drawn
         {
             internal int Places, Unplaced, OnMap, Copies, Hangs;
+            internal string WhereOnMap;
             internal double Worst, WorstSlip, WorstFading, WorstHanging, WorstOnMap, LongestMs, AllMs;
             internal string Where = "";
         }
@@ -262,8 +263,12 @@ namespace Parsek.Tests.LoopRules
                         if (place.PlaceKind != RivalMapKind.Orbit)
                             continue;
                         drawn.OnMap++;
-                        drawn.WorstOnMap = Math.Max(drawn.WorstOnMap,
-                            (world.BodyPos(place.BodyName, ut) + world.OrbitPos(place.Segment, ut) - own[0].Pos).magnitude);
+                        double offOnMap = (world.BodyPos(place.BodyName, ut) + world.OrbitPos(place.Segment, ut) - own[0].Pos).magnitude;
+                        if (offOnMap > drawn.WorstOnMap)
+                        {
+                            drawn.WorstOnMap = offOnMap;
+                            drawn.WhereOnMap = what + " recorded " + own[0].ReplayUT.ToString("R") + " round " + own[0].Body;
+                        }
                     }
             }
         }
@@ -360,7 +365,7 @@ namespace Parsek.Tests.LoopRules
             Assert.True(drawn.Places >= launches * DrawnDates / 2, "only " + drawn.Places + " places compared");
             Assert.True(drawn.Worst < 1.0, drawn.Worst + " m: " + drawn.Where);
             Assert.True(drawn.WorstFading < 500.0, drawn.WorstFading + " m while an offset fades out");
-            Assert.True(drawn.WorstOnMap < 1.0, drawn.WorstOnMap + " m on the map");
+            Assert.True(drawn.WorstOnMap < 1.0, drawn.WorstOnMap + " m on the map: " + drawn.WhereOnMap);
             // On the chord between two samples, at the edge of a planet's space.
             Assert.True(drawn.WorstHanging < 1000.0, drawn.WorstHanging + " m where it hangs in space");
         }
@@ -373,7 +378,7 @@ namespace Parsek.Tests.LoopRules
         {
             Drawn drawn = FlyBeside("mun-orbit-recorded", loop => loop.Launches.ForEach(l => l.TurnDegrees *= times));
             Assert.True(drawn.Worst > 100000.0, drawn.Worst + " m");
-            Assert.True(drawn.WorstOnMap > 100000.0, drawn.WorstOnMap + " m on the map");
+            Assert.True(drawn.WorstOnMap > 100000.0, drawn.WorstOnMap + " m on the map: " + drawn.WhereOnMap);
         }
 
         /// <summary>It sees an arc of another launch, one that is a thousandth too wide, a turn that is a degree off, and a ship

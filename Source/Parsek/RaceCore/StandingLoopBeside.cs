@@ -38,6 +38,11 @@ namespace Parsek
         /// the ship is moved along then: it is as far from the station as it was. Null for a path that is only turned.</summary>
         internal OrbitSegment? Then;
         internal double ThenX, ThenY, ThenZ;
+        /// <summary>With <see cref="Then"/>, where no coast reaches the station: the recorded dates between which the ship slides over
+        /// from its own path to where it is moved with the station, or back from there (<see cref="SlidesBack"/>). Null for a ship that
+        /// is moved with it all the time.</summary>
+        internal double? SlidesFromUT, SlidesUntilUT;
+        internal bool SlidesBack;
         /// <summary>In order of date. Between two of them the ship is on the line; before the first and after the last it is
         /// there. Empty for a ship that never leaves its own path, and for one that comes in along the orbit up to the dock.</summary>
         internal readonly List<StandingLoopPlace> Places = new List<StandingLoopPlace>();
