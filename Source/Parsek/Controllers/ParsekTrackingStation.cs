@@ -1837,6 +1837,11 @@ namespace Parsek
             TrackingStationGhostActionState materialize =
                 FindAction(actions, TrackingStationGhostActionKind.Materialize);
 
+            // The press asks nothing, so the popup says before it which ships the jump loses.
+            string losses = materialize.Enabled && context.MaterializeFastForwardEligible
+                ? TimeJumpManager.LossHoverBeforeJump(JumpAlarmStop.Preview(currentUT, selection.EndUT).UT)
+                : null;
+
             // KSP dismisses DialogGUIButton after the handler returns. Clear our
             // popup reference first so lifecycle code does not touch a stale dialog.
             var options = new DialogGUIBase[]
@@ -1863,7 +1868,7 @@ namespace Parsek
             ghostPopup.Show(
                 new MultiOptionDialog(
                     GhostPopupDialogName,
-                    BuildGhostPopupText(selection, currentUT, loopReplay),
+                    BuildGhostPopupText(selection, currentUT, loopReplay, losses),
                     "Ghost",
                     HighLogic.UISkin,
                     GhostPopupWidth,
@@ -1872,12 +1877,13 @@ namespace Parsek
             ParsekLog.Verbose(Tag,
                 string.Format(
                     CultureInfo.InvariantCulture,
-                    "Tracking Station ghost popup opened: key={0} ghostPid={1} recId={2} warpToSpawn={3} loopReplay={4}",
+                    "Tracking Station ghost popup opened: key={0} ghostPid={1} recId={2} warpToSpawn={3} loopReplay={4} losses='{5}'",
                     key ?? "(none)",
                     selection.GhostPid,
                     selection.RecordingId ?? "(none)",
                     materialize.Enabled,
-                    loopReplay));
+                    loopReplay,
+                    losses ?? string.Empty));
         }
 
         private void DismissCurrentGhostPopup(string reason, bool clearSelection = false)
@@ -1926,7 +1932,8 @@ namespace Parsek
         internal static string BuildGhostPopupText(
             TrackingStationGhostSelectionInfo selection,
             double currentUT,
-            bool loopReplay = false)
+            bool loopReplay = false,
+            string losses = null)
         {
             string vesselName = GhostMarkerPopup.FormatVesselName(selection.VesselName);
             string recordingStatus = BuildGhostPopupRecordingStatus(selection, currentUT, loopReplay);
@@ -1936,10 +1943,11 @@ namespace Parsek
 
             return string.Format(
                 CultureInfo.InvariantCulture,
-                "Name: {0}\nRecording: {1}\nEnd state: {2}",
+                "Name: {0}\nRecording: {1}\nEnd state: {2}{3}",
                 vesselName,
                 recordingStatus,
-                endState);
+                endState,
+                string.IsNullOrEmpty(losses) ? string.Empty : "\n" + losses);
         }
 
         internal static string BuildMaterializeButtonLabel(

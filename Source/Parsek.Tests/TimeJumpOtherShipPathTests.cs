@@ -428,6 +428,15 @@ namespace Parsek.Tests
             Assert.Contains("hover.Read(cand.recordingId, SpawnWarpEndUT(cand, currentUT),\n                Time.realtimeSinceStartup, TimeJumpManager.LossHoverBeforeJump);", host);
         }
 
+        /// <summary>The Tracking Station's popup names the losses above its Warp to Spawn button.</summary>
+        [Fact]
+        public void WarpToSpawnNamesTheLossesInItsPopup()
+        {
+            string code = ReadParsekCode("Controllers/ParsekTrackingStation.cs");
+            Assert.Contains("materialize.Enabled && context.MaterializeFastForwardEligible\n                ? TimeJumpManager.LossHoverBeforeJump(JumpAlarmStop.Preview(currentUT, selection.EndUT).UT)", code);
+            Assert.Contains("BuildGhostPopupText(selection, currentUT, loopReplay, losses)", code);
+        }
+
         private static string ReadParsekCode(string file)
         {
             string path = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,

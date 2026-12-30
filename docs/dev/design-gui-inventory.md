@@ -3,6 +3,12 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-30, ships a Warp to Spawn will lose (3.12, the Tracking Station's `Ghost` popup, todo
+DESIGN-REVIEW-2026-12-23): wording only. When the press will jump and lose another ship, the text
+above the button gets one more line, `Lost on the way: Probe 3 (hits Mun)`: two ships by name, a crew
+first, then `and 2 more`. The popup keeps its 180 px and wraps the line; stock sizes it to its
+text at every UI Scale (lane H90 measures it at 2). With no loss the text is as before.
+
 SURFACE CHANGE 2026-12-30, ships a Real Spawn Control jump will lose (3.9, todo
 DESIGN-REVIEW-2026-12-23): wording only. When the jump of a live `Warp`, or of `Warp to Next Spawn`,
 loses another ship, its hover is `Warps to <date>. Lost on the way: Probe 3 (hits Mun).` (for a craft
@@ -2294,7 +2300,7 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Confirm: Re-Fly` | `ParsekRewindInvoke` | `RewindInvoker` | the Recordings-table, Missions-tab and Timeline `Fly` buttons | 2: `Fly`, `Cancel` |
 | `Save failed` | `ParsekSceneExitSaveFailed` | `SceneExitInterceptor` | a throwing `SaveGame` on a flight -> main-menu exit | 1: `OK` |
 | ghost icon context menu (title = vessel name) | `ParsekGhostIconMenu` | `Patches/GhostVesselLoadPatch.cs` | left-click on a ghost orbit node in map view | 3: `Focus`, `Set As Target`, one dynamic third (2 while the camera drone is the active vessel, in a far watch or a Mission Rewatch flight: no `Set As Target`) |
-| `Ghost` (Tracking Station popup) | `ParsekTrackingStationGhostMenu` | `ParsekTrackingStation` (spawned through `GhostMarkerPopup.Show`) | TS ghost selection (`UpdateSelectedGhostPopup`) | 1: `Warp to Spawn` or a duration-suffixed label, greyed when nothing can spawn (a looped replay always) |
+| `Ghost` (Tracking Station popup) | `ParsekTrackingStationGhostMenu` | `ParsekTrackingStation` (spawned through `GhostMarkerPopup.Show`) | TS ghost selection (`UpdateSelectedGhostPopup`) | 1: `Warp to Spawn` or a duration-suffixed label, greyed when nothing can spawn (a looped replay always). The text above it ends with `Lost on the way: ...` when the jump loses other ships |
 | flight map ghost marker menu (title = ghost name; owner ruling 2026-11-29) | `ParsekFlightGhostMarkerMenu` | `ParsekFlightMapMarkers.GhostMenu.cs` (spawned through `GhostMarkerPopup.Show`) | left-click on a Parsek-drawn ghost marker (no map ProtoVessel) in map view; closes on an outside press, Escape, the pause menu, the map closing, a scene change, the marker going away or its committed slot shifting | 1: the map Watch entry (`Watch`, `Stop Watching`, `Watch (Inactive)`, `Refresh Watch`), greyed with the far-watch reason as its hover |
 | `Confirm: Seal Unfinished Flight` | - | `UnfinishedFlightSealHandler` | any `Seal` button | 2: `Seal Permanently`, `Cancel` |
 | `Confirm: Warp to Time` | `ParsekWarpToTimeConfirm` | `WarpToTimeController` | the Timeline `Warp to time` button | 2: `Warp`, `Cancel` |

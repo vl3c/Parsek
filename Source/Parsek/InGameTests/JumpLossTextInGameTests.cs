@@ -2,6 +2,11 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using HarmonyLib;
+using KSP.UI.Screens;
+using KSP.UI.Screens.Mapview;
+using Parsek.Patches;
+using TMPro;
 using UnityEngine;
 
 namespace Parsek.InGameTests
@@ -14,6 +19,8 @@ namespace Parsek.InGameTests
     /// <list type="bullet">
     /// <item><c>JumpLossSpawnControl</c> (lane H89, <c>gloops-airshow</c> + <c>spawn-control-target</c>):
     /// the hover of Real Spawn Control's Warp, also with an alarm that ends the jump before the impact.</item>
+    /// <item><c>JumpLossTrackingStation</c> (lane H90, <c>eva2-lko-crewed</c> + <c>leaves-departure</c>):
+    /// the popup above Warp to Spawn, and that its text fits at the lane's UI Scale.</item>
     /// </list>
     /// The pointer is not moved: that the two buttons ask for the text while hovered is source-gated
     /// (<c>TimeJumpOtherShipPathTests</c>).
@@ -24,7 +31,9 @@ namespace Parsek.InGameTests
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         private const string LandedTargetName = "Spawn Control Target";
+        private const string StationTargetId = "ldp-target-rec";
         private const float CandidateWaitSeconds = 20f;
+        private const float PopupWaitSeconds = 5f;
 
         /// <summary>45 km over the Mun and falling at 1500 m/s: on the ground after 25 to 31 s,
         /// whatever the terrain (0 to 7.1 km).</summary>
@@ -98,6 +107,89 @@ namespace Parsek.InGameTests
                 JumpAlarmInGameTests.RemoveAlarms(alarms);
                 OtherShipsClockJumpInGameTests.RemoveProbe(probe);
             }
+        }
+
+        [InGameTest(Category = "JumpLossTrackingStation", Scene = GameScenes.TRACKSTATION,
+            Description = "The popup of a selected replay names a probe that hits the Mun before the spawn, its text fits the popup, and Warp to Spawn then loses that probe")]
+        public IEnumerator WarpToSpawnPopup_NamesTheShipItLoses()
+        {
+            var host = UnityEngine.Object.FindObjectOfType<ParsekTrackingStation>();
+            var tracking = UnityEngine.Object.FindObjectOfType<SpaceTracking>();
+            CelestialBody mun = FlightGlobals.GetBodyByName("Mun");
+            if (host == null || tracking == null || mun == null || !OtherShipsClockJumpInGameTests.ProbePartExists()
+                || !GhostMapPresence.TryGetCommittedRecordingById(StationTargetId, out int index, out Recording rec))
+            {
+                InGameAssert.Skip("needs the stock Mun and the recording " + StationTargetId + " (preset leaves-departure)");
+                yield break;
+            }
+            Vessel ghost = null;
+            float deadline = Time.realtimeSinceStartup + CandidateWaitSeconds;
+            while (ghost == null && Time.realtimeSinceStartup < deadline)
+            {
+                uint ghostPid = GhostMapPresence.GetGhostVesselPidForRecording(index);
+                if (ghostPid != 0)
+                    ghost = FlightGlobals.Vessels.Find(v => v != null && v.persistentId == ghostPid);
+                yield return null;
+            }
+            InGameAssert.IsNotNull(ghost, "the running replay must have a Tracking Station ghost");
+            InGameAssert.IsTrue(Planetarium.GetUniversalTime() + LatestImpactSeconds + 5.0 < rec.EndUT,
+                "the replay ends before the probe can hit the Mun");
+
+            ProtoVessel probe = OtherShipsClockJumpInGameTests.AddProbe("loss popup", FallOntoTheMun(mun));
+            try
+            {
+                yield return new WaitForSecondsRealtime(0.5f);
+                InGameAssert.IsFalse(OtherShipsClockJumpInGameTests.IsGone(probe), "the probe must exist before the jump");
+                AccessTools.Method(typeof(SpaceTracking), "onVesselIconClick").Invoke(tracking, new object[] { ghost });
+                deadline = Time.realtimeSinceStartup + PopupWaitSeconds;
+                while (!host.IsGhostPopupOpenForGhost(ghost.persistentId) && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghost.persistentId), "a click must open the replay's popup");
+                // The texts get their size on the canvas pass at the end of the frame.
+                yield return null;
+                yield return null;
+
+                PopupDialog popup = ((GhostMarkerPopup)AccessTools.Field(typeof(ParsekTrackingStation), "ghostPopup")
+                    .GetValue(host)).Dialog;
+                InGameAssert.IsNotNull(popup, "the popup closed by itself");
+                var popupRect = popup.GetComponent<RectTransform>();
+                TMP_Text message = Array.Find(popup.GetComponentsInChildren<TMP_Text>(),
+                    t => t.text != null && t.text.Contains("End state:"));
+                InGameAssert.IsNotNull(message, "the popup shows no text");
+                string text = message.text;
+                Vector2 popupSize = popupRect.rect.size;
+                Vector2 textSize = message.rectTransform.rect.size;
+                float neededHeight = message.GetPreferredValues(text, textSize.x, 0f).y;
+                Vector2 canvasSize = MapViewCanvasUtil.MapViewCanvasRect.rect.size;
+
+                PressWarpToSpawn(host);
+                // Read before the next fixed update, so stock's own check cannot stand in.
+                bool gone = OtherShipsClockJumpInGameTests.IsGone(probe);
+                double landed = Planetarium.GetUniversalTime();
+                ParsekLog.Info(Tag, string.Format(IC,
+                    "cell=tracking-station uiScale={0:F2} popup={1:F0}x{2:F0} text={3:F0}x{4:F0} neededHeight={5:F0} canvas={6:F0}x{7:F0} "
+                    + "landed={8:F1} end={9:F1} gone={10} text='{11}'",
+                    GameSettings.UI_SCALE, popupSize.x, popupSize.y, textSize.x, textSize.y, neededHeight,
+                    canvasSize.x, canvasSize.y, landed, rec.EndUT, gone, text.Replace("\n", " | ")));
+
+                InGameAssert.IsTrue(text.EndsWith("\nLost on the way: ClockJump loss popup (hits Mun)"),
+                    "the popup must name the probe on its last line: " + text);
+                InGameAssert.IsTrue(neededHeight <= textSize.y + 1f, "the popup cuts its text off");
+                InGameAssert.IsTrue(textSize.x <= popupSize.x && textSize.y <= popupSize.y, "the text is larger than its popup");
+                InGameAssert.IsTrue(popupSize.x <= canvasSize.x && popupSize.y <= canvasSize.y, "the popup is larger than the screen");
+                InGameAssert.IsTrue(Math.Abs(landed - rec.EndUT) < 0.5, "the press must reach the spawn");
+                InGameAssert.IsTrue(gone, "Warp to Spawn must lose the ship its popup named");
+            }
+            finally
+            {
+                OtherShipsClockJumpInGameTests.RemoveProbe(probe);
+            }
+        }
+
+        private static void PressWarpToSpawn(ParsekTrackingStation host)
+        {
+            AccessTools.Method(typeof(ParsekTrackingStation), "MaterializeSelectedGhost").Invoke(host,
+                new object[] { GhostTrackingStationSelection.SelectedGhost, Planetarium.GetUniversalTime() });
         }
 
         /// <summary>The hover the row's Warp button shows, made the way the window makes it.</summary>
