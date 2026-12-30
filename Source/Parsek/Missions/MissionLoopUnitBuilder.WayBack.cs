@@ -140,6 +140,9 @@ namespace Parsek
             return ReadLaterStation(mission, next, tree, memberWindowByIndex, committed, bodyInfo, out reading);
         }
 
+        // A route waits for its later stations only where a landing after them can wait for its place.
+        private static bool MayFlyOnTo(Mission mission, LandingAfterLaps landing) => !mission.RouteLandsAfterNext || landing != null;
+
         // The same for any later dock of the flight at a station in orbit: it is read, remembered for the
         // signature and holds the route while it is not in its place.
         private static bool ReadLaterStation(
@@ -177,12 +180,13 @@ namespace Parsek
         /// its recorded orbit or unread is met by no launch. <paramref name="words"/> is the log's.
         /// </summary>
         private static StationLegOn ReadGroundLegOn(
-            in LaunchPlanRequest request, out StationLockResult reading, out FurtherStations further, out string words)
+            in LaunchPlanRequest request, LandingAfterLaps landing, out StationLockResult reading, out FurtherStations further, out string words)
         {
             words = "";
+            reading = default;
             further = FurtherStations.None;
             Mission mission = request.Mission;
-            if (!ReadNextStation(mission, request.Trip, request.Tree, request.MemberWindowByIndex, request.Committed, request.Bodies,
+            if (!MayFlyOnTo(mission, landing) || !ReadNextStation(mission, request.Trip, request.Tree, request.MemberWindowByIndex, request.Committed, request.Bodies,
                     out StationLockFocus next, out reading))
                 return null;
             var leg = new StationLegOn
@@ -269,7 +273,7 @@ namespace Parsek
             StationLadderStay stay = mission.RouteLadderStay;
             sb.Append("NS:").Append(mission.RouteNextDockUT.ToString("R", ic)).Append('=').Append(stay.StartUT.ToString("R", ic))
                 .Append('+').Append(stay.EndUT.ToString("R", ic)).Append('/').Append(stay.LapSeconds.ToString("R", ic))
-                .Append('/').Append(stay.HoldUT.ToString("R", ic));
+                .Append('/').Append(stay.HoldUT.ToString("R", ic)).Append(mission.RouteLandsAfterNext ? "/lands" : "");
             if (bodyInfo is IStationGeometrySource source)
                 for (int n = 0; ; n++)
                 {

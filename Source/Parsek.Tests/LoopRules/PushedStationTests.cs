@@ -58,6 +58,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-ground-station-mun-station", 0.85)]
         [InlineData("kerbin-ground-synchronous-station", 0.5)]
         [InlineData("kerbin-two-stations", 0.5)]
+        [InlineData("kerbin-two-stations-base", 0.5)]
+        [InlineData("kerbin-ground-two-stations-base", 0.85)]
         public void AShipOnItsWay_FliesOnWhenItsStationsArePushed(string name, double part)
         {
             LoopFlight f = ForgedFlights.Play(world, name, false);
@@ -84,6 +86,9 @@ namespace Parsek.Tests.LoopRules
         // The whole rule for the player: it goes on, docks with the real station and leaves from it, and nothing jumps.
         [Theory]
         [InlineData("kerbin-station-ground-station", false)]
+        [InlineData("kerbin-two-stations-base", false)]
+        [InlineData("kerbin-two-stations-base", true)]
+        [InlineData("kerbin-ground-two-stations-base", true)]
         [InlineData("kerbin-three-stations", true)]
         [InlineData("mun-station-ground-station", false)]
         [InlineData("mun-station-ground-station", true)]

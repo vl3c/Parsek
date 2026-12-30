@@ -169,9 +169,9 @@ namespace Parsek
 
         // The stations in orbit a loop's ship docks at once and leaves again, and how much each stay may change.
         // One the player moved or lost keeps these changes: no launch may change by such a move, and the station after it
-        // is met with them counted. A supply route's stays change for a push alone (ofRoutesToo: as a loop's). The ground turns on
-        // under a ship that leaves seconds later: with a descent after it, the stay is as recorded, but where that waits for its
-        // place itself (`landingWaits`).
+        // is met with them counted. A supply route's stays change for a push alone (ofRoutesToo: as a loop's), and its last one
+        // before a landing that waits. The ground turns on under a ship that leaves seconds later: with a descent after it, the
+        // stay is as recorded, but where that waits for its place itself (`landingWaits`).
         private static List<StationUndock> ReadUndocks(in LaunchPlanRequest request, bool ofRoutesToo = false, bool landingWaits = false)
         {
             var undocks = new List<StationUndock>();
@@ -195,6 +195,13 @@ namespace Parsek
                     undock.BiasSeconds = StationOriginLock.BiasWhenLeft(
                         stop.Station.Pid, stop.Station.Guid, stop.UndockUT, request.Tree, windows, source);
                 undocks.Add(undock);
+            }
+            // Only the landing follows a route's last station, and it waits for its place all the same.
+            if (landingWaits && undocks.Count > 0)
+            {
+                StationUndock last = undocks[undocks.Count - 1];
+                last.ForAPushOnly = false;
+                undocks[undocks.Count - 1] = last;
             }
             return undocks;
         }

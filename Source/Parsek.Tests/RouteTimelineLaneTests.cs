@@ -175,9 +175,10 @@ namespace Parsek.Tests
                 RouteStore.ResetForTesting();
                 List<string> plans = lines.ToList();
                 AuditResult seen = RuleAudit.Run(drawn, 2); // no lane stays for a third launch
-                var probe = new ReplayProbe(drawn);
+                plans.AddRange(lines.Where(l => l.Contains("] way down after the wait: rec="))); // the player watches it
                 // How a ship leaves its station is worked out, and said, once for each launch: the audit was the first to ask.
-                plans.AddRange(lines.Skip(plans.Count).Where(l => l.Contains("] coast from the station: ")).ToList());
+                plans.AddRange(lines.Where(l => l.Contains("] coast from the station: ")));
+                var probe = new ReplayProbe(drawn);
                 lines.Clear();
                 lines.AddRange(plans);
                 ParsekLog.ResetRateLimitsForTesting();
@@ -349,6 +350,8 @@ namespace Parsek.Tests
         [InlineData("FFL-132-duna-station-ike-station-kerbin-station-route.toml", true)]
         [InlineData("FFL-141-three-stations-turned-at-the-dock-route.toml", false)]
         [InlineData("FFL-141-three-stations-turned-at-the-dock-route.toml", true)]
+        [InlineData("FFL-173-two-stations-then-a-base-route.toml", false)]
+        [InlineData("FFL-173-two-stations-then-a-base-route.toml", true)]
         [InlineData("FFL-187-circles-from-beside-the-station-route.toml", false)]
         [InlineData("FFL-187-circles-from-beside-the-station-route.toml", true)]
         [InlineData("FFL-164-route-to-pushed-stations.toml", false)]
