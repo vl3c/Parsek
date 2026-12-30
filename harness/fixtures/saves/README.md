@@ -1360,7 +1360,7 @@ save edits, UT 355.83). Ships about to join, for three docking cases no recorded
 - `dkn-dead-base-lko` (DKN-11): `DKN Lander` (active, type Lander, pid 2710526000) alone on the
   station's orbit: that depot as root with the tug built onto its port (a PreAttached pair), so an
   undock leaves the half with no command the old vessel id. Never loaded in the game yet.
-- `dkn-drift-dock-tug-keeps` (DKN-13): the depot of `dkn-drift-dock-depot` with type Probe, the tug (active)
+- `dkn-drift-dock-tug-keeps` (DKN-14): the depot of `dkn-drift-dock-depot` with type Probe, the tug (active)
   and the watcher of `dkn-drift-dock-lko`. Equal types go by mass in stock, so the tug absorbs the depot and
   an undock lets the DEPOT go as the new vessel. Never loaded in the game yet.
 

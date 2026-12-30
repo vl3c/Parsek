@@ -46,7 +46,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Left: the 3 real seconds do not hold while the mission's first recording still plays in the same launch (a booster's line that ends early): the hold is then 3 game seconds, as before.
 - Left: at a loop's end the line `Watch ending: back to <ship> in N` does not count, as it does at the end of a flight that is not looped.
 
-## ~~UNDOCKED-DEPOT-NOT-RECORDED: a half with no command part and no kerbal that undocks from the ship you fly is not recorded~~ [FOUND 2026-12-30 by reading, after the owner missed his science lab after a rewind; recorder, high; FIXED 2026-12-30, 1.0.7, unit tests; lane DKN-13 not flown yet]
+## ~~UNDOCKED-DEPOT-NOT-RECORDED: a half with no command part and no kerbal that undocks from the ship you fly is not recorded~~ [FOUND 2026-12-30 by reading, after the owner missed his science lab after a rewind; recorder, high; FIXED 2026-12-30, 1.0.7, unit tests; lane DKN-14 not flown yet]
 
 - Undock from a fuel depot or a station module: the ship's recorder went on, and the undock handler had already taken the event from the break-up path, so nothing recorded the half. After a rewind it had no ghost from the undock on and never came back as a vessel. Only this shape: a decoupler, a port joined in the VAB, a second undock in the same frame and an undock of a ship in the background all recorded theirs.
 - Fix: the half gets a debris recording from the undock on (`ParsekFlightSplitBrancher.UndockedHalf.cs`), with the snapshot and pose of the undock itself. The ship's own recording is not cut. A claw that lets go a vehicle with no command part is the same path in stock (`ModuleGrappleNode.Release` calls `Part.Undock`) and is recorded now too.

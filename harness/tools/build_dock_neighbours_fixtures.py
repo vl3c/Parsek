@@ -25,7 +25,7 @@ WHAT EACH FIXTURE CARRIES:
   dkn-drift-dock-tug-keeps  the depot of type Probe, so that the heavier tug absorbs it
                           (stock's Vessel.GetDominantVessel: equal types go by mass) and an
                           undock makes the DEPOT the new vessel; the tug active, and the
-                          watcher as in the first drift host. DKN-13
+                          watcher as in the first drift host. DKN-14
   dkn-dead-base-lko       `DKN Lander` (active, type Lander, 2710526000) alone on the station's
                           orbit: the depot and the tug above it built as ONE ship, joined by a
                           PreAttached port pair, the root on the half with no command. DKN-11

@@ -1,5 +1,5 @@
 # =============================================================================
-# DKN-13: A TUG LETS GO OF A DEPOT THAT HAS NOTHING TO COMMAND IT, AND THE DEPOT IS THE NEW SHIP.
+# DKN-14: A TUG LETS GO OF A DEPOT THAT HAS NOTHING TO COMMAND IT, AND THE DEPOT IS THE NEW SHIP.
 #
 # THE STORY. A tug docks with a fuel depot (a battery and a port here), undocks and stays with the
 # player. The mission is committed and rewound to its launch. Watched again, both ships must be
@@ -45,11 +45,11 @@
 # STATUS: AUTHORED 2026-12-30, not flown.
 # =============================================================================
 schema = 1
-id = "DKN-13-dead-half-leaves-and-comes-back"
+id = "DKN-14-dead-half-leaves-and-comes-back"
 tier = "operator"
-description = "DKN-13 (todo UNDOCKED-DEPOT-NOT-RECORDED): a tug docks with a depot that has no command part, undocks and keeps the player; the depot leaves as the new vessel. It must get a recording of its own, and after a Rewind to Launch its ghost must be drawn beside the tug's from the undock on and both must come back as real ships, each once."
+description = "DKN-14 (todo UNDOCKED-DEPOT-NOT-RECORDED): a tug docks with a depot that has no command part, undocks and keeps the player; the depot leaves as the new vessel. It must get a recording of its own, and after a Rewind to Launch its ghost must be drawn beside the tug's from the undock on and both must come back as real ships, each once."
 instanceProfile = "stock-minimal"
-tags = ["DKN-13", "dock", "undock", "debris", "rewind", "end-spawn", "kerbin", "sandbox"]
+tags = ["DKN-14", "dock", "undock", "debris", "rewind", "end-spawn", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/dkn-drift-dock-tug-keeps"
