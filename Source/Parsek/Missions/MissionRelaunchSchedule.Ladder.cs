@@ -230,7 +230,7 @@ namespace Parsek
                 return LadderMeeting.SpacingAfter(prev.Meeting, minSpacing, stayCuts?.PlayedSeconds ?? ladder.SpanSeconds);
             double later = LadderLaterSeconds(prev.LaterSteps, prev.CirclingBack, ladder.Later.Length);
             later += SumOf(prev.TurnedWaits);
-            double undocks = LadderUndockSeconds(prev.UndockWaits, double.PositiveInfinity);
+            double undocks = LadderUndockSeconds(prev.UndockWaits, double.PositiveInfinity) + LadderWithItsLanding(prev).LandingWaitSeconds;
             if (prev.Laps <= 0 && prev.Circling == null && later == 0.0 && undocks == 0.0)
                 return minSpacing;
             double run = ladder.SpanSeconds;
@@ -947,7 +947,7 @@ namespace Parsek
 
         private void AppendLadderLaunch(LadderLaunch launch)
         {
-            launch = LadderWithItsPath(launch);
+            launch = LadderWithItsLanding(LadderWithItsPath(launch));
             ladderLaunches.Add(launch);
             if (launch.Laps != 0 || launch.Circling != null || launch.Later != null || launch.UndockWaits != null)
                 ladderTimings[launch.Cycle] = LadderTiming(launch);
@@ -992,6 +992,8 @@ namespace Parsek
             }
             AddStayChanges(launch, ref cuts, ref inserts);
             AddTurnedWaits(launch, ref cuts, ref inserts);
+            if (launch.LandingWaitSeconds > 0.0)
+                (inserts = inserts ?? new List<LoopInsert>()).Add(ladder.Landing.Wait.ToInsert(launch.LandingWaitSeconds));
             double error = Math.Abs(launch.DestinationErrorSeconds);
             return MakeTimingEntry(
                 (ladder.Coast?.RecordedLaps ?? 0) + launch.Laps, error, error <= ladder.Strict[0].ToleranceSeconds,
@@ -1032,7 +1034,7 @@ namespace Parsek
             return TryGetLadderLaunch(cycle, out LadderLaunch l)
                 ? l.Meeting != null ? l.Meeting.ExtraSeconds
                 : LadderFirstLegSeconds(l.Laps, l.Circling) + LadderLaterSeconds(l.LaterSteps, l.CirclingBack, ladder.Later.Length)
-                    + SumOf(l.TurnedWaits) + LadderUndockSeconds(l.UndockWaits, double.PositiveInfinity)
+                    + SumOf(l.TurnedWaits) + LadderUndockSeconds(l.UndockWaits, double.PositiveInfinity) + l.LandingWaitSeconds
                 : 0.0;
         }
 
@@ -1060,7 +1062,8 @@ namespace Parsek
             if (launch.CirclingBack != null && eventUT >= launch.CirclingBack.AtUT)
                 shift += launch.CirclingBack.Seconds;
             return shift + TurnedAfterDock.SecondsBefore(launch.TurnedWaits, eventUT)
-                + LadderStayShiftSeconds(launch, eventUT) - StayCutSecondsBefore(eventUT);
+                + LadderStayShiftSeconds(launch, eventUT) - StayCutSecondsBefore(eventUT)
+                + (launch.LandingWaitSeconds > 0.0 && eventUT >= ladder.Landing.TurnsFromUT ? launch.LandingWaitSeconds : 0.0);
         }
 
         private static bool IsPastPlace(double eventUT, double endUT, double holdUT)

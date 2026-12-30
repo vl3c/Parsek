@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Xunit;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>Loops that leave the ground, dock with two or more stations of the planet and come down on it again (rules file section
+    /// 5): the ship waits at each station for the next one, and then in its last orbit for the landing place.</summary>
+    [Collection("Sequential")]
+    public class LandingAfterStationsTests : IDisposable
+    {
+        private readonly LoopWorld world;
+        private readonly List<string> log = new List<string>();
+
+        public LandingAfterStationsTests()
+        {
+            LoopFlight.ResetProduct();
+            world = LoopWorld.Stock();
+            ParsekLog.TestSinkForTesting = log.Add;
+        }
+
+        public void Dispose()
+        {
+            world.Dispose();
+            LoopFlight.ResetProduct();
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private static Stop Pad => Stop.Ground("Kerbin", -0.0972, -74.5577);
+        private static Stop K => Stop.Station("K", "Kerbin", 200e3);
+        private static Stop L => Stop.Station("L", "Kerbin", 350e3);
+
+        private static readonly Dictionary<string, Func<Stop[]>> Flights = new Dictionary<string, Func<Stop[]>>
+        {
+            ["two stations"] = () => new[] { Pad, K, L, Pad },
+            ["the higher one first"] = () => new[] { Pad, L, K, Pad },
+            ["three stations"] = () => new[] { Pad, K, L, Stop.Station("M", "Kerbin", 120e3), Pad },
+            ["back at the first one"] = () => new[] { Pad, K, L, Stop.Again("K"), Pad },
+            ["to another place"] = () => new[] { Pad, K, L, Stop.Ground("Kerbin", 0.0, 50.0) },
+            ["a tilted last orbit"] = () => new[] { Pad, K, L, Stop.Orbit("Kerbin", 300e3, 2, 20.0), Pad },
+        };
+
+        public static IEnumerable<object[]> FlightNames => Flights.Keys.Select(k => new object[] { k });
+
+        private LoopFlight Play(string flight)
+        {
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, Flights[flight]());
+            f.Name = "landing-after-stations";
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            LoopFlight l = ForgedFlights.Play(world, f, false);
+            Assert.True(l.Refusal == null, l.Refusal);
+            return l;
+        }
+
+        // catches: a way down flown at once after the waits at the stations, when its place has turned on (353 to 1,195 km
+        // beside it), and a coast from the last station that joins the recorded path only at the wait: the ship circled on
+        // the wrong orbit and jumped up to 116 km as the wait ended.
+        [Theory]
+        [MemberData(nameof(FlightNames))]
+        public void EveryDockAndTheLandingAreExact_AndNothingJumps(string flight)
+        {
+            AuditResult audit = RuleAudit.Run(Play(flight), 3);
+            Assert.Equal(3, audit.Launches.Count);
+            Assert.NotEmpty(audit.Of(LoopEventKind.Landing));
+            Assert.All(audit.Of(LoopEventKind.Dock).Concat(audit.Of(LoopEventKind.Landing)), r => Assert.InRange(r.MissMeters, 0.0, 5.0));
+            Assert.InRange(audit.WorstJump, 0.0, 20.0);
+            Assert.Contains(log, x => x.Contains("[Mission]") && x.Contains("landing after its stations: [landingWait="));
+        }
+
+        // catches: the ship of a loop that ran at the update made to wait, or put elsewhere, in the middle of its flight.
+        [Theory]
+        [InlineData("two stations", 0.4)]
+        [InlineData("two stations", 0.8)]
+        [InlineData("three stations", 0.8)]
+        public void TheShipUnderWay_FinishesAsItStarted_AndTheNextOneWaits(string flight, double updatedAt)
+        {
+            LoopFlight l = Play(flight);
+            double onUT = l.Mission.LoopAnchorUT, span = l.Unit.SpanEndUT - l.Unit.SpanStartUT;
+            LoopFlight At(double updateUT, double loadUT)
+            {
+                l.Mission.LoopRules107FromUT = updateUT;
+                LoopFlight again = l.Reload(loadUT);
+                Assert.True(again.Refusal == null, again.Refusal);
+                return again;
+            }
+            LoopFlight before = At(onUT + 1000.0 * span, onUT);
+            Assert.False(before.Unit.EarlierRun.Unit.RelaunchSchedule.LandsAfterItsStations);
+            double leftUT = GhostPlaybackLogic.NextLoopLaunchUT(before.Unit, onUT), endUT = leftUT + 10.0;
+            while (FirstPassLandingTests.ShipsAt(before, endUT).Count > 0 && endUT < leftUT + 20.0 * span)
+                endUT += 20.0;
+            double lasts = endUT - leftUT, updatedUT = leftUT + updatedAt * lasts;
+            Assert.InRange(lasts, 0.9 * span, 10.0 * span);
+            LoopFlight after = At(updatedUT, updatedUT);
+            for (double ut = updatedUT + 1.0; ut < endUT - 30.0; ut += lasts / 23.0)
+            {
+                double was = Assert.Single(FirstPassLandingTests.ShipsAt(before, ut).Values);
+                Assert.Equal(was, Assert.Single(FirstPassLandingTests.ShipsAt(after, ut).Values), 0);
+            }
+            Assert.True(GhostPlaybackLogic.NextLoopLaunchUT(after.Unit, updatedUT) >= endUT - 30.0);
+            Assert.True(after.Unit.RelaunchSchedule.LandsAfterItsStations);
+        }
+
+        // catches: a route that ends at its last station made to wait for a landing it never flies.
+        [Fact]
+        public void ARouteThatEndsAtItsSecondStation_WaitsForNoLanding()
+        {
+            LoopFlight route = Play("two stations").AsRoute();
+            Assert.True(route.Refusal == null, route.Refusal);
+            Assert.False(route.Unit.RelaunchSchedule.LandsAfterItsStations);
+        }
+    }
+}

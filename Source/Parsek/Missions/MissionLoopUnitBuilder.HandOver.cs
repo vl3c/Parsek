@@ -851,7 +851,10 @@ namespace Parsek
         // 1.0.6 did not time one back at the same station after a trip to a moon.
         private static bool SameTiming(in GhostPlaybackLogic.LoopUnit a, in GhostPlaybackLogic.LoopUnit b)
             => IsTimedByItsStations(a) == IsTimedByItsStations(b) && TurnsWithStations(a) == TurnsWithStations(b)
-                && MeetsTheSameDocks(a, b);
+                && MeetsTheSameDocks(a, b) && WaitsAfterItsStations(a) == WaitsAfterItsStations(b);
+
+        // 1.0.6 let no landing after two stations wait for its place.
+        private static bool WaitsAfterItsStations(in GhostPlaybackLogic.LoopUnit unit) => unit.RelaunchSchedule?.LandsAfterItsStations == true;
 
         // On a flight to a moon: the laps there and on the way home are those that the docks it is timed to need.
         private static bool MeetsTheSameDocks(in GhostPlaybackLogic.LoopUnit a, in GhostPlaybackLogic.LoopUnit b)

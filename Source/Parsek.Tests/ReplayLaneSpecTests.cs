@@ -160,7 +160,7 @@ namespace Parsek.Tests
                 AuditResult seen = RuleAudit.Run(drawn, GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, now, out _, out long underWay) ? Math.Max(3, (int)underWay + 1) : 3);
                 // The coasts it draws are the ones the player sees, and the launches it searched are found for the lane too; the audit's
                 // other lines are not the lane's.
-                List<string> coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("launch worked out: ")).ToList();
+                List<string> coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("launch worked out: ") || l.Contains("] way down after the wait: rec=")).ToList();
                 log.RemoveRange(said, log.Count - said);
                 log.AddRange(coasts);
                 ReaimPlaybackResolver.Shared.ResetForTesting(); // the windows it solved are solved again on the lane's steps
