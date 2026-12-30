@@ -1905,6 +1905,7 @@ refuses the same way until space is freed.
 cd harness && python provision/provision.py --profile stock-minimal --copy 2
 cd harness && python provision/provision.py --profile stock-minimal --copy 3
 cd harness && python provision/provision.py --profile stock-minimal --copy 3 --remove
+cd harness && python provision/provision.py --check-leftovers   # mods a copy holds that its profile no longer names
 ```
 
 `--copy K` (default 1) provisions `automation/<profile>-<K>` exactly like copy
