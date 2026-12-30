@@ -14,6 +14,8 @@ Not released yet.
   on and then merged both flights. (CUT-HELD-FLIGHT-SPAWNS-SECOND-SHIP)
 - **Hiding a flight no longer hides the ship that waits for it:** the ship stays as a ghost until
   that flight begins. (HIDDEN-FLIGHT-HIDES-THE-WAITING-SHIP)
+- **A waiting ship keeps its map icon and orbit when another launch of the same craft ends** its
+  replay in the same flight. (MAP-STAND-IN-TAKEN-BY-ANOTHER-LAUNCH)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
   part unlocked in the tech tree, with the price on the button. (LAUNCH-BUY-MISSING-PARTS)
 - **Clicking a ghost in the Tracking Station list only selects and focuses it:** its Warp to Spawn

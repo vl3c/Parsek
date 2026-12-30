@@ -1919,10 +1919,23 @@ namespace Parsek
 
         /// <summary>
         /// The vessel whose chain stand-in goes with a row's own ghost: the recorded vessel's, and none
-        /// for the row of a further ship, whose recorded flight still draws its own. Pure.
+        /// for the row of a further ship, whose recorded flight still draws its own. The pid comes from the
+        /// craft file, so a stand-in made for another launch of the craft is not the row's: none either.
         /// </summary>
         internal static uint ChainStandInPidOf(Recording row)
-            => row == null || row.ShipRowOf != null ? 0u : row.VesselPersistentId;
+        {
+            if (row == null || row.ShipRowOf != null)
+                return 0u;
+            uint pid = row.VesselPersistentId;
+            if (pid == 0u || !lastKnownByChainPid.TryGetValue(pid, out LastKnownGhostFrame standIn)
+                || !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(standIn.LaunchGuid, row.RecordedVesselGuid))
+                return pid;
+            ParsekLog.VerboseRateLimited("Policy", "stand-in-other-launch|" + row.RecordingId,
+                string.Format(CultureInfo.InvariantCulture,
+                    "Map stand-in kept: chain={0} launch={1} is not the ended ghost's, rec={2} launch={3} reason=other-launch",
+                    pid, standIn.LaunchGuid, row.RecordingId, row.RecordedVesselGuid));
+            return 0u;
+        }
 
         private static void HandleFlightGhostDestroyedMapPresenceCore(int index, uint vesselPid, string reason)
         {

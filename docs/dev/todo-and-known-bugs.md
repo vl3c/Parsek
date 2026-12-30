@@ -37,6 +37,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 - The same holds for a flight Parsek hides by itself because it never left the launch site: the wait ends where it begins, as map and relays had it. Before, the wait in flight looked past it to the next flight that is drawn.
 - Tests: `ContinuationCoastTests` (`TakeoverHiddenByThePlayer_...`, `HiddenEarlierCarrier_...`, `WatchedCoast_TakeoverHiddenMidGap_KeepsWaiting`), `LandedShipBetweenFlightsTests`. Three older cells pinned the old behaviour and were turned round.
 
+## MAP-STAND-IN-TAKEN-BY-ANOTHER-LAUNCH: the map icon of a waiting ship goes when another launch of the same craft ends its replay [FOUND 2026-12-30 by reading, proven by a test; map, low; plain ghosts FIXED 2026-12-30, unit test; loops open]
+
+- Seen by a player: a station waits for a saved flight, with its icon and orbit on the map. Another ship launched from the same craft file ends its replay: the station's icon and orbit went too, and nothing built them again in that flight scene.
+- Cause: the map vessel of such a ship is kept by the vessel number, which comes from the craft file, so every launch of the craft has it. The end of a ghost removed it by that number alone.
+- Fixed for a ghost that ends: `GhostMapPresence.ChainStandInPidOf` compares the launch the map vessel was made for (`LastKnownGhostFrame.LaunchGuid`) with the recording's launch, and leaves another launch's alone. An unknown launch counts as the same, as before.
+- Open: a looped flight whose map vessel is kept over the end of a run removes the waiting ship's by the same bare number (`TryKeepLoopMemberMapVesselOnGhostDestroyed`). PR 4164 changes that very line. Once it is merged, ask `ChainStandInPidOf(rec)` there in place of `rec.VesselPersistentId`, beside the PR's `IsHeldShipListed` check.
+- Two launches of one craft that both wait still share one map vessel (see SECOND-REWIND-LOSES-HELD-SHIPS).
+
 ## ~~SECOND-REWIND-LOSES-HELD-SHIPS: a ship that waits for its saved flight is gone after another rewind~~ [FOUND 2026-12-30 by reading, after the owner's rule of that day; rewinds, high; FIXED 2026-12-30, unit tests; lane WSH-7 not flown yet]
 
 - Owner's rule: "both should be visible when they existed as ghosts before the merge". A ship that exists at a time and is used later by a saved flight is there as a ghost until that flight takes it over.
