@@ -9,7 +9,7 @@ All notable changes to Parsek are documented here.
 Not released yet.
 
 - **A click anywhere on a supply route's row opens or closes its details,** except on its buttons.
-  The next launch now stands above the cargo list there.
+  The details now start with the next launch, above what each run delivers.
 - **The Create Route and Trim Route windows no longer list the cargo twice:** it stays in the Cargo
   column, and the line below gives the route and its times.
 - **The Log, Profile and Trim Route windows open fully on a small screen,** no longer past its edge.
