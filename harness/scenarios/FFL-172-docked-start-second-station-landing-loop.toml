@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-172-docked-start-second-station-landing-loop"
 # =====================================================================================
 # A LOOPED FLIGHT THAT STARTS DOCKED AT ONE STATION, GOES TO A SECOND ONE AND LANDS MEETS IT AND COMES DOWN ON ITS PLACE.
-# AUTHORED 2026-12-30, not flown yet. Flown dry by `ReplayLaneSpecTests` (todo LOOP-TWO-STATIONS-NOT-TIMED).
+# FLOWN GREEN 2026-12-30 (`2026-12-30_1730`, attempt 1, 582 s). Flown dry by `ReplayLaneSpecTests` (todo LOOP-TWO-STATIONS-NOT-TIMED).
 #
 # In gameplay terms: a ship leaves one station, docks with a higher one and lands. Until 1.0.7 the loop was timed to neither: a
 # ship left every few minutes and missed the second station by up to 1,900 km. Now it leaves when the two stations stand as they did,
@@ -29,7 +29,7 @@ id = "FFL-172-docked-start-second-station-landing-loop"
 #   1 reuse: no lane starts docked and lands after a second station; one boot, two launches.   2 waits: explicit-UT.
 #   3 dwells: 54 s a dock, 20 and 24 s round each wait, 50 s a landing.
 #   4 no jump in time beside a station: the rest at 1000x.   5 no burn.
-#   6 fail fast: retry "none", deterministic.   7 windows: exact recording count.   8 tier: operator; expected wall about 350 s.
+#   6 fail fast: retry "none", deterministic.   7 windows: exact recording count.   8 tier: operator; first flight 582 s.
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
