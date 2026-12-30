@@ -1513,7 +1513,7 @@ Loading Screen Manager 1.2.8.3 (linuxgurugamer, after paulprogart, CC BY-NC-SA),
 
 **With Seamless.** Seamless takes over scene loads, Loading Screen Manager the start; they share nothing.
 
-**Status:** read; lane LSM-1 on `modded-seamless`, not flown yet.
+**Status:** read; lane LSM-1 on `modded-seamless`, green 2026-12-30 (`2026-12-30_2334`). The mod finished its picture list there: its own cfg read `displayTime = 1.68908763` afterwards, which it works out from the number of pictures.
 
 ## Haystack Continued - a ship list with its own Go and Terminate
 Todo HAYSTACK-LIST-SKIPS-THE-RULES, Haystack Continued 0.5.7.7 (linuxgurugamer, MIT), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code.

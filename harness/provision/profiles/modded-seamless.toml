@@ -23,7 +23,7 @@ stackComponents = ["krpc", "testingtools", "mechjeb2", "krpc_mechjeb", "parsek"]
 name = "Seamless"
 required = true
 pin = "seamless"
-reason = "Owner go 2026-12-29: Seamless 1.4.0.0, pinned in pins.toml; lanes SML-1 to SML-5."
+reason = "Owner go 2026-12-29: Seamless 1.4.0.0, pinned in pins.toml; lanes SML-1 to SML-6."
 
 [[optionalMods]]
 name = "LoadingScreenManager"

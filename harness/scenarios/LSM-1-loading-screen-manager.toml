@@ -4,6 +4,7 @@ id = "LSM-1-loading-screen-manager"
 # LSM-1: LOADING SCREEN MANAGER BESIDE PARSEK. The mod shows the player's own pictures and tips
 # while the game STARTS and puts a settings entry in the main menu. By its source it touches no
 # scene load after that, so no code in Parsek names it (`docs/dev/mod-compatibility-notes.md`).
+# Flown green 2026-12-30, 69 s.
 #
 # WHAT ONLY A LIVE GAME PROVES, and where the mod runs: the start (its picture list stands in for
 # stock's while Parsek's own startup addons run) and both visits to the main menu (it rewrites a
@@ -29,7 +30,7 @@ id = "LSM-1-loading-screen-manager"
 tier = "operator"
 description = "Loading Screen Manager (and Seamless) installed: the game starts with the mod's pictures, a live recording is committed on Quit to Main Menu, Parsek's version line is added on both visits to the menu, and the save loads back from the menu with the recording."
 instanceProfile = "modded-seamless"
-tags = ["LSM-1", "loading-screen-manager", "seamless", "main-menu", "scene-load", "screenshots"]
+tags = ["LSM-1", "loading-screen-manager", "seamless", "main-menu", "scene-load", "screenshots", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
