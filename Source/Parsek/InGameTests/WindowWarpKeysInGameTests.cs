@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Globalization;
 using System.Reflection;
 using Parsek.TestCommands;
 using UnityEngine;
@@ -18,6 +19,8 @@ namespace Parsek.InGameTests
     {
         private const string LogTag = "TestRunner";
         private const int MaxKeyFrames = 180;
+        private const int CalmFrames = 30;
+        private const float MaxCalmSeconds = 30f;
         private const int ProbeWindowId = 730117;
         private const string OtherLockId = "WarpKeysProbeOtherLock";
 
@@ -57,6 +60,9 @@ namespace Parsek.InGameTests
             InGameAssert.IsFalse(string.IsNullOrEmpty(windowLock), "ClickThroughBlocker keeps no lock name for the main window");
             GameObject fieldGo = null;
             GameObject gaugeGo = null;
+#pragma warning disable 618
+            bool eatKeys = Input.eatKeyPressOnTextFieldFocus;
+#pragma warning restore 618
             try
             {
                 // Stock's own holds after a load (physics, a scene start) end first.
@@ -78,19 +84,31 @@ namespace Parsek.InGameTests
                 }
                 ParsekLog.Info(LogTag, "WarpKeys_InGame: lock=" + windowLock + " gauge=" + gaugeFrom + " scene=" + scene);
 
+                // The control: with no block stock itself steps the warp here and now.
+                yield return WaitForStockToAllowWarp();
+                gauge.ClickTimewarp1();
+                LogWarpState("control", warp);
+                InGameAssert.AreEqual(1, warp.current_rate_index, "stock refuses the warp here even without the block");
+                gauge.ClickTimewarp0();
+                yield return null;
+                InGameAssert.AreEqual(0, warp.current_rate_index, "the control click did not stop the warp");
+
                 InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, windowLock);
                 AssertBlocked("after the block is set");
+                yield return WaitForStockToAllowWarp();
 
                 // 1. A click on the gauge behind the window presses nothing.
                 gauge.ClickTimewarp1();
                 InGameAssert.AreEqual(0, warp.current_rate_index, "the warp gauge answered under a window's click block");
 
                 // 2. The keys.
+                LogWarpState("before the first key", warp);
                 yield return Press(hwnd, KeyCode.Period);
                 InGameAssert.AreEqual(1, warp.current_rate_index, "'.' must step the warp up");
                 AssertBlocked("after '.'");
                 yield return Press(hwnd, KeyCode.Comma);
                 InGameAssert.AreEqual(0, warp.current_rate_index, "',' must step the warp down");
+                yield return WaitForStockToAllowWarp();
                 yield return Press(hwnd, KeyCode.Period);
                 InGameAssert.AreEqual(1, warp.current_rate_index, "'.' must step the warp up again");
                 yield return Press(hwnd, KeyCode.Slash);
@@ -100,6 +118,7 @@ namespace Parsek.InGameTests
                 // 3. The same under the lock Parsek sets itself when the UI scale is not 1.
                 InputLockManager.RemoveControlLock(windowLock);
                 InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, scaledLock);
+                yield return WaitForStockToAllowWarp();
                 yield return Press(hwnd, KeyCode.Period);
                 InGameAssert.AreEqual(1, warp.current_rate_index, "'.' must step the warp up under a scaled window's block");
                 yield return Press(hwnd, KeyCode.Slash);
@@ -107,14 +126,28 @@ namespace Parsek.InGameTests
                 InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, windowLock);
                 if (scaledLock != windowLock) InputLockManager.RemoveControlLock(scaledLock);
 
-                // 4. A text field with the keyboard keeps the key.
+                // 4. A text field with the keyboard keeps the key. Unity itself hides the key
+                // from Input then, so it is pressed twice: as the game runs, and with that
+                // hiding switched off, where only Parsek's own check is left.
+                yield return WaitForStockToAllowWarp();
                 fieldGo = new GameObject("ParsekWarpKeysTextFieldProbe");
                 fieldGo.AddComponent<TextFieldProbe>();
                 for (int i = 0; i < 4; i++) yield return null;
                 InGameAssert.IsTrue(ImguiTextFieldFocus.IsFocused(GUIUtility.keyboardControl, Time.frameCount),
                     "the probe text field did not take the keyboard");
-                yield return Press(hwnd, KeyCode.Period);
+                yield return Press(hwnd, KeyCode.Period, mustBeSeen: false);
+                bool seenAsPlayed = lastKeySeen;
                 InGameAssert.AreEqual(0, warp.current_rate_index, "a key typed into a text field changed the warp");
+#pragma warning disable 618
+                Input.eatKeyPressOnTextFieldFocus = false;
+#pragma warning restore 618
+                yield return Press(hwnd, KeyCode.Period, mustBeSeen: false);
+                InGameAssert.AreEqual(0, warp.current_rate_index, "a key read past a text field changed the warp");
+                ParsekLog.Info(LogTag, "WarpKeys_InGame: text field kept the key seenAsPlayed=" + seenAsPlayed
+                    + " seenUnhidden=" + lastKeySeen + " scene=" + scene);
+#pragma warning disable 618
+                Input.eatKeyPressOnTextFieldFocus = eatKeys;
+#pragma warning restore 618
                 UnityEngine.Object.Destroy(fieldGo);
                 fieldGo = null;
                 GUIUtility.keyboardControl = 0;
@@ -126,8 +159,9 @@ namespace Parsek.InGameTests
                 InGameAssert.AreEqual(0, warp.current_rate_index, "a key went through another holder's warp lock");
                 InputLockManager.RemoveControlLock(OtherLockId);
 
-                // 6. The control: without the block the same gauge click does step the warp.
+                // 6. Without the block the same gauge click steps the warp again.
                 InputLockManager.RemoveControlLock(windowLock);
+                yield return WaitForStockToAllowWarp();
                 gauge.ClickTimewarp1();
                 InGameAssert.AreEqual(1, warp.current_rate_index, "the gauge click does nothing even unblocked");
 
@@ -135,6 +169,9 @@ namespace Parsek.InGameTests
             }
             finally
             {
+#pragma warning disable 618
+                Input.eatKeyPressOnTextFieldFocus = eatKeys;
+#pragma warning restore 618
                 if (fieldGo != null)
                 {
                     UnityEngine.Object.Destroy(fieldGo);
@@ -162,6 +199,37 @@ namespace Parsek.InGameTests
             return name != null ? name.GetValue(window) as string : null;
         }
 
+        /// <summary>
+        /// In flight stock refuses rails warp above 0.1 g (<c>TimeWarp.getMaxOnRailsRateIdx</c>),
+        /// which a ship passes for a moment as it comes off rails: after a load and after every
+        /// warp. Waits until the ship has been calm for a while.
+        /// </summary>
+        private static IEnumerator WaitForStockToAllowWarp()
+        {
+            if (HighLogic.LoadedScene != GameScenes.FLIGHT) yield break;
+            int calm = 0;
+            float until = Time.realtimeSinceStartup + MaxCalmSeconds;
+            while (calm < CalmFrames && Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+                Vessel v = FlightGlobals.ActiveVessel;
+                calm = FlightGlobals.ready && v != null && !v.packed && v.geeForce < 0.05 ? calm + 1 : 0;
+            }
+            LogWarpState("calm=" + (calm >= CalmFrames), TimeWarp.fetch);
+        }
+
+        private static void LogWarpState(string step, TimeWarp warp)
+        {
+            Vessel v = HighLogic.LoadedScene == GameScenes.FLIGHT ? FlightGlobals.ActiveVessel : null;
+            ParsekLog.Info(LogTag, string.Format(CultureInfo.InvariantCulture,
+                "WarpKeys_InGame: state step={0} rateIndex={1} mode={2} rate={3:0.##} ready={4} packed={5} gee={6:0.####} pressure={7:0.####} altitude={8:0}",
+                step, warp.current_rate_index, TimeWarp.WarpMode, TimeWarp.CurrentRate, FlightGlobals.ready,
+                v != null && v.packed, v != null ? v.geeForce : 0.0, v != null ? v.staticPressurekPa : 0.0,
+                v != null ? v.altitude : 0.0));
+        }
+
+        private bool lastKeySeen;
+
         private static void AssertBlocked(string when)
         {
             InGameAssert.IsTrue(InputLockManager.IsLocked(ControlTypes.TIMEWARP)
@@ -169,15 +237,16 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>One press of a real key; the block must be whole again in every frame of it.</summary>
-        private static IEnumerator Press(IntPtr hwnd, KeyCode key)
+        private IEnumerator Press(IntPtr hwnd, KeyCode key, bool mustBeSeen = true)
         {
             InGameAssert.IsTrue(TestCommandMenusKey.TryMapVirtualKey(key, out ushort vk), "no virtual key for " + key);
             uint scan = MenusKeyNative.ScanCodeFor(vk);
             InGameAssert.IsTrue(MenusKeyNative.PostKey(hwnd, vk, scan, keyUp: false), "the key was not posted: " + key);
             bool seen = false;
+            int maxFrames = mustBeSeen ? MaxKeyFrames : 30;
             try
             {
-                for (int i = 0; i < MaxKeyFrames && !seen; i++)
+                for (int i = 0; i < maxFrames && !seen; i++)
                 {
                     yield return null;
                     seen = Input.GetKey(key) || Input.GetKeyDown(key);
@@ -188,7 +257,8 @@ namespace Parsek.InGameTests
             {
                 MenusKeyNative.PostKey(hwnd, vk, scan, keyUp: true);
             }
-            InGameAssert.IsTrue(seen, "the game never read the posted key " + key);
+            lastKeySeen = seen;
+            InGameAssert.IsTrue(seen || !mustBeSeen, "the game never read the posted key " + key);
             for (int i = 0; i < MaxKeyFrames && Input.GetKey(key); i++) yield return null;
             InGameAssert.IsFalse(Input.GetKey(key), "the posted key stayed down: " + key);
             yield return null;

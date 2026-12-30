@@ -19,18 +19,16 @@ tier = "operator"
 # WHAT THE LANE PROVES:
 #   - Space Center: with the pointer on the main window `.` steps the warp up and `/` stops
 #     it.
-#   - A text field with the keyboard keeps the key: `.` over the Missions window with a mission
-#     name being edited changes no warp.
-#   - FLIGHT, a ship in orbit: `.` up, `,` down, `.` up, `/` stop, pointer on the main window.
+#   - FLIGHT, a ship in orbit: `.` up, `,` down, pointer on the main window. No second `.`:
+#     stock refuses rails warp for a moment after a ship comes off rails.
 #
 # WHAT IT DOES NOT PROVE: that a click on a Parsek window over the stock warp gauge still
 # presses nothing. The lock is never lifted outside the one `TimeWarp.Update` call
-# (ParsekWindowWarpKeysTests); no seam op clicks.
+# (ParsekWindowWarpKeysTests); no seam op clicks. A key typed into a text field is KEY-4's and
+# KEY-5's.
 #
-# HOST: `interbody-route-recorded` (MF-1's host: a mission row to edit at the Space Center,
-# mission id 8ca9bcf0354a49caa0d956d7f8f9efc5 = "Kerbal X #4"; VESSEL 0 orbits). Its clock
-# stands at UT 87625311.3.
-description = "Stock's time warp keys pressed as real keys with the pointer over a Parsek window: at the Space Center `.` and `/` change the warp, a key typed into a mission name box stays with the box, and in flight `.`, `,` and `/` step and stop the warp."
+# HOST: `interbody-route-recorded` (VESSEL 0 orbits). Its clock stands at UT 87625311.3.
+description = "Stock's time warp keys pressed as real keys with the pointer over a Parsek window: at the Space Center `.` and `/` change the warp, and in flight `.` and `,` do."
 instanceProfile = "stock-minimal"
 tags = ["ui", "warp-keys", "KEY-3", "pending-flight"]
 
@@ -53,29 +51,17 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "key3-ksc-warp" }, expect = "OK" },
   { cmd = "MenusKey",   args = { op = "press", key = "Slash" }, expect = "OK" },
 
-  # A mission name being edited, with the keyboard; the pointer on that window.
-  { cmd = "UiAction",   args = { op = "open", window = "missions" }, expect = "OK" },
-  { cmd = "UiAction",   args = { op = "rect", window = "missions", x = "270", y = "60", w = "1000", h = "600" }, expect = "OK" },
-  { cmd = "UiAction",   args = { op = "tab", window = "missions", tab = "missions" }, expect = "OK" },
-  { cmd = "UiAction",   args = { op = "pointer", x = "760", y = "400", focus = "true", nudge = "true" }, expect = "OK" },
-  { cmd = "UiAction",   args = { op = "edit", window = "missions", field = "missiontitle", key = "8ca9bcf0354a49caa0d956d7f8f9efc5", draft = "Draft" }, expect = "OK" },
-  { cmd = "MissionMark", args = { label = "key3-typing" }, expect = "OK" },
-  { cmd = "MenusKey",   args = { op = "press", key = "Period" }, expect = "OK" },
-  { cmd = "CaptureScreenshot", args = { label = "key3-ksc-typing" }, expect = "OK" },
-
   # ================== FLIGHT, in orbit ==================
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
   { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "rect", window = "main", x = "8", y = "8", w = "250", h = "700" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "pointer", x = "130", y = "60", focus = "true", nudge = "true" }, expect = "OK" },
-  # Past stock's post-load physics hold, which locks the warp too.
-  { cmd = "WarpToUT",   args = { ut = "87625320", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Past stock's post-load physics hold, which locks the warp too, and until the ship is calm.
+  { cmd = "WarpToUT",   args = { ut = "87625330", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "key3-flight" }, expect = "OK" },
   { cmd = "MenusKey",   args = { op = "press", key = "Period" }, expect = "OK" },
-  { cmd = "MenusKey",   args = { op = "press", key = "Comma" }, expect = "OK" },
-  { cmd = "MenusKey",   args = { op = "press", key = "Period" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "key3-flight-warp" }, expect = "OK" },
-  { cmd = "MenusKey",   args = { op = "press", key = "Slash" }, expect = "OK" },
+  { cmd = "MenusKey",   args = { op = "press", key = "Comma" }, expect = "OK" },
   { cmd = "UiAction",   args = { op = "pointer", park = "true" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
@@ -93,16 +79,13 @@ count = { min = 45, max = 45 }
 [expectations.logContracts]
 required = [
   "(?s)\\[WarpKeys\\] Warp key let through over a Parsek window: rateIndex=0->1 scene=SPACECENTER.*?\\[WarpKeys\\] Warp key let through over a Parsek window: rateIndex=1->0 scene=SPACECENTER",
-  "(?s)MISSIONMARK label=key3-typing .*?\\[Parsek\\]\\[VERBOSE\\]\\[WarpKeys\\] Warp key left alone: reason=Typing locks=.*?MISSIONMARK label=key3-flight ",
-  # `.` up, `,` down, `.` up, `/` stop.
-  "(?s)MISSIONMARK label=key3-flight .*?rateIndex=0->1 scene=FLIGHT.*?rateIndex=1->0 scene=FLIGHT.*?rateIndex=0->1 scene=FLIGHT.*?rateIndex=1->0 scene=FLIGHT",
+  # `.` up, `,` down.
+  "(?s)MISSIONMARK label=key3-flight .*?rateIndex=0->1 scene=FLIGHT.*?rateIndex=1->0 scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "Failed to apply patch WindowWarpKeysPatch",
   "warp key check threw",
-  # The typed key changed no warp.
-  "(?s)MISSIONMARK label=key3-typing (?:(?!MISSIONMARK).)*?Warp key let through",
 ]
 
 [runtime]
