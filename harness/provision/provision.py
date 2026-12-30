@@ -707,6 +707,91 @@ def _refuse_on_live_slot_locks(ctx: ProvisionContext, step: str,
     return True
 
 
+def _find_gamedata_leftovers(ctx: ProvisionContext) -> List[str]:
+    """The mods in the instance's GameData that the profile does not name
+    (provlib.leftover_gamedata_entries). Reads only."""
+    gd = os.path.join(ctx.instance_dir, "GameData")
+    try:
+        entries = sorted(os.listdir(_long(gd)))
+    except FileNotFoundError:
+        return []
+
+    def _loaded(rel: str) -> bool:
+        path = _long(os.path.join(gd, *rel.split("/")))
+        if os.path.isfile(path):
+            return path.lower().endswith(provlib.LEFTOVER_LOADED_SUFFIXES)
+        for _root, dirs, files in os.walk(path):
+            dirs[:] = [d for d in dirs if d.lower() != "plugindata"]
+            if any(f.lower().endswith(provlib.LEFTOVER_LOADED_SUFFIXES) for f in files):
+                return True
+        return False
+
+    return provlib.leftover_gamedata_entries(
+        ctx.pins, ctx.profile, entries,
+        lambda rel: os.path.lexists(_long(os.path.join(gd, *rel.split("/")))), _loaded)
+
+
+def _refuse_gamedata_leftovers(ctx: ProvisionContext) -> bool:
+    """Refuse (EC-17) a copy that holds a mod the profile does not name: KSP would load it
+    and a lane would fly another mod set than its profile says. Before the first write to the
+    game, and nothing is moved or deleted here: the folder may be another branch's."""
+    found = _find_gamedata_leftovers(ctx)
+    if not found:
+        log(ctx, "Info", "Preflight", "no mod in GameData that profile %s does not name" % ctx.profile_name)
+        return True
+    abort(ctx, "Preflight", "EC-17",
+          "%s holds %d mod(s) that profile %s does not name, left by an earlier provision: %s. "
+          "KSP would load them. Move them out of GameData (for example to %s), or provision "
+          "from the branch whose profile names them; this script moves and deletes nothing"
+          % (ctx.instance_dir, len(found), ctx.profile_name,
+             ", ".join("GameData/%s" % f for f in found),
+             os.path.join(ctx.umbrella_root, "logs", "provision-leftovers", ctx.slot)))
+    return False
+
+
+def check_leftovers(umbrella_root: str, pins: Dict, profiles_dir: str,
+                    only_profile: Optional[str] = None) -> int:
+    """``--check-leftovers``: name the leftover mods of every copy on disk (or of one
+    profile's copies). Reads only and takes no lock, so it may run beside flights. 1 when
+    any copy has one. A copy whose profile is not in this worktree cannot be judged and is
+    named as such."""
+    automation = os.path.join(umbrella_root, "automation")
+    known = {os.path.splitext(f)[0] for f in os.listdir(profiles_dir) if f.endswith(".toml")}
+    dirty = checked = 0
+    for name in sorted(os.listdir(automation)) if os.path.isdir(automation) else []:
+        if not os.path.isdir(os.path.join(automation, name, "GameData")):
+            continue
+        try:
+            profile_name, copy = slots.parse_slot_name(name)
+        except slots.SlotError:
+            profile_name, copy = name, 1
+        if only_profile and profile_name != only_profile:
+            continue
+        if profile_name not in known:
+            print("[Provision][Warn][Leftovers] %s: not checked, this worktree has no profile %s"
+                  % (name, profile_name))
+            continue
+        ctx = ProvisionContext(
+            profile_name=profile_name, pins=pins,
+            profile=load_toml(os.path.join(profiles_dir, "%s.toml" % profile_name)),
+            umbrella_root=umbrella_root, dry_run=True, repair=False,
+            parsek_dll_override=None, copy=copy)
+        if ctx.profile.get("baseGameDataCopy") == provlib.BASE_GAMEDATA_COPY_ALL:
+            if _enumerate_base_gamedata(ctx, ()) is None:
+                print("[Provision][Warn][Leftovers] %s: not checked, its base install %s cannot be "
+                      "listed" % (name, ctx.dev_install))
+                continue
+            _expand_base_gamedata(ctx)
+        found = _find_gamedata_leftovers(ctx)
+        checked += 1
+        dirty += bool(found)
+        print("[Provision][%s][Leftovers] %s: %s"
+              % ("Warn" if found else "Info", name,
+                 ", ".join("GameData/%s" % f for f in found) if found else "none"))
+    print("[Provision][Info][Leftovers] checked=%d with-leftovers=%d" % (checked, dirty))
+    return 1 if dirty else 0
+
+
 def phase_pin(ctx: ProvisionContext) -> Dict[str, str]:
     """Resolve git-pinned components read-only and assert against pins.toml."""
     resolved: Dict[str, str] = {}
@@ -3337,7 +3422,7 @@ def _prior_component(ctx: ProvisionContext, comp: str) -> Dict:
 
 def _run_phases(ctx: ProvisionContext) -> int:
     phase_preflight(ctx)
-    if ctx.aborted:
+    if ctx.aborted or not _refuse_gamedata_leftovers(ctx):
         return _finish(ctx, 2)
     _load_prior_provision_state(ctx)
 
@@ -3793,7 +3878,7 @@ def validate_copy_args(profile: str, copy: int, remove: bool, repair: bool) -> O
 def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(description="M-A6 automation-stack provisioner")
     p.add_argument("--profile", help="profile name under profiles/ (e.g. stock-minimal); "
-                   "required unless --seed-cache-from is given")
+                   "required unless --seed-cache-from or --check-leftovers is given")
     p.add_argument("--seed-cache-from", action="append", metavar="DIR",
                    help="seed the shared artifact cache (<umbrella>/%s) from the zips in DIR "
                    "(repeatable; only files whose sha256 matches a pin are taken) and exit; "
@@ -3820,8 +3905,15 @@ def main(argv: Optional[List[str]] = None) -> int:
                    help="delete the profile's OWN instance; only for the owner's cleanup command, "
                    "never for a test session. Same guards as --remove; refused for %s"
                    % ", ".join(sorted(provlib.ALWAYS_KEPT_PROFILES)))
+    p.add_argument("--check-leftovers", action="store_true",
+                   help="list the mods each copy under automation/ holds that its profile does not "
+                   "name (all copies, or --profile's) and exit; reads only, takes no lock")
     args = p.parse_args(argv)
 
+    if args.check_leftovers:
+        return check_leftovers(
+            args.umbrella_root or os.path.abspath(os.path.join(WORKTREE_ROOT, "..")),
+            load_toml(PINS_PATH), PROFILES_DIR, args.profile)
     if args.seed_cache_from:
         umbrella = args.umbrella_root or os.path.abspath(os.path.join(WORKTREE_ROOT, ".."))
         return seed_artifact_cache(load_toml(PINS_PATH), umbrella, args.seed_cache_from,
