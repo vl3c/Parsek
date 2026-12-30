@@ -159,6 +159,23 @@ namespace Parsek.Tests.LoopRules
             Assert.True(jumps.Meters < 100.0, jumps.Where);
         }
 
+        // catches: a dock that the check for a missed one never finds again (the station a flight starts docked at has no dock moment):
+        // every look at the loop then finishes the run under way, and searches the launches after it anew.
+        [Theory]
+        [InlineData("kerbin-three-stations")]
+        [InlineData("kerbin-station-mun-ground-same-station")]
+        [InlineData("mun-minmus-stations-and-home")]
+        [InlineData("kerbin-ground-two-stations")]
+        public void ALoopWhoseStationsAreLeftAlone_ChangesNothingWhenItIsBuiltAgain(string name)
+        {
+            LoopFlight f = ForgedFlights.Play(world, name, false);
+            double now = OnItsWay(f, 0.3);
+            double[] launches = LaunchTable.First(f.Unit, 4).Select(l => l.UT).ToArray();
+            Build(f, now + 10.0);
+            Assert.Null(f.Unit.EarlierRun);
+            Assert.Equal(launches, LaunchTable.First(f.Unit, 4).Select(l => l.UT).ToArray());
+        }
+
         // catches: a load that has forgotten by which orbits of its stations the ship on its way was timed, so it is drawn somewhere
         // else, or not at all, and the next launches come at other times.
         [Theory]

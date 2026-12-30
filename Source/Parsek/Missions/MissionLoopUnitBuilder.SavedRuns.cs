@@ -15,7 +15,7 @@ namespace Parsek
         // A save is taken up at its own time: loaded with the clock further back than this it is another timeline's.
         private const double SavedClockSlackSeconds = 60.0;
 
-        private enum RunKind { Loop, Route, Way }
+        private enum RunKind { Loop, OfRoute, Way }
 
         private delegate bool BuildBySavedReadings(StationReadings by, double buildUT, double fromUT, out GhostPlaybackLogic.LoopUnit built);
 
@@ -66,8 +66,8 @@ namespace Parsek
             foreach ((string missionId, bool ofRoute, StationLaunchCommitment.LoopRun run) in StationLaunchCommitment.Runs())
             {
                 bool onItsWay = run.LeftBy != null;
-                RunKind kind = ofRoute ? RunKind.Route : onItsWay ? RunKind.Way : RunKind.Loop;
-                bool inTheAir = run.Finishing != null && (nowUT < run.Finishing.UntilUT || kind == RunKind.Route);
+                RunKind kind = ofRoute ? RunKind.OfRoute : onItsWay ? RunKind.Way : RunKind.Loop;
+                bool inTheAir = run.Finishing != null && (nowUT < run.Finishing.UntilUT || kind == RunKind.OfRoute);
                 if (savedRuns.ContainsKey(missionId) || !(inTheAir || (kind == RunKind.Loop && run.LaunchesFromUT > 0.0)))
                     continue;
                 StationReadings by = onItsWay ? run.LeftBy.By : run.FinishingBy;
@@ -100,7 +100,7 @@ namespace Parsek
                 node.AddValue("wayFromUT", run.WayFromUT.ToString("R", ic));
             else
                 node.AddValue("launchesFromUT", run.LaunchesFromUT.ToString("R", ic));
-            if (run.Finishing == null || (kind != RunKind.Route && !(nowUT < run.Finishing.UntilUT)))
+            if (run.Finishing == null || (kind != RunKind.OfRoute && !(nowUT < run.Finishing.UntilUT)))
                 return node;
             if (by == null || (!TryGetRunUnderWay(run.Finishing.Unit, Math.Min(nowUT, run.Finishing.UntilUT - SameClockSeconds), out double launchUT, out _)))
                 return null;
@@ -178,7 +178,7 @@ namespace Parsek
                 bool isRead = Enum.TryParse(node.GetValue("kind"), out run.Kind) & ulong.TryParse(node.GetValue("flight"), NumberStyles.HexNumber, ic, out run.Flight);
                 string refusal = !isRead ? "it cannot be read"
                     : !inTime ? "the clock is further back"
-                    : run.UntilUT > 0.0 && (nowUT < run.UntilUT || run.Kind == RunKind.Route) ? TimeAgain(mission.Id, ref run, node, now, nowUT, build)
+                    : run.UntilUT > 0.0 && (nowUT < run.UntilUT || run.Kind == RunKind.OfRoute) ? TimeAgain(mission.Id, ref run, node, now, nowUT, build)
                     : run.Kind != RunKind.Loop ? "its ship has ended its run" : null;
                 if (refusal == null)
                     runs.Add(run);
@@ -253,7 +253,7 @@ namespace Parsek
                     kept.FinishingFromUT = run.ShipFromUT;
                     kept.FinishingStations = run.By.ByPid();
                 }
-                if (run.Kind == RunKind.Route)
+                if (run.Kind == RunKind.OfRoute)
                     StationLaunchCommitment.KeepRouteRun(mission.Id, kept);
                 else
                     StationLaunchCommitment.KeepRun(mission.Id, kept);

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Parsek
 {
     // What the scenes drew each looped mission or route by before its units are built anew: a ship that is on its way then goes
-    // over to its new path from there (BesideStationPaths.GoOverFrom).
+    // over to its new path from there (IPathCrossOvers).
     internal static partial class MissionLoopUnitBuilder
     {
         private sealed class DrawnBy
@@ -44,7 +44,8 @@ namespace Parsek
             GhostPlaybackLogic.LoopUnitSet units, List<KeyValuePair<Mission, GhostPlaybackLogic.LoopUnit>> built,
             IReadOnlyList<Recording> rows, double nowUT)
         {
-            if (units.BesideStations == null || !(nowUT > 0.0))
+            IPathCrossOvers ways = units.BesideStations;
+            if (ways == null || !(nowUT > 0.0))
                 return;
             var by = new DrawnBy { Units = units, Rows = rows, RowById = new Dictionary<string, int>(StringComparer.Ordinal) };
             foreach (KeyValuePair<Mission, GhostPlaybackLogic.LoopUnit> pair in built)
@@ -63,7 +64,7 @@ namespace Parsek
                 if (string.IsNullOrEmpty(pair.Key.Id))
                     continue;
                 if (drawnBy.TryGetValue(pair.Key.Id, out DrawnBy before))
-                    units.BesideStations.GoOverFrom(
+                    ways.GoOverFrom(
                         before.Units, before.Rows, id => before.RowById.TryGetValue(id, out int row) ? row : -1, units, members, nowUT);
                 else
                     foreach (int i in members)
@@ -71,7 +72,7 @@ namespace Parsek
                         {
                             savedCrossOvers.Remove(rows[i].RecordingId);
                             if (IsAtTheSavedTime(nowUT))
-                                units.BesideStations.TakeUpCrossOver(units, i, saved, nowUT);
+                                ways.TakeUpCrossOver(units, i, saved, nowUT);
                         }
                 drawnBy[pair.Key.Id] = by;
             }

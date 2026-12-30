@@ -16,7 +16,7 @@ namespace Parsek
     /// dock), less the turn its reader adds.
     /// One instance per built <see cref="GhostPlaybackLogic.LoopUnitSet"/>.
     /// </summary>
-    internal sealed partial class BesideStationPaths
+    internal sealed partial class BesideStationPaths : IPathCrossOvers
     {
         /// <summary>A path is kept while the station stays this close to where the path has it: the line is
         /// made anew with every path, and a loaded station's orbit changes a little on every frame.</summary>

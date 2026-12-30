@@ -7,7 +7,7 @@ namespace Parsek
     // A supply ship on its way whose launch is none of its route's any more, because a station was pushed.
     internal static partial class MissionLoopUnitBuilder
     {
-        // A launch moved by less is the same ship's, which then goes over to its new path (BesideStationPaths.GoOverFrom).
+        // A launch moved by less is the same ship's, which then goes over to its new path (IPathCrossOvers).
         private const double SameShipSeconds = 60.0;
 
         /// <summary>
@@ -92,9 +92,7 @@ namespace Parsek
             {
                 if (plan.AsRecorded || IsOver(plan, recordedUT) || !Meets(was, plan, nowUT))
                     continue;
-                LoopStationApproachPlan same = unit.StationApproach;
-                while (same != null && !IsSameDock(plan, same))
-                    same = same.Next;
+                LoopStationApproachPlan same = SameDockOf(unit, plan);
                 if (same == null || IsOver(same, readAtUT) || !Meets(unit, same, nowUT))
                     return true;
             }
@@ -121,8 +119,15 @@ namespace Parsek
             return false;
         }
 
-        private static bool IsSameDock(LoopStationApproachPlan a, LoopStationApproachPlan b)
-            => b != null && a.StationPid == b.StationPid && Math.Abs(a.DockUT - b.DockUT) <= SameClockSeconds;
+        // The station a flight starts docked at has no dock moment, by either clock.
+        private static LoopStationApproachPlan SameDockOf(in GhostPlaybackLogic.LoopUnit unit, LoopStationApproachPlan dock)
+        {
+            LoopStationApproachPlan at = unit.StationApproach;
+            while (at != null && !(at.StationPid == dock.StationPid
+                    && (Math.Abs(at.DockUT - dock.DockUT) <= SameClockSeconds || (double.IsNaN(at.DockUT) && double.IsNaN(dock.DockUT)))))
+                at = at.Next;
+            return at;
+        }
 
         private static LoopStationApproachPlan LastDockBefore(in GhostPlaybackLogic.LoopUnit unit, double recordedUT)
         {

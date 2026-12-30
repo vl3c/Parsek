@@ -61,12 +61,8 @@ namespace Parsek
                 && GhostPlaybackLogic.TryResolveCycle(unit, liveUT, copyCycle, out long cycle)
                 && Math.Abs(unit.Launches.LaunchUT(cycle) - launchUT) <= SameClockSeconds;
 
-        /// <summary>
-        /// Lets the ships of <paramref name="units"/>, whose paths these are, go over from where <paramref name="before"/> draws
-        /// them at <paramref name="liveUT"/>. <paramref name="members"/> are the rows to look at, <paramref name="rowBefore"/> gives
-        /// the row a recording had then, -1 for none.
-        /// </summary>
-        internal void GoOverFrom(
+        /// <inheritdoc/>
+        public void GoOverFrom(
             GhostPlaybackLogic.LoopUnitSet before, IReadOnlyList<Recording> rowsBefore, Func<string, int> rowBefore,
             GhostPlaybackLogic.LoopUnitSet units, IEnumerable<int> members, double liveUT)
         {
@@ -119,9 +115,8 @@ namespace Parsek
             }
         }
 
-        /// <summary>The way over of row <paramref name="index"/> goes on as it was saved in <paramref name="node"/>, where the ship is
-        /// still on that launch.</summary>
-        internal void TakeUpCrossOver(GhostPlaybackLogic.LoopUnitSet units, int index, ConfigNode node, double liveUT)
+        /// <inheritdoc/>
+        public void TakeUpCrossOver(GhostPlaybackLogic.LoopUnitSet units, int index, ConfigNode node, double liveUT)
         {
             units = units.TimedAt(liveUT);
             string id = rows[index].RecordingId, outcome = "it is on no launch";

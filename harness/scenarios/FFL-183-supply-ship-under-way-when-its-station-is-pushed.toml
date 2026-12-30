@@ -1,5 +1,5 @@
 schema = 1
-id = "FFL-183-supply-ship-under-way-when-its-station-is-pushed-route"
+id = "FFL-183-supply-ship-under-way-when-its-station-is-pushed"
 # =====================================================================================
 # A SUPPLY SHIP IS ON ITS WAY TO THE MUN WHEN THE PLAYER PUSHES THE STATION IT FLIES TO: ALSO AFTER A SAVE AND A LOAD IT ARRIVES AT
 # ITS OWN TIME, DOCKS AT THE REAL STATION AND DELIVERS ONCE. THE LAUNCHES AFTER IT ARE TIMED BY THE STATION AS IT ORBITS NOW.
@@ -19,7 +19,7 @@ id = "FFL-183-supply-ship-under-way-when-its-station-is-pushed-route"
 #
 # THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests` prints them when they move):
 #   launch 0: 126909.92, dock 153932.19 (27,022.3 s later), as without the push.
-#   launch 1: 156695.68. Without the push it is 155460.84, before the pushed ship has docked twice as far on.
+#   launch 1: 156695.68. Without the push it is 155460.84.
 #
 # WHAT IT PROVES:
 #   1. The push is noticed in flight and the ship under way ends its run by the launches it left by.

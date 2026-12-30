@@ -798,7 +798,7 @@ flight is part of the flight, and a later Fly in the same tree is the player's o
   - The station is looked at again until the undock. From there on the launch keeps its coast, also when the loop
     is built anew (`StationsLeft`, dropped on a load from the main menu).
   - Also on flights whose launches are searched for and have a path each (tours, long waits in orbit; 2026-12-31): such a path
-    begins where the station was when the launch was found. A slide ends before the ship leaves the body the station goes round.
+    begins where the station was when the launch was found. None for a station round the Sun: the launch is aimed at that one itself. A slide ends before the ship leaves the body the station goes round.
   - Without it (too dear, no coast, overlapping ships) `StationLeaveBlend` takes the ship over to its own path beside the
     station, as before. Whether the ship is at the real station is asked of the dock that the stretch beside it belongs to
     (`LoopUnitSet.DockOfStretch`), since a flight may come to one station twice.

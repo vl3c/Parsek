@@ -442,7 +442,7 @@ namespace Parsek
                     now.StationsAtLaunch = last.StationsAtLaunch != null && Math.Abs(last.InTheAirFromUT - leftUT) <= SameLaunchSeconds
                         ? last.StationsAtLaunch : last.Stations;
                     now.InTheAirFromUT = leftUT;
-                    if (!changed && LeftBehindByAStation(flying, now.StationsAtLaunch, now.Stations, nowUT))
+                    if (!changed && LeftBehindByAStation(flying, unit, now.StationsAtLaunch, now.Stations, nowUT))
                     {
                         changed = true;
                         leftBy = now.StationsAtLaunch;
@@ -766,23 +766,22 @@ namespace Parsek
             LoopStationApproachPlan at = LastDockBefore(flying, recordedUT);
             if (at == null || at.AsRecorded)
                 return false;
-            for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
-                if (IsSameDock(at, plan))
-                    return plan.AsRecorded;
-            return false;
+            return SameDockOf(unit, at)?.AsRecorded == true;
         }
 
         // A path aimed once, for the launch, leads to where the station was then: nothing aims the last coast at the real one, as
-        // between planets and on a tour. True when the ship is still to dock with one that has left its place since.
+        // between planets and on a tour. True when the ship is still to dock with one that has left its place since. Where the loop
+        // as built now docks with a copy of the station, the same launch flies on to that copy, and there is nothing to finish.
         private static bool LeftBehindByAStation(
-            in GhostPlaybackLogic.LoopUnit flying, Dictionary<uint, StationLiveOrbit> was, Dictionary<uint, StationLiveOrbit> now, double nowUT)
+            in GhostPlaybackLogic.LoopUnit flying, in GhostPlaybackLogic.LoopUnit unit,
+            Dictionary<uint, StationLiveOrbit> was, Dictionary<uint, StationLiveOrbit> now, double nowUT)
         {
             if (was == null || now == null || !TryGetRunUnderWay(flying, nowUT, out _, out double untilUT, out double recordedUT))
                 return false;
             for (LoopStationApproachPlan plan = flying.StationApproach; plan != null; plan = plan.Next)
                 if (!plan.AsRecorded && plan.Coast == null && plan.DockUT > recordedUT
                     && was.TryGetValue(plan.StationPid, out StationLiveOrbit then) && now.TryGetValue(plan.StationPid, out StationLiveOrbit at)
-                    && HasLeftItsPlace(then, at, untilUT))
+                    && HasLeftItsPlace(then, at, untilUT) && SameDockOf(unit, plan)?.AsRecorded != true)
                     return true;
             return false;
         }

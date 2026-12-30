@@ -9,13 +9,7 @@ namespace Parsek
     internal static partial class GhostPlaybackLogic
     {
         /// <summary>How the launch in the air at <paramref name="liveUT"/>, or the copy <paramref name="copyCycle"/>, of row
-        /// <paramref name="index"/> leaves its station (<see cref="BesideStationPaths.LeaveOf"/>); null for none.</summary>
-        internal static StationLeaveCoast LeaveOf(
-            LoopUnitSet units, int index, double liveUT, long copyCycle = PrimaryCopyCycle)
-            => units?.BesideStations != null && units.TryGetUnitForMember(index, out LoopUnit unit)
-                ? units.BesideStations.LeaveOf(units, index, unit, liveUT, copyCycle) : null;
-
-        /// <summary>That, and the way over from the path it was on when its station was moved
+        /// <paramref name="index"/> leaves its station, and its way over from the path it was on when a station was moved
         /// (<see cref="BesideStationPaths.ChangeOf"/>); null for neither.</summary>
         internal static LaunchPathChange PathChangeOf(
             LoopUnitSet units, int index, double liveUT, long copyCycle = PrimaryCopyCycle)
