@@ -165,13 +165,16 @@ namespace Parsek.Tests
 
         // The same after any saved flights of base A: when each was filed and when it ended.
         private static double HeldAfter((long filed, double end)[] visits, (long hw, double ut)[] rewinds, params GameAction[] rows)
+            => HeldAfter(visits, rewinds.Select(b =>
+                new TimelineBreak { CaptureHighWater = b.hw, UT = b.ut, Kind = "PlainRewind" }).ToList(), rows);
+
+        private static double HeldAfter((long filed, double end)[] visits, List<TimelineBreak> breaks, GameAction[] rows)
         {
             var all = rows.ToList();
             foreach ((long filed, double end) in visits)
                 all.Add(new GameAction { UT = end, CaptureSequence = filed, Type = GameActionType.KerbalAssignment, RecordingId = "visit" + filed });
             List<GameAction> sorted = RecalculationEngine.SortActions(all);
-            double absorbed = LiveOnlyIncome.DecideAbsorb(sorted,
-                rewinds.Select(b => new TimelineBreak { CaptureHighWater = b.hw, UT = b.ut, Kind = "PlainRewind" }).ToList(), 1,
+            double absorbed = LiveOnlyIncome.DecideAbsorb(sorted, breaks, 1,
                 part => part != BaseA ? null : visits.Select(v =>
                     new LiveOnlyIncome.SavedLabFlight { RecordingId = "visit" + v.filed, EndUT = v.end }).ToList()).Sum(d => d.Absorbed);
             return rows.Sum(r => (double)r.ScienceAwarded) - absorbed;
@@ -237,29 +240,38 @@ namespace Parsek.Tests
             Assert.Equal(held, HeldAfter(new[] { (6L, 200.0), (15L, 350.0) }, new[] { (10L, 100.0), (20L, 100.0) }, rows.ToArray()), 4);
         }
 
-        // A second rewind to a save of the first timeline, after its payment. The flight saved in
-        // between had the base from before that payment, so its 70 has the 60 in it.
-        [Fact]
-        public void BackOnTheFirstTimeline_ItsPaymentIsPartOfTheSavedFlights()
+        // Found by random histories (ColonyPaymentHistoryTests): rewinds to saves of older timelines. Each row is UT, earned by,
+        // amount, capture number; each break capture number, UT and the timeline the save was made on.
+        public static IEnumerable<object[]> OlderSaves()
         {
-            var rows = new[] { Paid(180, 5, 60, 179), Paid(220, 11, 70, 219) };
-            var breaks = new List<TimelineBreak>
-            {
-                new TimelineBreak { CaptureHighWater = 10, UT = 100, Kind = "PlainRewind", SavedOnPlusOne = 1 },
-                new TimelineBreak { CaptureHighWater = 20, UT = 190, Kind = "PlainRewind", SavedOnPlusOne = 1 },
-            };
-            var all = rows.Concat(new[]
-            {
-                new GameAction { UT = 350, CaptureSequence = 15, Type = GameActionType.KerbalAssignment, RecordingId = "visit" },
-            });
+            // The flight saved in between had the base from before the first payment: its 70 holds the 60.
+            yield return new object[] { 70.0, new[] { 15, 350 }, new[] { 10, 100, 0, 20, 190, 0 },
+                new double[] { 180, 179, 60, 5, 220, 219, 70, 11 } };
+            // The debt grew on the first timeline past the UT of the payment the second one holds.
+            yield return new object[] { 190.0, new[] { 15, 250 }, new[] { 10, 100, 0, 20, 190, 0 },
+                new double[] { 150, 150, 150, 11, 260, 190, 190, 21 } };
+            // The flight that holds the first payment was flown on the third timeline only.
+            yield return new object[] { 170.0, new[] { 25, 250 }, new[] { 10, 100, 0, 20, 190, 0 },
+                new double[] { 150, 150, 150, 5, 170, 170, 170, 11 } };
+            // The second rewind goes further back, and another base collects the old debt first.
+            yield return new object[] { 240.0, new[] { 15, 200 }, new[] { 10, 120, 0, 20, 80, 0 },
+                new double[] { 100, 100, 100, 5, 140, 140, 40, 11, 90, 80, 80, 21, 300, 300, 100, 22 } };
+            // The flight was over before the date of the older save, so that save's base never left.
+            yield return new object[] { 60.0, new[] { 15, 30 }, new[] { 10, 5, 0, 20, 40, 0 },
+                new double[] { 10, 10, 10, 11, 60, 60, 60, 21 } };
+        }
 
-            double absorbed = LiveOnlyIncome.DecideAbsorb(RecalculationEngine.SortActions(all.ToList()), breaks, 1,
-                part => new List<LiveOnlyIncome.SavedLabFlight>
-                {
-                    new LiveOnlyIncome.SavedLabFlight { RecordingId = "visit", EndUT = 350 },
-                }).Sum(d => d.Absorbed);
+        [Theory]
+        [MemberData(nameof(OlderSaves))]
+        public void ASecondRewindToAnOlderSave_CountsEachEarningOnce(double held, int[] visit, int[] rewinds, double[] paid)
+        {
+            var rows = new List<GameAction>();
+            for (int i = 0; i < paid.Length; i += 4) rows.Add(Paid(paid[i], (long)paid[i + 3], paid[i + 2], paid[i + 1]));
+            var breaks = new List<TimelineBreak>();
+            for (int i = 0; i < rewinds.Length; i += 3)
+                breaks.Add(new TimelineBreak { CaptureHighWater = rewinds[i], UT = rewinds[i + 1], Kind = "PlainRewind", SavedOnPlusOne = rewinds[i + 2] + 1 });
 
-            Assert.Equal(70.0, 130.0 - absorbed, 4);
+            Assert.Equal(held, HeldAfter(new[] { ((long)visit[0], (double)visit[1]) }, breaks, rows.ToArray()), 4);
         }
 
         // The rewind went to after the payment: nothing is owed twice, all of it is new.

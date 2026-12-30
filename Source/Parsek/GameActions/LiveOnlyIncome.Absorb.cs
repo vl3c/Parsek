@@ -58,7 +58,7 @@ namespace Parsek
     // for each lab: a load to before a payout gives the lab its data back and stock pays it again.
     // A payout a saved flight holds is different in one way: that flight is part of every timeline
     // from its own on, whatever UT a rewind went back to, because the lab comes back as it left it.
-    // So it counts there for all of them, as does a payout made before it on the same timeline,
+    // So it counts there for all of them (TimelinesHoldingPayout), as does a payout made before it on the same timeline,
     // which the lab comes back without. A saved flight that ended with the lab aboard counts also
     // when the lab paid nothing in it (SavedLabFlight). Only a payout with no saved flight behind it
     // (nothing recorded, or a flight the player threw away) is some timeline's abandoned future.
@@ -105,20 +105,22 @@ namespace Parsek
                 && row.Type == GameActionType.FundsEarning && row.FundsSource == FundsEarningSource.Recovery;
         }
 
-        /// <summary>Pure: whether a saved flight brings the lab, or the ship a mod paid for, back with
-        /// this payout already taken out: the flight it was made in, or a later one of the same lab on
-        /// that timeline, known by a payout it made or, from <paramref name="flightsOfLab"/>, by the
-        /// part in the ship it left. One no ledger row dates counts as later: earned science is never taken away on a guess.</summary>
-        private static bool IsPayoutASavedFlightHolds(
+        /// <summary>Pure: the timelines on which a saved flight brings the lab, or the ship a mod paid
+        /// for, back with this payout already taken out (null for none): the flight it was made in, or
+        /// a later one of the same lab on that timeline, known by a payout it made or, from
+        /// <paramref name="flightsOfLab"/>, by the part in the ship it left. A flight with no ledger row
+        /// to date it counts as later: earned science is never taken away on a guess.</summary>
+        private static bool[] TimelinesHoldingPayout(
             GameAction row, IList<GameAction> sorted, IList<TimelineBreak> breaks,
             Func<uint, List<SavedLabFlight>> flightsOfLab)
         {
             uint part = PayingPartOf(row);
             if (part == 0u)
-                return false;
-            if (!string.IsNullOrEmpty(row.RecordingId))
-                return true;
+                return null;
+            bool[] holding = null;
             int own = TimelineBreak.TimelineOf(row.CaptureSequence, breaks);
+            if (!string.IsNullOrEmpty(row.RecordingId))
+                return AddHolding(holding, own, double.PositiveInfinity, breaks);
             double moment = LedgerHeldWindow.CaptureMomentUT(row);
             for (int i = 0; i < sorted.Count; i++)
             {
@@ -128,7 +130,7 @@ namespace Parsek
                     continue;
                 int flown = TimelineBreak.TimelineOf(flight.CaptureSequence, breaks);
                 if (flown >= own && TimelineBreak.IsOnTimeline(moment, own, flown, breaks))
-                    return true;
+                    holding = AddHolding(holding, flown, double.PositiveInfinity, breaks);
             }
             List<SavedLabFlight> flights = flightsOfLab?.Invoke(part);
             for (int i = 0; flights != null && i < flights.Count; i++)
@@ -140,13 +142,28 @@ namespace Parsek
                     if (sorted[k] != null && sorted[k].CaptureSequence > 0
                         && string.Equals(sorted[k].RecordingId, flights[i].RecordingId, StringComparison.Ordinal))
                         filed = Math.Min(filed, sorted[k].CaptureSequence);
-                if (filed == long.MaxValue)
-                    return true;
-                int flown = TimelineBreak.TimelineOf(filed, breaks);
+                int flown = filed == long.MaxValue ? own : TimelineBreak.TimelineOf(filed, breaks);
                 if (flown >= own && TimelineBreak.IsOnTimeline(moment, own, flown, breaks))
-                    return true;
+                    holding = AddHolding(holding, flown, flights[i].EndUT, breaks);
             }
-            return false;
+            return holding;
+        }
+
+        /// <summary>Marks the timelines where a flight flown on <paramref name="flown"/> gave its ship
+        /// back at <paramref name="endUT"/>: those with that end in their past, and those that a rewind
+        /// to before that end leads to. A rewind to a later date, on a timeline from before the flight,
+        /// has the ship as that save has it.</summary>
+        private static bool[] AddHolding(bool[] holding, int flown, double endUT, IList<TimelineBreak> breaks)
+        {
+            holding = holding ?? new bool[breaks.Count + 1];
+            for (int t = flown; t <= breaks.Count; t++)
+            {
+                int back = t;
+                while (back > flown && !(breaks[back - 1].UT < endUT))
+                    back = TimelineBreak.ParentOf(breaks, back - 1);
+                holding[t] |= back >= flown;
+            }
+            return holding;
         }
 
         /// <summary>A committed flight that ended with the lab, or the part a mod paid for, aboard: its
@@ -192,25 +209,29 @@ namespace Parsek
         {
             internal GameAction Row;
             internal int Own;
+            internal bool[] HeldOn;
             internal double Moment;
-            internal bool Held;
-            // What it added to the timeline's total, and how much of that each other timeline's own
-            // payments were found to be part of.
+            // What it added to the timeline's total, and which later payments were found to be part of it.
             internal double Net;
-            internal double[] Matched;
+            internal List<KeyValuePair<Counted, double>> Matched;
         }
 
         /// <summary>Whether two payments can be for the same earnings. Not when the later of their
-        /// timelines has the earlier one in its past. A ship no saved flight brought back went back
-        /// with the rewind, so all it is paid afterwards starts from there; one that a flight brought
-        /// back owes again only what was earned by the time of the flight's payment.</summary>
+        /// timelines has the earlier one in its past, nor when the later one was earned after a saved
+        /// flight brought the ship back with the earlier one paid. A debt older than the later
+        /// timeline's rewind was earned on the timeline that save was made on, so what counts is
+        /// whether the flight was there then.</summary>
         private static bool ForTheSameEarnings(Counted a, Counted b, IList<TimelineBreak> breaks)
         {
             if (a.Own == b.Own)
                 return false;
             Counted early = a.Own < b.Own ? a : b, late = a.Own < b.Own ? b : a;
-            return !TimelineBreak.IsOnTimeline(early.Moment, early.Own, late.Own, breaks)
-                && (!early.Held || late.Row.EarnedUT <= early.Row.UT);
+            if (TimelineBreak.IsOnTimeline(early.Moment, early.Own, late.Own, breaks))
+                return false;
+            int earnedOn = late.Own;
+            while (earnedOn > 0 && late.Row.EarnedUT <= breaks[earnedOn - 1].UT)
+                earnedOn = TimelineBreak.ParentOf(breaks, earnedOn - 1);
+            return early.HeldOn == null || !early.HeldOn[earnedOn] || late.Row.EarnedUT <= early.Row.UT;
         }
 
         /// <summary>What a payment adds to a timeline beside <paramref name="there"/>, the payments the
@@ -222,12 +243,19 @@ namespace Parsek
                 Counted other = there[i];
                 if (!ForTheSameEarnings(other, payment, breaks))
                     continue;
-                double shared = Math.Min(amount, other.Net - other.Matched[payment.Own]);
-                other.Matched[payment.Own] += shared;
+                // The part of it that another payment was found to be, this one is not also.
+                double free = other.Net;
+                for (int m = 0; m < other.Matched.Count; m++)
+                    if (!ForTheSameEarnings(other.Matched[m].Key, payment, breaks))
+                        free -= other.Matched[m].Value;
+                double shared = Math.Min(amount, free);
+                if (!(shared > 0.0))
+                    continue;
+                other.Matched.Add(new KeyValuePair<Counted, double>(payment, shared));
                 amount -= shared;
             }
             payment.Net = amount;
-            payment.Matched = new double[breaks.Count + 1];
+            payment.Matched = new List<KeyValuePair<Counted, double>>();
             there.Add(payment);
             return amount;
         }
@@ -340,10 +368,10 @@ namespace Parsek
                     running[plan] = paid;
                 }
                 bool opensPlan = isCost && paid[own] <= 0.0;
-                bool heldByAFlight = IsPayoutASavedFlightHolds(row, sorted, breaks, flightsOnce);
+                bool[] heldOn = TimelinesHoldingPayout(row, sorted, breaks, flightsOnce);
                 for (int t = own; t <= current; t++)
                 {
-                    if (!heldByAFlight && !TimelineBreak.IsOnTimeline(moment, own, t, breaks))
+                    if ((heldOn == null || !heldOn[t]) && !TimelineBreak.IsOnTimeline(moment, own, t, breaks))
                         continue;
                     double adds = amount;
                     if (!isCost && !isRefund && row.PayerPartId != 0u && !double.IsNaN(row.EarnedUT))
@@ -351,7 +379,7 @@ namespace Parsek
                         if (!counted.TryGetValue(key, out List<Counted>[] payments))
                             counted[key] = payments = new List<Counted>[current + 1];
                         adds = AddBeside(payments[t] = payments[t] ?? new List<Counted>(),
-                            new Counted { Row = row, Own = own, Moment = moment, Held = heldByAFlight }, amount, breaks);
+                            new Counted { Row = row, Own = own, Moment = moment, HeldOn = heldOn }, amount, breaks);
                     }
                     sums[t] += adds;
                     if (paid != null)
