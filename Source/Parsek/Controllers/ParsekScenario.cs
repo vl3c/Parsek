@@ -1257,6 +1257,7 @@ namespace Parsek
             // The looped station dock's launch commitment belongs to the timeline that resolved
             // it; a load starts another.
             StationLaunchCommitment.ResetForLoad();
+            MissionLoopUnitBuilder.ForgetDrawnUnits();
             var sw = Stopwatch.StartNew();
             var ctx = new OnLoadContext(node, sw);
             ctx.Phase = "entry";

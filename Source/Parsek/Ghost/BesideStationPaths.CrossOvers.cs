@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    // The ships that are on their way when their station is moved: the units built since draw them on another path, and they
+    // go over to it from where they were drawn (PathCrossOver). Looked at once, as a set is built.
+    internal sealed partial class BesideStationPaths
+    {
+        // A path read twice is the same one up to here: a ship that goes over already keeps doing so.
+        private const double SamePathMeters = 5.0;
+        // Further round its body than this it is not told which way round the ship goes over.
+        private const double MostDegrees = 170.0;
+
+        private sealed class CrossOver
+        {
+            internal double LaunchUT;
+            internal PathCrossOver Path;
+            internal LaunchPathChange Over, Both;
+        }
+
+        private readonly Dictionary<string, CrossOver> crossOvers = new Dictionary<string, CrossOver>(StringComparer.Ordinal);
+        private bool readsWithout;
+
+        /// <summary>How the launch in the air at <paramref name="liveUT"/>, or the copy <paramref name="copyCycle"/>, of row
+        /// <paramref name="index"/> differs from the path its unit has for it: its coast from a real station
+        /// (<see cref="LeaveOf"/>), and its way over from the path it was on when its station was moved. Null for neither.</summary>
+        internal LaunchPathChange ChangeOf(
+            GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, double liveUT, long copyCycle)
+        {
+            LaunchPathChange leave = LeaveOf(units, index, unit, liveUT, copyCycle);
+            if (crossOvers.Count == 0 || aiming || readsWithout || rows == null || index < 0 || index >= rows.Count
+                || !crossOvers.TryGetValue(rows[index]?.RecordingId ?? "", out CrossOver over)
+                || !IsOnLaunch(unit, liveUT, copyCycle, over.LaunchUT))
+                return leave;
+            if (leave == null)
+                return over.Path;
+            if (!ReferenceEquals(over.Over, leave))
+            {
+                over.Over = leave;
+                over.Both = new BothPathChanges(leave, over.Path);
+            }
+            return over.Both;
+        }
+
+        /// <summary>Whether a ship of row <paramref name="index"/> goes over to another path.</summary>
+        internal bool GoesOver(int index)
+            => crossOvers.Count > 0 && rows != null && index >= 0 && index < rows.Count && crossOvers.ContainsKey(rows[index]?.RecordingId ?? "");
+
+        private static bool IsOnLaunch(in GhostPlaybackLogic.LoopUnit unit, double liveUT, long copyCycle, double launchUT)
+            => !GhostPlaybackLogic.UnitMemberOverlaps(unit)
+                && (copyCycle != GhostPlaybackLogic.PrimaryCopyCycle || !double.IsNaN(liveUT))
+                && GhostPlaybackLogic.TryResolveCycle(unit, liveUT, copyCycle, out long cycle)
+                && Math.Abs(unit.Launches.LaunchUT(cycle) - launchUT) <= SameClockSeconds;
+
+        /// <summary>
+        /// Lets the ships of <paramref name="units"/>, whose paths these are, go over from where <paramref name="before"/> draws
+        /// them at <paramref name="liveUT"/>. <paramref name="members"/> are the rows to look at, <paramref name="rowBefore"/> gives
+        /// the row a recording had then, -1 for none.
+        /// </summary>
+        internal void GoOverFrom(
+            GhostPlaybackLogic.LoopUnitSet before, IReadOnlyList<Recording> rowsBefore, Func<string, int> rowBefore,
+            GhostPlaybackLogic.LoopUnitSet units, IEnumerable<int> members, double liveUT)
+        {
+            before = before.TimedAt(liveUT);
+            units = units.TimedAt(liveUT);
+            BesideStationPaths pathsBefore = before.BesideStations;
+            foreach (int index in members)
+            {
+                string id = rows[index]?.RecordingId;
+                int was = id == null ? -1 : rowBefore(id);
+                if (was < 0 || !units.TryGetUnitForMember(index, out GhostPlaybackLogic.LoopUnit unit)
+                    || !before.TryGetUnitForMember(was, out GhostPlaybackLogic.LoopUnit unitBefore)
+                    || GhostPlaybackLogic.UnitMemberOverlaps(unit) || GhostPlaybackLogic.UnitMemberOverlaps(unitBefore)
+                    || !GhostMapPresence.TryReadDrawnShip(before, rowsBefore, was, liveUT, null, source, out GhostMapPresence.DrawnShip drawn)
+                    || !GhostMapPresence.TryReadDrawnShip(units, rows, index, liveUT, drawn, source, out GhostMapPresence.DrawnShip now)
+                    || !string.Equals(drawn.BodyName, now.BodyName, StringComparison.Ordinal)
+                    || !GhostPlaybackLogic.TryComputeUnitLoopUT(unit, liveUT, out double loopUT, out long cycle))
+                    continue;
+                double launchUT = unit.Launches.LaunchUT(cycle), gap = (drawn.Place - now.Place).magnitude;
+                CrossOver going = null;
+                if (pathsBefore != null && pathsBefore.crossOvers.TryGetValue(id, out going)
+                    && !IsOnLaunch(unitBefore, liveUT, GhostPlaybackLogic.PrimaryCopyCycle, going.LaunchUT))
+                    going = null;
+                if (going != null && now.HeadUT < going.Path.UntilUT && IsUnchanged(pathsBefore, before, rowsBefore, was, liveUT, drawn, now))
+                {
+                    crossOvers[id] = new CrossOver { LaunchUT = launchUT, Path = going.Path };
+                    continue;
+                }
+                if (!(gap > PathCrossOver.SmallestMeters))
+                    continue;
+                string outcome = Start(units, index, unit, cycle, launchUT, loopUT, liveUT, drawn, now,
+                    going == null ? double.NegativeInfinity : going.Path.UntilUT, out PathCrossOver path);
+                if (path != null)
+                    crossOvers[id] = new CrossOver { LaunchUT = launchUT, Path = path };
+                LogCrossOver(id, launchUT, liveUT, gap, drawn, now, outcome);
+            }
+        }
+
+        // The path the ship goes over to is the one it was going over to.
+        private static bool IsUnchanged(
+            BesideStationPaths pathsBefore, GhostPlaybackLogic.LoopUnitSet before, IReadOnlyList<Recording> rowsBefore, int was,
+            double liveUT, in GhostMapPresence.DrawnShip drawn, in GhostMapPresence.DrawnShip now)
+        {
+            pathsBefore.readsWithout = true;
+            try
+            {
+                return GhostMapPresence.TryReadDrawnShip(before, rowsBefore, was, liveUT, drawn, pathsBefore.source,
+                        out GhostMapPresence.DrawnShip without)
+                    && (without.Place - now.Place).magnitude <= SamePathMeters && (without.Own - now.Own).magnitude <= SamePathMeters;
+            }
+            finally
+            {
+                pathsBefore.readsWithout = false;
+            }
+        }
+
+        private string Start(
+            GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, long cycle, double launchUT, double loopUT,
+            double liveUT, in GhostMapPresence.DrawnShip drawn, in GhostMapPresence.DrawnShip now, double atLeastUntilUT, out PathCrossOver path)
+        {
+            path = null;
+            double degrees = Vector3d.Angle(drawn.Place, now.Place), gap = (drawn.Place - now.Place).magnitude;
+            if (degrees > MostDegrees)
+                return "too far round the body";
+            if (now.Circles)
+                return "it waits";
+            double offset = liveUT - loopUT;
+            if (!KeepsTheClock(unit, cycle, loopUT, offset))
+                return "its clock stands";
+            // The orbits it is on until it comes to another body, waits, or its recording ends.
+            double until = rows[index].EndUT;
+            foreach (OrbitSegment s in now.Orbits)
+                if (s.startUT > now.HeadUT && !string.Equals(s.bodyName, now.BodyName, StringComparison.Ordinal))
+                    until = Math.Min(until, s.startUT);
+            until = LastOnTheClock(unit, cycle, now.HeadUT, offset, until);
+            until = Math.Min(until, Math.Max(atLeastUntilUT, now.HeadUT + StationApproachCoast.SlideSecondsFor(gap)));
+            TrajectoryMath.AxisTurn back = TrajectoryMath.AxisTurn.Onto(now.Own, now.OwnSpeed, now.Place, now.Speed).Inverse();
+            path = PathCrossOver.TryMake(new PathCrossOver.Ask
+            {
+                Orbits = now.Orbits, Body = source.BodyRotationOf(now.BodyName).Value, FromUT = now.HeadUT, UntilUT = until,
+                Now = now.Own, Drawn = back.Rotate(drawn.Place),
+            }, out string reason);
+            return path?.Describe() ?? reason;
+        }
+
+        private static void LogCrossOver(
+            string id, double launchUT, double liveUT, double gap, in GhostMapPresence.DrawnShip drawn, in GhostMapPresence.DrawnShip now,
+            string outcome)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.InfoRateLimited(LoopStationAnchor.Tag, "cross-over|" + id + "|" + launchUT.ToString("F0", ic),
+                $"path moved under way: rec={id} launch={launchUT.ToString("F1", ic)} ut={liveUT.ToString("F1", ic)} "
+                + $"replay={drawn.HeadUT.ToString("F1", ic)}->{now.HeadUT.ToString("F1", ic)} moved={gap.ToString("F0", ic)}m {outcome}", 5.0);
+        }
+    }
+}

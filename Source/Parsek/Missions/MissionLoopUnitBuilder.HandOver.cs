@@ -398,7 +398,7 @@ namespace Parsek
             {
                 flying = last.Finishing != null && nowUT < last.Finishing.UntilUT ? last.Finishing.Unit : last.Unit.At(nowUT);
                 changed = !SameTiming(last.Unit, unit) || !SameRunAt(flying, unit.At(nowUT), nowUT) || !SameTurnAt(flying, unit.At(nowUT), nowUT)
-                    || (betweenPlanets && !SameArrivalStation(flying, unit));
+                    || (betweenPlanets && !SameArrivalStation(flying, unit)) || LeavesItsDock(flying, unit, nowUT);
             }
             else
                 changed = betweenPlanets ? changed && !SameArrivalStation(last.Unit, unit) : moved;
@@ -431,7 +431,7 @@ namespace Parsek
             else if (changed && !(nowUT > 0.0) && !SuppressLogging)
                 ParsekLog.InfoRateLimited("Mission", "station-loop-no-clock|" + mission.Id,
                     $"MissionLoopUnit: mission='{mission.Name}' changes its clock at once: the time cannot be read", 60.0);
-            now.Finishing = MarkStations(now.Finishing, mission, source, now.FinishingStations);
+            now.Finishing = MarkStations(now.Finishing, mission, source, now.FinishingStations, nowUT);
             StationLaunchCommitment.KeepRun(mission.Id, now);
             if (!(now.LaunchesFromUT > 0.0))
                 return false;
@@ -490,7 +490,7 @@ namespace Parsek
                     untilUT = kept ? last.Finishing.UntilUT
                         : Math.Min(Math.Min(untilUT, way.DocksUT), GhostPlaybackLogic.NextLoopLaunchUT(unit, nowUT));
                     now.Finishing = MarkStations(
-                        new GhostPlaybackLogic.EarlierLoopRun(left.Unit.At(nowUT), untilUT, untilUT), mission, source, left.Stations, StationWithinReachMeters);
+                        new GhostPlaybackLogic.EarlierLoopRun(left.Unit.At(nowUT), untilUT, untilUT), mission, source, left.Stations, double.NaN, StationWithinReachMeters);
                     if (!kept)
                         ParsekLog.Info("Mission",
                             $"MissionLoopUnit: mission='{mission.Name}' a station moved while its ship is on its way: the ship launched at " +
@@ -705,17 +705,38 @@ namespace Parsek
         // there, at no more than about the speed of a low orbit. Past it the ship goes over to that station as it docks.
         private const double StationWithinReachMeters = 50e3;
 
+        // The ship is docked with a real station that `unit` flies as recorded: it would be at a copy of it at once.
+        private static bool LeavesItsDock(in GhostPlaybackLogic.LoopUnit flying, in GhostPlaybackLogic.LoopUnit unit, double nowUT)
+        {
+            if (!TryGetRunUnderWay(flying, nowUT, out _, out _, out double recordedUT))
+                return false;
+            LoopStationApproachPlan at = null;
+            for (LoopStationApproachPlan plan = flying.StationApproach; plan != null; plan = plan.Next)
+                if (plan.DockUT <= recordedUT && (at == null || plan.DockUT > at.DockUT))
+                    at = plan;
+            if (at == null || at.AsRecorded)
+                return false;
+            for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
+                if (plan.StationPid == at.StationPid && Math.Abs(plan.DockUT - at.DockUT) <= SameClockSeconds)
+                    return plan.AsRecorded;
+            return false;
+        }
+
         // The run being finished is drawn by its stations as they are now, not as they were at its launch: one
-        // that was moved since is no place to dock at, and the ship flies on to the recorded one.
+        // that was moved since is no place to dock at, and the ship flies on to the recorded one. A ship that has docked is at the
+        // real one, wherever a push takes it: it leaves with it, and no copy of the station takes its place.
         private static GhostPlaybackLogic.EarlierLoopRun MarkStations(
             GhostPlaybackLogic.EarlierLoopRun run, Mission mission, IStationGeometrySource source,
-            Dictionary<uint, StationLiveOrbit> timedBy, double leftMeters = StationLeftItsPlaceMeters)
+            Dictionary<uint, StationLiveOrbit> timedBy, double nowUT, double leftMeters = StationLeftItsPlaceMeters)
         {
             if (run?.Unit.StationApproach == null)
                 return run;
+            if (!(nowUT > 0.0) || !TryGetRunUnderWay(run.Unit, nowUT, out _, out _, out double recordedUT))
+                recordedUT = double.NegativeInfinity;
             LoopStationApproachPlan marked = LoopStationApproachPlan.Marked(run.Unit.StationApproach,
                 plan => StationLockMemo.IsReadAsRecorded(mission.Id, plan.StationPid, plan.StationGuid, source)
-                    || (source != null && timedBy != null && timedBy.TryGetValue(plan.StationPid, out StationLiveOrbit was)
+                    || (recordedUT >= plan.DockUT ? plan.AsRecorded
+                        : source != null && timedBy != null && timedBy.TryGetValue(plan.StationPid, out StationLiveOrbit was)
                         && HasLeftItsPlace(was, source.ReadStationOrbit(plan.StationPid, plan.StationGuid), run.UntilUT, leftMeters)));
             return ReferenceEquals(marked, run.Unit.StationApproach) ? run
                 : new GhostPlaybackLogic.EarlierLoopRun(run.Unit.WithStationApproach(marked), run.UntilUT, run.LaunchesFromUT);

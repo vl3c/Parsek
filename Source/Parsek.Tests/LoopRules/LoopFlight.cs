@@ -203,6 +203,7 @@ namespace Parsek.Tests.LoopRules
             ReaimPlaybackResolver.Shared.ForgetWindowsForTesting();
             StationLockMemo.ResetForTesting();
             StationLaunchCommitment.ResetForTesting();
+            MissionLoopUnitBuilder.ForgetDrawnUnits();
             StationLoopCancel.ResetForTesting();
         }
 

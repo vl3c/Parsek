@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The way of one ship from the path it was drawn on to the one it is drawn on since its station was moved: from where it
+    /// was at that moment it goes over bit by bit, round the body and at the height between the two, and is on the new path
+    /// before anything else happens to it. No launch, dock or payment changes.
+    ///
+    /// Frame: that of the list of orbits the launch flies on the map without this. Another list of the same launch may be
+    /// turned against it, and is told by its own orbit at the moment the ship begins to go over. Pure.
+    /// </summary>
+    internal sealed class PathCrossOver : LaunchPathChange
+    {
+        /// <summary>A step no camera sees on a map or beside the ship.</summary>
+        internal const double SmallestMeters = 5.0;
+        /// <summary>With less time than this left on the same orbit the ship is on its new path at once.</summary>
+        internal const double ShortestSeconds = 10.0;
+
+        internal struct Ask
+        {
+            /// <summary>The orbits the launch flies without this, and the body the ship goes round.</summary>
+            internal List<OrbitSegment> Orbits;
+            internal BodyRotation Body;
+            /// <summary>The recorded times between which the ship goes over.</summary>
+            internal double FromUT, UntilUT;
+            /// <summary>Where the new path has the ship, and where it was drawn, at <see cref="FromUT"/> in the frame of
+            /// <see cref="Orbits"/>.</summary>
+            internal Vector3d Now, Drawn;
+        }
+
+        private readonly Ask ask;
+        private readonly Vector3d axis;
+        private readonly double degrees, stretch;
+        // An orbit of the list around FromUT, by which other lists are told, and its state at ToldUT.
+        private readonly double toldUT;
+        private readonly Vector3d toldPlace, toldSpeed;
+        private List<OrbitSegment> arcs;
+
+        internal double FromUT => ask.FromUT;
+        internal double UntilUT => ask.UntilUT;
+        internal double GapMeters => (ask.Drawn - ask.Now).magnitude;
+
+        private PathCrossOver(in Ask ask, double toldUT, Vector3d toldPlace, Vector3d toldSpeed)
+        {
+            this.ask = ask;
+            this.toldUT = toldUT;
+            this.toldPlace = toldPlace;
+            this.toldSpeed = toldSpeed;
+            Vector3d a = Vector3d.Cross(ask.Now, ask.Drawn);
+            degrees = Math.Atan2(a.magnitude, Vector3d.Dot(ask.Now, ask.Drawn)) * (180.0 / Math.PI);
+            axis = a.magnitude > 0.0 ? a.normalized : new Vector3d(0.0, 0.0, 1.0);
+            stretch = ask.Drawn.magnitude / ask.Now.magnitude - 1.0;
+        }
+
+        /// <summary>The way over, or null with <paramref name="reason"/>.</summary>
+        internal static PathCrossOver TryMake(in Ask ask, out string reason)
+        {
+            reason = "too little time is left on this orbit";
+            if (!(ask.UntilUT - ask.FromUT >= ShortestSeconds))
+                return null;
+            reason = "it flies no orbit";
+            if (!TryNearestOrbit(ask.Orbits, ask.Body.BodyName, ask.FromUT, out OrbitSegment segment, out double at)
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(segment, ask.Body.GravParameter, out TwoBodyOrbit orbit))
+                return null;
+            orbit.GetStateAtUT(at, out Vector3d place, out Vector3d speed);
+            var over = new PathCrossOver(ask, at, place, speed);
+            var sorted = new List<OrbitSegment>(ask.Orbits);
+            sorted.SortCounted((x, y) => x.startUT.CompareTo(y.startUT));
+            over.arcs = StationApproachCoast.SlideArcs(
+                sorted, ask.FromUT, ask.UntilUT, ask.Body.BodyName, ask.Body.GravParameter, over.Moved);
+            reason = over.arcs == null ? "no arcs between its places" : null;
+            return over.arcs == null ? null : over;
+        }
+
+        /// <summary>The orbit round <paramref name="bodyName"/> at <paramref name="ut"/>, or the one that ended or begins nearest
+        /// to it, and the time on it. Pure.</summary>
+        internal static bool TryNearestOrbit(List<OrbitSegment> orbits, string bodyName, double ut, out OrbitSegment nearest, out double at)
+        {
+            nearest = default(OrbitSegment);
+            at = double.NaN;
+            for (int i = 0; orbits != null && i < orbits.Count; i++)
+            {
+                if (bodyName != null && !string.Equals(orbits[i].bodyName, bodyName, StringComparison.Ordinal))
+                    continue;
+                double on = Math.Max(orbits[i].startUT, Math.Min(orbits[i].endUT, ut));
+                if (Math.Abs(on - ut) >= Math.Abs(at - ut))
+                    continue;
+                nearest = orbits[i];
+                at = on;
+            }
+            return !double.IsNaN(at);
+        }
+
+        // A place of the new path at recorded time ut, as far over from the old one as the ship is then.
+        private Vector3d Moved(Vector3d place, double ut)
+        {
+            double left = 1.0 - StationApproachCoast.Eased((ut - ask.FromUT) / (ask.UntilUT - ask.FromUT));
+            return TrajectoryMath.AxisTurn.About(axis, degrees * left).Rotate(place) * (1.0 + stretch * left);
+        }
+
+        private bool TryTurnOf(List<OrbitSegment> drawn, out TrajectoryMath.AxisTurn turn)
+        {
+            turn = NoTurn;
+            if (ReferenceEquals(drawn, ask.Orbits))
+                return true;
+            if (!TryNearestOrbit(drawn, ask.Body.BodyName, toldUT, out OrbitSegment segment, out double at) || Math.Abs(at - toldUT) > 1.0
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(segment, ask.Body.GravParameter, out TwoBodyOrbit orbit))
+                return false;
+            orbit.GetStateAtUT(toldUT, out Vector3d place, out Vector3d speed);
+            if (StationLeaveCoast.Mismatch(toldPlace, toldSpeed, place, speed) >= 1.0)
+                return false;
+            if (!StationLeaveCoast.IsSamePlace(toldPlace, toldSpeed, place, speed))
+                turn = TrajectoryMath.AxisTurn.Onto(toldPlace, toldSpeed, place, speed);
+            return true;
+        }
+
+        private List<OrbitSegment> Turned(TrajectoryMath.AxisTurn turn) => arcs.ConvertAll(arc => turn.Turn(arc));
+
+        protected override List<OrbitSegment> Changed(List<OrbitSegment> drawn)
+            => arcs.Count > 0 && TryTurnOf(drawn, out TrajectoryMath.AxisTurn turn)
+                ? AimedCoast.Replace(drawn, Turned(turn), ask.FromUT, ask.UntilUT) : null;
+
+        protected override List<OrbitSegment> OwnCoasts(List<OrbitSegment> drawn) => arcs;
+
+        protected override long PathKey
+        {
+            get
+            {
+                unchecked
+                {
+                    long key = BitConverter.DoubleToInt64Bits(ask.FromUT) * 1000003L ^ BitConverter.DoubleToInt64Bits(degrees);
+                    return key * 1000003L ^ BitConverter.DoubleToInt64Bits(ask.UntilUT + stretch);
+                }
+            }
+        }
+
+        protected override void Place(
+            List<TrackSection> flown, List<TrajectoryPoint> flat, List<OrbitSegment> orbits,
+            out List<TrackSection> sections, out List<TrajectoryPoint> points)
+        {
+            sections = null;
+            points = null;
+            if (!TryTurnOf(orbits, out TrajectoryMath.AxisTurn turn))
+                return;
+            List<OrbitSegment> own = Turned(turn);
+            for (int i = 0; flown != null && i < flown.Count; i++)
+            {
+                TrackSection s = flown[i];
+                if (s.endUT < ask.FromUT || s.startUT > ask.UntilUT)
+                    continue;
+                if (s.referenceFrame == ReferenceFrame.Relative)
+                    s.bodyFixedFrames = Place(s.bodyFixedFrames, null, turn) ?? s.bodyFixedFrames;
+                else
+                {
+                    s.frames = Place(s.frames, null, turn) ?? s.frames;
+                    if (s.referenceFrame == ReferenceFrame.OrbitalCheckpoint && s.checkpoints != null)
+                        s.checkpoints = AimedCoast.Replace(s.checkpoints, own, s.startUT, s.endUT);
+                }
+                sections = sections ?? new List<TrackSection>(flown);
+                sections[i] = s;
+            }
+            points = Place(flat, flown, turn);
+        }
+
+        private List<TrajectoryPoint> Place(
+            List<TrajectoryPoint> flown, List<TrackSection> flatSections, in TrajectoryMath.AxisTurn turn)
+        {
+            List<TrajectoryPoint> result = null;
+            TrajectoryMath.AxisTurn back = turn.Inverse();
+            for (int i = 0; flown != null && i < flown.Count; i++)
+            {
+                TrajectoryPoint p = flown[i];
+                // The ship is drawn between two samples: the last one before it begins to go over is moved with it.
+                bool isLastBefore = p.ut < ask.FromUT && i + 1 < flown.Count && flown[i + 1].ut > ask.FromUT;
+                // A flat sample can hold metres beside the anchor, not a place.
+                if (!(p.ut >= ask.FromUT || isLastBefore) || !(p.ut <= ask.UntilUT)
+                    || !string.Equals(p.bodyName, ask.Body.BodyName, StringComparison.Ordinal)
+                    || FlatPointFrameDispatch.Classify(flatSections, p, out _) != FlatPointFrame.BodyFixed
+                    || !TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
+                        turn.Rotate(Moved(back.Rotate(StationLeaveCoast.Lift(p, ask.Body)), p.ut)), ask.Body, p.ut,
+                        out double lat, out double lon, out double alt))
+                    continue;
+                p.latitude = lat;
+                p.longitude = lon;
+                p.altitude = alt;
+                result = result ?? new List<TrajectoryPoint>(flown);
+                result[i] = p;
+            }
+            return result;
+        }
+
+        internal string Describe()
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return $"gap={GapMeters.ToString("F0", ic)}m, goes over in {(ask.UntilUT - ask.FromUT).ToString("F0", ic)}s round {ask.Body.BodyName}, "
+                + $"{StationApproachCoast.SlideSpeed(GapMeters, ask.UntilUT - ask.FromUT).ToString("F1", ic)}m/s at most";
+        }
+    }
+}

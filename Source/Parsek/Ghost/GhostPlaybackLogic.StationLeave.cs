@@ -15,6 +15,13 @@ namespace Parsek
             => units?.BesideStations != null && units.TryGetUnitForMember(index, out LoopUnit unit)
                 ? units.BesideStations.LeaveOf(units, index, unit, liveUT, copyCycle) : null;
 
+        /// <summary>That, and the way over from the path it was on when its station was moved
+        /// (<see cref="BesideStationPaths.ChangeOf"/>); null for neither.</summary>
+        internal static LaunchPathChange PathChangeOf(
+            LoopUnitSet units, int index, double liveUT, long copyCycle = PrimaryCopyCycle)
+            => units?.BesideStations != null && units.TryGetUnitForMember(index, out LoopUnit unit)
+                ? units.BesideStations.ChangeOf(units, index, unit, liveUT, copyCycle) : null;
+
         /// <summary>The launch <paramref name="copyCycle"/> names, or the primary's at <paramref name="liveUT"/>. Pure.</summary>
         internal static bool TryResolveCycle(in LoopUnit unit, double liveUT, long copyCycle, out long cycle)
         {
@@ -47,7 +54,7 @@ namespace Parsek
         internal static IPlaybackTrajectory LeavingTrajectory(
             LoopUnitSet units, int index, IPlaybackTrajectory flown, double liveUT, long copyCycle)
         {
-            IPlaybackTrajectory leaving = LeaveOf(units, index, liveUT, copyCycle)?.TrajectoryOf(flown) ?? flown;
+            IPlaybackTrajectory leaving = PathChangeOf(units, index, liveUT, copyCycle)?.TrajectoryOf(flown) ?? flown;
             return leaving != null && units?.WaysOut != null && units.TryGetUnitForMember(index, out LoopUnit unit)
                 ? WayOutOf(units, unit, leaving.RecordingId, leaving.OrbitSegments, ResolveReaimWindow(unit, liveUT, copyCycle))
                     ?.TrajectoryOf(leaving) ?? leaving : leaving;
