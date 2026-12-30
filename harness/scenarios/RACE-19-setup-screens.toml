@@ -15,7 +15,7 @@ tier = "operator"
 #               own new game window.
 #   create      Next without a folder stays on the page and says why. The page of the gameplay
 #               mods says that this KSP has none. A switch survives Back and Next. The game that is made is real: it is NOT a test game (R1-23).
-#   join        A second player joins it. The page says the house rule and greys the suit the
+#   join        A second player joins it. The page says the house rule and greys the color the
 #               first one has.
 #   continue    Three saves: Rita's is good, Sam's lost its race files and still opens, the
 #               third was made by a newer Parsek, says so and cannot be picked. Sam's was played
@@ -240,7 +240,7 @@ required = [
   # ---- Sync now: one press, and all that is to be shared is there ----
   "uiaction state window=settings key=raceStatus [\\s\\S]*?\\[RaceSync\\] Sync now requested[\\s\\S]*?uiaction setup ok act=open on=\\[settingsSync\\] then=Closed page=Closed lock=false [\\s\\S]*?uiaction state window=settings key=raceSync want=Synced just now\\. after=Synced just now\\. [\\s\\S]*?MISSIONMARK label=race19-rita ut=",
 
-  # ---- Join: the game as Rita made it, her suit greyed, the second seat ----
+  # ---- Join: the game as Rita made it, her color greyed, the second seat ----
   "uiaction setup ok act=press on=\\[Check\\] then=JoinFolder page=JoinFolder [^\\n]*1 player found",
   "uiaction setup ok act=press on=\\[Next\\] then=JoinSeat page=JoinSeat [^\\n]*greyed=\\[[^\\]\\n]*Rita has it[^\\n]*says=\\[[^\\n]*fresh-career[^\\n]*No retakes\\.[\\s\\S]*?uiaction setup rejected reason=setup-greyed act=pick on=\\[Rita has it\\] page=JoinSeat",
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=(p_[0-9a-f]{32}) save=fresh-career - Sam slot=1 look=1 mode=CAREER [^\\n]* wrote=save,players/\\2/player\\.cfg [\\s\\S]*?uiaction setup ok act=press on=\\[Join\\] then=Game page=Closed lock=false [\\s\\S]*?racecommand status: [^\\n]* playerId=\\2 slot=1 session=true race=fresh-career testGame=false name=Sam look=1 lastSync=none folder=ok seats=2 [\\s\\S]*?MISSIONMARK label=race19-sam ut=",

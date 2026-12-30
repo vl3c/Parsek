@@ -17,7 +17,7 @@ namespace Parsek
         internal string DisplayName = "";
         internal string SharedFolder = "";
         internal string End = "";
-        internal int Look;
+        internal int Look, Suit;
         /// <summary>Off at first (owner, 2026-11-15); only stock's difficulty panel turns it on (owner, 2026-12-29).</summary>
         internal bool AlternateSites;
         internal bool NoRetakes;
@@ -92,6 +92,7 @@ namespace Parsek
                 RaceName = RaceName,
                 DisplayName = DisplayName,
                 Look = Look,
+                Suit = Suit,
                 SharedFolderPath = SharedFolder,
                 AlternateSites = AlternateSites,
                 PartSets = counted.ToArray(),

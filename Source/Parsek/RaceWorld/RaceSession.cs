@@ -44,6 +44,8 @@ namespace Parsek
 
         /// <summary>-1 when neither <c>local.cfg</c> nor the join record says it.</summary>
         internal int Look { get; private set; } = -1;
+        /// <summary>The suit of his kerbals; below 0 while no file names a look.</summary>
+        internal int Suit { get; private set; } = -1;
 
         /// <summary>The shared folder is named and its location is safe to use; it may still not be there.</summary>
         internal bool HasFolder { get; private set; }
@@ -129,7 +131,7 @@ namespace Parsek
                 RaceFormat = Manifest != null ? Manifest.RaceFormat : 0,
                 Race = Manifest,
                 KnownBodies = knownBodies,
-                Look = new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot },
+                Look = new StandingLook { DisplayName = DisplayName ?? "", Look = Look, Suit = Suit, SiteSlot = Link.SiteSlot },
                 Game = game,
                 LastStandingDigest = Local != null ? Local.LastStandingDigest : RaceSync.DigestNotKnown,
                 Told = RaceTold.Read(Local?.Told),
@@ -172,6 +174,7 @@ namespace Parsek
             {
                 DisplayName = local.DisplayName;
                 Look = local.Look;
+                Suit = local.Suit ?? local.Look;
                 HasFolder = RacePathRules.CheckRoot(local.SharedFolderPath);
                 if (!HasFolder && local.SharedFolderPath != null)
                     LogRefused(RaceManifestCodec.KeySharedFolderPath, RaceReadReasons.UnsafePath);
@@ -184,6 +187,7 @@ namespace Parsek
             {
                 DisplayName = DisplayName ?? own.DisplayName;
                 Look = Look >= 0 ? Look : own.Look;
+                Suit = local?.Suit ?? (local != null && local.Look >= 0 ? local.Look : own.Suit);
             }
         }
 
@@ -192,10 +196,10 @@ namespace Parsek
             // A load in a running game does not go through the check that makes it known at the main menu.
             RaceGameTableFile.MakeKnown(link.ContentTableId, folder, RaceSharedFolder.Open);
             var session = new RaceSession(link, folder);
-            session.Looks = new RaceLooks(session.Look);
+            session.Looks = new RaceLooks(session.Suit);
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                "Session: raceId={0} folder={1} name={2} look={3}",
-                link.RaceId, session.HasFolder ? "set" : "missing", session.DisplayName ?? "", session.Look));
+                "Session: raceId={0} folder={1} name={2} look={3} suit={4}",
+                link.RaceId, session.HasFolder ? "set" : "missing", session.DisplayName ?? "", session.Look, session.Suit));
             return session;
         }
 
@@ -208,6 +212,7 @@ namespace Parsek
             Local = local;
             DisplayName = local.DisplayName;
             Look = local.Look;
+            Suit = local.Suit ?? local.Look;
             HasFolder = RacePathRules.CheckRoot(local.SharedFolderPath);
         }
 

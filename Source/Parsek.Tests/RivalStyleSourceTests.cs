@@ -79,6 +79,10 @@ namespace Parsek.Tests
             Assert.Same(options, ana.OptionsFor(1, store.Flights[1]));
             Assert.Equal(1, Assert.IsType<RaceLookDresser>(options.Dresser).Look);
             Assert.Null(ana.OptionsFor(2, store.Flights[2]));
+            looks[store.Flights[0].Header.PlayerId] = new StandingLook { DisplayName = "Ana", Look = 1, Suit = 3 };
+            var other = new RivalStyleSource(looks);
+            Assert.Equal(3, Assert.IsType<RaceLookDresser>(other.OptionsFor(0, store.Flights[0]).Dresser).Look);
+            Assert.Equal(ana.StyleOf(store.Flights[0]).Color, other.StyleOf(store.Flights[0]).Color);
             Assert.Null(ana.OptionsFor(0, new Recording { RecordingId = "a1" }));
         }
 

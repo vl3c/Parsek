@@ -5,7 +5,7 @@ namespace Parsek
 {
     /// <summary>
     /// What tells a rival's ghosts from the player's own and from each other: the rival's name before the
-    /// vessel's ("Ana: Kerbal X"), and the color of the look the rival picked and that look's suit on
+    /// vessel's ("Ana: Kerbal X"), and the color the rival picked and the suit the rival picked on
     /// every kerbal of theirs. One style and one dresser per rival.
     /// </summary>
     internal sealed class RivalStyleSource : IPlaybackStyleSource, IGhostBuildOptionsSource
@@ -23,7 +23,7 @@ namespace Parsek
             foreach (KeyValuePair<string, StandingLook> look in looks)
             {
                 styles[look.Key] = new PlaybackTrajectoryStyle(RaceSuitDye.ColorOf(RaceLookTable.LookAt(look.Value.Look).UiRgb), look.Value.DisplayName + PrefixSeparator);
-                suits[look.Key] = new GhostBuildOptions(new RaceLookDresser(look.Value.Look));
+                suits[look.Key] = new GhostBuildOptions(new RaceLookDresser(look.Value.Wears));
             }
         }
 

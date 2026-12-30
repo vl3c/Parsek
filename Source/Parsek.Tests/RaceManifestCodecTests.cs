@@ -239,6 +239,22 @@ namespace Parsek.Tests
                 "raceFormat", "playerId", "displayName", "look", "siteSlot", "joinedRealTime");
         }
 
+        [Fact]
+        public void TheSuitIsWrittenOnlyWhereItIsNotTheColorsOwn()
+        {
+            string reason;
+            PlayerManifest player;
+            Assert.True(RaceManifestCodec.TryReadPlayer(InMemoryRaceFolder.PlayerCfg(look: 2), out player, out reason), reason);
+            Assert.Equal(2, player.Suit);
+            Assert.False(RaceManifestCodec.WritePlayer(player).HasValue("suit"));
+            // Another color does not change the suit.
+            ConfigNode moved = RaceManifestCodec.WritePlayer(player.AsNow("Vera", 0, 1, false, false));
+            Assert.Equal("0", moved.GetValue("look"));
+            Assert.Equal("2", moved.GetValue("suit"));
+            Assert.True(RaceManifestCodec.TryReadPlayer(moved, out player, out reason), reason);
+            Assert.Equal(2, player.Suit);
+        }
+
         [Theory]
         [InlineData("raceFormat", "2", "format-newer")]
         [InlineData("kind", "HUMAN", null)]
@@ -251,6 +267,9 @@ namespace Parsek.Tests
         [InlineData("look", "3", null)]
         [InlineData("look", "4", "bad-value:look")]
         [InlineData("look", "-1", "bad-value:look")]
+        [InlineData("suit", "", null)]
+        [InlineData("suit", "3", null)]
+        [InlineData("suit", "4", "bad-value:suit")]
         [InlineData("siteSlot", "3", null)]
         [InlineData("siteSlot", "4", "bad-value:siteSlot")]
         [InlineData("siteSlot", "-1", "bad-value:siteSlot")]

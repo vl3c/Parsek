@@ -39,8 +39,8 @@ namespace Parsek.InGameTests
         {
             KerbalRoster roster = HighLogic.CurrentGame.CrewRoster;
             RaceSession race = RaceSession.Current;
-            if (race != null && race.Look >= 0)
-                AssertCrewWears(roster, race.Look, "in the running race");
+            if (race != null && race.Suit >= 0)
+                AssertCrewWears(roster, race.Suit, "in the running race");
             // It follows the same events and would dress the kerbals back.
             race?.Looks.Stop();
             var before = new List<KeyValuePair<ProtoCrewMember, Worn>>();

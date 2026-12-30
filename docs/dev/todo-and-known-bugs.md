@@ -4045,14 +4045,16 @@ folder and the seat, or start over in a player's seat. The checks, the create an
 
 Decided in it:
 
-- **The suit row says "Your color and suit" and shows four pictures** (owner, 2026-12-22): photographs
+- **The color and the suit are two rows, picked separately** (owner, 2026-12-29, over one row "Your color and suit" of
+  2026-12-22). A color is one player's alone, a suit is free. Files: the optional key `suit` beside `look`.
+- **The suit row shows four pictures** (owner, 2026-12-22): photographs
   of a kerbal in the race's suits, taken in the main menu as stock's suit window takes its own (owner,
   2026-12-23, over the crew list's icons). Without an expansion the picture shows the suit worn instead.
 - **Next on the first page runs every check of the create but the mods, which are the second's,** so the third has nothing that can
   be wrong but a folder that changed meanwhile.
 - **Stock's difficulty panel stands in the page's place,** and the settings that count are the ones it
   hands back. If it cannot open, its four presets stand on the page.
-- **In Join a taken suit is greyed and says who has it,** worked out as the join itself does it. The
+- **In Join a taken color is greyed and says who has it,** worked out as the join itself does it. The
   form refuses to pick it (`RaceJoinForm.Pick`), whatever Unity's toggle group turns on.
 - **A player whose files are still arriving is not a refusal:** the page says so and Join waits for a
   tick.

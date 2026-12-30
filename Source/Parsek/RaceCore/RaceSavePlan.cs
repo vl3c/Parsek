@@ -14,19 +14,20 @@ namespace Parsek
         internal readonly RaceLink Link;
         internal readonly string SaveName;
         internal readonly string SharedFolderPath;
-        internal readonly int Look;
+        internal readonly int Look, Suit;
         internal byte[] RaceFile;
         /// <summary>The game's own content table (<see cref="RaceGameTable"/>); null when it uses a shipped one.</summary>
         internal byte[] ContentFile;
         internal byte[] PlayerFile;
         internal byte[] LocalFile;
 
-        protected RaceSavePlan(RaceLink link, string saveName, string sharedFolderPath, int look)
+        protected RaceSavePlan(RaceLink link, string saveName, string sharedFolderPath, int look, int suit)
         {
             Link = link;
             SaveName = saveName;
             SharedFolderPath = sharedFolderPath;
             Look = look;
+            Suit = suit;
         }
 
         /// <summary>The first word of this plan's log lines.</summary>

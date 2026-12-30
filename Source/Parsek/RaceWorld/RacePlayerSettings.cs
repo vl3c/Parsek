@@ -221,14 +221,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Gives this player another name or look, one nobody else in the race has. The folder is read
+        /// Gives this player another name, color or suit, a name and a color nobody else in the race has. The folder is read
         /// again: somebody can have joined since the player saw it. False with a reason, and nothing changed.
         /// </summary>
-        internal static bool TrySetPlayer(RaceSession session, string typedName, int look, IRaceFolder own,
+        internal static bool TrySetPlayer(RaceSession session, string typedName, int look, int suit, IRaceFolder own,
             Func<string, IRaceSharedFolder> open, out string reason)
         {
             string name = null, wasName = session.DisplayName;
-            int wasLook = session.Look;
+            int wasLook = session.Look, wasSuit = session.Suit;
             if (!RaceFreeze.WritesAllowed(out reason))
                 reason = RaceSetupReasons.With(RaceSetupReasons.Frozen, reason);
             else
@@ -237,9 +237,9 @@ namespace Parsek
                 // A name from before it was reserved stays until its player changes it.
                 if (reason != null && !(reason == RaceNames.Reserved && name == wasName))
                     reason = RaceSetupReasons.DisplayNamePrefix + reason;
-                else if (look < 0 || look >= RaceSlots.LookCount)
+                else if (look < 0 || look >= RaceSlots.LookCount || suit < 0 || suit >= RaceSlots.LookCount)
                     reason = RaceSetupReasons.LookInvalid;
-                else if (name == wasName && look == wasLook)
+                else if (name == wasName && look == wasLook && suit == wasSuit)
                     return true;
                 else
                 {
@@ -250,6 +250,7 @@ namespace Parsek
                     {
                         local.DisplayName = name;
                         local.Look = look;
+                        local.Suit = suit;
                         reason = Store(session, own, local, held);
                     }
                 }
@@ -258,7 +259,8 @@ namespace Parsek
                 ParsekLog.Info(Tag, "Look change refused: reason=" + reason);
             else
                 ParsekLog.Info(Tag, "Look changed: name=" + (name == wasName ? "same" : "changed") + " look="
-                    + wasLook.ToString(CultureInfo.InvariantCulture) + " to " + look.ToString(CultureInfo.InvariantCulture));
+                    + wasLook.ToString(CultureInfo.InvariantCulture) + " to " + look.ToString(CultureInfo.InvariantCulture)
+                    + " suit=" + wasSuit.ToString(CultureInfo.InvariantCulture) + " to " + suit.ToString(CultureInfo.InvariantCulture));
             return reason == null;
         }
 
@@ -318,7 +320,11 @@ namespace Parsek
             }
             local.DisplayName = local.DisplayName ?? session.DisplayName;
             if (local.Look < 0)
+            {
                 local.Look = session.Look;
+                if (session.Suit >= 0)
+                    local.Suit = session.Suit;
+            }
             return null;
         }
 
@@ -337,7 +343,10 @@ namespace Parsek
                 return;
             local.DisplayName = local.DisplayName ?? record.DisplayName;
             if (local.Look < 0)
+            {
                 local.Look = record.Look;
+                local.Suit = record.Suit;
+            }
         }
 
         private static string Store(RaceSession session, IRaceFolder own, RaceLocal local, ConfigNode held)

@@ -8,7 +8,9 @@ namespace Parsek
     {
         internal string RaceName;
         internal string DisplayName;
+        /// <summary>The color, and the suit, null for the color's own: rows of <see cref="RaceLookTable"/>.</summary>
         internal int Look;
+        internal int? Suit;
         internal string SharedFolderPath;
         internal bool AlternateSites;
         /// <summary>Null: the sets this install has (owner, 2026-12-22).</summary>
@@ -62,8 +64,8 @@ namespace Parsek
         private readonly bool testGame;
         private readonly string mods;
 
-        private RaceCreatePlan(RaceLink link, string saveName, string sharedFolderPath, int look, bool testGame, string mods)
-            : base(link, saveName, sharedFolderPath, look)
+        private RaceCreatePlan(RaceLink link, string saveName, string sharedFolderPath, int look, int suit, bool testGame, string mods)
+            : base(link, saveName, sharedFolderPath, look, suit)
         {
             this.testGame = testGame;
             this.mods = mods;
@@ -98,7 +100,7 @@ namespace Parsek
             bad = RaceNames.CheckPlayer(request.DisplayName, out displayName);
             if (bad != null)
                 return Refuse(RaceSetupReasons.DisplayNamePrefix + bad, out reason);
-            if (request.Look < 0 || request.Look >= RaceSlots.LookCount)
+            if (request.Look < 0 || request.Look >= RaceSlots.LookCount || request.Suit < 0 || request.Suit >= RaceSlots.LookCount)
                 return Refuse(RaceSetupReasons.LookInvalid, out reason);
             if (request.EndRealTime <= install.UtcNow)
                 return Refuse(RaceSetupReasons.EndDatePast, out reason);
@@ -153,10 +155,10 @@ namespace Parsek
 
             // The creator has the first seat: the stock space center.
             var player = new PlayerManifest(RaceIds.NewPlayerId(), displayName, request.Look, RaceSlots.CreatorSlot,
-                install.UtcNow, race.RaceId);
-            var local = new RaceLocal { SharedFolderPath = folder, DisplayName = displayName, Look = request.Look };
+                install.UtcNow, race.RaceId, suit: request.Suit);
+            var local = new RaceLocal { SharedFolderPath = folder, DisplayName = displayName, Look = request.Look, Suit = player.Suit };
             var built = new RaceCreatePlan(BuildLink(race, player, partSets),
-                request.SaveName ?? RaceNames.BuildSaveName(raceName, displayName, budget), folder, request.Look, race.TestGame,
+                request.SaveName ?? RaceNames.BuildSaveName(raceName, displayName, budget), folder, request.Look, player.Suit, race.TestGame,
                 RaceJoinPlan.Names(gameMods.ConvertAll(m => m.FolderName)))
             {
                 ContentFile = content,

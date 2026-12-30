@@ -1292,7 +1292,8 @@ Singleplayer / Multiplayer before the career type selection".
     when the expansion is installed (DifficultyOptionsMenu.cs:2469) and there is one switch, not two
     (full review F13): the panel's own. Its value is taken when it closes and given back when it opens
     again (since 2026-12-29, owner; before that a toggle of ours showed the same value on page 4).
-  - **Page 4:** first **your color and suit**, in those words: a row of four PICTURES OF THE SUITS,
+  - **Page 4:** (two rows since 2026-12-29, owner: `Your color:` and `Your suit:`, picked separately; what follows is the one row before)
+    first **your color and suit**, in those words: a row of four PICTURES OF THE SUITS,
     each with its player color under it (`RaceLookTable.UiRgb`, with a dark edge) and stock's name of the suit; the player clicks one (owner,
     2026-12-22, about the spike's "Look of your space center: 1 of 4" with Previous and Next: "where
     does the player select their color?"). Then the part sets (on the mods' page since
@@ -1395,7 +1396,7 @@ Singleplayer / Multiplayer before the career type selection".
     half-synced folder looks like free seats). Next reads the folder again.
   - **Page 6:** the game (name, type, end date in this player's local time, house rules, the part sets
     that count); your name; **your color and suit**, the same four pictures as on Create (owner,
-    2026-12-22), where a taken one is greyed and says who has it ("Dan has it"); the space center the
+    2026-12-22; color and suit in two rows since 2026-12-29), where a taken color is greyed and says who has it ("Dan has it"); the space center the
     player will get; the player count once more beside "Check again"; as information, a counted part set
     this install lacks, the late-join sentence when the race's `noRetakes` is set and somebody has
     shared (one fixed sentence, no list of rows, R6-09 is dropped) and the mod differences by name; "Lost

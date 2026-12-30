@@ -280,7 +280,7 @@ namespace Parsek
                     break;
                 case RaceSetupPage.CreateRules:
                     title = "New Multiplayer Game (3/3)";
-                    parts = ToFit(CreateRulesPage(), 433f, () => createAnswer);
+                    parts = ToFit(CreateRulesPage(), 517f, () => createAnswer);
                     break;
                 case RaceSetupPage.JoinFolder:
                     title = "Join a Multiplayer Game (1/2)";
@@ -289,7 +289,7 @@ namespace Parsek
                     break;
                 case RaceSetupPage.JoinSeat:
                     title = "Join a Multiplayer Game (2/2)";
-                    parts = ToFit(JoinSeatPage(), 500f + 34f * (join.Notes().Count + (join.StillArriving ? 2 : 0)), () => joinAnswer);
+                    parts = ToFit(JoinSeatPage(), 566f + 34f * (join.Notes().Count + (join.StillArriving ? 2 : 0)), () => joinAnswer);
                     break;
                 case RaceSetupPage.Continue:
                     title = "Continue a Multiplayer Game";
@@ -303,7 +303,7 @@ namespace Parsek
                     break;
                 case RaceSetupPage.ChangePlayer:
                     title = "Your Name, Color and Suit";
-                    parts = ToFit(ChangePlayerPage(), 300f, () => changeAnswer);
+                    parts = ToFit(ChangePlayerPage(), 366f, () => changeAnswer);
                     break;
                 case RaceSetupPage.StageEnd:
                     title = "Space Race";

@@ -195,6 +195,7 @@ namespace Parsek
                 return Refuse(RaceLinkCodec.MissingPrefix + NodeLook, out reason);
             return RaceManifestCodec.TryReadPlayerName(look, out s.Look.DisplayName, out reason)
                 && RaceManifestCodec.TryReadIndex(look, RaceManifestCodec.KeyLook, RaceSlots.LookCount, out s.Look.Look, out reason)
+                && RaceManifestCodec.TryReadSuit(look, out s.Look.Suit, out reason)
                 && RaceManifestCodec.TryReadIndex(look, RaceLinkCodec.KeySiteSlot, RaceSlots.SeatCount, out s.Look.SiteSlot, out reason);
         }
 

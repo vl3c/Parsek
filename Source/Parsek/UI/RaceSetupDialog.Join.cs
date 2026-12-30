@@ -35,8 +35,10 @@ namespace Parsek
                 name,
                 WhiteLabel(join.Rules(ModeText)),
                 PlayerNameRow(join.DisplayName, text => join.DisplayName = text),
-                new DialogGUILabel("Your color and suit:", true),
-                SuitRow(join.Look, join.Pick, join.WhoHasLook),
+                new DialogGUILabel("Your color:", true),
+                ColorRow(join.Look, join.Pick, join.WhoHasLook),
+                new DialogGUILabel("Your suit:", true),
+                SuitRow(join.Suit, suit => join.Suit = suit),
                 new DialogGUIHorizontalLayout(false, false, 8f, new RectOffset(), TextAnchor.MiddleLeft,
                     CallButton("Check again", () => ReadRaceAgain(null)), WhiteLabel(RaceSetupText.PlayersFound(join.PlayersFound))),
             };
