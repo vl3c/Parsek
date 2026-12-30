@@ -1097,6 +1097,7 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". Smalle
   - Shenzhou service module: all 36 thrusters fire (the known limit above), and at low throttle the main engine's plume is 25 to 35% shorter and about a quarter wider than the real one (at full thrust up to 20% shorter, a warning), because of the unevenly scaled nozzle above. Known limit.
   - Six cases of nozzles the models lack and two clips the test cannot time, as in the first flights.
 - **PP-146 again after the merge with main (`2026-12-30_1259`, commit 04cf09cd): PASS.** 153 of 165 cases pass, 3 warn, the same three fails and six setup slips.
+- **PP-121, Starship, whose plumes also follow the speed (`2026-12-30_1326`, commit 04cf09cd): PASS.** 61 of 63 effects cases pass and the two others are on its read list.
 - **USI's pulse engines.** The review before the merge found that the rule for old-style flames (`LegacyFxModuleIndex`) had shut the Orion and the Medusa out of their blasts, which main had since gained. The first engine of a part is asked for its model's emitters again. Lane PP-67, cell `EveryPulseDriveBlasts`: passes (run 2026-12-30_1251, 04cf09cd). That flight's one red picture is the Otter's ballast tank (USI-FOUNDRIES-PARTS), whose two end caps share surfaces; `KER.Flatbed`'s bars differ the same way, just over the line. The replay has every piece in place in both.
 - Test install `modded-kiu`, from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).
 
