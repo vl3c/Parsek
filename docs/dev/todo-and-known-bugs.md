@@ -29,6 +29,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Tests: `HeldFlight_FreshFlightMerged_AndCutByItsCommit_TheEndHalfSpawnsNoSecondShip`, the row in `RecordingCutAndJoinFieldTests`.
 - Left: a save whose flight was cut this way before the fix keeps its mark on the wrong half.
 
+## ~~HIDDEN-FLIGHT-HIDES-THE-WAITING-SHIP: hiding a later flight takes away the ship that waits for it~~ [FOUND 2026-12-30 by reading, proven by tests; flight scene and watch, low; FIXED 2026-12-30, unit tests]
+
+- Seen by a player: untick the playback box of a flight that uses a parked ship later. In flight the parked ship vanished at the end of its own replay, while the map, the Tracking Station and the relays still held it until that later flight.
+- Ruling: hiding a flight hides that flight's own ghost everywhere (GUI-P1, 2026-09-14) and nothing said what it does to other ships. The scenes disagreed, so the owner's rule of 2026-12-30 decides: a ship that is used later by a saved flight is there as a ghost until that flight takes it.
+- Fix: the wait in flight takes a hidden flight as the one that ends it (`IsCoastTakeoverCandidate` no longer asks `GhostVisible`). At that flight's start the ghost goes and nothing is drawn, as on the map; no ghost of the hidden flight is built (`ContinuationCoastStep.ReleaseTakeoverHidden`). A watch on the waiting ship ends there with the usual end hold. Hiding or showing the flight in the middle of the wait changes nothing before its start.
+- The same holds for a flight Parsek hides by itself because it never left the launch site: the wait ends where it begins, as map and relays had it. Before, the wait in flight looked past it to the next flight that is drawn.
+- Tests: `ContinuationCoastTests` (`TakeoverHiddenByThePlayer_...`, `HiddenEarlierCarrier_...`, `WatchedCoast_TakeoverHiddenMidGap_KeepsWaiting`), `LandedShipBetweenFlightsTests`. Three older cells pinned the old behaviour and were turned round.
+
 ## ~~SECOND-REWIND-LOSES-HELD-SHIPS: a ship that waits for its saved flight is gone after another rewind~~ [FOUND 2026-12-30 by reading, after the owner's rule of that day; rewinds, high; FIXED 2026-12-30, unit tests; lane WSH-7 not flown yet]
 
 - Owner's rule: "both should be visible when they existed as ghosts before the merge". A ship that exists at a time and is used later by a saved flight is there as a ghost until that flight takes it over.

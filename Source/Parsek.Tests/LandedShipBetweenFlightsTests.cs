@@ -216,7 +216,7 @@ namespace Parsek.Tests
         // before 1.0.6 left the mark out for some of these.
         [Theory]
         [InlineData("MERGE", "bp-dock", true, true)]
-        [InlineData("MERGE", "bp-dock", false, false)]    // the joined ship is not drawn: nobody to wait for
+        [InlineData("MERGE", "bp-dock", false, true)]     // the player hides the joined ship: it still waits for it
         [InlineData("MERGE", "bp-other", true, false)]
         [InlineData("SPLIT", "bp-dock", true, false)]
         public void UnmarkedShip_JoinedToAnother_StandsUntilTheJoinedShipFlies(string claim, string startsAt, bool drawn, bool stands)

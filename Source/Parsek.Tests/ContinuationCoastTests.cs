@@ -682,7 +682,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TakeoverCandidate_OnlyADrawnRecordingInEffect()
+        public void TakeoverCandidate_OnlyARecordingInEffect_HiddenOrNot()
         {
             Recording rec = Ended("x", 100, 200);
             var effective = new HashSet<string> { "x" };
@@ -696,12 +696,18 @@ namespace Parsek.Tests
                 { "x", TimelineInactiveReason.RewindRetired },
             };
             Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, effective, retired));
+            // A flight the player hides still takes the ship over.
             rec.PlaybackEnabled = false;
-            Assert.False(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, effective, null));
+            Assert.True(ParsekPlaybackPolicy.IsCoastTakeoverCandidate(rec, effective, null));
         }
 
-        [Fact]
-        public void UnwatchedEnd_TakeoverToggledOff_NoCoast()
+        // Owner rule 2026-12-30: a ship used later by a saved flight is there as a ghost until that flight takes it.
+        // Hiding that flight hides the flight, not the ship that waits for it (the map and CommNet hold it too).
+        // catches: the ship gone from its end on, and one still drawn while the hidden flight carries it.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TakeoverHiddenByThePlayer_TheShipWaitsForItAndGoesWhenItStarts(bool watched)
         {
             Recording first = Ended("first", 100, 200);
             Recording later = Ended("later", 1082, 1102);
@@ -711,15 +717,53 @@ namespace Parsek.Tests
             RecordingStore.AddRecordingWithTreeForTesting(later);
             int fi = IndexOf(first);
 
+            double ut = 201.0;
+            var calls = new List<string>();
             var engine = MakeEngine();
-            var policy = MakePolicy(engine, () => 201.0, () => 10f, () => -1, new List<string>(), () => false);
+            var policy = MakePolicy(engine, () => ut, () => 10f, () => watched ? fi : -1, calls, () => false);
             engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
-            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), 201.0, queueCompletion: true);
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
 
+            Assert.True(policy.continuationCoasts.TryGetValue("first", out ContinuationCoast coast));
+            Assert.Equal(1082.0, coast.TakeoverUT);
+            ut = 1081.0;
+            policy.UpdateContinuationCoasts();
+            Assert.True(policy.continuationCoasts.ContainsKey("first"));
+            Assert.True(engine.HasGhost(fi));
+
+            // No wait for a ghost that never comes: the hidden flight carries the ship from here on.
+            ut = 1082.0;
+            policy.UpdateContinuationCoasts();
             Assert.Empty(policy.continuationCoasts);
-            Assert.False(engine.HasGhost(fi));
-            Assert.Contains(logLines, l => l.Contains("No continuation coast for")
-                && l.Contains("id=first") && l.Contains("1 hidden or inactive left out"));
+            Assert.Equal(watched, engine.HasGhost(fi));   // a watch keeps it for its end hold
+            Assert.Equal(watched, calls.Exists(c => c.StartsWith("hold:", StringComparison.Ordinal)));
+            Assert.DoesNotContain(calls, c => c.StartsWith("transfer:", StringComparison.Ordinal));
+            Assert.Contains(logLines, l => l.Contains("Continuation coast ReleaseTakeoverHidden") && l.Contains("id=first"));
+        }
+
+        // The engine builds a takeover's ghost at its end and holds its completion for the hand-over. A hidden one
+        // has no ghost. catches: its completion (and the ship it brings) taken back for a ghost that never comes.
+        [Fact]
+        public void HiddenTakeover_CompletionIsNotHeldForTheHandOver()
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            later.PlaybackEnabled = false;
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first), li = IndexOf(later);
+
+            double ut = 201.0;
+            var engine = MakeEngine();
+            var policy = MakePolicy(engine, () => ut, () => 10f, () => -1, new List<string>(), () => false);
+            engine.ghostStates[fi] = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
+            Assert.True(policy.continuationCoasts.ContainsKey("first"));
+
+            Assert.False(engine.IsContinuationCoastTakeover(li, 1090.0));
+            later.PlaybackEnabled = true;
+            Assert.True(engine.IsContinuationCoastTakeover(li, 1090.0));
         }
 
         [Fact]
@@ -746,7 +790,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void HiddenEarlierCarrier_TheCoastWaitsForTheDrawnLaterRecording()
+        public void HiddenEarlierCarrier_TheCoastEndsWhereTheHiddenFlightTakesTheShip()
         {
             Recording first = Ended("first", 100, 200);
             Recording hidden = Ended("hidden", 500, 520);
@@ -764,10 +808,10 @@ namespace Parsek.Tests
             engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), 201.0, queueCompletion: true);
 
             Assert.True(policy.continuationCoasts.TryGetValue("first", out ContinuationCoast coast));
-            Assert.Equal("later", coast.TakeoverRecordingId);
-            Assert.Equal(1082.0, coast.TakeoverUT);
+            Assert.Equal("hidden", coast.TakeoverRecordingId);
+            Assert.Equal(500.0, coast.TakeoverUT);
             Assert.Contains(logLines, l => l.Contains("Ghost coasts past its end for the later recording")
-                && l.Contains("until=1082.0") && l.Contains("id=later"));
+                && l.Contains("until=500.0") && l.Contains("id=hidden"));
         }
 
         // catches: an unwatched coast missing its takeover (and destroying its ghost through the
@@ -862,7 +906,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void WatchedCoast_TakeoverToggledOffMidGap_ReleasesToTheEndHold()
+        public void WatchedCoast_TakeoverHiddenMidGap_KeepsWaiting()
         {
             double ut = 300.0;
             var calls = new List<string>();
@@ -872,12 +916,9 @@ namespace Parsek.Tests
             ut = 500.0;
             policy.UpdateContinuationCoasts();
 
-            Assert.Empty(policy.continuationCoasts);
-            Assert.Contains("hold:13.0", calls);
-            Assert.DoesNotContain(calls, c => c.StartsWith("transfer:", StringComparison.Ordinal));
-            Assert.True(engine.HasGhost(fi));   // the end hold destroys it when it expires
-            Assert.Contains(logLines, l => l.Contains("Continuation coast ReleaseTakeoverLost")
-                && l.Contains("fallback to the end hold"));
+            Assert.True(policy.continuationCoasts.ContainsKey("first"));
+            Assert.True(engine.HasGhost(fi));
+            Assert.DoesNotContain(calls, c => c.StartsWith("hold:", StringComparison.Ordinal));
         }
 
         [Fact]
